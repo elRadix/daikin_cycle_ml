@@ -14,6 +14,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import selector
 
+from .const import CONF_P1P2_MAP, CONF_P1P2_PREFIX, CONF_SOURCE_TYPE, SOURCE_TYPE_P1P2
 from .engine import p1p2
 
 # Roles shown in the setup, in this order. The rest are detected and used
@@ -24,10 +25,12 @@ FORM_ROLES: tuple[str, ...] = (
     "buh1", "buh2", "lw_setpoint", "dhw_tank", "heat_power", "hp_power",
     "buh_power", "gasboiler_active",
 )
-# Without these the heat pump's runs cannot be followed.
+# Without these the heat pump's runs cannot be followed. The leaving water
+# is R2T or, on a unit without backup heater (R2T not fitted), R1T.
 CRITICAL_ROLES: tuple[str, ...] = (
     "op_heating", "defrost", "compressor_hz", "leaving_r2t", "inlet_r4t", "outdoor", "flow",
 )
+LEAVING_ROLES: tuple[str, ...] = ("leaving_r2t", "leaving_r1t")
 
 
 def schema(current: Mapping[str, str]) -> vol.Schema:
@@ -63,6 +66,8 @@ def validate(hass: HomeAssistant, user_input: Mapping[str, Any]) -> tuple[dict[s
     mapping = {k: str(v) for k, v in user_input.items() if k in p1p2.ROLE_BY_KEY and v}
     errors: dict[str, str] = {}
     for key in CRITICAL_ROLES:
+        if key in LEAVING_ROLES and any(mapping.get(k) for k in LEAVING_ROLES):
+            continue
         if not mapping.get(key):
             errors[key] = "p1p2_role_required"
     for key, eid in mapping.items():
@@ -75,3 +80,36 @@ def validate(hass: HomeAssistant, user_input: Mapping[str, Any]) -> tuple[dict[s
 
 def detect(hass: HomeAssistant, prefix: str | None = None) -> p1p2.Detection:
     return p1p2.detect(hass.states.async_entity_ids(), prefix)
+
+
+def is_p1p2(data: Mapping[str, Any]) -> bool:
+    return data.get(CONF_SOURCE_TYPE) == SOURCE_TYPE_P1P2
+
+
+def source_label(data: Mapping[str, Any]) -> str:
+    """What the setup and Configure show as the source."""
+    if is_p1p2(data):
+        prefix = data.get(CONF_P1P2_PREFIX)
+        return f"P1/P2 bridge ({prefix})" if prefix else "P1/P2 bridge"
+    return str(data.get("source_sensor") or "?")
+
+
+def room_entity(data: Mapping[str, Any]) -> str | None:
+    """The bridge's room temperature, offered as the indoor sensor."""
+    if not is_p1p2(data):
+        return None
+    return (data.get(CONF_P1P2_MAP) or {}).get("room_temp") or None
+
+
+def outside_entity(hass: HomeAssistant, data: Mapping[str, Any]) -> str | None:
+    """The bridge's own outdoor sensor (``..._sensors_temperature_outside``),
+    offered for the building values when it is not the outdoor unit's sensor
+    already used for the runs."""
+    if not is_p1p2(data):
+        return None
+    mapping = data.get(CONF_P1P2_MAP) or {}
+    prefix = data.get(CONF_P1P2_PREFIX) or ""
+    eid = f"sensor.{prefix}sensors_temperature_outside"
+    if eid == mapping.get("outdoor") or hass.states.get(eid) is None:
+        return None
+    return eid

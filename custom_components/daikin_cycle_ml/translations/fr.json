@@ -237,7 +237,7 @@
             },
             "p1p2_map": {
                 "title": "Pont MQTT P1/P2",
-                "description": "Quelle entité du pont contient quelle valeur. Rempli d'après les noms des entités (préfixe **{prefix}**, {found} valeurs trouvées) ; modifiez si besoin. Les unités sont fixées par valeur : le pont laisse la plupart des unités vides.\n\n- La température extérieure vient de l'unité extérieure, jamais de `..._r1t_hp2gas_water` (c'est de l'eau).\n- L'eau chaude est lue sur la vanne 3 voies ; `dhw_dhw` indique seulement que la fonction eau chaude est active.\n- Laissez un champ vide si votre unité n'a pas cet élément (refroidissement, appoint, ballon, chaudière gaz).\n\n**Lu maintenant :**\n{preview}",
+                "description": "Quelle entité du pont contient quelle valeur. Rempli d'après les noms des entités (préfixe **{prefix}**, {found} valeurs trouvées) ; modifiez si besoin. Les unités sont fixées par valeur : le pont laisse la plupart des unités vides.\n\n- La température extérieure vient de l'unité extérieure, jamais de `..._r1t_hp2gas_water` (c'est de l'eau).\n- L'eau chaude est lue sur la vanne 3 voies ; `dhw_dhw` indique seulement que la fonction eau chaude est active.\n- Éléments que votre unité n'a pas (refroidissement, appoint électrique, ballon d'eau chaude, chaudière gaz) : laissez leurs champs vides.\n- Eau de départ : R2T, ou R1T si R2T n'est pas monté (le pont lit alors environ −128 °C).\n\n**Lu maintenant :**\n{preview}",
                 "data": {
                     "op_heating": "Mode chauffage (marche/arrêt)",
                     "op_cooling": "Mode refroidissement (marche/arrêt)",
@@ -1030,7 +1030,7 @@
         },
         "missing_attrs": {
             "title": "Valeurs obligatoires manquantes",
-            "description": "Il manque {count} valeur(s) obligatoire(s) à la source. Vérifier qu'ESPAltherma publie tous les champs."
+            "description": "Il manque {count} valeur(s) obligatoire(s) à la source (ESPAltherma ou le pont P1/P2). La détection continue là où elle le peut. ESPAltherma : activez-les dans votre définition. Pont P1/P2 : associez-les via Reconfigurer, ou laissez-les vides si votre unité n'a pas cet élément."
         },
         "db_corrupt": {
             "title": "Échec du contrôle de la base de données",

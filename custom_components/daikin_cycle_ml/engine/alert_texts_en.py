@@ -94,10 +94,10 @@ ALERTS = {
         "todo": "Usually a power meter that reads too low (only the indoor unit measured, a missing phase, kW read as W) or a wrong flow value. Check the power meter in the integration options (Device); a single value at a start or stop can be ignored.",
     },
     "missing_attributes": {
-        "title": "Values missing from ESPAltherma",
+        "title": "Values missing from the heat pump source",
         "what": "{missing_count} value(s) are not sent: {missing_list}.",
-        "what_plain": "Some values are not sent by ESPAltherma.",
-        "todo": "Detection keeps working where it can. To get every feature, enable these values in your ESPAltherma definition and flash it again.",
+        "what_plain": "Some values are not sent by ESPAltherma or the P1/P2 bridge.",
+        "todo": "Detection keeps working where it can. To get every feature: ESPAltherma, enable these values in your definition and flash it again; P1/P2 bridge, map them with Reconfigure.",
     },
     "dhw_pendulum": {
         "title": "Hot water reheats often",

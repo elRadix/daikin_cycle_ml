@@ -129,7 +129,8 @@ def test_values_and_states():
     off = _resolve({"binary_sensor.x_mode_climate_heating": {"state": "off"}})
     assert off.attrs[ATTR_OPERATION_MODE] == "Off"
     assert ATTR_OPERATION_MODE not in _resolve({}).attrs
-    assert _resolve({}).unmapped == list(p1p2.REQUIRED_ROLES)
+    # #533: backup-heater steps left empty are a part the unit does not have, not unmapped
+    assert _resolve({}).unmapped == [k for k in p1p2.REQUIRED_ROLES if k not in p1p2.OPTIONAL_PARTS]
     assert p1p2.resolve({"nope": "sensor.x", "flow": ""}, lambda e: "1").values == {}
 
 

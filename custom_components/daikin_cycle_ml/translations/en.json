@@ -237,7 +237,7 @@
       },
       "p1p2_map": {
         "title": "P1/P2 MQTT bridge",
-        "description": "Which bridge entity holds which value. Filled in from the entity names (prefix **{prefix}**, {found} values found); change any of them. Units are fixed per value: the bridge leaves most units empty.\n\n- The outdoor temperature comes from the outdoor unit, never from `..._r1t_hp2gas_water` (that is water).\n- Hot water is read from the 3-way valve; `dhw_dhw` only says the hot-water function is on.\n- Leave a field empty when your unit has no such part (cooling, backup heater, tank, gas boiler).\n\n**Read now:**\n{preview}",
+        "description": "Which bridge entity holds which value. Filled in from the entity names (prefix **{prefix}**, {found} values found); change any of them. Units are fixed per value: the bridge leaves most units empty.\n\n- The outdoor temperature comes from the outdoor unit, never from `..._r1t_hp2gas_water` (that is water).\n- Hot water is read from the 3-way valve; `dhw_dhw` says only that the hot-water function is on.\n- Parts your unit does not have (cooling, backup heater, hot-water tank, gas boiler): leave their fields empty.\n- Leaving water: R2T, or R1T when R2T is not fitted (the bridge then reads about −128 °C).\n\n**Read now:**\n{preview}",
         "data": {
           "op_heating": "Heating mode (on/off)",
           "op_cooling": "Cooling mode (on/off)",
@@ -1030,7 +1030,7 @@
     },
     "missing_attrs": {
       "title": "Missing required attributes",
-      "description": "The source sensor is missing {count} required attribute(s). Verify that ESPAltherma is publishing all fields."
+      "description": "The heat pump source (ESPAltherma or the P1/P2 bridge) is missing {count} required value(s). Detection keeps working where it can. ESPAltherma: enable them in your definition. P1/P2 bridge: map them with Reconfigure, or leave them empty when your unit has no such part."
     },
     "db_corrupt": {
       "title": "Database integrity check failed",

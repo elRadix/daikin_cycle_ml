@@ -3,6 +3,21 @@
 ## [Unreleased]
 
 ### Fixed
+- P1/P2 bridge on a unit without backup heater (#533, EDLA04E2V3): BUH
+  step 1 / 2 left empty in the setup ("leave a field empty when your unit
+  has no such part") and R2T not fitted (the bridge reads −128 °C) were
+  reported as missing values, with an ESPAltherma repair and alert. A part
+  left empty is not missing, R2T at −128 °C is *not fitted* and R1T is
+  the leaving water (the setup accepts R1T without R2T). The repair and
+  the alert name the source (ESPAltherma or the P1/P2 bridge).
+- P1/P2 entries in Configure → Device: no ESPAltherma source choice any
+  more (saving it could switch the source away from the bridge); the
+  source shows as *P1/P2 bridge (prefix)* instead of `?`, also on the last
+  setup step. The bridge's room temperature is offered as the indoor
+  sensor, its own outdoor sensor (`…_sensors_temperature_outside`) as the
+  Home profile's outdoor sensor. Diagnostics: the source section describes
+  the bridge instead of a missing ESPAltherma sensor.
+- Setup texts of the P1/P2 map step reworded (EN / NL / FR).
 - Building card without heat loss for weeks on a heat pump that also makes
   hot water (#495): hot-water time (3-way valve to the tank) counted as
   missing heat measurement, so a day with 2 - 4 h of hot water stayed
@@ -33,6 +48,8 @@
   rows (3 of 7 days valid before, 7 of 7 now) and its rebuilt days
   (12 valid days of 12); `tests/test_495_room_statistics.py`: room temperature
   from the statistics for rebuilt days.
+- `tests/test_533_p1p2_feedback.py`: replay of the reported P1/P2 entry
+  (map, values, Configure steps, setup wizard on the bridge dump).
 
 ## [1.33.0] - 2026-11-28
 

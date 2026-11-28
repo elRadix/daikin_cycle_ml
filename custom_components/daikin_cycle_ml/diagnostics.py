@@ -260,6 +260,13 @@ def _meta_envelope(coord: Any) -> dict[str, Any]:  # # DIAG-V1224
 
 
 def _source_full(hass: HomeAssistant, coord: Any) -> dict[str, Any]:  # # DIAG-V1224
+    if getattr(coord, "source_type", None) == "p1p2":
+        # #533: the bridge has no single source sensor; source_resolution
+        # lists every mapped entity and the values read
+        mapping = getattr(coord, "p1p2_map", None) or {}
+        return {"entity_id": None, "type": "p1p2", "prefix": getattr(coord, "p1p2_prefix", None),
+                "mapped": len(mapping), "available": bool(mapping),
+                "reason": None if mapping else "no_map"}
     source_id = getattr(coord, "source_entity", None)
     if not source_id:
         return {"entity_id": None, "available": False, "reason": "no_source"}

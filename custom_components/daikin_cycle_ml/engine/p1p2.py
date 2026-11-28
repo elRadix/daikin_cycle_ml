@@ -147,6 +147,13 @@ REQUIRED_ROLES = tuple(r.key for r in ROLES if r.required)
 # The bridge has no I/U operation mode: the 3-way valve tells when the tank
 # is heated (as for ESPAltherma definitions without it, #454 / #487).
 NOT_PUBLISHED = frozenset({ATTR_IU_OPERATION_MODE})
+# Parts a unit may not have (EDLA E2V3: no backup heater). Left empty in the
+# setup ("leave a field empty when your unit has no such part"), they are not
+# fitted and never reported as missing.
+OPTIONAL_PARTS = ("buh1", "buh2")
+# The bridge reads about -128 °C for a temperature sensor that is not fitted
+# (R2T on a unit without backup heater).
+NOT_FITTED_BELOW_C = -100.0
 
 
 def _object_id(entity_id: str) -> tuple[str, str]:
@@ -220,6 +227,13 @@ def _num(raw: Any, kind: str) -> float | None:
     return v if math.isfinite(v) and lo <= v <= hi else None
 
 
+def _below(raw: Any, limit: float) -> bool:
+    try:
+        return float(str(raw).strip()) < limit
+    except (TypeError, ValueError):
+        return False
+
+
 def _onoff(raw: Any) -> str | None:
     s = str(raw).strip().lower() if raw is not None else ""
     return "ON" if s in ("on", "true", "1") else "OFF" if s in ("off", "false", "0") else None
@@ -244,7 +258,9 @@ def resolve(mapping: Mapping[str, str], get_state: Callable[[str], Any]) -> Reso
         raw = get_state(eid)
         val: Any = _onoff(raw) if role.kind == "binary" else _num(raw, role.kind)
         if val is None:
-            if raw not in (None, "unavailable", "unknown", ""):
+            if role.kind == "temp" and _below(raw, NOT_FITTED_BELOW_C):
+                out.rejected[key] = f"not fitted (the bridge reads {raw} °C)"
+            elif raw not in (None, "unavailable", "unknown", ""):
                 out.rejected[key] = f"out of range or not a number: {raw!r}"
             continue
         out.values[key] = val
@@ -297,8 +313,13 @@ def resolve(mapping: Mapping[str, str], get_state: Callable[[str], Any]) -> Reso
         if (v.get("external_backup") or 0) >= 1:
             out.attrs[ATTR_BIVALENT_OPERATION] = boiler
 
-    out.missing_required = [a for a in REQUIRED_ATTRIBUTES if a not in out.attrs and a not in NOT_PUBLISHED]
-    out.unmapped = [k for k in REQUIRED_ROLES if not mapping.get(k)]
+    skip = set(NOT_PUBLISHED)
+    skip.update(ROLE_BY_KEY[k].label or "" for k in OPTIONAL_PARTS if not mapping.get(k))
+    if ATTR_LEAVING_WATER_BEFORE_BUH in out.attrs:
+        # R1T is the leaving water when R2T is not fitted (no backup heater)
+        skip.add(ATTR_LEAVING_WATER_AFTER_BUH)
+    out.missing_required = [a for a in REQUIRED_ATTRIBUTES if a not in out.attrs and a not in skip]
+    out.unmapped = [k for k in REQUIRED_ROLES if not mapping.get(k) and k not in OPTIONAL_PARTS]
     return out
 
 

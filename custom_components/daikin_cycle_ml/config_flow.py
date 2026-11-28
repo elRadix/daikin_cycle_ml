@@ -1073,9 +1073,10 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
             vol.Optional(
                 "indoor_temp_sensor",
                 description={
+                    # P1/P2: the bridge's room temperature is offered (#533)
                     "suggested_value": self._options.get(
                         "indoor_temp_sensor"
-                    ) or None
+                    ) or _p1.room_entity(self._data)
                 },
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="sensor")
@@ -1245,7 +1246,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema({}, extra=vol.ALLOW_EXTRA),
             description_placeholders={
                 "model": model_display(str(self._data.get("model", "?"))),
-                "source": str(self._data.get("source_sensor", "?")),
+                "source": _p1.source_label(self._data),
             },
         )
 
@@ -1491,7 +1492,9 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             return self._save(user_input, sensor_step=True)
         c: dict[str, Any] = dict(self.config_entry.options or {})
         d: dict[str, Any] = dict(self.config_entry.data or {})
-        schema = vol.Schema({
+        # a P1/P2 entry has no ESPAltherma source type to choose (#533): its
+        # bridge map is changed with Reconfigure
+        source_section: dict[Any, Any] = {} if _p1.is_p1p2(d) else {
             vol.Optional("source_type"): section(vol.Schema({
                 vol.Required(
                     "source_type",
@@ -1512,6 +1515,9 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                     ),
                 ): str,
             })),
+        }
+        schema = vol.Schema({
+            **source_section,
             vol.Required("sensors"): section(vol.Schema({
                 vol.Optional(
                     "power_sensor_entity",
@@ -1548,7 +1554,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 ),
                 vol.Optional(
                     "indoor_temp_sensor",
-                    description={"suggested_value": c.get("indoor_temp_sensor")},
+                    description={"suggested_value": c.get("indoor_temp_sensor") or _p1.room_entity(d)},
                 ): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
                 ),
@@ -1580,7 +1586,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             step_id="device",
             data_schema=schema,
             description_placeholders={
-                "source_sensor": str(d.get("source_sensor", "?")),
+                "source_sensor": _p1.source_label(d),
                 "model": str(d.get("model", "?")),
             },
         )
@@ -2009,7 +2015,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             vol.Required(CONF_DESIGN_TEMP_C, default=c.get(CONF_DESIGN_TEMP_C, -7)): _num(-25, 5, 0.5, "°C"),
             vol.Required(CONF_REF_INDOOR_C, default=c.get(CONF_REF_INDOOR_C, 20)): _num(15, 24, 0.5, "°C"),
             vol.Required(CONF_CALC_HEAT_LOSS_W, default=c.get(CONF_CALC_HEAT_LOSS_W, 0)): _num(0, 40000, 100, "W"),
-            vol.Optional(CONF_OUTDOOR_SENSOR, description={"suggested_value": c.get(CONF_OUTDOOR_SENSOR)}):
+            vol.Optional(CONF_OUTDOOR_SENSOR, description={"suggested_value": c.get(CONF_OUTDOOR_SENSOR)
+                         or _p1.outside_entity(self.hass, self.config_entry.data or {})}):
                 _ENTITY_SELECTOR,
             vol.Required(CONF_ROOM_SOURCE, default=c.get(CONF_ROOM_SOURCE, "auto")):
                 _profile_select(ROOM_SOURCES, "room_source"),

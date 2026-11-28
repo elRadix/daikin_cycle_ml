@@ -94,10 +94,10 @@ ALERTS = {
         "todo": "En général un compteur d'énergie qui mesure trop peu (seule l'unité intérieure mesurée, une phase manquante, des kW lus comme des W) ou une valeur de débit fausse. Vérifiez le compteur dans les options de l'intégration (Appareil) ; une valeur isolée au démarrage ou à l'arrêt peut être ignorée.",
     },
     "missing_attributes": {
-        "title": "Valeurs manquantes d'ESPAltherma",
+        "title": "Valeurs manquantes de la source",
         "what": "{missing_count} valeur(s) ne sont pas envoyées : {missing_list}.",
-        "what_plain": "Certaines valeurs ne sont pas envoyées par ESPAltherma.",
-        "todo": "La détection continue là où elle le peut. Pour toutes les fonctions, activez ces valeurs dans votre définition ESPAltherma et reflashez le module.",
+        "what_plain": "Certaines valeurs ne sont pas envoyées par ESPAltherma ou le pont P1/P2.",
+        "todo": "La détection continue là où elle le peut. Pour toutes les fonctions : ESPAltherma, activez ces valeurs dans votre définition et reflashez le module ; pont P1/P2, associez-les via Reconfigurer.",
     },
     "dhw_pendulum": {
         "title": "Le ballon d'ECS se réchauffe souvent",

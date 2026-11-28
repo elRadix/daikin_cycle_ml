@@ -94,10 +94,10 @@ ALERTS = {
         "todo": "Meestal een kWh-meter die te weinig meet (alleen de binnenunit gemeten, een ontbrekende fase, kW gelezen als W) of een verkeerde debietwaarde. Controleer de kWh-meter in de opties van de integratie (Apparaat); één waarde bij een start of stop mag je negeren.",
     },
     "missing_attributes": {
-        "title": "Waarden ontbreken bij ESPAltherma",
+        "title": "Waarden ontbreken bij de bron",
         "what": "{missing_count} waarde(n) worden niet gestuurd: {missing_list}.",
-        "what_plain": "Sommige waarden worden niet door ESPAltherma gestuurd.",
-        "todo": "De detectie werkt door waar het kan. Voor alle functies: zet deze waarden aan in je ESPAltherma-definitie en flash opnieuw.",
+        "what_plain": "Sommige waarden worden niet door ESPAltherma of de P1/P2-bridge gestuurd.",
+        "todo": "De detectie werkt door waar het kan. Voor alle functies: ESPAltherma, zet deze waarden aan in je definitie en flash opnieuw; P1/P2-bridge, koppel ze via Opnieuw configureren.",
     },
     "dhw_pendulum": {
         "title": "Boiler warmt vaak op",

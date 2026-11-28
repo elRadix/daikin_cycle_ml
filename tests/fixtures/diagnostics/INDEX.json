@@ -323,6 +323,25 @@
   "generated_at": "2026-11-28T10:09:41.508736+01:00"
  },
  {
+  "file": "edla04ev3_1_33_0_d5616d23b3_202611282326.json",
+  "anon_id": "d5616d23b3",
+  "origin": "user",
+  "note": "EDLA04E2V3 (no backup heater) via P1/P2 bridge: R2T not fitted (-128 C), BUH steps left empty in setup, reported as missing",
+  "model": "edla04ev3",
+  "unit_model": null,
+  "integration_version": "1.33.0",
+  "ha_version": "2026.11.3",
+  "source_type": "p1p2",
+  "source_chosen": null,
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": false,
+  "cycles": 0,
+  "cop_samples": 1,
+  "generated_at": "2026-11-28T23:26:02.513455+00:00"
+ },
+ {
   "file": "evlq08cv3_1_22_7_d89874c2b5_202611160654.json",
   "anon_id": "d89874c2b5",
   "origin": "user",
