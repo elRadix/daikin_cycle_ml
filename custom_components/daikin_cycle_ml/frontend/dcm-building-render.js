@@ -53,7 +53,7 @@
     const pk = m.peak;
     const pkSub = pk.kw !== null ? E(F(T.at_design, { t: f(pk.design, 0), r: f(pk.ref, 0) })) : "";
     const cls = m.specific.cls;
-    const spSub = m.specific.w_m2 === null ? E(T.no_area)
+    const spSub = m.specific.w_m2 === null ? E(m.areaSet !== null ? F(T.area_wait, { a: f(m.areaSet, 0) }) : T.no_area)
       : cls ? `<span class="pill" style="background:${CLS_COL[cls]}">${E(T.cls[cls])}</span>` : E(T.cls_unsure);
     let html = `<div class="tiles">`
       + tile(T.t_ua, ua, "W/K", uaSub)
@@ -113,11 +113,13 @@
     let html = `<h4>${E(T.chart)}</h4>` + svgChart(m) + statusNote(m);
     html += `<h4>${E(T.fit)}</h4><div class="kvs">`
       + kv(T.t_ua, m.published ? f(m.ua, 0) + " W/K" : (m.learning !== null ? "(" + f(m.learning, 0) + " W/K)" : "—"))
-      + kv(T.f_sigma, fit.sigma !== null ? f(fit.sigma, 0) + " W/K" : "—")
-      + kv(T.f_gains, fit.gains !== null ? f(fit.gains, 0) + " W" : "—")
-      + kv(T.f_solar, fit.solar !== null ? f(fit.solar, 0) + " W" : "—")
-      + kv(T.f_r2, f(fit.r2, 2))
-      + kv(T.f_balance, fit.balance !== null ? f(fit.balance, 1) + " °C" : "—")
+      /* the fit's details mean something only once it is published: a
+         provisional fit over a few days gives arbitrary gains and r² */
+      + (m.published ? kv(T.f_sigma, fit.sigma !== null ? f(fit.sigma, 0) + " W/K" : "—")
+        + kv(T.f_gains, fit.gains !== null ? f(fit.gains, 0) + " W" : "—")
+        + kv(T.f_solar, fit.solar !== null ? f(fit.solar, 0) + " W" : "—")
+        + kv(T.f_r2, f(fit.r2, 2))
+        + kv(T.f_balance, fit.balance !== null ? f(fit.balance, 1) + " °C" : "—") : "")
       + kv(T.f_tout, fit.tOut && fit.tOut[0] !== null ? f(fit.tOut[0], 1) + " … " + f(fit.tOut[1], 1) + " °C" : "—")
       + kv(T.f_tin, fit.tIn !== null ? f(fit.tIn, 1) + " °C" : "—")
       + kv(T.f_valid, String(m.validDays))
@@ -230,7 +232,9 @@
       html += `<div class="muted bk">${b.stored === null ? "—" : f(b.stored, 1)} / ${f(b.capacity, 1)} kWh · `
         + `${E(F(b.screedAssumed ? B.screed_assumed : B.screed, { cm: f(b.screed, 1) }))}${b.settled ? "" : " · " + E(B.estimate)}</div>`;
     } else html += note(B.no_cap);
-    if (b.balance === null) return html + note(B.not_ready, COL.watch);
+    if (b.balance === null) {
+      return html + note(B.not_ready + (m.published ? "" : " " + F(m.T.learning, { n: m.validDays, min: m.minDays }) + "."), COL.watch);
+    }
     const max = Math.max(1, Math.abs(b.balance), b.loss || 0, b.heat || 0);
     const w = Math.min(50, Math.abs(b.balance) / max * 50);
     const neg = b.balance < 0;

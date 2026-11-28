@@ -103,8 +103,11 @@ async def heat_loss(conn: Any, today: str, days: int = HEAT_LOSS_DAYS) -> dict[s
     """#495 PR 4: the UA fit over the "all" day rows of the last ``days`` days."""
     t = dt.date.fromisoformat(today)
     first = (t - dt.timedelta(days=days)).isoformat()
-    rows = await store.fetch_days(conn, first, (t - dt.timedelta(days=1)).isoformat(), mode=pr.ALL)
-    res = hl.fit(((t - dt.date.fromisoformat(r["day"])).days, {**r["data"], "day": r["day"]}) for r in rows)
+    last = (t - dt.timedelta(days=1)).isoformat()
+    rows = await store.fetch_days(conn, first, last, mode=pr.ALL)
+    dhw = {r["day"]: r["data"].get("runtime_s") for r in await store.fetch_days(conn, first, last, mode="dhw")}
+    res = hl.fit(((t - dt.date.fromisoformat(r["day"])).days,
+                  {**r["data"], "day": r["day"], "dhw_runtime_s": dhw.get(r["day"])}) for r in rows)
     # the steady-night median as a cross-check, with the fit's internal gains
     res.update(hl.night_ua((r["data"] for r in rows), res.get("gains_w")))
     return res

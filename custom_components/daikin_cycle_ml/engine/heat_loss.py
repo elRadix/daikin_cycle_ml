@@ -56,6 +56,10 @@ def day_point(day: Mapping[str, Any]) -> tuple[dict[str, float] | None, str | No
     t_out = _num(day.get("outdoor_building_mean"))
     t_in, t_out = _num(day.get("indoor_mean")), t_out if t_out is not None else _num(day.get("outdoor_mean"))
     heat, heat_s = _num(day.get("heat_sh_signed_kwh")), _num(day.get("heat_sh_s")) or 0.0
+    if "heat_off_s" not in day:
+        # rows written before heat_off_s existed left hot-water time out of heat_sh_s: it is
+        # zero space heat, so the day's DHW runtime counts in the coverage
+        heat_s += _num(day.get("dhw_runtime_s")) or 0.0
     day_s = _num(day.get("day_len_s")) or 86400.0
     if t_in is None or t_out is None:
         return None, "no_temperature"

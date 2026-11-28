@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Fixed
+- Building card without heat loss for weeks on a heat pump that also makes
+  hot water (#495): hot-water time (3-way valve to the tank) counted as
+  missing heat measurement, so a day with 2 - 4 h of hot water stayed
+  below 90 % coverage and was left out (*Heat measured less than 90 %*).
+  Hot-water time and a stopped pump are now zero space heat for the house,
+  and earlier days get their hot-water runtime back from the day report:
+  their heat loss is measured on the next refresh.
+- Building card 1.2.1: no provisional gains / r² while the heat loss is
+  still learning; *Per m²* says the floor area is set and waits for the
+  heat loss instead of asking for it; no *Same period last season* row in
+  the first season; the floor battery shows how far the learning is.
+
+### Tests
+- `tests/test_495_dhw_coverage.py`: replay of a reported install's day
+  rows (3 of 7 days valid before, 7 of 7 now).
+
 ## [1.33.0] - 2026-11-28
 
 ### Added

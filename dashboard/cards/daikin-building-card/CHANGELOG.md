@@ -1,5 +1,17 @@
 # Changelog · Building card (native)
 
+## [1.2.1] - 2026-11-28
+
+### Fixed
+
+- **Heat loss** tab: while the heat loss is learning, only the provisional
+  value, the valid days and the days left out are shown (no gains, sun
+  gain, r² or heating limit from a fit over a few days).
+- **Overview**: *Per m²* with the floor area set says it waits for the
+  measured heat loss instead of asking to set the area.
+- **Degree days**: no *Same period last season* row in the first season.
+- **Floor battery**: the "not ready" note says how many valid days are in.
+
 ## [1.2.0] - 2026-11-28
 
 ### Added

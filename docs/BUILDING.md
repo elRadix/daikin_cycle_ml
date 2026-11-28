@@ -96,7 +96,7 @@ The fit uses the last 120 days.
 
 | Check | Why |
 |---|---|
-| Heat measured for at least 90 % of the day | A partly measured day under-counts the heat |
+| Heat measured for at least 90 % of the day (hot-water time and a stopped pump count as measured: the house gets no heat then) | A partly measured day under-counts the heat |
 | Room drifted at most 0.5 K | Otherwise the floor stored or gave back heat |
 | Defrost at most 10 % of the day | Long defrosts disturb the measurement |
 | Room − outdoor at least 3 K, and heat > 0 | On mild days the gains dominate |
@@ -285,7 +285,7 @@ It disappears by itself once a day is measured.
 | Symptom | Check |
 |---|---|
 | *Learning* for weeks | The heat loss needs colder and milder days; check *Days left out* on the Heat loss tab |
-| Many days *Heat measured less than 90 %* | The pump stops between runs and the flow drops to 0: those days count once the flow is read the whole day, or wait for colder weather with longer runs |
+| Many days *Heat measured less than 90 %* | The flow or water temperatures were missing for part of the day (source offline, no flow sensor). Hot water and pump stops count as zero heat, not as missing |
 | Many days *Room temperature drifted* | A setback schedule or a sun-heated room: use a sensor in a steady room, or *Mean of both* |
 | UA looks too high | Check the room sensor (a cold room raises UA) and use an outdoor sensor in the shade |
 | The night check differs a lot from the daily fit | Large gains during the day (sun, cooking, fireplace); the night value is closer to the bare heat loss |

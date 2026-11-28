@@ -152,6 +152,16 @@ def test_building_card_under_node():
             st["state"] = "unknown"
             st["attributes"].update(published=False, reason="no_flow_measurement", points=[], ua_w_k_learning=None,
                                     valid_days=0, rejected={"low_coverage": 40})
+    # reported install: profile set, heat loss still learning, first season (no last season)
+    cases["reported"] = _card_case("en", {"floor_area_m2": 228, "heating_system": "underfloor",
+                                          "screed_thickness_cm": 8}, days=8)
+    for st in cases["reported"]["states"].values():
+        if "week" in st["attributes"] and "season" in st["attributes"]:
+            st["attributes"]["last_season"] = {"kwh": 0, "dd": 0, "days": 0, "kwh_per_dd": None, "dd_all": 0}
+    cases["last_season"] = _card_case("en")
+    for st in cases["last_season"]["states"].values():
+        if "week" in st["attributes"] and "season" in st["attributes"]:
+            st["attributes"]["last_season"] = {"kwh": 2200, "dd": 430, "days": 58, "kwh_per_dd": 5.12, "dd_all": 430}
     cases["no_entity"] = {**_case("en"), "entities": {}, "states": {}}
     cases["title"] = {**_card_case("en"), "config": {"title": "My <b>", "default_tab": "profile"}}
     out = _run(cases)
@@ -206,6 +216,15 @@ def test_building_card_under_node():
     assert "Learning: 7 of 14 valid days" in _text(learning["overview"]) and "stroke-dasharray" in learning["heat_loss"]
     assert "No home profile yet" in _text(learning["profile"]) and "Set the floor area" in _text(learning["overview"])
     assert learning["model"]["installer"] is None
+    # a provisional fit shows no gains / r², the area set waits for the heat loss,
+    # an empty last season is not shown, the battery says how far the learning is
+    assert "Internal gains" not in _text(learning["heat_loss"]) and "r²" not in _text(learning["heat_loss"])
+    rep = out["cases"]["reported"]
+    assert "Floor area 228 m² set" in _text(rep["overview"]) and "Set the floor area" not in _text(rep["overview"])
+    assert "Same period last season" not in _text(rep["degree_days"])
+    assert "Learning: 7 of 14 valid days." in _text(rep["battery"])
+    assert "Same period last season" in _text(out["cases"]["last_season"]["degree_days"])
+    assert "Internal gains" in _text(out["cases"]["en"]["heat_loss"])
     ch = out["cases"]["charging"]["battery"]
     assert "En charge" in _text(ch) and 'class="on">Charge' in ch and "le sol le stocke" in _text(ch)
     lb = out["cases"]["learning"]["battery"]

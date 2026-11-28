@@ -154,6 +154,7 @@
     m.specific = { w_m2: val("building_specific_load"), cls: spec["class"] || null, area: num(spec.floor_area_m2) };
     const profile = peak.profile || {};
     m.profile = PROFILE.map((k) => ({ k, v: profile[k] === undefined ? null : profile[k] }));
+    m.areaSet = num(profile.floor_area_m2) > 0 ? num(profile.floor_area_m2) : null;
     m.profileSet = m.profile.some((p) => p.v !== null && p.v !== 0 && p.v !== "unknown");
     /* #495 PR 7: live heat balance and the floor battery */
     const hb = at("building_heat_balance");
@@ -170,7 +171,8 @@
       season: num(dd.season_dd), since: dd.season_since || "", outdoor: num(dd.outdoor_mean_today),
       perDd: val("heat_per_degree_day"),
       windows: ["week", "month", "season"].map((w) => Object.assign({ w }, hpd[w] || {})),
-      last: hpd.last_season || null,
+      /* a last season without days (first season of use) is not shown */
+      last: hpd.last_season && num(hpd.last_season.days) > 0 ? hpd.last_season : null,
     };
     m.night = { ua: num(hl.ua_night_w_k), n: num(hl.nights) || 0 };
     m.entryId = entryOf(hass, ids);

@@ -247,6 +247,25 @@
   "generated_at": "2026-11-22T09:29:45.634442+01:00"
  },
  {
+  "file": "epra08eav3_1_33_0_95d43f8546_202611282345.json",
+  "anon_id": "95d43f8546",
+  "origin": "user",
+  "note": "EPRA08EAV3, ESPAltherma v1, underfloor, runs almost 24/7 with daily DHW; heat loss stuck at 3 valid days (DHW time counted as missing heat)",
+  "model": "epra08eav3",
+  "unit_model": null,
+  "integration_version": "1.33.0",
+  "ha_version": "2026.11.3",
+  "source_type": "monolithic",
+  "source_chosen": null,
+  "is_hybrid": false,
+  "is_bivalent": true,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 527,
+  "cop_samples": 9940,
+  "generated_at": "2026-11-28T23:45:56.776424+01:00"
+ },
+ {
   "file": "custom_1_22_0_b10c6ddd4c_undated.json",
   "anon_id": "b10c6ddd4c",
   "origin": "user",

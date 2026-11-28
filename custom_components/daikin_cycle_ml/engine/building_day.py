@@ -9,7 +9,9 @@ need per local day, next to the #508 day totals:
   ``combined``: the mean of both when they are within 3 K);
 - space heat as **signed** flow x (leaving - return): a defrost pulls heat
   out of the loop and counts negative; hot water, cooling and boiler time
-  are left out. Seconds with a measurement give the coverage;
+  are left out. Seconds with a measurement give the coverage; hot-water
+  time (3-way valve to the tank) and a stopped pump are known seconds of
+  zero space heat and count in it too (``heat_off_s``);
 - the sun: the integral of max(0, sin(elevation)) over the day, in hours
   (one hour of sun at the zenith = 1.0), from Home Assistant's ``sun``;
 - the outdoor temperature the building values use (an outdoor sensor from
@@ -43,7 +45,7 @@ MAX_FLOW_LMIN = 150.0
 
 _NUMERIC = ("indoor_sum", "indoor_s", "heat_sh_kwh", "heat_sh_s", "sun_h", "sun_s", "out_sum", "out_s",
             "night_s", "night_heat_kwh", "night_heat_s", "night_in_sum", "night_in_s",
-            "night_out_sum", "night_out_s", "night_defrost_s")
+            "night_out_sum", "night_out_s", "night_defrost_s", "heat_off_s")
 NIGHT_END_H = 7
 SOURCES = ("combined", "sensor", "controller")   # best first
 OUTDOOR_RANGE = (-50.0, 60.0)
@@ -99,6 +101,15 @@ def space_heat_kw(view: Mapping[str, Any]) -> float | None:
     return _flow_dt_kw(flow, dt)  # the integration's own flow x dT formula, signed
 
 
+def heat_known_off(view: Mapping[str, Any]) -> bool:
+    """True when the house surely gets no heat from the unit: the water goes
+    to the tank, or the pump is stopped (flow 0) outside a defrost."""
+    if tolerant_on(view.get(ATTR_3WAY_VALVE)):
+        return True
+    flow = flow_from_attrs(dict(view))
+    return flow == 0.0 and not tolerant_on(view.get(ATTR_DEFROST_OPERATION))
+
+
 def tick(acc: dict[str, Any], view: Mapping[str, Any], *, dt_s: float,
          indoor: float | None, indoor_src: str | None,
          sun_elevation: float | None, boiler: bool = False,
@@ -116,6 +127,9 @@ def tick(acc: dict[str, Any], view: Mapping[str, Any], *, dt_s: float,
         acc["out_sum"] += t_out * dt_s
         acc["out_s"] += dt_s
     p = None if boiler else space_heat_kw(view)
+    if p is None and not boiler and heat_known_off(view):
+        p = 0.0
+        acc["heat_off_s"] += dt_s
     if hour is not None and 0 <= hour < NIGHT_END_H:
         _tick_night(acc, view, dt_s, t_in, t_out, p)
     if t_in is not None:
@@ -180,8 +194,9 @@ def day_fields(payload: Mapping[str, Any]) -> dict[str, Any]:
         "indoor_source": acc["indoor_src"] if s else None,
         "indoor_s": int(s),
         "indoor_drift": round(last - first, 2) if s and first is not None and last is not None else None,
-        "heat_sh_signed_kwh": round(acc["heat_sh_kwh"], 3) if acc["heat_sh_s"] else None,
+        "heat_sh_signed_kwh": round(acc["heat_sh_kwh"], 3) if acc["heat_sh_s"] > acc["heat_off_s"] else None,
         "heat_sh_s": int(acc["heat_sh_s"]),
+        "heat_off_s": int(acc["heat_off_s"]),
         "sun_h": round(acc["sun_h"], 3),
         "sun_s": int(acc["sun_s"]),
         "outdoor_building_mean": round(acc["out_sum"] / acc["out_s"], 2) if acc["out_s"] else None,
