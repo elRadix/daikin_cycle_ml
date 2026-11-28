@@ -24,6 +24,7 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
 # v1.4.1 BUG-2 / BUG-3: score wiring + threshold.
 from .const import (
@@ -92,6 +93,7 @@ from .const import (
     MODEL_BASISPROFIEL,
     ML_V2_RELEARN_MARKER,
     BUILDING_REBUILD_MARKER,
+    BUILDING_ROOM_STATS_MARKER,
     CONF_DESIGN_TEMP_C,
     CONF_FLOOR_AREA_M2,
     CONF_REF_INDOOR_C,
@@ -839,6 +841,21 @@ def _log_late_refresh(task: asyncio.Future[None]) -> None:
 ROOM_COMBINE_MAX_K = 3.0
 
 
+async def _room_statistics(hass: Any, entity_id: str, days: int) -> list[Mapping[str, Any]]:
+    """Hourly means of ``entity_id`` from the recorder's long-term statistics
+    (kept for months, unlike the state history); [] without a recorder."""
+    if hass is None or "recorder" not in hass.config.components:
+        return []
+    from homeassistant.helpers.recorder import get_instance  # pylint: disable=import-outside-toplevel
+    from homeassistant.components.recorder.statistics import (  # pylint: disable=import-outside-toplevel
+        statistics_during_period,
+    )
+    start = dt_util.utcnow() - timedelta(days=days)
+    res = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, start, None, {entity_id}, "hour", None, {"mean"})
+    return list((res or {}).get(entity_id) or [])
+
+
 def _pick_room(choice: str, sensor: float | None, unit: float | None) -> tuple[float | None, str | None]:
     """#495: the room temperature for the building values, by the home
     profile's choice: ``auto`` (the setup's room sensor, else the unit's or
@@ -1334,6 +1351,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self._maybe_backfill_daily_summary()
             await self._maybe_backfill_reports()
             await self._maybe_rebuild_building()  # #495
+            await self._maybe_fill_room_statistics()
             try:
                 if self.db is not None and hasattr(
                     self.db, "async_ensure_cluster_column"
@@ -3390,14 +3408,50 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         try:
             stats = await _building_history.rebuild(self.db._require())
             await self.db.async_set_model_state(BUILDING_REBUILD_MARKER, {"completed": True, **stats})
+            stats["room_days"] = await self._fill_room_statistics()
         except Exception:
             _LOGGER.exception("building recompute failed")
             return None
         await self.async_refresh_report_summary()
         res = self.heat_loss
-        return {"rebuilt_days": stats.get("days", 0), "valid_days": res.get("valid_days"),
+        return {"rebuilt_days": stats.get("days", 0), "room_days": stats["room_days"], "valid_days": res.get("valid_days"),
                 "published": bool(res.get("published")), "ua_w_k": res.get("ua_w_k"),
                 "reason": res.get("reason"), "ua_night_w_k": res.get("ua_night_w_k")}
+
+    async def _fill_room_statistics(self) -> int:
+        """Room means for days without one, from the recorder's long-term
+        statistics of the configured room sensor; returns the days filled."""
+        ent = getattr(self, "indoor_temp_entity", None)
+        if not ent or self.db is None:
+            return 0
+        rows = await _room_statistics(getattr(self, "hass", None), ent, _building_query.HEAT_LOSS_DAYS + 1)
+        return await _building_history.fill_room(self.db._require(), _building_history.room_from_statistics(rows))
+
+    async def _maybe_fill_room_statistics(self) -> bool:
+        """Room temperature from the statistics for rebuilt days (#495): once,
+        and again whenever the room sensor changed (an options change reloads
+        the entry, so the next start reads the new sensor's statistics)."""
+        if self.db is None:
+            return False
+        try:
+            marker = await self.db.async_get_model_state(BUILDING_ROOM_STATS_MARKER)
+            ent = getattr(self, "indoor_temp_entity", None)
+            if isinstance(marker, dict) and marker.get("completed") and marker.get("entity") == ent:
+                return False
+            conn = self.db._require()
+            if asyncio.iscoroutine(conn):  # a mocked database (tests)
+                conn.close()
+                return False
+            days = await self._fill_room_statistics()
+            await self.db.async_set_model_state(BUILDING_ROOM_STATS_MARKER,
+                                                {"completed": True, "days": days, "entity": ent})
+            if days:
+                await self.async_refresh_report_summary()   # the heat loss with the new days
+        except Exception:
+            _LOGGER.exception("room statistics fill failed")
+            return False
+        _LOGGER.info("Room temperature filled from statistics for %s days (#495)", days)
+        return True
 
     async def _maybe_rebuild_building(self) -> bool:
         """#495 PR 2: room and signed space heat for days before the live

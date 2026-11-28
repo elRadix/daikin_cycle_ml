@@ -15,6 +15,14 @@
   hours it stood still counted as unmeasured and left out most rebuilt
   days. A rebuilt day counts when its heating runs were measured
   (90 % of the runtime).
+- Rebuilt days without a room temperature (the room sensor was not stored
+  in the runs, or set later) get it from Home Assistant's long-term
+  statistics of the configured room sensor: the hourly means are kept for
+  months, as a whole-day mean (better than the run-time average a rebuilt
+  day had). Runs once after the update, again whenever the room sensor is
+  changed in Configure (the reload reads the new sensor's statistics and
+  replaces earlier rebuilt values; live days stay) and on every
+  *Recompute building* (`recorder` as after-dependency).
 - Building card 1.2.1: no provisional gains / r² while the heat loss is
   still learning; *Per m²* says the floor area is set and waits for the
   heat loss instead of asking for it; no *Same period last season* row in
@@ -23,7 +31,8 @@
 ### Tests
 - `tests/test_495_dhw_coverage.py`: replay of a reported install's day
   rows (3 of 7 days valid before, 7 of 7 now) and its rebuilt days
-  (12 valid days of 12).
+  (12 valid days of 12); `tests/test_495_room_statistics.py`: room temperature
+  from the statistics for rebuilt days.
 
 ## [1.33.0] - 2026-11-28
 

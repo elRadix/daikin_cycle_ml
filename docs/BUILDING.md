@@ -286,6 +286,7 @@ It disappears by itself once a day is measured.
 |---|---|
 | *Learning* for weeks | The heat loss needs colder and milder days; check *Days left out* on the Heat loss tab |
 | Many days *Heat measured less than 90 %* | The flow or water temperatures were missing for part of the day (source offline, no flow sensor). Hot water and pump stops count as zero heat, not as missing |
+| Many days *No room or outdoor temperature* | Days rebuilt from before the room sensor was set. Check the room sensor in Configure: after the change (or with *Recompute building*) the days get their room temperature from the sensor's long-term statistics |
 | Many days *Room temperature drifted* | A setback schedule or a sun-heated room: use a sensor in a steady room, or *Mean of both* |
 | UA looks too high | Check the room sensor (a cold room raises UA) and use an outdoor sensor in the shade |
 | The night check differs a lot from the daily fit | Large gains during the day (sun, cooking, fireplace); the night value is closer to the bare heat loss |

@@ -11,7 +11,10 @@ from history the integration already keeps:
   the heat-loss engine treats these days as ``reconstructed``;
 - **room temperature** from each run's ``indoor_temp_avg`` (cycle features,
   the configured room sensor), spread over every day the run overlaps and
-  weighted by the overlap.
+  weighted by the overlap;
+- **room temperature** for days still without one (the room sensor was not
+  stored in the runs, or set later): the hourly means of Home Assistant's
+  long-term statistics of the configured room sensor (``fill_room``).
 
 The fields are merged into the existing ``daily_stats`` "all" rows (also
 finalised ones: they never had these values) with ``building_reconstructed``
@@ -30,6 +33,7 @@ from ..ml.features import FEATURE_NAMES
 from .reports import _local_day, day_length_s, day_start_ts
 
 SAMPLE_CAP_S = 900.0
+ROOM_STATS_MIN_H = 18          # hours of statistics a day needs for a room mean
 _I_INDOOR = FEATURE_NAMES.index("indoor_temp_avg")
 
 
@@ -111,3 +115,47 @@ async def rebuild(conn: Any) -> dict[str, int]:
     )
     await conn.commit()
     return {"days": len(updates), "heat_days": len(heat), "room_days": len(room)}
+
+
+def room_from_statistics(rows: Any) -> dict[str, dict[str, float]]:
+    """Day means (time-weighted sum, seconds) from hourly statistics rows
+    ({"start": ts or datetime, "mean": value}); days with fewer than
+    ``ROOM_STATS_MIN_H`` hours are left out."""
+    out: dict[str, dict[str, float]] = defaultdict(lambda: {"sum": 0.0, "s": 0.0})
+    for r in rows or ():
+        start, mean = r.get("start"), r.get("mean")
+        ts = start.timestamp() if hasattr(start, "timestamp") else start
+        if isinstance(mean, bool) or not isinstance(mean, (int, float)) or not isinstance(ts, (int, float)):
+            continue
+        if not INDOOR_RANGE[0] < float(mean) <= INDOOR_RANGE[1]:
+            continue
+        d = out[_local_day(float(ts))]
+        d["sum"] += float(mean) * 3600.0
+        d["s"] += 3600.0
+    return {k: v for k, v in out.items() if v["s"] >= ROOM_STATS_MIN_H * 3600.0}
+
+
+# room values that a statistics mean replaces: none, or one rebuilt from the
+# runs (only the run time, and from the sensor configured then) or an earlier
+# fill (a room sensor changed since); live values of the accumulator stay
+REPLACEABLE_ROOM = (None, "cycles", "statistics")
+
+
+async def fill_room(conn: Any, room: dict[str, dict[str, float]]) -> int:
+    """Room means into the "all" day rows without a live room value; returns
+    the days filled."""
+    async with conn.execute("SELECT day, data_json FROM daily_stats WHERE mode = 'all'") as cur:
+        rows = await cur.fetchall()
+    updates: list[tuple[str, float, str]] = []
+    for r in rows:
+        data, t = json.loads(r["data_json"]), room.get(r["day"])
+        if not t or (data.get("indoor_s") and data.get("indoor_source") not in REPLACEABLE_ROOM[1:]):
+            continue
+        data.update({"indoor_mean": round(t["sum"] / t["s"], 2), "indoor_source": "statistics",
+                     "indoor_s": int(t["s"]), "indoor_drift": None})
+        updates.append((json.dumps(data, separators=(",", ":")), time.time(), r["day"]))
+    await conn.executemany(
+        "UPDATE daily_stats SET data_json = ?, updated_ts = ? WHERE day = ? AND mode = 'all'", updates
+    )
+    await conn.commit()
+    return len(updates)
