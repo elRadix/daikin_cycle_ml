@@ -115,7 +115,7 @@
         },
         "data_description": {
           "attribute_mode": "Automatic uses the canonical ESPAltherma attribute names. Manual lets you map each required attribute to your own sensor's name.",
-          "model": "Your Daikin model. Determines default thresholds. Pick 'Custom' to supply your own attribute map.",
+          "model": "Your outdoor unit. It sets the datasheet values (capacity and COP at the rating points, water-temperature range) used by the comparisons, alerts and cards; cycle detection works with any model. Pick 'Custom' to enter your own values.",
           "source_sensor": "ESPAltherma sensor that exposes the required heat-pump attributes. Typical: sensor.althermasensors."
         },
         "description": "Choose the ESPAltherma source sensor, your heat-pump model, and how required attributes are mapped.\n\n- **Source sensor**: must expose the required ESPAltherma attributes (the next screen lists them). Typical: `sensor.althermasensors`.\n- **Model**: determines default thresholds.\n- **Attribute mode**: Automatic uses canonical names. Manual lets you map each attribute yourself.",
@@ -233,10 +233,10 @@
           "source_type": "Data source"
         },
         "data_description": {
-          "family": "Pick the family of your outdoor unit (ERGA, EPRA, ...), or type the model code you know: the indoor unit (e.g. EHBX08EF6V), the outdoor unit (e.g. ERGA06EAV3) or both.",
-          "source_type": "How ESPAltherma publishes data to Home Assistant. Choose Monolithic if you use the classic single sensor entity, or Individual if you use ESPAltherma v2 beta (many separate entities). Auto detects at runtime. With the P1/P2 MQTT bridge (no ESPAltherma), choose P1/P2 MQTT bridge."
+          "family": "Pick the family of your outdoor unit (ERGA, EPRA, ...), or type the model code you know and choose **Add custom item** under it: the indoor unit (e.g. EHBX08EF6V), the outdoor unit (e.g. ERGA06EAV3) or both. A code the integration does not know yet leads to Basic profile.",
+          "source_type": "Where the data comes from. ESPAltherma: Monolithic (one sensor with attributes), Individual (ESPAltherma v2, one entity per value) or Auto (detected at start). No ESPAltherma: P1/P2 MQTT bridge."
         },
-        "description": "Select the model family of your Daikin Altherma unit. The family is the prefix of the outdoor unit model code (e.g. ERGA, EPRA, EKHBRD). You will pick the exact model on the next screen.\n\n- **Basic profile**: safe defaults when the exact model is unknown.\n- **Custom**: supply your own attribute map.\n\n**Only know your indoor unit?** Type its code (on the unit's label or in the Daikin app, e.g. EHBX08EF6V) in the family field. If it is sold with several outdoor sizes, the next screen lists only those.\n\n**Detected:** monolithic entity = {mono_found}, ESPAltherma v2 entities = {v2_count}, P1/P2 bridge values = {p1p2_count}.\n**Suggested source type:** `{suggestion}`.\n**Unit model reported by ESPAltherma:** `{unit_model}` (filled in above).",
+        "description": "Select the model family of your Daikin Altherma unit. The family is the prefix of the outdoor unit model code (e.g. ERGA, EPRA, EKHBRD). You pick the exact model on a later screen.\n\n- **Basic profile**: safe defaults when the exact model is unknown.\n- **Custom**: supply your own attribute map.\n\n**Only know your indoor unit?** Type its code (on the unit's label or in the Daikin app, e.g. EHBX08EF6V) in the family field. If it is sold with several outdoor sizes, the next screen lists only those.\n\n**Detected:** monolithic entity = {mono_found}, ESPAltherma v2 entities = {v2_count}, P1/P2 bridge values = {p1p2_count}.\n**Suggested source type:** `{suggestion}`.\n**Unit model reported by ESPAltherma:** `{unit_model}` (filled in above; the P1/P2 bridge does not report it).",
         "title": "Daikin Cycle ML - select model family"
       },
       "individual_prefix": {
@@ -297,6 +297,16 @@
           "hp_power": "Usually `…_power_consumption_heatpump`. Used for the COP, with the backup heater's power added.",
           "buh_power": "Usually `…_power_consumption_buh`.",
           "gasboiler_active": "Usually `…_mode_gasboiler_active`. Hybrid with a gas boiler only."
+        }
+      },
+      "model_p1p2": {
+        "title": "Heat-pump model",
+        "description": "Pick your exact outdoor unit. The data comes from the P1/P2 bridge (its values were matched on the previous screen).\n\nThe model sets the datasheet values (capacity and COP at the rating points, water-temperature range) used by the comparisons, alerts and cards. Cycle detection, COP, energy and the reports work with any model.\n\n**Not in the list?** Pick the closest model of the same family (or Basic profile) and correct the values later in Configure → Model profile. To get your model added, see *Model compatibility → Your model is not listed* in the documentation.",
+        "data": {
+          "model": "Heat-pump model"
+        },
+        "data_description": {
+          "model": "Your outdoor unit. A larger model only shifts the datasheet comparisons (capacity limits, COP against the rating point); nothing is written to the heat pump."
         }
       }
     }

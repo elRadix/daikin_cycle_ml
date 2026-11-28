@@ -56,8 +56,9 @@ async def _run(hass, family: str, model: str | None, edit=None):
         r = await hass.config_entries.flow.async_configure(r["flow_id"], data)
         if r.get("errors"):
             return first, r, None
-        assert r["step_id"] == "model"
-        assert "source_sensor" not in {str(k) for k in r["data_schema"].schema}
+        # #533: the P1/P2 bridge gets its own model step texts (no ESPAltherma sensor)
+        assert r["step_id"] == "model_p1p2"
+        assert {str(k) for k in r["data_schema"].schema} <= {"model"}
         r = await hass.config_entries.flow.async_configure(r["flow_id"], {"model": model} if model else {})
         assert r["step_id"] == "attributes"
         attrs = r

@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Added
+- Daikin Altherma 3 M low capacity monobloc, heating only: EDLA04EV3,
+  EDLA06EV3 and EDLA08EV3 (#533), from Daikin's brochure (EN 14511 A7/W35
+  and A7/W45, SCOP 35 / 55 °C, 55 °C at −15 °C). The plate codes
+  EDLA0xE2V3 (no backup heater) and EDLA0xE3V3 (3 kW backup heater) resolve
+  to them when typed in the setup.
 - Building data per day, part 1 of the heat-loss tracker (#495): the day
   report now also holds the room temperature (time-weighted, with its
   drift and source: your room sensor, else the unit's own reading), the
@@ -69,6 +74,19 @@
   diagnostics (#495).
 
 ### Changed
+- Setup texts (#533): the P1/P2 bridge gets its own model screen (no
+  ESPAltherma sensor wording); the first screen says the exact model comes
+  on a later screen and that a typed code is picked with *Add custom item*;
+  the data-source help covers ESPAltherma and the bridge; the EDLA family is
+  named for both series (EDLA04-08 M, EDLA09-16 H HT).
+
+### Documentation
+- Model compatibility (#533): *Your model is not listed* (what works
+  without a datasheet, what a wrong or larger model changes, what to send
+  to get a model added); the EDLA D3V3 and EBLA EV3 tables now label the
+  second COP column A7/W45 (it was shown as A7/W55) and the EBLA maximum
+  water temperature 55 °C (as bundled). P1/P2 setup (EN / NL / FR): the
+  three screens with screenshots, typing a plate code, the model screen.
 - ESPAltherma pin moved from beta 3548ea2 to dcf3b48 (#511): the v1
   definitions and the v2 catalog snapshot are regenerated. New upstream
   definition *Altherma HT EKHBRD-ERRQ 11-16 kW, protocols I and S* (both
@@ -77,6 +95,9 @@
   read by the integration). No name the integration reads was removed.
 
 ### Tests
+- `test_435_model_catalog.py`: EDLA04/06/08 E2V3 and E3V3 plate codes
+  resolve to the new datasheets (#533). `test_512_p1p2_config_flow.py`: the
+  P1/P2 wizard shows the `model_p1p2` screen with only the model field.
 - `test_495_building_day.py`: signed flow x dT (defrost, R1T fallback, hot
   water / cooling / bad readings left out), room source and drift, sun
   hours, persistence across a restart, the day row and diagnostics.

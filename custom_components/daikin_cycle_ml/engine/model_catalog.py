@@ -94,7 +94,8 @@ _NO_DATASHEET_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"^[ER]H[BVS][HXZ]B?(04|08)" + _TANK + r"D"), "Altherma 3 R (ERGA D)"),
     (re.compile(r"^[ER]H[BVF][HXZ]B?\d{2}" + _TANK + r"C"), "Altherma LT (ERLQ / ERHQ)"),
     (re.compile(r"^EHFH|^EHFZ"), "Altherma 3 R (ERLA03 D)"),
-    (re.compile(r"^EBLA(11|14|16)D|^EDLA0?(04|06|08)E"), "Altherma 3 H monobloc"),
+    # #533: EDLA04-08E (E2V3 / E3V3) now has a datasheet (edla04ev3 ...)
+    (re.compile(r"^EBLA(11|14|16)D"), "Altherma 3 H monobloc"),
     (re.compile(r"^[ER]GSQ|^THERMALIA"), "Altherma GEO2"),
     (re.compile(r"^EKHWET|^CKHWS"), "Altherma DHW heat pump"),
     (re.compile(r"^EGS|^EWS"), "Altherma 3 GEO"),

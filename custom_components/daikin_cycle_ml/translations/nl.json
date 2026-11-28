@@ -205,20 +205,20 @@
         },
         "data_description": {
           "source_sensor": "ESPAltherma-sensor die de vereiste warmtepompattributen levert. Meestal: sensor.althermasensors.",
-          "model": "Je Daikin-model. Bepaalt de standaarddrempels. Kies 'Custom' om je eigen attribuutkoppeling op te geven.",
+          "model": "Je buitenunit. Bepaalt de datasheetwaarden (vermogen en COP op de meetpunten, watertemperatuurbereik) voor de vergelijkingen, meldingen en kaarten; de cyclusdetectie werkt met elk model. Kies 'Custom' om je eigen waarden op te geven.",
           "attribute_mode": "Automatisch gebruikt de canonieke ESPAltherma-attribuutnamen. Handmatig laat je elk vereist attribuut koppelen aan de naam op je eigen sensor."
         }
       },
       "user": {
         "title": "Daikin Cycle ML - kies modelfamilie",
-        "description": "Kies de modelfamilie van je Daikin Altherma unit. De familie is de prefix van de modelcode van de buitenunit (bijv. ERGA, EPRA, EKHBRD). Op het volgende scherm kies je het exacte model.\n\n- **Basisprofiel**: veilige standaardwaarden als je je exacte model niet weet.\n- **Eigen warmtepomp (Custom)**: lever je eigen gegevens en attribuut-koppeling aan.\n\n**Ken je alleen je binnenunit?** Typ de code (op het typeplaatje of in de Daikin-app, bijv. EHBX08EF6V) in het familieveld. Wordt die met meerdere buitenunits verkocht, dan toont het volgende scherm alleen die.\n\n**Gevonden:** één entiteit (v1) = {mono_found}, ESPAltherma v2-entiteiten = {v2_count}, waarden van een P1/P2-bridge = {p1p2_count}.\n**Voorgesteld brontype:** `{suggestion}`.\n**Unitmodel volgens ESPAltherma:** `{unit_model}` (hierboven ingevuld).",
+        "description": "Kies de modelfamilie van je Daikin Altherma unit. De familie is de prefix van de modelcode van de buitenunit (bijv. ERGA, EPRA, EKHBRD). Het exacte model kies je op een later scherm.\n\n- **Basisprofiel**: veilige standaardwaarden als je je exacte model niet weet.\n- **Eigen warmtepomp (Custom)**: lever je eigen gegevens en attribuut-koppeling aan.\n\n**Ken je alleen je binnenunit?** Typ de code (op het typeplaatje of in de Daikin-app, bijv. EHBX08EF6V) in het familieveld. Wordt die met meerdere buitenunits verkocht, dan toont het volgende scherm alleen die.\n\n**Gevonden:** één entiteit (v1) = {mono_found}, ESPAltherma v2-entiteiten = {v2_count}, waarden van een P1/P2-bridge = {p1p2_count}.\n**Voorgesteld brontype:** `{suggestion}`.\n**Unitmodel volgens ESPAltherma:** `{unit_model}` (hierboven ingevuld; de P1/P2-bridge meldt het niet).",
         "data": {
           "family": "Modelfamilie",
           "source_type": "Gegevensbron"
         },
         "data_description": {
-          "family": "Kies de familie van je buitenunit (ERGA, EPRA, ...), of typ de modelcode die je kent: de binnenunit (bijv. EHBX08EF6V), de buitenunit (bijv. ERGA06EAV3) of allebei.",
-          "source_type": "Hoe ESPAltherma gegevens naar Home Assistant publiceert. Kies Monolithic als je de klassieke enkele sensorentiteit gebruikt, of Individual als je ESPAltherma v2 bèta gebruikt (veel afzonderlijke entiteiten). Auto detecteert tijdens runtime. Met de P1/P2 MQTT-bridge (zonder ESPAltherma): kies P1/P2 MQTT-bridge."
+          "family": "Kies de familie van je buitenunit (ERGA, EPRA, ...), of typ de modelcode die je kent en kies eronder **Add custom item**: de binnenunit (bijv. EHBX08EF6V), de buitenunit (bijv. ERGA06EAV3) of allebei. Een code die de integratie nog niet kent, leidt naar het Basisprofiel.",
+          "source_type": "Waar de gegevens vandaan komen. ESPAltherma: Monolithic (één sensor met attributen), Individual (ESPAltherma v2, één entiteit per waarde) of Auto (bij het starten gedetecteerd). Zonder ESPAltherma: P1/P2 MQTT-bridge."
         }
       },
       "individual_prefix": {
@@ -279,6 +279,16 @@
           "hp_power": "Meestal `…_power_consumption_heatpump`. Gebruikt voor de COP, met het vermogen van de bijverwarming erbij.",
           "buh_power": "Meestal `…_power_consumption_buh`.",
           "gasboiler_active": "Meestal `…_mode_gasboiler_active`. Alleen bij een hybride met gasketel."
+        }
+      },
+      "model_p1p2": {
+        "title": "Warmtepomp-model",
+        "description": "Kies je exacte buitenunit. De gegevens komen van de P1/P2-bridge (de waarden zijn op het vorige scherm gekoppeld).\n\nHet model bepaalt de datasheetwaarden (vermogen en COP op de meetpunten, watertemperatuurbereik) voor de vergelijkingen, meldingen en kaarten. Cyclusdetectie, COP, energie en de rapporten werken met elk model.\n\n**Staat je model er niet bij?** Kies het dichtstbijzijnde model van dezelfde familie (of Basisprofiel) en corrigeer de waarden later via Configureren → Modelprofiel. Om je model te laten toevoegen: zie *Modelcompatibiliteit → Je model staat er niet bij* in de documentatie.",
+        "data": {
+          "model": "Warmtepomp-model"
+        },
+        "data_description": {
+          "model": "Je buitenunit. Een groter model verschuift alleen de datasheetvergelijkingen (vermogensgrenzen, COP t.o.v. het meetpunt); er wordt niets naar de warmtepomp geschreven."
         }
       }
     },

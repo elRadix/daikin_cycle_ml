@@ -1002,6 +1002,96 @@
       "ref": "daikin.co.uk product tables EDLA09-14D3V3 (EDLA0xDA3V3) and EDLA-D3V37 (EDLA16DA3V37) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C (dT5); SCOP EN14825 average)",
       "verified": true
     },
+    "edla04ev3": {
+      "family": "Monoblock",
+      "kw": 4,
+      "lwt_min": 25,
+      "lwt_max": 55,
+      "nom_cop": 5.1,
+      "charge_kg": 1.35,
+      "refrigerant": "R32",
+      "gwp": 675,
+      "points": [
+        {
+          "label": "A7/W35",
+          "t_out": 7,
+          "t_lwc": 35,
+          "cop": 5.1,
+          "hc": 4.3
+        },
+        {
+          "label": "A7/W45",
+          "t_out": 7,
+          "t_lwc": 45,
+          "cop": 3.65,
+          "hc": 4.6
+        }
+      ],
+      "scop_w35": 4.48,
+      "scop_w55": 3.26,
+      "ref": "Daikin UK brochure 'Daikin Altherma 3 Low Capacity Monobloc' (EB(D)LA04-08EV3, Daikin Altherma 3 M), EN14511 [1] Ta 7 C, LWC 35 C (A7 W35), [2] Ta 7 C, LWC 45 C (A7 W45); SCOP EN14825 average climate; delivers LWT 55 C at -15 C; back-up heater less (optional 3 kW kit EKLBUHCB6W1); lwt_min as EBLA04-08EV3",
+      "verified": true
+    },
+    "edla06ev3": {
+      "family": "Monoblock",
+      "kw": 6,
+      "lwt_min": 25,
+      "lwt_max": 55,
+      "nom_cop": 4.85,
+      "charge_kg": 1.35,
+      "refrigerant": "R32",
+      "gwp": 675,
+      "points": [
+        {
+          "label": "A7/W35",
+          "t_out": 7,
+          "t_lwc": 35,
+          "cop": 4.85,
+          "hc": 6.0
+        },
+        {
+          "label": "A7/W45",
+          "t_out": 7,
+          "t_lwc": 45,
+          "cop": 3.5,
+          "hc": 5.9
+        }
+      ],
+      "scop_w35": 4.47,
+      "scop_w55": 3.26,
+      "ref": "Daikin UK brochure 'Daikin Altherma 3 Low Capacity Monobloc' (EB(D)LA04-08EV3, Daikin Altherma 3 M), EN14511 [1] Ta 7 C, LWC 35 C (A7 W35), [2] Ta 7 C, LWC 45 C (A7 W45); SCOP EN14825 average climate; delivers LWT 55 C at -15 C; back-up heater less (optional 3 kW kit EKLBUHCB6W1); lwt_min as EBLA04-08EV3",
+      "verified": true
+    },
+    "edla08ev3": {
+      "family": "Monoblock",
+      "kw": 8,
+      "lwt_min": 25,
+      "lwt_max": 55,
+      "nom_cop": 4.6,
+      "charge_kg": 1.35,
+      "refrigerant": "R32",
+      "gwp": 675,
+      "points": [
+        {
+          "label": "A7/W35",
+          "t_out": 7,
+          "t_lwc": 35,
+          "cop": 4.6,
+          "hc": 7.5
+        },
+        {
+          "label": "A7/W45",
+          "t_out": 7,
+          "t_lwc": 45,
+          "cop": 3.5,
+          "hc": 7.8
+        }
+      ],
+      "scop_w35": 4.56,
+      "scop_w55": 3.32,
+      "ref": "Daikin UK brochure 'Daikin Altherma 3 Low Capacity Monobloc' (EB(D)LA04-08EV3, Daikin Altherma 3 M), EN14511 [1] Ta 7 C, LWC 35 C (A7 W35), [2] Ta 7 C, LWC 45 C (A7 W45); SCOP EN14825 average climate; delivers LWT 55 C at -15 C; back-up heater less (optional 3 kW kit EKLBUHCB6W1); lwt_min as EBLA04-08EV3",
+      "verified": true
+    },
     "ebla04ev3": {
       "family": "Monoblock",
       "kw": 4,

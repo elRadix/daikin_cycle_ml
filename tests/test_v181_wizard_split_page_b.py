@@ -153,7 +153,7 @@ def _root() -> Path:
 def test_i18n_parity_16_steps():
     for rel in ("strings.json", "translations/en.json", "translations/nl.json"):
         d = json.loads((_root() / rel).read_text(encoding="utf-8"))
-        assert len(d["config"]["step"]) == 20, rel  # #512 p1p2_map
+        assert len(d["config"]["step"]) == 21, rel  # #512 p1p2_map, #533 model_p1p2
 
 
 def test_i18n_attribute_mapping_key_present():

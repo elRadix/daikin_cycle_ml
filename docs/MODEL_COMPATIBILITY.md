@@ -399,7 +399,7 @@ edited, not duplicated. The workflow never auto-merges or auto-regenerates.
 
 ## Bundled model datasheet reference
 
-Public Daikin datasheet values per model family (the bundled file covers 61 models; codes and indoor units resolve to them, see [Getting started](GETTING_STARTED.md)). COP values are nominal (EN 14511). Where a value is not cleanly published across regional datasheets it is marked `—`.
+Public Daikin datasheet values per model family (the bundled file covers 65 models; codes and indoor units resolve to them, see [Getting started](GETTING_STARTED.md)). COP values are nominal (EN 14511). Where a value is not cleanly published across regional datasheets it is marked `—`.
 
 ### LT monobloc — EBLQ CV3 (R-410A)
 
@@ -437,22 +437,36 @@ Public Daikin datasheet values per model family (the bundled file covers 61 mode
 | EPSK12AW1 | 5.50 | 5.14 | 70 °C |
 | EPSK14AW1 | 5.50 | 4.96 | 70 °C |
 
-### LT monobloc — EDLA D3V3 (R-32)
+### H HT monobloc — EDLA D3V3 (R-32)
 
-| Model | COP A7/W35 | COP A7/W55 | Nom. heating (kW) | Max LWT |
+| Model | COP A7/W35 | COP A7/W45 | Nom. heating (kW) | Max LWT |
 |---|---|---|---|---|
 | EDLA09D3V3 | 4.91 | 3.71 | 9.4 | 65 °C |
 | EDLA11D3V3 | 4.83 | 3.66 | 11.0 | 65 °C |
 | EDLA14D3V3 | 4.87 | 3.64 | 14.0 | 65 °C |
 | EDLA16D3V3 | 4.53 | 3.51 | 16.0 | 65 °C |
 
-### LT monobloc — EBLA EV3 (R-32)
+### Altherma 3 M low capacity monobloc — EDLA EV3, heating only (R-32)
 
-| Model | COP A7/W35 | COP A7/W55 | Nom. heating (kW) | Max LWT |
+| Model | COP A7/W35 | COP A7/W45 | Nom. heating A7/W35 (kW) | SCOP 35 °C / 55 °C | Max LWT |
+|---|---|---|---|---|---|
+| EDLA04EV3 | 5.10 | 3.65 | 4.30 | 4.48 / 3.26 | 55 °C |
+| EDLA06EV3 | 4.85 | 3.50 | 6.00 | 4.47 / 3.26 | 55 °C |
+| EDLA08EV3 | 4.60 | 3.50 | 7.50 | 4.56 / 3.32 | 55 °C |
+
+Source: Daikin UK brochure *Daikin Altherma 3 Low Capacity Monobloc*
+(EB(D)LA04-08EV3), EN 14511 at A7/W35 and A7/W45, SCOP EN 14825 average
+climate, 55 °C leaving water at −15 °C outdoor. The plate codes
+**EDLA0xE2V3** (no backup heater) and **EDLA0xE3V3** (3 kW backup heater)
+both resolve to these models: the heat-pump values are the same (#533).
+
+### LT monobloc — EBLA EV3, reversible (R-32)
+
+| Model | COP A7/W35 | COP A7/W45 | Nom. heating (kW) | Max LWT |
 |---|---|---|---|---|
-| EBLA04EV3 | 5.10 | 3.65 | 4.3 | 65 °C |
-| EBLA06EV3 | 4.85 | 3.50 | 6.0 | 65 °C |
-| EBLA08EV3 | 4.60 | 3.50 | 7.3 | 65 °C |
+| EBLA04EV3 | 5.10 | 3.65 | 4.3 | 55 °C |
+| EBLA06EV3 | 4.85 | 3.50 | 6.0 | 55 °C |
+| EBLA08EV3 | 4.60 | 3.50 | 7.5 | 55 °C |
 | EBLA09DA3W1 | 4.91 | 3.71 (A7/W45) | 9.37 | 60 °C |
 
 ### LT split — ERGA EAV3 (R-32)
@@ -512,6 +526,39 @@ The `data/datasheets.json` file drives the `cop_vs_datasheet_low` alert and the 
 
 Add the datasheet points of your model (outdoor temperature, water temperature, COP, maximum heat) in **Configure → Model profile**, on the Performance card, or with `daikin_cycle_ml.set_model_profile`; `import_datasheet` imports a whole datasheet. Your values win over the bundled ones.
 
+
+## Your model is not listed
+
+Everything except the datasheet comparisons works with any Daikin
+Altherma: cycle detection, COP, energy, alerts, the reports and the
+Building values come from the live data. Until your model is added:
+
+1. Pick the **closest model of the same family** (same series letter,
+   nearest size), or **Basic profile**.
+2. Correct the values in **Configure → Model profile** (nominal heat
+   output, compressor range, datasheet points). Your values win over the
+   bundled ones.
+
+**What happens with a wrong or larger model?** Nothing is written to the
+heat pump and no measurement changes. Only the comparisons shift: the
+capacity limits (a larger model shows more reserve than you have), the
+COP against the rating point and the datasheet alert, and the default
+thresholds of the family. Correct it any time with
+[How to change your model](#how-to-change-your-model).
+
+**To get your model added**, open a
+[discussion](https://github.com/elRadix/daikin_cycle_ml/discussions) or an
+issue with:
+
+| What | Where to find it |
+|---|---|
+| The outdoor unit code, and the indoor unit code if any | The rating plate (outside and inside), or the Daikin app |
+| A Daikin datasheet, databook or brochure (link or PDF) | daikin.eu product tables, your installer, or the brochure for your country |
+| From that datasheet: nominal heating capacity and COP at A7/W35 and A7/W45 (or A7/W55), SCOP at 35 °C and 55 °C, the leaving-water range, the refrigerant and charge | The specification table; the footnotes give the conditions (for example "Heating 1: A7 W35") |
+| Optionally: capacity and COP at A2 and A−7, the minimum flow | The databook's capacity tables |
+| A diagnostics file | Settings → Devices & services → Daikin Cycle ML → ⋮ → Download diagnostics, or the Diagnostics row on any native card |
+
+Only published Daikin values are bundled (each entry names its source).
 
 ## Changing your model
 

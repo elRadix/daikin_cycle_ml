@@ -96,7 +96,6 @@ def test_resolve(text, kind, key, candidates):
         ("EHBX08CB3V", "Altherma LT (ERLQ / ERHQ)"),
         ("EHFH03S18DA3V", "Altherma 3 R (ERLA03 D)"),
         ("EBLA11DAV3", "Altherma 3 H monobloc"),
-        ("EDLA04E2V3", "Altherma 3 H monobloc"),
         ("EGSAX06DA9W", "Altherma 3 GEO"),
         ("EGSQH10S18AA9W", "Altherma GEO2"),
         ("EKHWET90BAV3", "Altherma DHW heat pump"),
@@ -245,3 +244,15 @@ def test_indoor_rule_with_only_flagged_candidates_is_skipped(monkeypatch):
         mc, "FLAGGED_NON_CATALOGUE", frozenset({"erga04eav3"})
     )
     assert mc.resolve_model_text("EHBX04EF6V").kind == "unknown"
+
+
+@pytest.mark.parametrize(("text", "key"), [
+    ("EDLA04E2V3", "edla04ev3"), ("EDLA04E3V3", "edla04ev3"),
+    ("EDLA06E2V3", "edla06ev3"), ("EDLA08E3V3", "edla08ev3"),
+])
+def test_533_low_capacity_monobloc_resolves(text, key):
+    """#533: the Altherma 3 M low-capacity monobloc (E2V3 without, E3V3 with a
+    3 kW back-up heater) resolves to its datasheet."""
+    m = resolve_model_text(text)
+    assert m.kind == "alias" and m.key == key
+    assert key in MODEL_CHOICES and key not in FLAGGED_NON_CATALOGUE

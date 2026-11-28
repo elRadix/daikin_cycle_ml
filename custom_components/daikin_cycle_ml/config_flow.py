@@ -733,7 +733,8 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
             )] = _ATTRIBUTE_MODE_SELECTOR
         schema = vol.Schema(schema_dict, extra=vol.ALLOW_EXTRA)
         return self.async_show_form(
-            step_id="model",
+            # #533: the P1/P2 bridge has its own texts (no ESPAltherma sensor)
+            step_id="model_p1p2" if _st == SOURCE_TYPE_P1P2 else "model",
             data_schema=schema,
             errors=errors,
             description_placeholders={
@@ -743,6 +744,10 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 ),
             },
         )
+
+    async def async_step_model_p1p2(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """#533: the model step as shown for the P1/P2 bridge (same handling)."""
+        return await self.async_step_model(user_input)
 
     async def async_step_diagnose(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show smart-import diagnostic report (issue #51, Laag 4+5)."""

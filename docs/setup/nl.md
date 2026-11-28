@@ -106,14 +106,20 @@ Daikin Cycle ML → Configureren**. Elk scherm en elke optie:
 
 Met de P1/P2 MQTT-bridge van Arnold Niessen (geen ESPAltherma nodig):
 
-1. Kies op het eerste scherm je model en als gegevensbron **P1/P2
-   MQTT-bridge**. Wordt er een bridge gevonden en geen ESPAltherma, dan
-   staat die al geselecteerd.
+1. Kies op het eerste scherm de familie van je buitenunit, of typ de code
+   van het typeplaatje (bijv. `EDLA04E2V3`) en kies eronder **Add custom
+   item** (de `+`-regel). Kies als gegevensbron **P1/P2 MQTT-bridge**. Wordt
+   er een bridge gevonden en geen ESPAltherma, dan staat die al
+   geselecteerd. *Unitmodel volgens ESPAltherma* blijft `—`: de bridge meldt
+   het model niet.
 2. Het volgende scherm toont welke entiteit van de bridge welke waarde
    bevat, ingevuld op basis van de namen, met de waarde van nu. Controleer,
    pas aan waar nodig en laat een veld leeg als je unit dat onderdeel niet
    heeft (koeling, bijverwarming, vat, gasketel).
-3. Daarna gaat de wizard verder zoals hierboven, zonder ESPAltherma-sensor.
+3. Dan kies je het exacte model (een getypte code staat al geselecteerd),
+   zonder ESPAltherma-sensor. Staat je model er niet bij: zie
+   [Je model staat er niet bij](../MODEL_COMPATIBILITY.md#your-model-is-not-listed) (Engels).
+4. Daarna gaat de wizard verder zoals hierboven.
 
 ![Stap P1/P2 MQTT-bridge](../images/setup/nl/11-p1p2-map.png)
 

@@ -205,20 +205,20 @@
                 },
                 "data_description": {
                     "source_sensor": "Capteur ESPAltherma qui fournit les valeurs obligatoires. Habituellement : sensor.althermasensors.",
-                    "model": "Votre modèle Daikin, qui fixe les seuils par défaut. Choisir « Personnalisé » pour fournir vos propres caractéristiques.",
+                    "model": "Votre groupe extérieur. Il fixe les valeurs de la fiche technique (puissance et COP aux points de mesure, plage de température d'eau) pour les comparaisons, alertes et cartes ; la détection des cycles marche avec tout modèle. Choisir « Personnalisé » pour saisir vos propres valeurs.",
                     "attribute_mode": "Automatique utilise les noms standard d'ESPAltherma. Manuel permet d'associer chaque valeur au nom de votre capteur."
                 }
             },
             "user": {
                 "title": "Daikin Cycle ML — famille de modèle",
-                "description": "Choisir la famille de votre Daikin Altherma : c'est le début de la référence du groupe extérieur (ex. ERGA, EPRA, EKHBRD). Le modèle exact se choisit à l'écran suivant.\n\n- **Profil de base** : réglages sûrs quand le modèle exact est inconnu.\n- **Personnalisé** : vous fournissez vos propres caractéristiques.\n\n**Vous ne connaissez que l'unité intérieure ?** Saisissez sa référence (plaque signalétique ou application Daikin, ex. EHBX08EF6V) dans le champ famille. Si elle est vendue avec plusieurs groupes extérieurs, l'écran suivant ne propose que ceux-là.\n\n**Détecté :** entité unique = {mono_found}, entités ESPAltherma v2 = {v2_count}, valeurs d'un pont P1/P2 = {p1p2_count}.\n**Type de source conseillé :** `{suggestion}`.\n**Modèle signalé par ESPAltherma :** `{unit_model}` (rempli ci-dessus).",
+                "description": "Choisir la famille de votre Daikin Altherma : c'est le début de la référence du groupe extérieur (ex. ERGA, EPRA, EKHBRD). Le modèle exact se choisit sur un écran suivant.\n\n- **Profil de base** : réglages sûrs quand le modèle exact est inconnu.\n- **Personnalisé** : vous fournissez vos propres caractéristiques.\n\n**Vous ne connaissez que l'unité intérieure ?** Saisissez sa référence (plaque signalétique ou application Daikin, ex. EHBX08EF6V) dans le champ famille. Si elle est vendue avec plusieurs groupes extérieurs, l'écran suivant ne propose que ceux-là.\n\n**Détecté :** entité unique = {mono_found}, entités ESPAltherma v2 = {v2_count}, valeurs d'un pont P1/P2 = {p1p2_count}.\n**Type de source conseillé :** `{suggestion}`.\n**Modèle signalé par ESPAltherma :** `{unit_model}` (rempli ci-dessus ; le pont P1/P2 ne le signale pas).",
                 "data": {
                     "family": "Famille de modèle",
                     "source_type": "Source des données"
                 },
                 "data_description": {
-                    "family": "Choisir la famille du groupe extérieur (ERGA, EPRA, ...), ou saisir la référence connue : l'unité intérieure (ex. EHBX08EF6V), le groupe extérieur (ex. ERGA06EAV3) ou les deux.",
-                    "source_type": "Façon dont ESPAltherma envoie ses données. « Entité unique » pour le capteur classique, « Entités séparées » pour ESPAltherma v2 (une entité par valeur). « Auto » détecte au démarrage. Avec le pont MQTT P1/P2 (sans ESPAltherma) : choisissez Pont MQTT P1/P2."
+                    "family": "Choisir la famille du groupe extérieur (ERGA, EPRA, ...), ou saisir la référence connue puis choisir **Add custom item** en dessous : l'unité intérieure (ex. EHBX08EF6V), le groupe extérieur (ex. ERGA06EAV3) ou les deux. Une référence encore inconnue mène au Profil de base.",
+                    "source_type": "D'où viennent les données. ESPAltherma : Entité unique (un capteur avec attributs), Entités séparées (ESPAltherma v2, une entité par valeur) ou Auto (détecté au démarrage). Sans ESPAltherma : Pont MQTT P1/P2."
                 }
             },
             "individual_prefix": {
@@ -279,6 +279,16 @@
                     "hp_power": "Habituellement `…_power_consumption_heatpump`. Utilisé pour le COP, avec la puissance de l'appoint ajoutée.",
                     "buh_power": "Habituellement `…_power_consumption_buh`.",
                     "gasboiler_active": "Habituellement `…_mode_gasboiler_active`. Uniquement pour un hybride avec chaudière gaz."
+                }
+            },
+            "model_p1p2": {
+                "title": "Modèle de PAC",
+                "description": "Choisir votre groupe extérieur exact. Les données viennent du pont P1/P2 (ses valeurs ont été associées à l'écran précédent).\n\nLe modèle fixe les valeurs de la fiche technique (puissance et COP aux points de mesure, plage de température d'eau) pour les comparaisons, alertes et cartes. La détection des cycles, le COP, l'énergie et les rapports marchent avec tout modèle.\n\n**Modèle absent ?** Choisir le modèle le plus proche de la même famille (ou Profil de base) et corriger les valeurs plus tard dans Configurer → Profil du modèle. Pour faire ajouter votre modèle : voir *Compatibilité des modèles → Votre modèle n'est pas listé* dans la documentation.",
+                "data": {
+                    "model": "Modèle de PAC"
+                },
+                "data_description": {
+                    "model": "Votre groupe extérieur. Un modèle plus grand ne décale que les comparaisons avec la fiche technique (limites de puissance, COP au point de mesure) ; rien n'est écrit dans la pompe à chaleur."
                 }
             }
         },

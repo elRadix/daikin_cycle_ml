@@ -109,14 +109,20 @@ services → Daikin Cycle ML → Configurer**. Chaque écran et chaque option :
 
 Avec le pont MQTT P1/P2 d'Arnold Niessen (sans ESPAltherma) :
 
-1. Sur le premier écran, choisissez votre modèle et la source **Pont MQTT
-   P1/P2**. Si un pont est trouvé et pas d'ESPAltherma, elle est déjà
-   sélectionnée.
+1. Sur le premier écran, choisissez la famille du groupe extérieur, ou
+   saisissez la référence de la plaque (ex. `EDLA04E2V3`) puis choisissez
+   **Add custom item** en dessous (la ligne `+`). Choisissez la source
+   **Pont MQTT P1/P2**. Si un pont est trouvé et pas d'ESPAltherma, elle est
+   déjà sélectionnée. *Modèle signalé par ESPAltherma* reste `—` : le pont
+   ne signale pas le modèle.
 2. L'écran suivant montre quelle entité du pont contient quelle valeur,
    rempli d'après les noms, avec la valeur actuelle. Vérifiez, modifiez si
    besoin et laissez un champ vide si votre unité n'a pas cet élément
    (refroidissement, appoint, ballon, chaudière gaz).
-3. L'assistant continue ensuite comme ci-dessus, sans capteur ESPAltherma.
+3. Puis le modèle exact (une référence saisie est déjà sélectionnée), sans
+   capteur ESPAltherma. Modèle absent : voir
+   [Your model is not listed](../MODEL_COMPATIBILITY.md#your-model-is-not-listed) (en anglais).
+4. L'assistant continue ensuite comme ci-dessus.
 
 ![Étape pont MQTT P1/P2](../images/setup/fr/11-p1p2-map.png)
 

@@ -127,6 +127,11 @@ MODEL_EDLA09D3V3 = "edla09d3v3"
 MODEL_EDLA11D3V3 = "edla11d3v3"
 MODEL_EDLA14D3V3 = "edla14d3v3"
 MODEL_EDLA16D3V3 = "edla16d3v3"
+# #533: Daikin Altherma 3 M low capacity monobloc, heating only (EDLA04-08E2V3 /
+# E3V3: the E3V3 adds a 3 kW back-up heater)
+MODEL_EDLA04EV3 = "edla04ev3"
+MODEL_EDLA06EV3 = "edla06ev3"
+MODEL_EDLA08EV3 = "edla08ev3"
 MODEL_EBLA04EV3 = "ebla04ev3"
 MODEL_EBLA06EV3 = "ebla06ev3"
 MODEL_EBLA08EV3 = "ebla08ev3"
@@ -199,6 +204,9 @@ MODEL_CHOICES = [
     MODEL_EDLA11D3V3,
     MODEL_EDLA14D3V3,
     MODEL_EDLA16D3V3,
+    MODEL_EDLA04EV3,
+    MODEL_EDLA06EV3,
+    MODEL_EDLA08EV3,
     MODEL_EBLA04EV3,
     MODEL_EBLA06EV3,
     MODEL_EBLA08EV3,
@@ -266,6 +274,9 @@ MODEL_LABELS = {
     MODEL_EDLA11D3V3: "Daikin Altherma 3 H HT - EDLA11D3V3",
     MODEL_EDLA14D3V3: "Daikin Altherma 3 H HT - EDLA14D3V3",
     MODEL_EDLA16D3V3: "Daikin Altherma 3 H HT - EDLA16D3V3",
+    MODEL_EDLA04EV3: "Daikin Altherma 3 M - EDLA04EV3 (low capacity, E2V3 / E3V3)",
+    MODEL_EDLA06EV3: "Daikin Altherma 3 M - EDLA06EV3 (low capacity, E2V3 / E3V3)",
+    MODEL_EDLA08EV3: "Daikin Altherma 3 M - EDLA08EV3 (low capacity, E2V3 / E3V3)",
     MODEL_EBLA04EV3: "Daikin Altherma 3 H - EBLA04EV3",
     MODEL_EBLA06EV3: "Daikin Altherma 3 H - EBLA06EV3",
     MODEL_EBLA08EV3: "Daikin Altherma 3 H - EBLA08EV3",
@@ -937,7 +948,7 @@ MODEL_FAMILIES: dict[str, str] = {
     "erga": "Altherma 3 R Split",
     "erra": "Altherma 3 R MT (Split)",
     "epga": "Altherma 3 H",
-    "edla": "Altherma 3 R (Monobloc)",
+    "edla": "Altherma 3 monobloc (EDLA04-08 M low capacity, EDLA09-16 H HT)",
     "ebla": "Altherma 3 M",
     "eblq": "Altherma 3 M (Monobloc)",
     "edlq": "Altherma 3 (Monobloc)",
