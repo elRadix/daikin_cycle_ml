@@ -317,3 +317,18 @@ def test_guide_anchors_exist():
     for a in ("1-what-you-get", "3-setup", "4-how-the-heat-loss-ua-is-measured", "8-degree-days",
               "7-the-thermal-battery-heat-balance-and-turnover-point"):
         assert a in anchors, (a, anchors)
+
+
+def test_services_yaml_select_options_are_strings():
+    """hassfest: an unquoted 1975_1995 in YAML is not a string option."""
+    from pathlib import Path
+
+    from homeassistant.helpers import selector
+    from homeassistant.util.yaml import load_yaml
+    d = load_yaml(str(Path(__file__).resolve().parents[1] / "custom_components/daikin_cycle_ml/services.yaml"))
+    for body in d.values():
+        for spec in (body.get("fields") or {}).values():
+            sel = spec.get("selector") or {}
+            selector.validate_selector(sel)
+            for opt in (sel.get("select") or {}).get("options", []):
+                assert isinstance(opt, (str, dict)), opt

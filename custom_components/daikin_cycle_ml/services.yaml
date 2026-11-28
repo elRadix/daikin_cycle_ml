@@ -534,9 +534,9 @@ set_home_profile:
           options:
             - unknown
             - before_1975
-            - 1975_1995
-            - 1996_2014
-            - 2015_later
+            - "1975_1995"
+            - "1996_2014"
+            - "2015_later"
             - renovated
     heating_system:
       name: Heat emitters
