@@ -25,6 +25,8 @@
     defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours"],
     dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours"],
     buh_active: ["buh_active", "buh_actief", "appoint_en_marche"],
+    /* #495: the house line (optional) */
+    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active"];
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];
@@ -242,9 +244,20 @@
       points: (Array.isArray(specs.points) ? specs.points : []).filter((p) => num(p.t_out) !== null && num(p.t_lwc) !== null),
       sources: specs.value_sources || {}, learned: specs.rps_learned || {},
       primary: LOADS.includes(config && config.primary_load) ? config.primary_load : "compressor",
+      house: house(st("building_heat_loss"), live),
     };
   }
 
-  Object.assign(P, { model: { DOMAIN, SUFFIX, LOADS, WATCH, BAD, TOP, LAG_K, esc, num, on, pickLang, resolveEntities, entryOf, carnot, atCondition, limits, zone, buildModel } });
+  /* #495: what the house needs at this outdoor temperature, from the
+     measured heat loss (UA x (room - outdoor) - internal gains), once the
+     integration published it; null otherwise */
+  function house(s, live) {
+    const a = (s && s.attributes) || {}, ua = num(s && s.state);
+    if (ua === null || !a.published || live.outdoor === null) return null;
+    const tIn = num(a.t_in_mean) !== null ? num(a.t_in_mean) : 20, gains = num(a.gains_w) || 0;
+    return { ua, needKw: Math.max(0, (ua * (tIn - live.outdoor) - gains) / 1000), tIn };
+  }
+
+  Object.assign(P, { model: { DOMAIN, SUFFIX, LOADS, WATCH, BAD, TOP, LAG_K, esc, num, on, pickLang, resolveEntities, entryOf, carnot, atCondition, limits, zone, house, buildModel } });
   if (window.__dcmPerfBoot) window.__dcmPerfBoot();
 })();

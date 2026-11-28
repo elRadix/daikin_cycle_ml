@@ -1,5 +1,13 @@
 # Changelog · Performance card (native)
 
+## [1.4.0] - 2026-11-28
+
+### Added
+
+- **House line** (#495): once the integration has measured the heat loss
+  of the house, the card shows what the house needs at today's outdoor
+  temperature next to what the heat pump gives now.
+
 ## [1.3.0] - 2026-11-22
 
 ### Added

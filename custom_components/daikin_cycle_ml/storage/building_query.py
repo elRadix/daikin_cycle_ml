@@ -80,4 +80,4 @@ async def heat_loss(conn: Any, today: str, days: int = HEAT_LOSS_DAYS) -> dict[s
     t = dt.date.fromisoformat(today)
     first = (t - dt.timedelta(days=days)).isoformat()
     rows = await store.fetch_days(conn, first, (t - dt.timedelta(days=1)).isoformat(), mode=pr.ALL)
-    return hl.fit(((t - dt.date.fromisoformat(r["day"])).days, r["data"]) for r in rows)
+    return hl.fit(((t - dt.date.fromisoformat(r["day"])).days, {**r["data"], "day": r["day"]}) for r in rows)

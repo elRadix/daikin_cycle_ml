@@ -108,6 +108,7 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]]) -> dict[str, Any]:
     rejected: dict[str, int] = {}
     reconstructed = 0
     measured = False
+    days_of: list[Any] = []
     for age, row in days:
         measured = measured or (_num(row.get("heat_sh_s")) or 0.0) > 0
         p, why = day_point(row)
@@ -115,9 +116,15 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]]) -> dict[str, Any]:
             rejected[why or "?"] = rejected.get(why or "?", 0) + 1
             continue
         reconstructed += 1 if row.get("building_reconstructed") else 0
+        days_of.append(row.get("day"))
         pts.append((0.5 ** (max(0, age) / HALF_LIFE_D), p))
     out: dict[str, Any] = {"valid_days": len(pts), "rejected": rejected,
-                           "reconstructed_days": reconstructed, "published": False}
+                           "reconstructed_days": reconstructed, "published": False,
+                           # one point per valid day for the Building card (newest first)
+                           "points": [{"day": d, "dt_k": round(p["dt_k"], 2), "p_w": round(p["p_w"]),
+                                       "t_out": round(p["t_out"], 1), "sun": round(p["sun"], 3)}
+                                      for d, (_, p) in sorted(zip(days_of, pts, strict=True),
+                                                              key=lambda x: str(x[0]), reverse=True)]}
     if len(pts) < 3:
         # no day with any flow x dT at all: no flow meter or flow attribute
         out["reason"] = "no_flow_measurement" if rejected and not measured else "too_few_days"

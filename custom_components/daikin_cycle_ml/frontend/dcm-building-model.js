@@ -1,0 +1,167 @@
+/*
+ * Daikin Cycle ML — Building card: entities and the view model. Part of
+ * custom:daikin-building-card (see daikin-building-card.js). Pure
+ * functions, no DOM: tested under Node.
+ *
+ * Everything comes from the integration's sensors (#495): the measured
+ * heat loss (building_heat_loss, with one point per valid day in an
+ * unrecorded attribute, R401), the peak and specific load with the home
+ * profile, and the degree days. Nothing is computed that the integration
+ * does not already publish, except the fitted line of the chart.
+ */
+(function () {
+  "use strict";
+
+  const P = (window.DaikinBuildingCardParts = window.DaikinBuildingCardParts || {});
+  const DOMAIN = "daikin_cycle_ml";
+  const LANGS = ["en", "nl", "fr"];
+  const TABS = ["overview", "heat_loss", "degree_days", "profile"];
+  const MIN_DAYS = 14;
+  const SUFFIX = {
+    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement"],
+    building_peak_load: ["building_peak_load", "piekvermogen_woning", "puissance_de_pointe_du_logement"],
+    building_specific_load: ["building_specific_load", "specifiek_vermogen_woning", "puissance_specifique_du_logement"],
+    degree_days_today: ["degree_days_today", "graaddagen_vandaag", "degres_jours_aujourd_hui"],
+    heat_per_degree_day: ["heat_per_degree_day", "warmte_per_graaddag", "chaleur_par_degre_jour"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle"],
+  };
+  const PROFILE = ["floor_area_m2", "home_type", "build_period", "heating_system", "screed_thickness_cm",
+    "design_temp_c", "ref_indoor_c", "calc_heat_loss_w"];
+
+  const esc = (s) => String(s === undefined || s === null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const num = (v) => {
+    if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
+    const x = typeof v === "number" ? v : parseFloat(String(v));
+    return isFinite(x) ? x : null;
+  };
+
+  function pickLang(hass, config, csAttrs) {
+    const ov = String((config && config.language) || "").toLowerCase();
+    if (LANGS.includes(ov)) return ov;
+    const ha = String((hass && ((hass.locale && hass.locale.language) || hass.language)) || "").toLowerCase().slice(0, 2);
+    if (LANGS.includes(ha)) return ha;
+    const cl = String((csAttrs && csAttrs.configured_language) || "").toLowerCase();
+    return LANGS.includes(cl) ? cl : "en";
+  }
+
+  /* role -> entity_id: registry (translation_key, optional device) first,
+     then the object-id suffix in en / nl / fr; one device, never a mix. */
+  function resolveEntities(hass, config) {
+    const out = {};
+    const states = (hass && hass.states) || {};
+    const ents = (hass && hass.entities) || {};
+    let dev = config && config.device_id;
+    if (!dev) {
+      const first = Object.keys(ents).find((id) => ents[id] && ents[id].platform === DOMAIN && ents[id].device_id && states[id]);
+      dev = first ? ents[first].device_id : null;
+    }
+    let prefix = null;
+    for (const role of Object.keys(SUFFIX)) {
+      let found = null;
+      for (const id of Object.keys(ents)) {
+        const e = ents[id];
+        if (!e || e.platform !== DOMAIN || e.translation_key !== role || id.indexOf("sensor.") !== 0 || !states[id]) continue;
+        if (dev && e.device_id !== dev) continue;
+        found = id; break;
+      }
+      if (!found && !dev) {
+        const ids = Object.keys(states).filter((i) => i.indexOf("sensor.") === 0);
+        for (const sfx of SUFFIX[role]) {
+          found = (prefix && ids.find((i) => i === "sensor." + prefix + "_" + sfx))
+            || (prefix ? null : ids.find((i) => i.indexOf(DOMAIN) !== -1 && i.endsWith("_" + sfx)) || ids.find((i) => i.endsWith("_" + sfx))) || null;
+          if (found) { if (!prefix) prefix = found.slice(7, found.length - sfx.length - 1); break; }
+        }
+      }
+      out[role] = found;
+    }
+    return out;
+  }
+
+  function fill(tpl, vars) {
+    return String(tpl).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? vars[k] : m));
+  }
+
+  /* heat pump output against the peak load: nominal kW / peak kW */
+  function sizing(nominalKw, peakKw) {
+    if (!(nominalKw > 0) || !(peakKw > 0)) return null;
+    const ratio = nominalKw / peakKw;
+    return { ratio, verdict: ratio < 0.9 ? "small" : ratio > 1.8 ? "large" : "ok" };
+  }
+
+  /* installer's calculation against the measured peak: within 15 % is close */
+  function installerVerdict(pct) {
+    if (pct === null) return null;
+    return Math.abs(pct) <= 15 ? "close" : pct < 0 ? "below" : "above";
+  }
+
+  /* the chart: points (kW against K) and the fitted line at the mean sun */
+  function chart(points, hl) {
+    const pts = (Array.isArray(points) ? points : [])
+      .map((p) => ({ day: p.day, x: num(p.dt_k), y: num(p.p_w), sun: num(p.sun) || 0 }))
+      .filter((p) => p.x !== null && p.y !== null)
+      .map((p) => Object.assign(p, { y: p.y / 1000 }));
+    if (!pts.length) return null;
+    const ua = num(hl.ua_w_k), g = num(hl.gains_w) || 0, s = num(hl.solar_w) || 0;
+    const sun = pts.reduce((a, p) => a + p.sun, 0) / pts.length;
+    const xs = pts.map((p) => p.x);
+    const lo = Math.min(...xs), hi = Math.max(...xs);
+    const line = ua !== null ? [lo, hi].map((x) => ({ x, y: (ua * x - g - s * sun) / 1000 })) : null;
+    return { pts, line, newest: pts[0].day || null };
+  }
+
+  function buildModel(hass, config, ui) {
+    const ids = resolveEntities(hass, config);
+    const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
+    const at = (role) => (st(role) && st(role).attributes) || {};
+    const val = (role) => num(st(role) && st(role).state);
+    const lang = pickLang(hass, config, at("cycle_state"));
+    const T = (P.i18n && (P.i18n[lang] || P.i18n.en)) || {};
+    const tab = TABS.includes(ui && ui.tab) ? ui.tab : TABS.includes(config && config.default_tab) ? config.default_tab : "overview";
+    const specs = at("hp_specs");
+    const hl = at("building_heat_loss"), peak = at("building_peak_load"), spec = at("building_specific_load");
+    const dd = at("degree_days_today"), hpd = at("heat_per_degree_day");
+    const m = {
+      lang, T, ids, tab, tabs: TABS, ok: !!ids.building_heat_loss,
+      model: specs.model ? String(specs.model).toUpperCase() : "",
+    };
+    m.ua = val("building_heat_loss");
+    m.published = !!hl.published && m.ua !== null;
+    m.learning = m.published ? null : num(hl.ua_w_k_learning);
+    m.reason = hl.reason || null;
+    m.validDays = num(hl.valid_days) || 0;
+    m.minDays = MIN_DAYS;
+    m.fit = {
+      sigma: num(hl.sigma_w_k), gains: num(hl.gains_w), solar: num(hl.solar_w), r2: num(hl.r2),
+      balance: num(hl.balance_point_c), tIn: num(hl.t_in_mean),
+      tOut: Array.isArray(hl.t_out_range) ? hl.t_out_range.map(num) : null,
+      reconstructed: num(hl.reconstructed_days) || 0,
+      rejected: Object.entries(hl.rejected || {}).filter(([, n]) => num(n) > 0).sort((a, b) => b[1] - a[1]),
+    };
+    m.chart = chart(hl.points, Object.assign({}, hl, { ua_w_k: m.published ? m.ua : m.learning }));
+    m.peak = {
+      kw: val("building_peak_load"), comfort: num(peak.at_comfort_kw), design: num(peak.design_temp_c),
+      ref: num(peak.ref_indoor_c), calc: num(peak.installer_calc_w), diff: num(peak.installer_diff_pct),
+    };
+    m.installer = installerVerdict(m.peak.diff);
+    m.specific = { w_m2: val("building_specific_load"), cls: spec["class"] || null, area: num(spec.floor_area_m2) };
+    m.nominalKw = num(specs.kw);
+    m.sizing = sizing(m.nominalKw, m.peak.kw);
+    const profile = peak.profile || {};
+    m.profile = PROFILE.map((k) => ({ k, v: profile[k] === undefined ? null : profile[k] }));
+    m.profileSet = m.profile.some((p) => p.v !== null && p.v !== 0 && p.v !== "unknown");
+    m.dd = {
+      scheme: dd.scheme || hpd.scheme || "", today: val("degree_days_today"), yesterday: num(dd.yesterday),
+      season: num(dd.season_dd), since: dd.season_since || "", outdoor: num(dd.outdoor_mean_today),
+      perDd: val("heat_per_degree_day"),
+      windows: ["week", "month", "season"].map((w) => Object.assign({ w }, hpd[w] || {})),
+    };
+    return m;
+  }
+
+  Object.assign(P, { model: { DOMAIN, LANGS, TABS, SUFFIX, PROFILE, MIN_DAYS, esc, num, fill, pickLang,
+    resolveEntities, sizing, installerVerdict, chart, buildModel } });
+  if (window.__dcmBuildingBoot) window.__dcmBuildingBoot();
+})();

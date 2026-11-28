@@ -1,0 +1,288 @@
+"""#495 PR 6: native card custom:daikin-building-card.
+
+The building states come from production code (R397): a coordinator with
+the heat-loss fit of a simulated house (engine.heat_loss.fit on day rows),
+the home profile in its options and the degree-day summary, read through
+the sensors' own value_fn / attr_fn; the rest of the card states is the
+real-integration fixture. Node renders every tab in EN / NL / FR; Chromium
+mounts the element (tabs, phone width, dark, editor) and writes
+screenshots to look at (R402).
+"""
+from __future__ import annotations
+
+import html as _html
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from custom_components.daikin_cycle_ml import sensor as s_mod
+from custom_components.daikin_cycle_ml.engine import heat_loss as hl
+from tests.test_495_heat_loss import _house
+from tests.test_508_period_reports_coordinator import _coord
+from tests.test_efficiency_native_card import _case
+from tests.test_efficiency_native_card import _text as _raw_text
+from tests.test_native_cards_responsive import _playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
+FILES = ["daikin-building-card.js", "dcm-building-render.js", "dcm-building-i18n.js", "dcm-building-model.js"]
+SHOTS = Path(tempfile.gettempdir()) / "dcm-building-shots"
+TABS = ["overview", "heat_loss", "degree_days", "profile"]
+KEYS = ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day"]
+OBJ = {
+    "en": ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day"],
+    "nl": ["warmteverlies_woning", "piekvermogen_woning", "specifiek_vermogen_woning", "graaddagen_vandaag", "warmte_per_graaddag"],
+    "fr": ["deperditions_du_logement", "puissance_de_pointe_du_logement", "puissance_specifique_du_logement",
+           "degres_jours_aujourd_hui", "chaleur_par_degre_jour"],
+}
+PROFILE = {"floor_area_m2": 210, "home_type": "detached", "build_period": "renovated", "heating_system": "underfloor",
+           "screed_thickness_cm": 7, "design_temp_c": -8, "ref_indoor_c": 20, "calc_heat_loss_w": 8500}
+
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+
+
+def _text(h: str) -> str:
+    return _html.unescape(_raw_text(h))
+
+
+def _building_states(options: dict, days: int = 40) -> dict:
+    """key -> (state, attributes) as the sensors publish them."""
+    import datetime as dt
+    c = _coord()
+    c.options = dict(options, degree_day_scheme="be1515")
+    rows = [(age, {**row, "day": (dt.date(2026, 11, 28) - dt.timedelta(days=age + 1)).isoformat()})
+            for age, row in _house(260.0, 220.0, 2000.0, n=days)]
+    rows[3] = (3, {**rows[3][1], "indoor_drift": 0.9})          # one day left out
+    c._heat_loss = hl.fit(rows)
+    c._degree_day_summary = {"yesterday": 11.2, "season_since": "2026-10-01", "prev_means": {},
+                             "week": {"kwh": 412.0, "dd": 78.4, "days": 7, "kwh_per_dd": 5.26},
+                             "month": {"kwh": 1530.0, "dd": 290.0, "days": 30, "kwh_per_dd": 5.28},
+                             "season": {"kwh": 2410.0, "dd": 455.0, "days": 58, "kwh_per_dd": 5.3}}
+    c._outdoor_sum, c._outdoor_s, c._outdoor_min, c._outdoor_max = 4.2 * 36000, 36000.0, 1.0, 7.0
+    defs = {d["key"]: d for d in s_mod.SENSOR_DEFS}
+    out = {}
+    for k in KEYS:
+        v = defs[k]["value_fn"](None, c)
+        out[k] = ("unknown" if v is None else str(v), json.loads(json.dumps(defs[k]["attr_fn"](None, c), default=str)))
+    return out
+
+
+def _card_case(lang: str, options: dict | None = None, days: int = 40) -> dict:
+    c = _case(lang)
+    hp = next(k for k, v in c["entities"].items() if v["translation_key"] == "hp_specs")
+    prefix = re.sub(r"_(hp_specs|wp_specs|caracteristiques_de_la_pac)$", "", hp)
+    c["entities"] = {k: dict(v, device_id="dev1") for k, v in c["entities"].items()}
+    for key, obj, (state, attrs) in zip(KEYS, OBJ[lang], _building_states(PROFILE if options is None else options, days).values(),
+                                        strict=True):
+        eid = prefix + "_" + obj
+        c["entities"][eid] = {"platform": "daikin_cycle_ml", "translation_key": key, "device_id": "dev1"}
+        c["states"][eid] = {"entity_id": eid, "state": state, "attributes": attrs,
+                            "last_updated": "2026-11-28T10:00:00+00:00"}
+    c["devices"] = {"dev1": {"config_entries": ["entry_9"]}}
+    return c
+
+
+RUNNER = r"""
+const vm = require('vm'); const fs = require('fs');
+const D = JSON.parse(fs.readFileSync(0, 'utf8'));
+const win = {};
+const ctx = vm.createContext({ window: win, Intl, Date, Math, JSON, Object, Array, String, Number, Set, isFinite, parseFloat,
+  RegExp, Error, console: { info() {} }, HTMLElement: class {}, CustomEvent: class {}, document: {},
+  setInterval: () => 0, clearInterval: () => 0,
+  customElements: { _d: {}, get(n) { return this._d[n]; }, define(n, c) { this._d[n] = c; } } });
+const defined = [];
+for (const f of D.files) { vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f }); defined.push(Object.keys(ctx.customElements._d).length); }
+const P = win.DaikinBuildingCardParts, M = P.model;
+const out = { defined, tags: Object.keys(ctx.customElements._d), picker: win.customCards, i18n: P.i18n, cases: {} };
+for (const [name, c] of Object.entries(D.cases)) {
+  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang } };
+  const res = {};
+  for (const tab of D.tabs) {
+    const m = M.buildModel(hass, c.config || {}, { tab });
+    res[tab] = P.render.render(m, c.config || {});
+    if (tab === 'overview') res.model = { lang: m.lang, ok: m.ok, published: m.published, ua: m.ua, learning: m.learning,
+      sizing: m.sizing, installer: m.installer, cls: m.specific.cls, points: m.chart ? m.chart.pts.length : 0,
+      line: m.chart && m.chart.line, newest: m.chart && m.chart.newest, profileSet: m.profileSet, ids: m.ids };
+  }
+  out.cases[name] = res;
+}
+out.sizing = [M.sizing(12, 7.3), M.sizing(5, 7.3), M.sizing(16, 7.3), M.sizing(null, 7), M.sizing(8, 0)];
+out.inst = [M.installerVerdict(-10), M.installerVerdict(-30), M.installerVerdict(40), M.installerVerdict(null)];
+out.esc = P.render.render(M.buildModel({ states: {}, entities: {} }, {}, {}), { title: '<script>x</script>' });
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+def _run(cases: dict) -> dict:
+    proc = subprocess.run(["node", "-e", RUNNER], capture_output=True, text=True, timeout=120, check=False,
+                          input=json.dumps({"files": [str(FRONT / f) for f in FILES], "cases": cases, "tabs": TABS}))
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+def test_building_card_under_node():
+    cases = {lang: _card_case(lang) for lang in ("en", "nl", "fr")}
+    cases["learning"] = _card_case("en", {}, days=8)
+    cases["no_flow"] = _card_case("nl", {})
+    for st in cases["no_flow"]["states"].values():
+        if "rejected" in st["attributes"]:
+            st["state"] = "unknown"
+            st["attributes"].update(published=False, reason="no_flow_measurement", points=[], ua_w_k_learning=None,
+                                    valid_days=0, rejected={"low_coverage": 40})
+    cases["no_entity"] = {**_case("en"), "entities": {}, "states": {}}
+    cases["title"] = {**_card_case("en"), "config": {"title": "My <b>", "default_tab": "profile"}}
+    out = _run(cases)
+
+    assert out["tags"] == ["daikin-building-card", "daikin-building-card-editor"]
+    assert out["defined"][-1] == 2 and out["defined"][0] == 0          # defined once every part is loaded
+    assert out["picker"][0]["type"] == "daikin-building-card"
+
+    def keys(d, pre=""):
+        return {pre + k for k in d} | {x for k, v in d.items() if isinstance(v, dict) for x in keys(v, pre + k + ".")}
+    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"])
+
+    for lang in ("en", "nl", "fr"):
+        c = out["cases"][lang]
+        mdl = c["model"]
+        T = out["i18n"][lang]
+        assert mdl["ok"] and mdl["lang"] == lang and mdl["published"] and abs(mdl["ua"] - 260) < 8
+        assert all(mdl["ids"][k] for k in KEYS), mdl["ids"]
+        assert mdl["sizing"]["verdict"] == "ok" and mdl["installer"] in ("close", "below")
+        assert mdl["cls"] == "good" and mdl["points"] == 39 and mdl["newest"] == "2026-11-27"
+        assert mdl["line"][0]["x"] < mdl["line"][1]["x"] and mdl["profileSet"]
+        for tab in TABS:
+            h = c[tab]
+            assert T["tabs"][tab] in _text(h), (lang, tab)
+            assert "EPRA12EAV3" in h and "undefined" not in h and "NaN" not in h and "[object" not in h, (lang, tab)
+            assert re.search(r'data-tab="' + tab + r'" aria-selected="true"', h), (lang, tab)
+        assert T["cls"]["good"] in _text(c["overview"]) and T["installer"] in _text(c["overview"])
+        assert "<svg" in c["heat_loss"] and c["heat_loss"].count("<circle") == 39
+        assert T["rej"]["room_drift"] in _text(c["heat_loss"])
+        assert T["win"]["season"] in _text(c["degree_days"]) and ("5,26" in c["degree_days"] or "5.26" in c["degree_days"])
+        assert T["choice"]["home_type"]["detached"] in _text(c["profile"]) and "210" in _text(c["profile"])
+    learning = out["cases"]["learning"]
+    assert learning["model"]["published"] is False and learning["model"]["learning"] is not None
+    assert "Learning: 7 of 14 valid days" in _text(learning["overview"]) and "stroke-dasharray" in learning["heat_loss"]
+    assert "No home profile yet" in _text(learning["profile"]) and "Set the floor area" in _text(learning["overview"])
+    assert learning["model"]["sizing"] is None and learning["model"]["installer"] is None
+    nf = out["cases"]["no_flow"]
+    assert "Geen debietmeting" in _text(nf["overview"]) and "Nog geen geldige dagen" in _text(nf["heat_loss"])
+    assert "not found" in _text(out["cases"]["no_entity"]["overview"])
+    title = out["cases"]["title"]
+    assert "My &lt;b&gt;" in title["overview"] and "&lt;script&gt;" in out["esc"]
+    assert out["sizing"][0]["verdict"] == "ok" and out["sizing"][1]["verdict"] == "small"
+    assert out["sizing"][2]["verdict"] == "large" and out["sizing"][3] is None and out["sizing"][4] is None
+    assert out["inst"] == ["close", "below", "above", None]
+
+
+BROWSER = r"""
+const { chromium } = require('playwright'); const fs = require('fs');
+const D = JSON.parse(fs.readFileSync(0, 'utf8'));
+(async () => {
+  const b = await chromium.launch(); const out = {};
+  for (const [name, w, dark, lang] of [['phone', 390, false, 'en'], ['desktop', 900, true, 'nl']]) {
+    const p = await b.newPage({ viewport: { width: w, height: 1200 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light' });
+    const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+    const css = dark ? ':root{--card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--secondary-background-color:#282828;--divider-color:#3a3a3a}body{background:#111}'
+      : ':root{--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#727272;--secondary-background-color:#f3f3f3;--divider-color:#e0e0e0}body{background:#fafafa}';
+    await p.setContent(`<html><head><style>${css}</style></head><body style="margin:0;padding:8px"><div id="c"></div></body></html>`);
+    await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement { connectedCallback(){ this.style.display='block'; this.style.background='var(--card-background-color)'; this.style.borderRadius='12px'; } });"
+      + "customElements.define('ha-form', class extends HTMLElement {});" });
+    for (const f of D.files) await p.addScriptTag({ content: fs.readFileSync(f, 'utf8') });
+    out[name] = await p.evaluate(async (D) => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const c = D.cases[D.lang];
+      const el = document.createElement('daikin-building-card'); el.setConfig({});
+      document.getElementById('c').appendChild(el);
+      el.hass = { states: c.states, entities: c.entities, devices: c.devices, language: D.lang, locale: { language: D.lang } };
+      await wait(50);
+      const R = el.shadowRoot, q = (s) => R.querySelector(s);
+      const res = { tabs: {}, overflow: {} };
+      const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
+      for (const t of D.tabs) { q(`[data-tab="${t}"]`).click(); await wait(30); res.tabs[t] = q('.panel').textContent.length; res.overflow[t] = fits(); }
+      const before = R.getElementById('root').firstChild;
+      el.hass = Object.assign({}, el.hass); await wait(30);
+      res.kept = R.getElementById('root').firstChild === before;
+      const ed = document.createElement('daikin-building-card-editor'); ed.hass = el.hass; ed.setConfig({});
+      res.editor = ed.querySelector('ha-form').schema.map((s) => s.name);
+      let bad = null; try { el.setConfig({ default_tab: 'nope' }); } catch (e) { bad = e.message; }
+      res.bad = bad;
+      return res;
+    }, { cases: D.cases, lang, tabs: D.tabs });
+    out[name].errors = errors;
+    for (const t of D.tabs) {
+      await p.evaluate((t) => { const el = document.querySelector('daikin-building-card'); el.setConfig({ default_tab: t }); }, t);
+      await p.waitForTimeout(60);
+      await p.screenshot({ path: `${D.shots}/${name}-${t}.png`, fullPage: true });
+    }
+    await p.close();
+  }
+  await b.close();
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_building_card_in_chromium():
+    SHOTS.mkdir(exist_ok=True)
+    data = {"files": [str(FRONT / f) for f in FILES], "cases": {"en": _card_case("en"), "nl": _card_case("nl")},
+            "tabs": TABS, "shots": str(SHOTS)}
+    proc = subprocess.run(["node", "-e", BROWSER], capture_output=True, text=True, timeout=180, check=False,
+                          input=json.dumps(data))
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    for name, r in out.items():
+        assert r["errors"] == [], (name, r["errors"])
+        assert all(v > 40 for v in r["tabs"].values()), r["tabs"]
+        assert all(r["overflow"].values()), (name, r["overflow"])       # no horizontal scroll
+        assert r["kept"]                                                # same states: no redraw
+        assert r["editor"] == ["device_id", "title", "default_tab", "language"]
+        assert "default_tab must be one of" in r["bad"]
+    assert (SHOTS / "phone-overview.png").exists() and (SHOTS / "desktop-heat_loss.png").exists()
+
+
+PERF_FILES = ["daikin-performance-card.js", "dcm-performance-render.js", "dcm-performance-model.js"]
+PERF = r"""
+const vm = require('vm'); const fs = require('fs');
+const D = JSON.parse(fs.readFileSync(0, 'utf8'));
+const win = {};
+const ctx = vm.createContext({ window: win, Intl, Date, Math, JSON, Object, Array, String, Number, Set, isFinite, parseFloat,
+  RegExp, Error, console: { info() {} }, HTMLElement: class {}, CustomEvent: class {}, document: {},
+  setInterval: () => 0, clearInterval: () => 0,
+  customElements: { _d: {}, get(n) { return this._d[n]; }, define(n, c) { this._d[n] = c; } } });
+for (const f of D.files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
+const P = win.DaikinPerformanceCardParts, out = {};
+for (const [name, c] of Object.entries(D.cases)) {
+  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang } };
+  const m = P.model.buildModel(hass, {});
+  out[name] = { house: m.house, html: P.render.render(m, {}, {}) };
+}
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+def test_performance_card_house_line():
+    cases = {lang: _card_case(lang) for lang in ("en", "nl", "fr")}
+    cases["learning"] = _card_case("en", {}, days=8)
+    cases["none"] = _case("en")
+    proc = subprocess.run(["node", "-e", PERF], capture_output=True, text=True, timeout=120, check=False,
+                          input=json.dumps({"files": [str(FRONT / f) for f in PERF_FILES], "cases": cases}))
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    for lang, word in (("en", "House: needs about"), ("nl", "Woning: vraagt ongeveer"), ("fr", "Logement : demande environ")):
+        h = out[lang]["house"]
+        tp = next(s for s in cases[lang]["states"].values()
+                  if s["entity_id"].startswith("sensor.") and "outdoor_c" in s["attributes"])
+        t_out = tp["attributes"]["outdoor_c"]
+        ua_state = next(s for s in cases[lang]["states"].values() if "ua_w_k_learning" in s["attributes"])
+        a = ua_state["attributes"]
+        assert h["needKw"] == pytest.approx((float(ua_state["state"]) * (a["t_in_mean"] - t_out) - a["gains_w"]) / 1000)
+        assert word in _text(out[lang]["html"]) and "W/K" in out[lang]["html"]
+    assert out["learning"]["house"] is None and "🏠" not in out["learning"]["html"]
+    assert out["none"]["house"] is None

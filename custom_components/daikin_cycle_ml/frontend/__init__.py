@@ -43,6 +43,11 @@ CARD_FILES = (
     "dcm-reports-i18n.js",
     "dcm-reports-render.js",
     "daikin-reports-card.js",
+    # building card (#495): three parts + element
+    "dcm-building-model.js",
+    "dcm-building-i18n.js",
+    "dcm-building-render.js",
+    "daikin-building-card.js",
 )
 _REGISTERED = f"{DOMAIN}_frontend_registered"
 

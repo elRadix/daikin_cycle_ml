@@ -38,6 +38,12 @@
   optional. `building_peak_load` compares the measured peak load with the
   installer's value (`installer_diff_pct`) and shows the profile; the
   heat loss names a missing flow measurement (`no_flow_measurement`).
+- Building card, part 6 (#495): native `custom:daikin-building-card` with
+  the tabs Overview, Heat loss (every valid day with the fitted line),
+  Degree days and Profile, in English, Dutch and French. The Performance
+  card (1.4.0) shows what the house needs at today's outdoor temperature
+  next to what the heat pump gives. `building_heat_loss` carries one point
+  per valid day (not recorded).
 
 ### Changed
 - ESPAltherma pin moved from beta 3548ea2 to dcf3b48 (#511): the v1
@@ -64,6 +70,10 @@
 - `test_495_home_profile.py`: the Configure step saves and reopens the
   profile, every field and choice translated in EN / NL / FR, the
   installer comparison and the missing-flow reason.
+- `test_495_building_card.py`: the Building card under Node in EN / NL /
+  FR (states from the sensors of a coordinator with a fitted house), while
+  learning, without a flow measurement, in Chromium (tabs, phone width,
+  dark, editor) and the Performance card's house line.
 
 ## [1.32.0] - 2026-11-28
 

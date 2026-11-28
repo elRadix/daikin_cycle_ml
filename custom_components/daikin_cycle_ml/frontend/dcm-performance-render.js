@@ -11,6 +11,7 @@
 
   const I18N = {
     en: {
+      house: "House: needs about {need} kW at {out} °C (heat loss {ua} W/K); the heat pump gives {heat} kW now.",
       title: "Performance", sub: "Capacity · compressor · COP vs rating point", thermal: "Capacity used", electrical: "Electrical power",
       compressor: "Compressor", cop_spec: "COP vs rating point", spec: "rating", outdoor: "Outdoor", water: "Leaving water", heat: "Heat out",
       static: "Static load", of_nominal: "of nominal", headroom: "RESERVE", little: "LITTLE RESERVE", none: "AT ITS LIMIT",
@@ -41,6 +42,7 @@
       states: { heating: "Heating", dhw: "Hot water", off: "Off" },
     },
     nl: {
+      house: "Woning: vraagt ongeveer {need} kW bij {out} °C (warmteverlies {ua} W/K); de warmtepomp geeft nu {heat} kW.",
       title: "Prestatie", sub: "Vermogen · compressor · COP t.o.v. meetpunt", thermal: "Benut vermogen", electrical: "Elektrisch vermogen",
       compressor: "Compressor", cop_spec: "COP t.o.v. meetpunt", spec: "meetpunt", outdoor: "Buiten", water: "Aanvoer", heat: "Warmte",
       static: "Statische last", of_nominal: "van nominaal", headroom: "RESERVE", little: "WEINIG RESERVE", none: "OP ZIJN GRENS",
@@ -71,6 +73,7 @@
       states: { heating: "Verwarmen", dhw: "Warm water", off: "Uit" },
     },
     fr: {
+      house: "Logement : demande environ {need} kW à {out} °C (déperditions {ua} W/K) ; la pompe à chaleur donne {heat} kW.",
       title: "Performance", sub: "Puissance · compresseur · COP / point de mesure", thermal: "Puissance utilisée", electrical: "Puissance électrique",
       compressor: "Compresseur", cop_spec: "COP / point de mesure", spec: "point", outdoor: "Extérieur", water: "Départ", heat: "Chaleur",
       static: "Charge statique", of_nominal: "du nominal", headroom: "RÉSERVE", little: "PEU DE RÉSERVE", none: "À SA LIMITE",
@@ -200,7 +203,8 @@
       + `<div class="room"><span class="pill" style="background:${C[hz]}">${esc(hz === "bad" ? t.none : hz === "watch" ? t.little : t.headroom)}</span><span>${esc(room)}</span></div></div>`;
     const verdict = `<div class="vd ${m.lvl}"><span>${m.lvl === "good" ? "✅" : m.lvl === "watch" ? "⚠️" : m.lvl === "bad" ? "⛔" : "ℹ️"}</span><span>${esc(t["v_" + m.key])}</span></div>`;
     const prof = `<button type="button" class="more" data-act="prof" aria-expanded="${ui.prof ? "true" : "false"}">${ui.prof ? "▾" : "▸"} ${esc(t.profile)}</button>` + (ui.prof ? profile(m, t, f, ui) : "");
-    return head + `<div class="body">${cluster}${verdict}${prof}</div>`;
+    const hs = m.house ? `<div class="house">🏠 ${esc(f.fill(t.house, { need: f.n1(m.house.needKw), out: cond.out, ua: f.n0(m.house.ua), heat: f.n1(l.heat) }))}</div>` : "";
+    return head + `<div class="body">${cluster}${verdict}${hs}${prof}</div>`;
   }
 
   Object.assign(P, { render: { I18N, C, makeFmt, dial, render } });

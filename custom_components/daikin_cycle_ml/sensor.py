@@ -244,7 +244,7 @@ def _attrs_peak_load(c: DaikinCycleMLCoordinator) -> dict[str, Any]:
 def _attrs_heat_loss(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     res = getattr(c, "heat_loss", None) or {}
     keys = ("published", "reason", "sigma_w_k", "gains_w", "solar_w", "r2", "balance_point_c",
-            "t_in_mean", "t_out_range", "valid_days", "reconstructed_days", "rejected", "method")
+            "t_in_mean", "t_out_range", "valid_days", "reconstructed_days", "rejected", "method", "points")
     out = {k: res.get(k) for k in keys}
     out["ua_w_k_learning"] = None if res.get("published") else res.get("ua_w_k")
     return out
@@ -1994,6 +1994,7 @@ async def async_setup_entry(
 LARGE_ATTR_SENSORS = frozenset({
     "daily_summary_recent", "cop_curve_recent", "alerts_today",
     "hp_specs", "heating_curve_advice",
+    "building_heat_loss",                            # #495: points per day
 })
 
 

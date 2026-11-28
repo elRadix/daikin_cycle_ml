@@ -148,8 +148,12 @@ def test_suffixes_match_the_other_native_card(out):
     eff = json.loads(subprocess.run(["node", "-e", "const w={};global.window=w;require(process.argv[1]);"
                                      "process.stdout.write(JSON.stringify(w.DaikinEfficiencyCardParts.data.SUFFIX))",
                                      str(FRONT / "dcm-efficiency-data.js")], capture_output=True, text=True, check=True).stdout)
+    bld = json.loads(subprocess.run(["node", "-e", "const w={};global.window=w;require(process.argv[1]);"
+                                     "process.stdout.write(JSON.stringify(w.DaikinBuildingCardParts.model.SUFFIX))",
+                                     str(FRONT / "dcm-building-model.js")], capture_output=True, text=True, check=True).stdout)
     for role, sfx in out["suffix"].items():
-        assert eff[role] == sfx, role
+        # #495: the house line reads a building sensor, named as on the Building card
+        assert (bld if role.startswith("building_") else eff)[role] == sfx, role
 
 
 def test_texts_complete_in_every_language(out):

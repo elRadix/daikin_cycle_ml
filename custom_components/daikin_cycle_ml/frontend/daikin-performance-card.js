@@ -121,7 +121,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.3.0";
+  const CARD_VERSION = "1.4.0";
   const TAG = "daikin-performance-card";
   const EDITOR_TAG = "daikin-performance-card-editor";
   const PARTS = ["model", "render"];
@@ -163,6 +163,7 @@
     .cond .v { font-weight: 700; font-variant-numeric: tabular-nums; }
     .room { display: flex; gap: 10px; align-items: center; font-size: .82em; color: #b9c4cf; margin: 10px auto 0; max-width: 720px; flex-wrap: wrap; }
     .pill { font-weight: 800; color: #10151a; border-radius: 999px; padding: 2px 9px; font-size: .86em; letter-spacing: .04em; }
+    .house { font-size: .84em; color: var(--secondary-text-color); padding: 2px 4px; line-height: 1.35; }
     .vd { display: flex; gap: 8px; align-items: flex-start; border-left: 4px solid #1E88E5; border-radius: 8px; padding: 8px 10px;
       background: var(--secondary-background-color); font-size: .9em; line-height: 1.35; }
     .vd.good { border-left-color: #43A047; } .vd.watch { border-left-color: #FB8C00; } .vd.bad { border-left-color: #E53935; }
