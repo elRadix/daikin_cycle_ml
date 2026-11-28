@@ -1719,6 +1719,15 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "attr_fn": lambda s, c: _attrs_peak_load(c),
     },
     {
+        # #495 PR 7: heat pump space heat minus what the house loses now (kW);
+        # attributes: the floor battery, the turnover point
+        "key": "building_heat_balance", "name": "Building heat balance",
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": "kW",
+        "value_fn": lambda s, c: (getattr(c, "thermal_battery", None) or {}).get("balance_kw"),
+        "attr_fn": lambda s, c: dict(getattr(c, "thermal_battery", None) or {}),
+    },
+    {
         # #495 PR 4: W/m² and class (needs the floor area, home profile)
         "key": "building_specific_load", "name": "Building specific load",
         "state_class": SensorStateClass.MEASUREMENT,

@@ -941,6 +941,9 @@
       },
       "building_specific_load": {
         "name": "Specifiek vermogen woning"
+      },
+      "building_heat_balance": {
+        "name": "Warmtebalans woning"
       }
     },
     "binary_sensor": {

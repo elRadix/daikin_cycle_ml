@@ -58,7 +58,8 @@ def test_day_reset_clears_report_accumulators():
     c._maybe_reset_daily_accumulators(time.time())
     assert c._report_acc_payload() == {"outdoor_sum": 0.0, "outdoor_s": 0.0, "outdoor_min": None,
                                        "outdoor_max": None, "source_fresh_s": 0.0,
-                                       "building": coord_mod._building_day.new_acc()}  # #495
+                                       "building": coord_mod._building_day.new_acc(),  # #495
+                                       "battery": coord_mod._thermal_battery.new_state()}  # #495 PR 7
 
 
 async def test_persist_and_restore_report_accumulators(tmp_path):
@@ -92,7 +93,8 @@ def test_restore_old_payload_without_report_keys():
     c._restore_report_acc({"buh_step1_s": 1.0, "outdoor_min": "bad"})
     assert c._report_acc_payload() == {"outdoor_sum": 0.0, "outdoor_s": 0.0, "outdoor_min": None,
                                        "outdoor_max": None, "source_fresh_s": 0.0,
-                                       "building": coord_mod._building_day.new_acc()}  # #495
+                                       "building": coord_mod._building_day.new_acc(),  # #495
+                                       "battery": coord_mod._thermal_battery.new_state()}  # #495 PR 7
 
 
 @pytest.mark.parametrize(("opts", "month"), [

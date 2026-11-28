@@ -102,6 +102,7 @@ Energy dashboard reads them directly.
 | `building_heat_loss` | W/K | Heat-loss coefficient UA of the house, fitted from the day rows; unknown until 14 valid days with 6 K outdoor spread; attributes `ua_w_k_learning`, `sigma_w_k`, `gains_w`, `solar_w`, `r2`, `valid_days`, `rejected`, `balance_point_c`, `reason` |
 | `building_peak_load` | kW | Heat needed at the design temperature (option `design_temp_c`, default -7 °C) and 20 °C indoor (`ref_indoor_c`); attributes `at_comfort_kw` at your measured room temperature, `installer_calc_w` / `installer_diff_pct` (Configure → Home profile) and `profile` |
 | `building_specific_load` | W/m² | Peak load per m² (needs the option `floor_area_m2`); attribute `class` (passive / very_good / good / moderate / poor) once the fit is precise |
+| `building_heat_balance` | kW | Space heat of the heat pump now minus what the house loses now (needs the measured heat loss); attributes `mode` (charging / full / discharging / off), `heat_pump_kw`, `house_loss_kw`, `stored_kwh`, `capacity_kwh`, `level_pct`, `keeps_warm_min`, `turnover_c` (thermal battery: underfloor heating and floor area in Configure → Home profile) |
 
 COP values leave out samples flagged by the physics checks, start-up
 transients and boiler periods (hybrid / bivalent). Day, week and month

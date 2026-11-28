@@ -4,16 +4,17 @@ A native card of **Daikin Cycle ML**: `type: custom:daikin-building-card`.
 Your house as the heat pump measures it: **heat loss** (W/K), the **peak
 load** at the design temperature, **W/m²** and the insulation class, the
 installer's calculation against the measured peak, **degree days** and heat
-per degree day, and your home profile. The integration serves the
-card itself: nothing to install, no YAML to paste.
+per degree day, the **thermal battery** of an underfloor system (the heat
+stored in the screed, the live heat balance, the turnover point) and your
+home profile. The integration serves the card itself: nothing to install, no YAML to paste.
 
-**[Installation](#installation)** · **[Options](#options)** · **[The tabs](#the-tabs)** · **[How the heat loss is measured](#how-the-heat-loss-is-measured)** · **[Troubleshooting](#troubleshooting)**
+**[Installation](#installation)** · **[Options](#options)** · **[The tabs](#the-tabs)** · **[How the heat loss is measured](#how-the-heat-loss-is-measured)** · **[The thermal battery](#the-thermal-battery)** · **[Troubleshooting](#troubleshooting)**
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
-| Overview | Heat loss | Dark |
+| Overview | Heat loss | Thermal battery (dark) |
 |---|---|---|
-| [<img src="preview.png" width="200" alt="Building card">](preview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Dark">](screenshot-dark.png) |
+| [<img src="preview.png" width="200" alt="Building card">](preview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Thermal battery, dark">](screenshot-dark.png) |
 
 ---
 
@@ -43,7 +44,7 @@ mildest of them.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `default_tab` | `overview` | `overview`, `heat_loss`, `degree_days` or `profile` |
+| `default_tab` | `overview` | `overview`, `battery`, `heat_loss`, `degree_days` or `profile` |
 | `title` | Building | Card title |
 | `language` | Home Assistant | `en`, `nl` or `fr` |
 | `device_id` | first heat pump | When you have several |
@@ -56,6 +57,7 @@ installer's value are set in **Configure → Home profile** (all optional).
 | Tab | Shows |
 |---|---|
 | **Overview** | Heat loss (± uncertainty), peak load at the design temperature, W/m² with the class, heat per degree day, today's degree days; the installer's calculation against the measured peak |
+| **Thermal battery** | The house with the room and outdoor temperature and the floor's stored heat as a battery; the heat balance (heat pump in against what the house loses); how long the floor keeps the room warm; the turnover point; the state (charging, full, compressor off) |
 | **Heat loss** | Every valid day as a point (heating power against indoor − outdoor) with the fitted line; the fit (gains, sun, r², the outdoor temperature where heating stops); the days left out and why |
 | **Degree days** | Today, yesterday and the season; heat per degree day over 7 / 30 days and the season |
 | **Profile** | Your home profile and where to change it |
@@ -80,6 +82,24 @@ installer's value are set in **Configure → Home profile** (all optional).
 The Performance card shows the same heat loss as one line: what the house
 needs at today's outdoor temperature next to what the heat pump gives.
 
+## The thermal battery
+
+- **Heat balance** = space heat the heat pump gives now (flow × ΔT) − what
+  the house loses now (heat loss × (room − outdoor) − internal gains).
+- **Stored heat**: the running sum of the balance, between empty and the
+  screed's usable capacity: floor area × screed thickness × 0.556 kWh/(m³ K)
+  × 3 K (screed about 2000 kg/m³; the floor may run about 3 K above the
+  room). Mixed underfloor and radiators count half the area; radiators
+  and fan coils store next to nothing, so the battery is not shown.
+- The first value is an estimate (half full); it is exact once the floor
+  has been full or empty once, and it survives a restart.
+- **Keeps the room warm for** = stored heat ÷ what the house loses now.
+- **Turnover point**: the outdoor temperature above which the house needs
+  no heating (internal gains and sun cover the loss).
+- Needs the heat emitters (underfloor or mixed) and the floor area in
+  Configure → Home profile; the screed thickness is assumed 6 cm when it
+  is not set.
+
 ## Troubleshooting
 
 | Symptom | Check |
@@ -87,4 +107,5 @@ needs at today's outdoor temperature next to what the heat pump gives.
 | *Learning: n of 14 valid days* | Wait for more heating days; colder and milder days are both needed |
 | *No flow measurement* | The heat loss needs the water flow (ESPAltherma `Flow sensor (l/min)` or a flow entity) |
 | No W/m² | Set the floor area in Configure → Home profile |
+| No battery on Thermal battery | Set the heat emitters to underfloor (or mixed) and the floor area in Configure → Home profile |
 | *Daikin Cycle ML not found* | The integration is set up and its sensor `building_heat_loss` exists |

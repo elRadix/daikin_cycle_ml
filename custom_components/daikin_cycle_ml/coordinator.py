@@ -97,6 +97,8 @@ from .const import (
     CONF_REF_INDOOR_C,
     CONF_CALC_HEAT_LOSS_W,
     HOME_PROFILE_KEYS,
+    CONF_HEATING_SYSTEM,
+    CONF_SCREED_CM,
     REPORTS_BACKFILL_MARKER,
     COP_SAMPLE_INTERVAL_S,
     OFF_RELEARN_MARKER,
@@ -143,6 +145,7 @@ from .engine.cop_degradation import (
     build_dirty_hours,
 )
 from .engine import building_day as _building_day
+from .engine import thermal_battery as _thermal_battery
 from .engine import heat_loss as _heat_loss_engine
 from .storage import building_history as _building_history
 from .storage import building_query as _building_query
@@ -3191,6 +3194,31 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             acc = self._building_acc = _building_day.new_acc()
         _building_day.tick(acc, view, dt_s=dt_s, indoor=indoor, indoor_src=src,
                            sun_elevation=elev, boiler=boiler)
+        self._tick_battery(view, dt_s, indoor)
+
+    def _tick_battery(self, view: Mapping[str, Any], dt_s: float, indoor: float | None) -> None:
+        """#495 PR 7: live heat balance and the floor's stored heat."""
+        running = getattr(getattr(self, "detector", None), "state", None) == "running"
+        heat = _building_day.space_heat_kw(view) if running else None
+        outdoor = _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
+        fit = getattr(self, "_heat_loss", None) or {}
+        opts = getattr(self, "options", None) or {}
+        cap = _thermal_battery.capacity_kwh(opts.get(CONF_HEATING_SYSTEM), opts.get(CONF_FLOOR_AREA_M2),
+                                            opts.get(CONF_SCREED_CM))
+        loss = _thermal_battery.house_loss_kw(fit, indoor, outdoor)
+        st = getattr(self, "_battery_state", None)
+        if st is None:
+            st = self._battery_state = _thermal_battery.new_state()
+        if loss is not None:
+            _thermal_battery.step(st, heat_kw=heat or 0.0, loss_kw=loss,
+                                  cap_kwh=cap["kwh"] if cap else None, dt_s=dt_s)
+        self._battery_view = _thermal_battery.view(st, heat_kw=heat, loss_kw=loss, running=running, cap=cap,
+                                                   fit=fit, indoor=indoor, outdoor=outdoor)
+
+    @property
+    def thermal_battery(self) -> dict[str, Any] | None:
+        """#495 PR 7: the last tick's heat balance and floor battery."""
+        return getattr(self, "_battery_view", None)
 
     def _report_acc_payload(self) -> dict[str, Any]:
         return {
@@ -3200,6 +3228,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "outdoor_max": self._outdoor_max,
             "source_fresh_s": self._source_fresh_s,
             "building": dict(getattr(self, "_building_acc", None) or _building_day.new_acc()),  # #495
+            "battery": dict(getattr(self, "_battery_state", None) or _thermal_battery.new_state()),  # #495
         }
 
     def _restore_report_acc(self, payload: Mapping[str, Any]) -> None:
@@ -3209,6 +3238,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._outdoor_max = _safe_float_opt(payload.get("outdoor_max"))
         self._source_fresh_s = float(payload.get("source_fresh_s") or 0.0)
         self._building_acc = _building_day.restore(payload)  # #495
+        self._battery_state = _thermal_battery.restore(payload.get("battery"))  # #495 PR 7
 
     async def async_build_reports(self, full: bool = False) -> dict[str, Any] | None:
         """#508: build the day / week / month / year / season reports. Never raises."""

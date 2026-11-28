@@ -44,6 +44,12 @@
   card (1.4.0) shows what the house needs at today's outdoor temperature
   next to what the heat pump gives. `building_heat_loss` carries one point
   per valid day (not recorded).
+- Thermal battery, part 7 (#495): new sensor `building_heat_balance` (kW):
+  the heat pump's space heat now minus what the house loses now, with the
+  heat stored in the screed of an underfloor system (floor area x screed
+  thickness, kept between empty and full), how long it keeps the room warm
+  and the turnover point. The Building card (1.1.0) shows it on a new
+  Thermal battery tab.
 
 ### Changed
 - ESPAltherma pin moved from beta 3548ea2 to dcf3b48 (#511): the v1
@@ -74,6 +80,9 @@
   FR (states from the sensors of a coordinator with a fitted house), while
   learning, without a flow measurement, in Chromium (tabs, phone width,
   dark, editor) and the Performance card's house line.
+- `test_495_thermal_battery.py`: screed capacity, the house loss, charging
+  and discharging between empty and full, every state, the coordinator's
+  tick, the sensor and the restore after a restart.
 
 ## [1.32.0] - 2026-11-28
 

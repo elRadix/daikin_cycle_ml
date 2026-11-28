@@ -32,13 +32,16 @@ ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 FILES = ["daikin-building-card.js", "dcm-building-render.js", "dcm-building-i18n.js", "dcm-building-model.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-building-shots"
-TABS = ["overview", "heat_loss", "degree_days", "profile"]
-KEYS = ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day"]
+TABS = ["overview", "battery", "heat_loss", "degree_days", "profile"]
+KEYS = ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day",
+        "building_heat_balance"]
 OBJ = {
-    "en": ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day"],
-    "nl": ["warmteverlies_woning", "piekvermogen_woning", "specifiek_vermogen_woning", "graaddagen_vandaag", "warmte_per_graaddag"],
+    "en": ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day",
+           "building_heat_balance"],
+    "nl": ["warmteverlies_woning", "piekvermogen_woning", "specifiek_vermogen_woning", "graaddagen_vandaag", "warmte_per_graaddag",
+           "warmtebalans_woning"],
     "fr": ["deperditions_du_logement", "puissance_de_pointe_du_logement", "puissance_specifique_du_logement",
-           "degres_jours_aujourd_hui", "chaleur_par_degre_jour"],
+           "degres_jours_aujourd_hui", "chaleur_par_degre_jour", "bilan_thermique_du_logement"],
 }
 PROFILE = {"floor_area_m2": 210, "home_type": "detached", "build_period": "renovated", "heating_system": "underfloor",
            "screed_thickness_cm": 7, "design_temp_c": -8, "ref_indoor_c": 20, "calc_heat_loss_w": 8500}
@@ -50,7 +53,7 @@ def _text(h: str) -> str:
     return _html.unescape(_raw_text(h))
 
 
-def _building_states(options: dict, days: int = 40) -> dict:
+def _building_states(options: dict, days: int = 40, running: bool = False) -> dict:
     """key -> (state, attributes) as the sensors publish them."""
     import datetime as dt
     c = _coord()
@@ -64,6 +67,16 @@ def _building_states(options: dict, days: int = 40) -> dict:
                              "month": {"kwh": 1530.0, "dd": 290.0, "days": 30, "kwh_per_dd": 5.28},
                              "season": {"kwh": 2410.0, "dd": 455.0, "days": 58, "kwh_per_dd": 5.3}}
     c._outdoor_sum, c._outdoor_s, c._outdoor_min, c._outdoor_max = 4.2 * 36000, 36000.0, 1.0, 7.0
+    # the heat balance through the coordinator's own tick (#495 PR 7): one
+    # hour of heating, then the compressor state asked for
+    from types import SimpleNamespace
+    from custom_components.daikin_cycle_ml.const import ATTR_OUTDOOR_AIR_R1T
+    from tests.test_495_building_day import HEAT
+    view = {**HEAT, ATTR_OUTDOOR_AIR_R1T: 5.2}
+    c.detector = SimpleNamespace(state="running")
+    c._tick_battery(view, 3600, 22.2)
+    c.detector = SimpleNamespace(state="running" if running else "idle")
+    c._tick_battery(view, 300, 22.2)
     defs = {d["key"]: d for d in s_mod.SENSOR_DEFS}
     out = {}
     for k in KEYS:
@@ -72,12 +85,12 @@ def _building_states(options: dict, days: int = 40) -> dict:
     return out
 
 
-def _card_case(lang: str, options: dict | None = None, days: int = 40) -> dict:
+def _card_case(lang: str, options: dict | None = None, days: int = 40, running: bool = False) -> dict:
     c = _case(lang)
     hp = next(k for k, v in c["entities"].items() if v["translation_key"] == "hp_specs")
     prefix = re.sub(r"_(hp_specs|wp_specs|caracteristiques_de_la_pac)$", "", hp)
     c["entities"] = {k: dict(v, device_id="dev1") for k, v in c["entities"].items()}
-    for key, obj, (state, attrs) in zip(KEYS, OBJ[lang], _building_states(PROFILE if options is None else options, days).values(),
+    for key, obj, (state, attrs) in zip(KEYS, OBJ[lang], _building_states(PROFILE if options is None else options, days, running).values(),
                                         strict=True):
         eid = prefix + "_" + obj
         c["entities"][eid] = {"platform": "daikin_cycle_ml", "translation_key": key, "device_id": "dev1"}
@@ -127,6 +140,7 @@ def _run(cases: dict) -> dict:
 def test_building_card_under_node():
     cases = {lang: _card_case(lang) for lang in ("en", "nl", "fr")}
     cases["learning"] = _card_case("en", {}, days=8)
+    cases["charging"] = _card_case("fr", running=True)
     cases["no_flow"] = _card_case("nl", {})
     for st in cases["no_flow"]["states"].values():
         if "rejected" in st["attributes"]:
@@ -165,11 +179,21 @@ def test_building_card_under_node():
         assert T["rej"]["room_drift"] in _text(c["heat_loss"])
         assert T["win"]["season"] in _text(c["degree_days"]) and ("5,26" in c["degree_days"] or "5.26" in c["degree_days"])
         assert T["choice"]["home_type"]["detached"] in _text(c["profile"]) and "210" in _text(c["profile"])
+        B = T["battery"]
+        assert B["title"] in _text(c["battery"]) and B["modes"]["off"] in _text(c["battery"])
+        assert 'class="on">' + B["modes"]["off"] in c["battery"] and B["flow"]["discharging"] in _text(c["battery"])
+        assert c["battery"].count('class="seg on"') >= 1 and ("22.2" in c["battery"] or "22,2" in c["battery"])
+        assert "≈ 20 °C" in _text(c["battery"]) and "kWh" in c["battery"]
     learning = out["cases"]["learning"]
     assert learning["model"]["published"] is False and learning["model"]["learning"] is not None
     assert "Learning: 7 of 14 valid days" in _text(learning["overview"]) and "stroke-dasharray" in learning["heat_loss"]
     assert "No home profile yet" in _text(learning["profile"]) and "Set the floor area" in _text(learning["overview"])
     assert learning["model"]["installer"] is None
+    ch = out["cases"]["charging"]["battery"]
+    assert "En charge" in _text(ch) and 'class="on">Charge' in ch and "le sol le stocke" in _text(ch)
+    lb = out["cases"]["learning"]["battery"]
+    assert "Indiquez" not in _text(lb) and "Set the heat emitters" in _text(lb)
+    assert "once the heat loss of the house is measured" in _text(lb)
     nf = out["cases"]["no_flow"]
     assert "Geen debietmeting" in _text(nf["overview"]) and "Nog geen geldige dagen" in _text(nf["heat_loss"])
     assert "not found" in _text(out["cases"]["no_entity"]["overview"])

@@ -541,6 +541,9 @@
       },
       "building_specific_load": {
         "name": "Building specific load"
+      },
+      "building_heat_balance": {
+        "name": "Building heat balance"
       }
     }
   },

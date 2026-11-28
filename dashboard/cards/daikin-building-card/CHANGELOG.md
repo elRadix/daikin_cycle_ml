@@ -1,5 +1,15 @@
 # Changelog · Building card (native)
 
+## [1.1.0] - 2026-11-28
+
+### Added
+
+- **Thermal battery** tab (#495): the heat stored in the screed of an
+  underfloor system shown as a battery in the house, the live heat balance
+  (heat pump in against what the house loses), how long the floor keeps the
+  room warm, the turnover point and the state (charging, full, compressor
+  off), with a sentence on what it means. Design from the #495 discussion.
+
 ## [1.0.0] - 2026-11-28
 
 ### Added

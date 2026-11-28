@@ -150,6 +150,81 @@
     return html + `<div class="muted">${E(T.profile_hint)}</div>`;
   }
 
+
+  /* #495 PR 7: the floor as a thermal battery (design from the #495 thread) */
+  function duration(T, min) {
+    if (min === null || min === undefined) return "—";
+    const F = P.model.fill;
+    return min < 60 ? F(T.min, { n: Math.round(min) }) : F(T.hours, { h: Math.floor(min / 60), m: Math.round(min % 60) });
+  }
+
+  function scene(b, B, f) {
+    const E = P.model.esc;
+    const segs = 10, lvl = b.level === null ? 0 : Math.round(b.level / 100 * segs);
+    const heat = b.mode === "charging" || b.mode === "full";
+    const warmth = b.flow === "discharging" || b.mode === "off" ? 0.55 : heat ? 1 : 0.35;
+    let s = `<svg class="scene" viewBox="0 0 420 240" role="img" aria-label="${E(B.title)}">`
+      + `<defs><linearGradient id="dcmFloor" x1="0" x2="1"><stop offset="0" stop-color="#FF6D00" stop-opacity="${warmth}"/>`
+      + `<stop offset="1" stop-color="#FFB74D" stop-opacity="${warmth * 0.6}"/></linearGradient></defs>`
+      + `<rect x="0" y="0" width="420" height="240" rx="12" class="sky"/>`
+      + `<text x="14" y="26" class="sk">${E(B.outside.toUpperCase())}</text><text x="14" y="48" class="sv">${b.outdoor === null ? "—" : f(b.outdoor, 1) + "°"}</text>`
+      + `<path d="M58 92 L180 22 L302 92" class="roof"/>`
+      + `<rect x="72" y="92" width="216" height="128" class="wall"/>`
+      + `<rect x="80" y="100" width="200" height="108" rx="2" class="room"/>`
+      + `<text x="180" y="146" text-anchor="middle" class="tin">${b.indoor === null ? "—" : f(b.indoor, 1) + "°"}</text>`
+      + `<text x="180" y="166" text-anchor="middle" class="tl">${E(B.room)}</text>`;
+    if (heat || b.flow === "discharging" || b.mode === "off") {
+      for (const x of [104, 136, 224, 256]) {
+        s += `<path d="M${x} 196 q-6 -8 0 -16 q6 -8 0 -16 q-6 -8 0 -16" class="wave" style="opacity:${warmth}"/>`;
+      }
+    }
+    s += `<rect x="80" y="200" width="200" height="10" fill="url(#dcmFloor)"/>`;
+    for (let i = 0; i < 9; i++) s += `<circle cx="${92 + i * 22}" cy="205" r="1.6" class="pipe"/>`;
+    /* heat leaving the house: chevrons, more when the loss is larger */
+    const n = b.loss === null ? 0 : Math.min(3, Math.max(1, Math.round(b.loss / 2)));
+    for (let i = 0; i < n; i++) s += `<path d="M${40 - i * 10} ${120 + i * 26} l8 8 l-8 8" class="out"/><path d="M${320 + i * 10} ${120 + i * 26} l-8 8 l8 8" class="out"/>`;
+    /* the battery */
+    s += `<rect x="352" y="62" width="44" height="150" rx="8" class="bat"/><rect x="364" y="54" width="20" height="8" rx="2" class="batcap"/>`;
+    for (let i = 0; i < segs; i++) {
+      const on = b.level !== null && i < lvl;
+      s += `<rect x="359" y="${198 - i * 13.6}" width="30" height="10" rx="2" class="${on ? "seg on" : "seg"}"/>`;
+    }
+    s += `</svg>`;
+    return s;
+  }
+
+  function battery(m) {
+    const T = m.T, B = T.battery, b = m.battery, f = fmt(m.lang), F = P.model.fill, E = P.model.esc;
+    const flowCol = { charging: COL.new, discharging: COL.line, steady: COL.good };
+    let html = `<div class="bh"><div><div class="tk">${E(B.kicker)}</div><div class="bt">${E(B.title)}</div></div>`
+      + (b.flow ? `<span class="bp" style="color:${flowCol[b.flow]};border-color:${flowCol[b.flow]}">${E(B.flow[b.flow])}</span>` : "") + `</div>`;
+    html += scene(b, B, f);
+    if (b.capacity !== null) {
+      html += `<div class="muted bk">${b.stored === null ? "—" : f(b.stored, 1)} / ${f(b.capacity, 1)} kWh · `
+        + `${E(F(b.screedAssumed ? B.screed_assumed : B.screed, { cm: f(b.screed, 1) }))}${b.settled ? "" : " · " + E(B.estimate)}</div>`;
+    } else html += note(B.no_cap);
+    if (b.balance === null) return html + note(B.not_ready, COL.watch);
+    const max = Math.max(1, Math.abs(b.balance), b.loss || 0, b.heat || 0);
+    const w = Math.min(50, Math.abs(b.balance) / max * 50);
+    const neg = b.balance < 0;
+    html += `<div class="bal"><div class="row"><span class="tk">${E(B.balance)}</span>`
+      + `<b style="color:${neg ? COL.line : COL.new}">${b.balance > 0 ? "+" : ""}${f(b.balance, 1)} kW</b></div>`
+      + `<div class="bar"><i style="left:${neg ? 50 - w : 50}%;width:${w}%;background:${neg ? COL.line : COL.new}"></i><b></b></div>`
+      + `<div class="row muted"><span>${E(B.hp_in)} <b>${f(b.heat, 1)} kW</b></span><span>${E(B.loses)} <b>${f(b.loss, 1)} kW</b></span></div></div>`;
+    html += `<div class="tiles t2">` + tile(B.keeps, b.keeps === null ? "—" : duration(B, b.keeps), "", "")
+      + tile(B.turnover, b.turnover === null ? "—" : "≈ " + f(b.turnover, 0) + " °C", "", "") + `</div>`;
+    let say;
+    if (b.mode === "off") {
+      say = b.keeps !== null && b.keeps > 0 ? F(B.say.off, { t: f(b.indoor, 0), d: duration(B, b.keeps) })
+        : b.capacity !== null ? B.say.off_empty : F(B.say.off_none, { loss: f(b.loss, 1) });
+    } else say = F(B.say[b.mode] || B.say.full, { b: f(Math.abs(b.balance), 1) });
+    html += `<div class="say">${E(say)}</div>`;
+    if (b.turnover !== null) html += `<div class="muted">${E(F(B.turnover_how, { t: f(b.turnover, 0) }))}</div>`;
+    html += `<div class="seg3" role="list">` + ["charging", "full", "off"].map((k) =>
+      `<span role="listitem" class="${b.mode === k || (k === "charging" && b.mode === "discharging") ? "on" : ""}">${E(B.modes[k])}</span>`).join("") + `</div>`;
+    return html;
+  }
+
   function render(m, config) {
     const T = m.T, E = P.model.esc;
     const title = (config && config.title) || T.title;
@@ -158,10 +233,10 @@
       + (m.published ? `<span class="badge" style="background:${COL.good}">${E(fmt(m.lang)(m.ua, 0))} W/K</span>` : "") + `</div>`;
     if (!m.ok) return head + `<div class="body">${note(T.no_entity, COL.act)}</div>`;
     const tabs = `<div class="tabs" role="tablist">` + m.tabs.map((t) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === m.tab}" class="tab${t === m.tab ? " on" : ""}">${E(T.tabs[t])}</button>`).join("") + `</div>`;
-    const body = { overview, heat_loss: heatLoss, degree_days: degreeDays, profile: profileTab }[m.tab](m);
+    const body = { overview, battery, heat_loss: heatLoss, degree_days: degreeDays, profile: profileTab }[m.tab](m);
     return head + `<div class="body">${tabs}<div class="panel">${body}</div></div>`;
   }
 
-  P.render = { render, fmt, overview, heatLoss, degreeDays, profileTab, svgChart };
+  P.render = { render, fmt, overview, battery, scene, duration, heatLoss, degreeDays, profileTab, svgChart };
   if (window.__dcmBuildingBoot) window.__dcmBuildingBoot();
 })();

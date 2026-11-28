@@ -171,6 +171,9 @@
       },
       "building_specific_load": {
         "default": "mdi:home-analytics"
+      },
+      "building_heat_balance": {
+        "default": "mdi:home-battery"
       }
     },
     "binary_sensor": {

@@ -12,7 +12,7 @@
  * Options (all optional):
  *   device_id:   heat pump device (when you have several)
  *   title:       card title
- *   default_tab: overview | heat_loss | degree_days | profile
+ *   default_tab: overview | battery | heat_loss | degree_days | profile
  *   language:    '' (auto) | en | nl | fr
  */
 (function () {
@@ -119,7 +119,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.0.0";
+  const CARD_VERSION = "1.1.0";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render"];
@@ -171,6 +171,37 @@
     .chart .grid { stroke: var(--divider-color); stroke-width: 1; }
     .lg { justify-content: center; display: flex; gap: 12px; flex-wrap: wrap; font-size: .76em; color: var(--secondary-text-color); }
     .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+    .bh { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .bt { font-size: 1.15em; font-weight: 800; }
+    .bp { border: 1.5px solid; border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: .86em; white-space: nowrap; }
+    .scene { width: 100%; height: auto; display: block; border-radius: 12px; }
+    .scene .sky { fill: var(--secondary-background-color); }
+    .scene .sk { fill: var(--secondary-text-color); font-size: 11px; font-weight: 700; letter-spacing: .06em; }
+    .scene .sv { fill: var(--primary-text-color); font-size: 20px; font-weight: 700; }
+    .scene .roof { fill: none; stroke: var(--secondary-text-color); stroke-width: 10; stroke-linejoin: round; opacity: .55; }
+    .scene .wall { fill: var(--divider-color); }
+    .scene .room { fill: var(--card-background-color); }
+    .scene .tin { fill: var(--primary-text-color); font-size: 34px; font-weight: 800; }
+    .scene .tl { fill: var(--secondary-text-color); font-size: 11px; }
+    .scene .wave { fill: none; stroke: #FF7043; stroke-width: 2; stroke-linecap: round; }
+    .scene .pipe { fill: var(--secondary-text-color); opacity: .7; }
+    .scene .out { fill: none; stroke: #0097E0; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .scene .bat { fill: none; stroke: var(--secondary-text-color); stroke-width: 2.5; }
+    .scene .batcap { fill: var(--secondary-text-color); }
+    .scene .seg { fill: var(--divider-color); }
+    .scene .seg.on { fill: #2ECC71; }
+    .bk { text-align: right; }
+    .bal { background: var(--secondary-background-color); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+    .bal .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+    .bal .row > b { font-size: 1.15em; font-variant-numeric: tabular-nums; }
+    .bal .bar { position: relative; height: 10px; border-radius: 999px; background: var(--divider-color); }
+    .bal .bar i { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+    .bal .bar b { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: var(--primary-text-color); opacity: .6; }
+    .tiles.t2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .say { font-size: .9em; line-height: 1.4; }
+    .seg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--secondary-background-color); }
+    .seg3 span { text-align: center; padding: 8px 4px; border-radius: 9px; font-weight: 700; font-size: .86em; color: var(--secondary-text-color); }
+    .seg3 span.on { background: var(--card-background-color); color: var(--primary-text-color); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
     @container (max-width: 520px) {
       .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }

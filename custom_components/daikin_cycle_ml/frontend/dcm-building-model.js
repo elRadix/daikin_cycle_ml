@@ -15,7 +15,7 @@
   const P = (window.DaikinBuildingCardParts = window.DaikinBuildingCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr"];
-  const TABS = ["overview", "heat_loss", "degree_days", "profile"];
+  const TABS = ["overview", "battery", "heat_loss", "degree_days", "profile"];
   const MIN_DAYS = 14;
   const SUFFIX = {
     building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement"],
@@ -23,6 +23,7 @@
     building_specific_load: ["building_specific_load", "specifiek_vermogen_woning", "puissance_specifique_du_logement"],
     degree_days_today: ["degree_days_today", "graaddagen_vandaag", "degres_jours_aujourd_hui"],
     heat_per_degree_day: ["heat_per_degree_day", "warmte_per_graaddag", "chaleur_par_degre_jour"],
+    building_heat_balance: ["building_heat_balance", "warmtebalans_woning", "bilan_thermique_du_logement"],
     hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac"],
     cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle"],
   };
@@ -143,6 +144,15 @@
     const profile = peak.profile || {};
     m.profile = PROFILE.map((k) => ({ k, v: profile[k] === undefined ? null : profile[k] }));
     m.profileSet = m.profile.some((p) => p.v !== null && p.v !== 0 && p.v !== "unknown");
+    /* #495 PR 7: live heat balance and the floor battery */
+    const hb = at("building_heat_balance");
+    m.battery = {
+      ok: !!ids.building_heat_balance, mode: hb.mode || null, flow: hb.flow || null,
+      balance: val("building_heat_balance"), heat: num(hb.heat_pump_kw), loss: num(hb.house_loss_kw),
+      stored: num(hb.stored_kwh), capacity: num(hb.capacity_kwh), level: num(hb.level_pct), settled: !!hb.settled,
+      keeps: num(hb.keeps_warm_min), turnover: num(hb.turnover_c), indoor: num(hb.indoor_c), outdoor: num(hb.outdoor_c),
+      screed: num(hb.screed_cm), screedAssumed: !!hb.screed_assumed,
+    };
     m.dd = {
       scheme: dd.scheme || hpd.scheme || "", today: val("degree_days_today"), yesterday: num(dd.yesterday),
       season: num(dd.season_dd), since: dd.season_since || "", outdoor: num(dd.outdoor_mean_today),

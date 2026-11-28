@@ -941,6 +941,9 @@
             },
             "building_specific_load": {
                 "name": "Puissance spécifique du logement"
+            },
+            "building_heat_balance": {
+                "name": "Bilan thermique du logement"
             }
         },
         "binary_sensor": {
