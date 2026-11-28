@@ -93,3 +93,49 @@ async def test_query_adds_the_dhw_runtime(tmp_path):
         assert r["reason"] == "too_few_days"           # 7 of the 14 days needed
     finally:
         await db.async_close()
+
+
+# rebuilt days of the same install (building_reconstructed, from cop_samples):
+# day, t_out, t_in, heat_kwh, heat_sh_s, heating runtime_s, dhw runtime_s
+REBUILT = [
+    ("2026-10-30", 11.8, 23.71, 33.186, 23879, 22077, 5820),
+    ("2026-10-31", 8.9, 23.13, 58.638, 43384, 42544, 9029),
+    ("2026-11-01", 6.7, 23.34, 66.774, 63387, 61910, 3539),
+    ("2026-11-19", 9.3, 22.75, 61.042, 50469, 49374, 14370),
+    ("2026-11-20", 6.8, 22.78, 77.392, 68751, 67466, 4230),
+]
+
+
+def test_rebuilt_days_count_against_the_heating_runtime():
+    for _day, o, i, kwh, s, run, dhw in REBUILT:
+        row = {**_row(o, i, kwh, s), "building_reconstructed": True, "dhw_runtime_s": dhw}
+        # day-based, even with the DHW time: the compressor's off hours are missing
+        assert hl.day_point(row) == (None, "low_coverage")
+        p, why = hl.day_point({**row, "heat_runtime_s": run})
+        assert why is None and p["cov"] == 1.0
+        assert p["p_w"] == pytest.approx(kwh * 1000 * 3600 / 86400)
+    # a rebuilt day whose runs were only half sampled stays out
+    half = {**_row(5.0, 21.0, 40.0, 30000), "building_reconstructed": True, "heat_runtime_s": 60000}
+    assert hl.day_point(half) == (None, "low_coverage")
+    # a live day is never judged by the runtime
+    live = {**_row(5.0, 21.0, 40.0, 30000), "heat_off_s": 0, "heat_runtime_s": 30000}
+    assert hl.day_point(live) == (None, "low_coverage")
+
+
+async def test_query_adds_the_heating_runtime(tmp_path):
+    db = await _mk_db(tmp_path)
+    try:
+        rows = []
+        for day, o, i, kwh, s, run, dhw in REBUILT:
+            rows.append((day, "all", {**_row(o, i, kwh, s), "building_reconstructed": True}, [], True))
+            rows.append((day, "heating", {"runtime_s": run}, [], True))
+            rows.append((day, "dhw", {"runtime_s": dhw}, [], True))
+        for day, o, i, kwh, s, dhw in REPORTED:
+            rows.append((day, "all", {**_row(o, i, kwh, s), "building_reconstructed": True}, [], True))
+            rows.append((day, "dhw", {"runtime_s": dhw}, [], True))
+        await rs.upsert_days(db._require(), rows)
+        r = await bq.heat_loss(db._require(), "2026-11-28")
+        assert r["valid_days"] == len(REBUILT) + len(REPORTED) == 12
+        assert r["reconstructed_days"] == 12
+    finally:
+        await db.async_close()

@@ -10,6 +10,11 @@
   Hot-water time and a stopped pump are now zero space heat for the house,
   and earlier days get their hot-water runtime back from the day report:
   their heat loss is measured on the next refresh.
+- Days rebuilt from history (#495 part 2) are judged against the day's
+  heating runtime: samples exist only while the compressor heats, so the
+  hours it stood still counted as unmeasured and left out most rebuilt
+  days. A rebuilt day counts when its heating runs were measured
+  (90 % of the runtime).
 - Building card 1.2.1: no provisional gains / r² while the heat loss is
   still learning; *Per m²* says the floor area is set and waits for the
   heat loss instead of asking for it; no *Same period last season* row in
@@ -17,7 +22,8 @@
 
 ### Tests
 - `tests/test_495_dhw_coverage.py`: replay of a reported install's day
-  rows (3 of 7 days valid before, 7 of 7 now).
+  rows (3 of 7 days valid before, 7 of 7 now) and its rebuilt days
+  (12 valid days of 12).
 
 ## [1.33.0] - 2026-11-28
 

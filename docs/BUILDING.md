@@ -96,7 +96,7 @@ The fit uses the last 120 days.
 
 | Check | Why |
 |---|---|
-| Heat measured for at least 90 % of the day (hot-water time and a stopped pump count as measured: the house gets no heat then) | A partly measured day under-counts the heat |
+| Heat measured for at least 90 % of the day (hot-water time and a stopped pump count as measured: the house gets no heat then; a day rebuilt from history counts when 90 % of its heating runtime was measured) | A partly measured day under-counts the heat |
 | Room drifted at most 0.5 K | Otherwise the floor stored or gave back heat |
 | Defrost at most 10 % of the day | Long defrosts disturb the measurement |
 | Room − outdoor at least 3 K, and heat > 0 | On mild days the gains dominate |
