@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.33.0] - 2026-11-28
+
 ### Added
 - Daikin Altherma 3 M low capacity monobloc, heating only: EDLA04EV3,
   EDLA06EV3 and EDLA08EV3 (#533), from Daikin's brochure (EN 14511 A7/W35
@@ -79,6 +81,12 @@
   on a later screen and that a typed code is picked with *Add custom item*;
   the data-source help covers ESPAltherma and the bridge; the EDLA family is
   named for both series (EDLA04-08 M, EDLA09-16 H HT).
+- ESPAltherma pin moved from beta 3548ea2 to dcf3b48 (#511): the v1
+  definitions and the v2 catalog snapshot are regenerated. New upstream
+  definition *Altherma HT EKHBRD-ERRQ 11-16 kW, protocols I and S* (both
+  HT protocols in one pass): the same labels as the two HT variants, with
+  the same documented gaps. New v2 name `Boiler water pressure (bar)` (not
+  read by the integration). No name the integration reads was removed.
 
 ### Documentation
 - Model compatibility (#533): *Your model is not listed* (what works
@@ -87,12 +95,6 @@
   second COP column A7/W45 (it was shown as A7/W55) and the EBLA maximum
   water temperature 55 °C (as bundled). P1/P2 setup (EN / NL / FR): the
   three screens with screenshots, typing a plate code, the model screen.
-- ESPAltherma pin moved from beta 3548ea2 to dcf3b48 (#511): the v1
-  definitions and the v2 catalog snapshot are regenerated. New upstream
-  definition *Altherma HT EKHBRD-ERRQ 11-16 kW, protocols I and S* (both
-  HT protocols in one pass): the same labels as the two HT variants, with
-  the same documented gaps. New v2 name `Boiler water pressure (bar)` (not
-  read by the integration). No name the integration reads was removed.
 
 ### Tests
 - `test_435_model_catalog.py`: EDLA04/06/08 E2V3 and E3V3 plate codes
