@@ -92,7 +92,7 @@ async def _handle_recompute_building(hass: HomeAssistant, call: ServiceCall) -> 
     coord = _coordinator(hass, call)
     if getattr(coord, "db", None) is None:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="database_unavailable")
-    stats = await coord.async_recompute_building()
+    stats: dict[str, Any] | None = await coord.async_recompute_building()
     if stats is None:
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="building_recompute_failed")
     return stats

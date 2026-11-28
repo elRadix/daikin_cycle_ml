@@ -1,5 +1,26 @@
 # Changelog · Building card (native)
 
+## [1.2.0] - 2026-11-28
+
+### Added
+
+- **Profile** tab is a form: change the home profile on the card and save
+  it (service `set_home_profile`), including the new *Outdoor sensor* and
+  *Room temperature from*.
+- **Heat loss** tab: days rebuilt from history are rings, days measured
+  less than 95 % are paler (with a legend); the steady-night check next to
+  the daily fit.
+- **Degree days** tab: the same period last season, and this season's
+  degree days against last season's.
+- Every tab links to its section of the guide (docs/BUILDING.md).
+
+### Changed
+
+- **Thermal battery** tab: the turnover point is now the outdoor
+  temperature where the lowest compressor speed gives more heat than the
+  house needs (learned from your runs); the heating limit is shown next to
+  it.
+
 ## [1.1.0] - 2026-11-28
 
 ### Added

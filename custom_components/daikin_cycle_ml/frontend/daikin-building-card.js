@@ -212,6 +212,8 @@
     .btn { min-height: 36px; padding: 4px 16px; border-radius: 8px; border: 0; background: var(--dcm-accent, #0097E0); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
     .btn[disabled] { opacity: .5; cursor: default; }
     tr.ls td { color: var(--secondary-text-color); }
+    .doc { font-size: .82em; text-align: right; }
+    .doc a { color: var(--dcm-accent, #0097E0); text-decoration: none; font-weight: 600; }
     @container (max-width: 520px) {
       .pfs { grid-template-columns: minmax(0, 1fr); }
       .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

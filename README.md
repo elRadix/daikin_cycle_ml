@@ -103,6 +103,12 @@ re-paste them after an update.
   outdoor temperature, so a cold month is not a worse heat pump; a verdict
   per metric.
   [Reports](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/REPORTS.md)
+- **Your house, measured.** The heat loss (W/K) from the heat pump's own
+  flow and temperatures, the peak load at the design temperature, W/m² and
+  the insulation class, the installer's calculation against it, degree days,
+  and for underfloor heating the heat stored in the floor (thermal battery)
+  and the turnover point where the heat pump starts cycling.
+  [Building](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BUILDING.md)
 
 It only reads: no setpoint writes, no cloud, no telemetry.
 
@@ -193,6 +199,7 @@ Start at the [documentation index](https://github.com/elRadix/daikin_cycle_ml/bl
 | [Entities](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/ENTITIES.md) | Sensors, binary sensors, services, repairs |
 | [P1/P2 MQTT bridge](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/P1P2.md) | Setup with the bridge instead of ESPAltherma, entity map, hybrid, field settings |
 | [Reports](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/REPORTS.md) | Week / month / year / season reports, comparisons, degree days |
+| [Building](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BUILDING.md) | Heat loss (UA), peak load, W/m², home profile, thermal battery, turnover point, the Building card |
 | [Alerts](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/ALERTS.md) | Every alert, delivery, quiet hours, templates |
 | [Machine learning](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/ML.md) | Quality score, baseline, adaptive thresholds, clustering |
 | [Troubleshooting](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/TROUBLESHOOTING.md) | No cycles, wrong COP, empty cards, logs |

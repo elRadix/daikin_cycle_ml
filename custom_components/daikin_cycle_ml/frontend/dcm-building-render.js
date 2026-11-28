@@ -8,6 +8,7 @@
 
   const P = (window.DaikinBuildingCardParts = window.DaikinBuildingCardParts || {});
   const COL = { good: "#43A047", watch: "#FB8C00", act: "#E53935", dot: "#7FB8DA", line: "#0097E0", new: "#FB8C00" };
+  const DOC_URL = "https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BUILDING.md";
   const CLS_COL = { passive: "#2E7D32", very_good: "#43A047", good: "#7CB342", moderate: "#FB8C00", poor: "#E53935" };
 
   function fmt(lang) {
@@ -261,9 +262,13 @@
     if (!m.ok) return head + `<div class="body">${note(T.no_entity, COL.act)}</div>`;
     const tabs = `<div class="tabs" role="tablist">` + m.tabs.map((t) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === m.tab}" class="tab${t === m.tab ? " on" : ""}">${E(T.tabs[t])}</button>`).join("") + `</div>`;
     const body = { overview, battery, heat_loss: heatLoss, degree_days: degreeDays, profile: profileTab }[m.tab](m);
-    return head + `<div class="body">${tabs}<div class="panel">${body}</div></div>`;
+    /* the guide behind every number (docs/BUILDING.md), one anchor per tab */
+    const anchor = { overview: "1-what-you-get", battery: "7-the-thermal-battery-heat-balance-and-turnover-point",
+      heat_loss: "4-how-the-heat-loss-ua-is-measured", degree_days: "8-degree-days", profile: "3-setup" }[m.tab];
+    const doc = `<div class="doc"><a href="${DOC_URL}#${anchor}" target="_blank" rel="noopener">${E(T.doc)}</a></div>`;
+    return head + `<div class="body">${tabs}<div class="panel">${body}</div>${doc}</div>`;
   }
 
-  P.render = { render, fmt, overview, battery, scene, duration, heatLoss, degreeDays, profileTab, svgChart };
+  P.render = { DOC_URL, render, fmt, overview, battery, scene, duration, heatLoss, degreeDays, profileTab, svgChart };
   if (window.__dcmBuildingBoot) window.__dcmBuildingBoot();
 })();

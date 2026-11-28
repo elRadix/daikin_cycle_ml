@@ -10,6 +10,8 @@ home profile. The integration serves the card itself: nothing to install, no YAM
 
 **[Installation](#installation)** · **[Options](#options)** · **[The tabs](#the-tabs)** · **[How the heat loss is measured](#how-the-heat-loss-is-measured)** · **[The thermal battery](#the-thermal-battery)** · **[Troubleshooting](#troubleshooting)**
 
+**The full guide (what the heat loss is, how it is measured, setup, sensors, services): [Building](../../../docs/BUILDING.md).** Every tab of the card links to its section.
+
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
 | Overview | Heat loss | Thermal battery (dark) |
@@ -58,9 +60,9 @@ installer's value are set in **Configure → Home profile** (all optional).
 |---|---|
 | **Overview** | Heat loss (± uncertainty), peak load at the design temperature, W/m² with the class, heat per degree day, today's degree days; the installer's calculation against the measured peak |
 | **Thermal battery** | The house with the room and outdoor temperature and the floor's stored heat as a battery; the heat balance (heat pump in against what the house loses); how long the floor keeps the room warm; the turnover point; the state (charging, full, compressor off) |
-| **Heat loss** | Every valid day as a point (heating power against indoor − outdoor) with the fitted line; the fit (gains, sun, r², the outdoor temperature where heating stops); the days left out and why |
-| **Degree days** | Today, yesterday and the season; heat per degree day over 7 / 30 days and the season |
-| **Profile** | Your home profile and where to change it |
+| **Heat loss** | Every valid day as a point (heating power against indoor − outdoor) with the fitted line: the newest orange, days rebuilt from history as rings, days measured less than 95 % paler; the fit (gains, sun, r², the outdoor temperature where heating stops); the steady-night check; the days left out and why |
+| **Degree days** | Today, yesterday and the season; heat per degree day over 7 / 30 days, the season and the same period last season; this season's degree days against last season's |
+| **Profile** | Your home profile as a form: change a field and press *Save* (calls `set_home_profile`, needs an administrator; the integration reloads) |
 
 ## How the heat loss is measured
 
@@ -94,8 +96,12 @@ needs at today's outdoor temperature next to what the heat pump gives.
 - The first value is an estimate (half full); it is exact once the floor
   has been full or empty once, and it survives a restart.
 - **Keeps the room warm for** = stored heat ÷ what the house loses now.
-- **Turnover point**: the outdoor temperature above which the house needs
-  no heating (internal gains and sun cover the loss).
+- **Turnover point**: the outdoor temperature above which even the lowest
+  compressor speed gives more heat than the house needs, so the heat pump
+  starts switching on and off. Learned from your runs at minimum speed; it
+  appears after about 20 of them.
+- **Heating limit**: the outdoor temperature above which the house needs no
+  heating at all (internal gains and sun cover the loss).
 - Needs the heat emitters (underfloor or mixed) and the floor area in
   Configure → Home profile; the screed thickness is assumed 6 cm when it
   is not set.

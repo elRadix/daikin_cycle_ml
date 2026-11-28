@@ -206,9 +206,14 @@ fields only turn it into numbers you can compare.
 | `design_temp_c` | Peak load at the design temperature (default -7 °C) |
 | `ref_indoor_c` | Indoor temperature of the peak load (default 20 °C) |
 | `calc_heat_loss_w` | The installer's calculated heat loss at the design temperature, compared with the measured value (`installer_diff_pct` on `building_peak_load`) |
+| `outdoor_sensor_entity` | An outdoor sensor in the shade for the building values, instead of the unit's own sensor |
+| `room_source` | `auto` (the room sensor from Configure → Device, else the unit's or P1/P2 thermostat's reading), `sensor`, `unit` or `combined` (the mean of both within 3 K) |
 
 The heat loss needs a flow measurement: without one, `building_heat_loss`
-stays unknown with the reason `no_flow_measurement`.
+stays unknown with the reason `no_flow_measurement` and a repair notice
+says so. The same fields can be changed on the Building card (Profile tab)
+or with the service `set_home_profile`. How everything is measured:
+[Building](BUILDING.md).
 
 ## 5. Reconfigure
 

@@ -39,6 +39,8 @@ TO_REDACT: set[str] = {  # # DIAG-V1224
     "token", "access_token", "refresh_token",
     "password", "username", "client_secret",
     "latitude", "longitude", "elevation",
+    # #495: the home profile's size of the house stays private
+    "floor_area_m2", "calc_heat_loss_w",
 }
 
 _NOTIFY_SERVICE_RE = re.compile(r"\bnotify\.[A-Za-z0-9_]+\b")  # # DIAG-V1224

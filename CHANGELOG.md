@@ -50,6 +50,23 @@
   thickness, kept between empty and full), how long it keeps the room warm
   and the turnover point. The Building card (1.1.0) shows it on a new
   Thermal battery tab.
+- Building, the rest of the #495 tracker: a steady-night check of the heat
+  loss (00:00-07:00, median over 5+ steady nights, `ua_night_w_k`); the
+  turnover point learned from the heat at minimum compressor speed
+  (`turnover_c`, `pmin`), the heating limit apart; home profile fields
+  *Outdoor sensor* (a sensor in the shade for the building values) and
+  *Room temperature from* (room sensor, the unit's or P1/P2 thermostat's
+  reading, or the mean of both); services `set_home_profile` and
+  `recompute_building`; repair notice `no_flow_heat_loss`; the P1/P2
+  thermostat's room temperature feeds the building values;
+  `heat_per_degree_day` gets `last_season`. Building card 1.2.0: the
+  profile is editable on the card, rebuilt and partly measured days are
+  marked on the chart, last season on Degree days, and every tab links to
+  the new guide `docs/BUILDING.md`.
+
+### Security
+- The floor area and the installer's heat loss are redacted in the
+  diagnostics (#495).
 
 ### Changed
 - ESPAltherma pin moved from beta 3548ea2 to dcf3b48 (#511): the v1
@@ -83,6 +100,11 @@
 - `test_495_thermal_battery.py`: screed capacity, the house loss, charging
   and discharging between empty and full, every state, the coordinator's
   tick, the sensor and the restore after a restart.
+- `test_495_finish.py`: steady nights, the night and outdoor-sensor day
+  fields, the room source choices, the heat at minimum speed and the
+  turnover point on a real database, last season, both services, the
+  no-flow repair, the P1/P2 room temperature, the diagnostics redaction
+  and the guide's anchors.
 
 ## [1.32.0] - 2026-11-28
 

@@ -16,10 +16,10 @@ Automations to copy: [Recipes](RECIPES.md).
 
 | Kind | Count | Notes |
 |---|---|---|
-| Sensors | 51 | 3 only on hybrid installs |
+| Sensors | 58 | 3 only on hybrid installs |
 | Binary sensors | 20 | 2 only on hybrid installs; 3 diagnostic ones are off by default |
-| Services | 14 | Developer tools → Actions, or in automations |
-| Repair issues | 11 | Settings → System → Repairs |
+| Services | 19 | Developer tools → Actions, or in automations |
+| Repair issues | 13 | Settings → System → Repairs |
 
 - All entities belong to one device per heat pump (one config entry each).
   With several heat pumps, every service takes `entry_id`.
@@ -27,7 +27,7 @@ Automations to copy: [Recipes](RECIPES.md).
 - Off by default (diagnostic): `dhw_installed`, `boiler_operation_demand`,
   `boiler_dhw_demand`. Enable them on the device page.
 - Attributes that grow with time (`daily_summary_recent`,
-  `cop_curve_recent`, `alerts_today`, `hp_specs`, `heating_curve_advice`)
+  `cop_curve_recent`, `alerts_today`, `hp_specs`, `heating_curve_advice`, `building_heat_loss`)
   are not written to the recorder; the cards read them live.
 - `*_today` values cover the calendar day and survive a restart.
 
@@ -98,11 +98,13 @@ Energy dashboard reads them directly.
 | `scop_running_365d` | SPF | Rolling 365 days |
 | `last_month_report` | COP | COP of the last finished month; attributes `period`, `el_kwh`, `th_kwh`, `el_per_dd`, `cop_vs_previous_pct`, `cop_vs_last_year_pct`, `verdict_vs_previous`, `verdict_vs_last_year`, `coverage_days` ([Reports](REPORTS.md)) |
 | `degree_days_today` | DD | Degree days so far today in your scheme (Configure → Advanced → Season); attributes `today_all` (every scheme), `yesterday`, `season_dd`, `season_since`, `outdoor_mean_today` |
-| `heat_per_degree_day` | kWh/DD | Space-heating heat per degree day over the last 7 complete days; attributes `week`, `month` (30 days), `season`, each with `kwh`, `dd`, `days` |
-| `building_heat_loss` | W/K | Heat-loss coefficient UA of the house, fitted from the day rows; unknown until 14 valid days with 6 K outdoor spread; attributes `ua_w_k_learning`, `sigma_w_k`, `gains_w`, `solar_w`, `r2`, `valid_days`, `rejected`, `balance_point_c`, `reason` |
+| `heat_per_degree_day` | kWh/DD | Space-heating heat per degree day over the last 7 complete days; attributes `week`, `month` (30 days), `season` and `last_season` (the same stretch one year earlier, with `dd_all`), each with `kwh`, `dd`, `days` |
+| `building_heat_loss` | W/K | Heat-loss coefficient UA of the house, fitted from the day rows; unknown until 14 valid days with 6 K outdoor spread; attributes `ua_w_k_learning`, `sigma_w_k`, `gains_w`, `solar_w`, `r2`, `valid_days`, `rejected`, `balance_point_c`, `reason`, `ua_night_w_k` / `nights` (steady-night check), `turnover_c` and `pmin` (heat at minimum compressor speed), `points` (one per valid day, not recorded) |
 | `building_peak_load` | kW | Heat needed at the design temperature (option `design_temp_c`, default -7 °C) and 20 °C indoor (`ref_indoor_c`); attributes `at_comfort_kw` at your measured room temperature, `installer_calc_w` / `installer_diff_pct` (Configure → Home profile) and `profile` |
 | `building_specific_load` | W/m² | Peak load per m² (needs the option `floor_area_m2`); attribute `class` (passive / very_good / good / moderate / poor) once the fit is precise |
-| `building_heat_balance` | kW | Space heat of the heat pump now minus what the house loses now (needs the measured heat loss); attributes `mode` (charging / full / discharging / off), `heat_pump_kw`, `house_loss_kw`, `stored_kwh`, `capacity_kwh`, `level_pct`, `keeps_warm_min`, `turnover_c` (thermal battery: underfloor heating and floor area in Configure → Home profile) |
+| `building_heat_balance` | kW | Space heat of the heat pump now minus what the house loses now (needs the measured heat loss); attributes `mode` (charging / full / discharging / off), `heat_pump_kw`, `house_loss_kw`, `stored_kwh`, `capacity_kwh`, `level_pct`, `keeps_warm_min`, `turnover_c`, `heating_limit_c`, `settled` (thermal battery: underfloor heating and floor area in Configure → Home profile) |
+
+The building sensors, how they are measured and the home profile: [Building](BUILDING.md).
 
 COP values leave out samples flagged by the physics checks, start-up
 transients and boiler periods (hybrid / bivalent). Day, week and month
@@ -217,8 +219,10 @@ the UI).
 | `get_report` | `period_type` (`month`), `period`, `mode` (`all`), `compare` (`previous` / `last_year` / `none`), `history` (12), `include_days` | Returns one week / month / year / season with its comparison, trend and history (the Reports card uses it; [Reports](REPORTS.md)) |
 | `export_reports` | `table` (`periods` / `days`), `period_type`, `mode`, `first_day`, `last_day`, `format` | Returns the stored reports as JSON or CSV |
 | `rebuild_reports` | `full` | Builds the reports now; `full` clears and rebuilds them from the kept history |
+| `set_home_profile` | `floor_area_m2`, `home_type`, `build_period`, `heating_system`, `screed_thickness_cm`, `design_temp_c`, `ref_indoor_c`, `calc_heat_loss_w`, `outdoor_sensor_entity`, `room_source` | Changes the home profile (left out = kept, `null` = cleared); reloads the integration ([Building](BUILDING.md#11-services)) |
+| `recompute_building` | | Fills days missing building values from the kept history and refits the heat loss now ([Building](BUILDING.md#11-services)) |
 
-Services that return data (`export_*`, `recompute_*`, `set_model_profile`, `get_report`, `rebuild_reports`)
+Services that return data (`export_*`, `recompute_*`, `set_model_profile`, `get_report`, `rebuild_reports`, `set_home_profile`)
 can be called with *Return response* in Developer tools.
 
 ## 6. Repair issues
@@ -236,4 +240,5 @@ can be called with *Return response* in Developer tools.
 | `legacy_db_multi_entry` | A pre-v1.10 shared database was given to the oldest of several heat pumps | Correct with `assign_legacy_db`, `archive_legacy_db` or `export_legacy_db` |
 | `datasheet_import_invalid` | `import_datasheet` got invalid data | The repair names the field |
 | `datasheet_schema_unknown` | The imported datasheet has an unknown `schema_version` | Use `schema_version: 1` |
+| `no_flow_heat_loss` | The heat-loss fit found no day with a flow value | Make ESPAltherma read `Flow sensor (l/min)` (or the P1/P2 bridge `sensors_flow`); clears by itself ([Building](BUILDING.md#12-repair-notice)) |
 | `datasheet_load_failed` | The stored datasheets cannot be read | Bundled datasheets still work; remove `/config/.storage/daikin_cycle_ml.user_datasheets` to reset |

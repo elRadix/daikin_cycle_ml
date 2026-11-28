@@ -80,6 +80,7 @@
       dd_vs: "This season {a} degree days, the same period last season {b} ({p}).",
       form: { save: "Save", saving: "Saving…", saved: "Saved: the integration reloads with the new profile.", failed: "Not saved: {msg}", bad: "Out of range: {f}",
         none_entity: "None (the unit's sensor)", hint: "Changes go to the integration (the same as Configure → Home profile). Needs an administrator." },
+      doc: "How it works: heat loss, setup and the card ↗",
       not_set: "not set",
     },
     nl: {
@@ -154,6 +155,7 @@
       dd_vs: "Dit seizoen {a} graaddagen, dezelfde periode vorig seizoen {b} ({p}).",
       form: { save: "Opslaan", saving: "Opslaan…", saved: "Opgeslagen: de integratie herlaadt met het nieuwe profiel.", failed: "Niet opgeslagen: {msg}", bad: "Buiten bereik: {f}",
         none_entity: "Geen (sensor van het toestel)", hint: "Wijzigingen gaan naar de integratie (zoals Configureren → Woningprofiel). Vereist een beheerder." },
+      doc: "Zo werkt het: warmteverlies, instellen en de kaart ↗",
       not_set: "niet ingesteld",
     },
     fr: {
@@ -228,6 +230,7 @@
       dd_vs: "Cette saison {a} degrés-jours, la même période la saison passée {b} ({p}).",
       form: { save: "Enregistrer", saving: "Enregistrement…", saved: "Enregistré : l'intégration se recharge avec le nouveau profil.", failed: "Non enregistré : {msg}", bad: "Hors limites : {f}",
         none_entity: "Aucune (sonde de l'unité)", hint: "Les modifications vont à l'intégration (comme Configurer → Profil du logement). Nécessite un administrateur." },
+      doc: "Comment ça marche : déperditions, réglages et la carte ↗",
       not_set: "non défini",
     },
   };

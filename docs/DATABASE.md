@@ -118,6 +118,15 @@ prunes it.
   from: `all_day` or `running_hours` for days from before the accumulator
   existed), degree days in every scheme, backup-heater minutes, defrosts,
   alerts per type, ML anomalies and data coverage.
+- `all`, building values ([Building](BUILDING.md)): `indoor_mean`,
+  `indoor_source`, `indoor_s`, `indoor_drift`, `heat_sh_signed_kwh` (signed
+  flow x ΔT of space heating) and `heat_sh_s`, `sun_h`,
+  `outdoor_building_mean` (the home profile's outdoor sensor, else R1T), and
+  the night (00:00-07:00) fields `night_s`, `night_heat_kwh`,
+  `night_heat_s`, `night_indoor_mean`, `night_indoor_drift`,
+  `night_outdoor_mean`, `night_defrost_s`. Days filled from the history kept
+  (data migration `data_migration_building_v1_completed`, or the service
+  `recompute_building`) carry `building_reconstructed: true`.
 
 The checks:
 

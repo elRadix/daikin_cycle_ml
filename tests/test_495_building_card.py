@@ -61,7 +61,12 @@ def _building_states(options: dict, days: int = 40, running: bool = False) -> di
     rows = [(age, {**row, "day": (dt.date(2026, 11, 28) - dt.timedelta(days=age + 1)).isoformat()})
             for age, row in _house(260.0, 220.0, 2000.0, n=days)]
     rows[3] = (3, {**rows[3][1], "indoor_drift": 0.9})          # one day left out
+    rows[5] = (5, {**rows[5][1], "building_reconstructed": True, "heat_sh_s": 80000})   # rebuilt, 93 %
     c._heat_loss = hl.fit(rows)
+    # what async_refresh_report_summary adds: the heat at minimum speed (2.6 kW
+    # flat) and the turnover point, (260 x 21 - 220 - 2600) / 260 = 10.2 °C
+    pmin = hl.pmin_fit([(t, 2.6) for t in range(-2, 10)] * 2)
+    c._heat_loss.update(pmin=pmin, turnover_c=hl.turnover(c._heat_loss, pmin))
     c._degree_day_summary = {"yesterday": 11.2, "season_since": "2026-10-01", "prev_means": {},
                              "week": {"kwh": 412.0, "dd": 78.4, "days": 7, "kwh_per_dd": 5.26},
                              "month": {"kwh": 1530.0, "dd": 290.0, "days": 30, "kwh_per_dd": 5.28},
@@ -178,12 +183,24 @@ def test_building_card_under_node():
         assert "<svg" in c["heat_loss"] and c["heat_loss"].count("<circle") == 39
         assert T["rej"]["room_drift"] in _text(c["heat_loss"])
         assert T["win"]["season"] in _text(c["degree_days"]) and ("5,26" in c["degree_days"] or "5.26" in c["degree_days"])
-        assert T["choice"]["home_type"]["detached"] in _text(c["profile"]) and "210" in _text(c["profile"])
+        # every tab links to the guide, at the section for that tab
+        for tab, anchor in (("overview", "1-what-you-get"), ("battery", "7-the-thermal-battery"),
+                            ("heat_loss", "4-how-the-heat-loss-ua-is-measured"), ("degree_days", "8-degree-days"),
+                            ("profile", "3-setup")):
+            assert "docs/BUILDING.md#" + anchor in c[tab] and T["doc"] in _text(c[tab])
+        # the profile tab is a form with the saved values
+        pf = c["profile"]
+        assert 'data-pf="floor_area_m2"' in pf and 'value="210"' in pf and 'data-act="save-profile"' in pf
+        assert '<option value="detached" selected>' + T["choice"]["home_type"]["detached"] in pf
+        assert '<option value="underfloor" selected>' in pf and 'data-pf="room_source"' in pf
+        # the newest day and the steady-night / last-season extras
+        assert T["lg_rec"] in _text(c["heat_loss"]) and T["lg_low"] in _text(c["heat_loss"])
+        assert 'fill="none" stroke=' in c["heat_loss"] and 'fill-opacity="0.85"' in c["heat_loss"]
         B = T["battery"]
         assert B["title"] in _text(c["battery"]) and B["modes"]["off"] in _text(c["battery"])
         assert 'class="on">' + B["modes"]["off"] in c["battery"] and B["flow"]["discharging"] in _text(c["battery"])
         assert c["battery"].count('class="seg on"') >= 1 and ("22.2" in c["battery"] or "22,2" in c["battery"])
-        assert "≈ 20 °C" in _text(c["battery"]) and "kWh" in c["battery"]
+        assert "≈ 10 °C" in _text(c["battery"]) and ("20 °C" in _text(c["battery"])) and "kWh" in c["battery"]
     learning = out["cases"]["learning"]
     assert learning["model"]["published"] is False and learning["model"]["learning"] is not None
     assert "Learning: 7 of 14 valid days" in _text(learning["overview"]) and "stroke-dasharray" in learning["heat_loss"]
@@ -221,7 +238,9 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const c = D.cases[D.lang];
       const el = document.createElement('daikin-building-card'); el.setConfig({});
       document.getElementById('c').appendChild(el);
-      el.hass = { states: c.states, entities: c.entities, devices: c.devices, language: D.lang, locale: { language: D.lang } };
+      el._savedCalls = [];
+      el.hass = { states: c.states, entities: c.entities, devices: c.devices, language: D.lang, locale: { language: D.lang },
+        callService: async (d, sv, data) => { el._savedCalls.push([d, sv, data]); } };
       await wait(50);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
       const res = { tabs: {}, overflow: {} };
@@ -230,10 +249,18 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const before = R.getElementById('root').firstChild;
       el.hass = Object.assign({}, el.hass); await wait(30);
       res.kept = R.getElementById('root').firstChild === before;
+      q('[data-tab="profile"]').click(); await wait(30);
+      const area = q('[data-pf="floor_area_m2"]'); area.value = '185'; area.dispatchEvent(new Event('input', { bubbles: true }));
+      const rs = q('[data-pf="room_source"]'); rs.value = 'combined';
+      q('[data-act="save-profile"]').click(); await wait(60);
+      res.saved = el._savedCalls; res.status = q('.pfa [role="status"]') && q('.pfa [role="status"]').textContent;
+      res.areaKept = q('[data-pf="floor_area_m2"]').value;
+      area.value = '9999'; q('[data-act="save-profile"]').click(); await wait(30);
+      res.bad = q('.pfa .err') && q('.pfa .err').textContent;
       const ed = document.createElement('daikin-building-card-editor'); ed.hass = el.hass; ed.setConfig({});
       res.editor = ed.querySelector('ha-form').schema.map((s) => s.name);
       let bad = null; try { el.setConfig({ default_tab: 'nope' }); } catch (e) { bad = e.message; }
-      res.bad = bad;
+      res.badTab = bad;
       return res;
     }, { cases: D.cases, lang, tabs: D.tabs });
     out[name].errors = errors;
@@ -265,7 +292,13 @@ def test_building_card_in_chromium():
         assert all(r["overflow"].values()), (name, r["overflow"])       # no horizontal scroll
         assert r["kept"]                                                # same states: no redraw
         assert r["editor"] == ["device_id", "title", "default_tab", "language"]
-        assert "default_tab must be one of" in r["bad"]
+        assert "default_tab must be one of" in r["badTab"]
+        # the profile form saves through set_home_profile with the entry id
+        dom, svc, data = r["saved"][0]
+        assert (dom, svc) == ("daikin_cycle_ml", "set_home_profile") and data["entry_id"] == "entry_9"
+        assert data["floor_area_m2"] == 185 and data["room_source"] == "combined" and data["home_type"] == "detached"
+        assert data["outdoor_sensor_entity"] is None and r["areaKept"] == "185" and r["status"]
+        assert r["bad"] and len(r["saved"]) == 1                      # out of range: not sent
     assert (SHOTS / "phone-overview.png").exists() and (SHOTS / "desktop-heat_loss.png").exists()
 
 

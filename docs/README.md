@@ -14,6 +14,7 @@ have; every page has its own table of contents.
 | Change an option | [Configuration](CONFIGURATION.md) |
 | Know what a sensor or service does | [Entities](ENTITIES.md) |
 | Compare weeks, months and years | [Reports](REPORTS.md) |
+| Know the heat loss of my house, its peak load or the heat in my floor | [Building](BUILDING.md) |
 | Understand a notification | [Alerts](ALERTS.md) |
 | Add a card to a dashboard | [Cards](../dashboard/README.md) |
 | Copy an automation | [Recipes](RECIPES.md) |
@@ -33,6 +34,7 @@ have; every page has its own table of contents.
 | [Troubleshooting](TROUBLESHOOTING.md) | Symptom tables: setup, detection, values, COP, alerts, hybrid, database, cards, reporting |
 | [P1/P2 MQTT bridge](P1P2.md) | Setup with the bridge, which entity is which value, hybrid and bivalent, field settings, troubleshooting |
 | [Reports](REPORTS.md) | Week / month / year / season reports: contents, day checks, comparison and verdicts, degree days, when they are built |
+| [Building](BUILDING.md) | The heat loss of the house (UA) measured from the heat pump, the peak load and class, the home profile, the thermal battery of underfloor heating, the turnover point, the Building card |
 | [Recipes](RECIPES.md) | Automations ready to paste |
 | [Upgrade](UPGRADE.md) | Updating, what migrates on its own, the changes that needed action, going back |
 

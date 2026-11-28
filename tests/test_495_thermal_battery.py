@@ -65,7 +65,7 @@ def test_view_modes(heat, loss, running, stored, mode, flow):
     v = tb.view({"stored_kwh": stored, "settled": True}, heat_kw=heat, loss_kw=loss, running=running,
                 cap=cap, fit=FIT, indoor=21.0, outdoor=5.0)
     assert v["mode"] == mode and v["flow"] == flow
-    assert v["turnover_c"] == 20.2 and v["capacity_kwh"] == 14.0
+    assert v["heating_limit_c"] == 20.2 and v["turnover_c"] is None and v["capacity_kwh"] == 14.0
 
 
 def test_view_keeps_warm_and_without_floor():
