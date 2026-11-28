@@ -3,8 +3,8 @@
 A native card of **Daikin Cycle ML**: `type: custom:daikin-building-card`.
 Your house as the heat pump measures it: **heat loss** (W/K), the **peak
 load** at the design temperature, **W/m²** and the insulation class, the
-installer's calculation and the heat pump size against it, **degree days**
-and heat per degree day, and your home profile. The integration serves the
+installer's calculation against the measured peak, **degree days** and heat
+per degree day, and your home profile. The integration serves the
 card itself: nothing to install, no YAML to paste.
 
 **[Installation](#installation)** · **[Options](#options)** · **[The tabs](#the-tabs)** · **[How the heat loss is measured](#how-the-heat-loss-is-measured)** · **[Troubleshooting](#troubleshooting)**
@@ -55,7 +55,7 @@ installer's value are set in **Configure → Home profile** (all optional).
 
 | Tab | Shows |
 |---|---|
-| **Overview** | Heat loss (± uncertainty), peak load at the design temperature, W/m² with the class, heat per degree day, today's degree days; the installer's calculation and the heat pump size against the peak |
+| **Overview** | Heat loss (± uncertainty), peak load at the design temperature, W/m² with the class, heat per degree day, today's degree days; the installer's calculation against the measured peak |
 | **Heat loss** | Every valid day as a point (heating power against indoor − outdoor) with the fitted line; the fit (gains, sun, r², the outdoor temperature where heating stops); the days left out and why |
 | **Degree days** | Today, yesterday and the season; heat per degree day over 7 / 30 days and the season |
 | **Profile** | Your home profile and where to change it |

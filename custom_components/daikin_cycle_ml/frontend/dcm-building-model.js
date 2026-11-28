@@ -84,13 +84,6 @@
     return String(tpl).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? vars[k] : m));
   }
 
-  /* heat pump output against the peak load: nominal kW / peak kW */
-  function sizing(nominalKw, peakKw) {
-    if (!(nominalKw > 0) || !(peakKw > 0)) return null;
-    const ratio = nominalKw / peakKw;
-    return { ratio, verdict: ratio < 0.9 ? "small" : ratio > 1.8 ? "large" : "ok" };
-  }
-
   /* installer's calculation against the measured peak: within 15 % is close */
   function installerVerdict(pct) {
     if (pct === null) return null;
@@ -147,8 +140,6 @@
     };
     m.installer = installerVerdict(m.peak.diff);
     m.specific = { w_m2: val("building_specific_load"), cls: spec["class"] || null, area: num(spec.floor_area_m2) };
-    m.nominalKw = num(specs.kw);
-    m.sizing = sizing(m.nominalKw, m.peak.kw);
     const profile = peak.profile || {};
     m.profile = PROFILE.map((k) => ({ k, v: profile[k] === undefined ? null : profile[k] }));
     m.profileSet = m.profile.some((p) => p.v !== null && p.v !== 0 && p.v !== "unknown");
@@ -162,6 +153,6 @@
   }
 
   Object.assign(P, { model: { DOMAIN, LANGS, TABS, SUFFIX, PROFILE, MIN_DAYS, esc, num, fill, pickLang,
-    resolveEntities, sizing, installerVerdict, chart, buildModel } });
+    resolveEntities, installerVerdict, chart, buildModel } });
   if (window.__dcmBuildingBoot) window.__dcmBuildingBoot();
 })();

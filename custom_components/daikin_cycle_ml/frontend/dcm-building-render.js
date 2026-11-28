@@ -68,10 +68,6 @@
       const col = m.installer === "close" ? COL.good : COL.watch;
       rows.push([T.installer, F(T.inst[m.installer], { p: pct(f, m.peak.diff) }), col]);
     }
-    if (m.sizing) {
-      const col = m.sizing.verdict === "ok" ? COL.good : COL.watch;
-      rows.push([T.sizing, F(T.size[m.sizing.verdict], { kw: f(m.nominalKw, 0), peak: f(pk.kw, 1) }), col]);
-    }
     if (rows.length) {
       html += `<div class="vds">` + rows.map(([k, v, col]) => `<div class="vd"><i class="dot" style="background:${col}"></i>`
         + `<span><b>${E(k)}</b><br>${E(v)}</span></div>`).join("") + `</div>`;

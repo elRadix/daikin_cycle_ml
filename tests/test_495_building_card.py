@@ -106,12 +106,11 @@ for (const [name, c] of Object.entries(D.cases)) {
     const m = M.buildModel(hass, c.config || {}, { tab });
     res[tab] = P.render.render(m, c.config || {});
     if (tab === 'overview') res.model = { lang: m.lang, ok: m.ok, published: m.published, ua: m.ua, learning: m.learning,
-      sizing: m.sizing, installer: m.installer, cls: m.specific.cls, points: m.chart ? m.chart.pts.length : 0,
+      installer: m.installer, cls: m.specific.cls, points: m.chart ? m.chart.pts.length : 0,
       line: m.chart && m.chart.line, newest: m.chart && m.chart.newest, profileSet: m.profileSet, ids: m.ids };
   }
   out.cases[name] = res;
 }
-out.sizing = [M.sizing(12, 7.3), M.sizing(5, 7.3), M.sizing(16, 7.3), M.sizing(null, 7), M.sizing(8, 0)];
 out.inst = [M.installerVerdict(-10), M.installerVerdict(-30), M.installerVerdict(40), M.installerVerdict(null)];
 out.esc = P.render.render(M.buildModel({ states: {}, entities: {} }, {}, {}), { title: '<script>x</script>' });
 process.stdout.write(JSON.stringify(out));
@@ -152,7 +151,8 @@ def test_building_card_under_node():
         T = out["i18n"][lang]
         assert mdl["ok"] and mdl["lang"] == lang and mdl["published"] and abs(mdl["ua"] - 260) < 8
         assert all(mdl["ids"][k] for k in KEYS), mdl["ids"]
-        assert mdl["sizing"]["verdict"] == "ok" and mdl["installer"] in ("close", "below")
+        assert mdl["installer"] in ("close", "below")
+        assert "kW nominal" not in _text(c["overview"]) and "nominaal" not in _text(c["overview"])
         assert mdl["cls"] == "good" and mdl["points"] == 39 and mdl["newest"] == "2026-11-27"
         assert mdl["line"][0]["x"] < mdl["line"][1]["x"] and mdl["profileSet"]
         for tab in TABS:
@@ -169,14 +169,12 @@ def test_building_card_under_node():
     assert learning["model"]["published"] is False and learning["model"]["learning"] is not None
     assert "Learning: 7 of 14 valid days" in _text(learning["overview"]) and "stroke-dasharray" in learning["heat_loss"]
     assert "No home profile yet" in _text(learning["profile"]) and "Set the floor area" in _text(learning["overview"])
-    assert learning["model"]["sizing"] is None and learning["model"]["installer"] is None
+    assert learning["model"]["installer"] is None
     nf = out["cases"]["no_flow"]
     assert "Geen debietmeting" in _text(nf["overview"]) and "Nog geen geldige dagen" in _text(nf["heat_loss"])
     assert "not found" in _text(out["cases"]["no_entity"]["overview"])
     title = out["cases"]["title"]
     assert "My &lt;b&gt;" in title["overview"] and "&lt;script&gt;" in out["esc"]
-    assert out["sizing"][0]["verdict"] == "ok" and out["sizing"][1]["verdict"] == "small"
-    assert out["sizing"][2]["verdict"] == "large" and out["sizing"][3] is None and out["sizing"][4] is None
     assert out["inst"] == ["close", "below", "above", None]
 
 
