@@ -191,6 +191,25 @@ Every value shows its source on `hp_specs` (`datasheet`, `learned`,
 `manual`). The Performance card and the service `set_model_profile` edit
 the same profile (`null` removes a value, `reset: true` starts over).
 
+### 4.8 Home profile
+
+Your house, all optional (0 or Unknown = not set). The heat-loss
+coefficient itself is always measured from your heat pump's data; these
+fields only turn it into numbers you can compare.
+
+| Field | Used for |
+|---|---|
+| `floor_area_m2` | W/m² and the insulation class (`building_specific_load`) |
+| `home_type`, `build_period` | Shown on the Building card; not used in the calculation |
+| `heating_system` | Underfloor heating stores heat in the screed (floor battery) |
+| `screed_thickness_cm` | The floor-battery estimate |
+| `design_temp_c` | Peak load at the design temperature (default -7 °C) |
+| `ref_indoor_c` | Indoor temperature of the peak load (default 20 °C) |
+| `calc_heat_loss_w` | The installer's calculated heat loss at the design temperature, compared with the measured value (`installer_diff_pct` on `building_peak_load`) |
+
+The heat loss needs a flow measurement: without one, `building_heat_loss`
+stays unknown with the reason `no_flow_measurement`.
+
 ## 5. Reconfigure
 
 **⋮ → Reconfigure** on the integration:

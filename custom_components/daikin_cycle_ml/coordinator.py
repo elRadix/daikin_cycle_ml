@@ -95,6 +95,8 @@ from .const import (
     CONF_DESIGN_TEMP_C,
     CONF_FLOOR_AREA_M2,
     CONF_REF_INDOOR_C,
+    CONF_CALC_HEAT_LOSS_W,
+    HOME_PROFILE_KEYS,
     REPORTS_BACKFILL_MARKER,
     COP_SAMPLE_INTERVAL_S,
     OFF_RELEARN_MARKER,
@@ -3251,6 +3253,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ref_indoor_c=ref if ref is not None else _heat_loss_engine.DEFAULT_REF_INDOOR_C)
         res["peak"] = peak
         res["specific"] = _heat_loss_engine.specific_load(res, peak, _safe_float_opt(opts.get(CONF_FLOOR_AREA_M2)))
+        res["installer"] = _heat_loss_engine.installer_check(peak, _safe_float_opt(opts.get(CONF_CALC_HEAT_LOSS_W)))
+        res["profile"] = {k: opts.get(k) for k in HOME_PROFILE_KEYS}
         return res
 
     @property

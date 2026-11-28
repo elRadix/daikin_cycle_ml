@@ -665,6 +665,16 @@ BUILDING_REBUILD_MARKER = "data_migration_building_v1_completed"
 CONF_FLOOR_AREA_M2 = "floor_area_m2"
 CONF_DESIGN_TEMP_C = "design_temp_c"
 CONF_REF_INDOOR_C = "ref_indoor_c"
+CONF_HOME_TYPE = "home_type"
+CONF_BUILD_PERIOD = "build_period"
+CONF_HEATING_SYSTEM = "heating_system"
+CONF_SCREED_CM = "screed_thickness_cm"
+CONF_CALC_HEAT_LOSS_W = "calc_heat_loss_w"
+HOME_TYPES = ("unknown", "detached", "semi_detached", "terraced", "apartment", "bungalow")
+BUILD_PERIODS = ("unknown", "before_1975", "1975_1995", "1996_2014", "2015_later", "renovated")
+HEATING_SYSTEMS = ("unknown", "underfloor", "radiators", "mixed", "fan_coils")
+HOME_PROFILE_KEYS = (CONF_FLOOR_AREA_M2, CONF_HOME_TYPE, CONF_BUILD_PERIOD, CONF_HEATING_SYSTEM,
+                     CONF_SCREED_CM, CONF_DESIGN_TEMP_C, CONF_REF_INDOOR_C, CONF_CALC_HEAT_LOSS_W)
 DETECTOR_STATE_KEY = "cycle_detector_state"
 # #417: persist a running cycle at least this often (restore keeps samples)
 DETECTOR_PERSIST_S = 900.0

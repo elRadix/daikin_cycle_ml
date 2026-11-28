@@ -49,6 +49,17 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 
 from .const import (
+    BUILD_PERIODS,
+    CONF_BUILD_PERIOD,
+    CONF_CALC_HEAT_LOSS_W,
+    CONF_DESIGN_TEMP_C,
+    CONF_FLOOR_AREA_M2,
+    CONF_HEATING_SYSTEM,
+    CONF_HOME_TYPE,
+    CONF_REF_INDOOR_C,
+    CONF_SCREED_CM,
+    HEATING_SYSTEMS,
+    HOME_TYPES,
     ALERT_DEDUP_DEFAULTS,
     ATTRIBUTE_MODE_AUTO,
     ATTRIBUTE_MODE_MANUAL,
@@ -216,6 +227,14 @@ _DEGREE_DAY_SELECTOR = selector.SelectSelector(
         translation_key="degree_day_scheme",
     )
 )
+
+
+
+def _profile_select(options: tuple[str, ...], key: str) -> selector.SelectSelector:
+    """#495 PR 5: a translated home-profile dropdown."""
+    return selector.SelectSelector(selector.SelectSelectorConfig(
+        options=list(options), mode=selector.SelectSelectorMode.DROPDOWN, translation_key=key))
+
 
 # #512: where the data comes from (translated labels)
 _SOURCE_TYPE_SELECTOR = selector.SelectSelector(
@@ -1357,6 +1376,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 "advanced",
                 "cop_calc",
                 "model_profile",
+                "home_profile",
                 "test_notification",
                 "test_all_notifications",
             ],
@@ -1959,6 +1979,30 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             },
         )
 
+
+    async def async_step_home_profile(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """#495 PR 5: the house, for peak load, W/m² and the installer comparison.
+
+        Every field is optional: 0 / unknown means not set. The heat-loss
+        coefficient itself is always measured, never taken from here.
+        """
+        if user_input is not None:
+            return self._save(user_input)
+        c: dict[str, Any] = dict(self.config_entry.options or {})
+        schema = vol.Schema({
+            vol.Required(CONF_FLOOR_AREA_M2, default=c.get(CONF_FLOOR_AREA_M2, 0)): _num(0, 2000, 1, "m²"),
+            vol.Required(CONF_HOME_TYPE, default=c.get(CONF_HOME_TYPE, "unknown")):
+                _profile_select(HOME_TYPES, "home_type"),
+            vol.Required(CONF_BUILD_PERIOD, default=c.get(CONF_BUILD_PERIOD, "unknown")):
+                _profile_select(BUILD_PERIODS, "build_period"),
+            vol.Required(CONF_HEATING_SYSTEM, default=c.get(CONF_HEATING_SYSTEM, "unknown")):
+                _profile_select(HEATING_SYSTEMS, "heating_system"),
+            vol.Required(CONF_SCREED_CM, default=c.get(CONF_SCREED_CM, 0)): _num(0, 20, 0.5, "cm"),
+            vol.Required(CONF_DESIGN_TEMP_C, default=c.get(CONF_DESIGN_TEMP_C, -7)): _num(-25, 5, 0.5, "°C"),
+            vol.Required(CONF_REF_INDOOR_C, default=c.get(CONF_REF_INDOOR_C, 20)): _num(15, 24, 0.5, "°C"),
+            vol.Required(CONF_CALC_HEAT_LOSS_W, default=c.get(CONF_CALC_HEAT_LOSS_W, 0)): _num(0, 40000, 100, "W"),
+        })
+        return self.async_show_form(step_id="home_profile", data_schema=schema)
 
     async def async_step_advanced(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:

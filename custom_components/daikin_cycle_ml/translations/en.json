@@ -315,7 +315,8 @@
           "cop_calc": "COP calculation",
           "test_notification": "Send test notification now",
           "test_all_notifications": "Send ALL test notifications",
-          "model_profile": "Model profile"
+          "model_profile": "Model profile",
+          "home_profile": "Home profile"
         },
         "menu_option_descriptions": {
           "device": "Sensors and cycle-detection thresholds",
@@ -326,7 +327,8 @@
           "cop_calc": "Supply phases and backup-heater power for COP",
           "test_notification": "Send one sample alert to the notify target",
           "test_all_notifications": "One click — sends one of each alert type (filters bypassed)",
-          "model_profile": "Your own datasheet values and the learned compressor range"
+          "model_profile": "Your own datasheet values and the learned compressor range",
+          "home_profile": "Floor area, type of home, heat emitters, design temperature"
         }
       },
       "device": {
@@ -730,6 +732,30 @@
           "rps_min": "Empty: learned from your runs.",
           "rps_max": "Empty: learned from your runs.",
           "points": "Fill in the maximum heat (hmax) or a COP the datasheet lacks, or correct one."
+        }
+      },
+      "home_profile": {
+        "title": "Home profile",
+        "description": "Your house, all optional. The heat loss itself is always measured; these values give the peak load at the design temperature, W/m² and a comparison with the installer's calculation. 0 or Unknown = not set.",
+        "data": {
+          "floor_area_m2": "Heated floor area",
+          "home_type": "Type of home",
+          "build_period": "Build period",
+          "heating_system": "Heat emitters",
+          "screed_thickness_cm": "Screed thickness (underfloor)",
+          "design_temp_c": "Design outdoor temperature",
+          "ref_indoor_c": "Reference indoor temperature",
+          "calc_heat_loss_w": "Calculated heat loss (installer)"
+        },
+        "data_description": {
+          "floor_area_m2": "Heated floor area in m². Needed for W/m² and the insulation class. 0 = not set.",
+          "home_type": "Shown on the Building card; not used in the calculation.",
+          "build_period": "Shown on the Building card; not used in the calculation.",
+          "heating_system": "Underfloor heating stores heat in the screed (Floor battery tab).",
+          "screed_thickness_cm": "Screed above the pipes, for the floor-battery estimate. 0 = not set.",
+          "design_temp_c": "Coldest outdoor temperature the heating is sized for. Belgium / Netherlands: about -7 to -10 °C. Default -7.",
+          "ref_indoor_c": "Indoor temperature of the peak-load calculation. Default 20.",
+          "calc_heat_loss_w": "Heat loss at the design temperature from the installer's calculation (W), compared with the measured value. 0 = not set."
         }
       }
     },
@@ -1390,6 +1416,35 @@
         "fr18": "France: DJU base 18 °C",
         "fr17": "France: base 17 °C",
         "fr15": "France: base 15 °C"
+      }
+    },
+    "home_type": {
+      "options": {
+        "unknown": "Unknown",
+        "detached": "Detached",
+        "semi_detached": "Semi-detached",
+        "terraced": "Terraced",
+        "apartment": "Apartment",
+        "bungalow": "Bungalow"
+      }
+    },
+    "build_period": {
+      "options": {
+        "unknown": "Unknown",
+        "before_1975": "Before 1975",
+        "1975_1995": "1975-1995",
+        "1996_2014": "1996-2014",
+        "2015_later": "2015 or later",
+        "renovated": "Renovated (insulated)"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "unknown": "Unknown",
+        "underfloor": "Underfloor heating",
+        "radiators": "Radiators",
+        "mixed": "Underfloor and radiators",
+        "fan_coils": "Fan coils / low-temperature radiators"
       }
     }
   },

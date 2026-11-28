@@ -107,7 +107,9 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]]) -> dict[str, Any]:
     pts: list[tuple[float, dict[str, float]]] = []
     rejected: dict[str, int] = {}
     reconstructed = 0
+    measured = False
     for age, row in days:
+        measured = measured or (_num(row.get("heat_sh_s")) or 0.0) > 0
         p, why = day_point(row)
         if p is None:
             rejected[why or "?"] = rejected.get(why or "?", 0) + 1
@@ -117,7 +119,8 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]]) -> dict[str, Any]:
     out: dict[str, Any] = {"valid_days": len(pts), "rejected": rejected,
                            "reconstructed_days": reconstructed, "published": False}
     if len(pts) < 3:
-        out["reason"] = "too_few_days"
+        # no day with any flow x dT at all: no flow meter or flow attribute
+        out["reason"] = "no_flow_measurement" if rejected and not measured else "too_few_days"
         return out
     suns = [p["sun"] for _, p in pts]
     use_sun = max(suns) - min(suns) >= MIN_SUN_SPREAD
@@ -192,3 +195,13 @@ def specific_load(res: Mapping[str, Any], peak: Mapping[str, Any] | None,
     confident = ua > 0 and sigma is not None and sigma / ua <= CLASS_MAX_REL_SIGMA
     cls = next((name for lim, name in CLASSES if wm2 <= lim), "poor") if confident else None
     return {"w_m2": round(wm2, 1), "class": cls, "floor_area_m2": area}
+
+
+def installer_check(peak: Mapping[str, Any] | None, calc_w: float | None) -> dict[str, Any] | None:
+    """The installer's calculated heat loss (W at the design temperature) vs measured."""
+    calc = _num(calc_w)
+    if not peak or not calc or calc <= 0:
+        return None
+    measured_w = float(peak["kw"]) * 1000.0
+    return {"calc_w": calc, "measured_w": round(measured_w),
+            "diff_pct": round((measured_w - calc) / calc * 100.0, 1)}

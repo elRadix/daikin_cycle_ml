@@ -32,6 +32,12 @@
   `design_temp_c`, default -7 °C) and `building_specific_load` (W/m², only
   with the option `floor_area_m2`; the class is shown once the fit is
   precise enough).
+- Home profile, part 5 (#495): Configure -> Home profile (floor area, type
+  of home, build period, heat emitters, screed thickness, design and
+  reference temperature, the installer's calculated heat loss), all
+  optional. `building_peak_load` compares the measured peak load with the
+  installer's value (`installer_diff_pct`) and shows the profile; the
+  heat loss names a missing flow measurement (`no_flow_measurement`).
 
 ### Changed
 - ESPAltherma pin moved from beta 3548ea2 to dcf3b48 (#511): the v1
@@ -55,6 +61,9 @@
   recovered), every reason a day is left out, the publication gate, peak
   and specific load with the class, the fit on a real database and the
   sensors.
+- `test_495_home_profile.py`: the Configure step saves and reopens the
+  profile, every field and choice translated in EN / NL / FR, the
+  installer comparison and the missing-flow reason.
 
 ## [1.32.0] - 2026-11-28
 

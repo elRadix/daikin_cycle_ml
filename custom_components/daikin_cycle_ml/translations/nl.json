@@ -315,7 +315,8 @@
           "cop_calc": "COP-berekening",
           "test_notification": "Testmelding nu versturen",
           "test_all_notifications": "Verstuur ALLE testmeldingen",
-          "model_profile": "Modelprofiel"
+          "model_profile": "Modelprofiel",
+          "home_profile": "Woningprofiel"
         },
         "menu_option_descriptions": {
           "device": "Sensoren en cyclusdetectie-drempels",
@@ -326,7 +327,8 @@
           "cop_calc": "Voedingsfasen en backup-verwarming voor COP",
           "test_notification": "Stuur één voorbeeldmelding naar het melding-doel",
           "test_all_notifications": "Eén klik — stuurt elk alert-type in één keer (filters omzeild)",
-          "model_profile": "Eigen datasheetwaarden en het geleerde compressorbereik"
+          "model_profile": "Eigen datasheetwaarden en het geleerde compressorbereik",
+          "home_profile": "Vloeroppervlakte, type woning, afgifte, ontwerptemperatuur"
         }
       },
       "device": {
@@ -730,6 +732,30 @@
           "rps_min": "Leeg: geleerd uit je runs.",
           "rps_max": "Leeg: geleerd uit je runs.",
           "points": "Vul het maximale vermogen (hmax) of een COP in die de datasheet mist, of corrigeer er een."
+        }
+      },
+      "home_profile": {
+        "title": "Woningprofiel",
+        "description": "Je woning, alles optioneel. Het warmteverlies zelf wordt altijd gemeten; met deze waarden krijg je de piekvraag bij de ontwerptemperatuur, W/m² en een vergelijking met de berekening van de installateur. 0 of Onbekend = niet ingesteld.",
+        "data": {
+          "floor_area_m2": "Verwarmde vloeroppervlakte",
+          "home_type": "Type woning",
+          "build_period": "Bouwperiode",
+          "heating_system": "Afgifte",
+          "screed_thickness_cm": "Dikte dekvloer (vloerverwarming)",
+          "design_temp_c": "Ontwerp-buitentemperatuur",
+          "ref_indoor_c": "Referentie-binnentemperatuur",
+          "calc_heat_loss_w": "Berekend warmteverlies (installateur)"
+        },
+        "data_description": {
+          "floor_area_m2": "Verwarmde oppervlakte in m². Nodig voor W/m² en de isolatieklasse. 0 = niet ingesteld.",
+          "home_type": "Getoond op de Gebouw-kaart; niet gebruikt in de berekening.",
+          "build_period": "Getoond op de Gebouw-kaart; niet gebruikt in de berekening.",
+          "heating_system": "Vloerverwarming slaat warmte op in de dekvloer (tab Vloerbatterij).",
+          "screed_thickness_cm": "Dekvloer boven de leidingen, voor de schatting van de vloerbatterij. 0 = niet ingesteld.",
+          "design_temp_c": "Koudste buitentemperatuur waarvoor de verwarming is ontworpen. België / Nederland: ongeveer -7 tot -10 °C. Standaard -7.",
+          "ref_indoor_c": "Binnentemperatuur van de piekvraagberekening. Standaard 20.",
+          "calc_heat_loss_w": "Warmteverlies bij de ontwerptemperatuur uit de berekening van de installateur (W), vergeleken met de gemeten waarde. 0 = niet ingesteld."
         }
       }
     },
@@ -1390,6 +1416,35 @@
         "fr18": "Frankrijk: DJU basis 18 °C",
         "fr17": "Frankrijk: basis 17 °C",
         "fr15": "Frankrijk: basis 15 °C"
+      }
+    },
+    "home_type": {
+      "options": {
+        "unknown": "Onbekend",
+        "detached": "Vrijstaand",
+        "semi_detached": "Halfopen / twee-onder-een-kap",
+        "terraced": "Rijwoning / gesloten",
+        "apartment": "Appartement",
+        "bungalow": "Bungalow"
+      }
+    },
+    "build_period": {
+      "options": {
+        "unknown": "Onbekend",
+        "before_1975": "Voor 1975",
+        "1975_1995": "1975-1995",
+        "1996_2014": "1996-2014",
+        "2015_later": "2015 of later",
+        "renovated": "Gerenoveerd (geïsoleerd)"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "unknown": "Onbekend",
+        "underfloor": "Vloerverwarming",
+        "radiators": "Radiatoren",
+        "mixed": "Vloerverwarming en radiatoren",
+        "fan_coils": "Ventiloconvectoren / LT-radiatoren"
       }
     }
   },

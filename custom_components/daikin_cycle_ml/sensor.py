@@ -231,6 +231,16 @@ def _hl_value(c: DaikinCycleMLCoordinator, key: str) -> Any:
     return res.get(key) if res.get("published") else None
 
 
+def _attrs_peak_load(c: DaikinCycleMLCoordinator) -> dict[str, Any]:
+    """#495 PR 5: the peak load, the installer comparison and the home profile."""
+    res = getattr(c, "heat_loss", None) or {}
+    out = dict(res.get("peak") or {})
+    inst = res.get("installer") or {}
+    out.update({"installer_calc_w": inst.get("calc_w"), "installer_diff_pct": inst.get("diff_pct")})
+    out["profile"] = res.get("profile")
+    return out
+
+
 def _attrs_heat_loss(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     res = getattr(c, "heat_loss", None) or {}
     keys = ("published", "reason", "sigma_w_k", "gains_w", "solar_w", "r2", "balance_point_c",
@@ -1706,7 +1716,7 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "state_class": SensorStateClass.MEASUREMENT,
         "unit": "kW",
         "value_fn": lambda s, c: ((getattr(c, "heat_loss", None) or {}).get("peak") or {}).get("kw"),
-        "attr_fn": lambda s, c: dict((getattr(c, "heat_loss", None) or {}).get("peak") or {}),
+        "attr_fn": lambda s, c: _attrs_peak_load(c),
     },
     {
         # #495 PR 4: W/m² and class (needs the floor area, home profile)

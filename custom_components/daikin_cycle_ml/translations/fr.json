@@ -315,7 +315,8 @@
                     "cop_calc": "Calcul du COP",
                     "test_notification": "Envoyer une notification de test",
                     "test_all_notifications": "Envoyer TOUTES les notifications de test",
-                    "model_profile": "Profil du modèle"
+                    "model_profile": "Profil du modèle",
+                    "home_profile": "Profil du logement"
                 },
                 "menu_option_descriptions": {
                     "device": "Capteurs, seuils de détection et confort",
@@ -326,7 +327,8 @@
                     "cop_calc": "Alimentation et puissance de l'appoint pour le COP",
                     "test_notification": "Envoyer un exemple d'alerte au destinataire",
                     "test_all_notifications": "Un clic — envoie un exemple de chaque alerte (sans filtres)",
-                    "model_profile": "Vos valeurs de fiche technique et la plage compresseur apprise"
+                    "model_profile": "Vos valeurs de fiche technique et la plage compresseur apprise",
+                    "home_profile": "Surface, type de logement, émetteurs, température de base"
                 }
             },
             "device": {
@@ -730,6 +732,30 @@
                     "rps_min": "Vide : appris de vos cycles.",
                     "rps_max": "Vide : appris de vos cycles.",
                     "points": "Complétez la puissance max. (hmax) ou un COP absent de la fiche, ou corrigez-en un."
+                }
+            },
+            "home_profile": {
+                "title": "Profil du logement",
+                "description": "Votre logement, tout est facultatif. La déperdition elle-même est toujours mesurée ; ces valeurs donnent la puissance de pointe à la température de base, les W/m² et une comparaison avec le calcul de l'installateur. 0 ou Inconnu = non défini.",
+                "data": {
+                    "floor_area_m2": "Surface chauffée",
+                    "home_type": "Type de logement",
+                    "build_period": "Période de construction",
+                    "heating_system": "Émetteurs",
+                    "screed_thickness_cm": "Épaisseur de chape (plancher chauffant)",
+                    "design_temp_c": "Température extérieure de base",
+                    "ref_indoor_c": "Température intérieure de référence",
+                    "calc_heat_loss_w": "Déperdition calculée (installateur)"
+                },
+                "data_description": {
+                    "floor_area_m2": "Surface chauffée en m². Nécessaire pour les W/m² et la classe d'isolation. 0 = non défini.",
+                    "home_type": "Affiché sur la carte Bâtiment ; non utilisé dans le calcul.",
+                    "build_period": "Affiché sur la carte Bâtiment ; non utilisé dans le calcul.",
+                    "heating_system": "Le plancher chauffant stocke la chaleur dans la chape (onglet Batterie du sol).",
+                    "screed_thickness_cm": "Chape au-dessus des tubes, pour l'estimation de la batterie du sol. 0 = non défini.",
+                    "design_temp_c": "Température extérieure la plus froide pour laquelle le chauffage est dimensionné. Belgique / Pays-Bas : environ -7 à -10 °C. Par défaut -7.",
+                    "ref_indoor_c": "Température intérieure du calcul de puissance de pointe. Par défaut 20.",
+                    "calc_heat_loss_w": "Déperdition à la température de base selon le calcul de l'installateur (W), comparée à la valeur mesurée. 0 = non défini."
                 }
             }
         },
@@ -1390,6 +1416,35 @@
                 "fr18": "France : DJU base 18 °C",
                 "fr17": "France : base 17 °C",
                 "fr15": "France : base 15 °C"
+            }
+        },
+        "home_type": {
+            "options": {
+                "unknown": "Inconnu",
+                "detached": "Maison individuelle",
+                "semi_detached": "Maison jumelée",
+                "terraced": "Maison mitoyenne",
+                "apartment": "Appartement",
+                "bungalow": "Plain-pied"
+            }
+        },
+        "build_period": {
+            "options": {
+                "unknown": "Inconnue",
+                "before_1975": "Avant 1975",
+                "1975_1995": "1975-1995",
+                "1996_2014": "1996-2014",
+                "2015_later": "2015 ou après",
+                "renovated": "Rénové (isolé)"
+            }
+        },
+        "heating_system": {
+            "options": {
+                "unknown": "Inconnu",
+                "underfloor": "Plancher chauffant",
+                "radiators": "Radiateurs",
+                "mixed": "Plancher chauffant et radiateurs",
+                "fan_coils": "Ventilo-convecteurs / radiateurs basse température"
             }
         }
     },
