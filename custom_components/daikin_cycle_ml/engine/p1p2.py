@@ -45,6 +45,7 @@ from ..const import (
     ATTR_DEFROST_OPERATION,
     ATTR_DHW_TANK_TEMP,
     ATTR_FLOW_SENSOR,
+    ATTR_INDOOR_AMBIENT_R1T,
     ATTR_INLET_WATER_R4T,
     ATTR_INV_FREQUENCY_RPS,
     ATTR_IU_OPERATION_MODE,
@@ -130,7 +131,9 @@ ROLES: tuple[Role, ...] = (
     Role("compressor_starts", SENSOR, ("meters_starts_compressor",), "count"),
     Role("compressor_hours_heating", SENSOR, ("meters_hours_compressor_heating",), "hours"),
     Role("gasboiler_hours_heating", SENSOR, ("meters_hours_gasboiler_heating",), "hours"),
-    Role("room_temp", SENSOR, ("sensors_temperature_room",), "temp"),
+    # #495: the room thermostat's reading feeds the building values when no
+    # room sensor is set in the setup
+    Role("room_temp", SENSOR, ("sensors_temperature_room",), "temp", False, ATTR_INDOOR_AMBIENT_R1T),
     Role("refrigerant_r3t", SENSOR, ("sensors_temperature_r3t_refrigerant",), "temp"),
     Role("discharge", SENSOR, ("sensors_temperature_refrigerant_discharge",), "temp"),
     Role("water_pressure", SENSOR, ("sensors_water_pressure",), "count"),

@@ -98,6 +98,8 @@ from .const import (
     CONF_CALC_HEAT_LOSS_W,
     HOME_PROFILE_KEYS,
     CONF_HEATING_SYSTEM,
+    CONF_OUTDOOR_SENSOR,
+    CONF_ROOM_SOURCE,
     CONF_SCREED_CM,
     REPORTS_BACKFILL_MARKER,
     COP_SAMPLE_INTERVAL_S,
@@ -830,6 +832,26 @@ def _log_late_refresh(task: asyncio.Future[None]) -> None:
     """A refresh that finished after its tick: log a failure, never raise."""
     if not task.cancelled() and task.exception() is not None:
         _LOGGER.warning("background refresh failed: %s", task.exception())
+
+# #495: "combined" averages the room sensor and the unit's own room reading
+# when they are this close (a reading far off is a sensor in another
+# climate, a sun spot or a fault: then the room sensor alone)
+ROOM_COMBINE_MAX_K = 3.0
+
+
+def _pick_room(choice: str, sensor: float | None, unit: float | None) -> tuple[float | None, str | None]:
+    """#495: the room temperature for the building values, by the home
+    profile's choice: ``auto`` (the setup's room sensor, else the unit's or
+    P1/P2 thermostat's reading), ``sensor``, ``unit`` or ``combined``."""
+    if choice == "unit":
+        return unit, ("controller" if unit is not None else None)
+    if choice == "sensor":
+        return sensor, ("sensor" if sensor is not None else None)
+    if choice == "combined" and sensor is not None and unit is not None and abs(sensor - unit) <= ROOM_COMBINE_MAX_K:
+        return (sensor + unit) / 2.0, "combined"
+    if sensor is not None:
+        return sensor, "sensor"
+    return unit, ("controller" if unit is not None else None)
 
 class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     """Reads the source sensor every UPDATE_INTERVAL_SECONDS."""
@@ -3179,12 +3201,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         indoor: float | None = None
         src: str | None = None
         ent = getattr(self, "indoor_temp_entity", None)
-        if ent and hass is not None:
-            indoor = _safe_float_opt(getattr(hass.states.get(ent), "state", None))
-            src = "sensor" if indoor is not None else None
-        if indoor is None:
-            indoor = _safe_float_opt(view.get(ATTR_INDOOR_AMBIENT_R1T))
-            src = "controller" if indoor is not None else None
+        sensor = (_safe_float_opt(getattr(hass.states.get(ent), "state", None))
+                  if ent and hass is not None else None)
+        # the unit's (or P1/P2 thermostat's) own room reading
+        unit = _safe_float_opt(view.get(ATTR_INDOOR_AMBIENT_R1T))
+        choice = (getattr(self, "options", None) or {}).get(CONF_ROOM_SOURCE) or "auto"
+        indoor, src = _pick_room(choice, sensor, unit)
         sun = hass.states.get("sun.sun") if hass is not None else None
         elev = (getattr(sun, "attributes", None) or {}).get("elevation")
         snap = getattr(self, "data", None)
@@ -3192,15 +3214,30 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         acc = getattr(self, "_building_acc", None)
         if acc is None:
             acc = self._building_acc = _building_day.new_acc()
+        outdoor = self._building_outdoor(view)
         _building_day.tick(acc, view, dt_s=dt_s, indoor=indoor, indoor_src=src,
-                           sun_elevation=elev, boiler=boiler)
-        self._tick_battery(view, dt_s, indoor)
+                           sun_elevation=elev, boiler=boiler, outdoor=outdoor,
+                           hour=time.localtime().tm_hour)
+        self._tick_battery(view, dt_s, indoor, outdoor)
 
-    def _tick_battery(self, view: Mapping[str, Any], dt_s: float, indoor: float | None) -> None:
+    def _building_outdoor(self, view: Mapping[str, Any]) -> float | None:
+        """#495: the home profile's outdoor sensor when set (no sun or defrost
+        bias), else the unit's own R1T."""
+        ent = (getattr(self, "options", None) or {}).get(CONF_OUTDOOR_SENSOR)
+        hass = getattr(self, "hass", None)
+        if ent and hass is not None:
+            val = _safe_float_opt(getattr(hass.states.get(ent), "state", None))
+            if val is not None:
+                return val
+        return _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
+
+    def _tick_battery(self, view: Mapping[str, Any], dt_s: float, indoor: float | None,
+                      outdoor: float | None = None) -> None:
         """#495 PR 7: live heat balance and the floor's stored heat."""
         running = getattr(getattr(self, "detector", None), "state", None) == "running"
         heat = _building_day.space_heat_kw(view) if running else None
-        outdoor = _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
+        if outdoor is None:
+            outdoor = _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
         fit = getattr(self, "_heat_loss", None) or {}
         opts = getattr(self, "options", None) or {}
         cap = _thermal_battery.capacity_kwh(opts.get(CONF_HEATING_SYSTEM), opts.get(CONF_FLOOR_AREA_M2),
@@ -3317,6 +3354,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 _period_reports.season_start_month(self.options),
             )
             self._heat_loss = await _building_query.heat_loss(self.db._require(), today)
+            rps_min = _safe_float_opt((getattr(self, "_rps_learned", None) or {}).get("rps_min"))
+            pmin = await _building_query.pmin(self.db._require(), today, rps_min)
+            self._heat_loss["pmin"] = pmin
+            self._heat_loss["turnover_c"] = _heat_loss_engine.turnover(self._heat_loss, pmin)
         except Exception:
             _LOGGER.exception("period report summary failed")
 
@@ -3340,6 +3381,23 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         )
         _LOGGER.info("Period reports backfilled (#508): %s", stats)
         return True
+
+    async def async_recompute_building(self) -> dict[str, Any] | None:
+        """#495: fill days still missing building values from the history
+        kept, then refit the heat loss now (service recompute_building)."""
+        if self.db is None:
+            return None
+        try:
+            stats = await _building_history.rebuild(self.db._require())
+            await self.db.async_set_model_state(BUILDING_REBUILD_MARKER, {"completed": True, **stats})
+        except Exception:
+            _LOGGER.exception("building recompute failed")
+            return None
+        await self.async_refresh_report_summary()
+        res = self.heat_loss
+        return {"rebuilt_days": stats.get("days", 0), "valid_days": res.get("valid_days"),
+                "published": bool(res.get("published")), "ua_w_k": res.get("ua_w_k"),
+                "reason": res.get("reason"), "ua_night_w_k": res.get("ua_night_w_k")}
 
     async def _maybe_rebuild_building(self) -> bool:
         """#495 PR 2: room and signed space heat for days before the live

@@ -15,7 +15,9 @@ screed's usable capacity:
 3 K above the room before it is felt). Mixed systems count half the area.
 Radiators and fan coils store next to nothing: no battery, the balance and
 the turnover point still apply. The turnover point is the outdoor
-temperature where the house needs no heat (the fit's balance point).
+temperature above which even the lowest compressor speed gives more heat
+than the house needs (the heat pump starts cycling); the heating limit is
+the one where the house needs no heat at all (the fit's balance point).
 
 Pure module: no Home Assistant imports.
 """
@@ -123,7 +125,10 @@ def view(state: Mapping[str, Any], *, heat_kw: float | None, loss_kw: float | No
         "level_pct": None if level is None else round(level * 100.0),
         "settled": bool(state.get("settled")) if stored is not None else False,
         "keeps_warm_min": keeps,
-        "turnover_c": _num(fit.get("balance_point_c")) if fit.get("published") else None,
+        # the turnover point (minimum compressor output > what the house needs)
+        # and the heating limit (the house needs no heat at all)
+        "turnover_c": _num(fit.get("turnover_c")) if fit.get("published") else None,
+        "heating_limit_c": _num(fit.get("balance_point_c")) if fit.get("published") else None,
         "indoor_c": indoor, "outdoor_c": outdoor,
         "screed_cm": (cap or {}).get("screed_cm"), "screed_assumed": (cap or {}).get("screed_assumed"),
     }

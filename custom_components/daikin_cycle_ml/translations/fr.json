@@ -745,7 +745,9 @@
                     "screed_thickness_cm": "Épaisseur de chape (plancher chauffant)",
                     "design_temp_c": "Température extérieure de base",
                     "ref_indoor_c": "Température intérieure de référence",
-                    "calc_heat_loss_w": "Déperdition calculée (installateur)"
+                    "calc_heat_loss_w": "Déperdition calculée (installateur)",
+                    "outdoor_sensor_entity": "Sonde extérieure (facultatif)",
+                    "room_source": "Température intérieure de"
                 },
                 "data_description": {
                     "floor_area_m2": "Surface chauffée en m². Nécessaire pour les W/m² et la classe d'isolation. 0 = non défini.",
@@ -755,7 +757,9 @@
                     "screed_thickness_cm": "Chape au-dessus des tubes, pour l'estimation de la batterie du sol. 0 = non défini.",
                     "design_temp_c": "Température extérieure la plus froide pour laquelle le chauffage est dimensionné. Belgique / Pays-Bas : environ -7 à -10 °C. Par défaut -7.",
                     "ref_indoor_c": "Température intérieure du calcul de puissance de pointe. Par défaut 20.",
-                    "calc_heat_loss_w": "Déperdition à la température de base selon le calcul de l'installateur (W), comparée à la valeur mesurée. 0 = non défini."
+                    "calc_heat_loss_w": "Déperdition à la température de base selon le calcul de l'installateur (W), comparée à la valeur mesurée. 0 = non défini.",
+                    "outdoor_sensor_entity": "Une sonde de température extérieure à l'ombre pour les valeurs du bâtiment, au lieu de la sonde de l'unité (que le soleil et le dégivrage peuvent fausser). Vide = sonde de l'unité.",
+                    "room_source": "Quelle mesure intérieure les valeurs du bâtiment utilisent. Automatique : la sonde de pièce choisie à la configuration (Configurer → Appareil), sinon la mesure de la pompe à chaleur ou du thermostat P1/P2. Moyenne des deux : la moyenne des deux quand elles sont à 3 K près (deux pièces décrivent mieux tout le logement)."
                 }
             }
         },
@@ -1057,6 +1061,10 @@
         "model_mismatch": {
             "title": "Le modèle de la pompe à chaleur ne correspond pas à votre unité",
             "description": "ESPAltherma signale l'unité **{unit_model}**, mais Daikin Cycle ML est configuré en **{configured}**. Les valeurs de la fiche technique (COP, chaleur maximale, limites) et les conseils suivent le modèle configuré.\n\nModèles qui correspondent à votre unité : **{candidates}**.\n\nPour corriger : Paramètres → Appareils et services → Daikin Cycle ML → ⋮ → **Reconfigurer**, puis choisissez le modèle. Votre historique est conservé. Ce message disparaît de lui-même dès que le modèle correspond."
+        },
+        "no_flow_heat_loss": {
+            "title": "Les déperditions ont besoin d'une mesure de débit",
+            "description": "Daikin Cycle ML mesure les déperditions de votre logement à partir du débit d'eau de la pompe à chaleur × (départ − retour). Aucun jour n'a eu de valeur de débit jusqu'ici : les déperditions, la puissance de pointe et la batterie thermique restent inconnues.\n\nVérifiez qu'ESPAltherma lit `Flow sensor (l/min)` (ou qu'une entité de débit est associée dans la configuration). Tout le reste fonctionne sans."
         }
     },
     "services": {
@@ -1377,6 +1385,66 @@
                     "description": "Réécrit aussi les jours et périodes clôturés. Les jours plus anciens que l'historique conservé sont perdus."
                 }
             }
+        },
+        "set_home_profile": {
+            "name": "Définir le profil du logement",
+            "description": "Modifie le profil du logement (les mêmes champs que Configurer → Profil du logement). Les champs omis gardent leur valeur ; une valeur vide l'efface. L'enregistrement recharge l'intégration.",
+            "fields": {
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée. Facultatif avec une seule pompe à chaleur."
+                },
+                "floor_area_m2": {
+                    "name": "Surface chauffée",
+                    "description": "Surface chauffée en m². Nécessaire pour les W/m² et la classe d'isolation. 0 = non défini."
+                },
+                "home_type": {
+                    "name": "Type de logement",
+                    "description": "Affiché sur la carte Bâtiment ; non utilisé dans le calcul."
+                },
+                "build_period": {
+                    "name": "Période de construction",
+                    "description": "Affiché sur la carte Bâtiment ; non utilisé dans le calcul."
+                },
+                "heating_system": {
+                    "name": "Émetteurs",
+                    "description": "Le plancher chauffant stocke la chaleur dans la chape (onglet Batterie du sol)."
+                },
+                "screed_thickness_cm": {
+                    "name": "Épaisseur de chape (plancher chauffant)",
+                    "description": "Chape au-dessus des tubes, pour l'estimation de la batterie du sol. 0 = non défini."
+                },
+                "design_temp_c": {
+                    "name": "Température extérieure de base",
+                    "description": "Température extérieure la plus froide pour laquelle le chauffage est dimensionné. Belgique / Pays-Bas : environ -7 à -10 °C. Par défaut -7."
+                },
+                "ref_indoor_c": {
+                    "name": "Température intérieure de référence",
+                    "description": "Température intérieure du calcul de puissance de pointe. Par défaut 20."
+                },
+                "calc_heat_loss_w": {
+                    "name": "Déperdition calculée (installateur)",
+                    "description": "Déperdition à la température de base selon le calcul de l'installateur (W), comparée à la valeur mesurée. 0 = non défini."
+                },
+                "outdoor_sensor_entity": {
+                    "name": "Sonde extérieure (facultatif)",
+                    "description": "Une sonde de température extérieure à l'ombre pour les valeurs du bâtiment, au lieu de la sonde de l'unité (que le soleil et le dégivrage peuvent fausser). Vide = sonde de l'unité."
+                },
+                "room_source": {
+                    "name": "Température intérieure de",
+                    "description": "Quelle mesure intérieure les valeurs du bâtiment utilisent. Automatique : la sonde de pièce choisie à la configuration (Configurer → Appareil), sinon la mesure de la pompe à chaleur ou du thermostat P1/P2. Moyenne des deux : la moyenne des deux quand elles sont à 3 K près (deux pièces décrivent mieux tout le logement)."
+                }
+            }
+        },
+        "recompute_building": {
+            "name": "Recalculer les valeurs du bâtiment",
+            "description": "Complète les jours sans valeurs du bâtiment depuis l'historique conservé et recalcule les déperditions maintenant.",
+            "fields": {
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée. Facultatif avec une seule pompe à chaleur."
+                }
+            }
         }
     },
     "selector": {
@@ -1449,6 +1517,14 @@
                 "mixed": "Plancher chauffant et radiateurs",
                 "fan_coils": "Ventilo-convecteurs / radiateurs basse température"
             }
+        },
+        "room_source": {
+            "options": {
+                "auto": "Automatique",
+                "sensor": "Sonde de pièce seulement",
+                "unit": "Pompe à chaleur / thermostat seulement",
+                "combined": "Moyenne des deux"
+            }
         }
     },
     "exceptions": {
@@ -1472,6 +1548,9 @@
         },
         "reports_build_failed": {
             "message": "Les rapports de période n'ont pas pu être construits. Consultez le journal."
+        },
+        "building_recompute_failed": {
+            "message": "Les valeurs du bâtiment n'ont pas pu être recalculées. Voir le journal."
         }
     }
 }

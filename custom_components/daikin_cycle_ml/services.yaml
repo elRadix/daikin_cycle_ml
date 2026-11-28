@@ -489,3 +489,139 @@ rebuild_reports:
       default: false
       selector:
         boolean: null
+set_home_profile:
+  name: Set home profile
+  description: Change the home profile (the same fields as Configure → Home profile). Fields left out keep their value; an empty value clears it. Saving reloads the integration.
+  fields:
+    entry_id:
+      name: Config entry
+      description: Config entry ID. Optional with one heat pump.
+      required: false
+      selector:
+        config_entry:
+          integration: daikin_cycle_ml
+    floor_area_m2:
+      name: Heated floor area
+      description: Heated floor area in m², for W/m² and the class.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 2000
+          unit_of_measurement: m²
+          mode: box
+    home_type:
+      name: Type of home
+      description: Shown on the Building card.
+      required: false
+      selector:
+        select:
+          translation_key: home_type
+          options:
+            - unknown
+            - detached
+            - semi_detached
+            - terraced
+            - apartment
+            - bungalow
+    build_period:
+      name: Build period
+      description: Shown on the Building card.
+      required: false
+      selector:
+        select:
+          translation_key: build_period
+          options:
+            - unknown
+            - before_1975
+            - 1975_1995
+            - 1996_2014
+            - 2015_later
+            - renovated
+    heating_system:
+      name: Heat emitters
+      description: Underfloor heating stores heat in the screed (thermal battery).
+      required: false
+      selector:
+        select:
+          translation_key: heating_system
+          options:
+            - unknown
+            - underfloor
+            - radiators
+            - mixed
+            - fan_coils
+    screed_thickness_cm:
+      name: Screed thickness
+      description: Screed above the pipes, for the thermal battery.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 20
+          step: 0.5
+          unit_of_measurement: cm
+          mode: box
+    design_temp_c:
+      name: Design outdoor temperature
+      description: Coldest outdoor temperature the heating is sized for.
+      required: false
+      selector:
+        number:
+          min: -25
+          max: 5
+          step: 0.5
+          unit_of_measurement: °C
+          mode: box
+    ref_indoor_c:
+      name: Reference indoor temperature
+      description: Indoor temperature of the peak load.
+      required: false
+      selector:
+        number:
+          min: 15
+          max: 24
+          step: 0.5
+          unit_of_measurement: °C
+          mode: box
+    calc_heat_loss_w:
+      name: Calculated heat loss (installer)
+      description: Heat loss at the design temperature from the installer's calculation (W).
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 40000
+          step: 100
+          unit_of_measurement: W
+          mode: box
+    outdoor_sensor_entity:
+      name: Outdoor sensor
+      description: An outdoor temperature sensor in the shade for the building values.
+      required: false
+      selector:
+        entity:
+          domain: sensor
+    room_source:
+      name: Room temperature from
+      description: auto (room sensor, else the unit's own reading), sensor, unit or combined (the mean of both within 3 K).
+      required: false
+      selector:
+        select:
+          translation_key: room_source
+          options:
+            - auto
+            - sensor
+            - unit
+            - combined
+recompute_building:
+  name: Recompute building values
+  description: Fill days that still miss building values from the history kept, and refit the heat loss now.
+  fields:
+    entry_id:
+      name: Config entry
+      description: Config entry ID. Optional with one heat pump.
+      required: false
+      selector:
+        config_entry:
+          integration: daikin_cycle_ml

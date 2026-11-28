@@ -56,10 +56,13 @@ from .const import (
     CONF_FLOOR_AREA_M2,
     CONF_HEATING_SYSTEM,
     CONF_HOME_TYPE,
+    CONF_OUTDOOR_SENSOR,
+    CONF_ROOM_SOURCE,
     CONF_REF_INDOOR_C,
     CONF_SCREED_CM,
     HEATING_SYSTEMS,
     HOME_TYPES,
+    ROOM_SOURCES,
     ALERT_DEDUP_DEFAULTS,
     ATTRIBUTE_MODE_AUTO,
     ATTRIBUTE_MODE_MANUAL,
@@ -2001,6 +2004,10 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             vol.Required(CONF_DESIGN_TEMP_C, default=c.get(CONF_DESIGN_TEMP_C, -7)): _num(-25, 5, 0.5, "°C"),
             vol.Required(CONF_REF_INDOOR_C, default=c.get(CONF_REF_INDOOR_C, 20)): _num(15, 24, 0.5, "°C"),
             vol.Required(CONF_CALC_HEAT_LOSS_W, default=c.get(CONF_CALC_HEAT_LOSS_W, 0)): _num(0, 40000, 100, "W"),
+            vol.Optional(CONF_OUTDOOR_SENSOR, description={"suggested_value": c.get(CONF_OUTDOOR_SENSOR)}):
+                _ENTITY_SELECTOR,
+            vol.Required(CONF_ROOM_SOURCE, default=c.get(CONF_ROOM_SOURCE, "auto")):
+                _profile_select(ROOM_SOURCES, "room_source"),
         })
         return self.async_show_form(step_id="home_profile", data_schema=schema)
 

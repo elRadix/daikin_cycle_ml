@@ -595,6 +595,10 @@
     "model_mismatch": {
       "title": "Heat pump model does not match your unit",
       "description": "ESPAltherma reports the unit **{unit_model}**, but Daikin Cycle ML is set up as **{configured}**. The datasheet values (COP, maximum heat, limits) and the advice follow the configured model.\n\nModels that fit your unit: **{candidates}**.\n\nTo correct it: Settings → Devices & services → Daikin Cycle ML → ⋮ → **Reconfigure**, then pick the model. Your history is kept. This message goes away by itself once the model fits."
+    },
+    "no_flow_heat_loss": {
+      "title": "Heat loss needs a flow measurement",
+      "description": "Daikin Cycle ML measures the heat loss of your house from the heat pump's water flow × (leaving − return water). No day so far had a flow value, so the heat loss, the peak load and the thermal battery stay unknown.\n\nCheck that ESPAltherma reads `Flow sensor (l/min)` (or that a flow entity is mapped in the setup). Everything else keeps working without it."
     }
   },
   "options": {
@@ -1041,7 +1045,9 @@
           "screed_thickness_cm": "Screed thickness (underfloor)",
           "design_temp_c": "Design outdoor temperature",
           "ref_indoor_c": "Reference indoor temperature",
-          "calc_heat_loss_w": "Calculated heat loss (installer)"
+          "calc_heat_loss_w": "Calculated heat loss (installer)",
+          "outdoor_sensor_entity": "Outdoor sensor (optional)",
+          "room_source": "Room temperature from"
         },
         "data_description": {
           "floor_area_m2": "Heated floor area in m². Needed for W/m² and the insulation class. 0 = not set.",
@@ -1051,7 +1057,9 @@
           "screed_thickness_cm": "Screed above the pipes, for the floor-battery estimate. 0 = not set.",
           "design_temp_c": "Coldest outdoor temperature the heating is sized for. Belgium / Netherlands: about -7 to -10 °C. Default -7.",
           "ref_indoor_c": "Indoor temperature of the peak-load calculation. Default 20.",
-          "calc_heat_loss_w": "Heat loss at the design temperature from the installer's calculation (W), compared with the measured value. 0 = not set."
+          "calc_heat_loss_w": "Heat loss at the design temperature from the installer's calculation (W), compared with the measured value. 0 = not set.",
+          "outdoor_sensor_entity": "An outdoor temperature sensor in the shade for the building values, instead of the unit's own sensor (which the sun and defrost can bias). Empty = the unit's sensor.",
+          "room_source": "Which room reading the building values use. Automatic: the room sensor chosen in the setup (Configure → Device), else the heat pump's or P1/P2 thermostat's own reading. Mean of both: the average of the two when they are within 3 K (two rooms say more about the whole house)."
         }
       }
     },
@@ -1128,6 +1136,14 @@
         "radiators": "Radiators",
         "mixed": "Underfloor and radiators",
         "fan_coils": "Fan coils / low-temperature radiators"
+      }
+    },
+    "room_source": {
+      "options": {
+        "auto": "Automatic",
+        "sensor": "Room sensor only",
+        "unit": "Heat pump / thermostat only",
+        "combined": "Mean of both"
       }
     }
   },
@@ -1449,6 +1465,66 @@
           "description": "Also rewrite finished days and periods. Days older than the kept history are lost."
         }
       }
+    },
+    "set_home_profile": {
+      "name": "Set home profile",
+      "description": "Change the home profile (the same fields as Configure → Home profile). Fields left out keep their value; an empty value clears it. Saving reloads the integration.",
+      "fields": {
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        },
+        "floor_area_m2": {
+          "name": "Heated floor area",
+          "description": "Heated floor area in m². Needed for W/m² and the insulation class. 0 = not set."
+        },
+        "home_type": {
+          "name": "Type of home",
+          "description": "Shown on the Building card; not used in the calculation."
+        },
+        "build_period": {
+          "name": "Build period",
+          "description": "Shown on the Building card; not used in the calculation."
+        },
+        "heating_system": {
+          "name": "Heat emitters",
+          "description": "Underfloor heating stores heat in the screed (Floor battery tab)."
+        },
+        "screed_thickness_cm": {
+          "name": "Screed thickness (underfloor)",
+          "description": "Screed above the pipes, for the floor-battery estimate. 0 = not set."
+        },
+        "design_temp_c": {
+          "name": "Design outdoor temperature",
+          "description": "Coldest outdoor temperature the heating is sized for. Belgium / Netherlands: about -7 to -10 °C. Default -7."
+        },
+        "ref_indoor_c": {
+          "name": "Reference indoor temperature",
+          "description": "Indoor temperature of the peak-load calculation. Default 20."
+        },
+        "calc_heat_loss_w": {
+          "name": "Calculated heat loss (installer)",
+          "description": "Heat loss at the design temperature from the installer's calculation (W), compared with the measured value. 0 = not set."
+        },
+        "outdoor_sensor_entity": {
+          "name": "Outdoor sensor (optional)",
+          "description": "An outdoor temperature sensor in the shade for the building values, instead of the unit's own sensor (which the sun and defrost can bias). Empty = the unit's sensor."
+        },
+        "room_source": {
+          "name": "Room temperature from",
+          "description": "Which room reading the building values use. Automatic: the room sensor chosen in the setup (Configure → Device), else the heat pump's or P1/P2 thermostat's own reading. Mean of both: the average of the two when they are within 3 K (two rooms say more about the whole house)."
+        }
+      }
+    },
+    "recompute_building": {
+      "name": "Recompute building values",
+      "description": "Fill days that still miss building values from the history kept, and refit the heat loss now.",
+      "fields": {
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1472,6 +1548,9 @@
     },
     "reports_build_failed": {
       "message": "The period reports could not be built. See the log."
+    },
+    "building_recompute_failed": {
+      "message": "The building values could not be recomputed. See the log."
     }
   }
 }

@@ -244,7 +244,8 @@ def _attrs_peak_load(c: DaikinCycleMLCoordinator) -> dict[str, Any]:
 def _attrs_heat_loss(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     res = getattr(c, "heat_loss", None) or {}
     keys = ("published", "reason", "sigma_w_k", "gains_w", "solar_w", "r2", "balance_point_c",
-            "t_in_mean", "t_out_range", "valid_days", "reconstructed_days", "rejected", "method", "points")
+            "t_in_mean", "t_out_range", "valid_days", "reconstructed_days", "rejected", "method", "points",
+            "ua_night_w_k", "nights", "turnover_c", "pmin")
     out = {k: res.get(k) for k in keys}
     out["ua_w_k_learning"] = None if res.get("published") else res.get("ua_w_k")
     return out
@@ -263,7 +264,7 @@ def _attrs_degree_days(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str
 def _attrs_heat_per_dd(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     """#495: heating kWh per degree day over 7 / 30 days and the season."""
     d = getattr(c, "degree_days", None) or {}
-    return {"scheme": d.get("scheme"), **{k: d.get(k) for k in ("week", "month", "season")}}
+    return {"scheme": d.get("scheme"), **{k: d.get(k) for k in ("week", "month", "season", "last_season")}}
 
 
 def _value_cop_vs_datasheet_pct(

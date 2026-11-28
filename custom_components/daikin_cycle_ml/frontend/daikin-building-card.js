@@ -119,7 +119,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.1.0";
+  const CARD_VERSION = "1.2.0";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render"];
@@ -202,7 +202,18 @@
     .seg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--secondary-background-color); }
     .seg3 span { text-align: center; padding: 8px 4px; border-radius: 9px; font-weight: 700; font-size: .86em; color: var(--secondary-text-color); }
     .seg3 span.on { background: var(--card-background-color); color: var(--primary-text-color); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+    .pfs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+    .pf { display: grid; gap: 3px; min-width: 0; }
+    .pf > span { font-size: .72em; font-weight: 700; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .05em; }
+    .pf input, .pf select { width: 100%; box-sizing: border-box; min-width: 0; min-height: 36px; font: inherit; font-size: .9em; padding: 4px 8px; border-radius: 8px;
+      border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); }
+    .pfa { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: .86em; }
+    .pfa .ok { color: #2E7D32; } .pfa .err { color: #C62828; }
+    .btn { min-height: 36px; padding: 4px 16px; border-radius: 8px; border: 0; background: var(--dcm-accent, #0097E0); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .btn[disabled] { opacity: .5; cursor: default; }
+    tr.ls td { color: var(--secondary-text-color); }
     @container (max-width: 520px) {
+      .pfs { grid-template-columns: minmax(0, 1fr); }
       .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   `;
@@ -262,9 +273,31 @@
         this._diagDraw();
       }
 
+      async _saveProfile() {
+        const T = (P.i18n[this._m.lang] || P.i18n.en).form;
+        const values = {};
+        for (const el of this.shadowRoot.querySelectorAll("[data-pf]")) values[el.getAttribute("data-pf")] = el.value;
+        const req = M.profileRequest(values, this._m.entryId);
+        if (req.error) {
+          this._ui.form = { msg: M.fill(T.bad, { f: (P.i18n[this._m.lang] || P.i18n.en).p[req.error] }), err: true };
+          this._draw();
+          return;
+        }
+        this._ui.form = { busy: true };
+        this._draw();
+        try {
+          await this._hass.callService(M.DOMAIN, "set_home_profile", req.data);
+          this._ui.form = { msg: T.saved };
+        } catch (err) {
+          this._ui.form = { msg: M.fill(T.failed, { msg: (err && (err.message || (err.body && err.body.message))) || String(err) }), err: true };
+        }
+        this._draw();
+      }
+
       _onClick(ev) {
         const path = ev.composedPath ? ev.composedPath() : [ev.target];
         for (const el of path) {
+          if (el && el.getAttribute && el.getAttribute("data-act") === "save-profile") { this._saveProfile(); return; }
           const tab = el && el.getAttribute && el.getAttribute("data-tab");
           if (!tab) continue;
           this._ui.tab = tab;

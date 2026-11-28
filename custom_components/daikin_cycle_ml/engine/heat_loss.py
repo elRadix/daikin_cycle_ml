@@ -52,7 +52,9 @@ def _num(v: Any) -> float | None:
 
 def day_point(day: Mapping[str, Any]) -> tuple[dict[str, float] | None, str | None]:
     """One regression point from a day row, or (None, reason)."""
-    t_in, t_out = _num(day.get("indoor_mean")), _num(day.get("outdoor_mean"))
+    # the home profile's outdoor sensor (building mean) wins over the unit's R1T
+    t_out = _num(day.get("outdoor_building_mean"))
+    t_in, t_out = _num(day.get("indoor_mean")), t_out if t_out is not None else _num(day.get("outdoor_mean"))
     heat, heat_s = _num(day.get("heat_sh_signed_kwh")), _num(day.get("heat_sh_s")) or 0.0
     day_s = _num(day.get("day_len_s")) or 86400.0
     if t_in is None or t_out is None:
@@ -70,7 +72,7 @@ def day_point(day: Mapping[str, Any]) -> tuple[dict[str, float] | None, str | No
         "p_w": heat * 1000.0 * 3600.0 / day_s,
         "dt_k": t_in - t_out,
         "sun": (_num(day.get("sun_h")) or 0.0) * 3600.0 / day_s,
-        "t_in": t_in, "t_out": t_out,
+        "t_in": t_in, "t_out": t_out, "cov": min(1.0, heat_s / day_s),
     }, None
 
 
@@ -116,15 +118,16 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]]) -> dict[str, Any]:
             rejected[why or "?"] = rejected.get(why or "?", 0) + 1
             continue
         reconstructed += 1 if row.get("building_reconstructed") else 0
-        days_of.append(row.get("day"))
+        days_of.append((row.get("day"), bool(row.get("building_reconstructed"))))
         pts.append((0.5 ** (max(0, age) / HALF_LIFE_D), p))
     out: dict[str, Any] = {"valid_days": len(pts), "rejected": rejected,
                            "reconstructed_days": reconstructed, "published": False,
                            # one point per valid day for the Building card (newest first)
                            "points": [{"day": d, "dt_k": round(p["dt_k"], 2), "p_w": round(p["p_w"]),
-                                       "t_out": round(p["t_out"], 1), "sun": round(p["sun"], 3)}
-                                      for d, (_, p) in sorted(zip(days_of, pts, strict=True),
-                                                              key=lambda x: str(x[0]), reverse=True)]}
+                                       "t_out": round(p["t_out"], 1), "sun": round(p["sun"], 3),
+                                       "cov": round(p["cov"], 2), "rec": rec}
+                                      for (d, rec), (_, p) in sorted(zip(days_of, pts, strict=True),
+                                                                     key=lambda x: str(x[0][0]), reverse=True)]}
     if len(pts) < 3:
         # no day with any flow x dT at all: no flow meter or flow attribute
         out["reason"] = "no_flow_measurement" if rejected and not measured else "too_few_days"
@@ -212,3 +215,74 @@ def installer_check(peak: Mapping[str, Any] | None, calc_w: float | None) -> dic
     measured_w = float(peak["kw"]) * 1000.0
     return {"calc_w": calc, "measured_w": round(measured_w),
             "diff_pct": round((measured_w - calc) / calc * 100.0, 1)}
+
+
+# steady nights (#495 section 3): no sun and few gains between 00:00 and 07:00
+NIGHT_MIN_S = 6 * 3600          # most of the night seen
+NIGHT_MIN_COVERAGE = 0.9
+NIGHT_MAX_DRIFT_K = 0.2
+NIGHT_MAX_DEFROST = 0.10
+NIGHT_MIN_DT_K = 10.0
+NIGHT_MIN_COUNT = 5
+
+
+def night_point(day: Mapping[str, Any], gains_w: float | None = None) -> float | None:
+    """UA (W/K) of one steady night, or None when the night is not steady."""
+    ns = _num(day.get("night_s")) or 0.0
+    heat, hs = _num(day.get("night_heat_kwh")), _num(day.get("night_heat_s")) or 0.0
+    t_in, t_out = _num(day.get("night_indoor_mean")), _num(day.get("night_outdoor_mean"))
+    drift = _num(day.get("night_indoor_drift"))
+    if ns < NIGHT_MIN_S or heat is None or hs < NIGHT_MIN_COVERAGE * ns or t_in is None or t_out is None:
+        return None
+    if drift is None or abs(drift) > NIGHT_MAX_DRIFT_K:
+        return None
+    if (_num(day.get("night_defrost_s")) or 0.0) > NIGHT_MAX_DEFROST * ns or t_in - t_out < NIGHT_MIN_DT_K:
+        return None
+    return (heat * 1000.0 * 3600.0 / ns + (gains_w or 0.0)) / (t_in - t_out)
+
+
+def night_ua(days: Iterable[Mapping[str, Any]], gains_w: float | None = None) -> dict[str, Any]:
+    """Median UA over the steady nights: the cross-check of the daily fit."""
+    vals = sorted(v for v in (night_point(d, gains_w) for d in days) if v is not None)
+    n = len(vals)
+    if n < NIGHT_MIN_COUNT:
+        return {"ua_night_w_k": None, "nights": n}
+    mid = vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2.0
+    return {"ua_night_w_k": round(mid, 1), "nights": n}
+
+
+# turnover point (#368 phase 1): above it even the lowest compressor speed
+# gives more heat than the house needs, so the heat pump starts cycling
+PMIN_MIN_SAMPLES = 20
+PMIN_MIN_SPREAD_K = 3.0
+PMIN_RPS_MARGIN = 1.15        # samples within 15 % of the minimum speed
+
+
+def pmin_fit(samples: Iterable[tuple[float, float]]) -> dict[str, Any] | None:
+    """Heat at minimum compressor speed against outdoor: (outdoor °C, kW) -> P = a + b * T.
+
+    With too little outdoor spread the slope is not trusted: a flat mean."""
+    pts = [(t, p) for t, p in samples if t is not None and p is not None and p > 0]
+    if len(pts) < PMIN_MIN_SAMPLES:
+        return None
+    n = len(pts)
+    tm = sum(t for t, _ in pts) / n
+    pm = sum(p for _, p in pts) / n
+    spread = max(t for t, _ in pts) - min(t for t, _ in pts)
+    sxx = sum((t - tm) ** 2 for t, _ in pts)
+    b = sum((t - tm) * (p - pm) for t, p in pts) / sxx if spread >= PMIN_MIN_SPREAD_K and sxx > 0 else 0.0
+    return {"a_kw": round(pm - b * tm, 3), "b_kw_per_k": round(b, 4), "samples": n,
+            "t_range": [round(min(t for t, _ in pts), 1), round(max(t for t, _ in pts), 1)]}
+
+
+def turnover(res: Mapping[str, Any], pmin: Mapping[str, Any] | None) -> float | None:
+    """Outdoor °C where the house needs as much as the heat pump gives at
+    minimum speed: UA x (Tin - T) - G = Pmin(T)."""
+    ua, t_in = _num(res.get("ua_w_k")), _num(res.get("t_in_mean"))
+    if not res.get("published") or ua is None or t_in is None or not pmin:
+        return None
+    a = (_num(pmin.get("a_kw")) or 0.0) * 1000.0
+    b = (_num(pmin.get("b_kw_per_k")) or 0.0) * 1000.0
+    if ua + b <= 0:
+        return None
+    return round((ua * t_in - (_num(res.get("gains_w")) or 0.0) - a) / (ua + b), 1)

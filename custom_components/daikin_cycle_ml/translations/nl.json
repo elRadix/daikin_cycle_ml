@@ -745,7 +745,9 @@
           "screed_thickness_cm": "Dikte dekvloer (vloerverwarming)",
           "design_temp_c": "Ontwerp-buitentemperatuur",
           "ref_indoor_c": "Referentie-binnentemperatuur",
-          "calc_heat_loss_w": "Berekend warmteverlies (installateur)"
+          "calc_heat_loss_w": "Berekend warmteverlies (installateur)",
+          "outdoor_sensor_entity": "Buitensensor (optioneel)",
+          "room_source": "Kamertemperatuur van"
         },
         "data_description": {
           "floor_area_m2": "Verwarmde oppervlakte in m². Nodig voor W/m² en de isolatieklasse. 0 = niet ingesteld.",
@@ -755,7 +757,9 @@
           "screed_thickness_cm": "Dekvloer boven de leidingen, voor de schatting van de vloerbatterij. 0 = niet ingesteld.",
           "design_temp_c": "Koudste buitentemperatuur waarvoor de verwarming is ontworpen. België / Nederland: ongeveer -7 tot -10 °C. Standaard -7.",
           "ref_indoor_c": "Binnentemperatuur van de piekvraagberekening. Standaard 20.",
-          "calc_heat_loss_w": "Warmteverlies bij de ontwerptemperatuur uit de berekening van de installateur (W), vergeleken met de gemeten waarde. 0 = niet ingesteld."
+          "calc_heat_loss_w": "Warmteverlies bij de ontwerptemperatuur uit de berekening van de installateur (W), vergeleken met de gemeten waarde. 0 = niet ingesteld.",
+          "outdoor_sensor_entity": "Een buitentemperatuursensor in de schaduw voor de gebouwwaarden, in plaats van de eigen sensor van het toestel (die zon en ontdooien kunnen beïnvloeden). Leeg = sensor van het toestel.",
+          "room_source": "Welke kamermeting de gebouwwaarden gebruiken. Automatisch: de kamersensor uit de setup (Configureren → Toestel), anders de eigen meting van de warmtepomp of P1/P2-thermostaat. Gemiddelde van beide: het gemiddelde van de twee als ze binnen 3 K liggen (twee kamers zeggen meer over de hele woning)."
         }
       }
     },
@@ -1057,6 +1061,10 @@
     "model_mismatch": {
       "title": "Model van de warmtepomp past niet bij je unit",
       "description": "ESPAltherma meldt de unit **{unit_model}**, maar Daikin Cycle ML is ingesteld als **{configured}**. De datasheetwaarden (COP, maximale warmte, grenzen) en het advies volgen het ingestelde model.\n\nModellen die bij je unit passen: **{candidates}**.\n\nCorrigeren: Instellingen → Apparaten en diensten → Daikin Cycle ML → ⋮ → **Opnieuw configureren**, en kies het model. Je geschiedenis blijft bewaard. Deze melding verdwijnt vanzelf zodra het model klopt."
+    },
+    "no_flow_heat_loss": {
+      "title": "Warmteverlies heeft een debietmeting nodig",
+      "description": "Daikin Cycle ML meet het warmteverlies van je woning uit het waterdebiet van de warmtepomp × (aanvoer − retour). Tot nu toe had geen enkele dag een debietwaarde, dus het warmteverlies, het piekvermogen en de thermische batterij blijven onbekend.\n\nControleer of ESPAltherma `Flow sensor (l/min)` uitleest (of dat een debiet-entiteit gekoppeld is in de setup). Al de rest werkt zonder."
     }
   },
   "services": {
@@ -1377,6 +1385,66 @@
           "description": "Herschrijf ook afgesloten dagen en perioden. Dagen ouder dan de bewaarde historie gaan verloren."
         }
       }
+    },
+    "set_home_profile": {
+      "name": "Woningprofiel instellen",
+      "description": "Wijzig het woningprofiel (dezelfde velden als Configureren → Woningprofiel). Weggelaten velden houden hun waarde; een lege waarde wist ze. Opslaan herlaadt de integratie.",
+      "fields": {
+        "entry_id": {
+          "name": "Configuratie-item",
+          "description": "Configuratie-item-ID. Optioneel bij één warmtepomp."
+        },
+        "floor_area_m2": {
+          "name": "Verwarmde vloeroppervlakte",
+          "description": "Verwarmde oppervlakte in m². Nodig voor W/m² en de isolatieklasse. 0 = niet ingesteld."
+        },
+        "home_type": {
+          "name": "Type woning",
+          "description": "Getoond op de Gebouw-kaart; niet gebruikt in de berekening."
+        },
+        "build_period": {
+          "name": "Bouwperiode",
+          "description": "Getoond op de Gebouw-kaart; niet gebruikt in de berekening."
+        },
+        "heating_system": {
+          "name": "Afgifte",
+          "description": "Vloerverwarming slaat warmte op in de dekvloer (tab Vloerbatterij)."
+        },
+        "screed_thickness_cm": {
+          "name": "Dikte dekvloer (vloerverwarming)",
+          "description": "Dekvloer boven de leidingen, voor de schatting van de vloerbatterij. 0 = niet ingesteld."
+        },
+        "design_temp_c": {
+          "name": "Ontwerp-buitentemperatuur",
+          "description": "Koudste buitentemperatuur waarvoor de verwarming is ontworpen. België / Nederland: ongeveer -7 tot -10 °C. Standaard -7."
+        },
+        "ref_indoor_c": {
+          "name": "Referentie-binnentemperatuur",
+          "description": "Binnentemperatuur van de piekvraagberekening. Standaard 20."
+        },
+        "calc_heat_loss_w": {
+          "name": "Berekend warmteverlies (installateur)",
+          "description": "Warmteverlies bij de ontwerptemperatuur uit de berekening van de installateur (W), vergeleken met de gemeten waarde. 0 = niet ingesteld."
+        },
+        "outdoor_sensor_entity": {
+          "name": "Buitensensor (optioneel)",
+          "description": "Een buitentemperatuursensor in de schaduw voor de gebouwwaarden, in plaats van de eigen sensor van het toestel (die zon en ontdooien kunnen beïnvloeden). Leeg = sensor van het toestel."
+        },
+        "room_source": {
+          "name": "Kamertemperatuur van",
+          "description": "Welke kamermeting de gebouwwaarden gebruiken. Automatisch: de kamersensor uit de setup (Configureren → Toestel), anders de eigen meting van de warmtepomp of P1/P2-thermostaat. Gemiddelde van beide: het gemiddelde van de twee als ze binnen 3 K liggen (twee kamers zeggen meer over de hele woning)."
+        }
+      }
+    },
+    "recompute_building": {
+      "name": "Gebouwwaarden herberekenen",
+      "description": "Vul dagen zonder gebouwwaarden aan uit de bewaarde historie en bereken het warmteverlies nu opnieuw.",
+      "fields": {
+        "entry_id": {
+          "name": "Configuratie-item",
+          "description": "Configuratie-item-ID. Optioneel bij één warmtepomp."
+        }
+      }
     }
   },
   "selector": {
@@ -1449,6 +1517,14 @@
         "mixed": "Vloerverwarming en radiatoren",
         "fan_coils": "Ventiloconvectoren / LT-radiatoren"
       }
+    },
+    "room_source": {
+      "options": {
+        "auto": "Automatisch",
+        "sensor": "Alleen kamersensor",
+        "unit": "Alleen warmtepomp / thermostaat",
+        "combined": "Gemiddelde van beide"
+      }
     }
   },
   "exceptions": {
@@ -1472,6 +1548,9 @@
     },
     "reports_build_failed": {
       "message": "De periodeoverzichten konden niet worden opgebouwd. Zie het logboek."
+    },
+    "building_recompute_failed": {
+      "message": "De gebouwwaarden konden niet worden herberekend. Zie het logboek."
     }
   }
 }

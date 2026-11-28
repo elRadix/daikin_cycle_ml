@@ -25,6 +25,7 @@ from .const import DB_FILENAME, DB_FILENAME_TEMPLATE, DOMAIN
 from .engine import model_datasheets as md
 from .engine import model_profile as mp
 from .services_reports import async_register_report_services
+from .services_building import async_register_building_services
 from .repairs import (
     clear_datasheet_import_invalid,
     clear_datasheet_schema_unknown,
@@ -775,4 +776,5 @@ async def async_register_services(hass: HomeAssistant) -> None:
         supports_response=SupportsResponse.ONLY,
     )
     async_register_report_services(hass)  # #508
+    async_register_building_services(hass)  # #495
     _LOGGER.info("Daikin Cycle ML services registered")

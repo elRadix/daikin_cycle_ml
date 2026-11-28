@@ -25,6 +25,8 @@ EXPECTED_SERVICES = {
     "get_report",  # #508
     "export_reports",
     "rebuild_reports",
+    "set_home_profile",  # #495
+    "recompute_building",
 }
 
 

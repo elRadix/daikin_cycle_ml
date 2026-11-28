@@ -15,6 +15,7 @@ from custom_components.daikin_cycle_ml.const import (
     HEATING_SYSTEMS,
     HOME_PROFILE_KEYS,
     HOME_TYPES,
+    ROOM_SOURCES,
 )
 from custom_components.daikin_cycle_ml.engine import heat_loss as hl
 from tests.test_495_heat_loss import _house
@@ -44,15 +45,19 @@ async def test_configure_step_saves_the_profile(hass):
     assert {str(k) for k in r["data_schema"].schema} == set(HOME_PROFILE_KEYS)
     profile = {"floor_area_m2": 210, "home_type": "detached", "build_period": "renovated",
                "heating_system": "underfloor", "screed_thickness_cm": 7, "design_temp_c": -8,
-               "ref_indoor_c": 20, "calc_heat_loss_w": 8500}
+               "ref_indoor_c": 20, "calc_heat_loss_w": 8500, "outdoor_sensor_entity": "sensor.shade",
+               "room_source": "combined"}
     r = await hass.config_entries.options.async_configure(r["flow_id"], user_input=profile)
     assert r["type"] == "create_entry"
     assert entry.options["floor_area_m2"] == 210 and entry.options["compressor_rps_threshold"] == 4
     # the form opens again with the saved values
     r = await hass.config_entries.options.async_init(entry.entry_id)
     r = await hass.config_entries.options.async_configure(r["flow_id"], user_input={"next_step_id": "home_profile"})
-    defaults = {str(k): k.default() for k in r["data_schema"].schema}
-    assert defaults == profile
+    defaults = {str(k): k.default() for k in r["data_schema"].schema if callable(k.default)}
+    # the optional outdoor sensor is shown as a suggestion, never a default
+    sugg = {str(k): (k.description or {}).get("suggested_value") for k in r["data_schema"].schema}
+    assert defaults == {k: v for k, v in profile.items() if k != "outdoor_sensor_entity"}
+    assert sugg["outdoor_sensor_entity"] == "sensor.shade"
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
@@ -62,7 +67,7 @@ def test_every_field_and_choice_is_translated(path):
     assert set(step["data"]) == set(HOME_PROFILE_KEYS) == set(step["data_description"])
     assert "home_profile" in d["options"]["step"]["init"]["menu_options"]
     for key, values in (("home_type", HOME_TYPES), ("build_period", BUILD_PERIODS),
-                        ("heating_system", HEATING_SYSTEMS)):
+                        ("heating_system", HEATING_SYSTEMS), ("room_source", ROOM_SOURCES)):
         assert set(d["selector"][key]["options"]) == set(values)
 
 

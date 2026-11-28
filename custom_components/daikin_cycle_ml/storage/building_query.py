@@ -60,7 +60,31 @@ async def summary(conn: Any, scheme: str, today: str, season_start_month: int = 
     }
     for name, n in WINDOWS:
         out[name] = window((t - dt.timedelta(days=n)).isoformat())
+    out["last_season"] = await _last_season(conn, scheme, season_first, yday)
     return out
+
+
+def _year_back(day: str) -> str:
+    d = dt.date.fromisoformat(day)
+    try:
+        return d.replace(year=d.year - 1).isoformat()
+    except ValueError:  # 29 February
+        return d.replace(year=d.year - 1, day=28).isoformat()
+
+
+async def _last_season(conn: Any, scheme: str, season_first: str, yday: str) -> dict[str, Any]:
+    """The same stretch of the season one year earlier (season start to the
+    same day): degree days and heat per degree day to compare with."""
+    first, last = _year_back(season_first), _year_back(yday)
+    if last < first:
+        return {"since": first, "until": last, **_per_dd([])}
+    rows = await store.fetch_days(conn, first, last)
+    all_rows = {r["day"]: r["data"] for r in rows if r["mode"] == pr.ALL}
+    heat = {r["day"]: r["data"].get("th_kwh") for r in rows if r["mode"] == "heating"}
+    out = _per_dd([(heat.get(d), _dd(all_rows.get(d), scheme)) for d in sorted(all_rows)])
+    # degree days alone, also on days without heat (a colder or milder season)
+    out["dd_all"] = round(sum(v for v in (_dd(all_rows.get(d), scheme) for d in all_rows) if v is not None), 1)
+    return {"since": first, "until": last, **out}
 
 
 def today_dd(today: str, mean: float | None, tmin: float | None, tmax: float | None,
@@ -80,4 +104,27 @@ async def heat_loss(conn: Any, today: str, days: int = HEAT_LOSS_DAYS) -> dict[s
     t = dt.date.fromisoformat(today)
     first = (t - dt.timedelta(days=days)).isoformat()
     rows = await store.fetch_days(conn, first, (t - dt.timedelta(days=1)).isoformat(), mode=pr.ALL)
-    return hl.fit(((t - dt.date.fromisoformat(r["day"])).days, {**r["data"], "day": r["day"]}) for r in rows)
+    res = hl.fit(((t - dt.date.fromisoformat(r["day"])).days, {**r["data"], "day": r["day"]}) for r in rows)
+    # the steady-night median as a cross-check, with the fit's internal gains
+    res.update(hl.night_ua((r["data"] for r in rows), res.get("gains_w")))
+    return res
+
+
+async def pmin(conn: Any, today: str, rps_min: float | None, days: int = HEAT_LOSS_DAYS) -> dict[str, Any] | None:
+    """#495 / #368: heat at minimum compressor speed, from the COP samples of
+    space heating (no boiler, no backup heater). ``rps_min``: the learned or
+    datasheet minimum speed; without it the slowest tenth of the samples."""
+    since = dt.datetime.combine(dt.date.fromisoformat(today) - dt.timedelta(days=days), dt.time()).timestamp()
+    cur = await conn.execute(
+        "SELECT outdoor, thermal_kw, rps FROM cop_samples WHERE ts >= ? AND mode = 'heating' "
+        "AND COALESCE(boiler_active, 0) = 0 AND COALESCE(buh_active, 0) = 0 "
+        "AND thermal_kw > 0 AND rps > 0 AND outdoor IS NOT NULL", (since,))
+    rows = [(float(o), float(k), float(r)) for o, k, r in await cur.fetchall()]
+    if not rows:
+        return None
+    floor = rps_min if rps_min and rps_min > 0 else sorted(r for _, _, r in rows)[len(rows) // 10]
+    res = hl.pmin_fit((o, k) for o, k, r in rows if r <= floor * hl.PMIN_RPS_MARGIN)
+    if res is not None:
+        res["rps_floor"] = round(floor, 1)
+        res["source"] = "learned_rps" if rps_min else "slowest_samples"
+    return res

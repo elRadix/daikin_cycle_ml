@@ -27,6 +27,7 @@ ISSUE_LEGACY_DB_MULTI_ENTRY = "legacy_db_multi_entry"
 ISSUE_V2_MISSING_ATTRS = "espaltherma_v2_missing_attrs"
 ISSUE_DHW_MISSING_SUSPECT = "dhw_missing_suspect"
 ISSUE_MODEL_MISMATCH = "model_mismatch"
+ISSUE_NO_FLOW_HEAT_LOSS = "no_flow_heat_loss"
 MODEL_CHECK_INTERVAL_S = 3600.0
 
 
@@ -69,8 +70,26 @@ async def async_check_repairs(
             _check_migration_failed(hass, entry_id, coordinator)
             await _check_dhw_missing_suspect(hass, entry_id, coordinator)
             _check_model_mismatch(hass, entry_id, coordinator)
+            _check_no_flow_heat_loss(hass, entry_id, coordinator)
     except Exception:
         _LOGGER.exception("Repairs check failed for %s", entry_id)
+
+
+def _check_no_flow_heat_loss(hass: HomeAssistant, entry_id: str, coord: Any) -> None:
+    """#495: the heat loss needs the water flow; say so once no day has any."""
+    issue_id = f"{ISSUE_NO_FLOW_HEAT_LOSS}_{entry_id}"
+    res = getattr(coord, "_heat_loss", None) or {}
+    if res.get("reason") == "no_flow_measurement":
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_NO_FLOW_HEAT_LOSS,
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
 def _check_stale(hass: HomeAssistant, entry_id: str, snap: Any) -> None:

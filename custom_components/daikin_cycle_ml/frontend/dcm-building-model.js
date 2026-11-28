@@ -28,7 +28,17 @@
     cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle"],
   };
   const PROFILE = ["floor_area_m2", "home_type", "build_period", "heating_system", "screed_thickness_cm",
-    "design_temp_c", "ref_indoor_c", "calc_heat_loss_w"];
+    "design_temp_c", "ref_indoor_c", "calc_heat_loss_w", "room_source", "outdoor_sensor_entity"];
+  /* the profile form on the card (#495): field -> kind, range or choices */
+  const FORM = {
+    floor_area_m2: { num: [0, 2000, 1] }, screed_thickness_cm: { num: [0, 20, 0.5] }, design_temp_c: { num: [-25, 5, 0.5] },
+    ref_indoor_c: { num: [15, 24, 0.5] }, calc_heat_loss_w: { num: [0, 40000, 100] },
+    home_type: { opts: ["unknown", "detached", "semi_detached", "terraced", "apartment", "bungalow"] },
+    build_period: { opts: ["unknown", "before_1975", "1975_1995", "1996_2014", "2015_later", "renovated"] },
+    heating_system: { opts: ["unknown", "underfloor", "radiators", "mixed", "fan_coils"] },
+    room_source: { opts: ["auto", "sensor", "unit", "combined"] },
+    outdoor_sensor_entity: { entity: true },
+  };
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -94,7 +104,8 @@
   /* the chart: points (kW against K) and the fitted line at the mean sun */
   function chart(points, hl) {
     const pts = (Array.isArray(points) ? points : [])
-      .map((p) => ({ day: p.day, x: num(p.dt_k), y: num(p.p_w), sun: num(p.sun) || 0 }))
+      .map((p) => ({ day: p.day, x: num(p.dt_k), y: num(p.p_w), sun: num(p.sun) || 0,
+        cov: num(p.cov) === null ? 1 : num(p.cov), rec: !!p.rec }))
       .filter((p) => p.x !== null && p.y !== null)
       .map((p) => Object.assign(p, { y: p.y / 1000 }));
     if (!pts.length) return null;
@@ -150,7 +161,8 @@
       ok: !!ids.building_heat_balance, mode: hb.mode || null, flow: hb.flow || null,
       balance: val("building_heat_balance"), heat: num(hb.heat_pump_kw), loss: num(hb.house_loss_kw),
       stored: num(hb.stored_kwh), capacity: num(hb.capacity_kwh), level: num(hb.level_pct), settled: !!hb.settled,
-      keeps: num(hb.keeps_warm_min), turnover: num(hb.turnover_c), indoor: num(hb.indoor_c), outdoor: num(hb.outdoor_c),
+      keeps: num(hb.keeps_warm_min), turnover: num(hb.turnover_c), limit: num(hb.heating_limit_c),
+      indoor: num(hb.indoor_c), outdoor: num(hb.outdoor_c),
       screed: num(hb.screed_cm), screedAssumed: !!hb.screed_assumed,
     };
     m.dd = {
@@ -158,11 +170,42 @@
       season: num(dd.season_dd), since: dd.season_since || "", outdoor: num(dd.outdoor_mean_today),
       perDd: val("heat_per_degree_day"),
       windows: ["week", "month", "season"].map((w) => Object.assign({ w }, hpd[w] || {})),
+      last: hpd.last_season || null,
     };
+    m.night = { ua: num(hl.ua_night_w_k), n: num(hl.nights) || 0 };
+    m.entryId = entryOf(hass, ids);
+    m.form = (ui && ui.form) || {};
     return m;
   }
 
-  Object.assign(P, { model: { DOMAIN, LANGS, TABS, SUFFIX, PROFILE, MIN_DAYS, esc, num, fill, pickLang,
-    resolveEntities, installerVerdict, chart, buildModel } });
+  function entryOf(hass, ids) {
+    for (const id of Object.values(ids || {})) {
+      const e = id && hass && hass.entities && hass.entities[id];
+      const d = e && e.device_id && hass.devices && hass.devices[e.device_id];
+      if (d && Array.isArray(d.config_entries) && d.config_entries.length) return d.config_entries[0];
+    }
+    return null;
+  }
+
+  /* service data for set_home_profile from the form's raw values: an empty
+     number clears the field (null), the rest is sent as typed */
+  function profileRequest(values, entryId) {
+    const out = {};
+    for (const [k, raw] of Object.entries(values || {})) {
+      const f = FORM[k];
+      if (!f) continue;
+      if (f.num) {
+        const v = String(raw).trim() === "" ? null : num(String(raw).replace(",", "."));
+        if (v !== null && (v < f.num[0] || v > f.num[1])) return { error: k };
+        out[k] = v;
+      } else if (f.entity) out[k] = String(raw).trim() || null;
+      else if (f.opts.includes(raw)) out[k] = raw;
+    }
+    if (entryId) out.entry_id = entryId;
+    return { data: out };
+  }
+
+  Object.assign(P, { model: { DOMAIN, LANGS, TABS, SUFFIX, PROFILE, FORM, MIN_DAYS, esc, num, fill, pickLang,
+    resolveEntities, entryOf, profileRequest, installerVerdict, chart, buildModel } });
   if (window.__dcmBuildingBoot) window.__dcmBuildingBoot();
 })();

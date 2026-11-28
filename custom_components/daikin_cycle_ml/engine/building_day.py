@@ -4,13 +4,18 @@ What the heat-loss engine (#495 PR 4) and the energy balance (#368 / #438)
 need per local day, next to the #508 day totals:
 
 - room temperature, time-weighted, with its first and last value (drift)
-  and its source (``sensor``: the configured room sensor, ``controller``:
-  the indoor unit's own reading);
+  and its source (``sensor``: the room sensor chosen in the setup,
+  ``controller``: the indoor unit's or P1/P2 thermostat's own reading,
+  ``combined``: the mean of both when they are within 3 K);
 - space heat as **signed** flow x (leaving - return): a defrost pulls heat
   out of the loop and counts negative; hot water, cooling and boiler time
   are left out. Seconds with a measurement give the coverage;
 - the sun: the integral of max(0, sin(elevation)) over the day, in hours
-  (one hour of sun at the zenith = 1.0), from Home Assistant's ``sun``.
+  (one hour of sun at the zenith = 1.0), from Home Assistant's ``sun``;
+- the outdoor temperature the building values use (an outdoor sensor from
+  the home profile, else the unit's R1T), time-weighted;
+- the night (00:00 - 07:00 local): space heat, room, outdoor and defrost,
+  for the steady-night check of the heat loss (no sun, few gains).
 
 The accumulator is a plain dict: it is persisted with ``runtime_acc.<day>``
 and restored after a restart. Pure module: no Home Assistant imports.
@@ -36,12 +41,17 @@ INDOOR_RANGE = (0.0, 40.0)
 MAX_WATER_DT_K = 20.0     # a larger leaving - return difference is a bad reading
 MAX_FLOW_LMIN = 150.0
 
-_NUMERIC = ("indoor_sum", "indoor_s", "heat_sh_kwh", "heat_sh_s", "sun_h", "sun_s")
+_NUMERIC = ("indoor_sum", "indoor_s", "heat_sh_kwh", "heat_sh_s", "sun_h", "sun_s", "out_sum", "out_s",
+            "night_s", "night_heat_kwh", "night_heat_s", "night_in_sum", "night_in_s",
+            "night_out_sum", "night_out_s", "night_defrost_s")
+NIGHT_END_H = 7
+SOURCES = ("combined", "sensor", "controller")   # best first
+OUTDOOR_RANGE = (-50.0, 60.0)
 
 
 def new_acc() -> dict[str, Any]:
     acc: dict[str, Any] = dict.fromkeys(_NUMERIC, 0.0)
-    acc.update(indoor_first=None, indoor_last=None, indoor_src=None)
+    acc.update(indoor_first=None, indoor_last=None, indoor_src=None, night_in_first=None, night_in_last=None)
     return acc
 
 
@@ -52,9 +62,9 @@ def restore(payload: Mapping[str, Any]) -> dict[str, Any]:
     src: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
     for k in _NUMERIC:
         acc[k] = _num(src.get(k)) or 0.0
-    for k in ("indoor_first", "indoor_last"):
+    for k in ("indoor_first", "indoor_last", "night_in_first", "night_in_last"):
         acc[k] = _num(src.get(k))
-    acc["indoor_src"] = src.get("indoor_src") if src.get("indoor_src") in ("sensor", "controller") else None
+    acc["indoor_src"] = src.get("indoor_src") if src.get("indoor_src") in SOURCES else None
     return acc
 
 
@@ -91,28 +101,73 @@ def space_heat_kw(view: Mapping[str, Any]) -> float | None:
 
 def tick(acc: dict[str, Any], view: Mapping[str, Any], *, dt_s: float,
          indoor: float | None, indoor_src: str | None,
-         sun_elevation: float | None, boiler: bool = False) -> None:
-    """Add one tick of ``dt_s`` seconds."""
+         sun_elevation: float | None, boiler: bool = False,
+         outdoor: float | None = None, hour: int | None = None) -> None:
+    """Add one tick of ``dt_s`` seconds (``hour``: local hour, for the night)."""
     if dt_s <= 0:
         return
     t_in = _num(indoor)
-    if t_in is not None and INDOOR_RANGE[0] <= t_in <= INDOOR_RANGE[1]:
+    if t_in is not None and not INDOOR_RANGE[0] <= t_in <= INDOOR_RANGE[1]:
+        t_in = None
+    t_out = _num(outdoor)
+    if t_out is not None and not OUTDOOR_RANGE[0] <= t_out <= OUTDOOR_RANGE[1]:
+        t_out = None
+    if t_out is not None:
+        acc["out_sum"] += t_out * dt_s
+        acc["out_s"] += dt_s
+    p = None if boiler else space_heat_kw(view)
+    if hour is not None and 0 <= hour < NIGHT_END_H:
+        _tick_night(acc, view, dt_s, t_in, t_out, p)
+    if t_in is not None:
         acc["indoor_sum"] += t_in * dt_s
         acc["indoor_s"] += dt_s
         if acc["indoor_first"] is None:
             acc["indoor_first"] = t_in
         acc["indoor_last"] = t_in
-        if acc["indoor_src"] != "sensor":  # a sensor seen once wins for the day
+        # the best source seen during the day names it
+        if indoor_src in SOURCES and (acc["indoor_src"] not in SOURCES
+                                      or SOURCES.index(indoor_src) < SOURCES.index(acc["indoor_src"])):
             acc["indoor_src"] = indoor_src
-    if not boiler:
-        p = space_heat_kw(view)
-        if p is not None:
-            acc["heat_sh_kwh"] += p * dt_s / 3600.0
-            acc["heat_sh_s"] += dt_s
+    if p is not None:
+        acc["heat_sh_kwh"] += p * dt_s / 3600.0
+        acc["heat_sh_s"] += dt_s
     elev = _num(sun_elevation)
     if elev is not None and elev > 0:
         acc["sun_h"] += math.sin(math.radians(min(elev, 90.0))) * dt_s / 3600.0
         acc["sun_s"] += dt_s
+
+
+def _tick_night(acc: dict[str, Any], view: Mapping[str, Any], dt_s: float,
+                t_in: float | None, t_out: float | None, p: float | None) -> None:
+    acc["night_s"] += dt_s
+    if p is not None:
+        acc["night_heat_kwh"] += p * dt_s / 3600.0
+        acc["night_heat_s"] += dt_s
+    if t_in is not None:
+        acc["night_in_sum"] += t_in * dt_s
+        acc["night_in_s"] += dt_s
+        if acc["night_in_first"] is None:
+            acc["night_in_first"] = t_in
+        acc["night_in_last"] = t_in
+    if t_out is not None:
+        acc["night_out_sum"] += t_out * dt_s
+        acc["night_out_s"] += dt_s
+    if tolerant_on(view.get(ATTR_DEFROST_OPERATION)):
+        acc["night_defrost_s"] += dt_s
+
+
+def _night_fields(acc: Mapping[str, Any]) -> dict[str, Any]:
+    ns, hs, ins, outs = acc["night_s"], acc["night_heat_s"], acc["night_in_s"], acc["night_out_s"]
+    first, last = acc["night_in_first"], acc["night_in_last"]
+    return {
+        "night_s": int(ns),
+        "night_heat_kwh": round(acc["night_heat_kwh"], 3) if hs else None,
+        "night_heat_s": int(hs),
+        "night_indoor_mean": round(acc["night_in_sum"] / ins, 2) if ins else None,
+        "night_indoor_drift": round(last - first, 2) if ins and first is not None and last is not None else None,
+        "night_outdoor_mean": round(acc["night_out_sum"] / outs, 2) if outs else None,
+        "night_defrost_s": int(acc["night_defrost_s"]),
+    }
 
 
 def day_fields(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -129,4 +184,6 @@ def day_fields(payload: Mapping[str, Any]) -> dict[str, Any]:
         "heat_sh_s": int(acc["heat_sh_s"]),
         "sun_h": round(acc["sun_h"], 3),
         "sun_s": int(acc["sun_s"]),
+        "outdoor_building_mean": round(acc["out_sum"] / acc["out_s"], 2) if acc["out_s"] else None,
+        **_night_fields(acc),
     }

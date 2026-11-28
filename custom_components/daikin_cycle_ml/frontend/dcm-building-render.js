@@ -91,12 +91,18 @@
     s += `<text class="ax" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${E(T.ax_x)}</text>`;
     s += `<text class="ax" x="4" y="${Tp + 4}">${E(T.ax_y)}</text>`;
     c.pts.forEach((p, i) => {
-      s += `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${i === 0 ? 4.5 : 3.2}" fill="${i === 0 ? COL.new : COL.dot}" fill-opacity="${i === 0 ? 1 : 0.8}">`
-        + `<title>${E((p.day || "") + " · " + f(p.x, 1) + " K · " + f(p.y, 2) + " kW")}</title></circle>`;
+      /* newest orange; rebuilt from history as a ring; less coverage paler */
+      const col = i === 0 ? COL.new : COL.dot;
+      const look = p.rec && i !== 0 ? `fill="none" stroke="${col}" stroke-width="1.6"`
+        : `fill="${col}" fill-opacity="${i === 0 ? 1 : p.cov < 0.95 ? 0.4 : 0.85}"`;
+      s += `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${i === 0 ? 4.5 : 3.2}" ${look}>`
+        + `<title>${E((p.day || "") + " · " + f(p.x, 1) + " K · " + f(p.y, 2) + " kW · " + f(p.cov * 100, 0) + " %")}</title></circle>`;
     });
     if (c.line) s += `<line x1="${X(c.line[0].x)}" y1="${Y(c.line[0].y)}" x2="${X(c.line[1].x)}" y2="${Y(c.line[1].y)}" stroke="${COL.line}" stroke-width="2.5"${m.published ? "" : ' stroke-dasharray="6 4"'}/>`;
     s += `</svg>`;
     s += `<div class="lg"><span><i style="background:${COL.dot}"></i>${E(T.lg_day)}</span><span><i style="background:${COL.new}"></i>${E(T.lg_new)}</span>`
+      + (c.pts.some((p) => p.cov < 0.95) ? `<span><i style="background:${COL.dot};opacity:.4"></i>${E(T.lg_low)}</span>` : "")
+      + (c.pts.some((p) => p.rec) ? `<span><i style="border:1.6px solid ${COL.dot};background:none;border-radius:50%"></i>${E(T.lg_rec)}</span>` : "")
       + (c.line ? `<span><i style="background:${COL.line}"></i>${E(T.lg_line)}</span>` : "") + `</div>`;
     return s;
   }
@@ -119,6 +125,7 @@
     if (fit.rejected.length) {
       html += `<h4>${E(T.rejected)}</h4><div class="kvs">` + fit.rejected.map(([k, n]) => kv((T.rej && T.rej[k]) || k, String(n))).join("") + `</div>`;
     }
+    if (m.night.ua !== null) html += note(P.model.fill(T.night, { v: f(m.night.ua, 0), n: m.night.n }));
     return html + `<div class="muted">${E(T.how)}</div>`;
   }
 
@@ -132,23 +139,42 @@
       + `<th class="r">${E(T.c_days)}</th><th class="r">${E(T.c_per)}</th></tr></thead><tbody>`
       + d.windows.map((w) => `<tr><td>${E(T.win[w.w])}</td><td class="r">${f(P.model.num(w.kwh), 0)} kWh</td><td class="r">${f(P.model.num(w.dd), 0)}</td>`
         + `<td class="r">${w.days === undefined ? "—" : E(w.days)}</td><td class="r"><b>${f(P.model.num(w.kwh_per_dd), 2)}</b></td></tr>`).join("")
+      + (d.last ? `<tr class="ls"><td>${E(T.win.last_season)}</td><td class="r">${f(P.model.num(d.last.kwh), 0)} kWh</td>`
+        + `<td class="r">${f(P.model.num(d.last.dd), 0)}</td><td class="r">${d.last.days === undefined ? "—" : E(d.last.days)}</td>`
+        + `<td class="r"><b>${f(P.model.num(d.last.kwh_per_dd), 2)}</b></td></tr>` : "")
       + `</tbody></table></div>`;
+    const lastDd = d.last && P.model.num(d.last.dd_all);
+    if (lastDd && d.season !== null) {
+      const pct = (d.season - lastDd) / lastDd * 100;
+      html += `<div class="muted">${E(F(T.dd_vs, { a: f(d.season, 0), b: f(lastDd, 0), p: (pct > 0 ? "+" : "") + f(pct, 0) + " %" }))}</div>`;
+    }
     return html + `<div class="muted">${E(T.dd_how)}</div>`;
   }
 
   function profileTab(m) {
-    const T = m.T, f = fmt(m.lang), E = P.model.esc;
-    const unit = { floor_area_m2: " m²", screed_thickness_cm: " cm", design_temp_c: " °C", ref_indoor_c: " °C", calc_heat_loss_w: " W" };
-    const show = (k, v) => {
-      if (v === null || v === "" || v === "unknown" || ((k === "floor_area_m2" || k === "screed_thickness_cm" || k === "calc_heat_loss_w") && !(Number(v) > 0))) return T.not_set;
-      if (T.choice[k]) return T.choice[k][v] || String(v);
-      const n = P.model.num(v);
-      return n === null ? String(v) : f(n, n % 1 ? 1 : 0) + (unit[k] || "");
+    const T = m.T, E = P.model.esc, FORM = P.model.FORM, fm = m.form || {};
+    const val = (k) => { const p = m.profile.find((x) => x.k === k); return p ? p.v : null; };
+    const field = (k) => {
+      const f = FORM[k], v = val(k), id = "pf-" + k;
+      let ctl;
+      if (f.num) {
+        const shown = v === null || (Number(v) === 0 && f.num[0] === 0) ? "" : String(v);
+        ctl = `<input id="${id}" data-pf="${k}" type="number" inputmode="decimal" min="${f.num[0]}" max="${f.num[1]}" step="${f.num[2]}" value="${E(shown)}" placeholder="${E(T.not_set)}">`;
+      } else if (f.entity) {
+        ctl = `<input id="${id}" data-pf="${k}" type="text" value="${E(v || "")}" placeholder="${E(T.form.none_entity)}">`;
+      } else {
+        const cur = v || f.opts[0];
+        ctl = `<select id="${id}" data-pf="${k}">` + f.opts.map((o) => `<option value="${o}"${o === cur ? " selected" : ""}>${E(T.choice[k][o])}</option>`).join("") + `</select>`;
+      }
+      return `<label class="pf" for="${id}"><span>${E(T.p[k])}</span>${ctl}</label>`;
     };
     let html = m.profileSet ? "" : note(T.profile_empty);
-    html += `<div class="kvs">` + m.profile.map((p) => kv(T.p[p.k], show(p.k, p.v))).join("") + `</div>`;
-    return html + `<div class="muted">${E(T.profile_hint)}</div>`;
+    html += `<div class="pfs">` + m.profile.map((p) => field(p.k)).join("") + `</div>`;
+    html += `<div class="pfa"><button type="button" class="btn" data-act="save-profile"${fm.busy ? " disabled" : ""}>${E(fm.busy ? T.form.saving : T.form.save)}</button>`
+      + (fm.msg ? `<span role="status" class="${fm.err ? "err" : "ok"}">${E(fm.msg)}</span>` : "") + `</div>`;
+    return html + `<div class="muted">${E(T.form.hint)} ${E(T.profile_hint)}</div>`;
   }
+
 
 
   /* #495 PR 7: the floor as a thermal battery (design from the #495 thread) */
@@ -219,7 +245,8 @@
         : b.capacity !== null ? B.say.off_empty : F(B.say.off_none, { loss: f(b.loss, 1) });
     } else say = F(B.say[b.mode] || B.say.full, { b: f(Math.abs(b.balance), 1) });
     html += `<div class="say">${E(say)}</div>`;
-    if (b.turnover !== null) html += `<div class="muted">${E(F(B.turnover_how, { t: f(b.turnover, 0) }))}</div>`;
+    html += `<div class="muted">${E(b.turnover !== null ? F(B.turnover_how, { t: f(b.turnover, 0) }) : B.turnover_none)}`
+      + (b.limit !== null ? ` ${E(F(B.limit_how, { t: f(b.limit, 0) }))}` : "") + `</div>`;
     html += `<div class="seg3" role="list">` + ["charging", "full", "off"].map((k) =>
       `<span role="listitem" class="${b.mode === k || (k === "charging" && b.mode === "discharging") ? "on" : ""}">${E(B.modes[k])}</span>`).join("") + `</div>`;
     return html;
