@@ -1,0 +1,3486 @@
+{
+ "corpus_format": 1,
+ "home_assistant": {
+  "version": "2026.11.3",
+  "installation_type": "Home Assistant OS",
+  "arch": "x86_64",
+  "python_version": "3.14.10"
+ },
+ "integration_version": "1.36.0",
+ "generated_at": "2026-11-30T00:27:56.267699+01:00",
+ "utc_offset_s": 3600,
+ "entry": {
+  "data": {
+   "attribute_mode": "auto",
+   "individual_prefix": "sensor.user_1",
+   "model": "epra12eav3",
+   "source_sensor": "sensor.user_2",
+   "source_type": "auto"
+  },
+  "options": {
+   "action_advice_enabled": true,
+   "adaptive_min_samples": 20,
+   "adaptive_thresholds_enabled": true,
+   "alert_agg_buh_excessive_min": 1440,
+   "alert_agg_cop_degradation_min": 1440,
+   "alert_agg_cop_low_min": 30,
+   "alert_agg_cop_vs_datasheet_low_min": 1441,
+   "alert_agg_db_retention_warning_min": 1441,
+   "alert_agg_defrost_excessive_min": 1440,
+   "alert_agg_dhw_pendulum_min": 60,
+   "alert_agg_energy_daily_anomaly_min": 1440,
+   "alert_agg_high_cycle_rate_min": 61,
+   "alert_agg_kmeans_retrain_stale_min": 1440,
+   "alert_agg_missing_attributes_min": 60,
+   "alert_agg_ml_anomaly_min": 60,
+   "alert_agg_pendulum_daily_min": 1440,
+   "alert_agg_pendulum_hourly_min": 60,
+   "alert_agg_setpoint_osc_min": 30,
+   "alert_agg_short_off_min": 34,
+   "alert_agg_short_run_min": 30,
+   "alert_agg_source_stale_min": 60,
+   "alert_agg_stooklijn_advies_min": 10080,
+   "alert_aggregation_minutes": 30,
+   "alert_enabled_buh_excessive": true,
+   "alert_enabled_cop_degradation": true,
+   "alert_enabled_cop_vs_datasheet_low": true,
+   "alert_enabled_db_retention_warning": true,
+   "alert_enabled_defrost_excessive": true,
+   "alert_enabled_dhw_pendulum": true,
+   "alert_enabled_energy_daily_anomaly": true,
+   "alert_enabled_high_cycle_rate": true,
+   "alert_enabled_kmeans_retrain_stale": true,
+   "alert_enabled_missing_attributes": true,
+   "alert_enabled_source_stale": true,
+   "alert_group_component_health": true,
+   "alert_group_cop_stooklijn": true,
+   "alert_group_data_quality": true,
+   "alert_group_ml": true,
+   "alert_group_pendulum": true,
+   "alert_group_setpoint": true,
+   "alert_group_short_cycle": true,
+   "alert_retention_days": 90,
+   "buh_penalty_legionella_waived": true,
+   "buh_power_sensor_entity": "sensor.user_3",
+   "buh_step1_kw": 2,
+   "buh_step2_kw": 3,
+   "build_period": "1996_2014",
+   "calc_heat_loss_w": "**REDACTED**",
+   "comfort_max_c": 23,
+   "comfort_min_c": 22,
+   "compressor_rps_threshold": 3,
+   "cop_sensor_entity": null,
+   "cycle_retention_days": 365,
+   "daily_summary_live_enabled": true,
+   "degree_day_scheme": "auto",
+   "design_temp_c": -7,
+   "dhw_pendulum_cycles_per_hour": 3,
+   "dhw_present": "auto",
+   "fallback_power_threshold_w": 200,
+   "floor_area_m2": "**REDACTED**",
+   "good_dt_threshold_k": 4,
+   "good_off_threshold_min": 20,
+   "good_run_threshold_min": 45,
+   "heating_system": "fan_coils",
+   "home_type": "detached",
+   "indoor_temp_sensor": "sensor.user_4",
+   "notification_language": "en",
+   "notify_emoji_enabled": true,
+   "outdoor_sensor_entity": "sensor.user_5",
+   "pendulum_cycles_per_day": 40,
+   "pendulum_cycles_per_hour": 4,
+   "persistent_enabled": true,
+   "power_sensor_entity": "sensor.user_6",
+   "quiet_hours_enabled": false,
+   "quiet_hours_end": "07:00",
+   "quiet_hours_start": "22:00",
+   "ref_indoor_c": 21,
+   "retention_enabled": false,
+   "room_source": "auto",
+   "screed_thickness_cm": 0,
+   "season_start_month": 10,
+   "setpoint_osc_min_delta": 0.5,
+   "setpoint_osc_window_min": 30,
+   "setpoint_oscillation_threshold": 6,
+   "short_cycling_min_cycles": 3,
+   "short_cycling_window_min": 60,
+   "short_off_threshold_min": 5,
+   "short_run_threshold_min": 20,
+   "status_update_enabled": true,
+   "status_update_interval_hours": 6,
+   "supply_phases": "1",
+   "target_cycles_per_day": 8,
+   "vacuum_enabled": true,
+   "weather_entity": "weather.pirateweather"
+  }
+ },
+ "source": {
+  "state": "Online",
+  "available": true,
+  "attribute_count": 138,
+  "age_s": 53.24834847450256,
+  "attributes": {
+   "Operation Mode": "Heating",
+   "O/U Thermostat ON/OFF": "ON",
+   "Defrost Operation": "OFF",
+   "Oil Return Operation": "OFF",
+   "Demand Signal": "OFF",
+   "Low noise control": "OFF",
+   "O/U Error type": "Normal",
+   "O/U Error Code": " 0",
+   "Target Evap. Temp.": "---",
+   "Target Cond. Temp.": 31.2891,
+   "O/U Discharge Temp. Drop": "OFF",
+   "Discharge Temp. Protection Retry Qty": 0,
+   "Comp. INV Current Drop": "OFF",
+   "Comp. INV Current Protection Retry Qty": 0,
+   "R1T-Outdoor air temp.": 4.1,
+   "O/U Heat Exch. Temp.(R4T)": 2.9,
+   "Discharge pipe temp.(R2T)": 43,
+   "Suction pipe temp.(R3T)": 2.3,
+   "Heat exchanger mid-temp.(R5T)": 2.2,
+   "Liquid pipe temp.(R6T)": 24.1,
+   "High Pressure": 18.8,
+   "High Pressure(T)": 29.9344,
+   "Low Pressure": 7.8,
+   "Low Pressure(T)": 2.87684,
+   "INV primary current (A)": 1.4,
+   "INV secondary current (A)": 5.2,
+   "INV fin temp.": 24,
+   "Fan1 Fin temp.": 0,
+   "Fan2 Fin temp.": 0,
+   "Compressor outlet temperature": 0,
+   "Injection tube temperature": 18.2,
+   "INV frequency (rps)": 16,
+   "Fan 1 (step)": 8,
+   "Fan 2 (step)": 0,
+   "Expansion valve 1 (pls)": 121,
+   "Expansion valve 2 (pls)": 0,
+   "O/U Expansion valve 3 (pls)": 0,
+   "Expansion valve 4 (pls)": 0,
+   "4 Way Valve": "ON",
+   "O/U Crank case heater": "OFF",
+   "Hot gas bypass valve (Y3S)": "OFF",
+   "LP bypass valve (Y2S)": "ON",
+   "I/U operation mode": "Heating",
+   "Freeze Protection": "OFF",
+   "Silent Mode": "OFF",
+   "Freeze Protection for water piping": "OFF",
+   "I/U Thermostat ON/OFF": "ON",
+   "I/U Error Code": " 0",
+   "Error detailed code": 0,
+   "I/U Error type": "Normal",
+   "DHW setpoint": 54.9,
+   "LW setpoint (main)": 30.3,
+   "Water flow switch": "OFF",
+   "Thermal protector (Q1L) BUH": "ON",
+   "Thermal protector BSH": "ON",
+   "Benefit kWh rate power supply": "OFF",
+   "3way valve(On:DHW_Off:Space)": "OFF",
+   "BSH": "OFF",
+   "BUH Step1": "OFF",
+   "BUH Step2": "OFF",
+   "Water pump operation": "ON",
+   "Leaving water temp. before BUH (R1T)": 28,
+   "Leaving water temp. after BUH (R2T)": 28,
+   "Refrig. Temp. liquid side (R3T)": 24,
+   "Inlet water temp.(R4T)": 25,
+   "DHW tank temp. (R5T)": 41.6,
+   "Indoor ambient temp. (R1T)": 20,
+   "Powerful DHW Operation. ON/OFF": "OFF",
+   "Space heating Operation ON/OFF": "ON",
+   "System OFF (ON:System off)": "OFF",
+   "RT setpoint": 20,
+   "Add. Ext. RT Input Heat.": "OFF",
+   "Main RT Cooling": "OFF",
+   "Main RT Heating": "OFF",
+   "Pwr consumption limit 4": "OFF",
+   "Pwr consumption limit 3": "OFF",
+   "Pwr consumption limit 2": "OFF",
+   "Pwr consumption limit 1": "OFF",
+   "Circulation pump operation": "OFF",
+   "Pump Feedback (bit7)": "OFF",
+   "Pump Feedback (bit6)": "OFF",
+   "Pump Feedback (bit5)": "ON",
+   "Pump pwm fdbk  (0:Stby 1:On 2:warning 3:elec err 4:blocked)": 1,
+   "Flow sensor (l/min)": 12.5,
+   "Water pressure": 1.6,
+   "Water pump signal (0:max-100:stop)": 39,
+   "Refrigerant pressure sensor": -6.9,
+   "Boiler Operation Demand": "OFF",
+   "Boiler DHW Demand": "OFF",
+   "Bypass Valve Output": "ON",
+   "2nd Domestic hot water temperature": 53,
+   "Target delta T heating": 5,
+   "Target delta T cooling": 5,
+   "Suction temp": -0.4375,
+   "Outdoor heat exchanger temp.": -1.63281,
+   "Liquid pipe temp.": 17.2734,
+   "I/U Pressure": 6.78516,
+   "Target Discharge Temp.": 39.0625,
+   "Target port temperature": 0,
+   "Stats: Heat output (kW)": 2.61,
+   "Stats: Electrical input estimated (kW)": 0.44,
+   "Stats: COP estimated": 5.96,
+   "Stats: COP today heating": 5.98,
+   "Stats: COP today hot water": null,
+   "Stats: Heat today heating (kWh)": 1.18,
+   "Stats: Heat today hot water (kWh)": 0,
+   "Stats: Heat today cooling (kWh)": 0,
+   "Stats: Electricity today heating (kWh)": 0.2,
+   "Stats: Electricity today hot water (kWh)": 0,
+   "Stats: Electricity today cooling (kWh)": 0,
+   "Stats: Compressor starts today": 0,
+   "Stats: Compressor starts last hour": 0,
+   "Stats: Defrosts today": 0,
+   "Stats: Compressor run today (min)": 28.02,
+   "Stats: Backup heater today (min)": 0,
+   "Stats: Last run (min)": 2,
+   "Stats: Last pause (min)": 1,
+   "Unit model": "ETVX12S23EJ6V",
+   "Unit meter: Heat produced (kWh)": 19657,
+   "Unit meter: Compressor hours, space heating (h)": 2315,
+   "Unit meter: Compressor hours, space cooling (h)": 740,
+   "Unit meter: Compressor hours, hot water (h)": 486,
+   "Unit meter: Pump hours (h)": 3818,
+   "Unit meter: Compressor starts": 942,
+   "Unit meter: Heat produced, space heating (kWh)": 10744.043,
+   "Unit meter: Heat produced, hot water (kWh)": 3342.064,
+   "Unit meter: Heat produced, cooling (kWh)": 5571,
+   "Unit meter: Electricity used (kWh)": 3532
+  }
+ },
+ "source_resolution": {
+  "mode": "auto",
+  "mono_coverage": 11,
+  "v2_coverage": 11,
+  "required_total": 11,
+  "chosen": "individual",
+  "reason": "v2 11/11 >= mono 11/11",
+  "supplemented_from_mono": 164
+ },
+ "coordinator": {
+  "state": "running",
+  "mode": "heating",
+  "missing_attrs": [],
+  "last_sample_ts": 1795994866.2795253,
+  "last_success_ts": 1795994866.2795253,
+  "cycle_start_ts": 1795950536.0328715,
+  "errors": 0,
+  "errors_total": 0,
+  "attrs_sample": {
+   "O/U Thermostat ON/OFF": true,
+   "Oil Return Operation": false,
+   "Demand Signal": false,
+   "Low noise control": false,
+   "O/U Error type": "Normal",
+   "O/U Error Code": false,
+   "Target Evap. Temp.": null,
+   "O/U Discharge Temp. Drop": false,
+   "Discharge Temp. Protection Retry Qty": 0,
+   "Comp. INV Current Drop": false,
+   "Comp. INV Current Protection Retry Qty": 0,
+   "R1T-Outdoor air temp.": 4.1,
+   "O/U Heat Exch. Temp.(R4T)": 2.9,
+   "Discharge pipe temp.(R2T)": 43,
+   "Suction pipe temp.(R3T)": 2.3,
+   "Heat exchanger mid-temp.(R5T)": 2.2,
+   "Liquid pipe temp.(R6T)": 24.1,
+   "High Pressure": 18.8,
+   "High Pressure(T)": 29.9344,
+   "Low Pressure": 7.8
+  },
+  "cop_source": "espaltherma_heat_output",
+  "cop_cross_check": {
+   "cop_used": 5.7465,
+   "cop_source": "espaltherma_heat_output",
+   "cop_measured_flow_dt_power": 5.76,
+   "cop_espaltherma_estimate": 5.96,
+   "used_vs_measured_pct": -0.2
+  },
+  "power_meter": {
+   "used": true,
+   "unit": "W",
+   "reason": null
+  },
+  "runtime_check": {
+   "elapsed_min": 27.9,
+   "cycles_min": 27.9,
+   "closed_min": 0,
+   "open_cycle_min": 27.9,
+   "native_min": 28.02,
+   "native_daily": true,
+   "diff_min": -0.1,
+   "coverage_pct": 99.6
+  },
+  "dhw_present": true,
+  "dhw_present_source": "tier1_attrs",
+  "dhw_present_resolved": true,
+  "boiler_active": false,
+  "boiler_heat_active": false,
+  "boiler_dhw_active": false,
+  "hybrid_mode": "",
+  "boiler_efficiency_cop": null,
+  "inv_freq_secondary": null
+ },
+ "detector": {
+  "state": "running",
+  "mode": "heating",
+  "start_ts": 1795950536.0328715,
+  "pending_mode": null,
+  "pending_mode_since": 0,
+  "continued": false,
+  "defrost_hold_s": 0,
+  "pump_off_count": 0,
+  "dhw_present": true,
+  "rps_threshold": 3,
+  "run_duration_s": 44340.3
+ },
+ "store": {
+  "cycle_count": 331,
+  "counters": {
+   "cycles_total": 331,
+   "cycles_heating": 253,
+   "cycles_dhw": 78,
+   "cycles_cooling": 0,
+   "_day_key": "2026-11-30"
+  },
+  "last_cycle": {
+   "start_ts": 1795949816.0328782,
+   "end_ts": 1795949846.0334692,
+   "duration_s": 30,
+   "mode": "heating",
+   "dT_max": 5,
+   "dT_avg": 5,
+   "rps_max": 24,
+   "rps_avg": 24,
+   "outdoor_temp": 3.4,
+   "buh_used": 0,
+   "defrost_used": 0,
+   "quality_score": 100,
+   "label": null,
+   "cluster_id": null,
+   "cop_avg": null,
+   "cop_sample_count": null,
+   "cop_sample_stdev": null,
+   "cop_confidence": "none",
+   "thermal_kw_avg": null,
+   "is_transient": 1
+  }
+ },
+ "baseline": {
+  "total_samples": 240,
+  "modes": {
+   "dhw": {
+    "samples": 64,
+    "bands": {
+     "0": 3,
+     "4": 10,
+     "8": 20,
+     "12": 16,
+     "16": 4,
+     "20": 1,
+     "-8": 1,
+     "-4": 1
+    },
+    "streak": 0,
+    "dims": {
+     "duration_s": {
+      "n": 54,
+      "mean": 74.303,
+      "std": 0.468
+     },
+     "cop_avg": {
+      "n": 64,
+      "mean": 3.642,
+      "std": 0.966
+     },
+     "thermal_kw_avg": {
+      "n": 44,
+      "mean": 6.414,
+      "std": 1.617
+     },
+     "dT_avg": {
+      "n": 56,
+      "mean": 3.275,
+      "std": 0.758
+     },
+     "rps_avg": {
+      "n": 56,
+      "mean": 36.35,
+      "std": 5.364
+     },
+     "lwt_avg": {
+      "n": 10,
+      "mean": 42.827,
+      "std": 8.538
+     }
+    }
+   },
+   "heating": {
+    "samples": 176,
+    "bands": {
+     "0": 11,
+     "4": 29,
+     "8": 67,
+     "12": 26,
+     "16": 13,
+     "20": 5,
+     "24": 5,
+     "-8": 1,
+     "-4": 1
+    },
+    "streak": 0,
+    "dims": {
+     "duration_s": {
+      "n": 162,
+      "mean": 196.531,
+      "std": 1.203
+     },
+     "dT_avg": {
+      "n": 159,
+      "mean": 3.339,
+      "std": 0.817
+     },
+     "rps_avg": {
+      "n": 159,
+      "mean": 23.126,
+      "std": 6.456
+     },
+     "cop_avg": {
+      "n": 176,
+      "mean": 5.883,
+      "std": 0.947
+     },
+     "thermal_kw_avg": {
+      "n": 106,
+      "mean": 4.578,
+      "std": 2.18
+     },
+     "lwt_avg": {
+      "n": 16,
+      "mean": 31.162,
+      "std": 4.939
+     }
+    }
+   }
+  },
+  "version": 2,
+  "dims": [
+   "duration_s",
+   "dT_avg",
+   "rps_avg",
+   "cop_avg",
+   "lwt_avg",
+   "thermal_kw_avg"
+  ]
+ },
+ "adaptive": {
+  "total_samples": 470,
+  "modes": [
+   "dhw",
+   "heating"
+  ],
+  "enabled": true,
+  "thresholds": {
+   "dhw": {
+    "short_run_threshold_min": 16,
+    "good_off_threshold_min": 0,
+    "target_cycles_per_day": 2,
+    "samples": {
+     "run": 57,
+     "off": 58,
+     "days": 27
+    }
+   },
+   "heating": {
+    "short_run_threshold_min": 6,
+    "good_off_threshold_min": 5,
+    "target_cycles_per_day": 2,
+    "samples": {
+     "run": 174,
+     "off": 181,
+     "days": 27
+    }
+   }
+  }
+ },
+ "clusters": {
+  "centroids": 6,
+  "labels": {
+   "0": "normal",
+   "1": "normal",
+   "2": "pendulum",
+   "10": "long_cycle",
+   "11": "pendulum",
+   "12": "long_cycle"
+  },
+  "counts": {
+   "0": 64,
+   "1": 6,
+   "2": 1,
+   "10": 165,
+   "11": 4,
+   "12": 17
+  },
+  "centroid_vectors": [
+   [
+    0.1254,
+    -0.14111,
+    0.12299,
+    0.21547,
+    -0.14946
+   ],
+   [
+    -0.87374,
+    0.85234,
+    -0.44287,
+    -2.37017,
+    0.90106
+   ],
+   [
+    -1.51707,
+    2.09954,
+    -2.72995,
+    0,
+    2.22908
+   ],
+   [
+    -0.11986,
+    -0.27809,
+    -0.36735,
+    0.05923,
+    -0.32254
+   ],
+   [
+    -1.81761,
+    0,
+    0,
+    5.27494,
+    0
+   ],
+   [
+    0.75366,
+    1.36519,
+    1.80333,
+    -0.77033,
+    1.5834
+   ]
+  ],
+  "stale": {
+   "fired": false,
+   "hours_since_ok": 20.5,
+   "last_ok_ts": 1795921200.232449,
+   "last_attempt_ts": 1795921200.232449,
+   "consecutive_failures": 0,
+   "last_failure_reason": null,
+   "stale_after_days": 14
+  }
+ },
+ "cop_analysis": {
+  "state": "keep",
+  "betrouwbaarheid": 1,
+  "bucket_current": "4-6",
+  "buckets": {
+   "-8--6": {
+    "cop": 4.9,
+    "n": 12,
+    "lwt": 31.6
+   },
+   "-6--4": {
+    "cop": 4.38,
+    "n": 48,
+    "lwt": 30.8
+   },
+   "-4--2": {
+    "cop": 5.06,
+    "n": 169,
+    "lwt": 30.4
+   },
+   "-2-0": {
+    "cop": 5.04,
+    "n": 644,
+    "lwt": 30.2
+   },
+   "0-2": {
+    "cop": 5.3,
+    "n": 1058,
+    "lwt": 30.4
+   },
+   "2-4": {
+    "cop": 5.48,
+    "n": 878,
+    "lwt": 30.1
+   },
+   "4-6": {
+    "cop": 5.97,
+    "n": 1027,
+    "lwt": 29.6
+   },
+   "6-8": {
+    "cop": 6.14,
+    "n": 876,
+    "lwt": 30.1
+   },
+   "8-10": {
+    "cop": 6.24,
+    "n": 1437,
+    "lwt": 30.9
+   },
+   "10-12": {
+    "cop": 6.34,
+    "n": 555,
+    "lwt": 31.1
+   },
+   "12-14": {
+    "cop": 6.53,
+    "n": 77,
+    "lwt": 30.4
+   },
+   "14-16": {
+    "cop": 6.89,
+    "n": 32,
+    "lwt": 30.5
+   }
+  },
+  "cop_today": {
+   "cop": 5.43,
+   "samples_today": 5,
+   "cop_min": 5.08,
+   "cop_max": 5.72,
+   "baseline_cop_verlies_pct": 0
+  },
+  "total_samples": 11525,
+  "state_mapped": "stable",
+  "bucket_edges": [
+   -8,
+   -6,
+   -4,
+   -2,
+   0,
+   2,
+   4,
+   6,
+   8,
+   10,
+   12,
+   14,
+   16
+  ]
+ },
+ "database": {
+  "counts": {
+   "cycles": 331,
+   "features": 304,
+   "model_state": 150,
+   "alerts": 163,
+   "daily_summary": 113,
+   "cop_samples": 11525
+  },
+  "integrity_ok": true,
+  "daily_summary": [
+   {
+    "day": "2026-11-23",
+    "mode": "dhw",
+    "cycles": 1,
+    "total_duration_s": 5347,
+    "duration_min": 5347,
+    "duration_max": 5347,
+    "quality_sum": 100,
+    "dt_max_sum": 21.5,
+    "rps_sum": 46.26966292134831,
+    "buh_count": 0,
+    "defrost_count": 0,
+    "updated_ts": 1795988499.8371024,
+    "transient_count": 0,
+    "runs": 1,
+    "duration_avg": 5347,
+    "quality_avg": 100,
+    "dt_max_avg": 21.5,
+    "rps_avg": 46.27
+   },
+   {
+    "day": "2026-11-23",
+    "mode": "heating",
+    "cycles": 1,
+    "total_duration_s": 80781,
+    "duration_min": 41049,
+    "duration_max": 41049,
+    "quality_sum": 63,
+    "dt_max_sum": 7.899999999999999,
+    "rps_sum": 42.45111940298507,
+    "buh_count": 1,
+    "defrost_count": 1,
+    "updated_ts": 1795988499.8371024,
+    "transient_count": 1,
+    "runs": 2,
+    "duration_avg": 40390.5,
+    "quality_avg": 63,
+    "dt_max_avg": 7.9,
+    "rps_avg": 42.451
+   },
+   {
+    "day": "2026-11-24",
+    "mode": "dhw",
+    "cycles": 1,
+    "total_duration_s": 6397,
+    "duration_min": 6397,
+    "duration_max": 6397,
+    "quality_sum": 100,
+    "dt_max_sum": 7.399999999999999,
+    "rps_sum": 47.431924882629104,
+    "buh_count": 0,
+    "defrost_count": 0,
+    "updated_ts": 1795988499.8365035,
+    "transient_count": 0,
+    "runs": 1,
+    "duration_avg": 6397,
+    "quality_avg": 100,
+    "dt_max_avg": 7.4,
+    "rps_avg": 47.432
+   },
+   {
+    "day": "2026-11-24",
+    "mode": "heating",
+    "cycles": 1,
+    "total_duration_s": 79702,
+    "duration_min": 40225,
+    "duration_max": 40225,
+    "quality_sum": 81,
+    "dt_max_sum": 8.700000000000003,
+    "rps_sum": 42.03312883435583,
+    "buh_count": 1,
+    "defrost_count": 1,
+    "updated_ts": 1795988499.8365035,
+    "transient_count": 0,
+    "runs": 2,
+    "duration_avg": 39851,
+    "quality_avg": 81,
+    "dt_max_avg": 8.7,
+    "rps_avg": 42.033
+   },
+   {
+    "day": "2026-11-25",
+    "mode": "dhw",
+    "cycles": 1,
+    "total_duration_s": 5969,
+    "duration_min": 5969,
+    "duration_max": 5969,
+    "quality_sum": 100,
+    "dt_max_sum": 7,
+    "rps_sum": 46.08040201005025,
+    "buh_count": 0,
+    "defrost_count": 0,
+    "updated_ts": 1795988499.8358362,
+    "transient_count": 0,
+    "runs": 1,
+    "duration_avg": 5969,
+    "quality_avg": 100,
+    "dt_max_avg": 7,
+    "rps_avg": 46.08
+   },
+   {
+    "day": "2026-11-25",
+    "mode": "heating",
+    "cycles": 1,
+    "total_duration_s": 79379,
+    "duration_min": 40547,
+    "duration_max": 40547,
+    "quality_sum": 94,
+    "dt_max_sum": 6.700000000000003,
+    "rps_sum": 42.554083885209714,
+    "buh_count": 1,
+    "defrost_count": 1,
+    "updated_ts": 1795988499.8358362,
+    "transient_count": 0,
+    "runs": 2,
+    "duration_avg": 39689.5,
+    "quality_avg": 94,
+    "dt_max_avg": 6.7,
+    "rps_avg": 42.554
+   },
+   {
+    "day": "2026-11-26",
+    "mode": "dhw",
+    "cycles": 1,
+    "total_duration_s": 5549,
+    "duration_min": 5549,
+    "duration_max": 5549,
+    "quality_sum": 100,
+    "dt_max_sum": 9.2,
+    "rps_sum": 51.16216216216216,
+    "buh_count": 0,
+    "defrost_count": 1,
+    "updated_ts": 1795988499.8349347,
+    "transient_count": 0,
+    "runs": 1,
+    "duration_avg": 5549,
+    "quality_avg": 100,
+    "dt_max_avg": 9.2,
+    "rps_avg": 51.162
+   },
+   {
+    "day": "2026-11-26",
+    "mode": "heating",
+    "cycles": 2,
+    "total_duration_s": 80489,
+    "duration_min": 601,
+    "duration_max": 65348,
+    "quality_sum": 165,
+    "dt_max_sum": 13.5,
+    "rps_sum": 71.69329917225069,
+    "buh_count": 1,
+    "defrost_count": 2,
+    "updated_ts": 1795988499.8349347,
+    "transient_count": 0,
+    "runs": 3,
+    "duration_avg": 26829.67,
+    "quality_avg": 82.5,
+    "dt_max_avg": 6.75,
+    "rps_avg": 35.847
+   },
+   {
+    "day": "2026-11-27",
+    "mode": "dhw",
+    "cycles": 1,
+    "total_duration_s": 5375,
+    "duration_min": 5375,
+    "duration_max": 5375,
+    "quality_sum": 92,
+    "dt_max_sum": 8.100000000000001,
+    "rps_sum": 52.21787709497207,
+    "buh_count": 1,
+    "defrost_count": 1,
+    "updated_ts": 1795988499.8342783,
+    "transient_count": 0,
+    "runs": 1,
+    "duration_avg": 5375,
+    "quality_avg": 92,
+    "dt_max_avg": 8.1,
+    "rps_avg": 52.218
+   },
+   {
+    "day": "2026-11-27",
+    "mode": "heating",
+    "cycles": 1,
+    "total_duration_s": 80752,
+    "duration_min": 69817,
+    "duration_max": 69817,
+    "quality_sum": 70,
+    "dt_max_sum": 8.899999999999999,
+    "rps_sum": 42.76510318949343,
+    "buh_count": 1,
+    "defrost_count": 1,
+    "updated_ts": 1795988499.8342783,
+    "transient_count": 0,
+    "runs": 2,
+    "duration_avg": 40376,
+    "quality_avg": 70,
+    "dt_max_avg": 8.9,
+    "rps_avg": 42.765
+   },
+   {
+    "day": "2026-11-28",
+    "mode": "dhw",
+    "cycles": 1,
+    "total_duration_s": 10139,
+    "duration_min": 10139,
+    "duration_max": 10139,
+    "quality_sum": 98,
+    "dt_max_sum": 23.6,
+    "rps_sum": 47.93311036789298,
+    "buh_count": 0,
+    "defrost_count": 1,
+    "updated_ts": 1795988499.8332708,
+    "transient_count": 0,
+    "runs": 1,
+    "duration_avg": 10139,
+    "quality_avg": 98,
+    "dt_max_avg": 23.6,
+    "rps_avg": 47.933
+   },
+   {
+    "day": "2026-11-28",
+    "mode": "heating",
+    "cycles": 2,
+    "total_duration_s": 75467,
+    "duration_min": 10778,
+    "duration_max": 53704,
+    "quality_sum": 148,
+    "dt_max_sum": 15.2,
+    "rps_sum": 88.01233165176433,
+    "buh_count": 2,
+    "defrost_count": 2,
+    "updated_ts": 1795988499.8332708,
+    "transient_count": 1,
+    "runs": 3,
+    "duration_avg": 25155.67,
+    "quality_avg": 74,
+    "dt_max_avg": 7.6,
+    "rps_avg": 44.006
+   },
+   {
+    "day": "2026-11-29",
+    "mode": "dhw",
+    "cycles": 2,
+    "total_duration_s": 7987,
+    "duration_min": 3269,
+    "duration_max": 4718,
+    "quality_sum": 200,
+    "dt_max_sum": 13.400000000000006,
+    "rps_sum": 86.80003506106469,
+    "buh_count": 0,
+    "defrost_count": 1,
+    "updated_ts": 1795994026.2910905,
+    "transient_count": 0,
+    "runs": 2,
+    "duration_avg": 3993.5,
+    "quality_avg": 100,
+    "dt_max_avg": 6.7,
+    "rps_avg": 43.4
+   },
+   {
+    "day": "2026-11-29",
+    "mode": "heating",
+    "cycles": 1,
+    "total_duration_s": 77415,
+    "duration_min": 23804,
+    "duration_max": 42663,
+    "quality_sum": 83,
+    "dt_max_sum": 7.200000000000003,
+    "rps_sum": 33.57016434892541,
+    "buh_count": 1,
+    "defrost_count": 1,
+    "updated_ts": 1795994026.2910905,
+    "transient_count": 1,
+    "runs": 3,
+    "duration_avg": 25805,
+    "quality_avg": 83,
+    "dt_max_avg": 7.2,
+    "rps_avg": 33.57
+   },
+   {
+    "day": "2026-11-30",
+    "mode": "heating",
+    "cycles": 0,
+    "total_duration_s": 826,
+    "duration_min": null,
+    "duration_max": 826,
+    "quality_sum": 0,
+    "dt_max_sum": 0,
+    "rps_sum": 0,
+    "buh_count": 0,
+    "defrost_count": 0,
+    "updated_ts": 1795994026.2920496,
+    "transient_count": 0,
+    "runs": 1,
+    "duration_avg": null,
+    "quality_avg": null,
+    "dt_max_avg": null,
+    "rps_avg": null
+   }
+  ],
+  "model_state": {
+   "last_maintenance_ts": 1795917600.443074,
+   "kmeans_state": {
+    "k": 6,
+    "n": 103,
+    "iterations": null,
+    "inertia": null,
+    "labels": null,
+    "centroids": [
+     [
+      0.1254,
+      -0.14111,
+      0.12299,
+      0.21547,
+      -0.14946
+     ],
+     [
+      -0.87374,
+      0.85234,
+      -0.44287,
+      -2.37017,
+      0.90106
+     ],
+     [
+      -1.51707,
+      2.09954,
+      -2.72995,
+      0,
+      2.22908
+     ],
+     [
+      -0.11986,
+      -0.27809,
+      -0.36735,
+      0.05923,
+      -0.32254
+     ],
+     [
+      -1.81761,
+      0,
+      0,
+      5.27494,
+      0
+     ],
+     [
+      0.75366,
+      1.36519,
+      1.80333,
+      -0.77033,
+      1.5834
+     ]
+    ],
+    "cluster_sizes": null,
+    "ts": 1795921200.2319286,
+    "last_attempt_ts": 1795921200.232449,
+    "last_ok_ts": 1795921200.232449,
+    "consecutive_failures": 0,
+    "last_failure_reason": null,
+    "last_scheduled_fire_ts": 1795921200.193935,
+    "last_scheduled_attempt_ts": 1795921200.193935,
+    "last_scheduled_outcome": "success",
+    "last_scheduled_cycles_n": 103,
+    "version": 2,
+    "short_run_min": 20,
+    "modes": {
+     "dhw": {
+      "dims": [
+       "duration_s",
+       "dT_avg",
+       "rps_avg",
+       "cop_avg",
+       "thermal_kw_avg"
+      ],
+      "mu": [
+       4.201686,
+       3.557907,
+       38.333399,
+       3.589545,
+       6.671509
+      ],
+      "sd": [
+       0.881064,
+       0.959028,
+       6.92496,
+       0.805249,
+       1.677942
+      ],
+      "centroids": [
+       [
+        0.1254,
+        -0.14111,
+        0.12299,
+        0.21547,
+        -0.14946
+       ],
+       [
+        -0.87374,
+        0.85234,
+        -0.44287,
+        -2.37017,
+        0.90106
+       ],
+       [
+        -1.51707,
+        2.09954,
+        -2.72995,
+        0,
+        2.22908
+       ]
+      ],
+      "labels": [
+       "normal",
+       "normal",
+       "pendulum"
+      ],
+      "sizes": [
+       33,
+       3,
+       1
+      ],
+      "n": 37,
+      "id_base": 0
+     },
+     "heating": {
+      "dims": [
+       "duration_s",
+       "dT_avg",
+       "rps_avg",
+       "cop_avg",
+       "thermal_kw_avg"
+      ],
+      "mu": [
+       5.444145,
+       3.519724,
+       24.483875,
+       5.892531,
+       4.462227
+      ],
+      "sd": [
+       1.690323,
+       0.737914,
+       8.370598,
+       0.857861,
+       1.480306
+      ],
+      "centroids": [
+       [
+        -0.11986,
+        -0.27809,
+        -0.36735,
+        0.05923,
+        -0.32254
+       ],
+       [
+        -1.81761,
+        0,
+        0,
+        5.27494,
+        0
+       ],
+       [
+        0.75366,
+        1.36519,
+        1.80333,
+        -0.77033,
+        1.5834
+       ]
+      ],
+      "labels": [
+       "long_cycle",
+       "pendulum",
+       "long_cycle"
+      ],
+      "sizes": [
+       54,
+       1,
+       11
+      ],
+      "n": 66,
+      "id_base": 10
+     }
+    }
+   },
+   "baseline_state": {
+    "type": "behaviour",
+    "version": 2,
+    "dim": 6,
+    "dims": [
+     "duration_s",
+     "dT_avg",
+     "rps_avg",
+     "cop_avg",
+     "lwt_avg",
+     "thermal_kw_avg"
+    ],
+    "alpha": 0.02,
+    "groups": {
+     "dhw": {
+      "duration_s": [
+       54,
+       4.308152,
+       0.21923834
+      ],
+      "cop_avg": [
+       64,
+       3.642433,
+       0.93340368
+      ],
+      "thermal_kw_avg": [
+       44,
+       6.414199,
+       2.61510771
+      ],
+      "dT_avg": [
+       56,
+       3.275062,
+       0.57528345
+      ],
+      "rps_avg": [
+       56,
+       36.350465,
+       28.76820807
+      ],
+      "lwt_avg": [
+       10,
+       42.827272,
+       72.90479671
+      ]
+     },
+     "dhw|20": {
+      "duration_s": [
+       1,
+       3.314186,
+       0
+      ],
+      "dT_avg": [
+       1,
+       2.923636,
+       0
+      ],
+      "rps_avg": [
+       1,
+       33.054545,
+       0
+      ],
+      "cop_avg": [
+       1,
+       2.862,
+       0
+      ]
+     },
+     "dhw|12": {
+      "dT_avg": [
+       16,
+       2.892366,
+       0.32782033
+      ],
+      "rps_avg": [
+       16,
+       33.276165,
+       3.85026883
+      ],
+      "cop_avg": [
+       16,
+       3.330876,
+       0.59630436
+      ],
+      "duration_s": [
+       14,
+       4.287693,
+       0.2138134
+      ],
+      "thermal_kw_avg": [
+       9,
+       5.4048,
+       0.13803884
+      ]
+     },
+     "heating": {
+      "duration_s": [
+       162,
+       5.28082,
+       1.44805488
+      ],
+      "dT_avg": [
+       159,
+       3.339337,
+       0.66677609
+      ],
+      "rps_avg": [
+       159,
+       23.126268,
+       41.67434877
+      ],
+      "cop_avg": [
+       176,
+       5.883331,
+       0.89718358
+      ],
+      "thermal_kw_avg": [
+       106,
+       4.577727,
+       4.75238079
+      ],
+      "lwt_avg": [
+       16,
+       31.161796,
+       24.39623251
+      ]
+     },
+     "heating|20": {
+      "duration_s": [
+       5,
+       4.813357,
+       0.4056082
+      ],
+      "dT_avg": [
+       5,
+       3.072904,
+       0.16305519
+      ],
+      "rps_avg": [
+       5,
+       22.398784,
+       32.39932183
+      ],
+      "cop_avg": [
+       5,
+       5.882111,
+       2.24617026
+      ],
+      "thermal_kw_avg": [
+       1,
+       13.68,
+       0
+      ]
+     },
+     "dhw|16": {
+      "duration_s": [
+       4,
+       4.716894,
+       0.01433379
+      ],
+      "dT_avg": [
+       4,
+       2.897498,
+       0.02946273
+      ],
+      "rps_avg": [
+       4,
+       32.183858,
+       0.55887758
+      ],
+      "cop_avg": [
+       4,
+       3.740208,
+       0.02413696
+      ],
+      "thermal_kw_avg": [
+       2,
+       5.494839,
+       0.17219314
+      ]
+     },
+     "heating|8": {
+      "duration_s": [
+       60,
+       5.235946,
+       1.20051153
+      ],
+      "dT_avg": [
+       67,
+       3.165559,
+       0.41256695
+      ],
+      "rps_avg": [
+       67,
+       21.963855,
+       23.2508645
+      ],
+      "cop_avg": [
+       63,
+       5.777847,
+       1.1039856
+      ],
+      "thermal_kw_avg": [
+       48,
+       3.72738,
+       0.94350086
+      ],
+      "lwt_avg": [
+       4,
+       29.179367,
+       0.62770658
+      ]
+     },
+     "heating|24": {
+      "duration_s": [
+       3,
+       4.642854,
+       0.92691956
+      ],
+      "dT_avg": [
+       5,
+       1.64299,
+       0.61391388
+      ],
+      "rps_avg": [
+       5,
+       15.829263,
+       1.0174789
+      ],
+      "cop_avg": [
+       5,
+       5.055352,
+       2.81093167
+      ],
+      "thermal_kw_avg": [
+       3,
+       11.911,
+       0.24099467
+      ]
+     },
+     "heating|16": {
+      "duration_s": [
+       12,
+       4.379863,
+       0.3816067
+      ],
+      "dT_avg": [
+       13,
+       2.932951,
+       0.8736246
+      ],
+      "rps_avg": [
+       13,
+       19.020332,
+       19.91042884
+      ],
+      "cop_avg": [
+       13,
+       6.201612,
+       3.41293315
+      ],
+      "thermal_kw_avg": [
+       5,
+       7.967639,
+       18.3283972
+      ]
+     },
+     "heating|12": {
+      "duration_s": [
+       24,
+       5.245413,
+       0.98598073
+      ],
+      "dT_avg": [
+       26,
+       2.903614,
+       0.34421596
+      ],
+      "rps_avg": [
+       26,
+       19.255312,
+       11.42100734
+      ],
+      "cop_avg": [
+       25,
+       6.397334,
+       0.43604693
+      ],
+      "thermal_kw_avg": [
+       17,
+       4.06885,
+       4.90252392
+      ]
+     },
+     "dhw|8": {
+      "duration_s": [
+       17,
+       4.450276,
+       0.18550692
+      ],
+      "dT_avg": [
+       20,
+       3.221918,
+       0.48367762
+      ],
+      "rps_avg": [
+       20,
+       36.95516,
+       12.37663037
+      ],
+      "cop_avg": [
+       19,
+       3.375103,
+       0.57919225
+      ],
+      "thermal_kw_avg": [
+       17,
+       6.173289,
+       0.98251237
+      ],
+      "lwt_avg": [
+       3,
+       37.926343,
+       75.01133021
+      ]
+     },
+     "heating|4": {
+      "duration_s": [
+       26,
+       5.062918,
+       1.82033211
+      ],
+      "dT_avg": [
+       29,
+       2.918938,
+       0.79554992
+      ],
+      "rps_avg": [
+       29,
+       22.2612,
+       32.12086987
+      ],
+      "cop_avg": [
+       27,
+       5.341612,
+       1.15944761
+      ],
+      "thermal_kw_avg": [
+       21,
+       3.90299,
+       1.32991068
+      ],
+      "lwt_avg": [
+       5,
+       34.296369,
+       62.48463014
+      ]
+     },
+     "heating|0": {
+      "duration_s": [
+       7,
+       5.160598,
+       1.45202285
+      ],
+      "dT_avg": [
+       11,
+       3.292135,
+       1.07134365
+      ],
+      "rps_avg": [
+       11,
+       26.525185,
+       78.68742234
+      ],
+      "cop_avg": [
+       11,
+       5.142699,
+       0.5620384
+      ],
+      "thermal_kw_avg": [
+       9,
+       4.749346,
+       3.18969591
+      ],
+      "lwt_avg": [
+       5,
+       29.942315,
+       0.24800606
+      ]
+     },
+     "dhw|4": {
+      "duration_s": [
+       7,
+       4.231405,
+       0.33092665
+      ],
+      "dT_avg": [
+       10,
+       3.48358,
+       0.62946902
+      ],
+      "rps_avg": [
+       10,
+       35.535654,
+       62.6402046
+      ],
+      "cop_avg": [
+       8,
+       3.853248,
+       0.95702092
+      ],
+      "thermal_kw_avg": [
+       10,
+       6.317098,
+       2.89039504
+      ],
+      "lwt_avg": [
+       2,
+       44.793831,
+       188.10835099
+      ]
+     },
+     "dhw|0": {
+      "dT_avg": [
+       3,
+       4.329836,
+       0.33054888
+      ],
+      "rps_avg": [
+       3,
+       45.048789,
+       1.14664635
+      ],
+      "cop_avg": [
+       3,
+       3.609678,
+       0.245439
+      ],
+      "lwt_avg": [
+       3,
+       46.088794,
+       5.07140622
+      ],
+      "thermal_kw_avg": [
+       3,
+       7.986934,
+       1.28583853
+      ]
+     },
+     "heating|-4": {
+      "dT_avg": [
+       1,
+       4.485486,
+       0
+      ],
+      "rps_avg": [
+       1,
+       42.554084,
+       0
+      ],
+      "cop_avg": [
+       1,
+       5.049384,
+       0
+      ],
+      "lwt_avg": [
+       1,
+       29.825142,
+       0
+      ],
+      "thermal_kw_avg": [
+       1,
+       6.912029,
+       0
+      ]
+     },
+     "dhw|-4": {
+      "dT_avg": [
+       1,
+       6.15027,
+       0
+      ],
+      "rps_avg": [
+       1,
+       51.162162,
+       0
+      ],
+      "cop_avg": [
+       1,
+       4.365276,
+       0
+      ],
+      "lwt_avg": [
+       1,
+       43.763243,
+       0
+      ],
+      "thermal_kw_avg": [
+       1,
+       11.261959,
+       0
+      ]
+     },
+     "heating|-8": {
+      "dT_avg": [
+       1,
+       4.608869,
+       0
+      ],
+      "rps_avg": [
+       1,
+       40.993299,
+       0
+      ],
+      "cop_avg": [
+       1,
+       4.844315,
+       0
+      ],
+      "lwt_avg": [
+       1,
+       30.852719,
+       0
+      ],
+      "thermal_kw_avg": [
+       1,
+       6.72768,
+       0
+      ]
+     },
+     "dhw|-8": {
+      "dT_avg": [
+       1,
+       5.056983,
+       0
+      ],
+      "rps_avg": [
+       1,
+       52.217877,
+       0
+      ],
+      "cop_avg": [
+       1,
+       3.34354,
+       0
+      ],
+      "lwt_avg": [
+       1,
+       42.876404,
+       0
+      ],
+      "thermal_kw_avg": [
+       1,
+       9.137106,
+       0
+      ]
+     }
+    },
+    "streak": {
+     "dhw": 0,
+     "heating": 0
+    }
+   }
+  },
+  "per_entry_counts": [
+   {
+    "cycles": 331,
+    "features": 304,
+    "model_state": 150,
+    "alerts": 163,
+    "daily_summary": 113,
+    "cop_samples": 11525
+   },
+   {
+    "cycles": 151,
+    "features": 151,
+    "model_state": 47,
+    "alerts": 0,
+    "daily_summary": 34,
+    "cop_samples": 2796
+   }
+  ]
+ },
+ "alerts": {
+  "dispatch_count": 11,
+  "dispatch_history": {
+   "buh_excessive": 1794981740.4712994,
+   "short_off": 1795516322.6752682,
+   "ml_anomaly": 1795662140.404395,
+   "short_run": 1795161723.519166,
+   "cop_vs_datasheet_low": 1795807893.5693102,
+   "missing_attributes": 1795191462.5154338,
+   "source_stale": 1795191432.520385,
+   "dhw_pendulum": 1792139236.9136484,
+   "defrost_excessive": 1793214312.9472578,
+   "energy_daily_anomaly": 1795991926.3815496,
+   "cop_physically_impossible": 1794569841.614199
+  }
+ },
+ "bivalent": {
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "boiler_signals_trusted": false,
+  "boiler_active": false,
+  "boiler_heat_active": false,
+  "boiler_dhw_active": false,
+  "hybrid_mode": "",
+  "boiler_efficiency_cop": null
+ },
+ "defrost": {
+  "count_today": 0,
+  "start_ts": null,
+  "duration_s": 0,
+  "last_defrost_ts": 1795984078.2735376,
+  "limit_7d": {
+   "events_7d": 50,
+   "limit_7d": 460,
+   "run_h_7d": 167.1,
+   "warm_days": 0,
+   "excessive": false,
+   "per_day": [
+    {
+     "day": "2026-11-23",
+     "events": 12,
+     "run_h": 23.9,
+     "outdoor": 0.7,
+     "rate": 1.94
+    },
+    {
+     "day": "2026-11-24",
+     "events": 9,
+     "run_h": 23.9,
+     "outdoor": -0.3,
+     "rate": 1.82
+    },
+    {
+     "day": "2026-11-25",
+     "events": 5,
+     "run_h": 23.7,
+     "outdoor": 0.6,
+     "rate": 2
+    },
+    {
+     "day": "2026-11-26",
+     "events": 6,
+     "run_h": 23.9,
+     "outdoor": -0.2,
+     "rate": 1.9
+    },
+    {
+     "day": "2026-11-27",
+     "events": 9,
+     "run_h": 23.9,
+     "outdoor": -2.2,
+     "rate": 1.7
+    },
+    {
+     "day": "2026-11-28",
+     "events": 5,
+     "run_h": 23.8,
+     "outdoor": -0.2,
+     "rate": 1.84
+    },
+    {
+     "day": "2026-11-29",
+     "events": 4,
+     "run_h": 23.7,
+     "outdoor": 3.6,
+     "rate": 1.61
+    },
+    {
+     "day": "2026-11-30",
+     "events": 0,
+     "run_h": 0.2,
+     "outdoor": null,
+     "rate": 2
+    }
+   ]
+  }
+ },
+ "buh": {
+  "step": 0,
+  "step1_s": 0,
+  "step2_s": 0
+ },
+ "sampling": {
+  "samples_window": "since_start",
+  "samples_last_24h": 213,
+  "samples_since_start": 213,
+  "samples_expected_since_start": 212,
+  "sample_rate_pct": 100,
+  "samples_expected_24h": 2880,
+  "gap_count_24h": 0,
+  "largest_gap_s": 35.62242269515991,
+  "last_gap_s": 30.0104660987854,
+  "duplicate_ts_count": 0,
+  "non_numeric_attrs": [
+   "O/U Error type",
+   "I/U Error type",
+   "M5VIN",
+   "M5AmpIn",
+   "M5BatV",
+   "M5BatCur",
+   "M5BatPwr",
+   "Unit model",
+   "WifiRSSI",
+   "IP",
+   "friendly_name",
+   "Error type",
+   "Operation Mode",
+   "I/U operation mode"
+  ],
+  "null_attrs_last_tick": [
+   "Target Evap. Temp.",
+   "Stats: COP today hot water"
+  ]
+ },
+ "coordinator_timing": {
+  "tick_count": 213,
+  "tick_duration_ms_last": 51.73506599385291,
+  "tick_duration_ms_max": 5567.008687998168,
+  "tick_duration_max_ts": 1795989045.966263,
+  "tick_duration_max_tick": 19,
+  "tick_duration_max_phases_ms": {
+   "alerts_dispatch": 4267.1,
+   "persist_acc": 1059.8,
+   "stooklijn": 72.4
+  },
+  "uptime_s": 6376.472188168991,
+  "tick_duration_ms_p50": 51.71402799896896,
+  "tick_duration_ms_p95": 115.27542999829166
+ },
+ "entities": {
+  "sensor:thermal_power_live": {
+   "state": "2.61",
+   "attributes": {
+    "state_class": "measurement",
+    "input_power_w": 454.19,
+    "input_cop": 5.7465,
+    "input_flow_lmin": 12.5,
+    "input_dt_k": 3,
+    "input_rps": 16,
+    "calculation_source": "power_cop",
+    "lwt_c": 28,
+    "lwt_after_buh_c": 28,
+    "return_c": 25,
+    "outdoor_c": 4.1,
+    "lw_setpoint_c": 30.3,
+    "room_c": 21.77,
+    "room_setpoint_c": 20,
+    "refrigerant_liquid_c": 24
+   }
+  },
+  "sensor:hp_specs": {
+   "state": "epra12eav3",
+   "attributes": {
+    "configured": true,
+    "target_dt_k": 4,
+    "installer_target_dt_k": null,
+    "installer_settings": {},
+    "model": "epra12eav3",
+    "source": "bundled",
+    "family": "Altherma 3 H MT",
+    "kw": 12,
+    "lwt_min": 18,
+    "lwt_max": 60,
+    "outdoor_min_c": -25,
+    "outdoor_max_c": 35,
+    "nom_cop": 4.92,
+    "scop_w35": 4.82,
+    "scop_w55": 3.48,
+    "refrigerant": "R32",
+    "gwp": 675,
+    "charge_kg": 3.8,
+    "buh_above_c": 55,
+    "defrost_below_c": 5,
+    "off_above_c": 20,
+    "points": [
+     {
+      "label": "A-7/W35",
+      "t_out": -7,
+      "t_lwc": 35,
+      "cop": 3.04,
+      "hc": 7.49,
+      "src": {
+       "cop": "datasheet",
+       "hmax": "estimate"
+      },
+      "hmax": 8.57
+     },
+     {
+      "label": "A-7/W55",
+      "t_out": -7,
+      "t_lwc": 55,
+      "cop": 2.11,
+      "hc": 9.02,
+      "src": {
+       "cop": "datasheet",
+       "hmax": "datasheet"
+      },
+      "hmax": 9.02
+     },
+     {
+      "label": "A-2/W45",
+      "t_out": -2,
+      "t_lwc": 45,
+      "cop": 2.54,
+      "hc": 9.36,
+      "src": {
+       "cop": "datasheet",
+       "hmax": "datasheet"
+      },
+      "hmax": 9.36
+     },
+     {
+      "label": "A2/W35",
+      "t_out": 2,
+      "t_lwc": 35,
+      "cop": 4.08,
+      "hc": 5.74,
+      "src": {
+       "cop": "datasheet",
+       "hmax": "estimate"
+      },
+      "hmax": 9.47
+     },
+     {
+      "label": "A7/W35",
+      "t_out": 7,
+      "t_lwc": 35,
+      "cop": 4.92,
+      "hc": 6.17,
+      "src": {
+       "cop": "datasheet",
+       "hmax": "datasheet"
+      },
+      "hmax": 9.97
+     },
+     {
+      "label": "A7/W45",
+      "t_out": 7,
+      "t_lwc": 45,
+      "cop": 3.57,
+      "hc": 7.73,
+      "src": {
+       "cop": "datasheet",
+       "hmax": "estimate"
+      },
+      "hmax": 9.47
+     },
+     {
+      "label": "A7/W55",
+      "t_out": 7,
+      "t_lwc": 55,
+      "cop": 2.94,
+      "hc": 7.72,
+      "src": {
+       "cop": "datasheet",
+       "hmax": "estimate"
+      },
+      "hmax": 8.97
+     }
+    ],
+    "datasheet_sources": {
+     "epra14daw17": "bundled",
+     "epra04eav3": "bundled",
+     "epra06eav3": "bundled",
+     "epra08eav3": "bundled",
+     "epra10eav3": "bundled",
+     "epra11eav3": "bundled",
+     "epra12eav3": "bundled",
+     "epra14eav3": "bundled",
+     "epra16eav3": "bundled",
+     "erla04dav3": "bundled",
+     "erla06dav3": "bundled",
+     "erla08dav3": "bundled",
+     "erla11dav3": "bundled",
+     "erla12dav3": "bundled",
+     "erla14dav3": "bundled",
+     "erla16dav3": "bundled",
+     "erga04eav3": "bundled",
+     "erga06eav3": "bundled",
+     "erga08eav3": "bundled",
+     "epga10dav3": "bundled",
+     "epga11dav3": "bundled",
+     "epga14dav3": "bundled",
+     "epga16dav3": "bundled",
+     "edla09d3v3": "bundled",
+     "edla11d3v3": "bundled",
+     "edla14d3v3": "bundled",
+     "edla16d3v3": "bundled",
+     "edla04ev3": "bundled",
+     "edla06ev3": "bundled",
+     "edla08ev3": "bundled",
+     "ebla04ev3": "bundled",
+     "ebla06ev3": "bundled",
+     "ebla08ev3": "bundled",
+     "edlq05cv3": "bundled",
+     "edlq07cv3": "bundled",
+     "edlq11cv3": "bundled",
+     "edlq14cv3": "bundled",
+     "edlq16cv3": "bundled",
+     "epsk06aw1": "bundled",
+     "epsk08aw1": "bundled",
+     "epsk10aw1": "bundled",
+     "epsk12aw1": "bundled",
+     "epsk14aw1": "bundled",
+     "epra18eav3": "bundled",
+     "eblq05cv3": "bundled",
+     "eblq07cv3": "bundled",
+     "eblq11cv3": "bundled",
+     "eblq14cv3": "bundled",
+     "eblq16cv3": "bundled",
+     "ekhbrd011": "bundled",
+     "ekhbrd014": "bundled",
+     "ekhbrd016": "bundled",
+     "errq011": "bundled",
+     "errq014": "bundled",
+     "errq016": "bundled",
+     "evlq05cv3": "bundled",
+     "evlq08cv3": "bundled",
+     "ebla09da3w1": "bundled",
+     "epra14dav3": "bundled",
+     "epra16dav3": "bundled",
+     "epra18dav3": "bundled",
+     "erga08evh7": "bundled",
+     "erra08eav3": "bundled",
+     "erra10eav3": "bundled",
+     "erra12eav3": "bundled"
+    },
+    "rps_min": 1,
+    "rps_max": 74,
+    "value_sources": {
+     "kw": "datasheet",
+     "nom_cop": "datasheet",
+     "scop_w35": "datasheet",
+     "scop_w55": "datasheet",
+     "lwt_min": "datasheet",
+     "lwt_max": "datasheet",
+     "rps_min": "manual",
+     "rps_max": "manual"
+    },
+    "hmax_basis": "max",
+    "hc_max_a7": 9.97,
+    "max_input_kw": 2.28,
+    "hmax_anchor": 9.97,
+    "profile": {
+     "model": "epra12eav3",
+     "applied": true,
+     "manual_fields": [
+      "rps_max",
+      "rps_min"
+     ],
+     "manual_points": 0
+    },
+    "rps_learned": {
+     "rps_min": 15,
+     "rps_max": 64.5,
+     "runs": 199
+    },
+    "hmax_learned": {
+     "bands": [],
+     "full_speed_samples": 45,
+     "rps_threshold": 66.6,
+     "skipped_bands": 6
+    }
+   }
+  },
+  "sensor:cop_normalized_a7w35": {
+   "state": "5.6",
+   "attributes": {
+    "state_class": "measurement",
+    "model": "epra12eav3",
+    "family": "Altherma 3 H MT",
+    "kw": 12,
+    "lwt_min": 18,
+    "lwt_max": 60,
+    "nom_cop": 4.92,
+    "scop_w35": 4.82,
+    "scop_w55": 3.48,
+    "ref_cop_a7w35": 4.92,
+    "source": "bundled",
+    "cop_normalized_a7w35": 5.597,
+    "cop_measured": 5.7465
+   }
+  },
+  "sensor:cop_vs_datasheet_pct": {
+   "state": "13.75",
+   "attributes": {
+    "state_class": "measurement",
+    "model": "epra12eav3",
+    "ref_cop_a7w35": 4.92,
+    "cop_normalized_a7w35": 5.597,
+    "cop_datasheet_live": 5.05,
+    "reference_point": "A2/W35",
+    "reference_distance_k": 7.3,
+    "cop_measured": 5.7465,
+    "deviation_pct": 13.75,
+    "band": "on_spec"
+   }
+  },
+  "sensor:cop_degradation_status": {
+   "state": "none",
+   "attributes": {
+    "severity_raw": "none",
+    "severity_downgraded": false,
+    "week_pct": null,
+    "week_pct_raw": 4.837276076931563,
+    "lwt_shift_detected": false,
+    "lwt_shift_c": 0.3239790653103327,
+    "threshold_pct": -8,
+    "critical_pct": -15,
+    "valid": false,
+    "updated_ts": 1795994776.2809668
+   }
+  },
+  "sensor:cop_degradation_week_pct": {
+   "state": "unknown",
+   "attributes": {
+    "state_class": "measurement",
+    "mode": "heating",
+    "window_days": 7,
+    "n_samples_recent": 114,
+    "n_samples_prev": 357,
+    "n_days_recent": 1,
+    "n_days_prev": 5,
+    "n_bins_used": 1,
+    "dynamic_min_samples": 200,
+    "bins_used": [
+     {
+      "range": "cool",
+      "hours_recent": 11,
+      "hours_prev": 9,
+      "cop_recent": 5.784273684210526,
+      "cop_prev": 5.517382653061224,
+      "ratio": 1.0483727607693156,
+      "weight": 9
+     }
+    ],
+    "excluded_hours_recent": 148,
+    "excluded_hours_prev": 119,
+    "exclusion_skew": 0.1580903373356204,
+    "lwt_mean_recent": 29.902631578947368,
+    "lwt_mean_prev": 30.2266106442577,
+    "updated_ts": 1795994776.2809668
+   }
+  },
+  "sensor:cop_trend_30d": {
+   "state": "0.72",
+   "attributes": {
+    "state_class": "measurement",
+    "mode": "heating",
+    "window_days": 30,
+    "baseline_days": 30,
+    "recent_days": 7,
+    "n_hours_baseline": 185,
+    "n_hours_recent": 11,
+    "outdoor_spread_baseline_c": 19.39666666666667,
+    "fit_slope": 0.11975395986159264,
+    "fit_intercept": 5.251354339544919,
+    "fit_r2": 0.36487119545918745,
+    "cop_predicted_recent": 5.742975858976721,
+    "cop_observed_recent": 5.784273684210526,
+    "threshold_pct": -8,
+    "critical_pct": -15,
+    "valid": true,
+    "updated_ts": 1795994776.2809668
+   }
+  },
+  "sensor:cycle_state": {
+   "state": "running",
+   "attributes": {
+    "configured_source_sensor": "sensor.user_2",
+    "configured_power_sensor": "sensor.user_6",
+    "configured_buh_power_sensor": "sensor.user_3",
+    "configured_cop_sensor": null,
+    "configured_indoor_sensor": "sensor.user_4",
+    "configured_model": "epra12eav3",
+    "configured_language": "en",
+    "configured_entry_id": "441e207ca5"
+   }
+  },
+  "sensor:current_cycle": {
+   "state": "heating",
+   "attributes": {
+    "duration_min": 738.84,
+    "dt_k": 3,
+    "rps": 16,
+    "started_at": 1795950536.0328715
+   }
+  },
+  "sensor:last_cycle": {
+   "state": "100",
+   "attributes": {
+    "state_class": "measurement",
+    "duration_min": 0.5,
+    "mode": "heating",
+    "dt_max_k": 5,
+    "dt_avg_k": 5,
+    "rps_max": 24,
+    "rps_avg": 24,
+    "outdoor_temp": 3.4,
+    "buh_used": false,
+    "defrost_used": false,
+    "buh_min": null,
+    "defrost_min": null,
+    "quality_penalties": null,
+    "start_ts": 1795949816.0328782,
+    "end_ts": 1795949846.0334692,
+    "cluster": null,
+    "thermal_kw_avg": null
+   }
+  },
+  "sensor:cycles_today": {
+   "state": "0",
+   "attributes": {
+    "state_class": "total_increasing",
+    "cycles_last_hour": 0,
+    "short_runs": 0,
+    "short_offs": 0,
+    "short_ratio_pct": null,
+    "transient_cycles_today": 0,
+    "non_transient_cycles_today": 0,
+    "transient_ratio_pct": null,
+    "avg_duration_min": null,
+    "avg_off_time_min": null,
+    "longest_cycle_min": null,
+    "shortest_cycle_min": null
+   }
+  },
+  "sensor:quality_today": {
+   "state": "99.0",
+   "attributes": {
+    "state_class": "measurement",
+    "good_cycles": 0,
+    "bad_cycles": 0,
+    "good_ratio_pct": null,
+    "live_score": 99,
+    "is_cycle_open": true,
+    "live_cycle_duration_s": 44329.99855852127
+   }
+  },
+  "sensor:runtime_compressor_today": {
+   "state": "1681",
+   "attributes": {
+    "state_class": "total_increasing",
+    "native_daily": true,
+    "source": "native",
+    "native_min": 28.02,
+    "heating_s": 1666,
+    "dhw_s": 0,
+    "cooling_s": 0,
+    "cycle_count": 0,
+    "avg_cycle_s": null
+   }
+  },
+  "sensor:runtime_buh_today": {
+   "state": "0",
+   "attributes": {
+    "state_class": "total_increasing",
+    "native_daily": true,
+    "source": "native",
+    "native_min": 0,
+    "total_s": 0,
+    "computed_total_s": 0,
+    "step1_s": 0,
+    "step2_s": 0,
+    "step_split_source": "computed",
+    "buh_energy_kwh_est": 0,
+    "buh_energy_source": "power_meter"
+   }
+  },
+  "sensor:compressor_starts_today": {
+   "state": "0",
+   "attributes": {
+    "state_class": "total_increasing",
+    "native_daily": true,
+    "source": "native",
+    "native_count": 0,
+    "computed_count": 0,
+    "per_mode": {
+     "heating": 0,
+     "dhw": 0,
+     "cooling": 0
+    },
+    "per_mode_source": "computed",
+    "starts_last_hour": 0,
+    "starts_last_hour_source": "computed"
+   }
+  },
+  "sensor:defrost_count_today": {
+   "state": "0",
+   "attributes": {
+    "state_class": "total_increasing",
+    "native_daily": true,
+    "source": "native",
+    "native_count": 0,
+    "computed_count": 0,
+    "avg_duration_s": null,
+    "avg_duration_source": "computed",
+    "last_defrost_ts": 1795984078.2735376
+   }
+  },
+  "sensor:defrost_duration_today": {
+   "state": "0",
+   "attributes": {
+    "state_class": "total_increasing",
+    "source": "computed",
+    "native_available": false,
+    "computed_count": 0,
+    "native_count": 0,
+    "defrost_count": 0,
+    "avg_duration_s": null
+   }
+  },
+  "sensor:duty_cycle_today": {
+   "state": "100.0",
+   "attributes": {
+    "state_class": "measurement",
+    "runtime_s": 1681,
+    "elapsed_s": 1666,
+    "band": "saturated"
+   }
+  },
+  "sensor:electrical_energy_heating_today": {
+   "state": "0.21",
+   "attributes": {
+    "state_class": "total_increasing",
+    "heating_th_kwh": 1.176,
+    "heating_el_kwh": 0.207,
+    "dhw_th_kwh": 0,
+    "dhw_el_kwh": 0,
+    "cooling_th_kwh": 0,
+    "cooling_el_kwh": 0,
+    "total_th_kwh": 1.176,
+    "total_el_kwh": 0.207
+   }
+  },
+  "sensor:electrical_energy_dhw_today": {
+   "state": "0.0",
+   "attributes": {
+    "state_class": "total_increasing",
+    "heating_th_kwh": 1.176,
+    "heating_el_kwh": 0.207,
+    "dhw_th_kwh": 0,
+    "dhw_el_kwh": 0,
+    "cooling_th_kwh": 0,
+    "cooling_el_kwh": 0,
+    "total_th_kwh": 1.176,
+    "total_el_kwh": 0.207
+   }
+  },
+  "sensor:electrical_energy_cooling_today": {
+   "state": "0.0",
+   "attributes": {
+    "state_class": "total_increasing",
+    "heating_th_kwh": 1.176,
+    "heating_el_kwh": 0.207,
+    "dhw_th_kwh": 0,
+    "dhw_el_kwh": 0,
+    "cooling_th_kwh": 0,
+    "cooling_el_kwh": 0,
+    "total_th_kwh": 1.176,
+    "total_el_kwh": 0.207
+   }
+  },
+  "sensor:electrical_energy_total_today": {
+   "state": "0.21",
+   "attributes": {
+    "state_class": "total_increasing",
+    "heating_th_kwh": 1.176,
+    "heating_el_kwh": 0.207,
+    "dhw_th_kwh": 0,
+    "dhw_el_kwh": 0,
+    "cooling_th_kwh": 0,
+    "cooling_el_kwh": 0,
+    "total_th_kwh": 1.176,
+    "total_el_kwh": 0.207
+   }
+  },
+  "sensor:thermal_energy_heating_today": {
+   "state": "1.18",
+   "attributes": {
+    "state_class": "total_increasing",
+    "heating_th_kwh": 1.176,
+    "heating_el_kwh": 0.207,
+    "dhw_th_kwh": 0,
+    "dhw_el_kwh": 0,
+    "cooling_th_kwh": 0,
+    "cooling_el_kwh": 0,
+    "total_th_kwh": 1.176,
+    "total_el_kwh": 0.207
+   }
+  },
+  "sensor:thermal_energy_cooling_today": {
+   "state": "0.0",
+   "attributes": {
+    "state_class": "total_increasing",
+    "heating_th_kwh": 1.176,
+    "heating_el_kwh": 0.207,
+    "dhw_th_kwh": 0,
+    "dhw_el_kwh": 0,
+    "cooling_th_kwh": 0,
+    "cooling_el_kwh": 0,
+    "total_th_kwh": 1.176,
+    "total_el_kwh": 0.207
+   }
+  },
+  "sensor:source_health": {
+   "state": "0.06",
+   "attributes": {
+    "state_class": "measurement",
+    "missing_attrs_count": 0,
+    "missing_attrs_list": [],
+    "last_sample_age_s": 0.06,
+    "coordinator_errors": 0,
+    "is_stale": false
+   }
+  },
+  "sensor:learned_thresholds": {
+   "state": "10",
+   "attributes": {
+    "state_class": "measurement",
+    "short_run_learned_min": 6,
+    "good_off_min": 5,
+    "target_cycles_per_day": 2,
+    "adaptive_enabled": true,
+    "short_run_effective_min": 10
+   }
+  },
+  "sensor:cop_today": {
+   "state": "5.43",
+   "attributes": {
+    "state_class": "measurement",
+    "samples_today": 5,
+    "cop_min": 5.08,
+    "cop_max": 5.72,
+    "baseline_cop_verlies_pct": 0
+   }
+  },
+  "sensor:cop_combined_today": {
+   "state": "5.43",
+   "attributes": {
+    "state_class": "measurement",
+    "samples_today": 5,
+    "cop_min": 5.08,
+    "cop_max": 5.72,
+    "baseline_cop_verlies_pct": 0
+   }
+  },
+  "sensor:spf_season": {
+   "state": "5.73",
+   "attributes": {
+    "state_class": "measurement",
+    "season_start_month": 10,
+    "spf_season_n": 11214,
+    "spf_ytd": 5.72,
+    "spf_ytd_n": 11270,
+    "scop_365d": 5.72,
+    "scop_365d_n": 11270,
+    "updated_ts": 1795992106.279844
+   }
+  },
+  "sensor:spf_ytd": {
+   "state": "5.72",
+   "attributes": {
+    "state_class": "measurement",
+    "season_start_month": 10,
+    "spf_season_n": 11214,
+    "spf_ytd": 5.72,
+    "spf_ytd_n": 11270,
+    "scop_365d": 5.72,
+    "scop_365d_n": 11270,
+    "updated_ts": 1795992106.279844
+   }
+  },
+  "sensor:scop_running_365d": {
+   "state": "5.72",
+   "attributes": {
+    "state_class": "measurement",
+    "season_start_month": 10,
+    "spf_season_n": 11214,
+    "spf_ytd": 5.72,
+    "spf_ytd_n": 11270,
+    "scop_365d": 5.72,
+    "scop_365d_n": 11270,
+    "updated_ts": 1795992106.279844
+   }
+  },
+  "sensor:heating_curve_advice": {
+   "state": "keep",
+   "attributes": {
+    "state_label": "Keep current LWT",
+    "step_c": 0,
+    "delta_c": 0,
+    "huidige_setpoint": 30.2,
+    "doel_setpoint": null,
+    "tracking_error": 0.4,
+    "comfort_cap": 0,
+    "optimale_lwt": 29.6,
+    "reason": "within_deadband",
+    "huidige_lwt": 29.3,
+    "besparing_cop_pct": 0,
+    "comfort_impact": 0,
+    "betrouwbaarheid": 1,
+    "bucket": "4-6",
+    "samples": 1027,
+    "buckets": {
+     "-8--6": {
+      "cop": 4.9,
+      "n": 12,
+      "lwt": 31.6
+     },
+     "-6--4": {
+      "cop": 4.38,
+      "n": 48,
+      "lwt": 30.8
+     },
+     "-4--2": {
+      "cop": 5.06,
+      "n": 169,
+      "lwt": 30.4
+     },
+     "-2-0": {
+      "cop": 5.04,
+      "n": 644,
+      "lwt": 30.2
+     },
+     "0-2": {
+      "cop": 5.3,
+      "n": 1058,
+      "lwt": 30.4
+     },
+     "2-4": {
+      "cop": 5.48,
+      "n": 878,
+      "lwt": 30.1
+     },
+     "4-6": {
+      "cop": 5.97,
+      "n": 1027,
+      "lwt": 29.6
+     },
+     "6-8": {
+      "cop": 6.14,
+      "n": 876,
+      "lwt": 30.1
+     },
+     "8-10": {
+      "cop": 6.24,
+      "n": 1437,
+      "lwt": 30.9
+     },
+     "10-12": {
+      "cop": 6.34,
+      "n": 555,
+      "lwt": 31.1
+     },
+     "12-14": {
+      "cop": 6.53,
+      "n": 77,
+      "lwt": 30.4
+     },
+     "14-16": {
+      "cop": 6.89,
+      "n": 32,
+      "lwt": 30.5
+     }
+    },
+    "offset_delta_c": 0,
+    "slope_delta": null,
+    "suppressed_by": null
+   }
+  },
+  "sensor:cop_mean_day": {
+   "state": "5.64",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "day",
+    "n_hours": 24,
+    "n_samples": 242,
+    "cop_p10": 4.965324214876032,
+    "cop_p90": 5.810720247933885,
+    "cop_min": 2.301725,
+    "cop_max": 6.1680166666666665,
+    "by_mode": {
+     "dhw": {
+      "n_hours": 3,
+      "n_samples": 22,
+      "cop_mean": 2.977640909090909,
+      "cop_p10": 2.548698181818182,
+      "cop_p90": 3.3715627272727264,
+      "cop_min": 2.301725,
+      "cop_max": 3.1714100000000003
+     },
+     "heating": {
+      "n_hours": 21,
+      "n_samples": 220,
+      "cop_mean": 5.638487272727273,
+      "cop_p10": 5.206986818181818,
+      "cop_p90": 6.0546359999999995,
+      "cop_min": 5.057636363636363,
+      "cop_max": 6.1680166666666665
+     }
+    }
+   }
+  },
+  "sensor:cop_mean_week": {
+   "state": "5.1",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "week",
+    "n_hours": 176,
+    "n_samples": 1693,
+    "cop_p10": 4.420647312463083,
+    "cop_p90": 5.555206438275251,
+    "cop_min": 2.1929333333333334,
+    "cop_max": 6.1680166666666665,
+    "by_mode": {
+     "dhw": {
+      "n_hours": 17,
+      "n_samples": 124,
+      "cop_mean": 3.6114209677419358,
+      "cop_p10": 3.1748840322580643,
+      "cop_p90": 4.052175967741936,
+      "cop_min": 2.1929333333333334,
+      "cop_max": 4.7061399999999995
+     },
+     "heating": {
+      "n_hours": 159,
+      "n_samples": 1569,
+      "cop_mean": 5.097586042065011,
+      "cop_p10": 4.519101516889739,
+      "cop_p90": 5.673992785213511,
+      "cop_min": 2.3278,
+      "cop_max": 6.1680166666666665
+     }
+    }
+   }
+  },
+  "sensor:cop_mean_month": {
+   "state": "5.78",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "month",
+    "n_hours": 754,
+    "n_samples": 7425,
+    "cop_p10": 5.022477721212121,
+    "cop_p90": 6.198719622895623,
+    "cop_min": 1.6056000000000001,
+    "cop_max": 8.479,
+    "by_mode": {
+     "dhw": {
+      "n_hours": 76,
+      "n_samples": 568,
+      "cop_mean": 3.686882922535213,
+      "cop_p10": 3.1286904225352115,
+      "cop_p90": 4.255056936619718,
+      "cop_min": 1.6056000000000001,
+      "cop_max": 5.3615
+     },
+     "heating": {
+      "n_hours": 672,
+      "n_samples": 6851,
+      "cop_mean": 5.784165961173553,
+      "cop_p10": 5.178819284775946,
+      "cop_p90": 6.36022636987301,
+      "cop_min": 2.3278,
+      "cop_max": 8.479
+     }
+    }
+   }
+  },
+  "sensor:cop_curve_recent": {
+   "state": "49",
+   "attributes": {
+    "_truncated": true,
+    "_original_bytes": 9381
+   }
+  },
+  "sensor:cop_heating_day": {
+   "state": "5.64",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "day",
+    "mode": "heating",
+    "n_hours": 21,
+    "n_samples": 220,
+    "cop_mean": 5.638487272727273,
+    "cop_p10": 5.206986818181818,
+    "cop_p90": 6.0546359999999995,
+    "cop_min": 5.057636363636363,
+    "cop_max": 6.1680166666666665
+   }
+  },
+  "sensor:cop_heating_week": {
+   "state": "5.1",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "week",
+    "mode": "heating",
+    "n_hours": 159,
+    "n_samples": 1569,
+    "cop_mean": 5.097586042065011,
+    "cop_p10": 4.519101516889739,
+    "cop_p90": 5.673992785213511,
+    "cop_min": 2.3278,
+    "cop_max": 6.1680166666666665
+   }
+  },
+  "sensor:cop_heating_month": {
+   "state": "5.78",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "month",
+    "mode": "heating",
+    "n_hours": 672,
+    "n_samples": 6851,
+    "cop_mean": 5.784165961173553,
+    "cop_p10": 5.178819284775946,
+    "cop_p90": 6.36022636987301,
+    "cop_min": 2.3278,
+    "cop_max": 8.479
+   }
+  },
+  "sensor:cop_dhw_day": {
+   "state": "2.98",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "day",
+    "mode": "dhw",
+    "n_hours": 3,
+    "n_samples": 22,
+    "cop_mean": 2.977640909090909,
+    "cop_p10": 2.548698181818182,
+    "cop_p90": 3.3715627272727264,
+    "cop_min": 2.301725,
+    "cop_max": 3.1714100000000003
+   }
+  },
+  "sensor:cop_dhw_week": {
+   "state": "3.61",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "week",
+    "mode": "dhw",
+    "n_hours": 17,
+    "n_samples": 124,
+    "cop_mean": 3.6114209677419358,
+    "cop_p10": 3.1748840322580643,
+    "cop_p90": 4.052175967741936,
+    "cop_min": 2.1929333333333334,
+    "cop_max": 4.7061399999999995
+   }
+  },
+  "sensor:cop_dhw_month": {
+   "state": "3.69",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "month",
+    "mode": "dhw",
+    "n_hours": 76,
+    "n_samples": 568,
+    "cop_mean": 3.686882922535213,
+    "cop_p10": 3.1286904225352115,
+    "cop_p90": 4.255056936619718,
+    "cop_min": 1.6056000000000001,
+    "cop_max": 5.3615
+   }
+  },
+  "sensor:cop_cooling_day": {
+   "state": "unknown",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "day",
+    "mode": "cooling",
+    "n_hours": null,
+    "n_samples": null,
+    "cop_mean": null,
+    "cop_p10": null,
+    "cop_p90": null,
+    "cop_min": null,
+    "cop_max": null
+   }
+  },
+  "sensor:cop_cooling_week": {
+   "state": "unknown",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "week",
+    "mode": "cooling",
+    "n_hours": null,
+    "n_samples": null,
+    "cop_mean": null,
+    "cop_p10": null,
+    "cop_p90": null,
+    "cop_min": null,
+    "cop_max": null
+   }
+  },
+  "sensor:cop_cooling_month": {
+   "state": "unknown",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "month",
+    "mode": "cooling",
+    "n_hours": null,
+    "n_samples": null,
+    "cop_mean": null,
+    "cop_p10": null,
+    "cop_p90": null,
+    "cop_min": null,
+    "cop_max": null
+   }
+  },
+  "sensor:daily_summary_recent": {
+   "state": "257",
+   "attributes": {
+    "_truncated": true,
+    "_original_bytes": 22299
+   }
+  },
+  "binary_sensor:compressor_running": {
+   "state": "on",
+   "attributes": {}
+  },
+  "binary_sensor:pendulum_hourly": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:pendulum_daily": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:short_run": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:short_off": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:defrost_active": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:buh_active": {
+   "state": "off",
+   "attributes": {
+    "step": 0
+   }
+  },
+  "binary_sensor:dhw_active": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:heating_active": {
+   "state": "on",
+   "attributes": {}
+  },
+  "binary_sensor:cooling_active": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:source_stale": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:missing_attributes": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:setpoint_oscillating": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:dhw_pendulum": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:high_cycle_rate": {
+   "state": "off",
+   "attributes": {}
+  },
+  "sensor:electrical_power_estimated": {
+   "state": "454.19",
+   "attributes": {
+    "state_class": "measurement",
+    "source": "power_meter",
+    "supply_phases": 1,
+    "buh_step1_kw": 2,
+    "buh_step2_kw": 3,
+    "v2_stats_present": true,
+    "inv_current_a": 1.4,
+    "buh_step1_on": false,
+    "buh_step2_on": false,
+    "buh_power_sensor": "sensor.user_3",
+    "buh_meter_w": 0
+   }
+  },
+  "binary_sensor:short_cycling_pattern": {
+   "state": "off",
+   "attributes": {
+    "window_min": 60,
+    "min_cycles_threshold": 3,
+    "short_run_threshold_min": 20,
+    "pattern_count_60min": 0,
+    "recent_short_runs": []
+   }
+  },
+  "sensor:alerts_today": {
+   "state": "0",
+   "attributes": {
+    "state_class": "measurement",
+    "since": "2026-11-30T00:00:00",
+    "total": 0,
+    "by_type": {},
+    "by_severity": {},
+    "alerts": [],
+    "alerts_shown": 0,
+    "alerts_total": 0,
+    "truncated": false
+   }
+  },
+  "binary_sensor:cop_physically_impossible": {
+   "state": "off",
+   "attributes": {}
+  },
+  "binary_sensor:dhw_installed": {
+   "state": "on",
+   "attributes": {}
+  },
+  "sensor:last_month_report": {
+   "state": "5.54",
+   "attributes": {
+    "state_class": "measurement",
+    "period": "2026-10",
+    "finalised": true,
+    "cop": 5.54,
+    "el_kwh": 186.72,
+    "th_kwh": 1048.39,
+    "runtime_h": 358.6,
+    "outdoor_mean": 13.2,
+    "coverage_days": 1,
+    "el_per_dd": 2.545,
+    "scheme": "be1515",
+    "cop_vs_previous_pct": null,
+    "el_per_dd_vs_previous_pct": null,
+    "verdict_vs_previous": "incomplete",
+    "cop_vs_last_year_pct": null,
+    "el_per_dd_vs_last_year_pct": null,
+    "verdict_vs_last_year": null
+   }
+  },
+  "sensor:degree_days_today": {
+   "state": "11.07",
+   "attributes": {
+    "state_class": "measurement",
+    "scheme": "be1515",
+    "today_all": {
+     "nl18": 13.84,
+     "nl18w": 15.23,
+     "be1515": 11.07,
+     "be165": 12.57,
+     "fr18": 13.8,
+     "fr17": 12.8,
+     "fr15": 10.8,
+     "cdd18": 0
+    },
+    "outdoor_mean_today": 4.2,
+    "yesterday": 14.54,
+    "season_dd": 340.9,
+    "season_since": "2026-10-01"
+   }
+  },
+  "sensor:building_heat_loss": {
+   "state": "446.7",
+   "attributes": {
+    "state_class": "measurement",
+    "published": true,
+    "reason": null,
+    "sigma_w_k": 42.1,
+    "gains_w": 3229,
+    "solar_w": null,
+    "r2": 0.812,
+    "balance_point_c": 14.9,
+    "t_in_mean": 22.1,
+    "t_out_range": [
+     -0.3,
+     12.1
+    ],
+    "valid_days": 28,
+    "reconstructed_days": 28,
+    "rejected": {
+     "low_coverage": 35,
+     "defrost": 1
+    },
+    "method": "flow_dt",
+    "points": [
+     {
+      "day": "2026-11-26",
+      "dt_k": 21.81,
+      "p_w": 6422,
+      "t_out": -0.2,
+      "sun": 0,
+      "cov": 0.99,
+      "rec": true
+     },
+     {
+      "day": "2026-11-25",
+      "dt_k": 20.9,
+      "p_w": 6754,
+      "t_out": 0.6,
+      "sun": 0,
+      "cov": 0.99,
+      "rec": true
+     },
+     {
+      "day": "2026-11-24",
+      "dt_k": 21.73,
+      "p_w": 7464,
+      "t_out": -0.3,
+      "sun": 0,
+      "cov": 0.95,
+      "rec": true
+     },
+     {
+      "day": "2026-11-22",
+      "dt_k": 19.87,
+      "p_w": 5104,
+      "t_out": 1.3,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-21",
+      "dt_k": 18.52,
+      "p_w": 5308,
+      "t_out": 3.4,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-20",
+      "dt_k": 14.64,
+      "p_w": 2682,
+      "t_out": 6.7,
+      "sun": 0,
+      "cov": 0.96,
+      "rec": true
+     },
+     {
+      "day": "2026-11-19",
+      "dt_k": 12.61,
+      "p_w": 2413,
+      "t_out": 9.5,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-18",
+      "dt_k": 12.77,
+      "p_w": 3585,
+      "t_out": 10.1,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-17",
+      "dt_k": 12.88,
+      "p_w": 3750,
+      "t_out": 9.2,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-16",
+      "dt_k": 15.01,
+      "p_w": 3443,
+      "t_out": 7.1,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-15",
+      "dt_k": 14.83,
+      "p_w": 4713,
+      "t_out": 7.1,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-14",
+      "dt_k": 18.46,
+      "p_w": 5480,
+      "t_out": 3.5,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-13",
+      "dt_k": 18.03,
+      "p_w": 4681,
+      "t_out": 3.6,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-12",
+      "dt_k": 17.8,
+      "p_w": 4081,
+      "t_out": 4.3,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-11",
+      "dt_k": 16.02,
+      "p_w": 3473,
+      "t_out": 6.5,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-10",
+      "dt_k": 17.32,
+      "p_w": 4614,
+      "t_out": 5,
+      "sun": 0,
+      "cov": 0.99,
+      "rec": true
+     },
+     {
+      "day": "2026-11-09",
+      "dt_k": 17.89,
+      "p_w": 4426,
+      "t_out": 4.6,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-08",
+      "dt_k": 14.63,
+      "p_w": 2307,
+      "t_out": 8.2,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-07",
+      "dt_k": 15.07,
+      "p_w": 3666,
+      "t_out": 7.3,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-06",
+      "dt_k": 17.5,
+      "p_w": 3889,
+      "t_out": 4.4,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-05",
+      "dt_k": 16.58,
+      "p_w": 3369,
+      "t_out": 5.7,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-04",
+      "dt_k": 15.31,
+      "p_w": 3429,
+      "t_out": 7,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-03",
+      "dt_k": 14.71,
+      "p_w": 3030,
+      "t_out": 8,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-02",
+      "dt_k": 13.7,
+      "p_w": 3016,
+      "t_out": 9.1,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-11-01",
+      "dt_k": 14.83,
+      "p_w": 2923,
+      "t_out": 7.7,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-10-31",
+      "dt_k": 15.09,
+      "p_w": 3068,
+      "t_out": 7.4,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-10-30",
+      "dt_k": 12.39,
+      "p_w": 1794,
+      "t_out": 9.4,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     },
+     {
+      "day": "2026-10-29",
+      "dt_k": 10.25,
+      "p_w": 1554,
+      "t_out": 12.1,
+      "sun": 0,
+      "cov": 1,
+      "rec": true
+     }
+    ],
+    "ua_night_w_k": null,
+    "nights": 0,
+    "turnover_c": 7.4,
+    "pmin": {
+     "a_kw": 2.427,
+     "b_kw_per_k": 0.1249,
+     "samples": 380,
+     "t_range": [
+      -4.9,
+      15.2
+     ],
+     "rps_floor": 15,
+     "source": "learned_rps"
+    },
+    "ua_w_k_learning": null
+   }
+  },
+  "sensor:building_peak_load": {
+   "state": "12.51",
+   "attributes": {
+    "state_class": "measurement",
+    "kw": 12.51,
+    "at_comfort_kw": 13,
+    "design_temp_c": -7,
+    "ref_indoor_c": 21,
+    "installer_calc_w": 12000,
+    "installer_diff_pct": 4.2,
+    "profile": {
+     "floor_area_m2": 200,
+     "home_type": "detached",
+     "build_period": "1996_2014",
+     "heating_system": "fan_coils",
+     "screed_thickness_cm": 0,
+     "design_temp_c": -7,
+     "ref_indoor_c": 21,
+     "calc_heat_loss_w": 12000,
+     "outdoor_sensor_entity": "sensor.user_5",
+     "room_source": "auto",
+     "weather_entity": "weather.pirateweather"
+    }
+   }
+  },
+  "sensor:building_heat_balance": {
+   "state": "-3.34",
+   "attributes": {
+    "state_class": "measurement",
+    "mode": "discharging",
+    "flow": "discharging",
+    "heat_pump_kw": 2.62,
+    "house_loss_kw": 5.96,
+    "balance_kw": -3.34,
+    "stored_kwh": null,
+    "capacity_kwh": null,
+    "level_pct": null,
+    "settled": false,
+    "keeps_warm_min": null,
+    "turnover_c": 7.4,
+    "heating_limit_c": 14.9,
+    "indoor_c": 21.77,
+    "outdoor_c": 1.2,
+    "screed_cm": null,
+    "screed_assumed": null
+   }
+  },
+  "sensor:building_specific_load": {
+   "state": "62.5",
+   "attributes": {
+    "state_class": "measurement",
+    "w_m2": 62.5,
+    "class": "moderate",
+    "floor_area_m2": 200
+   }
+  },
+  "sensor:heat_per_degree_day": {
+   "state": "10.26",
+   "attributes": {
+    "state_class": "measurement",
+    "scheme": "be1515",
+    "week": {
+     "kwh": 1042.6,
+     "dd": 101.6,
+     "days": 7,
+     "kwh_per_dd": 10.26
+    },
+    "month": {
+     "kwh": 2997.6,
+     "dd": 287.7,
+     "days": 30,
+     "kwh_per_dd": 10.42
+    },
+    "season": {
+     "kwh": 3813.8,
+     "dd": 340.9,
+     "days": 56,
+     "kwh_per_dd": 11.19
+    },
+    "last_season": {
+     "since": "2025-10-01",
+     "until": "2025-11-28",
+     "kwh": 0,
+     "dd": 0,
+     "days": 0,
+     "kwh_per_dd": null,
+     "dd_all": 0
+    }
+   }
+  },
+  "sensor:heat_forecast": {
+   "state": "20.11",
+   "attributes": {
+    "state_class": "measurement",
+    "source": "forecast",
+    "confidence": "low",
+    "actual_so_far_kwh": 0.21,
+    "progress": 0.019,
+    "forecast_error_pct": 18.6,
+    "forecast_bias_pct": -18.6,
+    "forecast_hit_pct": 0,
+    "forecast_days": 1,
+    "yesterday": {
+     "el_expected_kwh": 26.92,
+     "el_kwh": 37.87,
+     "el_delta_pct": null,
+     "forecast_el_kwh": 32.49,
+     "forecast_error_pct": null,
+     "heat_need_kwh": 142.28,
+     "heat_kwh": 162.94,
+     "ua_day_w_k": null,
+     "reason": "checks"
+    },
+    "reason": null,
+    "today_el_kwh": 20.11,
+    "today_heat_kwh": 103.89,
+    "expected_so_far_kwh": 0.52,
+    "delta_kwh": -0.31,
+    "delta_pct": null,
+    "dhw_kwh": 2.64,
+    "t_out_so_far": 1.2,
+    "t_out_now": 1.2,
+    "cop_expected": 5.95,
+    "tomorrow_heat_kwh": 102.76,
+    "tomorrow_el_kwh": 20,
+    "tomorrow_cop": 5.95,
+    "tomorrow_t_out": 5,
+    "tomorrow_sun_h": 0,
+    "tomorrow_cloud_pct": 93,
+    "rest_t_out": 5,
+    "hourly": [
+     {
+      "h": 0,
+      "t_out": 1.2,
+      "el": 0.2,
+      "heat_exp": 2.79,
+      "el_exp": 0.52,
+      "cum_exp": 0.52,
+      "cum_el": 0.2
+     }
+    ],
+    "weather_entity": "weather.pirateweather",
+    "weather_error": null
+   }
+  }
+ },
+ "repairs": {
+  "active": [],
+  "count": 0
+ },
+ "anon_id": "441e207ca5"
+}

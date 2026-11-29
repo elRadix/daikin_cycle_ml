@@ -152,6 +152,25 @@
   "generated_at": "2026-11-28T12:25:11.890017+01:00"
  },
  {
+  "file": "epra12eav3_1_36_0_441e207ca5_202611300027.json",
+  "anon_id": "441e207ca5",
+  "origin": "maintainer",
+  "note": "prod-1 EPRA12 fan coils on v1.36.0: heat forecast ~40% low, cold days mostly unjudged (checks)",
+  "model": "epra12eav3",
+  "unit_model": "ETVX12S23EJ6V",
+  "integration_version": "1.36.0",
+  "ha_version": "2026.11.3",
+  "source_type": "auto",
+  "source_chosen": "individual",
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 331,
+  "cop_samples": 11525,
+  "generated_at": "2026-11-30T00:27:56.267699+01:00"
+ },
+ {
   "file": "erga08evh7_1_24_0_79d6c70b01_202611191934.json",
   "anon_id": "79d6c70b01",
   "origin": "user",
