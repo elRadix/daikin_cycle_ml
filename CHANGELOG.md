@@ -11,6 +11,10 @@
   download. Notifications and status reports in Italian
   (`notification_language: it`, or *Home Assistant* with HA in Italian),
   with the decimal comma; heating-curve advice states in Italian.
+- Tab tours: animated GIFs of the Efficiency (English and Italian),
+  Reports and Building cards (`tabs.gif`, `tabs-it.gif`) and a fresh
+  Daily summary `showcase.gif`, rendered from the real-integration fixtures
+  with `tools/render_card_gifs.py`; the README lists all five native cards.
 
 ### Changed
 - Home Assistant 2026.11 / 2026.12 developer changes:

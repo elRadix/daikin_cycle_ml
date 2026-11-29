@@ -11,6 +11,8 @@ nothing to install, no YAML to paste.
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
+![Tab tour](tabs.gif)
+
 | Overview | Compare | Dark |
 |---|---|---|
 | [<img src="preview.png" width="200" alt="Reports card">](preview.png) | [<img src="screenshot-compare.png" width="200" alt="Compare">](screenshot-compare.png) | [<img src="screenshot-dark.png" width="200" alt="Dark">](screenshot-dark.png) |

@@ -14,6 +14,10 @@ card itself: nothing to install, no YAML to paste.
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
+| English | Italiano |
+|---|---|
+| ![Tab tour](tabs.gif) | ![Giro delle schede](tabs-it.gif) |
+
 | Live | Today | Efficiency | Curve | Advice | Dark |
 |---|---|---|---|---|---|
 | [![Live](preview.png)](screenshot-live.png) | [![Today](thumb-today.png)](screenshot-today.png) | [![Efficiency](thumb-eff.png)](screenshot-eff.png) | [![Curve](thumb-curve.png)](screenshot-curve.png) | [![Advice](thumb-advice.png)](screenshot-advice.png) | [![Dark](thumb-dark-live.png)](screenshot-dark-live.png) |

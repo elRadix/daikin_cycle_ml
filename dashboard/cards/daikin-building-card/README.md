@@ -14,6 +14,8 @@ home profile. The integration serves the card itself: nothing to install, no YAM
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
+![Tab tour](tabs.gif)
+
 | Overview | Heat loss | Thermal battery (dark) |
 |---|---|---|
 | [<img src="preview.png" width="200" alt="Building card">](preview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Thermal battery, dark">](screenshot-dark.png) |
