@@ -167,7 +167,7 @@
     const night = cfg.night === "on" || (cfg.night !== "off" && !!sun && sun.state === "below_horizon");
     const flowing = run && !dhw && flow !== null && flow > 0;
     return {
-      run, defrost, dhw, buh: on("buh_active"), flowing, flow, lwt, ret, dt, heat,
+      run, defrost, dhw, buh: on("buh_active"), flowing, flow, lwt, ret, dt, heat, rps: num(tp.input_rps),
       sp: num(tp.lw_setpoint_c), room: b.indoor !== null ? b.indoor : num(tp.room_c), roomSp: num(tp.room_setpoint_c),
       out: b.outdoor !== null ? b.outdoor : num(tp.outdoor_c),
       /* seconds per pulse along the loops: faster at a higher flow */
@@ -192,6 +192,9 @@
     const side = L.rad || L.fc, rx = side ? 245 : 225;
     let s = `<svg class="lv${L.night ? " night" : ""}" viewBox="0 0 360 250" role="img" aria-label="${E(t.walls)}">`
       + `<defs><linearGradient id="lvSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient>`
+      + `<linearGradient id="lvRoof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78909C"/><stop offset="1" stop-color="#455A64"/></linearGradient>`
+      + `<pattern id="lvTile" width="9" height="6" patternUnits="userSpaceOnUse"><path d="M0,5.5 H9 M4.5,0 V5.5" stroke="rgba(0,0,0,.18)" stroke-width="1"/></pattern>`
+      + `<linearGradient id="lvPanel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1E3A8A"/><stop offset=".55" stop-color="#1565C0"/><stop offset="1" stop-color="#0D2A6B"/></linearGradient>`
       + `<marker id="lvAr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FB8C00"/></marker></defs>`
       + `<rect width="360" height="250" fill="url(#lvSky)"/><rect y="215" width="360" height="35" class="gr"/>`;
     /* sky: sun or moon and stars */
@@ -202,21 +205,29 @@
         + `</g><circle cx="28" cy="30" r="11" fill="#FDD835"/>`;
     s += btn("out", `<rect x="4" y="6" width="96" height="62" fill="transparent"/>${sky}<text x="46" y="27" class="lb">${E(t.out)}</text><text x="46" y="45" class="bg">${L.out === null ? "—" : f(L.out, 1) + "°"}</text>`);
     /* the house; heat leaving through the roof and walls */
-    s += btn("walls", `<g style="opacity:${lossK.toFixed(2)}">` + ["M150,70 L136,52", "M225,42 L225,20", "M300,70 L314,52", "M100,108 L80,108", "M100,134 L80,134", "M332,130 L352,130", "M332,165 L352,165"]
-      .map((d, i) => `<path d="${d}" class="la" style="animation-delay:${(i * 0.25).toFixed(2)}s" marker-end="url(#lvAr)"/>`).join("") + `</g>`
-      + `<polygon points="110,95 225,35 340,95" class="roof"/><rect x="120" y="95" width="210" height="120" class="wall"/>`);
+    s += btn("walls", ``
+      + `<rect x="288" y="44" width="14" height="34" class="chim"/><rect x="286" y="41" width="18" height="5" rx="1" class="chim"/>`
+      + `<rect x="120" y="95" width="210" height="120" class="wall"/>`
+      + `<rect x="122" y="98" width="2.6" height="117" class="ins"/><rect x="325.4" y="98" width="2.6" height="117" class="ins"/><rect x="122" y="96.6" width="206" height="2.4" class="ins"/>`
+      + `<polygon points="104,98 225,30 346,98" fill="url(#lvRoof)"/><polygon points="104,98 225,30 346,98" fill="url(#lvTile)"/>`
+      + `<path d="M104,98 L225,30 L346,98" class="fascia"/><circle cx="225" cy="30.5" r="2.2" class="ridge"/>`
+      + `<g style="opacity:${lossK.toFixed(2)}">` + ["M144,64 L130,46", "M225,25 L225,7", "M310,66 L324,48", "M100,108 L80,108", "M100,134 L80,134", "M332,130 L352,130", "M332,165 L352,165"]
+        .map((d, i) => `<path d="${d}" class="la" style="animation-delay:${(i * 0.25).toFixed(2)}s" marker-end="url(#lvAr)"/>`).join("") + `</g>`);
     if (L.hasPv) {
-      const ux = 115 / 130.0, uy = -60 / 130.0;
-      let pan = `<polygon points="112,86 222,28 230,40 120,98" fill="transparent"/>`;
-      for (let i = 0; i < 3; i++) {
-        const s0 = 130 * (0.12 + i * 0.25), s1 = s0 + 130 * 0.22;
-        const pt = [[s0, 0], [s1, 0], [s1, 6], [s0, 6]].map(([d, h]) => (110 + ux * d + uy * h).toFixed(1) + "," + (95 + uy * d - ux * h).toFixed(1));
-        pan += `<polygon points="${pt.join(" ")}" class="pv${L.sunny ? " on" : ""}" style="animation-delay:${i * 0.3}s"/>`;
+      /* the panels lie on the left slope, eave (104,98) to ridge (225,30), raised on their frames */
+      const len = Math.hypot(121, 68), ux = 121 / len, uy = -68 / len, nx = uy, ny = -ux;
+      const at = (d, h) => (104 + ux * d + nx * h).toFixed(1) + "," + (98 + uy * d + ny * h).toFixed(1);
+      let pan = "";
+      for (let i = 0; i < 4; i++) {
+        const s0 = len * (0.1 + i * 0.2), s1 = s0 + len * 0.185;
+        pan += `<polygon points="${[at(s0, 1.5), at(s1, 1.5), at(s1, 8.5), at(s0, 8.5)].join(" ")}" class="pnl"/>`
+          + [1, 2].map((c) => { const d = s0 + (s1 - s0) * c / 3; return `<line x1="${at(d, 1.5).split(",")[0]}" y1="${at(d, 1.5).split(",")[1]}" x2="${at(d, 8.5).split(",")[0]}" y2="${at(d, 8.5).split(",")[1]}" class="cell"/>`; }).join("")
+          + (L.sunny ? `<polygon points="${[at(s0, 1.5), at(s1, 1.5), at(s1, 8.5), at(s0, 8.5)].join(" ")}" class="glint" style="animation-delay:${(i * 0.35).toFixed(2)}s"/>` : "");
       }
-      s += btn("pv", pan + `<text x="146" y="54" class="sm pvt" transform="rotate(-27.5 146 54)">☀ ${L.pv === null ? "—" : f(L.pv, 2) + " kW"}</text>`);
-      s += `<path d="M112,94 H50 V160" class="wire"/>` + (L.sunny && L.run ? `<path d="M112,94 H50 V160" class="wdots mv" style="animation-duration:1.2s"/>` : "");
+      s += btn("pv", pan);
     }
-    s += `<rect x="126" y="100" width="198" height="88" class="in"/>`;
+    s += `<rect x="126" y="100" width="198" height="88" class="in"/>`
+      + `<rect x="288" y="110" width="28" height="34" rx="2" class="win"/><path d="M302,110 V144 M288,127 H316" class="winf"/><rect x="286" y="144" width="32" height="3" rx="1" class="sill"/>`;
     s += btn("room", `<rect x="${side ? 186 : 150}" y="110" width="${side ? 120 : 150}" height="62" fill="transparent"/>`
       + `<text x="${rx}" y="132" text-anchor="middle" class="lb">${E(t.room)}</text><text x="${rx}" y="160" text-anchor="middle" class="tin">${L.room === null ? "—" : f(L.room, 1) + "°"}</text>`);
     /* heat emitters next to the manifold: short pipes only */
@@ -253,10 +264,15 @@
     }
     s += btn("floor", fl);
     /* outdoor unit */
-    s += btn("hp", `<rect x="14" y="160" width="70" height="52" rx="6" class="unit"/><circle cx="40" cy="186" r="16" class="ring"/>`
-      + (L.defrost ? `<text x="70" y="174" class="frost">❄</text>` : "")
-      + `<g class="${L.run ? "fan" : ""}" style="transform-origin:40px 186px"><path d="M40,186 L40,172 M40,186 L52,193 M40,186 L28,193" class="blade"/></g>`
-      + `<text x="8" y="232" class="sm b">${E(t.hp)}${L.run ? " · " + f(L.heat, 1) + " kW" : ""}</text>`);
+    const fanS = L.run && L.rps ? Math.max(0.2, Math.min(2, 20 / L.rps)) : 0;
+    s += btn("hp", `<rect x="14" y="160" width="70" height="52" rx="6" class="unit"/>`
+      + [0, 1, 2, 3, 4].map((i) => `<line x1="${20 + i * 5}" y1="166" x2="${20 + i * 5}" y2="206" class="grill"/>`).join("")
+      + `<circle cx="34" cy="186" r="15" class="ring"/>`
+      + `<g class="${fanS ? "fan" : ""}" style="transform-origin:34px 186px${fanS ? ";animation-duration:" + fanS.toFixed(2) + "s" : ""}"><path d="M34,186 L34,173 M34,186 L45,192.5 M34,186 L23,192.5" class="blade"/></g>`
+      + `<text x="67" y="186" text-anchor="middle" class="rps">${L.run && L.rps !== null ? f(L.rps, 0) : "—"}</text><text x="67" y="197" text-anchor="middle" class="sm">rps</text>`
+      + (L.defrost ? `<text x="62" y="208" class="frost">❄</text>` : "")
+      + `<text x="8" y="229" class="sm b">${E(t.hp)}${L.run ? " · " + f(L.heat, 1) + " kW" : ""}</text>`
+      + `<text x="8" y="243" class="sm">ΔT ${L.dt === null ? "—" : f(L.dt, 1) + " K"}${L.flow === null ? "" : " · " + f(L.flow, 1) + " l/min"}</text>`);
     /* pipes with the flow, drawn in its direction */
     const pipe = (arr, col, cls, extra) => arr.map((d) => `<path d="${d}" class="${cls}" stroke="${col}"${extra}/>`).join("");
     const mv = L.flowing ? ` style="animation-duration:${L.dur.toFixed(2)}s${L.defrost ? ";animation-direction:reverse" : ""}"` : "";

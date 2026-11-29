@@ -247,8 +247,14 @@
     .lv .bdg { fill: var(--card-background-color); stroke: #FB8C00; } .lv .chg { animation: lvpulse 2.2s ease-in-out infinite; }
     .lv .fan { animation: lvspin 1s linear infinite; } .lv .mv { animation: lvflow linear infinite; }
     .lv .pipe, .lv .dots, .lv .rise, .lv .air, .lv .wire, .lv .wdots, .lv .pring, .lv text { pointer-events: none; }
-    .lv .hot { cursor: pointer; outline: none; } .lv .hot.sel rect, .lv .hot.sel polygon, .lv .hot.sel path.hit { stroke: var(--dcm-accent, #0097E0); stroke-width: 2; }
-    .lv .hot:focus-visible rect { stroke: var(--dcm-accent, #0097E0); stroke-width: 2; }
+    .lv .hot { cursor: pointer; outline: none; } .lv .hot.sel, .lv .hot:focus-visible { filter: drop-shadow(0 0 3px var(--dcm-accent, #0097E0)) drop-shadow(0 0 1px var(--dcm-accent, #0097E0)); }
+    .lv .chim { fill: #8D6E63; } .lv .fascia { fill: none; stroke: #37474F; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } .lv .ridge { fill: #37474F; }
+    .lv .ins { fill: #FFD54F; opacity: .85; } .lv .win { fill: rgba(144,202,249,.45); stroke: var(--secondary-text-color); stroke-width: 1.5; }
+    .lv.night .win { fill: #FFCA28; opacity: .9; } .lv .winf { stroke: var(--secondary-text-color); stroke-width: 1.2; } .lv .sill { fill: var(--secondary-text-color); opacity: .6; }
+    .lv .pnl { fill: url(#lvPanel); stroke: #CFD8DC; stroke-width: 1; stroke-linejoin: round; } .lv .cell { stroke: rgba(207,216,220,.55); stroke-width: .7; }
+    .lv .glint { fill: #fff; opacity: 0; animation: lvglint 3s ease-in-out infinite; } @keyframes lvglint { 0%, 100% { opacity: 0; } 50% { opacity: .28; } }
+    .lv .grill { stroke: var(--secondary-text-color); stroke-width: .8; opacity: .35; } .lv .rps { fill: var(--primary-text-color); font-size: 13px; font-weight: 800; }
+    .lv.night .rps { fill: #ECEFF1; }
     @keyframes lvflow { to { stroke-dashoffset: -24; } } @keyframes lvspin { to { transform: rotate(360deg); } }
     @keyframes lvleak { 0% { opacity: 0; stroke-dasharray: 0 30; } 40% { opacity: 1; } 100% { opacity: 0; stroke-dasharray: 30 0; } }
     @keyframes lvrise { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: .8; } 100% { opacity: 0; transform: translateY(-22px); } }
