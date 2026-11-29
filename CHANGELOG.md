@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-11-29
+
 ### Added
 - Native cards show the forecast (#547 A):
   - **Reports 1.4.0**: a new *Heat loss & forecast* tab. It shows heat
@@ -50,6 +52,10 @@
   `period_type: range` with `start` and `end`.
 
 ### Tests
+- `tests/test_547_forecast_cards.py`: Reports *Heat loss & forecast* tab
+  (month, day, first month, no block), Building *Today so far* and its
+  explanation, Efficiency Today tiles, in EN / NL / FR / IT; the Today row
+  opens in Chromium.
 - `tests/test_547_weather_forecast.py`:
   - reading the hourly answer (bad rows, clouds, naive times) and the
     windows with their 75 % coverage;
