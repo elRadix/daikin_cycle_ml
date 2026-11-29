@@ -3,8 +3,15 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from custom_components.daikin_cycle_ml import sensor as S
 from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
+
+
+# "today" counters and samples at "now - x" fall on yesterday just after
+# midnight (CI runs in UTC): run at today 12:00 local, clock running
+pytestmark = pytest.mark.usefixtures("at_noon")
 
 
 def _mk_coord(attrs=None, snap_over=None, cycles=None):

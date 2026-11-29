@@ -15,6 +15,11 @@ from custom_components.daikin_cycle_ml.sensor import (
 )
 
 
+# "today" counters and samples at "now - x" fall on yesterday just after
+# midnight (CI runs in UTC): run at today 12:00 local, clock running
+pytestmark = pytest.mark.usefixtures("at_noon")
+
+
 def _mk_coord(intersecting=None, native_attrs=None):
     c = MagicMock()
     c.store = MagicMock()

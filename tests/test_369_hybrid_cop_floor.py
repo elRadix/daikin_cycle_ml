@@ -48,6 +48,11 @@ DS = json.loads(
 # --- datasheet ---------------------------------------------------------------
 
 
+# "today" counters and samples at "now - x" fall on yesterday just after
+# midnight (CI runs in UTC): run at today 12:00 local, clock running
+pytestmark = pytest.mark.usefixtures("at_noon")
+
+
 @pytest.mark.parametrize(
     "model,cop,hc,hc_max",
     [(MODEL_EVLQ05CV3, 5.04, 4.40, 5.12), (MODEL_EVLQ08CV3, 4.45, 7.40, 10.02)],

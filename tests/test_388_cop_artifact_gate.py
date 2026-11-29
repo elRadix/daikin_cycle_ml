@@ -27,6 +27,11 @@ from custom_components.daikin_cycle_ml.engine.physics import classify_cop_sample
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
 
 
+# "today" counters and samples at "now - x" fall on yesterday just after
+# midnight (CI runs in UTC): run at today 12:00 local, clock running
+pytestmark = pytest.mark.usefixtures("at_noon")
+
+
 def _coord_with_cop_sensor(value: str) -> DaikinCycleMLCoordinator:
     c = object.__new__(DaikinCycleMLCoordinator)
     c.cop_sensor_entity = "sensor.altherma_global_cop"
