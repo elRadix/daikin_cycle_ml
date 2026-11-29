@@ -127,6 +127,17 @@ prunes it.
   `night_outdoor_mean`, `night_defrost_s`. Days filled from the history kept
   (data migration `data_migration_building_v1_completed`, or the service
   `recompute_building`) carry `building_reconstructed: true`.
+- `all`, `expect` ([#547](https://github.com/elRadix/daikin_cycle_ml/issues/547),
+  [Reports](REPORTS.md#11-expected-against-actual)): the day judged with the
+  120 days before it: `ua_day_w_k` (+ `ua_day_dt_k`, `ua_day_basis`,
+  `ua_day_reason`), `heat_need_kwh`, `heat_kwh`, `heat_delta_pct`,
+  `cop_expected`, `el_heat_expected_kwh`, `el_dhw_expected_kwh`,
+  `el_expected_kwh`, `el_kwh`, `el_delta_kwh`, `el_delta_pct`,
+  `forecast_heat_kwh`, `forecast_el_kwh`, `forecast_t_out`,
+  `forecast_error_pct`, `forecast_source`, `reason` and `basis` (the fit and
+  models used). Written for days from yesterday back; the block is the one
+  part of a finalised row that is added afterwards (`reports_state.expect_v`
+  marks the one-time backfill).
 
 The checks:
 
@@ -156,7 +167,9 @@ ended and all its days are final). Energy, COP over the valid days only,
 runtime-weighted temperatures and flow, cycle-weighted quality, outdoor
 mean / min / max, degree-day sums, events, `n_days` / `n_days_recorded` /
 `n_days_data` / `n_days_valid` and the number of days per failed check.
-**Kept forever.**
+`all` rows add `expect`: the period's UA, heat needed against delivered,
+expected against actual electricity and the forecast's error, bias and hit
+rate (#547). **Kept forever.**
 
 ## 3. model_state keys
 

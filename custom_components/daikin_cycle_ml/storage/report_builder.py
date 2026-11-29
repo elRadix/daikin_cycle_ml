@@ -7,10 +7,13 @@ A frozen row is never rewritten except by a rebuild that clears it.
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 from collections import defaultdict
 from typing import Any
 
+from ..engine import day_expect as de
+from ..engine import heat_loss as hl
 from ..engine import period_reports as pr
 from . import reports as store
 
@@ -88,6 +91,12 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
         await store.upsert_days(conn, rows)
 
     periods = {p for day in built for p in pr.periods_of_day(day, season_start_month)}
+    # #547: expected against actual for the days just built; once for the
+    # whole history when the expect block is new or changed
+    expect_backfill = state.get("expect_v") != de.EXPECT_VERSION
+    expect_from = oldest if full or expect_backfill else first
+    for day in await apply_expect(conn, expect_from, today):
+        periods.update(pr.periods_of_day(day, season_start_month))
     if not state.get("day_periods"):
         # day reports (#542) for the days built before the "day" period type
         for row in await store.fetch_days(conn, oldest, today, pr.ALL):
@@ -101,12 +110,50 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
         final = p_last <= final_limit and all(r["finalised"] for r in by_mode.get(pr.ALL, []))
         for mode, mrows in by_mode.items():
             data = pr.aggregate(mrows, n_days_in_period=n_days)
-            await store.upsert_period(conn, ptype, key, mode, p_first, p_last, data, final)
+            await store.upsert_period(conn, ptype, key, mode, p_first, p_last, data, final, force=expect_backfill)
     await conn.commit()
 
     # Every day up to final_limit has been looked at (a day without any
     # source has nothing to store); the next build starts after it.
     out = {"days": len(built), "periods": len(periods), "first_day": first, "last_day": today,
-           "last_final_day": final_limit, "day_periods": True}
+           "last_final_day": final_limit, "day_periods": True, "expect_v": de.EXPECT_VERSION}
     await db.async_set_model_state(REPORTS_STATE_KEY, out)
     return out
+
+
+async def apply_expect(conn: Any, first: str, today: str) -> list[str]:
+    """#547 A PR 1: the ``expect`` block of every finished day from ``first``,
+    each from the ``WINDOW_D`` days before it only. Returns the days written."""
+    rows = await store.fetch_days(conn, _shift(first, -de.WINDOW_D - 1), _shift(today, -1))
+    by_day: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    for row in rows:
+        by_day[row["day"]][row["mode"]] = row
+    days = sorted(by_day)
+    updates: list[tuple[str, str, dict[str, Any]]] = []
+    lo = 0
+    for i, day in enumerate(days):
+        start = _shift(day, -de.WINDOW_D)
+        while days[lo] < start:
+            lo += 1
+        all_row = by_day[day].get(pr.ALL)
+        if day < first or all_row is None:
+            continue
+        window = days[lo:i]
+        d0 = dt.date.fromisoformat(day)
+        fit = hl.fit(((d0 - dt.date.fromisoformat(w)).days, de.fit_row(w, by_day[w][pr.ALL]["data"], by_day[w]))
+                     for w in window if pr.ALL in by_day[w])
+        cop_m = de.cop_model(de.with_outdoor(by_day[w]["heating"], by_day[w].get(pr.ALL))
+                             for w in window if "heating" in by_day[w])
+        dhw_since = _shift(day, -7 * de.DHW_WEEKS)
+        dhw_m = de.dhw_model({w: float(by_day[w]["dhw"]["data"].get("el_kwh") or 0.0) for w in window
+                              if w >= dhw_since and "dhw" in by_day[w] and de.valid_row(by_day[w]["dhw"])})
+        prev = (by_day.get(_shift(day, -1)) or {}).get(pr.ALL)
+        data = dict(all_row["data"])
+        data["expect"] = de.day_metrics(day, by_day[day], fit, cop_m, dhw_m, (prev or {}).get("data"))
+        all_row["data"] = data
+        updates.append((day, pr.ALL, data))
+        if len(updates) % 30 == 0:
+            await asyncio.sleep(0)  # a long backfill keeps the event loop responsive
+    if updates:
+        await store.set_day_data(conn, updates)
+    return [d for d, _, _ in updates]

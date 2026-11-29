@@ -175,6 +175,16 @@ async def upsert_days(conn: Any, rows: list[tuple[str, str, dict[str, Any], list
     await conn.commit()
 
 
+async def set_day_data(conn: Any, rows: list[tuple[str, str, dict[str, Any]]]) -> None:
+    """#547: rewrite the data of existing day rows, finalised or not. Only for
+    derived blocks added later (``expect``); the measured values stay as built."""
+    await conn.executemany(
+        "UPDATE daily_stats SET data_json = ? WHERE day = ? AND mode = ?",
+        [(json.dumps(data, separators=(",", ":")), d, m) for d, m, data in rows],
+    )
+    await conn.commit()
+
+
 async def fetch_days(conn: Any, first_day: str, last_day: str, mode: str | None = None) -> list[dict[str, Any]]:
     sql = "SELECT day, mode, data_json, checks, finalised FROM daily_stats WHERE day >= ? AND day <= ?"
     args: list[Any] = [first_day, last_day]
@@ -197,12 +207,13 @@ async def finalised_days(conn: Any, first_day: str, last_day: str) -> set[str]:
 
 
 async def upsert_period(conn: Any, period_type: str, key: str, mode: str, first_day: str,
-                        last_day: str, data: dict[str, Any], finalised: bool) -> None:
+                        last_day: str, data: dict[str, Any], finalised: bool, *, force: bool = False) -> None:
+    """``force``: rewrite a frozen period too (#547: a derived block added to its days)."""
     await conn.execute(
         "INSERT INTO period_reports (period_type, period_key, mode, first_day, last_day, data_json, "
         "finalised, updated_ts) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(period_type, period_key, mode) "
         "DO UPDATE SET data_json=excluded.data_json, finalised=excluded.finalised, "
-        "updated_ts=excluded.updated_ts WHERE period_reports.finalised = 0",
+        "updated_ts=excluded.updated_ts" + ("" if force else " WHERE period_reports.finalised = 0"),
         (period_type, key, mode, first_day, last_day, json.dumps(data, separators=(",", ":")),
          int(finalised), time.time()),
     )

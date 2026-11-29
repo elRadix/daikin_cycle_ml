@@ -113,6 +113,12 @@ daily fit (`ua_night_w_k`). When the two agree, you can trust the value.
 **Uncertainty.** `sigma_w_k` is the standard error of UA. It shrinks with
 more days and a wider outdoor range: a few frost days help a lot.
 
+**Every day against the fit.** Once the heat loss is published, each
+finished day gets its own heat loss, the heat the house should have needed
+and the electricity the heat pump should have used, next to the actual, plus
+a forecast made only from the day before. Week, month, year, season and any
+date range add them up. See [Reports: expected against actual](REPORTS.md#11-expected-against-actual).
+
 ## 5. When a value appears
 
 The heat loss is published once:

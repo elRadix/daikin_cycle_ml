@@ -150,6 +150,7 @@ from .engine.cop_degradation import (
 )
 from .engine import building_day as _building_day
 from .engine import thermal_battery as _thermal_battery
+from .engine import day_expect as _day_expect
 from .engine import heat_loss as _heat_loss_engine
 from .storage import building_history as _building_history
 from .storage import building_query as _building_query
@@ -3391,7 +3392,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # missed nightly builds), as the Reports card promises
                 state = await self.db.async_get_model_state(_report_builder.REPORTS_STATE_KEY) or {}
                 yesterday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
-                if not state.get("day_periods") or str(state.get("last_day") or "") < yesterday:
+                if (not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
+                        or state.get("expect_v") != _day_expect.EXPECT_VERSION):  # #547: backfill once
                     await self.async_build_reports()
                 else:
                     await self.async_refresh_report_summary()

@@ -30,6 +30,43 @@ Per mode (heating, hot water, cooling) and for the whole heat pump
 | Weather | Degree days in every scheme ([§5](#5-degree-days)), COP per 2 K outdoor band |
 | Events | Backup-heater minutes, defrosts and defrost time, alerts per type, ML anomalies |
 | Coverage | Days in the period, days recorded, days with running, days that passed the checks, failed checks per type |
+| Expected (`all`, `expect`) | The house's heat loss over the period (UA, W/K), heat needed against the heat delivered, expected electricity against the actual, and the forecast's error and hit rate ([§1.1](#11-expected-against-actual)) |
+
+### 1.1 Expected against actual
+
+Every finished day is judged with the 120 days before it only, the way it
+would have been judged that night ([#547](https://github.com/elRadix/daikin_cycle_ml/issues/547)):
+
+- **Heat loss of the day** (`ua_day_w_k`): the day's space heat against the
+  room minus outdoor temperature, with the internal and sun gains of the
+  [heat-loss fit](BUILDING.md#4-how-the-heat-loss-ua-is-measured). Days the
+  fit does not accept get a reason (`ua_day_reason`).
+- **Heat needed** (`heat_need_kwh`): what the fit says the house needed at
+  that day's room, outdoor temperature and sun, against the heating heat
+  (`heat_delta_pct`). Needs a published heat loss.
+- **Expected electricity** (`el_expected_kwh`): that heat at the COP the
+  heat pump reached at the same outdoor temperature on earlier days (2 K
+  bands with at least 3 days, linear between them), plus the hot-water
+  electricity of the same weekday (last 8 weeks). Against the day's
+  electricity: `el_delta_kwh`, `el_delta_pct`.
+- **Forecast** (`forecast_el_kwh`, `forecast_error_pct`): the same model
+  fed with the day before (its outdoor and room temperature and sun), so it
+  only knows what was known at midnight (`forecast_source: persistence`).
+  An optional weather forecast replaces it later.
+
+A day is not judged (`reason`) without a published heat loss (`no_fit`),
+without an outdoor temperature (`no_temperature`), without COP history at
+that temperature (`no_cop_history`), with cooling (`cooling`) or when its
+energy failed the checks (`checks`). A period adds up the judged days:
+UA weighted by the temperature difference, the sums of needed, delivered,
+expected and actual energy, and for the forecast the mean absolute error
+(`forecast_wape_pct`), the bias and the share of days within 15 %
+(`forecast_hit_pct`). The comparison ([§4](#4-comparing-periods)) shows the
+change of UA, of the electricity against expected and of the forecast
+error, without a verdict.
+
+Existing history is filled once after the update (frozen days and periods
+get the block added; their measured values do not change).
 
 ## 2. Periods
 

@@ -29,7 +29,10 @@ METRICS: dict[str, bool | None] = {
     "rps_mean": None, "outdoor_mean": None, "dd": None,
     "buh_min": False, "buh_share_pct": False, "defrost_count": None, "defrost_min": None,
     "alerts_total": False, "ml_anomalies": False,
+    # #547 A: heat loss, electricity against expected, forecast quality
+    "ua_w_k": False, "heat_delta_pct": None, "el_delta_pct": False, "forecast_wape_pct": False,
 }
+EXPECT_METRICS = ("ua_w_k", "heat_delta_pct", "el_delta_pct", "forecast_wape_pct")
 MIN_DD = 10.0          # below this a period is too mild to normalise per degree day
 MIN_MATCHED_BANDS = 2  # weather-matched COP needs at least two shared outdoor bands
 
@@ -55,6 +58,9 @@ def derived(data: Mapping[str, Any], scheme: str) -> dict[str, Any]:
     buh = _num(data.get("buh_min"))
     out["buh_share_pct"] = round(100.0 * buh / (runtime_h * 60.0), 1) if buh is not None and runtime_h else None
     out["alerts_total"] = sum(int(v) for v in (data.get("alerts") or {}).values())
+    exp = data.get("expect") or {}
+    for k in EXPECT_METRICS:
+        out[k] = exp.get(k)
     return out
 
 

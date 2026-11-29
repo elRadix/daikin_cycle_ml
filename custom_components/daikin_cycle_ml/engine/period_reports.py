@@ -15,6 +15,7 @@ import statistics
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from . import day_expect
 from .building_day import day_fields as building_day_fields
 from .physics import CARNOT_EFFICIENCY_FACTOR, carnot_lift_factor
 
@@ -394,4 +395,6 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
         "coverage_days": _r(len(with_data) / n_days_in_period, 3) if n_days_in_period else None,
         "checks": flags,
         "cop_bands": bands,  # outdoor band (2 K, lower edge) -> [th kWh, el kWh, days]
+        # #547: heat loss, expected and forecast electricity of the period (whole-day rows)
+        "expect": day_expect.aggregate([e for r in days if isinstance(e := (r.get("data") or {}).get("expect"), dict)]),
     }

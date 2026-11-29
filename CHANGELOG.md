@@ -3,6 +3,20 @@
 ## [Unreleased]
 
 ### Added
+- Every finished day now carries **expected against actual** (#547 A):
+  - the day's own heat loss (W/K);
+  - the heat the house should have needed with the heat-loss fit, against
+    the heat delivered;
+  - the electricity the heat pump should have used, against the actual.
+    This is the needed heat at the COP of earlier days at the same outdoor
+    temperature, plus the hot water of that weekday;
+  - a forecast made only from the day before, and its error.
+
+  Each day is judged with the 120 days before it only. Weeks, months,
+  years, seasons and date ranges add them up (UA, delta, forecast error and
+  hit rate), and the comparison shows their change. Existing history is
+  filled once after the update. Base for the forecast sensor and the cards
+  that follow.
 - Reports card 1.3.0: choose a **date** (the Day period has a date picker)
   or a **date range** (*From* / *To*): the report of any dates is built on
   the spot from the stored days, compared with the same number of days just
@@ -10,6 +24,16 @@
   `period_type: range` with `start` and `end`.
 
 ### Tests
+- `tests/test_547_day_expect.py`: a simulated house (UA, gains, sun, COP
+  rising with the outdoor temperature, hot water per weekday) fed through
+  the coordinator's day payloads.
+  - The backfill learns UA within 5 % and the expected electricity within
+    8 % per day.
+  - A day is never changed by later days.
+  - Frozen days and periods get the block once after the update, and a
+    restart runs it.
+  - The COP bands, the weekday hot water and every reason a day is not
+    judged.
 - `tests/test_reports_date_range.py`: a range equals the stored month over
   the same days; the reference (days before, last year, 29 February); the
   service with and without dates; the card's date pickers under Node and in
