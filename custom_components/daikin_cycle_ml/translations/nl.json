@@ -1074,7 +1074,7 @@
     },
     "no_flow_heat_loss": {
       "title": "Warmteverlies heeft een debietmeting nodig",
-      "description": "Daikin Cycle ML meet het warmteverlies van je woning uit het waterdebiet van de warmtepomp × (aanvoer − retour). Tot nu toe had geen enkele dag een debietwaarde, dus het warmteverlies, het piekvermogen en de thermische batterij blijven onbekend.\n\nControleer of ESPAltherma `Flow sensor (l/min)` uitleest (of dat een debiet-entiteit gekoppeld is in de setup). Al de rest werkt zonder."
+      "description": "Daikin Cycle ML meet het warmteverlies van je woning uit het waterdebiet van de warmtepomp × (aanvoer − retour) tijdens het verwarmen. Tot nu toe had geen enkele gemeten dag een warmtewaarde, en de bron geeft nu geen waterdebiet, dus het warmteverlies, het piekvermogen en de thermische batterij blijven onbekend.\n\nControleer of ESPAltherma `Flow sensor (l/min)`, `Leaving water temp. after BUH (R2T)` (of vóór de BUH, R1T) en `Inlet water temp.(R4T)` uitleest (of dat deze entiteiten gekoppeld zijn in de setup). Dagen die uit de geschiedenis zijn opgebouwd tellen hier niet mee. Al de rest werkt zonder."
     }
   },
   "services": {

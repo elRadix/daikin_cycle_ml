@@ -1074,7 +1074,7 @@
     },
     "no_flow_heat_loss": {
       "title": "La dispersione termica richiede una misura di portata",
-      "description": "Daikin Cycle ML misura la dispersione termica della tua casa da portata d'acqua della pompa di calore × (mandata − ritorno). Finora nessun giorno ha avuto un valore di portata, quindi dispersione termica, carico di picco e batteria termica restano sconosciuti.\n\nControlla che ESPAltherma legga `Flow sensor (l/min)` (o che un'entità di portata sia mappata nella configurazione). Tutto il resto continua a funzionare senza."
+      "description": "Daikin Cycle ML misura la dispersione termica della tua casa da portata d'acqua della pompa di calore × (mandata − ritorno) durante il riscaldamento. Finora nessun giorno misurato ha avuto un valore di calore, e la sorgente ora non fornisce una portata d'acqua, quindi dispersione termica, carico di picco e batteria termica restano sconosciuti.\n\nControlla che ESPAltherma legga `Flow sensor (l/min)`, `Leaving water temp. after BUH (R2T)` (o prima della resistenza, R1T) e `Inlet water temp.(R4T)` (o che queste entità siano mappate nella configurazione). I giorni ricostruiti dalla cronologia non contano qui. Tutto il resto continua a funzionare senza."
     }
   },
   "services": {

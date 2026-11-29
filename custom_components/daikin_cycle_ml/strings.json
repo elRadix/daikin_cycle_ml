@@ -608,7 +608,7 @@
     },
     "no_flow_heat_loss": {
       "title": "Heat loss needs a flow measurement",
-      "description": "Daikin Cycle ML measures the heat loss of your house from the heat pump's water flow × (leaving − return water). No day so far had a flow value, so the heat loss, the peak load and the thermal battery stay unknown.\n\nCheck that ESPAltherma reads `Flow sensor (l/min)` (or that a flow entity is mapped in the setup). Everything else keeps working without it."
+      "description": "Daikin Cycle ML measures the heat loss of your house from the heat pump's water flow × (leaving − return water) while it heats. No day measured so far had a heat value, and the source gives no water flow now, so the heat loss, the peak load and the thermal battery stay unknown.\n\nCheck that ESPAltherma reads `Flow sensor (l/min)`, `Leaving water temp. after BUH (R2T)` (or before BUH, R1T) and `Inlet water temp.(R4T)` (or that these entities are mapped in the setup). Days rebuilt from the history do not count here. Everything else keeps working without it."
     }
   },
   "options": {

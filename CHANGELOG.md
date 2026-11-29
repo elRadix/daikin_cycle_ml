@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Fixed
+- *Heat loss needs a flow measurement* right after the update on an install
+  with a working flow sensor (Tweakers report, ESPAltherma v2 at 7.1 l/min).
+  The heat-loss fit reads finished days, and right after the update those are
+  all rebuilt from history: their heat comes from the COP samples, which need
+  a valid COP, so they had a room temperature but no heat, read as "no flow".
+  Rebuilt days no longer count as proof of a missing flow, and the repair
+  waits while the source gives a flow or today's live day has measured heat.
+  The repair text names all three values the heat loss needs (flow, leaving
+  and return water) in EN / NL / FR / IT.
+
+### Tests
+- `tests/test_flow_repair_v2.py`: replay on a real ESPAltherma v2 entity set
+  (139 entities): the live heat measurement, rebuilt days without heat, the
+  repair with and without a flow now.
+
 ## [1.34.0] - 2026-11-29
 
 ### Added

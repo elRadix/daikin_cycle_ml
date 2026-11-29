@@ -1074,7 +1074,7 @@
         },
         "no_flow_heat_loss": {
             "title": "Les déperditions ont besoin d'une mesure de débit",
-            "description": "Daikin Cycle ML mesure les déperditions de votre logement à partir du débit d'eau de la pompe à chaleur × (départ − retour). Aucun jour n'a eu de valeur de débit jusqu'ici : les déperditions, la puissance de pointe et la batterie thermique restent inconnues.\n\nVérifiez qu'ESPAltherma lit `Flow sensor (l/min)` (ou qu'une entité de débit est associée dans la configuration). Tout le reste fonctionne sans."
+            "description": "Daikin Cycle ML mesure les déperditions de votre logement à partir du débit d'eau de la pompe à chaleur × (départ − retour) pendant le chauffage. Aucun jour mesuré jusqu'ici n'a eu de valeur de chaleur, et la source ne donne pas de débit d'eau en ce moment : les déperditions, la puissance de pointe et la batterie thermique restent inconnues.\n\nVérifiez qu'ESPAltherma lit `Flow sensor (l/min)`, `Leaving water temp. after BUH (R2T)` (ou avant l'appoint, R1T) et `Inlet water temp.(R4T)` (ou que ces entités sont associées dans la configuration). Les jours reconstruits à partir de l'historique ne comptent pas ici. Tout le reste fonctionne sans."
         }
     },
     "services": {

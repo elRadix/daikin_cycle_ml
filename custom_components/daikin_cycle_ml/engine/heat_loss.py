@@ -121,9 +121,13 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]]) -> dict[str, Any]:
     rejected: dict[str, int] = {}
     reconstructed = 0
     measured = False
+    live = False
     days_of: list[Any] = []
     for age, row in days:
         measured = measured or (_num(row.get("heat_sh_s")) or 0.0) > 0
+        # a day rebuilt from history gets its heat from the COP samples, which
+        # need a valid COP: no heat there does not mean no flow (Tweakers report)
+        live = live or not row.get("building_reconstructed")
         p, why = day_point(row)
         if p is None:
             rejected[why or "?"] = rejected.get(why or "?", 0) + 1
@@ -140,8 +144,8 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]]) -> dict[str, Any]:
                                       for (d, rec), (_, p) in sorted(zip(days_of, pts, strict=True),
                                                                      key=lambda x: str(x[0][0]), reverse=True)]}
     if len(pts) < 3:
-        # no day with any flow x dT at all: no flow meter or flow attribute
-        out["reason"] = "no_flow_measurement" if rejected and not measured else "too_few_days"
+        # no live day with any flow x dT at all: no flow meter or flow attribute
+        out["reason"] = "no_flow_measurement" if rejected and live and not measured else "too_few_days"
         return out
     suns = [p["sun"] for _, p in pts]
     use_sun = max(suns) - min(suns) >= MIN_SUN_SPREAD

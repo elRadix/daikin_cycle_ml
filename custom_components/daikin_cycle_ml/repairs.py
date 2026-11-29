@@ -9,7 +9,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN, MODEL_CUSTOM, UPDATE_INTERVAL_SECONDS, model_display
+from .engine.attribute_compat import build_compat_view
 from .engine.model_catalog import model_check
+from .engine.thermal import flow_from_attrs
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -79,7 +81,7 @@ def _check_no_flow_heat_loss(hass: HomeAssistant, entry_id: str, coord: Any) -> 
     """#495: the heat loss needs the water flow; say so once no day has any."""
     issue_id = f"{ISSUE_NO_FLOW_HEAT_LOSS}_{entry_id}"
     res = getattr(coord, "_heat_loss", None) or {}
-    if res.get("reason") == "no_flow_measurement":
+    if res.get("reason") == "no_flow_measurement" and not _heat_measured_now(coord):
         ir.async_create_issue(
             hass,
             DOMAIN,
@@ -90,6 +92,17 @@ def _check_no_flow_heat_loss(hass: HomeAssistant, entry_id: str, coord: Any) -> 
         )
     else:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
+def _heat_measured_now(coord: Any) -> bool:
+    """The source gives a flow now, or today's live day already measured
+    space heat: the heat loss gets its days, whatever the stored days say."""
+    acc = getattr(coord, "_building_acc", None) or {}
+    if (acc.get("heat_sh_s") or 0) > 0:
+        return True
+    attrs = getattr(getattr(coord, "data", None), "attrs", None) or {}
+    flow = flow_from_attrs(build_compat_view(attrs)) if attrs else None
+    return flow is not None and flow > 0
 
 
 def _check_stale(hass: HomeAssistant, entry_id: str, snap: Any) -> None:
