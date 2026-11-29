@@ -193,9 +193,9 @@ async def test_services_end_to_end(tmp_path):
 def test_service_schemas():
     assert sr.SCHEMA_GET_REPORT({}) == {"period_type": "month", "mode": "all", "compare": "previous",
                                         "history": 12, "include_days": False}
-    for period in ("2026-W48", "2026-11", "2026", "2026/27"):
+    for period in ("2026-W48", "2026-11", "2026", "2026/27", "2026-11-28"):
         sr.SCHEMA_GET_REPORT({"period": period})
-    for bad in ({"period": "Nov"}, {"mode": "boiler"}, {"history": 0}, {"period_type": "hour"}):
+    for bad in ({"period": "Nov"}, {"period": "2026-11-28-01"}, {"mode": "boiler"}, {"history": 0}, {"period_type": "hour"}):
         with pytest.raises(vol.Invalid):
             sr.SCHEMA_GET_REPORT(bad)
     with pytest.raises(vol.Invalid):

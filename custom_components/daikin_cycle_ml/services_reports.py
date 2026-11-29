@@ -29,7 +29,8 @@ _DAY = vol.Match(r"^\d{4}-\d{2}-\d{2}\Z")
 SCHEMA_GET_REPORT = vol.Schema({
     vol.Optional("entry_id"): str,
     vol.Optional("period_type", default="month"): vol.In(list(pr.PERIOD_TYPES)),
-    vol.Optional("period"): vol.Match(r"^\d{4}(-W\d{2}|-\d{2}|/\d{2})?\Z"),
+    # year, ISO week, month, season, or a day (#542: the Day period's key)
+    vol.Optional("period"): vol.Match(r"^\d{4}(-W\d{2}|-\d{2}(-\d{2})?|/\d{2})?\Z"),
     vol.Optional("mode", default=pr.ALL): vol.In(_MODES),
     vol.Optional("compare", default="previous"): vol.In(["previous", "last_year", "none"]),
     vol.Optional("history", default=HISTORY_DEFAULT): vol.All(vol.Coerce(int), vol.Range(min=1, max=120)),

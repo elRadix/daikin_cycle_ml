@@ -9,6 +9,9 @@
   refreshed the summary; the day reports of #542 and any night Home Assistant
   was down waited for 03:00. A restart now builds what is missing (day
   reports of earlier days, missed nights) at once.
+- Reports card, Day period: choosing another day (the drop-down or ‹ ›) was
+  refused by `get_report`, whose `period` only accepted a year, week, month
+  or season key; a day key (`2026-11-28`) is accepted now.
 
 ### Tests
 - `tests/test_508_period_reports_coordinator.py`: a restart after the update
