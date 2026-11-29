@@ -40,8 +40,11 @@ def test_act_badge_is_explained_in_advice(out):
     assert r["overall"] == "bad"
     advice = r["html"]["advice"]
     todo = _todo(advice)
+    # #42: one main advice explains the badge: efficiency below the datasheet,
+    # because of the day comparison (bad, first) and the live COP (watch)
+    assert 'data-dx="eff_low"' in advice and todo.startswith(" Main advice 4 ⛔ Efficiency below the datasheet")
     # the bad verdict of the Efficiency tab is listed first, with a link to that tab
-    assert todo.index("Well below spec") < todo.index("below the datasheet")
+    assert todo.index("Well below spec") < todo.index("COP 3.8 is 18 % below the datasheet")
     assert "See Efficiency ›" in todo and "See Live ›" in todo
     # the heating-curve advice stays below the list
     assert advice.index('id="todo"') < advice.index('class="adv ')
@@ -63,8 +66,9 @@ def test_tabs_with_something_to_do_carry_a_dot(out):
     assert dots.get("eff") == "bad" and dots.get("live") == "watch" and dots.get("today") == "watch"
 
 
+# #42: the list is headed by the main advice (one diagnosis over the checks)
 @pytest.mark.parametrize(("lang", "title", "see"), [
-    ("en", "What needs attention", "See"), ("nl", "Wat aandacht vraagt", "Zie"), ("fr", "Points d'attention", "Voir"),
+    ("en", "Main advice", "See"), ("nl", "Belangrijkste advies", "Zie"), ("fr", "Conseil principal", "Voir"),
 ])
 def test_texts_in_every_language(out, lang, title, see):
     advice = _html.unescape(_text(out["cases"][lang]["html"]["advice"]))

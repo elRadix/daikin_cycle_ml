@@ -1,5 +1,39 @@
 # Changelog · Efficiency card (native)
 
+## [1.5.0] - 2026-11-29
+
+### Added
+
+- **Main advice** on top of Advice: one diagnosis over all checks instead
+  of a flat list. It names the cause and the one action, with the checks
+  behind it under *Because* (each linked to its tab); other findings follow
+  under *Also*. Rules: measurement doubt (COP above what the unit can
+  deliver, Carnot share too high, heat balance far off) comes first and
+  holds the COP checks; then too little flow, the heat pump cannot keep up,
+  raise / lower the curve, too many starts, flow higher / lower than
+  needed, defrosts, backup heater (and *the heat pump alone does not reach
+  its target*), target higher than needed, efficiency below the datasheet,
+  water above the target, curve settings. The badge count still matches
+  the list: every check appears once.
+- **Heating-curve advice** on the Curve tab: the shape of your curve (end
+  at −10 °C against the backup-heater zone and the maximum, a fixed water
+  temperature, a curve that rises with the outdoor temperature), outdoor
+  bands that ran well away from the curve, which end to move in the
+  current weather (mild end, cold end or the whole curve) in the direction
+  of the main advice, and why a curve change does not show while the unit
+  lags its target.
+
+### Fixed
+
+- No contradictions between the advice blocks: "raise" and "lower" never
+  show together; under *The heat pump cannot keep up* the room check
+  states the fact instead of "the curve is probably too low", and the
+  integration's own curve advice is marked *on hold* (no apply button)
+  while the main advice says a curve change will not help or the
+  measurement is in doubt. The main advice uses the integration's step
+  when it points the same way, so Advice and Curve give the same number.
+- Backup heater earlier today no longer counts as "cannot keep up now".
+
 ## [1.4.0] - 2026-11-22
 
 ### Added

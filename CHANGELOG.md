@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+- Efficiency card 1.5.0: one **main advice** on top of Advice instead of a
+  flat list (Tweakers feedback: a red "Act" badge with no matching advice,
+  and "raise the curve" next to "comfortable"). Rules combine the checks
+  into one cause and one action with the checks behind it; measurement
+  doubt first, comfort before efficiency, no contradicting advice. The
+  Curve tab gets heating-curve advice: curve shape, bands away from the
+  curve and which end of the curve to move in the current weather.
+
 ### Fixed
 - P1/P2 bridge on a unit without backup heater (#533, EDLA04E2V3): BUH
   step 1 / 2 left empty in the setup ("leave a field empty when your unit
@@ -50,6 +59,9 @@
   from the statistics for rebuilt days.
 - `tests/test_533_p1p2_feedback.py`: replay of the reported P1/P2 entry
   (map, values, Configure steps, setup wizard on the bridge dump).
+- `tests/test_42_efficiency_diagnosis.py`: the main advice on the newest
+  diagnostics (1.33.0 EPRA08 suspect COP, 1.33.0 EDLA04 P1/P2, 1.31.0
+  installs) and invariants over every corpus file; the reported cases.
 
 ## [1.33.0] - 2026-11-28
 

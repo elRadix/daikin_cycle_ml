@@ -1,0 +1,323 @@
+/*
+ * Daikin Cycle ML — Efficiency card: one diagnosis over every verdict (#42).
+ * Part of custom:daikin-efficiency-card (see daikin-efficiency-card.js).
+ *
+ * The verdicts of dcm-efficiency-assess.js judge one graph each. Here a
+ * rule table turns combinations of them into a diagnosis: a cause, one
+ * action and the verdicts that support it ("because"). The diagnosis with
+ * the most weight is the headline of the Advice tab; the others and the
+ * verdicts no rule explains follow under "Also". Rules exclude each other
+ * where they would contradict (raise vs lower the curve, comfort vs
+ * efficiency), and a measurement doubt comes first: the COP verdicts are
+ * then held, not acted on.
+ *
+ * lwtAdvice() adds concrete advice under the heating curve (Curve tab),
+ * in the same direction as the headline.
+ */
+(function () {
+  "use strict";
+
+  const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
+  const RANK = { bad: 3, watch: 2, good: 1, info: 0 };
+  const r1 = (x) => (x === null || x === undefined ? null : Math.round(x * 10) / 10);
+
+  /* verdicts that rest on the measured COP: held when it is in doubt */
+  const COP_KEYS = ["cop", "todayCop", "sheet", "spf", "trend", "carnot", "balance"];
+
+  /* rules, in order of priority (measurement first, comfort before
+     efficiency); each returns null or { because: [verdict keys], p } */
+  function rules(m, a) {
+    const k = (key) => (a[key] ? a[key].k : "");
+    const lvl = (key) => (a[key] ? a[key].lvl : "info");
+    const off = (key) => lvl(key) === "watch" || lvl(key) === "bad";
+    const is = (key, ...ks) => ks.includes(k(key));
+    const L = m.live, A = m.advice, S = m.specs;
+    const room = L.room !== null && L.roomSp !== null ? L.room - L.roomSp : null;
+    const cold = is("comfort", "r_cold", "r_cool");
+    const warm = is("comfort", "r_warm");
+    const lag = is("tracker", "trk_below", "trk_far_below") || is("advice", "ad_tracking");
+    const buhNow = is("tracker", "trk_buh") || !!L.buh;               /* running now */
+    const buhUsed = buhNow || is("events", "ev_buh");                 /* or earlier today */
+    /* an instantaneous heat-balance gap (watch) is noisy: ΔT lags the power;
+       only a large one (bad) puts the measurement in doubt */
+    const measure = is("cop", "cop_suspect") || is("carnot", "ca_high") || lvl("balance") === "bad";
+    const step = Math.abs(A.delta || 0) || A.step || 1;
+    const supp = (keys) => keys.filter((x) => off(x));
+    /* only the verdict results that belong to the rule: [key] or [] */
+    const pick = (key, ...ks) => (off(key) && is(key, ...ks) ? [key] : []);
+    const copLow = () => [].concat(pick("cop", "cop_below", "cop_low"), pick("todayCop", "td_below", "td_low"),
+      pick("sheet", "sh_below", "sh_low"), pick("spf", "spf_mid", "spf_low"));
+    const out = r1(L.out);
+    const R = [];
+
+    if (measure) {
+      /* every COP-based verdict is held until the measurement is checked */
+      R.push(["measure", { because: supp(COP_KEYS) }]);
+    }
+    if (is("hydraulics", "h_no_flow", "h_below_min")) {
+      R.push(["no_flow", { because: pick("hydraulics", "h_no_flow", "h_below_min"), p: { flow: r1(L.flow), min: S.minFlow } }]);
+    }
+    if (cold && (lag || buhNow)) {
+      R.push(["capacity", { because: [].concat(pick("comfort", "r_cold", "r_cool"), pick("tracker", "trk_below", "trk_far_below", "trk_buh"),
+        pick("events", "ev_buh"), pick("advice", "ad_tracking", "ad_raise", "ad_raise_room"), pick("curveLive", "cl_below")), p: { room: r1(L.room), sp: r1(L.roomSp) } }]);
+    } else if ((cold || is("advice", "ad_raise", "ad_raise_room")) && !warm) {
+      R.push(["curve_low", { because: [].concat(pick("comfort", "r_cold", "r_cool"), pick("advice", "ad_raise", "ad_raise_room"), pick("curveLive", "cl_below")),
+        p: { step: !is("advice", "ad_raise", "ad_raise_room") && room !== null ? Math.max(1, Math.round(-room)) : step, room: r1(L.room), sp: r1(L.roomSp) } }]);
+    }
+    if (!cold && (warm || is("advice", "ad_lower"))) {
+      R.push(["curve_high", { because: [].concat(pick("comfort", "r_warm"), pick("advice", "ad_lower"), pick("curveLive", "cl_above"),
+        pick("water", "w_buh_zone"), pick("curveFit", "cv_buh", "cv_over_max"), pick("compressor", "c_short", "c_starts"),
+        pick("cycles", "cy_short", "cy_avg_short"), measure ? [] : copLow()),
+        p: { step: !is("advice", "ad_lower") && room !== null ? Math.max(1, Math.round(room)) : step, saving: r1(A.saving), room: r1(L.room), sp: r1(L.roomSp) } }]);
+    }
+    if (is("compressor", "c_short", "c_starts") || is("cycles", "cy_short", "cy_avg_short")) {
+      R.push(["cycling", { because: [].concat(pick("compressor", "c_short", "c_starts"), pick("cycles", "cy_short", "cy_avg_short"),
+        pick("tracker", "trk_above", "trk_far_above")), p: { out } }]);
+    }
+    if (is("water", "w_dt_low") && is("hydraulics", "h_high")) {
+      R.push(["flow_high", { because: ["water", "hydraulics"], p: { dt: r1(L.dt), target: P.assess.dtLimits(S).design, flow: r1(L.flow) } }]);
+    } else if (is("water", "w_dt_high") && is("hydraulics", "h_low")) {
+      R.push(["flow_low", { because: ["water", "hydraulics"], p: { dt: r1(L.dt), target: P.assess.dtLimits(S).design, flow: r1(L.flow) } }]);
+    }
+    if (is("events", "ev_defrost_bad", "ev_defrost_watch")) {
+      R.push(["defrost", { because: ["events"], p: { below: S.defrostBelow } }]);
+    }
+    const buhParts = [].concat(pick("events", "ev_buh"), pick("tracker", "trk_buh"), pick("water", "w_buh_zone"), pick("curveFit", "cv_buh", "cv_over_max"));
+    if (buhUsed && lag && !cold) {
+      /* below its target with the backup heater: the heat pump alone does
+         not reach it; a warmer curve would only use the heater more */
+      R.push(["buh_lag", { because: buhParts.concat(pick("tracker", "trk_below", "trk_far_below"), pick("advice", "ad_tracking"), pick("curveLive", "cl_below")), p: { buh: S.buhAbove } }]);
+    } else if (buhParts.length) {
+      R.push(["buh", { because: buhParts, p: { buh: S.buhAbove } }]);
+    }
+    /* below the target with a comfortable room: the target is higher than
+       needed, unless the integration says the comfort floor is reached */
+    if (lag && !cold && !buhUsed && !is("advice", "ad_floor")) {
+      R.push(["lag_ok", { because: [].concat(pick("tracker", "trk_below", "trk_far_below"), pick("advice", "ad_tracking"), pick("curveLive", "cl_below")),
+        p: { target: r1(L.target), room: r1(L.room) } }]);
+    }
+    const effParts = [].concat(copLow(), pick("carnot", "ca_mid", "ca_low"), pick("trend", "tr_warning", "tr_critical"));
+    if (!measure && effParts.length) {
+      R.push(["eff_low", { because: effParts }]);
+    }
+    if (is("tracker", "trk_above", "trk_far_above") && !warm) {
+      R.push(["above_target", { because: [].concat(pick("tracker", "trk_above", "trk_far_above"), pick("curveLive", "cl_above")), p: { out } }]);
+    }
+    if (is("curveFit", "cv_rising")) {
+      R.push(["curve_shape", { because: ["curveFit"] }]);
+    }
+    return R;
+  }
+
+  /* the diagnoses (headline first), and what no rule explains */
+  function diagnose(m, a) {
+    const order = rules(m, a).map(([id, r], i) => {
+      const lvls = r.because.map((key) => (a[key] ? a[key].lvl : "info"));
+      const lvl = lvls.reduce((x, y) => (RANK[y] > RANK[x] ? y : x), "watch");
+      const because = r.because.filter((key, j, arr) => a[key] && arr.indexOf(key) === j)
+        .sort((x, y) => RANK[a[y].lvl] - RANK[a[x].lvl]);   /* worst first (stable) */
+      return { id, i, lvl, p: r.p || {}, because };
+    });
+    /* measurement doubt always first (fix the data before acting on it);
+       then the worst level, then the rule order */
+    order.sort((x, y) => (y.id === "measure") - (x.id === "measure") || RANK[y.lvl] - RANK[x.lvl] || x.i - y.i);
+    /* every verdict belongs to the first diagnosis that uses it */
+    const used = new Set();
+    for (const d of order) {
+      d.because = d.because.filter((key) => !used.has(key));
+      d.because.forEach((key) => used.add(key));
+    }
+    const list = order.filter((d) => d.because.length);
+    /* a check's own text may name a cause the diagnosis rules out ("the
+       curve is probably too low" under "a warmer curve will not help"):
+       there it states the fact only */
+    for (const d of list) d.alt = ALT[d.id] || {};
+    const rest = a.actions.filter((x) => !used.has(x.key));
+    return { head: list[0] || null, more: list.slice(1), rest };
+  }
+
+  const ALT = {
+    capacity: { comfort: "alt_room_low" },
+    buh_lag: { comfort: "alt_room_low" },
+  };
+
+  /* advice under the heating curve, in the direction of the headline */
+  function lwtAdvice(m, a, dx) {
+    const C = m.curve, f = C.fit, L = m.live, A = m.advice, S = m.specs, LIM = P.assess.LIMITS;
+    const out = [];
+    if (A.suppressed === "dhw_active" || A.suppressed === "buh_active") out.push(["info", "lw_paused", { what: A.suppressed }]);
+    if (!f || f.spread < LIM.curve_spread_k) {
+      out.push(["info", "lw_learning", { n: C.pts.length, spread: f ? r1(f.spread) : 0, need: LIM.curve_spread_k }]);
+    } else {
+      const end = f.a + f.b * LIM.design_out_c, mild = f.a + f.b * 15;
+      const p = { t: LIM.design_out_c, end: r1(end), mild: r1(mild), buh: S.buhAbove, max: S.lwtMax };
+      if (Math.abs(f.b) < LIM.curve_flat_kk) out.push(["info", "lw_flat", p]);
+      else if (f.b >= 0) out.push(["watch", "lw_rising", p]);
+      else if (S.lwtMax !== null && end > S.lwtMax) out.push(["bad", "lw_end_max", p]);
+      else if (S.buhAbove !== null && end > S.buhAbove) out.push(["watch", "lw_end_buh", p]);
+      else out.push(["good", "lw_shape_ok", p]);
+      /* bands that ran well away from the fitted curve */
+      const odd = C.pts.filter((q) => (q.n || 0) >= 3 && Math.abs(q.y - (f.a + f.b * q.x)) > LIM.curve_dev_k)
+        .sort((x, y) => Math.abs(y.y - (f.a + f.b * y.x)) - Math.abs(x.y - (f.a + f.b * x.x))).slice(0, 3);
+      for (const q of odd) {
+        const d = q.y - (f.a + f.b * q.x);
+        out.push(["info", d > 0 ? "lw_band_above" : "lw_band_below", { band: q.key, lwt: r1(q.y), d: r1(Math.abs(d)) }]);
+      }
+    }
+    /* which end of the curve to move: the part for the current weather */
+    const head = dx && dx.head;
+    if (head && (head.id === "curve_high" || head.id === "curve_low") && L.out !== null) {
+      const where = L.out >= 7 ? "mild" : L.out <= 0 ? "cold" : "all";
+      out.push(["watch", `lw_${head.id === "curve_high" ? "lower" : "raise"}_${where}`, { step: head.p.step, out: r1(L.out) }]);
+    }
+    if (head && (head.id === "capacity" || head.id === "buh_lag")) out.push(["watch", "lw_no_raise", {}]);
+    const trk = a.tracker ? a.tracker.k : "";
+    if (trk === "trk_below" || trk === "trk_far_below") out.push(["info", "lw_lag", { abs: a.tracker.p.abs }]);
+    if (trk === "trk_above" || trk === "trk_far_above") out.push(["info", "lw_min_output", { abs: a.tracker.p.abs }]);
+    return out.map(([lvl, k, p]) => ({ lvl, k, p }));
+  }
+
+  /* texts: t = title, a = action; lw_* = curve advice */
+  const T = {
+    en: {
+      dx_title: "Main advice", dx_because: "Because", dx_more: "Also", dx_ok_t: "All good",
+      dx_held: "On hold until the main advice above is dealt with:",
+      alt_room_low: "The room is {abs} K below its setpoint ({room} ° / {sp} °).",
+      dx_ok_a: "Nothing needs attention. The checks keep running: water, compressor, flow, comfort and efficiency.",
+      measure_t: "Check the measurement first",
+      measure_a: "The COP reads higher than the heat pump can deliver, or heat in and heat out do not match. Check the flow sensor and the power meter (Configure → Device) before acting on the efficiency checks below.",
+      no_flow_t: "Too little water flow", no_flow_a: "Check the pump, the filter and closed valves; the unit protects itself at low flow.",
+      capacity_t: "The heat pump cannot keep up",
+      capacity_a: "The room stays below the setpoint while the unit already runs below its target or with the backup heater. A warmer curve will not help: check the capacity for this weather and the backup-heater settings.",
+      curve_low_t: "Raise the heating curve", curve_low_a: "Raise the curve by {step} °C and wait a day before the next step; the unit reaches its target, so a warmer target warms the room.",
+      curve_high_t: "Lower the heating curve", curve_high_a: "Lower the curve by {step} °C and wait a day before the next step: cooler water raises the COP and the room stays comfortable.",
+      cycling_t: "Too many compressor starts", cycling_a: "The heat pump gives more than the house needs at {out} °C. Lower the curve for mild weather, or raise the hysteresis / anti-recycling time.",
+      flow_high_t: "Water flow higher than needed", flow_high_a: "ΔT {dt} K for a {target} K target: lower the pump speed (or the flow target) so the water cools down more in the emitters.",
+      flow_low_t: "Water flow too low", flow_low_a: "ΔT {dt} K for a {target} K target: raise the pump speed and check the filter and closed valves.",
+      defrost_t: "Many defrosts", defrost_a: "Defrosting takes a large share of the run time. Check that the outdoor unit is free of snow, leaves and walls in front of it.",
+      buh_t: "Backup heater in use", buh_a: "Keep the water below {buh} °C where the heat pump works alone: check the curve end in cold weather and the backup-heater settings (balance temperature).",
+      buh_lag_t: "The heat pump alone does not reach its target", buh_lag_a: "The water stays below its target and the backup heater helps. A warmer curve would only use the heater more: check the heat pump's capacity for this weather and the backup heater's balance temperature.",
+      lag_ok_t: "The target is higher than needed", lag_ok_a: "The water stays below its target while the room is comfortable: the curve can come down without losing comfort.",
+      eff_low_t: "Efficiency below the datasheet", eff_low_a: "Lower water temperatures, the right ΔT and fewer starts raise the COP. If the trend keeps dropping, have the unit serviced (refrigerant, heat exchanger).",
+      above_target_t: "The water runs above the target", above_target_a: "At {out} °C even the lowest output is more than the house needs: expect on/off runs. Nothing to change unless rooms get too warm.",
+      curve_shape_t: "Check the curve settings", curve_shape_a: "The water gets warmer when it gets milder outside. Check that the heating runs weather-dependent and the two curve points are not swapped.",
+      lw_title: "Heating-curve advice",
+      lw_paused: "Advice paused while {what} runs: only heating periods count.",
+      lw_learning: "Learning your curve: {n} outdoor bands over {spread} K; {need} K of outdoor range is needed to judge its slope.",
+      lw_rising: "The measured curve rises with the outdoor temperature: check the curve settings.",
+      lw_flat: "The water stays near {mild} °C whatever the weather (a fixed setpoint): a weather-dependent curve lets it cool down in mild weather and raises the COP.",
+      lw_end_max: "At {t} °C your curve gives {end} °C, above the unit's maximum of {max} °C: lower the cold end of the curve.",
+      lw_end_buh: "At {t} °C your curve gives {end} °C, above {buh} °C where the backup heater helps: lower the cold end of the curve.",
+      lw_shape_ok: "Your curve gives {end} °C at {t} °C and {mild} °C at 15 °C, within the heat pump's own range.",
+      lw_band_above: "Outdoor {band} °C: the water ran at {lwt} °C, {d} K above your curve (hot water, a boost or a setpoint change).",
+      lw_band_below: "Outdoor {band} °C: the water ran at {lwt} °C, {d} K below your curve (the unit did not reach its target).",
+      lw_lower_mild: "Mild weather ({out} °C): lower the mild end of the curve by {step} °C, keep the cold end.",
+      lw_lower_cold: "Cold weather ({out} °C): lower the cold end of the curve by {step} °C, keep the mild end.",
+      lw_lower_all: "At {out} °C: shift the whole curve {step} °C down.",
+      lw_raise_mild: "Mild weather ({out} °C): raise the mild end of the curve by {step} °C, keep the cold end.",
+      lw_raise_cold: "Cold weather ({out} °C): raise the cold end of the curve by {step} °C, keep the mild end.",
+      lw_raise_all: "At {out} °C: shift the whole curve {step} °C up.",
+      lw_no_raise: "Do not raise the curve: the unit does not reach its current target (see Main advice).",
+      lw_lag: "The water stays {abs} K below its target: a curve change shows only once the unit reaches the target.",
+      lw_min_output: "The water runs {abs} K above its target: the unit's lowest output is above the need, a lower curve will not change that.",
+    },
+    nl: {
+      dx_title: "Belangrijkste advies", dx_because: "Omdat", dx_more: "Verder", dx_ok_t: "Alles in orde",
+      dx_held: "In de wacht tot het belangrijkste advies hierboven is opgelost:",
+      alt_room_low: "De kamer is {abs} K onder het setpoint ({room} ° / {sp} °).",
+      dx_ok_a: "Niets vraagt aandacht. De controles lopen door: water, compressor, debiet, comfort en rendement.",
+      measure_t: "Controleer eerst de meting",
+      measure_a: "De COP is hoger dan de warmtepomp kan leveren, of warmte in en warmte uit kloppen niet. Controleer de debietsensor en de vermogensmeter (Configureren → Apparaat) voor je iets doet met de rendementscontroles hieronder.",
+      no_flow_t: "Te weinig waterdebiet", no_flow_a: "Controleer de pomp, het filter en dichte kranen; bij te weinig debiet beschermt de unit zichzelf.",
+      capacity_t: "De warmtepomp kan het niet bijhouden",
+      capacity_a: "De kamer blijft onder het setpoint terwijl de unit al onder zijn doel draait of met de bijverwarming. Een warmere stooklijn helpt niet: controleer het vermogen voor dit weer en de instellingen van de bijverwarming.",
+      curve_low_t: "Verhoog de stooklijn", curve_low_a: "Verhoog de stooklijn met {step} °C en wacht een dag voor de volgende stap; de unit haalt zijn doel, dus een warmer doel verwarmt de kamer.",
+      curve_high_t: "Verlaag de stooklijn", curve_high_a: "Verlaag de stooklijn met {step} °C en wacht een dag voor de volgende stap: koeler water verhoogt de COP en de kamer blijft comfortabel.",
+      cycling_t: "Te veel compressorstarts", cycling_a: "De warmtepomp geeft bij {out} °C meer dan het huis nodig heeft. Verlaag de stooklijn voor zacht weer, of verhoog de hysterese / anti-pendeltijd.",
+      flow_high_t: "Waterdebiet hoger dan nodig", flow_high_a: "ΔT {dt} K bij een doel van {target} K: verlaag de pompsnelheid (of het debietdoel) zodat het water meer afkoelt in de afgifte.",
+      flow_low_t: "Waterdebiet te laag", flow_low_a: "ΔT {dt} K bij een doel van {target} K: verhoog de pompsnelheid en controleer het filter en dichte kranen.",
+      defrost_t: "Veel ontdooiingen", defrost_a: "Ontdooien neemt een groot deel van de looptijd. Controleer of de buitenunit vrij is van sneeuw, bladeren en een muur ervoor.",
+      buh_t: "Bijverwarming gebruikt", buh_a: "Houd het water onder {buh} °C, waar de warmtepomp het alleen doet: controleer het koude einde van de stooklijn en de instellingen van de bijverwarming (evenwichtstemperatuur).",
+      buh_lag_t: "De warmtepomp alleen haalt zijn doel niet", buh_lag_a: "Het water blijft onder zijn doel en de bijverwarming helpt mee. Een warmere stooklijn laat de bijverwarming alleen meer werken: controleer het vermogen van de warmtepomp voor dit weer en de evenwichtstemperatuur van de bijverwarming.",
+      lag_ok_t: "Het doel is hoger dan nodig", lag_ok_a: "Het water blijft onder zijn doel terwijl de kamer comfortabel is: de stooklijn kan omlaag zonder comfort te verliezen.",
+      eff_low_t: "Rendement onder het datasheet", eff_low_a: "Lagere watertemperaturen, de juiste ΔT en minder starts verhogen de COP. Blijft de trend dalen, laat de unit dan nakijken (koudemiddel, warmtewisselaar).",
+      above_target_t: "Het water draait boven het doel", above_target_a: "Bij {out} °C is zelfs het laagste vermogen meer dan het huis nodig heeft: aan/uit-draaien is te verwachten. Niets aanpassen tenzij kamers te warm worden.",
+      curve_shape_t: "Controleer de stooklijninstellingen", curve_shape_a: "Het water wordt warmer als het buiten zachter wordt. Controleer of de verwarming weersafhankelijk draait en of de twee punten van de stooklijn niet verwisseld zijn.",
+      lw_title: "Stooklijnadvies",
+      lw_paused: "Advies gepauzeerd zolang {what} loopt: alleen verwarmingsperioden tellen.",
+      lw_learning: "Je stooklijn wordt geleerd: {n} buitentemperatuurbanden over {spread} K; {need} K bereik is nodig om de helling te beoordelen.",
+      lw_rising: "De gemeten stooklijn stijgt met de buitentemperatuur: controleer de stooklijninstellingen.",
+      lw_flat: "Het water blijft rond {mild} °C, wat het weer ook doet (een vast setpoint): een weersafhankelijke stooklijn laat het bij zacht weer afkoelen en verhoogt de COP.",
+      lw_end_max: "Bij {t} °C geeft je stooklijn {end} °C, boven het maximum van de unit ({max} °C): verlaag het koude einde van de stooklijn.",
+      lw_end_buh: "Bij {t} °C geeft je stooklijn {end} °C, boven {buh} °C waar de bijverwarming helpt: verlaag het koude einde van de stooklijn.",
+      lw_shape_ok: "Je stooklijn geeft {end} °C bij {t} °C en {mild} °C bij 15 °C, binnen het bereik van de warmtepomp zelf.",
+      lw_band_above: "Buiten {band} °C: het water liep op {lwt} °C, {d} K boven je stooklijn (warm water, een boost of een gewijzigd setpoint).",
+      lw_band_below: "Buiten {band} °C: het water liep op {lwt} °C, {d} K onder je stooklijn (de unit haalde zijn doel niet).",
+      lw_lower_mild: "Zacht weer ({out} °C): verlaag het zachte einde van de stooklijn met {step} °C, laat het koude einde staan.",
+      lw_lower_cold: "Koud weer ({out} °C): verlaag het koude einde van de stooklijn met {step} °C, laat het zachte einde staan.",
+      lw_lower_all: "Bij {out} °C: verschuif de hele stooklijn {step} °C omlaag.",
+      lw_raise_mild: "Zacht weer ({out} °C): verhoog het zachte einde van de stooklijn met {step} °C, laat het koude einde staan.",
+      lw_raise_cold: "Koud weer ({out} °C): verhoog het koude einde van de stooklijn met {step} °C, laat het zachte einde staan.",
+      lw_raise_all: "Bij {out} °C: verschuif de hele stooklijn {step} °C omhoog.",
+      lw_no_raise: "Verhoog de stooklijn niet: de unit haalt zijn huidige doel niet (zie Belangrijkste advies).",
+      lw_lag: "Het water blijft {abs} K onder zijn doel: een andere stooklijn is pas te zien als de unit het doel haalt.",
+      lw_min_output: "Het water loopt {abs} K boven zijn doel: het laagste vermogen van de unit ligt boven de vraag, een lagere stooklijn verandert dat niet.",
+    },
+    fr: {
+      dx_title: "Conseil principal", dx_because: "Parce que", dx_more: "Aussi", dx_ok_t: "Tout va bien",
+      dx_held: "En attente tant que le conseil principal ci-dessus n'est pas réglé :",
+      alt_room_low: "La pièce est {abs} K sous sa consigne ({room} ° / {sp} °).",
+      dx_ok_a: "Rien ne demande d'attention. Les contrôles continuent : eau, compresseur, débit, confort et rendement.",
+      measure_t: "Vérifiez d'abord la mesure",
+      measure_a: "Le COP est plus élevé que ce que la pompe à chaleur peut fournir, ou la chaleur entrante et sortante ne concordent pas. Vérifiez le capteur de débit et le compteur électrique (Configurer → Appareil) avant d'agir sur les contrôles de rendement ci-dessous.",
+      no_flow_t: "Débit d'eau trop faible", no_flow_a: "Vérifiez la pompe, le filtre et les vannes fermées ; à faible débit l'unité se protège.",
+      capacity_t: "La pompe à chaleur ne suit pas",
+      capacity_a: "La pièce reste sous la consigne alors que l'unité tourne déjà sous sa cible ou avec l'appoint. Une loi d'eau plus chaude n'aidera pas : vérifiez la puissance pour ce temps et les réglages de l'appoint.",
+      curve_low_t: "Relevez la loi d'eau", curve_low_a: "Relevez la loi d'eau de {step} °C et attendez un jour avant l'étape suivante ; l'unité atteint sa cible, une cible plus chaude chauffe donc la pièce.",
+      curve_high_t: "Baissez la loi d'eau", curve_high_a: "Baissez la loi d'eau de {step} °C et attendez un jour avant l'étape suivante : une eau plus fraîche augmente le COP et la pièce reste confortable.",
+      cycling_t: "Trop de démarrages du compresseur", cycling_a: "La pompe à chaleur fournit à {out} °C plus que la maison ne demande. Baissez la loi d'eau pour le temps doux, ou augmentez l'hystérésis / le temps anti-cycle.",
+      flow_high_t: "Débit d'eau plus élevé que nécessaire", flow_high_a: "ΔT {dt} K pour une cible de {target} K : baissez la vitesse de la pompe (ou la cible de débit) pour que l'eau se refroidisse davantage dans les émetteurs.",
+      flow_low_t: "Débit d'eau trop faible", flow_low_a: "ΔT {dt} K pour une cible de {target} K : augmentez la vitesse de la pompe et vérifiez le filtre et les vannes fermées.",
+      defrost_t: "Beaucoup de dégivrages", defrost_a: "Le dégivrage prend une grande part du temps de marche. Vérifiez que l'unité extérieure est dégagée (neige, feuilles, mur devant).",
+      buh_t: "Appoint électrique utilisé", buh_a: "Gardez l'eau sous {buh} °C, où la pompe à chaleur travaille seule : vérifiez l'extrémité froide de la loi d'eau et les réglages de l'appoint (température d'équilibre).",
+      buh_lag_t: "La pompe à chaleur seule n'atteint pas sa cible", buh_lag_a: "L'eau reste sous sa cible et l'appoint aide. Une loi d'eau plus chaude ne ferait que solliciter davantage l'appoint : vérifiez la puissance de la pompe à chaleur pour ce temps et la température d'équilibre de l'appoint.",
+      lag_ok_t: "La cible est plus haute que nécessaire", lag_ok_a: "L'eau reste sous sa cible alors que la pièce est confortable : la loi d'eau peut baisser sans perte de confort.",
+      eff_low_t: "Rendement sous la fiche technique", eff_low_a: "Une eau plus fraîche, le bon ΔT et moins de démarrages augmentent le COP. Si la tendance continue de baisser, faites contrôler l'unité (fluide, échangeur).",
+      above_target_t: "L'eau dépasse la cible", above_target_a: "À {out} °C même la puissance minimale dépasse le besoin de la maison : des cycles marche/arrêt sont normaux. Rien à changer sauf si les pièces deviennent trop chaudes.",
+      curve_shape_t: "Vérifiez les réglages de la loi d'eau", curve_shape_a: "L'eau devient plus chaude quand il fait plus doux dehors. Vérifiez que le chauffage suit la météo et que les deux points de la loi d'eau ne sont pas inversés.",
+      lw_title: "Conseil loi d'eau",
+      lw_paused: "Conseil en pause pendant {what} : seules les périodes de chauffage comptent.",
+      lw_learning: "Apprentissage de votre loi d'eau : {n} plages extérieures sur {spread} K ; {need} K d'écart extérieur sont nécessaires pour juger la pente.",
+      lw_rising: "La loi d'eau mesurée monte avec la température extérieure : vérifiez ses réglages.",
+      lw_flat: "L'eau reste vers {mild} °C quel que soit le temps (consigne fixe) : une loi d'eau en fonction de la météo la laisse refroidir par temps doux et augmente le COP.",
+      lw_end_max: "À {t} °C votre loi d'eau donne {end} °C, au-dessus du maximum de l'unité ({max} °C) : baissez l'extrémité froide de la loi d'eau.",
+      lw_end_buh: "À {t} °C votre loi d'eau donne {end} °C, au-dessus de {buh} °C où l'appoint aide : baissez l'extrémité froide de la loi d'eau.",
+      lw_shape_ok: "Votre loi d'eau donne {end} °C à {t} °C et {mild} °C à 15 °C, dans la plage de la pompe à chaleur seule.",
+      lw_band_above: "Extérieur {band} °C : l'eau était à {lwt} °C, {d} K au-dessus de votre loi d'eau (eau chaude sanitaire, boost ou consigne modifiée).",
+      lw_band_below: "Extérieur {band} °C : l'eau était à {lwt} °C, {d} K sous votre loi d'eau (l'unité n'atteignait pas sa cible).",
+      lw_lower_mild: "Temps doux ({out} °C) : baissez l'extrémité douce de la loi d'eau de {step} °C, gardez l'extrémité froide.",
+      lw_lower_cold: "Temps froid ({out} °C) : baissez l'extrémité froide de la loi d'eau de {step} °C, gardez l'extrémité douce.",
+      lw_lower_all: "À {out} °C : décalez toute la loi d'eau de {step} °C vers le bas.",
+      lw_raise_mild: "Temps doux ({out} °C) : relevez l'extrémité douce de la loi d'eau de {step} °C, gardez l'extrémité froide.",
+      lw_raise_cold: "Temps froid ({out} °C) : relevez l'extrémité froide de la loi d'eau de {step} °C, gardez l'extrémité douce.",
+      lw_raise_all: "À {out} °C : décalez toute la loi d'eau de {step} °C vers le haut.",
+      lw_no_raise: "Ne relevez pas la loi d'eau : l'unité n'atteint pas sa cible actuelle (voir Conseil principal).",
+      lw_lag: "L'eau reste {abs} K sous sa cible : un changement de loi d'eau ne se verra que quand l'unité atteindra sa cible.",
+      lw_min_output: "L'eau est {abs} K au-dessus de sa cible : la puissance minimale de l'unité dépasse le besoin, une loi d'eau plus basse n'y changera rien.",
+    },
+  };
+  /* what is running when the advice pauses */
+  const WHAT = {
+    en: { dhw_active: "hot water", buh_active: "the backup heater" },
+    nl: { dhw_active: "warm water", buh_active: "de bijverwarming" },
+    fr: { dhw_active: "l'eau chaude", buh_active: "l'appoint électrique" },
+  };
+
+  /* the integration's own curve advice waits while the main advice says a
+     curve change will not help (or the measurement is in doubt) */
+  const HOLDS = ["measure", "capacity", "buh_lag"];
+  const held = (a) => !!(a.dx && a.dx.head && HOLDS.includes(a.dx.head.id) && a.advice && /^ad_(raise|lower)/.test(a.advice.k));
+
+  Object.assign(P, { diagnose: { diagnose, lwtAdvice, rules, held, T, WHAT, COP_KEYS, HOLDS } });
+  if (window.__dcmEffBoot) window.__dcmEffBoot();
+})();

@@ -33,6 +33,7 @@ CARD_FILES = (
     "dcm-efficiency-verdicts.js",
     "dcm-efficiency-i18n.js",
     "dcm-efficiency-render.js",
+    "dcm-efficiency-diagnose.js",
     "daikin-efficiency-card.js",
     # performance card (#467): same pattern, two parts + element
     "dcm-performance-model.js",

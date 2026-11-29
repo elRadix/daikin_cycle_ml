@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parent.parent
 COMP = ROOT / "custom_components/daikin_cycle_ml"
 FRONT = COMP / "frontend"
 PARTS = ["dcm-efficiency-data.js", "dcm-efficiency-assess.js", "dcm-efficiency-charts.js",
-         "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js"]
+         "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js",
+         "dcm-efficiency-diagnose.js"]
 MAIN = "daikin-efficiency-card.js"
 # main file first, parts in reverse: the element waits for every part
 ORDER = [MAIN] + PARTS[::-1]
@@ -173,7 +174,8 @@ def out() -> dict:
 
 def test_parts_load_in_any_order_and_register(out):
     # nothing is defined until the last part arrives
-    assert out["defined"] == [0, 0, 0, 0, 0, 0, 2]
+    # main file + 7 parts (#42 added dcm-efficiency-diagnose.js): defined with the last one
+    assert out["defined"] == [0, 0, 0, 0, 0, 0, 0, 2]
     assert out["tags"] == ["daikin-efficiency-card", "daikin-efficiency-card-editor"]
     assert [c["type"] for c in out["picker"]] == ["daikin-efficiency-card"]
 
