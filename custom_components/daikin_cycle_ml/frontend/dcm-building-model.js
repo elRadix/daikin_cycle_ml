@@ -32,6 +32,7 @@
     defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo"],
     dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo"],
     buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo"],
+    hybrid_mode: ["hybrid_mode", "mode_hybride", "modalita_ibrida"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active"];
   const PROFILE = ["floor_area_m2", "home_type", "build_period", "heating_system", "screed_thickness_cm",

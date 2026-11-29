@@ -18,6 +18,8 @@
  *   emitters:    auto (home profile) | underfloor | radiators | mixed | fan_coils,
  *                or combined: underfloor+fan_coils, radiators+fan_coils, ...
  *   night:       auto (sun.sun below the horizon) | on | off
+ *   upstairs:    emitters of a second storey (radiators, fan_coils, ...): two floors
+ *   boiler:      auto (hybrid unit) | on | off: the chimney of a gas boiler
  */
 (function () {
   "use strict";
@@ -246,7 +248,7 @@
     .lv .wire { fill: none; stroke: #FBC02D; stroke-width: 2; opacity: .6; } .lv .wdots { fill: none; stroke: #FFF59D; stroke-width: 2; stroke-dasharray: 2 8; stroke-linecap: round; }
     .lv .bdg { fill: var(--card-background-color); stroke: #FB8C00; } .lv .chg { animation: lvpulse 2.2s ease-in-out infinite; }
     .lv .fan { animation: lvspin 1s linear infinite; } .lv .mv { animation: lvflow linear infinite; }
-    .lv .pipe, .lv .dots, .lv .rise, .lv .air, .lv .wire, .lv .wdots, .lv .pring, .lv text { pointer-events: none; }
+    .lv .pipe, .lv .dots, .lv .rise, .lv .air, .lv .wire, .lv .wdots, .lv .pring, .lv .beam, .lv text { pointer-events: none; }
     .lv .hot { cursor: pointer; outline: none; } .lv .hot.sel, .lv .hot:focus-visible { filter: drop-shadow(0 0 3px var(--dcm-accent, #0097E0)) drop-shadow(0 0 1px var(--dcm-accent, #0097E0)); }
     .lv .chim { fill: #8D6E63; } .lv .fascia { fill: none; stroke: #37474F; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } .lv .ridge { fill: #37474F; }
     .lv .ins { fill: #FFD54F; opacity: .85; } .lv .win { fill: rgba(144,202,249,.45); stroke: var(--secondary-text-color); stroke-width: 1.5; }
@@ -255,6 +257,13 @@
     .lv .glint { fill: #fff; opacity: 0; animation: lvglint 3s ease-in-out infinite; } @keyframes lvglint { 0%, 100% { opacity: 0; } 50% { opacity: .28; } }
     .lv .grill { stroke: var(--secondary-text-color); stroke-width: .8; opacity: .35; } .lv .rps { fill: var(--primary-text-color); font-size: 13px; font-weight: 800; }
     .lv.night .rps { fill: #ECEFF1; }
+    .lv .ou { fill: #263238; stroke: #11181C; stroke-width: 1; transition: fill .6s; } .lv .ou.sol { fill: #2E7D32; stroke: #1B5E20; }
+    .lv .brand { fill: #fff; font-size: 7px; font-weight: 800; letter-spacing: 1.2px; } .lv .ogr { stroke: rgba(255,255,255,.18); stroke-width: .8; }
+    .lv .oring { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 1.5; } .lv .oblade { stroke: #ECEFF1; stroke-width: 3; stroke-linecap: round; }
+    .lv .lv-dummy {} .lv text.rps, .lv .ou-s { fill: #fff; } .lv .ou-s { font-size: 8px; }
+    .lv .tin2 { fill: var(--primary-text-color); font-size: 20px; font-weight: 800; } .lv.night .tin2 { fill: #ECEFF1; }
+    .lv .slab { fill: var(--divider-color); stroke: rgba(141,110,99,.5); }
+    .lv .beam { fill: none; stroke: #FDD835; stroke-width: 1.6; stroke-dasharray: 3 7; stroke-linecap: round; opacity: .85; animation: lvflow 1.4s linear infinite; }
     @keyframes lvflow { to { stroke-dashoffset: -24; } } @keyframes lvspin { to { transform: rotate(360deg); } }
     @keyframes lvleak { 0% { opacity: 0; stroke-dasharray: 0 30; } 40% { opacity: 1; } 100% { opacity: 0; stroke-dasharray: 30 0; } }
     @keyframes lvrise { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: .8; } 100% { opacity: 0; transform: translateY(-22px); } }
@@ -381,7 +390,8 @@
     }
 
     const LABELS = { device_id: "Heat pump (when you have several)", title: "Title", default_tab: "Tab", language: "Language",
-      pv_entity: "Solar power sensor (optional)", emitters: "Heat emitters", night: "Night sky" };
+      pv_entity: "Solar power sensor (optional)", emitters: "Heat emitters (ground floor)", upstairs: "Heat emitters upstairs (second storey)",
+      night: "Night sky", boiler: "Gas boiler (chimney)" };
 
     const EMIT = { auto: "Auto (home profile)", underfloor: "Underfloor", radiators: "Radiators", mixed: "Underfloor + radiators",
       fan_coils: "Fan coils", "underfloor+fan_coils": "Underfloor + fan coils", "radiators+fan_coils": "Radiators + fan coils",
@@ -401,7 +411,9 @@
           { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano")] } } },
           { name: "pv_entity", selector: { entity: { domain: "sensor", device_class: "power" } } },
           { name: "emitters", selector: { select: { mode: "dropdown", options: P.live.EMITTERS.map((e) => opt(e === "auto" ? "" : e, EMIT[e])) } } },
+          { name: "upstairs", selector: { select: { mode: "dropdown", options: [opt("", "None (one storey)")].concat(P.live.EMITTERS.filter((e) => e !== "auto").map((e) => opt(e, EMIT[e]))) } } },
           { name: "night", selector: { select: { mode: "dropdown", options: [opt("", "Auto (after sunset)"), opt("on", "Always"), opt("off", "Never")] } } },
+          { name: "boiler", selector: { select: { mode: "dropdown", options: [opt("", "Auto (hybrid unit)"), opt("on", "Yes"), opt("off", "No")] } } },
         ];
       }
 

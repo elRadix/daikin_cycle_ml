@@ -135,6 +135,10 @@
   };
 
   const num = (v) => P.model.num(v);
+  const flags = (str) => {
+    const parts = String(str || "").replace("mixed", "underfloor+radiators").split("+").map((x) => x.trim());
+    return { floor: parts.includes("underfloor"), rad: parts.includes("radiators"), fc: parts.includes("fan_coils") };
+  };
 
   /* the live view model, from the integration's states and the card options */
   function model(hass, config, ids, m) {
@@ -151,9 +155,15 @@
     /* heat emitters: the card option, else the home profile */
     let sys = String(cfg.emitters || "auto");
     if (sys === "auto") sys = String((m.profile.find((p) => p.k === "heating_system") || {}).v || "unknown");
-    const parts = sys.replace("mixed", "underfloor+radiators").split("+").map((x) => x.trim());
-    let floor = parts.includes("underfloor"), rad = parts.includes("radiators"), fc = parts.includes("fan_coils");
-    if (!floor && !rad && !fc) { floor = b.level !== null; rad = !floor; }
+    const ground = flags(sys);
+    if (!ground.floor && !ground.rad && !ground.fc) { ground.floor = b.level !== null; ground.rad = !ground.floor; }
+    /* a second storey with its own emitters (card option), e.g. radiators upstairs */
+    const up = cfg.upstairs ? flags(cfg.upstairs) : null;
+    const has = (k) => ground[k] || (!!up && up[k]);
+    const floor = has("floor"), rad = has("rad"), fc = has("fc");
+    /* a chimney for a gas boiler: hybrid units (hybrid_mode sensor), or the card option */
+    const hy = st("hybrid_mode");
+    const boiler = cfg.boiler === "on" || (cfg.boiler !== "off" && !!hy && hy.state !== "unavailable");
     /* solar panels: W, kW or MW */
     const pvSt = cfg.pv_entity ? hass.states[cfg.pv_entity] : null;
     let pv = null;
@@ -172,7 +182,9 @@
       out: b.outdoor !== null ? b.outdoor : num(tp.outdoor_c),
       /* seconds per pulse along the loops: faster at a higher flow */
       dur: flowing ? Math.max(0.6, Math.min(4, 24 / flow)) : 0,
-      floor, rad, fc, hasPv: !!cfg.pv_entity, pv, sunny, el,
+      floor, rad, fc, ground, up, boiler, hasPv: !!cfg.pv_entity, pv, sunny, el,
+      /* the sun covers the heat pump: the outdoor unit turns green */
+      solarCovers: sunny && run && el > 0 && pv >= el,
       share: sunny && el > 0 ? Math.min(100, pv / el * 100) : null,
       grid: el > 0 ? Math.max(0, el - (pv || 0)) : null,
       night, pop: m.ui && m.ui.pop ? m.ui.pop : null,
@@ -187,9 +199,8 @@
   function scene(m, L, t, f) {
     const E = P.model.esc, b = m.battery, hot = L.defrost ? DEFROST : HOT;
     const btn = (k, inner) => `<g class="hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0" aria-label="${E(t[k] || k)}">${inner}</g>`;
-    const lvl = b.level === null || !L.floor ? 0 : Math.max(0, Math.min(1, b.level / 100));
     const lossK = m.published && b.loss !== null && m.peak.kw ? Math.max(0.2, Math.min(1, b.loss / m.peak.kw)) : 0.25;
-    const side = L.rad || L.fc, rx = side ? 245 : 225;
+    const side = L.ground.rad || L.ground.fc, rx = side ? 245 : 225;
     let s = `<svg class="lv${L.night ? " night" : ""}" viewBox="0 0 360 250" role="img" aria-label="${E(t.walls)}">`
       + `<defs><linearGradient id="lvSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient>`
       + `<linearGradient id="lvRoof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78909C"/><stop offset="1" stop-color="#455A64"/></linearGradient>`
@@ -206,7 +217,7 @@
     s += btn("out", `<rect x="4" y="6" width="96" height="62" fill="transparent"/>${sky}<text x="46" y="27" class="lb">${E(t.out)}</text><text x="46" y="45" class="bg">${L.out === null ? "—" : f(L.out, 1) + "°"}</text>`);
     /* the house; heat leaving through the roof and walls */
     s += btn("walls", ``
-      + `<rect x="288" y="44" width="14" height="34" class="chim"/><rect x="286" y="41" width="18" height="5" rx="1" class="chim"/>`
+      + (L.boiler ? `<rect x="288" y="44" width="14" height="34" class="chim"/><rect x="286" y="41" width="18" height="5" rx="1" class="chim"/>` : "")
       + `<rect x="120" y="95" width="210" height="120" class="wall"/>`
       + `<rect x="122" y="98" width="2.6" height="117" class="ins"/><rect x="325.4" y="98" width="2.6" height="117" class="ins"/><rect x="122" y="96.6" width="206" height="2.4" class="ins"/>`
       + `<polygon points="104,98 225,30 346,98" fill="url(#lvRoof)"/><polygon points="104,98 225,30 346,98" fill="url(#lvTile)"/>`
@@ -225,53 +236,83 @@
           + (L.sunny ? `<polygon points="${[at(s0, 1.5), at(s1, 1.5), at(s1, 8.5), at(s0, 8.5)].join(" ")}" class="glint" style="animation-delay:${(i * 0.35).toFixed(2)}s"/>` : "");
       }
       s += btn("pv", pan);
+      if (L.sunny && !L.night) s += [[150, 70], [172, 58], [196, 45]].map((q, i) => `<path d="M40,36 Q${(40 + q[0]) / 2},${Math.min(36, q[1]) - 18} ${q[0]},${q[1] - 6}" class="beam" style="animation-delay:${i * 0.3}s"/>`).join("");
     }
     s += `<rect x="126" y="100" width="198" height="88" class="in"/>`
-      + `<rect x="288" y="110" width="28" height="34" rx="2" class="win"/><path d="M302,110 V144 M288,127 H316" class="winf"/><rect x="286" y="144" width="32" height="3" rx="1" class="sill"/>`;
-    s += btn("room", `<rect x="${side ? 186 : 150}" y="110" width="${side ? 120 : 150}" height="62" fill="transparent"/>`
-      + `<text x="${rx}" y="132" text-anchor="middle" class="lb">${E(t.room)}</text><text x="${rx}" y="160" text-anchor="middle" class="tin">${L.room === null ? "—" : f(L.room, 1) + "°"}</text>`);
-    /* heat emitters next to the manifold: short pipes only */
+      + (L.up ? `<rect x="126" y="100" width="198" height="112" class="in"/>` : "")
+      + `<rect x="288" y="${L.up ? 106 : 110}" width="28" height="${L.up ? 28 : 34}" rx="2" class="win"/><path d="M302,${L.up ? 106 : 110} v${L.up ? 28 : 34} M288,${L.up ? 120 : 127} h28" class="winf"/><rect x="286" y="${L.up ? 134 : 144}" width="32" height="3" rx="1" class="sill"/>`;
+    /* storeys: one, or two with the ground floor below a slab */
+    const two = !!L.up;
+    const G = two ? { top: 152, bot: 196 } : { top: 100, bot: 188 };
     const sup = [], rtn = [];
-    if (L.floor) { sup.push("M84,176 H112 V192 H128"); rtn.push("M128,206 H104 V198 H84"); }
-    if (L.rad) { sup.push("M84,176 H112 V150 H140"); rtn.push("M140,178 H116 V198 H84"); }
-    if (L.fc) { sup.push("M84,176 H112 V112 H134"); rtn.push("M134,126 H116 V198 H84"); }
-    if (L.rad) {
-      s += btn("rad", `<rect x="140" y="144" width="30" height="38" rx="3" class="rad"/>`
-        + [146, 152, 158, 164].map((x) => `<line x1="${x}" y1="147" x2="${x}" y2="179" class="fin"/>`).join("")
-        + (L.flowing ? [146, 156, 166].map((x, i) => `<path d="M${x},140 q3,-5 0,-10 q-3,-5 0,-10" class="rise" style="animation-delay:${i * 0.5}s"/>`).join("") : ""));
-    }
-    if (L.fc) {
-      s += btn("fc", `<rect x="134" y="104" width="44" height="30" rx="4" class="unit"/><circle cx="156" cy="119" r="10" class="ring"/>`
-        + `<g class="${L.flowing ? "fan" : ""}" style="transform-origin:156px 119px"><path d="M156,119 L156,111 M156,119 L163,123 M156,119 L149,123" class="blade"/></g>`
-        + (L.flowing ? ["M182,112 L202,112", "M182,126 L202,126"].map((d, i) => `<path d="${d}" class="air" style="animation-delay:${i * 0.6}s" marker-end="url(#lvAr)"/>`).join("") : ""));
-    }
-    /* the floor: screed (battery level), manifold and the loops in section */
-    let fl = `<rect x="126" y="188" width="198" height="24" class="screed"/>`
-      + `<rect x="126" y="${(212 - 24 * lvl).toFixed(1)}" width="198" height="${(24 * lvl).toFixed(1)}" class="lvl ${b.flow === "charging" ? "chg" : b.flow === "discharging" ? "dis" : ""}" style="opacity:${(0.25 + 0.6 * lvl).toFixed(2)}"/>`;
-    if (L.floor) {
-      fl += `<rect x="128" y="189" width="9" height="22" rx="2" class="mani"/>`;
+    const lvl = b.level === null || !L.ground.floor ? 0 : Math.max(0, Math.min(1, b.level / 100));
+    /* one storey's emitters, next to the riser: fan coil high, radiator low (right of the fan coil when both) */
+    const emit = (F, y0, y1) => {
+      let o = "";
+      if (F.fc) {
+        const cy = y0 + 15, fx = F.rad ? 176 : 134, fm = fx + 21;
+        sup.push(`M84,176 H112 V${cy - 6} H${fx}`); rtn.push(`M${fx},${cy + 2} H116 V198 H84`);
+        o += btn("fc", `<rect x="${fx}" y="${y0 + 4}" width="42" height="24" rx="4" class="unit"/><circle cx="${fm}" cy="${cy + 1}" r="8" class="ring"/>`
+          + `<g class="${L.flowing ? "fan" : ""}" style="transform-origin:${fm}px ${cy + 1}px"><path d="M${fm},${cy + 1} l0,-7 M${fm},${cy + 1} l6,3.5 M${fm},${cy + 1} l-6,3.5" class="blade"/></g>`
+          + (L.flowing ? [cy - 3, cy + 6].map((y, i) => `<path d="M${fx + 46},${y} L${fx + 64},${y}" class="air" style="animation-delay:${i * 0.6}s" marker-end="url(#lvAr)"/>`).join("") : ""));
+      }
+      if (F.rad) {
+        const h = Math.min(38, (y1 - y0) * (F.fc ? 0.42 : 0.55)), ry1 = y1 - 5, ry0 = ry1 - h, rx0 = 140;
+        sup.push(`M84,176 H112 V${(ry0 + 5).toFixed(0)} H${rx0}`); rtn.push(`M${rx0},${(ry1 - 4).toFixed(0)} H116 V198 H84`);
+        o += btn("rad", `<rect x="${rx0}" y="${ry0.toFixed(1)}" width="30" height="${h.toFixed(1)}" rx="3" class="rad"/>`
+          + [6, 12, 18, 24].map((d) => `<line x1="${rx0 + d}" y1="${(ry0 + 3).toFixed(1)}" x2="${rx0 + d}" y2="${(ry1 - 3).toFixed(1)}" class="fin"/>`).join("")
+          + (L.flowing && !F.fc ? [6, 15, 24].map((d, i) => `<path d="M${rx0 + d},${(ry0 - 4).toFixed(0)} q3,-5 0,-10 q-3,-5 0,-10" class="rise" style="animation-delay:${i * 0.5}s"/>`).join("") : ""));
+      }
+      return o;
+    };
+    /* underfloor loops in section, from the manifold (hot) to the far end (cooled) */
+    const loops = (cy, r, mani) => {
+      let o = mani ? `<rect x="128" y="${cy - 11}" width="9" height="22" rx="2" class="mani"/>` : "";
       const xs = [];
       for (let x = 148; x <= 314; x += 14) xs.push(x);
       xs.forEach((x, i) => {
         const c = L.run && !L.dhw ? mix(hot, COLD, i / (xs.length - 1)) : "#90A4AE";
-        fl += `<circle cx="${x}" cy="200" r="4.2" fill="${c}" class="loop"/>`;
-        if (L.flowing) fl += `<circle cx="${x}" cy="200" r="4.2" class="pring" stroke="${c}" style="animation-duration:${(L.dur * 2).toFixed(2)}s;animation-delay:${(i * L.dur * 2 / xs.length).toFixed(2)}s"/>`;
+        o += `<circle cx="${x}" cy="${cy}" r="${r}" fill="${c}" class="loop"/>`;
+        if (L.flowing) o += `<circle cx="${x}" cy="${cy}" r="${r}" class="pring" stroke="${c}" style="animation-duration:${(L.dur * 2).toFixed(2)}s;animation-delay:${(i * L.dur * 2 / xs.length).toFixed(2)}s"/>`;
       });
-      if (L.flowing || b.flow === "discharging") {
-        fl += [176, 218, 260, 302].map((x, i) => `<path d="M${x},184 q4,-6 0,-12 q-4,-6 0,-12" class="rise" style="animation-delay:${(i * 0.4).toFixed(1)}s"/>`).join("");
+      return o;
+    };
+    /* upper storey */
+    if (two) {
+      s += `<rect x="126" y="146" width="198" height="6" class="slab"/>`;
+      if (L.up.floor) {
+        sup.push("M84,176 H112 V147 H128"); rtn.push("M128,151 H116 V198 H84");
+        s += btn("floor", loops(149, 2.4, false));
       }
-      if (b.level !== null) fl += `<rect x="280" y="168" width="40" height="15" rx="7" class="bdg"/><text x="300" y="179" text-anchor="middle" class="sm b">🔋 ${f(b.level, 0)}%</text>`;
+      s += emit(L.up, 100, 146);
+    }
+    /* ground floor: room, emitters, screed */
+    s += btn("room", `<rect x="${side ? 186 : 150}" y="${G.top + 6}" width="${side ? 120 : 150}" height="${G.bot - G.top - 12}" fill="transparent"/>`
+      + `<text x="${rx}" y="${G.top + (two ? 15 : 32)}" text-anchor="middle" class="lb">${E(t.room)}</text>`
+      + `<text x="${rx}" y="${G.top + (two ? 38 : 60)}" text-anchor="middle" class="${two ? "tin2" : "tin"}">${L.room === null ? "—" : f(L.room, 1) + "°"}</text>`);
+    s += emit(L.ground, G.top, G.bot);
+    const sTop = G.bot, sH = 212 - G.bot, cyL = sTop + sH / 2;
+    let fl = `<rect x="126" y="${sTop}" width="198" height="${sH}" class="screed"/>`
+      + `<rect x="126" y="${(212 - sH * lvl).toFixed(1)}" width="198" height="${(sH * lvl).toFixed(1)}" class="lvl ${b.flow === "charging" ? "chg" : b.flow === "discharging" ? "dis" : ""}" style="opacity:${(0.25 + 0.6 * lvl).toFixed(2)}"/>`;
+    if (L.ground.floor) {
+      sup.push(`M84,176 H112 V${(cyL - 7).toFixed(0)} H128`); rtn.push(`M128,${(cyL + 6).toFixed(0)} H116 V198 H84`);
+      fl += loops(cyL, two ? 3.4 : 4.2, true);
+      if (L.flowing || b.flow === "discharging") {
+        fl += [176, 218, 260, 302].map((x, i) => `<path d="M${x},${sTop - 4} q4,-6 0,-12 q-4,-6 0,-12" class="rise" style="animation-delay:${(i * 0.4).toFixed(1)}s"/>`).join("");
+      }
+      if (b.level !== null) fl += `<rect x="280" y="${sTop - 18}" width="40" height="15" rx="7" class="bdg"/><text x="300" y="${sTop - 7}" text-anchor="middle" class="sm b">🔋 ${f(b.level, 0)}%</text>`;
     }
     s += btn("floor", fl);
     /* outdoor unit */
     const fanS = L.run && L.rps ? Math.max(0.2, Math.min(2, 20 / L.rps)) : 0;
-    s += btn("hp", `<rect x="14" y="160" width="70" height="52" rx="6" class="unit"/>`
-      + [0, 1, 2, 3, 4].map((i) => `<line x1="${20 + i * 5}" y1="166" x2="${20 + i * 5}" y2="206" class="grill"/>`).join("")
-      + `<circle cx="34" cy="186" r="15" class="ring"/>`
-      + `<g class="${fanS ? "fan" : ""}" style="transform-origin:34px 186px${fanS ? ";animation-duration:" + fanS.toFixed(2) + "s" : ""}"><path d="M34,186 L34,173 M34,186 L45,192.5 M34,186 L23,192.5" class="blade"/></g>`
-      + `<text x="67" y="186" text-anchor="middle" class="rps">${L.run && L.rps !== null ? f(L.rps, 0) : "—"}</text><text x="67" y="197" text-anchor="middle" class="sm">rps</text>`
-      + (L.defrost ? `<text x="62" y="208" class="frost">❄</text>` : "")
-      + `<text x="8" y="229" class="sm b">${E(t.hp)}${L.run ? " · " + f(L.heat, 1) + " kW" : ""}</text>`
+    s += btn("hp", `<rect x="14" y="160" width="70" height="52" rx="6" class="ou${L.solarCovers ? " sol" : ""}"/>`
+      + `<text x="49" y="169.5" text-anchor="middle" class="brand">DAIKIN</text>`
+      + [0, 1, 2, 3].map((i) => `<line x1="${21 + i * 5}" y1="175" x2="${21 + i * 5}" y2="207" class="ogr"/>`).join("")
+      + `<circle cx="33" cy="191" r="13" class="oring"/>`
+      + `<g class="${fanS ? "fan" : ""}" style="transform-origin:33px 191px${fanS ? ";animation-duration:" + fanS.toFixed(2) + "s" : ""}"><path d="M33,191 L33,180 M33,191 L42.5,196.5 M33,191 L23.5,196.5" class="oblade"/></g>`
+      + `<text x="66" y="192" text-anchor="middle" class="rps">${L.run && L.rps !== null ? f(L.rps, 0) : "—"}</text><text x="66" y="202" text-anchor="middle" class="ou-s">rps</text>`
+      + (L.defrost ? `<text x="62" y="210" class="frost">❄</text>` : "")
+      + `<text x="8" y="229" class="sm b">${E(m.model || t.hp)}${L.run ? " · " + f(L.heat, 1) + " kW" : ""}</text>`
       + `<text x="8" y="243" class="sm">ΔT ${L.dt === null ? "—" : f(L.dt, 1) + " K"}${L.flow === null ? "" : " · " + f(L.flow, 1) + " l/min"}</text>`);
     /* pipes with the flow, drawn in its direction */
     const pipe = (arr, col, cls, extra) => arr.map((d) => `<path d="${d}" class="${cls}" stroke="${col}"${extra}/>`).join("");
