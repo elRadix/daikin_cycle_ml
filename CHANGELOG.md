@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.34.1] - 2026-11-29
+
 ### Fixed
 - *Heat loss needs a flow measurement* right after the update on an install
   with a working flow sensor (Tweakers report, ESPAltherma v2 at 7.1 l/min).
