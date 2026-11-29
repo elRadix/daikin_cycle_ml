@@ -8,7 +8,7 @@
 
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr"];
+  const LANGS = ["en", "nl", "fr", "it"];
 
   /* role -> object-id suffixes in en / nl / fr (fallback when the entity
      registry is not available). Checked against translations/*.json by

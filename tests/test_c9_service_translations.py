@@ -49,11 +49,17 @@ def test_nl_json_has_all_services():
     assert set((data.get("services") or {}).keys()) == EXPECTED_SERVICES
 
 
+def test_it_json_has_all_services():
+    data = _load(CC / "translations" / "it.json")
+    assert set((data.get("services") or {}).keys()) == EXPECTED_SERVICES
+
+
 def test_each_service_has_name_and_description():
     for path in [
         CC / "strings.json",
         CC / "translations/en.json",
         CC / "translations/nl.json",
+        CC / "translations/it.json",
     ]:
         data = _load(path)
         for key in EXPECTED_SERVICES:

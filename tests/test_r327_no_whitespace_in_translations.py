@@ -15,6 +15,7 @@ _FILES = [
     "custom_components/daikin_cycle_ml/strings.json",
     "custom_components/daikin_cycle_ml/translations/en.json",
     "custom_components/daikin_cycle_ml/translations/nl.json",
+    "custom_components/daikin_cycle_ml/translations/it.json",
 ]
 
 

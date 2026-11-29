@@ -1,5 +1,5 @@
 /*
- * Daikin Cycle ML — Reports card: texts in English, Dutch and French.
+ * Daikin Cycle ML — Reports card: texts in English, Dutch, French and Italian.
  * Part of custom:daikin-reports-card (see daikin-reports-card.js).
  */
 (function () {
@@ -130,6 +130,47 @@
       mean_run: "Durée moyenne (min)", band: "Plus froid – plus chaud", avg: "moy.", buh_chart: "Appoint (min)", defrost_chart: "Dégivrages",
       details: "Détails ›", why: { good: "Les {n} contrôles sont bons par rapport à {p}.", watch: "À surveiller par rapport à {p} : {list}.", act: "Action nécessaire par rapport à {p} : {list}." },
       scheme: "Degrés-jours : {s}", days: "{n} jours", h: "h", min: "min", kwh: "kWh",
+    },
+    it: {
+      title: "Report",
+      types: { day: "Giorno", week: "Settimana", month: "Mese", year: "Anno", season: "Stagione di riscaldamento" },
+      modes: { all: "Tutto", heating: "Riscaldamento", dhw: "Acqua calda", cooling: "Raffrescamento" },
+      against: { previous: "Periodo precedente", last_year: "Stesso periodo l'anno scorso", none: "Nessun confronto" },
+      tabs: { overview: "Riepilogo", energy: "Energia & COP", temps: "Temperature", cycling: "Cicli", events: "Eventi & ML", compare: "Confronta" },
+      lbl_type: "Periodo", lbl_period: "Quale", lbl_mode: "Modalità", lbl_compare: "Confronta con",
+      prev: "Periodo precedente", next: "Periodo successivo", week_n: "Settimana {n}",
+      loading: "Caricamento del report…", none: "Nessun report ancora. I report vengono generati ogni notte dopo le 03:00, il primo subito dopo l'aggiornamento.",
+      no_entity: "Daikin Cycle ML non trovato. L'integrazione è configurata?", error: "Impossibile caricare il report: {msg}",
+      not_found: "Nessun report per questo periodo.",
+      partial: "Solo {n} giorni su {d} hanno dati: il confronto è mostrato senza giudizio.",
+      open: "Ancora in corso: i valori crescono fino alla fine del periodo.",
+      vs: "vs {p}", no_ref: "Nessun dato salvato per {p} con cui confrontare.",
+      verdict: { good: "Buono", watch: "Da osservare", act: "Azione", incomplete: "Incompleto" },
+      v_text: {
+        cop: "COP alla stessa temperatura esterna", el_per_dd: "Elettricità per grado giorno", quality_mean: "Qualità dei cicli",
+        run_mean_min: "Durata marcia", starts_per_h: "Avvii per ora di marcia", buh_share_pct: "Quota resistenza ausiliaria",
+      },
+      m: {
+        cop: "COP", cop_matched: "COP, stesso meteo", el_kwh: "Elettricità", th_kwh: "Calore", el_per_dd: "kWh per grado giorno",
+        th_per_dd: "Calore per grado giorno", runtime_h: "Ore di marcia", cycles: "Avvii", runs: "Cicli", run_mean_min: "Marcia media",
+        starts_per_h: "Avvii per ora", quality_mean: "Qualità", lwt_mean: "Mandata", return_mean: "Ritorno",
+        dt_mean: "ΔT", flow_mean: "Portata", rps_mean: "Compressore", outdoor_mean: "Esterna", dd: "Gradi giorno",
+        buh_min: "Resistenza ausiliaria", buh_share_pct: "Quota resistenza ausiliaria", defrost_count: "Sbrinamenti", defrost_min: "Tempo sbrinamento",
+        alerts_total: "Avvisi", ml_anomalies: "Anomalie ML", outdoor_min: "Più freddo", outdoor_max: "Più caldo",
+        coverage_days: "Giorni con dati",
+      },
+      by_mode: "Per modalità", history: "Ultimi {n} periodi", per_day: "Al giorno", trend: "Tendenza",
+      t_up: "in aumento", t_down: "in calo", t_flat: "stabile",
+      cop_chart: "COP", energy_chart: "Elettricità (kWh)", temp_chart: "Esterna e mandata (°C)", cycles_chart: "Avvii",
+      alerts_by_type: "Avvisi per tipo", no_alerts: "Nessun avviso in questo periodo.", checks: "Giorni esclusi dal COP",
+      ch: { no_energy: "nessuna energia misurata", cop_out_of_range: "COP fuori intervallo", heat_mismatch: "il calore non corrisponde alle misure",
+        power_mismatch: "la potenza non corrisponde alle misure", outlier: "COP insolito per il meteo", low_coverage: "pochi dati",
+        runtime_bounds: "marcia più lunga della giornata", clock: "cambio d'ora o errore orologio" },
+      metric: "Metrica", this_p: "Questo periodo", ref_p: "Confrontato", change: "Variazione",
+      per_hour: "All'ora", no_hours: "Nessun dato orario salvato per questo giorno.", run_chart: "Marcia (min)",
+      mean_run: "Marcia media (min)", band: "Più freddo – più caldo", avg: "media", buh_chart: "Resistenza ausiliaria (min)", defrost_chart: "Sbrinamenti",
+      details: "Dettagli ›", why: { good: "Tutti i {n} controlli sono buoni rispetto a {p}.", watch: "Da osservare rispetto a {p}: {list}.", act: "Richiede azione rispetto a {p}: {list}." },
+      scheme: "Gradi giorno: {s}", days: "{n} giorni", h: "h", min: "min", kwh: "kWh",
     },
   };
   if (window.__dcmReportsBoot) window.__dcmReportsBoot();

@@ -1,0 +1,1566 @@
+{
+  "config": {
+    "step": {
+      "model_custom": {
+        "title": "Mappatura personalizzata degli attributi",
+        "description": "Mappatura JSON facoltativa dalle chiavi standard ai nomi dei tuoi attributi. Fornisci un oggetto JSON; consulta il README per un esempio. Lascia vuoto per usare i valori predefiniti.",
+        "data": {
+          "custom_attribute_map": "Mappatura attributi personalizzata (JSON)"
+        },
+        "data_description": {
+          "custom_attribute_map": "Oggetto JSON che associa le chiavi standard ai nomi degli attributi. Consulta la documentazione per il formato esatto."
+        }
+      },
+      "model_custom_info": {
+        "title": "Pompa di calore personalizzata",
+        "description": "La tua pompa di calore non rientra tra i modelli Daikin inclusi.\n\nUna selezione personalizzata eredita i valori predefiniti del **Profilo base** (fallback sicuro). Potrai regolare soglie di rilevamento, limiti di comfort e analisi del COP in seguito nel menu Opzioni dell'integrazione.\n\nLa pagina seguente associa i nomi degli attributi ESPAltherma alle chiavi canoniche dell'integrazione.",
+        "data": {
+          "custom_datasheet_json": "Specifiche pompa di calore (JSON, facoltativo)"
+        },
+        "data_description": {
+          "custom_datasheet_json": "Specifiche facoltative per la tua pompa di calore. Lascia vuoto per usare i valori predefiniti del Profilo base.\n\n**Campi minimi obbligatori:** `family` (str), `kw` (float), `lwt_min` (float), `lwt_max` (float), `nom_cop` (float).\n\n**Campi facoltativi:** `bivalent` (bool), `buh_kw` (float), `refrigerant` (R32 / R290 / R410A), `min_modulation_kw` (float), `max_flow_lmin` (float), `noise_db` (float).\n\n**Punti curva COP facoltativi:** elenco di oggetti con chiavi `label`, `t_out`, `t_lwc`, `cop`.\n\n**Esempio minimo:**\n\n    {spec_example_min}\n\n**Esempio con curva COP:**\n\n    {spec_example_full}"
+        }
+      },
+      "attributes": {
+        "title": "Verifica degli attributi",
+        "description": "Attributi principali sul sensore sorgente: **{present} / {total}** presenti.\n\n**Presenti:**\n{present_list}\n\n**Mancanti:**\n{missing_list}\n\n{hybrid_hint}"
+      },
+      "cycle": {
+        "title": "Rilevamento cicli",
+        "description": "Soglie che determinano quando il compressore è considerato ACCESO.\n\n- **Soglia RPS compressore** (predefinito 3): ACCESO quando RPS ≥ questo valore. Aumenta per ignorare brevi picchi.\n- **Sensore di potenza** (facoltativo): usato come riserva quando gli RPS non sono disponibili.\n- **Soglia di potenza di riserva** (predefinito 200 W): più basso = più sensibile.",
+        "data": {
+          "compressor_rps_threshold": "Soglia RPS compressore",
+          "power_sensor_entity": "Sensore di potenza (riserva facoltativa)",
+          "fallback_power_threshold_w": "Soglia di potenza di riserva",
+          "indoor_temp_sensor": "Sensore temperatura interna"
+        },
+        "data_description": {
+          "compressor_rps_threshold": "Compressore ACCESO quando RPS >= questo valore. Predefinito 3. Aumenta per ignorare brevi picchi.",
+          "power_sensor_entity": "Facoltativo. Usato come riserva quando gli RPS sono assenti o zero. Lascia vuoto per disattivare.",
+          "fallback_power_threshold_w": "Soglia di potenza (W) per il sensore di riserva. Predefinito 200. Più basso = più sensibile.",
+          "indoor_temp_sensor": "Sensore facoltativo per la temperatura interna (usato per la feature ML indoor_temp_avg)."
+        }
+      },
+      "pendulum": {
+        "title": "Soglie di pendolamento",
+        "data": {
+          "short_run_threshold_min": "Soglia ciclo breve",
+          "short_off_threshold_min": "Soglia pausa breve",
+          "pendulum_cycles_per_day": "Cicli di pendolamento al giorno",
+          "dhw_pendulum_cycles_per_hour": "Cicli ACS all'ora",
+          "short_cycling_window_min": "Finestra cicli brevi",
+          "short_cycling_min_cycles": "Cicli brevi nella finestra"
+        },
+        "description": "Valori inferiori contrassegnano un ciclo come «breve». Più basso = più severo, più avvisi.\n\n- **Ciclo breve** (predefinito 20 min): i cicli più brevi vengono segnalati.\n- **Pausa breve** (predefinito 5 min): le pause più brevi vengono segnalate.\n- **Cicli/giorno** (predefinito 35-40): conteggio giornaliero che attiva un avviso.\n- **Cicli ACS/ora** (predefinito 3): soglia di pendolamento specifica per l'acqua calda sanitaria.",
+        "data_description": {
+          "short_run_threshold_min": "I cicli più brevi sono «cicli brevi». Predefinito 20 min. Più basso = più severo.",
+          "short_off_threshold_min": "Le pause più brevi sono «pause brevi». Predefinito 5 min. Più basso = più severo.",
+          "pendulum_cycles_per_day": "Numero di cicli al giorno che attiva un avviso di pendolamento. Predefinito 35-40. Più basso = più avvisi.",
+          "dhw_pendulum_cycles_per_hour": "Cicli ACS all'ora che attivano un avviso di pendolamento ACS. Predefinito 3.",
+          "short_cycling_window_min": "Finestra temporale (min) in cui vengono contati i cicli brevi per l'avviso di schema a cicli brevi. Predefinito 60.",
+          "short_cycling_min_cycles": "Numero di cicli brevi nella finestra che attiva l'avviso di schema a cicli brevi. Predefinito 3."
+        }
+      },
+      "quality": {
+        "title": "Soglie di qualità",
+        "data": {
+          "good_run_threshold_min": "Soglia ciclo buono",
+          "good_dt_threshold_k": "Soglia ΔT buono",
+          "good_off_threshold_min": "Soglia pausa buona",
+          "target_cycles_per_day": "Obiettivo cicli al giorno",
+          "buh_penalty_legionella_waived": "Nessuna penalità resistenza ausiliaria per cicli antilegionella"
+        },
+        "description": "Soglie usate per valutare un ciclo da 0 a 100. Il raggiungimento della soglia evita penalità.\n\n- **Ciclo buono** (predefinito 45 min): durata ≥ soglia = punteggio pieno. Sotto: −30 punti.\n- **ΔT buono** (predefinito 5,0 K): ΔT minimo per il punteggio pieno. Sotto: −20 punti.\n- **Pausa buona** (predefinito 20 min): pausa minima per il punteggio pieno. Sotto: −20 punti.\n- **Obiettivo cicli/giorno** (predefinito 8): obiettivo di efficienza, usato nei consigli basati sui rapporti.",
+        "data_description": {
+          "good_run_threshold_min": "Durata pari o superiore assegna il punteggio pieno. Predefinito 45 min. Sotto = -30 punti.",
+          "good_dt_threshold_k": "ΔT minimo (K) per il punteggio pieno. Predefinito 5,0 K. Sotto = -20 punti.",
+          "good_off_threshold_min": "Pausa minima per il punteggio pieno. Predefinito 20 min. Sotto = -20 punti.",
+          "target_cycles_per_day": "Obiettivo di cicli al giorno per un funzionamento efficiente. Predefinito 8. Usato per i consigli basati sui rapporti.",
+          "buh_penalty_legionella_waived": "La disinfezione settimanale antilegionella usa intenzionalmente la resistenza ausiliaria: non ridurre il punteggio di qualità di quei cicli ACS."
+        }
+      },
+      "notifications": {
+        "title": "Notifiche",
+        "data": {
+          "persistent_enabled": "Notifiche persistenti",
+          "status_update_enabled": "Aggiornamenti di stato periodici",
+          "status_update_interval_hours": "Intervallo stato (ore)",
+          "notify_emoji_enabled": "Emoji nelle notifiche",
+          "notify_service": "Destinatario notifiche",
+          "quiet_hours_enabled": "Ore silenziose",
+          "quiet_hours_start": "Inizio ore silenziose",
+          "quiet_hours_end": "Fine ore silenziose"
+        },
+        "description": "Come e quando vengono inviati gli avvisi.\n\n- **Notifiche persistenti**: avvisi nella barra laterale.\n- **Destinatario notifiche** (facoltativo): un'entità notify come una chat Telegram (`notify.telegram_bot_123_456`), oppure un servizio notify legacy.\n- **Ore silenziose**: sospende gli avvisi non critici nella fascia oraria (predefinito 22:00–07:00).",
+        "data_description": {
+          "persistent_enabled": "Mostra gli avvisi come notifiche persistenti nella barra laterale.",
+          "notify_service": "Scegli un'entità notify (consigliato) o un servizio notify legacy. Lascia vuoto per disattivare le notifiche push.",
+          "quiet_hours_enabled": "Sospende gli avvisi non critici durante la fascia silenziosa.",
+          "quiet_hours_start": "Inizio delle ore silenziose, HH:MM (24h). Predefinito 22:00.",
+          "quiet_hours_end": "Fine delle ore silenziose, HH:MM (24h). Predefinito 07:00.",
+          "status_update_enabled": "Attiva notifiche periodiche di aggiornamento dello stato (riepilogo su più righe).",
+          "status_update_interval_hours": "Ore tra gli aggiornamenti di stato (1-168).",
+          "notify_emoji_enabled": "Anteponi alle notifiche un'emoji di stato/gravità."
+        }
+      },
+      "finalize": {
+        "title": "Conferma",
+        "description": "Modello: {model}. Sorgente: {source}. Invia per creare la voce."
+      },
+      "reconfigure": {
+        "title": "Riconfigura Daikin Cycle ML",
+        "description": "Scegli quanto modificare.\n\n- **Rapida**: solo sorgente e modello.\n- **Procedura guidata completa**: tutte le impostazioni con i valori attuali precompilati.",
+        "menu_options": {
+          "reconfigure_basic": "Solo sensore sorgente e modello (rapida)",
+          "reconfigure_full": "Procedura guidata completa (tutte le impostazioni)"
+        }
+      },
+      "reconfigure_basic": {
+        "title": "Sensore sorgente e modello",
+        "description": "Cambia il sensore sorgente o il modello di pompa di calore. Le altre impostazioni restano invariate.",
+        "data": {
+          "source_sensor": "Sensore sorgente",
+          "model": "Modello pompa di calore"
+        },
+        "data_description": {
+          "source_sensor": "Sensore ESPAltherma che espone i 13 attributi richiesti della pompa di calore. Tipico: sensor.althermasensors.",
+          "model": "Il tuo modello Daikin. Determina le soglie predefinite. Scegli 'Custom' per fornire la tua mappatura degli attributi."
+        }
+      },
+      "reconfigure_full": {
+        "title": "Procedura guidata completa",
+        "description": "Riesegui la procedura guidata completa. Tutti i valori attuali sono precompilati come predefiniti."
+      },
+      "map_attributes": {
+        "title": "Mappa gli attributi richiesti",
+        "description": "Associa ciascun attributo canonico al nome dell'attributo corrispondente sul tuo sensore. Lascia vuoto un campo se il nome canonico esiste già sul tuo sensore.\n\nIl sensore espone **{available_count}** attributi.\n\nEsempio di chiavi disponibili:\n{available_list}\n\nNon associati: {bad_list}",
+        "data": {
+          "INV frequency (rps)": "INV frequency (rps)",
+          "Operation Mode": "Operation Mode",
+          "I/U operation mode": "I/U operation mode",
+          "3way valve(On:DHW_Off:Space)": "3way valve(On:DHW_Off:Space)",
+          "Defrost Operation": "Defrost Operation",
+          "Leaving water temp. after BUH (R2T)": "Leaving water temp. after BUH (R2T)",
+          "Inlet water temp.(R4T)": "Inlet water temp.(R4T)",
+          "Outdoor air temp.(R1T)": "Outdoor air temp.(R1T)",
+          "Flow sensor (l/min)": "Flow sensor (l/min)",
+          "Water pump operation": "Water pump operation",
+          "BUH Step1": "BUH Step1",
+          "BUH Step2": "BUH Step2",
+          "LW setpoint (main)": "LW setpoint (main)",
+          "Boiler Operation Demand": "Boiler Operation Demand",
+          "Boiler DHW Demand": "Boiler DHW Demand",
+          "Hybrid Op. Mode": "Hybrid Op. Mode"
+        },
+        "data_description": {
+          "INV frequency (rps)": "Nome dell'attributo del tuo sensore per il campo canonico 'INV frequency (rps)'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "Operation Mode": "Nome dell'attributo del tuo sensore per il campo canonico 'Operation Mode'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "I/U operation mode": "Nome dell'attributo del tuo sensore per il campo canonico 'I/U operation mode'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "3way valve(On:DHW_Off:Space)": "Nome dell'attributo del tuo sensore per il campo canonico '3way valve(On:DHW_Off:Space)'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "Defrost Operation": "Nome dell'attributo del tuo sensore per il campo canonico 'Defrost Operation'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "Leaving water temp. after BUH (R2T)": "Nome dell'attributo del tuo sensore per il campo canonico 'Leaving water temp. after BUH (R2T)'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "Inlet water temp.(R4T)": "Nome dell'attributo del tuo sensore per il campo canonico 'Inlet water temp.(R4T)'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "Outdoor air temp.(R1T)": "Nome dell'attributo del tuo sensore per il campo canonico 'Outdoor air temp.(R1T)'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "Flow sensor (l/min)": "Nome dell'attributo del tuo sensore per il campo canonico 'Flow sensor (l/min)'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "Water pump operation": "Nome dell'attributo del tuo sensore per il campo canonico 'Water pump operation'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "BUH Step1": "Nome dell'attributo del tuo sensore per il campo canonico 'BUH Step1'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "BUH Step2": "Nome dell'attributo del tuo sensore per il campo canonico 'BUH Step2'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "LW setpoint (main)": "Nome dell'attributo del tuo sensore per il campo canonico 'LW setpoint (main)'. Lascia vuoto se il nome canonico esiste già sul sensore.",
+          "Boiler Operation Demand": "Nome dell'attributo del sensore per 'Boiler Operation Demand' (solo ibrido — lascia vuoto se assente).",
+          "Boiler DHW Demand": "Nome dell'attributo del sensore per 'Boiler DHW Demand' (solo ibrido — lascia vuoto se assente).",
+          "Hybrid Op. Mode": "Nome dell'attributo del sensore per 'Hybrid Op. Mode' (solo ibrido — lascia vuoto se assente)."
+        }
+      },
+      "diagnose": {
+        "title": "Diagnostica importazione automatica",
+        "description": "Rapporto di rilevamento automatico degli attributi (issue #51).\n\n**Corrispondenze:**\n{report_lines}\n\n**Avvisi:**\n{warnings}\n\n**Canonici mancanti:** {missing_count}\n\nVerifica prima di continuare. Gli attributi non risolti possono essere mappati manualmente nel passaggio successivo."
+      },
+      "attribute_mapping": {
+        "title": "Mappatura attributi",
+        "description": "La tua configurazione ESPAltherma potrebbe usare nomi di attributi diversi dalle chiavi canoniche dell'integrazione. Scegli come mapparli.\n\n**JSON** - incolla un oggetto JSON che associa le chiavi canoniche ai nomi dei tuoi attributi ESPAltherma. Ideale per utenti esperti. La pagina successiva mostra l'esempio a 13 attributi.\n\n**Manuale** - un campo di testo per ciascun attributo. Ideale se preferisci un modulo al posto del JSON.",
+        "data": {
+          "mapping_mode": "Modalità mappatura"
+        },
+        "data_description": {
+          "mapping_mode": "JSON per utenti esperti (oggetto singolo), Manuale per un modulo per attributo."
+        }
+      },
+      "attribute_mapping_advanced": {
+        "title": "Mappatura attributi avanzata",
+        "description": "Incolla un oggetto JSON che associa le chiavi canoniche ai nomi dei tuoi attributi ESPAltherma. Lascia vuoto per usare i valori predefiniti del profilo.",
+        "data": {
+          "custom_attribute_map": "Mappatura attributi personalizzata (JSON)"
+        },
+        "data_description": {
+          "custom_attribute_map": "Oggetto JSON che associa le chiavi standard ai nomi degli attributi. Consulta la documentazione per il formato esatto."
+        }
+      },
+      "model": {
+        "title": "Configurazione Daikin Cycle ML",
+        "description": "Scegli il sensore sorgente ESPAltherma, il modello di pompa di calore e come mappare gli attributi richiesti.\n\n- **Sensore sorgente**: deve esporre gli attributi ESPAltherma richiesti (la schermata successiva li elenca). Tipico: `sensor.althermasensors`.\n- **Modello**: determina le soglie predefinite.\n- **Modalità attributi**: Automatica usa i nomi canonici. Manuale ti permette di mappare ogni attributo.",
+        "data": {
+          "source_sensor": "Sensore sorgente",
+          "model": "Modello pompa di calore",
+          "attribute_mode": "Modalità attributi"
+        },
+        "data_description": {
+          "source_sensor": "Sensore ESPAltherma che espone gli attributi richiesti della pompa di calore. Tipico: sensor.althermasensors.",
+          "model": "La tua unità esterna. Imposta i valori di scheda tecnica (capacità e COP ai punti nominali, intervallo temperatura acqua) usati da confronti, avvisi e schede; il rilevamento dei cicli funziona con qualsiasi modello. Scegli 'Custom' per inserire i tuoi valori.",
+          "attribute_mode": "Automatica usa i nomi canonici degli attributi ESPAltherma. Manuale ti consente di associare ogni attributo richiesto al nome del tuo sensore."
+        }
+      },
+      "user": {
+        "title": "Daikin Cycle ML - seleziona famiglia modello",
+        "description": "Seleziona la famiglia del modello della tua unità Daikin Altherma. La famiglia è il prefisso del codice dell'unità esterna (es. ERGA, EPRA, EKHBRD). Sceglierai il modello esatto nella schermata successiva.\n\n- **Profilo base**: valori predefiniti sicuri quando il modello esatto è sconosciuto.\n- **Custom**: fornisci la tua mappatura degli attributi.\n\n**Conosci solo l'unità interna?** Inserisci il suo codice (sull'etichetta dell'unità o nell'app Daikin, es. EHBX08EF6V) nel campo famiglia. Se è venduta con più taglie esterne, la schermata successiva elencherà solo quelle.\n\n**Rilevato:** entità monolitica = {mono_found}, entità ESPAltherma v2 = {v2_count}, valori bridge P1/P2 = {p1p2_count}.\n**Tipo di sorgente suggerito:** `{suggestion}`.\n**Modello unità riportato da ESPAltherma:** `{unit_model}` (compilato sopra; il bridge P1/P2 non lo riporta).",
+        "data": {
+          "family": "Famiglia modello",
+          "source_type": "Sorgente dati"
+        },
+        "data_description": {
+          "family": "Scegli la famiglia della tua unità esterna (ERGA, EPRA, ...), oppure digita il codice modello che conosci e scegli **Add custom item** sotto: l'unità interna (es. EHBX08EF6V), l'unità esterna (es. ERGA06EAV3) o entrambe. Un codice non ancora noto all'integrazione porta al Profilo base.",
+          "source_type": "Da dove provengono i dati. ESPAltherma: Monolitica (un sensore con attributi), Individuale (ESPAltherma v2, un'entità per valore) o Auto (rilevato all'avvio). Senza ESPAltherma: bridge MQTT P1/P2."
+        }
+      },
+      "individual_prefix": {
+        "title": "Prefisso entità ESPAltherma v2",
+        "description": "Inserisci il prefisso entity_id con cui ESPAltherma v2 pubblica i suoi sensori individuali. Predefinito: `sensor.espaltherma_`.",
+        "data": {
+          "individual_prefix": "Prefisso entità"
+        },
+        "data_description": {
+          "individual_prefix": "Prefisso incluso il dominio, es. `sensor.espaltherma_`."
+        }
+      },
+      "individual_review": {
+        "title": "Verifica attributi ESPAltherma v2",
+        "description": "Associati **{matched}/{total}** attributi richiesti. Entità rilevate: {discovered}.{missing_block}{collision_block}\n\nContinua per selezionare il tuo modello Daikin. Potrai modificare la mappatura in seguito dalle opzioni dell'integrazione."
+      },
+      "p1p2_map": {
+        "title": "Bridge MQTT P1/P2",
+        "description": "Quale entità del bridge contiene quale valore. Compilato dai nomi delle entità (prefisso **{prefix}**, {found} valori trovati); puoi modificarne qualsiasi campo. Le unità sono fisse per valore: il bridge lascia la maggior parte delle unità vuote.\n\n- La temperatura esterna proviene dall'unità esterna, mai da `..._r1t_hp2gas_water` (quella è acqua).\n- L'acqua calda sanitaria si legge dalla valvola a 3 vie; `dhw_dhw` indica solo che la funzione ACS è attiva.\n- Componenti assenti nella tua unità (raffrescamento, resistenza ausiliaria, accumulo ACS, caldaia a gas): lascia vuoti i relativi campi.\n- Acqua di mandata: R2T, oppure R1T se R2T non è presente (in quel caso il bridge legge circa −128 °C).\n\n**Valori letti ora:**\n{preview}",
+        "data": {
+          "op_heating": "Modalità riscaldamento (on/off)",
+          "op_cooling": "Modalità raffrescamento (on/off)",
+          "threeway_valve": "Valvola a 3 vie verso accumulo (on = ACS)",
+          "defrost": "Sbrinamento",
+          "compressor_hz": "Frequenza compressore (il bridge la chiama rpm, è Hz)",
+          "leaving_r2t": "Acqua di mandata R2T",
+          "leaving_r1t": "Acqua di mandata prima della resistenza ausiliaria (R1T, acqua)",
+          "inlet_r4t": "Acqua di ritorno R4T",
+          "outdoor": "Temperatura esterna (unità esterna)",
+          "flow": "Portata acqua",
+          "pump": "Pompa di circolazione",
+          "buh1": "Resistenza ausiliaria stadio 1",
+          "buh2": "Resistenza ausiliaria stadio 2",
+          "lw_setpoint": "Setpoint acqua di mandata",
+          "dhw_tank": "Accumulo ACS R5T",
+          "heat_power": "Calore prodotto (W)",
+          "hp_power": "Potenza elettrica pompa di calore (W)",
+          "buh_power": "Potenza elettrica resistenza ausiliaria (W)",
+          "gasboiler_active": "Caldaia a gas attiva (ibrido)"
+        },
+        "data_description": {
+          "op_heating": "Di solito `…_mode_climate_heating`.",
+          "op_cooling": "Di solito `…_mode_climate_cooling`. Vuoto senza raffrescamento.",
+          "threeway_valve": "Di solito `…_dhw_valve_dhw_tank`. Vuoto senza accumulo ACS.",
+          "defrost": "Di solito `…_mode_defrost_active`.",
+          "compressor_hz": "Di solito `…_mode_compressor_rpm`.",
+          "leaving_r2t": "Di solito `…_sensors_temperature_r2t_leaving_water`.",
+          "leaving_r1t": "Di solito `…_sensors_temperature_r1t_hp2gas_water`.",
+          "inlet_r4t": "Di solito `…_sensors_temperature_r4t_return_water`.",
+          "outdoor": "Di solito `…_sensors_temperature_outside_unit`.",
+          "flow": "Di solito `…_sensors_flow`.",
+          "pump": "Di solito `…_mode_circulation_pump`.",
+          "buh1": "Di solito `…_mode_buh`. Vuoto senza resistenza ausiliaria.",
+          "buh2": "Di solito `…_mode_buh_2`. Vuoto senza resistenza ausiliaria.",
+          "lw_setpoint": "Di solito `…_lwt_lwt_setpoint`.",
+          "dhw_tank": "Di solito `…_dhw_temperature_r5t_dhw_tank`. Vuoto senza accumulo (in tal caso legge circa -40 °C).",
+          "heat_power": "Di solito `…_power_production_heatpump`. Usato per il COP.",
+          "hp_power": "Di solito `…_power_consumption_heatpump`. Usato per il COP, sommato alla potenza della resistenza ausiliaria.",
+          "buh_power": "Di solito `…_power_consumption_buh`.",
+          "gasboiler_active": "Di solito `…_mode_gasboiler_active`. Solo ibrido con caldaia a gas."
+        }
+      },
+      "model_p1p2": {
+        "title": "Modello pompa di calore",
+        "description": "Scegli la tua unità esterna esatta. I dati provengono dal bridge P1/P2 (i valori sono stati associati nella schermata precedente).\n\nIl modello imposta i valori di scheda tecnica (capacità e COP ai punti nominali, intervallo temperatura acqua) usati da confronti, avvisi e schede. Rilevamento cicli, COP, energia e report funzionano con qualsiasi modello.\n\n**Non è in elenco?** Scegli il modello più vicino della stessa famiglia (o Profilo base) e correggi i valori in seguito in Configura → Profilo modello. Per richiedere l'aggiunta del tuo modello, consulta *Model compatibility → Your model is not listed* nella documentazione.",
+        "data": {
+          "model": "Modello pompa di calore"
+        },
+        "data_description": {
+          "model": "La tua unità esterna. Un modello più grande sposta solo i confronti con la scheda tecnica (limiti di capacità, COP rispetto al punto nominale); non viene scritto nulla sulla pompa di calore."
+        }
+      }
+    },
+    "error": {
+      "entity_not_found": "Sensore non trovato",
+      "missing_attributes": "Al sensore mancano uno o più attributi ESPAltherma richiesti. Consulta la descrizione per l'elenco esatto oppure passa alla modalità attributi Manuale.",
+      "invalid_json": "JSON non valido",
+      "attribute_not_found": "Uno o più nomi di attributi mappati non sono stati trovati sul sensore sorgente.",
+      "required_attrs_unmapped": "Uno o più attributi richiesti non hanno alcuna mappatura né corrispondenza canonica sul sensore.",
+      "source_offline": "Il sensore ESPAltherma non è al momento disponibile. Attendi 30-60s che torni online e riprova.",
+      "source_empty": "Il sensore ESPAltherma non ha ancora dati. Attendi il prossimo aggiornamento e riprova.",
+      "model_unknown": "Codice modello \"{code}\" non riconosciuto. Scegli una famiglia dall'elenco, digita il codice dell'unità esterna (es. ERGA06EAV3) oppure scegli Profilo base.",
+      "model_no_datasheet": "\"{code}\" è un'unità {series}. Non è ancora disponibile una scheda tecnica: scegli Profilo base. L'analisi dei cicli funziona; i confronti COP con la scheda tecnica restano disattivati.",
+      "p1p2_role_required": "Necessario per seguire i cicli della pompa di calore: scegli l'entità del bridge.",
+      "p1p2_r1t_is_water": "R1T sul bridge è la temperatura dell'acqua: scegli la temperatura dell'unità esterna."
+    },
+    "abort": {
+      "already_configured": "Già configurato",
+      "reconfigure_successful": "Riconfigurazione riuscita",
+      "reconfigure_hybrid_change": "Riconfigurazione riuscita. Nota: il modello è cambiato tra ibrido (EVLQ) e non ibrido. La cronologia dei cicli esistente viene mantenuta invariata. I nuovi cicli useranno il rilevamento aggiornato dei cicli caldaia."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni Daikin Cycle ML",
+        "description": "Scegli una sezione da modificare.",
+        "menu_options": {
+          "device": "Dispositivo",
+          "pendulum": "Pendolamento",
+          "quality_ml": "Qualità & ML",
+          "notifications": "Notifiche",
+          "advanced": "Avanzate",
+          "cop_calc": "Calcolo COP",
+          "test_notification": "Invia notifica di test ora",
+          "test_all_notifications": "Invia TUTTE le notifiche di test",
+          "model_profile": "Profilo modello",
+          "home_profile": "Profilo abitazione"
+        },
+        "menu_option_descriptions": {
+          "device": "Sensori e soglie di rilevamento cicli",
+          "pendulum": "Rilevamento pendolamento e oscillazione setpoint",
+          "quality_ml": "Soglie di valutazione della qualità",
+          "notifications": "Destinatario, ore silenziose, gruppi di avvisi, lingua",
+          "advanced": "Conservazione dati, riepilogo giornaliero, VACUUM",
+          "cop_calc": "Fasi di alimentazione e potenza resistenza ausiliaria per il COP",
+          "test_notification": "Invia un avviso di esempio al destinatario notifiche",
+          "test_all_notifications": "Un clic — invia un avviso per ogni tipo (filtri ignorati)",
+          "model_profile": "I tuoi valori di scheda tecnica e l'intervallo compressore appreso",
+          "home_profile": "Superficie, tipo di abitazione, terminali, temperatura di progetto"
+        }
+      },
+      "device": {
+        "title": "Dispositivo",
+        "description": "Sensori e soglie di rilevamento.\n\nSensore sorgente: {source_sensor}\nModello: {model}\n\nPer cambiare sorgente o modello, usa Riconfigura.",
+        "sections": {
+          "sensors": {
+            "name": "Sensori",
+            "data": {
+              "power_sensor_entity": "Sensore di potenza (riserva)",
+              "cop_sensor_entity": "Sensore COP",
+              "indoor_temp_sensor": "Sensore temperatura interna",
+              "buh_power_sensor_entity": "Sensore potenza BUH"
+            },
+            "data_description": {
+              "power_sensor_entity": "Facoltativo. Usato come riserva quando gli RPS non sono disponibili.",
+              "cop_sensor_entity": "Sensore COP globale, es. sensor.altherma_global_cop. Usato per cop_samples.",
+              "indoor_temp_sensor": "Facoltativo. Usato per la feature indoor_temp_avg (dim #10).",
+              "buh_power_sensor_entity": "Facoltativo. Misuratore di potenza della resistenza ausiliaria quando è su un circuito dedicato (es. sensor.weerstand_power). Sommato al sensore di potenza per potenza elettrica e COP; non usato per il rilevamento del compressore."
+            }
+          },
+          "detection": {
+            "name": "Rilevamento",
+            "data": {
+              "compressor_rps_threshold": "Soglia RPS compressore",
+              "fallback_power_threshold_w": "Soglia di potenza di riserva"
+            },
+            "data_description": {
+              "compressor_rps_threshold": "Compressore ACCESO quando RPS >= questo valore. Predefinito 3.",
+              "fallback_power_threshold_w": "Soglia di potenza (W) per il sensore di riserva. Predefinito 200."
+            }
+          },
+          "comfort": {
+            "name": "Comfort",
+            "data": {
+              "comfort_min_c": "Temperatura interna minima (°C)",
+              "comfort_max_c": "Temperatura interna massima (°C)"
+            },
+            "data_description": {
+              "comfort_min_c": "Non verrà consigliata una mandata più bassa sotto questa temperatura interna. Predefinito 20 °C.",
+              "comfort_max_c": "Non verrà consigliata una mandata più alta sopra questa temperatura interna. Predefinito 24 °C."
+            }
+          }
+        }
+      },
+      "pendulum": {
+        "title": "Pendolamento",
+        "description": "Cosa viene considerato un ciclo scadente.",
+        "sections": {
+          "run_off": {
+            "name": "Soglie marcia/pausa",
+            "data": {
+              "short_run_threshold_min": "Soglia ciclo breve",
+              "short_off_threshold_min": "Soglia pausa breve"
+            },
+            "data_description": {
+              "short_run_threshold_min": "I cicli più brevi vengono segnalati. Predefinito 20 min.",
+              "short_off_threshold_min": "Le pause più brevi vengono segnalate. Predefinito 5 min."
+            }
+          },
+          "pendulum": {
+            "name": "Rilevamento pendolamento",
+            "data": {
+              "pendulum_cycles_per_hour": "Cicli all'ora",
+              "pendulum_cycles_per_day": "Cicli al giorno",
+              "dhw_pendulum_cycles_per_hour": "Cicli di pendolamento ACS all'ora"
+            },
+            "data_description": {
+              "pendulum_cycles_per_hour": "Conteggio orario di cicli che attiva un avviso di pendolamento. Predefinito 4.",
+              "pendulum_cycles_per_day": "Conteggio giornaliero di cicli che attiva un avviso di pendolamento. Predefinito 40.",
+              "dhw_pendulum_cycles_per_hour": "Cicli ACS all'ora che attivano un avviso di pendolamento. Predefinito 3."
+            }
+          },
+          "setpoint": {
+            "name": "Oscillazione setpoint",
+            "data": {
+              "setpoint_oscillation_threshold": "Soglia oscillazione setpoint",
+              "setpoint_osc_window_min": "Finestra setpoint (min)",
+              "setpoint_osc_min_delta": "Variazione minima setpoint (°C)"
+            },
+            "data_description": {
+              "setpoint_oscillation_threshold": "Numero di variazioni del setpoint nella finestra prima dell'invio di un avviso. Predefinito 6 — filtra le normali regolazioni del termostato, avvisa in caso di oscillazione reale.",
+              "setpoint_osc_window_min": "Finestra mobile in minuti. Predefinito 30.",
+              "setpoint_osc_min_delta": "Variazione minima in °C per contare come cambio di setpoint. Predefinito 0,5 — filtra il rumore numerico."
+            }
+          }
+        },
+        "data": {
+          "short_cycling_window_min": "Finestra cicli brevi",
+          "short_cycling_min_cycles": "Cicli brevi nella finestra"
+        },
+        "data_description": {
+          "short_cycling_window_min": "Finestra temporale (min) in cui vengono contati i cicli brevi per l'avviso di schema a cicli brevi. Predefinito 60.",
+          "short_cycling_min_cycles": "Numero di cicli brevi nella finestra che attiva l'avviso di schema a cicli brevi. Predefinito 3."
+        }
+      },
+      "quality_ml": {
+        "title": "Qualità & ML",
+        "description": "Valutazione qualità ciclo (0-100).",
+        "sections": {
+          "quality": {
+            "name": "Punteggio di qualità",
+            "data": {
+              "good_run_threshold_min": "Soglia ciclo buono",
+              "good_dt_threshold_k": "Soglia ΔT buono",
+              "good_off_threshold_min": "Soglia pausa buona",
+              "target_cycles_per_day": "Obiettivo cicli al giorno"
+            },
+            "data_description": {
+              "good_run_threshold_min": "Durata pari o superiore assegna il punteggio pieno. Predefinito 45 min.",
+              "good_dt_threshold_k": "ΔT minimo (K) per il punteggio pieno. Predefinito 5,0 K.",
+              "good_off_threshold_min": "Pausa minima per il punteggio pieno. Predefinito 20 min.",
+              "target_cycles_per_day": "Obiettivo di efficienza usato nei consigli basati sui rapporti. Predefinito 8."
+            }
+          },
+          "adaptive": {
+            "name": "Apprendimento adattivo",
+            "data": {
+              "adaptive_thresholds_enabled": "Soglie adattive",
+              "adaptive_min_samples": "Campioni minimi"
+            },
+            "data_description": {
+              "adaptive_thresholds_enabled": "Ottimizza automaticamente le soglie dai cicli osservati.",
+              "adaptive_min_samples": "Cicli necessari prima dell'attivazione della regolazione adattiva. Predefinito 20."
+            }
+          }
+        }
+      },
+      "notifications": {
+        "title": "Notifiche",
+        "description": "Come e quando vengono inviati gli avvisi. Scegli una sottosezione.",
+        "menu_options": {
+          "notifications_delivery": "Invio",
+          "notifications_quiet_hours": "Ore silenziose e stato",
+          "notifications_content": "Contenuto e lingua",
+          "notifications_test_menu": "Notifiche di test",
+          "notifications_enabled": "Abilitazione singoli avvisi"
+        },
+        "menu_option_descriptions": {
+          "notifications_delivery": "Notifiche persistenti, destinatario, emoji, consigli pratici",
+          "notifications_quiet_hours": "Fascia silenziosa, finestra anti-duplicati, aggiornamenti di stato periodici",
+          "notifications_content": "Lingua e attivazione per gruppo di avvisi",
+          "notifications_test_menu": "Invia uno o tutti gli avvisi di esempio",
+          "notifications_enabled": "Attiva o disattiva i singoli avvisi"
+        }
+      },
+      "advanced": {
+        "title": "Avanzate",
+        "description": "Conservazione dati e manutenzione del database.",
+        "sections": {
+          "retention": {
+            "name": "Conservazione",
+            "data": {
+              "retention_enabled": "Conservazione attivata",
+              "cycle_retention_days": "Conservazione cicli (giorni)",
+              "alert_retention_days": "Conservazione avvisi (giorni)",
+              "vacuum_enabled": "VACUUM dopo la pulizia",
+              "daily_summary_live_enabled": "Riepilogo giornaliero in tempo reale"
+            },
+            "data_description": {
+              "retention_enabled": "Esegui manutenzione giornaliera alle 03:00 ora locale.",
+              "cycle_retention_days": "I cicli più vecchi di N giorni vengono aggregati e rimossi. Predefinito 90.",
+              "alert_retention_days": "Gli avvisi più vecchi di N giorni vengono eliminati. Predefinito 90.",
+              "vacuum_enabled": "Esegui SQLite VACUUM per recuperare spazio dopo la pulizia.",
+              "daily_summary_live_enabled": "Aggiorna il riepilogo giornaliero alla chiusura di ogni ciclo. Backfill e manutenzione vengono sempre eseguiti."
+            }
+          },
+          "season": {
+            "name": "Stagione",
+            "data": {
+              "season_start_month": "Mese inizio stagione",
+              "degree_day_scheme": "Gradi giorno"
+            },
+            "data_description": {
+              "season_start_month": "Primo mese della stagione di riscaldamento (1-12). Usato per il calcolo SPF. Predefinito: 10.",
+              "degree_day_scheme": "Metodo gradi giorno usato per confrontare l'energia tra periodi. Automatico segue il paese di Home Assistant (NL, BE, FR)."
+            }
+          }
+        },
+        "data": {
+          "dhw_present": "Accumulo acqua calda"
+        },
+        "data_description": {
+          "dhw_present": "auto: rilevato dalla sorgente (valvola a 3 vie, temperatura accumulo). always: hai un accumulo. never: nessun accumulo, quindi rilevamento e avvisi ACS restano disattivati."
+        }
+      },
+      "test_notification": {
+        "title": "Notifica di test",
+        "description": "Invia **un avviso di esempio** al destinatario configurato.\n\n• **Tipo di avviso** — quale avviso simulare (o *Tutti gli avvisi* per inviare tutto)\n• **Forza invio** — ignora i gruppi di avvisi, le ore silenziose e la finestra anti-spam solo per questo test\n\nUsa le opzioni attuali (notify_service + persistent_enabled) e non le modifica.",
+        "data": {
+          "alert_kind": "Tipo di avviso",
+          "ignore_group_filters": "Forza invio (ignora filtri)"
+        },
+        "data_description": {
+          "alert_kind": "Quale tipo di avviso inviare come test. Scegli 'Tutti gli avvisi' per inviare tutti i tipi insieme.",
+          "ignore_group_filters": "Normalmente gli avvisi vengono soppressi se il relativo gruppo è disattivato, durante le ore silenziose o nella finestra anti-spam (dedup). Attiva questa opzione per inviare comunque l'avviso di test."
+        }
+      },
+      "test_notification_result": {
+        "title": "Risultato test",
+        "description": "Tipo: **{kind}**\n\nRisultato: **{status}**\n\nAnteprima:\n```\n{preview}\n```\n\nInvia per tornare al menu opzioni."
+      },
+      "test_all_notifications": {
+        "title": "Invia tutte le notifiche di test",
+        "description": "Invia **un avviso per ogni tipo** al destinatario configurato ignorando i filtri (gruppi di avvisi, ore silenziose, finestra dedup).\n\nInvia per procedere."
+      },
+      "test_all_notifications_result": {
+        "title": "Risultato di tutte le notifiche",
+        "description": "Risultato: **{status}**\n\nAvvisi inviati: **{count}**\n\nAnteprima:\n```\n{preview}\n```\n\nInvia per tornare al menu."
+      },
+      "notifications_delivery": {
+        "title": "Invio",
+        "description": "Come ti raggiungono gli avvisi.",
+        "data": {
+          "persistent_enabled": "Notifiche persistenti",
+          "notify_service": "Destinatario notifiche",
+          "notify_emoji_enabled": "Emoji nelle notifiche",
+          "action_advice_enabled": "Includi consigli pratici"
+        },
+        "data_description": {
+          "persistent_enabled": "Mostra gli avvisi come notifiche persistenti nella barra laterale.",
+          "notify_service": "Entità notify o servizio legacy. Vuoto disattiva le notifiche push.",
+          "notify_emoji_enabled": "Anteponi un'emoji ai messaggi per una lettura rapida.",
+          "action_advice_enabled": "Includi consigli pratici nei messaggi di avviso."
+        }
+      },
+      "notifications_quiet_hours": {
+        "title": "Ore silenziose e aggiornamenti di stato",
+        "description": "Sospendi gli avvisi non critici e programma riepiloghi periodici.",
+        "data": {
+          "quiet_hours_enabled": "Ore silenziose",
+          "quiet_hours_start": "Inizio ore silenziose",
+          "quiet_hours_end": "Fine ore silenziose",
+          "alert_aggregation_minutes": "Aggregazione avvisi (minuti)",
+          "status_update_enabled": "Aggiornamenti di stato periodici",
+          "status_update_interval_hours": "Intervallo stato (ore)"
+        },
+        "data_description": {
+          "quiet_hours_enabled": "Sospendi gli avvisi non critici durante la fascia silenziosa.",
+          "quiet_hours_start": "Inizio delle ore silenziose, HH:MM (24h). Predefinito 22:00.",
+          "quiet_hours_end": "Fine delle ore silenziose, HH:MM (24h). Predefinito 07:00.",
+          "alert_aggregation_minutes": "Sopprime avvisi duplicati in questa finestra. Predefinito 30.",
+          "status_update_enabled": "Invia un riepilogo periodico dell'attività dei cicli.",
+          "status_update_interval_hours": "Ogni quante ore inviare il riepilogo (1-168 ore)."
+        }
+      },
+      "notifications_content": {
+        "title": "Contenuto avvisi e lingua",
+        "description": "Lingua e attivazione per gruppo di avvisi.",
+        "data": {
+          "notification_language": "Lingua notifiche",
+          "alert_group_pendulum": "Avviso: pendolamento",
+          "alert_group_short_cycle": "Avviso: ciclo breve",
+          "alert_group_ml": "Avviso: anomalia ML",
+          "alert_group_setpoint": "Avviso: oscillazione setpoint",
+          "alert_group_cop_stooklijn": "Avviso: COP / curva climatica",
+          "alert_group_component_health": "Avviso: salute componenti",
+          "alert_group_data_quality": "Avviso: qualità dati"
+        },
+        "data_description": {
+          "notification_language": "Lingua per i messaggi di avviso. Predefinito Inglese.",
+          "alert_group_pendulum": "Avvisi di pendolamento orari/giornalieri.",
+          "alert_group_short_cycle": "Avvisi di ciclo breve e pausa breve.",
+          "alert_group_ml": "Avvisi di anomalia ML (z-score).",
+          "alert_group_setpoint": "Avvisi di oscillazione del setpoint mandata.",
+          "alert_group_cop_stooklijn": "Avvisi giornalieri su COP e curva climatica.",
+          "alert_group_component_health": "Avvisi su sbrinamento e resistenza ausiliaria.",
+          "alert_group_data_quality": "Avvisi su sorgente obsoleta e attributi mancanti."
+        }
+      },
+      "notifications_dedup": {
+        "title": "Finestre di deduplicazione avvisi",
+        "description": "Minuti minimi tra avvisi consecutivi dello stesso tipo. Si applica agli avvisi instradati da evaluate_alerts e agli emettitori autonomi cop_low e stooklijn_advies.",
+        "data": {
+          "alert_agg_pendulum_hourly_min": "Finestra pendolamento orario",
+          "alert_agg_pendulum_daily_min": "Finestra pendolamento giornaliero",
+          "alert_agg_short_run_min": "Finestra ciclo breve",
+          "alert_agg_short_off_min": "Finestra pausa breve",
+          "alert_agg_ml_anomaly_min": "Finestra anomalia ML",
+          "alert_agg_setpoint_osc_min": "Finestra oscillazione setpoint",
+          "alert_agg_cop_low_min": "Finestra COP basso",
+          "alert_agg_stooklijn_advies_min": "Finestra consiglio curva climatica",
+          "alert_agg_cop_degradation_min": "Finestra degrado COP",
+          "alert_agg_defrost_excessive_min": "Finestra sbrinamento eccessivo",
+          "alert_agg_buh_excessive_min": "Finestra resistenza ausiliaria",
+          "alert_agg_source_stale_min": "Finestra sorgente obsoleta",
+          "alert_agg_missing_attributes_min": "Finestra attributi mancanti",
+          "alert_agg_dhw_pendulum_min": "Finestra pendolamento ACS",
+          "alert_agg_high_cycle_rate_min": "Finestra frequenza cicli alta",
+          "alert_agg_cop_vs_datasheet_low_min": "Finestra COP vs scheda tecnica",
+          "alert_agg_db_retention_warning_min": "Finestra dedup avviso conservazione database",
+          "alert_agg_kmeans_retrain_stale_min": "Finestra dedup riaddestramento k-means obsoleto",
+          "alert_agg_energy_daily_anomaly_min": "Finestra dedup anomalia energia giornaliera",
+          "alert_agg_short_cycling_pattern_min": "Finestra schema cicli brevi",
+          "alert_agg_cop_physically_impossible_min": "Finestra COP fisicamente impossibile"
+        },
+        "data_description": {
+          "alert_agg_pendulum_hourly_min": "Predefinito 60 min.",
+          "alert_agg_pendulum_daily_min": "Predefinito 1440 min (24 h).",
+          "alert_agg_short_run_min": "Predefinito 30 min.",
+          "alert_agg_short_off_min": "Predefinito 30 min.",
+          "alert_agg_ml_anomaly_min": "Predefinito 60 min.",
+          "alert_agg_setpoint_osc_min": "Predefinito 30 min.",
+          "alert_agg_cop_low_min": "Predefinito 30 min.",
+          "alert_agg_stooklijn_advies_min": "Predefinito 10080 min (7 giorni).",
+          "alert_agg_cop_degradation_min": "Predefinito 1440 min (24 h).",
+          "alert_agg_defrost_excessive_min": "Predefinito 1440 min (24 h).",
+          "alert_agg_buh_excessive_min": "Predefinito 1440 min (24 h).",
+          "alert_agg_source_stale_min": "Predefinito 60 min.",
+          "alert_agg_missing_attributes_min": "Predefinito 60 min.",
+          "alert_agg_dhw_pendulum_min": "Predefinito 60 min.",
+          "alert_agg_high_cycle_rate_min": "Predefinito 60 min.",
+          "alert_agg_cop_vs_datasheet_low_min": "Predefinito 1440 min (24 h).",
+          "alert_agg_db_retention_warning_min": "Finestra dedup avviso conservazione database",
+          "alert_agg_kmeans_retrain_stale_min": "Finestra dedup riaddestramento k-means obsoleto",
+          "alert_agg_energy_daily_anomaly_min": "Finestra dedup anomalia energia giornaliera",
+          "alert_agg_short_cycling_pattern_min": "Predefinito 60 min.",
+          "alert_agg_cop_physically_impossible_min": "Predefinito 1440 min."
+        }
+      },
+      "notifications_test_menu": {
+        "title": "Notifiche di test",
+        "description": "Invia un avviso di esempio al destinatario notifiche.",
+        "menu_options": {
+          "test_notification": "Invia un avviso di test",
+          "test_all_notifications": "Invia tutti gli avvisi insieme"
+        },
+        "menu_option_descriptions": {
+          "test_notification": "Scegli un tipo di avviso e invia un esempio",
+          "test_all_notifications": "Un clic invia un avviso per ogni tipo"
+        }
+      },
+      "notifications_enabled": {
+        "title": "Abilitazione singoli avvisi",
+        "description": "Attiva o disattiva i singoli avvisi. Gli avvisi disattivati rispettano comunque i filtri di gruppo e le ore silenziose.",
+        "data": {
+          "alert_enabled_cop_degradation": "Attiva avviso degrado COP",
+          "alert_enabled_defrost_excessive": "Attiva avviso sbrinamento eccessivo",
+          "alert_enabled_buh_excessive": "Attiva avviso resistenza ausiliaria eccessiva",
+          "alert_enabled_source_stale": "Attiva avviso sorgente obsoleta",
+          "alert_enabled_missing_attributes": "Attiva avviso attributi mancanti",
+          "alert_enabled_dhw_pendulum": "Attiva avviso pendolamento ACS",
+          "alert_enabled_high_cycle_rate": "Attiva avviso frequenza cicli alta",
+          "alert_enabled_cop_vs_datasheet_low": "Attiva avviso COP sotto scheda tecnica",
+          "alert_enabled_db_retention_warning": "Attiva avviso conservazione database",
+          "alert_enabled_kmeans_retrain_stale": "Attiva avviso riaddestramento k-means obsoleto",
+          "alert_enabled_energy_daily_anomaly": "Attiva avviso anomalia energia giornaliera"
+        },
+        "data_description": {
+          "alert_enabled_cop_degradation": "Si attiva quando il COP settimanale scende sotto il -15%.",
+          "alert_enabled_defrost_excessive": "Si attiva quando il conteggio sbrinamenti su 7g supera la soglia.",
+          "alert_enabled_buh_excessive": "Si attiva quando il rapporto cicli con resistenza ausiliaria su 7g supera la soglia.",
+          "alert_enabled_source_stale": "Si attiva quando il sensore sorgente smette di aggiornarsi (critico).",
+          "alert_enabled_missing_attributes": "Si attiva quando mancano attributi sorgente richiesti.",
+          "alert_enabled_dhw_pendulum": "Si attiva quando i cicli ACS all'ora raggiungono l'obiettivo.",
+          "alert_enabled_high_cycle_rate": "Si attiva quando la frequenza cicli supera 1,5× l'obiettivo orario.",
+          "alert_enabled_cop_vs_datasheet_low": "Si attiva quando il COP scende di oltre il 10% sotto il valore di scheda tecnica.",
+          "alert_enabled_db_retention_warning": "Attiva avviso conservazione database",
+          "alert_enabled_kmeans_retrain_stale": "Attiva avviso riaddestramento k-means obsoleto",
+          "alert_enabled_energy_daily_anomaly": "Attiva avviso anomalia energia giornaliera"
+        }
+      },
+      "cop_calc": {
+        "title": "Calcolo COP",
+        "description": "Configura fasi di alimentazione e potenza della resistenza ausiliaria per la stima dell'assorbimento elettrico.",
+        "sections": {
+          "electrical": {
+            "name": "Ingresso elettrico",
+            "data": {
+              "supply_phases": "Fasi di alimentazione",
+              "buh_step1_kw": "Resistenza ausiliaria stadio 1 (kW)",
+              "buh_step2_kw": "Resistenza ausiliaria stadio 2 (kW)"
+            },
+            "data_description": {
+              "supply_phases": "Fasi di alimentazione della pompa di calore. 1 = monofase, 3 = trifase. Predefinito 1.",
+              "buh_step1_kw": "Potenza nominale stadio 1 resistenza ausiliaria. Predefinito 3 kW (standard Daikin).",
+              "buh_step2_kw": "Potenza nominale stadio 2 resistenza ausiliaria. Predefinito 3 kW (alcune unità usano 6 kW)."
+            }
+          }
+        }
+      },
+      "quality": {
+        "data": {
+          "buh_penalty_legionella_waived": "Esenta penalità BUH durante cicli antilegionella"
+        },
+        "data_description": {
+          "buh_penalty_legionella_waived": "Quando l'accumulo ACS raggiunge 60°C o più, la resistenza ausiliaria è necessaria per completare il ciclo. Disattiva per mantenere la penalità qualità di -10 anche nei cicli antilegionella inevitabili."
+        }
+      },
+      "model_profile": {
+        "title": "Profilo modello",
+        "description": "I tuoi valori per {model}, il modello scelto in configurazione. Prevalgono sulla scheda tecnica e sono usati da tutta l'integrazione (COP rispetto alla scheda tecnica, avvisi, schede). Lascia vuoto un campo per usare la scheda tecnica o il valore appreso. Velocità compressore appresa dai tuoi cicli: {learned}.\n\nPunti: un elenco con t_out (°C esterna), t_lwc (°C acqua), hmax (potenza termica massima kW, dalle tabelle di capacità) e/o cop, ad esempio:\n- t_out: -7\n  t_lwc: 55\n  hmax: 7.2",
+        "data": {
+          "kw": "Potenza termica nominale",
+          "rps_min": "Velocità minima compressore",
+          "rps_max": "Velocità massima compressore",
+          "points": "Punti scheda tecnica"
+        },
+        "data_description": {
+          "kw": "Solo quando la tua unità differisce dalla scheda tecnica.",
+          "rps_min": "Vuoto: appreso dai tuoi cicli.",
+          "rps_max": "Vuoto: appreso dai tuoi cicli.",
+          "points": "Inserisci la potenza termica massima (hmax) o un COP mancante nella scheda tecnica, oppure correggine uno."
+        }
+      },
+      "home_profile": {
+        "title": "Profilo abitazione",
+        "description": "La tua casa, tutto facoltativo. La dispersione termica è sempre misurata; questi valori forniscono il carico di picco alla temperatura di progetto, i W/m² e un confronto con il calcolo dell'installatore. 0 o Sconosciuto = non impostato.",
+        "data": {
+          "floor_area_m2": "Superficie riscaldata",
+          "home_type": "Tipo di abitazione",
+          "build_period": "Periodo di costruzione",
+          "heating_system": "Terminali di riscaldamento",
+          "screed_thickness_cm": "Spessore massetto (a pavimento)",
+          "design_temp_c": "Temperatura esterna di progetto",
+          "ref_indoor_c": "Temperatura interna di riferimento",
+          "calc_heat_loss_w": "Dispersione calcolata (installatore)",
+          "outdoor_sensor_entity": "Sensore esterno (facoltativo)",
+          "room_source": "Temperatura ambiente da"
+        },
+        "data_description": {
+          "floor_area_m2": "Superficie riscaldata in m². Necessaria per i W/m² e la classe di isolamento. 0 = non impostato.",
+          "home_type": "Mostrato nella scheda Edificio; non usato nel calcolo.",
+          "build_period": "Mostrato nella scheda Edificio; non usato nel calcolo.",
+          "heating_system": "Il riscaldamento a pavimento accumula calore nel massetto (scheda Batteria termica).",
+          "screed_thickness_cm": "Massetto sopra i tubi, per la stima della batteria termica. 0 = non impostato.",
+          "design_temp_c": "Temperatura esterna più fredda su cui è dimensionato l'impianto. Belgio / Paesi Bassi: circa da -7 a -10 °C. Predefinito -7.",
+          "ref_indoor_c": "Temperatura interna del calcolo del carico di picco. Predefinito 20.",
+          "calc_heat_loss_w": "Dispersione termica alla temperatura di progetto dal calcolo dell'installatore (W), confrontata con il valore misurato. 0 = non impostato.",
+          "outdoor_sensor_entity": "Un sensore di temperatura esterna all'ombra per i valori dell'edificio, al posto del sensore dell'unità (che sole e sbrinamento possono falsare). Vuoto = sensore dell'unità.",
+          "room_source": "Quale lettura ambiente usano i valori dell'edificio. Automatico: il sensore ambiente scelto in configurazione (Configura → Dispositivo), altrimenti la lettura della pompa di calore o del termostato P1/P2. Media di entrambi: la media dei due quando distano meno di 3 K (due stanze dicono di più sull'intera casa)."
+        }
+      }
+    },
+    "error": {
+      "invalid_profile": "Questi valori non sono stati salvati: {problem}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "thermal_power_live": {
+        "name": "Potenza termica istantanea"
+      },
+      "cycle_state": {
+        "name": "Stato ciclo"
+      },
+      "current_cycle": {
+        "name": "Ciclo attuale"
+      },
+      "last_cycle": {
+        "name": "Ultimo ciclo"
+      },
+      "cycles_today": {
+        "name": "Cicli oggi"
+      },
+      "quality_today": {
+        "name": "Qualità oggi"
+      },
+      "source_health": {
+        "name": "Salute sorgente"
+      },
+      "learned_thresholds": {
+        "name": "Soglie apprese"
+      },
+      "cop_today": {
+        "name": "COP oggi"
+      },
+      "heating_curve_advice": {
+        "name": "Consiglio curva climatica"
+      },
+      "cop_curve_recent": {
+        "name": "Curva COP recente"
+      },
+      "cop_mean_day": {
+        "name": "COP medio giorno"
+      },
+      "cop_mean_week": {
+        "name": "COP medio settimana"
+      },
+      "cop_mean_month": {
+        "name": "COP medio mese"
+      },
+      "cop_heating_day": {
+        "name": "COP riscaldamento (giorno)"
+      },
+      "cop_heating_week": {
+        "name": "COP riscaldamento (settimana)"
+      },
+      "cop_heating_month": {
+        "name": "COP riscaldamento (mese)"
+      },
+      "cop_dhw_day": {
+        "name": "COP ACS (giorno)"
+      },
+      "cop_dhw_week": {
+        "name": "COP ACS (settimana)"
+      },
+      "cop_dhw_month": {
+        "name": "COP ACS (mese)"
+      },
+      "cop_cooling_day": {
+        "name": "COP raffrescamento (giorno)"
+      },
+      "cop_cooling_week": {
+        "name": "COP raffrescamento (settimana)"
+      },
+      "cop_cooling_month": {
+        "name": "COP raffrescamento (mese)"
+      },
+      "cop_combined_today": {
+        "name": "COP combinato oggi"
+      },
+      "spf_season": {
+        "name": "SPF stagione"
+      },
+      "spf_ytd": {
+        "name": "SPF da inizio anno"
+      },
+      "scop_running_365d": {
+        "name": "SCOP mobile 365g"
+      },
+      "hp_specs": {
+        "name": "Specifiche PdC"
+      },
+      "cop_normalized_a7w35": {
+        "name": "COP normalizzato A7W35"
+      },
+      "cop_vs_datasheet_pct": {
+        "name": "COP vs scheda tecnica pct"
+      },
+      "cop_degradation_status": {
+        "name": "Stato degrado COP",
+        "state": {
+          "none": "Normale",
+          "info": "Informativo",
+          "warning": "Attenzione",
+          "critical": "Critico"
+        }
+      },
+      "cop_degradation_week_pct": {
+        "name": "Degrado COP settimana pct"
+      },
+      "cop_trend_30d": {
+        "name": "Tendenza COP 30g"
+      },
+      "runtime_compressor_today": {
+        "name": "Ore compressore oggi"
+      },
+      "runtime_buh_today": {
+        "name": "Ore BUH oggi"
+      },
+      "compressor_starts_today": {
+        "name": "Avvii compressore oggi"
+      },
+      "defrost_count_today": {
+        "name": "Conteggio sbrinamenti oggi"
+      },
+      "defrost_duration_today": {
+        "name": "Durata sbrinamenti oggi"
+      },
+      "duty_cycle_today": {
+        "name": "Ciclo di lavoro oggi"
+      },
+      "electrical_energy_heating_today": {
+        "name": "Energia elettrica riscaldamento oggi"
+      },
+      "electrical_energy_dhw_today": {
+        "name": "Energia elettrica ACS oggi"
+      },
+      "electrical_energy_cooling_today": {
+        "name": "Energia elettrica raffrescamento oggi"
+      },
+      "electrical_energy_total_today": {
+        "name": "Energia elettrica totale oggi"
+      },
+      "thermal_energy_heating_today": {
+        "name": "Energia termica riscaldamento oggi"
+      },
+      "thermal_energy_cooling_today": {
+        "name": "Energia termica raffrescamento oggi"
+      },
+      "daily_summary_recent": {
+        "name": "Riepilogo giornaliero recente"
+      },
+      "electrical_power_estimated": {
+        "name": "Potenza elettrica stimata"
+      },
+      "hybrid_mode": {
+        "name": "Modalità ibrida"
+      },
+      "boiler_efficiency_cop": {
+        "name": "COP efficienza caldaia"
+      },
+      "boiler_contribution_today_pct": {
+        "name": "Contributo caldaia oggi pct"
+      },
+      "alerts_today": {
+        "name": "Avvisi oggi"
+      },
+      "last_month_report": {
+        "name": "Report mese scorso"
+      },
+      "degree_days_today": {
+        "name": "Gradi giorno oggi"
+      },
+      "heat_per_degree_day": {
+        "name": "Calore per grado giorno"
+      },
+      "building_heat_loss": {
+        "name": "Dispersione termica edificio"
+      },
+      "building_peak_load": {
+        "name": "Carico di picco edificio"
+      },
+      "building_specific_load": {
+        "name": "Carico specifico edificio"
+      },
+      "building_heat_balance": {
+        "name": "Bilancio termico edificio"
+      }
+    },
+    "binary_sensor": {
+      "compressor_running": {
+        "name": "Compressore attivo"
+      },
+      "pendulum_hourly": {
+        "name": "Pendolamento orario"
+      },
+      "pendulum_daily": {
+        "name": "Pendolamento giornaliero"
+      },
+      "short_run": {
+        "name": "Ciclo breve"
+      },
+      "short_off": {
+        "name": "Pausa breve"
+      },
+      "defrost_active": {
+        "name": "Sbrinamento attivo"
+      },
+      "buh_active": {
+        "name": "BUH attivo"
+      },
+      "dhw_active": {
+        "name": "ACS attivo"
+      },
+      "heating_active": {
+        "name": "Riscaldamento attivo"
+      },
+      "cooling_active": {
+        "name": "Raffrescamento attivo"
+      },
+      "source_stale": {
+        "name": "Sorgente obsoleta"
+      },
+      "missing_attrs": {
+        "name": "Attributi mancanti"
+      },
+      "setpoint_oscillating": {
+        "name": "Setpoint oscillante"
+      },
+      "dhw_pendulum": {
+        "name": "Pendolamento ACS"
+      },
+      "high_cycle_rate": {
+        "name": "Frequenza cicli alta"
+      },
+      "boiler_operation_demand": {
+        "name": "Richiesta funzionamento caldaia"
+      },
+      "boiler_dhw_demand": {
+        "name": "Richiesta ACS caldaia"
+      },
+      "short_cycling_pattern": {
+        "name": "Schema cicli brevi"
+      },
+      "cop_physically_impossible": {
+        "name": "COP fisicamente impossibile"
+      },
+      "dhw_installed": {
+        "name": "ACS installata"
+      }
+    }
+  },
+  "issues": {
+    "source_stale": {
+      "title": "Il sensore sorgente è obsoleto",
+      "description": "Il sensore sorgente ESPAltherma non ha prodotto dati aggiornati. Controlla il dispositivo ESP e la connessione Wi-Fi."
+    },
+    "missing_attrs": {
+      "title": "Attributi richiesti mancanti",
+      "description": "Alla sorgente della pompa di calore (ESPAltherma o bridge P1/P2) mancano {count} valori richiesti. Il rilevamento continua dove possibile. ESPAltherma: abilitali nella tua definizione. Bridge P1/P2: mappali con Riconfigura, oppure lasciali vuoti se la tua unità non dispone di quel componente."
+    },
+    "db_corrupt": {
+      "title": "Verifica integrità database fallita",
+      "description": "Il database dei cicli non ha superato la verifica di integrità. I dati potrebbero essere incoerenti. Valuta di esportare i cicli e rieseguire la manutenzione."
+    },
+    "notify_failed": {
+      "title": "Servizio di notifica in errore",
+      "description": "{count} errori consecutivi durante l'invio a {target}. Controlla la configurazione del servizio di notifica."
+    },
+    "migration_failed": {
+      "title": "Migrazione vettore di caratteristiche fallita",
+      "description": "Errore di migrazione: {error}. I vettori di caratteristiche storici potrebbero essere incompatibili con il modello attuale."
+    },
+    "datasheet_import_invalid": {
+      "title": "Importazione scheda tecnica fallita",
+      "description": "{count} errori di validazione. Primo: {first}"
+    },
+    "datasheet_schema_unknown": {
+      "title": "Versione schema scheda tecnica non supportata",
+      "description": "Il payload ha schema_version {found}; è supportata solo {supported}."
+    },
+    "datasheet_load_failed": {
+      "title": "Archivio schede tecniche utente illeggibile",
+      "description": "Impossibile caricare l'archivio schede tecniche utente: {reason}"
+    },
+    "legacy_db_multi_entry": {
+      "title": "Dati DB legacy assegnati a una voce",
+      "description": "Il database storico Daikin Cycle ML è stato creato prima della v1.10.0 e contiene dati di più voci di configurazione. È stato assegnato a {assigned_title} (voce più vecchia). File legacy conservato in: {legacy_path}. Voci presenti: {n_entries}. Se l'assegnazione è errata, usa il servizio daikin_cycle_ml.assign_legacy_db. Per archiviare (ripartire da zero), usa daikin_cycle_ml.archive_legacy_db. Per esportare in CSV, usa daikin_cycle_ml.export_legacy_db."
+    },
+    "espaltherma_v2_missing_attrs": {
+      "title": "Sensori ESPAltherma v2 mancanti",
+      "description": "{count} sensori richiesti non sono pubblicati da ESPAltherma v2: {labels}. Abilitali nell'interfaccia web di ESPAltherma v2 (Settings → Definitions), quindi riavvia ESPAltherma."
+    },
+    "dhw_missing_suspect": {
+      "title": "Accumulo ACS non rilevato",
+      "description": "Cycle ML non ha rilevato un accumulo ACS, ma nel database esistono cicli ACS storici. Se non hai un accumulo ACS (es. Bivalent Direct), puoi ignorare questo avviso. Se ne hai uno, verifica la configurazione del sensore ESPAltherma o imposta 'Accumulo acqua calda' su 'always' in Configura → Avanzate."
+    },
+    "model_mismatch": {
+      "title": "Il modello di pompa di calore non corrisponde alla tua unità",
+      "description": "ESPAltherma riporta l'unità **{unit_model}**, ma Daikin Cycle ML è configurato come **{configured}**. I valori di scheda tecnica (COP, potenza termica massima, limiti) e i consigli seguono il modello configurato.\n\nModelli compatibili con la tua unità: **{candidates}**.\n\nPer correggere: Impostazioni → Dispositivi e servizi → Daikin Cycle ML → ⋮ → **Riconfigura**, poi scegli il modello. La cronologia viene mantenuta. Questo messaggio scompare da solo quando il modello corrisponde."
+    },
+    "no_flow_heat_loss": {
+      "title": "La dispersione termica richiede una misura di portata",
+      "description": "Daikin Cycle ML misura la dispersione termica della tua casa da portata d'acqua della pompa di calore × (mandata − ritorno). Finora nessun giorno ha avuto un valore di portata, quindi dispersione termica, carico di picco e batteria termica restano sconosciuti.\n\nControlla che ESPAltherma legga `Flow sensor (l/min)` (o che un'entità di portata sia mappata nella configurazione). Tutto il resto continua a funzionare senza."
+    }
+  },
+  "services": {
+    "reset_counters": {
+      "name": "Azzera contatori",
+      "description": "Azzera i contatori giornalieri (tutti o un sottoinsieme).",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione."
+        },
+        "counters": {
+          "name": "Contatori",
+          "description": "Elenco delle chiavi contatore (lascia vuoto per tutti)."
+        }
+      }
+    },
+    "export_cycles": {
+      "name": "Esporta cicli",
+      "description": "Esporta i cicli memorizzati in JSON o CSV.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione."
+        },
+        "days": {
+          "name": "Giorni",
+          "description": "Finestra di ricerca in giorni."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "Formato di output."
+        }
+      }
+    },
+    "label_cycle": {
+      "name": "Etichetta ciclo",
+      "description": "Assegna un'etichetta utente a un ciclo memorizzato (addestramento ML).",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione."
+        },
+        "cycle_id": {
+          "name": "ID ciclo",
+          "description": "ID database del ciclo."
+        },
+        "label": {
+          "name": "Etichetta",
+          "description": "Testo dell'etichetta."
+        }
+      }
+    },
+    "recompute_baseline": {
+      "name": "Ricalcola baseline",
+      "description": "Riapprende la baseline ML, le durate adattive e il k-means dagli ultimi N giorni di cicli.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione."
+        },
+        "days": {
+          "name": "Giorni",
+          "description": "Finestra baseline in giorni."
+        }
+      }
+    },
+    "run_maintenance": {
+      "name": "Esegui manutenzione",
+      "description": "Aggrega ed elimina vecchi cicli/avvisi, facoltativamente esegue VACUUM.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione."
+        },
+        "cycle_retention_days": {
+          "name": "Conservazione cicli (giorni)",
+          "description": "Elimina i cicli più vecchi di N giorni."
+        },
+        "alert_retention_days": {
+          "name": "Conservazione avvisi (giorni)",
+          "description": "Elimina gli avvisi più vecchi di N giorni."
+        },
+        "vacuum": {
+          "name": "Vacuum",
+          "description": "Esegui SQLite VACUUM dopo la pulizia."
+        }
+      }
+    },
+    "export_cop_hourly": {
+      "name": "Esporta COP orario",
+      "description": "Esporta le righe aggregate di COP per ora in JSON o CSV.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione."
+        },
+        "days": {
+          "name": "Giorni",
+          "description": "Finestra di ricerca in giorni."
+        },
+        "mode": {
+          "name": "Modalità",
+          "description": "Filtro facoltativo (heating, dhw, defrost, unknown)."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "Formato di output."
+        }
+      }
+    },
+    "send_test_notification": {
+      "name": "Invia notifica di test",
+      "description": "Invia un messaggio di test tramite il destinatario configurato.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Ometti se è caricata una sola voce Daikin."
+        },
+        "message": {
+          "name": "Messaggio",
+          "description": "Corpo del messaggio personalizzato facoltativo."
+        },
+        "target": {
+          "name": "Sostituzione destinatario",
+          "description": "Sostituzione facoltativa del destinatario configurato."
+        },
+        "alert_kind": {
+          "name": "Tipo di avviso",
+          "description": "Invia un tipo di avviso specifico come test. Ometti per un messaggio semplice."
+        },
+        "ignore_filters": {
+          "name": "Ignora filtri",
+          "description": "Ignora ore silenziose, aggregazione e filtri di gruppo."
+        }
+      }
+    },
+    "import_datasheet": {
+      "name": "Importa scheda tecnica",
+      "description": "Importa o sovrascrivi specifiche della scheda tecnica Daikin fornite dall'utente.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione."
+        },
+        "payload": {
+          "name": "Payload",
+          "description": "Payload scheda tecnica (dict o stringa JSON)."
+        },
+        "source_url": {
+          "name": "URL sorgente",
+          "description": "Riferimento sorgente facoltativo per provenienza."
+        }
+      }
+    },
+    "remove_user_datasheet": {
+      "name": "Rimuovi scheda tecnica utente",
+      "description": "Rimuove una scheda tecnica personalizzata per un modello specifico.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione."
+        },
+        "model_key": {
+          "name": "Chiave modello",
+          "description": "Chiave modello da rimuovere dall'archivio utente."
+        }
+      }
+    },
+    "recompute_kmeans": {
+      "name": "Ricalcola k-means",
+      "description": "Avvia un riaddestramento k-means sugli ultimi N giorni di cicli e notifica l'esito.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione."
+        },
+        "days": {
+          "name": "Giorni",
+          "description": "Finestra di addestramento in giorni."
+        }
+      }
+    },
+    "assign_legacy_db": {
+      "name": "Assegna DB legacy",
+      "description": "Sposta il DB SQLite per voce da una voce di configurazione a un'altra. Entrambe le voci devono essere ricaricate per rendere effettiva la modifica.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce sorgente",
+          "description": "Voce di configurazione il cui DB deve essere spostato."
+        },
+        "target_entry_id": {
+          "name": "Voce destinazione",
+          "description": "Voce di configurazione che deve possedere il DB. Fallisce se ha già un proprio DB."
+        }
+      }
+    },
+    "archive_legacy_db": {
+      "name": "Archivia DB legacy",
+      "description": "Rinomina il DB attuale per voce in .legacy-[timestamp] e riparte da zero al prossimo ricaricamento. Conservato per audit.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "Voce il cui DB attivo deve essere archiviato."
+        }
+      }
+    },
+    "export_legacy_db": {
+      "name": "Esporta DB legacy",
+      "description": "Esporta tutte le tabelle dal DB della voce in file CSV più manifest.json in /config/daikin_cycle_ml_export_[entry_id]_[timestamp]/.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "Voce il cui DB deve essere esportato."
+        }
+      }
+    },
+    "set_model_profile": {
+      "name": "Imposta profilo modello",
+      "description": "Compila o modifica i valori del profilo modello della tua pompa di calore (il modello scelto in configurazione). I tuoi valori prevalgono sulla scheda tecnica e sono usati da tutta l'integrazione. Lascia un valore vuoto (null) per tornare alla scheda tecnica.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione (facoltativo con una sola voce Daikin Cycle ML)."
+        },
+        "fields": {
+          "name": "Valori",
+          "description": "Valori modello, ad esempio {kw: 11, rps_min: 16, rps_max: 95}. Consentiti: kw, nom_cop, scop_w35, scop_w55, lwt_min, lwt_max, rps_min, rps_max."
+        },
+        "points": {
+          "name": "Punti scheda tecnica",
+          "description": "Punti per temperatura esterna e dell'acqua con potenza termica massima (hmax, kW, dalle tabelle di capacità) e/o COP di specifica, ad esempio [{t_out: -7, t_lwc: 55, hc: 7.2, cop: 1.82}]."
+        },
+        "reset": {
+          "name": "Ripristina",
+          "description": "Rimuovi prima tutti i tuoi valori (torna alla scheda tecnica)."
+        }
+      }
+    },
+    "get_report": {
+      "name": "Ottieni report periodo",
+      "description": "Restituisce un giorno, settimana, mese, anno o stagione di riscaldamento con confronto, tendenza e cronologia. Usato dalla scheda Report.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una pompa di calore."
+        },
+        "period_type": {
+          "name": "Tipo periodo",
+          "description": "day, week, month, year o season."
+        },
+        "period": {
+          "name": "Periodo",
+          "description": "2026-11-28, 2026-W48, 2026-11, 2026 o 2026/27. Vuoto: il più recente."
+        },
+        "mode": {
+          "name": "Modalità",
+          "description": "all, heating, dhw o cooling."
+        },
+        "compare": {
+          "name": "Confronta con",
+          "description": "previous, last_year o none."
+        },
+        "history": {
+          "name": "Cronologia",
+          "description": "Numero di periodi nella cronologia e nella tendenza."
+        },
+        "include_days": {
+          "name": "Includi giorni",
+          "description": "Aggiungi le righe giornaliere del periodo."
+        }
+      }
+    },
+    "export_reports": {
+      "name": "Esporta report periodo",
+      "description": "Esporta i giorni memorizzati o i report di periodo in JSON o CSV.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una pompa di calore."
+        },
+        "table": {
+          "name": "Tabella",
+          "description": "periods (settimane, mesi, anni, stagioni) o days."
+        },
+        "period_type": {
+          "name": "Tipo periodo",
+          "description": "Solo questo tipo di periodo (periods)."
+        },
+        "mode": {
+          "name": "Modalità",
+          "description": "Solo questa modalità."
+        },
+        "first_day": {
+          "name": "Da",
+          "description": "Primo giorno, AAAA-MM-GG."
+        },
+        "last_day": {
+          "name": "A",
+          "description": "Ultimo giorno, AAAA-MM-GG."
+        },
+        "format": {
+          "name": "Formato",
+          "description": "Formato di output."
+        }
+      }
+    },
+    "rebuild_reports": {
+      "name": "Ricostruisci report periodo",
+      "description": "Costruisce ora i giorni e i periodi dall'ultima esecuzione. Completa: cancella ogni report e ricostruisce da tutta la cronologia ancora conservata.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una pompa di calore."
+        },
+        "full": {
+          "name": "Ricostruzione completa",
+          "description": "Riscrive anche i giorni e i periodi conclusi. I giorni più vecchi della cronologia conservata vanno persi."
+        }
+      }
+    },
+    "set_home_profile": {
+      "name": "Imposta profilo abitazione",
+      "description": "Modifica il profilo abitazione (gli stessi campi di Configura → Profilo abitazione). I campi omessi mantengono il loro valore; un valore vuoto lo cancella. Il salvataggio ricarica l'integrazione.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una pompa di calore."
+        },
+        "floor_area_m2": {
+          "name": "Superficie riscaldata",
+          "description": "Superficie riscaldata in m². Necessaria per i W/m² e la classe di isolamento. 0 = non impostato."
+        },
+        "home_type": {
+          "name": "Tipo di abitazione",
+          "description": "Mostrato nella scheda Edificio; non usato nel calcolo."
+        },
+        "build_period": {
+          "name": "Periodo di costruzione",
+          "description": "Mostrato nella scheda Edificio; non usato nel calcolo."
+        },
+        "heating_system": {
+          "name": "Terminali di riscaldamento",
+          "description": "Il riscaldamento a pavimento accumula calore nel massetto (scheda Batteria termica)."
+        },
+        "screed_thickness_cm": {
+          "name": "Spessore massetto (a pavimento)",
+          "description": "Massetto sopra i tubi, per la stima della batteria termica. 0 = non impostato."
+        },
+        "design_temp_c": {
+          "name": "Temperatura esterna di progetto",
+          "description": "Temperatura esterna più fredda su cui è dimensionato l'impianto. Belgio / Paesi Bassi: circa da -7 a -10 °C. Predefinito -7."
+        },
+        "ref_indoor_c": {
+          "name": "Temperatura interna di riferimento",
+          "description": "Temperatura interna del calcolo del carico di picco. Predefinito 20."
+        },
+        "calc_heat_loss_w": {
+          "name": "Dispersione calcolata (installatore)",
+          "description": "Dispersione termica alla temperatura di progetto dal calcolo dell'installatore (W), confrontata con il valore misurato. 0 = non impostato."
+        },
+        "outdoor_sensor_entity": {
+          "name": "Sensore esterno (facoltativo)",
+          "description": "Un sensore di temperatura esterna all'ombra per i valori dell'edificio, al posto del sensore dell'unità (che sole e sbrinamento possono falsare). Vuoto = sensore dell'unità."
+        },
+        "room_source": {
+          "name": "Temperatura ambiente da",
+          "description": "Quale lettura ambiente usano i valori dell'edificio. Automatico: il sensore ambiente scelto in configurazione (Configura → Dispositivo), altrimenti la lettura della pompa di calore o del termostato P1/P2. Media di entrambi: la media dei due quando distano meno di 3 K (due stanze dicono di più sull'intera casa)."
+        }
+      }
+    },
+    "recompute_building": {
+      "name": "Ricalcola valori edificio",
+      "description": "Compila i giorni ancora privi di valori edificio dalla cronologia conservata e ricalcola ora la dispersione termica.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una pompa di calore."
+        }
+      }
+    }
+  },
+  "selector": {
+    "alert_kind": {
+      "options": {
+        "status_summary": "Riepilogo giornaliero dello stato",
+        "pendulum_hourly": "Pendolamento (orario)",
+        "pendulum_daily": "Pendolamento (giornaliero)",
+        "short_run": "Ciclo breve",
+        "short_off": "Pausa breve",
+        "ml_anomaly": "Anomalia ML",
+        "setpoint_osc": "Setpoint oscillante",
+        "cop_low": "COP giornaliero basso",
+        "stooklijn_advies": "Consiglio curva climatica",
+        "all_alerts": "Tutti gli avvisi (testa tutto)",
+        "short_cycling_pattern": "Schema cicli brevi (finestra)"
+      }
+    },
+    "source_type": {
+      "options": {
+        "monolithic": "Entità monolitica (ESPAltherma v1, sensor.althermasensors)",
+        "individual": "Entità individuali (ESPAltherma v2 beta, sensor.espaltherma_*)",
+        "auto": "Rilevamento automatico (consigliato per nuove installazioni)",
+        "p1p2": "Bridge MQTT P1/P2 (Arnold Niessen, senza ESPAltherma)"
+      }
+    },
+    "attribute_mode": {
+      "options": {
+        "auto": "Automatica (nomi canonici ESPAltherma)",
+        "manual": "Manuale (mappa ogni attributo richiesto)"
+      }
+    },
+    "degree_day_scheme": {
+      "options": {
+        "auto": "Automatico (paese)",
+        "nl18": "Paesi Bassi: base 18 °C",
+        "nl18w": "Paesi Bassi: base 18 °C, ponderato",
+        "be1515": "Belgio: temperatura equivalente, base 15 °C",
+        "be165": "Belgio: temperatura equivalente, base 16,5 °C (Synergrid)",
+        "fr18": "Francia: DJU base 18 °C",
+        "fr17": "Francia: base 17 °C",
+        "fr15": "Francia: base 15 °C"
+      }
+    },
+    "home_type": {
+      "options": {
+        "unknown": "Sconosciuto",
+        "detached": "Casa indipendente",
+        "semi_detached": "Casa bifamiliare",
+        "terraced": "Casa a schiera",
+        "apartment": "Appartamento",
+        "bungalow": "Villetta a un piano"
+      }
+    },
+    "build_period": {
+      "options": {
+        "unknown": "Sconosciuto",
+        "before_1975": "Prima del 1975",
+        "1975_1995": "1975-1995",
+        "1996_2014": "1996-2014",
+        "2015_later": "2015 o successivo",
+        "renovated": "Ristrutturato (isolato)"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "unknown": "Sconosciuto",
+        "underfloor": "Riscaldamento a pavimento",
+        "radiators": "Radiatori",
+        "mixed": "Pavimento e radiatori",
+        "fan_coils": "Ventilconvettori / radiatori a bassa temperatura"
+      }
+    },
+    "room_source": {
+      "options": {
+        "auto": "Automatico",
+        "sensor": "Solo sensore ambiente",
+        "unit": "Solo pompa di calore / termostato",
+        "combined": "Media di entrambi"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_entry": {
+      "message": "Voce di configurazione Daikin Cycle ML sconosciuta: {entry_id}."
+    },
+    "entry_not_ready": {
+      "message": "La voce Daikin Cycle ML {entry_id} è ancora in avvio. Riprova tra un minuto."
+    },
+    "no_entry": {
+      "message": "Nessuna integrazione Daikin Cycle ML configurata."
+    },
+    "multiple_entries": {
+      "message": "Sono configurate {count} integrazioni Daikin Cycle ML: scegline una con entry_id."
+    },
+    "database_unavailable": {
+      "message": "Il database Daikin Cycle ML non è disponibile. Controlla l'elenco riparazioni e il registro."
+    },
+    "profile_not_saved": {
+      "message": "Profilo modello non salvato: {errors}"
+    },
+    "reports_build_failed": {
+      "message": "Impossibile generare i report di periodo. Consulta il registro."
+    },
+    "building_recompute_failed": {
+      "message": "Impossibile ricalcolare i valori dell'edificio. Consulta il registro."
+    }
+  }
+}

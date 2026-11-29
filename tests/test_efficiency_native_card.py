@@ -204,7 +204,8 @@ def test_suffix_table_matches_translations(out):
 def test_texts_complete_in_every_language(out):
     for table in ("i18n", "verdicts"):
         en = out[table]["en"]
-        for lang in ("nl", "fr"):
+        langs = ("nl", "fr", "it") if table == "i18n" else ("nl", "fr")
+        for lang in langs:
             assert set(out[table][lang]) == set(en), (table, lang)
             for k, v in en.items():
                 ph = lambda s: sorted(re.findall(r"\{(\w+)\}", json.dumps(s)))  # noqa: E731

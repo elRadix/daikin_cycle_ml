@@ -172,7 +172,7 @@ def test_building_card_under_node():
 
     def keys(d, pre=""):
         return {pre + k for k in d} | {x for k, v in d.items() if isinstance(v, dict) for x in keys(v, pre + k + ".")}
-    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"])
+    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"]) == keys(out["i18n"]["it"])
 
     for lang in ("en", "nl", "fr"):
         c = out["cases"][lang]

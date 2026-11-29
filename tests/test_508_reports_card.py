@@ -186,12 +186,12 @@ def test_reports_card_under_node(reports):
     assert out["tags"] == ["daikin-reports-card", "daikin-reports-card-editor"]
     assert out["defined"][-1] == 2 and out["defined"][0] == 0          # defined once every part is loaded
     assert out["picker"][0]["type"] == "daikin-reports-card"
-    assert set(out["i18n"]) == {"en", "nl", "fr"}
+    assert set(out["i18n"]) == {"en", "nl", "fr", "it"}
 
     def keys(d, pre=""):
         return {pre + k for k, v in d.items() for _ in [0]} | {x for k, v in d.items() if isinstance(v, dict)
                                                                  for x in keys(v, pre + k + ".")}
-    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"])
+    assert keys(out["i18n"]["en"]) == keys(out["i18n"]["nl"]) == keys(out["i18n"]["fr"]) == keys(out["i18n"]["it"])
 
     month = reports["month"]
     for lang in ("en", "nl", "fr"):

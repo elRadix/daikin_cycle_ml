@@ -14,7 +14,7 @@
 
   const P = (window.DaikinBuildingCardParts = window.DaikinBuildingCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr"];
+  const LANGS = ["en", "nl", "fr", "it"];
   const TABS = ["overview", "battery", "heat_loss", "degree_days", "profile"];
   const MIN_DAYS = 14;
   const SUFFIX = {

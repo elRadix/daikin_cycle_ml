@@ -12,7 +12,7 @@ ROOT = Path(__file__).parent.parent / "custom_components" / "daikin_cycle_ml"
 
 def test_translations_all_keys_present() -> None:
     keys = {spec["key"] for spec in SENSOR_DEFS}
-    for fname in ("strings.json", "translations/en.json", "translations/nl.json"):
+    for fname in ("strings.json", "translations/en.json", "translations/nl.json", "translations/it.json"):
         with open(ROOT / fname) as f:
             data = json.load(f)
         present = set(data.get("entity", {}).get("sensor", {}).keys())
