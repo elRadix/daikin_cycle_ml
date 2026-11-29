@@ -69,6 +69,9 @@
 - `tests/test_42_efficiency_diagnosis.py`: the main advice on the newest
   diagnostics (1.33.0 EPRA08 suspect COP, 1.33.0 EDLA04 P1/P2, 1.31.0
   installs) and invariants over every corpus file; the reported cases.
+- `tests/test_542_day_reports.py`: day keys and references, the build and the
+  one-time build for older days, the hours of a day, the Reports card with a
+  real day report (EN / NL / FR).
 
 ## [1.33.0] - 2026-11-28
 
