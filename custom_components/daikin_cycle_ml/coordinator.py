@@ -151,6 +151,7 @@ from .engine.cop_degradation import (
 from .engine import building_day as _building_day
 from .engine import thermal_battery as _thermal_battery
 from .engine import day_expect as _day_expect
+from .engine import day_forecast as _day_forecast
 from .engine import heat_loss as _heat_loss_engine
 from .storage import building_history as _building_history
 from .storage import building_query as _building_query
@@ -907,6 +908,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _last_month_report: dict[str, Any] | None = None  # #508
     _degree_day_summary: dict[str, Any] | None = None  # #495
     _heat_loss: dict[str, Any] | None = None  # #495
+    _expect_models: dict[str, Any] | None = None  # #547
+    _forecast_hours: dict[str, dict[str, float]] | None = None  # #547
     _energy_day_key: str = ""
     _last_energy_tick_ts: float = 0.0
     _last_quality_live_ts: float = 0.0
@@ -2778,6 +2781,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._defrost_prior_s = None  # v1.20.0 #280
             self._outdoor_sum = 0.0  # #508
             self._building_acc = _building_day.new_acc()  # #495
+            self._forecast_hours = _day_forecast.new_hours()  # #547
             self._outdoor_s = 0.0
             self._outdoor_min = None
             self._outdoor_max = None
@@ -3204,6 +3208,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._source_fresh_s += dt_s
         view = build_compat_view(attrs)
         self._tick_building(view, dt_s)  # #495
+        self._tick_forecast_hours(view, dt_s)  # #547
         t_out = _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
         if t_out is None or not -50.0 <= t_out <= 60.0:
             return
@@ -3211,6 +3216,33 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._outdoor_s += dt_s
         self._outdoor_min = t_out if self._outdoor_min is None else min(self._outdoor_min, t_out)
         self._outdoor_max = t_out if self._outdoor_max is None else max(self._outdoor_max, t_out)
+
+    def _tick_forecast_hours(self, view: Mapping[str, Any], dt_s: float) -> None:
+        """#547 A PR 2: per local hour the outdoor temperature and the day's electricity so far."""
+        hours = getattr(self, "_forecast_hours", None)
+        if hours is None:
+            hours = self._forecast_hours = _day_forecast.new_hours()
+        acc = getattr(self, "_energy_acc", None) or {}
+        t_out = self._building_outdoor(view)
+        _day_forecast.tick_hours(
+            hours, time.localtime().tm_hour, dt_s=dt_s,
+            t_out=t_out if t_out is not None and -50.0 <= t_out <= 60.0 else None,
+            el_total=sum(float(m.get("el") or 0.0) for m in acc.values()),
+            th_total=sum(float(m.get("th") or 0.0) for m in acc.values()))
+
+    @property
+    def heat_forecast(self) -> dict[str, Any]:
+        """#547 A PR 2: today's expected electricity, the progress so far and tomorrow."""
+        now = time.localtime(time.time())
+        acc = getattr(self, "_building_acc", None) or {}
+        indoor_s = float(acc.get("indoor_s") or 0.0)
+        energy = getattr(self, "_energy_acc", None) or {}
+        return _day_forecast.forecast(
+            getattr(self, "_expect_models", None), getattr(self, "_forecast_hours", None) or {},
+            elapsed_s=now.tm_hour * 3600 + now.tm_min * 60 + now.tm_sec, weekday=now.tm_wday,
+            t_in=float(acc.get("indoor_sum") or 0.0) / indoor_s if indoor_s else None,
+            sun_h=_safe_float_opt(acc.get("sun_h")),
+            el_so_far=sum(float(m.get("el") or 0.0) for m in energy.values()))
 
     def _tick_building(self, view: Mapping[str, Any], dt_s: float) -> None:
         """#495: room, signed space heat and sun for the building's day row,
@@ -3285,6 +3317,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "source_fresh_s": self._source_fresh_s,
             "building": dict(getattr(self, "_building_acc", None) or _building_day.new_acc()),  # #495
             "battery": dict(getattr(self, "_battery_state", None) or _thermal_battery.new_state()),  # #495
+            "forecast_hours": dict(getattr(self, "_forecast_hours", None) or {}),  # #547
         }
 
     def _restore_report_acc(self, payload: Mapping[str, Any]) -> None:
@@ -3295,6 +3328,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._source_fresh_s = float(payload.get("source_fresh_s") or 0.0)
         self._building_acc = _building_day.restore(payload)  # #495
         self._battery_state = _thermal_battery.restore(payload.get("battery"))  # #495 PR 7
+        self._forecast_hours = _day_forecast.restore_hours(payload.get("forecast_hours"))  # #547
 
     async def async_build_reports(self, full: bool = False) -> dict[str, Any] | None:
         """#508: build the day / week / month / year / season reports. Never raises."""
@@ -3373,6 +3407,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 _period_reports.season_start_month(self.options),
             )
             self._heat_loss = await _building_query.heat_loss(self.db._require(), today)
+            self._expect_models = await _report_builder.expect_models(self.db._require(), today)  # #547
             rps_min = _safe_float_opt((getattr(self, "_rps_learned", None) or {}).get("rps_min"))
             pmin = await _building_query.pmin(self.db._require(), today, rps_min)
             self._heat_loss["pmin"] = pmin

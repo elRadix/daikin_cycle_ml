@@ -244,6 +244,7 @@ today's outdoor temperature next to what the heat pump gives.
 | `building_specific_load` | W/m² | `class`, `floor_area_m2` |
 | `building_heat_balance` | kW | `mode`, `heat_pump_kw`, `house_loss_kw`, `stored_kwh`, `capacity_kwh`, `level_pct`, `keeps_warm_min`, `turnover_c`, `heating_limit_c`, `settled` |
 | `degree_days_today` | DD | `today_all`, `yesterday`, `season_dd`, `season_since` |
+| `heat_forecast` | kWh today (expected) | `expected_so_far_kwh`, `actual_so_far_kwh`, `delta_kwh`, `delta_pct`, `today_heat_kwh`, `tomorrow_el_kwh`, `tomorrow_cop`, `forecast_error_pct`, `confidence`, `hourly` (not recorded); see [Reports](REPORTS.md#12-the-heat-forecast-sensor) |
 | `heat_per_degree_day` | kWh/DD | `week`, `month`, `season`, `last_season` |
 
 The heat loss is refitted every night after the reports are built, at

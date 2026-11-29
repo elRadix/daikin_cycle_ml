@@ -958,6 +958,9 @@
       },
       "building_heat_balance": {
         "name": "Warmtebalans woning"
+      },
+      "heat_forecast": {
+        "name": "Warmtevraag prognose"
       }
     },
     "binary_sensor": {

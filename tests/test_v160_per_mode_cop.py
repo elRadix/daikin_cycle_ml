@@ -99,7 +99,7 @@ def test_per_mode_have_unit_and_class():
 
 def test_sensor_defs_total_27():
     assert (
-        len(SENSOR_DEFS) == 58  # #495: +degree days (2), +building heat loss / peak / specific (3), +heat balance (1)
+        len(SENSOR_DEFS) == 59  # #495: +degree days (2), +building heat loss / peak / specific (3), +heat balance (1); #547: +heat forecast
     )  # v1.15.0 #218: +hybrid_mode, +boiler_efficiency_cop, +boiler_contribution_today_pct
 
 
@@ -148,7 +148,7 @@ def test_c1a_runtime_count_27():
     from custom_components.daikin_cycle_ml.sensor import SENSOR_DEFS
 
     assert (
-        len(SENSOR_DEFS) == 58  # #495: +degree days (2), +building heat loss / peak / specific (3), +heat balance (1)
+        len(SENSOR_DEFS) == 59  # #495: +degree days (2), +building heat loss / peak / specific (3), +heat balance (1); #547: +heat forecast
     )  # v1.15.0 #218: +hybrid_mode, +boiler_efficiency_cop, +boiler_contribution_today_pct
 
 

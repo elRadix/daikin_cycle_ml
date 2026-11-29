@@ -3,6 +3,15 @@
 ## [Unreleased]
 
 ### Added
+- New sensor **Heat forecast** (`sensor.daikin_cycle_ml_heat_forecast`,
+  #547 A).
+  - State: today's expected electricity.
+  - During the day: what the heat pump should have used by now (each hour
+    at its measured outdoor temperature) against what it used, with the
+    delta in kWh and %.
+  - Tomorrow: heat, electricity and COP.
+  - The forecast error of the last 14 days and a confidence.
+  - Per-hour rows for the cards (not recorded).
 - Every finished day now carries **expected against actual** (#547 A):
   - the day's own heat loss (W/K);
   - the heat the house should have needed with the heat-loss fit, against
@@ -24,6 +33,11 @@
   `period_type: range` with `start` and `end`.
 
 ### Tests
+- `tests/test_547_heat_forecast.py`: the arithmetic on a round-number
+  house: so far, rest of day, tomorrow, sun, hours without an outdoor
+  value, summer, confidence and learning. Then the whole path: day rows,
+  the coordinator's models refresh, hour ticks, restart, and the sensor
+  with `hourly` unrecorded.
 - `tests/test_547_day_expect.py`: a simulated house (UA, gains, sun, COP
   rising with the outdoor temperature, hot water per weekday) fed through
   the coordinator's day payloads.

@@ -1738,6 +1738,14 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "attr_fn": lambda s, c: dict((getattr(c, "heat_loss", None) or {}).get("specific") or {}),
     },
     {
+        # #547 A PR 2: today's expected electricity; progress so far, tomorrow
+        "key": "heat_forecast", "name": "Heat forecast",
+        "state_class": SensorStateClass.MEASUREMENT,  # a forecast, not a meter
+        "unit": "kWh",
+        "value_fn": lambda s, c: (getattr(c, "heat_forecast", None) or {}).get("state"),
+        "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "heat_forecast", None) or {}).items() if k != "state"},
+    },
+    {
         # #495: heating kWh per degree day, last 7 complete days
         "key": "heat_per_degree_day", "name": "Heat per degree day",
         "state_class": SensorStateClass.MEASUREMENT,
@@ -2006,6 +2014,7 @@ LARGE_ATTR_SENSORS = frozenset({
     "daily_summary_recent", "cop_curve_recent", "alerts_today",
     "hp_specs", "heating_curve_advice",
     "building_heat_loss",                            # #495: points per day
+    "heat_forecast",                                 # #547: hourly rows of today
 })
 
 
@@ -2018,6 +2027,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "alerts", "by_type",                         # alerts_today
         "datasheet_sources",                         # hp_specs
         "buckets",                                   # heating_curve_advice
+        "hourly",                                    # heat_forecast
     })
 
 

@@ -68,6 +68,45 @@ error, without a verdict.
 Existing history is filled once after the update (frozen days and periods
 get the block added; their measured values do not change).
 
+### 1.2 The heat forecast sensor
+
+`sensor.daikin_cycle_ml_heat_forecast` applies the same models (from the
+days before today) to today as it goes:
+
+- **So far**: every hour at its own measured outdoor temperature, the room
+  and the sun so far, plus the hot water pro rata: what the heat pump should
+  have used by now (`expected_so_far_kwh`), against what it used
+  (`actual_so_far_kwh`, `delta_kwh`, `delta_pct`). Hot water is lumpy: a
+  tank heated in the morning reads as "above expected" until the day
+  catches up.
+- **Today** (the state): so far plus the rest of the day at the latest
+  hour's outdoor temperature.
+- **Tomorrow**: a whole day at today's outdoor mean, yesterday's sun and
+  tomorrow's weekday for hot water (`tomorrow_el_kwh`, `tomorrow_cop`).
+- **Quality**: the error of the day-ahead forecasts of the last 14 days
+  (`forecast_error_pct`, the mean absolute error; `forecast_hit_pct`, days
+  within 15 %) gives `confidence`: high up to 10 %, medium up to 25 %, else
+  low; low with fewer than 7 judged days; `learning` (state unknown) until
+  the heat loss is published and the COP has history.
+
+The hours are kept with the day's other accumulators and survive a
+restart. `hourly` is not written to the recorder.
+
+Example automation, an evening notification:
+
+    automation:
+    - alias: Heat pump - tomorrow's forecast
+      triggers: [{trigger: time, at: "20:00:00"}]
+      actions:
+        action: notify.mobile_app_phone
+        data:
+          message: >
+            Tomorrow about
+            {{ state_attr('sensor.daikin_cycle_ml_heat_forecast', 'tomorrow_el_kwh') }} kWh,
+            COP {{ state_attr('sensor.daikin_cycle_ml_heat_forecast', 'tomorrow_cop') }}.
+            Today so far
+            {{ state_attr('sensor.daikin_cycle_ml_heat_forecast', 'delta_pct') }} % against expected.
+
 ## 2. Periods
 
 | Period | Key | Bounds |

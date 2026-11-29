@@ -958,6 +958,9 @@
       },
       "building_heat_balance": {
         "name": "Building heat balance"
+      },
+      "heat_forecast": {
+        "name": "Heat forecast"
       }
     },
     "binary_sensor": {

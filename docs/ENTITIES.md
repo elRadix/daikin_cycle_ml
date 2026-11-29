@@ -16,7 +16,7 @@ Automations to copy: [Recipes](RECIPES.md).
 
 | Kind | Count | Notes |
 |---|---|---|
-| Sensors | 58 | 3 only on hybrid installs |
+| Sensors | 59 | 3 only on hybrid installs |
 | Binary sensors | 20 | 2 only on hybrid installs; 3 diagnostic ones are off by default |
 | Services | 19 | Developer tools → Actions, or in automations |
 | Repair issues | 13 | Settings → System → Repairs |
@@ -102,6 +102,7 @@ Energy dashboard reads them directly.
 | `building_heat_loss` | W/K | Heat-loss coefficient UA of the house, fitted from the day rows; unknown until 14 valid days with 6 K outdoor spread; attributes `ua_w_k_learning`, `sigma_w_k`, `gains_w`, `solar_w`, `r2`, `valid_days`, `rejected`, `balance_point_c`, `reason`, `ua_night_w_k` / `nights` (steady-night check), `turnover_c` and `pmin` (heat at minimum compressor speed), `points` (one per valid day, not recorded) |
 | `building_peak_load` | kW | Heat needed at the design temperature (option `design_temp_c`, default -7 °C) and 20 °C indoor (`ref_indoor_c`); attributes `at_comfort_kw` at your measured room temperature, `installer_calc_w` / `installer_diff_pct` (Configure → Home profile) and `profile` |
 | `building_specific_load` | W/m² | Peak load per m² (needs the option `floor_area_m2`); attribute `class` (passive / very_good / good / moderate / poor) once the fit is precise |
+| `heat_forecast` | kWh | Today's expected electricity for heating and hot water ([#547](https://github.com/elRadix/daikin_cycle_ml/issues/547)): the hours so far at their measured outdoor temperature, the rest at the latest one. Attributes: `expected_so_far_kwh`, `actual_so_far_kwh`, `delta_kwh`, `delta_pct`, `progress`, `today_heat_kwh`, `dhw_kwh`, `cop_expected`, `t_out_so_far`, `t_out_now`, `tomorrow_heat_kwh`, `tomorrow_el_kwh`, `tomorrow_cop`, `tomorrow_t_out`, `forecast_error_pct` / `forecast_bias_pct` / `forecast_hit_pct` / `forecast_days` (last 14 days), `yesterday`, `confidence` (learning / low / medium / high), `source` (`persistence`), `reason`, `learning`, `hourly` (per hour: `t_out`, `heat_exp`, `el_exp`, `el`, `cum_exp`, `cum_el`; not recorded) |
 | `building_heat_balance` | kW | Space heat of the heat pump now minus what the house loses now (needs the measured heat loss); attributes `mode` (charging / full / discharging / off), `heat_pump_kw`, `house_loss_kw`, `stored_kwh`, `capacity_kwh`, `level_pct`, `keeps_warm_min`, `turnover_c`, `heating_limit_c`, `settled` (thermal battery: underfloor heating and floor area in Configure → Home profile) |
 
 The building sensors, how they are measured and the home profile: [Building](BUILDING.md).

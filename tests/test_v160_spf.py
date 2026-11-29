@@ -313,7 +313,7 @@ def test_runtime_sensor_defs_count_and_unique_keys():
     from custom_components.daikin_cycle_ml.sensor import SENSOR_DEFS
 
     assert (
-        len(SENSOR_DEFS) == 58  # #495: +degree days (2), +building heat loss / peak / specific (3), +heat balance (1)
+        len(SENSOR_DEFS) == 59  # #495: +degree days (2), +building heat loss / peak / specific (3), +heat balance (1); #547: +heat forecast
     )  # v1.15.0 #218: +hybrid_mode, +boiler_efficiency_cop, +boiler_contribution_today_pct
     keys = [s["key"] for s in SENSOR_DEFS]
     assert len(set(keys)) == len(keys), "duplicate SENSOR_DEFS keys"

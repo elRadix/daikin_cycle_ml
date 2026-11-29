@@ -958,6 +958,9 @@
             },
             "building_heat_balance": {
                 "name": "Bilan thermique du logement"
+            },
+            "heat_forecast": {
+                "name": "Prévision de chauffage"
             }
         },
         "binary_sensor": {

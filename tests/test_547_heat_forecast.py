@@ -1,0 +1,143 @@
+"""#547 A PR 2: the heat forecast sensor, today's progress and tomorrow.
+
+The arithmetic on a house with round numbers (UA 250 W/K, 200 W gains,
+COP 3, 2 kWh hot water a day), then the whole path: the simulated house of
+PR 1 in the database, the coordinator's models refresh, the hour ticks and
+the sensor (``hourly`` kept out of the recorder).
+"""
+from __future__ import annotations
+
+import asyncio
+import time
+
+import pytest
+
+from custom_components.daikin_cycle_ml import sensor as s_mod
+from custom_components.daikin_cycle_ml.engine import day_forecast as df
+from custom_components.daikin_cycle_ml.storage import report_builder as rb
+from tests.test_508_period_reports_coordinator import _coord, _mk_db
+from tests.test_547_day_expect import _house
+
+FIT = {"published": True, "ua_w_k": 250.0, "gains_w": 200.0, "solar_w": 0.0, "t_in_mean": 20.0, "valid_days": 60}
+COP = {"0": {"cop": 3.0, "days": 9}}
+DHW = {"weekday": {0: 2.0, 1: 3.0}, "mean": 2.0, "days": 40}
+
+
+def _models(**kw):
+    return {"fit": FIT, "cop": COP, "dhw": DHW,
+            "recent": {"forecast_wape_pct": 8.0, "forecast_days": 10, "forecast_hit_pct": 90.0},
+            "yesterday": {"sun_h": 0.0, "expect": {"el_expected_kwh": 40.0, "el_kwh": 41.0, "forecast_error_pct": 2.5}},
+            **kw}
+
+
+def _hours(n: int, t_out: float = 0.0, el_per_h: float = 20.2 / 12):
+    hours = df.new_hours()
+    for h in range(n):
+        df.tick_hours(hours, h, dt_s=3600.0, t_out=t_out, el_total=el_per_h * (h + 1), th_total=0.0)
+    return hours
+
+
+def test_hour_accumulator_and_restore():
+    hours = df.new_hours()
+    df.tick_hours(hours, 7, dt_s=30.0, t_out=4.0, el_total=1.0, th_total=3.0)
+    df.tick_hours(hours, 7, dt_s=30.0, t_out=6.0, el_total=1.2, th_total=3.5)
+    df.tick_hours(hours, 7, dt_s=30.0, t_out=None, el_total=0.5, th_total=0.0)   # no outdoor; totals never fall
+    assert hours["7"] == {"out_sum": 300.0, "out_s": 60.0, "el": 1.2, "th": 3.5}
+    assert df.restore_hours({"7": hours["7"], "24": {}, "x": {}, "8": "bad"}) == {"7": hours["7"]}
+    assert df.restore_hours(None) == {}
+
+
+def test_today_so_far_rest_and_tomorrow():
+    # Monday 12:00, every hour at 0 °C, room 20 °C
+    f = df.forecast(_models(), _hours(12), elapsed_s=12 * 3600, weekday=0, t_in=20.0, sun_h=0.0, el_so_far=20.2)
+    # heat per hour (250 x 20 - 200) W = 4.8 kWh; 12 h = 57.6 kWh / COP 3 = 19.2 kWh + half the 2 kWh hot water
+    assert f["expected_so_far_kwh"] == pytest.approx(20.2)
+    assert f["delta_kwh"] == pytest.approx(0.0, abs=0.01) and f["delta_pct"] == pytest.approx(0.0, abs=0.1)
+    assert f["today_el_kwh"] == pytest.approx(40.4) and f["state"] == f["today_el_kwh"]
+    assert f["today_heat_kwh"] == pytest.approx(115.2)
+    # tomorrow is Tuesday: 3 kWh hot water
+    assert f["tomorrow_el_kwh"] == pytest.approx(38.4 + 3.0) and f["tomorrow_cop"] == pytest.approx(3.0)
+    assert f["progress"] == 0.5 and f["confidence"] == "high" and f["source"] == "persistence"
+    assert len(f["hourly"]) == 12 and f["hourly"][-1]["cum_exp"] == pytest.approx(20.2)
+    assert f["hourly"][0] == {"h": 0, "t_out": 0.0, "heat_exp": 4.8, "el_exp": pytest.approx(1.68, abs=0.01),
+                              "el": pytest.approx(1.68, abs=0.01), "cum_exp": pytest.approx(1.68, abs=0.01),
+                              "cum_el": pytest.approx(1.68, abs=0.01)}
+    assert f["yesterday"]["forecast_error_pct"] == 2.5
+    # 10 % more than expected so far
+    more = df.forecast(_models(), _hours(12), elapsed_s=12 * 3600, weekday=0, t_in=20.0, sun_h=0.0, el_so_far=22.22)
+    assert more["delta_pct"] == pytest.approx(10.0, abs=0.1)
+
+
+def test_sun_missing_seconds_and_the_room_from_the_fit():
+    sunny = _models(fit={**FIT, "solar_w": 1500.0})
+    a = df.forecast(sunny, _hours(12), elapsed_s=12 * 3600, weekday=0, t_in=20.0, sun_h=2.0, el_so_far=0.0)
+    assert a["today_heat_kwh"] < 115.2 and a["expected_so_far_kwh"] == pytest.approx((57.6 - 3.0) / 3 + 1.0, abs=0.02)
+    # two hours without an outdoor value count at the day's mean
+    gap = df.forecast(_models(), _hours(10), elapsed_s=12 * 3600, weekday=0, t_in=None, sun_h=None, el_so_far=0.0)
+    assert gap["expected_so_far_kwh"] == pytest.approx(20.2, abs=0.01) and len(gap["hourly"]) == 10
+    # summer: no heat needed, only the hot water
+    warm = df.forecast(_models(), _hours(12, t_out=25.0), elapsed_s=12 * 3600, weekday=0, t_in=20.0,
+                       sun_h=0.0, el_so_far=1.0)
+    assert warm["expected_so_far_kwh"] == pytest.approx(1.0) and warm["tomorrow_cop"] == 3.0
+
+
+@pytest.mark.parametrize(("recent", "conf"), [
+    ({"forecast_wape_pct": 20.0, "forecast_days": 10}, "medium"),
+    ({"forecast_wape_pct": 30.0, "forecast_days": 10}, "low"),
+    ({"forecast_wape_pct": 5.0, "forecast_days": 3}, "low"),
+    ({}, "low"),
+])
+def test_confidence(recent, conf):
+    assert df.confidence(_models(recent=recent)) == conf
+
+
+def test_learning_and_no_temperature():
+    none = df.forecast(None, {}, elapsed_s=3600, weekday=0, t_in=None, sun_h=None, el_so_far=0.5)
+    assert none["state"] is None and none["reason"] == "no_fit" and none["confidence"] == "learning"
+    assert none["actual_so_far_kwh"] == 0.5 and none["yesterday"] is None
+    nocop = df.forecast(_models(cop={}), _hours(2), elapsed_s=7200, weekday=0, t_in=20.0, sun_h=0.0, el_so_far=0.0)
+    assert nocop["reason"] == "no_cop_history" and nocop["learning"]["cop_bands"] == 0
+    blind = df.forecast(_models(), {}, elapsed_s=7200, weekday=0, t_in=20.0, sun_h=0.0, el_so_far=0.0)
+    assert blind["state"] is None and blind["reason"] == "no_temperature"
+
+
+async def test_coordinator_models_ticks_and_sensor(tmp_path):
+    db = await _mk_db(tmp_path)
+    try:
+        today = time.strftime("%Y-%m-%d", time.localtime(time.time()))
+        await _house(db, today, days=90)
+        await rb.build_reports(db, today=today, full=True)
+        models = await rb.expect_models(db._require(), today)
+        assert models["fit"]["published"] and models["cop"] and models["recent"]["forecast_days"] >= 7
+        assert models["yesterday"]["expect"]["reason"] is None
+
+        c = _coord(db)
+        await c.async_refresh_report_summary()
+        assert c._expect_models["fit"]["ua_w_k"] == pytest.approx(250.0, rel=0.05)
+        c._energy_acc = {"heating": {"th": 9.0, "el": 3.0}, "dhw": {"th": 2.6, "el": 1.0}, "cooling": {"th": 0.0, "el": 0.0}}
+        c._building_acc = {"indoor_sum": 20.5 * 600, "indoor_s": 600.0, "sun_h": 0.0}
+        c._tick_forecast_hours({"Outdoor air temp.(R1T)": 3.0}, 300.0)
+        c._tick_forecast_hours({"Outdoor air temp.(R1T)": 99.0}, 300.0)     # out of range: no outdoor
+        hour = str(time.localtime().tm_hour)
+        assert c._forecast_hours[hour]["out_s"] == 300.0 and c._forecast_hours[hour]["el"] == 4.0
+        f = c.heat_forecast
+        assert f["actual_so_far_kwh"] == 4.0 and f["state"] is not None and f["confidence"] in ("high", "medium", "low")
+
+        defs = {d["key"]: d for d in s_mod.SENSOR_DEFS}
+        spec = defs["heat_forecast"]
+        assert spec["value_fn"](None, c) == f["state"]
+        attrs = spec["attr_fn"](None, c)
+        assert "state" not in attrs and "hourly" in attrs and attrs["tomorrow_el_kwh"] is not None
+        assert "heat_forecast" in s_mod.LARGE_ATTR_SENSORS
+        assert "hourly" in s_mod.DaikinCycleMLLargeSensor._unrecorded_attributes
+        # the hours survive a restart with the day's accumulators
+        payload = c._report_acc_payload()
+        fresh = _coord(db)
+        fresh._restore_report_acc(payload)
+        assert fresh._forecast_hours == c._forecast_hours
+        # a fresh coordinator without models or hours: learning, never raises
+        assert _coord().heat_forecast["confidence"] == "learning"
+        assert _coord()._tick_forecast_hours({}, 30.0) is None
+    finally:
+        await db.async_close()
+        await asyncio.sleep(0.05)
