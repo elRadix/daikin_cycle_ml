@@ -33,6 +33,8 @@
   `period_type: range` with `start` and `end`.
 
 ### Tests
+- `tests/test_435_model_catalog.py`: ETVX12S3EJ9W alone and with
+  EPRA12EAW1 (#558).
 - `tests/test_547_heat_forecast.py`: the arithmetic on a round-number
   house: so far, rest of day, tomorrow, sun, hours without an outdoor
   value, summer, confidence and learning. Then the whole path: day rows,
@@ -54,6 +56,11 @@
   Chromium (a change asks for those dates).
 
 ### Fixed
+- Model setup: an Altherma 3 H MT indoor code with a one-digit tank part
+  (**ETVX12S3EJ9W**, EJ series) was not recognised. It now offers the
+  EPRA 8-12 kW outdoor units, and with **EPRA12EAW1** (three-phase) it picks
+  EPRA12. Daikin's certification sheet 4D133543C covers EPRA08-12 EV and
+  EW with the same rated data. (#558)
 - Reports card: the **Day** period stayed empty after the update ("No report
   yet"), although the card says the first reports are built right after the
   update. The one-time backfill of #508 had run before, so a restart only

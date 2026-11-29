@@ -36,7 +36,8 @@ from ..const import (
 # (indoor-code pattern, {size: candidate model keys}, series label)
 # The pattern captures the indoor size; the series letter after the size
 # (or after the tank / ECH2O part: S18, SU23, P30, ...) selects the range.
-_TANK = r"(?:S\d{2}|SU\d{2}|P\d{2})?"
+# #558: the tank part can be one digit too (ETVX12S3EJ9W)
+_TANK = r"(?:S\d{1,2}|SU\d{2}|P\d{2})?"
 _INDOOR_RULES: list[tuple[re.Pattern[str], dict[str, list[str]], str]] = [
     # Altherma 3 R split, E series: EHBH/EHBX (wall), EHVH/EHVX/EHVZ
     # (floor-standing), EHSH/EHSX(B) (ECH2O) + ERGA04-08EAV3
