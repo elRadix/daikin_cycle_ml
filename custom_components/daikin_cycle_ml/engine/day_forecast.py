@@ -116,7 +116,8 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
         return out
     t_in_ = t_in if t_in is not None else _num(fit.get("t_in_mean"))
     dhw_day = de.dhw_at(models.get("dhw") or {}, weekday) or 0.0
-    rows, heat_raw, el_prev = [], 0.0, 0.0
+    rows: list[dict[str, Any]] = []
+    heat_raw, el_prev = 0.0, 0.0
     for h, v in seen:
         secs = v["out_s"]
         t_h = v["out_sum"] / secs if secs else t_mean
