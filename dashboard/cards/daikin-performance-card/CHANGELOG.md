@@ -1,5 +1,15 @@
 # Changelog · Performance card (native)
 
+## [1.5.0] - 2026-11-29
+
+### Added
+
+- **Italian** (`language: it`, or Home Assistant in Italian), contributed
+  by a user (#543). The visual editor offers *Italiano*; the card finds its
+  entities when their IDs were created in Italian; the diagnostics
+  download speaks Italian too.
+- Italian loads, profile and verdict texts; numbers in the Italian format (`5,2`).
+
 ## [1.4.1] - 2026-11-29
 
 ### Fixed

@@ -133,8 +133,9 @@ def _set(case: dict, key: str, state=None, **attrs) -> dict:
 
 
 def _scenarios() -> dict:
-    c = {lang: _case(lang) for lang in ("en", "nl", "fr")}
+    c = {lang: _case(lang) for lang in ("en", "nl", "fr", "it")}
     c["no_registry"] = {**_case("nl"), "entities": {}}
+    c["it_no_registry"] = {**_case("it"), "entities": {}}
     c["none"] = {**_case(), "states": {}, "entities": {}}
     c["far_above"] = _set({**_case(), "history": {}}, "thermal_power_live", lwt_c=37.5)
     c["below"] = _set({**_case(), "history": {}}, "thermal_power_live", lwt_c=32.4)
@@ -190,11 +191,11 @@ def test_suffix_table_matches_translations(out):
         s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
         return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
     tr = {lang: json.loads((COMP / f"translations/{lang}.json").read_text(encoding="utf-8"))["entity"]
-          for lang in ("en", "nl", "fr")}
+          for lang in ("en", "nl", "fr", "it")}
     for role, names in out["suffix"].items():
         plat = "binary_sensor" if role in out["binary"] else "sensor"
         expected = []
-        for lang in ("en", "nl", "fr"):
+        for lang in ("en", "nl", "fr", "it"):
             s = slug(tr[lang][plat][role]["name"])
             if s not in expected:
                 expected.append(s)
@@ -204,8 +205,7 @@ def test_suffix_table_matches_translations(out):
 def test_texts_complete_in_every_language(out):
     for table in ("i18n", "verdicts"):
         en = out[table]["en"]
-        langs = ("nl", "fr", "it") if table == "i18n" else ("nl", "fr")
-        for lang in langs:
+        for lang in ("nl", "fr", "it"):
             assert set(out[table][lang]) == set(en), (table, lang)
             for k, v in en.items():
                 ph = lambda s: sorted(re.findall(r"\{(\w+)\}", json.dumps(s)))  # noqa: E731
@@ -220,7 +220,7 @@ def test_every_verdict_of_the_assessment_has_a_text(out):
     assert keys <= set(out["verdicts"]["en"])
 
 
-@pytest.mark.parametrize("lang", ["en", "nl", "fr", "no_registry"])
+@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "no_registry", "it_no_registry"])
 def test_real_integration_renders_every_tab(out, lang):
     r = out["cases"][lang]
     assert r["ok"] is True and all(r["ids"].values()), r["ids"]
@@ -231,6 +231,21 @@ def test_real_integration_renders_every_tab(out, lang):
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", text), (lang, tab, text)
         assert html.count('class="vd ') >= (1 if tab == "advice" else 2), tab
     assert r["html"]["live"].count("<polyline") >= 6
+
+
+def test_italian_verdicts_and_advice_are_written_out(out):
+    """#543: every verdict line and the main advice in Italian, never blank
+    and never English."""
+    en, it = out["cases"]["en"], out["cases"]["it"]
+    assert it["lang"] == "it" and it["v"] == en["v"]
+    for tab, html in it["html"].items():
+        lines = re.findall(r'<div class="vd \w+" data-vd="\w+" data-k="\w+">.*?</span><span>(.*?)</span></div>', html)
+        assert lines, tab
+        assert all(s.strip() for s in lines), tab
+        assert not set(lines) & set(re.findall(r'</span><span>(.*?)</span></div>', en["html"][tab])) - {""}, tab
+    adv = _text(it["html"]["advice"])
+    assert "Consiglio principale" in adv or "Tutto bene" in adv
+    assert "Resistenza ausiliaria" in adv or "resistenza ausiliaria" in adv
 
 
 def test_real_integration_verdicts(out):

@@ -46,7 +46,7 @@ cycle totals for good). After that, every night after 03:00.
 | `compare` | `previous` | `previous`, `last_year` or `none` |
 | `default_tab` | `overview` | `overview`, `energy`, `temps`, `cycling`, `events` or `compare` |
 | `title` | Reports | Card title |
-| `language` | Home Assistant | `en`, `nl` or `fr` |
+| `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
 | `device_id` | first heat pump | When you have several |
 
 The heating season starts in the month set in **Configure → Advanced →

@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+- Italian (#543, contributed by a user): `translations/it.json` (setup,
+  options, entities, services, repairs, errors) and every native card
+  (Daily summary 1.3.0, Efficiency 1.6.0, Performance 1.5.0, Reports
+  1.2.0, Building 1.3.0): texts, verdict lines and main advice, the visual
+  editor's *Italiano*, entity IDs created in Italian, the diagnostics
+  download. Notifications and status reports in Italian
+  (`notification_language: it`, or *Home Assistant* with HA in Italian),
+  with the decimal comma; heating-curve advice states in Italian.
+
 ### Changed
 - Home Assistant 2026.11 / 2026.12 developer changes:
   - the integration no longer uses the `UNDEFINED` sentinel (deprecated in

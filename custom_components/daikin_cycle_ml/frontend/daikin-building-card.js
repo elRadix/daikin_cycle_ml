@@ -61,6 +61,9 @@
     fr: { label: "Diagnostic pour un rapport de bug", save: "Télécharger", copy: "Copier", busy: "Collecte…",
       saved: "Enregistré : daikin_cycle_ml_diagnostics.json", copied: "Copié : collez-le dans votre issue",
       no_entry: "Aucune installation Daikin Cycle ML trouvée pour cette carte.", failed: "Indisponible : {msg}" },
+    it: { label: "Diagnostica per una segnalazione di bug", save: "Scarica", copy: "Copia", busy: "Raccolta…",
+      saved: "Salvato: daikin_cycle_ml_diagnostics.json", copied: "Copiato: incollalo nella tua issue",
+      no_entry: "Nessuna installazione di Daikin Cycle ML trovata per questa scheda.", failed: "Non disponibile: {msg}" },
   };
   const DCM_DIAG_DROP = ["custom_components", "integration_manifest", "setup_times"];
   function dcmDiagEntry(hass, ids) {
@@ -120,7 +123,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.2.2";
+  const CARD_VERSION = "1.3.0";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render"];
@@ -325,7 +328,7 @@
           { name: "device_id", selector: { device: { integration: M.DOMAIN } } },
           { name: "title", selector: { text: {} } },
           { name: "default_tab", selector: { select: { mode: "dropdown", options: M.TABS.map((t) => opt(t, T.tabs[t])) } } },
-          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français")] } } },
+          { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano")] } } },
         ];
       }
 

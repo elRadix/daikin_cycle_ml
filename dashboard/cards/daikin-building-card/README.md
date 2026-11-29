@@ -48,7 +48,7 @@ mildest of them.
 |---|---|---|
 | `default_tab` | `overview` | `overview`, `battery`, `heat_loss`, `degree_days` or `profile` |
 | `title` | Building | Card title |
-| `language` | Home Assistant | `en`, `nl` or `fr` |
+| `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
 | `device_id` | first heat pump | When you have several |
 
 The floor area, the type of home, the design temperature and the

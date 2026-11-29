@@ -42,7 +42,7 @@ Or in YAML:
 |---|---|---|
 | `primary_load` | `compressor` | The big dial: `compressor`, `thermal` or `electrical` |
 | `title` | Performance | Card title |
-| `language` | Home Assistant | `en`, `nl` or `fr` |
+| `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
 | `device_id` | first heat pump | When you have several |
 
 The limits are not card options: they belong to the integration, so every

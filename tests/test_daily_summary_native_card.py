@@ -38,7 +38,7 @@ const ctx = vm.createContext({ window: win, Intl, Date, Math, JSON, Object, Arra
 vm.runInContext(fs.readFileSync(D.card, 'utf8'), ctx);
 const K = win.DaikinDailySummaryCard;
 const out = { version: K.version, suffix: K.SUFFIX, defined: Object.keys(ctx.customElements._d),
-  picker: win.customCards, cases: {} };
+  picker: win.customCards, i18n: K.I18N, cases: {} };
 for (const [name, c] of Object.entries(D.cases)) {
   const hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang } };
   const m = K.buildModel(hass, c.config || {}, Date.parse(c.now || '2026-11-19T14:00:00+01:00'));
@@ -90,9 +90,10 @@ def _states_436() -> dict:
 
 @pytest.fixture(scope="module")
 def out() -> dict:
-    cases = {lang: _fixture(lang) for lang in ("en", "nl", "fr")}
+    cases = {lang: _fixture(lang) for lang in ("en", "nl", "fr", "it")}
     cases["nl_no_registry"] = _without_registry(_fixture("nl"))
     cases["fr_no_registry"] = _without_registry(_fixture("fr"))
+    cases["it_no_registry"] = _without_registry(_fixture("it"))
     cases["i436"] = _states_436()
     cases["lang_override"] = {**_fixture("en"), "config": {"language": "fr"}}
     cases["other_device"] = {**_fixture("en"), "config": {"device_id": "not-this-one"}}
@@ -138,11 +139,18 @@ def test_suffix_table_matches_translations(out):
         return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
     tr = {
         lang: json.loads((COMP / f"translations/{lang}.json").read_text(encoding="utf-8"))
-        for lang in ("en", "nl", "fr")
+        for lang in ("en", "nl", "fr", "it")
     }
     for role, names in out["suffix"].items():
-        expected = [slug(tr[lang]["entity"]["sensor"][role]["name"]) for lang in ("en", "nl", "fr")]
+        expected = [slug(tr[lang]["entity"]["sensor"][role]["name"]) for lang in ("en", "nl", "fr", "it")]
         assert names == expected, role
+
+
+def test_texts_complete_in_every_language(out):
+    en = out["i18n"]["en"]
+    for lang in ("nl", "fr", "it"):
+        assert set(out["i18n"][lang]) == set(en), lang
+        assert all(out["i18n"][lang].values()), lang
 
 
 def test_registered_element_editor_and_picker(out):
@@ -151,7 +159,7 @@ def test_registered_element_editor_and_picker(out):
     assert out["picker"][0]["preview"] is True
 
 
-@pytest.mark.parametrize("case", ["en", "nl", "fr", "nl_no_registry", "fr_no_registry"])
+@pytest.mark.parametrize("case", ["en", "nl", "fr", "it", "nl_no_registry", "fr_no_registry", "it_no_registry"])
 def test_entities_found_in_every_language(out, case):
     r = out["cases"][case]
     assert r["ok"] is True
@@ -160,7 +168,7 @@ def test_entities_found_in_every_language(out, case):
 
 
 def test_language_follows_ha_and_override(out):
-    assert [out["cases"][x]["lang"] for x in ("en", "nl", "fr")] == ["en", "nl", "fr"]
+    assert [out["cases"][x]["lang"] for x in ("en", "nl", "fr", "it")] == ["en", "nl", "fr", "it"]
     assert out["cases"]["lang_override"]["lang"] == "fr"
     assert "Aujourd'hui" in _text(out["cases"]["lang_override"]["html"]["today"]).replace("&#39;", "'")
 
@@ -178,6 +186,7 @@ def test_device_filter_and_not_found(out):
         ("en", ["Today", "Overview", "Running", "Heating", "Today's alerts", "Show all (8)"]),
         ("nl", ["Vandaag", "Overzicht", "In bedrijf", "Verwarming", "Meldingen vandaag", "Alles tonen (8)"]),
         ("fr", ["Aujourd'hui", "Synthèse", "En marche", "Chauffage", "Alertes du jour", "Tout afficher (8)"]),
+        ("it", ["Oggi", "Panoramica", "In funzione", "Riscaldamento", "Avvisi di oggi", "Mostra tutto (8)"]),
     ],
 )
 def test_today_tab_localized(out, lang, words):
@@ -188,7 +197,7 @@ def test_today_tab_localized(out, lang, words):
     assert out["cases"][lang]["html"]["today"].count('class="alert"') == 3
 
 
-@pytest.mark.parametrize("lang", ["en", "nl", "fr"])
+@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it"])
 def test_every_tab_renders_without_gaps(out, lang):
     for tab, html in out["cases"][lang]["html"].items():
         assert "undefined" not in html and "NaN" not in html, (lang, tab)

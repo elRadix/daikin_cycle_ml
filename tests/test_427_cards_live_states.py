@@ -40,9 +40,10 @@ HISTORY_FIXTURE = ROOT / "tests/fixtures/card_history_24h.json"
 CARDS = sorted((ROOT / "dashboard/cards").glob("*/*.yaml"))
 COMP = ROOT / "custom_components/daikin_cycle_ml"
 LANGS = ("en", "nl", "fr")
+# the YAML cards speak en / nl / fr; the native cards also Italian (#543)
 TR = {
     lang: json.loads((COMP / f"translations/{lang}.json").read_text(encoding="utf-8"))["entity"]
-    for lang in LANGS
+    for lang in (*LANGS, "it")
 }
 
 RUNNER = r"""

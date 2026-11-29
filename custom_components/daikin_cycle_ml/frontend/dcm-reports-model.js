@@ -22,9 +22,9 @@
   const HISTORY = 12;
   const POINTS = ["quality_mean", "buh_share_pct"];
   const SUFFIX = {
-    last_month_report: ["last_month_report", "rapport_vorige_maand", "rapport_du_mois_dernier"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle"],
+    last_month_report: ["last_month_report", "rapport_vorige_maand", "rapport_du_mois_dernier", "report_mese_scorso"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
   };
   /* tiles of the overview: metric, unit, decimals */
   const TILES = [["cop", "", 2], ["el_kwh", "kwh", 0], ["th_kwh", "kwh", 0], ["runtime_h", "h", 0],

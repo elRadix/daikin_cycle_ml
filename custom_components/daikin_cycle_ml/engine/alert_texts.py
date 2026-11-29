@@ -2,7 +2,7 @@
 
 Every alert answers two questions for the user: do I need to do
 something, and if not, where can I see what is going on. The texts live
-per language in alert_texts_en / _nl / _fr (same keys, same
+per language in alert_texts_en / _nl / _fr / _it (same keys, same
 placeholders: tests/test_463_alert_messages.py); this module holds what
 is shared: the level of each alert type, the native card it points to,
 and the rendering helpers.
@@ -15,10 +15,10 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from . import alert_texts_en, alert_texts_fr, alert_texts_nl
+from . import alert_texts_en, alert_texts_fr, alert_texts_it, alert_texts_nl
 
-LANGS = ("en", "nl", "fr")
-TEXTS: dict[str, Any] = {"en": alert_texts_en, "nl": alert_texts_nl, "fr": alert_texts_fr}
+LANGS = ("en", "nl", "fr", "it")
+TEXTS: dict[str, Any] = {"en": alert_texts_en, "nl": alert_texts_nl, "fr": alert_texts_fr, "it": alert_texts_it}
 
 LEVEL_INFO = "info"     # no action needed
 LEVEL_WATCH = "watch"   # keep an eye on it
@@ -91,7 +91,7 @@ _EMPTY = (None, "", "—", "None", "unknown", "unavailable")
 
 def resolve_language(options: Mapping[str, Any] | None, ha_language: str | None) -> str:
     """Notification language: English unless the user chose one; "auto"
-    follows the Home Assistant language (en / nl / fr, else English)."""
+    follows the Home Assistant language (en / nl / fr / it, else English)."""
     chosen = str((options or {}).get("notification_language") or "en").lower()
     if chosen in LANGS:
         return chosen
@@ -112,8 +112,8 @@ def fields(template: str) -> set[str]:
 
 
 def localize_number(text: str, language: str) -> str:
-    """Decimal comma for Dutch and French (8.2 -> 8,2)."""
-    return _DECIMAL.sub(",", text) if language in ("nl", "fr") else text
+    """Decimal comma for Dutch, French and Italian (8.2 -> 8,2)."""
+    return _DECIMAL.sub(",", text) if language in ("nl", "fr", "it") else text
 
 
 def fill(template: str, ctx: Mapping[str, Any], language: str) -> str | None:

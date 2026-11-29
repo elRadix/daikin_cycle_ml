@@ -66,7 +66,7 @@ pytest --no-cov tests/<file>    # one file, no coverage
   `test_corpus_native_cards.py`.
 - **Fixtures come from production code**, not typed by hand (card states:
   the generator in `test_427_cards_live_states.py`).
-- **Native cards** are rendered under Node in English, Dutch and French
+- **Native cards** are rendered under Node in English, Dutch, French and Italian
   and in Chromium; look at a screenshot before committing a card change.
 - Long simulations: `--timeout=0`.
 
@@ -175,8 +175,8 @@ claimed rules in the code (see 8.5).
 | `devices` | ✅ | Single device per config entry |
 | `diagnostics` | ✅ | Full diagnostics download, redacted |
 | `repair-issues` | ✅ | 12 repair issues |
-| `entity-translations` | ✅ | EN / NL / FR for all entities |
-| `exception-translations` | ✅ | Every raised error has `translation_domain` + `translation_key`; `exceptions` in `strings.json` and EN / NL / FR |
+| `entity-translations` | ✅ | EN / NL / FR / IT for all entities |
+| `exception-translations` | ✅ | Every raised error has `translation_domain` + `translation_key`; `exceptions` in `strings.json` and EN / NL / FR / IT |
 | `icon-translations` | ✅ | `icons.json` next to `manifest.json`: every entity icon and the 14 service icons; no icon is set in code |
 | `entity-disabled-by-default` | ✅ | `dhw_installed`, `boiler_operation_demand`, `boiler_dhw_demand` start disabled on new installs (no card or alert reads them) |
 | `reconfiguration-flow` | ✅ | Basic + full reconfigure |

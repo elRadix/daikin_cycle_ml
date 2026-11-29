@@ -709,8 +709,9 @@ DEFAULT_SETPOINT_OSC_MIN_DELTA = 0.5
 LANG_EN = "en"
 LANG_NL = "nl"
 LANG_FR = "fr"
-NOTIFICATION_LANGUAGES = [LANG_EN, LANG_NL, LANG_FR]
-# #463: "auto" = the Home Assistant language (en / nl / fr, else English)
+LANG_IT = "it"
+NOTIFICATION_LANGUAGES = [LANG_EN, LANG_NL, LANG_FR, LANG_IT]
+# #463: "auto" = the Home Assistant language (en / nl / fr / it, else English)
 LANG_AUTO = "auto"
 # #463: English for everyone unless the user picks a language; "auto"
 # (Home Assistant language) is an option the user chooses.
@@ -825,6 +826,19 @@ STOOKLIJN_STATE_LABEL_FR = {
     "verlaag_lwt_2c": "Baisser le départ d'eau de 2 °C",
     "verhoog_lwt_2c": "Monter le départ d'eau de 2 °C",
     "geen_data": "Pas de données",
+}
+STOOKLIJN_STATE_LABEL_IT = {
+    "keep": "Mantieni la mandata attuale",
+    "lower_lwt": "Abbassa la mandata di {step} °C",
+    "raise_lwt": "Alza la mandata di {step} °C",
+    "no_data": "Nessun dato",
+    "unknown": "Sconosciuto",
+    "behoud": "Mantieni la mandata attuale",
+    "verlaag_lwt": "Abbassa la mandata di {step} °C",
+    "verhoog_lwt": "Alza la mandata di {step} °C",
+    "verlaag_lwt_2c": "Abbassa la mandata di 2 °C",
+    "verhoog_lwt_2c": "Alza la mandata di 2 °C",
+    "geen_data": "Nessun dato",
 }
 
 # --- B6: cop_hourly REST API + curve sensor ---

@@ -18,14 +18,14 @@
   const TABS = ["overview", "battery", "heat_loss", "degree_days", "profile"];
   const MIN_DAYS = 14;
   const SUFFIX = {
-    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement"],
-    building_peak_load: ["building_peak_load", "piekvermogen_woning", "puissance_de_pointe_du_logement"],
-    building_specific_load: ["building_specific_load", "specifiek_vermogen_woning", "puissance_specifique_du_logement"],
-    degree_days_today: ["degree_days_today", "graaddagen_vandaag", "degres_jours_aujourd_hui"],
-    heat_per_degree_day: ["heat_per_degree_day", "warmte_per_graaddag", "chaleur_par_degre_jour"],
-    building_heat_balance: ["building_heat_balance", "warmtebalans_woning", "bilan_thermique_du_logement"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle"],
+    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio"],
+    building_peak_load: ["building_peak_load", "piekvermogen_woning", "puissance_de_pointe_du_logement", "carico_di_picco_edificio"],
+    building_specific_load: ["building_specific_load", "specifiek_vermogen_woning", "puissance_specifique_du_logement", "carico_specifico_edificio"],
+    degree_days_today: ["degree_days_today", "graaddagen_vandaag", "degres_jours_aujourd_hui", "gradi_giorno_oggi"],
+    heat_per_degree_day: ["heat_per_degree_day", "warmte_per_graaddag", "chaleur_par_degre_jour", "calore_per_grado_giorno"],
+    building_heat_balance: ["building_heat_balance", "warmtebalans_woning", "bilan_thermique_du_logement", "bilancio_termico_edificio"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
   };
   const PROFILE = ["floor_area_m2", "home_type", "build_period", "heating_system", "screed_thickness_cm",
     "design_temp_c", "ref_indoor_c", "calc_heat_loss_w", "room_source", "outdoor_sensor_entity"];

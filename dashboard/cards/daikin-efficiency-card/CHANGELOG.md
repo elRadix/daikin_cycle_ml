@@ -1,5 +1,16 @@
 # Changelog · Efficiency card (native)
 
+## [1.6.0] - 2026-11-29
+
+### Added
+
+- **Italian** (`language: it`, or Home Assistant in Italian), contributed
+  by a user (#543). The visual editor offers *Italiano*; the card finds its
+  entities when their IDs were created in Italian; the diagnostics
+  download speaks Italian too.
+- Italian verdict lines on every tab and the main advice on Advice (the
+  first Italian texts left them blank or in English).
+
 ## [1.5.1] - 2026-11-29
 
 ### Fixed

@@ -771,10 +771,11 @@ def _state_label(state: str, step_c: int, lang: str) -> str:
     from .const import (
         STOOKLIJN_STATE_LABEL_EN,
         STOOKLIJN_STATE_LABEL_FR,
+        STOOKLIJN_STATE_LABEL_IT,
         STOOKLIJN_STATE_LABEL_NL,
     )
     tbl = {
-        'nl': STOOKLIJN_STATE_LABEL_NL, 'fr': STOOKLIJN_STATE_LABEL_FR,
+        'nl': STOOKLIJN_STATE_LABEL_NL, 'fr': STOOKLIJN_STATE_LABEL_FR, 'it': STOOKLIJN_STATE_LABEL_IT,
     }.get(lang, STOOKLIJN_STATE_LABEL_EN)
     tmpl = tbl.get(state) or state
     try:

@@ -103,10 +103,41 @@
       v_buh_on: "L'appoint électrique est en marche alors que la pompe à chaleur a encore de la réserve. C'est la régulation Daikin qui décide (température d'équilibre, délai après le démarrage, dégivrage ou mode secours) : vérifiez ces réglages.",
       states: { heating: "Chauffage", dhw: "Eau chaude", off: "Arrêt" },
     },
+    it: {
+      house: "Casa: richiede circa {need} kW a {out} °C (dispersioni {ua} W/K); la pompa di calore fornisce {heat} kW.",
+      title: "Prestazioni", sub: "Potenza · compressore · COP / punto di misura", thermal: "Potenza usata", electrical: "Potenza elettrica",
+      compressor: "Compressore", cop_spec: "COP / punto di misura", spec: "punto", outdoor: "Esterna", water: "Mandata", heat: "Calore",
+      static: "Carico statico", of_nominal: "del nominale", headroom: "MARGINE", little: "POCO MARGINE", none: "AL LIMITE",
+      room: "Ancora circa {kw} kW di calore disponibili dalla pompa di calore a {out} °C / {lwt} °C (stima).",
+      room_none: "Aggiungi la potenza max. per questa condizione nel profilo del modello per vedere i kW rimanenti.",
+      miss_hc: "Potenza max. sconosciuta · aggiungila nel profilo del modello", miss_el: "Richiede la potenza max. e il COP della scheda tecnica", miss_f: "Campo di velocità non ancora noto",
+      nearest: "Punto più vicino: {from} · aggiungi un punto più vicino a {out} °C / {lwt} °C",
+      v_idle: "Il compressore è spento. I quadranti mostrano il prossimo ciclo.", v_defrost: "Sbrinamento: i carichi tornano quando riprende il riscaldamento.",
+      v_no_limits: "Nessun limite noto per questo modello. Aggiungi punti di potenza max. o il campo del compressore nel profilo del modello.",
+      v_at_limit: "Al limite: il compressore è a piena velocità e l'acqua resta più di 2 K sotto il suo obiettivo. Acqua meno calda (curva climatica) restituisce potenza e COP.",
+      v_at_limit_buh: "Al limite e la resistenza ausiliaria è in funzione. Acqua meno calda (curva climatica) restituisce potenza e COP.",
+      v_near_limit: "Lavora duro: vicino al massimo stimato a questa temperatura esterna e dell'acqua.",
+      v_ok_efficient: "Margine disponibile e un COP pari o superiore al punto di misura: la parte efficiente della curva.",
+      v_ok: "Funziona con margine.",
+      profile: "Profilo del modello", profile_hint: "Dal modello scelto all'installazione. Completa ciò che manca o modifica un valore: viene usato da tutta l'integrazione.",
+      p_out: "Esterna °C", p_water: "Acqua °C", p_hmax: "Potenza max. kW", p_cop: "COP scheda", p_src: "Fonte", add: "Aggiungi punto", new_hint: "Ultima riga: aggiungi un punto dalla tua scheda tecnica (tabella delle potenze). Inserisci la temperatura esterna e dell'acqua, poi la potenza max. e/o il COP a quelle condizioni, e premi Aggiungi punto.",
+      rps_min: "Compressore minimo", rps_max: "Compressore massimo", learned_from: "appreso da {n} cicli",
+      learned_hmax: "Appreso dai tuoi cicli a piena velocità", from_samples: "da {n} misure",
+      src: { datasheet: "Scheda", learned: "Appreso", manual: "Manuale", estimate: "Stima" }, missing: "Mancante", reset: "Cancella il mio valore",
+      saved: "Salvato: usato da tutta l'integrazione.", error: "Non salvato: {msg}", not_found: "Entità di Daikin Cycle ML non trovate.",
+      room_seen: "Qui fornisce più della stima: il massimo è almeno {kw} kW.",
+      est_max: "Stima dal massimo Daikin ({kw} kW a A7/W35), più bassa con il gelo",
+      est_nominal: "Stima dai {kw} kW nominali, più bassa con il gelo · modificabile nel profilo del modello",
+      seen: "Fornisce più della stima: massimo alzato a quello che fa ora",
+      f_seen: "Massimo = velocità più alta vista finora",
+      el_est: "Stima (calore max. ÷ COP)",
+      v_buh_on: "La resistenza ausiliaria è in funzione mentre la pompa di calore ha ancora margine. Decide la regolazione Daikin (temperatura di equilibrio, ritardo dopo l'avvio, sbrinamento o modalità di emergenza): controlla queste impostazioni.",
+      states: { heating: "Riscaldamento", dhw: "Acqua calda", off: "Spento" },
+    },
   };
 
   function makeFmt(lang) {
-    const loc = lang === "nl" ? "nl-NL" : lang === "fr" ? "fr-FR" : "en-GB";
+    const loc = lang === "nl" ? "nl-NL" : lang === "fr" ? "fr-FR" : lang === "it" ? "it-IT" : "en-GB";
     const nf = (d) => (v) => (v === null || v === undefined || !isFinite(v) ? "—"
       : Number(v).toLocaleString(loc, { minimumFractionDigits: d, maximumFractionDigits: d }));
     return { n0: nf(0), n1: nf(1), n2: nf(2), fill: (tpl, p) => String(tpl).replace(/\{(\w+)\}/g, (_, k) => (p[k] === undefined || p[k] === null ? "—" : p[k])) };

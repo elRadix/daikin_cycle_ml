@@ -104,7 +104,7 @@ def test_exception_translations_every_raised_error():
             ph = kw.get("translation_placeholders")
             used[kw["translation_key"].value] = {k.value for k in ph.keys} if isinstance(ph, ast.Dict) else set()
     assert len(used) == 8  # #508 reports_build_failed, #495 building_recompute_failed
-    for lang in ("en", "nl", "fr"):
+    for lang in ("en", "nl", "fr", "it"):
         tr = json.loads((COMP / f"translations/{lang}.json").read_text())["exceptions"]
         for key, ph in used.items():
             msg = tr[key]["message"]

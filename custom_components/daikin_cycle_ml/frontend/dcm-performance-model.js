@@ -16,17 +16,17 @@
 
   const P = (window.DaikinPerformanceCardParts = window.DaikinPerformanceCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
-  const LANGS = ["en", "nl", "fr"];
+  const LANGS = ["en", "nl", "fr", "it"];
   const SUFFIX = {
-    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle"],
-    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche"],
-    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours"],
-    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours"],
-    buh_active: ["buh_active", "buh_actief", "appoint_en_marche"],
+    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
+    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo"],
+    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo"],
+    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo"],
+    buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo"],
     /* #495: the house line (optional) */
-    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement"],
+    building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active"];
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];

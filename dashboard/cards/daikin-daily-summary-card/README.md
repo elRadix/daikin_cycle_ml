@@ -81,12 +81,12 @@ All optional. The visual editor sets them; in YAML:
 | `default_tab` | `today` | `today`, `overview`, `quality`, `cycles`, `duration`, `events` | Tab shown first |
 | `window` | `7` | `7`, `15`, `30` | Days shown first (tabs Overview to Events) |
 | `tabs` | all | list of tabs | Tabs to show, in this order |
-| `language` | auto | `en`, `nl`, `fr` | Card language; auto = Home Assistant language, then the integration language, then English |
+| `language` | auto | `en`, `nl`, `fr`, `it` | Card language; auto = Home Assistant language, then the integration language, then English |
 | `show_help` | `true` | `true`, `false` | Explanation line under each tab |
 
 ### Language and theme
 
-The card speaks the Home Assistant language (English, Dutch or French);
+The card speaks the Home Assistant language (English, Dutch, French or Italian);
 `language` forces one. Numbers and dates follow that language (`5,2` in
 Dutch and French). Colours come from the Home Assistant theme, so the dark
 theme needs no option:

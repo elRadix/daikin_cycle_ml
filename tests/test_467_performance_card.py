@@ -158,7 +158,7 @@ def test_suffixes_match_the_other_native_card(out):
 
 def test_texts_complete_in_every_language(out):
     en = out["i18n"]["en"]
-    for lang in ("nl", "fr"):
+    for lang in ("nl", "fr", "it"):
         assert set(out["i18n"][lang]) == set(en), lang
         assert set(out["i18n"][lang]["src"]) == set(en["src"])
         for k, v in en.items():

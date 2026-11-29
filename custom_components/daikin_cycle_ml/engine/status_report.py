@@ -24,6 +24,7 @@ try:
         SEVERITY_EMOJI,
         STOOKLIJN_STATE_LABEL_EN,
         STOOKLIJN_STATE_LABEL_FR,
+        STOOKLIJN_STATE_LABEL_IT,
         STOOKLIJN_STATE_LABEL_NL,
     )
 except Exception:  # pragma: no cover
@@ -33,9 +34,10 @@ except Exception:  # pragma: no cover
     STOOKLIJN_STATE_LABEL_EN = {}
     STOOKLIJN_STATE_LABEL_NL = {}
     STOOKLIJN_STATE_LABEL_FR = {}
+    STOOKLIJN_STATE_LABEL_IT = {}
 
 DIV = "\u2501" * 22
-_SAMPLES_WORD = {"en": "samples", "nl": "samples", "fr": "\u00e9chantillons"}
+_SAMPLES_WORD = {"en": "samples", "nl": "samples", "fr": "\u00e9chantillons", "it": "campioni"}
 _TPL_FIELD_RE = re.compile(r"\{(\w+)\}")
 
 
@@ -241,11 +243,14 @@ def build_stooklijn_report(cache: Any, *, language: str = "en", emoji_enabled: b
         cache = {}
     is_nl = language == "nl"
     is_fr = language == "fr"
+    is_it = language == "it"
     title = ("Stooklijn advies" if is_nl
-             else "Conseil de loi d'eau" if is_fr else "Stooklijn advice")
+             else "Conseil de loi d'eau" if is_fr
+             else "Consiglio curva climatica" if is_it else "Stooklijn advice")
     state_raw = str(cache.get("state") or "unknown")
     _labels = (STOOKLIJN_STATE_LABEL_NL if is_nl
                else STOOKLIJN_STATE_LABEL_FR if is_fr
+               else STOOKLIJN_STATE_LABEL_IT if is_it
                else STOOKLIJN_STATE_LABEL_EN)
     state = _labels.get(state_raw, state_raw)
     try:
@@ -279,11 +284,11 @@ def build_stooklijn_report(cache: Any, *, language: str = "en", emoji_enabled: b
                  _subtitle_line(ts, full_model, emoji_enabled), DIV]
     else:
         lines = ["Daikin Cycle ML \u2014 " + title, _subtitle_line(ts, full_model, emoji_enabled), DIV]
-    lbl_state = "\u00c9tat" if is_fr else "Status"
-    lbl_besp = "COP-winst" if is_nl else "Gain de COP" if is_fr else "COP gain"
+    lbl_state = "\u00c9tat" if is_fr else "Stato" if is_it else "Status"
+    lbl_besp = "COP-winst" if is_nl else "Gain de COP" if is_fr else "Guadagno COP" if is_it else "COP gain"
     lbl_cmf = "Confort" if is_fr else "Comfort"
-    lbl_conf = "Vertrouwen" if is_nl else "Fiabilit\u00e9" if is_fr else "Confidence"
-    lbl_smp = "\u00c9chantillons" if is_fr else "Samples"
+    lbl_conf = "Vertrouwen" if is_nl else "Fiabilit\u00e9" if is_fr else "Affidabilit\u00e0" if is_it else "Confidence"
+    lbl_smp = "\u00c9chantillons" if is_fr else "Campioni" if is_it else "Samples"
     lines.append(_row("\U0001F3AF", lbl_state, state, emojis=emoji_enabled))
     lines.append(_row("\U0001F4C8", lbl_besp, (f"+{besparing:.0f}%"), emojis=emoji_enabled))
     lines.append(_row("\U0001F321\uFE0F", lbl_cmf, (f"{comfort:+.1f} \u00b0C"), emojis=emoji_enabled))
@@ -297,10 +302,12 @@ def build_cop_low_report(cop: Any, samples: Any, *, language: str = "en", emoji_
     """Bilingual low-COP report."""
     is_nl = language == "nl"
     is_fr = language == "fr"
-    title = "Dag-COP laag" if is_nl else "COP du jour bas" if is_fr else "Day COP low"
+    is_it = language == "it"
+    title = ("Dag-COP laag" if is_nl else "COP du jour bas" if is_fr
+             else "COP di oggi basso" if is_it else "Day COP low")
     lbl_cop = "COP"
-    lbl_th = "Drempel" if is_nl else "Seuil" if is_fr else "Threshold"
-    lbl_smp = "\u00c9chantillons" if is_fr else "Samples"
+    lbl_th = "Drempel" if is_nl else "Seuil" if is_fr else "Soglia" if is_it else "Threshold"
+    lbl_smp = "\u00c9chantillons" if is_fr else "Campioni" if is_it else "Samples"
     now = _dt.datetime.now()
     ts = now.strftime("%Y-%m-%d %H:%M")
     if emoji_enabled:
@@ -666,8 +673,81 @@ SEVERITY_LABELS["fr"] = {
 
 
 # ---------------------------------------------------------------------
+# Italian (it) — #543. Same keys as "en"; any key missing here falls back
+# to the English text through the .get(...) lookups above.
+# ---------------------------------------------------------------------
+GREETINGS["it"] = {
+    "morning":   ("\U0001F305", "RAPPORTO DEL MATTINO",    "\u2615 Buongiorno \u2014 buona giornata!"),
+    "afternoon": ("\u2600\uFE0F", "RAPPORTO DEL POMERIGGIO", "\u2615 Buon pomeriggio!"),
+    "evening":   ("\U0001F307", "RAPPORTO DELLA SERA",     "\U0001F319 Buonasera \u2014 dormi bene!"),
+    "night":     ("\U0001F319", "RAPPORTO NOTTURNO",       "\U0001F634 Notte tranquilla \u2014 tutto bene."),
+}
+
+LABELS["it"] = {
+    "status": "Stato", "mode": "Modalit\u00e0", "last": "Ultimo ciclo",
+    "quality": "Qualit\u00e0", "lwt": "Mandata", "indoor": "Interna",
+    "outdoor": "Esterna", "flow": "Portata", "thermal": "Calore",
+    "cycles_today": "Cicli oggi", "short": "Cicli brevi",
+    "good": "Cicli buoni", "per_hour": "All'ora",
+    "baseline": "Riferimento", "anomaly": "Anomalia", "cop_today": "COP di oggi",
+    "stats": "Statistiche", "total": "Totale", "today": "Oggi",
+    "d7": "7 g", "d30": "30 g", "avg_dur": "Durata media",
+}
+
+MODE_LABELS["it"] = {
+    "heating": "riscaldamento", "cooling": "raffrescamento",
+    "dhw": "acqua calda", "unknown": "sconosciuto",
+}
+
+ALERT_LABELS["it"] = {
+    "cycles_hour": "Cicli / ora", "target_hour": "Obiettivo",
+    "cycles_today": "Cicli oggi", "target_day": "Obiettivo",
+    "duration": "Durata", "threshold": "Soglia",
+    "off_time": "Tempo di arresto", "mode": "Modalit\u00e0",
+    "zscore": "Scarto (z)", "top_dim": "Criterio principale",
+    "changes": "Modifiche", "window": "Finestra",
+    "lwt_setpoint": "Acqua, setpoint", "lwt_target": "Acqua, obiettivo della curva",
+    "lwt_actual": "Acqua, ora", "outdoor": "Esterna",
+    "last_duration": "Ultimo ciclo", "avg_duration_7d": "Ciclo medio (7 giorni)",
+    "samples": "Campioni", "delta_max": "Escursione del setpoint",
+    "cop": "COP", "severity": "Gravit\u00e0",
+    "indoor": "Interna", "flow": "Portata",
+    "week_pct": "Settimana", "threshold_pct": "Soglia",
+    "trend_30d": "Tendenza del COP (30 giorni)",
+    "count_7d": "Numero 7 g", "duration_7d_min": "Tempo di sbrinamento (7 giorni)",
+    "buh_ratio_7d": "Quota resistenza ausiliaria", "threshold_ratio": "Soglia",
+    "stale_alerts": "Avvisi da eliminare", "stale_cycles": "Cicli da eliminare",
+    "alert_retention_days": "Conservazione avvisi",
+    "cycle_retention_days": "Conservazione cicli",
+    "hours_since_ok": "Ore dall'ultimo OK",
+    "last_ok_ts": "Ultimo OK",
+    "consecutive_failures": "Errori consecutivi",
+    "last_failure_reason": "Ultimo errore",
+    "buh_count_7d": "Resistenza ausiliaria 7 g",
+    "age_s": "Et\u00e0", "threshold_s": "Soglia",
+    "source_sensor": "Sorgente",
+    "missing_count": "Mancanti", "missing_list": "Quali",
+    "dhw_cph": "Cicli acqua calda / h", "target_cph": "Obiettivo",
+    "multiplier": "Fattore", "pct_diff": "Scarto",
+    "cop_expected": "Atteso",
+    "today_el_kwh": "Oggi kWh",
+    "baseline_el_mean": "Media di riferimento",
+    "baseline_el_sigma": "Deviazione standard",
+    "z_score": "Scarto (z)",
+    "count": "Numero",
+    "min_cycles": "Cicli min.", "window_min": "Finestra",
+    "threshold_min": "Soglia",
+}
+
+SEVERITY_LABELS["it"] = {
+    "critical": "critico", "warning": "avviso",
+    "watch": "da osservare", "normal": "normale", "info": "info",
+}
+
+
+# ---------------------------------------------------------------------
 # #463: titles, advice and learning-status texts come from
-# engine/alert_texts_<lang>.py (same keys in en / nl / fr). The names are
+# engine/alert_texts_<lang>.py (same keys in en / nl / fr / it). The names are
 # kept for the callers and tests that read them.
 # ---------------------------------------------------------------------
 ALERT_TITLES: dict[str, dict[str, str]] = {

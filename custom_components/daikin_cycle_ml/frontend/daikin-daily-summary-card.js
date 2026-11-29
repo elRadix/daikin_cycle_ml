@@ -68,6 +68,9 @@
     fr: { label: "Diagnostic pour un rapport de bug", save: "Télécharger", copy: "Copier", busy: "Collecte…",
       saved: "Enregistré : daikin_cycle_ml_diagnostics.json", copied: "Copié : collez-le dans votre issue",
       no_entry: "Aucune installation Daikin Cycle ML trouvée pour cette carte.", failed: "Indisponible : {msg}" },
+    it: { label: "Diagnostica per una segnalazione di bug", save: "Scarica", copy: "Copia", busy: "Raccolta…",
+      saved: "Salvato: daikin_cycle_ml_diagnostics.json", copied: "Copiato: incollalo nella tua issue",
+      no_entry: "Nessuna installazione di Daikin Cycle ML trovata per questa scheda.", failed: "Non disponibile: {msg}" },
   };
   const DCM_DIAG_DROP = ["custom_components", "integration_manifest", "setup_times"];
   function dcmDiagEntry(hass, ids) {
@@ -127,32 +130,32 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.2.1";
+  const CARD_VERSION = "1.3.0";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
   const TABS = ["today", "overview", "quality", "cycles", "duration", "events"];
   const WINDOWS = [7, 15, 30];
   const MODES = ["heating", "dhw", "cooling"];
-  const LANGS = ["en", "nl", "fr"];
+  const LANGS = ["en", "nl", "fr", "it"];
 
   /* role -> object-id suffixes in en / nl / fr (fallback when the entity
      registry is not available). Generated from translations/*.json and
      checked by tests/test_daily_summary_native_card.py. */
   const SUFFIX = {
-    daily_summary_recent: ["daily_summary_recent", "recent_dagoverzicht", "resume_des_derniers_jours"],
-    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac"],
-    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle"],
-    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours"],
-    last_cycle: ["last_cycle", "laatste_cyclus", "dernier_cycle"],
-    quality_today: ["quality_today", "kwaliteit_vandaag", "qualite_du_jour"],
-    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui"],
-    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui"],
-    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui"],
-    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour"],
-    alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui"],
-    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui"],
-    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui"],
+    daily_summary_recent: ["daily_summary_recent", "recent_dagoverzicht", "resume_des_derniers_jours", "riepilogo_giornaliero_recente"],
+    hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
+    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale"],
+    last_cycle: ["last_cycle", "laatste_cyclus", "dernier_cycle", "ultimo_ciclo"],
+    quality_today: ["quality_today", "kwaliteit_vandaag", "qualite_du_jour", "qualita_oggi"],
+    cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi"],
+    compressor_starts_today: ["compressor_starts_today", "compressorstarts_vandaag", "demarrages_compresseur_aujourd_hui", "avvii_compressore_oggi"],
+    runtime_compressor_today: ["runtime_compressor_today", "compressorbedrijfstijd_vandaag", "marche_compresseur_aujourd_hui", "ore_compressore_oggi"],
+    cop_combined_today: ["cop_combined_today", "cop_gecombineerd_vandaag", "cop_global_du_jour", "cop_combinato_oggi"],
+    alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi"],
+    runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi"],
+    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi"],
   };
   const REQUIRED_ROLES = ["daily_summary_recent"];
 
@@ -261,6 +264,38 @@
       h_today: "Valeurs du jour en direct. La journée repart à minuit.",
       sev_info: "info", sev_warning: "avertissement", sev_critical: "critique",
       ago: "plus tôt", today: "aujourd'hui", yesterday: "hier", show_all: "Tout afficher", show_less: "Afficher moins",
+    },
+    it: {
+      title: "Riepilogo giornaliero", subtitle: "Cicli · durata · qualità · eventi",
+      tab_today: "Oggi", tab_overview: "Panoramica", tab_quality: "Qualità",
+      tab_cycles: "Cicli", tab_duration: "Durata", tab_events: "Eventi",
+      days: "giorni", d: "g", heating: "Riscaldamento", dhw: "Acqua calda", cooling: "Raffrescamento",
+      running: "In funzione", idle: "Compressore spento", since: "da", run_for: "in funzione da",
+      live_score: "Punteggio live", cycles_today: "Cicli di oggi", starts_today: "Avvii di oggi",
+      runtime_today: "Funzionamento oggi", cop_today: "COP di oggi", quality_today: "Qualità di oggi",
+      buh_today: "Resistenza ausiliaria", defrost_today: "Sbrinamenti",
+      alerts_today: "Avvisi di oggi", no_alerts: "Nessun avviso oggi",
+      first_run: "Il primo ciclo è ancora in corso. La qualità e i valori per ciclo compaiono quando termina.",
+      no_data: "Ancora nessun dato giornaliero. I valori compaiono dopo la prima giornata completa.",
+      not_found: "Entità di Daikin Cycle ML non trovate. L'integrazione è configurata?",
+      quality: "Qualità", avg_quality: "Qualità media", cycles: "Cicli", runtime: "Funzionamento",
+      avg_run: "Ciclo medio", longest: "Ciclo più lungo", best_day: "Giorno migliore", worst_day: "Giorno peggiore",
+      mode_split: "Funzionamento per modalità", trends: "Tendenze", per_day: "al giorno",
+      good_days: "Giorni buoni", mid_days: "Giorni medi", low_days: "Giorni scarsi",
+      total: "Totale", avg_day: "Media/giorno", max_day: "Giorno max",
+      buh_min: "Resistenza ausiliaria (min)", defrost_events: "Sbrinamenti", per_cycle: "per ciclo",
+      quality_chart: "Qualità per giorno", cycles_chart: "Cicli per giorno",
+      duration_chart: "Funzionamento per giorno", events_chart: "Eventi per giorno",
+      good: "Buono ≥70", mid: "Medio 40–70", low: "Scarso <40", avg: "media",
+      tap_day: "Tocca un giorno per i dettagli", close: "Chiudi",
+      day_open: "compreso il ciclo in corso",
+      h_quality: "Qualità = punteggio medio dei cicli avviati quel giorno (0–100). La media conta ogni ciclo una volta.",
+      h_cycles: "Un ciclo è un funzionamento continuo del compressore. Molti cicli brevi costano efficienza e usura.",
+      h_duration: "Funzionamento per giorno e per modalità. I cicli a cavallo della mezzanotte contano su entrambi i giorni.",
+      h_events: "Minuti di resistenza ausiliaria e sbrinamenti per giorno. Pochi è bene.",
+      h_today: "Valori di oggi in tempo reale. La giornata riparte a mezzanotte.",
+      sev_info: "info", sev_warning: "avviso", sev_critical: "critico",
+      ago: "fa", today: "oggi", yesterday: "ieri", show_all: "Mostra tutto", show_less: "Mostra meno",
     },
   };
 
@@ -1012,7 +1047,7 @@
         { name: "default_tab", selector: { select: { mode: "dropdown", options: TABS.map((k) => opt(k, I18N.en["tab_" + k])) } } },
         { name: "window", selector: { select: { mode: "dropdown", options: WINDOWS.map((w) => opt(String(w), w + " days")) } } },
         { name: "tabs", selector: { select: { multiple: true, options: TABS.map((k) => opt(k, I18N.en["tab_" + k])) } } },
-        { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français")] } } },
+        { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano")] } } },
         { name: "show_help", selector: { boolean: {} } },
       ];
     }

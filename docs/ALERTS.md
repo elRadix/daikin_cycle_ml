@@ -22,7 +22,7 @@ it. Settings are under **Configure → Notifications**.
   it*, ⛔ *action needed*. Only *action needed* passes quiet hours; today
   that is `source_stale`.
 - Every message says what was seen, what it means for the heat pump and,
-  when **action advice** is on, what to do. English, Dutch or French
+  when **action advice** is on, what to do. English, Dutch, French or Italian
   (Configure → Notifications → Content; *auto* follows Home Assistant).
 - Hybrid installs: a boiler-only period never raises a heat-pump cycling
   alert.

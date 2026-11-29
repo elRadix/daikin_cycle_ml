@@ -1,5 +1,14 @@
 # Changelog · Reports card (native)
 
+## [1.2.0] - 2026-11-29
+
+### Added
+
+- **Italian** (`language: it`, or Home Assistant in Italian), contributed
+  by a user (#543). The visual editor offers *Italiano*; the card finds its
+  entities when their IDs were created in Italian; the diagnostics
+  download speaks Italian too.
+
 ## [1.1.1] - 2026-11-29
 
 ### Fixed

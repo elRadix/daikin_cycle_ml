@@ -203,7 +203,7 @@ process.stdout.write(JSON.stringify(win.DaikinEfficiencyCardParts.diagnose.T));"
         capture_output=True, text=True, timeout=60, check=True)
     T = json.loads(proc.stdout)
     ph = lambda s: sorted(re.findall(r"\{(\w+)\}", s))  # noqa: E731
-    for lang in ("nl", "fr"):
+    for lang in ("nl", "fr", "it"):
         assert set(T[lang]) == set(T["en"]), lang
         for k, v in T["en"].items():
             assert ph(T[lang][k]) == ph(v), (lang, k)
