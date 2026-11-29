@@ -98,8 +98,8 @@ verdict of the live graphs and today).
 | **Live** | Setpoint tracker (target, 10-min water mean, difference, compressor speed); graphs with a 30 min / 3 h / 24 h switch: **water temperatures** (leaving, return, target with ±1 K band; defrost, hot water and backup-heater bands), **compressor** (rps, power, start ▲ / stop ▲ markers), **flow and ΔT** (design 5 K, your minimum flow), **comfort · 24 h** (room, room setpoint, outdoor); advanced: refrigerant liquid (R3T) − leaving water |
 | **Today** | COP, electricity, heat, run time, starts, cycles, defrosts, backup heater, duty cycle; per mode; COP per hour (24 h) |
 | **Efficiency** | COP over 24 h / week / month against the nominal COP; per mode; COP at A7/W35 against the datasheet; season SPF against the datasheet SCOP at 35 °C and 55 °C; COP drop at the same weather and the 30-day trend |
-| **Curve** | The heating curve: best measured water temperature per outdoor band (colour = COP: dark green ≥ 5, light green 3.5–5, amber below 3.5, grey without COP), the fitted curve, the last 48 h (rings, one per hour of heating, newest darkest), now. The live dot's pop-up is open in the chart (water, heat, COP and how far it is from the fitted curve); tap any dot, rings included, for its own pop-up next to it, ✕ closes; defrost zone, backup-heater, maximum and minimum lines; 24 h backup-heater and defrost strip; Carnot efficiency, heat balance, defrost today; specifications of your model; tiles |
-| **Advice** | **What needs attention** (every check of every tab that is ⚠️ or ⛔, worst first, with a link to its tab), then the heating-curve advice in plain words, target now → advised, expected COP gain, confidence; **Change the heating curve** with your `climate_entity` (− / +, apply the advice); comfort guard, tracker, when the advice changes and how to change the curve. The advice never contradicts the comfort check: no warmer curve for a room that is warm enough, no cooler curve for a room that is cold |
+| **Curve** | The heating curve: best measured water temperature per outdoor band (colour = COP: dark green ≥ 5, light green 3.5–5, amber below 3.5, grey without COP), the fitted curve, the last 48 h (rings, one per hour of heating, newest darkest), now. The live dot's pop-up is open in the chart (water, heat, COP and how far it is from the fitted curve); tap any dot, rings included, for its own pop-up next to it, ✕ closes; defrost zone, backup-heater, maximum and minimum lines; **heating-curve advice** (curve shape, bands away from the curve, which end to move now, in the direction of the main advice); 24 h backup-heater and defrost strip; Carnot efficiency, heat balance, defrost today; specifications of your model; tiles |
+| **Advice** | **Main advice**: one diagnosis with its cause, the one action and the checks behind it (*Because*, each with a link to its tab), then *Also* for the rest; then the heating-curve advice in plain words, target now → advised, expected COP gain, confidence; **Change the heating curve** with your `climate_entity` (− / +, apply the advice); comfort guard, tracker, when the advice changes and how to change the curve. The advice never contradicts the comfort check: no warmer curve for a room that is warm enough, no cooler curve for a room that is cold |
 
 ---
 
@@ -110,12 +110,22 @@ judged now, with the reason). The help section repeats the current
 verdicts of the tab and explains the graphs with the numbers of **your**
 model (datasheet in `sensor.daikin_cycle_ml_hp_specs`).
 
-**One list of actions.** The badge in the header (for example
-"⛔ Act · 2"), the dots on the tabs and **What needs attention** at the
-top of Advice come from the same list: every check that needs attention
-on any tab, each once, worst first. Tap the badge to open that list; tap
-"See …" next to an item to open the tab with its graph. When nothing
-needs attention, the list says so and the badge shows ✅ Good or ℹ️ Info.
+**One list of actions, one main advice.** The badge in the header (for
+example "⛔ Act · 2"), the dots on the tabs and the list at the top of
+Advice come from the same checks: every check that needs attention on any
+tab, each once. Tap the badge to open that list; tap "See …" next to an
+item to open the tab with its graph. When nothing needs attention, the
+list says so and the badge shows ✅ Good or ℹ️ Info.
+
+The list is headed by the **main advice** (1.5.0): rules combine the
+checks into one cause and one action, for example *COP low + water hotter
+than needed + room above its setpoint* = **lower the curve**. The checks
+behind it are listed under *Because*; the other findings under *Also*.
+The order: a measurement doubt first (fix the data before acting on it),
+then the worst level, then comfort before efficiency. Rules that would
+contradict each other never fire together: no warmer curve for a warm
+room, no cooler curve for a cold room, and when the heat pump cannot keep
+up a warmer curve is not advised at all.
 
 | Graph | Good | Watch / act |
 |---|---|---|

@@ -12,7 +12,7 @@
  * the configured model. English / Dutch / French, light and dark theme.
  *
  * Files: this one (element, editor, style) + dcm-efficiency-data.js,
- * -assess.js, -charts.js, -verdicts.js, -i18n.js, -render.js. Each
+ * -assess.js, -charts.js, -verdicts.js, -i18n.js, -render.js, -diagnose.js. Each
  * file registers itself on window.DaikinEfficiencyCardParts; the
  * element is defined once all parts are loaded (any order).
  *
@@ -135,10 +135,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.4.0";
+  const CARD_VERSION = "1.5.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
-  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render"];
+  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose"];
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
 
   const STYLE = `
@@ -166,6 +166,11 @@
     .tdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; vertical-align: middle; }
     .tdot.watch { background: #FB8C00; } .tdot.bad { background: #E53935; }
     .todo { margin-bottom: 12px; } .todo ul { list-style: none; margin: 0; padding: 0; }
+    .dx { border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; background: var(--secondary-background-color); border-left: 5px solid #1E88E5; }
+    .dx.good { border-left-color: #43A047; } .dx.watch { border-left-color: #FB8C00; } .dx.bad { border-left-color: #E53935; }
+    .dx .dh { font-weight: 700; font-size: 1.05em; line-height: 1.3; } .dx .da { margin: 4px 0 2px; line-height: 1.4; }
+    .dx .db { margin-top: 8px; font-size: 0.85em; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); }
+    .dx.sm { padding: 7px 10px; margin: 6px 0; } .dx.sm .dh { font-size: 1em; }
     .go { border: 0; background: none; padding: 2px 0; margin-left: 4px; color: var(--dcm-accent, #0097E0); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .chip.good { background: #43A047; } .chip.watch { background: #FB8C00; } .chip.bad { background: #E53935; } .chip.info { background: #1E88E5; }
     .note-s { grid-column: 1 / -1; font-size: .72em; color: var(--secondary-text-color); }

@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 COMP = ROOT / "custom_components/daikin_cycle_ml"
 FRONT = COMP / "frontend"
 EFF = ["dcm-efficiency-data.js", "dcm-efficiency-assess.js", "dcm-efficiency-charts.js",
-       "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js",
+       "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js", "dcm-efficiency-diagnose.js",
        "daikin-efficiency-card.js"]
 DAILY = "daikin-daily-summary-card.js"
 
@@ -138,6 +138,8 @@ for (const [name, c] of Object.entries(D.cases)) {
   const a = P.assess.assess(m);
   const r = { ok: m.ok, lang: m.lang, missing: Object.keys(m.ids).filter((k) => !m.ids[k]), v: {}, html: {}, daily: {} };
   for (const k of Object.keys(a)) if (a[k] && a[k].lvl && k !== 'overall') r.v[k] = [a[k].lvl, a[k].k];
+  r.dx = { head: a.dx.head && [a.dx.head.id, a.dx.head.lvl, a.dx.head.because], more: a.dx.more.map((d) => [d.id, d.lvl, d.because]),
+    rest: a.dx.rest.map((x) => x.key), actions: a.actions.map((x) => x.key), lwt: a.lwt.map((x) => [x.lvl, x.k]) };
   for (const tab of P.render.TABS) r.html[tab] = P.render.render(m, a, {}, { tab, range: '3h', adv: true, help: true });
   if (c.daily) {
     const dm = K.buildModel(hass, {}, now * 1000);

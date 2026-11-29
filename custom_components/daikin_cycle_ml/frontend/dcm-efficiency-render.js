@@ -194,7 +194,7 @@
         { c: PT.none, l: t.pt_cop_none, s: "dot" }, { c: C.cop, l: t.measured, s: "line" }, { c: C.buh, l: t.fitted, s: "dash" },
         { c: C.out, l: t.now, s: "dot" }, { c: P.charts.RING, l: t.recent_pts, s: "ring" }, { c: C.defrost, l: t.defrost_zone }])
       + `<div class="note-k">${esc(t.pt_key)} ${esc(t.pt_tap)}</div>`;
-    s += verdict(a, "curveFit", V, t, f) + verdict(a, "curveLive", V, t, f);
+    s += verdict(a, "curveFit", V, t, f) + verdict(a, "curveLive", V, t, f) + renderLwt(a, t, f, m.lang in P.i18n ? m.lang : "en");
     s += sect(t.strip24) + P.charts.strip24(m.day, t, (ms) => f.time(ms));
     const cop = L.cop10 !== null ? L.cop10 : L.cop, car = P.data.carnot(L.lwt, L.out);
     const eta = cop !== null && car ? cop / car : null;
@@ -221,15 +221,45 @@
     return s;
   }
 
-  /* everything that needs attention, from every tab, worst first */
-  function renderTodo(a, V, t, f) {
-    const esc = P.data.esc;
-    const items = a.actions.map((x) => `<li class="vd ${x.lvl}" data-todo="${x.key}"><span class="vi">${LVL_ICON[x.lvl]}</span>`
-      + `<span>${esc(f.fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}`
+  /* everything that needs attention, from every tab: one diagnosis on
+     top with the checks behind it, then the others (#42). Every check of
+     the badge count appears exactly once (data-todo). */
+  function renderTodo(a, V, t, f, lang) {
+    const esc = P.data.esc, D = P.diagnose.T[lang] || P.diagnose.T.en, dx = a.dx;
+    const byKey = Object.fromEntries(a.actions.map((x) => [x.key, x]));
+    const hold = P.diagnose.held(a);
+    /* alt: the diagnosis' own wording of a check; a held curve advice says so */
+    const item = (x, alt) => `<li class="vd ${x.lvl}" data-todo="${x.key}"><span class="vi">${LVL_ICON[x.lvl]}</span>`
+      + `<span>${x.key === "advice" && hold ? esc(D.dx_held) + " " : ""}`
+      + `${esc(f.fill(alt && alt[x.key] ? D[alt[x.key]] : V[x.k] || V.none, x.p, SIGNED[x.k]))}`
       + (x.tab !== "advice" ? ` <button class="go" data-act="tab" data-tab="${x.tab}">${esc(t.todo_see)} ${esc(t["tab_" + x.tab])} ›</button>` : "")
-      + `</span></li>`).join("");
-    return `<div class="todo" id="todo">${sect(t.todo_title, a.actions.length ? String(a.actions.length) : "")}`
-      + (items ? `<ul>${items}</ul>` : `<div class="vd good"><span class="vi">${LVL_ICON.good}</span><span>${esc(t.todo_none)}</span></div>`) + `</div>`;
+      + `</span></li>`;
+    const list = (keys, alt) => keys.map((k) => byKey[k]).filter(Boolean).map((x) => item(x, alt)).join("");
+    const block = (d, small) => `<div class="dx ${d.lvl}${small ? " sm" : ""}" data-dx="${d.id}"><div class="dh">${LVL_ICON[d.lvl]} ${esc(D[d.id + "_t"])}</div>`
+      + `<div class="da">${esc(f.fill(D[d.id + "_a"], d.p))}</div>`
+      + (small ? "" : `<div class="db">${esc(D.dx_because)}</div>`) + `<ul>${list(d.because, d.alt)}</ul></div>`;
+    let s = `<div class="todo" id="todo">${sect(D.dx_title, a.actions.length ? String(a.actions.length) : "")}`;
+    if (!dx.head) {
+      return s + `<div class="dx good" data-dx="ok"><div class="dh">${LVL_ICON.good} ${esc(D.dx_ok_t)}</div><div class="da">${esc(D.dx_ok_a)}</div></div>`
+        + `<div class="vd good"><span class="vi">${LVL_ICON.good}</span><span>${esc(t.todo_none)}</span></div></div>`;
+    }
+    s += block(dx.head, false);
+    if (dx.more.length || dx.rest.length) {
+      s += sect(D.dx_more) + dx.more.map((d) => block(d, true)).join("")
+        + (dx.rest.length ? `<ul>${dx.rest.map((x) => item(x)).join("")}</ul>` : "");
+    }
+    return s + `</div>`;
+  }
+
+  /* concrete advice under the heating curve (#42), same direction as the
+     main advice */
+  function renderLwt(a, t, f, lang) {
+    const esc = P.data.esc, D = P.diagnose.T[lang] || P.diagnose.T.en, W = P.diagnose.WHAT[lang] || P.diagnose.WHAT.en;
+    if (!a.lwt.length) return "";
+    return sect(D.lw_title) + a.lwt.map((x) => {
+      const p = x.k === "lw_paused" ? Object.assign({}, x.p, { what: W[x.p.what] || x.p.what }) : x.p;
+      return `<div class="vd ${x.lvl}" data-lw="${x.k}"><span class="vi">${LVL_ICON[x.lvl]}</span><span>${esc(f.fill(D[x.k], p))}</span></div>`;
+    }).join("");
   }
 
   /* the Daikin climate entity (card option climate_entity): − / + one step
@@ -247,12 +277,15 @@
   }
 
   function renderAdvice(m, a, V, t, f) {
-    const A = m.advice, x = a.advice, esc = P.data.esc, L = m.live;
-    let s = renderTodo(a, V, t, f) + `<div class="adv ${x.lvl}"><div class="tl">${esc(t.advice_title)}</div><div class="at">${esc(f.fill(V[x.k], x.p))}</div>`
-      + `<div class="cells">` + tile(t.setpoint_now, f.n1(A.setpoint) + " °") + tile(t.setpoint_new, f.n1(A.target !== null && /^ad_(lower|raise)/.test(x.k) ? A.target : A.setpoint) + " °")
-      + tile(t.saving, f.n1(x.k === "ad_lower" ? A.saving : 0) + " %") + tile(t.confidence, f.n0(A.confidence === null ? null : A.confidence * 100) + " %") + `</div>`
+    const A = m.advice, esc = P.data.esc, L = m.live, lang = m.lang in P.i18n ? m.lang : "en";
+    /* #42: on hold (no apply) while the main advice says a curve change will not help */
+    const hold = P.diagnose.held(a), x = hold ? Object.assign({}, a.advice, { lvl: "info" }) : a.advice;
+    let s = renderTodo(a, V, t, f, lang) + `<div class="adv ${x.lvl}"${hold ? ' data-held="1"' : ""}><div class="tl">${esc(t.advice_title)}</div>`
+      + `<div class="at">${hold ? esc(P.diagnose.T[lang].dx_held) + " " : ""}${esc(f.fill(V[x.k], x.p))}</div>`
+      + `<div class="cells">` + tile(t.setpoint_now, f.n1(A.setpoint) + " °") + tile(t.setpoint_new, f.n1(!hold && A.target !== null && /^ad_(lower|raise)/.test(x.k) ? A.target : A.setpoint) + " °")
+      + tile(t.saving, f.n1(!hold && x.k === "ad_lower" ? A.saving : 0) + " %") + tile(t.confidence, f.n0(A.confidence === null ? null : A.confidence * 100) + " %") + `</div>`
       + P.charts.gauge(A.confidence === null ? null : A.confidence * 100, 100, P.charts.C.info) + `</div>`;
-    s += control(m, x, t, f);
+    s += control(m, hold ? Object.assign({}, x, { k: "held" }) : x, t, f);
     s += sect(t.comfort_guard, L.room !== null ? f.n1(L.room) + " °" + (L.roomSp !== null ? " / " + f.n1(L.roomSp) + " °" : "") : "")
       + verdict(a, "comfort", V, t, f) + sect(t.tracker) + verdict(a, "tracker", V, t, f);
     if (L.room === null || L.roomSp === null) s += `<div class="note">🌡️ ${esc(t.room_need)}</div>`;
@@ -279,7 +312,13 @@
 
   function render(m, a, config, ui) {
     const lang = P.i18n[m.lang] ? m.lang : "en";
-    const t = P.i18n[lang], V = P.verdicts[lang], f = makeFmt(lang), esc = P.data.esc;
+    const t = P.i18n[lang], f = makeFmt(lang), esc = P.data.esc;
+    /* #42: under a diagnosis that rules out a cause (capacity: "a warmer
+       curve will not help"), the checks it names state the fact only, on
+       every tab */
+    const alt = (a.dx && a.dx.head && a.dx.head.alt) || {};
+    const V = Object.assign({}, P.verdicts[lang]);
+    for (const key of Object.keys(alt)) if (a[key]) V[a[key].k] = (P.diagnose.T[lang] || P.diagnose.T.en)[alt[key]];
     const tabs = (Array.isArray(config.tabs) && config.tabs.length ? config.tabs : TABS).filter((x) => TABS.includes(x));
     const tab = tabs.includes(ui.tab) ? ui.tab : tabs[0];
     const head = `<div class="head"><div class="ic">📈</div><div class="hm"><div class="ht">${esc(config.title || t.title)}${m.model ? " · " + esc(m.model) : ""}</div>`
@@ -298,6 +337,6 @@
     return s + `</div>`;
   }
 
-  Object.assign(P, { render: { TABS, makeFmt, render, renderHelp, renderTodo, helpVals, liquidRange } });
+  Object.assign(P, { render: { TABS, makeFmt, render, renderHelp, renderTodo, renderLwt, helpVals, liquidRange } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

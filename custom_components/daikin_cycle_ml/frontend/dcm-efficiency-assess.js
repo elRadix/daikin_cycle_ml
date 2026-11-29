@@ -331,6 +331,9 @@
     a.tabLvl = {};
     for (const tab of Object.keys(a.tabs)) a.tabLvl[tab] = worst(a.tabs[tab].map((k) => a[k])).lvl;
     a.overall = a.actions.length ? a.actions[0] : worst(Object.keys(a.tabs).flatMap((t) => a.tabs[t]).map((k) => a[k]));
+    /* #42: one diagnosis over all of them (dcm-efficiency-diagnose.js) */
+    a.dx = P.diagnose ? P.diagnose.diagnose(m, a) : { head: null, more: [], rest: a.actions };
+    a.lwt = P.diagnose ? P.diagnose.lwtAdvice(m, a, a.dx) : [];
     return a;
   }
 
