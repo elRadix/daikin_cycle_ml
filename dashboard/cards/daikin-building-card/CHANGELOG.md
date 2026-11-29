@@ -1,5 +1,23 @@
 # Changelog · Building card (native)
 
+## [1.4.0] - 2026-11-29
+
+### Added
+
+- **Live** tab (first and default): a cross-section of the house as it runs
+  now. The outdoor unit (green while the sun covers it, compressor speed at
+  the fan, model, ΔT and flow), the water to the heat emitters (underfloor
+  loops in section with a pulse along them, radiators, fan coils, mixed, or
+  two storeys with `upstairs`), heat loss through the roof and insulated
+  walls, the floor battery, solar panels with the sun beaming to them
+  (`pv_entity`), a gas boiler's chimney (hybrid unit or `boiler: on`) and a
+  night sky after sunset (`night`). Every part, tile and bar opens an
+  explanation (EN / NL / FR / IT), also with Enter. The tiles show the
+  Overview's figures (heat loss ± uncertainty or learning, peak load, W/m²
+  with the class).
+- Options `emitters`, `upstairs`, `pv_entity`, `boiler`, `night` in the
+  visual editor.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added

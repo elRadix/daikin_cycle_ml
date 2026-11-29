@@ -1,0 +1,230 @@
+"""Building card 1.4.0: the Live tab.
+
+A cross-section of the house from the integration's own states (the
+real-integration fixture of the card tests): water from the heat pump to
+the emitters (underfloor loops, radiators, fan coils, a mix, two storeys),
+heat loss through roof and walls, the floor battery, solar panels, a gas
+boiler's chimney, night after sunset. Every part, tile and balance row is a
+button with an explanation in EN / NL / FR / IT. Rendered under Node and
+clicked in Chromium.
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from tests.test_495_building_card import FILES, FRONT, _card_case
+
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+
+LANGS = ("en", "nl", "fr", "it")
+KEYS = ["hp", "sup", "ret", "floor", "rad", "fc", "room", "walls", "out", "pv"]
+
+
+def _live(lang: str = "en", running: bool = True, pv: float | None = None, hybrid: bool = False,
+          night: bool = False, **cfg) -> dict:
+    c = _card_case(lang if lang != "it" else "en")
+    hb = next(k for k, v in c["entities"].items() if v["translation_key"] == "building_heat_balance")
+    if running:
+        c["states"][hb]["attributes"].update(mode="charging", flow="charging", heat_pump_kw=5.0, balance_kw=0.79, keeps_warm_min=None)
+        c["states"][hb]["state"] = "0.79"
+    else:
+        cid = next(k for k, v in c["entities"].items() if v["translation_key"] == "compressor_running")
+        c["states"][cid] = dict(c["states"][cid], state="off")
+    if pv is not None:
+        c["states"]["sensor.pv_power"] = {"entity_id": "sensor.pv_power", "state": str(pv), "attributes": {"unit_of_measurement": "W"}}
+        cfg["pv_entity"] = "sensor.pv_power"
+    if hybrid:
+        c["states"]["sensor.daikin_cycle_ml_hybrid_mode"] = {"entity_id": "sensor.daikin_cycle_ml_hybrid_mode", "state": "Hybrid", "attributes": {}}
+        c["entities"]["sensor.daikin_cycle_ml_hybrid_mode"] = {"platform": "daikin_cycle_ml", "translation_key": "hybrid_mode", "device_id": "dev1"}
+    c["states"]["sun.sun"] = {"entity_id": "sun.sun", "state": "below_horizon" if night else "above_horizon", "attributes": {}}
+    return {**c, "lang": lang, "config": {"language": lang, **cfg}}
+
+
+RUNNER = r"""
+const vm = require('vm'); const fs = require('fs');
+const D = JSON.parse(fs.readFileSync(0, 'utf8'));
+const win = {};
+const ctx = vm.createContext({ window: win, Intl, Date, Math, JSON, Object, Array, String, Number, Set, isFinite, parseFloat,
+  RegExp, Error, console: { info() {} }, HTMLElement: class {}, CustomEvent: class {}, document: {},
+  customElements: { _d: {}, get(n) { return this._d[n]; }, define(n, c) { this._d[n] = c; } } });
+for (const f of D.files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
+const P = win.DaikinBuildingCardParts, M = P.model;
+const out = { T: P.live.T, tabs: M.TABS, cases: {} };
+for (const [name, c] of Object.entries(D.cases)) {
+  const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang } };
+  const m = M.buildModel(hass, c.config, {});
+  const html = P.render.render(m, c.config);
+  const f = P.render.fmt(m.lang), t = P.live.T[m.lang];
+  const pops = {};
+  for (const k of D.keys) pops[k] = P.live.popText(m, Object.assign({}, m.live, { pop: k }), t, f);
+  const L = m.live;
+  out.cases[name] = { tab: m.tab, html, pops, live: { floor: L.floor, rad: L.rad, fc: L.fc, up: L.up, boiler: L.boiler,
+    solarCovers: L.solarCovers, share: L.share, night: L.night, rps: L.rps, dt: L.dt }, ua: m.ua, model: m.model };
+}
+process.stdout.write(JSON.stringify(out));
+"""
+
+CASES = {
+    "underfloor": _live("en", emitters="underfloor"),
+    "radiators_nl": _live("nl", emitters="radiators"),
+    "fan_coils_hybrid": _live("en", emitters="fan_coils", hybrid=True),
+    "mixed_fr": _live("fr", emitters="mixed"),
+    "two_storeys_it": _live("it", emitters="underfloor", upstairs="radiators+fan_coils"),
+    "solar_covers": _live("en", emitters="underfloor", upstairs="radiators", pv=2300),
+    "solar_partial_night": _live("nl", emitters="underfloor+fan_coils", pv=400, night=True),
+    "off_profile": _live("en", running=False),
+    "boiler_option": _live("en", emitters="radiators", boiler="on"),
+}
+
+
+@pytest.fixture(scope="module")
+def out() -> dict:
+    proc = subprocess.run(["node", "-e", RUNNER], capture_output=True, text=True, timeout=120, check=False,
+                          input=json.dumps({"files": [str(FRONT / f) for f in reversed(FILES)], "cases": CASES, "keys": KEYS}))
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+def _text(html: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
+def test_texts_complete_in_every_language(out):
+    ph = lambda s: sorted(re.findall(r"\{(\w+)\}", s))  # noqa: E731
+    en = out["T"]["en"]
+    for lang in LANGS[1:]:
+        assert set(out["T"][lang]) == set(en), lang
+        for k, v in en.items():
+            assert ph(out["T"][lang][k]) == ph(v), (lang, k)
+
+
+def test_live_is_the_first_and_default_tab(out):
+    assert out["tabs"][0] == "live"
+    assert all(c["tab"] == "live" for c in out["cases"].values())
+
+
+@pytest.mark.parametrize("name", list(CASES))
+def test_every_button_explains_itself(out, name):
+    c = out["cases"][name]
+    html = c["html"]
+    assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(html)), name
+    keys = set(re.findall(r'data-pop="(\w+)"', html))
+    assert {"hp", "sup", "ret", "floor", "room", "walls", "out"} <= keys, keys
+    for k in keys:                      # every button in the drawing, tiles and bars has a text
+        assert c["pops"][k].strip(), (name, k)
+        assert not re.search(r"undefined|NaN|\{\w+\}|null", c["pops"][k]), (name, k, c["pops"][k])
+    # the tiles and balance rows are buttons too
+    assert html.count('class="tile hot') == 4 and 'class="lvr hot' in html
+
+
+def test_emitters_per_case(out):
+    cs = out["cases"]
+    floor = cs["underfloor"]["html"]
+    assert floor.count('class="loop"') == 12 and 'class="mani"' in floor and 'class="rad"' not in floor
+    rad = cs["radiators_nl"]["html"]
+    assert 'class="rad"' in rad and 'class="loop"' not in rad and 'class="mani"' not in rad
+    mixed = cs["mixed_fr"]["html"]
+    assert 'class="rad"' in mixed and 'class="loop"' in mixed
+    two = cs["two_storeys_it"]
+    assert two["live"]["up"] == {"floor": False, "rad": True, "fc": True}
+    assert 'class="slab"' in two["html"] and 'class="rad"' in two["html"] and 'data-pop="fc"' in two["html"]
+    # the profile decides when no option is set (underfloor in the fixture)
+    assert cs["off_profile"]["live"]["floor"] is True
+
+
+def test_device_compressor_and_delta_t(out):
+    c = out["cases"]["underfloor"]
+    assert c["model"] == "EPRA12EAV3" and ">EPRA12EAV3 · 5.0 kW<" in c["html"]
+    assert 'class="rps">32<' in c["html"] and "ΔT 4.0 K · 18.0 l/min" in c["html"]
+    assert 'class="fan"' in c["html"] and re.search(r"transform-origin:33px 191px;animation-duration:0\.6[23]s", c["html"])  # 20 / 32 rps
+    off = out["cases"]["off_profile"]["html"]
+    assert 'class="rps">—<' in off and 'class="dots mv"' not in off                  # no flow when off
+
+
+def test_chimney_only_with_a_gas_boiler(out):
+    cs = out["cases"]
+    assert 'class="chim"' in cs["fan_coils_hybrid"]["html"] and cs["fan_coils_hybrid"]["live"]["boiler"]
+    assert 'class="chim"' in cs["boiler_option"]["html"]
+    assert 'class="chim"' not in cs["underfloor"]["html"]
+
+
+def test_solar_panels(out):
+    cs = out["cases"]
+    sun = cs["solar_covers"]
+    # 2.3 kW of sun against 0.95 kW: the unit runs on sun, the sun beams to the panels
+    assert sun["live"]["solarCovers"] and sun["live"]["share"] == 100
+    assert 'class="ou sol"' in sun["html"] and sun["html"].count('class="beam"') == 3 and 'class="pnl"' in sun["html"]
+    assert "2.30 kW" in sun["pops"]["pv"] and "100 %" in sun["pops"]["pv"]
+    part = cs["solar_partial_night"]
+    assert not part["live"]["solarCovers"] and 'class="ou"' in part["html"] and 'class="beam"' not in part["html"]
+    assert part["live"]["night"] and 'class="star"' in part["html"] and "lv night" in part["html"]
+    assert 'class="pnl"' not in cs["underfloor"]["html"]
+
+
+def test_overview_figures_on_the_live_tab(out):
+    """The tiles show what the Overview shows: heat loss ± sigma, peak load,
+    W/m² with the insulation class; the walls explain the installer check."""
+    c = out["cases"]["underfloor"]
+    text = _text(c["html"])
+    assert "259 W/K" in text and "± 4 W/K" in text and "7.3 kW" in text and "35 W/m²" in text and "Well insulated" in text
+    assert "Installer's calculation" in c["pops"]["walls"] or "installer" in c["pops"]["walls"].lower()
+    assert "Well insulated" in c["pops"]["walls"]
+
+
+def _playwright() -> bool:
+    return bool(shutil.which("node")) and subprocess.run(
+        ["node", "-e", "require('playwright')"], capture_output=True, check=False).returncode == 0
+
+
+BROWSER = r"""
+const { chromium } = require('playwright'); const fs = require('fs');
+const D = JSON.parse(fs.readFileSync(0, 'utf8'));
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 420, height: 1000 } });
+  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  await p.setContent('<html><body><div id="c"></div></body></html>');
+  await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement {});customElements.define('ha-form', class extends HTMLElement {});" });
+  for (const f of D.files) await p.addScriptTag({ content: fs.readFileSync(f, 'utf8') });
+  const res = await p.evaluate(async (c) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const el = document.createElement('daikin-building-card'); el.setConfig(c.config);
+    document.getElementById('c').appendChild(el);
+    el.hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang }, callService: async () => {} };
+    await wait(50);
+    const R = el.shadowRoot, out = { opened: {}, closed: null, key: null };
+    const keys = [...new Set([...R.querySelectorAll('[data-pop]')].map((n) => n.getAttribute('data-pop')).filter(Boolean))];
+    for (const k of keys) {
+      R.querySelector(`[data-pop="${k}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      await wait(20);
+      const pop = R.querySelector('.lvpop');
+      out.opened[k] = pop ? pop.textContent.length : 0;
+      if (pop) { R.querySelector('.lvx').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await wait(20); }
+    }
+    out.closed = !R.querySelector('.lvpop');
+    const tile = R.querySelector('.tile[data-pop="walls"]'); tile.focus();
+    tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+    await wait(20);
+    out.key = !!R.querySelector('.lvpop');
+    return out;
+  }, D.c);
+  res.errors = errors; await b.close(); process.stdout.write(JSON.stringify(res));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_every_button_is_clickable_in_chromium():
+    c = CASES["solar_covers"]
+    proc = subprocess.run(["node", "-e", BROWSER], capture_output=True, text=True, timeout=180, check=False,
+                          input=json.dumps({"files": [str(FRONT / f) for f in reversed(FILES)], "c": c}))
+    assert proc.returncode == 0, proc.stderr
+    r = json.loads(proc.stdout)
+    assert r["errors"] == []
+    assert set(r["opened"]) >= {"hp", "sup", "ret", "floor", "rad", "room", "walls", "out", "pv"}
+    assert all(n > 20 for n in r["opened"].values()), r["opened"]       # each opens its explanation
+    assert r["closed"] and r["key"]                                      # ✕ closes it; Enter opens it

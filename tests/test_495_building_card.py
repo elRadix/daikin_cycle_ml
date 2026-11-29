@@ -310,7 +310,7 @@ def test_building_card_in_chromium():
         assert all(v > 40 for v in r["tabs"].values()), r["tabs"]
         assert all(r["overflow"].values()), (name, r["overflow"])       # no horizontal scroll
         assert r["kept"]                                                # same states: no redraw
-        assert r["editor"] == ["device_id", "title", "default_tab", "language", "pv_entity", "emitters", "night"]
+        assert r["editor"] == ["device_id", "title", "default_tab", "language", "pv_entity", "emitters", "upstairs", "night", "boiler"]
         assert "default_tab must be one of" in r["badTab"]
         # the profile form saves through set_home_profile with the entry id
         dom, svc, data = r["saved"][0]

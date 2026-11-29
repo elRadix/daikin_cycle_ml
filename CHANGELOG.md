@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Added
+- Building card 1.4.0: a **Live** tab, first and default. A cross-section of
+  the house as it runs now: the outdoor unit (compressor speed at the fan,
+  model, ΔT and flow; green while solar power covers it), the water to the
+  heat emitters (underfloor loops in section, radiators, fan coils, a mix or
+  two storeys), heat loss through roof and walls, the floor battery, solar
+  panels (`pv_entity`), a gas boiler's chimney (hybrid or `boiler: on`) and
+  a night sky. Every part, tile and bar opens an explanation in EN / NL / FR
+  / IT. New card options `emitters`, `upstairs`, `pv_entity`, `boiler`,
+  `night`.
+
+### Tests
+- `tests/test_495_building_live.py`: the Live tab on the real-integration
+  fixture for every emitter layout, solar, hybrid, night and off; texts
+  complete in four languages; every button explained; every button clicked
+  in Chromium (and Enter).
+
 ## [1.34.1] - 2026-11-29
 
 ### Fixed

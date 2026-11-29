@@ -22,7 +22,6 @@
       bal_c: "Charging the floor", bal_d: "The floor gives heat", bal_s: "In balance", bal_cw: "The house warms up", bal_dw: "The house cools down",
       t_ua: "Heat loss", t_peak: "Peak load", t_keeps: "Keeps warm", t_dd: "Degree days", t_pv: "From solar", grid: "grid",
       share: "{p} % of the heat pump from solar", tap: "Tap a part of the house for an explanation", close: "Close", h: "{h} h",
-      learning: "learning {n}/{min}",
       to_floor: "the floor", to_rad: "the radiators", to_fc: "the fan coils", and: " and ",
       p_hp: "Delivers {heat} kW of heat now: water flow {flow} l/min × ΔT {dt} K.", p_buh: " The backup heater helps.",
       p_off: "Compressor off.", p_keeps: " The floor keeps the room warm for about {d}.",
@@ -51,7 +50,6 @@
       bal_c: "De vloer laadt op", bal_d: "De vloer geeft warmte af", bal_s: "In evenwicht", bal_cw: "De woning warmt op", bal_dw: "De woning koelt af",
       t_ua: "Warmteverlies", t_peak: "Piekvermogen", t_keeps: "Houdt warm", t_dd: "Graaddagen", t_pv: "Uit zon", grid: "net",
       share: "{p} % van de warmtepomp uit zon", tap: "Tik op een deel van het huis voor uitleg", close: "Sluiten", h: "{h} u",
-      learning: "leren {n}/{min}",
       to_floor: "de vloer", to_rad: "de radiatoren", to_fc: "de ventiloconvectoren", and: " en ",
       p_hp: "Levert nu {heat} kW warmte: debiet {flow} l/min × ΔT {dt} K.", p_buh: " De bijverwarming helpt mee.",
       p_off: "Compressor uit.", p_keeps: " De vloer houdt de kamer nog ongeveer {d} warm.",
@@ -80,7 +78,6 @@
       bal_c: "Le sol se charge", bal_d: "Le sol rend sa chaleur", bal_s: "En équilibre", bal_cw: "Le logement se réchauffe", bal_dw: "Le logement se refroidit",
       t_ua: "Déperditions", t_peak: "Puissance de pointe", t_keeps: "Garde au chaud", t_dd: "Degrés-jours", t_pv: "Du soleil", grid: "réseau",
       share: "{p} % de la pompe à chaleur par le soleil", tap: "Touchez une partie de la maison pour une explication", close: "Fermer", h: "{h} h",
-      learning: "apprentissage {n}/{min}",
       to_floor: "le sol", to_rad: "les radiateurs", to_fc: "les ventilo-convecteurs", and: " et ",
       p_hp: "Fournit {heat} kW de chaleur : débit {flow} l/min × ΔT {dt} K.", p_buh: " L'appoint électrique aide.",
       p_off: "Compresseur à l'arrêt.", p_keeps: " Le sol garde la pièce au chaud encore environ {d}.",
@@ -109,7 +106,6 @@
       bal_c: "Il pavimento si carica", bal_d: "Il pavimento rilascia calore", bal_s: "In equilibrio", bal_cw: "La casa si scalda", bal_dw: "La casa si raffredda",
       t_ua: "Dispersione", t_peak: "Carico di picco", t_keeps: "Mantiene caldo", t_dd: "Gradi giorno", t_pv: "Dal sole", grid: "rete",
       share: "{p} % della pompa di calore dal sole", tap: "Tocca una parte della casa per una spiegazione", close: "Chiudi", h: "{h} h",
-      learning: "apprendimento {n}/{min}",
       to_floor: "il pavimento", to_rad: "i radiatori", to_fc: "i ventilconvettori", and: " e ",
       p_hp: "Fornisce {heat} kW di calore: portata {flow} l/min × ΔT {dt} K.", p_buh: " La resistenza ausiliaria aiuta.",
       p_off: "Compressore spento.", p_keeps: " Il pavimento mantiene la stanza calda ancora per circa {d}.",
@@ -236,7 +232,7 @@
           + (L.sunny ? `<polygon points="${[at(s0, 1.5), at(s1, 1.5), at(s1, 8.5), at(s0, 8.5)].join(" ")}" class="glint" style="animation-delay:${(i * 0.35).toFixed(2)}s"/>` : "");
       }
       s += btn("pv", pan);
-      if (L.sunny && !L.night) s += [[150, 70], [172, 58], [196, 45]].map((q, i) => `<path d="M40,36 Q${(40 + q[0]) / 2},${Math.min(36, q[1]) - 18} ${q[0]},${q[1] - 6}" class="beam" style="animation-delay:${i * 0.3}s"/>`).join("");
+      if (L.sunny && !L.night) s += [[150, 70], [172, 58], [196, 45]].map((q, i) => `<path d="M30,17 Q${(30 + q[0]) / 2},-6 ${q[0]},${q[1] - 6}" class="beam" style="animation-delay:${i * 0.3}s"/>`).join("");
     }
     s += `<rect x="126" y="100" width="198" height="88" class="in"/>`
       + (L.up ? `<rect x="126" y="100" width="198" height="112" class="in"/>` : "")
@@ -345,7 +341,9 @@
       case "room": return F(t.p_room, { room: f(L.room, 1), sp: f(L.roomSp, 1), gains: f(m.fit.gains, 0), solar: f(m.fit.solar, 0) });
       case "walls":
         if (!m.published) return F(t.p_walls_learn, { n: m.validDays, min: m.minDays });
-        return F(t.p_walls, { ua: f(m.ua, 0), sig: f(m.fit.sigma, 0), out: f(L.out, 1), loss: f(b.loss, 1), design: f(m.peak.design, 0), peak: f(m.peak.kw, 1) });
+        return F(t.p_walls, { ua: f(m.ua, 0), sig: f(m.fit.sigma, 0), out: f(L.out, 1), loss: f(b.loss, 1), design: f(m.peak.design, 0), peak: f(m.peak.kw, 1) })
+          + (m.specific.w_m2 !== null ? " " + f(m.specific.w_m2, 0) + " W/m²" + (m.specific.cls ? ": " + m.T.cls[m.specific.cls] : "") + "." : "")
+          + (m.installer ? " " + m.T.installer + ": " + F(m.T.inst[m.installer], { p: (m.peak.diff > 0 ? "+" : "") + f(m.peak.diff, 0) + " %" }) : "");
       case "out": return F(t.p_out, { out: f(L.out, 1), limit: f(b.limit, 1), turn: f(b.turnover, 1), dd: f(m.dd.today, 1) });
       case "pv":
         if (L.pv === null) return t.p_pv_none;
@@ -362,16 +360,21 @@
     let h = scene(m, L, t, f);
     /* balance: heat in, heat out, solar */
     const max = Math.max(L.heat || 0, b.loss || 0, 0.1);
-    const bar = (lab, v, col, live, dec) => `<div class="lvr"><span>${E(lab)}</span><div class="lvb"><i class="${live ? "live" : ""}" style="width:${(100 * Math.max(0, v || 0) / max).toFixed(0)}%;background-color:${col}"></i></div><b>${f(v, dec)} kW</b></div>`;
+    const bar = (k, lab, v, col, live, dec) => `<div class="lvr hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0"><span>${E(lab)}</span><div class="lvb"><i class="${live ? "live" : ""}" style="width:${(100 * Math.max(0, v || 0) / max).toFixed(0)}%;background-color:${col}"></i></div><b>${f(v, dec)} kW</b></div>`;
     const bl = b.balance, bt = bl === null ? "" : bl > 0.2 ? (L.floor ? t.bal_c : t.bal_cw) : bl < -0.2 ? (L.floor ? t.bal_d : t.bal_dw) : t.bal_s;
-    h += `<div class="lvbal">` + bar(t.in_, L.run ? L.heat : 0, HOT, L.run, 1) + bar(t.loses, b.loss, "#FB8C00", false, 1)
-      + (L.hasPv ? bar("☀ " + t.solar, L.pv, "#FBC02D", L.sunny, 2) : "")
+    h += `<div class="lvbal">` + bar("hp", t.in_, L.run ? L.heat : 0, HOT, L.run, 1) + bar("walls", t.loses, b.loss, "#FB8C00", false, 1)
+      + (L.hasPv ? bar("pv", "☀ " + t.solar, L.pv, "#FBC02D", L.sunny, 2) : "")
       + `<div class="muted">${E(bt)}${bl === null ? "" : " · " + (bl > 0 ? "+" : "") + f(bl, 1) + " kW"}${L.share !== null ? " · " + E(F(t.share, { p: f(L.share, 0) })) : ""}</div></div>`;
     /* tiles, each opens its explanation */
-    const tl = (k, lab, v, sub) => `<div class="tile hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0"><div class="tk">${E(lab)}</div><div class="tv">${v}</div><div class="ts">${E(sub || "")}</div></div>`;
+    const tl = (k, lab, v, sub, raw) => `<div class="tile hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0"><div class="tk">${E(lab)}</div><div class="tv">${v}</div><div class="ts">${raw ? sub : E(sub || "")}</div></div>`;
+    const cls = m.specific.cls, CC = P.render.CLS_COL || {};
+    const uaSub = m.published ? (m.fit.sigma !== null ? "± " + f(m.fit.sigma, 0) + " W/K" : "")
+      : m.learning !== null ? F(m.T.learning_value, { v: f(m.learning, 0) }) : F(m.T.learning, { n: m.validDays, min: m.minDays });
+    const pkSub = (m.specific.w_m2 === null ? "" : E(f(m.specific.w_m2, 0) + " W/m²"))
+      + (cls ? ` <span class="pill" style="background:${CC[cls] || "#7CB342"}">${E(m.T.cls[cls])}</span>` : "");
     h += `<div class="tiles t4">`
-      + tl("walls", t.t_ua, m.published ? f(m.ua, 0) + " <small>W/K</small>" : "…", m.published ? "± " + f(m.fit.sigma, 0) + " W/K" : F(t.learning, { n: m.validDays, min: m.minDays }))
-      + tl("walls", t.t_peak, f(m.peak.kw, 1) + " <small>kW</small>", m.specific.w_m2 === null ? "" : f(m.specific.w_m2, 0) + " W/m²")
+      + tl("walls", t.t_ua, m.published ? f(m.ua, 0) + " <small>W/K</small>" : "—", uaSub)
+      + tl("walls", t.t_peak, m.peak.kw === null ? "—" : f(m.peak.kw, 1) + " <small>kW</small>", pkSub, true)
       + (L.floor ? tl("floor", b.keeps ? t.t_keeps : t.floor, b.keeps ? E(F(t.h, { h: f(b.keeps / 60, 1) })) : b.level !== null ? f(b.level, 0) + " <small>%</small>" : "—", b.keeps && b.level !== null ? f(b.level, 0) + " %" : "")
         : tl(L.fc && !L.rad ? "fc" : "rad", L.fc && !L.rad ? t.fc : t.rad, f(L.lwt, 1) + " <small>°C</small>", "→ " + f(L.ret, 1) + " °C"))
       + (L.hasPv ? tl("pv", t.t_pv, L.share !== null ? f(L.share, 0) + " <small>%</small>" : f(L.pv, 2) + " <small>kW</small>", L.grid !== null ? t.grid + " " + f(L.grid, 2) + " kW" : "")

@@ -276,7 +276,7 @@
     .lvb i.live { background-image: linear-gradient(45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%);
       background-size: 16px 16px; animation: lvgrow .8s ease-out, lvstripe 1s linear infinite; }
     @keyframes lvgrow { from { width: 0; } } @keyframes lvstripe { to { background-position: 16px 0; } }
-    .tiles.t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile.hot { cursor: pointer; } .tile.sel { outline: 2px solid var(--dcm-accent, #0097E0); }
+    .tiles.t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile.hot, .lvr.hot { cursor: pointer; } .lvr.sel { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 2px; border-radius: 6px; } .tile.sel { outline: 2px solid var(--dcm-accent, #0097E0); }
     .lvpop { padding: 10px 12px; border-radius: 12px; background: rgba(0,151,224,.1); border-left: 4px solid var(--dcm-accent, #0097E0); font-size: .9em; line-height: 1.4; animation: lvin .25s ease-out; }
     .lvph { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
     .lvx { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 2px 6px; min-height: 28px; }
@@ -334,6 +334,13 @@
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });
           this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
+          /* Enter / Space on a focused part of the Live tab opens it, like a tap */
+          this.shadowRoot.addEventListener("keydown", (ev) => {
+            if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.hasAttribute && ev.target.hasAttribute("data-pop")) {
+              ev.preventDefault();
+              this._onClick(ev);
+            }
+          });
         }
         const sig = this._sigOf();
         if (sig === this._sig) return;

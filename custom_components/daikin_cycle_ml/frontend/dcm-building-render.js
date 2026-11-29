@@ -273,6 +273,6 @@
     return head + `<div class="body">${tabs}<div class="panel">${body}</div>${doc}</div>`;
   }
 
-  P.render = { DOC_URL, render, fmt, overview, battery, scene, duration, heatLoss, degreeDays, profileTab, svgChart };
+  P.render = { DOC_URL, CLS_COL, render, fmt, overview, battery, scene, duration, heatLoss, degreeDays, profileTab, svgChart };
   if (window.__dcmBuildingBoot) window.__dcmBuildingBoot();
 })();

@@ -216,13 +216,15 @@ Add it with **Edit dashboard → + Add card → Daikin Cycle ML · Building**, o
 
 | Tab | Shows |
 |---|---|
+| Live | A cross-section of the house as it runs now: the water from the outdoor unit to your heat emitters (underfloor loops, radiators, fan coils, a mix, or two storeys), heat leaving through roof and walls, the floor battery, solar panels and a night sky. Every part, tile and bar opens an explanation with your live numbers |
 | Overview | Heat loss, peak load, W/m² with the class, heat per degree day, degree days today; the installer comparison |
 | Thermal battery | The house with the room and outdoor temperature and the floor as a battery; the heat balance; how long the floor keeps the room warm; the turnover point and heating limit; the state |
 | Heat loss | Every valid day as a dot with the fitted line (newest orange, rebuilt days as rings, days measured less than 95 % paler); the fit; the steady-night check; the days left out and why |
 | Degree days | Today, yesterday, the season; kWh per degree day over 7 / 30 days, the season and the same period last season |
 | Profile | The home profile as a form: change a field and press *Save* (needs an administrator) |
 
-Options: `default_tab`, `title`, `language`, `device_id`. More in the
+Options: `default_tab`, `title`, `language`, `device_id`, and for the Live tab
+`emitters`, `upstairs`, `pv_entity`, `boiler`, `night`. More in the
 [card's README](../dashboard/cards/daikin-building-card/README.md). The
 Performance card shows one line from the same data: what the house needs at
 today's outdoor temperature next to what the heat pump gives.

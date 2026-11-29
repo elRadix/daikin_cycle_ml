@@ -1,14 +1,17 @@
 # Building — native card
 
 A native card of **Daikin Cycle ML**: `type: custom:daikin-building-card`.
-Your house as the heat pump measures it: **heat loss** (W/K), the **peak
+Your house as the heat pump measures it, **live**: the water flowing to your
+underfloor heating, radiators or fan coils, heat leaving through roof and
+walls, solar panels on the roof, and every part explained on a tap. Then the
+**heat loss** (W/K), the **peak
 load** at the design temperature, **W/m²** and the insulation class, the
 installer's calculation against the measured peak, **degree days** and heat
 per degree day, the **thermal battery** of an underfloor system (the heat
 stored in the screed, the live heat balance, the turnover point) and your
 home profile. The integration serves the card itself: nothing to install, no YAML to paste.
 
-**[Installation](#installation)** · **[Options](#options)** · **[The tabs](#the-tabs)** · **[How the heat loss is measured](#how-the-heat-loss-is-measured)** · **[The thermal battery](#the-thermal-battery)** · **[Troubleshooting](#troubleshooting)**
+**[Installation](#installation)** · **[Options](#options)** · **[The tabs](#the-tabs)** · **[The Live tab](#the-live-tab)** · **[How the heat loss is measured](#how-the-heat-loss-is-measured)** · **[The thermal battery](#the-thermal-battery)** · **[Troubleshooting](#troubleshooting)**
 
 **The full guide (what the heat loss is, how it is measured, setup, sensors, services): [Building](../../../docs/BUILDING.md).** Every tab of the card links to its section.
 
@@ -16,9 +19,9 @@ home profile. The integration serves the card itself: nothing to install, no YAM
 
 ![Tab tour](tabs.gif)
 
-| Overview | Heat loss | Thermal battery (dark) |
+| Live | Heat loss | Thermal battery (dark) |
 |---|---|---|
-| [<img src="preview.png" width="200" alt="Building card">](preview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Thermal battery, dark">](screenshot-dark.png) |
+| [<img src="preview.png" width="200" alt="Live tab">](preview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Thermal battery, dark">](screenshot-dark.png) |
 
 ---
 
@@ -48,7 +51,12 @@ mildest of them.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `default_tab` | `overview` | `overview`, `battery`, `heat_loss`, `degree_days` or `profile` |
+| `default_tab` | `live` | `live`, `overview`, `battery`, `heat_loss`, `degree_days` or `profile` |
+| `emitters` | home profile | Heat emitters on the ground floor: `underfloor`, `radiators`, `mixed`, `fan_coils`, or combined with `+` (`underfloor+fan_coils`, `radiators+fan_coils`, `underfloor+radiators+fan_coils`) |
+| `upstairs` | none | Emitters of a second storey, same values (for example `radiators+fan_coils`): the Live tab then shows two floors |
+| `pv_entity` | none | Your solar power sensor (W or kW): panels on the roof, a solar bar, and how much of the heat pump the sun covers |
+| `boiler` | auto | `on` draws the chimney of a gas boiler (bivalent install); automatic on a hybrid unit; `off` hides it |
+| `night` | auto | `auto` shows a night sky after sunset (`sun.sun`); `on` / `off` force it |
 | `title` | Building | Card title |
 | `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
 | `device_id` | first heat pump | When you have several |
@@ -60,11 +68,43 @@ installer's value are set in **Configure → Home profile** (all optional).
 
 | Tab | Shows |
 |---|---|
+| **Live** | The house as it runs now, tap any part for an explanation (see [The Live tab](#the-live-tab)) |
 | **Overview** | Heat loss (± uncertainty), peak load at the design temperature, W/m² with the class, heat per degree day, today's degree days; the installer's calculation against the measured peak |
 | **Thermal battery** | The house with the room and outdoor temperature and the floor's stored heat as a battery; the heat balance (heat pump in against what the house loses); how long the floor keeps the room warm; the turnover point; the state (charging, full, compressor off) |
 | **Heat loss** | Every valid day as a point (heating power against indoor − outdoor) with the fitted line: the newest orange, days rebuilt from history as rings, days measured less than 95 % paler; the fit (gains, sun, r², the outdoor temperature where heating stops); the steady-night check; the days left out and why |
 | **Degree days** | Today, yesterday and the season; heat per degree day over 7 / 30 days, the season and the same period last season; this season's degree days against last season's |
 | **Profile** | Your home profile as a form: change a field and press *Save* (calls `set_home_profile`, needs an administrator; the integration reloads) |
+
+## The Live tab
+
+A cross-section of your house with what happens now, all from the
+integration's own sensors:
+
+- **Outdoor unit**: black with the Daikin wordmark, **green while the sun
+  covers its electrical power**; the fan turns with the compressor speed,
+  shown next to it in rps; under it the model, the heat delivered, **ΔT** and
+  the water flow. A snowflake pulses during a defrost.
+- **Water**: the supply (red) and return (blue) pipes to your emitters, with
+  dots moving at the real flow; they stop when the compressor stops or the
+  heat goes to the hot-water tank.
+- **Emitters** (`emitters`, else the home profile): underfloor loops seen in
+  section, from hot at the manifold to cooled at the far end, with a pulse
+  running along them; a radiator with convection waves; a fan coil with a
+  turning fan and warm air. With `upstairs` the house gets two floors, for
+  example underfloor heating below and radiators and fan coils above.
+- **Floor battery**: the screed fills with the stored heat (underfloor only).
+- **Heat loss**: arrows through the roof and walls, stronger when the house
+  loses more; the walls and ceiling show their insulation.
+- **Solar** (`pv_entity`): panels on the roof, the sun beaming to them while
+  they produce, a solar bar and the share of the heat pump the sun covers
+  (other loads in the house are not counted).
+- **Chimney** only with a gas boiler: a hybrid unit, or `boiler: on`.
+- **Night**: a dark sky with the moon and stars after sunset, the window lit.
+
+Every part of the house, every tile and every bar is a button: tap (or press
+Enter) to read what it shows with your numbers; tap again or ✕ to close. The
+tiles show the same figures as the Overview: heat loss ± its uncertainty (or
+how far the learning is), the peak load with W/m² and the insulation class.
 
 ## How the heat loss is measured
 
