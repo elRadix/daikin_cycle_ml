@@ -45,10 +45,14 @@ would have been judged that night ([#547](https://github.com/elRadix/daikin_cycl
   that day's room, outdoor temperature and sun, against the heating heat
   (`heat_delta_pct`). Needs a published heat loss.
 - **Expected electricity** (`el_expected_kwh`): that heat at the COP the
-  heat pump reached at the same outdoor temperature on earlier days (2 K
-  bands with at least 3 days, linear between them), plus the hot-water
-  electricity of the same weekday (last 8 weeks). Against the day's
-  electricity: `el_delta_kwh`, `el_delta_pct`.
+  heat pump reached at the same outdoor temperature on earlier days, plus
+  the hot-water electricity of the same weekday (last 8 weeks). The COP per
+  2 K band comes from the meter (days whose heating energy passed the
+  checks, at least 3 per band). Bands the meter does not cover (often the
+  cold ones) come from the hourly COP of `cop_hourly`, scaled by the ratio
+  of meter to hourly COP over the bands both have (`src: hourly`, `scale`).
+  Linear between band centres. Against the day's electricity:
+  `el_delta_kwh`, `el_delta_pct`.
 - **Forecast** (`forecast_el_kwh`, `forecast_error_pct`): the same model
   fed with the day before (its outdoor and room temperature and sun), so it
   only knows what was known at midnight (`forecast_source: persistence`).
@@ -57,7 +61,9 @@ would have been judged that night ([#547](https://github.com/elRadix/daikin_cycl
 A day is not judged (`reason`) without a published heat loss (`no_fit`),
 without an outdoor temperature (`no_temperature`), without COP history at
 that temperature (`no_cop_history`), with cooling (`cooling`) or when its
-energy failed the checks (`checks`). A period adds up the judged days:
+heating energy failed the checks (`checks`). When only the hot water failed
+a check, the day is judged on heating alone (`el_basis: heating`: heating
+electricity against the expected heating electricity). A period adds up the judged days:
 UA weighted by the temperature difference, the sums of needed, delivered,
 expected and actual energy, and for the forecast the mean absolute error
 (`forecast_wape_pct`), the bias and the share of days within 15 %

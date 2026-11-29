@@ -28,7 +28,7 @@ from typing import Any
 
 from . import heat_loss as hl
 
-EXPECT_VERSION = 1
+EXPECT_VERSION = 2            # 2: hourly COP bands scaled to the meter; heating judged without DHW
 WINDOW_D = 120               # trailing days for the fit and the models
 BAND_K = 2.0                 # outdoor band of the COP model (same as the reports)
 COP_MIN_DAYS = 3             # days in a band before its COP is used
@@ -37,6 +37,8 @@ DHW_MIN_SAME_WEEKDAY = 2
 MIN_NEED_KWH = 1.0           # below this a percentage is noise
 MIN_COOLING_KWH = 0.1
 HIT_PCT = 15.0               # a forecast within 15 % is a hit
+HOURLY_MIN_HOURS = 6         # hours of heating in a band before the hourly COP is used
+SCALE_RANGE = (0.5, 1.3)     # meter COP / sample COP: outside this the hourly shape is not used
 ENERGY_CHECKS = frozenset({"no_energy", "cop_out_of_range", "heat_mismatch", "power_mismatch", "outlier"})
 
 
@@ -103,6 +105,53 @@ def cop_model(heating_rows: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, 
         b[2] += 1
     return {str(int(k)): {"cop": round(v[0] / v[1], 3), "days": int(v[2])}
             for k, v in sorted(acc.items()) if v[2] >= COP_MIN_DAYS}
+
+
+def hourly_bands(hours: Iterable[tuple[float | None, float | None, float | None]]) -> dict[str, dict[str, float]]:
+    """Heating COP per outdoor band from cop_hourly rows (outdoor, COP, samples),
+    sample-weighted, for bands with at least ``HOURLY_MIN_HOURS`` hours."""
+    acc: dict[float, list[float]] = {}
+    for t, cop, n in hours:
+        t_, c_, n_ = _num(t), _num(cop), _num(n) or 1.0
+        if t_ is None or c_ is None or c_ <= 0:
+            continue
+        b = acc.setdefault(math.floor(t_ / BAND_K) * BAND_K, [0.0, 0.0, 0.0])
+        b[0] += c_ * n_
+        b[1] += n_
+        b[2] += 1
+    return {str(int(k)): {"cop": round(v[0] / v[1], 3), "hours": int(v[2])}
+            for k, v in sorted(acc.items()) if v[2] >= HOURLY_MIN_HOURS}
+
+
+def combine_cop(daily: Mapping[str, Mapping[str, Any]],
+                hourly: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The daily (meter) COP bands, completed with the hourly (sample) bands
+    where no daily band exists, scaled to the meter: the ratio of daily to
+    hourly COP over the bands both have. Cold days often fail an energy
+    check, so without this the coldest meter band was carried flat to
+    colder weather (prod-1: COP 5.95 assumed at 1 °C, meter 4.6).
+
+    Without a shared band the hourly bands are only used when there are no
+    daily bands at all (unscaled)."""
+    out: dict[str, dict[str, Any]] = {k: {**v, "src": "meter"} for k, v in daily.items()}
+    if not hourly:
+        return out
+    shared = [k for k in daily if k in hourly]
+    if shared:
+        w = sum(float(daily[k].get("days") or 1) for k in shared)
+        scale = sum(float(daily[k]["cop"]) / float(hourly[k]["cop"]) * float(daily[k].get("days") or 1)
+                    for k in shared) / w
+    elif not daily:
+        scale = 1.0
+    else:
+        return out
+    if not SCALE_RANGE[0] <= scale <= SCALE_RANGE[1]:
+        return out
+    for k, v in hourly.items():
+        if k not in out:
+            out[k] = {"cop": round(float(v["cop"]) * scale, 3), "hours": v.get("hours"),
+                      "src": "hourly", "scale": round(scale, 3)}
+    return dict(sorted(out.items(), key=lambda kv: float(kv[0])))
 
 
 def cop_at(model: Mapping[str, Mapping[str, float]], t_out: float | None) -> float | None:
@@ -194,23 +243,32 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
 
     # heat and electricity against what the house should have needed
     exp = _expected_el(fit, cop_m, dhw_m, t_in, t_out, sun, day_s, weekday)
-    heat = _num(((modes.get("heating") or {}).get("data") or {}).get("th_kwh"))
+    heat_row, dhw_row = modes.get("heating"), modes.get("dhw")
+    heat = _num(((heat_row or {}).get("data") or {}).get("th_kwh"))
     el = _num(data.get("el_kwh"))
     cooling = _num(((modes.get("cooling") or {}).get("data") or {}).get("el_kwh")) or 0.0
+    # the day is judged on its heating energy; a hot-water day that failed a
+    # check is judged on heating alone (prod-1: 13 of 14 days were skipped)
+    heating_ok = valid_row(heat_row) if heat_row else valid_row(all_row)
+    basis = "total" if not dhw_row or valid_row(dhw_row) else "heating"
     reason = exp["reason"]
     if reason is None and cooling >= MIN_COOLING_KWH:
         reason = "cooling"
-    elif reason is None and not valid_row(all_row):
+    elif reason is None and not heating_ok:
         reason = "checks"
     judged = reason is None
+    el_j = el if basis == "total" else _num(((heat_row or {}).get("data") or {}).get("el_kwh"))
+    exp_j = exp["el"] if basis == "total" else exp["el_heat"]
     out.update(
         heat_need_kwh=_r(exp["heat"], 2), heat_kwh=_r(heat, 2),
         heat_delta_pct=_pct(heat, exp["heat"]) if exp["heat"] is not None and reason != "checks" else None,
         cop_expected=_r(exp["cop"], 2),
         el_heat_expected_kwh=_r(exp["el_heat"], 2), el_dhw_expected_kwh=_r(exp["dhw"], 2),
         el_expected_kwh=_r(exp["el"], 2) if reason != "cooling" else None, el_kwh=_r(el, 2),
-        el_delta_kwh=_r(el - exp["el"], 2) if judged and el is not None and exp["el"] is not None else None,
-        el_delta_pct=_pct(el, exp["el"]) if judged else None,
+        el_basis=basis, el_judged_kwh=_r(el_j, 2) if judged else None,
+        el_expected_judged_kwh=_r(exp_j, 2) if judged else None,
+        el_delta_kwh=_r(el_j - exp_j, 2) if judged and el_j is not None and exp_j is not None else None,
+        el_delta_pct=_pct(el_j, exp_j) if judged else None,
         reason=reason,
     )
 
@@ -219,11 +277,13 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
     fc = _expected_el(fit, cop_m, dhw_m, _num(prev.get("indoor_mean")), t_out_of(prev),
                       _num(prev.get("sun_h")), day_s, weekday) if prev else None
     fc_el = fc["el"] if fc else None
+    fc_j = (fc_el if basis == "total" else fc["el_heat"]) if fc else None
     out.update(
         forecast_heat_kwh=_r(fc["heat"], 2) if fc else None,
         forecast_el_kwh=_r(fc_el, 2) if reason != "cooling" else None,
         forecast_t_out=_r(t_out_of(prev), 1) if prev else None,
-        forecast_error_pct=_pct(el, fc_el) if judged else None,
+        forecast_judged_kwh=_r(fc_j, 2) if judged else None,
+        forecast_error_pct=_pct(el_j, fc_j) if judged else None,
         forecast_source="persistence",
     )
     log_el = _num((logged or {}).get("el_kwh"))
@@ -233,12 +293,15 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
             forecast_el_kwh=_r(log_el, 2) if reason != "cooling" else None,
             forecast_heat_kwh=_r(_num((logged or {}).get("heat_kwh")), 2),
             forecast_t_out=_r(_num((logged or {}).get("t_out")), 1),
-            forecast_error_pct=_pct(el, log_el) if judged else None,
+            # the logged forecast is a whole-day total: judged on the total only
+            forecast_judged_kwh=_r(log_el, 2) if judged and basis == "total" else None,
+            forecast_error_pct=_pct(el, log_el) if judged and basis == "total" else None,
             forecast_source="weather",
         )
     out["basis"] = {"ua_w_k": fit.get("ua_w_k"), "gains_w": fit.get("gains_w"), "solar_w": fit.get("solar_w"),
                     "fit_published": bool(fit.get("published")), "fit_days": fit.get("valid_days"),
-                    "cop_bands": len(cop_m), "dhw_days": dhw_m.get("days")}
+                    "cop_bands": len(cop_m), "cop_hourly_bands": sum(1 for v in cop_m.values() if v.get("src") == "hourly"),
+                    "dhw_days": dhw_m.get("days")}
     return out
 
 
@@ -253,12 +316,21 @@ def aggregate(expects: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
     ua_den = sum(w for _, w in ua)
     need = [e for e in expects if e.get("heat_delta_pct") is not None]
     n_need, n_heat = sum(float(e["heat_need_kwh"]) for e in need), sum(float(e["heat_kwh"]) for e in need)
+    # the judged values (heating alone on a day whose hot water failed a check)
+    def jx(e: Mapping[str, Any]) -> float:
+        return float(e.get("el_expected_judged_kwh", e.get("el_expected_kwh")))
+
+    def ja(e: Mapping[str, Any]) -> float:
+        return float(e.get("el_judged_kwh", e.get("el_kwh")))
+
+    def jf(e: Mapping[str, Any]) -> float:
+        return float(e.get("forecast_judged_kwh", e.get("forecast_el_kwh")))
     el = [e for e in expects if e.get("el_delta_kwh") is not None]
-    x_el, a_el = sum(float(e["el_expected_kwh"]) for e in el), sum(float(e["el_kwh"]) for e in el)
+    x_el, a_el = sum(jx(e) for e in el), sum(ja(e) for e in el)
     fc = [e for e in expects if e.get("forecast_error_pct") is not None]
-    f_el = sum(float(e["forecast_el_kwh"]) for e in fc)
-    f_act = sum(float(e["el_kwh"]) for e in fc)
-    f_abs = sum(abs(float(e["el_kwh"]) - float(e["forecast_el_kwh"])) for e in fc)
+    f_el = sum(jf(e) for e in fc)
+    f_act = sum(ja(e) for e in fc)
+    f_abs = sum(abs(ja(e) - jf(e)) for e in fc)
     return {
         "ua_w_k": round(sum(u * w for u, w in ua) / ua_den, 1) if ua_den else None,
         "ua_days": len(ua),

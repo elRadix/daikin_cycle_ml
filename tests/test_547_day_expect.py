@@ -108,9 +108,23 @@ def test_need_and_reasons():
     assert ok["ua_day_reason"] == "no_temperature" or ok["ua_day_w_k"] is None or ok["ua_day_w_k"] > 0
     cooling = run({"all": {"data": base, "checks": []}, "heating": heating, "cooling": {"data": {"el_kwh": 3.0}}})
     assert cooling["reason"] == "cooling" and cooling["el_expected_kwh"] is None and cooling["forecast_el_kwh"] is None
-    failed = run({"all": {"data": base, "checks": ["heat_mismatch"]}, "heating": heating})
+    # v2: the heating energy decides (the whole-day checks are the union of the modes)
+    bad_heat = {"data": {"th_kwh": 115.2}, "checks": ["heat_mismatch"]}
+    failed = run({"all": {"data": base, "checks": ["heat_mismatch"]}, "heating": bad_heat})
     assert failed["reason"] == "checks" and failed["el_delta_kwh"] is None and failed["heat_delta_pct"] is None
     assert failed["el_expected_kwh"] is not None
+    # hot water failed a check: judged on heating alone (prod-1, 13 of 14 days skipped before)
+    heat_el = {"data": {"th_kwh": 115.2, "el_kwh": 40.0}, "checks": []}
+    dhw_bad = {"data": {"el_kwh": 0.4}, "checks": ["power_mismatch"]}
+    only_heat = run({"all": {"data": base, "checks": ["power_mismatch"]}, "heating": heat_el, "dhw": dhw_bad},
+                    prev={**base, "outdoor_mean": 0.0})
+    assert only_heat["reason"] is None and only_heat["el_basis"] == "heating"
+    assert only_heat["el_expected_judged_kwh"] == pytest.approx(38.4) and only_heat["el_judged_kwh"] == 40.0
+    assert only_heat["el_delta_pct"] == pytest.approx(4.2, abs=0.1)
+    assert only_heat["forecast_judged_kwh"] == pytest.approx(38.4)
+    logged = de.day_metrics("2026-11-03", {"all": {"data": base, "checks": ["power_mismatch"]}, "heating": heat_el,
+                                           "dhw": dhw_bad}, fit, cop_m, dhw_m, None, {"el_kwh": 41.0})
+    assert logged["forecast_source"] == "weather" and logged["forecast_error_pct"] is None   # a total, not heating
     no_cop = run({"all": {"data": base, "checks": []}, "heating": heating}, cop={})
     assert no_cop["reason"] == "no_cop_history" and no_cop["heat_need_kwh"] is not None
     no_fit = run({"all": {"data": base, "checks": []}}, fit_={"published": False})

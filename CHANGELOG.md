@@ -12,6 +12,27 @@
   identify a non-commercial license, and the check is for the HACS default
   store. The integration stays installable as a custom repository.
 
+### Fixed
+- Heat forecast and expected electricity read about 40 % too low on an
+  install whose cold days often failed an energy check (#547). The COP
+  model only knew the warm bands from the meter and carried their COP flat
+  to colder weather (5.95 assumed at 1 °C, about 4.6 metered).
+  - Bands the meter does not cover now come from the hourly COP, scaled
+    to the meter.
+  - A day whose hot water failed a check is judged on heating alone,
+    instead of being skipped (13 of 14 days were skipped).
+  - History is recalculated once after the update.
+- Diagnostics show the forecast models (heat-loss fit, COP bands with
+  their source and scale, hot water per weekday, forecast quality, weather
+  read) and every recent day's expected values with the checks that
+  skipped it.
+
+### Tests
+- `tests/test_547_prod1_replay.py`: the prod-1 season replayed. The COP at
+  1 °C follows the hourly bands scaled to the meter (the old model assumed
+  more than 5.4), recent days are judged on heating, and the diagnostics show the
+  models and the skipped days. Fails on v1.36.0.
+
 ## [1.36.0] - 2026-11-29
 
 ### Added

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+import time
 from collections import defaultdict
 from typing import Any
 
@@ -122,15 +123,40 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     return out
 
 
+HourRows = dict[str, list[tuple[float | None, float | None, float | None]]]
+
+
+async def hourly_cop_by_day(conn: Any, first: str, last: str) -> HourRows:
+    """#547: heating hours of cop_hourly (outdoor, COP, samples) per local day."""
+    start = store.day_start_ts(first) // 3600
+    end = (store.day_start_ts(last) + 86400) // 3600
+    out: HourRows = defaultdict(list)
+    async with conn.execute(
+        "SELECT ts_hour, outdoor_mean, cop_mean, n_samples FROM cop_hourly "
+        "WHERE mode = 'heating' AND ts_hour >= ? AND ts_hour < ? "
+        "AND cop_mean IS NOT NULL AND outdoor_mean IS NOT NULL",
+        (int(start), int(end)),
+    ) as cur:
+        for ts_hour, t, cop, n in await cur.fetchall():
+            out[time.strftime("%Y-%m-%d", time.localtime(int(ts_hour) * 3600))].append((t, cop, n))
+    return out
+
+
 def trailing_models(by_day: dict[str, dict[str, dict[str, Any]]], window: list[str],
-                    day: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+                    day: str, hourly: HourRows | None = None) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """#547: the heat-loss fit, the COP model and the hot-water model of
-    ``day`` from the day rows of ``window`` (the days before it)."""
+    ``day`` from the day rows of ``window`` (the days before it). ``hourly``:
+    cop_hourly rows per day; the COP bands the meter does not cover come from
+    them, scaled to the meter (:func:`day_expect.combine_cop`)."""
     d0 = dt.date.fromisoformat(day)
     fit = hl.fit(((d0 - dt.date.fromisoformat(w)).days, de.fit_row(w, by_day[w][pr.ALL]["data"], by_day[w]))
                  for w in window if pr.ALL in by_day[w])
     cop_m = de.cop_model(de.with_outdoor(by_day[w]["heating"], by_day[w].get(pr.ALL))
                          for w in window if "heating" in by_day[w])
+    if hourly:
+        start = _shift(day, -de.WINDOW_D)
+        cop_m = de.combine_cop(cop_m, de.hourly_bands(
+            h for d, rows in hourly.items() if start <= d < day for h in rows))
     dhw_since = _shift(day, -7 * de.DHW_WEEKS)
     dhw_m = de.dhw_model({w: float(by_day[w]["dhw"]["data"].get("el_kwh") or 0.0) for w in window
                           if w >= dhw_since and "dhw" in by_day[w] and de.valid_row(by_day[w]["dhw"])})
@@ -165,7 +191,8 @@ async def expect_models(conn: Any, today: str) -> dict[str, Any]:
     by_day: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     for row in await store.fetch_days(conn, first, _shift(today, -1)):
         by_day[row["day"]][row["mode"]] = row
-    fit, cop_m, dhw_m = trailing_models(by_day, sorted(by_day), today)
+    hourly = await hourly_cop_by_day(conn, first, _shift(today, -1))
+    fit, cop_m, dhw_m = trailing_models(by_day, sorted(by_day), today, hourly)
     since = _shift(today, -ERROR_WINDOW_D)
     recent = [e for d in sorted(by_day) if d >= since
               if isinstance(e := ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("expect"), dict)]
@@ -188,6 +215,7 @@ async def apply_expect(conn: Any, first: str, today: str) -> list[str]:
         by_day[row["day"]][row["mode"]] = row
     days = sorted(by_day)
     logs = await _forecast_logs(conn, first, today)
+    hourly = await hourly_cop_by_day(conn, _shift(first, -de.WINDOW_D - 1), _shift(today, -1))
     updates: list[tuple[str, str, dict[str, Any]]] = []
     lo = 0
     for i, day in enumerate(days):
@@ -197,7 +225,7 @@ async def apply_expect(conn: Any, first: str, today: str) -> list[str]:
         all_row = by_day[day].get(pr.ALL)
         if day < first or all_row is None:
             continue
-        fit, cop_m, dhw_m = trailing_models(by_day, days[lo:i], day)
+        fit, cop_m, dhw_m = trailing_models(by_day, days[lo:i], day, hourly)
         prev = (by_day.get(_shift(day, -1)) or {}).get(pr.ALL)
         data = dict(all_row["data"])
         data["expect"] = de.day_metrics(day, by_day[day], fit, cop_m, dhw_m, (prev or {}).get("data"),

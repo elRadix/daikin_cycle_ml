@@ -108,6 +108,40 @@ async def _building_last7(conn: Any) -> list[dict[str, Any]]:
             for r in rows]
 
 
+_EXPECT_KEYS = ("reason", "t_out", "t_in", "ua_day_w_k", "ua_day_reason", "heat_need_kwh", "heat_kwh",
+                "cop_expected", "el_expected_kwh", "el_kwh", "el_basis", "el_delta_pct",
+                "forecast_el_kwh", "forecast_error_pct", "forecast_source")
+_FIT_KEYS = ("published", "reason", "ua_w_k", "sigma_w_k", "gains_w", "solar_w", "r2", "valid_days",
+             "reconstructed_days", "rejected", "t_in_mean", "t_out_range")
+
+
+def _forecast_models(coord: Any) -> dict[str, Any] | None:
+    """#547: the models today's heat forecast uses (fit, COP bands, hot water, quality)."""
+    m = getattr(coord, "_expect_models", None)
+    if not isinstance(m, dict):
+        return None
+    fit = m.get("fit") or {}
+    return {"fit": {k: fit.get(k) for k in _FIT_KEYS}, "cop_bands": m.get("cop"), "dhw": m.get("dhw"),
+            "recent": m.get("recent"), "sun_clear_h": m.get("sun_clear_h"),
+            "weather": {k: (getattr(coord, "_weather", None) or {}).get(k) for k in ("entity", "ts", "ok_ts", "error")}}
+
+
+async def _expect_last14(conn: Any) -> list[dict[str, Any]]:
+    """#547: each recent day's expected values and why a day was not judged
+    (the failed checks of the whole day and per mode)."""
+    first = time.strftime("%Y-%m-%d", time.localtime(time.time() - 14 * 86400))
+    rows = await _report_store.fetch_days(conn, first, time.strftime("%Y-%m-%d"))
+    by_day: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        d = by_day.setdefault(r["day"], {"day": r["day"], "checks": {}})
+        if r["checks"]:
+            d["checks"][r["mode"]] = r["checks"]
+        if r["mode"] == "all":
+            exp = (r.get("data") or {}).get("expect") or {}
+            d.update({k: exp.get(k) for k in _EXPECT_KEYS})
+    return [by_day[k] for k in sorted(by_day)]
+
+
 async def _reports_summary(coord: Any) -> dict[str, Any]:
     """#508: period-report counts, the last build and the last month."""
     db = getattr(coord, "db", None)
@@ -122,6 +156,8 @@ async def _reports_summary(coord: Any) -> dict[str, Any]:
         out["backfill"] = await db.async_get_model_state(REPORTS_BACKFILL_MARKER)
         out["counts"] = await _report_store.counts(db._require())
         out["building_day_last7"] = await _building_last7(db._require())  # #495
+        out["forecast_models"] = _forecast_models(coord)  # #547
+        out["expect_last14"] = await _expect_last14(db._require())  # #547
     except Exception:
         _LOGGER.debug("diagnostics: period reports failed")
     return out

@@ -132,7 +132,9 @@ prunes it.
   120 days before it: `ua_day_w_k` (+ `ua_day_dt_k`, `ua_day_basis`,
   `ua_day_reason`), `heat_need_kwh`, `heat_kwh`, `heat_delta_pct`,
   `cop_expected`, `el_heat_expected_kwh`, `el_dhw_expected_kwh`,
-  `el_expected_kwh`, `el_kwh`, `el_delta_kwh`, `el_delta_pct`,
+  `el_expected_kwh`, `el_kwh`, `el_basis` (`total` or `heating`),
+  `el_judged_kwh`, `el_expected_judged_kwh`, `el_delta_kwh`, `el_delta_pct`,
+  `forecast_judged_kwh`,
   `forecast_heat_kwh`, `forecast_el_kwh`, `forecast_t_out`,
   `forecast_error_pct`, `forecast_source` (`persistence` or `weather`, then
   also `forecast_persistence_el_kwh`), `reason` and `basis` (the fit and
