@@ -302,5 +302,6 @@ Retention: cycles 90 d (prod 365) · daily summary permanent · COP samples
 
 ## License
 
-MIT — free to use, modify, and share. Part of the
-[Daikin Cycle ML](https://github.com/elRadix/daikin_cycle_ml) integration.
+Free for personal, educational and non-commercial use under the
+[Daikin Cycle ML license](https://github.com/elRadix/daikin_cycle_ml/blob/main/LICENSE).
+Part of the [Daikin Cycle ML](https://github.com/elRadix/daikin_cycle_ml) integration.

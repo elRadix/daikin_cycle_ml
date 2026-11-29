@@ -1,17 +1,83 @@
-MIT License
+PROPRIETARY AND NON-COMMERCIAL LICENSE
 
-Copyright (c) 2026 Daikin Cycle ML contributors
+Copyright (c) 2026 elRadix (https://github.com/elRadix)
 
+Daikin Cycle ML (https://github.com/elRadix/daikin_cycle_ml)
+
+1. GRANT OF LICENSE
 Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+of this software and associated documentation files (the "Software"), to use,
+copy, and modify the Software for PERSONAL, EDUCATIONAL, and NON-COMMERCIAL
+purposes only, subject to the following conditions.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Running the Software in your own Home Assistant installation to monitor your
+own heat pump, at home, is personal use.
 
+2. COMMERCIAL USE RESTRICTION
+The Software, or any substantial portion thereof, or any derivative work
+based upon the Software, MAY NOT be used for any commercial purpose.
+Commercial purposes include, but are not limited to:
+- Selling or renting the Software.
+- Using the Software to provide paid services, including paid installation,
+  monitoring, commissioning or maintenance of heat pumps for third parties.
+- Including the Software in a commercial product or enterprise environment.
+- Using the Software for generating advertising revenue.
+
+For any commercial use inquiries, please contact the copyright holder through
+https://github.com/elRadix/daikin_cycle_ml/issues.
+
+3. REDISTRIBUTION
+Redistribution of the Software, with or without modification, is permitted
+provided that:
+- The above copyright notice and this permission notice are included in all
+  copies or substantial portions of the Software.
+- The redistributed Software remains subject to this same Non-Commercial
+  License.
+
+4. AI/ML TRAINING RESTRICTION
+The Software, including its source code, documentation, and any associated
+data, MAY NOT be used to train, fine-tune, or otherwise develop artificial
+intelligence or machine learning models, including but not limited to large
+language models (LLMs), code generation systems, or automated programming
+tools, without explicit written permission from the copyright holder.
+
+This does not restrict the machine-learning features of the Software itself,
+which learn from the user's own heat pump data inside their own Home
+Assistant installation.
+
+5. ATTRIBUTION REQUIREMENT
+Any use, display, or distribution of the Software or derivative works must
+include clear and visible attribution to the original author in the following
+format:
+
+"Powered by Daikin Cycle ML by elRadix"
+or
+"Based on Daikin Cycle ML (https://github.com/elRadix/daikin_cycle_ml)"
+
+This attribution must be:
+- Visible in the user interface (if applicable)
+- Included in any documentation
+- Retained in all source code files
+
+6. THIRD-PARTY COMPONENTS
+Parts of the Software are derived from third-party works that remain under
+their own licenses, which this license does not replace:
+- Attribute names and model definitions derived from ESPAltherma
+  (https://github.com/raomin/ESPAltherma, Copyright (c) raomin and
+  contributors), used under the MIT License.
+Datasheet values are compiled from Daikin's published documentation; Daikin
+and Altherma are trademarks of Daikin Industries, Ltd. This project is not
+affiliated with or endorsed by Daikin.
+
+7. EARLIER VERSIONS
+Versions of the Software released up to and including v1.36.0 were
+published under the MIT License and remain available under that license.
+This license applies to all later versions.
+
+8. TERMINATION
+This license terminates automatically if you breach any of these terms.
+
+9. DISCLAIMER OF WARRANTY
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

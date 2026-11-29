@@ -22,7 +22,7 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 [![mypy](https://img.shields.io/badge/mypy-strict%200%20errors-brightgreen.svg)](https://mypy-lang.org/)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9%2B-blue.svg)](https://www.home-assistant.io/)
 [![IQS](https://img.shields.io/badge/IQS-Platinum-blueviolet.svg)](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/DEVELOPMENT.md#8-integration-quality-scale)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/elRadix/daikin_cycle_ml/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-non--commercial-blue.svg)](https://github.com/elRadix/daikin_cycle_ml/blob/main/LICENSE)
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=elRadix&repository=daikin_cycle_ml&category=integration)
@@ -240,7 +240,7 @@ Quality Scale: **Platinum** (self-declared, checked by tests). Details in
   and attach the diagnostics: **Download** or **Copy** at the bottom of any
   native card ([what is in it](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/DIAGNOSTICS.md)).
 
-Daikin Cycle ML is free and open-source, built in my own time. If it helped
+Daikin Cycle ML is free for personal use and source-available, built in my own time. If it helped
 you, a coffee is appreciated:
 
 [![Buy me a coffee](https://raw.githubusercontent.com/elRadix/daikin_cycle_ml/main/assets/buy-me-a-coffee.png)](https://buymeacoffee.com/elradix)
@@ -255,14 +255,22 @@ Pull requests are welcome. [Development](https://github.com/elRadix/daikin_cycle
 covers the dev setup (`scripts/bootstrap.sh`), the local checks
 (`scripts/ci-fast.sh`, `scripts/ci-local.sh`) and the rules: 100 %
 coverage, docs updated with every user-facing change, and a reference to
-the issue in the pull request.
+the issue in the pull request. Contributions are accepted under the
+project's [LICENSE](https://github.com/elRadix/daikin_cycle_ml/blob/main/LICENSE).
 
 ---
 
 <!-- ha-marketplace:exclude-end -->
 ## License
 
-MIT, see [LICENSE](https://github.com/elRadix/daikin_cycle_ml/blob/main/LICENSE).
+Free for personal, educational and non-commercial use: run it at home,
+read it, change it, share it under the same terms, with the attribution
+*"Powered by Daikin Cycle ML by elRadix"*. Commercial use (selling it,
+paid services such as heat pump installation or monitoring for others,
+commercial products) and using the code or docs to train AI models need
+written permission: ask through an
+[issue](https://github.com/elRadix/daikin_cycle_ml/issues). Versions up to
+v1.36.0 remain under MIT. Full text: [LICENSE](https://github.com/elRadix/daikin_cycle_ml/blob/main/LICENSE).
 
 ## Acknowledgements
 

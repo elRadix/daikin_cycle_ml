@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+- **License**: from MIT to a non-commercial license. Personal, educational
+  and non-commercial use, changes and sharing stay free (with attribution
+  and the same terms). Commercial use and AI / ML model training need
+  written permission. Versions up to v1.36.0 remain under MIT; the
+  ESPAltherma-derived definitions keep their MIT license. See LICENSE.
+
 ## [1.36.0] - 2026-11-29
 
 ### Added
