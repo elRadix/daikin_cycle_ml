@@ -15,7 +15,7 @@
   const P = (window.DaikinBuildingCardParts = window.DaikinBuildingCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr", "it"];
-  const TABS = ["overview", "battery", "heat_loss", "degree_days", "profile"];
+  const TABS = ["live", "overview", "battery", "heat_loss", "degree_days", "profile"];
   const MIN_DAYS = 14;
   const SUFFIX = {
     building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio"],
@@ -26,7 +26,14 @@
     building_heat_balance: ["building_heat_balance", "warmtebalans_woning", "bilan_thermique_du_logement", "bilancio_termico_edificio"],
     hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
     cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
+    /* the Live tab: what the heat pump does now */
+    thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea"],
+    compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo"],
+    defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo"],
+    dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo"],
+    buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo"],
   };
+  const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active"];
   const PROFILE = ["floor_area_m2", "home_type", "build_period", "heating_system", "screed_thickness_cm",
     "design_temp_c", "ref_indoor_c", "calc_heat_loss_w", "room_source", "outdoor_sensor_entity"];
   /* the profile form on the card (#495): field -> kind, range or choices */
@@ -72,18 +79,19 @@
     let prefix = null;
     for (const role of Object.keys(SUFFIX)) {
       let found = null;
+      const dom = BINARY.includes(role) ? "binary_sensor." : "sensor.";
       for (const id of Object.keys(ents)) {
         const e = ents[id];
-        if (!e || e.platform !== DOMAIN || e.translation_key !== role || id.indexOf("sensor.") !== 0 || !states[id]) continue;
+        if (!e || e.platform !== DOMAIN || e.translation_key !== role || id.indexOf(dom) !== 0 || !states[id]) continue;
         if (dev && e.device_id !== dev) continue;
         found = id; break;
       }
       if (!found && !dev) {
-        const ids = Object.keys(states).filter((i) => i.indexOf("sensor.") === 0);
+        const ids = Object.keys(states).filter((i) => i.indexOf(dom) === 0);
         for (const sfx of SUFFIX[role]) {
-          found = (prefix && ids.find((i) => i === "sensor." + prefix + "_" + sfx))
+          found = (prefix && ids.find((i) => i === dom + prefix + "_" + sfx))
             || (prefix ? null : ids.find((i) => i.indexOf(DOMAIN) !== -1 && i.endsWith("_" + sfx)) || ids.find((i) => i.endsWith("_" + sfx))) || null;
-          if (found) { if (!prefix) prefix = found.slice(7, found.length - sfx.length - 1); break; }
+          if (found) { if (!prefix) prefix = found.slice(dom.length, found.length - sfx.length - 1); break; }
         }
       }
       out[role] = found;
@@ -124,7 +132,7 @@
     const val = (role) => num(st(role) && st(role).state);
     const lang = pickLang(hass, config, at("cycle_state"));
     const T = (P.i18n && (P.i18n[lang] || P.i18n.en)) || {};
-    const tab = TABS.includes(ui && ui.tab) ? ui.tab : TABS.includes(config && config.default_tab) ? config.default_tab : "overview";
+    const tab = TABS.includes(ui && ui.tab) ? ui.tab : TABS.includes(config && config.default_tab) ? config.default_tab : "live";
     const specs = at("hp_specs");
     const hl = at("building_heat_loss"), peak = at("building_peak_load"), spec = at("building_specific_load");
     const dd = at("degree_days_today"), hpd = at("heat_per_degree_day");
@@ -177,6 +185,8 @@
     m.night = { ua: num(hl.ua_night_w_k), n: num(hl.nights) || 0 };
     m.entryId = entryOf(hass, ids);
     m.form = (ui && ui.form) || {};
+    m.ui = ui || {};
+    m.live = P.live ? P.live.model(hass, config, ids, m) : null;
     return m;
   }
 
@@ -208,7 +218,7 @@
     return { data: out };
   }
 
-  Object.assign(P, { model: { DOMAIN, LANGS, TABS, SUFFIX, PROFILE, FORM, MIN_DAYS, esc, num, fill, pickLang,
+  Object.assign(P, { model: { DOMAIN, LANGS, TABS, SUFFIX, BINARY, PROFILE, FORM, MIN_DAYS, esc, num, fill, pickLang,
     resolveEntities, entryOf, profileRequest, installerVerdict, chart, buildModel } });
   if (window.__dcmBuildingBoot) window.__dcmBuildingBoot();
 })();

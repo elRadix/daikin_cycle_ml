@@ -1,0 +1,331 @@
+/*
+ * Daikin Cycle ML — Building card: the Live tab. Part of
+ * custom:daikin-building-card. A cross-section of the house with what
+ * happens now: water from the heat pump to the heat emitters (underfloor
+ * loops seen in section, radiators, fan coils, or a mix), heat leaving
+ * through the roof and walls, the floor as a battery, solar panels on the
+ * roof (optional power sensor) and a night sky after sunset. Every part is
+ * a button with an explanation. Pure functions: tested under Node.
+ */
+(function () {
+  "use strict";
+
+  const P = (window.DaikinBuildingCardParts = window.DaikinBuildingCardParts || {});
+  const EMITTERS = ["auto", "underfloor", "radiators", "mixed", "fan_coils", "underfloor+fan_coils", "radiators+fan_coils", "underfloor+radiators+fan_coils"];
+  const HOT = "#E53935", COLD = "#1E88E5", DEFROST = "#29B6F6";
+
+  /* texts: same keys and placeholders in every language (test_495_building_live.py) */
+  const T = {
+    en: {
+      out: "Outside", room: "Room", hp: "Heat pump", sup: "Leaving water", ret: "Return water", floor: "Floor battery",
+      rad: "Radiator", fc: "Fan coil", walls: "Heat loss", pv: "Solar panels", in_: "Heat pump", loses: "House loses", solar: "Solar",
+      bal_c: "Charging the floor", bal_d: "The floor gives heat", bal_s: "In balance", bal_cw: "The house warms up", bal_dw: "The house cools down",
+      t_ua: "Heat loss", t_peak: "Peak load", t_keeps: "Keeps warm", t_dd: "Degree days", t_pv: "From solar", grid: "grid",
+      share: "{p} % of the heat pump from solar", tap: "Tap a part of the house for an explanation", close: "Close", h: "{h} h",
+      learning: "learning {n}/{min}",
+      to_floor: "the floor", to_rad: "the radiators", to_fc: "the fan coils", and: " and ",
+      p_hp: "Delivers {heat} kW of heat now: water flow {flow} l/min × ΔT {dt} K.", p_buh: " The backup heater helps.",
+      p_off: "Compressor off.", p_keeps: " The floor keeps the room warm for about {d}.",
+      p_defrost: "Defrost: the unit takes a little heat back from the water for a few minutes. The house hardly notices.",
+      p_dhw: "Hot water: the heat goes to the tank now, not to the rooms. Heating resumes when the tank is warm.",
+      p_sup: "{lwt} °C (target {sp} °C) goes to {to} at {flow} l/min. The faster the pulse, the higher the flow.",
+      p_ret: "Comes back at {ret} °C, {dt} K colder: that heat stayed in the house.",
+      p_floor_none: "Radiators and fan coils hold little heat: the room cools soon after the compressor stops. An underfloor screed stores hours of heat.",
+      p_floor_set: "Set the floor area, underfloor heating and the screed thickness in the Profile tab to see the floor as a battery.",
+      p_floor: "Stored {stored} of {cap} kWh ({lvl} %).", p_floor_c: " The heat pump gives more than the house loses: the floor charges.",
+      p_floor_d: " The house loses more than the heat pump gives: the floor gives back its heat.",
+      p_rad: "Water at {lwt} °C gives its heat to the room and comes back at {ret} °C. Radiators need warmer water than a floor: every °C lower on the heating curve raises the COP by about 2–3 %.",
+      p_fc: "A fan blows room air over a coil with water at {lwt} °C: quick heat (and cooling in summer), but almost no storage.",
+      p_room: "Room {room} °C (setpoint {sp} °C). Free heat: about {gains} W from people and appliances, up to {solar} W from the sun.",
+      p_walls_learn: "Still learning the heat loss: {n} of {min} valid heating days. The arrows grow with the loss once it is known.",
+      p_walls: "Your house loses {ua} W per °C (± {sig}). At {out} °C outside that is {loss} kW now; on the coldest day ({design} °C) it needs {peak} kW.",
+      p_out: "Outside {out} °C. Above {limit} °C the house needs no heat; above {turn} °C even the lowest compressor speed gives too much and the unit starts and stops. Degree days today: {dd}.",
+      p_pv_none: "The solar power sensor has no value now.", p_pv_dark: "The panels give no power now.",
+      p_pv_off: "The panels give {pv} kW and the heat pump is off: heating or making hot water now stores free solar heat.",
+      p_pv: "The panels give {pv} kW, the heat pump uses {el} kW: the sun can cover up to {share} % of it{grid}. Other loads in the house are not counted.",
+      p_pv_grid: ", {g} kW comes from the grid",
+    },
+    nl: {
+      out: "Buiten", room: "Kamer", hp: "Warmtepomp", sup: "Aanvoer", ret: "Retour", floor: "Vloerbatterij",
+      rad: "Radiator", fc: "Ventiloconvector", walls: "Warmteverlies", pv: "Zonnepanelen", in_: "Warmtepomp", loses: "Woning verliest", solar: "Zon",
+      bal_c: "De vloer laadt op", bal_d: "De vloer geeft warmte af", bal_s: "In evenwicht", bal_cw: "De woning warmt op", bal_dw: "De woning koelt af",
+      t_ua: "Warmteverlies", t_peak: "Piekvermogen", t_keeps: "Houdt warm", t_dd: "Graaddagen", t_pv: "Uit zon", grid: "net",
+      share: "{p} % van de warmtepomp uit zon", tap: "Tik op een deel van het huis voor uitleg", close: "Sluiten", h: "{h} u",
+      learning: "leren {n}/{min}",
+      to_floor: "de vloer", to_rad: "de radiatoren", to_fc: "de ventiloconvectoren", and: " en ",
+      p_hp: "Levert nu {heat} kW warmte: debiet {flow} l/min × ΔT {dt} K.", p_buh: " De bijverwarming helpt mee.",
+      p_off: "Compressor uit.", p_keeps: " De vloer houdt de kamer nog ongeveer {d} warm.",
+      p_defrost: "Ontdooien: de unit haalt een paar minuten wat warmte terug uit het water. De woning merkt het nauwelijks.",
+      p_dhw: "Warm water: de warmte gaat nu naar de boiler, niet naar de kamers. Daarna gaat de verwarming verder.",
+      p_sup: "{lwt} °C (doel {sp} °C) stroomt met {flow} l/min naar {to}. Hoe sneller de puls, hoe hoger het debiet.",
+      p_ret: "Komt terug op {ret} °C, {dt} K kouder: die warmte bleef in de woning.",
+      p_floor_none: "Radiatoren en ventiloconvectoren houden weinig warmte vast: de kamer koelt snel af als de compressor stopt. Een dekvloer met vloerverwarming slaat uren warmte op.",
+      p_floor_set: "Vul het vloeroppervlak, vloerverwarming en de dekvloerdikte in op het tabblad Profiel om de vloer als batterij te zien.",
+      p_floor: "Opgeslagen {stored} van {cap} kWh ({lvl} %).", p_floor_c: " De warmtepomp geeft meer dan de woning verliest: de vloer laadt op.",
+      p_floor_d: " De woning verliest meer dan de warmtepomp geeft: de vloer geeft zijn warmte af.",
+      p_rad: "Water van {lwt} °C geeft zijn warmte af aan de kamer en komt terug op {ret} °C. Radiatoren hebben warmer water nodig dan een vloer: elke °C lager op de stooklijn verhoogt de COP met ongeveer 2–3 %.",
+      p_fc: "Een ventilator blaast kamerlucht over een batterij met water van {lwt} °C: snel warm (en koeling in de zomer), maar bijna geen opslag.",
+      p_room: "Kamer {room} °C (setpoint {sp} °C). Gratis warmte: ongeveer {gains} W van mensen en apparaten, tot {solar} W van de zon.",
+      p_walls_learn: "Het warmteverlies wordt nog geleerd: {n} van {min} geldige stookdagen. De pijlen groeien mee zodra het bekend is.",
+      p_walls: "Je woning verliest {ua} W per °C (± {sig}). Bij {out} °C buiten is dat nu {loss} kW; op de koudste dag ({design} °C) is {peak} kW nodig.",
+      p_out: "Buiten {out} °C. Boven {limit} °C heeft de woning geen warmte nodig; boven {turn} °C geeft zelfs het laagste toerental te veel en gaat de unit pendelen. Graaddagen vandaag: {dd}.",
+      p_pv_none: "De zonnesensor heeft nu geen waarde.", p_pv_dark: "De panelen leveren nu niets.",
+      p_pv_off: "De panelen leveren {pv} kW en de warmtepomp staat uit: nu verwarmen of warm water maken slaat gratis zonnewarmte op.",
+      p_pv: "De panelen leveren {pv} kW, de warmtepomp verbruikt {el} kW: de zon kan tot {share} % daarvan dekken{grid}. Ander verbruik in huis telt niet mee.",
+      p_pv_grid: ", {g} kW komt van het net",
+    },
+    fr: {
+      out: "Extérieur", room: "Pièce", hp: "Pompe à chaleur", sup: "Départ", ret: "Retour", floor: "Batterie du sol",
+      rad: "Radiateur", fc: "Ventilo-convecteur", walls: "Déperditions", pv: "Panneaux solaires", in_: "Pompe à chaleur", loses: "Le logement perd", solar: "Soleil",
+      bal_c: "Le sol se charge", bal_d: "Le sol rend sa chaleur", bal_s: "En équilibre", bal_cw: "Le logement se réchauffe", bal_dw: "Le logement se refroidit",
+      t_ua: "Déperditions", t_peak: "Puissance de pointe", t_keeps: "Garde au chaud", t_dd: "Degrés-jours", t_pv: "Du soleil", grid: "réseau",
+      share: "{p} % de la pompe à chaleur par le soleil", tap: "Touchez une partie de la maison pour une explication", close: "Fermer", h: "{h} h",
+      learning: "apprentissage {n}/{min}",
+      to_floor: "le sol", to_rad: "les radiateurs", to_fc: "les ventilo-convecteurs", and: " et ",
+      p_hp: "Fournit {heat} kW de chaleur : débit {flow} l/min × ΔT {dt} K.", p_buh: " L'appoint électrique aide.",
+      p_off: "Compresseur à l'arrêt.", p_keeps: " Le sol garde la pièce au chaud encore environ {d}.",
+      p_defrost: "Dégivrage : l'unité reprend un peu de chaleur à l'eau pendant quelques minutes. Le logement le remarque à peine.",
+      p_dhw: "Eau chaude : la chaleur va au ballon, pas aux pièces. Le chauffage reprend quand le ballon est chaud.",
+      p_sup: "{lwt} °C (consigne {sp} °C) va vers {to} à {flow} l/min. Plus l'impulsion est rapide, plus le débit est élevé.",
+      p_ret: "Revient à {ret} °C, {dt} K plus froid : cette chaleur est restée dans le logement.",
+      p_floor_none: "Radiateurs et ventilo-convecteurs stockent peu de chaleur : la pièce se refroidit vite à l'arrêt du compresseur. Une chape chauffante stocke des heures de chaleur.",
+      p_floor_set: "Indiquez la surface, le plancher chauffant et l'épaisseur de chape dans l'onglet Profil pour voir le sol comme une batterie.",
+      p_floor: "Stocké {stored} sur {cap} kWh ({lvl} %).", p_floor_c: " La pompe à chaleur donne plus que le logement ne perd : le sol se charge.",
+      p_floor_d: " Le logement perd plus que la pompe à chaleur ne donne : le sol rend sa chaleur.",
+      p_rad: "L'eau à {lwt} °C cède sa chaleur à la pièce et revient à {ret} °C. Les radiateurs demandent une eau plus chaude qu'un sol : chaque °C de moins sur la loi d'eau augmente le COP d'environ 2–3 %.",
+      p_fc: "Un ventilateur souffle l'air de la pièce sur une batterie à {lwt} °C : chaleur rapide (et rafraîchissement l'été), mais presque pas de stockage.",
+      p_room: "Pièce {room} °C (consigne {sp} °C). Chaleur gratuite : environ {gains} W des occupants et appareils, jusqu'à {solar} W du soleil.",
+      p_walls_learn: "Les déperditions sont encore en apprentissage : {n} sur {min} jours de chauffage valides. Les flèches grandissent dès qu'elles sont connues.",
+      p_walls: "Votre logement perd {ua} W par °C (± {sig}). À {out} °C dehors cela fait {loss} kW ; le jour le plus froid ({design} °C) il faut {peak} kW.",
+      p_out: "Dehors {out} °C. Au-dessus de {limit} °C le logement n'a pas besoin de chauffage ; au-dessus de {turn} °C même la vitesse minimale du compresseur donne trop et l'unité fait des cycles. Degrés-jours aujourd'hui : {dd}.",
+      p_pv_none: "Le capteur solaire n'a pas de valeur.", p_pv_dark: "Les panneaux ne produisent rien.",
+      p_pv_off: "Les panneaux donnent {pv} kW et la pompe à chaleur est à l'arrêt : chauffer ou produire de l'eau chaude maintenant stocke de la chaleur solaire gratuite.",
+      p_pv: "Les panneaux donnent {pv} kW, la pompe à chaleur consomme {el} kW : le soleil peut en couvrir jusqu'à {share} %{grid}. Les autres consommations ne sont pas comptées.",
+      p_pv_grid: ", {g} kW vient du réseau",
+    },
+    it: {
+      out: "Esterna", room: "Stanza", hp: "Pompa di calore", sup: "Mandata", ret: "Ritorno", floor: "Batteria del pavimento",
+      rad: "Radiatore", fc: "Ventilconvettore", walls: "Dispersione", pv: "Pannelli solari", in_: "Pompa di calore", loses: "La casa perde", solar: "Sole",
+      bal_c: "Il pavimento si carica", bal_d: "Il pavimento rilascia calore", bal_s: "In equilibrio", bal_cw: "La casa si scalda", bal_dw: "La casa si raffredda",
+      t_ua: "Dispersione", t_peak: "Carico di picco", t_keeps: "Mantiene caldo", t_dd: "Gradi giorno", t_pv: "Dal sole", grid: "rete",
+      share: "{p} % della pompa di calore dal sole", tap: "Tocca una parte della casa per una spiegazione", close: "Chiudi", h: "{h} h",
+      learning: "apprendimento {n}/{min}",
+      to_floor: "il pavimento", to_rad: "i radiatori", to_fc: "i ventilconvettori", and: " e ",
+      p_hp: "Fornisce {heat} kW di calore: portata {flow} l/min × ΔT {dt} K.", p_buh: " La resistenza ausiliaria aiuta.",
+      p_off: "Compressore spento.", p_keeps: " Il pavimento mantiene la stanza calda ancora per circa {d}.",
+      p_defrost: "Sbrinamento: l'unità riprende un po' di calore dall'acqua per qualche minuto. La casa quasi non se ne accorge.",
+      p_dhw: "Acqua calda: il calore va al serbatoio, non alle stanze. Il riscaldamento riprende quando il serbatoio è caldo.",
+      p_sup: "{lwt} °C (obiettivo {sp} °C) va verso {to} a {flow} l/min. Più veloce è l'impulso, più alta è la portata.",
+      p_ret: "Torna a {ret} °C, {dt} K più fredda: quel calore è rimasto in casa.",
+      p_floor_none: "Radiatori e ventilconvettori accumulano poco calore: la stanza si raffredda presto quando il compressore si ferma. Un massetto radiante accumula ore di calore.",
+      p_floor_set: "Imposta la superficie, il riscaldamento a pavimento e lo spessore del massetto nella scheda Profilo per vedere il pavimento come batteria.",
+      p_floor: "Accumulati {stored} di {cap} kWh ({lvl} %).", p_floor_c: " La pompa di calore dà più di quanto la casa perde: il pavimento si carica.",
+      p_floor_d: " La casa perde più di quanto la pompa di calore dà: il pavimento rilascia il suo calore.",
+      p_rad: "L'acqua a {lwt} °C cede il calore alla stanza e torna a {ret} °C. I radiatori richiedono acqua più calda di un pavimento: ogni °C in meno sulla curva climatica alza il COP di circa il 2–3 %.",
+      p_fc: "Un ventilatore soffia l'aria della stanza su una batteria con acqua a {lwt} °C: calore rapido (e raffrescamento d'estate), ma quasi nessun accumulo.",
+      p_room: "Stanza {room} °C (setpoint {sp} °C). Calore gratuito: circa {gains} W da persone e apparecchi, fino a {solar} W dal sole.",
+      p_walls_learn: "La dispersione è ancora in apprendimento: {n} di {min} giorni di riscaldamento validi. Le frecce crescono quando è nota.",
+      p_walls: "La tua casa perde {ua} W per °C (± {sig}). Con {out} °C fuori sono {loss} kW ora; nel giorno più freddo ({design} °C) servono {peak} kW.",
+      p_out: "Esterna {out} °C. Sopra {limit} °C la casa non ha bisogno di calore; sopra {turn} °C anche la velocità minima del compressore dà troppo e l'unità si accende e spegne. Gradi giorno oggi: {dd}.",
+      p_pv_none: "Il sensore solare non ha un valore ora.", p_pv_dark: "I pannelli non producono ora.",
+      p_pv_off: "I pannelli danno {pv} kW e la pompa di calore è spenta: riscaldare o fare acqua calda ora accumula calore solare gratuito.",
+      p_pv: "I pannelli danno {pv} kW, la pompa di calore usa {el} kW: il sole può coprirne fino al {share} %{grid}. Gli altri consumi della casa non sono contati.",
+      p_pv_grid: ", {g} kW arrivano dalla rete",
+    },
+  };
+
+  const num = (v) => P.model.num(v);
+
+  /* the live view model, from the integration's states and the card options */
+  function model(hass, config, ids, m) {
+    const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
+    const on = (role) => !!st(role) && st(role).state === "on";
+    const tp = (st("thermal_power_live") || {}).attributes || {};
+    const b = m.battery, cfg = config || {};
+    const run = on("compressor_running"), defrost = on("defrost_active"), dhw = on("dhw_active");
+    const flow = num(tp.input_flow_lmin), lwt = num(tp.lwt_c), ret = num(tp.return_c);
+    let dt = num(tp.input_dt_k);
+    if (dt === null && lwt !== null && ret !== null) dt = lwt - ret;
+    let heat = b.heat;
+    if (heat === null) heat = num((st("thermal_power_live") || {}).state);
+    /* heat emitters: the card option, else the home profile */
+    let sys = String(cfg.emitters || "auto");
+    if (sys === "auto") sys = String((m.profile.find((p) => p.k === "heating_system") || {}).v || "unknown");
+    const parts = sys.replace("mixed", "underfloor+radiators").split("+").map((x) => x.trim());
+    let floor = parts.includes("underfloor"), rad = parts.includes("radiators"), fc = parts.includes("fan_coils");
+    if (!floor && !rad && !fc) { floor = b.level !== null; rad = !floor; }
+    /* solar panels: W, kW or MW */
+    const pvSt = cfg.pv_entity ? hass.states[cfg.pv_entity] : null;
+    let pv = null;
+    if (pvSt) {
+      const raw = num(pvSt.state), u = String((pvSt.attributes || {}).unit_of_measurement || "W").toLowerCase();
+      if (raw !== null) pv = Math.max(0, u === "kw" ? raw : u === "mw" ? raw * 1000 : raw / 1000);
+    }
+    const el = run ? (num(tp.input_power_w) || 0) / 1000 : 0;
+    const sunny = pv !== null && pv > 0.05;
+    const sun = hass.states["sun.sun"];
+    const night = cfg.night === "on" || (cfg.night !== "off" && !!sun && sun.state === "below_horizon");
+    const flowing = run && !dhw && flow !== null && flow > 0;
+    return {
+      run, defrost, dhw, buh: on("buh_active"), flowing, flow, lwt, ret, dt, heat,
+      sp: num(tp.lw_setpoint_c), room: b.indoor !== null ? b.indoor : num(tp.room_c), roomSp: num(tp.room_setpoint_c),
+      out: b.outdoor !== null ? b.outdoor : num(tp.outdoor_c),
+      /* seconds per pulse along the loops: faster at a higher flow */
+      dur: flowing ? Math.max(0.6, Math.min(4, 24 / flow)) : 0,
+      floor, rad, fc, hasPv: !!cfg.pv_entity, pv, sunny, el,
+      share: sunny && el > 0 ? Math.min(100, pv / el * 100) : null,
+      grid: el > 0 ? Math.max(0, el - (pv || 0)) : null,
+      night, pop: m.ui && m.ui.pop ? m.ui.pop : null,
+    };
+  }
+
+  const mix = (a, b, k) => {
+    const h = (c, i) => parseInt(c.substr(1 + 2 * i, 2), 16);
+    return "rgb(" + [0, 1, 2].map((i) => Math.round(h(a, i) + (h(b, i) - h(a, i)) * k)).join(",") + ")";
+  };
+
+  function scene(m, L, t, f) {
+    const E = P.model.esc, b = m.battery, hot = L.defrost ? DEFROST : HOT;
+    const btn = (k, inner) => `<g class="hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0" aria-label="${E(t[k] || k)}">${inner}</g>`;
+    const lvl = b.level === null || !L.floor ? 0 : Math.max(0, Math.min(1, b.level / 100));
+    const lossK = m.published && b.loss !== null && m.peak.kw ? Math.max(0.2, Math.min(1, b.loss / m.peak.kw)) : 0.25;
+    const side = L.rad || L.fc, rx = side ? 245 : 225;
+    let s = `<svg class="lv${L.night ? " night" : ""}" viewBox="0 0 360 250" role="img" aria-label="${E(t.walls)}">`
+      + `<defs><linearGradient id="lvSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient>`
+      + `<marker id="lvAr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FB8C00"/></marker></defs>`
+      + `<rect width="360" height="250" fill="url(#lvSky)"/><rect y="215" width="360" height="35" class="gr"/>`;
+    /* sky: sun or moon and stars */
+    const sky = L.night
+      ? [[150, 18], [250, 14], [300, 30], [340, 12], [190, 10], [16, 70]].map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="1.3" class="star" style="animation-delay:${i * 0.5}s"/>`).join("")
+        + `<circle cx="28" cy="30" r="11" fill="#FFF8E1"/><circle cx="33" cy="26" r="10" class="mn"/>`
+      : `<g class="sun">` + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<line x1="28" y1="14" x2="28" y2="10" transform="rotate(${a} 28 30)" class="ray"/>`).join("")
+        + `</g><circle cx="28" cy="30" r="11" fill="#FDD835"/>`;
+    s += btn("out", `<rect x="4" y="6" width="96" height="62" fill="transparent"/>${sky}<text x="46" y="27" class="lb">${E(t.out)}</text><text x="46" y="45" class="bg">${L.out === null ? "—" : f(L.out, 1) + "°"}</text>`);
+    /* the house; heat leaving through the roof and walls */
+    s += btn("walls", `<g style="opacity:${lossK.toFixed(2)}">` + ["M150,70 L136,52", "M225,42 L225,20", "M300,70 L314,52", "M100,108 L80,108", "M100,134 L80,134", "M332,130 L352,130", "M332,165 L352,165"]
+      .map((d, i) => `<path d="${d}" class="la" style="animation-delay:${(i * 0.25).toFixed(2)}s" marker-end="url(#lvAr)"/>`).join("") + `</g>`
+      + `<polygon points="110,95 225,35 340,95" class="roof"/><rect x="120" y="95" width="210" height="120" class="wall"/>`);
+    if (L.hasPv) {
+      const ux = 115 / 130.0, uy = -60 / 130.0;
+      let pan = `<polygon points="112,86 222,28 230,40 120,98" fill="transparent"/>`;
+      for (let i = 0; i < 3; i++) {
+        const s0 = 130 * (0.12 + i * 0.25), s1 = s0 + 130 * 0.22;
+        const pt = [[s0, 0], [s1, 0], [s1, 6], [s0, 6]].map(([d, h]) => (110 + ux * d + uy * h).toFixed(1) + "," + (95 + uy * d - ux * h).toFixed(1));
+        pan += `<polygon points="${pt.join(" ")}" class="pv${L.sunny ? " on" : ""}" style="animation-delay:${i * 0.3}s"/>`;
+      }
+      s += btn("pv", pan + `<text x="146" y="54" class="sm pvt" transform="rotate(-27.5 146 54)">☀ ${L.pv === null ? "—" : f(L.pv, 2) + " kW"}</text>`);
+      s += `<path d="M112,94 H50 V160" class="wire"/>` + (L.sunny && L.run ? `<path d="M112,94 H50 V160" class="wdots mv" style="animation-duration:1.2s"/>` : "");
+    }
+    s += `<rect x="126" y="100" width="198" height="88" class="in"/>`;
+    s += btn("room", `<rect x="${side ? 186 : 150}" y="110" width="${side ? 120 : 150}" height="62" fill="transparent"/>`
+      + `<text x="${rx}" y="132" text-anchor="middle" class="lb">${E(t.room)}</text><text x="${rx}" y="160" text-anchor="middle" class="tin">${L.room === null ? "—" : f(L.room, 1) + "°"}</text>`);
+    /* heat emitters next to the manifold: short pipes only */
+    const sup = [], rtn = [];
+    if (L.floor) { sup.push("M84,176 H112 V192 H128"); rtn.push("M128,206 H104 V198 H84"); }
+    if (L.rad) { sup.push("M84,176 H112 V150 H140"); rtn.push("M140,178 H116 V198 H84"); }
+    if (L.fc) { sup.push("M84,176 H112 V112 H134"); rtn.push("M134,126 H116 V198 H84"); }
+    if (L.rad) {
+      s += btn("rad", `<rect x="140" y="144" width="30" height="38" rx="3" class="rad"/>`
+        + [146, 152, 158, 164].map((x) => `<line x1="${x}" y1="147" x2="${x}" y2="179" class="fin"/>`).join("")
+        + (L.flowing ? [146, 156, 166].map((x, i) => `<path d="M${x},140 q3,-5 0,-10 q-3,-5 0,-10" class="rise" style="animation-delay:${i * 0.5}s"/>`).join("") : ""));
+    }
+    if (L.fc) {
+      s += btn("fc", `<rect x="134" y="104" width="44" height="30" rx="4" class="unit"/><circle cx="156" cy="119" r="10" class="ring"/>`
+        + `<g class="${L.flowing ? "fan" : ""}" style="transform-origin:156px 119px"><path d="M156,119 L156,111 M156,119 L163,123 M156,119 L149,123" class="blade"/></g>`
+        + (L.flowing ? ["M182,112 L202,112", "M182,126 L202,126"].map((d, i) => `<path d="${d}" class="air" style="animation-delay:${i * 0.6}s" marker-end="url(#lvAr)"/>`).join("") : ""));
+    }
+    /* the floor: screed (battery level), manifold and the loops in section */
+    let fl = `<rect x="126" y="188" width="198" height="24" class="screed"/>`
+      + `<rect x="126" y="${(212 - 24 * lvl).toFixed(1)}" width="198" height="${(24 * lvl).toFixed(1)}" class="lvl ${b.flow === "charging" ? "chg" : b.flow === "discharging" ? "dis" : ""}" style="opacity:${(0.25 + 0.6 * lvl).toFixed(2)}"/>`;
+    if (L.floor) {
+      fl += `<rect x="128" y="189" width="9" height="22" rx="2" class="mani"/>`;
+      const xs = [];
+      for (let x = 148; x <= 314; x += 14) xs.push(x);
+      xs.forEach((x, i) => {
+        const c = L.run && !L.dhw ? mix(hot, COLD, i / (xs.length - 1)) : "#90A4AE";
+        fl += `<circle cx="${x}" cy="200" r="4.2" fill="${c}" class="loop"/>`;
+        if (L.flowing) fl += `<circle cx="${x}" cy="200" r="4.2" class="pring" stroke="${c}" style="animation-duration:${(L.dur * 2).toFixed(2)}s;animation-delay:${(i * L.dur * 2 / xs.length).toFixed(2)}s"/>`;
+      });
+      if (L.flowing || b.flow === "discharging") {
+        fl += [176, 218, 260, 302].map((x, i) => `<path d="M${x},184 q4,-6 0,-12 q-4,-6 0,-12" class="rise" style="animation-delay:${(i * 0.4).toFixed(1)}s"/>`).join("");
+      }
+      if (b.level !== null) fl += `<rect x="280" y="168" width="40" height="15" rx="7" class="bdg"/><text x="300" y="179" text-anchor="middle" class="sm b">🔋 ${f(b.level, 0)}%</text>`;
+    }
+    s += btn("floor", fl);
+    /* outdoor unit */
+    s += btn("hp", `<rect x="14" y="160" width="70" height="52" rx="6" class="unit"/><circle cx="40" cy="186" r="16" class="ring"/>`
+      + (L.defrost ? `<text x="70" y="174" class="frost">❄</text>` : "")
+      + `<g class="${L.run ? "fan" : ""}" style="transform-origin:40px 186px"><path d="M40,186 L40,172 M40,186 L52,193 M40,186 L28,193" class="blade"/></g>`
+      + `<text x="8" y="232" class="sm b">${E(t.hp)}${L.run ? " · " + f(L.heat, 1) + " kW" : ""}</text>`);
+    /* pipes with the flow, drawn in its direction */
+    const pipe = (arr, col, cls, extra) => arr.map((d) => `<path d="${d}" class="${cls}" stroke="${col}"${extra}/>`).join("");
+    const mv = L.flowing ? ` style="animation-duration:${L.dur.toFixed(2)}s${L.defrost ? ";animation-direction:reverse" : ""}"` : "";
+    s += pipe(sup, hot, "pipe", "") + pipe(rtn, COLD, "pipe", "")
+      + (L.flowing ? pipe(sup.concat(rtn), "#fff", "dots mv", mv) : "");
+    s += btn("sup", `<path d="M84,176 H106" class="hit"/><text x="86" y="170" class="sm b" style="fill:${hot}">${L.lwt === null ? "—" : f(L.lwt, 1) + "°"}</text>`);
+    s += btn("ret", `<path d="M84,198 H98" class="hit"/><text x="88" y="216" class="sm b" style="fill:${COLD}">${L.ret === null ? "—" : f(L.ret, 1) + "°"}</text>`);
+    return s + `</svg>`;
+  }
+
+  function popText(m, L, t, f) {
+    const F = P.model.fill, b = m.battery, hrs = (min) => F(t.h, { h: f(min / 60, 1) });
+    const to = [L.floor ? t.to_floor : null, L.rad ? t.to_rad : null, L.fc ? t.to_fc : null].filter(Boolean).join(t.and);
+    switch (L.pop) {
+      case "hp":
+        if (L.defrost) return t.p_defrost;
+        if (L.dhw) return t.p_dhw;
+        if (!L.run) return t.p_off + (b.keeps ? F(t.p_keeps, { d: hrs(b.keeps) }) : "");
+        return F(t.p_hp, { heat: f(L.heat, 1), flow: f(L.flow, 1), dt: f(L.dt, 1) }) + (L.buh ? t.p_buh : "");
+      case "sup": return F(t.p_sup, { lwt: f(L.lwt, 1), sp: f(L.sp, 1), to, flow: f(L.flow, 1) });
+      case "ret": return F(t.p_ret, { ret: f(L.ret, 1), dt: f(L.dt, 1) });
+      case "floor":
+        if (!L.floor) return t.p_floor_none;
+        if (b.level === null) return t.p_floor_set;
+        return F(t.p_floor, { stored: f(b.stored, 1), cap: f(b.capacity, 1), lvl: f(b.level, 0) })
+          + (b.balance === null ? "" : b.balance > 0 ? t.p_floor_c : t.p_floor_d) + (b.keeps ? F(t.p_keeps, { d: hrs(b.keeps) }) : "");
+      case "rad": return F(t.p_rad, { lwt: f(L.lwt, 1), ret: f(L.ret, 1) });
+      case "fc": return F(t.p_fc, { lwt: f(L.lwt, 1) });
+      case "room": return F(t.p_room, { room: f(L.room, 1), sp: f(L.roomSp, 1), gains: f(m.fit.gains, 0), solar: f(m.fit.solar, 0) });
+      case "walls":
+        if (!m.published) return F(t.p_walls_learn, { n: m.validDays, min: m.minDays });
+        return F(t.p_walls, { ua: f(m.ua, 0), sig: f(m.fit.sigma, 0), out: f(L.out, 1), loss: f(b.loss, 1), design: f(m.peak.design, 0), peak: f(m.peak.kw, 1) });
+      case "out": return F(t.p_out, { out: f(L.out, 1), limit: f(b.limit, 1), turn: f(b.turnover, 1), dd: f(m.dd.today, 1) });
+      case "pv":
+        if (L.pv === null) return t.p_pv_none;
+        if (!L.sunny) return t.p_pv_dark;
+        if (!L.run) return F(t.p_pv_off, { pv: f(L.pv, 2) });
+        return F(t.p_pv, { pv: f(L.pv, 2), el: f(L.el, 2), share: f(L.share, 0), grid: L.grid > 0 ? F(t.p_pv_grid, { g: f(L.grid, 2) }) : "" });
+      default: return "";
+    }
+  }
+
+  function render(m) {
+    const E = P.model.esc, F = P.model.fill, L = m.live, b = m.battery, f = P.render.fmt(m.lang);
+    const t = T[m.lang] || T.en;
+    let h = scene(m, L, t, f);
+    /* balance: heat in, heat out, solar */
+    const max = Math.max(L.heat || 0, b.loss || 0, 0.1);
+    const bar = (lab, v, col, live, dec) => `<div class="lvr"><span>${E(lab)}</span><div class="lvb"><i class="${live ? "live" : ""}" style="width:${(100 * Math.max(0, v || 0) / max).toFixed(0)}%;background-color:${col}"></i></div><b>${f(v, dec)} kW</b></div>`;
+    const bl = b.balance, bt = bl === null ? "" : bl > 0.2 ? (L.floor ? t.bal_c : t.bal_cw) : bl < -0.2 ? (L.floor ? t.bal_d : t.bal_dw) : t.bal_s;
+    h += `<div class="lvbal">` + bar(t.in_, L.run ? L.heat : 0, HOT, L.run, 1) + bar(t.loses, b.loss, "#FB8C00", false, 1)
+      + (L.hasPv ? bar("☀ " + t.solar, L.pv, "#FBC02D", L.sunny, 2) : "")
+      + `<div class="muted">${E(bt)}${bl === null ? "" : " · " + (bl > 0 ? "+" : "") + f(bl, 1) + " kW"}${L.share !== null ? " · " + E(F(t.share, { p: f(L.share, 0) })) : ""}</div></div>`;
+    /* tiles, each opens its explanation */
+    const tl = (k, lab, v, sub) => `<div class="tile hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0"><div class="tk">${E(lab)}</div><div class="tv">${v}</div><div class="ts">${E(sub || "")}</div></div>`;
+    h += `<div class="tiles t4">`
+      + tl("walls", t.t_ua, m.published ? f(m.ua, 0) + " <small>W/K</small>" : "…", m.published ? "± " + f(m.fit.sigma, 0) + " W/K" : F(t.learning, { n: m.validDays, min: m.minDays }))
+      + tl("walls", t.t_peak, f(m.peak.kw, 1) + " <small>kW</small>", m.specific.w_m2 === null ? "" : f(m.specific.w_m2, 0) + " W/m²")
+      + (L.floor ? tl("floor", b.keeps ? t.t_keeps : t.floor, b.keeps ? E(F(t.h, { h: f(b.keeps / 60, 1) })) : b.level !== null ? f(b.level, 0) + " <small>%</small>" : "—", b.keeps && b.level !== null ? f(b.level, 0) + " %" : "")
+        : tl(L.fc && !L.rad ? "fc" : "rad", L.fc && !L.rad ? t.fc : t.rad, f(L.lwt, 1) + " <small>°C</small>", "→ " + f(L.ret, 1) + " °C"))
+      + (L.hasPv ? tl("pv", t.t_pv, L.share !== null ? f(L.share, 0) + " <small>%</small>" : f(L.pv, 2) + " <small>kW</small>", L.grid !== null ? t.grid + " " + f(L.grid, 2) + " kW" : "")
+        : tl("out", t.t_dd, f(m.dd.today, 1), L.out === null ? "" : f(L.out, 1) + " °C"))
+      + `</div>`;
+    const txt = L.pop ? popText(m, L, t, f) : "";
+    h += txt ? `<div class="lvpop" role="status"><div class="lvph"><b>${E(t[L.pop] || "")}</b><button type="button" class="lvx" data-pop="" aria-label="${E(t.close)}">✕</button></div><div>${E(txt)}</div></div>`
+      : `<div class="muted lvhint">${E(t.tap)}</div>`;
+    return h;
+  }
+
+  P.live = { T, EMITTERS, model, render, scene, popText };
+  if (window.__dcmBuildingBoot) window.__dcmBuildingBoot();
+})();

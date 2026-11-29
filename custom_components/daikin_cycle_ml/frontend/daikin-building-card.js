@@ -12,8 +12,12 @@
  * Options (all optional):
  *   device_id:   heat pump device (when you have several)
  *   title:       card title
- *   default_tab: overview | battery | heat_loss | degree_days | profile
- *   language:    '' (auto) | en | nl | fr
+ *   default_tab: live | overview | battery | heat_loss | degree_days | profile
+ *   language:    '' (auto) | en | nl | fr | it
+ *   pv_entity:   solar power sensor (W or kW): panels on the roof of the Live tab
+ *   emitters:    auto (home profile) | underfloor | radiators | mixed | fan_coils,
+ *                or combined: underfloor+fan_coils, radiators+fan_coils, ...
+ *   night:       auto (sun.sun below the horizon) | on | off
  */
 (function () {
   "use strict";
@@ -123,10 +127,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.3.0";
+  const CARD_VERSION = "1.4.0";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
-  const PARTS = ["model", "i18n", "render"];
+  const PARTS = ["model", "i18n", "render", "live"];
   const P = (window.DaikinBuildingCardParts = window.DaikinBuildingCardParts || {});
 
   const STYLE = `
@@ -216,11 +220,58 @@
     .btn { min-height: 36px; padding: 4px 16px; border-radius: 8px; border: 0; background: var(--dcm-accent, #0097E0); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
     .btn[disabled] { opacity: .5; cursor: default; }
     tr.ls td { color: var(--secondary-text-color); }
+    .lv { width: 100%; height: auto; display: block; border-radius: 14px; --lv-s1: rgba(0,151,224,.14); --lv-s2: var(--card-background-color); }
+    .lv.night { --lv-s1: #0B1026; --lv-s2: #1C2541; }
+    .lv .s1 { stop-color: var(--lv-s1); } .lv .s2 { stop-color: var(--lv-s2); }
+    .lv .gr { fill: rgba(124,179,66,.28); } .lv.night .gr { fill: #26301F; } .lv .mn { fill: var(--lv-s1); }
+    .lv .roof { fill: var(--secondary-text-color); opacity: .45; } .lv .wall { fill: var(--divider-color); }
+    .lv .in { fill: var(--card-background-color); } .lv.night .in { fill: #4A3F25; } .lv.night .roof { fill: #37474F; opacity: 1; } .lv.night .wall { fill: #455A64; }
+    .lv .lb { fill: var(--secondary-text-color); font-size: 11px; font-weight: 700; } .lv .bg { fill: var(--primary-text-color); font-size: 20px; font-weight: 800; }
+    .lv .tin { fill: var(--primary-text-color); font-size: 26px; font-weight: 800; } .lv .sm { fill: var(--primary-text-color); font-size: 10px; } .lv .b { font-weight: 700; }
+    .lv.night .lb { fill: #B0BEC5; } .lv.night .bg, .lv.night .tin, .lv.night .sm { fill: #ECEFF1; }
+    .lv .screed { fill: rgba(141,110,99,.3); stroke: rgba(141,110,99,.6); } .lv .lvl { fill: #FB8C00; }
+    .lv .mani { fill: #90A4AE; stroke: #607D8B; } .lv .loop { stroke: rgba(255,255,255,.75); stroke-width: 1; }
+    .lv .unit { fill: var(--secondary-background-color); stroke: var(--secondary-text-color); } .lv .ring { fill: none; stroke: var(--secondary-text-color); stroke-width: 1.5; }
+    .lv .blade { stroke: var(--primary-text-color); stroke-width: 3; stroke-linecap: round; }
+    .lv .rad { fill: #ECEFF1; stroke: #90A4AE; stroke-width: 1.5; } .lv .fin { stroke: #90A4AE; stroke-width: 1.5; }
+    .lv .pipe { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .lv .dots { fill: none; stroke-width: 2; stroke-dasharray: 2 10; stroke-linecap: round; opacity: .85; }
+    .lv .hit { fill: none; stroke: transparent; stroke-width: 16; }
+    .lv .la, .lv .air { stroke: #FB8C00; stroke-width: 3; fill: none; animation: lvleak 2s ease-in infinite; }
+    .lv .rise { fill: none; stroke: #FB8C00; stroke-width: 2; opacity: 0; animation: lvrise 2.4s ease-out infinite; }
+    .lv .pring { fill: none; stroke-width: 2; animation: lvring 2s ease-out infinite; }
+    .lv .ray { stroke: #FDD835; stroke-width: 2; stroke-linecap: round; } .lv .sun { transform-origin: 28px 30px; animation: lvspin 18s linear infinite; }
+    .lv .star { fill: #fff; animation: lvtw 3s ease-in-out infinite; } .lv .frost { font-size: 14px; fill: #29B6F6; animation: lvpulse 1.2s ease-in-out infinite; }
+    .lv .pv { fill: #1A237E; stroke: #90CAF9; stroke-width: .8; } .lv .pv.on { animation: lvshine 2.4s ease-in-out infinite; } .lv .pvt { fill: #F9A825; font-weight: 700; }
+    .lv .wire { fill: none; stroke: #FBC02D; stroke-width: 2; opacity: .6; } .lv .wdots { fill: none; stroke: #FFF59D; stroke-width: 2; stroke-dasharray: 2 8; stroke-linecap: round; }
+    .lv .bdg { fill: var(--card-background-color); stroke: #FB8C00; } .lv .chg { animation: lvpulse 2.2s ease-in-out infinite; }
+    .lv .fan { animation: lvspin 1s linear infinite; } .lv .mv { animation: lvflow linear infinite; }
+    .lv .pipe, .lv .dots, .lv .rise, .lv .air, .lv .wire, .lv .wdots, .lv .pring, .lv text { pointer-events: none; }
+    .lv .hot { cursor: pointer; outline: none; } .lv .hot.sel rect, .lv .hot.sel polygon, .lv .hot.sel path.hit { stroke: var(--dcm-accent, #0097E0); stroke-width: 2; }
+    .lv .hot:focus-visible rect { stroke: var(--dcm-accent, #0097E0); stroke-width: 2; }
+    @keyframes lvflow { to { stroke-dashoffset: -24; } } @keyframes lvspin { to { transform: rotate(360deg); } }
+    @keyframes lvleak { 0% { opacity: 0; stroke-dasharray: 0 30; } 40% { opacity: 1; } 100% { opacity: 0; stroke-dasharray: 30 0; } }
+    @keyframes lvrise { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: .8; } 100% { opacity: 0; transform: translateY(-22px); } }
+    @keyframes lvring { 0% { r: 4.2; opacity: .9; } 100% { r: 11; opacity: 0; } } @keyframes lvtw { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+    @keyframes lvpulse { 0%, 100% { opacity: .7; } 50% { opacity: 1; } } @keyframes lvshine { 0%, 100% { fill: #1A237E; } 50% { fill: #3949AB; } }
+    .lvbal { display: grid; gap: 5px; background: var(--secondary-background-color); border-radius: 12px; padding: 10px 12px; font-size: .88em; }
+    .lvr { display: grid; grid-template-columns: minmax(88px, auto) 1fr auto; gap: 8px; align-items: center; }
+    .lvr b { font-variant-numeric: tabular-nums; } .lvb { height: 8px; border-radius: 999px; background: var(--divider-color); overflow: hidden; }
+    .lvb i { display: block; height: 100%; border-radius: 999px; animation: lvgrow .8s ease-out; }
+    .lvb i.live { background-image: linear-gradient(45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%);
+      background-size: 16px 16px; animation: lvgrow .8s ease-out, lvstripe 1s linear infinite; }
+    @keyframes lvgrow { from { width: 0; } } @keyframes lvstripe { to { background-position: 16px 0; } }
+    .tiles.t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile.hot { cursor: pointer; } .tile.sel { outline: 2px solid var(--dcm-accent, #0097E0); }
+    .lvpop { padding: 10px 12px; border-radius: 12px; background: rgba(0,151,224,.1); border-left: 4px solid var(--dcm-accent, #0097E0); font-size: .9em; line-height: 1.4; animation: lvin .25s ease-out; }
+    .lvph { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .lvx { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 2px 6px; min-height: 28px; }
+    .lvhint { text-align: center; } @keyframes lvin { from { opacity: 0; transform: translateY(6px); } }
+    @media (prefers-reduced-motion: reduce) { .lv *, .lvb i, .lvpop { animation: none !important; } }
     .doc { font-size: .82em; text-align: right; }
     .doc a { color: var(--dcm-accent, #0097E0); text-decoration: none; font-weight: 600; }
     @container (max-width: 520px) {
       .pfs { grid-template-columns: minmax(0, 1fr); }
-      .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tiles, .tiles.t4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   `;
 
@@ -254,8 +305,9 @@
         /* redraw only when one of the card's own entities changed */
         const ids = M.resolveEntities(this._hass, this._config);
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
-        return JSON.stringify(this._ui) + "#" + lang + "#" + Object.values(ids)
-          .map((id) => (id && this._hass.states[id] && this._hass.states[id].last_updated) || "-").join(",");
+        const extra = [this._config.pv_entity, "sun.sun"].map((id) => (id && this._hass.states[id] && this._hass.states[id].last_updated) || "-");
+        return JSON.stringify(this._ui) + "#" + lang + "#" + Object.values(ids).concat(extra)
+          .map((id) => (id && this._hass.states[id] && this._hass.states[id].last_updated) || id).join(",");
       }
 
       _draw() {
@@ -304,6 +356,13 @@
         const path = ev.composedPath ? ev.composedPath() : [ev.target];
         for (const el of path) {
           if (el && el.getAttribute && el.getAttribute("data-act") === "save-profile") { this._saveProfile(); return; }
+          /* the Live tab: a part of the house opens its explanation, again closes it */
+          if (el && el.hasAttribute && el.hasAttribute("data-pop")) {
+            const k = el.getAttribute("data-pop");
+            this._ui.pop = k && k !== this._ui.pop ? k : null;
+            this._draw();
+            return;
+          }
           const tab = el && el.getAttribute && el.getAttribute("data-tab");
           if (!tab) continue;
           this._ui.tab = tab;
@@ -315,7 +374,12 @@
       }
     }
 
-    const LABELS = { device_id: "Heat pump (when you have several)", title: "Title", default_tab: "Tab", language: "Language" };
+    const LABELS = { device_id: "Heat pump (when you have several)", title: "Title", default_tab: "Tab", language: "Language",
+      pv_entity: "Solar power sensor (optional)", emitters: "Heat emitters", night: "Night sky" };
+
+    const EMIT = { auto: "Auto (home profile)", underfloor: "Underfloor", radiators: "Radiators", mixed: "Underfloor + radiators",
+      fan_coils: "Fan coils", "underfloor+fan_coils": "Underfloor + fan coils", "radiators+fan_coils": "Radiators + fan coils",
+      "underfloor+radiators+fan_coils": "Underfloor + radiators + fan coils" };
 
     class DaikinBuildingCardEditor extends HTMLElement {
       setConfig(config) { this._config = Object.assign({}, config); this._render(); }
@@ -329,6 +393,9 @@
           { name: "title", selector: { text: {} } },
           { name: "default_tab", selector: { select: { mode: "dropdown", options: M.TABS.map((t) => opt(t, T.tabs[t])) } } },
           { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano")] } } },
+          { name: "pv_entity", selector: { entity: { domain: "sensor", device_class: "power" } } },
+          { name: "emitters", selector: { select: { mode: "dropdown", options: P.live.EMITTERS.map((e) => opt(e === "auto" ? "" : e, EMIT[e])) } } },
+          { name: "night", selector: { select: { mode: "dropdown", options: [opt("", "Auto (after sunset)"), opt("on", "Always"), opt("off", "Never")] } } },
         ];
       }
 

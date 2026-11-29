@@ -30,9 +30,9 @@ from tests.test_native_cards_responsive import _playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
-FILES = ["daikin-building-card.js", "dcm-building-render.js", "dcm-building-i18n.js", "dcm-building-model.js"]
+FILES = ["daikin-building-card.js", "dcm-building-live.js", "dcm-building-render.js", "dcm-building-i18n.js", "dcm-building-model.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-building-shots"
-TABS = ["overview", "battery", "heat_loss", "degree_days", "profile"]
+TABS = ["live", "overview", "battery", "heat_loss", "degree_days", "profile"]
 KEYS = ["building_heat_loss", "building_peak_load", "building_specific_load", "degree_days_today", "heat_per_degree_day",
         "building_heat_balance"]
 OBJ = {
@@ -310,7 +310,7 @@ def test_building_card_in_chromium():
         assert all(v > 40 for v in r["tabs"].values()), r["tabs"]
         assert all(r["overflow"].values()), (name, r["overflow"])       # no horizontal scroll
         assert r["kept"]                                                # same states: no redraw
-        assert r["editor"] == ["device_id", "title", "default_tab", "language"]
+        assert r["editor"] == ["device_id", "title", "default_tab", "language", "pv_entity", "emitters", "night"]
         assert "default_tab must be one of" in r["badTab"]
         # the profile form saves through set_home_profile with the entry id
         dom, svc, data = r["saved"][0]
