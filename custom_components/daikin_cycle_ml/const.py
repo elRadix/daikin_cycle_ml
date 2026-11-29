@@ -5,7 +5,7 @@ from typing import Any
 
 DOMAIN = "daikin_cycle_ml"
 NAME = "Daikin Cycle ML"
-VERSION = "1.34.1"
+VERSION = "1.35.0"
 
 # --- Coordinator ---
 UPDATE_INTERVAL_SECONDS = 30

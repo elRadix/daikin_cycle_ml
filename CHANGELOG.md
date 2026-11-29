@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-11-29
+
 ### Added
 - Building card 1.4.0: a **Live** tab, first and default. A cross-section of
   the house as it runs now: the outdoor unit (compressor speed at the fan,
