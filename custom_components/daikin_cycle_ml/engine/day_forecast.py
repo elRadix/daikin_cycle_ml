@@ -21,6 +21,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from . import day_expect as de
+from . import weather_forecast as wf
 
 DAY_S = 86400.0
 CONF_HIGH_PCT, CONF_MEDIUM_PCT = 10.0, 25.0   # 14-day WAPE limits
@@ -74,6 +75,23 @@ def _el(models: Mapping[str, Any], heat: float, t_out: float | None) -> float | 
     return heat / cop if cop else None
 
 
+def _window_energy(models: Mapping[str, Any], t_in: float | None, win: Mapping[str, Any],
+                   span_s: float, sun_h: float) -> tuple[float, float | None]:
+    """Heat and electricity over a forecast window: each hour at its own
+    temperature (and COP), seconds the forecast does not cover at its mean,
+    the sun taken off the total."""
+    fit = models.get("fit") or {}
+    parts = [(secs, t) for secs, t, _ in win["hours"]]
+    if span_s > win["covered_s"]:
+        parts.append((span_s - win["covered_s"], win["t_mean"]))
+    raw = [(de.need_kwh(fit, t_in, t, 0.0, secs) or 0.0, t) for secs, t in parts]
+    total = sum(h for h, _ in raw)
+    heat = max(0.0, total - (_num(fit.get("solar_w")) or 0.0) * sun_h / 1000.0)
+    scale = heat / total if total > 0 else 0.0
+    els = [_el(models, h * scale, t) for h, t in raw]
+    return heat, None if any(e is None for e in els) else sum(e or 0.0 for e in els)
+
+
 def confidence(models: Mapping[str, Any]) -> str:
     fit = models.get("fit") or {}
     if not fit.get("published") or not models.get("cop"):
@@ -89,8 +107,12 @@ def confidence(models: Mapping[str, Any]) -> str:
 
 def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, float]], *,
              elapsed_s: float, weekday: int, t_in: float | None, sun_h: float | None,
-             el_so_far: float, day_s: float = DAY_S) -> dict[str, Any]:
-    """Today so far, the rest of today and tomorrow. ``weekday``: 0 = Monday."""
+             el_so_far: float, day_s: float = DAY_S,
+             weather: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Today so far, the rest of today and tomorrow. ``weekday``: 0 = Monday.
+
+    ``weather``: the forecast windows ``rest`` (now to midnight) and
+    ``tomorrow`` (:func:`weather_forecast.window`); without them, persistence."""
     models = models or {}
     fit = models.get("fit") or {}
     conf = confidence(models)
@@ -145,19 +167,40 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
     el_heat_so_far += _el(models, missing_raw * scale, t_mean) or 0.0
     el_so_far_exp = el_heat_so_far + dhw_day * min(1.0, elapsed_s / day_s)
 
-    # the rest of today at the latest hour's temperature, the rest of yesterday's sun
+    # the rest of today: the weather forecast's hours, else the latest hour's
+    # temperature; the sun: clear-sky sun x the cloud factor, else what is
+    # left of yesterday's sun
+    weather = weather or {}
     rest_s = max(0.0, day_s - elapsed_s)
     t_now = rows[-1]["t_out"] if rows else t_mean
-    sun_rest = max(0.0, (_num((models.get("yesterday") or {}).get("sun_h")) or 0.0) - (sun_h or 0.0))
-    heat_rest = de.need_kwh(fit, t_in_, t_now, sun_rest * day_s / rest_s if rest_s else 0.0, rest_s) or 0.0
-    el_rest = (_el(models, heat_rest, t_now) or 0.0) + dhw_day * rest_s / day_s
+    sun_y = _num((models.get("yesterday") or {}).get("sun_h"))
+    sun_clear = _num(models.get("sun_clear_h"))
+    win = weather.get("rest")
+    factor = wf.sun_factor(win.get("cloud_pct")) if win else None
+    if factor is not None and sun_clear is not None:
+        sun_rest = max(0.0, sun_clear - (sun_h or 0.0)) * factor
+    else:
+        sun_rest = max(0.0, (sun_y or 0.0) - (sun_h or 0.0))
+    if win and rest_s > 0:
+        heat_rest, el_rest_heat = _window_energy(models, t_in_, win, rest_s, sun_rest)
+    else:
+        heat_rest = de.need_kwh(fit, t_in_, t_now, sun_rest * day_s / rest_s if rest_s else 0.0, rest_s) or 0.0
+        el_rest_heat = _el(models, heat_rest, t_now)
+    el_rest = (el_rest_heat or 0.0) + dhw_day * rest_s / day_s
     today_el = el_so_far_exp + el_rest
 
-    # tomorrow: today's outdoor mean, yesterday's sun
-    sun_y = _num((models.get("yesterday") or {}).get("sun_h"))
-    heat_tm = de.need_kwh(fit, t_in_, t_mean, sun_y, DAY_S) or 0.0
-    el_tm_heat = _el(models, heat_tm, t_mean)
+    # tomorrow: the forecast's 24 hours, else today's outdoor mean and yesterday's sun
+    win_tm = weather.get("tomorrow")
+    factor_tm = wf.sun_factor(win_tm.get("cloud_pct")) if win_tm else None
+    sun_tm = sun_clear * factor_tm if factor_tm is not None and sun_clear is not None else (sun_y or 0.0)
+    if win_tm:
+        heat_tm, el_tm_heat = _window_energy(models, t_in_, win_tm, DAY_S, sun_tm)
+        t_tm = win_tm["t_mean"]
+    else:
+        heat_tm = de.need_kwh(fit, t_in_, t_mean, sun_tm, DAY_S) or 0.0
+        el_tm_heat, t_tm = _el(models, heat_tm, t_mean), t_mean
     dhw_tm = de.dhw_at(models.get("dhw") or {}, (weekday + 1) % 7) or 0.0
+    out["source"] = "forecast" if win or win_tm else "persistence"
     delta = el_so_far - el_so_far_exp
     out.update(
         state=_r(today_el), reason=None,
@@ -168,8 +211,10 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
         cop_expected=_r(de.cop_at(models.get("cop") or {}, t_now)),
         tomorrow_heat_kwh=_r(heat_tm),
         tomorrow_el_kwh=_r(el_tm_heat + dhw_tm) if el_tm_heat is not None else None,
-        tomorrow_cop=_r(heat_tm / el_tm_heat) if el_tm_heat else _r(de.cop_at(models.get("cop") or {}, t_mean)),
-        tomorrow_t_out=_r(t_mean, 1),
+        tomorrow_cop=_r(heat_tm / el_tm_heat) if el_tm_heat else _r(de.cop_at(models.get("cop") or {}, t_tm)),
+        tomorrow_t_out=_r(t_tm, 1), tomorrow_sun_h=_r(sun_tm),
+        tomorrow_cloud_pct=_r(win_tm.get("cloud_pct"), 0) if win_tm else None,
+        rest_t_out=_r(win["t_mean"], 1) if win else _r(t_now, 1),
         hourly=rows,
     )
     return out

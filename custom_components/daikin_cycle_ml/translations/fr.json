@@ -757,7 +757,8 @@
                     "ref_indoor_c": "Température intérieure de référence",
                     "calc_heat_loss_w": "Déperdition calculée (installateur)",
                     "outdoor_sensor_entity": "Sonde extérieure (facultatif)",
-                    "room_source": "Température intérieure de"
+                    "room_source": "Température intérieure de",
+                    "weather_entity": "Prévisions météo (facultatif)"
                 },
                 "data_description": {
                     "floor_area_m2": "Surface chauffée en m². Nécessaire pour les W/m² et la classe d'isolation. 0 = non défini.",
@@ -769,7 +770,8 @@
                     "ref_indoor_c": "Température intérieure du calcul de puissance de pointe. Par défaut 20.",
                     "calc_heat_loss_w": "Déperdition à la température de base selon le calcul de l'installateur (W), comparée à la valeur mesurée. 0 = non défini.",
                     "outdoor_sensor_entity": "Une sonde de température extérieure à l'ombre pour les valeurs du bâtiment, au lieu de la sonde de l'unité (que le soleil et le dégivrage peuvent fausser). Vide = sonde de l'unité.",
-                    "room_source": "Quelle mesure intérieure les valeurs du bâtiment utilisent. Automatique : la sonde de pièce choisie à la configuration (Configurer → Appareil), sinon la mesure de la pompe à chaleur ou du thermostat P1/P2. Moyenne des deux : la moyenne des deux quand elles sont à 3 K près (deux pièces décrivent mieux tout le logement)."
+                    "room_source": "Quelle mesure intérieure les valeurs du bâtiment utilisent. Automatique : la sonde de pièce choisie à la configuration (Configurer → Appareil), sinon la mesure de la pompe à chaleur ou du thermostat P1/P2. Moyenne des deux : la moyenne des deux quand elles sont à 3 K près (deux pièces décrivent mieux tout le logement).",
+                    "weather_entity": "Une entité météo avec des prévisions horaires (température, nuages). La prévision de chauffage les utilise alors pour le reste de la journée et demain au lieu de la température extérieure du jour. Vide = pas de prévisions."
                 }
             }
         },
@@ -1454,6 +1456,10 @@
                 "room_source": {
                     "name": "Température intérieure de",
                     "description": "Quelle mesure intérieure les valeurs du bâtiment utilisent. Automatique : la sonde de pièce choisie à la configuration (Configurer → Appareil), sinon la mesure de la pompe à chaleur ou du thermostat P1/P2. Moyenne des deux : la moyenne des deux quand elles sont à 3 K près (deux pièces décrivent mieux tout le logement)."
+                },
+                "weather_entity": {
+                    "name": "Prévisions météo",
+                    "description": "Une entité météo avec des prévisions horaires pour la prévision de chauffage (reste de la journée et demain)."
                 }
             }
         },

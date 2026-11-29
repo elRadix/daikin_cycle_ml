@@ -629,6 +629,13 @@ set_home_profile:
             - sensor
             - unit
             - combined
+    weather_entity:
+      name: Weather forecast
+      description: A weather entity with an hourly forecast for the heat forecast (rest of today and tomorrow).
+      required: false
+      selector:
+        entity:
+          domain: weather
 recompute_building:
   name: Recompute building values
   description: Fill days that still miss building values from the history kept, and refit the heat loss now.
