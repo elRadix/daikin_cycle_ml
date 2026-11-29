@@ -254,7 +254,52 @@
       + `<span>${E(txt)}</span><span class="dt">${E(T.details)}</span></button>`;
   }
 
-  const PANELS = { overview, energy, temps, cycling, events, compare };
+  /* #547: the house against the heat-loss fit, the heat pump against the
+     expected electricity, and how good the day-ahead forecast was */
+  function forecast(m, f) {
+    const T = m.T, E = P.model.esc, e = m.expect;
+    if (!e) return `<div class="note">${E(T.fc_none)}</div>`;
+    const kv = (label, v, dec, u, extra) => `<div class="kv"><span>${E(label)}</span><b>${E(f(v, dec))}${u ? " " + E(u) : ""}</b>`
+      + (extra ? `<small class="muted">${E(extra)}</small>` : "") + `</div>`;
+    const pct = (v) => (v === null || v === undefined ? "" : (v >= 0.05 ? "+" : "") + f(Math.abs(v) < 0.05 ? 0 : v, 1) + " %");
+    const days = (n) => (n ? P.model.fill(T.days, { n }) : "");
+    let h = `<div class="kvs">`
+      + kv(T.m.ua_w_k, e.ua_w_k, 0, "W/K", days(e.ua_days))
+      + kv(T.fc_heat_need, e.heat_need_kwh, 0, T.kwh, "")
+      + kv(T.fc_heat, e.heat_kwh, 0, T.kwh, pct(e.heat_delta_pct))
+      + kv(T.fc_el_expected, e.el_expected_kwh, 1, T.kwh, days(e.el_days))
+      + kv(T.fc_el, e.el_kwh, 1, T.kwh, pct(e.el_delta_pct))
+      + kv(T.fc_forecast, e.forecast_el_kwh, 1, T.kwh, days(e.forecast_days))
+      + kv(T.m.forecast_wape_pct, e.forecast_wape_pct, 1, "%", "")
+      + kv(T.fc_hit, e.forecast_hit_pct, 0, "%", "") + `</div>`;
+    if (e.el_delta_pct !== null && e.el_delta_pct !== undefined) {
+      const k = Math.abs(e.el_delta_pct) <= 5 ? "fc_on" : e.el_delta_pct > 0 ? "fc_above" : "fc_below";
+      h += `<div class="muted">${E(P.model.fill(T[k], { p: f(Math.abs(e.el_delta_pct), 1) }))}</div>`;
+    }
+    const rows = m.days.map((d) => d.expect || {});
+    const reasons = {};
+    rows.forEach((x) => { if (x.reason) reasons[x.reason] = (reasons[x.reason] || 0) + 1; });
+    if (m.ptype !== "day" && rows.some((x) => x.el_expected_kwh !== null && x.el_expected_kwh !== undefined)) {
+      h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({
+        title: T.fc_chart, labels: dayLabels(m), f, decL: 0, unitL: T.kwh,
+        bars: { values: rows.map((x) => (x.el_kwh === undefined ? null : x.el_kwh)), name: T.fc_el, dec: 1, unit: T.kwh },
+        lines: [{ values: rows.map((x) => (x.el_expected_kwh === undefined ? null : x.el_expected_kwh)), name: T.fc_el_expected, color: C().cop, dec: 1 },
+          { values: rows.map((x) => (x.forecast_el_kwh === undefined ? null : x.forecast_el_kwh)), name: T.fc_forecast, color: C().out, dec: 1, dash: true }] });
+      if (rows.filter((x) => x.ua_day_w_k !== null && x.ua_day_w_k !== undefined).length > 1) {
+        h += P.charts.chart({ title: T.fc_ua_chart, labels: dayLabels(m), f, decL: 0, unitL: "W/K",
+          lines: [{ values: rows.map((x) => (x.ua_day_w_k === undefined ? null : x.ua_day_w_k)), name: T.m.ua_w_k, color: C().lwt, dec: 0 }] });
+      }
+    }
+    if (m.ptype === "day" && rows[0]) {
+      const src = rows[0].forecast_source;
+      if (src) h += `<div class="muted">${E(T.fc_source[src] || src)}</div>`;
+    }
+    const why = Object.entries(reasons);
+    if (why.length) h += `<h4>${E(T.fc_not_judged)}</h4><ul class="chk">${why.map(([k, n]) => `<li>${E(T.fc_reason[k] || k)}: ${E(P.model.fill(T.days, { n }))}</li>`).join("")}</ul>`;
+    return h;
+  }
+
+  const PANELS = { overview, energy, temps, cycling, events, forecast, compare };
 
   function render(m, config) {
     const T = m.T, E = P.model.esc, f = fmt(m.lang);

@@ -43,6 +43,13 @@
       p_pv_off: "The panels give {pv} kW and the heat pump is off: heating or making hot water now stores free solar heat.",
       p_pv: "The panels give {pv} kW, the heat pump uses {el} kW: the sun can cover up to {share} % of it{grid}. Other loads in the house are not counted.",
       p_pv_grid: ", {g} kW comes from the grid",
+      today: "Today",
+      t_today: "Today so far: used / expected",
+      today_line: "Expected today {day} kWh · tomorrow {tm} kWh (COP {cop})",
+      p_today: "So far the heat pump used {act} kWh; for this weather and this house it should have used about {exp} kWh (each hour at its own outdoor temperature, plus hot water). The whole day: about {day} kWh. Tomorrow at {tout} °C: {tm} kWh, COP {cop}. {src}, confidence {conf}.",
+      p_today_err: "The day-ahead forecast was {e} % off on average over the last 14 days.",
+      src_persistence: "Forecast from today's weather", src_forecast: "Forecast from the weather service",
+      conf_learning: "learning", conf_low: "low", conf_medium: "medium", conf_high: "high",
     },
     nl: {
       out: "Buiten", room: "Kamer", hp: "Warmtepomp", sup: "Aanvoer", ret: "Retour", floor: "Vloerbatterij",
@@ -71,6 +78,13 @@
       p_pv_off: "De panelen leveren {pv} kW en de warmtepomp staat uit: nu verwarmen of warm water maken slaat gratis zonnewarmte op.",
       p_pv: "De panelen leveren {pv} kW, de warmtepomp verbruikt {el} kW: de zon kan tot {share} % daarvan dekken{grid}. Ander verbruik in huis telt niet mee.",
       p_pv_grid: ", {g} kW komt van het net",
+      today: "Vandaag",
+      t_today: "Vandaag tot nu: verbruikt / verwacht",
+      today_line: "Verwacht vandaag {day} kWh · morgen {tm} kWh (COP {cop})",
+      p_today: "Tot nu verbruikte de warmtepomp {act} kWh; voor dit weer en dit huis had dat ongeveer {exp} kWh moeten zijn (elk uur bij zijn eigen buitentemperatuur, plus warm water). De hele dag: ongeveer {day} kWh. Morgen bij {tout} °C: {tm} kWh, COP {cop}. {src}, betrouwbaarheid {conf}.",
+      p_today_err: "De prognose voor de volgende dag zat de laatste 14 dagen gemiddeld {e} % ernaast.",
+      src_persistence: "Prognose op basis van het weer van vandaag", src_forecast: "Prognose op basis van de weersverwachting",
+      conf_learning: "lerend", conf_low: "laag", conf_medium: "middel", conf_high: "hoog",
     },
     fr: {
       out: "Extérieur", room: "Pièce", hp: "Pompe à chaleur", sup: "Départ", ret: "Retour", floor: "Batterie du sol",
@@ -99,6 +113,13 @@
       p_pv_off: "Les panneaux donnent {pv} kW et la pompe à chaleur est à l'arrêt : chauffer ou produire de l'eau chaude maintenant stocke de la chaleur solaire gratuite.",
       p_pv: "Les panneaux donnent {pv} kW, la pompe à chaleur consomme {el} kW : le soleil peut en couvrir jusqu'à {share} %{grid}. Les autres consommations ne sont pas comptées.",
       p_pv_grid: ", {g} kW vient du réseau",
+      today: "Aujourd'hui",
+      t_today: "Aujourd'hui : consommé / attendu",
+      today_line: "Attendu aujourd'hui {day} kWh · demain {tm} kWh (COP {cop})",
+      p_today: "Jusqu'ici la pompe à chaleur a consommé {act} kWh ; pour cette météo et ce logement, environ {exp} kWh étaient attendus (chaque heure à sa propre température extérieure, plus l'eau chaude). Toute la journée : environ {day} kWh. Demain à {tout} °C : {tm} kWh, COP {cop}. {src}, fiabilité {conf}.",
+      p_today_err: "La prévision de la veille s'écartait en moyenne de {e} % sur les 14 derniers jours.",
+      src_persistence: "Prévision d'après la météo du jour", src_forecast: "Prévision d'après le service météo",
+      conf_learning: "en apprentissage", conf_low: "faible", conf_medium: "moyenne", conf_high: "élevée",
     },
     it: {
       out: "Esterna", room: "Stanza", hp: "Pompa di calore", sup: "Mandata", ret: "Ritorno", floor: "Batteria del pavimento",
@@ -127,6 +148,13 @@
       p_pv_off: "I pannelli danno {pv} kW e la pompa di calore è spenta: riscaldare o fare acqua calda ora accumula calore solare gratuito.",
       p_pv: "I pannelli danno {pv} kW, la pompa di calore usa {el} kW: il sole può coprirne fino al {share} %{grid}. Gli altri consumi della casa non sono contati.",
       p_pv_grid: ", {g} kW arrivano dalla rete",
+      today: "Oggi",
+      t_today: "Oggi finora: consumata / attesa",
+      today_line: "Attesa oggi {day} kWh · domani {tm} kWh (COP {cop})",
+      p_today: "Finora la pompa di calore ha consumato {act} kWh; per questo meteo e questa casa ne erano attesi circa {exp} (ogni ora alla propria temperatura esterna, più l'acqua calda). Tutto il giorno: circa {day} kWh. Domani a {tout} °C: {tm} kWh, COP {cop}. {src}, affidabilità {conf}.",
+      p_today_err: "La previsione del giorno prima ha sbagliato in media del {e} % negli ultimi 14 giorni.",
+      src_persistence: "Previsione dal meteo di oggi", src_forecast: "Previsione dal servizio meteo",
+      conf_learning: "in apprendimento", conf_low: "bassa", conf_medium: "media", conf_high: "alta",
     },
   };
 
@@ -148,6 +176,13 @@
     if (dt === null && lwt !== null && ret !== null) dt = lwt - ret;
     let heat = b.heat;
     if (heat === null) heat = num((st("thermal_power_live") || {}).state);
+    /* #547: today so far against expected, from the heat forecast sensor */
+    const hf = st("heat_forecast"), fa = (hf && hf.attributes) || {};
+    const today = hf && num(fa.expected_so_far_kwh) !== null ? {
+      exp: num(fa.expected_so_far_kwh), act: num(fa.actual_so_far_kwh), pct: num(fa.delta_pct), dk: num(fa.delta_kwh),
+      day: num(hf.state), tm: num(fa.tomorrow_el_kwh), cop: num(fa.tomorrow_cop), tmOut: num(fa.tomorrow_t_out),
+      src: fa.source || "persistence", conf: fa.confidence || "low", err: num(fa.forecast_error_pct),
+    } : null;
     /* heat emitters: the card option, else the home profile */
     let sys = String(cfg.emitters || "auto");
     if (sys === "auto") sys = String((m.profile.find((p) => p.k === "heating_system") || {}).v || "unknown");
@@ -173,6 +208,7 @@
     const night = cfg.night === "on" || (cfg.night !== "off" && !!sun && sun.state === "below_horizon");
     const flowing = run && !dhw && flow !== null && flow > 0;
     return {
+      today,
       run, defrost, dhw, buh: on("buh_active"), flowing, flow, lwt, ret, dt, heat, rps: num(tp.input_rps),
       sp: num(tp.lw_setpoint_c), room: b.indoor !== null ? b.indoor : num(tp.room_c), roomSp: num(tp.room_setpoint_c),
       out: b.outdoor !== null ? b.outdoor : num(tp.outdoor_c),
@@ -350,6 +386,13 @@
         if (!L.sunny) return t.p_pv_dark;
         if (!L.run) return F(t.p_pv_off, { pv: f(L.pv, 2) });
         return F(t.p_pv, { pv: f(L.pv, 2), el: f(L.el, 2), share: f(L.share, 0), grid: L.grid > 0 ? F(t.p_pv_grid, { g: f(L.grid, 2) }) : "" });
+      case "today": {
+        const d = L.today;
+        if (!d) return "";
+        return F(t.p_today, { act: f(d.act, 1), exp: f(d.exp, 1), day: f(d.day, 1), tm: f(d.tm, 1), cop: f(d.cop, 1),
+          tout: f(d.tmOut, 1), src: t["src_" + d.src] || d.src, conf: t["conf_" + d.conf] || d.conf })
+          + (d.err !== null ? " " + F(t.p_today_err, { e: f(d.err, 0) }) : "");
+      }
       default: return "";
     }
   }
@@ -365,6 +408,18 @@
     h += `<div class="lvbal">` + bar("hp", t.in_, L.run ? L.heat : 0, HOT, L.run, 1) + bar("walls", t.loses, b.loss, "#FB8C00", false, 1)
       + (L.hasPv ? bar("pv", "☀ " + t.solar, L.pv, "#FBC02D", L.sunny, 2) : "")
       + `<div class="muted">${E(bt)}${bl === null ? "" : " · " + (bl > 0 ? "+" : "") + f(bl, 1) + " kW"}${L.share !== null ? " · " + E(F(t.share, { p: f(L.share, 0) })) : ""}</div></div>`;
+    /* #547: today so far against what the house and the weather called for */
+    const d = L.today;
+    if (d) {
+      const top = Math.max(d.day || 0, d.act || 0, d.exp || 0, 0.1);
+      const cls = d.pct === null || Math.abs(d.pct) <= 5 ? "n" : d.pct > 0 ? "b" : "g";
+      h += `<div class="lvtd hot${L.pop === "today" ? " sel" : ""}" data-pop="today" role="button" tabindex="0">`
+        + `<div class="lvtdh"><span>${E(t.t_today)}</span><b>${f(d.act, 1)} / ${f(d.exp, 1)} kWh</b>`
+        + (d.pct !== null ? `<span class="chg ${cls}">${(d.pct > 0 ? "+" : "") + f(d.pct, 0)} %</span>` : "") + `</div>`
+        + `<div class="lvb lvtdb"><i style="width:${(100 * Math.max(0, d.act || 0) / top).toFixed(0)}%;background-color:${HOT}"></i>`
+        + `<u style="left:${(100 * Math.max(0, d.exp || 0) / top).toFixed(0)}%"></u></div>`
+        + `<div class="muted">${E(F(t.today_line, { day: f(d.day, 1), tm: f(d.tm, 1), cop: f(d.cop, 1) }))}</div></div>`;
+    }
     /* tiles, each opens its explanation */
     const tl = (k, lab, v, sub, raw) => `<div class="tile hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0"><div class="tk">${E(lab)}</div><div class="tv">${v}</div><div class="ts">${raw ? sub : E(sub || "")}</div></div>`;
     const cls = m.specific.cls, CC = P.render.CLS_COL || {};

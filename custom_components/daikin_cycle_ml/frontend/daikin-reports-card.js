@@ -127,7 +127,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.3.0";
+  const CARD_VERSION = "1.4.0";
   const TAG = "daikin-reports-card";
   const EDITOR_TAG = "daikin-reports-card-editor";
   const PARTS = ["model", "i18n", "render", "charts"];

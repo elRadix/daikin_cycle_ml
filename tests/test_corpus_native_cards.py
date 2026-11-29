@@ -173,6 +173,7 @@ def _text(html: str) -> str:
 # diagnostics before v1.23 (#218 #311 #316 #347) hold no entity states: the
 # cards must then show their clean "entities not found" screen
 NO_STATES = {p.stem for p in FILES if not _doc(p)["entities"]}
+ADDED_AFTER_CORPUS = {"heat_forecast"}   # roles of sensors newer than the corpus files
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
@@ -183,8 +184,9 @@ def test_corpus_efficiency_card(replay, path):
         assert all(not re.search(r"undefined|NaN|\[object", _text(h)) for h in r["html"].values())
         return
     assert r["ok"] is True
-    # every entity of the card is found without the registry, in the install's language
-    assert r["missing"] == [], r["missing"]
+    # every entity of the card is found without the registry, in the install's language;
+    # #547: the heat forecast is newer than every diagnostics file in the corpus
+    assert [k for k in r["missing"] if k not in ADDED_AFTER_CORPUS] == [], r["missing"]
     for tab, html in r["html"].items():
         text = _text(html)
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", text), (tab, text[:300])

@@ -1,5 +1,21 @@
 # Changelog · Reports card (native)
 
+## [1.4.0] - 2026-11-29
+
+### Added
+
+- **Heat loss & forecast** tab (#547) for every period:
+  - the house's heat loss (W/K), the heat it needed against the heat
+    delivered;
+  - the expected electricity against the electricity used, with a line
+    saying whether the heat pump was on, above or below expectation;
+  - the day-ahead forecast with its error and hit rate.
+
+  Per day it charts the electricity used (bars), expected and forecast
+  (lines), and the heat loss per day. Days that could not be judged are
+  listed with their reason. The Compare tab gets heat loss, electricity
+  against expected and the forecast error. EN / NL / FR / IT.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added
