@@ -92,6 +92,13 @@ days before today) to today as it goes:
 The hours are kept with the day's other accumulators and survive a
 restart. `hourly` is not written to the recorder.
 
+On the cards: the Reports card's *Heat loss & forecast* tab, *Today so far*
+on the Building card's Live tab and the Efficiency card's Today tab.
+
+| Reports | Building | Efficiency |
+|---|---|---|
+| ![Reports card, Heat loss and forecast tab](images/forecast/reports-forecast.png) | ![Building card, Today so far](images/forecast/building-today.png) | ![Efficiency card, Today tab with the expected values](images/forecast/efficiency-today.png) |
+
 ### 1.3 With a weather forecast
 
 Configure → Home profile → *Weather forecast* (`weather_entity`): any

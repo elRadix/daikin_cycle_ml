@@ -135,6 +135,14 @@
       + tile(t.defrosts, f.n0(T.defrosts), T.defrost_s ? f.dur(T.defrost_s) : "", T.defrosts ? C.defrost : null)
       + tile(t.buh_min, f.dur(T.buh_s), "", T.buh_s ? C.buh : null) + tile(t.duty, f.n0(T.duty) + " %") + `</div>`;
     s += verdict(a, "todayCop", V, t, f);
+    /* #547: what the house and the weather called for so far */
+    const X = T.expect;
+    if (X) {
+      s += `<div class="tiles">` + tile(t.exp_so_far, f.n1(X.soFar) + " kWh", t.used + " " + f.n1(X.act) + " kWh"
+        + (X.pct !== null ? " (" + (X.pct > 0 ? "+" : "") + f.n0(X.pct) + " %)" : ""))
+        + tile(t.exp_today, f.n1(X.day) + " kWh", X.conf ? t.confidence + " " + (t.conf[X.conf] || X.conf) : "")
+        + tile(t.exp_tomorrow, f.n1(X.tm) + " kWh", X.tmCop !== null ? "COP " + f.n1(X.tmCop) : "") + `</div>`;
+    }
     const rows = T.modes.filter((x) => (x.el || 0) > 0 || (x.th || 0) > 0);
     if (rows.length) {
       s += sect(t.by_mode) + `<div class="mt">` + rows.map((x) => `<div class="mr"><span>${P.data.esc(t[x.k])}</span><span>${P.data.esc(f.n1(x.el))} kWh ${P.data.esc(t.elec)}</span>`

@@ -18,7 +18,7 @@
   const TYPES = ["day", "week", "month", "year", "season", "range"];
   const MODES = ["all", "heating", "dhw", "cooling"];
   const AGAINST = ["previous", "last_year", "none"];
-  const TABS = ["overview", "energy", "temps", "cycling", "events", "compare"];
+  const TABS = ["overview", "energy", "temps", "cycling", "events", "forecast", "compare"];
   const HISTORY = 12;
   const POINTS = ["quality_mean", "buh_share_pct"];
   const SUFFIX = {
@@ -34,7 +34,7 @@
     ["runtime_h", "h", 1], ["cycles", "", 0], ["run_mean_min", "min", 0], ["starts_per_h", "", 2], ["quality_mean", "", 0],
     ["lwt_mean", "°C", 1], ["return_mean", "°C", 1], ["dt_mean", "K", 1], ["flow_mean", "l/min", 1], ["outdoor_mean", "°C", 1],
     ["dd", "", 0], ["buh_min", "min", 0], ["buh_share_pct", "%", 1], ["defrost_count", "", 0], ["alerts_total", "", 0],
-    ["ml_anomalies", "", 0]];
+    ["ml_anomalies", "", 0], ["ua_w_k", "W/K", 0], ["el_delta_pct", "%", 1], ["forecast_wape_pct", "%", 1]];
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -232,6 +232,8 @@
     m.days = Array.isArray(r.days) ? r.days : [];
     m.hours = Array.isArray(r.hours) ? r.hours : [];   /* day reports (#542) */
     m.byMode = r.by_mode || {};
+    /* #547: heat loss, expected and forecast electricity (whole-day rows) */
+    m.expect = data.expect && typeof data.expect === "object" ? data.expect : null;
     m.scheme = r.scheme || "";
     m.alerts = Object.entries(data.alerts || {}).sort((a, b) => b[1] - a[1]);
     m.checks = Object.entries(data.checks || {}).sort((a, b) => b[1] - a[1]);
@@ -245,6 +247,7 @@
   P.better = {
     cop: true, cop_matched: true, el_per_dd: false, run_mean_min: true, starts_per_h: false, quality_mean: true,
     buh_min: false, buh_share_pct: false, alerts_total: false, ml_anomalies: false,
+    ua_w_k: false, forecast_wape_pct: false,
   };
 
   Object.assign(P, { model: { DOMAIN, LANGS, TYPES, MODES, AGAINST, TABS, HISTORY, SUFFIX, TILES, ROWS,

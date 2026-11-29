@@ -129,7 +129,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.4.0";
+  const CARD_VERSION = "1.5.0";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render", "live"];
@@ -271,6 +271,12 @@
     @keyframes lvpulse { 0%, 100% { opacity: .7; } 50% { opacity: 1; } } @keyframes lvshine { 0%, 100% { fill: #1A237E; } 50% { fill: #3949AB; } }
     .lvbal { display: grid; gap: 5px; background: var(--secondary-background-color); border-radius: 12px; padding: 10px 12px; font-size: .88em; }
     .lvr { display: grid; grid-template-columns: minmax(88px, auto) 1fr auto; gap: 8px; align-items: center; }
+    .lvtd { display: grid; gap: 5px; background: var(--secondary-background-color); border-radius: 12px; padding: 10px 12px; font-size: .88em; cursor: pointer; }
+    .lvtd.sel { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 2px; }
+    .lvtdh { display: flex; gap: 8px; align-items: baseline; } .lvtdh span:first-child { flex: 1; } .lvtdh b { font-variant-numeric: tabular-nums; }
+    .lvb.lvtdb { position: relative; overflow: visible; } .lvtdb i { border-radius: 999px; } .lvtdb u { position: absolute; top: -3px; width: 3px; height: 14px; background: var(--primary-text-color, #212121); border-radius: 1px; }
+    .chg { font-size: .9em; font-weight: 600; padding: 0 6px; border-radius: 999px; } .chg.g { color: #2E7D32; background: rgba(67,160,71,.15); }
+    .chg.b { color: #E65100; background: rgba(251,140,0,.15); } .chg.n { color: var(--secondary-text-color); background: var(--divider-color); }
     .lvr b { font-variant-numeric: tabular-nums; } .lvb { height: 8px; border-radius: 999px; background: var(--divider-color); overflow: hidden; }
     .lvb i { display: block; height: 100%; border-radius: 999px; animation: lvgrow .8s ease-out; }
     .lvb i.live { background-image: linear-gradient(45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%);

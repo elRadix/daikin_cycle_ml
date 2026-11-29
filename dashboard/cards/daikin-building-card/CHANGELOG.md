@@ -1,5 +1,16 @@
 # Changelog · Building card (native)
 
+## [1.5.0] - 2026-11-29
+
+### Added
+
+- **Live** tab: a *Today so far* row (#547), with the electricity used
+  against what the house and the weather called for by now (the bar and the
+  expected mark, the difference in %), and the expected total for today and
+  tomorrow. Tap it for the explanation: how it is computed, tomorrow's
+  outdoor temperature, the forecast source and its confidence. Needs the
+  Heat forecast sensor of Daikin Cycle ML.
+
 ## [1.4.0] - 2026-11-29
 
 ### Added

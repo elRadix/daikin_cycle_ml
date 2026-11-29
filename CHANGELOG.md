@@ -3,6 +3,15 @@
 ## [Unreleased]
 
 ### Added
+- Native cards show the forecast (#547 A):
+  - **Reports 1.4.0**: a new *Heat loss & forecast* tab. It shows heat
+    loss, heat needed against delivered, electricity expected against used,
+    and the forecast's error and hit rate, with per-day charts and the
+    reasons days were not judged; Compare gets the new metrics.
+  - **Building 1.5.0**: *Today so far* on the Live tab, used against
+    expected, with today's and tomorrow's totals.
+  - **Efficiency 1.7.0**: *Expected so far*, *Expected today* and
+    *Tomorrow* on the Today tab.
 - Heat forecast with a **weather forecast** (#547 A): Configure → Home
   profile → *Weather forecast* (any `weather.*` entity with an hourly
   forecast; also `set_home_profile`).

@@ -101,6 +101,12 @@ integration's own sensors:
 - **Chimney** only with a gas boiler: a hybrid unit, or `boiler: on`.
 - **Night**: a dark sky with the moon and stars after sunset, the window lit.
 
+- **Today so far** (with the Heat forecast sensor): the electricity used
+  against what the house and the weather called for by now (bar and mark,
+  the difference in %), the expected total for today and tomorrow. Tap it
+  for how it is computed, the source (today's weather or the weather
+  service) and the confidence.
+
 Every part of the house, every tile and every bar is a button: tap (or press
 Enter) to read what it shows with your numbers; tap again or ✕ to close. The
 tiles show the same figures as the Overview: heat loss ± its uncertainty (or

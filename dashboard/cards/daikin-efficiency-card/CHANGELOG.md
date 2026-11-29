@@ -1,5 +1,14 @@
 # Changelog · Efficiency card (native)
 
+## [1.7.0] - 2026-11-29
+
+### Added
+
+- **Today** tab (#547): *Expected so far* against the electricity used
+  (the difference in %, orange above, green below), *Expected today* with
+  the forecast's confidence and *Tomorrow* with its COP, from the Heat
+  forecast sensor.
+
 ## [1.6.0] - 2026-11-29
 
 ### Added

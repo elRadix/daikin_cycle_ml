@@ -44,6 +44,8 @@
     buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo"],
     short_cycling_pattern: ["short_cycling_pattern", "kort_cyclisch_patroon", "serie_de_cycles_courts", "schema_cicli_brevi"],
     high_cycle_rate: ["high_cycle_rate", "hoge_cyclusfrequentie", "frequence_de_cycles_elevee", "frequenza_cicli_alta"],
+    /* #547: today's expected electricity against what was used */
+    heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active", "short_cycling_pattern", "high_cycle_rate"];
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];
@@ -348,6 +350,13 @@
         cycles: val("cycles_today"), shortRuns: num(at("cycles_today").short_runs),
         avgRun: num(at("cycles_today").avg_duration_min),
         shortPattern: isOn("short_cycling_pattern"), highRate: isOn("high_cycle_rate"),
+        /* #547: expected so far / today, the delta and tomorrow */
+        expect: st("heat_forecast") && num(at("heat_forecast").expected_so_far_kwh) !== null ? {
+          day: val("heat_forecast"), soFar: num(at("heat_forecast").expected_so_far_kwh),
+          act: num(at("heat_forecast").actual_so_far_kwh), pct: num(at("heat_forecast").delta_pct),
+          tm: num(at("heat_forecast").tomorrow_el_kwh), tmCop: num(at("heat_forecast").tomorrow_cop),
+          conf: at("heat_forecast").confidence || null,
+        } : null,
       },
       eff: {
         day: val("cop_mean_day"), week: val("cop_mean_week"), month: val("cop_mean_month"),
