@@ -134,7 +134,8 @@ prunes it.
   `cop_expected`, `el_heat_expected_kwh`, `el_dhw_expected_kwh`,
   `el_expected_kwh`, `el_kwh`, `el_delta_kwh`, `el_delta_pct`,
   `forecast_heat_kwh`, `forecast_el_kwh`, `forecast_t_out`,
-  `forecast_error_pct`, `forecast_source`, `reason` and `basis` (the fit and
+  `forecast_error_pct`, `forecast_source` (`persistence` or `weather`, then
+  also `forecast_persistence_el_kwh`), `reason` and `basis` (the fit and
   models used). Written for days from yesterday back; the block is the one
   part of a finalised row that is added afterwards (`reports_state.expect_v`
   marks the one-time backfill).
@@ -176,6 +177,7 @@ rate (#547). **Kept forever.**
 | Key | Contents |
 |---|---|
 | `baseline_state` | Behaviour baseline ([ML §3](ML.md#3-behaviour-baseline-and-ml_anomaly)) |
+| `forecast_log.<day>` | The day-ahead weather forecast of that day (`el_kwh`, `heat_kwh`, `t_out`, `cloud_pct`, `made_ts`, `entity`), written hourly until the day begins (#547, [Reports §1.3](REPORTS.md#13-with-a-weather-forecast)) |
 | `adaptive_thresholds` | Run and pause samples per mode ([ML §4](ML.md#4-adaptive-thresholds)) |
 | `kmeans_state` | Clusters per mode and retrain status |
 | `ml_version` | ML version the models were built with |

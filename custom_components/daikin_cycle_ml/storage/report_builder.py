@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import json
 from collections import defaultdict
 from typing import Any
 
@@ -137,6 +138,24 @@ def trailing_models(by_day: dict[str, dict[str, dict[str, Any]]], window: list[s
 
 
 ERROR_WINDOW_D = 14
+FORECAST_LOG_PREFIX = "forecast_log."
+
+
+async def _forecast_logs(conn: Any, first: str, last: str) -> dict[str, dict[str, Any]]:
+    """#547 A PR 4: the day-ahead weather forecasts logged for ``first``..``last``."""
+    out: dict[str, dict[str, Any]] = {}
+    async with conn.execute(
+        "SELECT key, value_json FROM model_state WHERE key >= ? AND key <= ?",
+        (FORECAST_LOG_PREFIX + first, FORECAST_LOG_PREFIX + last),
+    ) as cur:
+        for key, raw in await cur.fetchall():
+            try:
+                val = json.loads(raw)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(val, dict):
+                out[key[len(FORECAST_LOG_PREFIX):]] = val
+    return out
 
 
 async def expect_models(conn: Any, today: str) -> dict[str, Any]:
@@ -151,7 +170,11 @@ async def expect_models(conn: Any, today: str) -> dict[str, Any]:
     recent = [e for d in sorted(by_day) if d >= since
               if isinstance(e := ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("expect"), dict)]
     yday = ((by_day.get(_shift(today, -1)) or {}).get(pr.ALL) or {}).get("data") or {}
+    suns = [float(v) for d in sorted(by_day) if d >= since
+            if isinstance(v := (((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("sun_h")), (int, float))]
     return {"fit": fit, "cop": cop_m, "dhw": dhw_m, "recent": de.aggregate(recent),
+            # the sunniest of the last 14 days stands in for a clear day (#547 PR 4)
+            "sun_clear_h": max(suns) if suns else None,
             "yesterday": {"expect": yday.get("expect"), "sun_h": yday.get("sun_h"),
                           "t_out": de.t_out_of(yday), "indoor_mean": yday.get("indoor_mean")}}
 
@@ -164,6 +187,7 @@ async def apply_expect(conn: Any, first: str, today: str) -> list[str]:
     for row in rows:
         by_day[row["day"]][row["mode"]] = row
     days = sorted(by_day)
+    logs = await _forecast_logs(conn, first, today)
     updates: list[tuple[str, str, dict[str, Any]]] = []
     lo = 0
     for i, day in enumerate(days):
@@ -176,7 +200,8 @@ async def apply_expect(conn: Any, first: str, today: str) -> list[str]:
         fit, cop_m, dhw_m = trailing_models(by_day, days[lo:i], day)
         prev = (by_day.get(_shift(day, -1)) or {}).get(pr.ALL)
         data = dict(all_row["data"])
-        data["expect"] = de.day_metrics(day, by_day[day], fit, cop_m, dhw_m, (prev or {}).get("data"))
+        data["expect"] = de.day_metrics(day, by_day[day], fit, cop_m, dhw_m, (prev or {}).get("data"),
+                                        logs.get(day))
         all_row["data"] = data
         updates.append((day, pr.ALL, data))
         if len(updates) % 30 == 0:

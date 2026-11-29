@@ -3,6 +3,14 @@
 ## [Unreleased]
 
 ### Added
+- Heat forecast with a **weather forecast** (#547 A): Configure → Home
+  profile → *Weather forecast* (any `weather.*` entity with an hourly
+  forecast; also `set_home_profile`).
+  - Read once an hour. The rest of today and tomorrow use its hours and
+    cloud cover instead of today's temperature.
+  - The forecast made the evening before is stored and judges the day
+    (`forecast_source: weather`), next to the old forecast that only used
+    the day before, so you can see what the weather forecast adds.
 - New sensor **Heat forecast** (`sensor.daikin_cycle_ml_heat_forecast`,
   #547 A).
   - State: today's expected electricity.
@@ -33,6 +41,15 @@
   `period_type: range` with `start` and `end`.
 
 ### Tests
+- `tests/test_547_weather_forecast.py`:
+  - reading the hourly answer (bad rows, clouds, naive times) and the
+    windows with their 75 % coverage;
+  - the forecast with weather: colder rest of day, tomorrow, cloud cover
+    against clear sky, a partial window;
+  - the coordinator's hourly read: throttle, errors keep the last
+    forecast, empty answer, stale after 3 h, another entity;
+  - the day-ahead log and the day row judged by it;
+  - the Home profile field and the service.
 - `tests/test_547_heat_forecast.py`: the arithmetic on a round-number
   house: so far, rest of day, tomorrow, sun, hours without an outdoor
   value, summer, confidence and learning. Then the whole path: day rows,

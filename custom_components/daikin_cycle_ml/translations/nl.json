@@ -757,7 +757,8 @@
           "ref_indoor_c": "Referentie-binnentemperatuur",
           "calc_heat_loss_w": "Berekend warmteverlies (installateur)",
           "outdoor_sensor_entity": "Buitensensor (optioneel)",
-          "room_source": "Kamertemperatuur van"
+          "room_source": "Kamertemperatuur van",
+          "weather_entity": "Weersverwachting (optioneel)"
         },
         "data_description": {
           "floor_area_m2": "Verwarmde oppervlakte in m². Nodig voor W/m² en de isolatieklasse. 0 = niet ingesteld.",
@@ -769,7 +770,8 @@
           "ref_indoor_c": "Binnentemperatuur van de piekvraagberekening. Standaard 20.",
           "calc_heat_loss_w": "Warmteverlies bij de ontwerptemperatuur uit de berekening van de installateur (W), vergeleken met de gemeten waarde. 0 = niet ingesteld.",
           "outdoor_sensor_entity": "Een buitentemperatuursensor in de schaduw voor de gebouwwaarden, in plaats van de eigen sensor van het toestel (die zon en ontdooien kunnen beïnvloeden). Leeg = sensor van het toestel.",
-          "room_source": "Welke kamermeting de gebouwwaarden gebruiken. Automatisch: de kamersensor uit de setup (Configureren → Toestel), anders de eigen meting van de warmtepomp of P1/P2-thermostaat. Gemiddelde van beide: het gemiddelde van de twee als ze binnen 3 K liggen (twee kamers zeggen meer over de hele woning)."
+          "room_source": "Welke kamermeting de gebouwwaarden gebruiken. Automatisch: de kamersensor uit de setup (Configureren → Toestel), anders de eigen meting van de warmtepomp of P1/P2-thermostaat. Gemiddelde van beide: het gemiddelde van de twee als ze binnen 3 K liggen (twee kamers zeggen meer over de hele woning).",
+          "weather_entity": "Een weer-entiteit met een verwachting per uur (temperatuur, bewolking). De warmtevraag-prognose gebruikt die dan voor de rest van vandaag en morgen in plaats van de buitentemperatuur van vandaag. Leeg = geen verwachting."
         }
       }
     },
@@ -1454,6 +1456,10 @@
         "room_source": {
           "name": "Kamertemperatuur van",
           "description": "Welke kamermeting de gebouwwaarden gebruiken. Automatisch: de kamersensor uit de setup (Configureren → Toestel), anders de eigen meting van de warmtepomp of P1/P2-thermostaat. Gemiddelde van beide: het gemiddelde van de twee als ze binnen 3 K liggen (twee kamers zeggen meer over de hele woning)."
+        },
+        "weather_entity": {
+          "name": "Weersverwachting",
+          "description": "Een weer-entiteit met een verwachting per uur voor de warmtevraag-prognose (rest van vandaag en morgen)."
         }
       }
     },

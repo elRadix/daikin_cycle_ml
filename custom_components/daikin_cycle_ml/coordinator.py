@@ -6,6 +6,7 @@ import contextlib
 import functools
 import logging
 import math
+import sqlite3
 import time
 import traceback
 from collections import deque
@@ -16,7 +17,7 @@ from typing import Any, Concatenate, ParamSpec, TypeVar, cast
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceNotFound
+from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
     async_call_later,
@@ -101,6 +102,7 @@ from .const import (
     HOME_PROFILE_KEYS,
     CONF_HEATING_SYSTEM,
     CONF_OUTDOOR_SENSOR,
+    CONF_WEATHER_ENTITY,
     CONF_ROOM_SOURCE,
     CONF_SCREED_CM,
     REPORTS_BACKFILL_MARKER,
@@ -152,6 +154,7 @@ from .engine import building_day as _building_day
 from .engine import thermal_battery as _thermal_battery
 from .engine import day_expect as _day_expect
 from .engine import day_forecast as _day_forecast
+from .engine import weather_forecast as _weather_forecast
 from .engine import heat_loss as _heat_loss_engine
 from .storage import building_history as _building_history
 from .storage import building_query as _building_query
@@ -910,6 +913,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _heat_loss: dict[str, Any] | None = None  # #495
     _expect_models: dict[str, Any] | None = None  # #547
     _forecast_hours: dict[str, dict[str, float]] | None = None  # #547
+    _weather: dict[str, Any] | None = None  # #547 A PR 4: last hourly weather forecast
     _energy_day_key: str = ""
     _last_energy_tick_ts: float = 0.0
     _last_quality_live_ts: float = 0.0
@@ -3149,6 +3153,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if (now - self._last_energy_persist_ts) >= interval:
             await self._persist_energy_acc()
             self._last_energy_persist_ts = now
+        await self._maybe_refresh_weather(now)  # #547 A PR 4 (hourly)
 
     def _p1p2_mapping(self, now: float) -> dict[str, str]:
         """#512: the saved role map, else the detected one (refreshed every 10 min)."""
@@ -3237,12 +3242,71 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         acc = getattr(self, "_building_acc", None) or {}
         indoor_s = float(acc.get("indoor_s") or 0.0)
         energy = getattr(self, "_energy_acc", None) or {}
-        return _day_forecast.forecast(
+        res = _day_forecast.forecast(
             getattr(self, "_expect_models", None), getattr(self, "_forecast_hours", None) or {},
             elapsed_s=now.tm_hour * 3600 + now.tm_min * 60 + now.tm_sec, weekday=now.tm_wday,
             t_in=float(acc.get("indoor_sum") or 0.0) / indoor_s if indoor_s else None,
             sun_h=_safe_float_opt(acc.get("sun_h")),
-            el_so_far=sum(float(m.get("el") or 0.0) for m in energy.values()))
+            el_so_far=sum(float(m.get("el") or 0.0) for m in energy.values()),
+            weather=self._weather_windows(time.time()))
+        w = getattr(self, "_weather", None) or {}
+        res["weather_entity"] = w.get("entity")
+        res["weather_error"] = w.get("error")
+        return res
+
+    def _weather_windows(self, now: float) -> dict[str, Any]:
+        """#547 A PR 4: the forecast's rest of today and tomorrow (local days),
+        when a weather entity is set and its last good read is fresh."""
+        w = getattr(self, "_weather", None) or {}
+        rows = w.get("rows") or []
+        if not rows or now - float(w.get("ok_ts") or 0.0) > _weather_forecast.STALE_S:
+            return {}
+        lt = time.localtime(now)
+        midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1))
+        after = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 2, 0, 0, 0, 0, 0, -1))
+        return {"rest": _weather_forecast.window(rows, now, midnight),
+                "tomorrow": _weather_forecast.window(rows, midnight, after)}
+
+    async def _maybe_refresh_weather(self, now: float) -> None:
+        """#547 A PR 4: read the hourly forecast once an hour, then log
+        tomorrow's forecast (the last one made before the day starts is the
+        honest day-ahead forecast the day row is judged by). Never raises."""
+        ent = (getattr(self, "options", None) or {}).get(CONF_WEATHER_ENTITY)
+        hass = getattr(self, "hass", None)
+        if not ent or hass is None:
+            self._weather = None
+            return
+        w = getattr(self, "_weather", None) or {}
+        if w.get("entity") == ent and now - float(w.get("ts") or 0.0) < _weather_forecast.REFRESH_S:
+            return
+        try:
+            resp = await hass.services.async_call(
+                "weather", "get_forecasts", {"type": "hourly"}, target={"entity_id": ent},
+                blocking=True, return_response=True)
+        except (HomeAssistantError, ValueError, KeyError) as err:
+            keep = w if w.get("entity") == ent else {}
+            self._weather = {**keep, "entity": ent, "ts": now, "error": str(err)[:120] or type(err).__name__}
+            return
+        rows = _weather_forecast.parse(resp, ent)
+        self._weather = {"entity": ent, "ts": now, "ok_ts": now if rows else w.get("ok_ts"),
+                         "rows": rows or w.get("rows") or [], "error": None if rows else "empty_forecast"}
+        await self._log_day_ahead(now)
+
+    async def _log_day_ahead(self, now: float) -> None:
+        """#547 A PR 4: ``forecast_log.<tomorrow>`` from the weather forecast."""
+        if self.db is None:
+            return
+        f = self.heat_forecast
+        if f.get("source") != "forecast" or f.get("tomorrow_el_kwh") is None:
+            return
+        tomorrow = time.strftime("%Y-%m-%d", time.localtime(now + 86400))
+        try:
+            await self.db.async_set_model_state(f"forecast_log.{tomorrow}", {
+                "el_kwh": f["tomorrow_el_kwh"], "heat_kwh": f.get("tomorrow_heat_kwh"),
+                "t_out": f.get("tomorrow_t_out"), "cloud_pct": f.get("tomorrow_cloud_pct"),
+                "made_ts": now, "entity": (getattr(self, "_weather", None) or {}).get("entity")})
+        except (OSError, ValueError, sqlite3.Error) as err:
+            _LOGGER.debug("forecast log not written: %s", err)
 
     def _tick_building(self, view: Mapping[str, Any], dt_s: float) -> None:
         """#495: room, signed space heat and sun for the building's day row,

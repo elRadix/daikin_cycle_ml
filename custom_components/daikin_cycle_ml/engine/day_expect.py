@@ -167,8 +167,13 @@ def _expected_el(fit: Mapping[str, Any], cop_m: Mapping[str, Any], dhw_m: Mappin
 
 def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[str, Any],
                 cop_m: Mapping[str, Any], dhw_m: Mapping[str, Any],
-                prev_all: Mapping[str, Any] | None) -> dict[str, Any]:
-    """The ``expect`` block of one day. ``modes``: mode -> day row (data, checks)."""
+                prev_all: Mapping[str, Any] | None,
+                logged: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """The ``expect`` block of one day. ``modes``: mode -> day row (data, checks).
+
+    ``logged``: the day-ahead weather forecast stored before the day began
+    (``forecast_log.<day>``, #547 A PR 4); it replaces the persistence
+    forecast, which stays as ``forecast_persistence_el_kwh``."""
     all_row = modes.get("all") or {}
     data = all_row.get("data") or {}
     day_s = _num(data.get("day_len_s")) or 86400.0
@@ -221,6 +226,16 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
         forecast_error_pct=_pct(el, fc_el) if judged else None,
         forecast_source="persistence",
     )
+    log_el = _num((logged or {}).get("el_kwh"))
+    if log_el is not None:
+        out.update(
+            forecast_persistence_el_kwh=out["forecast_el_kwh"],
+            forecast_el_kwh=_r(log_el, 2) if reason != "cooling" else None,
+            forecast_heat_kwh=_r(_num((logged or {}).get("heat_kwh")), 2),
+            forecast_t_out=_r(_num((logged or {}).get("t_out")), 1),
+            forecast_error_pct=_pct(el, log_el) if judged else None,
+            forecast_source="weather",
+        )
     out["basis"] = {"ua_w_k": fit.get("ua_w_k"), "gains_w": fit.get("gains_w"), "solar_w": fit.get("solar_w"),
                     "fit_published": bool(fit.get("published")), "fit_days": fit.get("valid_days"),
                     "cop_bands": len(cop_m), "dhw_days": dhw_m.get("days")}

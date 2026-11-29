@@ -92,6 +92,29 @@ days before today) to today as it goes:
 The hours are kept with the day's other accumulators and survive a
 restart. `hourly` is not written to the recorder.
 
+### 1.3 With a weather forecast
+
+Configure → Home profile → *Weather forecast* (`weather_entity`): any
+`weather.*` entity with an hourly forecast (Met.no, Open-Meteo, the
+integration of your weather service). The integration reads
+`weather.get_forecasts` (type `hourly`) once an hour:
+
+- **Rest of today** and **tomorrow** use the forecast hours, each at its
+  own temperature and COP; hours the forecast does not cover count at its
+  mean. A window needs 75 % of its hours, else the persistence forecast is
+  used.
+- **Sun**: the sunniest of the last 14 days stands in for a clear day; the
+  forecast's cloud cover takes up to three quarters of it away
+  (`tomorrow_sun_h`, `tomorrow_cloud_pct`).
+- `source` reads `forecast`; `weather_entity` and `weather_error` (the last
+  read's problem, if any) are attributes. A failed read keeps the last good
+  forecast for 3 hours.
+- **Day-ahead log**: after each read, tomorrow's forecast is stored as
+  `forecast_log.<day>`. The last one made before the day began judges that
+  day: `forecast_source: weather` on the day row, with the persistence
+  forecast kept next to it (`forecast_persistence_el_kwh`), so the gain of
+  the weather forecast is visible.
+
 Example automation, an evening notification:
 
     automation:
