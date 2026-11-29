@@ -1,5 +1,15 @@
 # Changelog · Reports card (native)
 
+## [1.3.0] - 2026-11-29
+
+### Added
+
+- **Date range**: a new period with two date pickers (*From* / *To*, by
+  default the last 7 days); the report is built on the spot from the stored
+  days and compared with the days just before it or the same dates last
+  year.
+- **Day**: a date picker instead of the list of days.
+
 ## [1.2.0] - 2026-11-29
 
 ### Added

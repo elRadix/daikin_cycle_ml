@@ -103,7 +103,7 @@ def test_exception_translations_every_raised_error():
             assert not n.exc.args and "translation_key" in kw and "translation_domain" in kw, f"{f.name}:{n.lineno}"
             ph = kw.get("translation_placeholders")
             used[kw["translation_key"].value] = {k.value for k in ph.keys} if isinstance(ph, ast.Dict) else set()
-    assert len(used) == 8  # #508 reports_build_failed, #495 building_recompute_failed
+    assert len(used) == 9  # #508 reports_build_failed, #495 building_recompute_failed, report_range_needs_dates
     for lang in ("en", "nl", "fr", "it"):
         tr = json.loads((COMP / f"translations/{lang}.json").read_text())["exceptions"]
         for key, ph in used.items():

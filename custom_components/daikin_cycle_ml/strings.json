@@ -1404,11 +1404,19 @@
         },
         "period_type": {
           "name": "Period type",
-          "description": "day, week, month, year or season."
+          "description": "day, week, month, year, season, or range (any dates, with start and end)."
         },
         "period": {
           "name": "Period",
-          "description": "2026-11-28, 2026-W48, 2026-11, 2026 or 2026/27. Empty: the newest."
+          "description": "2026-11-28, 2026-W48, 2026-11, 2026 or 2026/27. Empty for the newest."
+        },
+        "start": {
+          "name": "From",
+          "description": "First day of a date range (period type range)."
+        },
+        "end": {
+          "name": "To",
+          "description": "Last day of a date range (period type range)."
         },
         "mode": {
           "name": "Mode",
@@ -1561,6 +1569,9 @@
     },
     "building_recompute_failed": {
       "message": "The building values could not be recomputed. See the log."
+    },
+    "report_range_needs_dates": {
+      "message": "A date range needs a start and an end date."
     }
   }
 }

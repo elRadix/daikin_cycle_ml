@@ -43,7 +43,7 @@ cycle totals for good). After that, every night after 03:00.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `period_type` | `month` | `day`, `week` (ISO, Monday to Sunday), `month`, `year` or `season` |
+| `period_type` | `month` | `day`, `week` (ISO, Monday to Sunday), `month`, `year`, `season` or `range` (any dates) |
 | `mode` | `all` | `all`, `heating`, `dhw` or `cooling` |
 | `compare` | `previous` | `previous`, `last_year` or `none` |
 | `default_tab` | `overview` | `overview`, `energy`, `temps`, `cycling`, `events` or `compare` |
@@ -74,6 +74,17 @@ badge) for the verdict of every metric on Overview.
 **Charts** have gridlines with values, units, a second axis for COP on the
 right, the average as a dashed line and the period shown highlighted.
 Labels are weekdays in a week, day numbers in a month and hours in a day.
+
+## Choosing a date or a range
+
+- **Day**: a date picker; choose any day with a report, or step with ‹ ›.
+- **Date range**: two date pickers, *From* and *To* (by default the last 7
+  days up to yesterday). The report is built on the spot from the stored
+  days, with every tab and chart, and compared with the same number of days
+  just before it, or with the same dates last year.
+
+The same is available as an action: `daikin_cycle_ml.get_report` with
+`period_type: range`, `start` and `end`.
 
 ## How periods are compared
 

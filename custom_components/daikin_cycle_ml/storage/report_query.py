@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import io
+import datetime as dt
 from typing import Any
 
 from ..engine import period_reports as pr
@@ -40,6 +41,67 @@ def _history_row(row: dict[str, Any], scheme: str) -> dict[str, Any]:
            "finalised": row["finalised"]}
     out.update({k: data.get(k) for k in _HISTORY_FIELDS})
     out.update({k: d.get(k) for k in ("dd", "el_per_dd", "starts_per_h", "buh_share_pct")})
+    return out
+
+
+RANGE = "range"
+RANGE_MAX_DAYS = 3 * 366
+
+
+def range_reference(start: str, end: str, against: str) -> tuple[str, str] | None:
+    """The range a date range is compared with: the same number of days just
+    before it, or the same dates one year earlier (29 February: the 28th)."""
+    a, b = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+    if against == "previous":
+        n = (b - a).days + 1
+        return (a - dt.timedelta(days=n)).isoformat(), (a - dt.timedelta(days=1)).isoformat()
+    if against == "last_year":
+        return rc.last_year_key("day", start), rc.last_year_key("day", end)
+    return None
+
+
+async def _range_data(conn: Any, first: str, last: str, mode: str) -> tuple[dict[str, Any], list[dict[str, Any]]] | None:
+    rows = await store.fetch_days(conn, first, last, mode)
+    if not rows:
+        return None
+    n = (dt.date.fromisoformat(last) - dt.date.fromisoformat(first)).days + 1
+    return pr.aggregate(rows, n_days_in_period=n), rows
+
+
+async def get_range_report(conn: Any, *, start: str, end: str, mode: str = pr.ALL, against: str = "previous",
+                           include_days: bool = False, scheme: str = "nl18") -> dict[str, Any]:
+    """A report over any dates, aggregated on the fly from the day rows (the
+    Reports card's date range): the same figures as a stored period."""
+    if end < start:
+        start, end = end, start
+    if (dt.date.fromisoformat(end) - dt.date.fromisoformat(start)).days + 1 > RANGE_MAX_DAYS:
+        start = (dt.date.fromisoformat(end) - dt.timedelta(days=RANGE_MAX_DAYS - 1)).isoformat()
+    out: dict[str, Any] = {"period_type": RANGE, "key": f"{start}..{end}", "mode": mode, "scheme": scheme,
+                           "against": against, "available": [], "found": False}
+    cur = await _range_data(conn, start, end, mode)
+    if cur is None:
+        return out
+    data, rows = cur
+    out.update({"found": True, "first_day": start, "last_day": end,
+                "finalised": all(r["finalised"] for r in rows), "data": data, "derived": rc.derived(data, scheme)})
+    ref_days = range_reference(start, end, against)
+    ref = await _range_data(conn, ref_days[0], ref_days[1], mode) if ref_days else None
+    out["reference"] = {"key": f"{ref_days[0]}..{ref_days[1]}" if ref_days else None, "found": ref is not None,
+                        "first_day": ref_days[0] if ref_days else None, "last_day": ref_days[1] if ref_days else None}
+    out["compare"] = rc.compare(data, ref[0] if ref else None, scheme)
+    out["history"], out["trend"] = [], {}
+    if mode == pr.ALL:
+        by_mode: dict[str, Any] = {}
+        for m in pr.MODES:
+            part = await _range_data(conn, start, end, m)
+            if part:
+                d = part[0]
+                by_mode[m] = {k: d.get(k) for k in ("el_kwh", "th_kwh", "cop", "runtime_h", "cycles", "quality_mean")}
+        out["by_mode"] = by_mode
+    if include_days:
+        out["days"] = [{"day": r["day"], "checks": r["checks"], "finalised": r["finalised"], **r["data"]} for r in rows]
+        if start == end:
+            out["hours"] = await day_hours(conn, start, mode)
     return out
 
 

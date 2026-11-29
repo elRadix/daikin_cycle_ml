@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Added
+- Reports card 1.3.0: choose a **date** (the Day period has a date picker)
+  or a **date range** (*From* / *To*): the report of any dates is built on
+  the spot from the stored days, compared with the same number of days just
+  before it or the same dates last year. `get_report` takes
+  `period_type: range` with `start` and `end`.
+
+### Tests
+- `tests/test_reports_date_range.py`: a range equals the stored month over
+  the same days; the reference (days before, last year, 29 February); the
+  service with and without dates; the card's date pickers under Node and in
+  Chromium (a change asks for those dates).
+
 ### Fixed
 - Reports card: the **Day** period stayed empty after the update ("No report
   yet"), although the card says the first reports are built right after the

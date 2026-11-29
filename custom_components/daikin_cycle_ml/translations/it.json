@@ -1324,11 +1324,19 @@
         },
         "period_type": {
           "name": "Tipo periodo",
-          "description": "day, week, month, year o season."
+          "description": "day, week, month, year, season, o range (date libere, con start ed end)."
         },
         "period": {
           "name": "Periodo",
-          "description": "2026-11-28, 2026-W48, 2026-11, 2026 o 2026/27. Vuoto: il più recente."
+          "description": "2026-11-28, 2026-W48, 2026-11, 2026 o 2026/27. Vuoto per il più recente."
+        },
+        "start": {
+          "name": "Dal",
+          "description": "Primo giorno di un intervallo di date (tipo di periodo range)."
+        },
+        "end": {
+          "name": "Al",
+          "description": "Ultimo giorno di un intervallo di date (tipo di periodo range)."
         },
         "mode": {
           "name": "Modalità",
@@ -1561,6 +1569,9 @@
     },
     "building_recompute_failed": {
       "message": "Impossibile ricalcolare i valori dell'edificio. Consulta il registro."
+    },
+    "report_range_needs_dates": {
+      "message": "Un intervallo di date richiede una data di inizio e una di fine."
     }
   }
 }

@@ -13,7 +13,7 @@
  * Options (all optional):
  *   device_id:   heat pump device (when you have several)
  *   title:       card title
- *   period_type: week | month | year | season (default month)
+ *   period_type: day | week | month | year | season | range (default month)
  *   mode:        all | heating | dhw | cooling (default all)
  *   compare:     previous | last_year | none (default previous)
  *   default_tab: overview | energy | temps | cycling | events | compare
@@ -127,7 +127,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.2.0";
+  const CARD_VERSION = "1.3.0";
   const TAG = "daikin-reports-card";
   const EDITOR_TAG = "daikin-reports-card-editor";
   const PARTS = ["model", "i18n", "render", "charts"];
@@ -154,7 +154,7 @@
     .ctls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
     .ctl { display: grid; gap: 3px; min-width: 0; }
     .ctl > span { font-size: .72em; font-weight: 700; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .05em; }
-    select { width: 100%; min-width: 0; min-height: 36px; font: inherit; font-size: .9em; padding: 4px 6px; border-radius: 8px;
+    select, input[type="date"] { width: 100%; box-sizing: border-box; min-width: 0; min-height: 36px; font: inherit; font-size: .9em; padding: 4px 6px; border-radius: 8px;
       border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); }
     .stp { display: flex; gap: 4px; min-width: 0; }
     .nav { min-width: 32px; min-height: 36px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color);
@@ -165,7 +165,7 @@
     .tab { border: 0; background: none; font: inherit; font-size: .86em; font-weight: 700; padding: 8px 10px; min-height: 36px; cursor: pointer;
       color: var(--secondary-text-color); border-bottom: 3px solid transparent; white-space: nowrap; }
     .tab.on { color: var(--primary-text-color); border-bottom-color: var(--dcm-accent, #0097E0); }
-    .tab:focus-visible, .nav:focus-visible, select:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
+    .tab:focus-visible, .nav:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
     .panel { display: grid; gap: 10px; min-width: 0; }
     .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .tile { background: var(--secondary-background-color); border-radius: 12px; padding: 8px 10px; min-width: 0; }
@@ -339,7 +339,8 @@
         if (!ctl) return;
         /* another period type or mode: start at its newest period */
         if (ctl === "type") this._set({ type: el.value, key: null });
-        else if (ctl === "key") this._set({ key: el.value });
+        else if (ctl === "key") { if (el.value) this._set({ key: el.value }); }
+        else if (ctl === "start" || ctl === "end") { if (el.value) this._set({ [ctl]: el.value }); }
         else this._set({ [ctl]: el.value });
       }
     }

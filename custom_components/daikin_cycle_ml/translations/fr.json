@@ -1324,11 +1324,19 @@
                 },
                 "period_type": {
                     "name": "Type de période",
-                    "description": "day, week, month, year ou season."
+                    "description": "day, week, month, year, season, ou range (dates libres, avec start et end)."
                 },
                 "period": {
                     "name": "Période",
-                    "description": "2026-11-28, 2026-W48, 2026-11, 2026 ou 2026/27. Vide : la plus récente."
+                    "description": "2026-11-28, 2026-W48, 2026-11, 2026 ou 2026/27. Vide pour la plus récente."
+                },
+                "start": {
+                    "name": "Du",
+                    "description": "Premier jour d'une plage de dates (type de période range)."
+                },
+                "end": {
+                    "name": "Au",
+                    "description": "Dernier jour d'une plage de dates (type de période range)."
                 },
                 "mode": {
                     "name": "Mode",
@@ -1561,6 +1569,9 @@
         },
         "building_recompute_failed": {
             "message": "Les valeurs du bâtiment n'ont pas pu être recalculées. Voir le journal."
+        },
+        "report_range_needs_dates": {
+            "message": "Une plage de dates demande une date de début et une date de fin."
         }
     }
 }

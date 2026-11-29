@@ -10,7 +10,7 @@
   P.i18n = {
     en: {
       title: "Reports",
-      types: { day: "Day", week: "Week", month: "Month", year: "Year", season: "Heating season" },
+      types: { day: "Day", week: "Week", month: "Month", year: "Year", season: "Heating season", range: "Date range" }, lbl_from: "From", lbl_to: "To",
       modes: { all: "All", heating: "Heating", dhw: "Hot water", cooling: "Cooling" },
       against: { previous: "Previous period", last_year: "Same period last year", none: "No comparison" },
       tabs: { overview: "Overview", energy: "Energy & COP", temps: "Temperatures", cycling: "Cycling", events: "Events & ML", compare: "Compare" },
@@ -51,7 +51,7 @@
     },
     nl: {
       title: "Rapporten",
-      types: { day: "Dag", week: "Week", month: "Maand", year: "Jaar", season: "Stookseizoen" },
+      types: { day: "Dag", week: "Week", month: "Maand", year: "Jaar", season: "Stookseizoen", range: "Datumbereik" }, lbl_from: "Van", lbl_to: "Tot",
       modes: { all: "Alles", heating: "Verwarming", dhw: "Warm water", cooling: "Koeling" },
       against: { previous: "Vorige periode", last_year: "Zelfde periode vorig jaar", none: "Niet vergelijken" },
       tabs: { overview: "Overzicht", energy: "Energie & COP", temps: "Temperaturen", cycling: "Cycli", events: "Gebeurtenissen & ML", compare: "Vergelijk" },
@@ -92,7 +92,7 @@
     },
     fr: {
       title: "Rapports",
-      types: { day: "Jour", week: "Semaine", month: "Mois", year: "Année", season: "Saison de chauffe" },
+      types: { day: "Jour", week: "Semaine", month: "Mois", year: "Année", season: "Saison de chauffe", range: "Plage de dates" }, lbl_from: "Du", lbl_to: "Au",
       modes: { all: "Tout", heating: "Chauffage", dhw: "Eau chaude", cooling: "Refroidissement" },
       against: { previous: "Période précédente", last_year: "Même période l'an dernier", none: "Sans comparaison" },
       tabs: { overview: "Résumé", energy: "Énergie & COP", temps: "Températures", cycling: "Cycles", events: "Événements & ML", compare: "Comparer" },
@@ -133,7 +133,7 @@
     },
     it: {
       title: "Report",
-      types: { day: "Giorno", week: "Settimana", month: "Mese", year: "Anno", season: "Stagione di riscaldamento" },
+      types: { day: "Giorno", week: "Settimana", month: "Mese", year: "Anno", season: "Stagione di riscaldamento", range: "Intervallo di date" }, lbl_from: "Dal", lbl_to: "Al",
       modes: { all: "Tutto", heating: "Riscaldamento", dhw: "Acqua calda", cooling: "Raffrescamento" },
       against: { previous: "Periodo precedente", last_year: "Stesso periodo l'anno scorso", none: "Nessun confronto" },
       tabs: { overview: "Riepilogo", energy: "Energia & COP", temps: "Temperature", cycling: "Cicli", events: "Eventi & ML", compare: "Confronta" },

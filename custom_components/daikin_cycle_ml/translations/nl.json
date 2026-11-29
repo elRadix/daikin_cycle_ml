@@ -1324,11 +1324,19 @@
         },
         "period_type": {
           "name": "Periodetype",
-          "description": "day, week, month, year of season."
+          "description": "day, week, month, year, season, of range (willekeurige datums, met start en end)."
         },
         "period": {
           "name": "Periode",
-          "description": "2026-11-28, 2026-W48, 2026-11, 2026 of 2026/27. Leeg: de nieuwste."
+          "description": "2026-11-28, 2026-W48, 2026-11, 2026 of 2026/27. Leeg voor de nieuwste."
+        },
+        "start": {
+          "name": "Van",
+          "description": "Eerste dag van een datumbereik (periodetype range)."
+        },
+        "end": {
+          "name": "Tot",
+          "description": "Laatste dag van een datumbereik (periodetype range)."
         },
         "mode": {
           "name": "Modus",
@@ -1561,6 +1569,9 @@
     },
     "building_recompute_failed": {
       "message": "De gebouwwaarden konden niet worden herberekend. Zie het logboek."
+    },
+    "report_range_needs_dates": {
+      "message": "Een datumbereik heeft een begin- en een einddatum nodig."
     }
   }
 }

@@ -43,12 +43,26 @@
     const T = m.T, E = P.model.esc, u = m.ui;
     const periods = m.available.map((k) => [k, P.model.periodLabel(m.ptype || u.type, k, m.lang, T)]);
     if (m.key && !m.available.includes(m.key)) periods.unshift([m.key, m.label]);
+    /* the oldest and newest day with a report bound the date pickers */
+    const days = u.type === "day" ? m.available : [];
+    const lim = (days.length ? ` min="${E(days[days.length - 1])}" max="${E(days[0])}"` : ` max="${E(P.model.isoDay(0))}"`);
+    let which;
+    if (u.type === "range") {
+      const [a, b] = P.model.rangeOf(u);
+      which = `<label class="ctl"><span>${E(T.lbl_from)}</span><input type="date" data-ctl="start" value="${E(a)}" max="${E(b)}" aria-label="${E(T.lbl_from)}"></label>`
+        + `<label class="ctl"><span>${E(T.lbl_to)}</span><input type="date" data-ctl="end" value="${E(b)}" min="${E(a)}" max="${E(P.model.isoDay(0))}" aria-label="${E(T.lbl_to)}"></label>`;
+    } else {
+      const pick = u.type === "day"
+        ? `<input type="date" data-ctl="key" value="${E(m.key || "")}"${lim} aria-label="${E(T.lbl_period)}">`
+        : `<select data-ctl="key" aria-label="${E(T.lbl_period)}">${periods.map(([v, l]) => `<option value="${E(v)}"${v === m.key ? " selected" : ""}>${E(l)}</option>`).join("")}</select>`;
+      which = `<div class="ctl per"><span>${E(T.lbl_period)}</span><div class="stp">`
+        + `<button type="button" class="nav" data-act="prev" aria-label="${E(T.prev)}"${m.prevKey ? "" : " disabled"}>‹</button>`
+        + pick
+        + `<button type="button" class="nav" data-act="next" aria-label="${E(T.next)}"${m.nextKey ? "" : " disabled"}>›</button></div></div>`;
+    }
     return `<div class="ctls">`
       + select("type", T.lbl_type, u.type, m.types.map((t) => [t, T.types[t]]))
-      + `<div class="ctl per"><span>${E(T.lbl_period)}</span><div class="stp">`
-      + `<button type="button" class="nav" data-act="prev" aria-label="${E(T.prev)}"${m.prevKey ? "" : " disabled"}>‹</button>`
-      + `<select data-ctl="key" aria-label="${E(T.lbl_period)}">${periods.map(([v, l]) => `<option value="${E(v)}"${v === m.key ? " selected" : ""}>${E(l)}</option>`).join("")}</select>`
-      + `<button type="button" class="nav" data-act="next" aria-label="${E(T.next)}"${m.nextKey ? "" : " disabled"}>›</button></div></div>`
+      + which
       + select("mode", T.lbl_mode, u.mode, m.modes.map((x) => [x, T.modes[x]]))
       + select("against", T.lbl_compare, u.against, m.againsts.map((x) => [x, T.against[x]]))
       + `</div>`;

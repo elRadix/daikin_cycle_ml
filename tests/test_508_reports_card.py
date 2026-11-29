@@ -227,8 +227,9 @@ def test_reports_card_under_node(reports):
     assert "My &lt;b&gt;" in out["cases"]["title"]["overview"] and "&lt;script&gt;" in out["esc"]
     assert out["labels"] == ["Week 5 · 2026", "Novembre 2026", "2026/27", ""]
     assert out["step"] == ["a", "c", None, None]
-    assert out["ui"][0] == {"type": "year", "mode": "dhw", "against": "none", "tab": "events", "key": None}
-    assert out["ui"][1] == {"type": "month", "mode": "all", "against": "previous", "tab": "overview", "key": None}
+    # 1.3.0: the date range adds start / end to the UI state
+    assert out["ui"][0] == {"type": "year", "mode": "dhw", "against": "none", "tab": "events", "key": None, "start": None, "end": None}
+    assert out["ui"][1] == {"type": "month", "mode": "all", "against": "previous", "tab": "overview", "key": None, "start": None, "end": None}
 
 
 def test_partial_period_shows_no_verdict(reports):
