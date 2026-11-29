@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.36.1] - 2026-11-30
+
 ### Changed
 - **License**: from MIT to a non-commercial license. Personal, educational
   and non-commercial use, changes and sharing stay free (with attribution
