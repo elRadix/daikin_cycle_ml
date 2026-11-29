@@ -8,6 +8,9 @@
   and the same terms). Commercial use and AI / ML model training need
   written permission. Versions up to v1.36.0 remain under MIT; the
   ESPAltherma-derived definitions keep their MIT license. See LICENSE.
+- HACS validation skips its license check (`ignore: license`): GitHub cannot
+  identify a non-commercial license, and the check is for the HACS default
+  store. The integration stays installable as a custom repository.
 
 ## [1.36.0] - 2026-11-29
 

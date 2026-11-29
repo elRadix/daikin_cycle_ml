@@ -86,6 +86,9 @@ Eight workflows run on every pull request (`.github/workflows/`): `ruff`,
 `mypy`, `pylint`, `coverage` (full suite), `hassfest`, `hacs`, `markdown`
 and `model-compat` (the ESPAltherma attribute snapshot and catalog, plus a
 weekly upstream drift check). CodeQL runs as well. CI is the final gate.
+The `hacs` workflow skips only HACS's license check: the non-commercial
+LICENSE is not an SPDX license GitHub can identify, and that check applies
+to the HACS default store, not to a custom repository.
 
 ## 6. Local CI scripts
 
