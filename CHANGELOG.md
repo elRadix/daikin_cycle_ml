@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.34.0] - 2026-11-29
+
 ### Added
 - Italian (#543, contributed by a user): `translations/it.json` (setup,
   options, entities, services, repairs, errors) and every native card
@@ -103,6 +105,9 @@
 - `tests/test_ha_2026_12_compliance.py`: no UNDEFINED sentinel, the entity_id
   hook with and without the base method, the cards' entry lookup on old,
   current and child devices, the README sections left out of the Marketplace.
+- Italian (#543): `it` in every text-completeness test, an Italian render of
+  the Efficiency card with written-out verdicts and main advice, Italian
+  notifications (`test_463_alert_messages.py`).
 
 ## [1.33.0] - 2026-11-28
 
