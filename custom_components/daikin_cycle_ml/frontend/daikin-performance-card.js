@@ -69,6 +69,7 @@
     for (const id of Object.values(ids || {})) {
       const e = id && hass && hass.entities && hass.entities[id];
       const d = e && e.device_id && hass.devices && hass.devices[e.device_id];
+      if (d && typeof d.config_entry_id === "string" && d.config_entry_id) return d.config_entry_id;   /* HA 2026.8+ (config_entries removed in 2027.8) */
       if (d && Array.isArray(d.config_entries) && d.config_entries.length) return d.config_entries[0];
     }
     return null;
@@ -121,7 +122,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.4.0";
+  const CARD_VERSION = "1.4.1";
   const TAG = "daikin-performance-card";
   const EDITOR_TAG = "daikin-performance-card-editor";
   const PARTS = ["model", "render"];

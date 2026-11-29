@@ -12,6 +12,8 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 
 **Local-only. No cloud. No accounts.** Everything runs inside your Home Assistant box.
 
+<!-- GitHub only: build badges and the HACS button -->
+<!-- ha-marketplace:exclude-start -->
 [![Version](https://img.shields.io/badge/version-1.33.0-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases/latest)
 [![Tests](https://img.shields.io/badge/tests-8186-brightgreen.svg)](#quality)
 [![Coverage](https://img.shields.io/badge/coverage-100.00%25-brightgreen.svg)](#quality)
@@ -25,6 +27,7 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=elRadix&repository=daikin_cycle_ml&category=integration)
 
+<!-- ha-marketplace:exclude-end -->
 **Setup guide:**
 [![English](https://img.shields.io/badge/%F0%9F%87%AC%F0%9F%87%A7_English-Setup-0097E0?style=for-the-badge)](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/GETTING_STARTED.md)
 [![Nederlands](https://img.shields.io/badge/%F0%9F%87%B3%F0%9F%87%B1_Nederlands-Installatie-0097E0?style=for-the-badge)](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/setup/nl.md)
@@ -32,6 +35,8 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 
 ---
 
+<!-- GitHub only: table of contents (links to sections left out of the Marketplace) -->
+<!-- ha-marketplace:exclude-start -->
 ## Contents
 
 - [Native cards](#native-cards)
@@ -48,6 +53,7 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 
 ---
 
+<!-- ha-marketplace:exclude-end -->
 ## Native cards
 
 Four cards served by the integration itself: nothing to install, nothing
@@ -133,6 +139,8 @@ With the bridge, turn on its counter requests (`switch.…_bridge_counter_reques
 
 ---
 
+<!-- GitHub only: how to install through HACS or by hand -->
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 **HACS (recommended):** HACS → Integrations → search **Daikin Cycle ML** →
@@ -148,6 +156,7 @@ and the [upgrade guide](https://github.com/elRadix/daikin_cycle_ml/blob/main/doc
 
 ---
 
+<!-- ha-marketplace:exclude-end -->
 ## Setup
 
 **Settings → Devices & services → Add integration → Daikin Cycle ML.**
@@ -209,6 +218,8 @@ Start at the [documentation index](https://github.com/elRadix/daikin_cycle_ml/bl
 
 ---
 
+<!-- GitHub only: build quality -->
+<!-- ha-marketplace:exclude-start -->
 ## Quality
 
 100 % test coverage, mypy strict, Pylint 10/10 and ruff on every pull
@@ -219,6 +230,7 @@ Quality Scale: **Platinum** (self-declared, checked by tests). Details in
 
 ---
 
+<!-- ha-marketplace:exclude-end -->
 ## Support
 
 - **Questions and bugs:** [issues](https://github.com/elRadix/daikin_cycle_ml/issues)
@@ -235,6 +247,8 @@ you, a coffee is appreciated:
 
 ---
 
+<!-- GitHub only: development -->
+<!-- ha-marketplace:exclude-start -->
 ## Contributing
 
 Pull requests are welcome. [Development](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/DEVELOPMENT.md)
@@ -245,6 +259,7 @@ the issue in the pull request.
 
 ---
 
+<!-- ha-marketplace:exclude-end -->
 ## License
 
 MIT, see [LICENSE](https://github.com/elRadix/daikin_cycle_ml/blob/main/LICENSE).

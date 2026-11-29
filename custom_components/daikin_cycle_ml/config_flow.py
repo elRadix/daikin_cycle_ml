@@ -46,7 +46,6 @@ else:
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 
 from .const import (
     BUILD_PERIODS,
@@ -414,12 +413,14 @@ def entry_title(data: Mapping[str, Any], *, raw_model: bool = False) -> str:
     return f"{NAME} - {model if raw_model else model_display(model)} ({source})"
 
 
-def _title_update(entry: ConfigEntry, new_data: Mapping[str, Any]) -> str | UndefinedType:
+def _title_update(entry: ConfigEntry, new_data: Mapping[str, Any]) -> str | None:
     """#522: a reconfigure that changes the model or source renames the entry,
-    unless the user gave it a name of their own."""
+    unless the user gave it a name of their own (None: keep the title).
+    HA 2026.12 deprecates the UNDEFINED sentinel and its replacement does not
+    exist before 2026.12: the flow passes ``title`` only when renaming."""
     old = dict(entry.data or {})
     if entry.title not in (entry_title(old), entry_title(old, raw_model=True)):
-        return UNDEFINED
+        return None
     return entry_title({**old, **new_data})
 
 
@@ -427,6 +428,13 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
     """8-step config wizard. Supports fresh setup + full reconfigure."""
 
     VERSION = 1
+
+    def _update_and_abort(self, entry: ConfigEntry, *, title: str | None, **kwargs: Any) -> ConfigFlowResult:
+        """async_update_and_abort with a title only when the entry is renamed:
+        HA 2026.12 deprecates passing its UNDEFINED sentinel."""
+        if title is None:
+            return self.async_update_and_abort(entry, **kwargs)
+        return self.async_update_and_abort(entry, title=title, **kwargs)
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
@@ -1229,7 +1237,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_finalize(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             if self._reconfigure_entry is not None:
-                return self.async_update_and_abort(
+                return self._update_and_abort(
                     self._reconfigure_entry,
                     data_updates=self._data,
                     title=_title_update(self._reconfigure_entry, self._data),
@@ -1288,7 +1296,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 merged.setdefault(
                     CONF_INDIVIDUAL_PREFIX, DEFAULT_INDIVIDUAL_PREFIX
                 )
-            return self.async_update_and_abort(
+            return self._update_and_abort(
                 entry,
                 data_updates=merged,
                 title=_title_update(entry, merged),
@@ -1331,7 +1339,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                         _reason = "reconfigure_hybrid_change"
                     else:
                         _reason = "reconfigure_successful"
-                    return self.async_update_and_abort(
+                    return self._update_and_abort(
                         entry,
                         data_updates=dict(user_input),
                         title=_title_update(entry, {**_entry_data, **user_input}),

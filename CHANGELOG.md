@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Changed
+- Home Assistant 2026.11 / 2026.12 developer changes:
+  - the integration no longer uses the `UNDEFINED` sentinel (deprecated in
+    2026.12): a reconfigure passes a new title only when it renames the entry;
+  - entities opt in to in-place `entity_id` changes (2026.11,
+    `async_entity_id_changed`; the remove-and-add path goes in 2027.11);
+  - the native cards read the device's `config_entry_id` first (the
+    `config_entries` list is removed in 2027.8; child devices have none):
+    Daily summary 1.2.1, Efficiency 1.5.1, Performance 1.4.1, Reports 1.1.1,
+    Building 1.2.2;
+  - README: GitHub-only parts (build badges, install steps, quality,
+    development) are left out of the Marketplace page from 2026.12
+    (`<!-- ha-marketplace:exclude-start/end -->`).
+
 ### Added
 - Efficiency card 1.5.0: one **main advice** on top of Advice instead of a
   flat list (Tweakers feedback: a red "Act" badge with no matching advice,
@@ -72,6 +86,9 @@
 - `tests/test_542_day_reports.py`: day keys and references, the build and the
   one-time build for older days, the hours of a day, the Reports card with a
   real day report (EN / NL / FR).
+- `tests/test_ha_2026_12_compliance.py`: no UNDEFINED sentinel, the entity_id
+  hook with and without the base method, the cards' entry lookup on old,
+  current and child devices, the README sections left out of the Marketplace.
 
 ## [1.33.0] - 2026-11-28
 

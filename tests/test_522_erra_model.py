@@ -15,7 +15,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from homeassistant.helpers.typing import UNDEFINED
 
 from custom_components.daikin_cycle_ml.config_flow import _title_update, entry_title
 from custom_components.daikin_cycle_ml.const import (
@@ -90,7 +89,8 @@ def test_reconfigure_renames_an_automatic_title():
 
 def test_reconfigure_keeps_a_title_the_user_gave():
     entry = _entry("Heat pump", model="epra08eav3", source_sensor="sensor.x")
-    assert _title_update(entry, {"model": "erra08eav3"}) is UNDEFINED
+    # None: no title is passed, the entry keeps it (HA 2026.12 deprecates UNDEFINED)
+    assert _title_update(entry, {"model": "erra08eav3"}) is None
 
 
 def test_title_follows_the_source():

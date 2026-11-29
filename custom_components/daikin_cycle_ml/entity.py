@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -36,6 +36,16 @@ class DaikinCycleMLEntity(CoordinatorEntity[DaikinCycleMLCoordinator]):
             model=model_display(str(model)),
             sw_version=VERSION,
         )
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """HA 2026.11+: a renamed entity_id is applied in place, without
+        removing and adding the entity again. Nothing here is keyed on the
+        entity_id, so implementing the hook opts in; the base class (from
+        2026.11) keeps its own bookkeeping."""
+        parent = getattr(super(), "async_entity_id_changed", None)
+        if parent is not None:
+            parent(old_entity_id)
 
     @property
     def available(self) -> bool:

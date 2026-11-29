@@ -1,5 +1,15 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.2.1] - 2026-11-29
+
+### Fixed
+
+- Home Assistant 2026.8+ device registry: the card finds its heat pump's
+  configuration entry through the device's `config_entry_id` first, the old
+  `config_entries` list only as a fallback. The list is removed in Home
+  Assistant 2027.8 and child devices never have it; the diagnostics
+  download and the services the card calls keep working.
+
 ## [1.2.0] - 2026-11-22
 
 ### Added

@@ -185,6 +185,7 @@
   function entryOf(hass, entityId) {
     const e = entityId && hass && hass.entities && hass.entities[entityId];
     const d = e && e.device_id && hass.devices && hass.devices[e.device_id];
+    if (d && typeof d.config_entry_id === "string" && d.config_entry_id) return d.config_entry_id;   /* HA 2026.8+ */
     const list = (d && d.config_entries) || [];
     return list.length ? list[0] : null;
   }
