@@ -3386,7 +3386,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         try:
             marker = await self.db.async_get_model_state(REPORTS_BACKFILL_MARKER)
             if isinstance(marker, dict) and marker.get("completed"):
-                await self.async_refresh_report_summary()
+                # after an update or a night Home Assistant was down: catch up
+                # now instead of at 03:00 (#542 day reports of earlier days,
+                # missed nightly builds), as the Reports card promises
+                state = await self.db.async_get_model_state(_report_builder.REPORTS_STATE_KEY) or {}
+                yesterday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
+                if not state.get("day_periods") or str(state.get("last_day") or "") < yesterday:
+                    await self.async_build_reports()
+                else:
+                    await self.async_refresh_report_summary()
                 return False
         except Exception:
             _LOGGER.exception("period reports marker read failed")

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Fixed
+- Reports card: the **Day** period stayed empty after the update ("No report
+  yet"), although the card says the first reports are built right after the
+  update. The one-time backfill of #508 had run before, so a restart only
+  refreshed the summary; the day reports of #542 and any night Home Assistant
+  was down waited for 03:00. A restart now builds what is missing (day
+  reports of earlier days, missed nights) at once.
+
+### Tests
+- `tests/test_508_period_reports_coordinator.py`: a restart after the update
+  builds the missing day reports; an up-to-date install only refreshes.
+
 ## [1.35.0] - 2026-11-29
 
 ### Added
