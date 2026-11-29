@@ -1316,7 +1316,7 @@
     },
     "get_report": {
       "name": "Periodeoverzicht ophalen",
-      "description": "Geeft één week, maand, jaar of stookseizoen met vergelijking, trend en historie. Gebruikt door de Reports-kaart.",
+      "description": "Geeft één dag, week, maand, jaar of stookseizoen met vergelijking, trend en historie. Gebruikt door de Reports-kaart.",
       "fields": {
         "entry_id": {
           "name": "Configuratie-item",
@@ -1324,11 +1324,11 @@
         },
         "period_type": {
           "name": "Periodetype",
-          "description": "week, month, year of season."
+          "description": "day, week, month, year of season."
         },
         "period": {
           "name": "Periode",
-          "description": "2026-W48, 2026-11, 2026 of 2026/27. Leeg: de nieuwste."
+          "description": "2026-11-28, 2026-W48, 2026-11, 2026 of 2026/27. Leeg: de nieuwste."
         },
         "mode": {
           "name": "Modus",

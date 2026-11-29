@@ -152,7 +152,7 @@ async def test_export_reports_json_and_csv(tmp_path):
         out = await rq.export(conn, table="periods", period_type="month", mode="all")
         assert out["count"] >= 1 and out["rows"][0]["period_type"] == "month"
         out = await rq.export(conn, table="periods", first_day=_day(3), last_day=_day(1))
-        assert {r["period_type"] for r in out["rows"]} <= {"week", "month", "year", "season"}
+        assert {r["period_type"] for r in out["rows"]} <= {"day", "week", "month", "year", "season"}
         assert all(r["last_day"] >= _day(3) and r["first_day"] <= _day(1) for r in out["rows"])
         days = await rq.export(conn, table="days", mode="heating", fmt="csv")
         lines = days["content"].splitlines()
@@ -195,7 +195,7 @@ def test_service_schemas():
                                         "history": 12, "include_days": False}
     for period in ("2026-W48", "2026-11", "2026", "2026/27"):
         sr.SCHEMA_GET_REPORT({"period": period})
-    for bad in ({"period": "Nov"}, {"mode": "boiler"}, {"history": 0}, {"period_type": "day"}):
+    for bad in ({"period": "Nov"}, {"mode": "boiler"}, {"history": 0}, {"period_type": "hour"}):
         with pytest.raises(vol.Invalid):
             sr.SCHEMA_GET_REPORT(bad)
     with pytest.raises(vol.Invalid):

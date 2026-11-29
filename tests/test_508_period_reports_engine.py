@@ -49,8 +49,9 @@ def test_unknown_period_type():
 
 
 def test_periods_of_day_and_range():
+    # #542: a day is a period of its own (the day report)
     assert pr.periods_of_day("2026-11-28") == [
-        ("week", "2026-W48"), ("month", "2026-11"), ("year", "2026"), ("season", "2026/27")]
+        ("day", "2026-11-28"), ("week", "2026-W48"), ("month", "2026-11"), ("year", "2026"), ("season", "2026/27")]
     assert pr.day_range("2026-02-27", "2026-03-01") == ["2026-02-27", "2026-02-28", "2026-03-01"]
     assert pr.day_range("2026-03-02", "2026-03-01") == []
 

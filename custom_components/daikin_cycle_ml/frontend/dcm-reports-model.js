@@ -15,7 +15,7 @@
   const P = (window.DaikinReportsCardParts = window.DaikinReportsCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr"];
-  const TYPES = ["week", "month", "year", "season"];
+  const TYPES = ["day", "week", "month", "year", "season"];
   const MODES = ["all", "heating", "dhw", "cooling"];
   const AGAINST = ["previous", "last_year", "none"];
   const TABS = ["overview", "energy", "temps", "cycling", "events", "compare"];
@@ -125,6 +125,14 @@
   /* human period name: "Week 48 · 2026", "November 2026", "2026", "2026/27" */
   function periodLabel(type, key, lang, T) {
     if (!key) return "";
+    if (type === "day") {
+      const [y, mo, d] = String(key).split("-").map(Number);
+      try {
+        const s = new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+          .format(new Date(Date.UTC(y, mo - 1, d, 12)));
+        return s.charAt(0).toUpperCase() + s.slice(1);
+      } catch (e) { return String(key); }
+    }
     if (type === "week") {
       const [y, w] = String(key).split("-W");
       return fill(T.week_n, { n: Number(w) }) + " · " + y;
@@ -200,6 +208,7 @@
     m.trend = r.trend || {};
     m.history = Array.isArray(r.history) ? r.history : [];
     m.days = Array.isArray(r.days) ? r.days : [];
+    m.hours = Array.isArray(r.hours) ? r.hours : [];   /* day reports (#542) */
     m.byMode = r.by_mode || {};
     m.scheme = r.scheme || "";
     m.alerts = Object.entries(data.alerts || {}).sort((a, b) => b[1] - a[1]);

@@ -84,6 +84,54 @@ async def get_report(conn: Any, *, period_type: str, key: str | None = None, mod
     if include_days:
         out["days"] = [{"day": r["day"], "checks": r["checks"], "finalised": r["finalised"], **r["data"]}
                        for r in await store.fetch_days(conn, cur["first_day"], cur["last_day"], mode)]
+        if period_type == "day":
+            out["hours"] = await day_hours(conn, cur["first_day"], mode)
+    return out
+
+
+HOUR_FIELDS = ("cop_mean", "lwt_mean", "outdoor_mean", "outdoor_min", "outdoor_max", "flow_mean")
+
+
+async def day_hours(conn: Any, day: str, mode: str = pr.ALL,
+                    sample_interval_s: float = 300.0) -> list[dict[str, Any]]:
+    """#542: the hours of one local day from cop_hourly, for the day report:
+    COP, water and outdoor temperature and the running minutes per hour
+    (samples x interval). With mode "all" the modes of an hour are merged,
+    weighted by their samples."""
+    start = store.day_start_ts(day)
+    end = start + store.day_length_s(day)
+    sql = ("SELECT ts_hour, mode, n_samples, cop_mean, lwt_mean, outdoor_mean, outdoor_min, outdoor_max, flow_mean "
+           "FROM cop_hourly WHERE ts_hour >= ? AND ts_hour < ?")
+    args: list[Any] = [int(start), int(end)]
+    if mode != pr.ALL:
+        sql += " AND mode = ?"
+        args.append(mode)
+    async with conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cop_hourly'") as cur:
+        if await cur.fetchone() is None:   # a database without cop_hourly has no hours
+            return []
+    async with conn.execute(sql + " ORDER BY ts_hour", args) as cur:
+        rows = await cur.fetchall()
+    hours: dict[int, dict[str, Any]] = {}
+    for r in rows:
+        h = int((int(r["ts_hour"]) - start) // 3600)
+        n = int(r["n_samples"] or 0)
+        acc = hours.setdefault(h, {"hour": h, "n": 0, "modes": [], **{f: [0.0, 0] for f in HOUR_FIELDS}})
+        acc["n"] += n
+        acc["modes"].append(r["mode"])
+        for f in HOUR_FIELDS:
+            v = r[f]
+            if v is not None and n:
+                acc[f][0] += float(v) * n
+                acc[f][1] += n
+    out = []
+    for h in sorted(hours):
+        a = hours[h]
+        row = {"hour": h, "modes": sorted(set(a["modes"])), "samples": a["n"],
+               "run_min": round(min(60.0, a["n"] * sample_interval_s / 60.0), 1)}
+        for f in HOUR_FIELDS:
+            s, w = a[f]
+            row[f] = round(s / w, 2) if w else None
+        out.append(row)
     return out
 
 

@@ -20,7 +20,7 @@ from .physics import CARNOT_EFFICIENCY_FACTOR, carnot_lift_factor
 
 MODES: tuple[str, ...] = ("heating", "dhw", "cooling")
 ALL = "all"
-PERIOD_TYPES: tuple[str, ...] = ("week", "month", "year", "season")
+PERIOD_TYPES: tuple[str, ...] = ("day", "week", "month", "year", "season")
 
 ACCEPT_MARGIN = 1.05          # same margin as the per-sample physics gate
 CROSS_TOLERANCE = 0.15        # heat / power cross-checks
@@ -72,6 +72,8 @@ def _date(day: str) -> dt.date:
 
 def period_key(period_type: str, day: str, season_start_month: int = 10) -> str:
     d = _date(day)
+    if period_type == "day":
+        return d.isoformat()
     if period_type == "week":
         y, w, _ = d.isocalendar()
         return f"{y}-W{w:02d}"
@@ -87,7 +89,9 @@ def period_key(period_type: str, day: str, season_start_month: int = 10) -> str:
 
 def period_bounds(period_type: str, key: str, season_start_month: int = 10) -> tuple[str, str]:
     """First and last day (ISO) of a period."""
-    if period_type == "week":
+    if period_type == "day":
+        first = last = _date(key)
+    elif period_type == "week":
         ys, ws = key.split("-W")
         first = dt.date.fromisocalendar(int(ys), int(ws), 1)
         last = first + dt.timedelta(days=6)

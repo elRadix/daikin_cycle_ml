@@ -123,10 +123,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.0.0";
+  const CARD_VERSION = "1.1.0";
   const TAG = "daikin-reports-card";
   const EDITOR_TAG = "daikin-reports-card-editor";
-  const PARTS = ["model", "i18n", "render"];
+  const PARTS = ["model", "i18n", "render", "charts"];
   const P = (window.DaikinReportsCardParts = window.DaikinReportsCardParts || {});
   const REFRESH_MS = 15 * 60 * 1000;   /* the current period grows: reload now and then */
 
@@ -140,9 +140,14 @@
     .hm { min-width: 0; flex: 1; }
     .ht { font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hs { font-size: .82em; font-weight: 600; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .badge { border-radius: 12px; padding: 3px 10px; font-weight: 800; color: #10151a; white-space: nowrap; }
+    .badge { border: 0; font: inherit; cursor: pointer; border-radius: 12px; padding: 3px 10px; font-weight: 800; color: #10151a; white-space: nowrap; }
+    .why { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left; font: inherit; font-size: .86em; line-height: 1.35;
+      color: var(--primary-text-color); background: var(--secondary-background-color); border: 0; border-left: 4px solid #8E8E93;
+      border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+    .why.good { border-left-color: #43A047; } .why.watch { border-left-color: #FB8C00; } .why.act { border-left-color: #E53935; }
+    .why > span:nth-child(2) { flex: 1; min-width: 0; } .why .dt { color: var(--dcm-accent, #0097E0); font-weight: 700; white-space: nowrap; }
     .body { padding: 10px 14px 14px; color: var(--primary-text-color); display: grid; gap: 10px; min-width: 0; }
-    .ctls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .ctls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
     .ctl { display: grid; gap: 3px; min-width: 0; }
     .ctl > span { font-size: .72em; font-weight: 700; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .05em; }
     select { width: 100%; min-width: 0; min-height: 36px; font: inherit; font-size: .9em; padding: 4px 6px; border-radius: 8px;
@@ -184,13 +189,21 @@
     th { font-size: .78em; color: var(--secondary-text-color); font-weight: 700; }
     td.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .chart { width: 100%; max-width: 560px; height: auto; max-height: 220px; display: block; margin: 0 auto; }
-    .chart .ax { fill: var(--secondary-text-color); font-size: 9px; }
+    .chart .ax { fill: var(--secondary-text-color); font-size: 8.5px; font-variant-numeric: tabular-nums; }
+    .chart .ax.u { font-weight: 700; } .chart .ax.hl { fill: var(--primary-text-color); font-weight: 800; }
+    .chart .gl { stroke: var(--divider-color, #e0e0e0); stroke-width: 1; }
+    .chart .avg { stroke: var(--secondary-text-color); stroke-width: 1; stroke-dasharray: 3 3; } .chart .avgt { font-weight: 700; }
     .chart rect.hi { fill: var(--dcm-accent, #0097E0); }
+    .tb { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 18px; }
+    .spk { width: 62px; height: 18px; flex-shrink: 0; } .spk path { fill: none; stroke: var(--dcm-accent, #0097E0); stroke-width: 1.6; stroke-linejoin: round; }
     .lg { justify-content: center; display: flex; gap: 12px; flex-wrap: wrap; font-size: .76em; color: var(--secondary-text-color); }
     .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+    .lg i.line, .lg i.dash { height: 0; border-top: 2.5px solid; border-radius: 0; width: 14px; vertical-align: 3px; } .lg i.dash { border-top-style: dashed; }
     .chk { margin: 0; padding-left: 18px; font-size: .86em; }
     @container (max-width: 520px) {
       .ctls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ctl.per { grid-column: 1 / -1; grid-row: 1; }      /* the period picker gets a full row */
+      .tabs { flex-wrap: wrap; } .tab { padding: 6px 8px; }
       .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   `;

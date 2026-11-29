@@ -42,6 +42,7 @@ CARD_FILES = (
     "dcm-reports-model.js",
     "dcm-reports-i18n.js",
     "dcm-reports-render.js",
+    "dcm-reports-charts.js",
     "daikin-reports-card.js",
     # building card (#495): three parts + element
     "dcm-building-model.js",

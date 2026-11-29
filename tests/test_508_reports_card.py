@@ -33,7 +33,8 @@ from tests.test_native_cards_responsive import _playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
-FILES = ["daikin-reports-card.js", "dcm-reports-render.js", "dcm-reports-i18n.js", "dcm-reports-model.js"]
+FILES = ["daikin-reports-card.js", "dcm-reports-render.js", "dcm-reports-i18n.js", "dcm-reports-model.js",
+         "dcm-reports-charts.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-reports-shots"
 SENSOR_ID = {"en": "last_month_report", "nl": "rapport_vorige_maand", "fr": "rapport_du_mois_dernier"}
 TABS = ["overview", "energy", "temps", "cycling", "events", "compare"]
@@ -286,7 +287,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       return res;
     }, { case: D.case, responses: D.responses, lang: D.lang, tabs: D.tabs });
     out[name].errors = errors;
-    for (const t of ['overview', 'energy', 'compare']) {
+    for (const t of ['overview', 'energy', 'temps', 'cycling', 'events', 'compare']) {
       await p.evaluate((t) => { const R = document.querySelector('daikin-reports-card').shadowRoot;
         R.querySelector(`[data-tab="${t}"]`).click(); }, t);
       await p.waitForTimeout(60);

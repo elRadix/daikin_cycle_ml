@@ -1396,7 +1396,7 @@
     },
     "get_report": {
       "name": "Get period report",
-      "description": "Return one week, month, year or heating season with its comparison, trend and history. Used by the Reports card.",
+      "description": "Return one day, week, month, year or heating season with its comparison, trend and history. Used by the Reports card.",
       "fields": {
         "entry_id": {
           "name": "Config entry",
@@ -1404,11 +1404,11 @@
         },
         "period_type": {
           "name": "Period type",
-          "description": "week, month, year or season."
+          "description": "day, week, month, year or season."
         },
         "period": {
           "name": "Period",
-          "description": "2026-W48, 2026-11, 2026 or 2026/27. Empty: the newest."
+          "description": "2026-11-28, 2026-W48, 2026-11, 2026 or 2026/27. Empty: the newest."
         },
         "mode": {
           "name": "Mode",

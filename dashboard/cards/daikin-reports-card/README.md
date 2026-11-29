@@ -1,7 +1,7 @@
 # Reports — native card
 
 A native card of **Daikin Cycle ML**: `type: custom:daikin-reports-card`.
-Week, month, year and heating-season reports of your heat pump: COP,
+Day, week, month, year and heating-season reports of your heat pump: COP,
 energy, temperatures, flow, cycling, backup heater, defrosts, alerts and ML
 anomalies, **compared with the previous period or the same period last
 year**, with a verdict per metric. The integration serves the card itself:
@@ -41,7 +41,7 @@ cycle totals for good). After that, every night after 03:00.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `period_type` | `month` | `week` (ISO, Monday to Sunday), `month`, `year` or `season` |
+| `period_type` | `month` | `day`, `week` (ISO, Monday to Sunday), `month`, `year` or `season` |
 | `mode` | `all` | `all`, `heating`, `dhw` or `cooling` |
 | `compare` | `previous` | `previous`, `last_year` or `none` |
 | `default_tab` | `overview` | `overview`, `energy`, `temps`, `cycling`, `events` or `compare` |
@@ -57,12 +57,21 @@ country of Home Assistant).
 
 | Tab | Shows |
 |---|---|
-| **Overview** | COP, electricity, heat, running time, starts and quality with their change, and a verdict per metric |
-| **Energy & COP** | Electricity, heat and COP per mode; the last 12 periods; every day of the period; the days left out of the COP and why |
-| **Temperatures** | Outdoor mean / coldest / warmest, leaving and return water, ΔT, flow, degree days; per day |
-| **Cycling** | Starts, runs, mean run, starts per running hour, running time, quality, compressor speed; starts per day |
-| **Events & ML** | Backup heater minutes and share, defrosts, ML anomalies, alerts per type |
+| **Overview** | COP, electricity, heat, running time, starts and quality with their change and a sparkline of the last periods, and a verdict per metric |
+| **Energy & COP** | Electricity, heat and COP per mode; every day of the period (electricity with its average, COP on the right axis); the last 12 periods; the days left out of the COP and why. A **day** shows its hours: running minutes and COP per hour |
+| **Temperatures** | Outdoor mean / coldest / warmest, leaving and return water, ΔT, flow, degree days; per day (coldest – warmest band, outdoor, leaving and return water) or, for a day, per hour |
+| **Cycling** | Starts, runs, mean run, starts per running hour, running time, quality, compressor speed; starts and mean run per day; starts and quality over the last periods |
+| **Events & ML** | Backup heater minutes and share, defrosts, ML anomalies, alerts per type; defrosts and backup-heater minutes per day |
 | **Compare** | Every metric side by side with the change; kWh per degree day and COP over the last periods |
+
+**Why Good / Watch / Act.** The badge in the header is explained right under
+the controls: for example *Worth a look compared with Week 47 · 2026: COP
+at the same outdoor temperature −3.3 %; Cycle quality −6.5*. Tap it (or the
+badge) for the verdict of every metric on Overview.
+
+**Charts** have gridlines with values, units, a second axis for COP on the
+right, the average as a dashed line and the period shown highlighted.
+Labels are weekdays in a week, day numbers in a month and hours in a day.
 
 ## How periods are compared
 

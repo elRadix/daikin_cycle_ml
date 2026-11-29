@@ -159,6 +159,10 @@ def previous_key(period_type: str, key: str, season_start_month: int = 10) -> st
 
 
 def last_year_key(period_type: str, key: str) -> str:
+    if period_type == "day":
+        d = dt.date.fromisoformat(key)
+        # 29 February: the 28th of last year
+        return d.replace(year=d.year - 1, day=min(d.day, 28) if (d.month, d.day) == (2, 29) else d.day).isoformat()
     if period_type == "week":
         y, w = (int(x) for x in key.split("-W"))
         weeks = dt.date(y - 1, 12, 28).isocalendar()[1]   # 52 or 53

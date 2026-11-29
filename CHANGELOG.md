@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+- Day reports (#542): "day" is a period type of its own (get_report,
+  export_reports, the Reports card), built with every day and once for the
+  days stored before; compared with the day before or the same date last
+  year; its report carries the hours of the day from cop_hourly.
+- Reports card 1.1.0: Day in the period drop-down, the header's Good /
+  Watch / Act explained under the controls, charts with gridlines, values,
+  a COP axis and averages on every tab, sparklines in the Overview tiles.
+
 ### Fixed
 - P1/P2 bridge on a unit without backup heater (#533, EDLA04E2V3): BUH
   step 1 / 2 left empty in the setup ("leave a field empty when your unit

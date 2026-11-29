@@ -1,5 +1,29 @@
 # Changelog · Reports card (native)
 
+## [1.1.0] - 2026-11-29
+
+### Added
+
+- **Day** in the period drop-down: one day against the day before or the
+  same date last year, with the hours of the day (running minutes and COP
+  per hour, outdoor and water temperature per hour).
+- **Why Good / Watch / Act**: the header badge is explained right under
+  the controls (which metrics, by how much, against which period); the
+  line and the badge open the verdicts on Overview.
+- Sparklines of the last periods in the Overview tiles; charts on every
+  tab: defrosts and backup heater per day (Events), starts and mean run
+  per day, starts and quality over the last periods (Cycling), a
+  coldest – warmest band with outdoor, leaving and return water
+  (Temperatures).
+
+### Changed
+
+- Charts: gridlines with values and units, COP on its own right axis, the
+  average as a dashed line, the period shown highlighted, readable labels
+  (weekdays in a week, day numbers in a month, hours in a day).
+- Phones: the period picker gets a full row and the tabs wrap instead of
+  being cut off.
+
 ## [1.0.0] - 2026-11-28
 
 ### Added

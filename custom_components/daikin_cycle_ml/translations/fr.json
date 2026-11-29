@@ -1316,7 +1316,7 @@
         },
         "get_report": {
             "name": "Obtenir le rapport de période",
-            "description": "Renvoie une semaine, un mois, une année ou une saison de chauffe avec sa comparaison, sa tendance et son historique. Utilisé par la carte Reports.",
+            "description": "Renvoie un jour, une semaine, un mois, une année ou une saison de chauffe avec sa comparaison, sa tendance et son historique. Utilisé par la carte Reports.",
             "fields": {
                 "entry_id": {
                     "name": "Entrée de configuration",
@@ -1324,11 +1324,11 @@
                 },
                 "period_type": {
                     "name": "Type de période",
-                    "description": "week, month, year ou season."
+                    "description": "day, week, month, year ou season."
                 },
                 "period": {
                     "name": "Période",
-                    "description": "2026-W48, 2026-11, 2026 ou 2026/27. Vide : la plus récente."
+                    "description": "2026-11-28, 2026-W48, 2026-11, 2026 ou 2026/27. Vide : la plus récente."
                 },
                 "mode": {
                     "name": "Mode",

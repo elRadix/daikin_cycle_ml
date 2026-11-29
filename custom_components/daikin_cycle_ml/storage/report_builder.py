@@ -88,6 +88,10 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
         await store.upsert_days(conn, rows)
 
     periods = {p for day in built for p in pr.periods_of_day(day, season_start_month)}
+    if not state.get("day_periods"):
+        # day reports (#542) for the days built before the "day" period type
+        for row in await store.fetch_days(conn, oldest, today, pr.ALL):
+            periods.add(("day", row["day"]))
     for ptype, key in sorted(periods):
         p_first, p_last = pr.period_bounds(ptype, key, season_start_month)
         n_days = len(pr.day_range(p_first, min(p_last, today)))
@@ -103,6 +107,6 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     # Every day up to final_limit has been looked at (a day without any
     # source has nothing to store); the next build starts after it.
     out = {"days": len(built), "periods": len(periods), "first_day": first, "last_day": today,
-           "last_final_day": final_limit}
+           "last_final_day": final_limit, "day_periods": True}
     await db.async_set_model_state(REPORTS_STATE_KEY, out)
     return out

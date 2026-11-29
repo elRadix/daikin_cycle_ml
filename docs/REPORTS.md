@@ -1,6 +1,6 @@
 # Period reports
 
-Week, month, year and heating-season reports of your heat pump, stored
+Day, week, month, year and heating-season reports of your heat pump, stored
 for good and compared with the previous period or the same period a year
 earlier. Shown by the [Reports card](../dashboard/cards/daikin-reports-card/README.md),
 available to automations through a sensor and a service.
@@ -35,6 +35,7 @@ Per mode (heating, hot water, cooling) and for the whole heat pump
 
 | Period | Key | Bounds |
 |---|---|---|
+| Day | `2026-11-28` | One local day, against the day before or the same date last year (29 February: the 28th); its report also has the hours of the day (COP, water and outdoor temperature, running minutes) |
 | Week | `2026-W48` | ISO week, Monday to Sunday, local time |
 | Month | `2026-11` | Calendar month |
 | Year | `2026` | Calendar year |

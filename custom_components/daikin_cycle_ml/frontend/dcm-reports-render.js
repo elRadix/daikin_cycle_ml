@@ -59,73 +59,56 @@
     return `<div class="tabs" role="tablist">` + m.tabs.map((t) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === m.ui.tab}" class="tab${t === m.ui.tab ? " on" : ""}">${E(m.T.tabs[t])}</button>`).join("") + `</div>`;
   }
 
-  /* ---------- charts (inline SVG, no library) ---------- */
+  /* ---------- charts: dcm-reports-charts.js ---------- */
 
-  function bars(values, labels, opts) {
-    const E = P.model.esc;
-    const w = 320, h = 120, pad = 18;
-    const vals = values.map((v) => (v === null || v === undefined || !isFinite(v) ? null : v));
-    const max = Math.max(0, ...vals.filter((v) => v !== null)) || 1;
-    const n = Math.max(1, vals.length), bw = (w - pad) / n;
-    const f = opts.f;
-    let svg = `<svg viewBox="0 0 ${w} ${h + 16}" role="img" aria-label="${E(opts.title)}" class="chart">`;
-    vals.forEach((v, i) => {
-      if (v === null) return;
-      const bh = Math.max(1, (v / max) * (h - pad));
-      const x = pad + i * bw + bw * 0.15;
-      svg += `<rect x="${x.toFixed(1)}" y="${(h - bh).toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${opts.color || COL.bar}"${i === opts.hi ? ' class="hi"' : ""}><title>${E(labels[i])}: ${E(f(v, opts.dec))}</title></rect>`;
-    });
-    if (opts.line) {
-      const lv = opts.line.map((v) => (v === null || v === undefined || !isFinite(v) ? null : v));
-      const lmax = Math.max(...lv.filter((v) => v !== null), 0) || 1;
-      const lmin = Math.min(...lv.filter((v) => v !== null), lmax);
-      const span = lmax - lmin || 1;
-      const pts = lv.map((v, i) => (v === null ? null : [pad + i * bw + bw / 2, h - pad / 2 - ((v - lmin) / span) * (h - pad * 1.5)]));
-      let d = "";
-      pts.forEach((p) => { if (p) d += (d ? " L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); });
-      if (d) svg += `<path d="${d}" fill="none" stroke="${COL.line}" stroke-width="2"/>`;
-      pts.forEach((p, i) => { if (p) svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="${COL.line}"><title>${E(labels[i])}: ${E(f(lv[i], 2))}</title></circle>`; });
+  const C = () => P.charts.COL;
+  function shortLabel(m, key) {
+    const t = m.ptype, k = String(key || "");
+    if (t === "week") return "W" + Number(k.split("-W")[1] || 0);
+    if (t === "month") {
+      const [y, mo] = k.split("-").map(Number);
+      try { return new Intl.DateTimeFormat(m.lang, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, mo - 1, 15))); } catch (e) { return k; }
     }
-    const first = labels[0] || "", last = labels[labels.length - 1] || "";
-    svg += `<text x="${pad}" y="${h + 12}" class="ax">${E(first)}</text><text x="${w}" y="${h + 12}" text-anchor="end" class="ax">${E(last)}</text>`;
-    svg += `<text x="0" y="10" class="ax">${E(f(max, opts.dec))}</text></svg>`;
-    return svg;
+    if (t === "day") return P.charts.dayLabel(k, "day", m.lang);
+    return k;
   }
+  function hist(m, key) { return m.history.map((x) => x[key]); }
+  function histLabels(m) { return m.history.map((x) => shortLabel(m, x.key)); }
+  function dayLabels(m) { return m.days.map((d) => P.charts.dayLabel(d.day, m.ptype, m.lang)); }
+  function hourLabels(m) { return m.hours.map((h) => String(h.hour).padStart(2, "0") + "h"); }
+  const runMin = (d) => (d.runs ? (d.runtime_s || 0) / 60 / d.runs : null);
 
-  function lines(series, labels, opts) {
-    const E = P.model.esc;
-    const w = 320, h = 120, pad = 22;
-    const all = [].concat(...series.map((s) => s.values)).filter((v) => v !== null && v !== undefined && isFinite(v));
-    if (!all.length) return "";
-    const max = Math.max(...all), min = Math.min(...all), span = max - min || 1;
-    const n = Math.max(1, labels.length - 1);
-    const xy = (i, v) => [pad + (i / n) * (w - pad), 8 + (1 - (v - min) / span) * (h - 16)];
-    let svg = `<svg viewBox="0 0 ${w} ${h + 16}" role="img" aria-label="${E(opts.title)}" class="chart">`;
-    for (const s of series) {
-      let d = "";
-      s.values.forEach((v, i) => {
-        if (v === null || v === undefined || !isFinite(v)) return;
-        const [x, y] = xy(i, v); d += (d ? " L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
-      });
-      if (d) svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2"><title>${E(s.name)}</title></path>`;
-    }
-    svg += `<text x="0" y="12" class="ax">${E(opts.f(max, 0))}</text><text x="0" y="${h}" class="ax">${E(opts.f(min, 0))}</text>`;
-    svg += `<text x="${pad}" y="${h + 12}" class="ax">${E(labels[0] || "")}</text><text x="${w}" y="${h + 12}" text-anchor="end" class="ax">${E(labels[labels.length - 1] || "")}</text></svg>`;
-    return svg + `<div class="lg">${series.map((s) => `<span><i style="background:${s.color}"></i>${E(s.name)}</span>`).join("")}</div>`;
+  /* last periods: electricity bars (shown period highlighted, average) + COP */
+  function histChart(m, f, barKey, barName, dec) {
+    if (m.history.length < 2) return "";
+    const T = m.T;
+    return `<h4>${P.model.esc(P.model.fill(T.history, { n: m.history.length }))}</h4>` + P.charts.chart({
+      title: barName, labels: histLabels(m), f, hi: m.history.length - 1, avg: true, avgLabel: T.avg, decL: dec,
+      bars: { values: hist(m, barKey), name: barName, dec },
+      lines: [{ values: hist(m, "cop"), name: T.cop_chart, color: C().cop, right: true, dec: 2 }], unitR: "COP" });
   }
 
   /* ---------- panels ---------- */
 
+  function spark(values) {
+    const v = values.map((x) => (x === null || x === undefined || !isFinite(x) ? null : x)), ok = v.filter((x) => x !== null);
+    if (ok.length < 3) return "";
+    const lo = Math.min(...ok), hi = Math.max(...ok), sp = hi - lo || 1, n = v.length - 1;
+    let d = "";
+    v.forEach((x, i) => { if (x !== null) d += (d ? " L" : "M") + ((i / n) * 60).toFixed(1) + " " + (16 - ((x - lo) / sp) * 14).toFixed(1); });
+    return `<svg viewBox="0 0 62 18" class="spk" aria-hidden="true"><path d="${d}"/></svg>`;
+  }
+
   function tile(m, t, f) {
     const E = P.model.esc;
     return `<div class="tile"><div class="tk">${E(m.T.m[t.k])}</div><div class="tv">${E(f(t.value, t.dec))}`
-      + (t.unit ? ` <small>${E(unitOf(m.T, t.unit))}</small>` : "") + `</div>${chip(m, t, f)}</div>`;
+      + (t.unit ? ` <small>${E(unitOf(m.T, t.unit))}</small>` : "") + `</div><div class="tb">${chip(m, t, f)}${spark(hist(m, t.k))}</div></div>`;
   }
 
   function verdictList(m, f) {
     const E = P.model.esc, T = m.T;
     if (!m.refFound) return `<div class="note">${E(P.model.fill(T.no_ref, { p: m.refLabel || "—" }))}</div>`;
-    return `<div class="vds">` + m.judged.map((j) => `<div class="vd ${j.v}"><span class="pill" style="background:${COL[j.v]}">${E(T.verdict[j.v])}</span>`
+    return `<div class="vds" id="verdicts">` + m.judged.map((j) => `<div class="vd ${j.v}"><span class="pill" style="background:${COL[j.v]}">${E(T.verdict[j.v])}</span>`
       + `<span>${E(T.v_text[j.k] || j.k)}</span><span class="vv">${j.pct !== null ? E((j.pct > 0 ? "+" : "") + f(j.pct, 1) + " %") : j.delta !== null ? E((j.delta > 0 ? "+" : "") + f(j.delta, 1)) : ""}</span></div>`).join("") + `</div>`;
   }
 
@@ -136,10 +119,6 @@
     return h + verdictList(m, f);
   }
 
-  function hist(m, key) { return m.history.map((x) => x[key]); }
-  function histLabels(m) { return m.history.map((x) => P.model.periodLabel(m.ptype, x.key, m.lang, m.T)); }
-  function dayLabels(m) { return m.days.map((d) => String(d.day).slice(5)); }
-
   function energy(m, f) {
     const T = m.T, E = P.model.esc;
     let h = "";
@@ -149,14 +128,19 @@
         + modes.map(([k, v]) => `<tr><td>${E(T.modes[k] || k)}</td><td>${E(f(v.el_kwh, 1))}</td><td>${E(f(v.th_kwh, 1))}</td><td>${E(f(v.cop, 2))}</td><td>${E(f(v.runtime_h, 1))}</td></tr>`).join("")
         + `</table></div>`;
     }
-    if (m.history.length) {
-      h += `<h4>${E(P.model.fill(T.history, { n: m.history.length }))}</h4>`
-        + bars(hist(m, "el_kwh"), histLabels(m), { title: T.energy_chart, f, dec: 0, line: hist(m, "cop"), hi: m.history.length - 1 })
-        + `<div class="lg"><span><i style="background:${COL.bar}"></i>${E(T.energy_chart)}</span><span><i style="background:${COL.line}"></i>${E(T.cop_chart)}</span></div>`;
+    if (m.ptype === "day") {
+      h += `<h4>${E(T.per_hour)}</h4>` + (m.hours.length ? P.charts.chart({
+        title: T.run_chart, labels: hourLabels(m), f, decL: 0, unitL: T.min,
+        bars: { values: m.hours.map((x) => x.run_min), name: T.run_chart, color: C().bar, dec: 0, unit: T.min },
+        lines: [{ values: m.hours.map((x) => x.cop_mean), name: T.cop_chart, color: C().cop, right: true, dec: 2 }], unitR: "COP" })
+        : `<div class="muted">${E(T.no_hours)}</div>`);
+    } else if (m.days.length) {
+      h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({
+        title: T.energy_chart, labels: dayLabels(m), f, avg: true, avgLabel: T.avg, decL: 0, unitL: T.kwh,
+        bars: { values: m.days.map((d) => d.el_kwh), name: T.energy_chart, dec: 1, unit: T.kwh },
+        lines: [{ values: m.days.map((d) => d.cop), name: T.cop_chart, color: C().cop, right: true, dec: 2 }], unitR: "COP" });
     }
-    if (m.days.length) {
-      h += `<h4>${E(T.per_day)}</h4>` + bars(m.days.map((d) => d.el_kwh), dayLabels(m), { title: T.energy_chart, f, dec: 1, line: m.days.map((d) => d.cop) });
-    }
+    h += histChart(m, f, "el_kwh", T.energy_chart, 0);
     const cop = m.trend.cop;
     if (cop) h += `<div class="muted">${E(T.trend)} ${E(T.m.cop)}: ${E(T["t_" + cop.direction])}</div>`;
     if (m.checks.length) {
@@ -171,14 +155,21 @@
     let h = `<div class="kvs">${kv("outdoor_mean", t.mean, "°C")}${kv("outdoor_min", t.min, "°C")}${kv("outdoor_max", t.max, "°C")}`
       + `${kv("lwt_mean", t.lwt, "°C")}${kv("return_mean", t.ret, "°C")}${kv("dt_mean", t.dt, "K")}${kv("flow_mean", t.flow, "l/min")}${kv("dd", t.dd, "")}</div>`;
     if (m.scheme) h += `<div class="muted">${E(P.model.fill(T.scheme, { s: m.scheme }))}</div>`;
-    if (m.days.length) {
-      h += `<h4>${E(T.per_day)}</h4>` + lines([
-        { name: T.m.outdoor_mean, color: COL.line, values: m.days.map((d) => d.outdoor_mean !== undefined ? d.outdoor_mean : d.outdoor_run_mean) },
-        { name: T.m.lwt_mean, color: COL.alt, values: m.days.map((d) => d.lwt_mean) },
-      ], dayLabels(m), { title: T.temp_chart, f });
+    const temp = (labels, rows, out, lo, hi, lwt, ret) => P.charts.chart({
+      title: T.temp_chart, labels, f, decL: 0, unitL: "°C",
+      band: { lo: rows.map(lo), hi: rows.map(hi), name: T.band },
+      lines: [{ values: rows.map(out), name: T.m.outdoor_mean, color: C().out, dec: 1 },
+        { values: rows.map(lwt), name: T.m.lwt_mean, color: C().lwt, dec: 1 },
+        ...(ret ? [{ values: rows.map(ret), name: T.m.return_mean, color: C().ret, dec: 1, dash: true }] : [])] });
+    if (m.ptype === "day") {
+      h += `<h4>${E(T.per_hour)}</h4>` + (m.hours.length
+        ? temp(hourLabels(m), m.hours, (x) => x.outdoor_mean, (x) => x.outdoor_min, (x) => x.outdoor_max, (x) => x.lwt_mean, null)
+        : `<div class="muted">${E(T.no_hours)}</div>`);
+    } else if (m.days.length) {
+      h += `<h4>${E(T.per_day)}</h4>` + temp(dayLabels(m), m.days, (d) => (d.outdoor_mean !== undefined && d.outdoor_mean !== null ? d.outdoor_mean : d.outdoor_run_mean),
+        (d) => d.outdoor_min, (d) => d.outdoor_max, (d) => d.lwt_mean, (d) => d.return_mean);
     } else if (m.history.length) {
-      h += lines([{ name: T.m.outdoor_mean, color: COL.line, values: hist(m, "outdoor_mean") },
-        { name: T.m.lwt_mean, color: COL.alt, values: hist(m, "lwt_mean") }], histLabels(m), { title: T.temp_chart, f });
+      h += temp(histLabels(m), m.history, (x) => x.outdoor_mean, () => null, () => null, (x) => x.lwt_mean, null);
     }
     return h;
   }
@@ -189,7 +180,21 @@
     const der = (m.resp && m.resp.derived) || {};
     let h = `<div class="kvs">${kv("cycles", d.cycles, 0)}${kv("runs", d.runs, 0)}${kv("run_mean_min", d.run_mean_min, 0, T.min)}`
       + `${kv("starts_per_h", der.starts_per_h, 2)}${kv("runtime_h", d.runtime_h, 1, T.h)}${kv("quality_mean", d.quality_mean, 0)}${kv("rps_mean", d.rps_mean, 0, "rps")}</div>`;
-    if (m.days.length) h += `<h4>${E(T.per_day)}</h4>` + bars(m.days.map((x) => x.cycles), dayLabels(m), { title: T.cycles_chart, f, dec: 0 });
+    if (m.ptype === "day") {
+      if (m.hours.length) {
+        h += `<h4>${E(T.per_hour)}</h4>` + P.charts.chart({ title: T.run_chart, labels: hourLabels(m), f, decL: 0, unitL: T.min,
+          bars: { values: m.hours.map((x) => x.run_min), name: T.run_chart, color: C().run, dec: 0, unit: T.min } });
+      }
+    } else if (m.days.length) {
+      h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({ title: T.cycles_chart, labels: dayLabels(m), f, avg: true, avgLabel: T.avg, decL: 0,
+        bars: { values: m.days.map((x) => x.cycles), name: T.cycles_chart, dec: 0 },
+        lines: [{ values: m.days.map(runMin), name: T.mean_run, color: C().run, right: true, dec: 0 }], unitR: T.min });
+    }
+    if (m.history.length > 1) {
+      h += `<h4>${E(P.model.fill(T.history, { n: m.history.length }))}</h4>` + P.charts.chart({ title: T.cycles_chart, labels: histLabels(m), f,
+        hi: m.history.length - 1, decL: 0, bars: { values: hist(m, "cycles"), name: T.cycles_chart, dec: 0 },
+        lines: [{ values: hist(m, "quality_mean"), name: T.m.quality_mean, color: C().cop, right: true, dec: 0 }] });
+    }
     const tr = m.trend.starts_per_h;
     if (tr) h += `<div class="muted">${E(T.trend)} ${E(T.m.starts_per_h)}: ${E(T["t_" + tr.direction])}</div>`;
     return h;
@@ -200,6 +205,13 @@
     const kv = (k, v, dec, u) => `<div class="kv"><span>${E(T.m[k])}</span><b>${E(f(v, dec))}${u ? " " + E(u) : ""}</b></div>`;
     let h = `<div class="kvs">${kv("buh_min", d.buh_min, 0, T.min)}${kv("buh_share_pct", der.buh_share_pct, 1, "%")}`
       + `${kv("defrost_count", d.defrost_count, 0)}${kv("defrost_min", d.defrost_min, 0, T.min)}${kv("ml_anomalies", d.ml_anomalies, 0)}${kv("alerts_total", der.alerts_total, 0)}</div>`;
+    const rows = m.ptype === "day" ? [] : m.days, labels = m.ptype === "day" ? [] : dayLabels(m);
+    const src = rows.length > 1 ? { rows, labels, h: T.per_day } : m.history.length > 1 ? { rows: m.history, labels: histLabels(m), h: P.model.fill(T.history, { n: m.history.length }) } : null;
+    if (src) {
+      h += `<h4>${E(src.h)}</h4>` + P.charts.chart({ title: T.defrost_chart, labels: src.labels, f, decL: 0,
+        bars: { values: src.rows.map((x) => x.defrost_count), name: T.defrost_chart, color: C().defrost, dec: 0 },
+        lines: [{ values: src.rows.map((x) => x.buh_min), name: T.buh_chart, color: C().buh, right: true, dec: 0 }], unitR: T.min });
+    }
     h += `<h4>${E(T.alerts_by_type)}</h4>`;
     h += m.alerts.length
       ? `<div class="tw"><table>${m.alerts.map(([k, n]) => `<tr><td>${E(k)}</td><td class="r">${E(n)}</td></tr>`).join("")}</table></div>`
@@ -212,12 +224,20 @@
     let h = `<div class="tw"><table class="cmp"><tr><th>${E(T.metric)}</th><th>${E(m.label)}</th><th>${E(m.refFound ? m.refLabel : T.ref_p)}</th><th>${E(T.change)}</th></tr>`
       + m.rows.map((r) => `<tr><td>${E(T.m[r.k] || r.k)}</td><td class="r">${E(f(r.value, r.dec))}</td><td class="r">${E(f(r.ref, r.dec))}</td><td class="r">${chip(m, r, f)}</td></tr>`).join("")
       + `</table></div>`;
-    if (m.history.length > 1) {
-      h += `<h4>${E(P.model.fill(T.history, { n: m.history.length }))}</h4>`
-        + bars(hist(m, "el_per_dd"), histLabels(m), { title: T.m.el_per_dd, f, dec: 2, line: hist(m, "cop"), hi: m.history.length - 1 })
-        + `<div class="lg"><span><i style="background:${COL.bar}"></i>${E(T.m.el_per_dd)}</span><span><i style="background:${COL.line}"></i>${E(T.cop_chart)}</span></div>`;
-    }
-    return h;
+    return h + histChart(m, f, "el_per_dd", T.m.el_per_dd, 2);
+  }
+
+  /* why the header says Good / Watch / Act: the checks behind it (#542) */
+  function why(m, f) {
+    const T = m.T, E = P.model.esc;
+    if (!m.overall) return "";
+    if (m.overall === "incomplete") return `<button type="button" class="why incomplete" data-tab="overview">${E(P.model.fill(T.partial, m.coverage))}</button>`;
+    const off = m.judged.filter((j) => j.v === "watch" || j.v === "act")
+      .sort((a, b) => (a.v === "act" ? 0 : 1) - (b.v === "act" ? 0 : 1));
+    const list = off.map((j) => (T.v_text[j.k] || j.k) + " " + (j.pct !== null ? (j.pct > 0 ? "+" : "") + f(j.pct, 1) + " %" : j.delta !== null ? (j.delta > 0 ? "+" : "") + f(j.delta, 1) : "")).join("; ");
+    const txt = P.model.fill(T.why[m.overall] || "", { p: m.refLabel, list: list.trim(), n: m.judged.length });
+    return `<button type="button" class="why ${m.overall}" data-tab="overview"><span class="pill" style="background:${COL[m.overall]}">${E(T.verdict[m.overall])}</span>`
+      + `<span>${E(txt)}</span><span class="dt">${E(T.details)}</span></button>`;
   }
 
   const PANELS = { overview, energy, temps, cycling, events, compare };
@@ -225,7 +245,7 @@
   function render(m, config) {
     const T = m.T, E = P.model.esc, f = fmt(m.lang);
     const title = (config && config.title) || T.title || "Reports";
-    const badge = m.overall ? `<span class="badge" style="background:${COL[m.overall]}">${E(T.verdict[m.overall])}</span>` : "";
+    const badge = m.overall ? `<button type="button" class="badge" data-tab="overview" title="${E(T.details)}" style="background:${COL[m.overall]}">${E(T.verdict[m.overall])}</button>` : "";
     let h = `<div class="head"><div class="ic">📊</div><div class="hm"><div class="ht">${E(title)}</div>`
       + `<div class="hs">${E([m.model, m.label].filter(Boolean).join(" · "))}</div></div>${badge}</div>`;
     if (!m.ok) return h + `<div class="body"><div class="note">${E(T.no_entity)}</div></div>`;
@@ -233,7 +253,7 @@
     if (m.error) return h + `<div class="note err">${E(P.model.fill(T.error, { msg: m.error }))}</div></div>`;
     if (!m.resp) return h + `<div class="note">${E(T.loading)}</div></div>`;
     if (!m.found) return h + `<div class="note">${E(m.available.length ? T.not_found : T.none)}</div></div>`;
-    h += tabs(m);
+    h += why(m, f) + tabs(m);
     if (m.loading) h += `<div class="muted" role="status">${E(T.loading)}</div>`;
     if (!m.finalised) h += `<div class="note">${E(T.open)}</div>`;
     if (m.partial) h += `<div class="note">${E(P.model.fill(T.partial, m.coverage))}</div>`;
@@ -241,6 +261,6 @@
     return h + `</div>`;
   }
 
-  P.render = { render, fmt, bars, lines, COL };
+  P.render = { render, fmt, why, shortLabel, COL };
   if (window.__dcmReportsBoot) window.__dcmReportsBoot();
 })();

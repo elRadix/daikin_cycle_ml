@@ -216,7 +216,7 @@ the UI).
 | `assign_legacy_db` | `target_entry_id` | Moves a database to another heat pump (several heat pumps from before v1.10) |
 | `archive_legacy_db` | | Renames the database to `.legacy-<time>` and starts a new one |
 | `export_legacy_db` | | Exports every table to CSV in `/config/daikin_cycle_ml_export_<entry>_<time>/` |
-| `get_report` | `period_type` (`month`), `period`, `mode` (`all`), `compare` (`previous` / `last_year` / `none`), `history` (12), `include_days` | Returns one week / month / year / season with its comparison, trend and history (the Reports card uses it; [Reports](REPORTS.md)) |
+| `get_report` | `period_type` (`month`), `period`, `mode` (`all`), `compare` (`previous` / `last_year` / `none`), `history` (12), `include_days` | Returns one day / week / month / year / season with its comparison, trend and history (the Reports card uses it; [Reports](REPORTS.md)) |
 | `export_reports` | `table` (`periods` / `days`), `period_type`, `mode`, `first_day`, `last_day`, `format` | Returns the stored reports as JSON or CSV |
 | `rebuild_reports` | `full` | Builds the reports now; `full` clears and rebuilds them from the kept history |
 | `set_home_profile` | `floor_area_m2`, `home_type`, `build_period`, `heating_system`, `screed_thickness_cm`, `design_temp_c`, `ref_indoor_c`, `calc_heat_loss_w`, `outdoor_sensor_entity`, `room_source` | Changes the home profile (left out = kept, `null` = cleared); reloads the integration ([Building](BUILDING.md#11-services)) |

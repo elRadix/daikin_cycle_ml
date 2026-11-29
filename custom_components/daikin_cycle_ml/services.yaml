@@ -350,12 +350,13 @@ get_report:
           integration: daikin_cycle_ml
     period_type:
       name: Period type
-      description: week, month, year or season.
+      description: day, week, month, year or season.
       required: false
       default: month
       selector:
         select:
           options:
+            - day
             - week
             - month
             - year
@@ -434,6 +435,7 @@ export_reports:
       selector:
         select:
           options:
+            - day
             - week
             - month
             - year
