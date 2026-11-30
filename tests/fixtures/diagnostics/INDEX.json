@@ -19,6 +19,25 @@
   "generated_at": null
  },
  {
+  "file": "erga08evh7_1_36_1_00d1db6c66_202611301149.json",
+  "anon_id": "00d1db6c66",
+  "origin": "user",
+  "note": "ERGA08EVH7 split, v2 individual entities, no power meter: COP from the ESPAltherma electrical estimate (power factor 1), low LWT 26-28 C, about 1.6 kW at 16 rps, ESPAltherma daily stats not resetting; COP reads 25-45 % below the datasheet (#569)",
+  "model": "erga08evh7",
+  "unit_model": null,
+  "integration_version": "1.36.1",
+  "ha_version": "2026.11.2",
+  "source_type": "individual",
+  "source_chosen": null,
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": false,
+  "cycles": 23,
+  "cop_samples": 1754,
+  "generated_at": "2026-11-30T11:49:58.640864+01:00"
+ },
+ {
   "file": "erga08evh7_1_31_0_1c75d1de16_202611261526.json",
   "anon_id": "1c75d1de16",
   "origin": "user",
