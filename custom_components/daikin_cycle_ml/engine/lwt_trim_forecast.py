@@ -320,3 +320,28 @@ def view(state: Mapping[str, Any]) -> dict[str, Any]:
         "heating_system": d.get("heating_system"),
         "confidence": d.get("confidence"),
     }
+
+
+MILD_MIN_H = 3.0             # #596 PR 3: look at least this far ahead for "mild"
+
+
+def mild_ahead(weather: Mapping[str, Any] | None, now: float, turnover_c: Any,
+               system: Any = None, screed_cm: Any = None) -> dict[str, Any]:
+    """#596 PR 3: does the forecast stay above the learned turnover point over
+    the emitters' window (at least ``MILD_MIN_H``)? None when it cannot tell.
+
+    The turnover guard can then hold back before a mild afternoon instead of
+    after the floor has already overheated the room."""
+    hours = max(MILD_MIN_H, window_h(system, screed_cm))
+    out: dict[str, Any] = {"mild_ahead": None, "mild_ahead_h": hours, "outdoor_min_ahead_c": None}
+    turnover = _num(turnover_c)
+    w = weather or {}
+    if turnover is None or not w.get("rows") or now - float(w.get("ok_ts") or 0.0) > wf.STALE_S:
+        return out
+    win = wf.window(w["rows"], now, now + hours * 3600.0)
+    if win is None:
+        return out
+    t_min = min(t for _, t, _ in win["hours"])
+    out["mild_ahead"] = t_min > turnover
+    out["outdoor_min_ahead_c"] = round(t_min, 1)
+    return out

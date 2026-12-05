@@ -17,9 +17,10 @@ blueprint:
     go to the notify target chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.1.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.2.0. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
-    blueprint has control. Read the guide and the risks first:
+    blueprint has control. Optionally holds back early when the weather
+    forecast stays above the turnover point (opt-in). Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -74,6 +75,17 @@ blueprint:
           default: 45
           selector:
             number: {min: 10, max: 240, step: 5, unit_of_measurement: "min"}
+        forecast_hold:
+          name: Hold back early when the forecast stays mild
+          description: >-
+            Needs a weather entity in Daikin Cycle ML. When the forecast stays
+            above the turnover point over the time your floor needs to react
+            (at least 3 h) and the room is already warm, the guard holds back
+            before it gets mild instead of after the room overheated, and
+            keeps holding until the forecast turns colder.
+          default: false
+          selector:
+            boolean:
     method_section:
       name: Method
       icon: mdi:tune-variant
@@ -175,7 +187,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.1.0"
+  bp_version: "1.2.0"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -218,22 +230,27 @@ variables:
   outdoor: "{{ auto.get('outdoor_c') }}"
   turnover: "{{ auto.get('turnover_c') if auto.get('turnover_c') is number else fallback }}"
   notify_changes: !input notify_changes
+  forecast_in: !input forecast_hold
+  # #596: the forecast stays above the turnover over the floor's window
+  early: "{{ forecast_in and auto.get('mild_ahead') == true }}"
   usable: >-
     {{ entity != '' and states(entity) not in ['unknown', 'unavailable'] and budget_ok
        and (method != 'power_limit' or esp_ok) }}
   want_hold: >-
     {{ usable and not blocked and not held and minutes_in_state >= min_hold and outdoor is number and room is number
-       and outdoor > turnover and room > target + hyst and not auto.get('defrost', false) }}
+       and (outdoor > turnover or early) and room > target + hyst and not auto.get('defrost', false) }}
   # a value a person set (not an automation) is theirs: never released here
   by_user: "{{ entity != '' and states[entity] is not none and states[entity].context.user_id is not none }}"
   want_release: >-
-    {{ usable and held and not by_user and (outdoor is not number or room is not number or outdoor < turnover - 1
-       or (room < target - hyst and minutes_in_state >= min_hold)) }}
-  why: "room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C, turnover {{ turnover }} °C"
+    {{ usable and held and not by_user and (outdoor is not number or room is not number
+       or (outdoor < turnover - 1 and not early) or (room < target - hyst and minutes_in_state >= min_hold)) }}
+  why: >-
+    room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C, turnover {{ turnover }} °C{{
+    ', forecast stays above it for ' ~ auto.get('mild_ahead_h') ~ ' h (min ' ~ auto.get('outdoor_min_ahead_c') ~ ' °C)' if early else '' }}
 
   # notify only: the room is too warm above the turnover point, nothing is switched
   advise: >-
-    {{ method == 'notify' and outdoor is number and room is number and outdoor > turnover
+    {{ method == 'notify' and outdoor is number and room is number and (outdoor > turnover or early)
        and room > target + hyst }}
 
 actions:

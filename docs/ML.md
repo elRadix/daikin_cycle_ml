@@ -232,6 +232,13 @@ over 7 days the steps that went the way of the advice (`agree`), the other
 way (`disagree`) or had no advice, with the mean room error of each group,
 and `followed`: the steps that came from the advice in follow mode.
 
+**Forecast turnover** (PR 3): the blueprints' `automation` attributes
+carry `mild_ahead`, true when the lowest forecast temperature over the
+floor's window (at least 3 h) stays above the learned turnover point
+(unknown without a fresh forecast covering 75 % of it, or a learned
+turnover). The turnover guard (1.2.0, opt-in) holds back on it before the
+mild hours and keeps holding until it turns false.
+
 | File | Contents |
 |---|---|
 | `engine/lwt_trim_forecast.py` | Window, solar height, demand, gating, hysteresis (`EVAL_S` 300, `GRACE_S` 1800, `HOLD_S` 2700, `MIN_CHANGE_S` 1800, `VALUE_HYST_K` 0.75, `ROOM_GAIN` 2) |

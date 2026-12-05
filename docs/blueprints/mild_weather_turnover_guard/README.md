@@ -24,6 +24,16 @@ These are the values the Control tab suggests. Switching too often? Raise
 the minimum time (underfloor with thick screed: 60-90 min) or the
 hysteresis (0.6 K).
 
+**Hold back early when the forecast stays mild** (off by default,
+blueprint 1.2.0, [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)): a slow floor still releases heat for hours, so
+holding back once it is mild outside is late. With a weather entity in
+Daikin Cycle ML (⚙ Setup), this setting holds back as soon as the forecast
+stays above the turnover point over the time your floor needs to react
+(underfloor: the screed thickness in cm as hours; at least 3 h) and the
+room is already warmer than target + hysteresis. It keeps holding while
+the forecast stays mild and releases when the forecast turns colder or
+the room cools below target − hysteresis.
+
 Start with **Only notify me** for a week if you are unsure: you get a
 message each time it would have held back, nothing is switched.
 

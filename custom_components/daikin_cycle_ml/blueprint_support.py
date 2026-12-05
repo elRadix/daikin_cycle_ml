@@ -32,14 +32,17 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import (
     ATTR_DEFROST_OPERATION,
+    CONF_HEATING_SYSTEM,
     CONF_LWT_TRIM_FORECAST,
     CONF_P1P2_PREFIX,
     CONF_REF_INDOOR_C,
+    CONF_SCREED_CM,
     CONF_SOURCE_TYPE,
     DOMAIN,
     MODE_HEATING,
     SOURCE_TYPE_P1P2,
 )
+from .engine import lwt_trim_forecast as _lwt_trim
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -218,6 +221,9 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         # "unknown" = not computed yet (just after a restart), not learning
         "curve_learning": curve == "no_data",
         "notify_configured": "." in str(opts.get("notify_service") or ""),
+        # #596 PR 3: the forecast stays above the turnover over the floor's window
+        **_lwt_trim.mild_ahead(getattr(c, "_weather", None), time.time(), turnover,
+                               opts.get(CONF_HEATING_SYSTEM), opts.get(CONF_SCREED_CM)),
     }
 
 

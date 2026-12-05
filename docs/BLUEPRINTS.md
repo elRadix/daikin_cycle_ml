@@ -105,7 +105,7 @@ blueprints (they are not stored in the recorder history except the small
 |---|---|
 | `entity_map` | Every Daikin Cycle ML entity by its key (`heating_curve_advice`, `defrost_active`, ...), so a blueprint finds it in any language and after you renamed it |
 | `controls` | The control entities found on this Home Assistant, per backend (below), and `backends`: the ones found, your data source first |
-| `automation` | Live values the guards use: `outdoor_c`, `room_c`, `room_setpoint_c`, `lw_setpoint_c`, `turnover_c`, `above_turnover`, `running`, `mode`, `heating`, `defrost`, `run_min`, `safe_to_adjust`, `curve_advice`, `curve_learning`, `notify_configured` |
+| `automation` | Live values the guards use: `outdoor_c`, `room_c`, `room_setpoint_c`, `lw_setpoint_c`, `turnover_c`, `above_turnover`, `running`, `mode`, `heating`, `defrost`, `run_min`, `safe_to_adjust`, `curve_advice`, `curve_learning`, `notify_configured`, and from the weather forecast ([#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)) `mild_ahead` (true when the forecast stays above the turnover point over `mild_ahead_h` hours: the floor's window, at least 3), `outdoor_min_ahead_c` |
 
 What is found, and how:
 

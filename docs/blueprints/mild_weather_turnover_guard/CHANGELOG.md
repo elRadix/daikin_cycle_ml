@@ -3,6 +3,16 @@
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
 
+## [1.2.0] - 2026-12-05
+
+### Added
+
+- *Hold back early when the forecast stays mild* (opt-in, [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)): with a
+  weather entity in Daikin Cycle ML, the guard holds back before a mild
+  afternoon when the forecast stays above the turnover point over the time
+  the floor needs to react (at least 3 h) and the room is already warm,
+  and keeps holding until the forecast turns colder. The reason says so.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added

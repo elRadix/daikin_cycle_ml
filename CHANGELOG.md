@@ -4,6 +4,13 @@
 
 ### Added
 
+- Forecast turnover for the mild-weather turnover guard (#596 PR 3): the
+  blueprints' `automation` attributes carry `mild_ahead`, `mild_ahead_h`
+  and `outdoor_min_ahead_c` (the forecast stays above the learned turnover
+  point over the floor's window, at least 3 h). Turnover guard 1.2.0: new
+  opt-in setting *Hold back early when the forecast stays mild*: it holds
+  back before a mild afternoon when the room is already warm and keeps
+  holding until the forecast turns colder.
 - Comfort trim follows the forecast advice (#596, opt-in): a third choice
   *Follow* for the forecast trim advice (Configure → Home profile, or
   **Let the trim follow it** on the Efficiency card's Control tab, card
@@ -258,6 +265,10 @@
 
 ### Tests
 
+- `tests/test_596_forecast_turnover.py` (#596): `mild_ahead` over the floor's
+  window (unknown without turnover or a fresh forecast), the live flags, the
+  guard holds early, keeps holding while it stays mild, releases when it
+  turns colder, opt-in, notify-only method.
 - `tests/test_596_trim_follow.py` (#596): follow mode in the entity map and the
   card setting, the blueprint steps towards the advice and falls back to the
   room rule, limits, cooldown and blocks kept, step source reported, Control
