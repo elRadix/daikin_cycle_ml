@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- Optional room setpoint entity (Part of #596): Configure → Device →
+  Sensors → *Room setpoint*, a thermostat (its target), an `input_number`,
+  a `number` or a sensor. For leaving-water control without a Daikin room
+  thermostat: the controller still reports an *RT setpoint* of 20 °C, and
+  the reference indoor temperature of the home profile is 20 °C too, so
+  the room was judged against 20 °C. The entity wins over both for the
+  curve advice, the comfort verdicts on the cards, the blueprints and the
+  forecast trim advice (the comfort trim's own target still comes first).
+  EN / NL / FR / IT.
+
 ### Fixed
 
 - Dutch Configure text (#596): the forecast trim option pointed at the
@@ -22,7 +34,10 @@
   by sensor − forecast for the current moment (smoothed over an hour, not
   used above 6 K) for the trim advice, the turnover look-ahead and the day
   forecast. Without an outdoor reading the forecast for this hour is used
-  as the outdoor temperature. New advice attributes `forecast_shift_k`,
+  as the outdoor temperature. The advice and the shift read the same
+  outdoor temperature the heat-loss model learns from: the home profile's
+  outdoor sensor when set (prod-1: a weather station), else the unit's
+  R1T. New advice attributes `forecast_shift_k`,
   `outdoor_source`; diagnostics `lwt_trim_forecast.forecast_alignment`
   show the shift and the first hours as given and aligned.
 - The backup heater during a defrost and the 15 minutes after it is part
@@ -42,7 +57,8 @@
 
 ### Tests
 
-- tests/test_596_forecast_alignment.py, tests/test_buh_defrost_split.py;
+- tests/test_596_forecast_alignment.py, tests/test_buh_defrost_split.py,
+  tests/test_room_setpoint_entity.py;
   prod-1 replays in test_596_trim_follow.py (warm room never steps up),
   test_596_lwt_trim_integration.py (agree by direction, outdoor from the
   forecast) and the card tests (backup heater inside 3 defrosts).

@@ -109,6 +109,28 @@ def test_coordinator_aligns_its_reads() -> None:
     assert bs._aligned_weather(SimpleNamespace(_weather={"rows": []})) == {"rows": []}
 
 
+def test_the_configured_outdoor_sensor_wins() -> None:
+    """prod-1 (2026-12-05 23:41): a weather-station sensor is the home
+    profile's outdoor sensor (the heat-loss model learns from it): the
+    advice and the alignment read it, not the unit's R1T."""
+    c = _coord(2.0)                                                   # R1T 2.0 (defrost, sun on the unit)
+    c.options = {"outdoor_sensor_entity": "sensor.ws_temperature"}
+    c.hass = SimpleNamespace(states=SimpleNamespace(get=lambda e: SimpleNamespace(state="4.7")))
+    assert c._outdoor_now() == 4.7
+    assert c._weather_aligned(NOW)["shift_k"] == pytest.approx(1.1)
+
+
+def test_prod_replay_fan_coils_one_hour() -> None:
+    """prod-1 23:41, fan coils (1 h window): sensor 5.0 °C, forecast 3.6 °C
+    gave cold_ahead +1.32 K; aligned, the next hour is the sensor's."""
+    rows = [{"ts": NOW + i * 3600, "t": 3.6, "cloud": 100.0} for i in range(4)]
+    inp = {**_inp({"rows": rows, "ok_ts": NOW}), "outdoor_c": 5.0, "heating_system": "fan_coils", "room_c": 22.16}
+    assert m.compute(inp, NOW)["drivers"]["cold_ahead"] > 0.5            # 1.32 K with the real fit
+    w = {"rows": rows}
+    wf.update_bias(w, 5.0, NOW)
+    assert m.compute({**inp, "weather": wf.aligned(w, NOW)}, NOW)["drivers"]["cold_ahead"] == 0.0
+
+
 async def test_shift_survives_a_new_read() -> None:
     c = _coord(4.7)
     c._weather_aligned(NOW)

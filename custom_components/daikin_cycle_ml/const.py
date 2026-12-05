@@ -685,6 +685,9 @@ BUILDING_ROOM_STATS_MARKER = "data_migration_building_room_stats_v2_completed"
 CONF_FLOOR_AREA_M2 = "floor_area_m2"
 CONF_DESIGN_TEMP_C = "design_temp_c"
 CONF_REF_INDOOR_C = "ref_indoor_c"
+# the room temperature wanted (thermostat target, input_number, number or sensor):
+# for leaving-water control without a Daikin room thermostat
+CONF_ROOM_SETPOINT_ENTITY = "room_setpoint_entity"
 CONF_HOME_TYPE = "home_type"
 CONF_BUILD_PERIOD = "build_period"
 CONF_HEATING_SYSTEM = "heating_system"

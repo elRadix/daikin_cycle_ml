@@ -61,6 +61,7 @@ are not needed for detection.
 | `buh_power_sensor_entity` | Electrical power of the backup heater, added for COP only |
 | `cop_sensor_entity` | A COP sensor of your own (otherwise COP is computed) |
 | `indoor_temp_sensor` | Room temperature for the curve advice's comfort guard |
+| `room_setpoint_entity` | The room temperature you want: a thermostat (its target), an `input_number`, a `number` or a sensor. Wins over the Daikin room setpoint (*RT setpoint*, which the controller keeps at 20 °C even when it controls on leaving water) and the home profile's reference indoor temperature. Used by the curve advice, the comfort verdicts on the cards, the blueprints and the forecast trim advice (unless the comfort trim reports its own target) |
 
 Check the unit: a power sensor in kW or kWh instead of W, or a COP sensor
 that reads 0 between runs, makes samples drop silently.
@@ -104,7 +105,7 @@ that reads 0 between runs, makes samples drop silently.
 |---|---|---|
 | `compressor_rps_threshold` | 3 | The compressor counts as running above this speed |
 | `fallback_power_threshold_w` | 200 | Running when the power sensor is above this and there is no speed |
-| `power_sensor_entity`, `buh_power_sensor_entity`, `cop_sensor_entity`, `indoor_temp_sensor` | | See [§2](#2-source-sensor) |
+| `power_sensor_entity`, `buh_power_sensor_entity`, `cop_sensor_entity`, `indoor_temp_sensor`, `room_setpoint_entity` | | See [§2](#2-source-sensor) |
 | `comfort_min_c`, `comfort_max_c` | 20, 24 | Comfort guard of the curve advice |
 
 ### 4.2 Pendulum

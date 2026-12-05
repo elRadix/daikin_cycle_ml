@@ -1095,6 +1095,12 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="sensor")
             ),
+            vol.Optional(
+                "room_setpoint_entity",
+                description={"suggested_value": self._options.get("room_setpoint_entity")},
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain=["climate", "input_number", "number", "sensor"])
+            ),
             vol.Required(
                 "fallback_power_threshold_w",
                 default=self._options.get(
@@ -1571,6 +1577,12 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                     description={"suggested_value": c.get("indoor_temp_sensor") or _p1.room_entity(d)},
                 ): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
+                ),
+                vol.Optional(
+                    "room_setpoint_entity",
+                    description={"suggested_value": c.get("room_setpoint_entity")},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain=["climate", "input_number", "number", "sensor"])
                 ),
             })),
             vol.Required("detection"): section(vol.Schema({

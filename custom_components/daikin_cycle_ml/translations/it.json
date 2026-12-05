@@ -32,13 +32,15 @@
           "compressor_rps_threshold": "Soglia RPS compressore",
           "power_sensor_entity": "Sensore di potenza (riserva facoltativa)",
           "fallback_power_threshold_w": "Soglia di potenza di riserva",
-          "indoor_temp_sensor": "Sensore temperatura interna"
+          "indoor_temp_sensor": "Sensore temperatura interna",
+          "room_setpoint_entity": "Setpoint stanza (facoltativo)"
         },
         "data_description": {
           "compressor_rps_threshold": "Compressore ACCESO quando RPS >= questo valore. Predefinito 3. Aumenta per ignorare brevi picchi.",
           "power_sensor_entity": "Facoltativo. Usato come riserva quando gli RPS sono assenti o zero. Lascia vuoto per disattivare.",
           "fallback_power_threshold_w": "Soglia di potenza (W) per il sensore di riserva. Predefinito 200. Più basso = più sensibile.",
-          "indoor_temp_sensor": "Sensore facoltativo per la temperatura interna (usato per la feature ML indoor_temp_avg)."
+          "indoor_temp_sensor": "Sensore facoltativo per la temperatura interna (usato per la feature ML indoor_temp_avg).",
+          "room_setpoint_entity": "Facoltativo. La temperatura della stanza desiderata: un termostato (il suo obiettivo), un input_number, un number o un sensore. Senza, si usa il setpoint ambiente Daikin (RT setpoint), altrimenti la temperatura interna di riferimento del profilo casa. Impostalo se regoli sull'acqua di mandata senza termostato ambiente Daikin."
         }
       },
       "pendulum": {
@@ -351,12 +353,14 @@
               "power_sensor_entity": "Sensore di potenza (riserva)",
               "cop_sensor_entity": "Sensore COP",
               "indoor_temp_sensor": "Sensore temperatura interna",
+              "room_setpoint_entity": "Setpoint stanza (facoltativo)",
               "buh_power_sensor_entity": "Sensore potenza BUH"
             },
             "data_description": {
               "power_sensor_entity": "Facoltativo. Usato come riserva quando gli RPS non sono disponibili.",
               "cop_sensor_entity": "Sensore COP globale, es. sensor.altherma_global_cop. Usato per cop_samples.",
               "indoor_temp_sensor": "Facoltativo. Usato per la feature indoor_temp_avg (dim #10).",
+              "room_setpoint_entity": "Facoltativo. La temperatura della stanza desiderata: un termostato (il suo obiettivo), un input_number, un number o un sensore. Senza, si usa il setpoint ambiente Daikin (RT setpoint), altrimenti la temperatura interna di riferimento del profilo casa. Impostalo se regoli sull'acqua di mandata senza termostato ambiente Daikin.",
               "buh_power_sensor_entity": "Facoltativo. Misuratore di potenza della resistenza ausiliaria quando è su un circuito dedicato (es. sensor.weerstand_power). Sommato al sensore di potenza per potenza elettrica e COP; non usato per il rilevamento del compressore."
             }
           },

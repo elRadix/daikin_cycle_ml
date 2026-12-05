@@ -32,13 +32,15 @@
           "compressor_rps_threshold": "Compressor RPS-drempel",
           "power_sensor_entity": "Vermogenssensor (optionele fallback)",
           "fallback_power_threshold_w": "Fallback-vermogensdrempel",
-          "indoor_temp_sensor": "Binnentemperatuur-sensor"
+          "indoor_temp_sensor": "Binnentemperatuur-sensor",
+          "room_setpoint_entity": "Gewenste kamertemperatuur (optioneel)"
         },
         "data_description": {
           "compressor_rps_threshold": "Compressor AAN wanneer RPS ≥ deze waarde. Standaard 3. Verhoog om korte pieken te negeren.",
           "power_sensor_entity": "Optioneel. Wordt gebruikt als fallback wanneer RPS niet beschikbaar of nul is. Laat leeg om uit te schakelen.",
           "fallback_power_threshold_w": "Vermogensdrempel (W) voor de fallbacksensor. Standaard 200. Lager = gevoeliger.",
-          "indoor_temp_sensor": "Optionele sensor voor binnentemperatuur (gebruikt voor ML-feature indoor_temp_avg)."
+          "indoor_temp_sensor": "Optionele sensor voor binnentemperatuur (gebruikt voor ML-feature indoor_temp_avg).",
+          "room_setpoint_entity": "Optioneel. De kamertemperatuur die u wilt: een thermostaat (zijn doel), een input_number, een number of een sensor. Zonder deze wordt het Daikin-kamersetpoint (RT setpoint) gebruikt, anders de referentie-binnentemperatuur van het woningprofiel. Stel hem in als u op aanvoerwater regelt zonder Daikin-kamerthermostaat."
         }
       },
       "pendulum": {
@@ -351,12 +353,14 @@
               "power_sensor_entity": "Vermogensensor (fallback)",
               "cop_sensor_entity": "COP-sensor",
               "indoor_temp_sensor": "Binnentemperatuur sensor",
+              "room_setpoint_entity": "Gewenste kamertemperatuur (optioneel)",
               "buh_power_sensor_entity": "Vermogensensor back-upverwarming (BUH)"
             },
             "data_description": {
               "power_sensor_entity": "Optioneel. Fallback wanneer RPS niet beschikbaar is.",
               "cop_sensor_entity": "Globale COP-sensor, b.v. sensor.altherma_global_cop.",
               "indoor_temp_sensor": "Optioneel. Voor de indoor_temp_avg feature (dim #10).",
+              "room_setpoint_entity": "Optioneel. De kamertemperatuur die u wilt: een thermostaat (zijn doel), een input_number, een number of een sensor. Zonder deze wordt het Daikin-kamersetpoint (RT setpoint) gebruikt, anders de referentie-binnentemperatuur van het woningprofiel. Stel hem in als u op aanvoerwater regelt zonder Daikin-kamerthermostaat.",
               "buh_power_sensor_entity": "Optioneel. Vermogensmeter van de back-upverwarming als die op een eigen groep zit (bv. sensor.weerstand_power). Wordt opgeteld bij de vermogensensor voor elektrisch vermogen en COP; niet gebruikt voor compressordetectie."
             }
           },

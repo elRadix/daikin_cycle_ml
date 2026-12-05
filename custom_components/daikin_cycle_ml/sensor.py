@@ -397,6 +397,11 @@ def _live_temps(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
         room = _safe_float_text(st.state) if st is not None else None
         if room is not None:
             temps["room_c"] = room
+    # the user's own room setpoint wins over the controller's RT setpoint
+    from .coordinator import room_setpoint_from_entity
+    own_sp = room_setpoint_from_entity(hass, (getattr(c, "options", None) or {}).get("room_setpoint_entity"))
+    if own_sp is not None:
+        temps["room_setpoint_c"] = own_sp
     return temps
 
 

@@ -100,6 +100,7 @@ from .const import (
     CONF_DESIGN_TEMP_C,
     CONF_FLOOR_AREA_M2,
     CONF_REF_INDOOR_C,
+    CONF_ROOM_SETPOINT_ENTITY,
     CONF_CALC_HEAT_LOSS_W,
     HOME_PROFILE_KEYS,
     CONF_HEATING_SYSTEM,
@@ -309,6 +310,23 @@ class DataSnapshot:
 
 
 # --- FEAT-2: live thermal power helpers ---
+
+def room_setpoint_from_entity(hass: Any, entity_id: Any) -> float | None:
+    """The room temperature wanted from the optional setpoint entity: a
+    climate's target (``temperature``), else the state of an input_number,
+    number or sensor. None when unset, unavailable or outside 5-35 °C."""
+    if not isinstance(entity_id, str) or not entity_id or hass is None:
+        return None
+    st = hass.states.get(entity_id)
+    if st is None:
+        return None
+    raw = st.attributes.get("temperature") if entity_id.startswith("climate.") else st.state
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return val if math.isfinite(val) and 5.0 <= val <= 35.0 else None
+
 
 def _stooklijn_room(attrs: Any) -> dict[str, float | None]:
     """Room temperature and room setpoint from the controller's own values."""
@@ -3326,9 +3344,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         w = getattr(self, "_weather", None)
         if not w or not w.get("rows"):
             return dict(w or {})
-        attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
-        _weather_forecast.update_bias(w, _stooklijn_room(attrs).get("outdoor_c"), now)
+        _weather_forecast.update_bias(w, self._outdoor_now(), now)
         return _weather_forecast.aligned(w, now)
+
+    def _outdoor_now(self) -> float | None:
+        """#596: the outdoor temperature the heat-loss model learned from:
+        the home profile's outdoor sensor when set, else the unit's R1T."""
+        attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
+        return self._building_outdoor(build_compat_view(attrs) if isinstance(attrs, dict) else {})
 
     def _weather_windows(self, now: float) -> dict[str, Any]:
         """#547 A PR 4: the forecast's rest of today and tomorrow (local days),
@@ -3404,7 +3427,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         opts = getattr(self, "options", None) or {}
         cfg = getattr(getattr(self, "hass", None), "config", None)
         weather = self._weather_aligned(now)
-        outdoor = live.get("outdoor_c")
+        outdoor = self._outdoor_now() if snap is not None else live.get("outdoor_c")
         outdoor_source: str | None = "sensor"
         if _safe_float_opt(outdoor) is None:
             # no outdoor reading: the forecast's temperature for this hour
@@ -4916,6 +4939,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             _room = _stooklijn_room(_attrs)
             indoor_avg = _room.get('room_c')
             rt_setpoint = _room.get('room_setpoint_c')
+            # the user's own room setpoint wins over the controller's RT setpoint
+            _own_sp = room_setpoint_from_entity(
+                getattr(self, 'hass', None), (getattr(self, 'options', None) or {}).get(CONF_ROOM_SETPOINT_ENTITY))
+            if _own_sp is not None:
+                rt_setpoint = _own_sp
             _ient = getattr(self, 'indoor_temp_entity', None)
             if _ient and self.hass is not None:
                 try:
