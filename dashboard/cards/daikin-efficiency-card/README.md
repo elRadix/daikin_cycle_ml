@@ -189,7 +189,7 @@ inputs need a look (for example *2 to check*). The tab has:
 - **Documentation**: this guide and the related docs.
 - **Help and bug reports**: *Report an issue* opens a GitHub bug report with
   the card, the versions and the model filled in; **Download** saves the
-  diagnostics file and **Copy** puts it on the clipboard (Home Assistant's
+  diagnostics file as `daikin_cycle_ml_diagnostics_<date>_<time>.json` and **Copy** puts it on the clipboard (Home Assistant's
   diagnostics file for this heat pump, without the list of every other
   custom integration). An administrator account is needed.
 

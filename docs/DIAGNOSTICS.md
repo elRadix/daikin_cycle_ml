@@ -18,7 +18,9 @@ and what each section helps to find.
 and bug reports*, *Report an issue* opens a bug report with the card, the
 versions and the model filled in, and *Diagnostics for a bug report* has:
 
-- **Download** saves `daikin_cycle_ml_diagnostics.json`;
+- **Download** saves `daikin_cycle_ml_diagnostics_<date>_<time>.json`
+  (for example `daikin_cycle_ml_diagnostics_2026-12-05_1430.json`), also
+  in the Home Assistant Android app;
 - **Copy** puts the same file on the clipboard, ready to paste into a
   [GitHub issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose).
 

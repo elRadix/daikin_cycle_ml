@@ -1,5 +1,14 @@
 # Changelog · Reports card (native)
 
+## [1.5.1] - 2026-12-05
+
+### Fixed
+
+- Diagnostics **Download** (#572): the file is named
+  `daikin_cycle_ml_diagnostics_<date>_<time>.json` (for example
+  `..._2026-12-05_1430.json`). In the Home Assistant Android app it was
+  saved under a random name; the app now gets the file with this name.
+
 ## [1.5.0] - 2026-12-05
 
 ### Added

@@ -36,6 +36,13 @@
 
 ### Fixed
 
+- Diagnostics download from a native card (#572): the Home Assistant
+  Android app saved the file under a random name (it names a `blob:`
+  download after the blob's id). The file is now named
+  `daikin_cycle_ml_diagnostics_<date>_<time>.json`, and inside the Android
+  app it goes through the app's own `handleBlob` message, which keeps that
+  name. The message after *Download* shows the name. Cards: Daily summary
+  1.4.1, Efficiency 1.8.1, Performance 1.6.1, Reports 1.5.1, Building 1.6.1.
 - Home profile (#571): a profile saved on the Building card's Profile tab
   was stored but never used and the tab showed the old values again: the
   `set_home_profile` service wrote the options without reloading (only the

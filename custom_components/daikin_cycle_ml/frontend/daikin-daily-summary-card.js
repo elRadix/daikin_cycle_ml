@@ -57,19 +57,18 @@
    * Diagnostics for a bug report straight from the card: the same file as
    * Home Assistant's "Download diagnostics", without the list of every other
    * custom integration Home Assistant adds (custom_components,
-   * integration_manifest, setup_times). Download, or copy to paste. */
+   * integration_manifest, setup_times). Download, or copy to paste.
+   * #572: named daikin_cycle_ml_diagnostics_<date>_<time>.json; the Android
+   * app names a blob: download after its random id, so there the file goes
+   * through the app's own handleBlob message, which keeps the name. */
   const DCM_DIAG_T = {
-    en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…",
-      saved: "Saved: daikin_cycle_ml_diagnostics.json", copied: "Copied: paste it into your issue",
+    en: { label: "Diagnostics for a bug report", save: "Download", copy: "Copy", busy: "Collecting…", saved: "Saved: {name}", copied: "Copied: paste it into your issue",
       no_entry: "No Daikin Cycle ML entry found for this card.", failed: "Not available: {msg}" },
-    nl: { label: "Diagnose voor een foutmelding", save: "Downloaden", copy: "Kopiëren", busy: "Verzamelen…",
-      saved: "Opgeslagen: daikin_cycle_ml_diagnostics.json", copied: "Gekopieerd: plak het in je issue",
+    nl: { label: "Diagnose voor een foutmelding", save: "Downloaden", copy: "Kopiëren", busy: "Verzamelen…", saved: "Opgeslagen: {name}", copied: "Gekopieerd: plak het in je issue",
       no_entry: "Geen Daikin Cycle ML-installatie gevonden voor deze kaart.", failed: "Niet beschikbaar: {msg}" },
-    fr: { label: "Diagnostic pour un rapport de bug", save: "Télécharger", copy: "Copier", busy: "Collecte…",
-      saved: "Enregistré : daikin_cycle_ml_diagnostics.json", copied: "Copié : collez-le dans votre issue",
+    fr: { label: "Diagnostic pour un rapport de bug", save: "Télécharger", copy: "Copier", busy: "Collecte…", saved: "Enregistré : {name}", copied: "Copié : collez-le dans votre issue",
       no_entry: "Aucune installation Daikin Cycle ML trouvée pour cette carte.", failed: "Indisponible : {msg}" },
-    it: { label: "Diagnostica per una segnalazione di bug", save: "Scarica", copy: "Copia", busy: "Raccolta…",
-      saved: "Salvato: daikin_cycle_ml_diagnostics.json", copied: "Copiato: incollalo nella tua issue",
+    it: { label: "Diagnostica per una segnalazione di bug", save: "Scarica", copy: "Copia", busy: "Raccolta…", saved: "Salvato: {name}", copied: "Copiato: incollalo nella tua issue",
       no_entry: "Nessuna installazione di Daikin Cycle ML trovata per questa scheda.", failed: "Non disponibile: {msg}" },
   };
   const DCM_DIAG_DROP = ["custom_components", "integration_manifest", "setup_times"];
@@ -82,20 +81,29 @@
     }
     return null;
   }
-  function dcmDiagText(raw) {
-    const out = Object.assign({}, raw);
-    for (const k of DCM_DIAG_DROP) delete out[k];
-    return JSON.stringify(out, null, 2);
+  const dcmDiagText = (raw) => JSON.stringify(Object.fromEntries(Object.entries(raw).filter(([k]) => !DCM_DIAG_DROP.includes(k))), null, 2);
+  const dcmDiagName = (ms, d = new Date(ms), p = (n) => String(n).padStart(2, "0")) =>
+    `daikin_cycle_ml_diagnostics_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
+  function dcmDiagAndroid(text, name) {
+    const v2 = window.externalAppV2, v1 = window.externalApp;
+    if (!(v2 && v2.postMessage) && !(v1 && v1.externalBus)) return false;
+    const bytes = new TextEncoder().encode(text); let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    const payload = { type: "handleBlob", data: "data:application/json;base64," + btoa(bin), filename: name };
+    if (v2 && v2.postMessage) v2.postMessage(JSON.stringify({ type: "externalBus", payload })); else v1.externalBus(JSON.stringify(payload));
+    return true;
   }
   async function dcmDiagRun(hass, entryId, how) {
     const text = dcmDiagText(await hass.callApi("GET", "diagnostics/config_entry/" + entryId));
-    if (how === "copy") { await navigator.clipboard.writeText(text); return "copied"; }
+    if (how === "copy") { await navigator.clipboard.writeText(text); return { key: "copied" }; }
+    const name = dcmDiagName(Date.now());
+    if (dcmDiagAndroid(text, name)) return { key: "saved", name };
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const a = document.createElement("a");
-    a.href = url; a.download = "daikin_cycle_ml_diagnostics.json";
+    a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return "saved";
+    return { key: "saved", name };
   }
   function dcmDiagHtml(t, msg) {
     const b = "font:inherit;font-size:12px;min-height:32px;padding:4px 12px;border-radius:8px;cursor:pointer;"
@@ -120,7 +128,8 @@
       if (!entry) { msg = t.no_entry; draw(); return; }
       msg = t.busy; draw();
       try {
-        msg = t[await dcmDiagRun(card._hass, entry, btn.getAttribute("data-diag"))];
+        const done = await dcmDiagRun(card._hass, entry, btn.getAttribute("data-diag"));
+        msg = t[done.key].replace("{name}", done.name || "");
       } catch (err) {
         msg = t.failed.replace("{msg}", (err && (err.message || (err.body && err.body.message))) || String(err));
       }
@@ -130,7 +139,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.4.0";
+  const CARD_VERSION = "1.4.1";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";

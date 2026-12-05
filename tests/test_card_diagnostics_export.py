@@ -9,6 +9,7 @@ heat pump it shows, and drops those three blocks.
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 import subprocess
@@ -34,7 +35,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
   const b = await chromium.launch(); const out = {};
   for (const c of D.cards) {
-    const p = await b.newPage({ viewport: { width: 480, height: 900 } });
+    const p = await b.newPage({ viewport: { width: 480, height: 900 }, timezoneId: 'Europe/Brussels' });
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     await p.setContent('<html><body><div id="c"></div></body></html>');
     await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement {});customElements.define('ha-form', class extends HTMLElement {});" });
@@ -65,6 +66,16 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       el.hass = Object.assign({}, el.hass, { callApi: async () => { throw new Error('401 Unauthorized'); } });
       await wait(30); btn('copy').click(); await wait(50);
       res.msgFail = R.querySelector('[role="status"]').textContent;
+      /* #572: inside the Home Assistant Android app (bridge v1, then v2) the file goes through handleBlob */
+      res.android = [];
+      el.hass = Object.assign({}, el.hass, { callApi: async () => raw }); await wait(30);
+      window.externalApp = { externalBus: (m) => res.android.push(['v1', m]) };
+      res.blob = null; btn('save').click(); await wait(50);
+      res.blobAndroidV1 = res.blob;
+      window.externalAppV2 = { postMessage: (m) => res.android.push(['v2', m]) };
+      btn('save').click(); await wait(50);
+      res.msgAndroid = R.querySelector('[role="status"]').textContent;
+      delete window.externalApp; delete window.externalAppV2;
       el.hass = Object.assign({}, el.hass, { devices: {} });
       await wait(30); btn('save').click(); await wait(50);
       res.msgNoEntry = R.querySelector('[role="status"]').textContent;
@@ -99,7 +110,20 @@ def test_download_and_copy_without_the_list_of_other_integrations():
         for text in (r["copied"], r["saved"]):
             doc = json.loads(text)
             assert set(doc) == {"home_assistant", "data"}, tag          # the three HA blocks are gone
-        assert r["name"] == "daikin_cycle_ml_diagnostics.json", tag
-        assert r["msgCopy"].startswith("Gekopieerd") and r["msgSave"].startswith("Opgeslagen"), tag
+        # #572: a dated name (Android saved it as a random id), shown in the message
+        name = "daikin_cycle_ml_diagnostics_2026-11-19_1400.json"     # local time of the browser
+        assert r["name"] == name, (tag, r["name"])
+        assert r["msgCopy"].startswith("Gekopieerd") and r["msgSave"] == f"Opgeslagen: {name}", tag
+        # inside the Android app: no blob download, the app's handleBlob message with the name
+        assert r["blobAndroidV1"] is None, tag
+        (v1, m1), (v2, m2) = r["android"]
+        assert (v1, v2) == ("v1", "v2"), tag
+        p1, wrap = json.loads(m1), json.loads(m2)
+        assert wrap["type"] == "externalBus" and wrap["payload"] == p1, tag
+        assert p1["type"] == "handleBlob" and p1["filename"] == name, tag
+        head, b64 = p1["data"].split(",", 1)
+        assert head == "data:application/json;base64", tag
+        assert json.loads(base64.b64decode(b64).decode("utf-8")) == json.loads(r["saved"]), tag
+        assert r["msgAndroid"] == f"Opgeslagen: {name}", tag
         assert r["msgFail"] == "Niet beschikbaar: 401 Unauthorized", tag
         assert r["msgNoEntry"].startswith("Geen Daikin Cycle ML-installatie"), tag
