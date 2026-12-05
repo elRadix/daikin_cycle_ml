@@ -4,12 +4,10 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "23 5 * * 1"  # weekly (Monday), #575
   workflow_dispatch:
 
 jobs:

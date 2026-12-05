@@ -82,10 +82,27 @@ pytest --no-cov tests/<file>    # one file, no coverage
 
 ## 5. CI workflows
 
-Eight workflows run on every pull request (`.github/workflows/`): `ruff`,
-`mypy`, `pylint`, `coverage` (full suite), `hassfest`, `hacs`, `markdown`
-and `model-compat` (the ESPAltherma attribute snapshot and catalog, plus a
-weekly upstream drift check). CodeQL runs as well. CI is the final gate.
+Pull requests run one workflow, `ci.yml` (#575). Its jobs are the required
+checks `ruff`, `build` (pylint), `mypy` and `coverage` (full suite, 100 %
+gate, split over the runner's cores with pytest-xdist), plus the markdown
+`guard`. A `changes` job reads the files of the PR first:
+
+| Change | What runs |
+|---|---|
+| Python, `pyproject.toml`, `.pylintrc`, requirements, `ci.yml` | everything |
+| Only Markdown, images or LICENSE | `coverage` runs only the tests that read Markdown (seconds); ruff, pylint and mypy are skipped |
+| Anything else (cards, dashboard YAML, JSON) | full suite; ruff, pylint and mypy are skipped |
+
+A skipped job counts as passed for the ruleset. Path filters stay off the
+workflow itself: a workflow skipped by a filter never reports and blocks
+the merge. A newer push to the same PR cancels the older run.
+
+Nothing runs again on the push to main: main only takes squash merges of
+PRs that were up to date and green, so it is the tree CI already passed.
+`ci.yml`, `hacs`, `hassfest` and `model-compat` run weekly on main on
+Monday morning (UTC) and on demand (`workflow_dispatch`), which catches a
+new Home Assistant release (the test install is not pinned) and ESPAltherma
+drift. CodeQL runs as GitHub's default setup.
 The `hacs` workflow skips only HACS's license check: the non-commercial
 LICENSE is not an SPDX license GitHub can identify, and that check applies
 to the HACS default store, not to a custom repository.

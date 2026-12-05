@@ -51,8 +51,10 @@ container at /workspace/daikin_cycle_ml/DEEPSEEK.md if present.
   discarding (TE VERIFIEREN whether anything is missing from main).
 - Retired: run.py — never reference
 - Ruleset protect-main: id 24465625 — required-context count TE VERIFIEREN
-- CI workflows (.github/workflows, 8): ruff, hassfest, hacs, mypy, pylint,
-  coverage, markdown, model-compat. Plus CodeQL (dynamic, "Push on main").
+- CI workflows (.github/workflows, 4 since #575): ci.yml (jobs ruff, build
+  = pylint, mypy, coverage with xdist, guard = markdown; per-job change
+  filter, PR-only, weekly + dispatch on main), hassfest, hacs, model-compat
+  (weekly). No push-on-main runs. Plus CodeQL (default setup).
 - Model compat: v1 definitions pinned to ESPAltherma beta 3548ea2 (#430,
   was b613d10 since #393; docs/MODEL_ATTRIBUTES.json). v2 catalog names pinned to beta 3548ea2
   (#413, docs/ESPALTHERMA_V2_CATALOG.json, tools/parse_espaltherma_catalog.py);

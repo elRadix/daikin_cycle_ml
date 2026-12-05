@@ -1,0 +1,149 @@
+name: CI
+
+# #575: one workflow for the pull-request checks.
+# - Runs on pull requests only. main is protected (squash merge, strict
+#   up-to-date checks), so the merged tree is the tree CI already passed;
+#   the old push-to-main runs repeated every check (about 45 % of the time).
+#   A weekly run on main catches drift of the unpinned Home Assistant.
+# - A newer push to the same PR cancels the older run.
+# - The job names are the ruleset's required contexts (build, coverage,
+#   mypy, ruff). A job skipped by `if:` counts as passed; a workflow skipped
+#   by a `paths` filter never reports and blocks the merge, so the filtering
+#   happens here, per job.
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"   # Monday 04:17 UTC, full run on main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      python: ${{ steps.f.outputs.python }}
+      docs_only: ${{ steps.f.outputs.docs_only }}
+      markdown: ${{ steps.f.outputs.markdown }}
+    steps:
+      - id: f
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PR" ]; then
+            # schedule / manual run: everything
+            { echo python=true; echo docs_only=false; echo markdown=true; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api "repos/${{ github.repository }}/pulls/$PR/files" --paginate \
+            -q '.[].filename' > files.txt
+          cat files.txt
+          has() { grep -qE "$1" files.txt && echo true || echo false; }
+          # Python lint / type checks: code, their config, this workflow
+          echo "python=$(has '\.py$|^pyproject\.toml$|^\.pylintrc$|^requirements|^\.github/workflows/ci\.yml$')" >> "$GITHUB_OUTPUT"
+          echo "markdown=$(has '\.md$|^scripts/check-markdown\.sh$')" >> "$GITHUB_OUTPUT"
+          # docs only: Markdown, images, LICENSE (dashboard YAML is tested: not docs)
+          if grep -qvE '\.(md|png|jpe?g|gif|svg|webp)$|^LICENSE$' files.txt; then
+            echo docs_only=false >> "$GITHUB_OUTPUT"
+          else
+            echo docs_only=true >> "$GITHUB_OUTPUT"
+          fi
+
+  ruff:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v3
+        with:
+          args: check --select E,F,W --ignore E501,E402,F401 --exclude tests
+
+  build:
+    # pylint (the context name "build" is required by the ruleset)
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install pylint
+      - name: Pylint (integration code)
+        run: |
+          FILES=$(git ls-files '*.py' | grep -v '^tests/' | grep -v '^docs/')
+          pylint --rcfile=.pylintrc $FILES --fail-under=8.0
+
+  mypy:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: .github/workflows/ci.yml
+      - run: uv pip install --system mypy "homeassistant==2026.9.3"
+      - name: Mypy strict (integration code)
+        run: |
+          python -m mypy --strict --python-version 3.14 \
+            --follow-imports=silent --ignore-missing-imports \
+            custom_components/daikin_cycle_ml
+
+  coverage:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements_test.txt
+      - name: Install test dependencies
+        run: uv pip install --system -r requirements_test.txt homeassistant aiosqlite pytest-xdist
+      - name: Docs-only change - the tests that read Markdown
+        if: needs.changes.outputs.docs_only == 'true'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          FILES=$(grep -lE '\.md\b|README|CHANGELOG' tests/test_*.py)
+          echo "$FILES"
+          python -m pytest -q --no-header --no-cov -p no:cacheprovider $FILES
+      - name: Full suite with the 100 % coverage gate
+        if: needs.changes.outputs.docs_only != 'true'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          python -m pytest -q --no-header -n auto --dist loadfile \
+            --cov=custom_components.daikin_cycle_ml \
+            --cov-fail-under=100 \
+            --cov-report=term-missing:skip-covered
+
+  guard:
+    # Markdown guard (not a required check)
+    needs: changes
+    if: needs.changes.outputs.markdown == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check-markdown.sh

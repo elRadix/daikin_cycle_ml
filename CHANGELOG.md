@@ -21,10 +21,23 @@
 - Daily summary YAML card 1.1.2 (#569): BUH and defrost per day instead of
   a share per cycle (runs of almost 24 h read "BUH 78 % / Defrost 178 %").
 
+### Changed
+
+- CI (#575): the pull-request checks run in one workflow, `ci.yml`, with
+  the same required job names. Nothing runs again on the push to main
+  (squash merges of up-to-date green PRs); a weekly run on main and
+  `workflow_dispatch` remain. A newer push cancels the older PR run, the
+  suite runs on all runner cores (pytest-xdist, dependencies with uv),
+  ruff / pylint / mypy skip PRs without Python changes and a docs-only PR
+  runs only the tests that read Markdown. HACS, hassfest and model-compat
+  run weekly instead of daily.
+
 ### Tests
 
 - `tests/test_569_cop_vs_datasheet.py`: replay of the reporter's
   diagnostics (ERGA08EVH7, no power meter, W26.6), added to the corpus.
+- `tests/test_575_ci_workflows.py`: the required checks stay reachable
+  (job names, no workflow path filter, docs-only tests found).
 
 ## [1.36.1] - 2026-11-30
 
