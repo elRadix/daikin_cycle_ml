@@ -4,6 +4,18 @@
 
 ### Added
 
+- Setup tab in every native card (#588): **⚙ Setup** under the card opens
+  the card's versions and model, the status of every input it needs with
+  what to do when one is missing (room sensor, weather forecast, floor
+  area, power meter, ...), the rules and numbers it judges by, its own
+  Configure settings (same labels and ranges; an administrator saves them
+  and the integration reloads), links to the card guide and related docs,
+  a bug report prefilled with card, versions and model, and the
+  diagnostics buttons. One shared file (frontend/dcm-setup.js), EN / NL /
+  FR / IT. The bug report's Area list now has the Reports and Building
+  cards. Cards: Daily summary 1.4.0, Efficiency 1.8.0, Performance 1.6.0,
+  Reports 1.5.0, Building 1.6.0.
+- Tests: `tests/test_588_setup_tab.py`.
 - Card setup services (#588): `get_card_setup` returns what a native
   card's Setup tab shows (the card's own settings with the labels, help
   and ranges of Configure, the status of each input it needs such as a

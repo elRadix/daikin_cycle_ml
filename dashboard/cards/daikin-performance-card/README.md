@@ -126,14 +126,28 @@ Per outdoor and water temperature:
 | EVLQ05 / 08 CV3 | 5.12 / 10.02 kW (Daikin product table) |
 | all other models | the nominal kW (an estimate; type yours to correct it) |
 
-## Diagnostics for a bug report
+## Setup tab
 
-At the bottom of the card, **Download** saves the diagnostics file and
-**Copy** puts it on the clipboard, ready to paste into a
-[GitHub issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose).
-It is Home Assistant's diagnostics file for the heat pump this card shows,
-without the list of every other custom integration Home Assistant adds to
-its own download. An administrator account is needed.
+**⚙ Setup** under the card (next to the card version) opens the card's
+Setup tab; **← Back to the card** closes it. The button shows how many
+inputs need a look (for example *2 to check*). The tab has:
+
+- **Versions**: this card, the integration and the heat pump model.
+- **Data the card uses**: source, water temperatures, flow, outdoor temperature, power meter, backup-heater meter, model; each OK, optional, to check or
+  missing, with what to do when it is not OK (for example *No room sensor:
+  comfort and heat loss need one*).
+- **Rules and numbers**: the thresholds the card judges by and what it has
+  learned or stored so far.
+- **Settings**: compressor-on threshold (rps), fallback power threshold, backup-heater steps (kW) and supply phases. Same labels, help and ranges as
+  Settings → Devices & services → Daikin Cycle ML → Configure. An
+  administrator can change them here; *Save* reloads the integration. An
+  emptied field goes back to the default.
+- **Documentation**: this guide and the related docs.
+- **Help and bug reports**: *Report an issue* opens a GitHub bug report with
+  the card, the versions and the model filled in; **Download** saves the
+  diagnostics file and **Copy** puts it on the clipboard (Home Assistant's
+  diagnostics file for this heat pump, without the list of every other
+  custom integration). An administrator account is needed.
 
 ## Troubleshooting
 

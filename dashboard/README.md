@@ -33,7 +33,10 @@ All five:
   mode included;
 - find their entities in any language and after renames;
 - show one heat pump: choose it in the editor when you have several;
-- end with **Diagnostics for a bug report** (**Download** / **Copy**).
+- have a **Setup** tab (#588): versions, the inputs the card needs and
+  what is missing (room sensor, weather forecast, ...), the rules it judges
+  by, its own settings (saved by an administrator), links to the docs, a
+  prefilled bug report and the diagnostics (**Download** / **Copy**).
 
 ### Add a native card
 

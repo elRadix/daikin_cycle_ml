@@ -127,7 +127,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.4.1";
+  const CARD_VERSION = "1.5.0";
   const TAG = "daikin-reports-card";
   const EDITOR_TAG = "daikin-reports-card-editor";
   const PARTS = ["model", "i18n", "render", "charts"];
@@ -286,6 +286,9 @@
           const diagBox = document.createElement("div");
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });
+          this._diagBox = diagBox;
+          /* #588: the Setup tab (dcm-setup.js) mounts on the next redraw once loaded */
+          if (window.addEventListener) window.addEventListener("dcm-setup-ready", () => { this._sig = null; this._draw(); }, { once: true });
           this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
           this.shadowRoot.addEventListener("change", (ev) => this._onChange(ev));
         }
@@ -304,6 +307,11 @@
         }
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
         this._diagDraw();
+        if (!this._setup && window.DcmSetup) {
+          this._setup = window.DcmSetup.mount(this, { card: "reports", version: CARD_VERSION, host: this.shadowRoot.querySelector("ha-card"),
+            root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry });
+        }
+        if (this._setup) this._setup.draw();
       }
 
       _set(patch) {

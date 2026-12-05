@@ -1,5 +1,15 @@
 # Changelog · Efficiency card (native)
 
+## [1.8.0] - 2026-12-05
+
+### Added
+
+- **Setup** tab (#588): versions, the status of every input the card
+  needs with what to do when one is missing, the rules and numbers it
+  judges by, its own Configure settings (an administrator can save them),
+  links to the docs, a prefilled bug report and the diagnostics buttons
+  (moved here from the bottom of the card). EN / NL / FR / IT.
+
 ## [1.7.2] - 2026-12-05
 
 ### Added

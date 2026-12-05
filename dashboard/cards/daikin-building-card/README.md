@@ -157,6 +157,29 @@ needs at today's outdoor temperature next to what the heat pump gives.
   Configure → Home profile; the screed thickness is assumed 6 cm when it
   is not set.
 
+## Setup tab
+
+**⚙ Setup** under the card (next to the card version) opens the card's
+Setup tab; **← Back to the card** closes it. The button shows how many
+inputs need a look (for example *2 to check*). The tab has:
+
+- **Versions**: this card, the integration and the heat pump model.
+- **Data the card uses**: source, water temperatures, flow, outdoor temperature, room temperature, weather forecast, floor area, heat-loss days; each OK, optional, to check or
+  missing, with what to do when it is not OK (for example *No room sensor:
+  comfort and heat loss need one*).
+- **Rules and numbers**: the thresholds the card judges by and what it has
+  learned or stored so far.
+- **Settings**: room temperature sensor, outdoor sensor, weather forecast entity (the rest of the home profile stays on the Profile tab). Same labels, help and ranges as
+  Settings → Devices & services → Daikin Cycle ML → Configure. An
+  administrator can change them here; *Save* reloads the integration. An
+  emptied field goes back to the default.
+- **Documentation**: this guide and the related docs.
+- **Help and bug reports**: *Report an issue* opens a GitHub bug report with
+  the card, the versions and the model filled in; **Download** saves the
+  diagnostics file and **Copy** puts it on the clipboard (Home Assistant's
+  diagnostics file for this heat pump, without the list of every other
+  custom integration). An administrator account is needed.
+
 ## Troubleshooting
 
 | Symptom | Check |

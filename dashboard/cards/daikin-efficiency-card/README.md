@@ -170,14 +170,28 @@ ESPAltherma (v1 monolithic or v2 entities, any names).
 
 ---
 
-## Diagnostics for a bug report
+## Setup tab
 
-At the bottom of the card, **Download** saves the diagnostics file and
-**Copy** puts it on the clipboard, ready to paste into a
-[GitHub issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose).
-It is Home Assistant's diagnostics file for the heat pump this card shows,
-without the list of every other custom integration Home Assistant adds to
-its own download. An administrator account is needed.
+**⚙ Setup** under the card (next to the card version) opens the card's
+Setup tab; **← Back to the card** closes it. The button shows how many
+inputs need a look (for example *2 to check*). The tab has:
+
+- **Versions**: this card, the integration and the heat pump model.
+- **Data the card uses**: source, water temperatures, flow, outdoor temperature, power meter, backup-heater meter, room temperature, weather forecast, model; each OK, optional, to check or
+  missing, with what to do when it is not OK (for example *No room sensor:
+  comfort and heat loss need one*).
+- **Rules and numbers**: the thresholds the card judges by and what it has
+  learned or stored so far.
+- **Settings**: good ΔT, comfort band (minimum and maximum), room temperature sensor, power, backup-heater power and COP sensors. Same labels, help and ranges as
+  Settings → Devices & services → Daikin Cycle ML → Configure. An
+  administrator can change them here; *Save* reloads the integration. An
+  emptied field goes back to the default.
+- **Documentation**: this guide and the related docs.
+- **Help and bug reports**: *Report an issue* opens a GitHub bug report with
+  the card, the versions and the model filled in; **Download** saves the
+  diagnostics file and **Copy** puts it on the clipboard (Home Assistant's
+  diagnostics file for this heat pump, without the list of every other
+  custom integration). An administrator account is needed.
 
 ## Troubleshooting
 

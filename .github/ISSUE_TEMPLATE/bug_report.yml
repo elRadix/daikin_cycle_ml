@@ -39,6 +39,8 @@ body:
         - "Native card: Daily summary"
         - "Native card: Efficiency"
         - "Native card: Performance / model profile"
+        - "Native card: Reports"
+        - "Native card: Building"
         - "YAML dashboard card"
         - "Heating-curve advice"
         - "Setup, options, model choice"

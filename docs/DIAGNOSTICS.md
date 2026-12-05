@@ -13,8 +13,10 @@ and what each section helps to find.
 
 ## 1. Getting the file
 
-**Easiest: from a native card.** At the bottom of the Daily summary,
-Efficiency or Performance card, under *Diagnostics for a bug report*:
+**Easiest: from a native card.** Open **⚙ Setup** under any native card
+(Daily summary, Efficiency, Performance, Reports, Building); under *Help
+and bug reports*, *Report an issue* opens a bug report with the card, the
+versions and the model filled in, and *Diagnostics for a bug report* has:
 
 - **Download** saves `daikin_cycle_ml_diagnostics.json`;
 - **Copy** puts the same file on the clipboard, ready to paste into a

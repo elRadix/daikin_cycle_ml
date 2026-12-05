@@ -17,7 +17,8 @@ _MOD = "custom_components.daikin_cycle_ml.frontend"
 
 def test_card_url_is_versioned():
     urls = card_urls()
-    assert urls[0] == f"{URL_BASE}/daikin-daily-summary-card.js?v={VERSION}"
+    assert urls[0] == f"{URL_BASE}/dcm-setup.js?v={VERSION}"          # #588: the shared Setup tab first
+    assert urls[1] == f"{URL_BASE}/daikin-daily-summary-card.js?v={VERSION}"
     assert f"{URL_BASE}/daikin-efficiency-card.js?v={VERSION}" in urls
     assert all(u.endswith(f"?v={VERSION}") for u in urls)
 
