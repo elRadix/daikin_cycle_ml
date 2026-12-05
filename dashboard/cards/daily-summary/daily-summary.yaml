@@ -232,7 +232,6 @@ cards:
                 legend_cool: 'Koeling', legend_gem_line: 'gem',
                 legend_buh: 'BUH', legend_defrost: 'Defrost',
                 outlier_warn: 'dag >24u — check data',
-                threshold_legend: 'drempel',
                 tooltip_heating: 'Verwarming', tooltip_dhw: 'DHW',
                 tooltip_cooling: 'Koeling', tooltip_buh: 'BUH',
                 tooltip_defrost: 'Defrost',
@@ -255,7 +254,6 @@ cards:
                 legend_cool: 'Cooling', legend_gem_line: 'avg',
                 legend_buh: 'BUH', legend_defrost: 'Defrost',
                 outlier_warn: 'day >24h — check data',
-                threshold_legend: 'threshold',
                 tooltip_heating: 'Heating', tooltip_dhw: 'DHW',
                 tooltip_cooling: 'Cooling', tooltip_buh: 'BUH',
                 tooltip_defrost: 'Defrost',
@@ -278,7 +276,6 @@ cards:
                 legend_cool: 'Froid', legend_gem_line: 'moy.',
                 legend_buh: 'Appoint', legend_defrost: 'Dégivrage',
                 outlier_warn: 'jour >24 h — vérifier les données',
-                threshold_legend: 'seuil',
                 tooltip_heating: 'Chauffage', tooltip_dhw: 'ECS',
                 tooltip_cooling: 'Froid', tooltip_buh: 'Appoint',
                 tooltip_defrost: 'Dégivrage',
@@ -507,8 +504,11 @@ cards:
             var avgCyclesPerDay = daysArr.length > 0 ? totalCycles / daysArr.length : null;
             var avgRuntimePerDay = daysArr.length > 0 ? totalHours / daysArr.length : null;
             var avgCycleDur = totalCycles > 0 ? (totalHours * 60) / totalCycles : null;
-            var buhRate = totalCycles > 0 ? (totalBuh / totalCycles * 100) : null;
-            var defrostRate = totalCycles > 0 ? (totalDefrost / totalCycles * 100) : null;
+            /* #569: per day, not per cycle: with runs of almost 24 h a
+               per-cycle share (BUH 78 %, defrost 178 %) looked alarming */
+            var evDays = daysArr.length;
+            var buhPerDay = evDays > 0 ? totalBuh / evDays : null;
+            var defrostPerDay = evDays > 0 ? totalDefrost / evDays : null;
 
             var half = Math.floor(daysArr.length / 2);
             var avgQ = qWAvg;
@@ -522,8 +522,6 @@ cards:
             }
             var trendColor = qualityTrend==='up'?QGOOD:qualityTrend==='down'?QLOW:'#546E7A';
             var trendIcon  = qualityTrend==='up'?'📈':qualityTrend==='down'?'📉':'➡️';
-            var buhRateColor = buhRate===null?'#546E7A':(buhRate<=10?QGOOD:buhRate<=25?QMID:QLOW);
-            var defrostRateColor = defrostRate===null?'#546E7A':(defrostRate<=15?QGOOD:defrostRate<=35?QMID:QLOW);
 
             /* ============================================================
                CHART DIMENSIONS
@@ -1036,9 +1034,9 @@ cards:
               r += '<div class="d-hdr"><span>⚡❄️ '+t('events_chart')+'</span><span>'+fmtBigNum(totalBuh)+' '+t('legend_buh')+' · '+fmtBigNum(totalDefrost)+' '+t('legend_defrost')+'</span></div>';
               r += strip;
               var evChips = [];
-              if(hasBuh) evChips.push({col:C.buh, bg:CBG.buh, label:'⚡ '+t('legend_buh')+' '+vI(buhRate)+'%'});
-              if(hasDefrost) evChips.push({col:C.defrost, bg:CBG.defrost, label:'❄️ '+t('legend_defrost')+' '+vI(defrostRate)+'%'});
-              r += chipRow(evChips, t('threshold_legend')+': 15% · 35%');
+              if(hasBuh) evChips.push({col:C.buh, bg:CBG.buh, label:'⚡ '+t('legend_buh')+' '+v1(buhPerDay)+t('per_day_short')});
+              if(hasDefrost) evChips.push({col:C.defrost, bg:CBG.defrost, label:'❄️ '+t('legend_defrost')+' '+v1(defrostPerDay)+t('per_day_short')});
+              r += chipRow(evChips, vI(evDays)+' '+t('days'));
               r += '</div>';
             }
 

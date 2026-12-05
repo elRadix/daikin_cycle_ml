@@ -297,8 +297,13 @@ def _attrs_cop_vs_datasheet_pct(
     )
     pct = _ds_pct_space_heating(s)
     ref = getattr(s, "cop_datasheet_ref", None) or {}
+    not_judged = ref.get("not_judged")
     if pct is None:
         band = None
+    elif not_judged and pct < 0:
+        # #569: below the datasheet on an estimate or at low output is shown,
+        # not judged ("power_estimated" / "low_output")
+        band = str(not_judged)
     elif pct >= 0:
         band = "on_spec"
     elif pct >= -20:
@@ -313,6 +318,13 @@ def _attrs_cop_vs_datasheet_pct(
         "cop_datasheet_live": ref.get("cop_datasheet_live"),
         "reference_point": ref.get("reference_point"),
         "reference_distance_k": ref.get("reference_distance_k"),
+        "reference_lwt_c": ref.get("lwt_ref"),
+        "defrost_dip": ref.get("defrost_dip"),
+        "not_judged": not_judged,
+        # #569: no power meter and no COP sensor: the COP's electricity is
+        # ESPAltherma's estimate (stable, also between runs, for the cards)
+        "power_estimated": not (getattr(c, "power_sensor", None)
+                                or getattr(c, "cop_sensor_entity", None)),
         "cop_measured": s.cop,
         "deviation_pct": pct,
         "band": band,

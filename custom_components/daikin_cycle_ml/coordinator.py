@@ -139,6 +139,7 @@ from .engine import defrost_limit
 from .engine import hmax_learning as _hmax_learning
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
+from .engine.physics import datasheet_not_judged as _datasheet_not_judged
 from .engine.alert_texts import resolve_language
 from .engine.notify_format import escape_for_parse_mode
 from .engine import p1p2 as _p1p2
@@ -2658,10 +2659,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             snap.cop_datasheet_ref = {
                 k: self._datasheet_cache[k]
                 for k in ("cop_datasheet_live", "reference_point",
-                          "reference_distance_k", "reference_points_used")
+                          "reference_distance_k", "reference_points_used",
+                          "defrost_dip", "lwt_ref")
                 if k in self._datasheet_cache
             }
-            self._track_cop_ds_pct(now, snap.cop_vs_datasheet_pct)
+            # #569: an estimate or a unit far below its rated output is
+            # shown, not judged: the alert's window only takes judged values
+            _not_judged = self._datasheet_not_judged(snap)
+            snap.cop_datasheet_ref["not_judged"] = _not_judged
+            self._track_cop_ds_pct(
+                now, None if _not_judged else snap.cop_vs_datasheet_pct)
             self._tick_mark("datasheet")
             await self._async_dispatch_alerts(snap)
             self._tick_mark("alerts_dispatch")
@@ -4427,6 +4434,18 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if steady:
             win.append((now, float(pct)))
 
+    def _datasheet_not_judged(self, snap: Any) -> str | None:
+        """#569: why the live COP is not judged against the datasheet."""
+        if snap.cop_vs_datasheet_pct is None:
+            return None
+        compat = build_compat_view(getattr(snap, "attrs", None) or {})
+        flow, dt_k = _flow_from_attrs(compat), _dt_from_attrs(compat)
+        heat_kw = flow / 60.0 * 4.186 * dt_k if flow and dt_k and dt_k > 0 else None
+        ds = snap.datasheet or {}
+        rated = _safe_float_opt(ds.get("kw"))
+        return _datasheet_not_judged(
+            snap.cop_source, snap.electrical_power_source, heat_kw, rated)
+
     def _resolve_lwt_for_datasheet(self, snap: Any) -> float | None:
         """LWT voor A7/W35 normalisatie (#415: live R1T first, same moment
         as the COP; the stooklijn cache is the last stored sample)."""
@@ -4562,6 +4581,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         out["reference_point"] = live_ref["point"]
         out["reference_distance_k"] = live_ref["distance_k"]
         out["reference_points_used"] = live_ref["points_used"]
+        out["defrost_dip"] = live_ref.get("defrost_dip")
+        out["lwt_ref"] = live_ref.get("lwt_ref")
         self._datasheet_cache = out
 
     async def _maybe_refresh_stooklijn(

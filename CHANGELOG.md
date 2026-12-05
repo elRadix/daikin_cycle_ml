@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- COP against the datasheet (#569): without a power meter the COP divides
+  by ESPAltherma's estimate (current x 230 V x power factor 1 + 100 W),
+  often 10-40 % above the real draw at low load. Such a COP, or one below
+  30 % of the rated output, is shown but no longer judged: the
+  `cop_vs_datasheet_low` alert stays quiet and `cop_vs_datasheet_pct` gets
+  `band` `power_estimated` / `low_output` (new attributes `not_judged`,
+  `power_estimated`, `reference_lwt_c`, `defrost_dip`).
+- Datasheet reference (#569): never carried below the lowest published
+  water temperature (a unit at W26.6 was compared with 5.29 instead of
+  4.5), and without an A2 point it includes the defrost dip (9 % at +2 °C,
+  tapering to 0 at -7 and +7 °C). The Efficiency card uses the same
+  reference.
+- Efficiency card 1.7.1 (#569): "not judged" verdicts with the reason and
+  what helps (EN/NL/FR/IT).
+- Daily summary YAML card 1.1.2 (#569): BUH and defrost per day instead of
+  a share per cycle (runs of almost 24 h read "BUH 78 % / Defrost 178 %").
+
+### Tests
+
+- `tests/test_569_cop_vs_datasheet.py`: replay of the reporter's
+  diagnostics (ERGA08EVH7, no power meter, W26.6), added to the corpus.
+
 ## [1.36.1] - 2026-11-30
 
 ### Changed

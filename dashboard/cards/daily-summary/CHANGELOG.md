@@ -1,5 +1,13 @@
 # Changelog — Summary Card
 
+## [1.1.2] — 2026-12-05
+
+### Fixed
+- Events per day: the BUH and defrost chips show the mean per day instead
+  of a share per cycle. With runs of almost 24 h, "BUH 78 % / Defrost
+  178 %" looked alarming for a normal week (6 defrosts a day around 0 °C);
+  the fixed 15 % · 35 % thresholds are gone (#569)
+
 ## [1.1.1] — 2026-11-19
 
 ### Fixed

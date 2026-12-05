@@ -138,7 +138,7 @@ up a warmer curve is not advised at all.
 | Compressor | Running without frequent starts | 3 starts in the last hour: watch; 4 or more, or the short-cycling sensors: act |
 | Flow | Flow fits the heat (ΔT between 60 % of your `target_dt` and target + 3 K; 3–8 K at the default 5 K) | No flow while running, or below your `min_flow`: act |
 | Comfort | Room within ±0.5 K of its setpoint | 0.5–1 K below: watch; 1 K or more below: act; more than 1 K above: watch (the curve can go down) |
-| COP | At least 90 % of the datasheet at the current outdoor and water temperature | 75–90 %: watch; below 75 %: act; above 140 %: check the meter |
+| COP | At least 90 % of the datasheet at the current outdoor and water temperature | 75–90 %: watch; below 75 %: act; above 140 %: check the meter. Not judged (info) without a power meter (ESPAltherma's estimate) or below 30 % of the rated output (#569) |
 | Refrigerant (advanced) | Liquid up to 6 K above the leaving water | More: watch (low flow or air) |
 | Today | COP at least 90 % of the datasheet at today's mean | Defrost above 10 % of the run time: watch, above 20 %: act; any backup-heater minutes: watch; runs averaging under 30 min: watch |
 | Efficiency | On spec at A7/W35; SPF at least 90 % of SCOP 35 °C | Below spec by up to 20 %: watch, more: act; SPF between SCOP 55 °C and 35 °C: watch, below: act; COP drop warning / critical |
@@ -190,4 +190,5 @@ its own download. An administrator account is needed.
 | "Raise the curve" while the room is comfortable | Fixed in 1.3.0 (#491): the advice now uses the room setpoint; set `room_entity` when the controller has no room sensor |
 | Advanced: liquid − leaving water below 0 | Normal: the liquid leaves the heat exchanger next to the colder return water. The axis follows the values (1.3.0) |
 | COP far above the datasheet | Check the power meter (a missing phase, kW read as W) |
+| COP below the datasheet, "not judged" | No power meter: the electricity is ESPAltherma's estimate (current × 230 V × power factor 1 + 100 W), often 10–40 % above the real draw. Set a power meter (Configure → Device → Sensors), or ESPAltherma's power factor (Stats). Around 0–6 °C the reference already includes the defrost dip |
 | Curve tab says "learning" | The curve needs steady heating in at least two outdoor bands 4 K apart |

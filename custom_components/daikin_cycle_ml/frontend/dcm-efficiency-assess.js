@@ -26,6 +26,7 @@
     cop_ok_ratio: 0.9,      /* measured COP >= 90 % of the datasheet */
     cop_bad_ratio: 0.75,
     cop_suspect_ratio: 1.4, /* far above the datasheet: check the meter */
+    low_output_share: 0.3,  /* #569: below 30 % of the rated output the datasheet COP does not apply */
     liquid_watch_k: 6.0,    /* R3T (liquid) − LWT */
     carnot_low: 0.30,
     carnot_ok: 0.40,
@@ -149,8 +150,23 @@
     if (ratio > LIMITS.cop_suspect_ratio) return v("watch", "cop_suspect", p);
     if (ratio >= LIMITS.cop_ok_ratio) return v("good", "cop_ok", p);
     p.pct = Math.abs(p.pct);
+    const why = notJudged(m, L.kw10 !== null ? L.kw10 : L.kw);
+    if (why) return v("info", why === "est" ? "cop_est" : "cop_low_out", p);
     if (ratio >= LIMITS.cop_bad_ratio) return v("watch", "cop_below", p);
     return v("bad", "cop_low", p);
+  }
+
+  /* #569: a COP below the datasheet is shown, not judged, when its
+     electricity is ESPAltherma's estimate (current x 230 V x power factor 1
+     + 100 W: 10-40 % above the real draw at low load) or when the unit runs
+     far below the output the datasheet COP is rated at */
+  function notJudged(m, kw) {
+    if (m.eff.powerEst) return "est";
+    const rated = m.specs.kw;
+    if (kw !== null && kw !== undefined && rated && kw < LIMITS.low_output_share * rated) {
+      return "low_out";
+    }
+    return null;
   }
 
   function liquid(m) {
@@ -173,6 +189,8 @@
     p.pct = Math.round((ratio - 1) * 100);
     if (ratio >= LIMITS.cop_ok_ratio) return v("good", "td_ok", p);
     p.pct = Math.abs(p.pct);
+    const why = notJudged(m, P.data.mean(w.map((s) => s.kw)));
+    if (why) return v("info", why === "est" ? "td_est" : "td_low_out", p);
     if (ratio >= LIMITS.cop_bad_ratio) return v("watch", "td_below", p);
     return v("bad", "td_low", p);
   }
@@ -203,6 +221,8 @@
     const p = { pct: r1(E.vsSheet), norm: r1(E.norm), nom: m.specs.nomCop };
     if (E.vsSheet === null) return v("info", "sh_none", p);
     if (E.band === "on_spec") return v("good", "sh_ok", p);
+    if (E.band === "power_estimated") return v("info", "sh_est", p);   /* #569 */
+    if (E.band === "low_output") return v("info", "sh_low_out", p);
     if (E.band === "below_spec") return v("watch", "sh_below", p);
     return v("bad", "sh_low", p);
   }

@@ -74,7 +74,10 @@ U.ds = [d.datasheetCop(pts, 7, 35), d.datasheetCop(pts, -7, 55), d.datasheetCop(
   /* only A7 points (ERGA06): 3 °C outdoor scales A7 with the Carnot ratio */
   d.datasheetCop([{ t_out: 7, t_lwc: 35, cop: 4.85 }], 3, 35), d.carnot(35, 3) / d.carnot(35, 7),
   /* beyond the warmest point (prod-1 at 8.2 °C) */
-  d.datasheetCop(pts, 8.2, 35), d.carnot(35, 8.2) / d.carnot(35, 7)];
+  d.datasheetCop(pts, 8.2, 35), d.carnot(35, 8.2) / d.carnot(35, 7),
+  /* #569: above the top LWT Carnot carries it down; the defrost dip without an A2 point */
+  d.datasheetCop(pts, 7, 60), d.carnot(60, 7) / d.carnot(55, 7),
+  d.defrostDip(2, [{ t_out: 7 }]), d.defrostDip(2, pts), d.defrostDip(-8, [])];
 U.fit = d.fitCurve([{ x: -10, y: 45, n: 1 }, { x: 0, y: 40, n: 3 }, { x: 10, y: 35, n: 2 }]);
 U.fitNone = d.fitCurve([{ x: 1, y: 30, n: 5 }]);
 U.buckets = d.bucketPoints({ '-4--2': { lwt: 36, cop: 4, n: 3 }, '-10-': { lwt: 40, n: 1 }, '20+': { lwt: 25, n: 1 }, '0-2': { lwt: 34 }, 'x': { lwt: 1 }, '2-4': {} });
@@ -151,6 +154,12 @@ def _scenarios() -> dict:
     c["room_warm"] = _set(_case(), "thermal_power_live", room_c=21.8)
     c["no_room"] = _set(_case(), "thermal_power_live", room_c=None)
     c["cop_low"] = _set({**_case(), "history": {}}, "thermal_power_live", input_cop=3.0)
+    # #569: no power meter / far below the rated output: shown, not judged
+    est = _set({**_case(), "history": {}}, "cop_vs_datasheet_pct", "-31", band="power_estimated", power_estimated=True)
+    c["cop_est"] = _set(est, "thermal_power_live", input_cop=3.0)
+    c["sheet_est"] = est
+    c["sheet_low_out"] = _set(_case(), "cop_vs_datasheet_pct", "-31", band="low_output")
+    c["cop_low_out"] = _set({**_case(), "history": {}}, "thermal_power_live", "0.9", input_cop=3.0)
     c["cop_suspect"] = _set({**_case(), "history": {}}, "thermal_power_live", input_cop=7.0)
     c["imbalance"] = _set({**_case(), "history": {}}, "thermal_power_live", input_power_w=1500)
     c["lower"] = _set(_case(), "heating_curve_advice", "lower_lwt", step_c=2, doel_setpoint=32.0, besparing_cop_pct=4.0, reason="")
@@ -276,6 +285,10 @@ def test_real_integration_verdicts(out):
     ("no_room", "comfort", ["info", "r_none"]),
     ("cop_low", "cop", ["bad", "cop_low"]),
     ("cop_suspect", "cop", ["watch", "cop_suspect"]),
+    ("cop_est", "cop", ["info", "cop_est"]),
+    ("cop_low_out", "cop", ["info", "cop_low_out"]),
+    ("sheet_est", "sheet", ["info", "sh_est"]),
+    ("sheet_low_out", "sheet", ["info", "sh_low_out"]),
     ("imbalance", "balance", ["bad", "ba_bad"]),
     ("lower", "advice", ["watch", "ad_lower"]),
     ("adv_dhw", "advice", ["info", "ad_dhw"]),
@@ -324,7 +337,10 @@ def test_pure_helpers(out):
     assert u["ds"][2] == pytest.approx(4.5) and u["ds"][3] == pytest.approx((4.92 + 2.94) / 2)
     assert u["ds"][4] is None and u["ds"][5] is None
     # outside the datasheet points: nearest point x Carnot ratio (#435: ERGA06 has A7 only)
-    assert u["ds"][6] == pytest.approx(4.85 * u["ds"][7]) and u["ds"][6] < 4.85
+    # and #569: an A7-only datasheet at 3 C drops by 9 % x (7 - 3) / (7 - 2)
+    assert u["ds"][6] == pytest.approx(4.85 * u["ds"][7] * (1 - 0.09 * 4 / 5)) and u["ds"][6] < 4.85
+    assert u["ds"][10] == pytest.approx(2.94 * u["ds"][11]) and u["ds"][10] < 2.94
+    assert u["ds"][12] == pytest.approx(0.91) and u["ds"][13] == 1 and u["ds"][14] == 1
     assert u["ds"][8] == pytest.approx(4.92 * u["ds"][9]) and u["ds"][8] > 4.92
     assert u["fit"]["a"] == pytest.approx(40) and u["fit"]["b"] == pytest.approx(-0.5) and u["fit"]["spread"] == 20
     assert u["fitNone"] is None

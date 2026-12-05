@@ -76,6 +76,16 @@ heating for 15 minutes or more, no defrost, no backup heater, at least 20
 ticks. Models with only an A7/W35 point use the Carnot estimate from that
 point. Basic profile and Custom without points have no reference.
 
+Since #569 the reference is never carried below the lowest published
+water temperature (a unit at W26 is compared with W35), and without an A2
+point it includes the defrost dip: 9 % lower at +2 °C, tapering to 0 at
+-7 and +7 °C (the median gap of the Daikin datasheets that publish A2).
+The alert does not fire on a COP it cannot judge: without a power meter
+(the electricity is ESPAltherma's estimate, current x 230 V x power
+factor 1 + 100 W, often 10-40 % above the real draw at low load) or below
+30 % of the rated output. The sensor still shows the value, with `band`
+`power_estimated` or `low_output`.
+
 **`cop_degradation`.** Compares this week with last week at matching
 outdoor temperatures, without backup-heater and defrost time. Keep the
 outdoor unit free of leaves and snow (never scrape ice: it defrosts

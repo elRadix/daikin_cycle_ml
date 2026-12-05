@@ -252,10 +252,29 @@
     let lo = ws[0], hi = ws[ws.length - 1];
     for (const w of ws) { if (w <= lwt) lo = w; if (w >= lwt && hi >= w) hi = w; }
     if (lwt < ws[0]) hi = lo = ws[0];
-    if (lwt > ws[ws.length - 1]) hi = lo = ws[ws.length - 1];
+    const top = ws[ws.length - 1];
+    if (lwt > top) hi = lo = top;
     const c0 = atW(byW[lo], lo), c1 = atW(byW[hi], hi);
-    const v = lo === hi ? c0 : c0 + (c1 - c0) * (lwt - lo) / (hi - lo);
-    return v > 0 ? v : null;
+    let v = lo === hi ? c0 : c0 + (c1 - c0) * (lwt - lo) / (hi - lo);
+    /* #569: above the top LWT carried down with Carnot (as the integration);
+       below the lowest it is held there, never carried up */
+    if (lwt > top) {
+      const k0 = carnot(top, outdoor), k1 = carnot(lwt, outdoor);
+      if (k0 && k1) v *= k1 / k0;
+    }
+    return v > 0 ? v * defrostDip(outdoor, points) : null;
+  }
+
+  /* #569: EN 14511 rates A7 without defrosting, A2 with it. Without a
+     datasheet point between -7 and +7 C the reference drops by 9 % at
+     +2 C, tapering to 0 at -7 and +7 C (median of the Daikin datasheets
+     that publish A2/W35; same rule as the integration's physics.py). */
+  const DEFROST_DIP = 0.09, DIP_PEAK = 2, DIP_LO = -7, DIP_HI = 7;
+  function defrostDip(outdoor, points) {
+    if ((points || []).some((p) => { const a = num(p && p.t_out); return a !== null && a > DIP_LO && a < DIP_HI; })) return 1;
+    if (!(outdoor > DIP_LO && outdoor < DIP_HI)) return 1;
+    const share = outdoor <= DIP_PEAK ? (outdoor - DIP_LO) / (DIP_PEAK - DIP_LO) : (DIP_HI - outdoor) / (DIP_HI - DIP_PEAK);
+    return 1 - DEFROST_DIP * share;
   }
 
   /* Carnot COP of heating at (condensing ~ LWT + 2 K, evaporating ~ outdoor - 6 K) */
@@ -365,6 +384,8 @@
         spf: val("spf_season"), spfYtd: num(at("spf_season").spf_ytd), scop365: num(at("spf_season").scop_365d),
         norm: val("cop_normalized_a7w35"), vsSheet: val("cop_vs_datasheet_pct"),
         band: at("cop_vs_datasheet_pct").band || null,
+        /* #569: the COP divides by ESPAltherma's estimate (no meter) */
+        powerEst: at("cop_vs_datasheet_pct").power_estimated === true,
         degr: (st("cop_degradation_status") && st("cop_degradation_status").state) || null,
         degrWeek: num(at("cop_degradation_status").week_pct),
         trend: val("cop_trend_30d"), trendValid: at("cop_trend_30d").valid === true,
@@ -396,7 +417,7 @@
     data: {
       DOMAIN, LANGS, SUFFIX, BINARY, REQUIRED_ROLES, HISTORY_ROLES, RANGES,
       esc, num, on, mean, pickLang, resolveEntities, sampleOf, parseHistory, toSpans, windowed,
-      mean10, fitCurve, bucketPoints, datasheetCop, carnot, buildModel, appendLive,
+      mean10, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive,
     },
   });
   if (window.__dcmEffBoot) window.__dcmEffBoot();

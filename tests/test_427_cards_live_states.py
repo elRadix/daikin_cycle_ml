@@ -217,6 +217,15 @@ def test_event_charts_use_events_by_day(rendered):
     assert f"{expected} Defrost" in text
 
 
+def test_event_chips_are_per_day(rendered):
+    """#569: BUH and defrost per day, not a share per cycle (runs of almost
+    24 h read "BUH 78 % / Defrost 178 %" on a normal week)."""
+    text = _card_text(rendered, "en", "daily-summary")
+    assert re.search(r"BUH \d+\.\d/d", text) and re.search(r"Defrost \d+\.\d/d", text)
+    assert "threshold" not in text and "15% · 35%" not in text
+    assert re.search(r"Dégivrage \d+,\d/j", _card_text(rendered, "fr", "daily-summary"))
+
+
 def test_lwt_card_tracking_without_data(rendered):
     text = _card_text(rendered, "en", "lwt-fine-tuning")
     assert "No data yet" in text and "Very good" not in text

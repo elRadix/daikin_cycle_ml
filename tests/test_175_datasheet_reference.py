@@ -74,7 +74,10 @@ async def test_a_single_point_model_keeps_the_carnot_normalisation():
     cop, t_out, lwt = 3.2, -2.0, 42.0
     out = await _pct(one, cop, t_out, lwt)
     ref = BUNDLED[one]["points"][0]["cop"]
-    old = cop * carnot_lift_factor(7.0, 35.0) / carnot_lift_factor(t_out, lwt)   # the v1.22.11 formula
+    # the v1.22.11 formula, and #569: an A7-only datasheet has no point in the
+    # defrost zone, so at -2 C the reference drops by 9 % x (-2 + 7) / (2 + 7)
+    dip = 1.0 - 0.09 * 5.0 / 9.0
+    old = cop * carnot_lift_factor(7.0, 35.0) / (carnot_lift_factor(t_out, lwt) * dip)
     assert out["cop_normalized_a7w35"] == pytest.approx(round(old, 3))
     assert out["cop_vs_datasheet_pct"] == pytest.approx(round((old - ref) / ref * 100, 2))
 

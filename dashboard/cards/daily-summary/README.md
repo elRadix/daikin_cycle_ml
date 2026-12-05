@@ -19,7 +19,7 @@ A one-page multi-day summary: quality, cycles, run length and events over the la
 | Quality per day | Line chart with dynamically colored segments (green / orange / red) |
 | Cycles per day | Stacked bars per mode (heating / DHW / cooling) with average line |
 | Duration per day | Stacked bars in hours with dynamic cap |
-| Events per day | BUH and defrost events on a shared time axis |
+| Events per day | BUH and defrost events on a shared time axis; the chips show the mean per day (#569) |
 
 ---
 

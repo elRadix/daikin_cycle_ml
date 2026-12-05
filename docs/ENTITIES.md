@@ -115,7 +115,7 @@ means and SPF include backup-heater time: that is what you pay for.
 
 | Key | Unit | Meaning |
 |---|---|---|
-| `cop_vs_datasheet_pct` | % | Live COP against the datasheet COP at the same outdoor and water temperature; 0 = on spec. Attributes `cop_datasheet_live`, `reference_point`, `reference_distance_k`, `band` (`on_spec`, `below_spec`, `critical`) |
+| `cop_vs_datasheet_pct` | % | Live COP against the datasheet COP at the same outdoor and water temperature; 0 = on spec. Attributes `cop_datasheet_live`, `reference_point`, `reference_distance_k`, `reference_lwt_c`, `defrost_dip`, `not_judged`, `power_estimated`, `band` (`on_spec`, `below_spec`, `critical`; `power_estimated` / `low_output` when it is not judged, #569) |
 | `cop_normalized_a7w35` | COP | Your COP scaled to A7/W35 with the datasheet's own ratio |
 | `hp_specs` | | Model data in use (diagnostic): datasheet values with their source, your model profile, learned compressor range and maximum heat, `target_dt_k`; with the [P1/P2 bridge](P1P2.md#5-field-settings) also `installer_settings` and `installer_target_dt_k` |
 | `cop_degradation_status` | | `none`, `info`, `warning` or `critical` |
@@ -123,7 +123,8 @@ means and SPF include backup-heater time: that is what you pay for.
 | `cop_trend_30d` | % | 30-day regression trend |
 
 The `cop_vs_datasheet_low` alert fires when the mean of a steady hour of
-heating is more than 10 % below spec ([Alerts](ALERTS.md)).
+heating is more than 10 % below spec ([Alerts](ALERTS.md)); never on an
+estimated electricity or below 30 % of the rated output (#569).
 
 ### 2.6 Heating-curve advice
 

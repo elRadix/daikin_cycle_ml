@@ -1,5 +1,19 @@
 # Changelog · Efficiency card (native)
 
+## [1.7.1] - 2026-12-05
+
+### Fixed
+
+- **COP against the datasheet** (#569): a COP below the datasheet is shown
+  but no longer judged "well below" when its electricity is ESPAltherma's
+  estimate (no power meter: current × 230 V × power factor 1 + 100 W, often
+  10-40 % above the real draw at low load) or when the unit runs below
+  30 % of its rated output. The text says why and what helps.
+- The datasheet reference drops by the defrost dip around 0-6 °C when the
+  datasheet has no A2 point (9 % at +2 °C, tapering to 0 at -7 and +7 °C)
+  and, above the highest published water temperature, is carried down with
+  Carnot: the same reference as the integration's *COP vs datasheet* sensor.
+
 ## [1.7.0] - 2026-11-29
 
 ### Added

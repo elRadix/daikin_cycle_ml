@@ -114,6 +114,57 @@ def classify_cop_sample(
 # only bridges the remaining distance to each of them.
 REF_POINTS_USED = 3
 
+# #569: the reference is never carried below the lowest published water
+# temperature. Carrying A7/W35 down to W26 with Carnot credited the unit
+# with about 15 % more than any published point (5.29 against 4.5 at
+# 6.5 C) while the Efficiency card held it at W35: both hold it there now.
+# Above the range Carnot still carries it (that lowers the reference).
+#
+# Defrost: EN 14511 rates A7 without defrosting; A2 includes it. A line from
+# A-7 to A7 misses the dip where the unit defrosts most. Daikin datasheets
+# that publish A2/W35 sit 4 to 16 % below that line (median 9 %: EPRA,
+# ERLA, ERRA, EBLA; hybrids excluded), so without an A2 point the reference
+# drops by DEFROST_DIP at +2 C, tapering to 0 at -7 C and +7 C.
+DEFROST_DIP = 0.09
+DEFROST_DIP_PEAK_C = 2.0
+DEFROST_DIP_ZONE_C = (-7.0, 7.0)
+
+# #569: when the comparison is not judged (the electricity is an estimate,
+# or the unit runs far below the output its datasheet COP is rated at)
+LOW_OUTPUT_SHARE = 0.3
+
+
+def defrost_dip_factor(t_out: float, points: list[dict[str, Any]] | None) -> float:
+    """Factor (<= 1) for the defrost dip, 1.0 when the datasheet has a point
+    inside the defrost zone (an A2 point already carries it)."""
+    lo, hi = DEFROST_DIP_ZONE_C
+    for p in points or []:
+        try:
+            if lo < float(p["t_out"]) < hi:
+                return 1.0
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not lo < t_out < hi:
+        return 1.0
+    peak = DEFROST_DIP_PEAK_C
+    share = (t_out - lo) / (peak - lo) if t_out <= peak else (hi - t_out) / (hi - peak)
+    return 1.0 - DEFROST_DIP * share
+
+
+def datasheet_not_judged(cop_source: str | None, power_source: str | None,
+                         heat_kw: float | None, rated_kw: float | None) -> str | None:
+    """#569: why a COP must not be judged against the datasheet, or None.
+
+    ``power_estimated``: the electricity is ESPAltherma's estimate (current
+    x 230 V x power factor 1 + 100 W), 10 to 40 % above the real power at
+    low load. ``low_output``: below LOW_OUTPUT_SHARE of the rated output,
+    where the datasheet COP is not measured."""
+    if cop_source != "cop_sensor" and power_source != "power_meter":
+        return "power_estimated"
+    if heat_kw is not None and rated_kw and heat_kw < LOW_OUTPUT_SHARE * rated_kw:
+        return "low_output"
+    return None
+
 
 def carnot_lift_factor(t_out: float, lwt: float) -> float | None:
     """Ideal heating COP with the same condensing / evaporating offsets as #388."""
@@ -133,6 +184,14 @@ def datasheet_cop_at(
     a datasheet point the result is that point's COP; a model with only
     A7/W35 gets exactly the previous Carnot normalisation.
     """
+    lwts = []
+    for p in points or []:
+        try:
+            lwts.append(float(p["t_lwc"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    if lwts:
+        lwt = max(lwt, min(lwts))      # #569: never carried below the lowest published LWT
     live = carnot_lift_factor(t_out, lwt)
     if live is None:
         return None
@@ -156,8 +215,11 @@ def datasheet_cop_at(
     else:
         weights = [1.0 / (d * d) for d, _, _ in near]
         cop_ref = sum(w * c[2] for w, c in zip(weights, near)) / sum(weights)
+    dip = defrost_dip_factor(t_out, points)
     return {
-        "cop": cop_ref,
+        "cop": cop_ref * dip,
+        "defrost_dip": round(1.0 - dip, 3),
+        "lwt_ref": lwt,
         "point": near[0][1],
         "distance_k": round(near[0][0], 1),
         "points_used": len(near),

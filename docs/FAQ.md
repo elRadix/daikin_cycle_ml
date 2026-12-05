@@ -73,6 +73,11 @@ advice needs a few days of heating in several outdoor bands.
 outdoor and water temperature, from a steady hour of heating. A few
 percent below is normal; a lasting -10 % or worse is worth a look (flow,
 filters, ΔT, defrosts). See [Alerts](ALERTS.md).
+Without a power meter the electricity is ESPAltherma's estimate (current
+x 230 V x power factor 1 + 100 W), often 10-40 % above the real draw at
+low load: the COP then reads low and is not judged ("not judged" on the
+Efficiency card). A power meter on the heat pump, or ESPAltherma's power
+factor setting (Stats), fixes that (#569).
 
 **Why doesn't *Send ALL test notifications* show every alert?**
 Home Assistant can merge sidebar notifications sent in one burst, so one
