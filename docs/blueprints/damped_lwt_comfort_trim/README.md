@@ -55,7 +55,7 @@ within a few minutes of its first change:
 - **Watch** / **Act**: the reason says what to change (see
   [Monitoring and alerts](../../BLUEPRINTS.md#monitoring-and-alerts)).
 
-### Forecast advice (shadow mode)
+### Forecast advice (shadow mode, then follow)
 
 Turn on the forecast trim advice in the Control tab (**Turn on (advice
 only)**, [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)). Daikin Cycle ML then looks ahead over the time your floor
@@ -67,6 +67,14 @@ steps went the way of the advice. After a few weeks of heating that shows
 whether following the forecast would give fewer steps and less overshoot.
 It needs a weather entity (⚙ Setup) and a learned heat loss (about 14
 heating days).
+
+When the comparison looks good, press **Let the trim follow it**
+(blueprint 1.2.0, re-import it first). The trim then steps towards the
+advice instead of reacting to the room: still 1 K per cooldown, within
+your limits and minimum / maximum water, and with its room rule while the
+advice is unknown. The setting *Follow the forecast trim advice* (on by
+default) lets one automation keep the room rule. Each step in the Control
+tab says *forecast* or *room*; **Advice only** goes back to shadow mode.
 
 ## Alerts
 

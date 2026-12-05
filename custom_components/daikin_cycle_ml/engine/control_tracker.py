@@ -34,6 +34,7 @@ BLUEPRINT_ROLES: dict[str, str] = {
 KINDS = ("step", "stop", "start", "hold", "release", "pause", "resume",
          "sync", "refresh", "refused", "notify")
 WRITE_KINDS = frozenset({"step", "stop", "start", "hold", "release", "sync"})
+STEP_SOURCES = ("advice", "room")       # #596 PR 2: what a comfort-trim step followed
 
 MAX_ACTIONS = 60           # per controller
 MAX_CHANGES = 40
@@ -99,7 +100,7 @@ def record_action(state: dict[str, Any], *, now: float, automation: str, bluepri
                   version: str = "", kind: str = "step", entity: str | None = None,
                   old: Any = None, new: Any = None, reason: str = "",
                   cooldown_h: Any = None, target: Any = None, at_limit: bool = False,
-                  paused: list[str] | None = None) -> dict[str, Any]:
+                  paused: list[str] | None = None, source: str | None = None) -> dict[str, Any]:
     """Store one reported action; returns it."""
     ctrls = state.setdefault("controllers", {})
     ctrl = ctrls.setdefault(automation, {"first_ts": now, "actions": [], "last": {}, "entities": []})
@@ -125,6 +126,8 @@ def record_action(state: dict[str, Any], *, now: float, automation: str, bluepri
         ctrl["paused"] = []
     action = {"ts": now, "kind": kind, "entity": entity or "", "old": _val(old),
               "new": _val(new), "reason": str(reason or "")[:200], "at_limit": bool(at_limit)}
+    if source:
+        action["source"] = source       # #596: the step followed the forecast advice or the room
     acts = ctrl.setdefault("actions", [])
     acts.append(action)
     del acts[:-MAX_ACTIONS]
@@ -195,7 +198,7 @@ SHADOW_SUMMARY_S = 7 * 86400.0
 
 
 def record_shadow(state: dict[str, Any], *, now: float, old: Any, new: Any, advice: Any,
-                  room_error_k: Any) -> dict[str, Any] | None:
+                  room_error_k: Any, source: str | None = None) -> dict[str, Any] | None:
     """One trim step with the advice published at that moment (None: no step)."""
     o, n = _num(old), _num(new)
     if o is None or n is None or o == n:
@@ -203,6 +206,8 @@ def record_shadow(state: dict[str, Any], *, now: float, old: Any, new: Any, advi
     a = _num(advice)
     row = {"ts": now, "old": _val(o), "new": _val(n), "advice": None if a is None else int(round(a)),
            "err": None if _num(room_error_k) is None else round(float(room_error_k), 2)}
+    if source:
+        row["source"] = source          # follow mode: advice or room (the blueprint says)
     rows = state.setdefault("shadow", [])
     rows.append(row)
     while rows and (now - float(rows[0]["ts"]) > SHADOW_KEEP_S or len(rows) > SHADOW_MAX):
@@ -229,7 +234,8 @@ def shadow_summary(state: Mapping[str, Any], now: float) -> dict[str, Any]:
         else:
             key = "agree" if (n - o) * (a - o) > 0 or a == n else "disagree"
         groups[key].append(_num(r.get("err")))
-    out: dict[str, Any] = {"steps": sum(len(g) for g in groups.values())}
+    out: dict[str, Any] = {"steps": sum(len(g) for g in groups.values()),
+                           "followed": sum(1 for r in rows if r.get("source") == "advice")}
     for key, errs in groups.items():
         known = [e for e in errs if e is not None]
         out[key] = len(errs)

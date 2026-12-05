@@ -191,9 +191,12 @@ Opt-in ([#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)):
 Configure → Home profile → `lwt_trim_forecast` = *Advise*, or **Turn on
 (advice only)** on the Efficiency card's Control tab. The sensor
 `recommended_lwt_trim` says which water offset the comfort trim should have
-now. In this first version nothing follows it (shadow mode): the trim keeps
-its room rule and every trim step is logged next to the advice, so the
-data shows whether following the forecast would help.
+now. *Advise* (shadow mode): nothing follows it, the trim keeps its room
+rule and every trim step is logged next to the advice, so the data shows
+whether following the forecast would help. *Follow* (**Let the trim follow
+it**): the comfort trim blueprint (1.2.0) steps towards the advice, 1 K per
+cooldown within its limits, and uses its room rule while the advice is
+unknown; every step reports its `source` (`advice` or `room`).
 
 Every 5 minutes:
 
@@ -226,7 +229,8 @@ The shadow log (control store, 14 days): per comfort-trim step the old and
 new offset, the advice at that moment and the room error. The control
 sensor (`shadow`) and the diagnostics (`lwt_trim_forecast.shadow_7d`) count
 over 7 days the steps that went the way of the advice (`agree`), the other
-way (`disagree`) or had no advice, with the mean room error of each group.
+way (`disagree`) or had no advice, with the mean room error of each group,
+and `followed`: the steps that came from the advice in follow mode.
 
 | File | Contents |
 |---|---|

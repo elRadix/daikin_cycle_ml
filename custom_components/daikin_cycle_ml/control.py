@@ -68,6 +68,7 @@ SCHEMA_REPORT = vol.Schema({
     vol.Optional("target"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("at_limit", default=False): cv.boolean,
     vol.Optional("paused"): vol.Any(None, cv.entity_ids),
+    vol.Optional("source"): vol.Any(None, vol.In(ct.STEP_SOURCES)),
     vol.Optional("entry_id"): cv.string,
 })
 
@@ -243,7 +244,7 @@ class ControlTracker:
             entity=data.get("entity"), old=data.get("old"), new=data.get("new"),
             reason=data.get("reason") or "", cooldown_h=data.get("cooldown_h"),
             target=data.get("target"), at_limit=bool(data.get("at_limit")),
-            paused=data.get("paused"))
+            paused=data.get("paused"), source=data.get("source"))
         if data["blueprint"] == "damped_lwt_comfort_trim" and action["kind"] == "step":
             self._shadow_step(now, data)
         self._save()
@@ -270,7 +271,7 @@ class ControlTracker:
             room, target = ct._num(live.get("room_c")), ct._num(data.get("target"))
             err = target - room if room is not None and target is not None else None
         ct.record_shadow(self.state, now=now, old=data.get("old"), new=data.get("new"),
-                         advice=adv.get("state"), room_error_k=err)
+                         advice=adv.get("state"), room_error_k=err, source=data.get("source"))
 
     def summary(self) -> dict[str, Any]:
         hl = getattr(self.coordinator, "_heat_loss", None) or {}
@@ -281,7 +282,7 @@ class ControlTracker:
         if adv:
             # #596: the trim controller shows the shadow advice and its drivers
             brief = {k: adv.get(k) for k in ("state", "drivers", "reason_unknown", "held_by",
-                                              "window_h", "confidence", "shadow")}
+                                              "window_h", "confidence", "shadow", "mode")}
             for ctrl in out["controllers"].values():
                 if ctrl.get("role") == "lwt_offset":
                     ctrl["advice"] = brief

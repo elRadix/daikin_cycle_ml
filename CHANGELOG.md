@@ -4,6 +4,15 @@
 
 ### Added
 
+- Comfort trim follows the forecast advice (#596, opt-in): a third choice
+  *Follow* for the forecast trim advice (Configure → Home profile, or
+  **Let the trim follow it** on the Efficiency card's Control tab, card
+  1.11.0). The advice is then published under `recommended_lwt_trim` and
+  the damped LWT comfort trim blueprint (1.2.0) steps towards it: 1 K per
+  cooldown, same limits and blocks, its room rule while the advice is
+  unknown; new setting *Follow the forecast trim advice* (on by default)
+  keeps one automation on the room rule. Every step reports its `source`
+  (`advice` / `room`); the control sensor counts `followed` steps.
 - Forecast trim advice (#596, opt-in, shadow mode): sensor
   `recommended_lwt_trim` (K) with the water offset that suits the coming
   hours: it looks ahead over the emitters' response time (radiators 1 h,
@@ -249,6 +258,10 @@
 
 ### Tests
 
+- `tests/test_596_trim_follow.py` (#596): follow mode in the entity map and the
+  card setting, the blueprint steps towards the advice and falls back to the
+  room rule, limits, cooldown and blocks kept, step source reported, Control
+  tab buttons.
 - `tests/test_596_lwt_trim_forecast.py`, `test_596_lwt_trim_integration.py`,
   `test_596_lwt_trim_card.py` (#596): window, sun, gating, hysteresis,
   sensor, shadow key, shadow log, diagnostics, card setting, Control tab in

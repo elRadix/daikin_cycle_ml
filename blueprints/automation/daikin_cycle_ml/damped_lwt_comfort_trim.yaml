@@ -16,9 +16,9 @@ blueprint:
     chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.1.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.2.0. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
-    blueprint has control. Read the guide and the risks first:
+    blueprint has control. 1.2.0 follows the forecast trim advice when set to "follow" (Efficiency card, Control tab). Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -180,6 +180,12 @@ blueprint:
               max: 65
               step: 1
               unit_of_measurement: "°C"
+        follow_advice:
+          name: Follow the forecast trim advice
+          description: When it is set to "follow" in Daikin Cycle ML; the room rule while it is unknown.
+          default: true
+          selector:
+            boolean:
         pause_while_learning:
           name: Pause while the heating-curve advice is still learning
           description: Keeps the first days of curve learning free of outside changes.
@@ -268,7 +274,7 @@ variables:
   emap: "{{ state_attr(dcm, 'entity_map') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.1.0"
+  bp_version: "1.2.0"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -335,12 +341,16 @@ variables:
   # up only in steady space heating; down also while idle (never in defrost / hot water)
   up_ok: "{{ auto.get('safe_to_adjust', false) and not paused }}"
   down_ok: "{{ not auto.get('defrost', false) and (not auto.get('running', false) or auto.get('mode') == 'heating') and not paused }}"
-  external_trim: "{{ (emap.get('sensor') or {}).get('recommended_lwt_trim', '') }}"
+  follow_in: !input follow_advice
+  # #596: published under this key only when the advice is set to "follow"
+  external_trim: "{{ (emap.get('sensor') or {}).get('recommended_lwt_trim', '') if follow_in else '' }}"
+  advice: "{{ states(external_trim) | float(none) if external_trim and states(external_trim) | is_number else none }}"
+  source: "{{ 'advice' if advice is number else 'room' }}"
   error: "{{ (target - room) | round(2) if room is number else 0 }}"
   step: >-
     {% if room is not number or not cooldown_ok or not offset_valid %}0
     {% else %}
-    {% set want = ((states(external_trim) | float) - offset_now) | round(0) if external_trim and states(external_trim) | is_number
+    {% set want = (advice - offset_now) | round(0) if advice is number
        else (1 if error > deadband else (-1 if error < -deadband else 0)) %}
     {{ 1 if want > 0 and up_ok else (-1 if want < 0 and down_ok else 0) }}{% endif %}
   desired: >-
@@ -355,7 +365,7 @@ variables:
   esp_target: >-
     {% if base_lwt is number and desired is number %}{{ [[(base_lwt + desired) | round(0), min_lwt] | max, max_lwt] | min }}{% else %}{{ none }}{% endif %}
   label: >-
-    Room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C
+    Room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C{{ ', forecast advice ' ~ advice | int ~ ' K' if advice is number else '' }}
 
 actions:
   - choose:
@@ -433,6 +443,7 @@ actions:
               cooldown_h: "{{ cooldown_h }}"
               target: "{{ target }}"
               at_limit: "{{ desired | int in [min_off | int, max_off | int] }}"
+              source: "{{ source }}"
           - if: "{{ helper != '' }}"
             then:
               - action: input_datetime.set_datetime
@@ -477,6 +488,7 @@ actions:
                   cooldown_h: "{{ cooldown_h }}"
                   target: "{{ target }}"
                   at_limit: "{{ desired | int in [min_off | int, max_off | int] }}"
+                  source: "{{ source }}"
           - if: "{{ notify_steps and desired != offset_now }}"
             then:
               - action: daikin_cycle_ml.notify

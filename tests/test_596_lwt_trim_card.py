@@ -199,7 +199,7 @@ async def test_forecast_advice_on_the_control_tab(hass: HomeAssistant) -> None:
     for name, res in br.items():
         assert res["errors"] == [] and res["width"], (name, res)
     assert br["en_on"]["fc"] == "on" and br["en_off"]["fc"] == "off"
-    assert br["en_on"]["calls"] == [["daikin_cycle_ml", "set_card_settings",
-                                     {"card": "efficiency", "settings": {"lwt_trim_forecast": "off"}}]]
+    assert br["en_on"]["calls"] == [["daikin_cycle_ml", "set_card_settings",      # PR 2: the first button
+                                     {"card": "efficiency", "settings": {"lwt_trim_forecast": "follow"}}]]
     assert br["en_off"]["calls"][0][2]["settings"] == {"lwt_trim_forecast": "advise"}
     assert "Advice: +" in br["en_on"]["text"] and "Advies: +" in br["nl_on"]["text"]

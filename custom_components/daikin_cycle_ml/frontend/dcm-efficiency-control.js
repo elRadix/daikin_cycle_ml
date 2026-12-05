@@ -60,6 +60,8 @@
         turn_on: "Turn on (advice only)", turn_off: "Turn off", now: "Advice: {v} K on the water offset for the next {h} h", zero: "Advice: keep the curve as it is (next {h} h)",
         wait: "No advice yet: {r}", held: "Kept while {r}.", conf: "Confidence {c} %",
         shadow: "Shadow mode: nothing follows this advice yet. The comfort trim keeps its own room rule; the comparison below shows after a few weeks whether following the forecast would help.",
+        follow: "Following: the comfort trim steps towards this advice (1 K per cooldown, within its limits) and uses its room rule while the advice is unknown.", follow_btn: "Let the trim follow it", advise_btn: "Advice only",
+        fcmp: "Last 7 days: {f} of {n} trim steps followed the advice.",
         cmp: "Last 7 days: {a} of {n} trim steps went the way the advice said, {d} the other way.", nocmp: "No trim step to compare yet (the comfort trim blueprint reports its steps).",
         admin: "Only an administrator can change this.",
         d: { sun: "Sun", cold_ahead: "Colder ahead", mild_ahead: "Milder ahead", room_error: "Room off target" },
@@ -104,6 +106,8 @@
         turn_on: "Aanzetten (alleen advies)", turn_off: "Uitzetten", now: "Advies: {v} K op de wateroffset voor de komende {h} u", zero: "Advies: laat de stooklijn zoals hij is (komende {h} u)",
         wait: "Nog geen advies: {r}", held: "Vastgehouden tijdens {r}.", conf: "Betrouwbaarheid {c} %",
         shadow: "Schaduwmodus: nog niets volgt dit advies. De comfortbijsturing houdt zijn eigen kamerregel; de vergelijking hieronder toont na enkele weken of het volgen van de voorspelling helpt.",
+        follow: "Volgen: de comfortbijsturing stapt naar dit advies (1 K per wachttijd, binnen zijn grenzen) en gebruikt zijn kamerregel zolang het advies onbekend is.", follow_btn: "Laat de bijsturing het volgen", advise_btn: "Alleen advies",
+        fcmp: "Laatste 7 dagen: {f} van {n} stappen volgden het advies.",
         cmp: "Laatste 7 dagen: {a} van {n} bijstuurstappen gingen de kant van het advies op, {d} de andere kant.", nocmp: "Nog geen bijstuurstap om te vergelijken (de comfortbijsturing-blueprint meldt zijn stappen).",
         admin: "Alleen een beheerder kan dit wijzigen.",
         d: { sun: "Zon", cold_ahead: "Kouder op komst", mild_ahead: "Zachter op komst", room_error: "Kamer naast doel" },
@@ -148,6 +152,8 @@
         turn_on: "Activer (conseil seulement)", turn_off: "Désactiver", now: "Conseil : {v} K sur le décalage d'eau pour les {h} h à venir", zero: "Conseil : garder la loi d'eau telle quelle ({h} h à venir)",
         wait: "Pas encore de conseil : {r}", held: "Conservé pendant {r}.", conf: "Confiance {c} %",
         shadow: "Mode fantôme : rien ne suit encore ce conseil. L'ajustement confort garde sa propre règle de pièce ; la comparaison ci-dessous montre après quelques semaines si suivre la prévision aiderait.",
+        follow: "Suivi : l'ajustement confort avance vers ce conseil (1 K par temps d'attente, dans ses limites) et garde sa règle de pièce tant que le conseil est inconnu.", follow_btn: "Laisser l'ajustement le suivre", advise_btn: "Conseil seulement",
+        fcmp: "7 derniers jours : {f} des {n} pas ont suivi le conseil.",
         cmp: "7 derniers jours : {a} pas d'ajustement sur {n} sont allés dans le sens du conseil, {d} dans l'autre sens.", nocmp: "Pas encore de pas d'ajustement à comparer (le blueprint d'ajustement confort signale ses pas).",
         admin: "Seul un administrateur peut modifier ceci.",
         d: { sun: "Soleil", cold_ahead: "Plus froid à venir", mild_ahead: "Plus doux à venir", room_error: "Pièce hors consigne" },
@@ -192,6 +198,8 @@
         turn_on: "Accendi (solo consiglio)", turn_off: "Spegni", now: "Consiglio: {v} K sull'offset dell'acqua per le prossime {h} h", zero: "Consiglio: lascia la curva com'è (prossime {h} h)",
         wait: "Ancora nessun consiglio: {r}", held: "Mantenuto durante {r}.", conf: "Affidabilità {c} %",
         shadow: "Modalità ombra: niente segue ancora questo consiglio. La regolazione comfort mantiene la propria regola sulla stanza; il confronto qui sotto mostra dopo qualche settimana se seguire la previsione aiuterebbe.",
+        follow: "Segue: la regolazione comfort va verso questo consiglio (1 K per attesa, entro i suoi limiti) e usa la sua regola sulla stanza finché il consiglio è sconosciuto.", follow_btn: "Lascia che la regolazione lo segua", advise_btn: "Solo consiglio",
+        fcmp: "Ultimi 7 giorni: {f} dei {n} passi hanno seguito il consiglio.",
         cmp: "Ultimi 7 giorni: {a} passi di regolazione su {n} sono andati nel verso del consiglio, {d} nel verso opposto.", nocmp: "Ancora nessun passo di regolazione da confrontare (il blueprint di regolazione comfort segnala i suoi passi).",
         admin: "Solo un amministratore può modificarlo.",
         d: { sun: "Sole", cold_ahead: "Più freddo in arrivo", mild_ahead: "Più mite in arrivo", room_error: "Stanza fuori obiettivo" },
@@ -298,8 +306,8 @@
   function forecast(m, t, f, ui) {
     const esc = P.data.esc, st = m.trim;
     if (!st) return "";
-    const a = st.attributes || {}, x = t.fc, on = a.enabled === true;
-    let s = `<div class="sect">${esc(x.title)}</div><div class="fc" data-fc="${on ? "on" : "off"}">`;
+    const a = st.attributes || {}, x = t.fc, on = a.enabled === true, mode = on ? (a.mode === "follow" ? "follow" : "advise") : "off";
+    let s = `<div class="sect">${esc(x.title)}</div><div class="fc" data-fc="${mode === "off" ? "off" : "on"}" data-fc-mode="${mode}">`;
     if (!on) s += `<div class="note">${esc(x.off)}</div>`;
     else {
       const wh = Number(a.window_h) || 0, v = Number(st.state), h = Number.isInteger(wh) ? String(wh) : f.n1(wh);
@@ -311,12 +319,15 @@
         if (rows) s += `<div class="sg">${rows}</div>`;
         if (a.held_by) s += `<div class="muted">${esc(f.fill(x.held, { r: x.r[a.held_by] || a.held_by }))}</div>`;
       } else s += `<div class="note">${esc(f.fill(x.wait, { r: x.r[a.reason_unknown] || a.reason_unknown || x.r.not_computed }))}</div>`;
-      s += `<div class="note">${esc(x.shadow)}</div>`;
+      s += `<div class="note">${esc(mode === "follow" ? x.follow : x.shadow)}</div>`;
       const sh = m.ctl && m.ctl.a.shadow;
-      s += `<div class="muted">${esc(sh && sh.steps ? f.fill(x.cmp, { a: sh.agree, n: sh.steps, d: sh.disagree }) : x.nocmp)}</div>`;
+      s += `<div class="muted">${esc(!sh || !sh.steps ? x.nocmp : mode === "follow" ? f.fill(x.fcmp, { f: sh.followed || 0, n: sh.steps })
+        : f.fill(x.cmp, { a: sh.agree, n: sh.steps, d: sh.disagree }))}</div>`;
     }
+    const btn = (act, txt) => `<button class="go" data-act="${act}">${esc(txt)}</button>`;
     s += `<div class="bpb">${ui.fcBusy ? `<span class="muted">${esc(t.busy)}</span>`
-      : `<button class="go" data-act="${on ? "fc-off" : "fc-on"}">${esc(on ? x.turn_off : x.turn_on)}</button>`}</div>`;
+      : mode === "off" ? btn("fc-on", x.turn_on)
+        : (mode === "follow" ? btn("fc-on", x.advise_btn) : btn("fc-follow", x.follow_btn)) + btn("fc-off", x.turn_off)}</div>`;
     if (ui.fcMsg) s += `<div class="note warn" role="status">${esc(ui.fcMsg)}</div>`;
     return s + `</div>`;
   }
@@ -356,12 +367,13 @@
 
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
 
-  /* #596: fc-on / fc-off: the option through set_card_settings (an administrator; the integration reloads) */
+  /* #596: fc-on (advise) / fc-follow / fc-off: the option through set_card_settings (an administrator; the integration reloads) */
   function fcClick(card, act, t) {
     const ui = card._ui;
     ui.fcBusy = true; ui.fcMsg = null;
     card._draw();
-    const data = { card: "efficiency", settings: { lwt_trim_forecast: act === "fc-on" ? "advise" : "off" } };
+    const mode = { "fc-on": "advise", "fc-follow": "follow" }[act] || "off";
+    const data = { card: "efficiency", settings: { lwt_trim_forecast: mode } };
     const entry = card._ctlEntry ? card._ctlEntry() : null;
     if (entry) data.entry_id = entry;
     const admin = !card._hass.user || card._hass.user.is_admin !== false;
@@ -371,11 +383,11 @@
       .then(() => { card._sig = null; card._draw(); });
   }
 
-  /* data-act bp-on / bp-off / bp-yes / bp-no / fc-on / fc-off of the card's click handler */
+  /* data-act bp-on / bp-off / bp-yes / bp-no / fc-on / fc-follow / fc-off of the card's click handler */
   function click(card, el, act) {
     const ui = card._ui, auto = el.getAttribute("data-bp");
     const m = card._lastModel, c = m && m.ctl, t = tr(m && T[m.lang] ? m.lang : "en");
-    if (act === "fc-on" || act === "fc-off") return fcClick(card, act, t);
+    if (act.startsWith("fc-")) return fcClick(card, act, t);
     if (act === "bp-no") { ui.ctlAsk = null; return card._draw(); }
     if (act === "bp-on" && c && ui.ctlAsk !== auto && wouldTurnOff(c.a.blueprints || {}, auto).length) { ui.ctlAsk = auto; ui.ctlMsg = null; return card._draw(); }
     const active = act !== "bp-off";

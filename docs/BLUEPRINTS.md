@@ -182,10 +182,12 @@ When it steps:
   per cooldown.
 - Daikin Cycle ML can publish a forecast-aware `recommended_lwt_trim`
   sensor (opt-in, [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)):
-  the Efficiency card's Control tab, **Turn on (advice only)**. For now
-  it runs in shadow mode: the blueprint keeps its own room rule and the
-  Control tab compares its steps with the advice. Following it (still 1 K
-  per cooldown, same limits) comes once the data shows it helps.
+  the Efficiency card's Control tab, **Turn on (advice only)**. In shadow
+  mode the blueprint keeps its own room rule and the Control tab compares
+  its steps with the advice. **Let the trim follow it** (from blueprint
+  1.2.0) makes the trim step towards the advice: still 1 K per cooldown,
+  the same limits and blocks, and the room rule while the advice is
+  unknown. Each step reports whether it followed the advice or the room.
 
 Settings:
 

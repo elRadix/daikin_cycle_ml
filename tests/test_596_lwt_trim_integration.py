@@ -145,13 +145,14 @@ async def test_inputs_without_a_snapshot(hass: HomeAssistant) -> None:
 async def test_the_card_switches_it_on(hass: HomeAssistant) -> None:
     assert "lwt_trim_forecast" in card_setup.CARDS["efficiency"]["fields"]
     assert card_setup.clean(hass, "efficiency", {"lwt_trim_forecast": "advise"}) == {"lwt_trim_forecast": "advise"}
+    assert card_setup.clean(hass, "efficiency", {"lwt_trim_forecast": "follow"}) == {"lwt_trim_forecast": "follow"}  # PR 2
     with pytest.raises(ServiceValidationError):
-        card_setup.clean(hass, "efficiency", {"lwt_trim_forecast": "follow"})   # PR 2
+        card_setup.clean(hass, "efficiency", {"lwt_trim_forecast": "always"})
     entry = await _setup(hass)
     res = await hass.services.async_call(DOMAIN, "get_card_setup", {"card": "efficiency", "entry_id": entry.entry_id},
                                          blocking=True, return_response=True)
     f = next(x for x in res["fields"] if x["key"] == "lwt_trim_forecast")
-    assert f["kind"] == "select" and f["value"] == "off" and f["options"] == ["off", "advise"]
+    assert f["kind"] == "select" and f["value"] == "off" and f["options"] == ["off", "advise", "follow"]
     assert f["choices"]["advise"].startswith("Advise")
 
 
@@ -170,6 +171,7 @@ def test_shadow_log_pure() -> None:
                      {"ts": now, "old": None, "new": 1, "advice": 1, "err": 0.1},
                      "junk", {"ts": 0.0, "old": 0, "new": 1, "advice": 1}]
     s = ct.shadow_summary(st, now)
-    assert s == {"steps": 3, "agree": 1, "agree_err_k": -0.4, "disagree": 1, "disagree_err_k": 0.2,
+    # PR 2: "followed" counts the steps a following trim took from the advice (none here)
+    assert s == {"steps": 3, "followed": 0, "agree": 1, "agree_err_k": -0.4, "disagree": 1, "disagree_err_k": 0.2,
                  "no_advice": 1, "no_advice_err_k": None}
     assert ct.normalize({"shadow": [{"ts": 1}, "x"]})["shadow"] == [{"ts": 1}]

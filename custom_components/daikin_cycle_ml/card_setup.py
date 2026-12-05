@@ -69,7 +69,7 @@ FIELDS: dict[str, dict[str, Any]] = {
     "outdoor_sensor_entity": {"entity": "sensor", "default": None, "t": "home_profile"},
     "weather_entity": {"entity": "weather", "default": None, "t": "home_profile"},
     # #596: opt-in forecast trim advice (shadow mode)
-    "lwt_trim_forecast": {"opts": ["off", "advise"], "default": "off", "t": "home_profile", "sel": "lwt_trim_forecast"},
+    "lwt_trim_forecast": {"opts": ["off", "advise", "follow"], "default": "off", "t": "home_profile", "sel": "lwt_trim_forecast"},
 }
 
 # card -> its settings, the inputs it needs and the rules it shows

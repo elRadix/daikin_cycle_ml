@@ -3395,8 +3395,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         Evaluated at most every ``EVAL_S`` and kept on the coordinator, so a
         value carries between refreshes; ``off`` computes nothing."""
         opts = getattr(self, "options", None) or {}
-        if str(opts.get(CONF_LWT_TRIM_FORECAST) or "off") == "off":
-            return {"state": None, "enabled": False, "shadow": True, "reason_unknown": "disabled"}
+        mode = str(opts.get(CONF_LWT_TRIM_FORECAST) or "off")
+        if mode not in ("advise", "follow"):
+            return {"state": None, "enabled": False, "shadow": True, "mode": "off", "reason_unknown": "disabled"}
         st = getattr(self, "_lwt_trim_state", None)
         if st is None:
             st = self._lwt_trim_state = _lwt_trim.new_state()
@@ -3407,7 +3408,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             except (AttributeError, KeyError, TypeError, ValueError, ZeroDivisionError):
                 _LOGGER.debug("lwt trim advice not computed", exc_info=True)
                 st["eval_ts"] = now
-        return {**_lwt_trim.view(st), "enabled": True}
+        # follow (#596 PR 2): the comfort trim blueprint steps towards it
+        return {**_lwt_trim.view(st), "enabled": True, "mode": mode, "shadow": mode != "follow"}
 
     def _tick_building(self, view: Mapping[str, Any], dt_s: float) -> None:
         """#495: room, signed space heat and sun for the building's day row,

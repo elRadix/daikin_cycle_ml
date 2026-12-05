@@ -32,6 +32,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import (
     ATTR_DEFROST_OPERATION,
+    CONF_LWT_TRIM_FORECAST,
     CONF_P1P2_PREFIX,
     CONF_REF_INDOOR_C,
     CONF_SOURCE_TYPE,
@@ -93,11 +94,15 @@ def entity_map(hass: HomeAssistant, entry_id: str) -> dict[str, dict[str, str]]:
     """This entry's entities by key: {"sensor": {key: id}, "binary_sensor": {...}}."""
     out: dict[str, dict[str, str]] = {"sensor": {}, "binary_sensor": {}}
     reg = er.async_get(hass)
+    entry = hass.config_entries.async_get_entry(entry_id)
+    opts = getattr(getattr(entry, "runtime_data", None), "options", None) or {}
+    # #596 PR 2: "follow" publishes the advice under its own key: the comfort trim steps towards it
+    shadow = {} if opts.get(CONF_LWT_TRIM_FORECAST) == "follow" else SHADOW_KEYS
     for ent in er.async_entries_for_config_entry(reg, entry_id):
         if ent.platform != DOMAIN or ent.domain not in out or ent.disabled_by is not None:
             continue
         key = ent.translation_key or str(ent.unique_id).rsplit(f"{entry_id}_", 1)[-1]
-        out[ent.domain][SHADOW_KEYS.get(key, key)] = ent.entity_id
+        out[ent.domain][shadow.get(key, key)] = ent.entity_id
     return out
 
 

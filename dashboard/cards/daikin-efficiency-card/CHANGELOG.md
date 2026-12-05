@@ -1,5 +1,15 @@
 # Changelog · Efficiency card (native)
 
+## [1.11.0] - 2026-12-05
+
+### Added
+
+- **Control** tab, **Forecast trim advice** (#596): **Let the trim follow
+  it** sets the advice to *follow*: the comfort trim blueprint (1.2.0)
+  steps towards it. The section then says so and counts over 7 days the
+  trim steps that followed the advice; **Advice only** goes back to shadow
+  mode. EN / NL / FR / IT.
+
 ## [1.10.0] - 2026-12-05
 
 ### Added

@@ -69,7 +69,7 @@ def test_every_field_and_choice_is_translated(path):
     assert "home_profile" in d["options"]["step"]["init"]["menu_options"]
     for key, values in (("home_type", HOME_TYPES), ("build_period", BUILD_PERIODS),
                         ("heating_system", HEATING_SYSTEMS), ("room_source", ROOM_SOURCES),
-                        ("lwt_trim_forecast", ("off", "advise"))):
+                        ("lwt_trim_forecast", ("off", "advise", "follow"))):
         assert set(d["selector"][key]["options"]) == set(values)
 
 

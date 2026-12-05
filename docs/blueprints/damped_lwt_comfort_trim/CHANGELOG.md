@@ -3,6 +3,17 @@
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
 
+## [1.2.0] - 2026-12-05
+
+### Added
+
+- Follows the forecast trim advice when it is set to *follow* in Daikin
+  Cycle ML (Efficiency card, Control tab, [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)): steps towards it,
+  1 K per cooldown within the same limits, and keeps the room rule while
+  the advice is unknown. New setting *Follow the forecast trim advice*
+  (on by default) to keep one automation on the room rule.
+- Every step reports its source (`advice` or `room`).
+
 ## [1.1.0] - 2026-12-05
 
 ### Added

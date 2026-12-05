@@ -161,13 +161,15 @@ out.
 `lwt_trim_forecast`, or the Efficiency card's Control tab; [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)): the
 water offset the comfort trim should have now, looking ahead over the
 floor's response time. Unknown while off or while an input is missing
-(`reason_unknown`). Shadow mode: nothing follows it yet, and the blueprints
-find it under the key `recommended_lwt_trim_shadow`. How it is computed:
+(`reason_unknown`). *Advise* (shadow mode): nothing follows it, and the
+blueprints find it under the key `recommended_lwt_trim_shadow`. *Follow*:
+the key is `recommended_lwt_trim` and the comfort trim blueprint (1.2.0)
+steps towards it. How it is computed:
 [ML §11](ML.md#11-forecast-trim-advice).
 
 | Attribute | Meaning |
 |---|---|
-| `enabled`, `shadow` | Option on; `shadow` true while nothing follows it |
+| `enabled`, `mode`, `shadow` | Option on; `advise` or `follow`; `shadow` true while nothing follows it |
 | `reason_unknown` | `disabled`, `not_computed`, `heat_loss_not_learned`, `no_forecast`, `forecast_stale`, `curve_learning`, `cooling`, `source_stale`, `no_room`, `no_target`, `no_lwt`, `no_outdoor`, `no_heat_demand`, `dhw`, `defrost` |
 | `held_by` | Last value kept during hot water or defrost (45 min) or a short input gap (30 min) |
 | `drivers` | Contribution in K of `sun`, `cold_ahead`, `mild_ahead` and `room_error` |
