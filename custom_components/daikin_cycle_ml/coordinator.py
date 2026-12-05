@@ -65,6 +65,7 @@ from .const import (
     COP_DS_WINDOW_S,
     COP_VS_DATASHEET_LOW_PCT,
     DEFAULT_ALERT_RETENTION_DAYS,
+    DEFAULT_COMFORT_MAX_C,
     DEFAULT_COMFORT_MIN_C,
     DEFAULT_CYCLE_RETENTION_DAYS,
     DEFAULT_DHW_PENDULUM_CPH,
@@ -312,6 +313,22 @@ def _stooklijn_room(attrs: Any) -> dict[str, float | None]:
     if not isinstance(attrs, dict):
         return {}
     return live_temps_from_view(build_compat_view(attrs))
+
+
+OVERHEAT_RECENT_D = 3  # #582: an overheated day this recent still steers the curve advice
+
+
+def _recent_overheat_k(heat_loss: Any, now: float) -> float | None:
+    """#582: the largest excess above the comfort maximum on the last days."""
+    over = heat_loss.get("overheating") if isinstance(heat_loss, dict) else None
+    if not isinstance(over, dict):
+        return None
+    since = (dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
+             - timedelta(days=OVERHEAT_RECENT_D)).isoformat()
+    vals = [float(d["excess_k"]) for d in over.get("days") or []
+            if isinstance(d, dict) and str(d.get("day") or "") >= since
+            and isinstance(d.get("excess_k"), (int, float))]
+    return max(vals) if vals else None
 
 
 def _safe_float_opt(value: Any) -> float | None:
@@ -3503,7 +3520,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 _period_reports.season_start_month(self.options),
             )
             await self._store_capacity()  # #570: heat-loss points corrected for stored heat
-            self._heat_loss = await _building_query.heat_loss(self.db._require(), today)
+            self._heat_loss = await _building_query.heat_loss(
+                self.db._require(), today,
+                comfort_max_c=_safe_float_opt(self.options.get("comfort_max_c", DEFAULT_COMFORT_MAX_C)))
             models = await _report_builder.expect_models(self.db._require(), today)  # #547
             rps_min = _safe_float_opt((getattr(self, "_rps_learned", None) or {}).get("rps_min"))
             pmin = await _building_query.pmin(self.db._require(), today, rps_min)
@@ -4738,6 +4757,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 CopSample,
                 analyze_stooklijn,
                 bucket_summary,
+                curve_flatness,
             )
             samples: list[CopSample] = []
             for r in rows:
@@ -4759,7 +4779,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     mode=str(r.get('mode') or 'unknown'),
                     ts=float(r.get('ts') or 0.0),
                 ))
-            from .const import ATTR_LW_SETPOINT, DEFAULT_COMFORT_MAX_C
+            from .const import ATTR_LW_SETPOINT
             comfort_min = float(
                 self.options.get('comfort_min_c', DEFAULT_COMFORT_MIN_C)
             )
@@ -4795,6 +4815,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 setpoint_lwt=setpoint_lwt,
                 comfort_max=comfort_max,
                 tracking_lwt=self._steady_live_lwt(now),
+                overheat_k=_recent_overheat_k(getattr(self, '_heat_loss', None), now),
             )
             buckets = bucket_summary(samples)
             self._stooklijn_cache = {
@@ -4818,6 +4839,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 'comfort_cap': advies.comfort_cap,
                 'offset_delta_c': advies.offset_delta_c,
                 'slope_delta': advies.slope_delta,
+                # #582: why a cooler curve: the room ran warm on mild days
+                'overheating': (getattr(self, '_heat_loss', None) or {}).get('overheating'),
+                'curve_flatness': curve_flatness(buckets),
             }
             self._stooklijn_cache_ts = now
         except Exception:

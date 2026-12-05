@@ -834,6 +834,10 @@ def _attrs_stooklijn(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, 
         "buckets": data.get("buckets") or {},
         "offset_delta_c": data.get("offset_delta_c"),
         "slope_delta": data.get("slope_delta"),
+        # #582: days the room stayed above the comfort maximum, and whether
+        # the flow temperature follows the weather at all
+        "overheating": data.get("overheating"),
+        "curve_flatness": data.get("curve_flatness"),
         # #427: DHW too; the measured data stays (buckets, LWT)
         "suppressed_by": (
             data.get("reason")

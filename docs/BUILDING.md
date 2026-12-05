@@ -129,7 +129,14 @@ The heat loss is published once:
 
 - there are at least **14 valid days**;
 - the outdoor temperature varied by at least **6 K** between them;
-- the line explains the data (**r² ≥ 0.4**).
+- the line explains the data (**r² ≥ 0.4**), or the heat loss itself is
+  known within 5 % while single days scatter around the line (a floor
+  that stores heat, a fixed flow temperature that overheats mild days):
+  the attribute `scatter` is then true.
+
+Internal gains cannot be negative. When the free fit gives negative gains
+(the house got more heat on mild days than the line says, typical of a
+flat curve) the line is fitted through zero and `gains_clamped` is true.
 
 Until then the sensor `building_heat_loss` is *unknown*, the provisional
 value is in its attribute `ua_w_k_learning`, the card shows *Learning: n of

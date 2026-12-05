@@ -4,6 +4,23 @@
 
 ### Fixed
 
+- Heat loss (#582): internal gains came out negative on an underfloor
+  install with a fixed flow temperature (-789 W), the fit stayed
+  unpublished and the heat forecast read unknown. Gains cannot be negative:
+  the line is fitted through zero (`gains_clamped`), and a heat loss known
+  within 5 % is published even when single days scatter (`scatter`). That
+  install now reads 182 W/K.
+- Heating-curve advice (#582): a room above the comfort maximum on mild
+  days (22.5 °C for a maximum of 22) read "keep, room warm enough". A day
+  mean more than 0.3 K above `comfort_max_c` in the last 3 days now advises
+  a cooler curve (`room_too_warm`). New attributes `overheating` and
+  `curve_flatness` (the same water temperature from frost to mild weather).
+- Building day (#582): the I/U mode kept reading "DHW" for 33 h while the
+  unit stood still after a tank run; the day kept 2.7 h of space-heat
+  coverage and left the heat-loss and forecast scoring. With the
+  compressor stopped and the 3-way valve on the space circuit the water
+  goes to the house and is measured.
+
 - Reports (#570): a day whose COP samples all passed no longer fails as a
   whole. The day check used Carnot with the curve advice's lift offsets, a
   third below the per-sample ceiling (5.42 against 8.03 at A2.6/W28): 13 of
@@ -100,6 +117,10 @@
 - `tests/test_578_enhancements.py`: signed dT and a DHW defrost, the
   forecast floor with install 2's learned minimum output, heat-loss points
   corrected for stored heat.
+- `tests/test_582_overheating.py`: replay of an underfloor install's
+  diagnostics of 12-05 (added to the corpus): fit through zero on its 32
+  heat-loss points, the overheated day and the curve advice, the flat
+  curve of its COP bands, an idle day behind a stale "DHW" label.
 - `tests/test_575_ci_workflows.py`: the required checks stay reachable
   (job names, no workflow path filter, docs-only tests found).
 

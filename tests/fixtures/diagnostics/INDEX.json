@@ -323,6 +323,25 @@
   "generated_at": "2026-11-28T23:45:56.776424+01:00"
  },
  {
+  "file": "epra08eav3_1_36_1_95d43f8546_202612050905.json",
+  "anon_id": "95d43f8546",
+  "origin": "maintainer",
+  "note": "underfloor install, fixed LWT about 30 C: room rose to 22.5 C on mild days then the unit stopped for a day; heat-loss fit unpublished (poor fit, negative solar), heat forecast unknown",
+  "model": "epra08eav3",
+  "unit_model": null,
+  "integration_version": "1.36.1",
+  "ha_version": "2026.12.0",
+  "source_type": "monolithic",
+  "source_chosen": null,
+  "is_hybrid": false,
+  "is_bivalent": true,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 554,
+  "cop_samples": 11241,
+  "generated_at": "2026-12-05T09:05:59.483069+01:00"
+ },
+ {
   "file": "custom_1_22_0_b10c6ddd4c_undated.json",
   "anon_id": "b10c6ddd4c",
   "origin": "user",

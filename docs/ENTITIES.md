@@ -142,11 +142,15 @@ estimated electricity or below 30 % of the rated output (#569).
 | `bucket`, `samples`, `buckets` | Current outdoor band, its samples, all bands |
 | `tracking_error` | Water temperature minus setpoint |
 | `comfort_cap`, `err_indoor` | Comfort guard and room error |
-| `reason` | Why: `no_recent_heating`, `dhw_active`, `buh_active`, `within_deadband`, `room_warm_enough`, `comfort_floor_reached`, `comfort_ceiling_reached`, `unit_tracking_behind`, `low_confidence`, `no_indoor_sensor` |
+| `reason` | Why: `no_recent_heating`, `dhw_active`, `buh_active`, `within_deadband`, `room_warm_enough`, `room_too_warm`, `comfort_floor_reached`, `comfort_ceiling_reached`, `unit_tracking_behind`, `low_confidence`, `no_indoor_sensor` |
+| `overheating` | Days of the last week whose mean room temperature stayed more than 0.3 K above `comfort_max_c` while the unit heated (`days`, `max_excess_k`) |
+| `curve_flatness` | Water temperature spread over the outdoor bands with 20+ samples; `flat` when it changes 2 K or less over 10 K or more of outdoor temperature (a fixed flow temperature) |
 
 Raising is only advised when the room is more than 0.5 K below its
 setpoint (or below `comfort_min_c` without a room setpoint); lowering never
-while the room is cold. The room comes from `indoor_temp_sensor`, else the
+while the room is cold. A room whose day mean stayed above `comfort_max_c`
+in the last 3 days gets `lower_lwt` with reason `room_too_warm`: one step
+per 0.2 K above the maximum, 1 to 3 °C. The room comes from `indoor_temp_sensor`, else the
 controller's room sensor. Samples taken with the backup heater on are left
 out.
 

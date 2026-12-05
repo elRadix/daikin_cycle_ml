@@ -153,6 +153,7 @@ class StooklijnAdvies:
     reason: str = ''
     offset_delta_c: float = 0.0
     slope_delta: float | None = None
+    outdoor: float | None = None
 
 
 def parse_global_cop_attrs(attrs: dict[str, Any] | None) -> CopSample | None:
@@ -219,6 +220,11 @@ def _avg(xs: list[float]) -> float | None:
 _LEGACY: Any = object()
 
 
+# #582: a room that stayed above the comfort maximum on recent days asks for
+# a cooler curve, whatever the COP history of the band says
+OVERHEAT_NO_OVERRIDE = ('no_recent_heating', 'unit_tracking_behind')
+
+
 def analyze_stooklijn(
     samples: list[CopSample],
     comfort_min: float = 20.0,
@@ -229,8 +235,43 @@ def analyze_stooklijn(
     comfort_max: float = 24.0,
     rt_setpoint: float | None = None,
     tracking_lwt: Any = _LEGACY,
+    overheat_k: float | None = None,
 ) -> StooklijnAdvies:
-    """Heating-curve advice.
+    """Heating-curve advice. ``overheat_k`` (#582): how far the room's day
+    mean stayed above ``comfort_max`` on the last days while the unit heated."""
+    advies = _analyze_stooklijn(
+        samples, comfort_min, indoor_avg, now=now, setpoint_lwt=setpoint_lwt,
+        comfort_max=comfort_max, rt_setpoint=rt_setpoint, tracking_lwt=tracking_lwt,
+    )
+    if (overheat_k is None or overheat_k <= 0 or advies.state not in ('keep', 'raise_lwt')
+            or advies.huidige_lwt is None or advies.reason in OVERHEAT_NO_OVERRIDE
+            or (indoor_avg is not None and indoor_avg < comfort_min)):
+        return advies
+    step = int(min(LWT_STEP_MAX, max(LWT_STEP_MIN, round(overheat_k / K_EMIT_DEFAULT))))
+    advies.state = 'lower_lwt'
+    advies.reason = 'room_too_warm'
+    advies.step_c = step
+    advies.delta_c = float(-step)
+    advies.doel_setpoint = round(setpoint_lwt - step, 1) if setpoint_lwt is not None else None
+    advies.besparing_cop_pct = min(step * 2.0, 15.0)
+    advies.comfort_impact = round(-step * K_EMIT_DEFAULT, 2)
+    advies.offset_delta_c = advies.delta_c
+    advies.slope_delta = _slope_delta(advies.delta_c, advies.outdoor)
+    return advies
+
+
+def _analyze_stooklijn(
+    samples: list[CopSample],
+    comfort_min: float = 20.0,
+    indoor_avg: float | None = None,
+    *,
+    now: float | None = None,
+    setpoint_lwt: float | None = None,
+    comfort_max: float = 24.0,
+    rt_setpoint: float | None = None,
+    tracking_lwt: Any = _LEGACY,
+) -> StooklijnAdvies:
+    """Heating-curve advice from the COP history of the outdoor band.
 
     ``tracking_lwt`` (#415): the LWT measured at the same moment as
     ``setpoint_lwt``. The coordinator passes the live R1T while the
@@ -264,6 +305,7 @@ def analyze_stooklijn(
     current_bucket = bucket_for_outdoor(recent.outdoor)
     advies.bucket = current_bucket
     advies.huidige_lwt = recent.lwt
+    advies.outdoor = recent.outdoor
     bucket_samples = grouped.get(current_bucket, [])
     advies.samples = len(bucket_samples)
     advies.betrouwbaarheid = min(len(bucket_samples) / 10.0, 1.0)
@@ -401,6 +443,26 @@ def _bucket_sort_key(k: str) -> int:
         return -10
     m = re.match(r'(-?\d+)', k)
     return int(m.group(1)) if m else 0
+
+
+FLAT_CURVE_MIN_SPAN_K = 10.0   # #582: outdoor span of the bands compared
+FLAT_CURVE_MAX_LWT_K = 2.0     # LWT change over that span that reads as flat
+FLAT_CURVE_MIN_N = 20
+
+
+def curve_flatness(buckets: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    """#582: a weather curve lowers the flow temperature as it gets milder. The
+    same LWT from frost to mild weather (a fixed flow temperature or a flat
+    curve) overheats the house on mild days."""
+    pts = sorted((_bucket_sort_key(k), float(v['lwt'])) for k, v in buckets.items()
+                 if isinstance(v, dict) and isinstance(v.get('lwt'), (int, float))
+                 and (v.get('n') or 0) >= FLAT_CURVE_MIN_N and k != 'unknown')
+    if len(pts) < 3 or pts[-1][0] - pts[0][0] < FLAT_CURVE_MIN_SPAN_K:
+        return None
+    lwts = [lwt for _, lwt in pts]
+    spread = round(max(lwts) - min(lwts), 1)
+    return {'flat': spread <= FLAT_CURVE_MAX_LWT_K, 'lwt_spread_c': spread,
+            'outdoor_span_k': pts[-1][0] - pts[0][0]}
 
 
 def bucket_summary(

@@ -32,6 +32,7 @@ from ..const import (
     ATTR_3WAY_VALVE,
     ATTR_DEFROST_OPERATION,
     ATTR_INLET_WATER_R4T,
+    ATTR_INV_FREQUENCY_RPS,
     ATTR_LEAVING_WATER_AFTER_BUH,
     ATTR_LEAVING_WATER_BEFORE_BUH,
     tolerant_on,
@@ -86,7 +87,14 @@ def space_heat_kw(view: Mapping[str, Any]) -> float | None:
     if tolerant_on(view.get(ATTR_3WAY_VALVE)):
         return None  # the water goes to the tank
     defrost = tolerant_on(view.get(ATTR_DEFROST_OPERATION))
-    if not defrost and classify_mode(view) != "heating":
+    mode = classify_mode(view)
+    if mode == "dhw" and view.get(ATTR_3WAY_VALVE) is not None and _num(view.get(ATTR_INV_FREQUENCY_RPS)) == 0:
+        # #582: the I/U mode keeps reading "DHW" while the unit stands still
+        # after a tank run (33 h on one install). With the compressor stopped
+        # and the 3-way valve on the space circuit the water goes to the house
+        # (flow x dT about 0); a real tank run has the compressor running
+        mode = "heating"
+    if not defrost and mode != "heating":
         return None
     flow = flow_from_attrs(dict(view))
     lwt = _num(view.get(ATTR_LEAVING_WATER_AFTER_BUH))

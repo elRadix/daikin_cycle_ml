@@ -19,6 +19,7 @@ data. Pure module: no Home Assistant imports.
 """
 from __future__ import annotations
 
+import datetime as dt
 import math
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -38,6 +39,10 @@ HALF_LIFE_D = 60.0
 MIN_SUN_SPREAD = 0.02        # spread of the daily sun fraction before S is fitted
 MIN_SUN_DAYS = 7             # #570: days with a measured sun before S is fitted
 CLASS_MAX_REL_SIGMA = 0.15
+# #582: days that scatter around the line (a floor that stores heat, a fixed
+# flow temperature that overheats mild days) keep R² low while UA itself is
+# well known: the fit is published when its uncertainty is this small
+SCATTER_MAX_REL_SIGMA = 0.05
 DEFAULT_DESIGN_C = -7.0
 DEFAULT_REF_INDOOR_C = 20.0
 
@@ -176,8 +181,9 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]], cap_kwh_k: float | None =
     raw_w = [w for w, _ in pts]
     ws = [w * len(raw_w) / sum(raw_w) for w in raw_w]  # mean weight 1
 
-    def solve(with_sun: bool) -> tuple[list[list[float]], list[list[float]], list[float] | None]:
-        rows = [[p["dt_k"], -1.0] + ([-(p["sun"] if p["sun_known"] else sun_fill)] if with_sun else [])
+    def solve(with_sun: bool, with_gains: bool = True) -> tuple[list[list[float]], list[list[float]], list[float] | None]:
+        rows = [[p["dt_k"]] + ([-1.0] if with_gains else [])
+                + ([-(p["sun"] if p["sun_known"] else sun_fill)] if with_sun else [])
                 for _, p in pts]
         k = len(rows[0])
         xtx = [[sum(w * r[i] * r[j] for w, r in zip(ws, rows, strict=True)) for j in range(k)] for i in range(k)]
@@ -192,14 +198,22 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]], cap_kwh_k: float | None =
     if beta is None:
         out["reason"] = "no_spread"
         return out
-    k = len(rows[0])
-    pred = [sum(b * x for b, x in zip(beta, r, strict=True)) for r in rows]
+    with_gains = beta[1] >= 0
+    if not with_gains:
+        # #582: people and appliances cannot take heat away either. Negative
+        # gains mean the house got more heat on mild days than the line says
+        # (a fixed flow temperature overheating it): fit through the origin.
+        rows, xtx, beta2 = solve(use_sun, with_gains=False)
+        beta = [beta2[0], 0.0, *beta2[1:]] if beta2 else beta
+        out["gains_clamped"] = True
+    coef = beta if with_gains else [beta[0], *beta[2:]]
+    pred = [sum(b * x for b, x in zip(coef, r, strict=True)) for r in rows]
     wsum = sum(ws)
     ybar = sum(w * y for w, y in zip(ws, ys, strict=True)) / wsum
     ss_res = sum(w * (y - f) ** 2 for w, y, f in zip(ws, ys, pred, strict=True))
     ss_tot = sum(w * (y - ybar) ** 2 for w, y in zip(ws, ys, strict=True))
-    diag = _inverse_diag(xtx) or [0.0] * k
-    s2 = ss_res / max(1, len(ys) - k)
+    diag = _inverse_diag(xtx) or [0.0] * len(xtx)
+    s2 = ss_res / max(1, len(ys) - len(xtx))
     ua, gains = beta[0], beta[1]
     t_outs = [p["t_out"] for _, p in pts]
     t_in_mean = sum(w * p["t_in"] for w, (_, p) in zip(ws, pts, strict=True)) / wsum
@@ -220,12 +234,44 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]], cap_kwh_k: float | None =
         out["reason"] = "too_few_days"
     elif spread < MIN_SPREAD_K:
         out["reason"] = "small_outdoor_spread"
-    elif r2 < MIN_R2 or ua <= 0:
+    elif ua <= 0 or (r2 < MIN_R2 and not out["sigma_w_k"] <= SCATTER_MAX_REL_SIGMA * ua):
         out["reason"] = "poor_fit"
     else:
         out["published"] = True
         out["reason"] = None
+        if r2 < MIN_R2:
+            out["scatter"] = True  # #582: UA is known, single days are not
     return out
+
+
+# #582: the room above the comfort maximum while the unit heated. A fixed
+# flow temperature (a flat curve) overheats the house on mild days; the room
+# thermostat then stops the unit for a day and the floor gives the heat back.
+OVERHEAT_MARGIN_K = 0.3
+OVERHEAT_DAYS = 7
+
+
+def overheating(rows: Iterable[Mapping[str, Any]], comfort_max_c: float | None,
+                today: str) -> dict[str, Any] | None:
+    """Days of the last week whose mean room temperature stayed above the
+    comfort maximum while space heat was delivered, newest first."""
+    if comfort_max_c is None:
+        return None
+    first = _shift_day(today, -OVERHEAT_DAYS)
+    days: list[dict[str, Any]] = []
+    for r in rows:
+        day, t_in = str(r.get("day") or ""), _num(r.get("indoor_mean"))
+        heat = _num(r.get("heat_sh_signed_kwh"))
+        if first <= day < today and t_in is not None and heat is not None and heat > 0 \
+                and t_in > comfort_max_c + OVERHEAT_MARGIN_K:
+            days.append({"day": day, "indoor_mean": round(t_in, 2), "excess_k": round(t_in - comfort_max_c, 2)})
+    days.sort(key=lambda d: d["day"], reverse=True)
+    return {"days": days, "comfort_max_c": comfort_max_c,
+            "max_excess_k": max((d["excess_k"] for d in days), default=None)}
+
+
+def _shift_day(day: str, n: int) -> str:
+    return (dt.date.fromisoformat(day) + dt.timedelta(days=n)).isoformat()
 
 
 def peak_load(res: Mapping[str, Any], *, design_c: float = DEFAULT_DESIGN_C,

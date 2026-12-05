@@ -101,8 +101,10 @@ def today_dd(today: str, mean: float | None, tmin: float | None, tmax: float | N
 HEAT_LOSS_DAYS = 120
 
 
-async def heat_loss(conn: Any, today: str, days: int = HEAT_LOSS_DAYS) -> dict[str, Any]:
-    """#495 PR 4: the UA fit over the "all" day rows of the last ``days`` days."""
+async def heat_loss(conn: Any, today: str, days: int = HEAT_LOSS_DAYS,
+                    comfort_max_c: float | None = None) -> dict[str, Any]:
+    """#495 PR 4: the UA fit over the "all" day rows of the last ``days`` days.
+    ``comfort_max_c`` (#582): days above it are reported as ``overheating``."""
     t = dt.date.fromisoformat(today)
     first = (t - dt.timedelta(days=days)).isoformat()
     last = (t - dt.timedelta(days=1)).isoformat()
@@ -115,6 +117,7 @@ async def heat_loss(conn: Any, today: str, days: int = HEAT_LOSS_DAYS) -> dict[s
                   for r in rows], await capacity_k(conn))
     # the steady-night median as a cross-check, with the fit's internal gains
     res.update(hl.night_ua((r["data"] for r in rows), res.get("gains_w")))
+    res["overheating"] = hl.overheating(({"day": r["day"], **r["data"]} for r in rows), comfort_max_c, today)
     return res
 
 
