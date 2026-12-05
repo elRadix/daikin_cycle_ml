@@ -40,10 +40,11 @@ from ..const import (
 _TANK = r"(?:S\d{1,2}|SU\d{2}|P\d{2})?"
 _INDOOR_RULES: list[tuple[re.Pattern[str], dict[str, list[str]], str]] = [
     # Altherma 3 R split, E series: EHBH/EHBX (wall), EHVH/EHVX/EHVZ
-    # (floor-standing), EHSH/EHSX(B) (ECH2O) + ERGA04-08EAV3
+    # (floor-standing), EHSH/EHSX(B) (ECH2O) + ERGA04-08EAV3 / ERGA08EVH7
+    # (#573: EHBH08EF6V + ERGA08EVH7)
     (
         re.compile(r"^[ER]H[BVS][HXZ]B?(04|08)" + _TANK + r"E"),
-        {"04": ["erga04eav3"], "08": ["erga06eav3", "erga08eav3"]},
+        {"04": ["erga04eav3"], "08": ["erga06eav3", "erga08eav3", "erga08evh7"]},
         "Altherma 3 R (ERGA E)",
     ),
     # Altherma 3 H MT, E series 8-12 kW: ETB/ETV/ETVZ/ETS + EPRA

@@ -671,8 +671,10 @@ ML_V2_RELEARN_MARKER = "data_migration_ml_v2_completed"
 # #508: period reports built once from all history kept so far
 REPORTS_BACKFILL_MARKER = "data_migration_reports_v1_completed"
 # #495 PR 2: building day values rebuilt from history once
-BUILDING_REBUILD_MARKER = "data_migration_building_v1_completed"
-BUILDING_ROOM_STATS_MARKER = "data_migration_building_room_stats_v1_completed"
+# v2 (#583): run once more, for the day the update was installed (its
+# rebuilt values were lost at its next build) and to judge the days again
+BUILDING_REBUILD_MARKER = "data_migration_building_v2_completed"
+BUILDING_ROOM_STATS_MARKER = "data_migration_building_room_stats_v2_completed"
 # #495 home profile (Configure -> Home profile, PR 5)
 CONF_FLOOR_AREA_M2 = "floor_area_m2"
 CONF_DESIGN_TEMP_C = "design_temp_c"

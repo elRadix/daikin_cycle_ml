@@ -21,6 +21,20 @@
   compressor stopped and the 3-way valve on the space circuit the water
   goes to the house and is measured.
 
+- Model check (#573): an EHBH08EF6V wall hydrobox with an ERGA08EVH7
+  outdoor unit, set up as ERGA08EVH7, got the "model does not match your
+  unit" repair. ERGA08EVH7 is now one of the outdoor units of the 08 kW
+  E-series indoor units (EHBH/EHBX, EHVH/EHVX/EHVZ, EHSH/EHSX); the repair
+  clears itself within an hour after the update.
+- Building days (#583): the expected-against-actual blocks were built at
+  the first start before the room temperature and space heat were rebuilt
+  from history, and never again: 11 days kept "no fit" / "no temperature"
+  while the heat-loss fit used them. They are judged again after a
+  rebuild, a room fill or `recompute_building`. The day before the update
+  lost its rebuilt values at its next build (no room, no space heat); a day
+  built again without live values now keeps them. The rebuild and room
+  fill run once more after the update, which brings that day back.
+
 - Reports (#570): a day whose COP samples all passed no longer fails as a
   whole. The day check used Carnot with the curve advice's lift offsets, a
   third below the per-sample ceiling (5.42 against 8.03 at A2.6/W28): 13 of
@@ -121,6 +135,12 @@
   diagnostics of 12-05 (added to the corpus): fit through zero on its 32
   heat-loss points, the overheated day and the curve advice, the flat
   curve of its COP bands, an idle day behind a stale "DHW" label.
+- `tests/test_573_erga08evh7_model_check.py`: replay of the reporter's
+  diagnostics (EHBH08EF6V + ERGA08EVH7, added to the corpus): candidates,
+  model check and repair.
+- `tests/test_583_building_days_rejudged.py`: the same report's gaps: an
+  open day keeps its rebuilt values through its next build, the room fill
+  judges the days again, the service only judges again when days changed.
 - `tests/test_575_ci_workflows.py`: the required checks stay reachable
   (job names, no workflow path filter, docs-only tests found).
 

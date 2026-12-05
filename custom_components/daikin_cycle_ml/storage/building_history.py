@@ -139,6 +139,26 @@ def room_from_statistics(rows: Any) -> dict[str, dict[str, float]]:
 # runs (only the run time, and from the sensor configured then) or an earlier
 # fill (a room sensor changed since); live values of the accumulator stay
 REPLACEABLE_ROOM = (None, "cycles", "statistics")
+ROOM_FIELDS = ("indoor_mean", "indoor_source", "indoor_s", "indoor_drift")
+HEAT_FIELDS = ("heat_sh_signed_kwh", "heat_sh_s")
+
+
+def keep_rebuilt(new: dict[str, Any], old: Any) -> None:
+    """#583: a day the report build makes again (not final yet) without live
+    building values keeps the values rebuilt from history. Else the day the
+    update was installed (no live accumulator yet) lost them at its next
+    build, and the one-time rebuild never came back for it."""
+    if not isinstance(old, dict):
+        return
+    kept = False
+    if not new.get("heat_sh_s") and old.get("building_reconstructed") and old.get("heat_sh_s"):
+        new.update({k: old.get(k) for k in HEAT_FIELDS})
+        kept = True
+    if not new.get("indoor_s") and old.get("indoor_s") and old.get("indoor_source") in REPLACEABLE_ROOM[1:]:
+        new.update({k: old.get(k) for k in ROOM_FIELDS})
+        kept = kept or bool(old.get("building_reconstructed"))
+    if kept:
+        new["building_reconstructed"] = True
 
 
 async def fill_room(conn: Any, room: dict[str, dict[str, float]]) -> int:

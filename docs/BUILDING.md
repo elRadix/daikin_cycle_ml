@@ -276,7 +276,9 @@ left out keep their value; `null` clears one.
       room_source: combined
 
 **`daikin_cycle_ml.recompute_building`**: fill days that still miss
-building values from the history kept, and refit the heat loss now. Returns
+building values from the history kept, and refit the heat loss now. When
+days changed, their expected-against-actual blocks are judged again (#583).
+Returns
 `rebuilt_days`, `valid_days`, `published`, `ua_w_k`, `reason` and
 `ua_night_w_k`.
 

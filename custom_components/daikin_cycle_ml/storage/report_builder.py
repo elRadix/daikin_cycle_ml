@@ -18,6 +18,7 @@ from ..engine import day_expect as de
 from ..engine import day_forecast as df
 from ..engine import heat_loss as hl
 from ..engine import period_reports as pr
+from . import building_history as bh
 from . import reports as store
 
 REPORTS_STATE_KEY = "reports_state"
@@ -60,6 +61,8 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
                 history[row["mode"]].append((float(data["cop"]), float(data["outdoor_run_mean"])))
 
     final_limit = _shift(today, -FINALISE_AFTER_DAYS)
+    # #583: values rebuilt from history survive a day built again
+    stored = {} if full else {r["day"]: r["data"] for r in await store.fetch_days(conn, first, today, pr.ALL)}
     rows: list[tuple[str, str, dict[str, Any], list[str], bool]] = []
     built: list[str] = []
     for day in days:
@@ -81,6 +84,7 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
             row["checks"] = checks
             modes[mode] = row
         all_row = pr.build_all_row(day, modes, src, temps, day_len)
+        bh.keep_rebuilt(all_row, stored.get(day))
         all_checks = pr.check_all_row(all_row, modes)
         if not modes and all_row["outdoor_mean"] is None:
             continue

@@ -125,8 +125,9 @@ prunes it.
   the night (00:00-07:00) fields `night_s`, `night_heat_kwh`,
   `night_heat_s`, `night_indoor_mean`, `night_indoor_drift`,
   `night_outdoor_mean`, `night_defrost_s`. Days filled from the history kept
-  (data migration `data_migration_building_v1_completed`, or the service
-  `recompute_building`) carry `building_reconstructed: true`.
+  (data migration `data_migration_building_v2_completed`, or the service
+  `recompute_building`) carry `building_reconstructed: true`; a day built
+  again without live values keeps them (#583).
 - `all`, `expect` ([#547](https://github.com/elRadix/daikin_cycle_ml/issues/547),
   [Reports](REPORTS.md#11-expected-against-actual)): the day judged with the
   120 days before it: `ua_day_w_k` (+ `ua_day_dt_k`, `ua_day_basis`,

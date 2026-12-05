@@ -3586,7 +3586,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         except Exception:
             _LOGGER.exception("building recompute failed")
             return None
-        await self.async_refresh_report_summary()
+        if stats.get("days") or stats["room_days"]:
+            await self._rejudge_days()
+        else:
+            await self.async_refresh_report_summary()
         res = self.heat_loss
         return {"rebuilt_days": stats.get("days", 0), "room_days": stats["room_days"], "valid_days": res.get("valid_days"),
                 "published": bool(res.get("published")), "ua_w_k": res.get("ua_w_k"),
@@ -3620,7 +3623,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self.db.async_set_model_state(BUILDING_ROOM_STATS_MARKER,
                                                 {"completed": True, "days": days, "entity": ent})
             if days:
-                await self.async_refresh_report_summary()   # the heat loss with the new days
+                await self._rejudge_days()   # the heat loss and the days' expectations
         except Exception:
             _LOGGER.exception("room statistics fill failed")
             return False
@@ -3642,11 +3645,27 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 return False
             stats = await _building_history.rebuild(conn)
             await self.db.async_set_model_state(BUILDING_REBUILD_MARKER, {"completed": True, **stats})
+            if stats.get("days"):
+                await self._rejudge_days()
         except Exception:
             _LOGGER.exception("building history rebuild failed")
             return False
         _LOGGER.info("Building day values rebuilt (#495): %s", stats)
         return True
+
+    async def _rejudge_days(self) -> None:
+        """#583: the days' expected-against-actual blocks were built before
+        their room temperature and space heat were rebuilt (the reports are
+        built first at the first start): build them again, with their
+        periods, instead of keeping "no_fit" / "no_temperature" for good."""
+        if self.db is None:
+            return
+        state = await self.db.async_get_model_state(_report_builder.REPORTS_STATE_KEY)
+        if not isinstance(state, dict) or not state:
+            await self.async_refresh_report_summary()
+            return
+        await self.db.async_set_model_state(_report_builder.REPORTS_STATE_KEY, {**state, "expect_v": None})
+        await self.async_build_reports()
 
     def _mark_event_hour(self, now: float) -> None:
         """#570: the hour of a defrost / BUH tick, for the degradation's

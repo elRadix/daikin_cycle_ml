@@ -76,6 +76,25 @@
   "generated_at": null
  },
  {
+  "file": "erga08evh7_1_36_1_29cb1dc3fb_202612032220.json",
+  "anon_id": "29cb1dc3fb",
+  "origin": "user",
+  "note": "Altherma 3 R ERGA08EVH7 + EHBH08EF6V wall hydrobox (configured erga08evh7, monolithic ESPAltherma with native Stats), underfloor/low LWT 26-31 C, model check repair false positive (#573)",
+  "model": "erga08evh7",
+  "unit_model": "EHBH08EF6V",
+  "integration_version": "1.36.1",
+  "ha_version": "2026.12.0",
+  "source_type": "auto",
+  "source_chosen": null,
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": false,
+  "cycles": 148,
+  "cop_samples": 6802,
+  "generated_at": "2026-12-03T22:20:56.794922+01:00"
+ },
+ {
   "file": "epra12eav3_1_22_10_441e207ca5_202611181233.json",
   "anon_id": "441e207ca5",
   "origin": "maintainer",
