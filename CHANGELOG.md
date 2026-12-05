@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-05
+
 ### Added
 
 - Forecast turnover for the mild-weather turnover guard (#596 PR 3): the
@@ -277,6 +279,10 @@
   `test_596_lwt_trim_card.py` (#596): window, sun, gating, hysteresis,
   sensor, shadow key, shadow log, diagnostics, card setting, Control tab in
   EN / NL / FR / IT and Chromium.
+- `tests/test_574_control.py`, `test_574_control_tracker.py`,
+  `test_574_blueprints_v11.py` (#574): `report_action`, the control sensor
+  and its verdicts, arbitration between blueprints, manual-change and
+  hunting alerts, and blueprints 1.1.0 run as real automations.
 - `tests/test_574_blueprint_docs.py` (#574): a guide and a changelog per blueprint,
   newest changelog version = the blueprint's version, links and images resolve.
 - `tests/test_574_control_card.py` (#574): the Control tab and the badge from the
