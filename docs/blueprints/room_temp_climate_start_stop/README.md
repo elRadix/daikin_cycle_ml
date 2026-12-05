@@ -1,0 +1,75 @@
+# Room temperature start / stop
+
+[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Froom_temp_climate_start_stop.yaml)
+
+Stops space heating when the room is above *setpoint + hysteresis* and
+starts it again below *setpoint - hysteresis*, only above the turnover point
+by default, with minimum on / off times and a frost guard. Writes a
+thermostat (hvac mode) or a switch. Full description:
+[main guide](../../BLUEPRINTS.md#room-temperature-start--stop).
+
+**[Settings examples](#settings-examples)** · **[Start and stop](#start-and-stop)** · **[Is it working?](#is-it-working)** · **[Alerts](#alerts)** · **[With other blueprints](#with-other-blueprints)** · [CHANGELOG](CHANGELOG.md) · [All blueprints](../../BLUEPRINTS.md)
+
+## Settings examples
+
+| Setting | Default | Underfloor | Radiators | Fan coils |
+|---|---|---|---|---|
+| Hysteresis | 0.3 K | 0.3 K | 0.3 K | 0.3 K |
+| Minimum time on | 60 min | 60 min | 60 min | 60 min |
+| Minimum time off | 45 min | 45 min | 45 min | 45 min |
+| Only stop above the turnover point | on | on | on | on |
+| Turnover point (until learned) | 6 °C | 6 °C | 6 °C | 6 °C |
+| Frost guard | 2 °C | 2 °C | 2 °C | 2 °C |
+
+These are the values the Control tab suggests. Still too many stops and
+starts? Raise the minimum times (underfloor with thick screed: 90 / 60 min)
+or the hysteresis (0.5 K). Never go below 30 minutes.
+
+**Your own values:** the Efficiency card's Control tab lists the
+settings that suit your house (from **Configure → Home profile**:
+heating system and screed thickness; the turnover point once learned):
+
+![Settings that suit your house](../../images/blueprints/control-changes-settings.png)
+
+## Start and stop
+
+- **Start:** import it (button above), create an automation from it, save.
+  Leave the fields empty unless you want to change something: the
+  blueprint finds Daikin Cycle ML, the room temperature and the control
+  entities itself. It is on as soon as it is saved.
+- **Stop for a while:** the Efficiency card's **Control** tab → **Turn
+  off**, or **Settings → Automations & scenes** → the automation → toggle
+  off. The heat pump keeps the last value written.
+- **Stop for good:** delete the automation.
+- **Switch to another blueprint that steers the same thing:** **Turn on**
+  on the other one in the Control tab; it asks first and then turns this
+  one off. See [Start, stop and switch](../../BLUEPRINTS.md#start-stop-and-switch).
+
+## Is it working?
+
+The Control tab (and the `control` sensor) gives this blueprint a verdict
+within a few minutes of its first change:
+
+![Control tab](../../images/blueprints/control-tab.png)
+
+- **Stabilizing** for the first 48 h: leave it alone and judge it later.
+- **Good**: the room stays within 0.5 K of the setpoint and there are fewer than 8 stops and starts a day.
+- **Watch** / **Act**: the reason says what to change (see
+  [Monitoring and alerts](../../BLUEPRINTS.md#monitoring-and-alerts)).
+
+## Alerts
+
+- `blueprint_hunting` (*flapping*): 8 or more stops and starts in 24 h.
+  Raise the minimum on / off times or the hysteresis.
+- `blueprint_manual_change`: someone switched the thermostat by hand.
+  Heating a person switched off stays off (except for the frost guard).
+
+## With other blueprints
+
+- **Runs together with:** the learning phase guard, the curve sync.
+- **Exclusive with:** the comfort trim, the turnover guard and a second
+  copy of itself. A blocked start / stop still starts heating it stopped
+  itself, and the frost guard always works.
+
+Daikin Cycle ML decides which of two exclusive blueprints may write (the
+one on longest); see [Several blueprints at once](../../BLUEPRINTS.md#several-blueprints-at-once).

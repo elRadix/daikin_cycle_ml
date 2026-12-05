@@ -18,6 +18,7 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 
 - [The blueprints](#the-blueprints)
 - [Before you start](#before-you-start)
+- [Step by step: your first blueprint](#step-by-step-your-first-blueprint)
 - [How the auto-detection works](#how-the-auto-detection-works)
 - [Notifications](#notifications)
 - [Damped LWT comfort trim](#damped-lwt-comfort-trim)
@@ -27,19 +28,22 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 - [P1/P2 heating curve sync](#p1p2-heating-curve-sync)
 - [Which ones to combine](#which-ones-to-combine)
 - [Who controls the heat pump](#who-controls-the-heat-pump)
+- [Start, stop and switch](#start-stop-and-switch)
+- [Monitoring and alerts](#monitoring-and-alerts)
+- [Best practice](#best-practice)
 - [Risks](#risks)
 - [Updating a blueprint](#updating-a-blueprint)
 - [Troubleshooting](#troubleshooting)
 
 ## The blueprints
 
-| Blueprint | What it does | Writes to | Import |
-|---|---|---|---|
-| [Damped LWT comfort trim](#damped-lwt-comfort-trim) | Moves the water temperature 1 K at a time when the room is too cold or too warm, then waits | P1/P2 or Onecta offset; ESPAltherma v2 water target | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fdamped_lwt_comfort_trim.yaml) |
-| [Room temperature start / stop](#room-temperature-start--stop) | Stops heating when the room is warm (above the turnover point), starts it when the room cools down | Thermostat (climate) or heat pump / zone switch | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Froom_temp_climate_start_stop.yaml) |
-| [Mild-weather turnover guard](#mild-weather-turnover-guard) | Above the turnover point, holds the heat pump back while the room is too warm | P1/P2 quiet mode, thermostat, switch, ESPAltherma v2 power limit, or nothing (only a message) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fmild_weather_turnover_guard.yaml) |
-| [Learning phase guard](#learning-phase-guard) | Pauses your water-temperature automations while the heating-curve advice is still learning | Your automations (on / off) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Flearning_phase_guard.yaml) |
-| [P1/P2 heating curve sync](#p1p2-heating-curve-sync) | A script you run by hand: writes a new heating curve into field settings 1-00..1-03 | P1/P2 field settings (permanent memory) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml) |
+| Blueprint | What it does | Writes to | Import | Guide |
+|---|---|---|---|---|
+| [Damped LWT comfort trim](#damped-lwt-comfort-trim) | Moves the water temperature 1 K at a time when the room is too cold or too warm, then waits | P1/P2 or Onecta offset; ESPAltherma v2 water target | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fdamped_lwt_comfort_trim.yaml) | [Settings, changelog](blueprints/damped_lwt_comfort_trim/README.md) |
+| [Room temperature start / stop](#room-temperature-start--stop) | Stops heating when the room is warm (above the turnover point), starts it when the room cools down | Thermostat (climate) or heat pump / zone switch | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Froom_temp_climate_start_stop.yaml) | [Settings, changelog](blueprints/room_temp_climate_start_stop/README.md) |
+| [Mild-weather turnover guard](#mild-weather-turnover-guard) | Above the turnover point, holds the heat pump back while the room is too warm | P1/P2 quiet mode, thermostat, switch, ESPAltherma v2 power limit, or nothing (only a message) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fmild_weather_turnover_guard.yaml) | [Settings, changelog](blueprints/mild_weather_turnover_guard/README.md) |
+| [Learning phase guard](#learning-phase-guard) | Pauses your water-temperature automations while the heating-curve advice is still learning | Your automations (on / off) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Flearning_phase_guard.yaml) | [Settings, changelog](blueprints/learning_phase_guard/README.md) |
+| [P1/P2 heating curve sync](#p1p2-heating-curve-sync) | A script you run by hand: writes a new heating curve into field settings 1-00..1-03 | P1/P2 field settings (permanent memory) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml) | [Settings, changelog](blueprints/p1p2_curve_sync/README.md) |
 
 No button? **Settings → Automations & scenes → Blueprints → Import
 blueprint** and paste the link of the file under
@@ -65,6 +69,31 @@ blueprint** and paste the link of the file under
 - A notify target in **Configure → Notifications** if you want the
   messages on your phone (else they appear as persistent notifications in
   Home Assistant).
+
+## Step by step: your first blueprint
+
+1. **Pick one.** New to this? Start with the
+   [Mild-weather turnover guard](#mild-weather-turnover-guard) set to
+   *Only notify me*: it changes nothing and tells you when it would have
+   held the heat pump back. With underfloor heating and rooms that swing,
+   the [Damped LWT comfort trim](#damped-lwt-comfort-trim) is the next step.
+2. **Import it** with its button in [the table](#the-blueprints) and open
+   **Create automation** on the blueprint.
+3. **Leave the fields empty** unless you want to change something. The
+   defaults are safe; the per-blueprint guide (*Settings, changelog* in the
+   table) has examples for underfloor heating, radiators and fan coils.
+4. **Save.** The automation is on at once.
+5. **Watch it in the Efficiency card's Control tab** (add
+   `type: custom:daikin-efficiency-card` to a dashboard if you have not).
+   A badge next to **⚙ Setup** on every native card tells you who
+   controls the heat pump:
+
+   ![Who-controls badge](images/blueprints/control-badge.png)
+
+6. **Give it 48 hours.** The verdict reads *Stabilizing* until then; do
+   not change the blueprint's settings or the heat pump by hand meanwhile.
+7. **Read the verdict** (see [Monitoring and alerts](#monitoring-and-alerts))
+   and adjust one setting at a time if it asks for it.
 
 ## How the auto-detection works
 
@@ -126,6 +155,8 @@ It returns `sent`, `target`, `persistent` and `reason` (`quiet_hours`,
 ## Damped LWT comfort trim
 
 [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fdamped_lwt_comfort_trim.yaml)
+
+Settings examples, start / stop and changelog: [Damped LWT comfort trim guide](blueprints/damped_lwt_comfort_trim/README.md).
 
 Changes the water temperature (LWT) by **one degree at a time** when the
 room is outside *target ± deadband*, then waits the **cooldown** so the
@@ -192,6 +223,8 @@ Refusals you may get:
 
 [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Froom_temp_climate_start_stop.yaml)
 
+Settings examples, start / stop and changelog: [Room temperature start / stop guide](blueprints/room_temp_climate_start_stop/README.md).
+
 Stops space heating when the room is above *setpoint + hysteresis* and
 starts it when it drops below *setpoint - hysteresis*. Checks every 5
 minutes.
@@ -221,6 +254,8 @@ stops hot water on most units: prefer the thermostat or a zone switch.
 
 [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fmild_weather_turnover_guard.yaml)
 
+Settings examples, start / stop and changelog: [Mild-weather turnover guard guide](blueprints/mild_weather_turnover_guard/README.md).
+
 Above the turnover point the house overheats and the heat pump
 short-cycles. When the outdoor temperature is above the turnover point
 and the room is above *target + hysteresis*, the guard holds the heat
@@ -249,6 +284,8 @@ minimum.
 
 [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Flearning_phase_guard.yaml)
 
+Settings examples, start / stop and changelog: [Learning phase guard guide](blueprints/learning_phase_guard/README.md).
+
 While the heating-curve advice has no data yet, automations that move the
 water temperature teach Daikin Cycle ML your automation instead of your
 house. Pick those automations; while the advice is learning they are
@@ -263,6 +300,8 @@ next check.
 ## P1/P2 heating curve sync
 
 [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml)
+
+Settings examples, start / stop and changelog: [P1/P2 heating curve sync guide](blueprints/p1p2_curve_sync/README.md).
 
 A **script**, not an automation: it runs only when you press *Run*. It
 writes your new heating curve, two points, into the controller's field
@@ -319,6 +358,11 @@ controller, another automation). The `control` sensor shows it:
 | `mixed` | A blueprint controls it and someone changed what it writes (24 h) |
 | `external` | No blueprint; changes came from outside Home Assistant |
 
+The Efficiency card's **Control** tab shows the same, per blueprint, with
+what to do:
+
+![Control tab](images/blueprints/control-tab.png)
+
 A change by hand to an entity a blueprint writes raises the alert
 `blueprint_manual_change`: the blueprint may undo it at its next step.
 Change the blueprint's settings instead, or turn the automation off.
@@ -373,6 +417,104 @@ To switch, use `daikin_cycle_ml.set_blueprint_active` (the Efficiency
 card's Control tab calls it): turning one on also turns off the ones it
 may not run with (`turn_off_conflicting`, on by default).
 
+## Start, stop and switch
+
+**In the Efficiency card's Control tab** every automation that uses one
+of these blueprints has a switch:
+
+| Button | What it does |
+|---|---|
+| **Turn on** | Turns the automation on. When it steers the same thing as one that is on, the tab asks first and then turns the other one off |
+| **Turn off** | Turns the automation off. The heat pump keeps the last value written |
+| **Give it control** | For a *Paused* blueprint: turns it on as the one in control and turns off the one that had control |
+
+![Turning on asks first](images/blueprints/control-confirm.png)
+
+**Without the card:** Settings → Automations & scenes → the automation
+→ the toggle (or **⋮ → Disable**). Turning one on there does not turn the
+other one off: the one that was on first keeps control and the new one
+shows *Paused* until you turn the first one off.
+
+**From an automation or a script:**
+
+    action: daikin_cycle_ml.set_blueprint_active
+    data:
+      automation: automation.room_start_stop
+      active: true
+      turn_off_conflicting: true
+
+**The curve sync** is a script: it runs only when you press **Run** and
+has no on / off switch.
+
+**Stop everything at once:** turn the automations off. Nothing keeps
+writing, the heat pump keeps the last values, and Daikin Cycle ML keeps
+reading. ESPAltherma v2 in working memory returns to its own curve after
+the auto-release timeout.
+
+## Monitoring and alerts
+
+Three places tell you how the blueprints are doing:
+
+1. **The badge** next to **⚙ Setup** on every native card: 🤖 *Controlled
+   by N blueprint(s)*, ✋ *Manual control*, orange when a blueprint needs
+   a look or a controlled setting was changed by hand. Tap it.
+2. **The Control tab** of the Efficiency card: per blueprint the verdict,
+   why, and its last change; below, the changes by hand or from outside in
+   the last 24 h (orange when a blueprint controls that setting) and the
+   settings that suit your house.
+3. **The `control` sensor** (state `manual`, `blueprint`, `mixed`,
+   `external`; attributes per blueprint), for your own automations and
+   history.
+
+What a verdict asks of you:
+
+| Verdict | What you do |
+|---|---|
+| **Stabilizing** | Nothing. Wait until the time it names |
+| **Good** | Nothing |
+| **Watch** · near target | Wait a day; if it stays, change the target or the deadband by one step |
+| **Watch** · at its limit | The heating curve itself is off: move it (curve sync, or the controller), the trim then works around 0 again |
+| **Watch** · refused | Check the entity and the limits the message names (write budget, offset entity) |
+| **Act** · hunting / flapping | Raise the cooldown or the minimum on / off time, or widen the deadband / hysteresis |
+| **Act** · off target | The blueprint cannot reach the target: check the curve, the target and whether another blueprint or a person keeps changing the same setting |
+| **Paused** | Another blueprint has control; *Give it control* if you want this one |
+
+![A blueprint that needs a change (dark theme)](images/blueprints/control-act-dark.png)
+
+Two alerts, sent through the notify setup in **Configure →
+Notifications** and listed in [Alerts](ALERTS.md), link to the Control tab:
+
+| Alert | When | What you do |
+|---|---|---|
+| `blueprint_manual_change` | Someone changed by hand what a blueprint writes (last 30 minutes) | Change the blueprint's settings instead, or turn it off while you change things by hand |
+| `blueprint_hunting` | A blueprint reverses (3 times in 48 h) or switches too often (8 times in 24 h) | One step calmer: longer cooldown or minimum time, wider deadband or hysteresis |
+
+## Best practice
+
+- **One change at a time.** Change one setting, then wait two cooldowns or
+  a day before the next.
+- **Start calm.** Use the defaults or the values in the Control tab; a
+  shorter cooldown or a smaller hysteresis is rarely better.
+- **Set the home profile** (Configure → Home profile: heating system,
+  screed thickness): the suggestions follow it.
+- **Use a good room temperature.** An average of a few rooms, not the
+  sensor next to the radiator or in the sun.
+- **Keep the learning phase clean.** In the first weeks pause the trim
+  (Learning phase guard or *pause while learning*).
+- **Don't fight a blueprint by hand.** While one controls a setting,
+  change the blueprint, not the setting. Turn it off first if you want to
+  steer yourself.
+- **One blueprint per job.** Room start / stop and the comfort trim both
+  steer the room: use one of them. The tab keeps only one of two exclusive
+  blueprints writing anyway.
+- **Keep the safeguards.** Frost guard 2 °C or higher, minimum on / off
+  times 45-60 min or more, write budget minimums.
+- **Move a lasting offset into the curve.** When the trim sits at the same
+  offset for weeks, write it into the curve (curve sync) and let it work
+  around 0.
+- **Re-import after an update** and read the blueprint's changelog (in its
+  guide).
+
 ## Risks
 
 | Risk | What can happen | What the blueprints do | What you do |
@@ -400,8 +542,9 @@ the auto-release timeout.
 
 Each blueprint carries its `source_url`. **Settings → Automations &
 scenes → Blueprints → ⋮ → Re-import blueprint** fetches the newest
-version; your automations keep their settings. Read the
-[CHANGELOG](../CHANGELOG.md) first: a new setting gets a safe default.
+version; your automations keep their settings. Read the blueprint's own
+changelog first (linked from its guide in [the table](#the-blueprints)): a
+new setting gets a safe default.
 
 ## Troubleshooting
 

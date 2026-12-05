@@ -4,6 +4,13 @@
 
 ### Added
 
+- Blueprint guide (#574): a guide and a changelog per blueprint
+  (`docs/blueprints/<name>/`) with settings examples for underfloor heating
+  (thick and thin screed), radiators and fan coils, how to start, stop and
+  switch, what the verdicts mean and the alerts; in
+  [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md) a step-by-step start, *Start,
+  stop and switch*, *Monitoring and alerts* and *Best practice*, with
+  screenshots of the Control tab.
 - Control tab on the Efficiency card (#574, card 1.9.0): who controls the
   heat pump, every blueprint automation with its verdict and reason, its
   last change and an on / off switch (turning on one that steers the same
@@ -231,6 +238,8 @@
 
 ### Tests
 
+- `tests/test_574_blueprint_docs.py` (#574): a guide and a changelog per blueprint,
+  newest changelog version = the blueprint's version, links and images resolve.
 - `tests/test_574_control_card.py` (#574): the Control tab and the badge from the
   control sensor of the real integration, EN / NL / FR / IT, switches and Chromium.
 - `tests/test_571_profile_saved_from_card.py`, `tests/test_571_building_profile_form.py`,

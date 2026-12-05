@@ -1,0 +1,77 @@
+# Mild-weather turnover guard
+
+[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fmild_weather_turnover_guard.yaml)
+
+Above the turnover point the house overheats and the heat pump
+short-cycles. The guard holds the heat pump back while the room is above
+*target + hysteresis* (P1/P2 quiet mode, thermostat, switch, ESPAltherma
+v2 power limit, or only a message) and releases it when the room cools
+down or it gets colder outside. Full description:
+[main guide](../../BLUEPRINTS.md#mild-weather-turnover-guard).
+
+**[Settings examples](#settings-examples)** · **[Start and stop](#start-and-stop)** · **[Is it working?](#is-it-working)** · **[Alerts](#alerts)** · **[With other blueprints](#with-other-blueprints)** · [CHANGELOG](CHANGELOG.md) · [All blueprints](../../BLUEPRINTS.md)
+
+## Settings examples
+
+| Setting | Default | Underfloor | Radiators | Fan coils |
+|---|---|---|---|---|
+| Hysteresis | 0.4 K | 0.4 K | 0.4 K | 0.4 K |
+| Minimum time between hold and release | 45 min | 45 min | 45 min | 45 min |
+| Turnover point (until learned) | 6 °C | 6 °C | 6 °C | 6 °C |
+| Method | Auto | Auto | Auto | Auto |
+
+These are the values the Control tab suggests. Switching too often? Raise
+the minimum time (underfloor with thick screed: 60-90 min) or the
+hysteresis (0.6 K).
+
+Start with **Only notify me** for a week if you are unsure: you get a
+message each time it would have held back, nothing is switched.
+
+**Your own values:** the Efficiency card's Control tab lists the
+settings that suit your house (from **Configure → Home profile**:
+heating system and screed thickness; the turnover point once learned):
+
+![Settings that suit your house](../../images/blueprints/control-changes-settings.png)
+
+## Start and stop
+
+- **Start:** import it (button above), create an automation from it, save.
+  Leave the fields empty unless you want to change something: the
+  blueprint finds Daikin Cycle ML, the room temperature and the control
+  entities itself. It is on as soon as it is saved.
+- **Stop for a while:** the Efficiency card's **Control** tab → **Turn
+  off**, or **Settings → Automations & scenes** → the automation → toggle
+  off. The heat pump keeps the last value written.
+- **Stop for good:** delete the automation.
+- **Switch to another blueprint that steers the same thing:** **Turn on**
+  on the other one in the Control tab; it asks first and then turns this
+  one off. See [Start, stop and switch](../../BLUEPRINTS.md#start-stop-and-switch).
+
+## Is it working?
+
+The Control tab (and the `control` sensor) gives this blueprint a verdict
+within a few minutes of its first change:
+
+![Control tab](../../images/blueprints/control-tab.png)
+
+- **Stabilizing** for the first 48 h: leave it alone and judge it later.
+- **Good**: the room stays within 0.5 K of the target and the guard switches fewer than 8 times a day.
+- **Watch** / **Act**: the reason says what to change (see
+  [Monitoring and alerts](../../BLUEPRINTS.md#monitoring-and-alerts)).
+
+## Alerts
+
+- `blueprint_hunting` (*flapping*): 8 or more holds and releases in 24 h.
+  Raise the minimum time between hold and release or the hysteresis.
+- `blueprint_manual_change`: someone changed quiet mode or the thermostat
+  by hand. A state a person set is never released by the guard.
+
+## With other blueprints
+
+- **Runs together with:** the comfort trim (which waits while the guard
+  holds), the learning phase guard, the curve sync.
+- **Exclusive with:** room start / stop, and a second copy of itself. A
+  blocked guard still releases its own hold.
+
+Daikin Cycle ML decides which of two exclusive blueprints may write (the
+one on longest); see [Several blueprints at once](../../BLUEPRINTS.md#several-blueprints-at-once).
