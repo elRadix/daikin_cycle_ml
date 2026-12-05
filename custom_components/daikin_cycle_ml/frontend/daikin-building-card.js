@@ -129,7 +129,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.5.1";
+  const CARD_VERSION = "1.5.2";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render", "live"];
@@ -214,6 +214,8 @@
     .seg3 span { text-align: center; padding: 8px 4px; border-radius: 9px; font-weight: 700; font-size: .86em; color: var(--secondary-text-color); }
     .seg3 span.on { background: var(--card-background-color); color: var(--primary-text-color); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
     .pfs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+    .pfg { border: 1px solid var(--divider-color); border-radius: 12px; padding: 8px 12px 12px; margin: 0; min-width: 0; }
+    .pfg > legend { padding: 0 6px; font-weight: 700; font-size: .86em; }
     .pf { display: grid; gap: 3px; min-width: 0; }
     .pf > span { font-size: .72em; font-weight: 700; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .05em; }
     .pf input, .pf select { width: 100%; box-sizing: border-box; min-width: 0; min-height: 36px; font: inherit; font-size: .9em; padding: 4px 8px; border-radius: 8px;

@@ -248,7 +248,10 @@ def _attrs_heat_loss(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, 
             "t_in_mean", "t_out_range", "valid_days", "reconstructed_days", "rejected", "method", "points",
             "ua_night_w_k", "nights", "turnover_c", "pmin")
     out = {k: res.get(k) for k in keys}
-    out["ua_w_k_learning"] = None if res.get("published") else res.get("ua_w_k")
+    # #571: a fit of a few days can come out negative (-43.7 W/K, r2 0.03):
+    # a heat loss is never below zero, so no learning value is shown then
+    ua = res.get("ua_w_k")
+    out["ua_w_k_learning"] = None if res.get("published") or not (isinstance(ua, (int, float)) and ua > 0) else ua
     return out
 
 

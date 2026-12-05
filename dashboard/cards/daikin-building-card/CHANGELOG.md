@@ -1,5 +1,18 @@
 # Changelog · Building card (native)
 
+## [1.5.2] - 2026-12-05
+
+### Fixed
+
+- **Profile** tab (#571): a saved profile is now used and shown again (the
+  integration reloads after *Save*; it did not before). The tab is the
+  Configure → Home profile form: the same eleven fields in its order, the
+  *Weather forecast* included, under four headings (Home, Heating, Design
+  and installer, Sensors and forecast). Empty number fields show the value
+  used instead (design -7 °C, indoor 20 °C). EN / NL / FR / IT.
+- **Overview** / **Heat loss**: a negative heat loss from a fit of a few
+  days is no longer shown as the learning value.
+
 ## [1.5.1] - 2026-12-05
 
 ### Added

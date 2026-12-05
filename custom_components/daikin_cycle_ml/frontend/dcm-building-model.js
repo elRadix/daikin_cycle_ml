@@ -37,17 +37,24 @@
     heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active"];
+  /* #571: the fields of Configure → Home profile, in its order, grouped */
   const PROFILE = ["floor_area_m2", "home_type", "build_period", "heating_system", "screed_thickness_cm",
-    "design_temp_c", "ref_indoor_c", "calc_heat_loss_w", "room_source", "outdoor_sensor_entity"];
+    "design_temp_c", "ref_indoor_c", "calc_heat_loss_w", "outdoor_sensor_entity", "room_source", "weather_entity"];
+  const GROUPS = [["house", ["floor_area_m2", "home_type", "build_period"]],
+    ["emitters", ["heating_system", "screed_thickness_cm"]],
+    ["design", ["design_temp_c", "ref_indoor_c", "calc_heat_loss_w"]],
+    ["sources", ["outdoor_sensor_entity", "room_source", "weather_entity"]]];
   /* the profile form on the card (#495): field -> kind, range or choices */
   const FORM = {
-    floor_area_m2: { num: [0, 2000, 1] }, screed_thickness_cm: { num: [0, 20, 0.5] }, design_temp_c: { num: [-25, 5, 0.5] },
-    ref_indoor_c: { num: [15, 24, 0.5] }, calc_heat_loss_w: { num: [0, 40000, 100] },
+    floor_area_m2: { num: [0, 2000, 1] }, screed_thickness_cm: { num: [0, 20, 0.5] },
+    /* dflt: what the integration uses when the field is empty (as Configure shows it) */
+    design_temp_c: { num: [-25, 5, 0.5], dflt: -7, unit: "°C" }, ref_indoor_c: { num: [15, 24, 0.5], dflt: 20, unit: "°C" },
+    calc_heat_loss_w: { num: [0, 40000, 100] },
     home_type: { opts: ["unknown", "detached", "semi_detached", "terraced", "apartment", "bungalow"] },
     build_period: { opts: ["unknown", "before_1975", "1975_1995", "1996_2014", "2015_later", "renovated"] },
     heating_system: { opts: ["unknown", "underfloor", "radiators", "mixed", "fan_coils"] },
     room_source: { opts: ["auto", "sensor", "unit", "combined"] },
-    outdoor_sensor_entity: { entity: true },
+    outdoor_sensor_entity: { entity: "sensor" }, weather_entity: { entity: "weather" },
   };
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)
@@ -145,7 +152,8 @@
     };
     m.ua = val("building_heat_loss");
     m.published = !!hl.published && m.ua !== null;
-    m.learning = m.published ? null : num(hl.ua_w_k_learning);
+    const lu = num(hl.ua_w_k_learning);
+    m.learning = m.published || lu === null || lu <= 0 ? null : lu;        /* #571: never a negative heat loss */
     m.reason = hl.reason || null;
     m.validDays = num(hl.valid_days) || 0;
     m.minDays = MIN_DAYS;
@@ -221,7 +229,7 @@
     return { data: out };
   }
 
-  Object.assign(P, { model: { DOMAIN, LANGS, TABS, SUFFIX, BINARY, PROFILE, FORM, MIN_DAYS, esc, num, fill, pickLang,
+  Object.assign(P, { model: { DOMAIN, LANGS, TABS, SUFFIX, BINARY, PROFILE, GROUPS, FORM, MIN_DAYS, esc, num, fill, pickLang,
     resolveEntities, entryOf, profileRequest, installerVerdict, chart, buildModel } });
   if (window.__dcmBuildingBoot) window.__dcmBuildingBoot();
 })();

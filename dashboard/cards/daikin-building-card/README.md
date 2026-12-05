@@ -73,7 +73,7 @@ installer's value are set in **Configure → Home profile** (all optional).
 | **Thermal battery** | The house with the room and outdoor temperature and the floor's stored heat as a battery; the heat balance (heat pump in against what the house loses); how long the floor keeps the room warm; the turnover point; the state (charging, full, compressor off) |
 | **Heat loss** | Every valid day as a point (heating power against indoor − outdoor) with the fitted line: the newest orange, days rebuilt from history as rings, days measured less than 95 % paler; the fit (gains, sun, r², the outdoor temperature where heating stops); the steady-night check; the days left out and why |
 | **Degree days** | Today, yesterday and the season; heat per degree day over 7 / 30 days, the season and the same period last season; this season's degree days against last season's |
-| **Profile** | Your home profile as a form: change a field and press *Save* (calls `set_home_profile`, needs an administrator; the integration reloads) |
+| **Profile** | Your home profile as a form, the same fields and order as Configure → Home profile under four headings (Home, Heating, Design and installer, Sensors and forecast): change a field and press *Save* (calls `set_home_profile`, needs an administrator; the integration reloads and the tab shows the saved values) |
 
 ## The Live tab
 

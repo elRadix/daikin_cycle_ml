@@ -68,9 +68,12 @@ each run); those days are marked *rebuilt from history*.
 | Outdoor sensor | A sensor in the shade, used instead of the unit's own outdoor sensor (sun on the unit and defrosts bias that one) |
 | Room temperature from | *Automatic*: the room sensor from the setup, else the unit's or P1/P2 thermostat's own reading. *Room sensor only*, *Heat pump / thermostat only*, or *Mean of both* (the average of the two when they are within 3 K: two rooms say more about the whole house) |
 
-The same fields can be edited on the Building card (Profile tab) or with the
-service `daikin_cycle_ml.set_home_profile` ([§ 11](#11-services)). Saving
-reloads the integration, as saving Configure does.
+The same fields can be edited on the Building card (Profile tab, the same
+fields in the same order, under the headings Home, Heating, Design and
+installer, Sensors and forecast) or with the service
+`daikin_cycle_ml.set_home_profile` ([§ 11](#11-services)). Saving reloads
+the integration, as saving Configure does, and the tab then shows the saved
+values (#571).
 
 The room sensor itself is chosen in the setup (Configure → Device → *Indoor
 temperature sensor*). A sensor in the main living space works best.

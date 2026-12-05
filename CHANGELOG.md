@@ -15,6 +15,23 @@
 
 ### Fixed
 
+- Home profile (#571): a profile saved on the Building card's Profile tab
+  was stored but never used and the tab showed the old values again: the
+  `set_home_profile` service wrote the options without reloading (only the
+  Configure flow reloads by itself on current Home Assistant), so the
+  coordinator kept its old profile. A change now reloads the integration.
+  The Profile tab is the Configure form: the same eleven fields in its
+  order (the weather forecast was missing), under four headings (Home,
+  Heating, Design and installer, Sensors and forecast); empty fields show
+  the value used instead (design -7 °C, indoor 20 °C). Building card 1.5.2.
+- Merged runs (#571 diagnostics): a run joined after a short stop kept the
+  BUH and defrost flags of the absorbed part but not their time (`buh_s`,
+  `defrost_s`), so it read "BUH used, 0 min" and lost the time-based
+  penalty. The seconds are now added up.
+- Heat loss (#571 diagnostics): a fit of a few days can come out negative
+  (-43.7 W/K); it was shown as the learning value on the Building card. A
+  heat loss is never below zero: no learning value is shown then.
+
 - Heat loss (#582): internal gains came out negative on an underfloor
   install with a fixed flow temperature (-789 W), the fit stayed
   unpublished and the heat forecast read unknown. Gains cannot be negative:
@@ -127,6 +144,9 @@
   run weekly instead of daily.
 
 ### Tests
+
+- `tests/test_571_profile_saved_from_card.py`, `tests/test_571_building_profile_form.py`,
+  `tests/test_571_merge_keeps_buh_defrost_time.py`, `tests/test_571_negative_learning_ua.py` (#571).
 
 - `tests/test_569_cop_vs_datasheet.py`: replay of the reporter's
   diagnostics (ERGA08EVH7, no power meter, W26.6), added to the corpus.

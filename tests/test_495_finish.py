@@ -224,7 +224,7 @@ def test_merge_profile_and_schema():
 
 
 async def test_set_home_profile_writes_the_options():
-    entry = SimpleNamespace(options={"floor_area_m2": 120, "compressor_rps_threshold": 4})
+    entry = SimpleNamespace(entry_id="e1", options={"floor_area_m2": 120, "compressor_rps_threshold": 4})
     coord = SimpleNamespace(entry=entry)
     hass = MagicMock()
     hass.config_entries.async_entries.return_value = [SimpleNamespace(entry_id="e1")]
@@ -236,10 +236,13 @@ async def test_set_home_profile_writes_the_options():
         assert out["profile"]["floor_area_m2"] == 135.0 and out["profile"]["room_source"] == "combined"
         opts = hass.config_entries.async_update_entry.call_args.kwargs["options"]
         assert opts["compressor_rps_threshold"] == 4 and opts["floor_area_m2"] == 135.0
+        hass.config_entries.async_schedule_reload.assert_called_once_with("e1")      # #571
         hass.config_entries.async_update_entry.reset_mock()
+        hass.config_entries.async_schedule_reload.reset_mock()
         entry.options = opts
         await sb._handle_set_home_profile(hass, _call({"floor_area_m2": 135.0}))      # no change: no reload
         hass.config_entries.async_update_entry.assert_not_called()
+        hass.config_entries.async_schedule_reload.assert_not_called()
     finally:
         svc._resolve_coordinator = svc_resolve
 

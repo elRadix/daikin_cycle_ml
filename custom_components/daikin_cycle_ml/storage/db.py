@@ -1315,9 +1315,13 @@ class CycleDB:
             "UPDATE cycles SET "
             f"buh_used = (SELECT MAX(COALESCE(buh_used, 0)) FROM cycles WHERE id IN ({ph})), "
             f"defrost_used = (SELECT MAX(COALESCE(defrost_used, 0)) FROM cycles WHERE id IN ({ph})), "
+            # #571: and their BUH / defrost seconds (#421), else the run said
+            # "BUH used, 0 min" (SUM stays NULL when no half was timed)
+            f"buh_s = (SELECT SUM(buh_s) FROM cycles WHERE id IN ({ph})), "
+            f"defrost_s = (SELECT SUM(defrost_s) FROM cycles WHERE id IN ({ph})), "
             f"dT_max = COALESCE((SELECT MAX(dT_max) FROM cycles WHERE id IN ({ph})), dT_max) "
             "WHERE id = ?",
-            (*ids, *ids, *ids, keeper_id),
+            (*ids, *ids, *ids, *ids, *ids, keeper_id),
         )
         deleted = 0
         for did in delete_ids:
