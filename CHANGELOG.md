@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Dutch Configure text (#596): the forecast trim option pointed at the
+  tab "Sturing"; the Efficiency card names it "Regeling".
+
 ## [1.37.0] - 2026-12-05
 
 ### Added
