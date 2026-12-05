@@ -7,7 +7,7 @@
   "use strict";
 
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
-  const TABS = ["live", "today", "eff", "curve", "advice"];
+  const TABS = ["live", "today", "eff", "curve", "advice", "control"];
   const LVL_ICON = { good: "✅", watch: "⚠️", bad: "⛔", info: "ℹ️" };
   const SIGNED = { cop_ok: 1, td_ok: 1, sh_ok: 1, sh_below: 1, sh_low: 1 };
 
@@ -294,11 +294,12 @@
       + `<div class="cells">` + tile(t.setpoint_now, f.n1(A.setpoint) + " °") + tile(t.setpoint_new, f.n1(!hold && A.target !== null && /^ad_(lower|raise)/.test(x.k) ? A.target : A.setpoint) + " °")
       + tile(t.saving, f.n1(!hold && x.k === "ad_lower" ? A.saving : 0) + " %") + tile(t.confidence, f.n0(A.confidence === null ? null : A.confidence * 100) + " %") + `</div>`
       + P.charts.gauge(A.confidence === null ? null : A.confidence * 100, 100, P.charts.C.info) + `</div>`;
-    s += control(m, hold ? Object.assign({}, x, { k: "held" }) : x, t, f);
+    /* #574: a blueprint steers the water temperature: no apply buttons, say so */
+    s += P.control.ownerNote(m) || control(m, hold ? Object.assign({}, x, { k: "held" }) : x, t, f);
     s += sect(t.comfort_guard, L.room !== null ? f.n1(L.room) + " °" + (L.roomSp !== null ? " / " + f.n1(L.roomSp) + " °" : "") : "")
       + verdict(a, "comfort", V, t, f) + sect(t.tracker) + verdict(a, "tracker", V, t, f);
     if (L.room === null || L.roomSp === null) s += `<div class="note">🌡️ ${esc(t.room_need)}</div>`;
-    return s + `<div class="note">🔁 ${esc(t.when_change)}</div>` + (m.control ? "" : `<div class="note">🛠️ ${esc(t.how_change)}</div>`);
+    return s + `<div class="note">🔁 ${esc(t.when_change)}</div>` + (m.control || P.control.curveOwner(m) ? "" : `<div class="note">🛠️ ${esc(t.how_change)}</div>`);
   }
 
   function helpVals(m) {
@@ -334,14 +335,15 @@
       + `<div class="hs">${esc(t.subtitle)}${m.meta ? " · " + esc(m.meta) : ""}</div></div></div>`;
     if (!m.ok) return head + `<div class="body"><div class="note warn">⚠️ ${esc(t.not_found)}</div></div>`;
     let s = head + hero(m, a, t, f) + `<div class="tabs n${tabs.length}" role="tablist">`
-      + tabs.map((k) => `<button role="tab" class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" data-act="tab" data-tab="${k}">${esc(t["tab_" + k])}`
-        + (a.tabLvl[k] === "bad" || a.tabLvl[k] === "watch" ? `<i class="tdot ${a.tabLvl[k]}" role="img" aria-label="${esc(t["lvl_" + a.tabLvl[k]])}"></i>` : "") + `</button>`).join("")
+      + tabs.map((k, i, all, lv = k === "control" ? P.control.level(m) : a.tabLvl[k]) => `<button role="tab" class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" data-act="tab" data-tab="${k}">${esc(t["tab_" + k])}`
+        + (lv === "bad" || lv === "watch" ? `<i class="tdot ${lv}" role="img" aria-label="${esc(t["lvl_" + lv])}"></i>` : "") + `</button>`).join("")
       + `</div><div class="body">`;
     if (tab === "live") s += renderLive(m, a, V, t, f, ui, config);
     else if (tab === "today") s += renderToday(m, a, V, t, f);
     else if (tab === "eff") s += renderEff(m, a, V, t, f);
     else if (tab === "curve") s += renderCurve(m, a, V, t, f, ui);
     else if (tab === "advice") s += renderAdvice(m, a, V, t, f);
+    else if (tab === "control") s += P.control.render(m, t, f, ui);
     if (config.show_help !== false) s += renderHelp(m, a, V, t, f, tab, ui.help !== false);
     return s + `</div>`;
   }

@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 COMP = ROOT / "custom_components/daikin_cycle_ml"
 FRONT = COMP / "frontend"
 EFF = ["dcm-efficiency-data.js", "dcm-efficiency-assess.js", "dcm-efficiency-charts.js",
-       "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js", "dcm-efficiency-diagnose.js",
+       "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js", "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js",
        "daikin-efficiency-card.js"]
 DAILY = "daikin-daily-summary-card.js"
 
@@ -173,7 +173,7 @@ def _text(html: str) -> str:
 # diagnostics before v1.23 (#218 #311 #316 #347) hold no entity states: the
 # cards must then show their clean "entities not found" screen
 NO_STATES = {p.stem for p in FILES if not _doc(p)["entities"]}
-ADDED_AFTER_CORPUS = {"heat_forecast"}   # roles of sensors newer than the corpus files
+ADDED_AFTER_CORPUS = {"heat_forecast", "control"}   # roles of sensors newer than the corpus files
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)

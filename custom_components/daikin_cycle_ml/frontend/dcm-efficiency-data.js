@@ -46,6 +46,8 @@
     high_cycle_rate: ["high_cycle_rate", "hoge_cyclusfrequentie", "frequence_de_cycles_elevee", "frequenza_cicli_alta"],
     /* #547: today's expected electricity against what was used */
     heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
+    /* #574: who controls the heat pump (blueprints) */
+    control: ["control", "regeling", "pilotage", "controllo"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active", "short_cycling_pattern", "high_cycle_rate"];
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];
@@ -328,6 +330,7 @@
     const pts = bucketPoints(adv.buckets);
     return {
       ids, ok, lang, now, range, control, roomEntity: !!roomE,
+      ctl: P.control ? P.control.model(hass, st("control")) : null,
       model: specs.model ? String(specs.model).toUpperCase() : "",
       meta: [specs.family, num(specs.kw) ? num(specs.kw) + " kW" : "", specs.refrigerant]
         .filter((x) => x && String(x) !== "None").join(" · "),

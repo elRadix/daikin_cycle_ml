@@ -71,8 +71,8 @@ SEE: dict[str, tuple[tuple[str, str, str | None], ...]] = {
     "db_retention_warning": (),
     "kmeans_retrain_stale": (),
     "energy_daily_anomaly": (("eff", "today", None),),
-    "blueprint_manual_change": (),
-    "blueprint_hunting": (),
+    "blueprint_manual_change": (("eff", "control", None),),
+    "blueprint_hunting": (("eff", "control", None),),
 }
 
 # Context values that are no help to a user as a fact line.

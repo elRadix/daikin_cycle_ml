@@ -1,5 +1,16 @@
 # Changelog · Performance card (native)
 
+## [1.7.0] - 2026-12-05
+
+### Added
+
+- A badge next to **⚙ Setup** says who controls the heat pump once an
+  automation uses a Daikin Cycle ML blueprint (#574): 🤖 *Controlled by
+  N blueprint(s)*, ✋ *Manual control*, orange when a blueprint needs a look
+  or a setting it controls was changed by hand. Tap it for the Control
+  sensor; the Efficiency card's Control tab has the details and the on / off
+  switches.
+
 ## [1.6.1] - 2026-12-05
 
 ### Fixed
@@ -87,7 +98,6 @@
   every profile field takes decimals (#491).
 - The add-point row has examples (−7, 35, kW, COP) and a line that says
   what to fill in (#491).
-
 
 ## [1.2.0] - 2026-11-21
 

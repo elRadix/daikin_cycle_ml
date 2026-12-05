@@ -11,7 +11,7 @@
   const I18N = {
     en: {
       title: "Efficiency", subtitle: "Water temperature · COP · heating curve",
-      tab_live: "Live", tab_today: "Today", tab_eff: "Efficiency", tab_curve: "Curve", tab_advice: "Advice",
+      tab_live: "Live", tab_today: "Today", tab_eff: "Efficiency", tab_curve: "Curve", tab_advice: "Advice", tab_control: "Control",
       running: "Running", idle: "Compressor off", heating: "Heating", dhw: "Hot water", cooling: "Cooling",
       defrost: "Defrost", buh: "Backup heater", cop10: "COP · 10-min mean", elec: "electric", heat_out: "heat",
       heat_note: "Heat from flow × (R1T − R4T); backup heater not counted.",
@@ -82,10 +82,15 @@
         "Each degree lower saves roughly 2 % electricity. The comfort guard blocks any step that would take the room out of its comfort range.",
         "With an indoor sensor set in the integration options, the advice also follows the room temperature.",
       ],
+      h_control: [
+        "Blueprints are Home Assistant automations that change the heat pump for you (water offset, heating on / off, quiet mode). Each one reports every change to Daikin Cycle ML, which judges here whether it works: stabilizing, good, watch or act.",
+        "Blueprints that steer the same thing cannot run together: the one on longest keeps control and the other one pauses. Turn one on here and the ones it would fight are turned off.",
+        "While a blueprint controls a setting, leave it alone: change the blueprint instead. A change by hand raises an alert and shows here.",
+      ],
     },
     nl: {
       title: "Rendement", subtitle: "Watertemperatuur · COP · stooklijn",
-      tab_live: "Live", tab_today: "Vandaag", tab_eff: "Rendement", tab_curve: "Stooklijn", tab_advice: "Advies",
+      tab_live: "Live", tab_today: "Vandaag", tab_eff: "Rendement", tab_curve: "Stooklijn", tab_advice: "Advies", tab_control: "Regeling",
       running: "In bedrijf", idle: "Compressor uit", heating: "Verwarmen", dhw: "Warm water", cooling: "Koelen",
       defrost: "Ontdooien", buh: "Backup-heater", cop10: "COP · 10-min gemiddelde", elec: "elektrisch", heat_out: "warmte",
       heat_note: "Warmte uit debiet × (R1T − R4T); backup-heater niet meegeteld.",
@@ -156,10 +161,15 @@
         "Elke graad lager bespaart ongeveer 2 % stroom. De comfortbewaking blokkeert elke stap die de kamer buiten zijn comfortbereik zou brengen.",
         "Met een binnensensor ingesteld bij de opties van de integratie volgt het advies ook de kamertemperatuur.",
       ],
+      h_control: [
+        "Blueprints zijn Home Assistant-automatiseringen die de warmtepomp voor je bijsturen (wateroffset, verwarming aan / uit, stille modus). Elke blueprint meldt elke wijziging aan Daikin Cycle ML, dat hier beoordeelt of hij werkt: stabiliseert, goed, opletten of actie.",
+        "Blueprints die hetzelfde sturen kunnen niet samen draaien: de blueprint die het langst aan staat houdt de regeling, de andere pauzeert. Zet er hier een aan en de blueprints waarmee hij zou botsen gaan uit.",
+        "Laat een instelling met rust zolang een blueprint hem regelt: pas de blueprint aan. Een wijziging met de hand geeft een melding en staat hier.",
+      ],
     },
     fr: {
       title: "Rendement", subtitle: "Température d'eau · COP · loi d'eau",
-      tab_live: "Direct", tab_today: "Aujourd'hui", tab_eff: "Rendement", tab_curve: "Loi d'eau", tab_advice: "Conseil",
+      tab_live: "Direct", tab_today: "Aujourd'hui", tab_eff: "Rendement", tab_curve: "Loi d'eau", tab_advice: "Conseil", tab_control: "Pilotage",
       running: "En marche", idle: "Compresseur arrêté", heating: "Chauffage", dhw: "Eau chaude", cooling: "Rafraîchissement",
       defrost: "Dégivrage", buh: "Appoint", cop10: "COP · moyenne 10 min", elec: "électrique", heat_out: "chaleur",
       heat_note: "Chaleur = débit × (R1T − R4T) ; appoint non compté.",
@@ -230,10 +240,15 @@
         "Chaque degré en moins économise environ 2 % d'électricité. La garde de confort bloque tout pas qui sortirait la pièce de sa plage de confort.",
         "Avec une sonde intérieure réglée dans les options de l'intégration, le conseil suit aussi la température de la pièce.",
       ],
+      h_control: [
+        "Les blueprints sont des automatisations Home Assistant qui pilotent la pompe à chaleur pour vous (décalage d'eau, chauffage marche / arrêt, mode silencieux). Chacun signale chaque changement à Daikin Cycle ML, qui juge ici s'il fonctionne : stabilisation, bon, à surveiller ou à corriger.",
+        "Les blueprints qui pilotent la même chose ne peuvent pas tourner ensemble : celui qui est actif depuis le plus longtemps garde la main, l'autre se met en pause. Activez-en un ici et ceux avec lesquels il entrerait en conflit sont désactivés.",
+        "Tant qu'un blueprint pilote un réglage, n'y touchez pas : modifiez plutôt le blueprint. Un changement manuel déclenche une alerte et s'affiche ici.",
+      ],
     },
     it: {
       title: "Efficienza", subtitle: "Temperatura acqua · COP · curva climatica",
-      tab_live: "Live", tab_today: "Oggi", tab_eff: "Efficienza", tab_curve: "Curva", tab_advice: "Consigli",
+      tab_live: "Live", tab_today: "Oggi", tab_eff: "Efficienza", tab_curve: "Curva", tab_advice: "Consigli", tab_control: "Controllo",
       running: "In funzione", idle: "Compressore spento", heating: "Riscaldamento", dhw: "Acqua calda", cooling: "Raffrescamento",
       defrost: "Sbrinamento", buh: "Resistenza ausiliaria", cop10: "COP · media 10 min", elec: "elettrico", heat_out: "calore",
       heat_note: "Calore = portata × (R1T − R4T); resistenza ausiliaria esclusa.",
@@ -303,6 +318,11 @@
         "Il consiglio confronta la temperatura obiettivo dell'acqua con la temperatura a cui la pompa di calore ha misurato il miglior COP nella fascia esterna attuale.",
         "Ogni grado in meno fa risparmiare circa il 2 % di elettricità. La protezione comfort blocca qualsiasi passo che porterebbe la stanza fuori dal suo intervallo di comfort.",
         "Con un sensore interno impostato nelle opzioni dell'integrazione, il consiglio segue anche la temperatura della stanza.",
+      ],
+      h_control: [
+        "I blueprint sono automazioni di Home Assistant che regolano la pompa di calore per te (offset dell'acqua, riscaldamento acceso / spento, modalità silenziosa). Ognuno segnala ogni modifica a Daikin Cycle ML, che qui giudica se funziona: in stabilizzazione, buono, da osservare o da correggere.",
+        "I blueprint che regolano la stessa cosa non possono funzionare insieme: quello acceso da più tempo mantiene il controllo e l'altro si mette in pausa. Accendine uno qui e quelli con cui entrerebbe in conflitto vengono spenti.",
+        "Finché un blueprint controlla un'impostazione, non toccarla: modifica il blueprint. Una modifica manuale genera un avviso e compare qui.",
       ],
     },
   };

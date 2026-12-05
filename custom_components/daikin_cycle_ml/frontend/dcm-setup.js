@@ -29,6 +29,7 @@
   const I18N = {
     en: {
       setup: "Setup", back: "Back to the card", card: "Card", integration: "Integration", model: "Model", missing_n: "{n} to check",
+      ctl: { manual: "Manual control", blueprint: "Controlled by {n} blueprint(s)", external: "Changed from outside", mixed: "Blueprint + changes by hand" }, ctl_title: "Who controls the heat pump",
       names: { daily_summary: "Daily summary", efficiency: "Efficiency", performance: "Performance", reports: "Reports", building: "Building" },
       sec: { data: "Data the card uses", rules: "Rules and numbers", settings: "Settings", docs: "Documentation", help: "Help and bug reports" },
       st: { ok: "OK", optional: "Optional", warn: "Check", missing: "Missing" },
@@ -56,6 +57,7 @@
     },
     nl: {
       setup: "Instellingen", back: "Terug naar de kaart", card: "Kaart", integration: "Integratie", model: "Model", missing_n: "{n} te controleren",
+      ctl: { manual: "Handmatige regeling", blueprint: "Geregeld door {n} blueprint(s)", external: "Van buitenaf gewijzigd", mixed: "Blueprint + wijzigingen met de hand" }, ctl_title: "Wie regelt de warmtepomp",
       names: { daily_summary: "Dagoverzicht", efficiency: "Efficiëntie", performance: "Prestaties", reports: "Rapporten", building: "Gebouw" },
       sec: { data: "Gegevens die de kaart gebruikt", rules: "Regels en cijfers", settings: "Instellingen", docs: "Documentatie", help: "Hulp en foutmeldingen" },
       st: { ok: "OK", optional: "Optioneel", warn: "Controleren", missing: "Ontbreekt" },
@@ -83,6 +85,7 @@
     },
     fr: {
       setup: "Réglages", back: "Retour à la carte", card: "Carte", integration: "Intégration", model: "Modèle", missing_n: "{n} à vérifier",
+      ctl: { manual: "Pilotage manuel", blueprint: "Piloté par {n} blueprint(s)", external: "Modifié de l'extérieur", mixed: "Blueprint + changements manuels" }, ctl_title: "Qui pilote la pompe à chaleur",
       names: { daily_summary: "Résumé du jour", efficiency: "Efficacité", performance: "Performances", reports: "Rapports", building: "Bâtiment" },
       sec: { data: "Données utilisées par la carte", rules: "Règles et chiffres", settings: "Réglages", docs: "Documentation", help: "Aide et rapports de bug" },
       st: { ok: "OK", optional: "Optionnel", warn: "À vérifier", missing: "Manquant" },
@@ -110,6 +113,7 @@
     },
     it: {
       setup: "Impostazioni", back: "Torna alla scheda", card: "Scheda", integration: "Integrazione", model: "Modello", missing_n: "{n} da controllare",
+      ctl: { manual: "Controllo manuale", blueprint: "Controllata da {n} blueprint", external: "Modificata dall'esterno", mixed: "Blueprint + modifiche manuali" }, ctl_title: "Chi controlla la pompa di calore",
       names: { daily_summary: "Riepilogo giornaliero", efficiency: "Efficienza", performance: "Prestazioni", reports: "Report", building: "Edificio" },
       sec: { data: "Dati usati dalla scheda", rules: "Regole e numeri", settings: "Impostazioni", docs: "Documentazione", help: "Aiuto e segnalazioni" },
       st: { ok: "OK", optional: "Facoltativo", warn: "Da controllare", missing: "Mancante" },
@@ -143,6 +147,7 @@
       border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
     .dsb button[aria-expanded="true"] { background: var(--dcm-accent, #0097E0); border-color: var(--dcm-accent, #0097E0); color: #fff; }
     .dsb .sp { flex: 1; } .dsb .wn { color: #E65100; font-weight: 700; }
+    .dsb .ctl { font-weight: 600; } .dsb .ctl.watch { border-color: #FB8C00; color: #E65100; } .dsb .ctl.bad { border-color: #E53935; color: #C62828; }
     .dsp { display: grid; gap: 12px; padding: 12px 14px 4px; color: var(--primary-text-color); font-size: 14px; }
     .dsh { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .dsh b { font-size: 1.1em; margin-right: 6px; }
@@ -260,10 +265,30 @@
       + `</div>`;
   }
 
-  function barHtml(lang, version, open, st) {
+  /* #574: the control sensor of the card's heat pump (same device as the card's entities) */
+  function ctlEntity(hass, ids) {
+    const ents = (hass && hass.entities) || {}, states = (hass && hass.states) || {};
+    const devs = Object.values(ids || {}).map((id) => id && ents[id] && ents[id].device_id).filter(Boolean);
+    const mine = Object.keys(ents).filter((id) => ents[id] && ents[id].platform === DOMAIN && ents[id].translation_key === "control" && states[id]);
+    return mine.find((id) => devs.includes(ents[id].device_id)) || mine[0] || null;
+  }
+
+  /* who controls the heat pump: state, number of active blueprints, the worst verdict */
+  function ctlOf(hass, ids) {
+    const id = ctlEntity(hass, ids), st = id && hass.states[id];
+    if (!st || !["manual", "blueprint", "external", "mixed"].includes(st.state)) return null;
+    const a = st.attributes || {};
+    if (st.state === "manual" && !Object.keys(a.blueprints || {}).length) return null;   /* no blueprint at all: nothing to tell */
+    const lvl = a.verdict === "act" ? "bad" : a.verdict === "watch" || st.state === "mixed" ? "watch" : "";
+    return { id, state: st.state, n: (a.active || []).length, lvl };
+  }
+
+  function barHtml(lang, version, open, st, ctl) {
     const T = tr(lang), d = st.data;
     const n = d ? d.checks.filter((c) => c.status === "missing" || c.status === "warn").length : 0;
+    const icon = ctl && (ctl.state === "manual" ? "✋ " : ctl.state === "external" ? "↔ " : "🤖 ");
     return `<div class="dsb"><button type="button" data-ds="toggle" aria-expanded="${open}">${esc(open ? "← " + T.back : "⚙ " + T.setup)}</button>`
+      + (ctl && !open ? `<button type="button" class="ctl ${ctl.lvl}" data-ds="ctl" title="${esc(T.ctl_title)}">${esc(icon + fill(T.ctl[ctl.state], { n: ctl.n }))}</button>` : "")
       + (n && !open ? `<span class="wn">${esc(fill(T.missing_n, { n }))}</span>` : "") + `<span class="sp"></span><span>v${esc(version)}</span></div>`;
   }
 
@@ -301,7 +326,7 @@
     const st = { open: false, data: null, error: null, form: null, at: 0 };
     const lang = () => (opts.info() || {}).lang || "en";
     const draw = () => {
-      window.dcmPatchSetup(bar, barHtml(lang(), opts.version, st.open, st));
+      window.dcmPatchSetup(bar, barHtml(lang(), opts.version, st.open, st, ctlOf(el._hass, (opts.info() || {}).ids)));
       panel.hidden = !st.open;
       opts.root.hidden = st.open;
       if (opts.diagBox) opts.diagBox.hidden = !st.open;
@@ -340,6 +365,12 @@
       const act = b && b.getAttribute("data-ds");
       if (act === "toggle") { st.open = !st.open; st.form = null; draw(); if (st.open) load(); }
       else if (act === "save") save();
+      else if (act === "ctl") {
+        /* the efficiency card opens its Control tab; the other cards the control sensor */
+        const c = ctlOf(el._hass, (opts.info() || {}).ids);
+        if (opts.onControl) opts.onControl();
+        else if (c) el.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: c.id } }));
+      }
     };
     bar.addEventListener("click", click);
     panel.addEventListener("click", click);
@@ -368,7 +399,7 @@
     })(root, tpl.content);
   };
 
-  window.DcmSetup = { I18N, CARDS, DOCS, render, barHtml, changes, hint, issueUrl, mount };
+  window.DcmSetup = { I18N, CARDS, DOCS, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf };
   /* cards loaded before this file mount it on their next redraw */
   window.dispatchEvent && window.dispatchEvent(new Event("dcm-setup-ready"));
 })();

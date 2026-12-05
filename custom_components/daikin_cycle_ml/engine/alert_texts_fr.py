@@ -11,7 +11,7 @@ WORDS = {"see": "Voir :", "or": " · ou ", "test": "TEST"}
 
 CARDS = {"eff": "carte Rendement", "daily": "carte Résumé quotidien"}
 TABS = {
-    "eff": {"live": "Direct", "today": "Aujourd'hui", "eff": "Rendement", "curve": "Loi d'eau", "advice": "Conseil"},
+    "eff": {"live": "Direct", "today": "Aujourd'hui", "eff": "Rendement", "curve": "Loi d'eau", "advice": "Conseil", "control": "Pilotage"},
     "daily": {"today": "Aujourd'hui", "overview": "Synthèse", "quality": "Qualité", "cycles": "Cycles",
               "duration": "Durée", "events": "Événements"},
 }

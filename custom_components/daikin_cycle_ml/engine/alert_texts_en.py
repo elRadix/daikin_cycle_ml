@@ -11,7 +11,7 @@ WORDS = {"see": "See:", "or": " · or ", "test": "TEST"}
 
 CARDS = {"eff": "Efficiency card", "daily": "Daily summary card"}
 TABS = {
-    "eff": {"live": "Live", "today": "Today", "eff": "Efficiency", "curve": "Curve", "advice": "Advice"},
+    "eff": {"live": "Live", "today": "Today", "eff": "Efficiency", "curve": "Curve", "advice": "Advice", "control": "Control"},
     "daily": {"today": "Today", "overview": "Overview", "quality": "Quality", "cycles": "Cycles",
               "duration": "Duration", "events": "Events"},
 }

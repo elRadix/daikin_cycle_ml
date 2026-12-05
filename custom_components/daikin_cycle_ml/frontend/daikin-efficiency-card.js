@@ -148,10 +148,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.8.1";
+  const CARD_VERSION = "1.9.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
-  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose"];
+  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control"];
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
 
   const STYLE = `
@@ -189,8 +189,8 @@
     .note-s { grid-column: 1 / -1; font-size: .72em; color: var(--secondary-text-color); }
     .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--divider-color); }
     .tabs.n4 { grid-template-columns: repeat(4, 1fr); } .tabs.n3 { grid-template-columns: repeat(3, 1fr); }
-    .tabs.n2 { grid-template-columns: repeat(2, 1fr); } .tabs.n1 { grid-template-columns: 1fr; }
-    @container (max-width: 380px) { .tabs, .tabs.n4 { grid-template-columns: repeat(3, 1fr); } }
+    .tabs.n2 { grid-template-columns: repeat(2, 1fr); } .tabs.n1 { grid-template-columns: 1fr; } .tabs.n6 { grid-template-columns: repeat(6, 1fr); }
+    @container (max-width: 380px) { .tabs, .tabs.n4, .tabs.n6 { grid-template-columns: repeat(3, 1fr); } }
     .tab { min-width: 0; overflow-wrap: break-word; hyphens: auto; line-height: 1.15; border: 0; background: none; padding: 8px 4px; cursor: pointer; font: inherit;
       font-size: .84em; font-weight: 700; color: var(--secondary-text-color); border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; min-height: 40px; }
     .tab.on { color: var(--primary-text-color); border-bottom-color: var(--dcm-accent, #0097E0); background: var(--secondary-background-color); }
@@ -304,7 +304,6 @@
       get hass() { return this._hass; }
 
       getCardSize() { return 12; }
-
       getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
       connectedCallback() {
@@ -368,7 +367,7 @@
         this._sig = sig;
         if (!this.shadowRoot) {
           this.attachShadow({ mode: "open" });
-          this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card><div id="root"></div></ha-card>`;
+          this.shadowRoot.innerHTML = `<style>${STYLE}${P.control.STYLE}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });
@@ -380,7 +379,7 @@
         this._w = this._chartWidth();
         P.charts.setWidth(this._w);
         const m = D.buildModel(this._hass, this._config, this._buf, Date.now() / 1000, this._ui.range);
-        m.buf = this._buf;
+        m.buf = this._buf; this._lastModel = m;
         const a = P.assess.assess(m);
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", m.lang);
@@ -389,7 +388,7 @@
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
           this._setup = window.DcmSetup.mount(this, { card: "efficiency", version: CARD_VERSION, host: this.shadowRoot.querySelector("ha-card"),
-            root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry });
+            root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry, onControl: () => { this._ui.tab = "control"; this._sig = null; this._draw(); } });
         }
         if (this._setup) this._setup.draw();
       }
@@ -402,6 +401,7 @@
           if (!act) continue;
           if (act === "tab") this._ui.tab = el.getAttribute("data-tab");
           else if (act === "todo") this._ui.tab = "advice";
+          else if (act.indexOf("bp-") === 0) { this._ctlEntry = () => dcmDiagEntry(this._hass, this._ids); return P.control.click(this, el, act); }
           else if (act === "range") this._ui.range = el.getAttribute("data-range");
           else if (act === "set-lwt") {
             const v = Number(el.getAttribute("data-v"));

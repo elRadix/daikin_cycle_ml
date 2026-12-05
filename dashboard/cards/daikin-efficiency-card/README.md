@@ -5,7 +5,8 @@ A native card of **Daikin Cycle ML**:
 [LWT fine-tuning](../lwt-fine-tuning/README.md),
 [COP & energy](../cop-energy/README.md) and
 [heating curve](../heating-curve/README.md) YAML cards into one card with
-a live hero and five tabs. **Every graph and every tab tells you whether
+a live hero and six tabs (the sixth, **Control**, shows who controls the heat
+pump and how the [blueprints](../../../docs/BLUEPRINTS.md) are doing). **Every graph and every tab tells you whether
 the current state is good, worth watching or needs action**, judged
 within the datasheet limits of your model. The integration serves the
 card itself: nothing to install, no YAML to paste.
@@ -18,9 +19,9 @@ card itself: nothing to install, no YAML to paste.
 |---|---|
 | ![Tab tour](tabs.gif) | ![Giro delle schede](tabs-it.gif) |
 
-| Live | Today | Efficiency | Curve | Advice | Dark |
-|---|---|---|---|---|---|
-| [![Live](preview.png)](screenshot-live.png) | [![Today](thumb-today.png)](screenshot-today.png) | [![Efficiency](thumb-eff.png)](screenshot-eff.png) | [![Curve](thumb-curve.png)](screenshot-curve.png) | [![Advice](thumb-advice.png)](screenshot-advice.png) | [![Dark](thumb-dark-live.png)](screenshot-dark-live.png) |
+| Live | Today | Efficiency | Curve | Advice | Control | Dark |
+|---|---|---|---|---|---|---|
+| [![Live](preview.png)](screenshot-live.png) | [![Today](thumb-today.png)](screenshot-today.png) | [![Efficiency](thumb-eff.png)](screenshot-eff.png) | [![Curve](thumb-curve.png)](screenshot-curve.png) | [![Advice](thumb-advice.png)](screenshot-advice.png) | [![Control](thumb-control.png)](screenshot-control.png) | [![Dark](thumb-dark-live.png)](screenshot-dark-live.png) |
 
 Full tabs:
 
@@ -29,6 +30,7 @@ Full tabs:
 ![Efficiency tab](screenshot-eff.png)
 ![Curve tab](screenshot-curve.png)
 ![Advice tab](screenshot-advice.png)
+![Control tab](screenshot-control.png)
 
 ---
 
@@ -64,7 +66,7 @@ arrives.
 |---|---|---|---|
 | `device_id` | first found | a Daikin Cycle ML device | Which heat pump, when you have more than one |
 | `title` | Efficiency | text | Header title (the model is added) |
-| `default_tab` | `live` | `live`, `today`, `eff`, `curve`, `advice` | Tab shown first |
+| `default_tab` | `live` | `live`, `today`, `eff`, `curve`, `advice`, `control` | Tab shown first |
 | `range` | `3h` | `30m`, `3h`, `24h` | Time range of the Live graphs (switch in the card too) |
 | `tabs` | all | list of tabs | Tabs to show, in this order |
 | `language` | auto | `en`, `nl`, `fr`, `it` | Card language; auto = Home Assistant language, then the integration language |
@@ -104,6 +106,7 @@ verdict of the live graphs and today).
 | **Efficiency** | COP over 24 h / week / month against the nominal COP; per mode; COP at A7/W35 against the datasheet; season SPF against the datasheet SCOP at 35 °C and 55 °C; COP drop at the same weather and the 30-day trend |
 | **Curve** | The heating curve: best measured water temperature per outdoor band (colour = COP: dark green ≥ 5, light green 3.5–5, amber below 3.5, grey without COP), the fitted curve, the last 48 h (rings, one per hour of heating, newest darkest), now. The live dot's pop-up is open in the chart (water, heat, COP and how far it is from the fitted curve); tap any dot, rings included, for its own pop-up next to it, ✕ closes; defrost zone, backup-heater, maximum and minimum lines; **heating-curve advice** (curve shape, bands away from the curve, which end to move now, in the direction of the main advice); 24 h backup-heater and defrost strip; Carnot efficiency, heat balance, defrost today; specifications of your model; tiles |
 | **Advice** | **Main advice**: one diagnosis with its cause, the one action and the checks behind it (*Because*, each with a link to its tab), then *Also* for the rest; then the heating-curve advice in plain words, target now → advised, expected COP gain, confidence; **Change the heating curve** with your `climate_entity` (− / +, apply the advice); comfort guard, tracker, when the advice changes and how to change the curve. The advice never contradicts the comfort check: no warmer curve for a room that is warm enough, no cooler curve for a room that is cold |
+| **Control** | Who controls the heat pump (**you**, **blueprints**, **another app or automation** or **blueprints + changes by hand**) and the overall verdict of the blueprints. Every automation that uses a Daikin Cycle ML blueprint, with its verdict (*Good*, *Stabilizing*, *Watch*, *Act*, *Paused*, *Off*) and why (for example *The offset went up and down 3 times in 48 h: raise the cooldown*), its last change, and a switch: **Turn on** / **Turn off**, and **Give it control** for one that is paused because another blueprint steers the same thing. Turning one on that would fight others first asks, then turns those off. Below: the changes by hand or from outside in the last 24 h (orange when a blueprint controls that setting) and the settings that suit your house (cooldown, deadband, offset and water range, hysteresis, minimum on / off time, frost guard, turnover). The tab's dot turns orange or red with the blueprints' verdict. While a blueprint steers the water temperature, the Advice tab says so instead of offering − / + |
 
 ---
 
@@ -174,7 +177,12 @@ ESPAltherma (v1 monolithic or v2 entities, any names).
 
 **⚙ Setup** under the card (next to the card version) opens the card's
 Setup tab; **← Back to the card** closes it. The button shows how many
-inputs need a look (for example *2 to check*). The tab has:
+inputs need a look (for example *2 to check*). Next to it, once an
+automation uses a Daikin Cycle ML blueprint, a badge says who controls the
+heat pump (🤖 *Controlled by 2 blueprint(s)*, ✋ *Manual control*, orange
+when a blueprint needs a look or a controlled setting was changed by hand).
+On this card it opens the Control tab; the other native cards show the same
+badge and open the Control sensor. The tab has:
 
 - **Versions**: this card, the integration and the heat pump model.
 - **Data the card uses**: source, water temperatures, flow, outdoor temperature, power meter, backup-heater meter, room temperature, weather forecast, model; each OK, optional, to check or

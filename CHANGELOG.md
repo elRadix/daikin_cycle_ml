@@ -4,6 +4,18 @@
 
 ### Added
 
+- Control tab on the Efficiency card (#574, card 1.9.0): who controls the
+  heat pump, every blueprint automation with its verdict and reason, its
+  last change and an on / off switch (turning on one that steers the same
+  thing as others asks first, then turns those off; **Give it control**
+  for a paused one), the changes by hand or from outside in the last 24 h
+  and the blueprint settings that suit the house. While a blueprint steers
+  the water temperature, the Advice tab says so instead of offering − / +.
+  The two blueprint alerts link to this tab.
+- "Who controls" badge next to **⚙ Setup** on the five native cards
+  (#574): shown once a blueprint is used; orange when a blueprint needs a
+  look or a controlled setting was changed by hand. Daily summary 1.5.0,
+  Performance 1.7.0, Reports 1.6.0, Building 1.7.0.
 - Blueprint control (#574): `daikin_cycle_ml.report_action` (the
   blueprints report every write) and a `control` sensor that shows who
   controls the heat pump (manual / blueprint / mixed / external), a
@@ -219,6 +231,8 @@
 
 ### Tests
 
+- `tests/test_574_control_card.py` (#574): the Control tab and the badge from the
+  control sensor of the real integration, EN / NL / FR / IT, switches and Chromium.
 - `tests/test_571_profile_saved_from_card.py`, `tests/test_571_building_profile_form.py`,
   `tests/test_571_merge_keeps_buh_defrost_time.py`, `tests/test_571_negative_learning_ua.py` (#571).
 

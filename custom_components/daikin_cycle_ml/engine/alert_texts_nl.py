@@ -11,7 +11,7 @@ WORDS = {"see": "Bekijk:", "or": " · of ", "test": "TEST"}
 
 CARDS = {"eff": "Rendement-kaart", "daily": "Dagoverzicht-kaart"}
 TABS = {
-    "eff": {"live": "Live", "today": "Vandaag", "eff": "Rendement", "curve": "Stooklijn", "advice": "Advies"},
+    "eff": {"live": "Live", "today": "Vandaag", "eff": "Rendement", "curve": "Stooklijn", "advice": "Advies", "control": "Regeling"},
     "daily": {"today": "Vandaag", "overview": "Overzicht", "quality": "Kwaliteit", "cycles": "Cycli",
               "duration": "Duur", "events": "Events"},
 }

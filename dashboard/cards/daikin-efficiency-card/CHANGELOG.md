@@ -1,5 +1,28 @@
 # Changelog · Efficiency card (native)
 
+## [1.9.0] - 2026-12-05
+
+### Added
+
+- **Control** tab (#574): who controls the heat pump (you, blueprints,
+  another app or automation, or blueprints + changes by hand), every
+  automation that uses a Daikin Cycle ML blueprint with its verdict
+  (good / stabilizing / watch / act / paused / off) and the reason, its
+  last change and an on / off switch (`daikin_cycle_ml.set_blueprint_active`).
+  Turning on a blueprint that steers the same thing as others asks first,
+  then turns those off; **Give it control** hands control to a paused one.
+  Below: changes by hand or from outside in the last 24 h and the blueprint
+  settings that suit your house. The tab's dot follows the blueprints'
+  verdict. `default_tab` and `tabs` accept `control`. EN / NL / FR / IT.
+- A badge next to **⚙ Setup** says who controls the heat pump once a
+  blueprint is used; it opens the Control tab.
+
+### Changed
+
+- **Advice** tab: while a blueprint steers the water temperature (comfort
+  trim or heating-curve sync), the − / + buttons make way for a note to
+  change the blueprint's settings instead.
+
 ## [1.8.1] - 2026-12-05
 
 ### Fixed

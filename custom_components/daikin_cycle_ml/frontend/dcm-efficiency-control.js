@@ -1,0 +1,321 @@
+/*
+ * Daikin Efficiency card — the Control tab (#574).
+ *
+ * Who controls the heat pump (you, a blueprint, something else), how every
+ * official blueprint is doing (stabilizing / good / watch / act and why),
+ * which ones are paused because another one steers the same thing, an on /
+ * off switch per blueprint (daikin_cycle_ml.set_blueprint_active: turning
+ * one on turns off the ones it would fight), the changes of the last 24 h
+ * and the settings that suit this house. Data: the control sensor.
+ */
+(function () {
+  "use strict";
+  const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
+  const GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md";
+  /* the same table as engine/control_tracker.py (EXCLUSIVE / SINGLE); a test keeps them equal */
+  const EXCLUSIVE = [["room_temp_climate_start_stop", "mild_weather_turnover_guard"],
+    ["room_temp_climate_start_stop", "damped_lwt_comfort_trim"]];
+  const SINGLE = ["damped_lwt_comfort_trim", "room_temp_climate_start_stop", "mild_weather_turnover_guard"];
+  const LVL = { act: "bad", watch: "watch", stabilizing: "info", good: "good", blocked: "info", off: "info", waiting: "info", idle: "info" };
+  const ICON = { good: "✅", watch: "⚠️", bad: "⛔", info: "ℹ️" };
+  const SUGG = ["cooldown_h", "deadband_k", "offset", "lwt", "hysteresis_k", "min_on_min", "min_off_min", "frost_guard_c", "turnover_c", "guard_hysteresis_k"];
+
+  const T = {
+    en: {
+      who_title: "Who controls the heat pump",
+      who: { manual: "You (manual)", blueprint: "Blueprints", external: "Another app or automation", mixed: "Blueprints + changes by hand" },
+      who_a: { manual: "No blueprint changed anything in the last 7 days: settings only change when you (or the Daikin app) change them.",
+        blueprint: "{n} blueprint(s) steer the heat pump. Leave the settings they control alone: change the blueprint instead.",
+        external: "Settings changed without a person or a blueprint: another automation, the Daikin app or the controller itself.",
+        mixed: "A blueprint steers the heat pump and a setting it controls was changed by hand in the last 24 h. Change the blueprint's settings instead." },
+      overall: { none: "", good: "Working well", stabilizing: "Still stabilizing: judge it later", watch: "Keep an eye on it", act: "Needs a change" },
+      vd: { off: "Off", blocked: "Paused", waiting: "Waiting for its first change", idle: "Idle", good: "Good", stabilizing: "Stabilizing", watch: "Watch", act: "Act" },
+      rs: { no_reports: "No change reported for 7 days.", hunting: "The offset went up and down {n} times in 48 h: raise the cooldown or the deadband.",
+        flapping: "{n} stops and starts in 24 h: raise the minimum on / off time or the hysteresis.", refused: "{n} changes refused in 24 h: check the entity and the limits.",
+        no_writes_needed: "Nothing needed changing so far.", first_48h: "First 48 h after its first change: judge it from {t}.",
+        settling: "Waiting for the last step to work, until {t}.", at_limit: "At its limit for over a day: the heating curve itself needs a change.",
+        off_target: "The room is {e} K away from the target on average (24 h).", near_target: "The room is {e} K away from the target on average (24 h).",
+        on_target: "The room stays within {e} K of the target (24 h).", few_room_samples: "Too few room readings yet to judge the comfort.", working: "Working." },
+      why: { exclusive: "Paused: {by} has control (they steer the same thing).", deferred: "Waits while {by} holds the heat pump back.", off: "Turned off." },
+      paused_by: "Paused by {by} during the learning phase.",
+      names: { damped_lwt_comfort_trim: "Comfort trim (water offset)", room_temp_climate_start_stop: "Room start / stop", mild_weather_turnover_guard: "Mild-weather guard",
+        learning_phase_guard: "Learning-phase guard", p1p2_curve_sync: "Heating-curve sync (P1/P2)" },
+      sec_bp: "Blueprints", sec_changes: "Changes in the last 24 h", sec_sugg: "Settings that suit your house",
+      on: "Turn on", off: "Turn off", take: "Give it control", script: "Script: runs when you start it.",
+      ask: "Turning on {name} turns off {list}: they steer the same thing.", confirm: "Turn on, turn the others off", cancel: "Cancel",
+      busy: "Working…", failed: "Not changed: {msg}", last: "Last: {kind} {chg} at {t}",
+      kinds: { step: "step", stop: "stop", start: "start", hold: "hold", release: "release", pause: "pause", resume: "resume", sync: "sync",
+        refresh: "refresh", refused: "refused", notify: "message" },
+      by: { user: "by hand", external: "outside Home Assistant or by another automation" },
+      none_bp: "No automation uses a Daikin Cycle ML blueprint yet. Blueprints can trim the water temperature, stop the heating when the room is warm or keep the unit quiet in mild weather.",
+      guide: "Blueprint guide", nochanges: "No change by hand or from outside.",
+      s: { cooldown_h: "Cooldown between steps", deadband_k: "Deadband", offset: "Offset range", lwt: "Water temperature range",
+        hysteresis_k: "Room hysteresis", min_on_min: "Minimum on time", min_off_min: "Minimum off time", frost_guard_c: "Frost guard below",
+        turnover_c: "Heating off above (turnover)", guard_hysteresis_k: "Guard hysteresis" },
+      learned: "learned", basis: { home_profile: "From your home profile ({hs}).", default: "Defaults: set the heating system in Building → Profile for values that suit your house." },
+      curve_owner: "{name} steers the water temperature: change the blueprint's settings instead of the curve by hand.",
+    },
+    nl: {
+      who_title: "Wie regelt de warmtepomp",
+      who: { manual: "Jij (handmatig)", blueprint: "Blueprints", external: "Een andere app of automatisering", mixed: "Blueprints + wijzigingen met de hand" },
+      who_a: { manual: "Geen blueprint wijzigde iets in de laatste 7 dagen: instellingen veranderen alleen als jij (of de Daikin-app) ze wijzigt.",
+        blueprint: "{n} blueprint(s) sturen de warmtepomp. Laat de instellingen die ze regelen met rust: pas de blueprint aan.",
+        external: "Instellingen gewijzigd zonder persoon of blueprint: een andere automatisering, de Daikin-app of de regelaar zelf.",
+        mixed: "Een blueprint stuurt de warmtepomp en een instelling die hij regelt is in de laatste 24 u met de hand gewijzigd. Pas liever de blueprint aan." },
+      overall: { none: "", good: "Werkt goed", stabilizing: "Stabiliseert nog: beoordeel later", watch: "Blijf opletten", act: "Vraagt een aanpassing" },
+      vd: { off: "Uit", blocked: "Gepauzeerd", waiting: "Wacht op zijn eerste wijziging", idle: "Inactief", good: "Goed", stabilizing: "Stabiliseert", watch: "Opletten", act: "Actie" },
+      rs: { no_reports: "Geen wijziging gemeld in 7 dagen.", hunting: "De offset ging {n} keer op en neer in 48 u: verhoog de wachttijd of de dode band.",
+        flapping: "{n} keer stoppen en starten in 24 u: verhoog de minimale aan- / uittijd of de hysterese.", refused: "{n} wijzigingen geweigerd in 24 u: controleer de entiteit en de grenzen.",
+        no_writes_needed: "Er hoefde nog niets te veranderen.", first_48h: "Eerste 48 u na zijn eerste wijziging: beoordeel vanaf {t}.",
+        settling: "Wacht tot de laatste stap werkt, tot {t}.", at_limit: "Al meer dan een dag op zijn grens: de stooklijn zelf moet aangepast worden.",
+        off_target: "De kamer zit gemiddeld {e} K van het doel (24 u).", near_target: "De kamer zit gemiddeld {e} K van het doel (24 u).",
+        on_target: "De kamer blijft binnen {e} K van het doel (24 u).", few_room_samples: "Nog te weinig kamermetingen om het comfort te beoordelen.", working: "Werkt." },
+      why: { exclusive: "Gepauzeerd: {by} heeft de regeling (ze sturen hetzelfde).", deferred: "Wacht zolang {by} de warmtepomp tegenhoudt.", off: "Uitgezet." },
+      paused_by: "Gepauzeerd door {by} tijdens de leerfase.",
+      names: { damped_lwt_comfort_trim: "Comfortbijsturing (wateroffset)", room_temp_climate_start_stop: "Kamer start / stop", mild_weather_turnover_guard: "Bewaking zacht weer",
+        learning_phase_guard: "Bewaking leerfase", p1p2_curve_sync: "Stooklijnsync (P1/P2)" },
+      sec_bp: "Blueprints", sec_changes: "Wijzigingen in de laatste 24 u", sec_sugg: "Instellingen die bij je huis passen",
+      on: "Aanzetten", off: "Uitzetten", take: "Geef hem de regeling", script: "Script: draait als je het start.",
+      ask: "{name} aanzetten zet {list} uit: ze sturen hetzelfde.", confirm: "Aanzetten, de andere uit", cancel: "Annuleren",
+      busy: "Bezig…", failed: "Niet gewijzigd: {msg}", last: "Laatste: {kind} {chg} om {t}",
+      kinds: { step: "stap", stop: "stop", start: "start", hold: "vasthouden", release: "vrijgeven", pause: "pauze", resume: "hervat", sync: "sync",
+        refresh: "vernieuwd", refused: "geweigerd", notify: "bericht" },
+      by: { user: "met de hand", external: "buiten Home Assistant of door een andere automatisering" },
+      none_bp: "Nog geen automatisering gebruikt een Daikin Cycle ML-blueprint. Blueprints kunnen de watertemperatuur bijsturen, de verwarming stoppen als de kamer warm is of de unit stil houden bij zacht weer.",
+      guide: "Blueprint-handleiding", nochanges: "Geen wijziging met de hand of van buitenaf.",
+      s: { cooldown_h: "Wachttijd tussen stappen", deadband_k: "Dode band", offset: "Offsetbereik", lwt: "Bereik watertemperatuur",
+        hysteresis_k: "Kamerhysterese", min_on_min: "Minimale aantijd", min_off_min: "Minimale uittijd", frost_guard_c: "Vorstbeveiliging onder",
+        turnover_c: "Verwarming uit boven (omslagpunt)", guard_hysteresis_k: "Hysterese bewaking" },
+      learned: "geleerd", basis: { home_profile: "Uit je woningprofiel ({hs}).", default: "Standaardwaarden: stel het afgiftesysteem in bij Gebouw → Profiel voor waarden die bij je huis passen." },
+      curve_owner: "{name} stuurt de watertemperatuur: pas de instellingen van de blueprint aan in plaats van de stooklijn met de hand.",
+    },
+    fr: {
+      who_title: "Qui pilote la pompe à chaleur",
+      who: { manual: "Vous (manuel)", blueprint: "Blueprints", external: "Une autre application ou automatisation", mixed: "Blueprints + changements manuels" },
+      who_a: { manual: "Aucun blueprint n'a rien changé ces 7 derniers jours : les réglages ne changent que si vous (ou l'application Daikin) les modifiez.",
+        blueprint: "{n} blueprint(s) pilotent la pompe à chaleur. Ne touchez pas aux réglages qu'ils pilotent : modifiez plutôt le blueprint.",
+        external: "Réglages modifiés sans personne ni blueprint : une autre automatisation, l'application Daikin ou le régulateur lui-même.",
+        mixed: "Un blueprint pilote la pompe à chaleur et un réglage qu'il pilote a été modifié à la main ces dernières 24 h. Modifiez plutôt les réglages du blueprint." },
+      overall: { none: "", good: "Fonctionne bien", stabilizing: "Se stabilise encore : jugez plus tard", watch: "À surveiller", act: "Demande un changement" },
+      vd: { off: "Arrêté", blocked: "En pause", waiting: "Attend son premier changement", idle: "Inactif", good: "Bon", stabilizing: "Stabilisation", watch: "À surveiller", act: "À corriger" },
+      rs: { no_reports: "Aucun changement signalé depuis 7 jours.", hunting: "Le décalage est monté et descendu {n} fois en 48 h : augmentez le délai ou la zone morte.",
+        flapping: "{n} arrêts et démarrages en 24 h : augmentez la durée minimale de marche / d'arrêt ou l'hystérésis.", refused: "{n} changements refusés en 24 h : vérifiez l'entité et les limites.",
+        no_writes_needed: "Rien n'a eu besoin de changer jusqu'ici.", first_48h: "Premières 48 h après son premier changement : jugez-le à partir de {t}.",
+        settling: "Attend que le dernier pas agisse, jusqu'à {t}.", at_limit: "À sa limite depuis plus d'un jour : la loi d'eau elle-même doit changer.",
+        off_target: "La pièce est en moyenne à {e} K de la consigne (24 h).", near_target: "La pièce est en moyenne à {e} K de la consigne (24 h).",
+        on_target: "La pièce reste à {e} K près de la consigne (24 h).", few_room_samples: "Trop peu de mesures de la pièce pour juger le confort.", working: "Fonctionne." },
+      why: { exclusive: "En pause : {by} a la main (ils pilotent la même chose).", deferred: "Attend tant que {by} retient la pompe à chaleur.", off: "Désactivé." },
+      paused_by: "Mis en pause par {by} pendant la phase d'apprentissage.",
+      names: { damped_lwt_comfort_trim: "Ajustement confort (décalage d'eau)", room_temp_climate_start_stop: "Marche / arrêt selon la pièce", mild_weather_turnover_guard: "Garde temps doux",
+        learning_phase_guard: "Garde phase d'apprentissage", p1p2_curve_sync: "Synchro de la loi d'eau (P1/P2)" },
+      sec_bp: "Blueprints", sec_changes: "Changements des dernières 24 h", sec_sugg: "Réglages adaptés à votre maison",
+      on: "Activer", off: "Désactiver", take: "Lui donner la main", script: "Script : s'exécute quand vous le lancez.",
+      ask: "Activer {name} désactive {list} : ils pilotent la même chose.", confirm: "Activer, désactiver les autres", cancel: "Annuler",
+      busy: "En cours…", failed: "Pas changé : {msg}", last: "Dernier : {kind} {chg} à {t}",
+      kinds: { step: "pas", stop: "arrêt", start: "marche", hold: "retenue", release: "libération", pause: "pause", resume: "reprise", sync: "synchro",
+        refresh: "rafraîchi", refused: "refusé", notify: "message" },
+      by: { user: "à la main", external: "hors de Home Assistant ou par une autre automatisation" },
+      none_bp: "Aucune automatisation n'utilise encore un blueprint Daikin Cycle ML. Les blueprints peuvent ajuster la température de l'eau, arrêter le chauffage quand la pièce est chaude ou garder l'unité silencieuse par temps doux.",
+      guide: "Guide des blueprints", nochanges: "Aucun changement manuel ou extérieur.",
+      s: { cooldown_h: "Délai entre deux pas", deadband_k: "Zone morte", offset: "Plage de décalage", lwt: "Plage de température d'eau",
+        hysteresis_k: "Hystérésis de la pièce", min_on_min: "Durée minimale de marche", min_off_min: "Durée minimale d'arrêt", frost_guard_c: "Hors-gel sous",
+        turnover_c: "Chauffage arrêté au-dessus de", guard_hysteresis_k: "Hystérésis de la garde" },
+      learned: "appris", basis: { home_profile: "D'après votre profil de maison ({hs}).", default: "Valeurs par défaut : indiquez le système de chauffage dans Bâtiment → Profil pour des valeurs adaptées à votre maison." },
+      curve_owner: "{name} pilote la température de l'eau : modifiez les réglages du blueprint plutôt que la loi d'eau à la main.",
+    },
+    it: {
+      who_title: "Chi controlla la pompa di calore",
+      who: { manual: "Tu (manuale)", blueprint: "Blueprint", external: "Un'altra app o automazione", mixed: "Blueprint + modifiche manuali" },
+      who_a: { manual: "Nessun blueprint ha cambiato nulla negli ultimi 7 giorni: le impostazioni cambiano solo quando le modifichi tu (o l'app Daikin).",
+        blueprint: "{n} blueprint regolano la pompa di calore. Non toccare le impostazioni che controllano: modifica il blueprint.",
+        external: "Impostazioni cambiate senza una persona o un blueprint: un'altra automazione, l'app Daikin o il regolatore stesso.",
+        mixed: "Un blueprint regola la pompa di calore e un'impostazione che controlla è stata cambiata a mano nelle ultime 24 h. Modifica invece le impostazioni del blueprint." },
+      overall: { none: "", good: "Funziona bene", stabilizing: "Ancora in stabilizzazione: giudica più tardi", watch: "Da tenere d'occhio", act: "Serve una modifica" },
+      vd: { off: "Spento", blocked: "In pausa", waiting: "Attende la prima modifica", idle: "Inattivo", good: "Buono", stabilizing: "Stabilizzazione", watch: "Da osservare", act: "Da correggere" },
+      rs: { no_reports: "Nessuna modifica segnalata da 7 giorni.", hunting: "L'offset è salito e sceso {n} volte in 48 h: aumenta l'attesa o la banda morta.",
+        flapping: "{n} arresti e avvii in 24 h: aumenta il tempo minimo di accensione / spegnimento o l'isteresi.", refused: "{n} modifiche rifiutate in 24 h: controlla l'entità e i limiti.",
+        no_writes_needed: "Finora non serviva cambiare nulla.", first_48h: "Prime 48 h dopo la prima modifica: giudicalo da {t}.",
+        settling: "Attende che l'ultimo passo agisca, fino alle {t}.", at_limit: "Al suo limite da più di un giorno: va cambiata la curva climatica stessa.",
+        off_target: "La stanza è in media a {e} K dall'obiettivo (24 h).", near_target: "La stanza è in media a {e} K dall'obiettivo (24 h).",
+        on_target: "La stanza resta entro {e} K dall'obiettivo (24 h).", few_room_samples: "Ancora troppo poche letture della stanza per giudicare il comfort.", working: "Funziona." },
+      why: { exclusive: "In pausa: {by} ha il controllo (regolano la stessa cosa).", deferred: "Attende mentre {by} trattiene la pompa di calore.", off: "Spento." },
+      paused_by: "Messo in pausa da {by} durante la fase di apprendimento.",
+      names: { damped_lwt_comfort_trim: "Regolazione comfort (offset acqua)", room_temp_climate_start_stop: "Avvio / arresto dalla stanza", mild_weather_turnover_guard: "Protezione clima mite",
+        learning_phase_guard: "Protezione fase di apprendimento", p1p2_curve_sync: "Sincronizzazione curva (P1/P2)" },
+      sec_bp: "Blueprint", sec_changes: "Modifiche nelle ultime 24 h", sec_sugg: "Impostazioni adatte alla tua casa",
+      on: "Accendi", off: "Spegni", take: "Dagli il controllo", script: "Script: si avvia quando lo lanci.",
+      ask: "Accendere {name} spegne {list}: regolano la stessa cosa.", confirm: "Accendi, spegni gli altri", cancel: "Annulla",
+      busy: "In corso…", failed: "Non cambiato: {msg}", last: "Ultima: {kind} {chg} alle {t}",
+      kinds: { step: "passo", stop: "arresto", start: "avvio", hold: "trattenuta", release: "rilascio", pause: "pausa", resume: "ripresa", sync: "sincronizzazione",
+        refresh: "aggiornato", refused: "rifiutata", notify: "messaggio" },
+      by: { user: "a mano", external: "fuori da Home Assistant o da un'altra automazione" },
+      none_bp: "Nessuna automazione usa ancora un blueprint di Daikin Cycle ML. I blueprint possono regolare la temperatura dell'acqua, fermare il riscaldamento quando la stanza è calda o tenere l'unità silenziosa con clima mite.",
+      guide: "Guida ai blueprint", nochanges: "Nessuna modifica manuale o esterna.",
+      s: { cooldown_h: "Attesa tra i passi", deadband_k: "Banda morta", offset: "Intervallo offset", lwt: "Intervallo temperatura acqua",
+        hysteresis_k: "Isteresi stanza", min_on_min: "Tempo minimo acceso", min_off_min: "Tempo minimo spento", frost_guard_c: "Antigelo sotto",
+        turnover_c: "Riscaldamento spento sopra", guard_hysteresis_k: "Isteresi protezione" },
+      learned: "appreso", basis: { home_profile: "Dal profilo della tua casa ({hs}).", default: "Valori predefiniti: imposta il sistema di riscaldamento in Edificio → Profilo per valori adatti alla tua casa." },
+      curve_owner: "{name} regola la temperatura dell'acqua: modifica le impostazioni del blueprint invece della curva a mano.",
+    },
+  };
+
+  const tr = (lang) => T[lang] || T.en;
+  function conflicts(a, b) {
+    if (a === b) return SINGLE.includes(a);
+    return EXCLUSIVE.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+  }
+
+  /* the control sensor + names and states of the blueprint automations (from buildModel) */
+  function model(hass, st) {
+    if (!st) return null;
+    const a = st.attributes || {}, names = {};
+    const autos = new Set(Object.keys(a.blueprints || {}).concat(Object.keys(a.controllers || {}), a.active || []));
+    for (const c of a.changes || []) if (c.entity) autos.add(c.entity);
+    for (const id of autos) {
+      const s = hass && hass.states && hass.states[id];
+      names[id] = (s && s.attributes && s.attributes.friendly_name) || id;
+    }
+    return { state: st.state, a, names };
+  }
+
+  /* the tab's dot: act -> bad, watch or a change by hand on a controlled setting -> watch */
+  function level(m) {
+    const c = m && m.ctl;
+    if (!c) return null;
+    if (c.a.verdict === "act") return "bad";
+    return c.a.verdict === "watch" || c.state === "mixed" ? "watch" : null;
+  }
+
+  /* the active blueprint that steers the water temperature (trim or curve sync), else null */
+  function curveOwner(m) {
+    const c = m && m.ctl;
+    if (!c) return null;
+    for (const auto of c.a.active || []) {
+      const ctrl = (c.a.controllers || {})[auto] || {};
+      if (ctrl.role === "lwt_offset" || ctrl.role === "curve") return { id: auto, name: c.names[auto] || auto };
+    }
+    return null;
+  }
+
+  /* enabled instances that turning `auto` on would turn off */
+  function wouldTurnOff(bps, auto) {
+    const me = bps[auto] || {};
+    return Object.keys(bps).filter((k) => k !== auto && bps[k].enabled && conflicts(me.blueprint, bps[k].blueprint)).sort();
+  }
+
+  const val = (v) => (v === null || v === undefined || v === "" ? "—" : String(v));
+  const chg = (x) => (x.old === undefined && x.new === undefined ? "" : `${val(x.old)} → ${val(x.new)}`);
+
+  function row(c, auto, bp, t, f, ui) {
+    const esc = P.data.esc, ctrl = (c.a.controllers || {})[auto] || {}, name = esc(c.names[auto] || auto);
+    const lvl = LVL[bp.verdict] || "info";
+    const by = (bp.blocked_by || []).map((x) => c.names[x] || x).join(", ");
+    const pausedBy = Object.keys(c.a.controllers || {}).filter((g) => ((c.a.controllers[g] || {}).paused || []).includes(auto));
+    let why = "";
+    if (bp.verdict === "blocked") why = f.fill(t.why[bp.reason] || "", { by });
+    else if (bp.verdict === "off") why = pausedBy.length ? f.fill(t.paused_by, { by: pausedBy.map((g) => c.names[g] || g).join(", ") }) : t.why.off;
+    else if (bp.reason_verdict) {
+      const n = ctrl.reversals_48h !== undefined && bp.reason_verdict === "hunting" ? ctrl.reversals_48h : ctrl.switches_24h !== undefined && bp.reason_verdict === "flapping" ? ctrl.switches_24h : ctrl.refused_24h;
+      why = f.fill(t.rs[bp.reason_verdict] || "", { n, e: ctrl.room_error_k, t: ctrl.until_ts ? f.time(ctrl.until_ts * 1000) : null });
+    }
+    const last = (ctrl.recent || []).slice(-1)[0];
+    const lastTxt = last ? f.fill(t.last, { kind: t.kinds[last.kind] || last.kind, chg: chg(last), t: f.time(last.ts * 1000) }) : "";
+    const isScript = auto.startsWith("script.");
+    let btns = "";
+    if (isScript) btns = `<span class="muted">${esc(t.script)}</span>`;
+    else if (ui.ctlBusy === auto) btns = `<span class="muted">${esc(t.busy)}</span>`;
+    else if (ui.ctlAsk === auto) {
+      const list = wouldTurnOff(c.a.blueprints, auto).map((x) => c.names[x] || x).join(", ");
+      btns = `<div class="note warn">${esc(f.fill(t.ask, { name: c.names[auto] || auto, list }))}</div>`
+        + `<button class="go" data-act="bp-yes" data-bp="${esc(auto)}">${esc(t.confirm)}</button> <button class="go" data-act="bp-no">${esc(t.cancel)}</button>`;
+    } else if (!bp.enabled) btns = `<button class="go" data-act="bp-on" data-bp="${esc(auto)}">${esc(t.on)}</button>`;
+    else {
+      btns = (bp.verdict === "blocked" && bp.reason === "exclusive" ? `<button class="go" data-act="bp-on" data-bp="${esc(auto)}">${esc(t.take)}</button> ` : "")
+        + `<button class="go" data-act="bp-off" data-bp="${esc(auto)}">${esc(t.off)}</button>`;
+    }
+    return `<li class="bp ${lvl}" data-bp-row="${esc(auto)}"><div class="bph">${ICON[lvl]} <b>${name}</b> <span class="muted">${esc(t.names[bp.blueprint] || bp.blueprint || "")}`
+      + `${ctrl.version ? " · " + esc(ctrl.version) : ""}</span> <span class="bpv ${lvl}">${esc(t.vd[bp.verdict] || bp.verdict)}</span></div>`
+      + (why ? `<div class="bpw">${esc(why)}</div>` : "") + (lastTxt ? `<div class="muted">${esc(lastTxt)}</div>` : "")
+      + `<div class="bpb">${btns}</div></li>`;
+  }
+
+  function suggestions(sg, t, f) {
+    if (!sg) return "";
+    const esc = P.data.esc;
+    const v = {
+      cooldown_h: f.n1(sg.cooldown_h) + " h", deadband_k: f.n1(sg.deadband_k) + " K", offset: `${sg.min_offset_k} … +${sg.max_offset_k} K`,
+      lwt: `${sg.min_lwt_c} … ${sg.max_lwt_c} °C`, hysteresis_k: f.n1(sg.hysteresis_k) + " K", min_on_min: sg.min_on_min + " min", min_off_min: sg.min_off_min + " min",
+      frost_guard_c: f.n1(sg.frost_guard_c) + " °C", turnover_c: f.n1(sg.turnover_c) + " °C" + (sg.turnover_learned ? ` (${t.learned})` : ""),
+      guard_hysteresis_k: f.n1(sg.guard_hysteresis_k) + " K",
+    };
+    const rows = SUGG.map((k) => `<div class="sgr"><span>${esc(t.s[k])}</span><b>${esc(v[k])}</b></div>`).join("");
+    return `<div class="sg">${rows}</div><div class="note">${esc(f.fill(t.basis[sg.basis] || t.basis.default, { hs: sg.heating_system }))}</div>`;
+  }
+
+  function render(m, tt, f, ui) {
+    const esc = P.data.esc, c = m.ctl, lang = T[m.lang] ? m.lang : "en", t = tr(lang);
+    if (!c) return `<div class="note">${esc(t.none_bp)} <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${esc(t.guide)}</a></div>`;
+    const A = c.a, bps = A.blueprints || {}, who = c.state in t.who ? c.state : "manual";
+    const n = (A.active || []).length;
+    const top = A.verdict && A.verdict !== "none" ? (LVL[A.verdict] || "info") : who === "mixed" ? "watch" : "good";
+    let s = `<div class="dx ${top}"><div class="dh">${esc(t.who_title)}: ${esc(t.who[who])}</div>`
+      + `<div class="da">${esc(f.fill(t.who_a[who], { n }))}</div>`
+      + (t.overall[A.verdict] ? `<div class="db">${esc(t.overall[A.verdict])}</div>` : "") + `</div>`;
+    const keys = Object.keys(bps).sort((x, y) => (bps[y].enabled - bps[x].enabled) || x.localeCompare(y));
+    s += `<div class="sect">${esc(t.sec_bp)}</div>`;
+    s += keys.length ? `<ul class="bps">${keys.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`
+      : `<div class="note">${esc(t.none_bp)}</div>`;
+    if (ui.ctlMsg) s += `<div class="note warn" role="status">${esc(ui.ctlMsg)}</div>`;
+    s += `<div class="note">📘 <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${esc(t.guide)}</a></div>`;
+    const ch = (A.changes || []).filter((x) => x.by === "user" || x.by === "external");
+    s += `<div class="sect">${esc(t.sec_changes)}</div>`;
+    s += ch.length ? `<ul class="chg">${ch.slice().reverse().map((x) => `<li${(A.controlled_entities || {})[x.entity] ? ' class="watch"' : ""}>`
+      + `${esc(f.time(x.ts * 1000))} · <b>${esc(c.names[x.entity] || x.entity)}</b> ${esc(chg(x))} <span class="muted">${esc(t.by[x.by] || x.by)}</span></li>`).join("")}</ul>`
+      : `<div class="note">${esc(t.nochanges)}</div>`;
+    s += `<div class="sect">${esc(t.sec_sugg)}</div>` + suggestions(A.suggestions, t, f);
+    return s;
+  }
+
+  /* the curve advice under a blueprint that steers the water: the note replaces the apply buttons */
+  function ownerNote(m) {
+    const o = curveOwner(m);
+    if (!o) return "";
+    const t = tr(T[m.lang] ? m.lang : "en");
+    return `<div class="note warn" data-ctl-owner="1">🤖 ${P.data.esc(t.curve_owner.replace("{name}", o.name))}</div>`;
+  }
+
+  const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
+
+  /* data-act bp-on / bp-off / bp-yes / bp-no of the card's click handler */
+  function click(card, el, act) {
+    const ui = card._ui, auto = el.getAttribute("data-bp");
+    const m = card._lastModel, c = m && m.ctl, t = tr(m && T[m.lang] ? m.lang : "en");
+    if (act === "bp-no") { ui.ctlAsk = null; return card._draw(); }
+    if (act === "bp-on" && c && ui.ctlAsk !== auto && wouldTurnOff(c.a.blueprints || {}, auto).length) { ui.ctlAsk = auto; ui.ctlMsg = null; return card._draw(); }
+    const active = act !== "bp-off";
+    ui.ctlAsk = null; ui.ctlBusy = auto; ui.ctlMsg = null;
+    card._draw();
+    const data = { automation: auto, active, turn_off_conflicting: true };
+    const entry = card._ctlEntry ? card._ctlEntry() : null;
+    if (entry) data.entry_id = entry;
+    return Promise.resolve(card._hass.callService(P.data.DOMAIN, "set_blueprint_active", data))
+      .then(() => { ui.ctlBusy = null; }, (err) => { ui.ctlBusy = null; ui.ctlMsg = t.failed.replace("{msg}", errText(err)); })
+      .then(() => { card._sig = null; card._draw(); });
+  }
+
+  const STYLE = `
+    .bps, .chg { list-style: none; margin: 0 0 8px; padding: 0; }
+    .bp { border-radius: 10px; padding: 8px 10px; margin: 6px 0; background: var(--secondary-background-color); border-left: 5px solid #1E88E5; }
+    .bp.good { border-left-color: #43A047; } .bp.watch { border-left-color: #FB8C00; } .bp.bad { border-left-color: #E53935; } .bp.info { border-left-color: #9E9E9E; }
+    .bpb .go { border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; margin: 2px 6px 2px 0; }
+    .bph { line-height: 1.35; } .bpw { margin: 4px 0 2px; line-height: 1.4; } .bpb { margin-top: 6px; }
+    .bpv { float: right; border-radius: 10px; padding: 1px 8px; font-size: .8em; font-weight: 700; color: #fff; background: #9E9E9E; }
+    .bpv.good { background: #43A047; } .bpv.watch { background: #FB8C00; } .bpv.bad { background: #E53935; }
+    .chg li { padding: 4px 0; border-bottom: 1px solid var(--divider-color); } .chg li.watch { color: #E65100; }
+    .sg { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-bottom: 6px; } .sgr { display: contents; }
+    .sgr span { color: var(--secondary-text-color); } .sgr b { text-align: right; font-variant-numeric: tabular-nums; }
+  `;
+
+  Object.assign(P, { control: { T, EXCLUSIVE, SINGLE, GUIDE, STYLE, conflicts, model, level, curveOwner, wouldTurnOff, render, ownerNote, click } });
+  if (window.__dcmEffBoot) window.__dcmEffBoot();
+})();

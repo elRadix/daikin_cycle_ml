@@ -26,7 +26,7 @@ COMP = ROOT / "custom_components/daikin_cycle_ml"
 FRONT = COMP / "frontend"
 PARTS = ["dcm-efficiency-data.js", "dcm-efficiency-assess.js", "dcm-efficiency-charts.js",
          "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js",
-         "dcm-efficiency-diagnose.js"]
+         "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js"]
 MAIN = "daikin-efficiency-card.js"
 # main file first, parts in reverse: the element waits for every part
 ORDER = [MAIN] + PARTS[::-1]
@@ -184,8 +184,9 @@ def out() -> dict:
 
 def test_parts_load_in_any_order_and_register(out):
     # nothing is defined until the last part arrives
-    # main file + 7 parts (#42 added dcm-efficiency-diagnose.js): defined with the last one
-    assert out["defined"] == [0, 0, 0, 0, 0, 0, 0, 2]
+    # main file + 8 parts (#42 added dcm-efficiency-diagnose.js, #574 dcm-efficiency-control.js):
+    # defined with the last one
+    assert out["defined"] == [0, 0, 0, 0, 0, 0, 0, 0, 2]
     assert out["tags"] == ["daikin-efficiency-card", "daikin-efficiency-card-editor"]
     assert [c["type"] for c in out["picker"]] == ["daikin-efficiency-card"]
 
@@ -238,7 +239,7 @@ def test_real_integration_renders_every_tab(out, lang):
     for tab, html in r["html"].items():
         text = _text(html)
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", text), (lang, tab, text)
-        assert html.count('class="vd ') >= (1 if tab == "advice" else 2), tab
+        assert html.count('class="vd ') >= {"advice": 1, "control": 0}.get(tab, 2), tab
     assert r["html"]["live"].count("<polyline") >= 6
 
 
@@ -248,6 +249,8 @@ def test_italian_verdicts_and_advice_are_written_out(out):
     en, it = out["cases"]["en"], out["cases"]["it"]
     assert it["lang"] == "it" and it["v"] == en["v"]
     for tab, html in it["html"].items():
+        if tab == "control":      # #574: no verdict lines (tests/test_574_control_card.py)
+            continue
         lines = re.findall(r'<div class="vd \w+" data-vd="\w+" data-k="\w+">.*?</span><span>(.*?)</span></div>', html)
         assert lines, tab
         assert all(s.strip() for s in lines), tab

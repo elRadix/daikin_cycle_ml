@@ -224,6 +224,12 @@ inputs need a look (for example *2 to check*). The tab has:
   diagnostics file for this heat pump, without the list of every other
   custom integration). An administrator account is needed.
 
+Once an automation uses a Daikin Cycle ML blueprint, a badge next to
+**⚙ Setup** says who controls the heat pump (🤖 *Controlled by 2
+blueprint(s)*, ✋ *Manual control*; orange when a blueprint needs a look).
+Tap it for the Control sensor; the Efficiency card's **Control** tab has the
+details and the on / off switches ([blueprint guide](../../../docs/BLUEPRINTS.md)).
+
 ## Troubleshooting
 
 ### Card not in the card picker / "Custom element doesn't exist"
