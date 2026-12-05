@@ -65,8 +65,9 @@ def capacity_kwh_per_k(heating_system: Any, floor_area_m2: Any, screed_cm: Any) 
     cap = capacity_kwh(heating_system, floor_area_m2, screed_cm)
     if not cap:
         return None
-    share = STORING_SYSTEMS[str(heating_system)]
-    return round(float(floor_area_m2) * share * cap["screed_cm"] / 100.0 * SCREED_KWH_PER_M3K, 2)
+    share = float(STORING_SYSTEMS[str(heating_system)])
+    thick = float(cap["screed_cm"])
+    return round(float(floor_area_m2) * share * thick / 100.0 * SCREED_KWH_PER_M3K, 2)
 
 
 def house_loss_kw(fit: Mapping[str, Any], indoor: float | None, outdoor: float | None) -> float | None:
