@@ -48,6 +48,11 @@ DROP_ATTR_PREFIX = ("M5",)
 DROP_KEYS = {"friendly_name", "icon", "notify_service", "path", "timezone",
              "setup_times", "redaction_keys", "id", "identifiers", "area_id"}
 ENTITY_ATTR_DROP = {"icon", "friendly_name", "unit_of_measurement", "device_class"}
+# private values (home profile, location) wherever they appear: the
+# integration redacted them in the entry only before #570
+REDACT_KEYS = {"floor_area_m2", "calc_heat_loss_w", "installer_calc_w", "installer_diff_pct",
+               "latitude", "longitude", "elevation"}
+REDACTED = "**REDACTED**"
 
 _ENTITY_RE = re.compile(
     r"\b(sensor|binary_sensor|switch|input_number|input_boolean|climate|"
@@ -144,6 +149,9 @@ class Anonymiser:
             for k, v in obj.items():
                 if k in DROP_KEYS:
                     continue
+                if k in REDACT_KEYS and v is not None:
+                    out[k] = REDACTED
+                    continue
                 out[self.text(str(k))] = self.walk(v)
             return out
         if isinstance(obj, list):
@@ -202,6 +210,9 @@ def trim(raw: dict[str, Any]) -> dict[str, Any]:
         "adaptive": d.get("adaptive"),
         "clusters": d.get("clusters"),
         "cop_analysis": d.get("cop_analysis"),
+        # #570: reports, expectations and building days (the day checks,
+        # month COP and forecast scoring are replayed from these)
+        "period_reports": d.get("period_reports"),
         "database": {
             "counts": db.get("counts"),
             "integrity_ok": db.get("integrity_ok"),

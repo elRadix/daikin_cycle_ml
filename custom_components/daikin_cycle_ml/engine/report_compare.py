@@ -50,7 +50,10 @@ def derived(data: Mapping[str, Any], scheme: str) -> dict[str, Any]:
     dd = _num((data.get("degree_days") or {}).get(scheme))
     out["dd"] = dd
     el, th = _num(data.get("cop_el_kwh")), _num(data.get("th_kwh"))
-    out["el_per_dd"] = round(el / dd, 3) if el is not None and dd and dd >= MIN_DD else None
+    # #570: cop_el_kwh is the electricity of the valid days only: divide by
+    # those days' degree days (periods built before #570 lack them)
+    dd_el = _num((data.get("degree_days_valid") or {}).get(scheme)) if "degree_days_valid" in data else dd
+    out["el_per_dd"] = round(el / dd_el, 3) if el and dd_el and dd_el >= MIN_DD else None
     out["th_per_dd"] = round(th / dd, 3) if th is not None and dd and dd >= MIN_DD else None
     runtime_h = _num(data.get("runtime_h"))
     cycles = _num(data.get("cycles"))

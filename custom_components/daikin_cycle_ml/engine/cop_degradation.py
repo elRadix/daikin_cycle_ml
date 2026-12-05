@@ -124,14 +124,44 @@ def downgrade_for_lwt(
     return severity, False
 
 
-def build_dirty_hours(cycles: list[dict[str, Any]]) -> set[int]:
-    """Return set of hour-buckets that overlap BUH/defrost cycles.
+# A run longer than this keeps its clean hours: only the hours of its
+# defrost / BUH events are dirty (prod-1 runs 19 h with one defrost; the
+# whole-run rule dropped 157 of 168 hours and left the sensor invalid).
+WHOLE_RUN_DIRTY_MAX_S = 3 * 3600.0
+EVENT_RECOVERY_S = 900.0     # the hour after an event that ends late in an hour
+EVENT_HOURS_KEEP_S = 40 * 86400.0
 
-    A cycle with buh_used or defrost_used marks all hours between its
-    start_ts and end_ts (inclusive) as dirty. end_ts falls back to
-    start_ts + duration_s when None.
+
+def mark_event_hour(hours: set[int], now: float) -> bool:
+    """Mark the hour of a defrost / BUH tick (and the next one when the
+    recovery reaches it). Returns True when the set grew."""
+    before = len(hours)
+    hours.add(int(now // 3600))
+    hours.add(int((now + EVENT_RECOVERY_S) // 3600))
+    return len(hours) != before
+
+
+def trim_event_hours(hours: set[int], now: float) -> set[int]:
+    """The event hours of the last EVENT_HOURS_KEEP_S."""
+    floor = int((now - EVENT_HOURS_KEEP_S) // 3600)
+    return {h for h in hours if h >= floor}
+
+
+def build_dirty_hours(
+    cycles: list[dict[str, Any]],
+    event_hours: set[int] | None = None,
+    *,
+    whole_run_max_s: float = WHOLE_RUN_DIRTY_MAX_S,
+) -> set[int]:
+    """Return set of hour-buckets that overlap BUH/defrost.
+
+    A cycle with buh_used or defrost_used of at most ``whole_run_max_s``
+    marks all hours between its start_ts and end_ts (inclusive) as dirty.
+    end_ts falls back to start_ts + duration_s when None. A longer run
+    marks only the hours its events were recorded in (``event_hours``);
+    defrost samples are never stored, so its other hours are clean.
     """
-    dirty: set[int] = set()
+    dirty: set[int] = set(event_hours or ())
     for c in cycles:
         if not (c.get("buh_used") or c.get("defrost_used")):
             continue
@@ -148,7 +178,10 @@ def build_dirty_hours(cycles: list[dict[str, Any]]) -> set[int]:
         try:
             h0 = int(float(start) // 3600)
             h1 = int(float(end) // 3600)
+            long_run = abs(float(end) - float(start)) > whole_run_max_s
         except (TypeError, ValueError):
+            continue
+        if long_run:
             continue
         if h1 < h0:
             h0, h1 = h1, h0

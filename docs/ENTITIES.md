@@ -119,7 +119,7 @@ means and SPF include backup-heater time: that is what you pay for.
 | `cop_normalized_a7w35` | COP | Your COP scaled to A7/W35 with the datasheet's own ratio |
 | `hp_specs` | | Model data in use (diagnostic): datasheet values with their source, your model profile, learned compressor range and maximum heat, `target_dt_k`; with the [P1/P2 bridge](P1P2.md#5-field-settings) also `installer_settings` and `installer_target_dt_k` |
 | `cop_degradation_status` | | `none`, `info`, `warning` or `critical` |
-| `cop_degradation_week_pct` | % | This week against last week at matching outdoor temperatures; negative = worse |
+| `cop_degradation_week_pct` | % | This week against last week at matching outdoor temperatures; negative = worse. Hours with a defrost or the backup heater are left out (a run up to 3 h with one is left out whole) |
 | `cop_trend_30d` | % | 30-day regression trend |
 
 The `cop_vs_datasheet_low` alert fires when the mean of a steady hour of

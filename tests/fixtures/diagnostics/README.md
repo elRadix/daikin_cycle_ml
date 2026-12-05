@@ -40,6 +40,8 @@ describes the installation or the problem, never the person.
   - daily summaries;
   - baseline, adaptive, k-means and the stored model states;
   - COP analysis and alert history;
+  - period reports: last month, expectations of the last 14 days,
+    building days and forecast models (files from #570 on);
   - entity states with their attributes.
 - **Versions:** Home Assistant and integration versions.
 
@@ -53,6 +55,8 @@ describes the installation or the problem, never the person.
 - **Network and board:** IP, MAC and e-mail addresses; Wi-Fi and board
   data (IP, WifiRSSI, FreeMem, Uptime, M5*); friendly names.
 - **Other:** paths, time-zone names, notify targets and setup times.
+- **Private values:** floor area, calculated heat loss, the installer's
+  value and its difference, location (`**REDACTED**` wherever they appear).
 
 Reporter names or handles are never stored: not in a file, not in the
 index, not in a commit message.

@@ -230,8 +230,24 @@ def check_mode_row(row: Mapping[str, Any], day_len_s: float) -> list[str]:
     return out
 
 
-# #570: 2 = the day COP ceiling is the per-sample one; stored days are rechecked once
-CHECKS_VERSION = 2
+# #570: 2 = the day COP ceiling is the per-sample one; 3 = the whole-day COP
+# needs its valid modes to carry ALL_VALID_SHARE of the electricity, el_per_dd
+# divides by the degree days of the counted days. Stored days are rechecked once.
+CHECKS_VERSION = 3
+# prod-1: heating flagged, DHW valid -> the "whole day" COP was the DHW COP
+# (month 2026-11: 3.91 against 5.37 measured)
+ALL_VALID_SHARE = 0.9
+
+
+def all_row_cop(modes: Iterable[Mapping[str, Any]], el_total: float) -> dict[str, Any]:
+    """The whole-day COP from the modes without an energy check, or none
+    when those modes miss more than 10 % of the day's electricity."""
+    valid = [m for m in modes if not set(m.get("checks") or ()) & ENERGY_CHECKS]
+    v_el = sum(float(m.get("el_kwh") or 0) for m in valid)
+    v_th = sum(float(m.get("th_kwh") or 0) for m in valid)
+    if v_el < MIN_EL_KWH or v_el < ALL_VALID_SHARE * el_total:
+        return {"cop": None, "cop_el_kwh": 0.0, "cop_th_kwh": 0.0}
+    return {"cop": _r(v_th / v_el), "cop_el_kwh": _r(v_el, 3), "cop_th_kwh": _r(v_th, 3)}
 
 
 def recheck_day(rows: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[dict[str, Any], list[str]]]:
@@ -255,11 +271,8 @@ def recheck_day(rows: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[dict[s
     all_row = rows.get(ALL)
     if all_row is not None:
         data = dict(all_row.get("data") or {})
-        valid = [m for m in modes.values() if not set(m["checks"]) & ENERGY_CHECKS]
-        v_el = sum(float(m.get("el_kwh") or 0) for m in valid)
-        v_th = sum(float(m.get("th_kwh") or 0) for m in valid)
-        data.update(cop=_r(v_th / v_el) if v_el >= MIN_EL_KWH else None,
-                    cop_el_kwh=_r(v_el, 3), cop_th_kwh=_r(v_th, 3))
+        el_total = sum(float(m.get("el_kwh") or 0) for m in modes.values())
+        data.update(all_row_cop(modes.values(), el_total))
         out[ALL] = (data, check_all_row(data, modes))
     return out
 
@@ -284,9 +297,7 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
     def tot(k: str) -> float:
         return sum(float(m.get(k) or 0) for m in modes.values())
     el, th = tot("el_kwh"), tot("th_kwh")
-    valid = [m for m in modes.values() if not set(m.get("checks") or ()) & ENERGY_CHECKS]
-    v_el = sum(float(m.get("el_kwh") or 0) for m in valid)
-    v_th = sum(float(m.get("th_kwh") or 0) for m in valid)
+    whole = all_row_cop(modes.values(), el)
     runtime = tot("runtime_s")
 
     def wavg(k: str, w: str) -> float | None:
@@ -303,8 +314,7 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
     fresh = _num(rt.get("source_fresh_s"))
     row: dict[str, Any] = {
         "el_kwh": _r(el, 3), "th_kwh": _r(th, 3),
-        "cop": _r(v_th / v_el) if v_el >= MIN_EL_KWH else None,
-        "cop_el_kwh": _r(v_el, 3), "cop_th_kwh": _r(v_th, 3),
+        **whole,
         "runtime_s": int(runtime), "cycles": int(tot("cycles")), "runs": int(tot("runs")),
         "duty_pct": _r(100.0 * runtime / day_len_s, 1) if day_len_s else None,
         "run_mean_min": _r(_div(runtime / 60.0, tot("runs")), 1),
@@ -370,6 +380,7 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
 
     v_el = v_th = 0.0
     bands: dict[str, list[float]] = {}
+    dd_valid: dict[str, float] = {}  # #570: degree days of the days in cop_el_kwh
     for r in with_data:
         data = r.get("data") or {}
         if "cop_el_kwh" in data:  # whole-day row: the valid modes of the day
@@ -380,6 +391,9 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
             continue
         v_el += d_el
         v_th += d_th
+        if d_el > 0:
+            for k, v in (data.get("degree_days") or {}).items():
+                dd_valid[k] = round(dd_valid.get(k, 0.0) + float(v), 2)
         t_band = _num(data.get("outdoor_run_mean"))
         t_band = t_band if t_band is not None else _num(data.get("outdoor_mean"))
         if t_band is not None and d_el > 0:
@@ -419,6 +433,7 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
         "outdoor_min": min(mins) if mins else None,
         "outdoor_max": max(maxs) if maxs else None,
         "degree_days": dd,
+        "degree_days_valid": dd_valid,
         "buh_min": _r(s(days, "buh_min"), 1),
         "buh_cycles": int(s(days, "buh_cycles")),
         "defrost_count": int(s(days, "defrost_count")),

@@ -1152,14 +1152,14 @@
     "installer_calc_w": null,
     "installer_diff_pct": null,
     "profile": {
-     "floor_area_m2": 0.0,
+     "floor_area_m2": "**REDACTED**",
      "home_type": "detached",
      "build_period": "2015_later",
      "heating_system": "radiators",
      "screed_thickness_cm": 0.0,
      "design_temp_c": -7.0,
      "ref_indoor_c": 20.0,
-     "calc_heat_loss_w": 0.0,
+     "calc_heat_loss_w": "**REDACTED**",
      "outdoor_sensor_entity": "sensor.user_30",
      "room_source": "auto"
     }

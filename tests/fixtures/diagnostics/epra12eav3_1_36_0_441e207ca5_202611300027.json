@@ -3340,17 +3340,17 @@
     "at_comfort_kw": 13,
     "design_temp_c": -7,
     "ref_indoor_c": 21,
-    "installer_calc_w": 12000,
-    "installer_diff_pct": 4.2,
+    "installer_calc_w": "**REDACTED**",
+    "installer_diff_pct": "**REDACTED**",
     "profile": {
-     "floor_area_m2": 200,
+     "floor_area_m2": "**REDACTED**",
      "home_type": "detached",
      "build_period": "1996_2014",
      "heating_system": "fan_coils",
      "screed_thickness_cm": 0,
      "design_temp_c": -7,
      "ref_indoor_c": 21,
-     "calc_heat_loss_w": 12000,
+     "calc_heat_loss_w": "**REDACTED**",
      "outdoor_sensor_entity": "sensor.user_5",
      "room_source": "auto",
      "weather_entity": "weather.pirateweather"
@@ -3385,7 +3385,7 @@
     "state_class": "measurement",
     "w_m2": 62.5,
     "class": "moderate",
-    "floor_area_m2": 200
+    "floor_area_m2": "**REDACTED**"
    }
   },
   "sensor:heat_per_degree_day": {

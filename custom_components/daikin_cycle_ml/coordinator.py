@@ -150,6 +150,8 @@ from .engine.cop_degradation import (
     analyze_degradation,
     analyze_trend,
     build_dirty_hours,
+    mark_event_hour,
+    trim_event_hours,
 )
 from .engine import building_day as _building_day
 from .engine import thermal_battery as _thermal_battery
@@ -230,6 +232,7 @@ _LOGGER = logging.getLogger(__name__)
 
 _KMEANS_STALE_THRESHOLD_S = 25 * 3600
 _ALERTS_TODAY_MAX = 30  # cap on alert list in sensor attrs
+EVENT_HOURS_KEY = "degradation_event_hours"  # #570: hours with a defrost / BUH tick
 _ALERT_MESSAGE_MAX = 1200  # alerts_today is not recorded; cards show the whole text
 
 
@@ -1627,7 +1630,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 if c.get("start_ts") is not None
                 and float(c["start_ts"]) >= baseline_since
             ]
-            dirty = build_dirty_hours(cycles_win)
+            dirty = build_dirty_hours(cycles_win, await self._sync_event_hours(now))
             deg = analyze_degradation(
                 recent_rows, prev_rows, dirty,
                 window_days=DEGRADATION_WINDOW_DAYS, now=now,
@@ -2621,7 +2624,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._tick_mark("quality_live")
             await self._maybe_rollup_today_live(time.time())
             self._tick_mark("rollup_today")
-            await self._refresh_alerts_today(now)
+            # #570: bounded like the DB views; prod-1 waited 33 s here
+            # behind a write that held the database
+            await self._bounded_refresh("alerts_today", self._refresh_alerts_today(now))
             self._tick_mark("alerts_today")
             snap.cop_today = self._cop_today_heating_cache
             snap.cop_combined_today = self._cop_today_cache
@@ -3105,11 +3110,28 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         task = asyncio.ensure_future(coro)
         tasks[name] = task
+        t0 = time.monotonic()
         try:
             await asyncio.wait_for(asyncio.shield(task), REFRESH_TICK_BUDGET_S)
         except TimeoutError:
             task.add_done_callback(_log_late_refresh)
+            task.add_done_callback(self._late_task_timer(name, t0))
             _LOGGER.debug("%s slower than %.0fs; tick continues", name, REFRESH_TICK_BUDGET_S)
+
+    def _late_task_timer(self, name: str, t0: float) -> Callable[[asyncio.Future[None]], None]:
+        """#570: record how long a step that outran its tick budget took in
+        total (diagnostics ``coordinator_timing.late_tasks``): a slow tick
+        names the step that waited, this names the step that held the DB."""
+        def done(_task: asyncio.Future[None]) -> None:
+            late: dict[str, dict[str, Any]] = getattr(self, "_late_tasks", None) or {}
+            self._late_tasks = late
+            dur = round(time.monotonic() - t0, 2)
+            prev = late.get(name) or {}
+            late[name] = {"count": int(prev.get("count") or 0) + 1, "last_s": dur,
+                          "max_s": max(dur, float(prev.get("max_s") or 0.0)),
+                          "max_ts": time.time() if dur >= float(prev.get("max_s") or 0.0)
+                          else prev.get("max_ts")}
+        return done
 
     def _db_write_pending(self) -> bool:
         """#515: the accumulator write still holds the database. After
@@ -3137,9 +3159,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         task = asyncio.ensure_future(self._maybe_persist_accumulators(now))
         self._persist_task = task
+        t0 = time.monotonic()
         try:
             await asyncio.wait_for(asyncio.shield(task), PERSIST_TICK_BUDGET_S)
         except TimeoutError:
+            task.add_done_callback(self._late_task_timer("persist_acc", t0))
             _LOGGER.debug("accumulator write slower than %.0fs; tick continues",
                           PERSIST_TICK_BUDGET_S)
 
@@ -3591,6 +3615,33 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         _LOGGER.info("Building day values rebuilt (#495): %s", stats)
         return True
 
+    def _mark_event_hour(self, now: float) -> None:
+        """#570: the hour of a defrost / BUH tick, for the degradation's
+        dirty hours (a long run keeps its other hours)."""
+        hours = getattr(self, "_event_hours", None)
+        if hours is None:
+            hours = set()
+            self._event_hours = hours
+        if mark_event_hour(hours, now):
+            self._event_hours_dirty = True
+
+    async def _sync_event_hours(self, now: float) -> set[int]:
+        """#570: load the stored event hours once, store them when they
+        changed. Returns the hours of the degradation window."""
+        hours: set[int] = getattr(self, "_event_hours", None) or set()
+        if not getattr(self, "_event_hours_loaded", False):
+            stored = await self.db.async_get_model_state(EVENT_HOURS_KEY)
+            if isinstance(stored, list):
+                hours |= {int(h) for h in stored if isinstance(h, (int, float))}
+            self._event_hours_loaded = True
+            self._event_hours_dirty = True
+        hours = trim_event_hours(hours, now)
+        self._event_hours = hours
+        if getattr(self, "_event_hours_dirty", False):
+            await self.db.async_set_model_state(EVENT_HOURS_KEY, sorted(hours))
+            self._event_hours_dirty = False
+        return hours
+
     def _tick_buh_and_defrost(self, attrs: dict[str, Any], now: float) -> None:
         """Accumulate BUH-runtime + defrost-events for one tick. Never raises."""
         try:
@@ -3623,6 +3674,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # step1+step2 both ON. Fixes 2x inflation (60s per 30s wall-time).
             if step1_on or step2_on:
                 self._buh_total_s += dt_s
+                self._mark_event_hour(now)
             # #515: energy from the backup heater's own meter, when set
             meter_w = getattr(self, "_last_buh_meter_w", None)
             if getattr(self, "buh_power_sensor", None) and isinstance(meter_w, (int, float)) and meter_w > 0:
@@ -3634,6 +3686,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # Preserve last known state; do not falsely close an in-flight defrost.
                 return
             defrost_on = tolerant_on(defrost_raw)
+            if defrost_on:
+                self._mark_event_hour(now)
             prior = self._defrost_prior_s
             if defrost_on and not self._prev_defrost:
                 self._defrost_count_today += 1

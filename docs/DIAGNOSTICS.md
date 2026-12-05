@@ -69,7 +69,7 @@ the ESPAltherma values. Read it first if that matters to you.
 | `entities`, `device` | the integration's entities and device as Home Assistant registered them | missing or disabled entities |
 | `runtime`, `sampling` | runtime counters and sampling details | today's runtime and COP sampling |
 | `notify_health` | failures per notify target | notifications that stopped |
-| `coordinator_timing` | slowest update, per step | a slow or blocked Home Assistant |
+| `coordinator_timing` | slowest update, per step; `late_tasks`: steps that outran their budget and how long they took | a slow or blocked Home Assistant |
 | `transitions` | recent detector state changes | short cycling, split runs |
 | `repairs` | open repair issues of the integration | setup problems |
 

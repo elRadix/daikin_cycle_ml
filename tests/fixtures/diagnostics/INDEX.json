@@ -190,6 +190,25 @@
   "generated_at": "2026-11-30T00:27:56.267699+01:00"
  },
  {
+  "file": "epra12eav3_1_36_1_441e207ca5_202612050848.json",
+  "anon_id": "441e207ca5",
+  "origin": "maintainer",
+  "note": "prod-1 24/7 heating on fan coils; every day flagged cop_out_of_range, month COP shows DHW only, 36 s tick in alerts_today",
+  "model": "epra12eav3",
+  "unit_model": "ETVX12S23EJ6V",
+  "integration_version": "1.36.1",
+  "ha_version": "2026.12.0",
+  "source_type": "auto",
+  "source_chosen": "individual",
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 348,
+  "cop_samples": 12953,
+  "generated_at": "2026-12-05T08:48:51.102474+01:00"
+ },
+ {
   "file": "erga08evh7_1_24_0_79d6c70b01_202611191934.json",
   "anon_id": "79d6c70b01",
   "origin": "user",

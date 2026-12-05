@@ -22,6 +22,27 @@
   published that day.
 - DST days (#570): the daily summary and the hourly COP of a 23 h or 25 h
   day no longer drop or double-count an hour.
+- Reports (#570, prod-1 diagnostics of 12-05): with heating flagged and hot
+  water valid, the whole-day and month COP were the hot water's alone
+  (2026-11: 3.91 against 5.37 measured). The whole-day COP now needs its
+  valid modes to carry 90 % of the day's electricity, else it is unknown.
+- Reports (#570): kWh per degree day divided the electricity of the valid
+  days by the degree days of all days (0.259 instead of about 2, verdict
+  "act"). It now divides by the degree days of the counted days. Stored
+  days and periods are rebuilt once after the update.
+- COP degradation (#570): a run with one defrost or backup-heater event
+  excluded every hour of the run. On an install that runs 19 h at a stretch
+  157 of 168 hours were dropped and the sensor stayed invalid. Runs longer
+  than 3 h now drop only the hours the events happened in (plus 15 min of
+  recovery); shorter runs as before.
+- Slow ticks (#570): the alerts-today read waited 33 s behind a write that
+  held the database (36 s tick). It now has the same 2 s budget as the
+  other reads; a step that outruns its budget is timed in the diagnostics
+  (`coordinator_timing.late_tasks`) so the slow step is named.
+- Diagnostics (#570): the home profile (floor area, calculated heat loss)
+  was redacted in the options but shown in the building sensors'
+  attributes. Those keys are now redacted wherever they appear; the
+  corpus files are scrubbed the same way.
 
 - COP against the datasheet (#569): without a power meter the COP divides
   by ESPAltherma's estimate (current x 230 V x power factor 1 + 100 W),
@@ -60,6 +81,10 @@
   recheck, heat-loss points of the corpus file plus the live days, DST
   days); `test_542_day_reports.py` and `test_547_weather_forecast.py` use
   `cop_hourly` as production writes it and score an unpublished-fit day.
+- `tests/test_570_prod1_dec05.py`: replay of prod-1's diagnostics of
+  12-05 (added to the corpus): day check on its own COP bands, whole-day
+  and month COP, kWh per degree day, degradation hours of a 19 h run, the
+  bounded alerts-today read, redaction of the home profile.
 - `tests/test_575_ci_workflows.py`: the required checks stay reachable
   (job names, no workflow path filter, docs-only tests found).
 

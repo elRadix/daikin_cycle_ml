@@ -169,6 +169,10 @@ out of the period COP and out of the comparisons.
 |---|---|
 | `no_energy` | More than 10 minutes running with less than 0.05 kWh electricity |
 | `cop_out_of_range` | COP below 1, or above 0.65 × Carnot × 1.05 at the day's outdoor and water temperature (the same ceiling as every COP sample) |
+
+A mode with an energy check stays out of the day's COP. The whole-day COP
+needs the remaining modes to carry at least 90 % of the day's electricity;
+otherwise it is unknown (never the hot water's COP shown as the day's).
 | `heat_mismatch` | The COP samples cover 70 % of the running time and their heat (flow × ΔT) differs more than 15 % from the heat meter |
 | `power_mismatch` | Same, for the electrical power |
 | `outlier` | The COP is more than 3 MAD from the median of 30 or more earlier days in the same 2 K outdoor band |
@@ -187,7 +191,8 @@ when last year had none).
 - **COP, same weather**: both COPs over the outdoor bands both periods
   have (at least two), so a colder month is not a worse heat pump.
 - **kWh per degree day**: electricity ÷ degree days (from 10 degree days
-  up), the weather-normalised energy use.
+  up), the weather-normalised energy use. Only days with a valid COP
+  count, on both sides of the division.
 - **Trend** over the last 12 periods: the slope of COP, kWh per degree
   day, quality, run length and starts per hour (rising / falling / steady).
 

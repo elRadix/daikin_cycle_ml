@@ -3159,14 +3159,14 @@
     "installer_calc_w": null,
     "installer_diff_pct": null,
     "profile": {
-     "floor_area_m2": 228,
+     "floor_area_m2": "**REDACTED**",
      "home_type": "semi_detached",
      "build_period": "2015_later",
      "heating_system": "underfloor",
      "screed_thickness_cm": 8,
      "design_temp_c": -7,
      "ref_indoor_c": 21,
-     "calc_heat_loss_w": 8600,
+     "calc_heat_loss_w": "**REDACTED**",
      "outdoor_sensor_entity": null,
      "room_source": "auto"
     }

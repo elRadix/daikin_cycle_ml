@@ -61,8 +61,10 @@ def test_recheck_day_restores_the_cop_and_keeps_other_checks():
     assert out["dhw"] == (dhw, [])
     data, checks = out[pr.ALL]
     assert checks == ["heat_mismatch", "low_coverage"]
-    # heat_mismatch is an energy check: the day COP is still the hot water's alone
-    assert data["cop"] == 3.0 and data["cop_el_kwh"] == 1.0
+    # heat_mismatch is an energy check: heating stays out of the day COP. Hot
+    # water alone carries 1.0 of 2.93 kWh (34 % < ALL_VALID_SHARE 90 %), so
+    # the whole-day COP is unknown, not the hot water's 3.0 (#570 prod-1)
+    assert data["cop"] is None and data["cop_el_kwh"] == 0.0
     rows["heating"]["checks"] = ["cop_out_of_range"]
     data, checks = pr.recheck_day(rows)[pr.ALL]
     assert checks == ["low_coverage"]

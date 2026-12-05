@@ -41,6 +41,9 @@ TO_REDACT: set[str] = {  # # DIAG-V1224
     "latitude", "longitude", "elevation",
     # #495: the home profile's size of the house stays private
     "floor_area_m2", "calc_heat_loss_w",
+    # #570: the same values as entity attributes (building peak load /
+    # specific load); the difference to the installer's value gives it away
+    "installer_calc_w", "installer_diff_pct",
 }
 
 _NOTIFY_SERVICE_RE = re.compile(r"\bnotify\.[A-Za-z0-9_]+\b")  # # DIAG-V1224
@@ -638,6 +641,8 @@ def _coordinator_timing(coord: Any) -> dict[str, Any]:  # DIAG-V1224B
             getattr(coord, "_tick_duration_max_phases", {}) or {}
         ),
         "uptime_s": None,
+        # #570: steps that outran their tick budget, with their full duration
+        "late_tasks": {k: dict(v) for k, v in (getattr(coord, "_late_tasks", None) or {}).items()},
     }
     if durations:
         s = sorted(durations)
@@ -887,5 +892,8 @@ async def async_get_config_entry_diagnostics(
         "transitions": _detector_transitions(coord),
         "repairs": _repairs_snapshot(hass),
     }
+    # #570: redact the keys everywhere, not only in the entry: the home
+    # profile is repeated in entity attributes
+    result = async_redact_data(result, TO_REDACT)
     result = _redact_strings_recursive(result)  # MYPY-FIX-V1224
     return cast(dict[str, Any], result)

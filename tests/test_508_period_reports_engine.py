@@ -208,8 +208,14 @@ def test_build_all_row():
     modes = _modes()
     row = pr.build_all_row(day, modes, src, temps, 86400)
     assert row["el_kwh"] == 3.0 and row["th_kwh"] == 8.5
-    assert row["cop"] == 4.0                     # the failing DHW day is left out
-    assert row["cop_el_kwh"] == 2.0 and row["cop_th_kwh"] == 8.0
+    # #570: the failing DHW mode holds 1.0 of 3.0 kWh: heating's 2.0 kWh
+    # (67 % < ALL_VALID_SHARE 90 %) is not the whole day, so no day COP
+    assert row["cop"] is None
+    assert row["cop_el_kwh"] == 0.0 and row["cop_th_kwh"] == 0.0
+    # a failing mode with 0.1 of 2.1 kWh (heating 95 %) is left out
+    small = {**modes, "dhw": {**modes["dhw"], "el_kwh": 0.1}}
+    part = pr.build_all_row(day, small, src, temps, 86400)
+    assert part["cop"] == 4.0 and part["cop_el_kwh"] == 2.0 and part["cop_th_kwh"] == 8.0
     assert row["duty_pct"] == 16.7 and row["runs"] == 4
     # whole-day means over the modes: quality by cycles, water by runtime
     assert row["quality_mean"] == 80.0 and row["run_mean_min"] == 60.0
