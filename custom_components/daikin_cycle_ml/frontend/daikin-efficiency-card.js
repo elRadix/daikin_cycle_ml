@@ -190,7 +190,7 @@
     .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--divider-color); }
     .tabs.n4 { grid-template-columns: repeat(4, 1fr); } .tabs.n3 { grid-template-columns: repeat(3, 1fr); }
     .tabs.n2 { grid-template-columns: repeat(2, 1fr); } .tabs.n1 { grid-template-columns: 1fr; } .tabs.n6 { grid-template-columns: repeat(6, 1fr); }
-    @container (max-width: 380px) { .tabs, .tabs.n4, .tabs.n6 { grid-template-columns: repeat(3, 1fr); } }
+    @container (max-width: 380px) { .tabs, .tabs.n4 { grid-template-columns: repeat(3, 1fr); } } @container (max-width: 520px) { .tabs.n6 { grid-template-columns: repeat(3, 1fr); } }
     .tab { min-width: 0; overflow-wrap: break-word; hyphens: auto; line-height: 1.15; border: 0; background: none; padding: 8px 4px; cursor: pointer; font: inherit;
       font-size: .84em; font-weight: 700; color: var(--secondary-text-color); border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; min-height: 40px; }
     .tab.on { color: var(--primary-text-color); border-bottom-color: var(--dcm-accent, #0097E0); background: var(--secondary-background-color); }

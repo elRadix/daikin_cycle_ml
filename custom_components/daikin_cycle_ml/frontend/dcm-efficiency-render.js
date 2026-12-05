@@ -316,7 +316,7 @@
     const esc = P.data.esc, keys = a.tabs[tab] || [];
     const now = keys.map((k) => a[k]).filter(Boolean).map((x) => `<li class="${x.lvl}">${LVL_ICON[x.lvl]} ${esc(f.fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}</li>`).join("");
     return `<div class="help"><button class="hh" data-act="help" aria-expanded="${open}">💡 ${esc(t.help_title)} <span>${open ? "▾" : "▸"}</span></button>`
-      + (open ? `<div class="hb"><div class="tl">${esc(t.help_now)}</div><ul>${now}</ul>`
+      + (open ? `<div class="hb">` + (now ? `<div class="tl">${esc(t.help_now)}</div><ul>${now}</ul>` : "")
         + (t["h_" + tab] || []).map((p) => `<p>${esc(f.fill(p, helpVals(m)))}</p>`).join("") + `</div>` : "") + `</div>`;
   }
 
