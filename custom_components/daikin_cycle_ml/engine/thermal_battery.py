@@ -59,6 +59,16 @@ def capacity_kwh(heating_system: Any, floor_area_m2: Any, screed_cm: Any) -> dic
     return {"kwh": round(kwh, 1), "screed_cm": thick, "screed_assumed": assumed}
 
 
+def capacity_kwh_per_k(heating_system: Any, floor_area_m2: Any, screed_cm: Any) -> float | None:
+    """#570: heat the screed takes per K the room warms (kWh/K), for the
+    heat-loss points; None when the floor stores nothing or the area is unset."""
+    cap = capacity_kwh(heating_system, floor_area_m2, screed_cm)
+    if not cap:
+        return None
+    share = STORING_SYSTEMS[str(heating_system)]
+    return round(float(floor_area_m2) * share * cap["screed_cm"] / 100.0 * SCREED_KWH_PER_M3K, 2)
+
+
 def house_loss_kw(fit: Mapping[str, Any], indoor: float | None, outdoor: float | None) -> float | None:
     """What the house loses now (kW), from the published fit."""
     ua = _num(fit.get("ua_w_k"))

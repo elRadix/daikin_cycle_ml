@@ -25,6 +25,10 @@ from typing import Any
 
 MIN_HEAT_COVERAGE = 0.9      # share of the day with a space-heat measurement
 MAX_ROOM_DRIFT_K = 0.5
+# #570: with the floor's heat capacity known, a day whose room drifted is
+# corrected for the heat the floor stored or gave back (capacity x drift)
+# instead of rejected, up to this drift (more is a sensor jump or a window)
+MAX_ROOM_DRIFT_STORED_K = 2.0
 MAX_DEFROST_SHARE = 0.10
 MIN_DT_K = 3.0               # indoor - outdoor: below it gains dominate
 MIN_DAYS = 14
@@ -51,8 +55,11 @@ def _num(v: Any) -> float | None:
     return x if math.isfinite(x) else None
 
 
-def day_point(day: Mapping[str, Any]) -> tuple[dict[str, float] | None, str | None]:
-    """One regression point from a day row, or (None, reason)."""
+def day_point(day: Mapping[str, Any], cap_kwh_k: float | None = None) -> tuple[dict[str, float] | None, str | None]:
+    """One regression point from a day row, or (None, reason).
+
+    ``cap_kwh_k``: heat the house stores per K of room temperature (#570);
+    the day's heat is corrected by ``cap_kwh_k x indoor_drift``."""
     # the home profile's outdoor sensor (building mean) wins over the unit's R1T
     t_out = _num(day.get("outdoor_building_mean"))
     t_in, t_out = _num(day.get("indoor_mean")), t_out if t_out is not None else _num(day.get("outdoor_mean"))
@@ -74,8 +81,13 @@ def day_point(day: Mapping[str, Any]) -> tuple[dict[str, float] | None, str | No
     if heat is None or heat_s < MIN_HEAT_COVERAGE * day_s:
         return None, "low_coverage"
     drift = _num(day.get("indoor_drift"))
-    if drift is not None and abs(drift) > MAX_ROOM_DRIFT_K:
+    cap = cap_kwh_k if cap_kwh_k is not None and cap_kwh_k > 0 else None
+    if drift is not None and abs(drift) > (MAX_ROOM_DRIFT_STORED_K if cap else MAX_ROOM_DRIFT_K):
         return None, "room_drift"
+    stored = cap * drift if cap and drift is not None and heat is not None else 0.0
+    if stored:
+        # a warmer room at the end of the day: that heat went into the floor, not out
+        heat = (heat or 0.0) - stored
     if (_num(day.get("defrost_min")) or 0.0) * 60.0 > MAX_DEFROST_SHARE * day_s:
         return None, "defrost"
     if t_in - t_out < MIN_DT_K or heat <= 0:
@@ -87,6 +99,7 @@ def day_point(day: Mapping[str, Any]) -> tuple[dict[str, float] | None, str | No
         # #570: a day rebuilt from history has no sun value (not "no sun")
         "sun_known": _num(day.get("sun_h")) is not None,
         "t_in": t_in, "t_out": t_out, "cov": min(1.0, heat_s / day_s),
+        "stored_kwh": round(stored, 3),
     }, None
 
 
@@ -118,8 +131,9 @@ def _inverse_diag(a: list[list[float]]) -> list[float] | None:
     return out
 
 
-def fit(days: Iterable[tuple[int, Mapping[str, Any]]]) -> dict[str, Any]:
-    """``days``: (age in days, day row). Returns the fit and the gate."""
+def fit(days: Iterable[tuple[int, Mapping[str, Any]]], cap_kwh_k: float | None = None) -> dict[str, Any]:
+    """``days``: (age in days, day row). Returns the fit and the gate.
+    ``cap_kwh_k``: see :func:`day_point`."""
     pts: list[tuple[float, dict[str, float]]] = []
     rejected: dict[str, int] = {}
     reconstructed = 0
@@ -131,7 +145,7 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]]) -> dict[str, Any]:
         # a day rebuilt from history gets its heat from the COP samples, which
         # need a valid COP: no heat there does not mean no flow (Tweakers report)
         live = live or not row.get("building_reconstructed")
-        p, why = day_point(row)
+        p, why = day_point(row, cap_kwh_k)
         if p is None:
             rejected[why or "?"] = rejected.get(why or "?", 0) + 1
             continue

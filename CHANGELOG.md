@@ -63,6 +63,18 @@
 
 ### Changed
 
+- Heat loss (#578): with underfloor heating and a floor area set, a day
+  whose room drifted is corrected for the heat the screed stored or gave
+  back (capacity x drift, up to 2 K) instead of being left out above
+  0.5 K.
+- Heat forecast (#578): a unit that hardly stops (mean duty 90 % or more)
+  is not forecast below its learned output at minimum compressor speed
+  (one install ran at 15 rps all day, 45 % above the forecast). New
+  attribute `min_output_floor`.
+- Water dT (#578): `dt_from_attrs` keeps the size, the new
+  `dt_signed_from_attrs` the sign. A defrost that cools the water during
+  hot water or heating is no longer booked as heat delivered by flow x dT
+  (`calculation_source` `reversed`).
 - CI (#575): the pull-request checks run in one workflow, `ci.yml`, with
   the same required job names. Nothing runs again on the push to main
   (squash merges of up-to-date green PRs); a weekly run on main and
@@ -85,6 +97,9 @@
   12-05 (added to the corpus): day check on its own COP bands, whole-day
   and month COP, kWh per degree day, degradation hours of a 19 h run, the
   bounded alerts-today read, redaction of the home profile.
+- `tests/test_578_enhancements.py`: signed dT and a DHW defrost, the
+  forecast floor with install 2's learned minimum output, heat-loss points
+  corrected for stored heat.
 - `tests/test_575_ci_workflows.py`: the required checks stay reachable
   (job names, no workflow path filter, docs-only tests found).
 

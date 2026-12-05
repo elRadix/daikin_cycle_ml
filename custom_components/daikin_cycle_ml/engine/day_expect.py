@@ -219,7 +219,8 @@ def _expected_el(fit: Mapping[str, Any], cop_m: Mapping[str, Any], dhw_m: Mappin
 def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[str, Any],
                 cop_m: Mapping[str, Any], dhw_m: Mapping[str, Any],
                 prev_all: Mapping[str, Any] | None,
-                logged: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                logged: Mapping[str, Any] | None = None,
+                cap_kwh_k: float | None = None) -> dict[str, Any]:
     """The ``expect`` block of one day. ``modes``: mode -> day row (data, checks).
 
     ``logged``: the day-ahead weather forecast stored before the day began
@@ -233,7 +234,7 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
     out: dict[str, Any] = {"v": EXPECT_VERSION, "t_out": _r(t_out, 1), "t_in": _r(t_in, 1)}
 
     # the day's own heat loss
-    point, why = hl.day_point(fit_row(day, data, modes))
+    point, why = hl.day_point(fit_row(day, data, modes), cap_kwh_k)
     if point is None:
         out.update(ua_day_w_k=None, ua_day_reason=why)
     else:

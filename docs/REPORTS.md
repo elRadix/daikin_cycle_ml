@@ -91,6 +91,11 @@ days before today) to today as it goes:
   hour's outdoor temperature.
 - **Tomorrow**: a whole day at today's outdoor mean, yesterday's sun and
   tomorrow's weekday for hot water (`tomorrow_el_kwh`, `tomorrow_cop`).
+- **Minimum output**: a unit that ran almost without stopping (mean duty
+  90 % or more over the last days) cannot deliver less than its learned
+  output at minimum compressor speed. On mild days that output is the
+  floor of every hour so far, the rest of today and tomorrow;
+  `min_output_floor` says where it applied.
 - **Quality**: the error of the day-ahead forecasts of the last 14 days
   (`forecast_error_pct`, the mean absolute error; `forecast_hit_pct`, days
   within 15 %) gives `confidence`: high up to 10 %, medium up to 25 %, else

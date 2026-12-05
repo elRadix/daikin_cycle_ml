@@ -50,6 +50,7 @@ from .engine.thermal import (
 )
 from .engine.thermal import (
     dt_from_attrs as _dt_from_attrs,
+    flow_reversed as _flow_reversed,
 )
 from .engine.thermal import (
     flow_from_attrs as _flow_from_attrs,
@@ -343,6 +344,7 @@ def _value_thermal_power_live(
         dt_k=_dt_from_attrs(s.attrs),
         rps=_rps_from_attrs(s.attrs),
         mode=s.mode,
+        reversed_flow=_flow_reversed(s.attrs, s.mode),
     )
     return kw
 
@@ -359,6 +361,7 @@ def _attrs_thermal_power_live(
         power_w=power_w, cop=cop, flow_lmin=flow_lmin,
         dt_k=dt_k, rps=rps,
         mode=s.mode,
+        reversed_flow=_flow_reversed(s.attrs, s.mode),
     )
     return {
         "input_power_w": power_w,

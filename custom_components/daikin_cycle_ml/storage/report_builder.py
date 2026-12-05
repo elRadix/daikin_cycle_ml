@@ -15,6 +15,7 @@ from collections import defaultdict
 from typing import Any
 
 from ..engine import day_expect as de
+from ..engine import day_forecast as df
 from ..engine import heat_loss as hl
 from ..engine import period_reports as pr
 from . import reports as store
@@ -148,14 +149,15 @@ async def hourly_cop_by_day(conn: Any, first: str, last: str) -> HourRows:
 
 
 def trailing_models(by_day: dict[str, dict[str, dict[str, Any]]], window: list[str],
-                    day: str, hourly: HourRows | None = None) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+                    day: str, hourly: HourRows | None = None,
+                    cap_kwh_k: float | None = None) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """#547: the heat-loss fit, the COP model and the hot-water model of
     ``day`` from the day rows of ``window`` (the days before it). ``hourly``:
     cop_hourly rows per day; the COP bands the meter does not cover come from
     them, scaled to the meter (:func:`day_expect.combine_cop`)."""
     d0 = dt.date.fromisoformat(day)
-    fit = hl.fit(((d0 - dt.date.fromisoformat(w)).days, de.fit_row(w, by_day[w][pr.ALL]["data"], by_day[w]))
-                 for w in window if pr.ALL in by_day[w])
+    fit = hl.fit([((d0 - dt.date.fromisoformat(w)).days, de.fit_row(w, by_day[w][pr.ALL]["data"], by_day[w]))
+                  for w in window if pr.ALL in by_day[w]], cap_kwh_k)
     cop_m = de.cop_model(de.with_outdoor(by_day[w]["heating"], by_day[w].get(pr.ALL))
                          for w in window if "heating" in by_day[w])
     if hourly:
@@ -189,6 +191,20 @@ async def _forecast_logs(conn: Any, first: str, last: str) -> dict[str, dict[str
     return out
 
 
+CAPACITY_KEY = "building_capacity_kwh_k"  # #570: written by the coordinator from the home profile
+
+
+async def capacity_k(conn: Any) -> float | None:
+    """#570: the house's stored heat per K of room temperature, if known."""
+    async with conn.execute("SELECT value_json FROM model_state WHERE key = ?", (CAPACITY_KEY,)) as cur:
+        row = await cur.fetchone()
+    try:
+        val = json.loads(row[0]) if row else None
+    except (TypeError, ValueError):
+        return None
+    return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0 else None
+
+
 async def expect_models(conn: Any, today: str) -> dict[str, Any]:
     """#547 A PR 2: what today's forecast uses: the models from the days
     before today, yesterday's row and the forecast quality of the last 14 days."""
@@ -197,14 +213,18 @@ async def expect_models(conn: Any, today: str) -> dict[str, Any]:
     for row in await store.fetch_days(conn, first, _shift(today, -1)):
         by_day[row["day"]][row["mode"]] = row
     hourly = await hourly_cop_by_day(conn, first, _shift(today, -1))
-    fit, cop_m, dhw_m = trailing_models(by_day, sorted(by_day), today, hourly)
+    fit, cop_m, dhw_m = trailing_models(by_day, sorted(by_day), today, hourly, await capacity_k(conn))
     since = _shift(today, -ERROR_WINDOW_D)
     recent = [e for d in sorted(by_day) if d >= since
               if isinstance(e := ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("expect"), dict)]
     yday = ((by_day.get(_shift(today, -1)) or {}).get(pr.ALL) or {}).get("data") or {}
     suns = [float(v) for d in sorted(by_day) if d >= since
             if isinstance(v := (((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("sun_h")), (int, float))]
+    # #570: the unit hardly stopped on the last days (forecast floor)
+    duty = [float(v) for d in sorted(by_day)[-7:]
+            if isinstance(v := (((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("duty_pct")), (int, float))]
     return {"fit": fit, "cop": cop_m, "dhw": dhw_m, "recent": de.aggregate(recent),
+            "continuous": len(duty) >= 3 and sum(duty) / len(duty) >= df.CONTINUOUS_DUTY_PCT,
             # the sunniest of the last 14 days stands in for a clear day (#547 PR 4)
             "sun_clear_h": max(suns) if suns else None,
             "yesterday": {"expect": yday.get("expect"), "sun_h": yday.get("sun_h"),
@@ -244,6 +264,7 @@ async def apply_expect(conn: Any, first: str, today: str) -> list[str]:
     logs = await _forecast_logs(conn, first, today)
     hourly = await hourly_cop_by_day(conn, _shift(first, -de.WINDOW_D - 1), _shift(today, -1))
     updates: list[tuple[str, str, dict[str, Any]]] = []
+    cap = await capacity_k(conn)
     lo = 0
     for i, day in enumerate(days):
         start = _shift(day, -de.WINDOW_D)
@@ -252,11 +273,11 @@ async def apply_expect(conn: Any, first: str, today: str) -> list[str]:
         all_row = by_day[day].get(pr.ALL)
         if day < first or all_row is None:
             continue
-        fit, cop_m, dhw_m = trailing_models(by_day, days[lo:i], day, hourly)
+        fit, cop_m, dhw_m = trailing_models(by_day, days[lo:i], day, hourly, cap)
         prev = (by_day.get(_shift(day, -1)) or {}).get(pr.ALL)
         data = dict(all_row["data"])
         data["expect"] = de.day_metrics(day, by_day[day], fit, cop_m, dhw_m, (prev or {}).get("data"),
-                                        logs.get(day))
+                                        logs.get(day), cap)
         all_row["data"] = data
         updates.append((day, pr.ALL, data))
         if len(updates) % 30 == 0:

@@ -75,6 +75,30 @@ def _el(models: Mapping[str, Any], heat: float, t_out: float | None) -> float | 
     return heat / cop if cop else None
 
 
+# #570: a unit that hardly stops cannot deliver less than its minimum
+# output (install 2 ran at 15 rps all day, 45 % above the forecast).
+CONTINUOUS_DUTY_PCT = 90.0   # mean duty of the last days before the floor applies
+
+
+def floor_kwh(models: Mapping[str, Any], t_out: float | None, secs: float) -> float:
+    """Heat at the learned minimum compressor output over ``secs`` (``pmin``:
+    P = a + b x T), or 0 when the unit cycles or the minimum is not learned."""
+    pmin = models.get("pmin") or {}
+    a = _num(pmin.get("a_kw"))
+    if not models.get("continuous") or a is None or t_out is None or secs <= 0:
+        return 0.0
+    return max(0.0, a + (_num(pmin.get("b_kw_per_k")) or 0.0) * t_out) * secs / 3600.0
+
+
+def _floored(models: Mapping[str, Any], heat: float, el: float | None, t_out: float | None,
+             secs: float) -> tuple[float, float | None, bool]:
+    """``heat`` raised to the minimum output, its electricity redone when raised."""
+    fl = floor_kwh(models, t_out, secs)
+    if fl > heat:
+        return fl, _el(models, fl, t_out), True
+    return heat, el, False
+
+
 def _window_energy(models: Mapping[str, Any], t_in: float | None, win: Mapping[str, Any],
                    span_s: float, sun_h: float) -> tuple[float, float | None]:
     """Heat and electricity over a forecast window: each hour at its own
@@ -155,8 +179,13 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
     scale = heat_so_far / heat_raw if heat_raw > 0 else 0.0
     el_heat_so_far = 0.0
     cum_exp = cum_el = 0.0
+    floored = False
     for row in rows:
         heat_h = row.pop("heat_exp") * scale
+        fl = floor_kwh(models, row["t_out"], hours[str(row["h"])]["out_s"])
+        if fl > heat_h:
+            heat_so_far += fl - heat_h
+            heat_h, floored = fl, True
         e = _el(models, heat_h, row["t_out"]) or 0.0
         e_dhw = dhw_day * (hours[str(row["h"])]["out_s"] / day_s)
         el_heat_so_far += e
@@ -186,6 +215,8 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
     else:
         heat_rest = de.need_kwh(fit, t_in_, t_now, sun_rest * day_s / rest_s if rest_s else 0.0, rest_s) or 0.0
         el_rest_heat = _el(models, heat_rest, t_now)
+    heat_rest, el_rest_heat, fl_rest = _floored(
+        models, heat_rest, el_rest_heat, win["t_mean"] if win and rest_s > 0 else t_now, rest_s)
     el_rest = (el_rest_heat or 0.0) + dhw_day * rest_s / day_s
     today_el = el_so_far_exp + el_rest
 
@@ -199,6 +230,7 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
     else:
         heat_tm = de.need_kwh(fit, t_in_, t_mean, sun_tm, DAY_S) or 0.0
         el_tm_heat, t_tm = _el(models, heat_tm, t_mean), t_mean
+    heat_tm, el_tm_heat, fl_tm = _floored(models, heat_tm, el_tm_heat, t_tm, DAY_S)
     dhw_tm = de.dhw_at(models.get("dhw") or {}, (weekday + 1) % 7) or 0.0
     out["source"] = "forecast" if win or win_tm else "persistence"
     delta = el_so_far - el_so_far_exp
@@ -216,6 +248,9 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
         tomorrow_cloud_pct=_r(win_tm.get("cloud_pct"), 0) if win_tm else None,
         rest_t_out=_r(win["t_mean"], 1) if win else _r(t_now, 1),
         hourly=rows,
+        # #570: the minimum output raised the forecast (today so far, rest, tomorrow)
+        min_output_floor={"so_far": floored, "rest": fl_rest, "tomorrow": fl_tm}
+        if models.get("continuous") and models.get("pmin") else None,
     )
     return out
 

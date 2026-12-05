@@ -36,34 +36,47 @@ def safe_float(v: Any) -> float | None:
     return None
 
 
-def dt_from_attrs(attrs: dict[str, Any]) -> float | None:
-    """v20 (#188): prefer signed R4T - R1T-before-BUH.
+DT_MIN_K = 1.5  # v1.19.9 #123/#127-Q3: below it the +/-0.3 K sensor error makes COP unreliable
 
-    R1T-before-BUH is compressor-only supply temp. R4T is water
-    return. Signed delta is the physical compressor dT (~5-8 K).
-    Falls back to abs(R2T - R4T) only when R1T-before-BUH absent
-    (BUH-only installs where R2T is meaningful).
+
+def dt_signed_from_attrs(attrs: dict[str, Any]) -> float | None:
+    """#570: supply minus return water (K), signed.
+
+    Supply is R1T before the backup heater (compressor only); without it
+    the water after the backup heater (BUH-only installs). Positive while
+    the water is heated, negative while it is cooled (cooling mode, or a
+    defrost that takes heat from the water). None below ``DT_MIN_K``.
     """
     r1t = safe_float(attrs.get("Leaving water temp. before BUH (R1T)"))
     if r1t is None:
         r1t = safe_float(attrs.get("Leaving water temp.(R1T)"))
     r4t = safe_float(attrs.get(ATTR_INLET_WATER_R4T))
-    if r1t is not None and r4t is not None:
-        delta = abs(r1t - r4t)
-        # v1.19.9 #123/#127-Q3: ESPAltherma sensors have +/-0.3K
-        # tolerance; below 1.5K delta-T the relative error makes COP
-        # unreliable (>=20%). Was 0.5K pre-RFI answer.
-        if delta < 1.5:
-            return None
-        return round(delta, 2)
-    a = safe_float(attrs.get(ATTR_LEAVING_WATER_AFTER_BUH))
-    if a is None or r4t is None:
+    supply = r1t if r1t is not None else safe_float(attrs.get(ATTR_LEAVING_WATER_AFTER_BUH))
+    if supply is None or r4t is None:
         return None
-    # v1.19.9 #123: apply same dT>=1.5K gate to fallback path.
-    delta = abs(a - r4t)
-    if delta < 1.5:
+    delta = supply - r4t
+    if abs(delta) < DT_MIN_K:
         return None
     return round(delta, 2)
+
+
+def dt_from_attrs(attrs: dict[str, Any]) -> float | None:
+    """The size of the water dT (K): ``abs(dt_signed_from_attrs)``.
+
+    Callers want the heat moved in either mode (cooling reads positive
+    too); :func:`flow_reversed` tells when the water is cooled while the
+    unit heats (a defrost), so that heat is not booked as output.
+    """
+    d = dt_signed_from_attrs(attrs)
+    return abs(d) if d is not None else None
+
+
+def flow_reversed(attrs: dict[str, Any], mode: str) -> bool:
+    """#570: the water is cooled in heating / DHW, or heated in cooling."""
+    d = dt_signed_from_attrs(attrs)
+    if d is None:
+        return False
+    return d < 0 if mode in ("heating", "dhw") else (d > 0 if mode == "cooling" else False)
 
 
 def rps_from_attrs(attrs: dict[str, Any]) -> float | None:
@@ -201,8 +214,12 @@ def compute_thermal_power_live(
     dt_k: float | None,
     rps: float | None,
     mode: str = "heating",
+    reversed_flow: bool = False,
 ) -> tuple[float | None, str]:
     """FEAT-2 cascade: power*COP -> flow*dT -> rps_heuristic -> idle.
+
+    #570: ``reversed_flow`` (a defrost cools the water): flow*dT is heat
+    taken out, not output, so that step gives 0 (``reversed``).
 
     R486: DHW prefers flow_dt (R4T is physical cold side; user-configured
     COP is heating-biased and overestimates DHW thermal). All other modes
@@ -212,11 +229,11 @@ def compute_thermal_power_live(
     """
     if (mode == "dhw" and flow_lmin is not None and dt_k is not None
             and flow_lmin > 0 and dt_k > 0):
-        return _flow_dt_kw(flow_lmin, dt_k), "flow_dt"
+        return (0.0, "reversed") if reversed_flow else (_flow_dt_kw(flow_lmin, dt_k), "flow_dt")
     if power_w is not None and cop is not None and power_w > 0 and cop > 0:
         return round(power_w * cop / 1000.0, 3), "power_cop"
     if flow_lmin is not None and dt_k is not None and flow_lmin > 0 and dt_k > 0:
-        return _flow_dt_kw(flow_lmin, dt_k), "flow_dt"
+        return (0.0, "reversed") if reversed_flow else (_flow_dt_kw(flow_lmin, dt_k), "flow_dt")
     if rps is not None and rps > 0:
         return round(rps * RPS_KW_FACTOR, 3), "rps_heuristic"
     return None, "idle"

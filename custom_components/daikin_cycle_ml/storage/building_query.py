@@ -15,6 +15,7 @@ from ..engine import day_expect as de
 from ..engine import heat_loss as hl
 from ..engine import period_reports as pr
 from . import reports as store
+from .report_builder import capacity_k
 
 WINDOWS = (("week", 7), ("month", 30))
 
@@ -110,8 +111,8 @@ async def heat_loss(conn: Any, today: str, days: int = HEAT_LOSS_DAYS) -> dict[s
     for mode in ("dhw", "heating"):
         for r in await store.fetch_days(conn, first, last, mode=mode):
             modes.setdefault(r["day"], {})[mode] = r
-    res = hl.fit(((t - dt.date.fromisoformat(r["day"])).days, de.fit_row(r["day"], r["data"], modes.get(r["day"], {})))
-                 for r in rows)
+    res = hl.fit([((t - dt.date.fromisoformat(r["day"])).days, de.fit_row(r["day"], r["data"], modes.get(r["day"], {})))
+                  for r in rows], await capacity_k(conn))
     # the steady-night median as a cross-check, with the fit's internal gains
     res.update(hl.night_ua((r["data"] for r in rows), res.get("gains_w")))
     return res
