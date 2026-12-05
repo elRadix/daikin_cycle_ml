@@ -46,7 +46,7 @@ async def test_trim_reports_its_step(hass: HomeAssistant, tmp_path: Path, freeze
     await _run(hass)
     rep = calls["daikin_cycle_ml.report_action"][0].data
     assert rep["automation"] == "automation.bp" and rep["blueprint"] == "damped_lwt_comfort_trim"
-    assert rep["version"] == "1.2.0" and rep["kind"] == "step"          # #596: 1.2.0 follows the advice
+    assert rep["version"] == "1.2.1" and rep["kind"] == "step"          # #596: 1.2.1 reads the advice as a change
     assert rep["entity"] == "number.hp_leaving_water_offset"
     assert (rep["old"], rep["new"], rep["at_limit"]) == (2, 3, True)
     assert rep["cooldown_h"] == 0.5 and rep["target"] == 21

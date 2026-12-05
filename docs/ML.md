@@ -190,13 +190,14 @@ Notifications, or relearn with `recompute_baseline` after a big change
 Opt-in ([#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)):
 Configure → Home profile → `lwt_trim_forecast` = *Advise*, or **Turn on
 (advice only)** on the Efficiency card's Control tab. The sensor
-`recommended_lwt_trim` says which water offset the comfort trim should have
-now. *Advise* (shadow mode): nothing follows it, the trim keeps its room
+`recommended_lwt_trim` says how many kelvin the leaving water should change
+from now (0 = keep it). *Advise* (shadow mode): nothing follows it, the trim keeps its room
 rule and every trim step is logged next to the advice, so the data shows
 whether following the forecast would help. *Follow* (**Let the trim follow
-it**): the comfort trim blueprint (1.2.0) steps towards the advice, 1 K per
-cooldown within its limits, and uses its room rule while the advice is
-unknown; every step reports its `source` (`advice` or `room`).
+it**): the comfort trim blueprint (1.2.1) steps the way the advice points, 1 K
+per cooldown within its limits, never against a room that is off its
+target by more than the deadband, and uses its room rule while the advice
+is unknown; every step reports its `source` (`advice` or `room`).
 
 Every 5 minutes:
 
@@ -207,7 +208,14 @@ Every 5 minutes:
    gains − solar × sun`. Now: the outdoor temperature only (the
    controller's curve never sees the sun). Ahead: the forecast mean over
    the window and the sun's height for every 15 minutes of it, times the
-   forecast cloud factor.
+   forecast cloud factor. The forecast is a grid-cell value and often 1-2 K
+   off the sensor at the wall: every hour is shifted by the difference
+   sensor − forecast for the current moment (smoothed over an hour, not
+   used above 6 K), so only the forecast's change counts. Without an
+   outdoor reading the forecast for this hour is "now" (no shift). The day
+   forecast and the turnover look-ahead read the same aligned forecast;
+   diagnostics `lwt_trim_forecast.forecast_alignment` show the shift and
+   the first hours as given and aligned.
 3. **Anticipation**: `(LWT − target) × ((demand ahead / demand now)^(1/n) −
    1)`, with `n` the emitter exponent (floor 1.1, radiators 1.3, fan coils
    1.0, mixed 1.2) and `LWT` the water setpoint now.
@@ -228,8 +236,8 @@ water and defrost keep the last value for 45 minutes, any other gap for
 The shadow log (control store, 14 days): per comfort-trim step the old and
 new offset, the advice at that moment and the room error. The control
 sensor (`shadow`) and the diagnostics (`lwt_trim_forecast.shadow_7d`) count
-over 7 days the steps that went the way of the advice (`agree`), the other
-way (`disagree`) or had no advice, with the mean room error of each group,
+over 7 days the steps that went the way the advice pointed (`agree`), the
+other way or while it said 0 (`disagree`) or had no advice, with the mean room error of each group,
 and `followed`: the steps that came from the advice in follow mode.
 
 **Forecast turnover** (PR 3): the blueprints' `automation` attributes

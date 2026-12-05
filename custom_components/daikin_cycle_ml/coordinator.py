@@ -72,6 +72,7 @@ from .const import (
     DEFAULT_INDIVIDUAL_PREFIX,
     DEFAULT_MODEL_STATE_RETENTION_DAYS,
     DEFROST_7D_COUNT_THRESHOLD_DEFAULT,
+    DEFROST_BUH_RECOVERY_S,
     DEGRADATION_BASELINE_DAYS,
     DEGRADATION_REFRESH_THROTTLE_S,
     DEGRADATION_WINDOW_DAYS,
@@ -593,9 +594,13 @@ def _buh_time_ratio(
         return None
     buh_s = 0.0
     for d in days:
-        v = (events.get(d) or {}).get("buh_min")
+        ev = events.get(d) or {}
+        v = ev.get("buh_min")
         if isinstance(v, (int, float)) and not isinstance(v, bool):
-            buh_s += float(v) * 60.0
+            # BUH during a defrost belongs to the defrost, not to this alert
+            bd = ev.get("buh_defrost_min")
+            dfr = float(bd) if isinstance(bd, (int, float)) and not isinstance(bd, bool) else 0.0
+            buh_s += max(0.0, float(v) - dfr) * 60.0
     return round(buh_s / run_s, 3)
 
 
@@ -920,6 +925,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _buh_meter_kwh: float = 0.0  # #515
     _buh_step2_s: float = 0.0
     _buh_total_s: float = 0.0  # v1.22.7: wall-time (max 1x per tick regardless of step1/step2)
+    _buh_defrost_s: float = 0.0  # BUH time during a defrost or its recovery
+    _last_defrost_end_ts: float = 0.0
     _prev_defrost: bool = False
     _defrost_start_ts: float | None = None
     _defrost_count_today: int = 0
@@ -1151,6 +1158,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._buh_meter_kwh: float = 0.0  # #515
         self._buh_step2_s: float = 0.0
         self._buh_total_s: float = 0.0  # v1.22.7: wall-time
+        self._buh_defrost_s: float = 0.0  # BUH time during a defrost or its recovery
+        self._last_defrost_end_ts: float = 0.0
         self._prev_defrost: bool = False
         self._defrost_start_ts: float | None = None
         self._defrost_count_today: int = 0
@@ -2741,6 +2750,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "buh_step1_s": self._buh_step1_s,
             "buh_step2_s": self._buh_step2_s,
             "buh_total_s": self._buh_total_s,  # v1.22.7: wall-time
+            "buh_defrost_s": self._buh_defrost_s,
             "buh_meter_kwh": self._buh_meter_kwh,  # #515
             "defrost_count": float(self._defrost_count_today),
             "defrost_duration_s": self._defrost_duration_s,
@@ -2810,6 +2820,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._buh_step1_s = 0.0
             self._buh_step2_s = 0.0
             self._buh_total_s = 0.0  # v1.22.7
+            self._buh_defrost_s = 0.0
             self._buh_meter_kwh = 0.0  # #515
             self._prev_defrost = False
             self._defrost_start_ts = None
@@ -2874,6 +2885,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                         max(self._buh_step1_s, self._buh_step2_s),
                     ))
                     self._buh_meter_kwh = float(existing.get("buh_meter_kwh", 0.0))
+                    self._buh_defrost_s = float(existing.get("buh_defrost_s", 0.0))
                     self._defrost_count_today = int(existing.get("defrost_count", 0))
                     self._defrost_duration_s = float(
                         existing.get("defrost_duration_s", 0.0)
@@ -2890,6 +2902,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "buh_step1_s": self._buh_step1_s,
                     "buh_step2_s": self._buh_step2_s,
                     "buh_total_s": self._buh_total_s,  # v1.22.7
+                    "buh_defrost_s": self._buh_defrost_s,
                     "buh_meter_kwh": self._buh_meter_kwh,  # #515
                     "defrost_count": self._defrost_count_today,
                     "defrost_duration_s": self._defrost_duration_s,
@@ -2993,6 +3006,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 max(self._buh_step1_s, self._buh_step2_s),
             ))  # v1.22.7: wall-time counter; migration backfills via max()
             self._buh_meter_kwh = float(payload.get("buh_meter_kwh", 0.0))  # #515
+            self._buh_defrost_s = float(payload.get("buh_defrost_s", 0.0))
             self._defrost_count_today = int(payload.get("defrost_count", 0))
             self._defrost_duration_s = float(
                 payload.get("defrost_duration_s", 0.0)
@@ -3306,10 +3320,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         res["weather_error"] = w.get("error")
         return res
 
+    def _weather_aligned(self, now: float) -> dict[str, Any]:
+        """#596: the forecast shifted to the local outdoor sensor (smoothed
+        sensor - forecast now); the raw forecast while no shift is known."""
+        w = getattr(self, "_weather", None)
+        if not w or not w.get("rows"):
+            return dict(w or {})
+        attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
+        _weather_forecast.update_bias(w, _stooklijn_room(attrs).get("outdoor_c"), now)
+        return _weather_forecast.aligned(w, now)
+
     def _weather_windows(self, now: float) -> dict[str, Any]:
         """#547 A PR 4: the forecast's rest of today and tomorrow (local days),
-        when a weather entity is set and its last good read is fresh."""
-        w = getattr(self, "_weather", None) or {}
+        when a weather entity is set and its last good read is fresh
+        (#596: aligned to the local outdoor sensor)."""
+        w = self._weather_aligned(now)
         rows = w.get("rows") or []
         if not rows or now - float(w.get("ok_ts") or 0.0) > _weather_forecast.STALE_S:
             return {}
@@ -3340,7 +3365,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._weather = {**keep, "entity": ent, "ts": now, "error": str(err)[:120] or type(err).__name__}
             return
         rows = _weather_forecast.parse(resp, ent)
-        self._weather = {"entity": ent, "ts": now, "ok_ts": now if rows else w.get("ok_ts"),
+        # #596: the smoothed local shift carries over a new read
+        keep = {k: w[k] for k in ("bias_k", "bias_ts", "sensor_c", "forecast_now_c")
+                if k in w and w.get("entity") == ent}
+        self._weather = {**keep, "entity": ent, "ts": now, "ok_ts": now if rows else w.get("ok_ts"),
                          "rows": rows or w.get("rows") or [], "error": None if rows else "empty_forecast"}
         await self._log_day_ahead(now)
 
@@ -3375,15 +3403,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 break
         opts = getattr(self, "options", None) or {}
         cfg = getattr(getattr(self, "hass", None), "config", None)
+        weather = self._weather_aligned(now)
+        outdoor = live.get("outdoor_c")
+        outdoor_source: str | None = "sensor"
+        if _safe_float_opt(outdoor) is None:
+            # no outdoor reading: the forecast's temperature for this hour
+            outdoor = _weather_forecast.t_at(weather.get("rows") or [], now)
+            outdoor_source = "forecast" if outdoor is not None else None
         return {
             "fit": getattr(self, "_heat_loss", None) or {},
-            "weather": getattr(self, "_weather", None) or {},
+            "weather": weather, "outdoor_source": outdoor_source,
             "mode": str(live.get("mode") or ""),
             "defrost": live.get("defrost"),
             "source_stale": bool(_is_source_stale(snap, self)) if snap is not None else True,
             "curve_advice": live.get("curve_advice"),
             "room_c": live.get("room_c"), "target_c": target,
-            "lwt_c": live.get("lw_setpoint_c"), "outdoor_c": live.get("outdoor_c"),
+            "lwt_c": live.get("lw_setpoint_c"), "outdoor_c": outdoor,
             "heating_system": opts.get(CONF_HEATING_SYSTEM), "screed_cm": opts.get(CONF_SCREED_CM),
             "lat": getattr(cfg, "latitude", None), "lon": getattr(cfg, "longitude", None),
         }
@@ -3781,6 +3816,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if step1_on or step2_on:
                 self._buh_total_s += dt_s
                 self._mark_event_hour(now)
+                # the unit runs the backup heater to protect the water during
+                # a defrost and to win back the heat it took: part of the
+                # defrost, not a capacity or settings problem
+                d_raw = attrs.get(ATTR_DEFROST_OPERATION)
+                d_now = tolerant_on(d_raw) if _is_valid_state(d_raw) else self._prev_defrost
+                if d_now or self._prev_defrost or (
+                        self._last_defrost_end_ts and now - self._last_defrost_end_ts <= DEFROST_BUH_RECOVERY_S):
+                    self._buh_defrost_s += dt_s
             # #515: energy from the backup heater's own meter, when set
             meter_w = getattr(self, "_last_buh_meter_w", None)
             if getattr(self, "buh_power_sensor", None) and isinstance(meter_w, (int, float)) and meter_w > 0:
@@ -3809,6 +3852,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                         self._defrost_duration_s += dur
                 self._defrost_start_ts = None
                 self._defrost_prior_s = None
+                self._last_defrost_end_ts = now
             elif defrost_on and self._defrost_start_ts is not None:
                 # Running tally while defrost continues (live view).
                 dur = max(0.0, now - self._defrost_start_ts)

@@ -166,7 +166,7 @@ async def test_forecast_advice_on_the_control_tab(hass: HomeAssistant) -> None:
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(h)), k
     en = _text(html["en"])
     val = int(v["state"])
-    assert f"Advice: +{val} K on the water offset for the next 6 h" in en
+    assert f"Advice: +{val} K on the water temperature from now (next 6 h)" in en
     assert "Colder ahead" in en and "Confidence 100 %" in en and "Shadow mode: nothing follows this advice yet" in en
     assert "Last 7 days: 1 of 2 trim steps went the way the advice said, 1 the other way." in en
     assert 'data-act="fc-off"' in html["en"] and 'data-fc="on"' in html["en"]
@@ -175,7 +175,7 @@ async def test_forecast_advice_on_the_control_tab(hass: HomeAssistant) -> None:
     assert 'data-fc="off"' in html["off"] and "Turn on (advice only)" in off and "nothing changes on the heat pump" in off
     assert "Working…" in _text(html["busy"]) and "Not changed: boom" in _text(html["busy"])
     held = _text(html["held"])
-    assert "keep the curve as it is" in held and "Kept while hot water." in held and "No trim step to compare yet" in held
+    assert "keep the water as it is" in held and "Kept while hot water." in held and "No trim step to compare yet" in held
     words = {"nl": ("Voorspellend correctie-advies", "Kouder op komst"), "fr": ("Conseil de correction prévisionnel", "Plus froid à venir"),
              "it": ("Consiglio di correzione previsionale", "Più freddo in arrivo")}
     for lang, (title, drv) in words.items():

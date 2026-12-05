@@ -546,8 +546,13 @@ def _lwt_trim_snapshot(coord: Any) -> dict[str, Any]:
     """#596: the forecast trim advice and the 7-day shadow summary."""
     from .control import tracker_of
     from .engine import control_tracker as _ct
+    from .engine import weather_forecast as _wf
     adv = getattr(coord, "lwt_trim_advice", None)
     out: dict[str, Any] = {"advice": dict(adv) if isinstance(adv, dict) else None}
+    w = getattr(coord, "_weather", None)
+    if isinstance(w, dict) and w.get("rows"):
+        # the shift to the local outdoor sensor and the first hours, given and aligned
+        out["forecast_alignment"] = _wf.alignment(w, time.time())
     tracker = tracker_of(coord)
     if tracker is not None:
         out["shadow_7d"] = _ct.shadow_summary(tracker.state, time.time())

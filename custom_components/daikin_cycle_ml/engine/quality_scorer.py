@@ -164,11 +164,18 @@ def _estimate_buh_s(
     for day, cycles in by_day.items():
         ev = (events_by_day or {}).get(day) or {}
         minutes = _num(ev.get("buh_min")) if isinstance(ev, Mapping) else None
+        in_defrost = False
+        if minutes is not None and isinstance(ev, Mapping):
+            # BUH during a defrost is scored as the defrost
+            dfr = _num(ev.get("buh_defrost_min")) or 0.0
+            in_defrost = minutes > 0 and dfr >= minutes
+            minutes = max(0.0, minutes - dfr)
         total = sum(_num(c.get("duration_s")) or 0.0 for c in cycles)
         for c in cycles:
             dur = _num(c.get("duration_s")) or 0.0
             out[c["id"]] = (
-                minutes * 60.0 * dur / total if minutes and total > 0
+                0.0 if in_defrost
+                else minutes * 60.0 * dur / total if minutes and total > 0
                 else BUH_UNKNOWN_S
             )
     return out

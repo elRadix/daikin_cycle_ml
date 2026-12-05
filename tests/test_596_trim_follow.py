@@ -2,9 +2,10 @@
 
 "follow" (option or the card's **Let the trim follow it**) publishes the
 advice under ``recommended_lwt_trim``; the damped LWT comfort trim
-blueprint (1.2.0) steps towards it within its limits, cooldown and blocks,
-uses its room rule while the advice is unknown and reports the source of
-every step."""
+blueprint (1.2.1) steps the way it points (a change from the water
+temperature now, 1 K per cooldown) within its limits, cooldown and blocks,
+never against a room that is off by more than the deadband, uses its room
+rule while the advice is unknown and reports the source of every step."""
 from __future__ import annotations
 
 import re
@@ -98,17 +99,49 @@ def _attrs(advice: bool = True, **auto: Any) -> dict[str, Any]:
 
 
 @HASS
-async def test_trim_steps_towards_the_advice(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
-    hass.states.async_set(OFFSET, "0")
-    hass.states.async_set(ADV, "-2")                       # sunny afternoon ahead
+async def test_trim_steps_the_way_the_advice_points(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    hass.states.async_set(OFFSET, "2")
+    hass.states.async_set(ADV, "-2")                       # sunny afternoon ahead: 2 K lower than now
     freezer.tick(7200)
-    # the room is 1 K cold (the room rule would go up): the advice wins
+    # the room is on its target (within the deadband): the advice decides
+    calls = await _setup(hass, tmp_path, TRIM, {"cooldown_hours": 0.5}, _attrs(room_c=21.1))
+    await _run(hass)
+    assert _vals(calls["number.set_value"], "value") == [1]           # one step down from 2
+    rep = calls["daikin_cycle_ml.report_action"][0].data
+    assert rep["source"] == "advice" and rep["version"] == "1.2.1" and (rep["old"], rep["new"]) == (2, 1)
+    assert "forecast advice -2 K" in rep["reason"]
+    await _stop(hass)
+
+
+@HASS
+async def test_advice_never_steps_against_the_room(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    hass.states.async_set(OFFSET, "0")
+    hass.states.async_set(ADV, "-2")
+    freezer.tick(7200)
+    # the room is 1 K cold: a lower water temperature would make it colder
     calls = await _setup(hass, tmp_path, TRIM, {"cooldown_hours": 0.5}, _attrs(room_c=20.0))
     await _run(hass)
-    assert _vals(calls["number.set_value"], "value") == [-1]          # one step towards -2
-    rep = calls["daikin_cycle_ml.report_action"][0].data
-    assert rep["source"] == "advice" and rep["version"] == "1.2.0" and (rep["old"], rep["new"]) == (0, -1)
-    assert "forecast advice -2 K" in rep["reason"]
+    assert _vals(calls["number.set_value"], "value") == [1]           # the room rule: up
+    assert calls["daikin_cycle_ml.report_action"][0].data["source"] == "room"
+    await _stop(hass)
+
+
+@HASS
+async def test_prod_replay_warm_room_never_steps_up(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    """prod-1, v1.37.0 (2026-12-05 21:20): offset -3, advice -2 (a change),
+    room 22.05 °C for a 21.5 °C target. 1.2.0 read the advice as the offset
+    to reach and stepped up to -2 (warmer water in a warm room)."""
+    hass.states.async_set(OFFSET, "-3")
+    hass.states.async_set(ADV, "-2")
+    freezer.tick(7200)
+    calls = await _setup(hass, tmp_path, TRIM, {"cooldown_hours": 3, "target_temp": 21.5}, _attrs(room_c=22.05, outdoor_c=4.8))
+    await _run(hass)
+    assert not calls["number.set_value"]                              # at its lowest offset: holds
+    hass.states.async_set(OFFSET, "-2")
+    hass.states.async_set(ADV, "-1")                                  # after the step, the advice of 23:00
+    freezer.tick(4 * 3600)
+    await _run(hass)
+    assert _vals(calls["number.set_value"], "value") == [-3]          # down, never up
     await _stop(hass)
 
 
@@ -138,9 +171,9 @@ async def test_follow_input_off_keeps_the_room_rule(hass: HomeAssistant, tmp_pat
 
 
 @HASS
-async def test_advice_at_the_offset_holds(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+async def test_advice_of_zero_holds(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
     hass.states.async_set(OFFSET, "1")
-    hass.states.async_set(ADV, "1")
+    hass.states.async_set(ADV, "0")                                   # the water is right for what comes
     freezer.tick(7200)
     calls = await _setup(hass, tmp_path, TRIM, {"cooldown_hours": 0.5}, _attrs(room_c=20.0))
     await _run(hass)
@@ -205,7 +238,7 @@ async def test_card_follow_mode(hass: HomeAssistant) -> None:
     for k, h in html.items():
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(h)), k
     en = _text(html["en"])
-    assert "Following: the comfort trim steps towards this advice" in en and "Shadow mode" not in en
+    assert "Following: the comfort trim steps the way this advice points" in en and "Shadow mode" not in en
     assert "Last 7 days: 1 of 2 trim steps followed the advice." in en
     assert 'data-fc-mode="follow"' in html["en"] and 'data-act="fc-on"' in html["en"] and "Advice only" in en
     assert 'data-act="fc-follow"' not in html["en"]

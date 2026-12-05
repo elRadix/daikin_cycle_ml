@@ -25,6 +25,7 @@
     defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo"],
     dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo"],
     buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo"],
+    defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi"],
     /* #495: the house line (optional) */
     building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio"],
   };
@@ -32,6 +33,8 @@
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];
   const LOADS = ["thermal", "compressor", "electrical"];
   const WATCH = 85, BAD = 95;
+  /* BUH within this long after a defrost starts belongs to it (defrost + recovery) */
+  const DEFROST_BUH_S = 900 + 1200;
   const TOP = 0.9;       /* #478: within 10 % of a confirmed top speed = full speed */
   const LAG_K = 2;       /* water more than 2 K below its target = the unit cannot keep up */
   const NEAR_K = 3;   /* within 3 K of a known point counts as known (no "add a point" note) */
@@ -190,7 +193,7 @@
     return list.length ? list[0] : null;
   }
 
-  function buildModel(hass, config) {
+  function buildModel(hass, config, now) {
     const ids = resolveEntities(hass, config);
     const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
     const at = (role) => (st(role) && st(role).attributes) || {};
@@ -204,6 +207,10 @@
       lwt: num(a.lwt_c), outdoor: num(a.outdoor_c), target: num(a.lw_setpoint_c),
       running: isOn("compressor_running"), defrost: isOn("defrost_active"), dhw: isOn("dhw_active"), buh: isOn("buh_active"),
     };
+    /* the unit runs the backup heater during a defrost and while the water
+       recovers: part of the defrost, not a capacity or settings problem */
+    const lastDefrost = num(at("defrost_count_today").last_defrost_ts);
+    live.buhDefrost = live.buh && (live.defrost || (lastDefrost !== null && (now === undefined ? Date.now() / 1000 : now) - lastDefrost <= DEFROST_BUH_S));
     const L = limits(specs, live.outdoor, live.lwt);
     /* #478: delivering more than the maximum proves the maximum is too low
        there: raise it to what the unit does now */
@@ -232,7 +239,7 @@
     const nearSpeed = L.fTop !== null && live.rps !== null && live.rps >= (WATCH / 100) * L.fTop;
     let lvl, key;
     if (!live.running) { lvl = "info"; key = "idle"; }
-    else if (live.defrost) { lvl = "info"; key = "defrost"; }
+    else if (live.defrost || live.buhDefrost) { lvl = "info"; key = "defrost"; }
     else if (loads.thermal === null && loads.compressor === null) { lvl = "info"; key = "no_limits"; }
     else if (atLimit) { lvl = "bad"; key = live.buh ? "at_limit_buh" : "at_limit"; }
     else if (live.buh) { lvl = "watch"; key = "buh_on"; }

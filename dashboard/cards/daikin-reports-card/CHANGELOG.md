@@ -1,5 +1,14 @@
 # Changelog · Reports card (native)
 
+## [1.6.1] - 2026-12-05
+
+### Fixed
+
+- Events tab: backup-heater time during defrosts shows on its own line
+  (*of which in defrosts*) and the graded *Backup heater share (outside
+  defrosts)* leaves it out (#596): heating the water during a defrost is
+  part of a normal defrost, not a reason to act. EN / NL / FR / IT.
+
 ## [1.6.0] - 2026-12-05
 
 ### Added

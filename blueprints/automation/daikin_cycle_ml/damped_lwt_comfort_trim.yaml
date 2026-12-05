@@ -16,9 +16,9 @@ blueprint:
     chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.2.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.2.1. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
-    blueprint has control. 1.2.0 follows the forecast trim advice when set to "follow" (Efficiency card, Control tab). Read the guide and the risks first:
+    blueprint has control. 1.2.1 follows the forecast trim advice (a change from the water temperature now) when set to "follow" (Efficiency card, Control tab). Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -274,7 +274,7 @@ variables:
   emap: "{{ state_attr(dcm, 'entity_map') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.2.0"
+  bp_version: "1.2.1"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -342,16 +342,16 @@ variables:
   up_ok: "{{ auto.get('safe_to_adjust', false) and not paused }}"
   down_ok: "{{ not auto.get('defrost', false) and (not auto.get('running', false) or auto.get('mode') == 'heating') and not paused }}"
   follow_in: !input follow_advice
-  # #596: published under this key only when the advice is set to "follow"
   external_trim: "{{ (emap.get('sensor') or {}).get('recommended_lwt_trim', '') if follow_in else '' }}"
   advice: "{{ states(external_trim) | float(none) if external_trim and states(external_trim) | is_number else none }}"
-  source: "{{ 'advice' if advice is number else 'room' }}"
   error: "{{ (target - room) | round(2) if room is number else 0 }}"
+  room_want: "{{ 1 if error > deadband else (-1 if error < -deadband else 0) }}"
+  # the advice is a change from the water now; never against a room off by more than the deadband
+  source: "{{ 'advice' if advice is number and advice * (room_want | int) >= 0 else 'room' }}"
   step: >-
     {% if room is not number or not cooldown_ok or not offset_valid %}0
     {% else %}
-    {% set want = (advice - offset_now) | round(0) if advice is number
-       else (1 if error > deadband else (-1 if error < -deadband else 0)) %}
+    {% set want = advice | round(0) if source == 'advice' else room_want | int %}
     {{ 1 if want > 0 and up_ok else (-1 if want < 0 and down_ok else 0) }}{% endif %}
   desired: >-
     {% if not offset_valid %}{{ none }}{% else %}

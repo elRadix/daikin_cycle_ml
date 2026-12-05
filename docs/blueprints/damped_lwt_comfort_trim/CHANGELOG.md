@@ -3,6 +3,17 @@
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
 
+## [1.2.1] - 2026-12-05
+
+### Fixed
+
+- The forecast trim advice is a change from the water temperature now
+  (−2 = 2 K lower), not the offset to reach. 1.2.0 read it as the offset
+  and could step up in a warm room (offset −3, advice −2). It now steps
+  the way the advice points and never against a room that is off its
+  target by more than the deadband: then the room rule decides
+  ([#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)).
+
 ## [1.2.0] - 2026-12-05
 
 ### Added

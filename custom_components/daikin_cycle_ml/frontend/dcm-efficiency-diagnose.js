@@ -36,7 +36,7 @@
     const cold = is("comfort", "r_cold", "r_cool");
     const warm = is("comfort", "r_warm");
     const lag = is("tracker", "trk_below", "trk_far_below") || is("advice", "ad_tracking");
-    const buhNow = is("tracker", "trk_buh") || !!L.buh;               /* running now */
+    const buhNow = is("tracker", "trk_buh") || (!!L.buh && !L.buhDefrost);  /* running now, outside a defrost */
     const buhUsed = buhNow || is("events", "ev_buh");                 /* or earlier today */
     /* an instantaneous heat-balance gap (watch) is noisy: ΔT lags the power;
        only a large one (bad) puts the measurement in doubt */
@@ -88,7 +88,8 @@
          not reach it; a warmer curve would only use the heater more */
       R.push(["buh_lag", { because: buhParts.concat(pick("tracker", "trk_below", "trk_far_below"), pick("advice", "ad_tracking"), pick("curveLive", "cl_below")), p: { buh: S.buhAbove } }]);
     } else if (buhParts.length) {
-      R.push(["buh", { because: buhParts, p: { buh: S.buhAbove } }]);
+      /* "in use" only when it ran; otherwise the water sits where it would need it */
+      R.push([buhUsed ? "buh" : "buh_zone", { because: buhParts, p: { buh: S.buhAbove } }]);
     }
     /* below the target with a comfortable room: the target is higher than
        needed, unless the integration says the comfort floor is reached */
@@ -196,6 +197,7 @@
       flow_low_t: "Water flow too low", flow_low_a: "ΔT {dt} K for a {target} K target: raise the pump speed and check the filter and closed valves.",
       defrost_t: "Many defrosts", defrost_a: "Defrosting takes a large share of the run time. Check that the outdoor unit is free of snow, leaves and walls in front of it.",
       buh_t: "Backup heater in use", buh_a: "Keep the water below {buh} °C where the heat pump works alone: check the curve end in cold weather and the backup-heater settings (balance temperature).",
+      buh_zone_t: "Water in the backup-heater range", buh_zone_a: "The water (or the curve in cold weather) goes above {buh} °C, where the heat pump needs the backup heater. Lower the cold end of the curve as far as the rooms stay warm, so the heat pump keeps working alone.",
       buh_lag_t: "The heat pump alone does not reach its target", buh_lag_a: "The water stays below its target and the backup heater helps. A warmer curve would only use the heater more: check the heat pump's capacity for this weather and the backup heater's balance temperature.",
       lag_ok_t: "The target is higher than needed", lag_ok_a: "The water stays below its target while the room is comfortable: the curve can come down without losing comfort.",
       eff_low_t: "Efficiency below the datasheet", eff_low_a: "Lower water temperatures, the right ΔT and fewer starts raise the COP. If the trend keeps dropping, have the unit serviced (refrigerant, heat exchanger).",
@@ -238,6 +240,7 @@
       flow_low_t: "Waterdebiet te laag", flow_low_a: "ΔT {dt} K bij een doel van {target} K: verhoog de pompsnelheid en controleer het filter en dichte kranen.",
       defrost_t: "Veel ontdooiingen", defrost_a: "Ontdooien neemt een groot deel van de looptijd. Controleer of de buitenunit vrij is van sneeuw, bladeren en een muur ervoor.",
       buh_t: "Bijverwarming gebruikt", buh_a: "Houd het water onder {buh} °C, waar de warmtepomp het alleen doet: controleer het koude einde van de stooklijn en de instellingen van de bijverwarming (evenwichtstemperatuur).",
+      buh_zone_t: "Water in het bereik van de bijverwarming", buh_zone_a: "Het water (of de stooklijn bij koud weer) gaat boven {buh} °C, waar de warmtepomp de bijverwarming nodig heeft. Verlaag het koude einde van de stooklijn zover de kamers warm blijven, zodat de warmtepomp het alleen blijft doen.",
       buh_lag_t: "De warmtepomp alleen haalt zijn doel niet", buh_lag_a: "Het water blijft onder zijn doel en de bijverwarming helpt mee. Een warmere stooklijn laat de bijverwarming alleen meer werken: controleer het vermogen van de warmtepomp voor dit weer en de evenwichtstemperatuur van de bijverwarming.",
       lag_ok_t: "Het doel is hoger dan nodig", lag_ok_a: "Het water blijft onder zijn doel terwijl de kamer comfortabel is: de stooklijn kan omlaag zonder comfort te verliezen.",
       eff_low_t: "Rendement onder het datasheet", eff_low_a: "Lagere watertemperaturen, de juiste ΔT en minder starts verhogen de COP. Blijft de trend dalen, laat de unit dan nakijken (koudemiddel, warmtewisselaar).",
@@ -280,6 +283,7 @@
       flow_low_t: "Débit d'eau trop faible", flow_low_a: "ΔT {dt} K pour une cible de {target} K : augmentez la vitesse de la pompe et vérifiez le filtre et les vannes fermées.",
       defrost_t: "Beaucoup de dégivrages", defrost_a: "Le dégivrage prend une grande part du temps de marche. Vérifiez que l'unité extérieure est dégagée (neige, feuilles, mur devant).",
       buh_t: "Appoint électrique utilisé", buh_a: "Gardez l'eau sous {buh} °C, où la pompe à chaleur travaille seule : vérifiez l'extrémité froide de la loi d'eau et les réglages de l'appoint (température d'équilibre).",
+      buh_zone_t: "Eau dans la plage de l'appoint", buh_zone_a: "L'eau (ou la loi d'eau par temps froid) dépasse {buh} °C, où la pompe à chaleur a besoin de l'appoint. Baissez l'extrémité froide de la loi d'eau tant que les pièces restent chaudes, pour que la pompe à chaleur travaille seule.",
       buh_lag_t: "La pompe à chaleur seule n'atteint pas sa cible", buh_lag_a: "L'eau reste sous sa cible et l'appoint aide. Une loi d'eau plus chaude ne ferait que solliciter davantage l'appoint : vérifiez la puissance de la pompe à chaleur pour ce temps et la température d'équilibre de l'appoint.",
       lag_ok_t: "La cible est plus haute que nécessaire", lag_ok_a: "L'eau reste sous sa cible alors que la pièce est confortable : la loi d'eau peut baisser sans perte de confort.",
       eff_low_t: "Rendement sous la fiche technique", eff_low_a: "Une eau plus fraîche, le bon ΔT et moins de démarrages augmentent le COP. Si la tendance continue de baisser, faites contrôler l'unité (fluide, échangeur).",
@@ -322,6 +326,7 @@
       flow_low_t: "Portata d'acqua troppo bassa", flow_low_a: "ΔT {dt} K per un obiettivo di {target} K: aumenta la velocità della pompa e controlla il filtro e le valvole chiuse.",
       defrost_t: "Molti sbrinamenti", defrost_a: "Lo sbrinamento prende una grande parte del tempo di funzionamento. Controlla che l'unità esterna sia libera (neve, foglie, muro davanti).",
       buh_t: "Resistenza ausiliaria in uso", buh_a: "Tieni l'acqua sotto {buh} °C, dove la pompa di calore lavora da sola: controlla l'estremo freddo della curva climatica e le impostazioni della resistenza ausiliaria (temperatura di equilibrio).",
+      buh_zone_t: "Acqua nella fascia della resistenza ausiliaria", buh_zone_a: "L'acqua (o la curva climatica col freddo) supera {buh} °C, dove la pompa di calore ha bisogno della resistenza ausiliaria. Abbassa l'estremo freddo della curva finché le stanze restano calde, così la pompa di calore lavora da sola.",
       buh_lag_t: "La sola pompa di calore non raggiunge l'obiettivo", buh_lag_a: "L'acqua resta sotto il suo obiettivo e la resistenza ausiliaria aiuta. Una curva climatica più calda chiederebbe solo più resistenza: controlla la potenza della pompa di calore per questo clima e la temperatura di equilibrio della resistenza.",
       lag_ok_t: "L'obiettivo è più alto del necessario", lag_ok_a: "L'acqua resta sotto il suo obiettivo mentre la stanza è confortevole: la curva climatica può scendere senza perdere comfort.",
       eff_low_t: "Efficienza sotto la scheda tecnica", eff_low_a: "Acqua più fresca, il giusto ΔT e meno avvii alzano il COP. Se la tendenza continua a scendere, fai controllare l'unità (refrigerante, scambiatore).",

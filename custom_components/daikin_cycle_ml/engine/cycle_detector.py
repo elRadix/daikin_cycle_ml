@@ -22,6 +22,7 @@ from ..const import (
     ATTR_WATER_PUMP_OPERATION,
     DEFAULT_COMPRESSOR_RPS_THRESHOLD,
     DEFAULT_FALLBACK_POWER_THRESHOLD_W,
+    DEFROST_BUH_RECOVERY_S,
     MAX_CYCLE_DURATION_S,
     MAX_THERMAL_KW,
     MIN_THERMAL_SAMPLES,
@@ -270,6 +271,8 @@ class CycleDetector:
         self._outdoor_samples: list[float] = []
         self._buh_used = False
         self._buh_s: float = 0.0  # #421: step-weighted BUH seconds
+        self._now: float | None = None
+        self._defrost_seen_ts: float | None = None  # last tick with a defrost
         self._tick_dt: float = 0.0
         self._defrost_s: float = 0.0  # #421: defrost seconds in the cycle
         self._defrost_used = False
@@ -469,11 +472,19 @@ class CycleDetector:
         if out is not None:
             self._outdoor_samples.append(out)
         steps = int(_is_on(attrs, ATTR_BUH_STEP1)) + int(_is_on(attrs, ATTR_BUH_STEP2))
-        if steps:
+        defrost = _is_on(attrs, ATTR_DEFROST_OPERATION)
+        now: float | None = getattr(self, "_now", None)
+        if defrost and now is not None:
+            self._defrost_seen_ts = now
+        last: float | None = getattr(self, "_defrost_seen_ts", None)
+        # BUH during a defrost and while the water recovers belongs to the
+        # defrost (its own penalty): it says nothing about the run
+        in_defrost = defrost or (last is not None and now is not None and now - last <= DEFROST_BUH_RECOVERY_S)
+        if steps and not in_defrost:
             self._buh_used = True
             # #421: BUH time per cycle, step 2 counts double (2 x 3 kW)
             self._buh_s += self._tick_dt * steps
-        if _is_on(attrs, ATTR_DEFROST_OPERATION):
+        if defrost:
             self._defrost_used = True
             self._defrost_s += self._tick_dt
         flow = _safe_float(attrs.get(ATTR_FLOW_SENSOR))
@@ -613,6 +624,7 @@ class CycleDetector:
         # #421: time this sample stands for (a gap > 5 min counts nothing)
         gap = now - prev_seen if prev_seen is not None else 0.0
         self._tick_dt = gap if 0.0 < gap <= MAX_TICK_GAP_S else 0.0
+        self._now = now
         """Process one sample. Returns cycle record on close, else None.
 
         R307: pump=OFF in RUNNING state is a soft signal, not a hard stop,

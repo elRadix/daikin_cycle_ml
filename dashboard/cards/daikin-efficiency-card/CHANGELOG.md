@@ -1,5 +1,21 @@
 # Changelog · Efficiency card (native)
 
+## [1.11.1] - 2026-12-05
+
+### Fixed
+
+- The backup heater during a defrost and the 15 minutes the water needs
+  to recover no longer gives *Backup heater in use* or a backup-heater
+  warning (#596): the unit protects the water, nothing to act on. Today
+  says *Good: N defrosts … The backup heater ran X min during them to keep
+  the water warm: normal, nothing to do*; only backup-heater time outside
+  the defrosts is flagged, and says so. Live shows *Defrost* while the
+  water recovers. Needs the integration's `runtime_buh_today` attributes
+  `defrost_s` / `outside_defrost_s` (older versions: all of it counts).
+- Control tab: the forecast trim advice is a change from the water
+  temperature now; *Following* says the trim steps the way it points,
+  never against a room that is too cold or too warm (blueprint 1.2.1).
+
 ## [1.11.0] - 2026-12-05
 
 ### Added

@@ -69,10 +69,12 @@ It needs a weather entity (⚙ Setup) and a learned heat loss (about 14
 heating days).
 
 When the comparison looks good, press **Let the trim follow it**
-(blueprint 1.2.0, re-import it first). The trim then steps towards the
-advice instead of reacting to the room: still 1 K per cooldown, within
-your limits and minimum / maximum water, and with its room rule while the
-advice is unknown. The setting *Follow the forecast trim advice* (on by
+(blueprint 1.2.1, re-import it first). The advice is a change from the
+water temperature now (−2 = 2 K lower, 0 = keep it). The trim then steps
+the way it points instead of reacting to the room: still 1 K per cooldown,
+within your limits and minimum / maximum water, never against a room that
+is off its target by more than the deadband (then the room rule decides),
+and with its room rule while the advice is unknown. The setting *Follow the forecast trim advice* (on by
 default) lets one automation keep the room rule. Each step in the Control
 tab says *forecast* or *room*; **Advice only** goes back to shadow mode.
 

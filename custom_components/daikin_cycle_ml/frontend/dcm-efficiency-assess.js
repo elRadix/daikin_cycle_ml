@@ -59,7 +59,7 @@
       if (L.out !== null && S.offAbove !== null && L.out >= S.offAbove) return v("info", "trk_off_warm", { out: r1(L.out), off: S.offAbove });
       return v("info", "trk_off");
     }
-    if (L.defrost) return v("info", "trk_defrost");
+    if (L.defrost || L.buhDefrost) return v("info", "trk_defrost");
     if (L.mode === "dhw") return v("info", "trk_dhw");
     if (L.mode === "cooling") return v("info", "trk_cooling");
     if (L.started && m.now - L.started < LIMITS.settle_min * 60) {
@@ -198,13 +198,17 @@
   function events(m) {
     const T = m.today, S = m.specs;
     const share = T.runtime_s > 0 && T.defrost_s !== null ? (T.defrost_s / T.runtime_s) * 100 : null;
-    const p = { n: T.defrosts || 0, pct: share === null ? null : Math.round(share), buh: T.buh_s === null ? 0 : Math.round(T.buh_s / 60), below: S.defrostBelow };
+    /* BUH during a defrost and its recovery protects the water: part of a
+       normal defrost, never a reason to act (only the rest is) */
+    const out = T.buhOut === null || T.buhOut === undefined ? T.buh_s : T.buhOut;
+    const p = { n: T.defrosts || 0, pct: share === null ? null : Math.round(share), buh: out === null ? 0 : Math.round(out / 60),
+      buhd: T.buhDefrost ? Math.round(T.buhDefrost / 60) : 0, below: S.defrostBelow };
     /* no data for today at all (sensors unknown, or none found): no verdict */
     if (T.defrosts === null && T.defrost_s === null && T.buh_s === null && T.runtime_s === null) return v("info", "ev_none", p);
     if (share !== null && share > LIMITS.defrost_bad_pct) return v("bad", "ev_defrost_bad", p);
     if (p.buh > 0) return v("watch", "ev_buh", p);
     if (share !== null && share > LIMITS.defrost_watch_pct) return v("watch", "ev_defrost_watch", p);
-    return v("good", p.n ? "ev_ok_defrost" : "ev_ok", p);
+    return v("good", p.n ? (p.buhd > 0 ? "ev_ok_defrost_buh" : "ev_ok_defrost") : "ev_ok", p);
   }
 
   function cycles(m) {

@@ -78,3 +78,70 @@ def window(rows: Sequence[Mapping[str, Any]], start_ts: float, end_ts: float) ->
 def sun_factor(cloud_pct: float | None) -> float | None:
     """Share of the clear-sky sun that gets through (None: unknown)."""
     return None if cloud_pct is None else 1.0 - CLOUD_SUN_LOSS * cloud_pct / 100.0
+
+
+# #596: align the forecast to the local outdoor sensor. A forecast is a
+# grid-cell value (several km); the sensor at the wall reads 1-2 K off for
+# siting, sun or town. The advice must follow the forecast's change over
+# the coming hours, not that offset: every hour is shifted by the smoothed
+# difference sensor - forecast at the current moment.
+BIAS_MAX_K = 6.0            # a larger gap is a broken sensor or forecast: not used
+BIAS_TAU_S = 3600.0         # smoothing (a sun spike on the sensor fades out)
+
+
+def t_at(rows: Sequence[Mapping[str, Any]], ts: float) -> float | None:
+    """The forecast temperature at ``ts`` (linear between hour rows; the
+    last row holds for its hour). None outside the forecast."""
+    prev: Mapping[str, Any] | None = None
+    for r in rows:
+        r_ts = float(r["ts"])
+        if r_ts >= ts:
+            if r_ts == ts or prev is None:
+                return float(r["t"]) if r_ts == ts else None
+            p_ts = float(prev["ts"])
+            if r_ts - p_ts > 2 * 3600.0:
+                return None
+            f = (ts - p_ts) / (r_ts - p_ts)
+            return float(prev["t"]) + f * (float(r["t"]) - float(prev["t"]))
+        prev = r
+    if prev is not None and ts - float(prev["ts"]) <= 3600.0:
+        return float(prev["t"])
+    return None
+
+
+def update_bias(w: dict[str, Any], sensor_c: Any, now: float) -> None:
+    """Smooth ``bias_k`` = sensor - forecast into ``w`` (kept as is when the
+    sensor or the forecast for now is missing, or the gap is implausible)."""
+    s = _num(sensor_c)
+    f = t_at(w.get("rows") or [], now) if s is not None else None
+    if s is None or f is None or abs(s - f) > BIAS_MAX_K:
+        return
+    inst = s - f
+    prev, prev_ts = _num(w.get("bias_k")), _num(w.get("bias_ts"))
+    if prev is None or prev_ts is None or now - prev_ts > STALE_S:
+        k = inst
+    else:
+        a = 1.0 - math.exp(-max(0.0, now - prev_ts) / BIAS_TAU_S)
+        k = prev + a * (inst - prev)
+    w.update({"bias_k": k, "bias_ts": now, "sensor_c": s, "forecast_now_c": f})
+
+
+def aligned(w: Mapping[str, Any], now: float) -> dict[str, Any]:
+    """``w`` with every row shifted by a fresh ``bias_k`` (unchanged without one)."""
+    k, ts = _num(w.get("bias_k")), _num(w.get("bias_ts"))
+    if k is None or ts is None or now - ts > STALE_S or not w.get("rows"):
+        return {**w, "shift_k": 0.0}
+    return {**w, "shift_k": k, "rows": [{**r, "t": float(r["t"]) + k} for r in w["rows"]]}
+
+
+def alignment(w: Mapping[str, Any], now: float, hours: int = 6) -> dict[str, Any]:
+    """Diagnostics: the shift and the first forecast hours, as given and aligned."""
+    al = aligned(w, now)
+    k = float(al["shift_k"])
+    first = [r for r in w.get("rows") or [] if float(r["ts"]) + 3600.0 > now][:hours]
+    return {"shift_k": round(k, 2),
+            "sensor_c": w.get("sensor_c"),
+            "forecast_now_c": None if w.get("forecast_now_c") is None else round(float(w["forecast_now_c"]), 1),
+            "bias_ts": w.get("bias_ts"),
+            "first_hours": [{"ts": r["ts"], "t": r["t"], "t_aligned": round(float(r["t"]) + k, 1),
+                             "cloud": r.get("cloud")} for r in first]}

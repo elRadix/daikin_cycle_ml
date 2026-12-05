@@ -218,9 +218,9 @@ def record_shadow(state: dict[str, Any], *, now: float, old: Any, new: Any, advi
 def shadow_summary(state: Mapping[str, Any], now: float) -> dict[str, Any]:
     """Last 7 days: did the advice point the way the trim stepped?
 
-    ``agree``: the advice was on the side the step went to (or the step
-    reached it); ``disagree``: the advice pointed the other way or asked to
-    stay; ``no_advice``: unknown at that moment. The mean room error (target
+    The advice is a change from the water temperature at that moment
+    (#596): ``agree``: the step went the way it pointed; ``disagree``: the
+    advice pointed the other way or asked to stay; ``no_advice``: unknown at that moment. The mean room error (target
     - room, K) of each group tells which side kept the room closer."""
     rows = [r for r in state.get("shadow") or []
             if isinstance(r, Mapping) and now - float(r.get("ts") or 0.0) <= SHADOW_SUMMARY_S]
@@ -232,7 +232,7 @@ def shadow_summary(state: Mapping[str, Any], now: float) -> dict[str, Any]:
         if a is None:
             key = "no_advice"
         else:
-            key = "agree" if (n - o) * (a - o) > 0 or a == n else "disagree"
+            key = "agree" if (n - o) * a > 0 else "disagree"
         groups[key].append(_num(r.get("err")))
     out: dict[str, Any] = {"steps": sum(len(g) for g in groups.values()),
                            "followed": sum(1 for r in rows if r.get("source") == "advice")}

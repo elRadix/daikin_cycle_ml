@@ -50,7 +50,7 @@ it. Settings are under **Configure → Notifications**.
 | `cop_vs_datasheet_low` | ℹ️ | cop_stooklijn | 24 h | A steady hour of heating more than 10 % below the datasheet |
 | `stooklijn_advies` | | cop_stooklijn | 7 days | Heating-curve advice with confidence 0.7 or more |
 | `defrost_excessive` | ⚠️ | component_health | 24 h | More defrosts in 7 days than the weather allows (below) |
-| `buh_excessive` | ⚠️ | component_health | 24 h | Backup heater more than 15 % of the compressor time over 7 days |
+| `buh_excessive` | ⚠️ | component_health | 24 h | Backup heater outside defrosts more than 15 % of the compressor time over 7 days |
 | `db_retention_warning` | ⚠️ | component_health | 24 h | More than 100 rows older than the retention period (cleanup not running) |
 | `source_stale` | ⛔ | data_quality | 60 min | No update from ESPAltherma for 60 s |
 | `missing_attributes` | ⚠️ | data_quality | 24 h | Required values missing from the source |
@@ -115,9 +115,11 @@ defrosts. Each start of *Defrost Operation* counts once. The option
 Diagnostics show the limit under `defrost.limit_7d`.
 
 **`buh_excessive`.** Backup-heater minutes divided by compressor minutes
-over 7 days. The backup heater is meant for cold starts and defrost
-recovery; a high share points at an undersized heat pump, very cold
-weather below its range, or long defrosts.
+over 7 days. Minutes during a defrost and the 15 minutes after it (the
+unit protects and reheats the water) are left out: they belong to the
+defrost, which has its own alert (`defrost_excessive`). A high share of
+the rest points at an undersized heat pump, very cold weather below its
+range, or a backup heater that switches on too early.
 
 **`source_stale`.** Without data nothing else works, so this alert passes
 quiet hours. Check the ESP board, Wi-Fi and MQTT; a short reboot clears

@@ -6,6 +6,46 @@
 
 - Dutch Configure text (#596): the forecast trim option pointed at the
   tab "Sturing"; the Efficiency card names it "Regeling".
+- Forecast trim advice, follow mode (Part of #596): the advice is a change
+  from the water temperature now (−2 = 2 K lower), but the comfort trim
+  blueprint 1.2.0 read it as the offset to reach and could step up in a
+  warm room (prod-1: offset −3, advice −2, room 22.05 °C for 21.5 °C).
+  Blueprint 1.2.1 steps the way the advice points, 1 K per cooldown, and
+  never against a room that is off its target by more than the deadband
+  (then its room rule decides). The 7-day comparison counts a step as
+  *agree* when it went the way the advice pointed. Texts in Configure,
+  the Control tab and the docs say "change from now" (EN / NL / FR / IT).
+- The weather forecast is aligned to the outdoor sensor (Part of #596): a
+  forecast is a grid-cell value and often 1-2 K off the sensor at the wall
+  (prod-1: sensor 4.7 °C, Open-Meteo 3.6 °C falling to 3.1 °C), which the
+  advice read as about 1 K "colder ahead". Every forecast hour is shifted
+  by sensor − forecast for the current moment (smoothed over an hour, not
+  used above 6 K) for the trim advice, the turnover look-ahead and the day
+  forecast. Without an outdoor reading the forecast for this hour is used
+  as the outdoor temperature. New advice attributes `forecast_shift_k`,
+  `outdoor_source`; diagnostics `lwt_trim_forecast.forecast_alignment`
+  show the shift and the first hours as given and aligned.
+- The backup heater during a defrost and the 15 minutes after it is part
+  of the defrost (Part of #596): the unit protects and reheats the water.
+  It no longer gives *Backup heater in use* or a backup-heater warning on
+  the Efficiency card, *Backup heater on* on the Performance card, the
+  `buh_excessive` alert, a worse backup-heater share in the reports or a
+  cycle-score penalty. `runtime_buh_today` gets `defrost_s` /
+  `outside_defrost_s`, `events_by_day` and the day reports
+  `buh_defrost_min`. The Efficiency card says *N defrosts … the backup
+  heater ran X min during them to keep the water warm: normal, nothing to
+  do*; the Reports card shows that part on its own line. When only the
+  water (or the curve's cold end) is above the backup-heater limit and the
+  heater did not run, the headline says *Water in the backup-heater range*
+  instead of *Backup heater in use*. Cards: Efficiency 1.11.1, Performance
+  1.7.1, Reports 1.6.1.
+
+### Tests
+
+- tests/test_596_forecast_alignment.py, tests/test_buh_defrost_split.py;
+  prod-1 replays in test_596_trim_follow.py (warm room never steps up),
+  test_596_lwt_trim_integration.py (agree by direction, outdoor from the
+  forecast) and the card tests (backup heater inside 3 defrosts).
 
 ## [1.37.0] - 2026-12-05
 

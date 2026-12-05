@@ -217,7 +217,9 @@
   function events(m, f) {
     const T = m.T, E = P.model.esc, d = m.data, der = (m.resp && m.resp.derived) || {};
     const kv = (k, v, dec, u) => `<div class="kv"><span>${E(T.m[k])}</span><b>${E(f(v, dec))}${u ? " " + E(u) : ""}</b></div>`;
-    let h = `<div class="kvs">${kv("buh_min", d.buh_min, 0, T.min)}${kv("buh_share_pct", der.buh_share_pct, 1, "%")}`
+    let h = `<div class="kvs">${kv("buh_min", d.buh_min, 0, T.min)}`
+      /* BUH in defrosts protects the water: shown apart, the share leaves it out */
+      + `${d.buh_defrost_min ? kv("buh_defrost_min", d.buh_defrost_min, 0, T.min) : ""}${kv("buh_share_pct", der.buh_share_pct, 1, "%")}`
       + `${kv("defrost_count", d.defrost_count, 0)}${kv("defrost_min", d.defrost_min, 0, T.min)}${kv("ml_anomalies", d.ml_anomalies, 0)}${kv("alerts_total", der.alerts_total, 0)}</div>`;
     const rows = m.ptype === "day" ? [] : m.days, labels = m.ptype === "day" ? [] : dayLabels(m);
     const src = rows.length > 1 ? { rows, labels, h: T.per_day } : m.history.length > 1 ? { rows: m.history, labels: histLabels(m), h: P.model.fill(T.history, { n: m.history.length }) } : null;

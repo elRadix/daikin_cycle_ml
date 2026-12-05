@@ -9,6 +9,8 @@
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr", "it"];
+  /* BUH within this long after a defrost belongs to it (integration: DEFROST_BUH_RECOVERY_S) */
+  const DEFROST_BUH_RECOVERY_S = 900;
 
   /* role -> object-id suffixes in en / nl / fr (fallback when the entity
      registry is not available). Checked against translations/*.json by
@@ -306,6 +308,10 @@
     live.mode = isOn("dhw_active") ? "dhw" : mode;
     live.defrost = isOn("defrost_active");
     live.buh = isOn("buh_active");
+    /* the unit runs the backup heater during a defrost and while it wins the
+       water temperature back: part of the defrost, nothing to act on */
+    const lastDefrost = num(at("defrost_count_today").last_defrost_ts);
+    live.buhDefrost = live.buh && (live.defrost || (lastDefrost !== null && now - lastDefrost <= DEFROST_BUH_RECOVERY_S + 1200));
     live.target = num(adv.huidige_setpoint) !== null ? num(adv.huidige_setpoint) : live.sp;
     live.started = num(at("current_cycle").started_at);
     live.source = (tp && tp.attributes && tp.attributes.calculation_source) || null;
@@ -369,6 +375,9 @@
         el: num(elA.total_el_kwh), th: num(elA.total_th_kwh),
         modes: ["heating", "dhw", "cooling"].map((k) => ({ k, el: num(elA[k + "_el_kwh"]), th: num(elA[k + "_th_kwh"]) })),
         runtime_s: val("runtime_compressor_today"), buh_s: val("runtime_buh_today"),
+        /* BUH time outside a defrost and its recovery (older integrations: all of it) */
+        buhOut: num(at("runtime_buh_today").outside_defrost_s) !== null ? num(at("runtime_buh_today").outside_defrost_s) : val("runtime_buh_today"),
+        buhDefrost: num(at("runtime_buh_today").defrost_s),
         starts: val("compressor_starts_today"), startsHour: num(at("compressor_starts_today").starts_last_hour),
         defrosts: val("defrost_count_today"), defrost_s: val("defrost_duration_today"),
         duty: val("duty_cycle_today"), dutyBand: at("duty_cycle_today").band || null,

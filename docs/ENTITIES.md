@@ -62,7 +62,7 @@ Entity ids are shown for an English install
 | Key | Unit | Meaning |
 |---|---|---|
 | `runtime_compressor_today` | s | Compressor runtime |
-| `runtime_buh_today` | s | Backup-heater runtime. `buh_energy_kwh_est`: from the backup-heater meter when one is set (`buh_energy_source: power_meter`), else step time × the step powers in Configure (`computed`) |
+| `runtime_buh_today` | s | Backup-heater runtime. `buh_energy_kwh_est`: from the backup-heater meter when one is set (`buh_energy_source: power_meter`), else step time × the step powers in Configure (`computed`). `defrost_s` / `outside_defrost_s`: the part during a defrost and the 15 minutes after it (water protection, nothing to act on) and the rest; the cards, reports, the `buh_excessive` alert and the cycle score judge only the rest |
 | `defrost_count_today` | | Defrosts |
 | `defrost_duration_today` | s | Time in defrost |
 | `duty_cycle_today` | % | Share of the day the compressor ran |
@@ -158,13 +158,13 @@ out.
 #### Forecast trim advice
 
 `recommended_lwt_trim` (K, opt-in: Configure → Home profile →
-`lwt_trim_forecast`, or the Efficiency card's Control tab; [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)): the
-water offset the comfort trim should have now, looking ahead over the
-floor's response time. Unknown while off or while an input is missing
+`lwt_trim_forecast`, or the Efficiency card's Control tab; [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)): how
+many kelvin the leaving water should change from now (0 = keep it),
+looking ahead over the floor's response time. Unknown while off or while an input is missing
 (`reason_unknown`). *Advise* (shadow mode): nothing follows it, and the
 blueprints find it under the key `recommended_lwt_trim_shadow`. *Follow*:
-the key is `recommended_lwt_trim` and the comfort trim blueprint (1.2.0)
-steps towards it. How it is computed:
+the key is `recommended_lwt_trim` and the comfort trim blueprint (1.2.1)
+steps the way it points. How it is computed:
 [ML §11](ML.md#11-forecast-trim-advice).
 
 | Attribute | Meaning |
@@ -176,6 +176,7 @@ steps towards it. How it is computed:
 | `raw_k` | Advice before rounding, limits and the one-step rule |
 | `window_h` | Hours looked ahead (radiators and fan coils 1, mixed 3, underfloor the screed in cm, 3-12) |
 | `outdoor_now_c`, `outdoor_ahead_c`, `effective_outdoor_c` | Outdoor now, forecast mean over the window, and that mean with the sun as extra warmth |
+| `forecast_shift_k`, `outdoor_source` | Shift that aligns the forecast to the outdoor sensor (sensor − forecast now, smoothed over an hour); `sensor`, or `forecast` when there is no outdoor reading (then no shift) |
 | `curve_lwt_c`, `required_lwt_c` | Water setpoint now and the one the window needs |
 | `room_error_k`, `comfort_override` | Target minus room; true when the room overruled the forecast |
 | `cloud_pct`, `heating_system`, `confidence`, `since` | Forecast clouds, emitters used, 0-1, time of the last change |

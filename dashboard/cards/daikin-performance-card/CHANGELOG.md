@@ -1,5 +1,13 @@
 # Changelog · Performance card (native)
 
+## [1.7.1] - 2026-12-05
+
+### Fixed
+
+- The backup heater during a defrost and while the water recovers (up to
+  35 minutes after the defrost started) shows *Defrost*, not *Backup heater
+  on* (#596): part of a normal defrost, not a capacity problem.
+
 ## [1.7.0] - 2026-12-05
 
 ### Added

@@ -2756,8 +2756,12 @@ class CycleDB:
                 vals = [x for x in (s1, s2) if isinstance(x, (int, float))]
                 buh_s = max(vals) if vals else 0.0
             dfr = v.get("defrost_count")
+            bd = v.get("buh_defrost_s")
             out[day] = {
                 "buh_min": round(float(buh_s) / 60.0, 1),
+                # BUH during a defrost and its recovery (absent before it was kept)
+                "buh_defrost_min": round(min(float(bd), float(buh_s)) / 60.0, 1)
+                if isinstance(bd, (int, float)) else 0.0,
                 "defrost_events": int(dfr) if isinstance(dfr, (int, float)) else 0,
             }
         return out

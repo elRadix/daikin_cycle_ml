@@ -140,6 +140,22 @@ async def test_inputs_without_a_snapshot(hass: HomeAssistant) -> None:
     with patch.object(c, "data", None):
         inp = c._lwt_trim_inputs(time.time())
     assert inp["source_stale"] is True and inp["room_c"] is None
+    assert inp["outdoor_c"] is None and inp["outdoor_source"] is None   # no sensor, no forecast
+
+
+async def test_no_outdoor_sensor_falls_back_to_the_forecast(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, ON)
+    c = entry.runtime_data
+    now = time.time()
+    c._weather = {"entity": "weather.x", "ts": now, "ok_ts": now,
+                  "rows": [{"ts": now - 1800 + i * 3600, "t": 2.0 + i, "cloud": None} for i in range(8)]}
+    with patch.object(c, "data", None):
+        inp = c._lwt_trim_inputs(now)
+    assert inp["outdoor_source"] == "forecast" and inp["outdoor_c"] == pytest.approx(2.5)
+    assert inp["weather"]["shift_k"] == 0.0                           # nothing to align with
+    res = lt.compute({**inp, "fit": {"published": True, "ua_w_k": 200.0}, "room_c": 21.0,
+                      "target_c": 21.0, "lwt_c": 30.0}, now)
+    assert res["outdoor_source"] == "forecast"
 
 
 async def test_the_card_switches_it_on(hass: HomeAssistant) -> None:
@@ -175,3 +191,13 @@ def test_shadow_log_pure() -> None:
     assert s == {"steps": 3, "followed": 0, "agree": 1, "agree_err_k": -0.4, "disagree": 1, "disagree_err_k": 0.2,
                  "no_advice": 1, "no_advice_err_k": None}
     assert ct.normalize({"shadow": [{"ts": 1}, "x"]})["shadow"] == [{"ts": 1}]
+
+
+def test_shadow_agree_is_by_direction() -> None:
+    """prod-1 (v1.37.0): offset -3 -> -2 with advice -2 counted as agree
+    (the step reached -2), while the advice asked for 2 K less water."""
+    st = ct.new_state()
+    ct.record_shadow(st, now=10.0, old=-3, new=-2, advice=-2, room_error_k=-0.55)
+    ct.record_shadow(st, now=11.0, old=-2, new=-3, advice=-1, room_error_k=-0.5)
+    s = ct.shadow_summary(st, 12.0)
+    assert (s["agree"], s["disagree"]) == (1, 1) and s["disagree_err_k"] == -0.55

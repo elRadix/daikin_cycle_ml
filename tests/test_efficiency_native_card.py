@@ -174,6 +174,15 @@ def _scenarios() -> dict:
     c["degr"] = _set(_case(), "cop_degradation_status", "warning", week_pct=-9.0)
     c["defrost_bad"] = _set(_set(_case(), "runtime_buh_today", "0"), "defrost_duration_today", "12000")
     c["defrost_watch"] = _set(_set(_case(), "runtime_buh_today", "0"), "defrost_duration_today", "6000")
+    # prod-1 (v1.37.0): 9 min backup heater, all of it in 3 defrosts and their recovery;
+    # the heater still on 10 min after the last defrost
+    bd = _set(_case(), "runtime_buh_today", "541", defrost_s=540, outside_defrost_s=1)
+    bd = _set(bd, "defrost_count_today", "3", last_defrost_ts=1795093200 - 600)
+    c["buh_defrost"] = _set(bd, "buh_active", "on", step=1)
+    # the curve's cold end above the backup-heater limit, the heater never ran today
+    c["zone_no_buh"] = _set(json.loads(json.dumps(c["curve_buh"])), "runtime_buh_today", "0")
+    c["buh_outside"] = _set(_case(), "runtime_buh_today", "900", defrost_s=300, outside_defrost_s=600)
+    c["buh_late"] = _set(_set(_case(), "buh_active", "on", step=1), "defrost_count_today", last_defrost_ts=1795093200 - 7200)
     return c
 
 
@@ -302,9 +311,26 @@ def test_real_integration_verdicts(out):
     ("degr", "trend", ["watch", "tr_warning"]),
     ("defrost_bad", "events", ["bad", "ev_defrost_bad"]),
     ("defrost_watch", "events", ["watch", "ev_defrost_watch"]),
+    ("buh_defrost", "events", ["good", "ev_ok_defrost_buh"]),
+    ("buh_defrost", "tracker", ["info", "trk_defrost"]),
+    ("buh_outside", "events", ["watch", "ev_buh"]),
 ])
 def test_scenarios(out, case, key, expected):
     assert out["cases"][case]["v"][key] == expected
+
+
+def test_backup_heater_in_a_defrost_is_not_advice(out):
+    """BUH during a defrost and its recovery: told as normal, never an action."""
+    c = out["cases"]["buh_defrost"]
+    adv, today = _text(c["html"]["advice"]), _text(c["html"]["today"])
+    assert "Backup heater in use" not in adv and "Keep the water below" not in adv
+    assert "The backup heater ran 9 min during them to keep the water warm: normal, nothing to do." in today
+    assert "outside the defrosts" not in today
+    assert "ran 10 min today outside the defrosts" in _text(out["cases"]["buh_outside"]["html"]["today"])
+    zone = _text(out["cases"]["zone_no_buh"]["html"]["advice"])
+    assert "Water in the backup-heater range" in zone and "Backup heater in use" not in zone
+    # long after the last defrost the heater is real backup-heater use
+    assert "Backup heater in use" in _text(out["cases"]["buh_late"]["html"]["advice"])
 
 
 def test_scenario_texts(out):

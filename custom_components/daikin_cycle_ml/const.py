@@ -12,6 +12,8 @@ UPDATE_INTERVAL_SECONDS = 30
 
 # R288: dt_s cap and warning threshold for energy accumulator.
 ENERGY_DT_CAP_S = 300.0
+# BUH within this long after a defrost belongs to the defrost (water recovery)
+DEFROST_BUH_RECOVERY_S = 900.0
 # R315 safety net: force-close runaway cycles (stuck pump signal, etc).
 # 48h covers legitimate long modulating runs (weather-compensated
 # Daikin units routinely exceed 18h in steady winter operation);

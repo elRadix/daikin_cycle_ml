@@ -69,6 +69,8 @@ async def _reports(tmp: Path) -> dict:
                 "day": day, "outdoor_sum": t_out * 86400, "outdoor_s": 86400.0, "outdoor_min": t_out - 4,
                 "outdoor_max": t_out + 4, "source_fresh_s": 86400.0 if n != 12 else 30000.0,
                 "buh_total_s": 600.0 if n % 9 == 0 else 0.0, "defrost_count": 3 if t_out < 3 else 0,
+                # half of the backup heater during defrosts (the coordinator keeps it apart)
+                "buh_defrost_s": 300.0 if n % 9 == 0 else 0.0,
                 "defrost_duration_s": 900.0 if t_out < 3 else 0.0})
             # two runs a day (hot water every third day) as the coordinator writes them
             for h, mode, mins in ((6, "heating", 150 - n % 40), (14, "heating", 90 + n % 30), (20, "dhw", 35)):
@@ -211,6 +213,8 @@ def test_reports_card_under_node(reports):
         assert "<svg" in c["energy"] and "<svg" in c["temps"] and "<svg" in c["cycling"]
         assert T["by_mode"] in _text(c["energy"]) and T["modes"]["dhw"] in _text(c["energy"])
         assert "short_cycling" in c["events"]
+        # BUH in defrosts on its own line; the graded share leaves it out
+        assert T["m"]["buh_defrost_min"] in _text(c["events"]) and "(" in T["m"]["buh_share_pct"]
         assert T["m"]["el_per_dd"] in _text(c["compare"])
         assert T["verdict"][mdl["overall"]] in _text(c["overview"])
     assert "November" in out["cases"]["en"]["model"]["label"] or re.match(r"[A-Z][a-z]+ \d{4}", out["cases"]["en"]["model"]["label"])

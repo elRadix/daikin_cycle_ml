@@ -59,6 +59,10 @@ def derived(data: Mapping[str, Any], scheme: str) -> dict[str, Any]:
     cycles = _num(data.get("cycles"))
     out["starts_per_h"] = round(cycles / runtime_h, 2) if cycles is not None and runtime_h else None
     buh = _num(data.get("buh_min"))
+    if buh is not None:
+        # BUH during a defrost and its recovery protects the water: part of
+        # the defrost (its own metric), not graded as backup-heater use
+        buh = max(0.0, buh - (_num(data.get("buh_defrost_min")) or 0.0))
     out["buh_share_pct"] = round(100.0 * buh / (runtime_h * 60.0), 1) if buh is not None and runtime_h else None
     out["alerts_total"] = sum(int(v) for v in (data.get("alerts") or {}).values())
     exp = data.get("expect") or {}

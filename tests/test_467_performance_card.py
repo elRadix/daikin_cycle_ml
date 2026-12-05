@@ -49,7 +49,7 @@ const out = { defined, tags: Object.keys(ctx.customElements._d), picker: win.cus
   i18n: P.render.I18N, suffix: M.SUFFIX, cases: {} };
 for (const [name, c] of Object.entries(D.cases)) {
   const hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang } };
-  const m = M.buildModel(hass, c.config || {});
+  const m = M.buildModel(hass, c.config || {}, c.now ? Date.parse(c.now) / 1000 : undefined);
   out.cases[name] = { lang: m.lang, ok: m.ok, lvl: m.lvl, key: m.key, loads: m.loads, limits: m.limits, copPct: m.copPct,
     headroom: m.headroom, staticLoad: m.staticLoad, primary: m.primary, atLimit: m.atLimit,
     html: P.render.render(m, c.config || {}, Object.assign({ prof: true, msg: '', msgErr: false }, c.ui || {})) };
@@ -95,6 +95,9 @@ def _datasheet_only(case: dict) -> dict:
     return _set(case, "hp_specs", **{k: merged.get(k) for k in MERGED_KEYS})
 
 
+FIXTURE_NOW = 1795093200          # the fixture's now (2026-11-19 14:00 +01:00)
+
+
 def _cases() -> dict:
     c = {lang: _with_profile(_case(lang)) for lang in ("en", "nl", "fr")}
     c["plain"] = _case("en")                                   # datasheet only: no max heat, no speed range
@@ -107,6 +110,11 @@ def _cases() -> dict:
     c["near"] = _set(_with_profile(_case("en")), "thermal_power_live", input_rps=86)
     c["idle"] = _set(_with_profile(_case("en")), "compressor_running", "off")
     c["defrost"] = _set(_with_profile(_case("en")), "defrost_active", "on")
+    # prod-1 (v1.37.0): the backup heater on 10 min after a defrost: the water
+    # recovers, part of the defrost; 2 h later it is real backup-heater use
+    rec = _set(_with_profile(_case("en")), "buh_active", "on")
+    c["buh_recovery"] = _set(rec, "defrost_count_today", last_defrost_ts=FIXTURE_NOW - 600)
+    c["buh_late"] = _set(json.loads(json.dumps(rec)), "defrost_count_today", last_defrost_ts=FIXTURE_NOW - 7200)
     c["cop_low"] = _set(_with_profile(_case("en")), "thermal_power_live", input_cop=3.0)
     c["primary_thermal"] = {**_with_profile(_case("en")), "config": {"primary_load": "thermal"}}
     c["primary_el"] = {**_with_profile(_case("en")), "config": {"primary_load": "electrical", "title": "Mine"}}
@@ -195,6 +203,7 @@ def test_loads_against_the_profile_limits(out):
     ("plain", "info", "no_limits"), ("limit", "bad", "at_limit"), ("limit_buh", "bad", "at_limit_buh"),
     ("fast_on_target", "watch", "near_limit"), ("buh_reserve", "watch", "buh_on"),
     ("near", "watch", "near_limit"), ("idle", "info", "idle"), ("defrost", "info", "defrost"), ("cop_low", "good", "ok"),
+    ("buh_recovery", "info", "defrost"), ("buh_late", "watch", "buh_on"),
 ])
 def test_verdicts(out, case, lvl, key):
     assert (out["cases"][case]["lvl"], out["cases"][case]["key"]) == (lvl, key)

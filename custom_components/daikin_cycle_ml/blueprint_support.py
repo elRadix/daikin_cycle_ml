@@ -222,9 +222,19 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         "curve_learning": curve == "no_data",
         "notify_configured": "." in str(opts.get("notify_service") or ""),
         # #596 PR 3: the forecast stays above the turnover over the floor's window
-        **_lwt_trim.mild_ahead(getattr(c, "_weather", None), time.time(), turnover,
+        # (aligned to the local outdoor sensor, like the turnover it is compared with)
+        **_lwt_trim.mild_ahead(_aligned_weather(c), time.time(), turnover,
                                opts.get(CONF_HEATING_SYSTEM), opts.get(CONF_SCREED_CM)),
     }
+
+
+def _aligned_weather(c: Any) -> dict[str, Any] | None:
+    fn = getattr(c, "_weather_aligned", None)
+    if callable(fn):
+        res: dict[str, Any] = fn(time.time())
+        return res
+    w: dict[str, Any] | None = getattr(c, "_weather", None)
+    return w
 
 
 def automation_attrs(s: Any, c: Any) -> dict[str, Any]:

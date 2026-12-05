@@ -185,8 +185,10 @@ When it steps:
   the Efficiency card's Control tab, **Turn on (advice only)**. In shadow
   mode the blueprint keeps its own room rule and the Control tab compares
   its steps with the advice. **Let the trim follow it** (from blueprint
-  1.2.0) makes the trim step towards the advice: still 1 K per cooldown,
-  the same limits and blocks, and the room rule while the advice is
+  1.2.1) makes the trim step the way the advice points (the advice is a
+  change from the water temperature now): still 1 K per cooldown, the
+  same limits and blocks, never against a room that is off its target by
+  more than the deadband, and the room rule while the advice is
   unknown. Each step reports whether it followed the advice or the room.
 
 Settings:

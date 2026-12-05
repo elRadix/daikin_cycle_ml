@@ -164,7 +164,11 @@ def test_detector_tracks_buh_and_defrost():
     d.update(a1, now=0.0)
     a2 = {**a1, ATTR_BUH_STEP1: True, ATTR_DEFROST_OPERATION: True}
     d.update(a2, now=10.0)
-    record = d.update({ATTR_INV_FREQUENCY_RPS: 0}, now=20.0)
+    # #596: BUH inside a defrost (and 900 s after it) belongs to the defrost
+    d.update({**a1, ATTR_BUH_STEP1: True}, now=20.0)
+    assert d._buh_used is False
+    d.update({**a1, ATTR_BUH_STEP1: True}, now=20.0 + 900.0 + 1)   # long after: real BUH use
+    record = d.update({ATTR_INV_FREQUENCY_RPS: 0}, now=940.0)
     assert record["buh_used"] is True
     assert record["defrost_used"] is True
 

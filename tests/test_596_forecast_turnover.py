@@ -46,10 +46,13 @@ async def test_live_flags_carry_it(hass: HomeAssistant) -> None:
     entry = await _setup_entry(hass, {"compressor_rps_threshold": 3, "heating_system": "radiators"})
     c = entry.runtime_data
     now = time.time()
-    c._heat_loss = {**(c._heat_loss or {}), "turnover_c": 8.0}
-    c._weather = _weather(now, [12.0] * 8)
+    # the forecast is aligned to the outdoor sensor (#596): build it around the sensor
+    from custom_components.daikin_cycle_ml.coordinator import _stooklijn_room
+    out = _stooklijn_room(c.data.attrs)["outdoor_c"]
+    c._heat_loss = {**(c._heat_loss or {}), "turnover_c": out - 1.0}
+    c._weather = _weather(now, [out - 2.0] * 8)                       # the grid cell reads 2 K colder
     live = bs.live_flags(c.data, c)
-    assert live["mild_ahead"] is True and live["mild_ahead_h"] == 3.0 and live["outdoor_min_ahead_c"] == 12.0
+    assert live["mild_ahead"] is True and live["mild_ahead_h"] == 3.0 and live["outdoor_min_ahead_c"] == round(out, 1)
     c._weather = None
     assert bs.live_flags(c.data, c)["mild_ahead"] is None
 

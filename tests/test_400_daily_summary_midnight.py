@@ -163,8 +163,8 @@ async def test_runtime_events_by_day(tmp_path):
         )
         await conn.commit()
         ev = await db.async_runtime_events_by_day()
-        assert ev[D1] == {"buh_min": 29.0, "defrost_events": 6}
-        assert ev[D0] == {"buh_min": 10.0, "defrost_events": 0}
+        assert ev[D1] == {"buh_min": 29.0, "buh_defrost_min": 0.0, "defrost_events": 6}
+        assert ev[D0] == {"buh_min": 10.0, "buh_defrost_min": 0.0, "defrost_events": 0}
         assert "bad" not in ev and "list" not in ev
     finally:
         await _close(db)
@@ -175,7 +175,7 @@ async def test_runtime_events_no_buh_keys(tmp_path):
     try:
         await db.async_set_model_state(f"runtime_acc.{D1}", {"day": D1})
         ev = await db.async_runtime_events_by_day()
-        assert ev[D1] == {"buh_min": 0.0, "defrost_events": 0}
+        assert ev[D1] == {"buh_min": 0.0, "buh_defrost_min": 0.0, "defrost_events": 0}
     finally:
         await _close(db)
 
