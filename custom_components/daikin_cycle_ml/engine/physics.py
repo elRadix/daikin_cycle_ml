@@ -96,8 +96,7 @@ def classify_cop_sample(
     if th <= tc:
         return "not_applicable"
     carnot = th / (th - tc)
-    ceiling = carnot * CARNOT_EFFICIENCY_FACTOR
-    accept_thr = ceiling * ACCEPT_MARGIN
+    accept_thr = carnot * CARNOT_EFFICIENCY_FACTOR * ACCEPT_MARGIN
     reject_thr = carnot * REJECT_MULTIPLIER
     if cop <= accept_thr:
         return "accept"
@@ -164,6 +163,16 @@ def datasheet_not_judged(cop_source: str | None, power_source: str | None,
     if heat_kw is not None and rated_kw and heat_kw < LOW_OUTPUT_SHARE * rated_kw:
         return "low_output"
     return None
+
+
+def cop_accept_ceiling(t_out: float, lwt: float) -> float | None:
+    """#570: the highest COP accepted as normal operation, the per-sample
+    gate's threshold (Carnot x 0.65 x 1.05). The day and period checks use
+    the same one: a day whose every sample passed cannot fail as a whole."""
+    th, tc = lwt + 273.15, t_out + 273.15
+    if th <= tc:
+        return None
+    return th / (th - tc) * CARNOT_EFFICIENCY_FACTOR * ACCEPT_MARGIN
 
 
 def carnot_lift_factor(t_out: float, lwt: float) -> float | None:

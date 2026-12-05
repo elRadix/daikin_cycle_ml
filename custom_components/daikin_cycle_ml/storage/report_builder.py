@@ -93,9 +93,13 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
         await store.upsert_days(conn, rows)
 
     periods = {p for day in built for p in pr.periods_of_day(day, season_start_month)}
+    # #570: days stored with an older COP check are rechecked once (their
+    # periods and expectations follow, frozen ones included)
+    rechecked = [] if full else await recheck_stored_days(conn, state)
+    periods.update(p for day in rechecked for p in pr.periods_of_day(day, season_start_month))
     # #547: expected against actual for the days just built; once for the
     # whole history when the expect block is new or changed
-    expect_backfill = state.get("expect_v") != de.EXPECT_VERSION
+    expect_backfill = state.get("expect_v") != de.EXPECT_VERSION or bool(rechecked)
     expect_from = oldest if full or expect_backfill else first
     for day in await apply_expect(conn, expect_from, today):
         periods.update(pr.periods_of_day(day, season_start_month))
@@ -118,7 +122,8 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     # Every day up to final_limit has been looked at (a day without any
     # source has nothing to store); the next build starts after it.
     out = {"days": len(built), "periods": len(periods), "first_day": first, "last_day": today,
-           "last_final_day": final_limit, "day_periods": True, "expect_v": de.EXPECT_VERSION}
+           "last_final_day": final_limit, "day_periods": True, "expect_v": de.EXPECT_VERSION,
+           "checks_v": pr.CHECKS_VERSION}
     await db.async_set_model_state(REPORTS_STATE_KEY, out)
     return out
 
@@ -129,7 +134,7 @@ HourRows = dict[str, list[tuple[float | None, float | None, float | None]]]
 async def hourly_cop_by_day(conn: Any, first: str, last: str) -> HourRows:
     """#547: heating hours of cop_hourly (outdoor, COP, samples) per local day."""
     start = store.day_start_ts(first) // 3600
-    end = (store.day_start_ts(last) + 86400) // 3600
+    end = (store.day_start_ts(last) + store.day_length_s(last)) // 3600   # #570: DST days
     out: HourRows = defaultdict(list)
     async with conn.execute(
         "SELECT ts_hour, outdoor_mean, cop_mean, n_samples FROM cop_hourly "
@@ -204,6 +209,28 @@ async def expect_models(conn: Any, today: str) -> dict[str, Any]:
             "sun_clear_h": max(suns) if suns else None,
             "yesterday": {"expect": yday.get("expect"), "sun_h": yday.get("sun_h"),
                           "t_out": de.t_out_of(yday), "indoor_mean": yday.get("indoor_mean")}}
+
+
+async def recheck_stored_days(conn: Any, state: dict[str, Any]) -> list[str]:
+    """#570: redo the COP check of every stored day once per CHECKS_VERSION.
+    Returns the days whose rows changed."""
+    if state.get("checks_v") == pr.CHECKS_VERSION:
+        return []
+    by_day: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    for row in await store.fetch_days(conn, "0000-00-00", "9999-99-99"):
+        by_day[row["day"]][row["mode"]] = row
+    updates: list[tuple[str, str, dict[str, Any], list[str]]] = []
+    changed: list[str] = []
+    for day, rows in sorted(by_day.items()):
+        new = pr.recheck_day(rows)
+        diff = [(day, m, data, checks) for m, (data, checks) in new.items()
+                if data != rows[m]["data"] or checks != rows[m]["checks"]]
+        if diff:
+            updates.extend(diff)
+            changed.append(day)
+    if updates:
+        await store.set_day_rows(conn, updates)
+    return changed
 
 
 async def apply_expect(conn: Any, first: str, today: str) -> list[str]:

@@ -164,7 +164,8 @@ async def day_hours(conn: Any, day: str, mode: str = pr.ALL,
     end = start + store.day_length_s(day)
     sql = ("SELECT ts_hour, mode, n_samples, cop_mean, lwt_mean, outdoor_mean, outdoor_min, outdoor_max, flow_mean "
            "FROM cop_hourly WHERE ts_hour >= ? AND ts_hour < ?")
-    args: list[Any] = [int(start), int(end)]
+    # #570: ts_hour holds epoch hours (seconds // 3600), not seconds
+    args: list[Any] = [int(start // 3600), int(end // 3600)]
     if mode != pr.ALL:
         sql += " AND mode = ?"
         args.append(mode)
@@ -175,7 +176,7 @@ async def day_hours(conn: Any, day: str, mode: str = pr.ALL,
         rows = await cur.fetchall()
     hours: dict[int, dict[str, Any]] = {}
     for r in rows:
-        h = int((int(r["ts_hour"]) - start) // 3600)
+        h = int((int(r["ts_hour"]) * 3600 - start) // 3600)
         n = int(r["n_samples"] or 0)
         acc = hours.setdefault(h, {"hour": h, "n": 0, "modes": [], **{f: [0.0, 0] for f in HOUR_FIELDS}})
         acc["n"] += n

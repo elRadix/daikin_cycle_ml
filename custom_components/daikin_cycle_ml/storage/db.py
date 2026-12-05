@@ -35,6 +35,12 @@ PENDING_COP_SAMPLES_MAX = 240
 VACUUM_MIN_FREE_RATIO = 0.20
 
 
+def _next_day_start(day_start: float) -> float:
+    """#570: local midnight after ``day_start``: 23, 24 or 25 h later."""
+    nxt = _dt.date.fromtimestamp(day_start + 36 * 3600)
+    return time.mktime((nxt.year, nxt.month, nxt.day, 0, 0, 0, 0, 0, -1))
+
+
 def _open_cycle_row(
     open_cycle: dict[str, Any] | None,
     day_start: float,
@@ -50,7 +56,7 @@ def _open_cycle_row(
     mode = str(open_cycle.get("mode") or "unknown")
     if modes and mode not in modes:
         return None
-    if not (float(st) < day_start + 86400.0
+    if not (float(st) < _next_day_start(day_start)
             and cap_ts > max(float(st), day_start)):
         return None
     return {
@@ -2833,7 +2839,7 @@ class CycleDB:
             start_ts = time.mktime(time.strptime(day, "%Y-%m-%d"))
         except (ValueError, TypeError):
             return 0
-        end_ts = start_ts + 86400.0
+        end_ts = _next_day_start(start_ts)   # #570: a DST day is 23 or 25 h
         # v1.19.7 #260: overlap query — include cycles whose active
         # window intersects [start_ts, end_ts). Pre-fix used `end_ts
         # within day`, attributing cross-midnight cycles fully to the

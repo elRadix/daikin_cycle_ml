@@ -185,6 +185,16 @@ async def set_day_data(conn: Any, rows: list[tuple[str, str, dict[str, Any]]]) -
     await conn.commit()
 
 
+async def set_day_rows(conn: Any, rows: list[tuple[str, str, dict[str, Any], list[str]]]) -> None:
+    """#570: rewrite data and checks of existing day rows, finalised or not
+    (a corrected check; the measured values are passed through unchanged)."""
+    await conn.executemany(
+        "UPDATE daily_stats SET data_json = ?, checks = ? WHERE day = ? AND mode = ?",
+        [(json.dumps(data, separators=(",", ":")), ",".join(c), d, m) for d, m, data, c in rows],
+    )
+    await conn.commit()
+
+
 async def fetch_days(conn: Any, first_day: str, last_day: str, mode: str | None = None) -> list[dict[str, Any]]:
     sql = "SELECT day, mode, data_json, checks, finalised FROM daily_stats WHERE day >= ? AND day <= ?"
     args: list[Any] = [first_day, last_day]

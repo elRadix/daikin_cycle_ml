@@ -218,3 +218,20 @@ def test_set_home_profile_takes_the_weather_entity():
     with pytest.raises(vol.Invalid):
         sb.SCHEMA_SET_HOME_PROFILE({CONF_WEATHER_ENTITY: "sensor.outside"})
     assert sb.merge_profile({CONF_WEATHER_ENTITY: ENT, "x": 1}, {CONF_WEATHER_ENTITY: None}) == {"x": 1}
+
+
+def test_a_logged_forecast_is_scored_without_a_published_fit():
+    """#570: install 2, 2026-12-03: the fit dropped to poor_fit (r2 0.39), the
+    day had valid energy (15.35 kWh) and a forecast logged the night before
+    (13.0 kWh); its error stayed null."""
+    m = _models()
+    unpublished = {**m["fit"], "published": False, "reason": "poor_fit"}
+    modes = {"all": {"data": {"outdoor_mean": 8.6, "indoor_mean": 22.5, "el_kwh": 15.35}, "checks": []},
+             "heating": {"data": {"el_kwh": 13.0, "th_kwh": 60.0}, "checks": []}}
+    e = de.day_metrics("2026-12-03", modes, unpublished, m["cop"], m["dhw"], None, {"el_kwh": 13.0})
+    assert e["reason"] == "no_fit" and e["el_delta_pct"] is None           # nothing to expect against
+    assert e["forecast_error_pct"] == pytest.approx(18.1, abs=0.1) and e["forecast_judged_kwh"] == 13.0
+    # a day whose energy failed a check is still not scored
+    modes["heating"]["checks"] = ["no_energy"]
+    e = de.day_metrics("2026-12-03", modes, unpublished, m["cop"], m["dhw"], None, {"el_kwh": 13.0})
+    assert e["forecast_error_pct"] is None

@@ -89,7 +89,11 @@ temperature sensor*). A sensor in the main living space works best.
 
 gives UA (the slope, W/K), the internal gains (W) and the sun gain. Recent
 days weigh more (60-day half-life), so the value follows insulation work.
-The sun term is only fitted when the sun varies enough between the days.
+The sun term is only fitted on days with a measured sun: at least 7 of
+them, varying enough between the days. Days rebuilt from history have no
+sun value and take the mean of the measured days, so they never steer the
+sun gain; a negative sun gain (the sun cannot cool the house) drops the
+term.
 The fit uses the last 120 days.
 
 **A day counts when:**

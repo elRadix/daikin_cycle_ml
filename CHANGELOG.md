@@ -4,6 +4,25 @@
 
 ### Fixed
 
+- Reports (#570): a day whose COP samples all passed no longer fails as a
+  whole. The day check used Carnot with the curve advice's lift offsets, a
+  third below the per-sample ceiling (5.42 against 8.03 at A2.6/W28): 13 of
+  14 days lost their COP, `cop_el_kwh` read 0.0 and the forecast error
+  stayed null. Stored days are rechecked once after the update; their
+  weeks, months and expectations follow.
+- Day report (#570): the hours of a day were always empty (`cop_hourly`
+  holds epoch hours, the query used seconds).
+- Heat loss (#570): days rebuilt from history have no sun value; read as
+  0 against about 0.065 on live days, the sun gain absorbed the difference
+  between the two groups (11,792 W on one install, -4,312 W and a poor fit
+  on another). The sun term now needs 7 days with a measured sun, rebuilt
+  days do not steer it, and a negative sun gain drops it.
+- Forecast scoring (#570): a forecast logged the night before is scored
+  whenever the day's energy is valid, also when the heat-loss fit is not
+  published that day.
+- DST days (#570): the daily summary and the hourly COP of a 23 h or 25 h
+  day no longer drop or double-count an hour.
+
 - COP against the datasheet (#569): without a power meter the COP divides
   by ESPAltherma's estimate (current x 230 V x power factor 1 + 100 W),
   often 10-40 % above the real draw at low load. Such a COP, or one below
@@ -36,6 +55,11 @@
 
 - `tests/test_569_cop_vs_datasheet.py`: replay of the reporter's
   diagnostics (ERGA08EVH7, no power meter, W26.6), added to the corpus.
+- `tests/test_570_reports_checks.py`, `test_570_heat_loss_sun.py`,
+  `test_570_dst_days.py`: replays of the #570 installs (day COP, stored-day
+  recheck, heat-loss points of the corpus file plus the live days, DST
+  days); `test_542_day_reports.py` and `test_547_weather_forecast.py` use
+  `cop_hourly` as production writes it and score an unpublished-fit day.
 - `tests/test_575_ci_workflows.py`: the required checks stay reachable
   (job names, no workflow path filter, docs-only tests found).
 

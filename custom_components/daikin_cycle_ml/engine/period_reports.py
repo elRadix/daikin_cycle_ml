@@ -17,13 +17,12 @@ from typing import Any
 
 from . import day_expect
 from .building_day import day_fields as building_day_fields
-from .physics import CARNOT_EFFICIENCY_FACTOR, carnot_lift_factor
+from .physics import cop_accept_ceiling
 
 MODES: tuple[str, ...] = ("heating", "dhw", "cooling")
 ALL = "all"
 PERIOD_TYPES: tuple[str, ...] = ("day", "week", "month", "year", "season")
 
-ACCEPT_MARGIN = 1.05          # same margin as the per-sample physics gate
 CROSS_TOLERANCE = 0.15        # heat / power cross-checks
 CROSS_MIN_SHARE = 0.7         # samples must cover 70 % of the runtime
 COVERAGE_MIN = 0.8            # source data for 80 % of the day
@@ -214,10 +213,10 @@ def check_mode_row(row: Mapping[str, Any], day_len_s: float) -> list[str]:
     cop = row.get("cop")
     lwt, t_out = row.get("lwt_mean"), row.get("outdoor_run_mean")
     if cop is not None:
-        ceiling = None
-        if lwt is not None and t_out is not None:
-            ideal = carnot_lift_factor(float(t_out), float(lwt))
-            ceiling = ideal * CARNOT_EFFICIENCY_FACTOR * ACCEPT_MARGIN if ideal else None
+        # #570: the per-sample ceiling. The lift offsets of the curve advice
+        # (#388) made it a third lower: healthy days (5.95 at A2.6/W28,
+        # ceiling 5.42 against 8.03 per sample) failed and lost their COP
+        ceiling = cop_accept_ceiling(float(t_out), float(lwt)) if lwt is not None and t_out is not None else None
         if cop < 1.0 or (ceiling is not None and cop > ceiling):
             out.append("cop_out_of_range")
     share = (row.get("sample_s") or 0) / runtime if runtime else 0.0
@@ -228,6 +227,40 @@ def check_mode_row(row: Mapping[str, Any], day_len_s: float) -> list[str]:
                 out.append(flag)
     if runtime > day_len_s + 60:
         out.append("runtime_bounds")
+    return out
+
+
+# #570: 2 = the day COP ceiling is the per-sample one; stored days are rechecked once
+CHECKS_VERSION = 2
+
+
+def recheck_day(rows: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[dict[str, Any], list[str]]]:
+    """#570: one stored day (mode -> {data, checks}) with the COP check redone.
+
+    Only ``cop_out_of_range`` is recomputed (the measured values stay as
+    built); the whole-day COP, its energy and the day's checks follow from
+    the modes. Returns mode -> (data, checks) for every row of the day."""
+    day_len = float(((rows.get(ALL) or {}).get("data") or {}).get("day_len_s") or 86400)
+    modes: dict[str, dict[str, Any]] = {}
+    for mode, row in rows.items():
+        if mode == ALL:
+            continue
+        data = dict(row.get("data") or {})
+        old = [c for c in (row.get("checks") or ()) if c != "cop_out_of_range"]
+        new = check_mode_row(data, day_len)
+        if "cop_out_of_range" in new:
+            old.append("cop_out_of_range")
+        modes[mode] = {**data, "checks": sorted(set(old))}
+    out = {m: ({k: v for k, v in d.items() if k != "checks"}, d["checks"]) for m, d in modes.items()}
+    all_row = rows.get(ALL)
+    if all_row is not None:
+        data = dict(all_row.get("data") or {})
+        valid = [m for m in modes.values() if not set(m["checks"]) & ENERGY_CHECKS]
+        v_el = sum(float(m.get("el_kwh") or 0) for m in valid)
+        v_th = sum(float(m.get("th_kwh") or 0) for m in valid)
+        data.update(cop=_r(v_th / v_el) if v_el >= MIN_EL_KWH else None,
+                    cop_el_kwh=_r(v_el, 3), cop_th_kwh=_r(v_th, 3))
+        out[ALL] = (data, check_all_row(data, modes))
     return out
 
 

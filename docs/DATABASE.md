@@ -147,7 +147,7 @@ The checks:
 | Check | Fails when | Day's COP used |
 |---|---|---|
 | `no_energy` | more than 10 min runtime with under 0.05 kWh electrical | no |
-| `cop_out_of_range` | COP below 1, or above 0.65 × Carnot × 1.05 at the day's outdoor and water temperature | no |
+| `cop_out_of_range` | COP below 1, or above 0.65 × Carnot × 1.05 at the day's outdoor and water temperature (the same ceiling as every COP sample) | no |
 | `heat_mismatch` / `power_mismatch` | the COP samples cover 70 % of the runtime and their heat / power differs more than 15 % from the meter | no |
 | `outlier` | COP more than 3 MAD from the median of 30+ earlier days in the same 2 K outdoor band | no |
 | `runtime_bounds` | runtime longer than the day | yes |

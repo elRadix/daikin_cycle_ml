@@ -39,6 +39,8 @@ MIN_COOLING_KWH = 0.1
 HIT_PCT = 15.0               # a forecast within 15 % is a hit
 HOURLY_MIN_HOURS = 6         # hours of heating in a band before the hourly COP is used
 SCALE_RANGE = (0.5, 1.3)     # meter COP / sample COP: outside this the hourly shape is not used
+# the day has no expectation (no model yet), but its energy is valid
+NO_MODEL_REASONS = frozenset({"no_fit", "no_temperature", "no_cop_history"})
 ENERGY_CHECKS = frozenset({"no_energy", "cop_out_of_range", "heat_mismatch", "power_mismatch", "outlier"})
 
 
@@ -287,6 +289,10 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
         forecast_source="persistence",
     )
     log_el = _num((logged or {}).get("el_kwh"))
+    # #570: the logged forecast was made the night before; scoring it needs
+    # valid energy, not this day's trailing fit (an unpublished fit left a
+    # 13.0 against 15.35 kWh day unscored)
+    fc_judged = (judged or (reason in NO_MODEL_REASONS and heating_ok)) and basis == "total"
     if log_el is not None:
         out.update(
             forecast_persistence_el_kwh=out["forecast_el_kwh"],
@@ -294,8 +300,8 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
             forecast_heat_kwh=_r(_num((logged or {}).get("heat_kwh")), 2),
             forecast_t_out=_r(_num((logged or {}).get("t_out")), 1),
             # the logged forecast is a whole-day total: judged on the total only
-            forecast_judged_kwh=_r(log_el, 2) if judged and basis == "total" else None,
-            forecast_error_pct=_pct(el, log_el) if judged and basis == "total" else None,
+            forecast_judged_kwh=_r(log_el, 2) if fc_judged else None,
+            forecast_error_pct=_pct(el, log_el) if fc_judged else None,
             forecast_source="weather",
         )
     out["basis"] = {"ua_w_k": fit.get("ua_w_k"), "gains_w": fit.get("gains_w"), "solar_w": fit.get("solar_w"),

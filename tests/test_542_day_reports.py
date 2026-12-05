@@ -67,11 +67,11 @@ async def test_hours_of_a_day(tmp_path):
         t0 = int(store.day_start_ts(day))
         rows = [
             # 06:00 heating 12 samples (60 min), 06:00 hot water 4 samples, 14:00 heating 6 samples
-            (t0 + 6 * 3600, "heating", 12, 4.0, 33.0, 2.0, 1.0, 3.0, 14.0),
-            (t0 + 6 * 3600, "dhw", 4, 2.0, 50.0, 2.0, 1.0, 3.0, 16.0),
-            (t0 + 14 * 3600, "heating", 6, 5.0, 31.0, 6.0, 5.5, 6.5, 13.0),
-            (t0 - 3600, "heating", 12, 9.9, 30.0, 0.0, 0.0, 0.0, 10.0),            # the evening before
-            (t0 + 20 * 3600, "heating", 3, None, 30.0, 4.0, 3.5, 4.5, None),      # an hour without a COP
+            ((t0 + 6 * 3600) // 3600, "heating", 12, 4.0, 33.0, 2.0, 1.0, 3.0, 14.0),
+            ((t0 + 6 * 3600) // 3600, "dhw", 4, 2.0, 50.0, 2.0, 1.0, 3.0, 16.0),
+            ((t0 + 14 * 3600) // 3600, "heating", 6, 5.0, 31.0, 6.0, 5.5, 6.5, 13.0),
+            ((t0 - 3600) // 3600, "heating", 12, 9.9, 30.0, 0.0, 0.0, 0.0, 10.0),            # the evening before
+            ((t0 + 20 * 3600) // 3600, "heating", 3, None, 30.0, 4.0, 3.5, 4.5, None),      # an hour without a COP
         ]
         await conn.executemany(
             "INSERT INTO cop_hourly (ts_hour, mode, n_samples, cop_mean, lwt_mean, outdoor_mean, outdoor_min, "
@@ -94,6 +94,26 @@ async def test_hours_of_a_day(tmp_path):
         await db.async_close()
 
 
+async def test_hours_of_a_day_from_the_rollup(tmp_path):
+    """#570: cop_hourly as production writes it (ts_hour = epoch hours, rolled
+    up from cop_samples). The query compared it with seconds and the day
+    report never had an hour."""
+    db = await _db_with_history(tmp_path, days=3)
+    try:
+        conn = db._require()
+        day = _day(2)
+        t0 = int(store.day_start_ts(day))
+        for i in range(12):                                            # 07:00-08:00, every 5 min
+            await db.async_insert_cop_sample({"ts": t0 + 7 * 3600 + i * 300, "cop": 4.2, "lwt": 32.0,
+                                              "outdoor": 3.0, "flow_lmin": 14.0, "mode": "heating"})
+        assert await db._rebuild_cop_hourly_for_hours([(t0 + 7 * 3600) // 3600]) >= 1
+        hours = await rq.day_hours(conn, day, sample_interval_s=300.0)
+        assert [h["hour"] for h in hours] == [7]
+        assert hours[0]["samples"] == 12 and hours[0]["run_min"] == 60.0 and hours[0]["cop_mean"] == 4.2
+    finally:
+        await db.async_close()
+
+
 # --- the Reports card ----------------------------------------------------------
 
 def _day_report(tmp_path) -> dict:
@@ -110,7 +130,7 @@ def _day_report(tmp_path) -> dict:
             await conn.executemany(
                 "INSERT INTO cop_hourly (ts_hour, mode, n_samples, cop_mean, lwt_mean, outdoor_mean, outdoor_min, "
                 "outdoor_max, flow_mean, updated_ts) VALUES (?,?,?,?,?,?,?,?,?,0)",
-                [(t0 + h * 3600, "heating", 6 + h % 6, 3.5 + h * 0.05, 32.0 - h * 0.1, 1.0 + h * 0.3, h * 0.3, 2.0 + h * 0.3, 14.0)
+                [((t0 + h * 3600) // 3600, "heating", 6 + h % 6, 3.5 + h * 0.05, 32.0 - h * 0.1, 1.0 + h * 0.3, h * 0.3, 2.0 + h * 0.3, 14.0)
                  for h in range(0, 24, 2)])
             await conn.commit()
             return json.loads(json.dumps(await rq.get_report(conn, period_type="day", key=day, include_days=True)))

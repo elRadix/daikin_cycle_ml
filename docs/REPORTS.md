@@ -57,6 +57,8 @@ would have been judged that night ([#547](https://github.com/elRadix/daikin_cycl
   fed with the day before (its outdoor and room temperature and sun), so it
   only knows what was known at midnight (`forecast_source: persistence`).
   An optional weather forecast replaces it later.
+  A logged weather forecast is scored whenever the day's energy is valid,
+  also on a day without an expectation (`no_fit`).
 
 A day is not judged (`reason`) without a published heat loss (`no_fit`),
 without an outdoor temperature (`no_temperature`), without COP history at
@@ -166,7 +168,7 @@ out of the period COP and out of the comparisons.
 | Check | Fails when |
 |---|---|
 | `no_energy` | More than 10 minutes running with less than 0.05 kWh electricity |
-| `cop_out_of_range` | COP below 1, or above 0.65 × Carnot × 1.05 at the day's outdoor and water temperature |
+| `cop_out_of_range` | COP below 1, or above 0.65 × Carnot × 1.05 at the day's outdoor and water temperature (the same ceiling as every COP sample) |
 | `heat_mismatch` | The COP samples cover 70 % of the running time and their heat (flow × ΔT) differs more than 15 % from the heat meter |
 | `power_mismatch` | Same, for the electrical power |
 | `outlier` | The COP is more than 3 MAD from the median of 30 or more earlier days in the same 2 K outdoor band |

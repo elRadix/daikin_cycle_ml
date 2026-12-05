@@ -3499,7 +3499,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 state = await self.db.async_get_model_state(_report_builder.REPORTS_STATE_KEY) or {}
                 yesterday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
                 if (not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
-                        or state.get("expect_v") != _day_expect.EXPECT_VERSION):  # #547: backfill once
+                        or state.get("expect_v") != _day_expect.EXPECT_VERSION   # #547: backfill once
+                        or state.get("checks_v") != _period_reports.CHECKS_VERSION):  # #570: recheck once
                     await self.async_build_reports()
                 else:
                     await self.async_refresh_report_summary()

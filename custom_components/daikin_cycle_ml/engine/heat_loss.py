@@ -32,6 +32,7 @@ MIN_SPREAD_K = 6.0
 MIN_R2 = 0.4
 HALF_LIFE_D = 60.0
 MIN_SUN_SPREAD = 0.02        # spread of the daily sun fraction before S is fitted
+MIN_SUN_DAYS = 7             # #570: days with a measured sun before S is fitted
 CLASS_MAX_REL_SIGMA = 0.15
 DEFAULT_DESIGN_C = -7.0
 DEFAULT_REF_INDOOR_C = 20.0
@@ -83,6 +84,8 @@ def day_point(day: Mapping[str, Any]) -> tuple[dict[str, float] | None, str | No
         "p_w": heat * 1000.0 * 3600.0 / day_s,
         "dt_k": t_in - t_out,
         "sun": (_num(day.get("sun_h")) or 0.0) * 3600.0 / day_s,
+        # #570: a day rebuilt from history has no sun value (not "no sun")
+        "sun_known": _num(day.get("sun_h")) is not None,
         "t_in": t_in, "t_out": t_out, "cov": min(1.0, heat_s / day_s),
     }, None
 
@@ -147,19 +150,35 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]]) -> dict[str, Any]:
         # no live day with any flow x dT at all: no flow meter or flow attribute
         out["reason"] = "no_flow_measurement" if rejected and live and not measured else "too_few_days"
         return out
-    suns = [p["sun"] for _, p in pts]
-    use_sun = max(suns) - min(suns) >= MIN_SUN_SPREAD
-    rows = [[p["dt_k"], -1.0] + ([-p["sun"]] if use_sun else []) for _, p in pts]
+    # #570: the sun term is fitted on measured sun only. Days rebuilt from
+    # history have none: read as 0 against about 0.065 on live days, the sun
+    # coefficient bridged the level between the two groups (11.8 kW on one
+    # install, -4.3 kW and a poor fit on another). Those days take the mean
+    # of the measured ones, so they carry no information about S.
+    known = [p["sun"] for _, p in pts if p["sun_known"]]
+    use_sun = len(known) >= MIN_SUN_DAYS and max(known) - min(known) >= MIN_SUN_SPREAD
+    sun_fill = sum(known) / len(known) if known else 0.0
     ys = [p["p_w"] for _, p in pts]
     raw_w = [w for w, _ in pts]
     ws = [w * len(raw_w) / sum(raw_w) for w in raw_w]  # mean weight 1
-    k = len(rows[0])
-    xtx = [[sum(w * r[i] * r[j] for w, r in zip(ws, rows, strict=True)) for j in range(k)] for i in range(k)]
-    xty = [sum(w * r[i] * y for w, r, y in zip(ws, rows, ys, strict=True)) for i in range(k)]
-    beta = _solve(xtx, xty)
+
+    def solve(with_sun: bool) -> tuple[list[list[float]], list[list[float]], list[float] | None]:
+        rows = [[p["dt_k"], -1.0] + ([-(p["sun"] if p["sun_known"] else sun_fill)] if with_sun else [])
+                for _, p in pts]
+        k = len(rows[0])
+        xtx = [[sum(w * r[i] * r[j] for w, r in zip(ws, rows, strict=True)) for j in range(k)] for i in range(k)]
+        xty = [sum(w * r[i] * y for w, r, y in zip(ws, rows, ys, strict=True)) for i in range(k)]
+        return rows, xtx, _solve(xtx, xty)
+
+    rows, xtx, beta = solve(use_sun)
+    if use_sun and beta is not None and beta[2] < 0:
+        # the sun cannot cool the house: the term fits noise, leave it out
+        use_sun = False
+        rows, xtx, beta = solve(False)
     if beta is None:
         out["reason"] = "no_spread"
         return out
+    k = len(rows[0])
     pred = [sum(b * x for b, x in zip(beta, r, strict=True)) for r in rows]
     wsum = sum(ws)
     ybar = sum(w * y for w, y in zip(ws, ys, strict=True)) / wsum
