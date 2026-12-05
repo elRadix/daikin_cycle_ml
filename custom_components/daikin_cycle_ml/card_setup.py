@@ -179,7 +179,10 @@ def checks(hass: HomeAssistant, coord: Any, names: list[str],
 
 def rules(coord: Any, card: str, report_state: dict[str, Any] | None = None) -> dict[str, Any]:
     """The thresholds and counts a card judges by (raw values; the card words them)."""
-    v = lambda k: field_value(coord, k)  # noqa: E731
+
+    def v(key: str) -> Any:
+        return field_value(coord, key)
+
     store = getattr(coord, "store", None)
     cycles = store.count() if store is not None and hasattr(store, "count") else None
     if card == "daily_summary":
