@@ -218,9 +218,14 @@ def automation_attrs(s: Any, c: Any) -> dict[str, Any]:
     if entry is None or hass is None:
         return {}
     try:
+        from .control import tracker_of
+        tracker = tracker_of(c)
+        live = live_flags(s, c)
+        # #574: instances that may not write now (another blueprint has control)
+        live["blocked"] = tracker.blocked() if tracker is not None else []
         return {"entity_map": entity_map(hass, entry.entry_id),
                 "controls": controls_cached(hass, entry),
-                "automation": live_flags(s, c)}
+                "automation": live}
     except (AttributeError, KeyError, TypeError, ValueError):
         _LOGGER.debug("blueprint attributes unavailable", exc_info=True)
         return {}

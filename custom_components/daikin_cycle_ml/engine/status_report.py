@@ -357,6 +357,8 @@ ALERT_LABELS = {
         "baseline_el_mean": "Baseline mean",
         "baseline_el_sigma": "Baseline sigma",
         "z_score": "Z-score",
+        "entity": "Entity", "automation": "Automation", "change": "Change",
+        "count": "Count",
     },
     "nl": {
         "cycles_hour": "Cycli / uur", "target_hour": "Doel",
@@ -393,6 +395,8 @@ ALERT_LABELS = {
         "baseline_el_mean": "Baseline gemiddelde",
         "baseline_el_sigma": "Baseline sigma",
         "z_score": "Z-score",
+        "entity": "Entiteit", "automation": "Automatisering", "change": "Wijziging",
+        "count": "Aantal",
     },
 }
 
@@ -535,6 +539,15 @@ ALERT_SCHEMA = {
         ("\U0001F3AF", "threshold_min", "{threshold_min} min"),
         ("\U0001F501", "mode", "{mode}"),
         ("\U0001F321\uFE0F", "outdoor", "{outdoor} \u00b0C"),
+    ],
+    "blueprint_manual_change": [
+        ("\U0001F39B\uFE0F", "entity", "{entity}"),
+        ("\U0001F916", "automation", "{automation}"),
+        ("\u21AA\uFE0F", "change", "{old} \u2192 {new}"),
+    ],
+    "blueprint_hunting": [
+        ("\U0001F916", "automation", "{automation}"),
+        ("\U0001F501", "count", "{count}"),
     ],
 }
 

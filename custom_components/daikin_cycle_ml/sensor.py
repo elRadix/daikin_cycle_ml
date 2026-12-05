@@ -28,14 +28,17 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .blueprint_support import automation_attrs
 from .const import (
     DEFAULT_GOOD_DT_K,
     DOMAIN,
     UPDATE_INTERVAL_SECONDS,
 )
 from .const import buh_step_kw_for_model as _buh_step_kw_for_model
-from .blueprint_support import automation_attrs
+from .control import control_summary
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot
+from .engine.alert_texts import resolve_language as _resolve_language
+from .engine.attribute_compat import build_compat_view as _build_compat_view
 from .engine.runtime_source import (
     compressor_starts_today,
     daily_attrs,
@@ -51,20 +54,20 @@ from .engine.thermal import (
 )
 from .engine.thermal import (
     dt_from_attrs as _dt_from_attrs,
-    flow_reversed as _flow_reversed,
 )
 from .engine.thermal import (
     flow_from_attrs as _flow_from_attrs,
 )
+from .engine.thermal import (
+    flow_reversed as _flow_reversed,
+)
+from .engine.thermal import live_temps_from_view as _live_temps_from_view
 from .engine.thermal import (
     rps_from_attrs as _rps_from_attrs,
 )
 from .engine.thermal import (
     safe_float as _safe_float,
 )
-from .engine.alert_texts import resolve_language as _resolve_language
-from .engine.attribute_compat import build_compat_view as _build_compat_view
-from .engine.thermal import live_temps_from_view as _live_temps_from_view
 from .engine.timer_health import is_stale
 from .entity import DaikinCycleMLEntity, async_remove_stale_entities
 
@@ -1465,7 +1468,25 @@ def _attrs_electrical_power_estimated(
     }
 
 
+def _value_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> str | None:
+    """#574: who controls the heat pump (manual / blueprint / external / mixed)."""
+    return control_summary(c).get("state")
+
+
+def _attrs_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
+    out = dict(control_summary(c))
+    out.pop("state", None)
+    return out
+
+
 SENSOR_DEFS: list[dict[str, Any]] = [
+    {
+        "key": "control", "name": "Control",
+        "device_class": SensorDeviceClass.ENUM,
+        "options": ["manual", "blueprint", "external", "mixed"],
+        "value_fn": _value_control,
+        "attr_fn": _attrs_control,
+    },
     {
         "key": "thermal_power_live", "name": "Thermal power live",
         "state_class": SensorStateClass.MEASUREMENT,
@@ -2046,6 +2067,7 @@ LARGE_ATTR_SENSORS = frozenset({
     "daily_summary_recent", "cop_curve_recent", "alerts_today",
     "hp_specs", "heating_curve_advice",
     "cycle_state",                                   # #574: entity_map, controls
+    "control",                                       # #574: controllers, changes
     "building_heat_loss",                            # #495: points per day
     "heat_forecast",                                 # #547: hourly rows of today
 })
@@ -2062,6 +2084,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "buckets",                                   # heating_curve_advice
         "hourly",                                    # heat_forecast
         "entity_map", "controls",                    # cycle_state (#574)
+        "controllers", "changes", "controlled_entities",  # control (#574)
     })
 
 

@@ -41,6 +41,7 @@ Entity ids are shown for an English install
 | Key | Unit | Meaning |
 |---|---|---|
 | `cycle_state` | | `idle` or `running`. Its attributes `entity_map`, `controls` and `automation` feed the [blueprints](BLUEPRINTS.md#how-the-auto-detection-works) (the first two are not recorded) |
+| `control` | | Who controls the heat pump ([#574](https://github.com/elRadix/daikin_cycle_ml/issues/574)): `manual`, `blueprint`, `mixed` or `external` ([blueprints](BLUEPRINTS.md#who-controls-the-heat-pump)). Attributes: `verdict` (worst of the active blueprints), `active`, `controllers` (per automation: blueprint, version, role, entities, `last` per kind, `paused`, `cooldown_h`, `target`, `recent`, `verdict`, `reason`, counts), `blueprints` (every automation / script using an official blueprint: `enabled`, `allowed`, `blocked_by`, `verdict`), `blocked`, `controlled_entities`, `manual_changes_24h`, `external_changes_24h`, `changes`, `suggestions` (`controllers`, `changes`, `controlled_entities` not recorded) |
 | `current_cycle` | | The run in progress: mode, start, duration, live score |
 | `last_cycle` | score | Quality (0-100) of the last closed cycle; attributes below |
 | `cycles_today` | | Cycles started today, short transient runs included (`non_transient_cycles_today` without them). The daily summary's `runs` also counts a run carried over from yesterday; `compressor_starts_today` (native) counts every start the unit reports, restarts inside a run included |
@@ -217,6 +218,8 @@ the UI).
 | `run_maintenance` | `cycle_retention_days`, `alert_retention_days`, `vacuum` | Prunes old rows and optionally runs VACUUM now |
 | `send_test_notification` | `message`, `target`, `alert_kind`, `ignore_filters` | Sends a test; `alert_kind: all_alerts` sends one of every alert ([Alerts](ALERTS.md)) |
 | `notify` | `message`, `title`, `respect_quiet_hours` (on), `persistent` | Sends a message like the integration's alerts: Configure's notify target, quiet hours, else a persistent notification; used by the [blueprints](BLUEPRINTS.md#notifications) |
+| `report_action` | `automation`, `blueprint`, `version`, `kind`, `entity`, `old`, `new`, `reason`, `cooldown_h`, `target`, `at_limit`, `paused` | Called by the blueprints after each write; feeds the `control` sensor and keeps the cooldown, last sync and paused automations ([blueprints](BLUEPRINTS.md#who-controls-the-heat-pump)) |
+| `set_blueprint_active` | `automation`, `active`, `turn_off_conflicting` (on) | Turns an automation that uses an official blueprint on or off; on also turns off the blueprints it may not run with |
 | `set_model_profile` | `fields`, `points`, `reset` | Sets your own datasheet values or points for the model; empty = back to the datasheet (the Performance card uses it) |
 | `import_datasheet` | `payload`, `source_url` | Imports a datasheet for a model (required: `family`, `kw`, `lwt_min`, `lwt_max`, `nom_cop`; optional `points` and more) |
 | `remove_user_datasheet` | `model_key` | Removes an imported datasheet |

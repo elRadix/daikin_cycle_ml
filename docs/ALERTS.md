@@ -40,6 +40,8 @@ it. Settings are under **Configure → Notifications**.
 | `short_cycling_pattern` | ⚠️ | short_cycle | 60 min | `short_cycling_min_cycles` (3) short runs within `short_cycling_window_min` (60) |
 | `high_cycle_rate` | ⚠️ | short_cycle | 60 min | Starts in the last hour above 1.5 × `pendulum_cycles_per_hour` |
 | `setpoint_osc` | ℹ️ | setpoint | 30 min | The water setpoint keeps reversing (6 changes in 30 min with reversals) |
+| `blueprint_manual_change` | ⚠️ | setpoint | 6 h | A person changed an entity an official blueprint writes (last 30 min) ([blueprints](BLUEPRINTS.md#who-controls-the-heat-pump)) |
+| `blueprint_hunting` | ⚠️ | setpoint | 24 h | A blueprint reverses itself: offset 3 times in 48 h, or 8 stops / starts in 24 h |
 | `ml_anomaly` | ℹ️ | ml | 60 min | A cycle unlike the usual ones at that outdoor temperature ([ML §3](ML.md#3-behaviour-baseline-and-ml_anomaly)) |
 | `energy_daily_anomaly` | ⚠️ | ml | 24 h | Yesterday's electricity 2 σ and 2 kWh above the baseline (after 7 days) |
 | `kmeans_retrain_stale` | ℹ️ | ml | 24 h | The clusters were not retrained for 14 days |

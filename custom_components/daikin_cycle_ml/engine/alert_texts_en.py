@@ -135,6 +135,18 @@ ALERTS = {
         "what_plain": "Today's electricity use is far above your usual day.",
         "todo": "Often a cold day, a higher room temperature setting, extra hot water or the backup heater. If none of these applies, look at today's graphs.",
     },
+    "blueprint_manual_change": {
+        "title": "Changed by hand while a blueprint controls it",
+        "what": "{entity} was changed by hand ({old} → {new}) while the automation {automation} controls it.",
+        "what_plain": "A setting that a blueprint controls was changed by hand.",
+        "todo": "The blueprint may undo it at its next step, and its verdict is no longer reliable. Change the blueprint's settings instead (Settings > Automations), or turn the automation off while you control the heat pump yourself.",
+    },
+    "blueprint_hunting": {
+        "title": "Blueprint keeps reversing itself",
+        "what": "The automation {automation} keeps reversing its own changes ({count} times in the last one to two days).",
+        "what_plain": "A blueprint keeps reversing its own changes.",
+        "todo": "The room needs more time to respond than the blueprint gives it. Increase its cooldown or minimum on / off time, or widen its deadband or hysteresis; the suggested values are on the control sensor.",
+    },
 }
 
 # Titles of the two messages built outside build_rich_alert

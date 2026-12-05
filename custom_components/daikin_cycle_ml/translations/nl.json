@@ -633,7 +633,9 @@
           "alert_agg_kmeans_retrain_stale_min": "K-means hertraining verouderd dedup-venster",
           "alert_agg_energy_daily_anomaly_min": "Energie-dagelijkse afwijking dedup-venster",
           "alert_agg_short_cycling_pattern_min": "Kort-cyclisch patroon venster",
-          "alert_agg_cop_physically_impossible_min": "Fysiek onmogelijke COP-venster"
+          "alert_agg_cop_physically_impossible_min": "Fysiek onmogelijke COP-venster",
+          "alert_agg_blueprint_manual_change_min": "Venster handmatige wijziging tijdens blueprint",
+          "alert_agg_blueprint_hunting_min": "Venster blueprint pendelt"
         },
         "data_description": {
           "alert_agg_pendulum_hourly_min": "Standaard 60 min.",
@@ -656,7 +658,9 @@
           "alert_agg_kmeans_retrain_stale_min": "K-means hertraining verouderd dedup-venster",
           "alert_agg_energy_daily_anomaly_min": "Energie-dagelijkse afwijking dedup-venster",
           "alert_agg_short_cycling_pattern_min": "Standaard 60 min.",
-          "alert_agg_cop_physically_impossible_min": "Standaard 1440 min."
+          "alert_agg_cop_physically_impossible_min": "Standaard 1440 min.",
+          "alert_agg_blueprint_manual_change_min": "Standaard 360 min (6 u).",
+          "alert_agg_blueprint_hunting_min": "Standaard 1440 min (24 u)."
         }
       },
       "notifications_test_menu": {
@@ -963,6 +967,15 @@
       },
       "heat_forecast": {
         "name": "Warmtevraag prognose"
+      },
+      "control": {
+        "name": "Regeling",
+        "state": {
+          "manual": "Handmatig",
+          "blueprint": "Blueprint",
+          "external": "Extern",
+          "mixed": "Blueprint + handmatig"
+        }
       }
     },
     "binary_sensor": {
@@ -1534,6 +1547,86 @@
           "description": "Ook in Home Assistant tonen. Leeg volgt Configureren (alleen als geen meldingsdoel het ontving)."
         }
       }
+    },
+    "report_action": {
+      "name": "Blueprint-actie melden",
+      "description": "Legt vast wat een officiële Daikin Cycle ML-blueprint net deed (een stap, stop, start, pauze, geweigerde schrijfactie...). Daikin Cycle ML toont dan wie de warmtepomp regelt, beoordeelt of de blueprint goed werkt en onthoudt de wachttijd en laatste synchronisatie, zodat geen helpers nodig zijn.",
+      "fields": {
+        "automation": {
+          "name": "Automatisering",
+          "description": "De automatisering of het script dat de blueprint uitvoerde (this.entity_id)."
+        },
+        "blueprint": {
+          "name": "Blueprint",
+          "description": "Bestandsnaam van de blueprint zonder .yaml."
+        },
+        "version": {
+          "name": "Versie",
+          "description": "Versie van de blueprint."
+        },
+        "kind": {
+          "name": "Soort",
+          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused of notify."
+        },
+        "entity": {
+          "name": "Entiteit",
+          "description": "De entiteit die geschreven werd."
+        },
+        "old": {
+          "name": "Oude waarde",
+          "description": "De waarde voor het schrijven."
+        },
+        "new": {
+          "name": "Nieuwe waarde",
+          "description": "De geschreven waarde."
+        },
+        "reason": {
+          "name": "Reden",
+          "description": "Waarom, in een paar woorden."
+        },
+        "cooldown_h": {
+          "name": "Wachttijd",
+          "description": "De wachttijd van de blueprint in uren (bepaalt het stabiliseren)."
+        },
+        "target": {
+          "name": "Doel-kamertemperatuur",
+          "description": "De kamertemperatuur waar de blueprint naar stuurt."
+        },
+        "at_limit": {
+          "name": "Op de grens",
+          "description": "De nieuwe waarde is de laagste of hoogste die de blueprint mag instellen."
+        },
+        "paused": {
+          "name": "Gepauzeerde automatiseringen",
+          "description": "Automatiseringen die de leerfase-bewaker pauzeerde."
+        },
+        "entry_id": {
+          "name": "Config-entry",
+          "description": "Config-entry-ID. Optioneel met één warmtepomp."
+        }
+      }
+    },
+    "set_blueprint_active": {
+      "name": "Blueprint aan- of uitzetten",
+      "description": "Zet een automatisering die een officiële Daikin Cycle ML-blueprint gebruikt aan of uit. Bij aanzetten worden de blueprints die ermee zouden botsen uitgezet (tenzij je anders kiest).",
+      "fields": {
+        "automation": {
+          "name": "Automatisering",
+          "description": "De automatisering die de blueprint gebruikt."
+        },
+        "active": {
+          "name": "Actief",
+          "description": "Aan of uit."
+        },
+        "turn_off_conflicting": {
+          "name": "Botsende blueprints uitzetten",
+          "description": "Zet de blueprints uit die niet samen met deze mogen draaien."
+        },
+        "entry_id": {
+          "name": "Config-entry",
+          "description": "Config-entry-ID. Optioneel met één warmtepomp."
+        }
+      }
     }
   },
   "selector": {
@@ -1658,6 +1751,9 @@
     },
     "setting_invalid": {
       "message": "{value} is geen geldige waarde voor {key}."
+    },
+    "not_a_blueprint": {
+      "message": "{entity} gebruikt geen officiële Daikin Cycle ML-blueprint."
     }
   }
 }

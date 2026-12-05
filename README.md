@@ -115,7 +115,7 @@ These change how your heat pump runs: read the
 - **Heating-curve advice.** Lower or raise the leaving water temperature,
   by 1-3 °C, learned from your own COP per outdoor band and guarded by
   your room temperature.
-- **19 alerts.** Pendulum, short runs, backup heater and defrost use,
+- **21 alerts.** Pendulum, short runs, backup heater and defrost use,
   COP drops, ML anomalies, data problems. Per-alert switches, quiet hours,
   any notify entity, English / Dutch / French / Italian.
   [Alerts](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/ALERTS.md)

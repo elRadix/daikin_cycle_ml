@@ -135,6 +135,18 @@ ALERTS = {
         "what_plain": "Het stroomverbruik van vandaag ligt ver boven je gewone dag.",
         "todo": "Vaak een koude dag, een hogere kamertemperatuur, extra warmtapwater of de backup-heater. Geldt geen van deze, bekijk dan de grafieken van vandaag.",
     },
+    "blueprint_manual_change": {
+        "title": "Handmatig gewijzigd terwijl een blueprint regelt",
+        "what": "{entity} is handmatig gewijzigd ({old} → {new}) terwijl de automatisering {automation} het regelt.",
+        "what_plain": "Een instelling die een blueprint regelt is handmatig gewijzigd.",
+        "todo": "De blueprint kan het bij zijn volgende stap terugdraaien en zijn oordeel is niet meer betrouwbaar. Pas liever de instellingen van de blueprint aan (Instellingen > Automatiseringen), of zet de automatisering uit zolang je de warmtepomp zelf regelt.",
+    },
+    "blueprint_hunting": {
+        "title": "Blueprint draait zichzelf steeds terug",
+        "what": "De automatisering {automation} draait zijn eigen wijzigingen steeds terug ({count} keer in de laatste een à twee dagen).",
+        "what_plain": "Een blueprint draait zijn eigen wijzigingen steeds terug.",
+        "todo": "De kamer heeft meer tijd nodig om te reageren dan de blueprint geeft. Verhoog de wachttijd of de minimale aan- / uittijd, of maak de dode zone of hysterese breder; de voorgestelde waarden staan op de regeling-sensor.",
+    },
 }
 
 # Titles of the two messages built outside build_rich_alert

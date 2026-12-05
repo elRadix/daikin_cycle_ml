@@ -235,8 +235,8 @@ def test_translation_keys_parity(fname):
     st = data["options"]["step"]
     assert len(st["notifications_enabled"]["data"]) == 11
     assert len(st["notifications_enabled"]["data_description"]) == 11
-    assert len(st["notifications_dedup"]["data"]) == 21
-    assert len(st["notifications_dedup"]["data_description"]) == 21
+    assert len(st["notifications_dedup"]["data"]) == 23  # #574 +2
+    assert len(st["notifications_dedup"]["data_description"]) == 23
 
 
 # --- labels present in both languages ---
@@ -253,23 +253,23 @@ def test_new_label_keys_present(lang):
 
 
 def test_schema_total():
-    assert len(ALERT_SCHEMA) == 19
+    assert len(ALERT_SCHEMA) == 21  # #574 blueprint alerts
 
 
 def test_binary_alert_map_total():
-    assert len(BINARY_ALERT_MAP) == 19
+    assert len(BINARY_ALERT_MAP) == 21  # #574
 
 
 def test_notif_id_by_type_total():
-    assert len(NOTIF_ID_BY_TYPE) == 19
+    assert len(NOTIF_ID_BY_TYPE) == 21  # #574
 
 
 def test_alert_titles_totals():
-    assert len(ALERT_TITLES["en"]) == 21
-    assert len(ALERT_TITLES["nl"]) == 21
-    assert len(ALERT_TITLES["fr"]) == 21  # #463
+    assert len(ALERT_TITLES["en"]) == 23  # #574
+    assert len(ALERT_TITLES["nl"]) == 23
+    assert len(ALERT_TITLES["fr"]) == 23  # #463
 
 
 def test_alert_advice_totals():
-    assert len(ALERT_ADVICE["en"]) == 19
-    assert len(ALERT_ADVICE["nl"]) == 19
+    assert len(ALERT_ADVICE["en"]) == 21  # #574
+    assert len(ALERT_ADVICE["nl"]) == 21

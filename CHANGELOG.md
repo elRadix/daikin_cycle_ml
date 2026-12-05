@@ -4,6 +4,24 @@
 
 ### Added
 
+- Blueprint control (#574): `daikin_cycle_ml.report_action` (the
+  blueprints report every write) and a `control` sensor that shows who
+  controls the heat pump (manual / blueprint / mixed / external), a
+  verdict per blueprint (stabilizing, good, watch, act, blocked) and
+  settings suggested from the home profile. Changes a person makes in
+  Home Assistant to what a blueprint writes are recorded
+  (`context.user_id`), others as external. Two alerts in the setpoint
+  group: `blueprint_manual_change` and `blueprint_hunting`.
+- Several blueprints at once (#574): Daikin Cycle ML finds every
+  automation and script that uses an official blueprint and lets only
+  one of two conflicting ones write (the one on longest); the comfort
+  trim waits while the turnover guard holds back. New service
+  `daikin_cycle_ml.set_blueprint_active` turns one on and the conflicting
+  ones off.
+- Blueprints 1.1.0 (#574): report their actions, keep the cooldown, last
+  curve sync and paused automations in Daikin Cycle ML (no helpers
+  needed, the helper inputs stay optional) and step back while another
+  blueprint has control.
 - Blueprints (#574): five official blueprints with one-click import
   (README and [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md)): damped LWT
   comfort trim (P1/P2 offset, Daikin Onecta offset, ESPAltherma v2

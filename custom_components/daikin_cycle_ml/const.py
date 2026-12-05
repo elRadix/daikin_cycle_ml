@@ -522,6 +522,8 @@ NOTIF_ID_COP_VS_DATASHEET_LOW = f"{DOMAIN}_cop_vs_datasheet_low"
 NOTIF_ID_DB_RETENTION_WARNING = f"{DOMAIN}_db_retention_warning"
 NOTIF_ID_KMEANS_RETRAIN_STALE = f"{DOMAIN}_kmeans_retrain_stale"
 NOTIF_ID_ENERGY_DAILY_ANOMALY = f"{DOMAIN}_energy_daily_anomaly"
+NOTIF_ID_BLUEPRINT_MANUAL_CHANGE = f"{DOMAIN}_blueprint_manual_change"
+NOTIF_ID_BLUEPRINT_HUNTING = f"{DOMAIN}_blueprint_hunting"
 
 # --- Brine exclusion (confirmed absent on EPRA12: always 0) ---
 BRINE_ALWAYS_ZERO = True
@@ -576,6 +578,8 @@ ALERT_TYPE_EMOJI = {
     "kmeans_retrain_stale": "\u2699\uFE0F",
     "energy_daily_anomaly": "\u26A1\uFE0F",
     "short_cycling_pattern": "🔄",
+    "blueprint_manual_change": "\u270B",
+    "blueprint_hunting": "\U0001F501",
 }
 
 # Status update (periodic summary) - opt-in, default off
@@ -762,6 +766,9 @@ ALERT_GROUP_MAP = {
     "high_cycle_rate": ALERT_GROUP_SHORT_CYCLE,
     "cop_vs_datasheet_low": ALERT_GROUP_COP_STOOKLIJN,
     "short_cycling_pattern": "short_cycle",
+    # #574: official blueprints write setpoints
+    "blueprint_manual_change": ALERT_GROUP_SETPOINT,
+    "blueprint_hunting": ALERT_GROUP_SETPOINT,
 }
 
 # Alert thresholds (PR C: unify magic numbers)
@@ -932,6 +939,8 @@ ALERT_DEDUP_DEFAULTS: dict[str, int] = {
     "kmeans_retrain_stale": 1440,
     "energy_daily_anomaly": 1440,
     "short_cycling_pattern": 60,
+    "blueprint_manual_change": 360,
+    "blueprint_hunting": 1440,
 }
 
 

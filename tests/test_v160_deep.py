@@ -97,7 +97,7 @@ def test_contract_unit_implies_state_class():
 
 def test_contract_count_27():
     assert (
-        len(SENSOR_DEFS) == 59  # #495: +degree days (2), +building heat loss / peak / specific (3), +heat balance (1); #547: +heat forecast
+        len(SENSOR_DEFS) == 60  # #495: +degree days (2), +building heat loss / peak / specific (3), +heat balance (1); #547: +heat forecast; #574: +control
     )  # v1.15.0 #218: +hybrid_mode, +boiler_efficiency_cop, +boiler_contribution_today_pct
 
 

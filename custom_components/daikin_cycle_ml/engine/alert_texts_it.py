@@ -135,6 +135,18 @@ ALERTS = {
         "what_plain": "Il consumo di oggi supera di molto la tua giornata abituale.",
         "todo": "Spesso una giornata fredda, una temperatura interna più alta, più acqua calda o la resistenza ausiliaria. Se nulla di questo si applica, guarda i grafici di oggi.",
     },
+    "blueprint_manual_change": {
+        "title": "Modificato a mano mentre un blueprint controlla",
+        "what": "{entity} è stato modificato a mano ({old} → {new}) mentre l'automazione {automation} lo controlla.",
+        "what_plain": "Un'impostazione controllata da un blueprint è stata modificata a mano.",
+        "todo": "Il blueprint può annullarla al prossimo passo e il suo giudizio non è più affidabile. Modifica invece le impostazioni del blueprint (Impostazioni > Automazioni), oppure disattiva l'automazione finché controlli tu la pompa di calore.",
+    },
+    "blueprint_hunting": {
+        "title": "Il blueprint annulla di continuo le sue modifiche",
+        "what": "L'automazione {automation} annulla di continuo le proprie modifiche ({count} volte negli ultimi uno o due giorni).",
+        "what_plain": "Un blueprint annulla di continuo le proprie modifiche.",
+        "todo": "La stanza ha bisogno di più tempo per reagire di quanto il blueprint le conceda. Aumenta l'attesa o il tempo minimo di accensione / spegnimento, oppure allarga la banda morta o l'isteresi; i valori consigliati sono sul sensore di controllo.",
+    },
 }
 
 # Titles of the two messages built outside build_rich_alert

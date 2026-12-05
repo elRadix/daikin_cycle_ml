@@ -633,7 +633,9 @@
           "alert_agg_kmeans_retrain_stale_min": "Finestra dedup riaddestramento k-means obsoleto",
           "alert_agg_energy_daily_anomaly_min": "Finestra dedup anomalia energia giornaliera",
           "alert_agg_short_cycling_pattern_min": "Finestra schema cicli brevi",
-          "alert_agg_cop_physically_impossible_min": "Finestra COP fisicamente impossibile"
+          "alert_agg_cop_physically_impossible_min": "Finestra COP fisicamente impossibile",
+          "alert_agg_blueprint_manual_change_min": "Finestra modifica manuale durante un blueprint",
+          "alert_agg_blueprint_hunting_min": "Finestra blueprint instabile"
         },
         "data_description": {
           "alert_agg_pendulum_hourly_min": "Predefinito 60 min.",
@@ -656,7 +658,9 @@
           "alert_agg_kmeans_retrain_stale_min": "Finestra dedup riaddestramento k-means obsoleto",
           "alert_agg_energy_daily_anomaly_min": "Finestra dedup anomalia energia giornaliera",
           "alert_agg_short_cycling_pattern_min": "Predefinito 60 min.",
-          "alert_agg_cop_physically_impossible_min": "Predefinito 1440 min."
+          "alert_agg_cop_physically_impossible_min": "Predefinito 1440 min.",
+          "alert_agg_blueprint_manual_change_min": "Predefinito 360 min (6 h).",
+          "alert_agg_blueprint_hunting_min": "Predefinito 1440 min (24 h)."
         }
       },
       "notifications_test_menu": {
@@ -963,6 +967,15 @@
       },
       "heat_forecast": {
         "name": "Previsione riscaldamento"
+      },
+      "control": {
+        "name": "Controllo",
+        "state": {
+          "manual": "Manuale",
+          "blueprint": "Blueprint",
+          "external": "Esterno",
+          "mixed": "Blueprint + manuale"
+        }
       }
     },
     "binary_sensor": {
@@ -1534,6 +1547,86 @@
           "description": "Mostrala anche in Home Assistant. Vuoto segue Configura (solo se nessuna destinazione l'ha ricevuta)."
         }
       }
+    },
+    "report_action": {
+      "name": "Segnala azione del blueprint",
+      "description": "Registra ciò che un blueprint ufficiale di Daikin Cycle ML ha appena fatto (un passo, arresto, avvio, pausa, scrittura rifiutata...). Daikin Cycle ML mostra poi chi controlla la pompa di calore, valuta se il blueprint funziona bene e conserva l'attesa e l'ultima sincronizzazione, quindi non servono helper.",
+      "fields": {
+        "automation": {
+          "name": "Automazione",
+          "description": "L'automazione o lo script che ha eseguito il blueprint (this.entity_id)."
+        },
+        "blueprint": {
+          "name": "Blueprint",
+          "description": "Nome del file del blueprint senza .yaml."
+        },
+        "version": {
+          "name": "Versione",
+          "description": "Versione del blueprint."
+        },
+        "kind": {
+          "name": "Tipo",
+          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused o notify."
+        },
+        "entity": {
+          "name": "Entità",
+          "description": "L'entità scritta."
+        },
+        "old": {
+          "name": "Valore precedente",
+          "description": "Il valore prima della scrittura."
+        },
+        "new": {
+          "name": "Nuovo valore",
+          "description": "Il valore scritto."
+        },
+        "reason": {
+          "name": "Motivo",
+          "description": "Perché, in poche parole."
+        },
+        "cooldown_h": {
+          "name": "Attesa",
+          "description": "L'attesa del blueprint in ore (valuta la stabilizzazione)."
+        },
+        "target": {
+          "name": "Temperatura ambiente obiettivo",
+          "description": "La temperatura ambiente a cui mira il blueprint."
+        },
+        "at_limit": {
+          "name": "Al limite",
+          "description": "Il nuovo valore è il minimo o il massimo che il blueprint può impostare."
+        },
+        "paused": {
+          "name": "Automazioni in pausa",
+          "description": "Automazioni messe in pausa dalla guardia di apprendimento."
+        },
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una sola pompa di calore."
+        }
+      }
+    },
+    "set_blueprint_active": {
+      "name": "Attiva o disattiva un blueprint",
+      "description": "Attiva o disattiva un'automazione che usa un blueprint ufficiale di Daikin Cycle ML. All'attivazione, i blueprint che entrerebbero in conflitto vengono disattivati (salvo scelta diversa).",
+      "fields": {
+        "automation": {
+          "name": "Automazione",
+          "description": "L'automazione che usa il blueprint."
+        },
+        "active": {
+          "name": "Attiva",
+          "description": "Accesa o spenta."
+        },
+        "turn_off_conflicting": {
+          "name": "Disattiva i blueprint in conflitto",
+          "description": "Disattiva i blueprint che non possono funzionare insieme a questo."
+        },
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una sola pompa di calore."
+        }
+      }
     }
   },
   "selector": {
@@ -1658,6 +1751,9 @@
     },
     "setting_invalid": {
       "message": "{value} non è un valore valido per {key}."
+    },
+    "not_a_blueprint": {
+      "message": "{entity} non usa un blueprint ufficiale di Daikin Cycle ML."
     }
   }
 }

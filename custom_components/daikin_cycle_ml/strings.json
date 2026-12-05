@@ -557,6 +557,15 @@
       },
       "heat_forecast": {
         "name": "Heat forecast"
+      },
+      "control": {
+        "name": "Control",
+        "state": {
+          "manual": "Manual",
+          "blueprint": "Blueprint",
+          "external": "External",
+          "mixed": "Blueprint + manual"
+        }
       }
     }
   },
@@ -810,7 +819,9 @@
           "alert_agg_source_stale_min": "Source stale window",
           "alert_agg_stooklijn_advies_min": "Heating curve advice window",
           "alert_agg_short_cycling_pattern_min": "Short cycling pattern window",
-          "alert_agg_cop_physically_impossible_min": "Physically impossible COP window"
+          "alert_agg_cop_physically_impossible_min": "Physically impossible COP window",
+          "alert_agg_blueprint_manual_change_min": "Manual change during blueprint control window",
+          "alert_agg_blueprint_hunting_min": "Blueprint hunting window"
         },
         "data_description": {
           "alert_agg_buh_excessive_min": "Default 1440 min (24 h).",
@@ -833,7 +844,9 @@
           "alert_agg_source_stale_min": "Default 60 min.",
           "alert_agg_stooklijn_advies_min": "Default 10080 min (7 days).",
           "alert_agg_short_cycling_pattern_min": "Default 60 min.",
-          "alert_agg_cop_physically_impossible_min": "Default 1440 min."
+          "alert_agg_cop_physically_impossible_min": "Default 1440 min.",
+          "alert_agg_blueprint_manual_change_min": "Default 360 min (6 h).",
+          "alert_agg_blueprint_hunting_min": "Default 1440 min (24 h)."
         },
         "description": "Minimum minutes between consecutive alerts of the same type. Applies to evaluate_alerts-routed alerts and the standalone cop_low and stooklijn_advies emitters.",
         "title": "Alert deduplication windows"
@@ -1623,6 +1636,86 @@
           "description": "Also show it in Home Assistant. Empty follows Configure (only when no notify target received it)."
         }
       }
+    },
+    "report_action": {
+      "name": "Report blueprint action",
+      "description": "Records what an official Daikin Cycle ML blueprint just did (a step, stop, start, pause, refused write...). Daikin Cycle ML then shows who controls the heat pump, judges whether the blueprint works well and keeps its cooldown and last sync, so no helpers are needed.",
+      "fields": {
+        "automation": {
+          "name": "Automation",
+          "description": "The automation or script that ran the blueprint (this.entity_id)."
+        },
+        "blueprint": {
+          "name": "Blueprint",
+          "description": "The blueprint's file name without .yaml."
+        },
+        "version": {
+          "name": "Version",
+          "description": "The blueprint's version."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused or notify."
+        },
+        "entity": {
+          "name": "Entity",
+          "description": "The entity that was written."
+        },
+        "old": {
+          "name": "Old value",
+          "description": "The value before the write."
+        },
+        "new": {
+          "name": "New value",
+          "description": "The value written."
+        },
+        "reason": {
+          "name": "Reason",
+          "description": "Why it was done, in a few words."
+        },
+        "cooldown_h": {
+          "name": "Cooldown",
+          "description": "The blueprint's cooldown in hours (judges settling)."
+        },
+        "target": {
+          "name": "Target room temperature",
+          "description": "The room temperature the blueprint aims for."
+        },
+        "at_limit": {
+          "name": "At its limit",
+          "description": "The new value is at the lowest or highest the blueprint may set."
+        },
+        "paused": {
+          "name": "Paused automations",
+          "description": "Automations the learning guard paused."
+        },
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        }
+      }
+    },
+    "set_blueprint_active": {
+      "name": "Activate or deactivate a blueprint",
+      "description": "Turns an automation that uses an official Daikin Cycle ML blueprint on or off. When it is turned on, the blueprints that would fight it are turned off (unless you choose otherwise).",
+      "fields": {
+        "automation": {
+          "name": "Automation",
+          "description": "The automation that uses the blueprint."
+        },
+        "active": {
+          "name": "Active",
+          "description": "On or off."
+        },
+        "turn_off_conflicting": {
+          "name": "Turn off conflicting blueprints",
+          "description": "Turn off the blueprints that may not run together with this one."
+        },
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1658,6 +1751,9 @@
     },
     "setting_invalid": {
       "message": "{value} is not a valid value for {key}."
+    },
+    "not_a_blueprint": {
+      "message": "{entity} does not use an official Daikin Cycle ML blueprint."
     }
   }
 }

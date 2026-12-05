@@ -11,13 +11,14 @@ blueprint:
     Field settings are stored in the controller's permanent memory, which
     wears with every write. So it writes only the points that changed, only
     when the bridge's write budget is above 50, and at most once every 7
-    days (a date-and-time helper remembers the last run; without it nothing
-    is written). The bridge must expose these settings as writable number
+    days (Daikin Cycle ML remembers the last run, also across a restart). The bridge must expose these settings as writable number
     entities. The result goes to the notify target chosen in Daikin Cycle
     ML's Configure.
 
 
-    Read the guide and the risks first:
+    Version 1.1.0. Reports what it does to Daikin Cycle ML (who controls the
+    heat pump, is it working) and steps back while another official
+    blueprint has control. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: script
   author: elRadix
@@ -73,8 +74,8 @@ blueprint:
       icon: mdi:swap-horizontal
       input:
         last_sync_helper:
-          name: Last sync helper (input_datetime with date and time)
-          description: Required. Create one under Settings > Devices & services > Helpers > Date and/or time.
+          name: Last sync helper (optional, not needed)
+          description: Daikin Cycle ML already remembers the last sync. Only for your own dashboards (an input_datetime with date and time).
           default: ""
           selector:
             entity:
@@ -114,6 +115,11 @@ sequence:
       ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
       p1p2: "{{ ctl.get('p1p2') or {} }}"
       entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
+      me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
+      bp_version: "1.1.0"
+      control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
+      me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
+      me_last: "{{ me_ctl.get('last') or {} }}"
       in_00: !input fs_1_00
       in_01: !input fs_1_01
       in_02: !input fs_1_02
@@ -133,12 +139,12 @@ sequence:
       offset_entity: "{{ p1p2.get('lwt_offset', '') }}"
       budget_entity: "{{ p1p2.get('write_budget', '') }}"
       budget: "{{ states(budget_entity) | float(none) if budget_entity else none }}"
-      days_since: >-
-        {{ ((now().timestamp() - (state_attr(helper, 'timestamp') | float(0))) / 86400) | round(1)
-           if helper and states(helper) not in ['unknown', 'unavailable'] else 999 }}
+      last_sync: >-
+        {{ [me_last.get('sync') | float(0),
+            state_attr(helper, 'timestamp') | float(0) if helper and states(helper) not in ['unknown', 'unavailable'] else 0] | max }}
+      days_since: "{{ ((now().timestamp() - last_sync) / 86400) | round(1) if last_sync > 0 else 999 }}"
       problem: >-
-        {% if not helper %}no last-sync helper selected
-        {% elif points | selectattr('0', 'eq', '') | list | count > 0 %}a field setting 1-00..1-03 is not a writable number entity on the bridge
+        {% if points | selectattr('0', 'eq', '') | list | count > 0 %}a field setting 1-00..1-03 is not a writable number entity on the bridge
         {% elif points | rejectattr('0', 'eq', '') | rejectattr('0', 'has_value') | list | count > 0 %}a field setting entity is unavailable
         {% elif budget is none %}the bridge write budget is unknown
         {% elif budget <= 50 %}the bridge write budget is {{ budget }} (needs more than 50)
@@ -169,9 +175,22 @@ sequence:
       - action: climate.set_temperature
         target: {entity_id: "{{ offset_entity }}"}
         data: {temperature: 0}
-  - action: input_datetime.set_datetime
-    target: {entity_id: "{{ helper }}"}
-    data: {timestamp: "{{ now().timestamp() }}"}
+  - action: daikin_cycle_ml.report_action
+    continue_on_error: true
+    data:
+      entry_id: "{{ entry_id }}"
+      automation: "{{ me }}"
+      blueprint: p1p2_curve_sync
+      version: "{{ bp_version }}"
+      kind: sync
+      entity: "{{ points[0][0] }}"
+      new: "{{ v_00 }}/{{ v_01 }}/{{ v_02 }}/{{ v_03 }}"
+      reason: "field settings 1-00..1-03"
+  - if: "{{ helper != '' }}"
+    then:
+      - action: input_datetime.set_datetime
+        target: {entity_id: "{{ helper }}"}
+        data: {timestamp: "{{ now().timestamp() }}"}
   - action: daikin_cycle_ml.notify
     continue_on_error: true
     data:

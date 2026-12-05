@@ -1,0 +1,459 @@
+"""#574: who controls the heat pump, and is the blueprint doing well.
+
+Pure module (no Home Assistant imports). The state is a plain dict kept in
+a Home Assistant Store by ``control.py``:
+
+- ``controllers``: one per automation or script that runs an official
+  blueprint and reports its writes (``daikin_cycle_ml.report_action``):
+  blueprint, version, role, entities, first / last report, the last
+  actions, the last time of each kind (the cooldown and the "last sync"
+  the blueprints used to keep in a helper), what it paused;
+- ``changes``: writes to a control entity that no blueprint reported: by
+  a person in Home Assistant (``by = user``) or from outside Home
+  Assistant / another automation (``by = external``);
+- ``rooms``: room temperature and target every 30 min, 7 days, to judge
+  whether the blueprint keeps the room on target.
+
+``summary`` turns that into the ``control`` sensor: who controls the
+system, a verdict per blueprint (stabilizing / good / watch / act / idle)
+with its reason, and the settings suggested for this house.
+"""
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from typing import Any
+
+BLUEPRINT_ROLES: dict[str, str] = {
+    "damped_lwt_comfort_trim": "lwt_offset",
+    "room_temp_climate_start_stop": "start_stop",
+    "mild_weather_turnover_guard": "turnover_guard",
+    "learning_phase_guard": "learning_guard",
+    "p1p2_curve_sync": "curve",
+}
+KINDS = ("step", "stop", "start", "hold", "release", "pause", "resume",
+         "sync", "refresh", "refused", "notify")
+WRITE_KINDS = frozenset({"step", "stop", "start", "hold", "release", "sync"})
+
+MAX_ACTIONS = 60           # per controller
+MAX_CHANGES = 40
+ACTIVE_S = 7 * 86400.0     # a controller without a report for 7 days is idle
+STABILIZE_S = 48 * 3600.0  # first 48 h after the first write
+MATCH_S = 180.0            # a reported write and its state change
+DAY_S = 86400.0
+ROOM_EVERY_S = 1800.0
+ROOM_KEEP_S = 7 * 86400.0
+MANUAL_ALERT_S = 1800.0    # a manual change raises the alert this long
+HUNT_REVERSALS = 3         # direction changes of the offset in 48 h
+FLAP_SWITCHES = 8          # stops + starts (holds + releases) in 24 h
+REFUSED_WATCH = 3          # refused writes in 24 h
+GOOD_ERR_K = 0.5
+ACT_ERR_K = 1.0
+MIN_ROOM_SAMPLES = 12      # 6 h of 30-min samples
+
+# Settings that suit the heat emitters (Configure -> Home profile)
+COOLDOWN_H = {"underfloor": 3.5, "radiators": 1.5, "fan_coils": 1.0, "mixed": 2.5}
+MIN_LWT_C = {"underfloor": 25, "radiators": 30, "fan_coils": 30, "mixed": 28}
+MAX_LWT_C = {"underfloor": 40, "radiators": 55, "fan_coils": 50, "mixed": 45}
+TURNOVER_FALLBACK_C = 6.0
+
+
+def _num(v: Any) -> float | None:
+    if isinstance(v, bool) or v is None:
+        return None
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
+def _val(v: Any) -> Any:
+    """A reported value as a number when it is one, else short text."""
+    x = _num(v)
+    if x is not None:
+        return int(x) if x == int(x) else round(x, 2)
+    return None if v is None else str(v)[:60]
+
+
+def new_state() -> dict[str, Any]:
+    return {"version": 1, "controllers": {}, "changes": [], "rooms": []}
+
+
+def normalize(data: Any) -> dict[str, Any]:
+    """A stored state, repaired where a field is missing or of the wrong type."""
+    out = new_state()
+    if not isinstance(data, Mapping):
+        return out
+    ctrls = data.get("controllers")
+    if isinstance(ctrls, Mapping):
+        out["controllers"] = {str(k): dict(v) for k, v in ctrls.items() if isinstance(v, Mapping)}
+    for key in ("changes", "rooms"):
+        val = data.get(key)
+        if isinstance(val, list):
+            out[key] = [x for x in val if isinstance(x, (Mapping, list))]
+    return out
+
+
+def record_action(state: dict[str, Any], *, now: float, automation: str, blueprint: str,
+                  version: str = "", kind: str = "step", entity: str | None = None,
+                  old: Any = None, new: Any = None, reason: str = "",
+                  cooldown_h: Any = None, target: Any = None, at_limit: bool = False,
+                  paused: list[str] | None = None) -> dict[str, Any]:
+    """Store one reported action; returns it."""
+    ctrls = state.setdefault("controllers", {})
+    ctrl = ctrls.setdefault(automation, {"first_ts": now, "actions": [], "last": {}, "entities": []})
+    ctrl["blueprint"] = blueprint
+    ctrl["role"] = BLUEPRINT_ROLES.get(blueprint, "other")
+    ctrl["version"] = str(version or "")
+    ctrl["last_ts"] = now
+    if kind in WRITE_KINDS and "first_write_ts" not in ctrl:
+        ctrl["first_write_ts"] = now
+    ctrl.setdefault("last", {})[kind] = now
+    if entity:
+        ents = ctrl.setdefault("entities", [])
+        if entity not in ents:
+            ents.append(entity)
+            del ents[:-6]
+    if _num(cooldown_h) is not None:
+        ctrl["cooldown_h"] = _num(cooldown_h)
+    if _num(target) is not None:
+        ctrl["target"] = _num(target)
+    if kind == "pause":
+        ctrl["paused"] = sorted(set(ctrl.get("paused") or []) | set(paused or []))
+    elif kind == "resume":
+        ctrl["paused"] = []
+    action = {"ts": now, "kind": kind, "entity": entity or "", "old": _val(old),
+              "new": _val(new), "reason": str(reason or "")[:200], "at_limit": bool(at_limit)}
+    acts = ctrl.setdefault("actions", [])
+    acts.append(action)
+    del acts[:-MAX_ACTIONS]
+    return action
+
+
+def record_change(state: dict[str, Any], *, now: float, entity: str, old: Any, new: Any,
+                  by: str, user_id: str | None = None) -> dict[str, Any]:
+    """A write that may not come from a blueprint: ``by`` is user or pending."""
+    change = {"ts": now, "entity": entity, "old": _val(old), "new": _val(new), "by": by}
+    if user_id:
+        change["user_id"] = user_id
+    changes = state.setdefault("changes", [])
+    changes.append(change)
+    del changes[:-MAX_CHANGES]
+    return change
+
+
+def _reported(state: Mapping[str, Any], entity: str, ts: float) -> bool:
+    for ctrl in (state.get("controllers") or {}).values():
+        for act in ctrl.get("actions") or ():
+            if act.get("entity") == entity and abs(float(act.get("ts", 0)) - ts) <= MATCH_S:
+                return True
+    return False
+
+
+def resolve_changes(state: dict[str, Any], now: float) -> None:
+    """Pending changes: a blueprint reported it -> dropped; else after MATCH_S external.
+
+    A person's call recorded on the same entity just before also explains it.
+    """
+    keep: list[dict[str, Any]] = []
+    changes = state.get("changes") or []
+    for ch in changes:
+        if ch.get("by") != "pending":
+            keep.append(ch)
+            continue
+        ts = float(ch.get("ts", 0))
+        if _reported(state, str(ch.get("entity")), ts):
+            continue
+        if any(o.get("by") == "user" and o.get("entity") == ch.get("entity")
+               and 0 <= ts - float(o.get("ts", 0)) <= MATCH_S for o in changes):
+            continue
+        if now - ts >= MATCH_S:
+            ch["by"] = "external"
+        keep.append(ch)
+    state["changes"] = keep
+
+
+def record_room(state: dict[str, Any], now: float, room: Any, target: Any) -> bool:
+    """One room sample per ROOM_EVERY_S; keeps ROOM_KEEP_S."""
+    r = _num(room)
+    if r is None:
+        return False
+    rooms = state.setdefault("rooms", [])
+    if rooms and now - float(rooms[-1][0]) < ROOM_EVERY_S - 60:
+        return False
+    rooms.append([now, round(r, 2), _num(target)])
+    while rooms and now - float(rooms[0][0]) > ROOM_KEEP_S:
+        rooms.pop(0)
+    return True
+
+
+def active_controllers(state: Mapping[str, Any], now: float) -> dict[str, dict[str, Any]]:
+    return {k: v for k, v in (state.get("controllers") or {}).items()
+            if now - float(v.get("last_ts", 0)) <= ACTIVE_S}
+
+
+def controlled_entities(state: Mapping[str, Any], now: float) -> dict[str, str]:
+    """entity -> automation, for every entity an active blueprint writes."""
+    out: dict[str, str] = {}
+    for auto, ctrl in active_controllers(state, now).items():
+        for ent in ctrl.get("entities") or ():
+            out.setdefault(ent, auto)
+    return out
+
+
+def suggestions(options: Mapping[str, Any], turnover_c: Any = None) -> dict[str, Any]:
+    """Blueprint settings that suit this house (home profile + learned turnover)."""
+    hs = str(options.get("heating_system") or "unknown")
+    known = hs in COOLDOWN_H
+    cooldown = COOLDOWN_H.get(hs, 3.0)
+    screed = _num(options.get("screed_thickness_cm"))
+    if hs in ("underfloor", "mixed") and screed:
+        cooldown += 1.0 if screed >= 7 else (-1.0 if screed <= 4 else 0.0)
+    t = _num(turnover_c)
+    return {
+        "heating_system": hs,
+        "basis": "home_profile" if known else "default",
+        "cooldown_h": round(max(0.5, cooldown), 1),
+        "deadband_k": 0.3,
+        "min_offset_k": -3,
+        "max_offset_k": 3,
+        "min_lwt_c": MIN_LWT_C.get(hs, 25),
+        "max_lwt_c": MAX_LWT_C.get(hs, 50),
+        "hysteresis_k": 0.3,
+        "guard_hysteresis_k": 0.4,
+        "min_on_min": 60,
+        "min_off_min": 45,
+        "frost_guard_c": 2.0,
+        "turnover_c": round(t, 1) if t is not None else TURNOVER_FALLBACK_C,
+        "turnover_learned": t is not None,
+    }
+
+
+def _reversals(acts: list[Mapping[str, Any]]) -> int:
+    signs: list[int] = []
+    for a in acts:
+        o, n = _num(a.get("old")), _num(a.get("new"))
+        if o is None or n is None or o == n:
+            continue
+        signs.append(1 if n > o else -1)
+    return sum(1 for i in range(1, len(signs)) if signs[i] != signs[i - 1])
+
+
+def _room_error(rooms: list[Any], since: float, until: float, fallback: float | None) -> tuple[float | None, int]:
+    errs = []
+    for row in rooms:
+        ts, room = float(row[0]), _num(row[1])
+        tgt = _num(row[2]) if len(row) > 2 else None
+        tgt = tgt if tgt is not None else fallback
+        if since <= ts <= until and room is not None and tgt is not None:
+            errs.append(abs(room - tgt))
+    return (round(sum(errs) / len(errs), 2) if errs else None), len(errs)
+
+
+def verdict(ctrl: Mapping[str, Any], rooms: list[Any], now: float) -> dict[str, Any]:
+    """stabilizing / good / watch / act / idle, with the reason and the numbers."""
+    acts = list(ctrl.get("actions") or [])
+    if now - float(ctrl.get("last_ts", 0)) > ACTIVE_S:
+        return {"verdict": "idle", "reason": "no_reports"}
+    role = ctrl.get("role")
+    day = [a for a in acts if now - float(a["ts"]) <= DAY_S]
+    two = [a for a in acts if now - float(a["ts"]) <= 2 * DAY_S]
+    out: dict[str, Any] = {"actions_24h": len([a for a in day if a["kind"] in WRITE_KINDS])}
+    steps = [a for a in two if a["kind"] == "step"]
+    if role == "lwt_offset":
+        out["reversals_48h"] = _reversals(steps)
+        if out["reversals_48h"] >= HUNT_REVERSALS:
+            return {**out, "verdict": "act", "reason": "hunting"}
+    if role in ("start_stop", "turnover_guard"):
+        sw = len([a for a in day if a["kind"] in ("stop", "start", "hold", "release")])
+        out["switches_24h"] = sw
+        if sw >= FLAP_SWITCHES:
+            return {**out, "verdict": "act", "reason": "flapping"}
+    refused = len([a for a in day if a["kind"] == "refused"])
+    if refused >= REFUSED_WATCH:
+        return {**out, "refused_24h": refused, "verdict": "watch", "reason": "refused"}
+    first = ctrl.get("first_write_ts")
+    if first is None:
+        return {**out, "verdict": "good", "reason": "no_writes_needed"}
+    if now - float(first) < STABILIZE_S:
+        return {**out, "verdict": "stabilizing", "reason": "first_48h",
+                "until_ts": float(first) + STABILIZE_S}
+    cooldown_s = (_num(ctrl.get("cooldown_h")) or 0.0) * 3600.0
+    last_step = (ctrl.get("last") or {}).get("step")
+    if role == "lwt_offset" and last_step and now - float(last_step) < 2 * cooldown_s:
+        return {**out, "verdict": "stabilizing", "reason": "settling",
+                "until_ts": float(last_step) + 2 * cooldown_s}
+    if role == "lwt_offset" and steps[-1:] and steps[-1].get("at_limit") \
+            and now - float(steps[-1]["ts"]) >= DAY_S:
+        return {**out, "verdict": "watch", "reason": "at_limit"}
+    if role in ("lwt_offset", "start_stop", "turnover_guard"):
+        err, n = _room_error(rooms, now - DAY_S, now, _num(ctrl.get("target")))
+        out["room_error_k"], out["room_samples"] = err, n
+        if err is not None and n >= MIN_ROOM_SAMPLES:
+            if err > ACT_ERR_K:
+                return {**out, "verdict": "act", "reason": "off_target"}
+            if err > GOOD_ERR_K:
+                return {**out, "verdict": "watch", "reason": "near_target"}
+            return {**out, "verdict": "good", "reason": "on_target"}
+        return {**out, "verdict": "stabilizing", "reason": "few_room_samples"}
+    return {**out, "verdict": "good", "reason": "working"}
+
+
+def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None = None,
+            turnover_c: Any = None,
+            instances: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
+    """The control sensor: state + attributes.
+
+    ``instances``: the automations / scripts that use an official blueprint
+    (enabled or not, reported or not), see ``arbitrate``.
+    """
+    resolve_changes(state, now)
+    active = active_controllers(state, now)
+    controlled = controlled_entities(state, now)
+    rooms = list(state.get("rooms") or [])
+    ctrls: dict[str, Any] = {}
+    for auto, ctrl in (state.get("controllers") or {}).items():
+        ctrls[auto] = {
+            "blueprint": ctrl.get("blueprint"), "version": ctrl.get("version"),
+            "role": ctrl.get("role"), "entities": list(ctrl.get("entities") or []),
+            "first_ts": ctrl.get("first_ts"), "last_ts": ctrl.get("last_ts"),
+            "last": dict(ctrl.get("last") or {}), "paused": list(ctrl.get("paused") or []),
+            "cooldown_h": ctrl.get("cooldown_h"), "target": ctrl.get("target"),
+            "recent": list(ctrl.get("actions") or [])[-5:],
+            **verdict(ctrl, rooms, now),
+        }
+    inst = dict(instances or {})
+    arb = arbitrate(inst, state.get("controllers") or {})
+    blueprints: dict[str, Any] = {}
+    for auto, info in inst.items():
+        row = {"blueprint": info.get("blueprint"), "enabled": bool(info.get("enabled")),
+               "since": info.get("since"), **arb[auto]}
+        c = ctrls.get(auto)
+        row["verdict"] = ("off" if not row["enabled"] else "blocked" if not row["allowed"]
+                          else (c or {}).get("verdict", "waiting"))
+        row["reason_verdict"] = (c or {}).get("reason") if row["verdict"] == (c or {}).get("verdict") else None
+        blueprints[auto] = row
+    day_changes = [c for c in state.get("changes") or [] if now - float(c["ts"]) <= DAY_S]
+    manual = [c for c in day_changes if c.get("by") == "user"]
+    external = [c for c in day_changes if c.get("by") == "external"]
+    on_controlled = [c for c in manual + external if c.get("entity") in controlled]
+    if not active:
+        who = "external" if external else "manual"
+    else:
+        who = "mixed" if on_controlled else "blueprint"
+    worst = "none"
+    for rank in ("act", "watch", "stabilizing", "good"):
+        if any(c["verdict"] == rank for a, c in ctrls.items() if a in active):
+            worst = rank
+            break
+    return {
+        "state": who,
+        "verdict": worst,
+        "active": sorted(active),
+        "controllers": ctrls,
+        "blueprints": blueprints,
+        "blocked": sorted(a for a, r in blueprints.items() if r["verdict"] == "blocked"),
+        "controlled_entities": controlled,
+        "manual_changes_24h": len(manual),
+        "external_changes_24h": len(external),
+        "changes": [c for c in day_changes if c.get("by") != "pending"][-10:],
+        "suggestions": suggestions(options or {}, turnover_c),
+    }
+
+
+def alert_states(state: dict[str, Any], now: float) -> tuple[dict[str, bool], dict[str, dict[str, Any]]]:
+    """(binary states, alert context) of blueprint_manual_change and blueprint_hunting."""
+    controlled = controlled_entities(state, now)
+    ctrls = state.get("controllers") or {}
+    manual = [c for c in state.get("changes") or [] if c.get("by") == "user"
+              and c.get("entity") in controlled and now - float(c["ts"]) <= MANUAL_ALERT_S]
+    ctx: dict[str, dict[str, Any]] = {}
+    if manual:
+        last = manual[-1]
+        auto = controlled[last["entity"]]
+        ctx["blueprint_manual_change"] = {
+            "entity": last["entity"], "old": last.get("old"), "new": last.get("new"),
+            "automation": auto, "blueprint": (ctrls.get(auto) or {}).get("blueprint", ""),
+        }
+    rooms = list(state.get("rooms") or [])
+    for auto in active_controllers(state, now):
+        v = verdict(ctrls[auto], rooms, now)
+        if v["verdict"] == "act" and v["reason"] in ("hunting", "flapping"):
+            ctx["blueprint_hunting"] = {
+                "automation": auto, "blueprint": ctrls[auto].get("blueprint", ""),
+                "reason": v["reason"],
+                "count": v.get("reversals_48h", v.get("switches_24h")),
+            }
+            break
+    return ({"blueprint_manual_change": bool(manual),
+             "blueprint_hunting": "blueprint_hunting" in ctx}, ctx)
+
+
+# ---------- #574: several blueprints on one heat pump ----------
+
+# Pairs that must not write at the same time: they steer the same thing
+# (the room by switching heating off, or the water temperature) and would
+# undo each other. The one that has been on longest keeps control.
+EXCLUSIVE: frozenset[frozenset[str]] = frozenset({
+    frozenset({"room_temp_climate_start_stop", "mild_weather_turnover_guard"}),
+    frozenset({"room_temp_climate_start_stop", "damped_lwt_comfort_trim"}),
+})
+# A blueprint of which only one copy may write (a second copy fights the first)
+SINGLE = frozenset({"damped_lwt_comfort_trim", "room_temp_climate_start_stop",
+                    "mild_weather_turnover_guard"})
+# (waits, while) : the first does not write while the second holds back
+DEFER: tuple[tuple[str, str], ...] = (("damped_lwt_comfort_trim", "mild_weather_turnover_guard"),)
+
+
+def conflicts(a: str, b: str) -> bool:
+    """True when blueprints a and b may not both write."""
+    if a == b:
+        return a in SINGLE
+    return frozenset({a, b}) in EXCLUSIVE
+
+
+def holding(ctrl: Mapping[str, Any] | None) -> bool:
+    """A guard is holding the heat pump back (its last hold is newer than its release)."""
+    last = (ctrl or {}).get("last") or {}
+    return float(last.get("hold", 0) or 0) > float(last.get("release", 0) or 0)
+
+
+def arbitrate(instances: Mapping[str, Mapping[str, Any]],
+              controllers: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Which blueprint instances may write now.
+
+    ``instances``: entity_id -> {"blueprint", "enabled", "since"} (since = when
+    it was turned on). Among enabled instances that conflict, the one on the
+    longest keeps control (ties: entity id); a deferring one waits while the
+    other holds back. Returns entity_id -> {"allowed", "blocked_by", "reason"}.
+    """
+    on = sorted(((float(v.get("since") or 0), k) for k, v in instances.items() if v.get("enabled")))
+    out: dict[str, dict[str, Any]] = {}
+    winners: list[str] = []
+    for _, auto in on:
+        bp = str(instances[auto].get("blueprint"))
+        by = [w for w in winners if conflicts(bp, str(instances[w].get("blueprint")))]
+        if by:
+            out[auto] = {"allowed": False, "blocked_by": by, "reason": "exclusive"}
+            continue
+        winners.append(auto)
+        out[auto] = {"allowed": True, "blocked_by": [], "reason": ""}
+    for auto in winners:
+        bp = str(instances[auto].get("blueprint"))
+        waits = [w for w in winners if w != auto and (bp, instances[w].get("blueprint")) in DEFER
+                 and holding(controllers.get(w))]
+        if waits:
+            out[auto] = {"allowed": False, "blocked_by": waits, "reason": "deferred"}
+    for auto, v in instances.items():
+        if not v.get("enabled"):
+            out[auto] = {"allowed": False, "blocked_by": [], "reason": "off"}
+    return out
+
+
+def to_turn_off(instances: Mapping[str, Mapping[str, Any]], automation: str) -> list[str]:
+    """Enabled instances that conflict with ``automation`` (turned off to activate it)."""
+    me = instances.get(automation) or {}
+    bp = str(me.get("blueprint"))
+    return sorted(k for k, v in instances.items()
+                  if k != automation and v.get("enabled") and conflicts(bp, str(v.get("blueprint"))))

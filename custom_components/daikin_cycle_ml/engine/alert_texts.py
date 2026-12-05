@@ -45,6 +45,8 @@ LEVEL: dict[str, str] = {
     "db_retention_warning": LEVEL_WATCH,
     "kmeans_retrain_stale": LEVEL_INFO,
     "energy_daily_anomaly": LEVEL_WATCH,
+    "blueprint_manual_change": LEVEL_WATCH,
+    "blueprint_hunting": LEVEL_WATCH,
 }
 
 # Where the user sees it: (card, tab, graph or None). Names per language
@@ -69,6 +71,8 @@ SEE: dict[str, tuple[tuple[str, str, str | None], ...]] = {
     "db_retention_warning": (),
     "kmeans_retrain_stale": (),
     "energy_daily_anomaly": (("eff", "today", None),),
+    "blueprint_manual_change": (),
+    "blueprint_hunting": (),
 }
 
 # Context values that are no help to a user as a fact line.

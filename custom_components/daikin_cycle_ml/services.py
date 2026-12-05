@@ -21,13 +21,12 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from .const import DB_FILENAME, DB_FILENAME_TEMPLATE, DOMAIN
-from .engine import model_datasheets as md
-from .engine import model_profile as mp
-from .services_reports import async_register_report_services
 from .blueprint_support import async_register_blueprint_services
 from .card_setup import async_register_card_setup_services
-from .services_building import async_register_building_services
+from .const import DB_FILENAME, DB_FILENAME_TEMPLATE, DOMAIN
+from .control import async_register_control_service
+from .engine import model_datasheets as md
+from .engine import model_profile as mp
 from .repairs import (
     clear_datasheet_import_invalid,
     clear_datasheet_schema_unknown,
@@ -35,6 +34,8 @@ from .repairs import (
     raise_datasheet_import_invalid,
     raise_datasheet_schema_unknown,
 )
+from .services_building import async_register_building_services
+from .services_reports import async_register_report_services
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -781,4 +782,5 @@ async def async_register_services(hass: HomeAssistant) -> None:
     async_register_building_services(hass)  # #495
     async_register_card_setup_services(hass)  # #588
     async_register_blueprint_services(hass)  # #574
+    async_register_control_service(hass)  # #574
     _LOGGER.info("Daikin Cycle ML services registered")

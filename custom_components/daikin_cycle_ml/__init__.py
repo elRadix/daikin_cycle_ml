@@ -17,6 +17,7 @@ from .const import DB_FILENAME_TEMPLATE as DB_FILENAME_TEMPLATE
 from .const import DOMAIN as DOMAIN
 from .const import GOOD_CYCLE_MIN_SCORE as GOOD_CYCLE_MIN_SCORE
 from .const import VERSION as VERSION
+from .control import async_setup_control, tracker_of
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator
 from .engine.quality_scorer import score_cycle as _score_cycle
 from .frontend import async_register_frontend
@@ -358,6 +359,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
         await coordinator.async_setup_stooklijn()
     except Exception:
         _LOGGER.exception('Failed to setup stooklijn scheduler')
+    try:
+        await async_setup_control(hass, coordinator, entry.entry_id)  # #574
+    except Exception:
+        _LOGGER.exception('Failed to setup blueprint control tracking')
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _LOGGER.info(
         "Daikin Cycle ML %s setup for entry %s", VERSION, entry.entry_id
@@ -380,6 +385,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntr
             await coordinator._async_persist_last_alert_sent()
         except Exception:  # pragma: no cover
             _LOGGER.exception('Failed to flush alert persistence on unload')
+        _control = tracker_of(coordinator)  # #574
+        if _control is not None:
+            await _control.async_unload()
         for _attr in (
             "_maintenance_unsub",
             "_baseline_save_unsub",

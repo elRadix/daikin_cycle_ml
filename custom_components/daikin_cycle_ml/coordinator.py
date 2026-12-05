@@ -132,6 +132,7 @@ from .const import (
     UPDATE_INTERVAL_SECONDS,
     tolerant_on,
 )
+from .control import control_alerts
 from .engine.action_engine import generate_advice
 from .engine.anomaly_engine import AnomalyResult, evaluate_behaviour
 from .engine.attribute_compat import build_compat_view
@@ -6254,6 +6255,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "energy_daily_anomaly": bool(
                 getattr(self, "_energy_daily_anomaly", {}).get("fired", False)
             ),
+            # #574: a person changed what a blueprint controls; a blueprint hunts
+            **control_alerts(self)[0],
         }
 
     def _ml_score_cycle(
@@ -6922,6 +6925,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                         ctx["ml_anomaly"]["top_dim"] = "dim " + str(td)
                 except Exception:
                     _LOGGER.debug("alert ctx top_dim failed", exc_info=True)
+        ctx.update(control_alerts(self)[1])  # #574
         return ctx
 
     async def async_emit_test_alert(

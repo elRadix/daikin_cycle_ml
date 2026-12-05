@@ -135,6 +135,18 @@ ALERTS = {
         "what_plain": "La consommation du jour dépasse largement votre journée habituelle.",
         "todo": "Souvent une journée froide, une température intérieure plus élevée, plus d'ECS ou l'appoint électrique. Si rien de cela ne s'applique, regardez les graphiques du jour.",
     },
+    "blueprint_manual_change": {
+        "title": "Modifié à la main pendant qu'un blueprint pilote",
+        "what": "{entity} a été modifié à la main ({old} → {new}) alors que l'automatisation {automation} le pilote.",
+        "what_plain": "Un réglage piloté par un blueprint a été modifié à la main.",
+        "todo": "Le blueprint peut l'annuler à son prochain pas et son verdict n'est plus fiable. Modifiez plutôt les réglages du blueprint (Paramètres > Automatisations), ou désactivez l'automatisation tant que vous pilotez la pompe à chaleur vous-même.",
+    },
+    "blueprint_hunting": {
+        "title": "Le blueprint annule sans cesse ses changements",
+        "what": "L'automatisation {automation} annule sans cesse ses propres changements ({count} fois au cours des un à deux derniers jours).",
+        "what_plain": "Un blueprint annule sans cesse ses propres changements.",
+        "todo": "La pièce a besoin de plus de temps pour réagir que le blueprint ne lui en laisse. Augmentez son délai ou son temps minimal de marche / d'arrêt, ou élargissez sa zone morte ou son hystérésis ; les valeurs conseillées sont sur le capteur de pilotage.",
+    },
 }
 
 # Titles of the two messages built outside build_rich_alert

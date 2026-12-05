@@ -18,7 +18,9 @@ blueprint:
     Daikin Cycle ML's Configure.
 
 
-    Read the guide and the risks first:
+    Version 1.1.0. Reports what it does to Daikin Cycle ML (who controls the
+    heat pump, is it working) and steps back while another official
+    blueprint has control. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -167,6 +169,15 @@ variables:
   auto: "{{ state_attr(dcm, 'automation') or {} if dcm else {} }}"
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
+  me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
+  bp_version: "1.1.0"
+  control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
+  me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
+  me_last: "{{ me_ctl.get('last') or {} }}"
+  # another official blueprint has control (Daikin Cycle ML decides who may write)
+  blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"
+  # heating that this automation stopped itself (it may always start it again)
+  stopped_by_me: "{{ (me_last.get('stop') | float(0)) > (me_last.get('start') | float(0)) }}"
   mode_in: !input control_mode
   climate_in: !input climate_entity
   switch_in: !input switch_entity
@@ -208,7 +219,7 @@ variables:
 
 actions:
   - choose:
-      - conditions: "{{ want_stop }}"
+      - conditions: "{{ want_stop and not blocked }}"
         sequence:
           - if: "{{ target_entity.startswith('climate.') }}"
             then:
@@ -218,6 +229,19 @@ actions:
             else:
               - action: "{{ target_entity.split('.')[0] }}.turn_off"
                 target: {entity_id: "{{ target_entity }}"}
+          - action: daikin_cycle_ml.report_action
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              blueprint: room_temp_climate_start_stop
+              version: "{{ bp_version }}"
+              kind: stop
+              entity: "{{ target_entity }}"
+              old: "{{ states(target_entity) }}"
+              new: "off"
+              reason: "{{ why }}"
+              target: "{{ setpoint }}"
           - if: "{{ notify_changes }}"
             then:
               - action: daikin_cycle_ml.notify
@@ -226,7 +250,7 @@ actions:
                   entry_id: "{{ entry_id }}"
                   title: Daikin Cycle ML - heating stopped
                   message: "{{ target_entity }} off: {{ why }}."
-      - conditions: "{{ want_start }}"
+      - conditions: "{{ want_start and (not blocked or stopped_by_me or cold) }}"
         sequence:
           - if: "{{ target_entity.startswith('climate.') }}"
             then:
@@ -236,6 +260,19 @@ actions:
             else:
               - action: "{{ target_entity.split('.')[0] }}.turn_on"
                 target: {entity_id: "{{ target_entity }}"}
+          - action: daikin_cycle_ml.report_action
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              blueprint: room_temp_climate_start_stop
+              version: "{{ bp_version }}"
+              kind: start
+              entity: "{{ target_entity }}"
+              old: "{{ states(target_entity) }}"
+              new: "on"
+              reason: "{{ why }}"
+              target: "{{ setpoint }}"
           - if: "{{ notify_changes }}"
             then:
               - action: daikin_cycle_ml.notify

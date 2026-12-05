@@ -589,6 +589,7 @@ def test_fuzz_alert_states_key_set_stable():
         "db_retention_warning", "kmeans_retrain_stale",
         "energy_daily_anomaly", "short_cycling_pattern",
         "cop_physically_impossible",
+        "blueprint_manual_change", "blueprint_hunting",  # #574
     }
     rng = random.Random(FUZZ_SEED + 30)
     for _ in range(10):

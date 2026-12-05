@@ -19,6 +19,8 @@ from ..const import (
     NOTIF_ID_DB_RETENTION_WARNING,
     NOTIF_ID_DEFROST_EXCESSIVE,
     NOTIF_ID_DHW_PENDULUM,
+    NOTIF_ID_BLUEPRINT_HUNTING,
+    NOTIF_ID_BLUEPRINT_MANUAL_CHANGE,
     NOTIF_ID_ENERGY_DAILY_ANOMALY,
     NOTIF_ID_HIGH_CYCLE_RATE,
     NOTIF_ID_KMEANS_RETRAIN_STALE,
@@ -169,6 +171,17 @@ BINARY_ALERT_MAP: dict[str, tuple[str, str, str]] = {
         SEV_WARNING,
         "Short cycling pattern\n{min_cycles} short runs in {window_min} min (threshold {threshold_min} min each){advice}",
     ),
+    # #574: official blueprints (control.py)
+    "blueprint_manual_change": (
+        "blueprint_manual_change",
+        SEV_WARNING,
+        "Manual change\n{entity}: {old} -> {new} while {automation} controls it{advice}",
+    ),
+    "blueprint_hunting": (
+        "blueprint_hunting",
+        SEV_WARNING,
+        "Blueprint hunting\n{automation}: {reason} ({count}){advice}",
+    ),
 }
 
 NOTIF_ID_BY_TYPE = {
@@ -191,6 +204,8 @@ NOTIF_ID_BY_TYPE = {
     "db_retention_warning": NOTIF_ID_DB_RETENTION_WARNING,
     "kmeans_retrain_stale": NOTIF_ID_KMEANS_RETRAIN_STALE,
     "energy_daily_anomaly": NOTIF_ID_ENERGY_DAILY_ANOMALY,
+    "blueprint_manual_change": NOTIF_ID_BLUEPRINT_MANUAL_CHANGE,
+    "blueprint_hunting": NOTIF_ID_BLUEPRINT_HUNTING,
 }
 
 

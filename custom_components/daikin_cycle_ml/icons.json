@@ -177,6 +177,14 @@
       },
       "heat_forecast": {
         "default": "mdi:chart-timeline-variant-shimmer"
+      },
+      "control": {
+        "default": "mdi:account-cog-outline",
+        "state": {
+          "blueprint": "mdi:robot-outline",
+          "external": "mdi:cloud-outline",
+          "mixed": "mdi:account-alert-outline"
+        }
       }
     },
     "binary_sensor": {
@@ -284,6 +292,12 @@
     },
     "notify": {
       "service": "mdi:message-badge-outline"
+    },
+    "report_action": {
+      "service": "mdi:robot-outline"
+    },
+    "set_blueprint_active": {
+      "service": "mdi:robot-confused-outline"
     }
   }
 }

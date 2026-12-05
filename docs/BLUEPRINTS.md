@@ -26,6 +26,7 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 - [Learning phase guard](#learning-phase-guard)
 - [P1/P2 heating curve sync](#p1p2-heating-curve-sync)
 - [Which ones to combine](#which-ones-to-combine)
+- [Who controls the heat pump](#who-controls-the-heat-pump)
 - [Risks](#risks)
 - [Updating a blueprint](#updating-a-blueprint)
 - [Troubleshooting](#troubleshooting)
@@ -166,14 +167,14 @@ Settings:
 | | Cooldown | 3 h | 3-4 h underfloor heating, 1-2 h radiators |
 | | Minimum / maximum water temperature | 25 / 50 °C | |
 | | Pause while learning | off | Or use the [Learning phase guard](#learning-phase-guard) |
-| | Last step helper | none | An `input_datetime` (date and time): keeps the cooldown over a restart |
+| | Last step helper | none | Not needed since 1.1.0: Daikin Cycle ML keeps the last step |
 | ESPAltherma v2 | Water target number, working-memory confirmation, curve points | off | Nothing is written until you confirm working memory |
 | Notifications | Every step / refused writes | on / on | |
 
-The cooldown is kept by three things: a pause after every step (lost on a
-restart), the time the offset number last changed (Onecta, ESPAltherma)
-and the optional helper (survives everything). For the P1/P2 climate
-offset, add the helper.
+The cooldown is kept by Daikin Cycle ML: every step is reported to it
+(`daikin_cycle_ml.report_action`) and stored, so it also holds across a
+restart, for every backend. The time the offset number last changed and
+the optional helper are still honoured.
 
 Refusals you may get:
 
@@ -254,11 +255,10 @@ house. Pick those automations; while the advice is learning they are
 turned off (their running actions stopped), and when the advice is ready
 they are turned back on. Checks every 15 minutes and at start-up.
 
-Add a **helper** (Settings → Devices & services → Helpers → Toggle): the
-guard only turns back on what it turned off itself, and the helper
-remembers that. Without it the guard only turns them off and tells you
-to turn them on later. While it pauses them, turning one on by hand
-lasts until the next check.
+The guard only turns back on what it turned off itself: Daikin Cycle ML
+remembers that (since 1.1.0, also across a restart), so no helper is
+needed. While it pauses them, turning one on by hand lasts until the
+next check.
 
 ## P1/P2 heating curve sync
 
@@ -281,8 +281,6 @@ Efficiency card's heating-curve tab to pick the values.
 
 It refuses (and tells you why) when:
 
-- no **last sync helper** (`input_datetime` with date and time) is
-  selected: without it the 7-day limit cannot be kept;
 - a setting is not a **writable number** on the bridge (many bridges show
   1-00..1-03 as read-only sensors; writing field settings must be enabled
   in the bridge);
@@ -301,9 +299,79 @@ Only the points that differ are written.
 | Overheating and short cycles in spring and autumn | Turnover guard (Auto), or Room start / stop |
 | You know the right curve and want it in the controller | Curve sync, then let the comfort trim work around 0 |
 
-Do **not** combine Room start / stop and the Turnover guard on the same
-thermostat or switch: they would undo each other. The turnover guard with
-quiet mode and Room start / stop on the thermostat do work together.
+Since 1.1.0 Daikin Cycle ML decides which blueprint may write when
+several are on (next section), so a combination that would fight is held
+back instead of undoing each other.
+
+## Who controls the heat pump
+
+Every official blueprint (1.1.0 and later) reports each write to Daikin
+Cycle ML with `daikin_cycle_ml.report_action`. Daikin Cycle ML also
+watches the control entities: a change a person makes in Home Assistant
+(`context.user_id`) is a **manual** change, a change nobody reported and
+no person made there comes from **outside** (the Daikin app, the
+controller, another automation). The `control` sensor shows it:
+
+| State | Meaning |
+|---|---|
+| `manual` | No blueprint wrote in the last 7 days |
+| `blueprint` | A blueprint controls the heat pump, no hand changes |
+| `mixed` | A blueprint controls it and someone changed what it writes (24 h) |
+| `external` | No blueprint; changes came from outside Home Assistant |
+
+A change by hand to an entity a blueprint writes raises the alert
+`blueprint_manual_change`: the blueprint may undo it at its next step.
+Change the blueprint's settings instead, or turn the automation off.
+
+### Is it working?
+
+Per blueprint the `control` sensor gives a verdict:
+
+| Verdict | When |
+|---|---|
+| `stabilizing` | First 48 h after its first write; for the comfort trim also 2 × cooldown after a step; or fewer than 6 h of room samples |
+| `good` | The room stays within 0.5 K of the target over the last 24 h |
+| `watch` | 0.5-1 K off target; the offset sat at its limit for 24 h (move the curve, e.g. with the curve sync); 3 or more refused writes in 24 h |
+| `act` | More than 1 K off target; hunting (the offset reversed 3 times in 48 h); flapping (8 stops / starts in 24 h) |
+| `blocked` | Another blueprint has control (below) |
+| `off` / `idle` | Turned off / no report for 7 days |
+
+Hunting and flapping also raise the alert `blueprint_hunting`. The fix is
+nearly always a longer cooldown or minimum on / off time, or a wider
+deadband / hysteresis. The sensor's `suggestions` give values for your
+house (Configure → Home profile: heating system and screed):
+
+| Setting | Underfloor | Radiators | Fan coils | Mixed |
+|---|---|---|---|---|
+| Cooldown | 3.5 h (+1 h thick screed ≥ 7 cm, -1 h thin ≤ 4 cm) | 1.5 h | 1 h | 2.5 h |
+| Minimum / maximum water | 25 / 40 °C | 30 / 55 °C | 30 / 50 °C | 28 / 45 °C |
+| Deadband / hysteresis | 0.3 K | 0.3 K | 0.3 K | 0.3 K |
+| Minimum on / off | 60 / 45 min | 60 / 45 min | 60 / 45 min | 60 / 45 min |
+| Turnover point | learned, else 6 °C | | | |
+
+### Several blueprints at once
+
+Daikin Cycle ML finds every automation and script that uses an official
+blueprint (imported from GitHub or copied) and decides who may write:
+
+| Combination | Rule |
+|---|---|
+| Learning phase guard, curve sync + anything | Run together |
+| Comfort trim + turnover guard | Run together; the trim waits while the guard holds the heat pump back |
+| Room start / stop + comfort trim | Exclusive |
+| Room start / stop + turnover guard | Exclusive |
+| Two copies of the trim, the start / stop or the guard | Exclusive |
+
+Of two exclusive blueprints the one that has been **on longest** keeps
+control; the other is `blocked` and writes nothing until the first is
+turned off. A blocked start / stop still starts heating it stopped
+itself, a blocked guard still releases its own hold, and the frost guard
+always works. The blueprints read the list in `cycle_state` →
+`automation.blocked`.
+
+To switch, use `daikin_cycle_ml.set_blueprint_active` (the Efficiency
+card's Control tab calls it): turning one on also turns off the ones it
+may not run with (`turn_off_conflicting`, on by default).
 
 ## Risks
 

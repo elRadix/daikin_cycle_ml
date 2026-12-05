@@ -92,7 +92,7 @@ async def _setup(hass: HomeAssistant, tmp_path: Path, name: str, inputs: dict[st
     calls = {k: async_mock_service(hass, *k.split(".")) for k in (
         "number.set_value", "climate.set_temperature", "climate.set_hvac_mode",
         "switch.turn_on", "switch.turn_off", "select.select_option",
-        "daikin_cycle_ml.notify", "persistent_notification.create",
+        "daikin_cycle_ml.notify", "daikin_cycle_ml.report_action", "persistent_notification.create",
         "input_datetime.set_datetime")}
     use = {"use_blueprint": {"path": f"daikin_cycle_ml/{name}", "input": inputs}}
     if domain == "script":
@@ -383,15 +383,18 @@ async def _script(hass: HomeAssistant) -> None:
         await asyncio.sleep(0)
 
 
-async def test_sync_refuses_without_helper(hass: HomeAssistant, tmp_path: Path) -> None:
+async def test_sync_without_helper_writes_and_reports(hass: HomeAssistant, tmp_path: Path) -> None:
+    # 1.1.0: no helper needed, Daikin Cycle ML keeps the last sync (report_action kind sync)
     for i, v in enumerate((-10, 15, 35, 25)):
         hass.states.async_set(f"number.hc_fs_1_0{i}", str(v))
-    hass.states.async_set("number.hc_bridge_write_budget", "40")
+    hass.states.async_set("number.hc_bridge_write_budget", "80")
     attrs = _automation_attrs(controls=_ctl(p1p2={**CURVE, "write_budget": "number.hc_bridge_write_budget"}))
-    calls = await _setup(hass, tmp_path, SYNC, {}, attrs, domain="script")
+    calls = await _setup(hass, tmp_path, SYNC, {"low_amb_lwt": 33}, attrs, domain="script")
     await _script(hass)
-    assert "no last-sync helper" in calls["daikin_cycle_ml.notify"][0].data["message"]
-    assert not calls["number.set_value"]
+    assert [c.data["value"] for c in calls["number.set_value"]] == [33]
+    rep = calls["daikin_cycle_ml.report_action"][0].data
+    assert rep["automation"] == "script.bp" and rep["kind"] == "sync" and rep["blueprint"] == "p1p2_curve_sync"
+    assert not calls["input_datetime.set_datetime"]
 
 
 async def test_sync_writes_only_changed_points_and_resets_offset(hass: HomeAssistant, tmp_path: Path) -> None:

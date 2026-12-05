@@ -44,6 +44,10 @@ CTX = {
     "hours_since_ok": 410, "today_el_kwh": "15.5", "baseline_el_mean": "6.0",
     "z_max": 6.4, "top_dim": "duration_s", "z_score": 4.9, "baseline_el_sigma": "1.2",
     "multiplier": 1.5, "last_duration_min": 14, "avg_duration_7d_min": 38, "run_h_7d": "61.5",
+    # #574 blueprint alerts
+    "entity": "number.altherma_leaving_water_offset", "old": 1, "new": 2,
+    "automation": "automation.lwt_comfort_trim", "blueprint": "damped_lwt_comfort_trim",
+    "reason": "hunting",
 }
 JARGON = ("z-score", "z_max", "k-means", "kmeans", "sigma", "recompute_", "_threshold", "duration_s")
 

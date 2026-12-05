@@ -747,3 +747,136 @@ notify:
       required: false
       selector:
         boolean:
+
+report_action:
+  name: Report blueprint action
+  description: Records what an official Daikin Cycle ML blueprint just did (a step, stop, start, pause, refused write...). Daikin Cycle ML then shows who controls the heat pump, judges whether the blueprint works well and keeps its cooldown and last sync, so no helpers are needed.
+  fields:
+    entry_id:
+      name: Config entry
+      description: Config entry ID. Optional with one heat pump.
+      required: false
+      selector:
+        config_entry:
+          integration: daikin_cycle_ml
+    automation:
+      name: Automation
+      description: The automation or script that ran the blueprint (this.entity_id).
+      required: true
+      selector:
+        entity:
+          filter:
+            - domain: [automation, script]
+    blueprint:
+      name: Blueprint
+      description: The blueprint's file name without .yaml.
+      required: true
+      selector:
+        text:
+    version:
+      name: Version
+      description: The blueprint's version.
+      required: false
+      selector:
+        text:
+    kind:
+      name: Kind
+      description: step, stop, start, hold, release, pause, resume, sync, refresh, refused or notify.
+      required: false
+      default: step
+      selector:
+        select:
+          options: [step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify]
+    entity:
+      name: Entity
+      description: The entity that was written.
+      required: false
+      selector:
+        entity:
+    old:
+      name: Old value
+      description: The value before the write.
+      required: false
+      selector:
+        text:
+    new:
+      name: New value
+      description: The value written.
+      required: false
+      selector:
+        text:
+    reason:
+      name: Reason
+      description: Why it was done, in a few words.
+      required: false
+      selector:
+        text:
+    cooldown_h:
+      name: Cooldown
+      description: The blueprint's cooldown in hours (judges settling).
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 24
+          step: 0.5
+          unit_of_measurement: h
+    target:
+      name: Target room temperature
+      description: The room temperature the blueprint aims for.
+      required: false
+      selector:
+        number:
+          min: 5
+          max: 30
+          step: 0.1
+          unit_of_measurement: "°C"
+    at_limit:
+      name: At its limit
+      description: The new value is at the lowest or highest the blueprint may set.
+      required: false
+      default: false
+      selector:
+        boolean:
+    paused:
+      name: Paused automations
+      description: Automations the learning guard paused.
+      required: false
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: automation
+
+set_blueprint_active:
+  name: Activate or deactivate a blueprint
+  description: Turns an automation that uses an official Daikin Cycle ML blueprint on or off. When it is turned on, the blueprints that would fight it are turned off (unless you choose otherwise).
+  fields:
+    entry_id:
+      name: Config entry
+      description: Config entry ID. Optional with one heat pump.
+      required: false
+      selector:
+        config_entry:
+          integration: daikin_cycle_ml
+    automation:
+      name: Automation
+      description: The automation that uses the blueprint.
+      required: true
+      selector:
+        entity:
+          filter:
+            - domain: automation
+    active:
+      name: Active
+      description: On or off.
+      required: true
+      selector:
+        boolean:
+    turn_off_conflicting:
+      name: Turn off conflicting blueprints
+      description: Turn off the blueprints that may not run together with this one.
+      required: false
+      default: true
+      selector:
+        boolean:

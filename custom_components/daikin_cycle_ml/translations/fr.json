@@ -633,7 +633,9 @@
                     "alert_agg_kmeans_retrain_stale_min": "Fenêtre : apprentissage en retard",
                     "alert_agg_energy_daily_anomaly_min": "Fenêtre : consommation anormale",
                     "alert_agg_short_cycling_pattern_min": "Fenêtre : série de cycles courts",
-                    "alert_agg_cop_physically_impossible_min": "Fenêtre : COP impossible"
+                    "alert_agg_cop_physically_impossible_min": "Fenêtre : COP impossible",
+                    "alert_agg_blueprint_manual_change_min": "Fenêtre modification manuelle pendant un blueprint",
+                    "alert_agg_blueprint_hunting_min": "Fenêtre blueprint instable"
                 },
                 "data_description": {
                     "alert_agg_pendulum_hourly_min": "Par défaut : 60 min",
@@ -656,7 +658,9 @@
                     "alert_agg_kmeans_retrain_stale_min": "Fenêtre anti-répétition de cette alerte.",
                     "alert_agg_energy_daily_anomaly_min": "Fenêtre anti-répétition de cette alerte.",
                     "alert_agg_short_cycling_pattern_min": "Par défaut : 60 min",
-                    "alert_agg_cop_physically_impossible_min": "Par défaut : 1440 min"
+                    "alert_agg_cop_physically_impossible_min": "Par défaut : 1440 min",
+                    "alert_agg_blueprint_manual_change_min": "Par défaut 360 min (6 h).",
+                    "alert_agg_blueprint_hunting_min": "Par défaut 1440 min (24 h)."
                 }
             },
             "notifications_test_menu": {
@@ -963,6 +967,15 @@
             },
             "heat_forecast": {
                 "name": "Prévision de chauffage"
+            },
+            "control": {
+                "name": "Pilotage",
+                "state": {
+                    "manual": "Manuel",
+                    "blueprint": "Blueprint",
+                    "external": "Externe",
+                    "mixed": "Blueprint + manuel"
+                }
             }
         },
         "binary_sensor": {
@@ -1534,6 +1547,86 @@
                     "description": "L'afficher aussi dans Home Assistant. Vide suit Configurer (seulement si aucune cible ne l'a reçu)."
                 }
             }
+        },
+        "report_action": {
+            "name": "Signaler une action de blueprint",
+            "description": "Enregistre ce qu'un blueprint officiel Daikin Cycle ML vient de faire (un pas, arrêt, démarrage, pause, écriture refusée...). Daikin Cycle ML montre alors qui pilote la pompe à chaleur, juge si le blueprint fonctionne bien et garde son délai et sa dernière synchronisation : aucune entrée auxiliaire n'est nécessaire.",
+            "fields": {
+                "automation": {
+                    "name": "Automatisation",
+                    "description": "L'automatisation ou le script qui a exécuté le blueprint (this.entity_id)."
+                },
+                "blueprint": {
+                    "name": "Blueprint",
+                    "description": "Nom de fichier du blueprint sans .yaml."
+                },
+                "version": {
+                    "name": "Version",
+                    "description": "Version du blueprint."
+                },
+                "kind": {
+                    "name": "Type",
+                    "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused ou notify."
+                },
+                "entity": {
+                    "name": "Entité",
+                    "description": "L'entité écrite."
+                },
+                "old": {
+                    "name": "Ancienne valeur",
+                    "description": "La valeur avant l'écriture."
+                },
+                "new": {
+                    "name": "Nouvelle valeur",
+                    "description": "La valeur écrite."
+                },
+                "reason": {
+                    "name": "Raison",
+                    "description": "Pourquoi, en quelques mots."
+                },
+                "cooldown_h": {
+                    "name": "Délai",
+                    "description": "Le délai du blueprint en heures (juge la stabilisation)."
+                },
+                "target": {
+                    "name": "Température ambiante cible",
+                    "description": "La température ambiante visée par le blueprint."
+                },
+                "at_limit": {
+                    "name": "À sa limite",
+                    "description": "La nouvelle valeur est la plus basse ou la plus haute que le blueprint peut régler."
+                },
+                "paused": {
+                    "name": "Automatisations en pause",
+                    "description": "Automatisations mises en pause par la garde d'apprentissage."
+                },
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée de configuration. Facultatif avec une seule pompe à chaleur."
+                }
+            }
+        },
+        "set_blueprint_active": {
+            "name": "Activer ou désactiver un blueprint",
+            "description": "Active ou désactive une automatisation qui utilise un blueprint officiel Daikin Cycle ML. À l'activation, les blueprints qui entreraient en conflit avec elle sont désactivés (sauf choix contraire).",
+            "fields": {
+                "automation": {
+                    "name": "Automatisation",
+                    "description": "L'automatisation qui utilise le blueprint."
+                },
+                "active": {
+                    "name": "Active",
+                    "description": "Activée ou désactivée."
+                },
+                "turn_off_conflicting": {
+                    "name": "Désactiver les blueprints en conflit",
+                    "description": "Désactive les blueprints qui ne peuvent pas fonctionner avec celui-ci."
+                },
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée de configuration. Facultatif avec une seule pompe à chaleur."
+                }
+            }
         }
     },
     "selector": {
@@ -1658,6 +1751,9 @@
         },
         "setting_invalid": {
             "message": "{value} n'est pas une valeur valide pour {key}."
+        },
+        "not_a_blueprint": {
+            "message": "{entity} n'utilise pas de blueprint officiel Daikin Cycle ML."
         }
     }
 }
