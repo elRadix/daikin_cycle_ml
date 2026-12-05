@@ -1505,7 +1505,7 @@
         },
         "settings": {
           "name": "Instellingen",
-          "description": "De te wijzigen opties, bv. {\"short_run_threshold_min\": 25}."
+          "description": "De te wijzigen opties, per optiesleutel, bv. short_run_threshold_min: 25."
         }
       }
     }

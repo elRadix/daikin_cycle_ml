@@ -1594,7 +1594,7 @@
         },
         "settings": {
           "name": "Settings",
-          "description": "The options to change, e.g. {\"short_run_threshold_min\": 25}."
+          "description": "The options to change, by option key, e.g. short_run_threshold_min: 25."
         }
       }
     }
