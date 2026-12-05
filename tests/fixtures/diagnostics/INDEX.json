@@ -247,6 +247,25 @@
   "generated_at": "2026-12-05T08:48:51.102474+01:00"
  },
  {
+  "file": "epra12eav3_1_37_0_441e207ca5_202612052341.json",
+  "anon_id": "441e207ca5",
+  "origin": "maintainer",
+  "note": "EPRA12EAV3 fan coils, LWT control without a Daikin room thermostat (RT setpoint 20 from ESPAltherma), weather-station outdoor sensor differs from the forecast, forecast trim advice in advise mode, BUH during defrost (#596)",
+  "model": "epra12eav3",
+  "unit_model": "ETVX12S23EJ6V",
+  "integration_version": "1.37.0",
+  "ha_version": "2026.12.0",
+  "source_type": "auto",
+  "source_chosen": "individual",
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 348,
+  "cop_samples": 13116,
+  "generated_at": "2026-12-05T23:41:03.254230+01:00"
+ },
+ {
   "file": "erga08evh7_1_24_0_79d6c70b01_202611191934.json",
   "anon_id": "79d6c70b01",
   "origin": "user",
