@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- Weather forecast (#585): the Building (Live), Efficiency (Today) and
+  Reports (Forecast) cards ask for a weather forecast when none is set
+  (the heat forecast then repeats today's weather, 20-25 % off in a warming
+  or cooling week) and name a free source; an entity that could not be
+  read gets its own note. The Home profile's *Weather forecast* field and
+  the docs recommend [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local):
+  free, no account or API key, hourly cloud coverage. Cards: Building
+  1.5.1, Efficiency 1.7.2, Reports 1.4.1.
+
 ### Fixed
 
 - Heat loss (#582): internal gains came out negative on an underfloor
@@ -141,6 +152,9 @@
 - `tests/test_583_building_days_rejudged.py`: the same report's gaps: an
   open day keeps its rebuilt values through its next build, the room fill
   judges the days again, the service only judges again when days changed.
+- `tests/test_585_weather_hint_cards.py`: the weather note on the three
+  cards in EN / NL / FR / IT, without an entity, with an unreadable one
+  and with a working one.
 - `tests/test_575_ci_workflows.py`: the required checks stay reachable
   (job names, no workflow path filter, docs-only tests found).
 

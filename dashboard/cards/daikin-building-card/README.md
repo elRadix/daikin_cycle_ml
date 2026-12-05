@@ -106,6 +106,9 @@ integration's own sensors:
   the difference in %), the expected total for today and tomorrow. Tap it
   for how it is computed, the source (today's weather or the weather
   service) and the confidence.
+  Without a weather forecast a note asks for one (free:
+  [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local),
+  Configure → Home profile → *Weather forecast*).
 
 Every part of the house, every tile and every bar is a button: tap (or press
 Enter) to read what it shows with your numbers; tap again or ✕ to close. The

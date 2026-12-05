@@ -143,6 +143,7 @@
         + tile(t.exp_today, f.n1(X.day) + " kWh", X.conf ? t.confidence + " " + (t.conf[X.conf] || X.conf) : "")
         + tile(t.exp_tomorrow, f.n1(X.tm) + " kWh", X.tmCop !== null ? "COP " + f.n1(X.tmCop) : "") + `</div>`;
     }
+    if (T.wx) s += `<div class="note">${P.data.esc(T.wx.k === "none" ? t.wx_none : t.wx_err.replace("{e}", T.wx.e))}</div>`;
     const rows = T.modes.filter((x) => (x.el || 0) > 0 || (x.th || 0) > 0);
     if (rows.length) {
       s += sect(t.by_mode) + `<div class="mt">` + rows.map((x) => `<div class="mr"><span>${P.data.esc(t[x.k])}</span><span>${P.data.esc(f.n1(x.el))} kWh ${P.data.esc(t.elec)}</span>`

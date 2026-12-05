@@ -1,5 +1,16 @@
 # Changelog · Reports card (native)
 
+## [1.4.1] - 2026-12-05
+
+### Added
+
+- **Heat loss & forecast** tab: a note when no weather forecast is set up (#585). Without one
+  the rest of today and tomorrow are forecast from today's weather, which
+  is 20-25 % off in a warming or cooling week. The note names a free source
+  (Open-Meteo Enhanced: no account, no API key) and where to choose it
+  (Configure → Home profile → Weather forecast). A weather entity that could
+  not be read gets its own note. EN / NL / FR / IT.
+
 ## [1.4.0] - 2026-11-29
 
 ### Added

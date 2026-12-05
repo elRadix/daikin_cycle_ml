@@ -129,7 +129,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.5.0";
+  const CARD_VERSION = "1.5.1";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render", "live"];
@@ -166,6 +166,7 @@
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; }
     .pill { font-weight: 800; color: #10151a; border-radius: 999px; padding: 1px 8px; font-size: .9em; white-space: nowrap; display: inline-block; }
     .note { padding: 9px 12px; border-radius: 10px; background: var(--secondary-background-color); font-size: .86em; line-height: 1.35; }
+    .lvwx { margin-top: 8px; }
     .muted { color: var(--secondary-text-color); font-size: .82em; line-height: 1.35; }
     h4 { margin: 4px 0 0; font-size: .82em; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color); }
     .kvs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px 12px; }

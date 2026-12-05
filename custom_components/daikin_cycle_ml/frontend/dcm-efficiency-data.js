@@ -376,6 +376,9 @@
           tm: num(at("heat_forecast").tomorrow_el_kwh), tmCop: num(at("heat_forecast").tomorrow_cop),
           conf: at("heat_forecast").confidence || null,
         } : null,
+        /* no weather entity, or one that could not be read: the card asks for one */
+        wx: !st("heat_forecast") ? null : !at("heat_forecast").weather_entity ? { k: "none" }
+          : at("heat_forecast").weather_error ? { k: "err", e: String(at("heat_forecast").weather_entity) } : null,
       },
       eff: {
         day: val("cop_mean_day"), week: val("cop_mean_week"), month: val("cop_mean_month"),

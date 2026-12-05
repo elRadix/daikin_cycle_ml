@@ -169,6 +169,13 @@ defaults are listed in [`cycle-thresholds.json`](cycle-thresholds.json).
 `comfort_min_c` (default 20 °C) and `comfort_max_c` (24 °C). The advice
 never lowers the water temperature while the room is below the minimum.
 
+**Weather forecast:** the heat forecast (Building, Efficiency and Reports
+cards) is far better with one; the cards ask for it until it is set.
+Install the free [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local)
+integration (no account, no API key), add it for your *Home* zone and pick
+its `weather.*` entity under Configure → Home profile → *Weather forecast*
+([Reports §1.3](REPORTS.md#13-with-a-weather-forecast)).
+
 **Phone notifications:** Configure → Notifications → Delivery: pick a
 notify entity; set quiet hours (critical alerts still come through).
 

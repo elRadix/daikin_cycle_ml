@@ -159,6 +159,14 @@ Efficiency ou Performance. Elles suivent la langue de Home Assistant
 navigateur une fois (`Ctrl`+`Shift`+`R` ; dans l'application : tirer vers
 le bas). [Aperçu des cartes](../../dashboard/README.md) (en anglais).
 
+**Prévisions météo.** La prévision de chauffage (cartes Logement,
+Efficiency et Rapports) est bien meilleure avec des prévisions météo ;
+sans elles, les cartes les demandent. Installez l'intégration gratuite
+[Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local) (sans
+compte ni clé API, nuages par heure), ajoutez-la pour votre zone *Maison*
+et choisissez son entité `weather.*` dans Configurer → Profil du logement →
+*Prévisions météo*.
+
 ## 6. Aide
 
 - En bas de chaque carte : **Diagnostic pour un rapport de bug →

@@ -49,6 +49,7 @@
       p_today: "So far the heat pump used {act} kWh; for this weather and this house it should have used about {exp} kWh (each hour at its own outdoor temperature, plus hot water). The whole day: about {day} kWh. Tomorrow at {tout} °C: {tm} kWh, COP {cop}. {src}, confidence {conf}.",
       p_today_err: "The day-ahead forecast was {e} % off on average over the last 14 days.",
       src_persistence: "Forecast from today's weather", src_forecast: "Forecast from the weather service",
+      wx_none: "No weather forecast set up: the rest of today and tomorrow are forecast from today's weather. Add a free one, e.g. Open-Meteo Enhanced (no account or API key), and pick its weather entity under Configure → Home profile → Weather forecast.", wx_err: "The weather forecast ({e}) could not be read: the forecast falls back to today's weather.",
       conf_learning: "learning", conf_low: "low", conf_medium: "medium", conf_high: "high",
     },
     nl: {
@@ -84,6 +85,7 @@
       p_today: "Tot nu verbruikte de warmtepomp {act} kWh; voor dit weer en dit huis had dat ongeveer {exp} kWh moeten zijn (elk uur bij zijn eigen buitentemperatuur, plus warm water). De hele dag: ongeveer {day} kWh. Morgen bij {tout} °C: {tm} kWh, COP {cop}. {src}, betrouwbaarheid {conf}.",
       p_today_err: "De prognose voor de volgende dag zat de laatste 14 dagen gemiddeld {e} % ernaast.",
       src_persistence: "Prognose op basis van het weer van vandaag", src_forecast: "Prognose op basis van de weersverwachting",
+      wx_none: "Geen weersverwachting ingesteld: de rest van vandaag en morgen worden voorspeld met het weer van vandaag. Voeg een gratis bron toe, bv. Open-Meteo Enhanced (geen account of API-sleutel), en kies de weer-entiteit bij Configureren → Woningprofiel → Weersverwachting.", wx_err: "De weersverwachting ({e}) kon niet gelezen worden: de prognose valt terug op het weer van vandaag.",
       conf_learning: "lerend", conf_low: "laag", conf_medium: "middel", conf_high: "hoog",
     },
     fr: {
@@ -119,6 +121,7 @@
       p_today: "Jusqu'ici la pompe à chaleur a consommé {act} kWh ; pour cette météo et ce logement, environ {exp} kWh étaient attendus (chaque heure à sa propre température extérieure, plus l'eau chaude). Toute la journée : environ {day} kWh. Demain à {tout} °C : {tm} kWh, COP {cop}. {src}, fiabilité {conf}.",
       p_today_err: "La prévision de la veille s'écartait en moyenne de {e} % sur les 14 derniers jours.",
       src_persistence: "Prévision d'après la météo du jour", src_forecast: "Prévision d'après le service météo",
+      wx_none: "Aucune prévision météo configurée : le reste de la journée et demain sont prévus avec la météo du jour. Ajoutez-en une gratuite, p. ex. Open-Meteo Enhanced (sans compte ni clé API), et choisissez son entité météo dans Configurer → Profil du logement → Prévisions météo.", wx_err: "Les prévisions météo ({e}) n'ont pas pu être lues : la prévision reprend la météo du jour.",
       conf_learning: "en apprentissage", conf_low: "faible", conf_medium: "moyenne", conf_high: "élevée",
     },
     it: {
@@ -154,6 +157,7 @@
       p_today: "Finora la pompa di calore ha consumato {act} kWh; per questo meteo e questa casa ne erano attesi circa {exp} (ogni ora alla propria temperatura esterna, più l'acqua calda). Tutto il giorno: circa {day} kWh. Domani a {tout} °C: {tm} kWh, COP {cop}. {src}, affidabilità {conf}.",
       p_today_err: "La previsione del giorno prima ha sbagliato in media del {e} % negli ultimi 14 giorni.",
       src_persistence: "Previsione dal meteo di oggi", src_forecast: "Previsione dal servizio meteo",
+      wx_none: "Nessuna previsione meteo configurata: il resto di oggi e domani sono previsti con il meteo di oggi. Aggiungine una gratuita, ad es. Open-Meteo Enhanced (senza account né chiave API), e scegli la sua entità meteo in Configura → Profilo abitazione → Previsioni meteo.", wx_err: "Le previsioni meteo ({e}) non sono state lette: la previsione torna al meteo di oggi.",
       conf_learning: "in apprendimento", conf_low: "bassa", conf_medium: "media", conf_high: "alta",
     },
   };
@@ -183,6 +187,8 @@
       day: num(hf.state), tm: num(fa.tomorrow_el_kwh), cop: num(fa.tomorrow_cop), tmOut: num(fa.tomorrow_t_out),
       src: fa.source || "persistence", conf: fa.confidence || "low", err: num(fa.forecast_error_pct),
     } : null;
+    /* no weather entity, or one that could not be read: the card asks for one */
+    const wx = !hf ? null : !fa.weather_entity ? { k: "none" } : fa.weather_error ? { k: "err", e: String(fa.weather_entity) } : null;
     /* heat emitters: the card option, else the home profile */
     let sys = String(cfg.emitters || "auto");
     if (sys === "auto") sys = String((m.profile.find((p) => p.k === "heating_system") || {}).v || "unknown");
@@ -209,6 +215,7 @@
     const flowing = run && !dhw && flow !== null && flow > 0;
     return {
       today,
+      wx,
       run, defrost, dhw, buh: on("buh_active"), flowing, flow, lwt, ret, dt, heat, rps: num(tp.input_rps),
       sp: num(tp.lw_setpoint_c), room: b.indoor !== null ? b.indoor : num(tp.room_c), roomSp: num(tp.room_setpoint_c),
       out: b.outdoor !== null ? b.outdoor : num(tp.outdoor_c),
@@ -420,6 +427,7 @@
         + `<u style="left:${(100 * Math.max(0, d.exp || 0) / top).toFixed(0)}%"></u></div>`
         + `<div class="muted">${E(F(t.today_line, { day: f(d.day, 1), tm: f(d.tm, 1), cop: f(d.cop, 1) }))}</div></div>`;
     }
+    if (L.wx) h += `<div class="note lvwx">${E(L.wx.k === "none" ? t.wx_none : F(t.wx_err, { e: L.wx.e }))}</div>`;
     /* tiles, each opens its explanation */
     const tl = (k, lab, v, sub, raw) => `<div class="tile hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0"><div class="tk">${E(lab)}</div><div class="tv">${v}</div><div class="ts">${raw ? sub : E(sub || "")}</div></div>`;
     const cls = m.specific.cls, CC = P.render.CLS_COL || {};

@@ -63,6 +63,7 @@
       fc_below: "{p} % less electricity than expected: milder use, more sun or a better COP than usual.",
       fc_not_judged: "Days not judged",
       fc_source: {"persistence": "Forecast from the day before", "weather": "Forecast from the weather service"},
+      wx_none: "No weather forecast set up: the rest of today and tomorrow are forecast from today's weather. Add a free one, e.g. Open-Meteo Enhanced (no account or API key), and pick its weather entity under Configure → Home profile → Weather forecast.", wx_err: "The weather forecast ({e}) could not be read: the forecast falls back to today's weather.",
       fc_reason: {"no_fit": "heat loss not measured yet", "no_temperature": "no outdoor temperature", "no_cop_history": "no COP history at that temperature", "cooling": "cooling", "checks": "energy failed the checks"},
     },
     nl: {
@@ -120,6 +121,7 @@
       fc_below: "{p} % minder stroom dan verwacht: zuiniger gebruik, meer zon of een betere COP dan gewoonlijk.",
       fc_not_judged: "Niet beoordeelde dagen",
       fc_source: {"persistence": "Prognose op basis van de dag ervoor", "weather": "Prognose op basis van de weersverwachting"},
+      wx_none: "Geen weersverwachting ingesteld: de rest van vandaag en morgen worden voorspeld met het weer van vandaag. Voeg een gratis bron toe, bv. Open-Meteo Enhanced (geen account of API-sleutel), en kies de weer-entiteit bij Configureren → Woningprofiel → Weersverwachting.", wx_err: "De weersverwachting ({e}) kon niet gelezen worden: de prognose valt terug op het weer van vandaag.",
       fc_reason: {"no_fit": "warmteverlies nog niet gemeten", "no_temperature": "geen buitentemperatuur", "no_cop_history": "geen COP-historie bij die temperatuur", "cooling": "koelen", "checks": "energie niet door de controles"},
     },
     fr: {
@@ -177,6 +179,7 @@
       fc_below: "{p} % d'électricité en moins que prévu : usage plus sobre, plus de soleil ou un meilleur COP que d'habitude.",
       fc_not_judged: "Jours non évalués",
       fc_source: {"persistence": "Prévision d'après la veille", "weather": "Prévision d'après la météo"},
+      wx_none: "Aucune prévision météo configurée : le reste de la journée et demain sont prévus avec la météo du jour. Ajoutez-en une gratuite, p. ex. Open-Meteo Enhanced (sans compte ni clé API), et choisissez son entité météo dans Configurer → Profil du logement → Prévisions météo.", wx_err: "Les prévisions météo ({e}) n'ont pas pu être lues : la prévision reprend la météo du jour.",
       fc_reason: {"no_fit": "déperditions pas encore mesurées", "no_temperature": "pas de température extérieure", "no_cop_history": "pas d'historique de COP à cette température", "cooling": "rafraîchissement", "checks": "énergie hors contrôles"},
     },
     it: {
@@ -234,6 +237,7 @@
       fc_below: "{p} % di elettricità in meno del previsto: uso più parsimonioso, più sole o un COP migliore del solito.",
       fc_not_judged: "Giorni non valutati",
       fc_source: {"persistence": "Previsione dal giorno prima", "weather": "Previsione dal servizio meteo"},
+      wx_none: "Nessuna previsione meteo configurata: il resto di oggi e domani sono previsti con il meteo di oggi. Aggiungine una gratuita, ad es. Open-Meteo Enhanced (senza account né chiave API), e scegli la sua entità meteo in Configura → Profilo abitazione → Previsioni meteo.", wx_err: "Le previsioni meteo ({e}) non sono state lette: la previsione torna al meteo di oggi.",
       fc_reason: {"no_fit": "dispersioni non ancora misurate", "no_temperature": "nessuna temperatura esterna", "no_cop_history": "nessuno storico COP a quella temperatura", "cooling": "raffrescamento", "checks": "energia fuori dai controlli"},
     },
   };

@@ -1074,7 +1074,7 @@
           "calc_heat_loss_w": "Heat loss at the design temperature from the installer's calculation (W), compared with the measured value. 0 = not set.",
           "outdoor_sensor_entity": "An outdoor temperature sensor in the shade for the building values, instead of the unit's own sensor (which the sun and defrost can bias). Empty = the unit's sensor.",
           "room_source": "Which room reading the building values use. Automatic: the room sensor chosen in the setup (Configure → Device), else the heat pump's or P1/P2 thermostat's own reading. Mean of both: the average of the two when they are within 3 K (two rooms say more about the whole house).",
-          "weather_entity": "A weather entity with an hourly forecast (temperature, clouds). The heat forecast then uses it for the rest of today and tomorrow instead of today's outdoor temperature. Empty = no forecast."
+          "weather_entity": "A weather entity with an hourly forecast (temperature, clouds). The heat forecast then uses it for the rest of today and tomorrow instead of today's outdoor temperature. Empty = no forecast. Free, no account or API key: Open-Meteo Enhanced (open_meteo_local; hourly clouds, local days). Without one the forecast repeats today's weather."
         }
       }
     },

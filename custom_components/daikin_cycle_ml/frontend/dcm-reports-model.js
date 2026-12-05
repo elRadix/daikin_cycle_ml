@@ -25,6 +25,7 @@
     last_month_report: ["last_month_report", "rapport_vorige_maand", "rapport_du_mois_dernier", "report_mese_scorso"],
     hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
     cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
+    heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
   };
   /* tiles of the overview: metric, unit, decimals */
   const TILES = [["cop", "", 2], ["el_kwh", "kwh", 0], ["th_kwh", "kwh", 0], ["runtime_h", "h", 0],
@@ -234,6 +235,9 @@
     m.byMode = r.by_mode || {};
     /* #547: heat loss, expected and forecast electricity (whole-day rows) */
     m.expect = data.expect && typeof data.expect === "object" ? data.expect : null;
+    /* no weather entity, or one that could not be read: the Forecast tab asks for one */
+    const hf = st("heat_forecast"), fa = at("heat_forecast");
+    m.wx = !hf ? null : !fa.weather_entity ? { k: "none" } : fa.weather_error ? { k: "err", e: String(fa.weather_entity) } : null;
     m.scheme = r.scheme || "";
     m.alerts = Object.entries(data.alerts || {}).sort((a, b) => b[1] - a[1]);
     m.checks = Object.entries(data.checks || {}).sort((a, b) => b[1] - a[1]);

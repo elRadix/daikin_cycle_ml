@@ -258,7 +258,8 @@
      expected electricity, and how good the day-ahead forecast was */
   function forecast(m, f) {
     const T = m.T, E = P.model.esc, e = m.expect;
-    if (!e) return `<div class="note">${E(T.fc_none)}</div>`;
+    const wx = m.wx ? `<div class="note">${E(m.wx.k === "none" ? T.wx_none : P.model.fill(T.wx_err, { e: m.wx.e }))}</div>` : "";
+    if (!e) return `<div class="note">${E(T.fc_none)}</div>` + wx;
     const kv = (label, v, dec, u, extra) => `<div class="kv"><span>${E(label)}</span><b>${E(f(v, dec))}${u ? " " + E(u) : ""}</b>`
       + (extra ? `<small class="muted">${E(extra)}</small>` : "") + `</div>`;
     const pct = (v) => (v === null || v === undefined ? "" : (v >= 0.05 ? "+" : "") + f(Math.abs(v) < 0.05 ? 0 : v, 1) + " %");
@@ -296,7 +297,7 @@
     }
     const why = Object.entries(reasons);
     if (why.length) h += `<h4>${E(T.fc_not_judged)}</h4><ul class="chk">${why.map(([k, n]) => `<li>${E(T.fc_reason[k] || k)}: ${E(P.model.fill(T.days, { n }))}</li>`).join("")}</ul>`;
-    return h;
+    return h + wx;
   }
 
   const PANELS = { overview, energy, temps, cycling, events, forecast, compare };

@@ -771,7 +771,7 @@
           "calc_heat_loss_w": "Warmteverlies bij de ontwerptemperatuur uit de berekening van de installateur (W), vergeleken met de gemeten waarde. 0 = niet ingesteld.",
           "outdoor_sensor_entity": "Een buitentemperatuursensor in de schaduw voor de gebouwwaarden, in plaats van de eigen sensor van het toestel (die zon en ontdooien kunnen beïnvloeden). Leeg = sensor van het toestel.",
           "room_source": "Welke kamermeting de gebouwwaarden gebruiken. Automatisch: de kamersensor uit de setup (Configureren → Toestel), anders de eigen meting van de warmtepomp of P1/P2-thermostaat. Gemiddelde van beide: het gemiddelde van de twee als ze binnen 3 K liggen (twee kamers zeggen meer over de hele woning).",
-          "weather_entity": "Een weer-entiteit met een verwachting per uur (temperatuur, bewolking). De warmtevraag-prognose gebruikt die dan voor de rest van vandaag en morgen in plaats van de buitentemperatuur van vandaag. Leeg = geen verwachting."
+          "weather_entity": "Een weer-entiteit met een verwachting per uur (temperatuur, bewolking). De warmtevraag-prognose gebruikt die dan voor de rest van vandaag en morgen in plaats van de buitentemperatuur van vandaag. Leeg = geen verwachting. Gratis, zonder account of API-sleutel: Open-Meteo Enhanced (open_meteo_local; bewolking per uur, lokale dagen). Zonder verwachting herhaalt de prognose het weer van vandaag."
         }
       }
     },

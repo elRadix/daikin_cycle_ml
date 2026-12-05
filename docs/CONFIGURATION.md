@@ -208,7 +208,7 @@ fields only turn it into numbers you can compare.
 | `calc_heat_loss_w` | The installer's calculated heat loss at the design temperature, compared with the measured value (`installer_diff_pct` on `building_peak_load`) |
 | `outdoor_sensor_entity` | An outdoor sensor in the shade for the building values, instead of the unit's own sensor |
 | `room_source` | `auto` (the room sensor from Configure → Device, else the unit's or P1/P2 thermostat's reading), `sensor`, `unit` or `combined` (the mean of both within 3 K) |
-| `weather_entity` | A `weather.*` entity with an hourly forecast (temperature, clouds). The heat forecast uses it for the rest of today and tomorrow, and each day is judged by the forecast stored the evening before ([Reports §1.3](REPORTS.md#13-with-a-weather-forecast)). Empty = no forecast |
+| `weather_entity` | A `weather.*` entity with an hourly forecast (temperature, clouds). The heat forecast uses it for the rest of today and tomorrow, and each day is judged by the forecast stored the evening before ([Reports §1.3](REPORTS.md#13-with-a-weather-forecast)). Recommended: [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local), free, no API key, hourly clouds. Empty = no forecast; the cards then ask for one |
 
 The heat loss needs a flow measurement: without one, `building_heat_loss`
 stays unknown with the reason `no_flow_measurement` and a repair notice

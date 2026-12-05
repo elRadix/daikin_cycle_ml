@@ -156,6 +156,14 @@ en de donkere modus. Na een update ververs je de browser één keer
 (`Ctrl`+`Shift`+`R`; in de app: naar beneden trekken).
 [Overzicht van de kaarten](../../dashboard/README.md) (Engels).
 
+**Weersverwachting.** De warmtevraag-prognose (Woning-, Efficiency- en
+Rapportenkaart) is veel beter met een weersverwachting; zonder vragen de
+kaarten erom. Installeer de gratis integratie
+[Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local) (geen
+account, geen API-sleutel, bewolking per uur), voeg die toe voor je zone
+*Thuis* en kies de `weather.*`-entiteit bij Configureren → Woningprofiel →
+*Weersverwachting*.
+
 ## 6. Hulp
 
 - Onderaan elke kaart: **Diagnose voor een foutmelding → Downloaden** of

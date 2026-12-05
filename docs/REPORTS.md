@@ -117,7 +117,39 @@ on the Building card's Live tab and the Efficiency card's Today tab.
 Configure → Home profile → *Weather forecast* (`weather_entity`): any
 `weather.*` entity with an hourly forecast (Met.no, Open-Meteo, the
 integration of your weather service). The integration reads
-`weather.get_forecasts` (type `hourly`) once an hour:
+`weather.get_forecasts` (type `hourly`) once an hour.
+
+Without one, the Building (Live), Efficiency (Today) and Reports
+(Forecast) cards show a note asking for it (#585), and the forecast
+repeats today's weather: in a warming or cooling week that is 20-25 % off
+every day.
+
+**Recommended: [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local)**
+(`open_meteo_local`), the best free source for this forecast:
+
+- free, no account and no API key (Open-Meteo's public forecast);
+- an hourly forecast **with cloud coverage**, which the sun term below
+  uses (the built-in Open-Meteo integration has no cloud coverage, so the
+  sun is never taken off a cloudy day);
+- days follow your local calendar day, the same day the reports use;
+  refreshed every 15 minutes; up to 16 days ahead;
+- open source (Apache-2.0); needs Home Assistant 2026.11 or later and
+  internet access to `api.open-meteo.com`.
+
+Setup:
+
+1. Install *Open-Meteo Enhanced* as its README describes (Home Assistant
+   Marketplace or HACS), restart Home Assistant.
+2. Settings → Devices & services → Add integration → *Open-Meteo
+   Enhanced* → choose the zone of your house (*Home*). It creates one
+   `weather.*` entity for that zone.
+3. Daikin Cycle ML → Configure → Home profile → *Weather forecast*: pick
+   that entity.
+
+The card note disappears on the next update; `heat_forecast` reads
+`source: forecast` within the hour. If the entity cannot be read, the
+cards say so (`weather_error`) and the forecast falls back to today's
+weather. What the forecast does with it:
 
 - **Rest of today** and **tomorrow** use the forecast hours, each at its
   own temperature and COP; hours the forecast does not cover count at its
