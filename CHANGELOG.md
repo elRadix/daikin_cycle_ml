@@ -4,6 +4,34 @@
 
 ### Added
 
+- Blueprints (#574): five official blueprints with one-click import
+  (README and [docs/BLUEPRINTS.md](docs/BLUEPRINTS.md)): damped LWT
+  comfort trim (P1/P2 offset, Daikin Onecta offset, ESPAltherma v2
+  absolute target in working memory), room temperature start / stop,
+  mild-weather turnover guard (P1/P2 quiet mode, thermostat, switch,
+  ESPAltherma v2 power limit or only a message; every method optional),
+  learning phase guard and a P1/P2 heating curve sync script (field
+  settings 1-00..1-03, by hand, at most every 7 days, write budget above
+  50). Every entity field is optional: they find Daikin Cycle ML, the
+  room temperature, the turnover point and the Onecta / P1/P2 /
+  ESPAltherma v2 control entities on their own, and send their messages
+  through the notify setup in Configure. Guards: 1 K per cooldown, an
+  absolute temperature is never written as an offset (the P1/P2
+  `..._lwt_abs_heating` holds the fixed water temperature), write
+  budgets, frost guard, minimum on / off times, states a person set by
+  hand are left alone, ESPAltherma writes only after confirming working
+  memory. The guide lists every setting and the risks.
+- `cycle_state` attributes for the blueprints (#574): `entity_map` (every
+  entity by key, any language), `controls` (Onecta, P1/P2 bridge and
+  ESPAltherma v2 control entities found, cached 5 minutes) and
+  `automation` (outdoor and room temperature, turnover point,
+  `above_turnover`, `safe_to_adjust`, `curve_learning`, ...);
+  `entity_map` and `controls` are kept out of the recorder.
+- Service `daikin_cycle_ml.notify` (#574): sends a message to Configure's
+  notify target with its quiet hours, else as a persistent notification.
+- Tests: `tests/test_574_blueprints.py` (every blueprint run as a real
+  automation or script), `tests/test_574_blueprint_support.py`.
+
 - Setup tab in every native card (#588): **⚙ Setup** under the card opens
   the card's versions and model, the status of every input it needs with
   what to do when one is missing (room sensor, weather forecast, floor

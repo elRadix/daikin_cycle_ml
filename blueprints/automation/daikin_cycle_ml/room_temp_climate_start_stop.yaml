@@ -1,0 +1,246 @@
+blueprint:
+  name: Daikin Cycle ML - Room temperature start / stop
+  description: >-
+    Stops space heating when the room is warm enough and starts it again
+    when the room cools down, with a hysteresis band and minimum on / off
+    times so the heat pump does not short-cycle. By default it only stops
+    above the learned turnover point (the outdoor temperature at which the
+    heat pump's lowest output is more than the house loses); below it the
+    heat pump keeps running as usual.
+
+
+    Leave the entity fields empty: Daikin Cycle ML supplies the room and
+    outdoor temperature and the turnover point, and the thermostat or heat
+    pump switch is found on Daikin Onecta or the P1/P2 bridge. It never
+    stops during a defrost or below the frost guard, and starts again at
+    once when it gets that cold. Heating that a person switched off stays
+    off (only the frost guard starts it). Messages go to the notify target chosen in
+    Daikin Cycle ML's Configure.
+
+
+    Read the guide and the risks first:
+    https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
+  domain: automation
+  author: elRadix
+  source_url: https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/automation/daikin_cycle_ml/room_temp_climate_start_stop.yaml
+  homeassistant:
+    min_version: "2026.9.0"
+  input:
+    detection:
+      name: Daikin Cycle ML
+      icon: mdi:heat-pump-outline
+      description: Leave empty to use the only Daikin Cycle ML heat pump.
+      input:
+        dcm_sensor:
+          name: Daikin Cycle ML cycle state sensor
+          description: Only needed with two or more heat pumps.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - integration: daikin_cycle_ml
+                  domain: sensor
+    room:
+      name: Room and setpoint
+      icon: mdi:home-thermometer-outline
+      input:
+        room_sensor:
+          name: Room temperature sensor
+          description: Empty uses the indoor sensor set in Daikin Cycle ML, else the controller's room temperature.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: temperature
+        setpoint:
+          name: Setpoint
+          default: 21
+          selector:
+            number:
+              min: 15
+              max: 26
+              step: 0.5
+              unit_of_measurement: "°C"
+        setpoint_entity:
+          name: Setpoint from a helper or thermostat (optional)
+          description: An input_number or climate entity whose target overrides the number above.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [input_number, climate]
+        hysteresis:
+          name: Hysteresis
+          description: Stop above setpoint + this value, start below setpoint - this value.
+          default: 0.3
+          selector:
+            number:
+              min: 0.1
+              max: 2
+              step: 0.1
+              unit_of_measurement: "K"
+    control:
+      name: What to start and stop
+      icon: mdi:power
+      input:
+        control_mode:
+          name: Control
+          default: climate
+          selector:
+            select:
+              options:
+                - label: Thermostat (climate off / heat)
+                  value: climate
+                - label: Heat pump or zone switch
+                  value: switch
+        climate_entity:
+          name: Thermostat (climate)
+          description: Empty = the room thermostat found on Daikin Onecta or the P1/P2 bridge.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        switch_entity:
+          name: Heat pump or zone switch
+          description: Empty = the P1/P2 bridge's heat pump switch (..._mode_altherma_on).
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [switch, input_boolean]
+        min_on_minutes:
+          name: Minimum time on
+          default: 60
+          selector:
+            number: {min: 10, max: 360, step: 5, unit_of_measurement: "min"}
+        min_off_minutes:
+          name: Minimum time off
+          default: 45
+          selector:
+            number: {min: 10, max: 360, step: 5, unit_of_measurement: "min"}
+    guards:
+      name: Weather guards
+      icon: mdi:snowflake-alert
+      input:
+        only_above_turnover:
+          name: Only stop above the turnover point
+          description: Below it the heat pump stays on (and is started again if this automation stopped it).
+          default: true
+          selector:
+            boolean:
+        turnover_fallback:
+          name: Turnover point until Daikin Cycle ML has learned it
+          default: 6
+          selector:
+            number: {min: -5, max: 15, step: 0.5, unit_of_measurement: "°C"}
+        frost_guard:
+          name: Frost guard
+          description: Never stop at or below this outdoor temperature; start at once when it gets this cold.
+          default: 2
+          selector:
+            number: {min: -10, max: 10, step: 0.5, unit_of_measurement: "°C"}
+    notifications:
+      name: Notifications
+      icon: mdi:message-badge-outline
+      collapsed: true
+      input:
+        notify_changes:
+          name: Tell me when heating stops or starts
+          default: true
+          selector:
+            boolean:
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: time_pattern
+    minutes: "/5"
+
+variables:
+  dcm_in: !input dcm_sensor
+  dcm: >-
+    {% if dcm_in %}{{ dcm_in }}{% else %}{{ states.sensor | selectattr('attributes.entity_map', 'defined')
+    | selectattr('attributes.automation', 'defined') | map(attribute='entity_id') | first | default('') }}{% endif %}
+  auto: "{{ state_attr(dcm, 'automation') or {} if dcm else {} }}"
+  ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
+  entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
+  mode_in: !input control_mode
+  climate_in: !input climate_entity
+  switch_in: !input switch_entity
+  target_entity: >-
+    {% if mode_in == 'switch' %}{{ switch_in or (ctl.get('p1p2') or {}).get('heat_pump_switch', '') }}
+    {% else %}{{ climate_in or (ctl.get('onecta') or {}).get('room_climate', '') or (ctl.get('p1p2') or {}).get('room_climate', '') }}{% endif %}
+  is_on: "{{ target_entity != '' and states(target_entity) not in ['off', 'unavailable', 'unknown'] }}"
+  is_off: "{{ target_entity != '' and states(target_entity) == 'off' }}"
+  minutes_in_state: >-
+    {{ ((now() - states[target_entity].last_changed).total_seconds() / 60) | round(1) if target_entity and states[target_entity] is not none else 0 }}
+  room_in: !input room_sensor
+  room: "{{ states(room_in) | float(none) if room_in else auto.get('room_c') }}"
+  sp_fixed: !input setpoint
+  sp_in: !input setpoint_entity
+  setpoint: >-
+    {% if sp_in and sp_in.startswith('climate.') %}{{ state_attr(sp_in, 'temperature') | float(sp_fixed) }}{% elif sp_in %}{{ states(sp_in) | float(sp_fixed) }}{% else %}{{ sp_fixed }}{% endif %}
+  hyst: !input hysteresis
+  min_on: !input min_on_minutes
+  min_off: !input min_off_minutes
+  gate: !input only_above_turnover
+  fallback: !input turnover_fallback
+  frost: !input frost_guard
+  outdoor: "{{ auto.get('outdoor_c') }}"
+  turnover: "{{ auto.get('turnover_c') if auto.get('turnover_c') is number else fallback }}"
+  above_turnover: "{{ outdoor is number and outdoor > turnover }}"
+  cold: "{{ outdoor is number and outdoor <= frost }}"
+  notify_changes: !input notify_changes
+  why: "room {{ room }} °C, setpoint {{ setpoint }} °C, outdoor {{ outdoor }} °C, turnover {{ turnover }} °C"
+  want_stop: >-
+    {{ is_on and room is number and room > setpoint + hyst and minutes_in_state >= min_on
+       and outdoor is number and not cold and not auto.get('defrost', false)
+       and (not gate or above_turnover) }}
+  # switched off by a person (not by an automation): only the frost guard overrides that
+  off_by_user: "{{ is_off and states[target_entity].context.user_id is not none }}"
+  want_start: >-
+    {{ is_off and (cold or (not off_by_user and (
+         (gate and outdoor is number and not above_turnover)
+         or (room is number and room < setpoint - hyst and minutes_in_state >= min_off)))) }}
+
+actions:
+  - choose:
+      - conditions: "{{ want_stop }}"
+        sequence:
+          - if: "{{ target_entity.startswith('climate.') }}"
+            then:
+              - action: climate.set_hvac_mode
+                target: {entity_id: "{{ target_entity }}"}
+                data: {hvac_mode: "off"}
+            else:
+              - action: "{{ target_entity.split('.')[0] }}.turn_off"
+                target: {entity_id: "{{ target_entity }}"}
+          - if: "{{ notify_changes }}"
+            then:
+              - action: daikin_cycle_ml.notify
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  title: Daikin Cycle ML - heating stopped
+                  message: "{{ target_entity }} off: {{ why }}."
+      - conditions: "{{ want_start }}"
+        sequence:
+          - if: "{{ target_entity.startswith('climate.') }}"
+            then:
+              - action: climate.set_hvac_mode
+                target: {entity_id: "{{ target_entity }}"}
+                data: {hvac_mode: "heat"}
+            else:
+              - action: "{{ target_entity.split('.')[0] }}.turn_on"
+                target: {entity_id: "{{ target_entity }}"}
+          - if: "{{ notify_changes }}"
+            then:
+              - action: daikin_cycle_ml.notify
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  title: Daikin Cycle ML - heating started
+                  message: "{{ target_entity }} on: {{ why }}."

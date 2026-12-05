@@ -19,6 +19,7 @@ EXPECTED_SERVICES = {
     "import_datasheet",
     "remove_user_datasheet",
     "set_model_profile",  # #467
+    "notify",  # #574 blueprints
     "assign_legacy_db",
     "archive_legacy_db",
     "export_legacy_db",

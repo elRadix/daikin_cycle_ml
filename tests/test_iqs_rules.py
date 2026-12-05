@@ -87,7 +87,7 @@ def test_icon_translations_every_entity_and_service_no_icon_in_code():
     for f in ("sensor.py", "binary_sensor.py", "entity.py"):
         assert "_attr_icon" not in (COMP / f).read_text(), f
     services = re.findall(r"^([a-z_]+):\s*$", (COMP / "services.yaml").read_text(), re.M)
-    assert len(services) == 21 and set(services) == set(ICONS["services"])  # #588 +2
+    assert len(services) == 22 and set(services) == set(ICONS["services"])  # #588 +2, #574 notify
 
 
 def test_exception_translations_every_raised_error():

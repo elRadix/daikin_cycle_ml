@@ -281,6 +281,9 @@
     },
     "set_card_settings": {
       "service": "mdi:card-bulleted-settings-outline"
+    },
+    "notify": {
+      "service": "mdi:message-badge-outline"
     }
   }
 }

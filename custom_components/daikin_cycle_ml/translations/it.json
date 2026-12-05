@@ -1508,6 +1508,32 @@
           "description": "Le opzioni da modificare, per chiave di opzione, ad es. short_run_threshold_min: 25."
         }
       }
+    },
+    "notify": {
+      "name": "Notifica",
+      "description": "Invia un messaggio come Daikin Cycle ML invia i suoi avvisi: alla destinazione di notifica scelta in Configura, con le ore di silenzio, altrimenti come notifica persistente. Usato dai blueprint ufficiali.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce. Facoltativo con una sola pompa di calore."
+        },
+        "message": {
+          "name": "Messaggio",
+          "description": "Il testo da inviare."
+        },
+        "title": {
+          "name": "Titolo",
+          "description": "Prima riga facoltativa, anche il titolo della notifica persistente."
+        },
+        "respect_quiet_hours": {
+          "name": "Rispetta le ore di silenzio",
+          "description": "Non inviare durante le ore di silenzio impostate in Configura."
+        },
+        "persistent": {
+          "name": "Notifica persistente",
+          "description": "Mostrala anche in Home Assistant. Vuoto segue Configura (solo se nessuna destinazione l'ha ricevuta)."
+        }
+      }
     }
   },
   "selector": {

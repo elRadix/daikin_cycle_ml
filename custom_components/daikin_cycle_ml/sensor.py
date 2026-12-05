@@ -34,6 +34,7 @@ from .const import (
     UPDATE_INTERVAL_SECONDS,
 )
 from .const import buh_step_kw_for_model as _buh_step_kw_for_model
+from .blueprint_support import automation_attrs
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot
 from .engine.runtime_source import (
     compressor_starts_today,
@@ -436,6 +437,15 @@ def _cluster_label(
 # --- attr builders -----------------------------------------------------
 
 def _attrs_cycle_state(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
+    """FEAT-1 configured entities + #574 blueprint support (entity_map,
+    controls, automation; the first two stay out of the recorder)."""
+    out = _attrs_configured(s, c)
+    if out:
+        out.update(automation_attrs(s, c))
+    return out
+
+
+def _attrs_configured(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     """FEAT-1: expose configured entity_ids for cards/automations.
 
     Values come live from entry.data + entry.options. OptionsFlowWithReload
@@ -2035,6 +2045,7 @@ async def async_setup_entry(
 LARGE_ATTR_SENSORS = frozenset({
     "daily_summary_recent", "cop_curve_recent", "alerts_today",
     "hp_specs", "heating_curve_advice",
+    "cycle_state",                                   # #574: entity_map, controls
     "building_heat_loss",                            # #495: points per day
     "heat_forecast",                                 # #547: hourly rows of today
 })
@@ -2050,6 +2061,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "datasheet_sources",                         # hp_specs
         "buckets",                                   # heating_curve_advice
         "hourly",                                    # heat_forecast
+        "entity_map", "controls",                    # cycle_state (#574)
     })
 
 

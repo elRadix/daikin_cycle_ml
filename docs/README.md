@@ -17,6 +17,7 @@ have; every page has its own table of contents.
 | Know the heat loss of my house, its peak load or the heat in my floor | [Building](BUILDING.md) |
 | Understand a notification | [Alerts](ALERTS.md) |
 | Add a card to a dashboard | [Cards](../dashboard/README.md) |
+| Let the heat pump follow the room, stop in mild weather, write a heating curve | [Blueprints](BLUEPRINTS.md) |
 | Copy an automation | [Recipes](RECIPES.md) |
 | Update, or go back a version | [Upgrade](UPGRADE.md) and the [CHANGELOG](../CHANGELOG.md) |
 | Check my heat pump model | [Model compatibility](MODEL_COMPATIBILITY.md) |
@@ -35,6 +36,7 @@ have; every page has its own table of contents.
 | [P1/P2 MQTT bridge](P1P2.md) | Setup with the bridge, which entity is which value, hybrid and bivalent, field settings, troubleshooting |
 | [Reports](REPORTS.md) | Week / month / year / season reports: contents, day checks, comparison and verdicts, degree days, when they are built |
 | [Building](BUILDING.md) | The heat loss of the house (UA) measured from the heat pump, the peak load and class, the home profile, the thermal battery of underfloor heating, the turnover point, the Building card |
+| [Blueprints](BLUEPRINTS.md) | Five blueprints with one-click import, auto-detection of Onecta / P1/P2 / ESPAltherma v2, every setting, the guards and the risks |
 | [Recipes](RECIPES.md) | Automations ready to paste |
 | [Upgrade](UPGRADE.md) | Updating, what migrates on its own, the changes that needed action, going back |
 

@@ -40,7 +40,7 @@ Entity ids are shown for an English install
 
 | Key | Unit | Meaning |
 |---|---|---|
-| `cycle_state` | | `idle` or `running` |
+| `cycle_state` | | `idle` or `running`. Its attributes `entity_map`, `controls` and `automation` feed the [blueprints](BLUEPRINTS.md#how-the-auto-detection-works) (the first two are not recorded) |
 | `current_cycle` | | The run in progress: mode, start, duration, live score |
 | `last_cycle` | score | Quality (0-100) of the last closed cycle; attributes below |
 | `cycles_today` | | Cycles started today, short transient runs included (`non_transient_cycles_today` without them). The daily summary's `runs` also counts a run carried over from yesterday; `compressor_starts_today` (native) counts every start the unit reports, restarts inside a run included |
@@ -216,6 +216,7 @@ the UI).
 | `recompute_kmeans` | `days` (28) | Retrains the clusters and reports the result |
 | `run_maintenance` | `cycle_retention_days`, `alert_retention_days`, `vacuum` | Prunes old rows and optionally runs VACUUM now |
 | `send_test_notification` | `message`, `target`, `alert_kind`, `ignore_filters` | Sends a test; `alert_kind: all_alerts` sends one of every alert ([Alerts](ALERTS.md)) |
+| `notify` | `message`, `title`, `respect_quiet_hours` (on), `persistent` | Sends a message like the integration's alerts: Configure's notify target, quiet hours, else a persistent notification; used by the [blueprints](BLUEPRINTS.md#notifications) |
 | `set_model_profile` | `fields`, `points`, `reset` | Sets your own datasheet values or points for the model; empty = back to the datasheet (the Performance card uses it) |
 | `import_datasheet` | `payload`, `source_url` | Imports a datasheet for a model (required: `family`, `kw`, `lwt_min`, `lwt_max`, `nom_cop`; optional `points` and more) |
 | `remove_user_datasheet` | `model_key` | Removes an imported datasheet |

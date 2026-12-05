@@ -40,6 +40,7 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 ## Contents
 
 - [Native cards](#native-cards)
+- [Blueprints](#blueprints)
 - [What it does](#what-it-does)
 - [Data sources](#data-sources)
 - [Installation](#installation)
@@ -73,6 +74,26 @@ dashboards: Daily Summary Tabbed, COP & Energy, Pattern Analysis, LWT
 Fine-Tuning, Heating Curve and more. See the
 [card overview](https://github.com/elRadix/daikin_cycle_ml/blob/main/dashboard/README.md);
 re-paste them after an update.
+
+---
+
+## Blueprints
+
+Let Daikin Cycle ML act on what it measures. Import a blueprint, leave the
+fields empty and save: it finds Daikin Cycle ML, your room temperature,
+the Daikin Onecta / P1/P2 bridge / ESPAltherma v2 control entities and
+sends its messages to the notify target set in **Configure**.
+
+| Blueprint | What it does | Import |
+|---|---|---|
+| [Damped LWT comfort trim](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md#damped-lwt-comfort-trim) | Moves the water temperature 1 K at a time when the room is too cold or too warm (P1/P2, Onecta, ESPAltherma v2) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fdamped_lwt_comfort_trim.yaml) |
+| [Room temperature start / stop](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md#room-temperature-start--stop) | Stops heating when the room is warm above the turnover point, starts it when it cools down | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Froom_temp_climate_start_stop.yaml) |
+| [Mild-weather turnover guard](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md#mild-weather-turnover-guard) | Holds the heat pump back in mild weather (quiet mode, thermostat, switch, power limit or only a message) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fmild_weather_turnover_guard.yaml) |
+| [Learning phase guard](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md#learning-phase-guard) | Pauses your water-temperature automations while the heating-curve advice learns | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Flearning_phase_guard.yaml) |
+| [P1/P2 heating curve sync](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md#p1p2-heating-curve-sync) | Script you run by hand: writes a new heating curve into field settings 1-00..1-03 | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml) |
+
+These change how your heat pump runs: read the
+[blueprint guide](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md) (settings, guards and risks) first.
 
 ---
 
@@ -203,6 +224,7 @@ Start at the [documentation index](https://github.com/elRadix/daikin_cycle_ml/bl
 |---|---|
 | [Getting started](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/GETTING_STARTED.md) | Requirements, setup wizard with screenshots, first hour / day / week |
 | [FAQ](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/FAQ.md) | Common questions and known limitations |
+| [Blueprints](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md) | Ready-made automations: comfort trim, room start / stop, mild-weather guard, learning guard, P1/P2 curve sync; risks |
 | [Recipes](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/RECIPES.md) | Automations: advice to your phone, cycle log, daily summary, energy dashboard |
 | [Configuration](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/CONFIGURATION.md) | Every wizard screen and option, reconfigure, bivalent / hybrid, cookbook |
 | [Entities](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/ENTITIES.md) | Sensors, binary sensors, services, repairs |

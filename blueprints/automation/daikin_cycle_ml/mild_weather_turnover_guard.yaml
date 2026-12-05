@@ -1,0 +1,281 @@
+blueprint:
+  name: Daikin Cycle ML - Mild-weather turnover guard
+  description: >-
+    Above the turnover point the heat pump's lowest output is more than the
+    house loses, so it overheats the rooms and short-cycles. When it is
+    above the turnover point and the room is warmer than target +
+    hysteresis, this guard holds the heat pump back with the method you
+    choose: P1/P2 quiet mode, an ESPAltherma v2 power limit, a heat pump
+    switch or the thermostat. It releases when the room drops below target
+    - hysteresis or the weather drops 1 K below the turnover point.
+
+
+    The turnover point, outdoor and room temperature come from Daikin Cycle
+    ML (learned from your own data); a fallback is used until it is
+    learned. Minimum hold and release times stop it from flapping, and a
+    state a person set by hand is never released by the guard. Messages
+    go to the notify target chosen in Daikin Cycle ML's Configure.
+
+
+    Read the guide and the risks first:
+    https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
+  domain: automation
+  author: elRadix
+  source_url: https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/automation/daikin_cycle_ml/mild_weather_turnover_guard.yaml
+  homeassistant:
+    min_version: "2026.9.0"
+  input:
+    detection:
+      name: Daikin Cycle ML
+      icon: mdi:heat-pump-outline
+      description: Leave empty to use the only Daikin Cycle ML heat pump.
+      input:
+        dcm_sensor:
+          name: Daikin Cycle ML cycle state sensor
+          description: Only needed with two or more heat pumps.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - integration: daikin_cycle_ml
+                  domain: sensor
+    comfort:
+      name: Room and turnover
+      icon: mdi:home-thermometer-outline
+      input:
+        room_sensor:
+          name: Room temperature sensor
+          description: Empty uses the indoor sensor set in Daikin Cycle ML, else the controller's room temperature.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: temperature
+        target_temp:
+          name: Target room temperature
+          default: 21
+          selector:
+            number: {min: 15, max: 26, step: 0.5, unit_of_measurement: "°C"}
+        hysteresis:
+          name: Hysteresis
+          default: 0.4
+          selector:
+            number: {min: 0.1, max: 2, step: 0.1, unit_of_measurement: "K"}
+        turnover_fallback:
+          name: Turnover point until Daikin Cycle ML has learned it
+          default: 6
+          selector:
+            number: {min: -5, max: 15, step: 0.5, unit_of_measurement: "°C"}
+        min_hold_minutes:
+          name: Minimum time between hold and release
+          default: 45
+          selector:
+            number: {min: 10, max: 240, step: 5, unit_of_measurement: "min"}
+    method_section:
+      name: Method
+      icon: mdi:tune-variant
+      input:
+        method:
+          name: How to hold the heat pump back
+          description: >-
+            Every method is optional. Auto uses P1/P2 quiet mode when the
+            bridge has it, else the room thermostat; when nothing is found it
+            only tells you. The ESPAltherma power limit is never chosen
+            automatically.
+          default: auto
+          selector:
+            select:
+              options:
+                - label: Auto (quiet mode, else thermostat, else only notify)
+                  value: auto
+                - label: Only notify me
+                  value: notify
+                - label: P1/P2 quiet mode (lower compressor speed)
+                  value: quiet_mode
+                - label: ESPAltherma v2 power limit (experimental)
+                  value: power_limit
+                - label: Switch off (heat pump or zone switch)
+                  value: switch
+                - label: Thermostat off (climate)
+                  value: climate
+        control_entity:
+          name: Entity
+          description: >-
+            Empty = auto: P1/P2 select ..._quiet_quiet_mode, switch
+            ..._mode_altherma_on, the Onecta / P1/P2 room thermostat, or the
+            ESPAltherma v2 power-limit number.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [select, number, switch, input_boolean, climate]
+        quiet_on_option:
+          name: Quiet mode option when holding back
+          default: Always on
+          selector:
+            text:
+        quiet_off_option:
+          name: Quiet mode option when released
+          default: Always off
+          selector:
+            text:
+        min_write_budget:
+          name: Minimum P1/P2 write budget
+          default: 20
+          selector:
+            number: {min: 5, max: 90, step: 5}
+    espaltherma:
+      name: ESPAltherma v2 power limit
+      icon: mdi:chip
+      collapsed: true
+      input:
+        esp_working_memory:
+          name: I set "keep targets in working memory only" and an auto-release timeout
+          description: Nothing is written until this is on.
+          default: false
+          selector:
+            boolean:
+        power_normal:
+          name: Normal power limit (released)
+          default: 10
+          selector:
+            number: {min: 0, max: 40, step: 0.5}
+        power_cutoff:
+          name: Power limit when holding back (below the compressor minimum stops it)
+          default: 0.5
+          selector:
+            number: {min: 0, max: 40, step: 0.5}
+    notifications:
+      name: Notifications
+      icon: mdi:message-badge-outline
+      collapsed: true
+      input:
+        notify_changes:
+          name: Tell me when it holds back and releases
+          default: true
+          selector:
+            boolean:
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: time_pattern
+    minutes: "/5"
+
+variables:
+  dcm_in: !input dcm_sensor
+  dcm: >-
+    {% if dcm_in %}{{ dcm_in }}{% else %}{{ states.sensor | selectattr('attributes.entity_map', 'defined')
+    | selectattr('attributes.automation', 'defined') | map(attribute='entity_id') | first | default('') }}{% endif %}
+  auto: "{{ state_attr(dcm, 'automation') or {} if dcm else {} }}"
+  ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
+  entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
+  method_in: !input method
+  entity_in: !input control_entity
+  p1p2: "{{ ctl.get('p1p2') or {} }}"
+  room_climate: "{{ (ctl.get('onecta') or {}).get('room_climate', '') or p1p2.get('room_climate', '') }}"
+  method: >-
+    {% if method_in != 'auto' %}{{ method_in }}
+    {% elif p1p2.get('quiet_mode') %}quiet_mode{% elif room_climate %}climate{% else %}notify{% endif %}
+  entity: >-
+    {% if entity_in %}{{ entity_in }}
+    {% elif method == 'quiet_mode' %}{{ p1p2.get('quiet_mode', '') }}
+    {% elif method == 'switch' %}{{ p1p2.get('heat_pump_switch', '') }}
+    {% elif method == 'climate' %}{{ room_climate }}
+    {% elif method == 'power_limit' %}{{ (ctl.get('espaltherma_v2') or {}).get('power_limit', '') }}{% endif %}
+  q_on: !input quiet_on_option
+  q_off: !input quiet_off_option
+  p_normal: !input power_normal
+  p_cut: !input power_cutoff
+  esp_ok: !input esp_working_memory
+  budget_entity: "{{ p1p2.get('write_budget', '') if method in ['quiet_mode', 'switch'] else '' }}"
+  min_budget: !input min_write_budget
+  budget_ok: "{{ not budget_entity or (states(budget_entity) | float(0)) > min_budget }}"
+  held: >-
+    {% set s = states(entity) %}
+    {% if method == 'quiet_mode' %}{{ s == q_on }}
+    {% elif method == 'power_limit' %}{{ (s | float(-1)) == (p_cut | float) }}
+    {% else %}{{ s == 'off' }}{% endif %}
+  minutes_in_state: >-
+    {{ ((now() - states[entity].last_changed).total_seconds() / 60) | round(1) if entity and states[entity] is not none else 0 }}
+  min_hold: !input min_hold_minutes
+  room_in: !input room_sensor
+  room: "{{ states(room_in) | float(none) if room_in else auto.get('room_c') }}"
+  target: !input target_temp
+  hyst: !input hysteresis
+  fallback: !input turnover_fallback
+  outdoor: "{{ auto.get('outdoor_c') }}"
+  turnover: "{{ auto.get('turnover_c') if auto.get('turnover_c') is number else fallback }}"
+  notify_changes: !input notify_changes
+  usable: >-
+    {{ entity != '' and states(entity) not in ['unknown', 'unavailable'] and budget_ok
+       and (method != 'power_limit' or esp_ok) }}
+  want_hold: >-
+    {{ usable and not held and minutes_in_state >= min_hold and outdoor is number and room is number
+       and outdoor > turnover and room > target + hyst and not auto.get('defrost', false) }}
+  # a value a person set (not an automation) is theirs: never released here
+  by_user: "{{ entity != '' and states[entity] is not none and states[entity].context.user_id is not none }}"
+  want_release: >-
+    {{ usable and held and not by_user and (outdoor is not number or room is not number or outdoor < turnover - 1
+       or (room < target - hyst and minutes_in_state >= min_hold)) }}
+  why: "room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C, turnover {{ turnover }} °C"
+
+  # notify only: the room is too warm above the turnover point, nothing is switched
+  advise: >-
+    {{ method == 'notify' and outdoor is number and room is number and outdoor > turnover
+       and room > target + hyst }}
+
+actions:
+  - choose:
+      - conditions: "{{ advise and notify_changes }}"
+        sequence:
+          - action: daikin_cycle_ml.notify
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              title: Daikin Cycle ML - mild weather, room too warm
+              message: >-
+                Above the turnover point the heat pump gives more heat than the
+                house needs ({{ why }}). Consider lowering the curve or pausing
+                heating; pick a method in this blueprint to do it automatically.
+          # mode single: at most one message per 6 hours
+          - delay: {hours: 6}
+      - conditions: "{{ want_hold or want_release }}"
+        sequence:
+          - variables:
+              hold: "{{ want_hold }}"
+          - choose:
+              - conditions: "{{ method == 'quiet_mode' }}"
+                sequence:
+                  - action: select.select_option
+                    target: {entity_id: "{{ entity }}"}
+                    data: {option: "{{ q_on if hold else q_off }}"}
+              - conditions: "{{ method == 'power_limit' }}"
+                sequence:
+                  - action: number.set_value
+                    target: {entity_id: "{{ entity }}"}
+                    data: {value: "{{ p_cut if hold else p_normal }}"}
+              - conditions: "{{ method == 'climate' }}"
+                sequence:
+                  - action: climate.set_hvac_mode
+                    target: {entity_id: "{{ entity }}"}
+                    data: {hvac_mode: "{{ 'off' if hold else 'heat' }}"}
+            default:
+              - action: "{{ entity.split('.')[0] }}.turn_{{ 'off' if hold else 'on' }}"
+                target: {entity_id: "{{ entity }}"}
+          - if: "{{ notify_changes }}"
+            then:
+              - action: daikin_cycle_ml.notify
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  title: "Daikin Cycle ML - {{ 'mild weather: holding back' if hold else 'mild weather guard released' }}"
+                  message: "{{ entity }} ({{ method }}): {{ why }}."
+      # ESPAltherma v2 keeps a working-memory value only while it is refreshed
+      - conditions: "{{ usable and method == 'power_limit' and held }}"
+        sequence:
+          - action: number.set_value
+            target: {entity_id: "{{ entity }}"}
+            data: {value: "{{ p_cut }}"}

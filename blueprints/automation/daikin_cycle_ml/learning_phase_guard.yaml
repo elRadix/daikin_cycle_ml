@@ -1,0 +1,132 @@
+blueprint:
+  name: Daikin Cycle ML - Learning phase guard
+  description: >-
+    While Daikin Cycle ML's heating-curve advice is still learning (no
+    advice yet), automations that change the water temperature would teach
+    it your automation instead of your house. This guard turns the
+    automations you pick off while it learns and back on when the advice is
+    ready.
+
+
+    It only turns back on what it turned off itself: a helper (an
+    input_boolean) remembers that. Without the helper it turns them off and
+    tells you, and you turn them back on. Messages go to the notify target
+    chosen in Daikin Cycle ML's Configure.
+
+
+    Read the guide and the risks first:
+    https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
+  domain: automation
+  author: elRadix
+  source_url: https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/automation/daikin_cycle_ml/learning_phase_guard.yaml
+  homeassistant:
+    min_version: "2026.9.0"
+  input:
+    detection:
+      name: Daikin Cycle ML
+      icon: mdi:heat-pump-outline
+      description: Leave empty to use the only Daikin Cycle ML heat pump.
+      input:
+        dcm_sensor:
+          name: Daikin Cycle ML cycle state sensor
+          description: Only needed with two or more heat pumps.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - integration: daikin_cycle_ml
+                  domain: sensor
+    guarded:
+      name: Automations to pause
+      icon: mdi:robot-off-outline
+      input:
+        automations:
+          name: Automations
+          description: For example your LWT comfort trim automation.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: automation
+        paused_helper:
+          name: Helper that remembers the pause (input_boolean)
+          description: Create one under Settings > Devices & services > Helpers > Toggle.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: input_boolean
+    notifications:
+      name: Notifications
+      icon: mdi:message-badge-outline
+      collapsed: true
+      input:
+        notify_changes:
+          name: Tell me when it pauses and resumes
+          default: true
+          selector:
+            boolean:
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: time_pattern
+    minutes: "/15"
+  - trigger: homeassistant
+    event: start
+
+variables:
+  dcm_in: !input dcm_sensor
+  dcm: >-
+    {% if dcm_in %}{{ dcm_in }}{% else %}{{ states.sensor | selectattr('attributes.entity_map', 'defined')
+    | selectattr('attributes.automation', 'defined') | map(attribute='entity_id') | first | default('') }}{% endif %}
+  auto: "{{ state_attr(dcm, 'automation') or {} if dcm else {} }}"
+  entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
+  guarded: !input automations
+  helper: !input paused_helper
+  notify_changes: !input notify_changes
+  # unknown (integration not loaded yet) is not "learning": nothing changes then
+  known: >-
+    {{ dcm != '' and states(dcm) not in ['unknown', 'unavailable'] and 'curve_learning' in auto
+       and auto.get('curve_advice') not in ['unknown', ''] }}
+  learning: "{{ known and auto.get('curve_learning') }}"
+  running: "{{ guarded | select('is_state', 'on') | list }}"
+  paused_by_me: "{{ helper != '' and is_state(helper, 'on') }}"
+
+actions:
+  - choose:
+      - conditions: "{{ learning and running | count > 0 }}"
+        sequence:
+          - action: automation.turn_off
+            target: {entity_id: "{{ running }}"}
+            data: {stop_actions: true}
+          - if: "{{ helper != '' }}"
+            then:
+              - action: input_boolean.turn_on
+                target: {entity_id: "{{ helper }}"}
+          - if: "{{ notify_changes }}"
+            then:
+              - action: daikin_cycle_ml.notify
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  title: Daikin Cycle ML - learning, automations paused
+                  message: >-
+                    The heating-curve advice is still learning. Paused: {{ running | join(', ') }}.
+                    {{ 'They resume on their own when it is ready.' if helper else 'Turn them back on when the advice is ready.' }}
+      - conditions: "{{ known and not learning and paused_by_me }}"
+        sequence:
+          - action: automation.turn_on
+            target: {entity_id: "{{ guarded }}"}
+          - action: input_boolean.turn_off
+            target: {entity_id: "{{ helper }}"}
+          - if: "{{ notify_changes }}"
+            then:
+              - action: daikin_cycle_ml.notify
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  title: Daikin Cycle ML - advice ready, automations resumed
+                  message: "Heating-curve advice: {{ auto.get('curve_advice') }}. Resumed: {{ guarded | join(', ') }}."

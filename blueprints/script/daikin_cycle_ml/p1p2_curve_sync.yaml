@@ -1,0 +1,183 @@
+blueprint:
+  name: Daikin Cycle ML - P1/P2 heating curve sync (field settings 1-00..1-03)
+  description: >-
+    Writes a new weather-dependent heating curve (two points: water
+    temperature at a cold and at a mild outdoor temperature) into the
+    controller's field settings 1-00..1-03 through the P1/P2 MQTT bridge,
+    and can set the offset back to 0. It is a script: it only runs when you
+    run it, never on a schedule.
+
+
+    Field settings are stored in the controller's permanent memory, which
+    wears with every write. So it writes only the points that changed, only
+    when the bridge's write budget is above 50, and at most once every 7
+    days (a date-and-time helper remembers the last run; without it nothing
+    is written). The bridge must expose these settings as writable number
+    entities. The result goes to the notify target chosen in Daikin Cycle
+    ML's Configure.
+
+
+    Read the guide and the risks first:
+    https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
+  domain: script
+  author: elRadix
+  source_url: https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/script/daikin_cycle_ml/p1p2_curve_sync.yaml
+  homeassistant:
+    min_version: "2026.9.0"
+  input:
+    detection:
+      name: Daikin Cycle ML
+      icon: mdi:heat-pump-outline
+      description: Leave empty to use the only Daikin Cycle ML heat pump.
+      input:
+        dcm_sensor:
+          name: Daikin Cycle ML cycle state sensor
+          description: Only needed with two or more heat pumps.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - integration: daikin_cycle_ml
+                  domain: sensor
+    curve:
+      name: New heating curve
+      icon: mdi:chart-line
+      input:
+        low_amb:
+          name: 1-00 Cold outdoor point
+          default: -10
+          selector:
+            number: {min: -20, max: 5, step: 1, unit_of_measurement: "°C"}
+        high_amb:
+          name: 1-01 Mild outdoor point
+          default: 15
+          selector:
+            number: {min: 10, max: 20, step: 1, unit_of_measurement: "°C"}
+        low_amb_lwt:
+          name: 1-02 Water temperature at the cold point
+          default: 35
+          selector:
+            number: {min: 25, max: 60, step: 1, unit_of_measurement: "°C"}
+        high_amb_lwt:
+          name: 1-03 Water temperature at the mild point
+          default: 25
+          selector:
+            number: {min: 20, max: 50, step: 1, unit_of_measurement: "°C"}
+        reset_offset:
+          name: Set the offset back to 0 afterwards
+          default: true
+          selector:
+            boolean:
+    bridge:
+      name: P1/P2 bridge
+      icon: mdi:swap-horizontal
+      input:
+        last_sync_helper:
+          name: Last sync helper (input_datetime with date and time)
+          description: Required. Create one under Settings > Devices & services > Helpers > Date and/or time.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: input_datetime
+        fs_1_00:
+          name: Field setting 1-00 number (empty = auto)
+          default: ""
+          selector:
+            entity: {filter: [{domain: number}]}
+        fs_1_01:
+          name: Field setting 1-01 number (empty = auto)
+          default: ""
+          selector:
+            entity: {filter: [{domain: number}]}
+        fs_1_02:
+          name: Field setting 1-02 number (empty = auto)
+          default: ""
+          selector:
+            entity: {filter: [{domain: number}]}
+        fs_1_03:
+          name: Field setting 1-03 number (empty = auto)
+          default: ""
+          selector:
+            entity: {filter: [{domain: number}]}
+
+mode: single
+max_exceeded: silent
+icon: mdi:chart-bell-curve-cumulative
+
+sequence:
+  - variables:
+      dcm_in: !input dcm_sensor
+      dcm: >-
+        {% if dcm_in %}{{ dcm_in }}{% else %}{{ states.sensor | selectattr('attributes.entity_map', 'defined')
+        | selectattr('attributes.automation', 'defined') | map(attribute='entity_id') | first | default('') }}{% endif %}
+      ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
+      p1p2: "{{ ctl.get('p1p2') or {} }}"
+      entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
+      in_00: !input fs_1_00
+      in_01: !input fs_1_01
+      in_02: !input fs_1_02
+      in_03: !input fs_1_03
+      v_00: !input low_amb
+      v_01: !input high_amb
+      v_02: !input low_amb_lwt
+      v_03: !input high_amb_lwt
+      points: >-
+        {{ [
+          [in_00 or p1p2.get('curve_1_00', ''), v_00],
+          [in_01 or p1p2.get('curve_1_01', ''), v_01],
+          [in_02 or p1p2.get('curve_1_02', ''), v_02],
+          [in_03 or p1p2.get('curve_1_03', ''), v_03]] }}
+      helper: !input last_sync_helper
+      reset: !input reset_offset
+      offset_entity: "{{ p1p2.get('lwt_offset', '') }}"
+      budget_entity: "{{ p1p2.get('write_budget', '') }}"
+      budget: "{{ states(budget_entity) | float(none) if budget_entity else none }}"
+      days_since: >-
+        {{ ((now().timestamp() - (state_attr(helper, 'timestamp') | float(0))) / 86400) | round(1)
+           if helper and states(helper) not in ['unknown', 'unavailable'] else 999 }}
+      problem: >-
+        {% if not helper %}no last-sync helper selected
+        {% elif points | selectattr('0', 'eq', '') | list | count > 0 %}a field setting 1-00..1-03 is not a writable number entity on the bridge
+        {% elif points | rejectattr('0', 'eq', '') | rejectattr('0', 'has_value') | list | count > 0 %}a field setting entity is unavailable
+        {% elif budget is none %}the bridge write budget is unknown
+        {% elif budget <= 50 %}the bridge write budget is {{ budget }} (needs more than 50)
+        {% elif days_since < 7 %}the last sync was {{ days_since }} days ago (wait 7 days)
+        {% elif v_00 >= v_01 %}the cold point must be below the mild point
+        {% elif v_02 < v_03 %}the water at the cold point must not be below the water at the mild point
+        {% endif %}
+  - if: "{{ problem | trim != '' }}"
+    then:
+      - action: daikin_cycle_ml.notify
+        continue_on_error: true
+        data:
+          entry_id: "{{ entry_id }}"
+          respect_quiet_hours: false
+          title: Daikin Cycle ML - curve sync refused
+          message: "Nothing was written: {{ problem | trim }}."
+      - stop: "{{ problem | trim }}"
+  - repeat:
+      for_each: "{{ points }}"
+      sequence:
+        - if: "{{ (states(repeat.item[0]) | float(none)) != (repeat.item[1] | float) }}"
+          then:
+            - action: number.set_value
+              target: {entity_id: "{{ repeat.item[0] }}"}
+              data: {value: "{{ repeat.item[1] }}"}
+  - if: "{{ reset and offset_entity and (state_attr(offset_entity, 'temperature') | float(0)) != 0 }}"
+    then:
+      - action: climate.set_temperature
+        target: {entity_id: "{{ offset_entity }}"}
+        data: {temperature: 0}
+  - action: input_datetime.set_datetime
+    target: {entity_id: "{{ helper }}"}
+    data: {timestamp: "{{ now().timestamp() }}"}
+  - action: daikin_cycle_ml.notify
+    continue_on_error: true
+    data:
+      entry_id: "{{ entry_id }}"
+      respect_quiet_hours: false
+      title: Daikin Cycle ML - heating curve written
+      message: >-
+        1-00 {{ v_00 }} °C, 1-01 {{ v_01 }} °C, 1-02 {{ v_02 }} °C, 1-03 {{ v_03 }} °C
+        {{- ', offset set to 0' if reset and offset_entity else '' }}. Next sync possible in 7 days.

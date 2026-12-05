@@ -1,0 +1,432 @@
+blueprint:
+  name: Daikin Cycle ML - Damped LWT comfort trim
+  description: >-
+    Nudges the leaving water temperature by at most one degree at a time,
+    and only when the room is outside target ± deadband, then waits the
+    cooldown so the floor or radiators can respond before the next step. Works with the P1/P2 MQTT bridge, Daikin Onecta (both
+    as a relative offset) and ESPAltherma v2 (an absolute target held in
+    working memory).
+
+
+    Leave the entity fields empty: the blueprint finds Daikin Cycle ML, the
+    room temperature, the backend and its offset entity on its own. It only
+    writes while the heat pump is space heating steadily (no defrost, no
+    hot water, running at least 15 minutes), never more often than the
+    cooldown, never past your limits. Messages go to the notify target
+    chosen in Daikin Cycle ML's Configure.
+
+
+    Read the guide and the risks first:
+    https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
+  domain: automation
+  author: elRadix
+  source_url: https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/automation/daikin_cycle_ml/damped_lwt_comfort_trim.yaml
+  homeassistant:
+    min_version: "2026.9.0"
+  input:
+    detection:
+      name: Daikin Cycle ML
+      icon: mdi:heat-pump-outline
+      description: Leave empty to use the only Daikin Cycle ML heat pump.
+      input:
+        dcm_sensor:
+          name: Daikin Cycle ML cycle state sensor
+          description: Only needed with two or more heat pumps.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - integration: daikin_cycle_ml
+                  domain: sensor
+    room:
+      name: Room and comfort
+      icon: mdi:home-thermometer-outline
+      input:
+        room_sensor:
+          name: Room temperature sensor
+          description: >-
+            Empty uses the indoor sensor set in Daikin Cycle ML, else the
+            controller's own room temperature. An average of several rooms
+            (for example sensor.avg_home) works best.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: sensor
+                  device_class: temperature
+        target_temp:
+          name: Target room temperature
+          default: 21
+          selector:
+            number:
+              min: 15
+              max: 26
+              step: 0.5
+              unit_of_measurement: "°C"
+        target_entity:
+          name: Target from a helper or thermostat (optional)
+          description: An input_number or climate entity whose target overrides the number above.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [input_number, climate]
+        deadband:
+          name: Deadband
+          description: No change while the room is within target ± this value.
+          default: 0.3
+          selector:
+            number:
+              min: 0.1
+              max: 1.5
+              step: 0.1
+              unit_of_measurement: "K"
+    backend_section:
+      name: Control backend
+      icon: mdi:tune-variant
+      input:
+        backend:
+          name: Backend
+          description: Auto uses what Daikin Cycle ML found (P1/P2 first when it is your data source).
+          default: auto
+          selector:
+            select:
+              options:
+                - label: Auto-detect
+                  value: auto
+                - label: P1/P2 MQTT bridge (offset)
+                  value: p1p2
+                - label: Daikin Onecta (offset)
+                  value: onecta
+                - label: ESPAltherma v2 (absolute target, experimental)
+                  value: espaltherma_v2
+        offset_entity:
+          name: Offset entity (P1/P2 or Onecta)
+          description: >-
+            Empty = auto. P1/P2: climate ..._lwt_deviation_heating (never
+            ..._lwt_abs_heating, that is the absolute temperature). Onecta:
+            number ..._leaving_water_offset.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [climate, number]
+        write_budget_entity:
+          name: P1/P2 write budget (optional)
+          description: Empty = auto (number ..._bridge_write_budget).
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [number, sensor]
+        min_write_budget:
+          name: Minimum P1/P2 write budget
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 90
+              step: 5
+    limits:
+      name: Limits and damping
+      icon: mdi:shield-check-outline
+      input:
+        min_offset:
+          name: Lowest offset
+          default: -3
+          selector:
+            number:
+              min: -10
+              max: 0
+              step: 1
+              unit_of_measurement: "K"
+        max_offset:
+          name: Highest offset
+          default: 3
+          selector:
+            number:
+              min: 0
+              max: 10
+              step: 1
+              unit_of_measurement: "K"
+        cooldown_hours:
+          name: Cooldown between steps
+          description: 3-4 h for underfloor heating, 1-2 h for radiators.
+          default: 3
+          selector:
+            number:
+              min: 0.5
+              max: 12
+              step: 0.5
+              unit_of_measurement: "h"
+        min_lwt:
+          name: Minimum water temperature
+          description: A step down that would take the water below this is skipped.
+          default: 25
+          selector:
+            number:
+              min: 15
+              max: 45
+              step: 1
+              unit_of_measurement: "°C"
+        max_lwt:
+          name: Maximum water temperature
+          default: 50
+          selector:
+            number:
+              min: 25
+              max: 65
+              step: 1
+              unit_of_measurement: "°C"
+        pause_while_learning:
+          name: Pause while the heating-curve advice is still learning
+          description: Keeps the first days of curve learning free of outside changes.
+          default: false
+          selector:
+            boolean:
+        last_step_helper:
+          name: Last step helper (optional)
+          description: >-
+            An input_datetime (date and time) that stores the last step, so
+            the cooldown also holds across a Home Assistant restart.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: input_datetime
+    espaltherma:
+      name: ESPAltherma v2 (experimental)
+      icon: mdi:chip
+      collapsed: true
+      input:
+        esp_target_entity:
+          name: Leaving water target (number)
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: number
+        esp_working_memory:
+          name: I set "keep targets in working memory only" and an auto-release timeout
+          description: Without both, writes can wear the hydro board's flash. Nothing is written until this is on.
+          default: false
+          selector:
+            boolean:
+        curve_low_amb:
+          name: Curve - cold outdoor point
+          default: -10
+          selector:
+            number: {min: -25, max: 5, step: 1, unit_of_measurement: "°C"}
+        curve_high_amb:
+          name: Curve - mild outdoor point
+          default: 15
+          selector:
+            number: {min: 5, max: 25, step: 1, unit_of_measurement: "°C"}
+        curve_low_lwt:
+          name: Curve - water at the cold point
+          default: 35
+          selector:
+            number: {min: 20, max: 65, step: 1, unit_of_measurement: "°C"}
+        curve_high_lwt:
+          name: Curve - water at the mild point
+          default: 25
+          selector:
+            number: {min: 15, max: 50, step: 1, unit_of_measurement: "°C"}
+    notifications:
+      name: Notifications
+      icon: mdi:message-badge-outline
+      collapsed: true
+      input:
+        notify_steps:
+          name: Tell me about every step
+          default: true
+          selector:
+            boolean:
+        notify_problems:
+          name: Tell me when a write is refused (wrong entity, low budget)
+          default: true
+          selector:
+            boolean:
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: time_pattern
+    minutes: "/10"
+
+variables:
+  dcm_in: !input dcm_sensor
+  dcm: >-
+    {% if dcm_in %}{{ dcm_in }}{% else %}{{ states.sensor | selectattr('attributes.entity_map', 'defined')
+    | selectattr('attributes.automation', 'defined') | map(attribute='entity_id') | first | default('') }}{% endif %}
+  auto: "{{ state_attr(dcm, 'automation') or {} if dcm else {} }}"
+  ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
+  emap: "{{ state_attr(dcm, 'entity_map') or {} if dcm else {} }}"
+  entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
+  backend_in: !input backend
+  backend: >-
+    {% if backend_in != 'auto' %}{{ backend_in }}{% else %}{{ (ctl.get('backends') or ['none']) | first }}{% endif %}
+  offset_in: !input offset_entity
+  offset_entity: >-
+    {% if offset_in %}{{ offset_in }}{% elif backend == 'p1p2' %}{{ (ctl.get('p1p2') or {}).get('lwt_offset', '') }}{% elif backend == 'onecta' %}{{ (ctl.get('onecta') or {}).get('lwt_offset', '') }}{% endif %}
+  esp_entity: !input esp_target_entity
+  esp_ok: !input esp_working_memory
+  budget_in: !input write_budget_entity
+  budget_entity: >-
+    {% if budget_in %}{{ budget_in }}{% elif backend == 'p1p2' %}{{ (ctl.get('p1p2') or {}).get('write_budget', '') }}{% endif %}
+  budget: "{{ states(budget_entity) | float(none) if budget_entity else none }}"
+  min_budget: !input min_write_budget
+  budget_ok: "{{ backend != 'p1p2' or not budget_entity or (budget is not none and budget > min_budget) }}"
+  room_in: !input room_sensor
+  room: "{{ states(room_in) | float(none) if room_in else auto.get('room_c') }}"
+  target_fixed: !input target_temp
+  target_in: !input target_entity
+  target: >-
+    {% if target_in and target_in.startswith('climate.') %}{{ state_attr(target_in, 'temperature') | float(target_fixed) }}{% elif target_in %}{{ states(target_in) | float(target_fixed) }}{% else %}{{ target_fixed }}{% endif %}
+  deadband: !input deadband
+  min_off: !input min_offset
+  max_off: !input max_offset
+  min_lwt: !input min_lwt
+  max_lwt: !input max_lwt
+  cooldown_h: !input cooldown_hours
+  cooldown_s: "{{ (cooldown_h | float(3)) * 3600 }}"
+  helper: !input last_step_helper
+  learning_pause: !input pause_while_learning
+  c_lo_amb: !input curve_low_amb
+  c_hi_amb: !input curve_high_amb
+  c_lo_lwt: !input curve_low_lwt
+  c_hi_lwt: !input curve_high_lwt
+  notify_steps: !input notify_steps
+  notify_problems: !input notify_problems
+  outdoor: "{{ auto.get('outdoor_c') }}"
+  base_lwt: >-
+    {% if outdoor is number and c_hi_amb != c_lo_amb %}
+    {% set t = [[outdoor, c_lo_amb] | max, c_hi_amb] | min %}
+    {{ (c_lo_lwt + (c_hi_lwt - c_lo_lwt) * (t - c_lo_amb) / (c_hi_amb - c_lo_amb)) | round(1) }}
+    {% else %}{{ none }}{% endif %}
+  offset_now: >-
+    {% if backend == 'espaltherma_v2' %}
+    {{ ((states(esp_entity) | float(0)) - base_lwt) | round(0) if esp_entity and base_lwt is number and states(esp_entity) | is_number else none }}
+    {% elif offset_entity.startswith('number.') %}{{ states(offset_entity) | float(none) }}
+    {% elif offset_entity.startswith('climate.') %}{{ state_attr(offset_entity, 'temperature') | float(none) }}
+    {% else %}{{ none }}{% endif %}
+  # an "offset" outside ±10 K is an absolute temperature: never write to it
+  offset_valid: "{{ offset_now is number and -10 <= offset_now <= 10 }}"
+  watched: "{{ esp_entity if backend == 'espaltherma_v2' else offset_entity }}"
+  since_change: >-
+    {% set s = states[watched] if watched else none %}
+    {{ (now() - s.last_changed).total_seconds() if s is not none and watched.split('.')[0] in ['number', 'input_number'] else 999999 }}
+  since_helper: >-
+    {{ now().timestamp() - (state_attr(helper, 'timestamp') | float(0)) if helper and states(helper) not in ['unknown', 'unavailable'] else 999999 }}
+  cooldown_ok: "{{ [since_change, since_helper] | min >= cooldown_s }}"
+  paused: "{{ learning_pause and auto.get('curve_learning', false) }}"
+  # up only in steady space heating; down also while idle (never in defrost / hot water)
+  up_ok: "{{ auto.get('safe_to_adjust', false) and not paused }}"
+  down_ok: "{{ not auto.get('defrost', false) and (not auto.get('running', false) or auto.get('mode') == 'heating') and not paused }}"
+  external_trim: "{{ (emap.get('sensor') or {}).get('recommended_lwt_trim', '') }}"
+  error: "{{ (target - room) | round(2) if room is number else 0 }}"
+  step: >-
+    {% if room is not number or not cooldown_ok or not offset_valid %}0
+    {% else %}
+    {% set want = ((states(external_trim) | float) - offset_now) | round(0) if external_trim and states(external_trim) | is_number
+       else (1 if error > deadband else (-1 if error < -deadband else 0)) %}
+    {{ 1 if want > 0 and up_ok else (-1 if want < 0 and down_ok else 0) }}{% endif %}
+  desired: >-
+    {% if not offset_valid %}{{ none }}{% else %}
+    {% set d = offset_now + ([[step | int, 1] | min, -1] | max) %}
+    {% if offset_now > max_off %}{% set d = offset_now - 1 %}{% elif offset_now < min_off %}{% set d = offset_now + 1 %}{% endif %}
+    {% set d = [[d, min_off] | max, max_off] | min if min_off <= offset_now <= max_off else d %}
+    {% set lw = auto.get('lw_setpoint_c') %}
+    {% if d < offset_now and lw is number and lw - (offset_now - d) < min_lwt %}{% set d = offset_now %}{% endif %}
+    {% if d > offset_now and lw is number and lw + (d - offset_now) > max_lwt %}{% set d = offset_now %}{% endif %}
+    {{ d | int }}{% endif %}
+  esp_target: >-
+    {% if base_lwt is number and desired is number %}{{ [[(base_lwt + desired) | round(0), min_lwt] | max, max_lwt] | min }}{% else %}{{ none }}{% endif %}
+  label: >-
+    Room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C
+
+actions:
+  - choose:
+      # Nothing found: say so once per day at most (only when asked)
+      - conditions: "{{ not dcm }}"
+        sequence:
+          - action: persistent_notification.create
+            data:
+              notification_id: dcm_blueprint_trim_no_dcm
+              title: Daikin Cycle ML - LWT trim
+              message: No Daikin Cycle ML sensor found. Install or select it in the blueprint.
+      # A selected/detected offset entity that holds an absolute temperature
+      - conditions: "{{ backend in ['p1p2', 'onecta'] and offset_entity and offset_now is number and not offset_valid and notify_problems }}"
+        sequence:
+          - action: daikin_cycle_ml.notify
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              title: Daikin Cycle ML - LWT trim refused
+              message: >-
+                {{ offset_entity }} reads {{ offset_now }}: that is not an
+                offset (-10..+10 K). Nothing was written. Select the
+                deviation/offset entity, not the absolute water temperature.
+      # P1/P2 bridge budget too low
+      - conditions: "{{ backend == 'p1p2' and step | int != 0 and offset_valid and not budget_ok and notify_problems }}"
+        sequence:
+          - action: daikin_cycle_ml.notify
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              title: Daikin Cycle ML - LWT trim paused
+              message: P1/P2 write budget {{ budget }} is not above {{ min_budget }}. No step written.
+      # Offset backends: one step, then hold for the cooldown
+      - conditions: >-
+          {{ backend in ['p1p2', 'onecta'] and offset_valid and budget_ok
+             and desired is number and desired != offset_now }}
+        sequence:
+          - if: "{{ offset_entity.startswith('number.') }}"
+            then:
+              - action: number.set_value
+                target:
+                  entity_id: "{{ offset_entity }}"
+                data:
+                  value: "{{ desired }}"
+            else:
+              - action: climate.set_temperature
+                target:
+                  entity_id: "{{ offset_entity }}"
+                data:
+                  temperature: "{{ desired }}"
+          - if: "{{ helper != '' }}"
+            then:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: "{{ helper }}"
+                data:
+                  timestamp: "{{ now().timestamp() }}"
+          - if: "{{ notify_steps }}"
+            then:
+              - action: daikin_cycle_ml.notify
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  title: Daikin Cycle ML - LWT trim
+                  message: "Offset {{ offset_now | int }} → {{ desired }} K ({{ backend }}). {{ label }}."
+          - delay:
+              seconds: "{{ cooldown_s | int }}"
+      # ESPAltherma v2: absolute target, refreshed every run (watchdog)
+      - conditions: >-
+          {{ backend == 'espaltherma_v2' and esp_entity and esp_ok
+             and esp_target is number }}
+        sequence:
+          - action: number.set_value
+            target:
+              entity_id: "{{ esp_entity }}"
+            data:
+              value: "{{ esp_target }}"
+          - if: "{{ notify_steps and desired != offset_now }}"
+            then:
+              - action: daikin_cycle_ml.notify
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  title: Daikin Cycle ML - LWT trim
+                  message: "Water target {{ esp_target }} °C (offset {{ desired }} K on the curve, ESPAltherma v2). {{ label }}."
