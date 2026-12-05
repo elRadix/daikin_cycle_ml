@@ -104,6 +104,7 @@ from .const import (
     CONF_HEATING_SYSTEM,
     CONF_OUTDOOR_SENSOR,
     CONF_WEATHER_ENTITY,
+    CONF_LWT_TRIM_FORECAST,
     CONF_ROOM_SOURCE,
     CONF_SCREED_CM,
     REPORTS_BACKFILL_MARKER,
@@ -160,6 +161,7 @@ from .engine import thermal_battery as _thermal_battery
 from .engine import day_expect as _day_expect
 from .engine import day_forecast as _day_forecast
 from .engine import weather_forecast as _weather_forecast
+from .engine import lwt_trim_forecast as _lwt_trim
 from .engine import heat_loss as _heat_loss_engine
 from .storage import building_history as _building_history
 from .storage import building_query as _building_query
@@ -3357,6 +3359,55 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 "made_ts": now, "entity": (getattr(self, "_weather", None) or {}).get("entity")})
         except (OSError, ValueError, sqlite3.Error) as err:
             _LOGGER.debug("forecast log not written: %s", err)
+
+    def _lwt_trim_inputs(self, now: float) -> dict[str, Any]:
+        """#596: what the forecast trim advice reads (all live values)."""
+        from .binary_sensor import _is_source_stale
+        from .blueprint_support import live_flags
+        from .control import tracker_of
+        snap = getattr(self, "data", None)
+        live = live_flags(snap, self) if snap is not None else {}
+        target = live.get("room_setpoint_c")
+        tracker = tracker_of(self)
+        for ctrl in (tracker.state.get("controllers") or {}).values() if tracker is not None else ():
+            if ctrl.get("role") == "lwt_offset" and _safe_float_opt(ctrl.get("target")) is not None:
+                target = ctrl["target"]
+                break
+        opts = getattr(self, "options", None) or {}
+        cfg = getattr(getattr(self, "hass", None), "config", None)
+        return {
+            "fit": getattr(self, "_heat_loss", None) or {},
+            "weather": getattr(self, "_weather", None) or {},
+            "mode": str(live.get("mode") or ""),
+            "defrost": live.get("defrost"),
+            "source_stale": bool(_is_source_stale(snap, self)) if snap is not None else True,
+            "curve_advice": live.get("curve_advice"),
+            "room_c": live.get("room_c"), "target_c": target,
+            "lwt_c": live.get("lw_setpoint_c"), "outdoor_c": live.get("outdoor_c"),
+            "heating_system": opts.get(CONF_HEATING_SYSTEM), "screed_cm": opts.get(CONF_SCREED_CM),
+            "lat": getattr(cfg, "latitude", None), "lon": getattr(cfg, "longitude", None),
+        }
+
+    @property
+    def lwt_trim_advice(self) -> dict[str, Any]:
+        """#596: the forecast-aware trim advice (opt-in, shadow mode).
+
+        Evaluated at most every ``EVAL_S`` and kept on the coordinator, so a
+        value carries between refreshes; ``off`` computes nothing."""
+        opts = getattr(self, "options", None) or {}
+        if str(opts.get(CONF_LWT_TRIM_FORECAST) or "off") == "off":
+            return {"state": None, "enabled": False, "shadow": True, "reason_unknown": "disabled"}
+        st = getattr(self, "_lwt_trim_state", None)
+        if st is None:
+            st = self._lwt_trim_state = _lwt_trim.new_state()
+        now = time.time()
+        if not st.get("eval_ts") or now - float(st["eval_ts"]) >= _lwt_trim.EVAL_S:
+            try:
+                _lwt_trim.step(st, self._lwt_trim_inputs(now), now)
+            except (AttributeError, KeyError, TypeError, ValueError, ZeroDivisionError):
+                _LOGGER.debug("lwt trim advice not computed", exc_info=True)
+                st["eval_ts"] = now
+        return {**_lwt_trim.view(st), "enabled": True}
 
     def _tick_building(self, view: Mapping[str, Any], dt_s: float) -> None:
         """#495: room, signed space heat and sun for the building's day row,

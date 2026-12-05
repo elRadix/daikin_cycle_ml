@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
 from datetime import timedelta
 from functools import partial
 from typing import Any
@@ -243,17 +244,49 @@ class ControlTracker:
             reason=data.get("reason") or "", cooldown_h=data.get("cooldown_h"),
             target=data.get("target"), at_limit=bool(data.get("at_limit")),
             paused=data.get("paused"))
+        if data["blueprint"] == "damped_lwt_comfort_trim" and action["kind"] == "step":
+            self._shadow_step(now, data)
         self._save()
         self.refresh_watch()
         ctrl = self.state["controllers"][data["automation"]]
         return {"recorded": True, "kind": action["kind"],
                 **ct.verdict(ctrl, list(self.state.get("rooms") or []), now)}
 
+    def _advice(self) -> dict[str, Any]:
+        """#596: the forecast trim advice (empty when it is off)."""
+        adv = getattr(self.coordinator, "lwt_trim_advice", None)
+        return dict(adv) if isinstance(adv, dict) and adv.get("enabled") else {}
+
+    def _shadow_step(self, now: float, data: Mapping[str, Any]) -> None:
+        """#596: log the advice next to the step the comfort trim took."""
+        adv = self._advice()
+        if not adv:
+            return
+        err = adv.get("room_error_k")
+        if err is None:
+            from .blueprint_support import live_flags
+            snap = getattr(self.coordinator, "data", None)
+            live = live_flags(snap, self.coordinator) if snap is not None else {}
+            room, target = ct._num(live.get("room_c")), ct._num(data.get("target"))
+            err = target - room if room is not None and target is not None else None
+        ct.record_shadow(self.state, now=now, old=data.get("old"), new=data.get("new"),
+                         advice=adv.get("state"), room_error_k=err)
+
     def summary(self) -> dict[str, Any]:
         hl = getattr(self.coordinator, "_heat_loss", None) or {}
         opts = getattr(self.coordinator, "options", None) or {}
-        return ct.summary(self.state, time.time(), opts, hl.get("turnover_c"),
-                          discover_instances(self.hass))
+        now = time.time()
+        out = ct.summary(self.state, now, opts, hl.get("turnover_c"), discover_instances(self.hass))
+        adv = self._advice()
+        if adv:
+            # #596: the trim controller shows the shadow advice and its drivers
+            brief = {k: adv.get(k) for k in ("state", "drivers", "reason_unknown", "held_by",
+                                              "window_h", "confidence", "shadow")}
+            for ctrl in out["controllers"].values():
+                if ctrl.get("role") == "lwt_offset":
+                    ctrl["advice"] = brief
+            out["shadow"] = ct.shadow_summary(self.state, now)
+        return out
 
     def blocked(self) -> list[str]:
         """Blueprint instances that may not write now (another one has control)."""

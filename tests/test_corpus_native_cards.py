@@ -173,7 +173,7 @@ def _text(html: str) -> str:
 # diagnostics before v1.23 (#218 #311 #316 #347) hold no entity states: the
 # cards must then show their clean "entities not found" screen
 NO_STATES = {p.stem for p in FILES if not _doc(p)["entities"]}
-ADDED_AFTER_CORPUS = {"heat_forecast", "control"}   # roles of sensors newer than the corpus files
+ADDED_AFTER_CORPUS = {"heat_forecast", "control", "recommended_lwt_trim"}   # roles of sensors newer than the corpus files
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)

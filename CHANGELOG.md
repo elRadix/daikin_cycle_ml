@@ -4,6 +4,17 @@
 
 ### Added
 
+- Forecast trim advice (#596, opt-in, shadow mode): sensor
+  `recommended_lwt_trim` (K) with the water offset that suits the coming
+  hours: it looks ahead over the emitters' response time (radiators 1 h,
+  underfloor the screed in cm as hours) with the weather forecast, the
+  sun's height and clouds and the measured heat loss, plus a room
+  correction (comfort wins). Off by default: Configure → Home profile →
+  *Forecast trim advice*, or **Turn on (advice only)** on the Efficiency
+  card's Control tab (card 1.10.0). Nothing follows it yet: the blueprints
+  find it under `recommended_lwt_trim_shadow`, every comfort-trim step is
+  logged next to the advice (control store, 14 days) and the control
+  sensor and diagnostics (`lwt_trim_forecast`) compare them over 7 days.
 - Blueprint guide (#574): a guide and a changelog per blueprint
   (`docs/blueprints/<name>/`) with settings examples for underfloor heating
   (thick and thin screed), radiators and fan coils, how to start, stop and
@@ -238,6 +249,10 @@
 
 ### Tests
 
+- `tests/test_596_lwt_trim_forecast.py`, `test_596_lwt_trim_integration.py`,
+  `test_596_lwt_trim_card.py` (#596): window, sun, gating, hysteresis,
+  sensor, shadow key, shadow log, diagnostics, card setting, Control tab in
+  EN / NL / FR / IT and Chromium.
 - `tests/test_574_blueprint_docs.py` (#574): a guide and a changelog per blueprint,
   newest changelog version = the blueprint's version, links and images resolve.
 - `tests/test_574_control_card.py` (#574): the Control tab and the badge from the

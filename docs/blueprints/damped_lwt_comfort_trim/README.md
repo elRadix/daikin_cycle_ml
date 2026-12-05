@@ -55,6 +55,19 @@ within a few minutes of its first change:
 - **Watch** / **Act**: the reason says what to change (see
   [Monitoring and alerts](../../BLUEPRINTS.md#monitoring-and-alerts)).
 
+### Forecast advice (shadow mode)
+
+Turn on the forecast trim advice in the Control tab (**Turn on (advice
+only)**, [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)). Daikin Cycle ML then looks ahead over the time your floor
+needs to react (weather forecast, sun, measured heat loss) and shows the
+offset that suits what is coming, with its reasons (*Sun*, *Colder ahead*,
+*Milder ahead*, *Room off target*). This blueprint does not follow it yet:
+it keeps its own room rule, and the tab counts over 7 days how many of its
+steps went the way of the advice. After a few weeks of heating that shows
+whether following the forecast would give fewer steps and less overshoot.
+It needs a weather entity (⚙ Setup) and a learned heat loss (about 14
+heating days).
+
 ## Alerts
 
 - `blueprint_hunting`: the offset went up and down 3 times in 48 h. Raise

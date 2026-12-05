@@ -178,6 +178,9 @@
       "heat_forecast": {
         "default": "mdi:chart-timeline-variant-shimmer"
       },
+      "recommended_lwt_trim": {
+        "default": "mdi:weather-partly-snowy-rainy"
+      },
       "control": {
         "default": "mdi:account-cog-outline",
         "state": {

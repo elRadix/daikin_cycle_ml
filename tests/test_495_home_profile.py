@@ -42,11 +42,12 @@ async def test_configure_step_saves_the_profile(hass):
     assert "home_profile" in r["menu_options"]
     r = await hass.config_entries.options.async_configure(r["flow_id"], user_input={"next_step_id": "home_profile"})
     assert r["type"] == "form" and r["step_id"] == "home_profile"
-    assert {str(k) for k in r["data_schema"].schema} == set(HOME_PROFILE_KEYS)
+    # #596: the opt-in forecast trim advice sits on the same page
+    assert {str(k) for k in r["data_schema"].schema} == {*HOME_PROFILE_KEYS, "lwt_trim_forecast"}
     profile = {"floor_area_m2": 210, "home_type": "detached", "build_period": "renovated",
                "heating_system": "underfloor", "screed_thickness_cm": 7, "design_temp_c": -8,
                "ref_indoor_c": 20, "calc_heat_loss_w": 8500, "outdoor_sensor_entity": "sensor.shade",
-               "room_source": "combined"}
+               "room_source": "combined", "lwt_trim_forecast": "advise"}
     r = await hass.config_entries.options.async_configure(r["flow_id"], user_input=profile)
     assert r["type"] == "create_entry"
     assert entry.options["floor_area_m2"] == 210 and entry.options["compressor_rps_threshold"] == 4
@@ -64,10 +65,11 @@ async def test_configure_step_saves_the_profile(hass):
 def test_every_field_and_choice_is_translated(path):
     d = json.loads(path.read_text(encoding="utf-8"))
     step = d["options"]["step"]["home_profile"]
-    assert set(step["data"]) == set(HOME_PROFILE_KEYS) == set(step["data_description"])
+    assert set(step["data"]) == {*HOME_PROFILE_KEYS, "lwt_trim_forecast"} == set(step["data_description"])
     assert "home_profile" in d["options"]["step"]["init"]["menu_options"]
     for key, values in (("home_type", HOME_TYPES), ("build_period", BUILD_PERIODS),
-                        ("heating_system", HEATING_SYSTEMS), ("room_source", ROOM_SOURCES)):
+                        ("heating_system", HEATING_SYSTEMS), ("room_source", ROOM_SOURCES),
+                        ("lwt_trim_forecast", ("off", "advise"))):
         assert set(d["selector"][key]["options"]) == set(values)
 
 

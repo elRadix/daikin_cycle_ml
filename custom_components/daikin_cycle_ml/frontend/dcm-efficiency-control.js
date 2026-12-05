@@ -7,6 +7,8 @@
  * off switch per blueprint (daikin_cycle_ml.set_blueprint_active: turning
  * one on turns off the ones it would fight), the changes of the last 24 h
  * and the settings that suit this house. Data: the control sensor.
+ * #596: the forecast trim advice (opt-in, shadow mode) with its on / off
+ * button (set_card_settings). Data: the recommended_lwt_trim sensor.
  */
 (function () {
   "use strict";
@@ -54,6 +56,16 @@
         turnover_c: "Heating off above (turnover)", guard_hysteresis_k: "Guard hysteresis" },
       learned: "learned", basis: { home_profile: "From your home profile ({hs}).", default: "Defaults: set the heating system in Building → Profile for values that suit your house." },
       curve_owner: "{name} steers the water temperature: change the blueprint's settings instead of the curve by hand.",
+      fc: { title: "Forecast trim advice", off: "Off. When on, Daikin Cycle ML looks ahead over the time your floor or radiators need to react (weather forecast, sun, the measured heat loss) and says which water offset the heat pump should have now: lower before a sunny or mild afternoon, higher before a cold night. It only advises: nothing changes on the heat pump.",
+        turn_on: "Turn on (advice only)", turn_off: "Turn off", now: "Advice: {v} K on the water offset for the next {h} h", zero: "Advice: keep the curve as it is (next {h} h)",
+        wait: "No advice yet: {r}", held: "Kept while {r}.", conf: "Confidence {c} %",
+        shadow: "Shadow mode: nothing follows this advice yet. The comfort trim keeps its own room rule; the comparison below shows after a few weeks whether following the forecast would help.",
+        cmp: "Last 7 days: {a} of {n} trim steps went the way the advice said, {d} the other way.", nocmp: "No trim step to compare yet (the comfort trim blueprint reports its steps).",
+        admin: "Only an administrator can change this.",
+        d: { sun: "Sun", cold_ahead: "Colder ahead", mild_ahead: "Milder ahead", room_error: "Room off target" },
+        r: { disabled: "turned off", not_computed: "starting", heat_loss_not_learned: "the heat loss is still being measured (Building card)", no_forecast: "no hourly weather forecast (set a weather entity in Setup)",
+          forecast_stale: "the weather forecast is older than 3 h", curve_learning: "the heating-curve advice is still learning", cooling: "cooling", source_stale: "the heat pump's data is not updating",
+          no_room: "no room temperature", no_target: "no room target", no_lwt: "no water setpoint", no_outdoor: "no outdoor temperature", no_heat_demand: "the house needs no heating now", dhw: "hot water", defrost: "defrost" } },
     },
     nl: {
       who_title: "Wie regelt de warmtepomp",
@@ -88,6 +100,16 @@
         turnover_c: "Verwarming uit boven (omslagpunt)", guard_hysteresis_k: "Hysterese bewaking" },
       learned: "geleerd", basis: { home_profile: "Uit je woningprofiel ({hs}).", default: "Standaardwaarden: stel het afgiftesysteem in bij Gebouw → Profiel voor waarden die bij je huis passen." },
       curve_owner: "{name} stuurt de watertemperatuur: pas de instellingen van de blueprint aan in plaats van de stooklijn met de hand.",
+      fc: { title: "Voorspellend correctie-advies", off: "Uit. Aan: Daikin Cycle ML kijkt vooruit over de tijd die je vloer of radiatoren nodig hebben om te reageren (weersverwachting, zon, het gemeten warmteverlies) en zegt welke wateroffset de warmtepomp nu zou moeten hebben: lager voor een zonnige of zachte middag, hoger voor een koude nacht. Het adviseert alleen: er verandert niets aan de warmtepomp.",
+        turn_on: "Aanzetten (alleen advies)", turn_off: "Uitzetten", now: "Advies: {v} K op de wateroffset voor de komende {h} u", zero: "Advies: laat de stooklijn zoals hij is (komende {h} u)",
+        wait: "Nog geen advies: {r}", held: "Vastgehouden tijdens {r}.", conf: "Betrouwbaarheid {c} %",
+        shadow: "Schaduwmodus: nog niets volgt dit advies. De comfortbijsturing houdt zijn eigen kamerregel; de vergelijking hieronder toont na enkele weken of het volgen van de voorspelling helpt.",
+        cmp: "Laatste 7 dagen: {a} van {n} bijstuurstappen gingen de kant van het advies op, {d} de andere kant.", nocmp: "Nog geen bijstuurstap om te vergelijken (de comfortbijsturing-blueprint meldt zijn stappen).",
+        admin: "Alleen een beheerder kan dit wijzigen.",
+        d: { sun: "Zon", cold_ahead: "Kouder op komst", mild_ahead: "Zachter op komst", room_error: "Kamer naast doel" },
+        r: { disabled: "uitgezet", not_computed: "start", heat_loss_not_learned: "het warmteverlies wordt nog gemeten (Gebouw-kaart)", no_forecast: "geen weersverwachting per uur (stel een weer-entiteit in bij Instellingen)",
+          forecast_stale: "de weersverwachting is ouder dan 3 u", curve_learning: "het stooklijnadvies leert nog", cooling: "koelen", source_stale: "de gegevens van de warmtepomp worden niet bijgewerkt",
+          no_room: "geen kamertemperatuur", no_target: "geen kamerdoel", no_lwt: "geen water-setpoint", no_outdoor: "geen buitentemperatuur", no_heat_demand: "het huis heeft nu geen verwarming nodig", dhw: "warm tapwater", defrost: "ontdooien" } },
     },
     fr: {
       who_title: "Qui pilote la pompe à chaleur",
@@ -122,6 +144,16 @@
         turnover_c: "Chauffage arrêté au-dessus de", guard_hysteresis_k: "Hystérésis de la garde" },
       learned: "appris", basis: { home_profile: "D'après votre profil de maison ({hs}).", default: "Valeurs par défaut : indiquez le système de chauffage dans Bâtiment → Profil pour des valeurs adaptées à votre maison." },
       curve_owner: "{name} pilote la température de l'eau : modifiez les réglages du blueprint plutôt que la loi d'eau à la main.",
+      fc: { title: "Conseil de correction prévisionnel", off: "Désactivé. Activé : Daikin Cycle ML anticipe sur le temps de réaction de votre plancher ou de vos radiateurs (prévision météo, soleil, déperditions mesurées) et indique le décalage d'eau que la pompe à chaleur devrait avoir maintenant : plus bas avant un après-midi ensoleillé ou doux, plus haut avant une nuit froide. Il ne fait que conseiller : rien ne change sur la pompe à chaleur.",
+        turn_on: "Activer (conseil seulement)", turn_off: "Désactiver", now: "Conseil : {v} K sur le décalage d'eau pour les {h} h à venir", zero: "Conseil : garder la loi d'eau telle quelle ({h} h à venir)",
+        wait: "Pas encore de conseil : {r}", held: "Conservé pendant {r}.", conf: "Confiance {c} %",
+        shadow: "Mode fantôme : rien ne suit encore ce conseil. L'ajustement confort garde sa propre règle de pièce ; la comparaison ci-dessous montre après quelques semaines si suivre la prévision aiderait.",
+        cmp: "7 derniers jours : {a} pas d'ajustement sur {n} sont allés dans le sens du conseil, {d} dans l'autre sens.", nocmp: "Pas encore de pas d'ajustement à comparer (le blueprint d'ajustement confort signale ses pas).",
+        admin: "Seul un administrateur peut modifier ceci.",
+        d: { sun: "Soleil", cold_ahead: "Plus froid à venir", mild_ahead: "Plus doux à venir", room_error: "Pièce hors consigne" },
+        r: { disabled: "désactivé", not_computed: "démarrage", heat_loss_not_learned: "les déperditions sont encore mesurées (carte Bâtiment)", no_forecast: "pas de prévision météo horaire (choisissez une entité météo dans Réglages)",
+          forecast_stale: "la prévision météo date de plus de 3 h", curve_learning: "le conseil de loi d'eau apprend encore", cooling: "rafraîchissement", source_stale: "les données de la pompe à chaleur ne sont plus mises à jour",
+          no_room: "pas de température de pièce", no_target: "pas de consigne de pièce", no_lwt: "pas de consigne d'eau", no_outdoor: "pas de température extérieure", no_heat_demand: "la maison n'a pas besoin de chauffage maintenant", dhw: "eau chaude", defrost: "dégivrage" } },
     },
     it: {
       who_title: "Chi controlla la pompa di calore",
@@ -156,6 +188,16 @@
         turnover_c: "Riscaldamento spento sopra", guard_hysteresis_k: "Isteresi protezione" },
       learned: "appreso", basis: { home_profile: "Dal profilo della tua casa ({hs}).", default: "Valori predefiniti: imposta il sistema di riscaldamento in Edificio → Profilo per valori adatti alla tua casa." },
       curve_owner: "{name} regola la temperatura dell'acqua: modifica le impostazioni del blueprint invece della curva a mano.",
+      fc: { title: "Consiglio di correzione previsionale", off: "Spento. Acceso: Daikin Cycle ML guarda avanti sul tempo che pavimento o radiatori impiegano a reagire (previsioni meteo, sole, dispersione misurata) e indica l'offset dell'acqua che la pompa di calore dovrebbe avere adesso: più basso prima di un pomeriggio soleggiato o mite, più alto prima di una notte fredda. Dà solo consigli: sulla pompa di calore non cambia nulla.",
+        turn_on: "Accendi (solo consiglio)", turn_off: "Spegni", now: "Consiglio: {v} K sull'offset dell'acqua per le prossime {h} h", zero: "Consiglio: lascia la curva com'è (prossime {h} h)",
+        wait: "Ancora nessun consiglio: {r}", held: "Mantenuto durante {r}.", conf: "Affidabilità {c} %",
+        shadow: "Modalità ombra: niente segue ancora questo consiglio. La regolazione comfort mantiene la propria regola sulla stanza; il confronto qui sotto mostra dopo qualche settimana se seguire la previsione aiuterebbe.",
+        cmp: "Ultimi 7 giorni: {a} passi di regolazione su {n} sono andati nel verso del consiglio, {d} nel verso opposto.", nocmp: "Ancora nessun passo di regolazione da confrontare (il blueprint di regolazione comfort segnala i suoi passi).",
+        admin: "Solo un amministratore può modificarlo.",
+        d: { sun: "Sole", cold_ahead: "Più freddo in arrivo", mild_ahead: "Più mite in arrivo", room_error: "Stanza fuori obiettivo" },
+        r: { disabled: "spento", not_computed: "avvio", heat_loss_not_learned: "la dispersione è ancora in misura (scheda Edificio)", no_forecast: "nessuna previsione meteo oraria (imposta un'entità meteo in Impostazioni)",
+          forecast_stale: "la previsione meteo ha più di 3 h", curve_learning: "il consiglio sulla curva sta ancora imparando", cooling: "raffrescamento", source_stale: "i dati della pompa di calore non si aggiornano",
+          no_room: "nessuna temperatura della stanza", no_target: "nessun obiettivo della stanza", no_lwt: "nessun setpoint dell'acqua", no_outdoor: "nessuna temperatura esterna", no_heat_demand: "la casa ora non ha bisogno di riscaldamento", dhw: "acqua calda", defrost: "sbrinamento" } },
     },
   };
 
@@ -252,9 +294,36 @@
     return `<div class="sg">${rows}</div><div class="note">${esc(f.fill(t.basis[sg.basis] || t.basis.default, { hs: sg.heating_system }))}</div>`;
   }
 
+  /* #596: the forecast trim advice (opt-in): on / off, the advice, its drivers, the shadow comparison */
+  function forecast(m, t, f, ui) {
+    const esc = P.data.esc, st = m.trim;
+    if (!st) return "";
+    const a = st.attributes || {}, x = t.fc, on = a.enabled === true;
+    let s = `<div class="sect">${esc(x.title)}</div><div class="fc" data-fc="${on ? "on" : "off"}">`;
+    if (!on) s += `<div class="note">${esc(x.off)}</div>`;
+    else {
+      const wh = Number(a.window_h) || 0, v = Number(st.state), h = Number.isInteger(wh) ? String(wh) : f.n1(wh);
+      if (st.state !== "unknown" && st.state !== "unavailable" && Number.isFinite(v)) {
+        s += `<div class="fcv"><b>${esc(v === 0 ? f.fill(x.zero, { h }) : f.fill(x.now, { v: (v > 0 ? "+" : "") + v, h }))}</b>`
+          + (a.confidence !== null && a.confidence !== undefined ? ` <span class="muted">${esc(f.fill(x.conf, { c: Math.round(a.confidence * 100) }))}</span>` : "") + `</div>`;
+        const dr = a.drivers || {};
+        const rows = Object.keys(x.d).filter((k) => dr[k]).map((k) => `<div class="sgr"><span>${esc(x.d[k])}</span><b>${(dr[k] > 0 ? "+" : "") + f.n1(dr[k])} K</b></div>`).join("");
+        if (rows) s += `<div class="sg">${rows}</div>`;
+        if (a.held_by) s += `<div class="muted">${esc(f.fill(x.held, { r: x.r[a.held_by] || a.held_by }))}</div>`;
+      } else s += `<div class="note">${esc(f.fill(x.wait, { r: x.r[a.reason_unknown] || a.reason_unknown || x.r.not_computed }))}</div>`;
+      s += `<div class="note">${esc(x.shadow)}</div>`;
+      const sh = m.ctl && m.ctl.a.shadow;
+      s += `<div class="muted">${esc(sh && sh.steps ? f.fill(x.cmp, { a: sh.agree, n: sh.steps, d: sh.disagree }) : x.nocmp)}</div>`;
+    }
+    s += `<div class="bpb">${ui.fcBusy ? `<span class="muted">${esc(t.busy)}</span>`
+      : `<button class="go" data-act="${on ? "fc-off" : "fc-on"}">${esc(on ? x.turn_off : x.turn_on)}</button>`}</div>`;
+    if (ui.fcMsg) s += `<div class="note warn" role="status">${esc(ui.fcMsg)}</div>`;
+    return s + `</div>`;
+  }
+
   function render(m, tt, f, ui) {
     const esc = P.data.esc, c = m.ctl, lang = T[m.lang] ? m.lang : "en", t = tr(lang);
-    if (!c) return `<div class="note">${esc(t.none_bp)} <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${esc(t.guide)}</a></div>`;
+    if (!c) return `<div class="note">${esc(t.none_bp)} <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${esc(t.guide)}</a></div>` + forecast(m, t, f, ui);
     const A = c.a, bps = A.blueprints || {}, who = c.state in t.who ? c.state : "manual";
     const n = (A.active || []).length;
     const top = A.verdict && A.verdict !== "none" ? (LVL[A.verdict] || "info") : who === "mixed" ? "watch" : "good";
@@ -272,6 +341,7 @@
     s += ch.length ? `<ul class="chg">${ch.slice().reverse().map((x) => `<li${(A.controlled_entities || {})[x.entity] ? ' class="watch"' : ""}>`
       + `${esc(f.time(x.ts * 1000))} · <b>${esc(c.names[x.entity] || x.entity)}</b> ${esc(chg(x))} <span class="muted">${esc(t.by[x.by] || x.by)}</span></li>`).join("")}</ul>`
       : `<div class="note">${esc(t.nochanges)}</div>`;
+    s += forecast(m, t, f, ui);
     s += `<div class="sect">${esc(t.sec_sugg)}</div>` + suggestions(A.suggestions, t, f);
     return s;
   }
@@ -286,10 +356,26 @@
 
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
 
-  /* data-act bp-on / bp-off / bp-yes / bp-no of the card's click handler */
+  /* #596: fc-on / fc-off: the option through set_card_settings (an administrator; the integration reloads) */
+  function fcClick(card, act, t) {
+    const ui = card._ui;
+    ui.fcBusy = true; ui.fcMsg = null;
+    card._draw();
+    const data = { card: "efficiency", settings: { lwt_trim_forecast: act === "fc-on" ? "advise" : "off" } };
+    const entry = card._ctlEntry ? card._ctlEntry() : null;
+    if (entry) data.entry_id = entry;
+    const admin = !card._hass.user || card._hass.user.is_admin !== false;
+    const call = admin ? card._hass.callService(P.data.DOMAIN, "set_card_settings", data) : Promise.reject(new Error(t.fc.admin));
+    return Promise.resolve(call)
+      .then(() => { ui.fcBusy = false; }, (err) => { ui.fcBusy = false; ui.fcMsg = t.failed.replace("{msg}", errText(err)); })
+      .then(() => { card._sig = null; card._draw(); });
+  }
+
+  /* data-act bp-on / bp-off / bp-yes / bp-no / fc-on / fc-off of the card's click handler */
   function click(card, el, act) {
     const ui = card._ui, auto = el.getAttribute("data-bp");
     const m = card._lastModel, c = m && m.ctl, t = tr(m && T[m.lang] ? m.lang : "en");
+    if (act === "fc-on" || act === "fc-off") return fcClick(card, act, t);
     if (act === "bp-no") { ui.ctlAsk = null; return card._draw(); }
     if (act === "bp-on" && c && ui.ctlAsk !== auto && wouldTurnOff(c.a.blueprints || {}, auto).length) { ui.ctlAsk = auto; ui.ctlMsg = null; return card._draw(); }
     const active = act !== "bp-off";
@@ -314,8 +400,11 @@
     .chg li { padding: 4px 0; border-bottom: 1px solid var(--divider-color); } .chg li.watch { color: #E65100; }
     .sg { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-bottom: 6px; } .sgr { display: contents; }
     .sgr span { color: var(--secondary-text-color); } .sgr b { text-align: right; font-variant-numeric: tabular-nums; }
+    .fc { border-radius: 10px; padding: 8px 10px; margin: 6px 0; background: var(--secondary-background-color); }
+    .fc .go { border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; margin: 2px 6px 2px 0; }
+    .fcv { margin-bottom: 6px; line-height: 1.4; } .fc .note { background: none; padding: 0; margin: 6px 0; }
   `;
 
-  Object.assign(P, { control: { T, EXCLUSIVE, SINGLE, GUIDE, STYLE, conflicts, model, level, curveOwner, wouldTurnOff, render, ownerNote, click } });
+  Object.assign(P, { control: { T, EXCLUSIVE, SINGLE, GUIDE, STYLE, conflicts, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

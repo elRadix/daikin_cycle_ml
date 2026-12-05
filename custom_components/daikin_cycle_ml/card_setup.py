@@ -68,6 +68,8 @@ FIELDS: dict[str, dict[str, Any]] = {
     "cop_sensor_entity": {"entity": "sensor", "default": None, "t": _SENS},
     "outdoor_sensor_entity": {"entity": "sensor", "default": None, "t": "home_profile"},
     "weather_entity": {"entity": "weather", "default": None, "t": "home_profile"},
+    # #596: opt-in forecast trim advice (shadow mode)
+    "lwt_trim_forecast": {"opts": ["off", "advise"], "default": "off", "t": "home_profile", "sel": "lwt_trim_forecast"},
 }
 
 # card -> its settings, the inputs it needs and the rules it shows
@@ -79,7 +81,8 @@ CARDS: dict[str, dict[str, list[str]]] = {
     },
     "efficiency": {
         "fields": ["good_dt_threshold_k", "comfort_min_c", "comfort_max_c", "indoor_temp_sensor",
-                   "power_sensor_entity", "buh_power_sensor_entity", "cop_sensor_entity"],
+                   "power_sensor_entity", "buh_power_sensor_entity", "cop_sensor_entity", "weather_entity",
+                   "lwt_trim_forecast"],
         "checks": ["source", "water", "flow", "outdoor", "power", "buh_power", "room", "weather", "model"],
     },
     "performance": {

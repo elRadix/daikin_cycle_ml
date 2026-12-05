@@ -1799,6 +1799,14 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "heat_forecast", None) or {}).items() if k != "state"},
     },
     {
+        # #596: forecast-aware trim advice (opt-in, shadow mode)
+        "key": "recommended_lwt_trim", "name": "Recommended LWT trim",
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": "K",
+        "value_fn": lambda s, c: (getattr(c, "lwt_trim_advice", None) or {}).get("state"),
+        "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "lwt_trim_advice", None) or {}).items() if k != "state"},
+    },
+    {
         # #495: heating kWh per degree day, last 7 complete days
         "key": "heat_per_degree_day", "name": "Heat per degree day",
         "state_class": SensorStateClass.MEASUREMENT,

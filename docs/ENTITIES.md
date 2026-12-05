@@ -16,7 +16,7 @@ Automations to copy: [Recipes](RECIPES.md).
 
 | Kind | Count | Notes |
 |---|---|---|
-| Sensors | 59 | 3 only on hybrid installs |
+| Sensors | 60 | 3 only on hybrid installs |
 | Binary sensors | 20 | 2 only on hybrid installs; 3 diagnostic ones are off by default |
 | Services | 19 | Developer tools → Actions, or in automations |
 | Repair issues | 13 | Settings → System → Repairs |
@@ -154,6 +154,29 @@ in the last 3 days gets `lower_lwt` with reason `room_too_warm`: one step
 per 0.2 K above the maximum, 1 to 3 °C. The room comes from `indoor_temp_sensor`, else the
 controller's room sensor. Samples taken with the backup heater on are left
 out.
+
+#### Forecast trim advice
+
+`recommended_lwt_trim` (K, opt-in: Configure → Home profile →
+`lwt_trim_forecast`, or the Efficiency card's Control tab; [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)): the
+water offset the comfort trim should have now, looking ahead over the
+floor's response time. Unknown while off or while an input is missing
+(`reason_unknown`). Shadow mode: nothing follows it yet, and the blueprints
+find it under the key `recommended_lwt_trim_shadow`. How it is computed:
+[ML §11](ML.md#11-forecast-trim-advice).
+
+| Attribute | Meaning |
+|---|---|
+| `enabled`, `shadow` | Option on; `shadow` true while nothing follows it |
+| `reason_unknown` | `disabled`, `not_computed`, `heat_loss_not_learned`, `no_forecast`, `forecast_stale`, `curve_learning`, `cooling`, `source_stale`, `no_room`, `no_target`, `no_lwt`, `no_outdoor`, `no_heat_demand`, `dhw`, `defrost` |
+| `held_by` | Last value kept during hot water or defrost (45 min) or a short input gap (30 min) |
+| `drivers` | Contribution in K of `sun`, `cold_ahead`, `mild_ahead` and `room_error` |
+| `raw_k` | Advice before rounding, limits and the one-step rule |
+| `window_h` | Hours looked ahead (radiators and fan coils 1, mixed 3, underfloor the screed in cm, 3-12) |
+| `outdoor_now_c`, `outdoor_ahead_c`, `effective_outdoor_c` | Outdoor now, forecast mean over the window, and that mean with the sun as extra warmth |
+| `curve_lwt_c`, `required_lwt_c` | Water setpoint now and the one the window needs |
+| `room_error_k`, `comfort_override` | Target minus room; true when the room overruled the forecast |
+| `cloud_pct`, `heating_system`, `confidence`, `since` | Forecast clouds, emitters used, 0-1, time of the last change |
 
 ### 2.7 Hybrid (EVLQ only)
 

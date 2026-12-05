@@ -558,6 +558,9 @@
       "heat_forecast": {
         "name": "Heat forecast"
       },
+      "recommended_lwt_trim": {
+        "name": "Recommended LWT trim"
+      },
       "control": {
         "name": "Control",
         "state": {
@@ -1074,7 +1077,8 @@
           "calc_heat_loss_w": "Calculated heat loss (installer)",
           "outdoor_sensor_entity": "Outdoor sensor (optional)",
           "room_source": "Room temperature from",
-          "weather_entity": "Weather forecast (optional)"
+          "weather_entity": "Weather forecast (optional)",
+          "lwt_trim_forecast": "Forecast trim advice (shadow)"
         },
         "data_description": {
           "floor_area_m2": "Heated floor area in m². Needed for W/m² and the insulation class. 0 = not set.",
@@ -1087,7 +1091,8 @@
           "calc_heat_loss_w": "Heat loss at the design temperature from the installer's calculation (W), compared with the measured value. 0 = not set.",
           "outdoor_sensor_entity": "An outdoor temperature sensor in the shade for the building values, instead of the unit's own sensor (which the sun and defrost can bias). Empty = the unit's sensor.",
           "room_source": "Which room reading the building values use. Automatic: the room sensor chosen in the setup (Configure → Device), else the heat pump's or P1/P2 thermostat's own reading. Mean of both: the average of the two when they are within 3 K (two rooms say more about the whole house).",
-          "weather_entity": "A weather entity with an hourly forecast (temperature, clouds). The heat forecast then uses it for the rest of today and tomorrow instead of today's outdoor temperature. Empty = no forecast. Free, no account or API key: Open-Meteo Enhanced (open_meteo_local; hourly clouds, local days). Without one the forecast repeats today's weather."
+          "weather_entity": "A weather entity with an hourly forecast (temperature, clouds). The heat forecast then uses it for the rest of today and tomorrow instead of today's outdoor temperature. Empty = no forecast. Free, no account or API key: Open-Meteo Enhanced (open_meteo_local; hourly clouds, local days). Without one the forecast repeats today's weather.",
+          "lwt_trim_forecast": "Off: nothing is computed. Advise: Daikin Cycle ML looks ahead over the floor's response time (weather forecast, sun, measured heat loss) and publishes the trim the leaving water should have now (sensor Recommended LWT trim). Nothing follows it yet: the comfort trim blueprint keeps its own room rule; the Control tab compares the two. Needs a weather entity and a learned heat loss."
         }
       }
     },
@@ -1181,6 +1186,12 @@
         "performance": "HP Performance",
         "reports": "Reports",
         "building": "Building"
+      }
+    },
+    "lwt_trim_forecast": {
+      "options": {
+        "off": "Off",
+        "advise": "Advise (shadow, nothing follows it)"
       }
     }
   },

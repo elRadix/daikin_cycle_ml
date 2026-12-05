@@ -15,6 +15,7 @@ how to read the results. Everything runs locally in Home Assistant.
 - [8. Reading the results](#8-reading-the-results)
 - [9. Limitations](#9-limitations)
 - [10. Files and constants](#10-files-and-constants)
+- [11. Forecast trim advice](#11-forecast-trim-advice)
 
 ## 1. Overview
 
@@ -183,3 +184,51 @@ Notifications, or relearn with `recompute_baseline` after a big change
 | `ml/features.py` | The stored 12-value feature vector |
 | `engine/quality_scorer.py` | Quality score |
 | `docs/cycle-thresholds.json` | All cycle, pendulum and quality defaults |
+
+## 11. Forecast trim advice
+
+Opt-in ([#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)):
+Configure → Home profile → `lwt_trim_forecast` = *Advise*, or **Turn on
+(advice only)** on the Efficiency card's Control tab. The sensor
+`recommended_lwt_trim` says which water offset the comfort trim should have
+now. In this first version nothing follows it (shadow mode): the trim keeps
+its room rule and every trim step is logged next to the advice, so the
+data shows whether following the forecast would help.
+
+Every 5 minutes:
+
+1. **Window**: the hours the emitters need to answer: radiators and fan
+   coils 1 h, mixed 3 h, underfloor the screed thickness in cm as hours
+   (3-12 h), otherwise 2 h.
+2. **Demand** from the measured heat-loss fit: `UA × (target − outdoor) −
+   gains − solar × sun`. Now: the outdoor temperature only (the
+   controller's curve never sees the sun). Ahead: the forecast mean over
+   the window and the sun's height for every 15 minutes of it, times the
+   forecast cloud factor.
+3. **Anticipation**: `(LWT − target) × ((demand ahead / demand now)^(1/n) −
+   1)`, with `n` the emitter exponent (floor 1.1, radiators 1.3, fan coils
+   1.0, mixed 1.2) and `LWT` the water setpoint now.
+4. **Room**: 2 K per K the room is off its target (no correction within
+   0.2 K, at most 2 K). Comfort wins: when the room is more than 0.3 K off
+   the other way, the forecast part is dropped.
+5. **Advice**: rounded to whole kelvin, within ±3 K, at most 1 K per 30
+   minutes, and only when the raw value is 0.75 K or more from the current
+   advice.
+
+Unknown (with `reason_unknown`) until the heat loss is published, a weather
+forecast younger than 3 h covers 75 % of the window, the heating-curve
+advice is past its learning phase and the source is live; the first value
+needs two good evaluations in a row. Cooling gives unknown at once; hot
+water and defrost keep the last value for 45 minutes, any other gap for
+30 minutes.
+
+The shadow log (control store, 14 days): per comfort-trim step the old and
+new offset, the advice at that moment and the room error. The control
+sensor (`shadow`) and the diagnostics (`lwt_trim_forecast.shadow_7d`) count
+over 7 days the steps that went the way of the advice (`agree`), the other
+way (`disagree`) or had no advice, with the mean room error of each group.
+
+| File | Contents |
+|---|---|
+| `engine/lwt_trim_forecast.py` | Window, solar height, demand, gating, hysteresis (`EVAL_S` 300, `GRACE_S` 1800, `HOLD_S` 2700, `MIN_CHANGE_S` 1800, `VALUE_HYST_K` 0.75, `ROOM_GAIN` 2) |
+| `engine/control_tracker.py` | Shadow log (`record_shadow`, `shadow_summary`) |

@@ -762,7 +762,8 @@
           "calc_heat_loss_w": "Berekend warmteverlies (installateur)",
           "outdoor_sensor_entity": "Buitensensor (optioneel)",
           "room_source": "Kamertemperatuur van",
-          "weather_entity": "Weersverwachting (optioneel)"
+          "weather_entity": "Weersverwachting (optioneel)",
+          "lwt_trim_forecast": "Voorspellend correctie-advies (schaduw)"
         },
         "data_description": {
           "floor_area_m2": "Verwarmde oppervlakte in m². Nodig voor W/m² en de isolatieklasse. 0 = niet ingesteld.",
@@ -775,7 +776,8 @@
           "calc_heat_loss_w": "Warmteverlies bij de ontwerptemperatuur uit de berekening van de installateur (W), vergeleken met de gemeten waarde. 0 = niet ingesteld.",
           "outdoor_sensor_entity": "Een buitentemperatuursensor in de schaduw voor de gebouwwaarden, in plaats van de eigen sensor van het toestel (die zon en ontdooien kunnen beïnvloeden). Leeg = sensor van het toestel.",
           "room_source": "Welke kamermeting de gebouwwaarden gebruiken. Automatisch: de kamersensor uit de setup (Configureren → Toestel), anders de eigen meting van de warmtepomp of P1/P2-thermostaat. Gemiddelde van beide: het gemiddelde van de twee als ze binnen 3 K liggen (twee kamers zeggen meer over de hele woning).",
-          "weather_entity": "Een weer-entiteit met een verwachting per uur (temperatuur, bewolking). De warmtevraag-prognose gebruikt die dan voor de rest van vandaag en morgen in plaats van de buitentemperatuur van vandaag. Leeg = geen verwachting. Gratis, zonder account of API-sleutel: Open-Meteo Enhanced (open_meteo_local; bewolking per uur, lokale dagen). Zonder verwachting herhaalt de prognose het weer van vandaag."
+          "weather_entity": "Een weer-entiteit met een verwachting per uur (temperatuur, bewolking). De warmtevraag-prognose gebruikt die dan voor de rest van vandaag en morgen in plaats van de buitentemperatuur van vandaag. Leeg = geen verwachting. Gratis, zonder account of API-sleutel: Open-Meteo Enhanced (open_meteo_local; bewolking per uur, lokale dagen). Zonder verwachting herhaalt de prognose het weer van vandaag.",
+          "lwt_trim_forecast": "Uit: er wordt niets berekend. Adviseren: Daikin Cycle ML kijkt vooruit over de reactietijd van de vloer (weersverwachting, zon, gemeten warmteverlies) en publiceert de correctie die het aanvoerwater nu zou moeten hebben (sensor Aanbevolen LWT-correctie). Nog niets volgt het: de comfort-trim blueprint houdt zijn eigen kamerregel; het tabblad Regeling vergelijkt beide. Vereist een weer-entiteit en een geleerd warmteverlies."
         }
       }
     },
@@ -967,6 +969,9 @@
       },
       "heat_forecast": {
         "name": "Warmtevraag prognose"
+      },
+      "recommended_lwt_trim": {
+        "name": "Aanbevolen LWT-correctie"
       },
       "control": {
         "name": "Regeling",
@@ -1715,6 +1720,12 @@
         "performance": "WP-prestaties",
         "reports": "Rapporten",
         "building": "Gebouw"
+      }
+    },
+    "lwt_trim_forecast": {
+      "options": {
+        "off": "Uit",
+        "advise": "Adviseren (schaduw, niets volgt het)"
       }
     }
   },

@@ -48,6 +48,8 @@
     heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
     /* #574: who controls the heat pump (blueprints) */
     control: ["control", "regeling", "pilotage", "controllo"],
+    /* #596: forecast trim advice (opt-in, shadow mode) */
+    recommended_lwt_trim: ["recommended_lwt_trim", "aanbevolen_lwt_correctie", "correction_lwt_recommandee", "correzione_lwt_consigliata"],
   };
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active", "short_cycling_pattern", "high_cycle_rate"];
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];
@@ -331,6 +333,7 @@
     return {
       ids, ok, lang, now, range, control, roomEntity: !!roomE,
       ctl: P.control ? P.control.model(hass, st("control")) : null,
+      trim: st("recommended_lwt_trim") || null,
       model: specs.model ? String(specs.model).toUpperCase() : "",
       meta: [specs.family, num(specs.kw) ? num(specs.kw) + " kW" : "", specs.refrigerant]
         .filter((x) => x && String(x) !== "None").join(" · "),

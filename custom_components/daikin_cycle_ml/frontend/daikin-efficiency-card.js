@@ -148,7 +148,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.0";
+  const CARD_VERSION = "1.10.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
   const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control"];
@@ -401,7 +401,7 @@
           if (!act) continue;
           if (act === "tab") this._ui.tab = el.getAttribute("data-tab");
           else if (act === "todo") this._ui.tab = "advice";
-          else if (act.indexOf("bp-") === 0) { this._ctlEntry = () => dcmDiagEntry(this._hass, this._ids); return P.control.click(this, el, act); }
+          else if (act.indexOf("bp-") === 0 || act.indexOf("fc-") === 0) { this._ctlEntry = () => dcmDiagEntry(this._hass, this._ids); return P.control.click(this, el, act); }
           else if (act === "range") this._ui.range = el.getAttribute("data-range");
           else if (act === "set-lwt") {
             const v = Number(el.getAttribute("data-v"));

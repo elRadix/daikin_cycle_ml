@@ -542,6 +542,19 @@ def _power_meter(coord: Any) -> dict[str, Any] | None:
     return pm if isinstance(pm, dict) else None
 
 
+def _lwt_trim_snapshot(coord: Any) -> dict[str, Any]:
+    """#596: the forecast trim advice and the 7-day shadow summary."""
+    from .control import tracker_of
+    from .engine import control_tracker as _ct
+    adv = getattr(coord, "lwt_trim_advice", None)
+    out: dict[str, Any] = {"advice": dict(adv) if isinstance(adv, dict) else None}
+    tracker = tracker_of(coord)
+    if tracker is not None:
+        out["shadow_7d"] = _ct.shadow_summary(tracker.state, time.time())
+        out["shadow_rows"] = len(tracker.state.get("shadow") or [])
+    return out
+
+
 def _cop_cross_check(coord: Any, snap: Any) -> dict[str, Any]:
     """#408 D: COP used vs measured (flow x dT / power) vs ESPAltherma.
 
@@ -891,6 +904,7 @@ async def async_get_config_entry_diagnostics(
         "coordinator_timing": _coordinator_timing(coord),
         "transitions": _detector_transitions(coord),
         "repairs": _repairs_snapshot(hass),
+        "lwt_trim_forecast": _lwt_trim_snapshot(coord),
     }
     # #570: redact the keys everywhere, not only in the entry: the home
     # profile is repeated in entity attributes

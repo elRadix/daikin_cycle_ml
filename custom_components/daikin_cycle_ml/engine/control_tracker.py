@@ -77,7 +77,7 @@ def _val(v: Any) -> Any:
 
 
 def new_state() -> dict[str, Any]:
-    return {"version": 1, "controllers": {}, "changes": [], "rooms": []}
+    return {"version": 1, "controllers": {}, "changes": [], "rooms": [], "shadow": []}
 
 
 def normalize(data: Any) -> dict[str, Any]:
@@ -88,7 +88,7 @@ def normalize(data: Any) -> dict[str, Any]:
     ctrls = data.get("controllers")
     if isinstance(ctrls, Mapping):
         out["controllers"] = {str(k): dict(v) for k, v in ctrls.items() if isinstance(v, Mapping)}
-    for key in ("changes", "rooms"):
+    for key in ("changes", "rooms", "shadow"):
         val = data.get(key)
         if isinstance(val, list):
             out[key] = [x for x in val if isinstance(x, (Mapping, list))]
@@ -186,6 +186,55 @@ def record_room(state: dict[str, Any], now: float, room: Any, target: Any) -> bo
     while rooms and now - float(rooms[0][0]) > ROOM_KEEP_S:
         rooms.pop(0)
     return True
+
+
+# #596: the forecast trim advice next to every step the comfort trim takes
+SHADOW_KEEP_S = 14 * 86400.0
+SHADOW_MAX = 300
+SHADOW_SUMMARY_S = 7 * 86400.0
+
+
+def record_shadow(state: dict[str, Any], *, now: float, old: Any, new: Any, advice: Any,
+                  room_error_k: Any) -> dict[str, Any] | None:
+    """One trim step with the advice published at that moment (None: no step)."""
+    o, n = _num(old), _num(new)
+    if o is None or n is None or o == n:
+        return None
+    a = _num(advice)
+    row = {"ts": now, "old": _val(o), "new": _val(n), "advice": None if a is None else int(round(a)),
+           "err": None if _num(room_error_k) is None else round(float(room_error_k), 2)}
+    rows = state.setdefault("shadow", [])
+    rows.append(row)
+    while rows and (now - float(rows[0]["ts"]) > SHADOW_KEEP_S or len(rows) > SHADOW_MAX):
+        rows.pop(0)
+    return row
+
+
+def shadow_summary(state: Mapping[str, Any], now: float) -> dict[str, Any]:
+    """Last 7 days: did the advice point the way the trim stepped?
+
+    ``agree``: the advice was on the side the step went to (or the step
+    reached it); ``disagree``: the advice pointed the other way or asked to
+    stay; ``no_advice``: unknown at that moment. The mean room error (target
+    - room, K) of each group tells which side kept the room closer."""
+    rows = [r for r in state.get("shadow") or []
+            if isinstance(r, Mapping) and now - float(r.get("ts") or 0.0) <= SHADOW_SUMMARY_S]
+    groups: dict[str, list[float | None]] = {"agree": [], "disagree": [], "no_advice": []}
+    for r in rows:
+        o, n, a = _num(r.get("old")), _num(r.get("new")), _num(r.get("advice"))
+        if o is None or n is None:
+            continue
+        if a is None:
+            key = "no_advice"
+        else:
+            key = "agree" if (n - o) * (a - o) > 0 or a == n else "disagree"
+        groups[key].append(_num(r.get("err")))
+    out: dict[str, Any] = {"steps": sum(len(g) for g in groups.values())}
+    for key, errs in groups.items():
+        known = [e for e in errs if e is not None]
+        out[key] = len(errs)
+        out[f"{key}_err_k"] = round(sum(known) / len(known), 2) if known else None
+    return out
 
 
 def active_controllers(state: Mapping[str, Any], now: float) -> dict[str, dict[str, Any]]:

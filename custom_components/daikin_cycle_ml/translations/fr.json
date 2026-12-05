@@ -762,7 +762,8 @@
                     "calc_heat_loss_w": "Déperdition calculée (installateur)",
                     "outdoor_sensor_entity": "Sonde extérieure (facultatif)",
                     "room_source": "Température intérieure de",
-                    "weather_entity": "Prévisions météo (facultatif)"
+                    "weather_entity": "Prévisions météo (facultatif)",
+                    "lwt_trim_forecast": "Conseil de correction prévisionnel (fantôme)"
                 },
                 "data_description": {
                     "floor_area_m2": "Surface chauffée en m². Nécessaire pour les W/m² et la classe d'isolation. 0 = non défini.",
@@ -775,7 +776,8 @@
                     "calc_heat_loss_w": "Déperdition à la température de base selon le calcul de l'installateur (W), comparée à la valeur mesurée. 0 = non défini.",
                     "outdoor_sensor_entity": "Une sonde de température extérieure à l'ombre pour les valeurs du bâtiment, au lieu de la sonde de l'unité (que le soleil et le dégivrage peuvent fausser). Vide = sonde de l'unité.",
                     "room_source": "Quelle mesure intérieure les valeurs du bâtiment utilisent. Automatique : la sonde de pièce choisie à la configuration (Configurer → Appareil), sinon la mesure de la pompe à chaleur ou du thermostat P1/P2. Moyenne des deux : la moyenne des deux quand elles sont à 3 K près (deux pièces décrivent mieux tout le logement).",
-                    "weather_entity": "Une entité météo avec des prévisions horaires (température, nuages). La prévision de chauffage les utilise alors pour le reste de la journée et demain au lieu de la température extérieure du jour. Vide = pas de prévisions. Gratuit, sans compte ni clé API : Open-Meteo Enhanced (open_meteo_local ; nuages par heure, jours locaux). Sans prévisions, la prévision reprend la météo du jour."
+                    "weather_entity": "Une entité météo avec des prévisions horaires (température, nuages). La prévision de chauffage les utilise alors pour le reste de la journée et demain au lieu de la température extérieure du jour. Vide = pas de prévisions. Gratuit, sans compte ni clé API : Open-Meteo Enhanced (open_meteo_local ; nuages par heure, jours locaux). Sans prévisions, la prévision reprend la météo du jour.",
+                    "lwt_trim_forecast": "Désactivé : rien n'est calculé. Conseiller : Daikin Cycle ML anticipe sur le temps de réponse du plancher (prévision météo, soleil, déperditions mesurées) et publie la correction que l'eau de départ devrait avoir maintenant (capteur Correction LWT recommandée). Rien ne la suit encore : le blueprint de correction de confort garde sa propre règle de pièce ; l'onglet Pilotage compare les deux. Nécessite une entité météo et des déperditions apprises."
                 }
             }
         },
@@ -967,6 +969,9 @@
             },
             "heat_forecast": {
                 "name": "Prévision de chauffage"
+            },
+            "recommended_lwt_trim": {
+                "name": "Correction LWT recommandée"
             },
             "control": {
                 "name": "Pilotage",
@@ -1715,6 +1720,12 @@
                 "performance": "Performances PAC",
                 "reports": "Rapports",
                 "building": "Bâtiment"
+            }
+        },
+        "lwt_trim_forecast": {
+            "options": {
+                "off": "Désactivé",
+                "advise": "Conseiller (fantôme, rien ne le suit)"
             }
         }
     },

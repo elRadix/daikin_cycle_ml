@@ -150,7 +150,7 @@ def test_sensor_defs_no_duplicate_keys():
 
 def test_sensor_defs_count():
     assert (
-        len(sensor.SENSOR_DEFS) == 60  # #495: +degree days (2), +building heat loss / peak / specific (3), +heat balance (1); #547: +heat forecast; #574: +control
+        len(sensor.SENSOR_DEFS) == 61  # #495: +degree days (2), +building heat loss / peak / specific (3), +heat balance (1); #547: +heat forecast; #574: +control; #596: +recommended_lwt_trim
     )  # v1.15.0 #218: +hybrid_mode, +boiler_efficiency_cop, +boiler_contribution_today_pct
 
 

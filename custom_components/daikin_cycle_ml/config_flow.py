@@ -57,6 +57,8 @@ from .const import (
     CONF_HOME_TYPE,
     CONF_OUTDOOR_SENSOR,
     CONF_WEATHER_ENTITY,
+    CONF_LWT_TRIM_FORECAST,
+    LWT_TRIM_FORECAST_MODES,
     CONF_ROOM_SOURCE,
     CONF_REF_INDOOR_C,
     CONF_SCREED_CM,
@@ -2034,6 +2036,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 _profile_select(ROOM_SOURCES, "room_source"),
             vol.Optional(CONF_WEATHER_ENTITY, description={"suggested_value": c.get(CONF_WEATHER_ENTITY)}):
                 _WEATHER_SELECTOR,
+            vol.Required(CONF_LWT_TRIM_FORECAST, default=c.get(CONF_LWT_TRIM_FORECAST, "off")):
+                _profile_select(LWT_TRIM_FORECAST_MODES, "lwt_trim_forecast"),
         })
         return self.async_show_form(step_id="home_profile", data_schema=schema)
 

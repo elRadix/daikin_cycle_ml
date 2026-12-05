@@ -1,5 +1,18 @@
 # Changelog · Efficiency card (native)
 
+## [1.10.0] - 2026-12-05
+
+### Added
+
+- **Control** tab: **Forecast trim advice** (#596), opt-in with **Turn on
+  (advice only)** (`daikin_cycle_ml.set_card_settings`, an administrator;
+  also in ⚙ Setup). Once on: the water offset that suits the coming hours
+  (weather forecast, sun, measured heat loss), what drives it (*Sun*,
+  *Colder ahead*, *Milder ahead*, *Room off target*), its confidence, why
+  there is no advice yet, and over 7 days how many comfort-trim steps went
+  the way of the advice. Shadow mode: nothing follows it yet. EN / NL / FR /
+  IT.
+
 ## [1.9.0] - 2026-12-05
 
 ### Added

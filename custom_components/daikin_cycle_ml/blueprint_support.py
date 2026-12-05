@@ -83,6 +83,11 @@ _ESP_POWER = re.compile(r"espaltherma.*power_limit")
 
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
+# #596: shadow mode. The comfort trim follows ``sensor.recommended_lwt_trim``
+# as soon as the entity map names it; under another key nothing follows it
+# until following is switched on (PR 2).
+SHADOW_KEYS = {"recommended_lwt_trim": "recommended_lwt_trim_shadow"}
+
 
 def entity_map(hass: HomeAssistant, entry_id: str) -> dict[str, dict[str, str]]:
     """This entry's entities by key: {"sensor": {key: id}, "binary_sensor": {...}}."""
@@ -92,7 +97,7 @@ def entity_map(hass: HomeAssistant, entry_id: str) -> dict[str, dict[str, str]]:
         if ent.platform != DOMAIN or ent.domain not in out or ent.disabled_by is not None:
             continue
         key = ent.translation_key or str(ent.unique_id).rsplit(f"{entry_id}_", 1)[-1]
-        out[ent.domain][key] = ent.entity_id
+        out[ent.domain][SHADOW_KEYS.get(key, key)] = ent.entity_id
     return out
 
 

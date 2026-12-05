@@ -762,7 +762,8 @@
           "calc_heat_loss_w": "Dispersione calcolata (installatore)",
           "outdoor_sensor_entity": "Sensore esterno (facoltativo)",
           "room_source": "Temperatura ambiente da",
-          "weather_entity": "Previsioni meteo (facoltativo)"
+          "weather_entity": "Previsioni meteo (facoltativo)",
+          "lwt_trim_forecast": "Consiglio di correzione previsionale (ombra)"
         },
         "data_description": {
           "floor_area_m2": "Superficie riscaldata in m². Necessaria per i W/m² e la classe di isolamento. 0 = non impostato.",
@@ -775,7 +776,8 @@
           "calc_heat_loss_w": "Dispersione termica alla temperatura di progetto dal calcolo dell'installatore (W), confrontata con il valore misurato. 0 = non impostato.",
           "outdoor_sensor_entity": "Un sensore di temperatura esterna all'ombra per i valori dell'edificio, al posto del sensore dell'unità (che sole e sbrinamento possono falsare). Vuoto = sensore dell'unità.",
           "room_source": "Quale lettura ambiente usano i valori dell'edificio. Automatico: il sensore ambiente scelto in configurazione (Configura → Dispositivo), altrimenti la lettura della pompa di calore o del termostato P1/P2. Media di entrambi: la media dei due quando distano meno di 3 K (due stanze dicono di più sull'intera casa).",
-          "weather_entity": "Un'entità meteo con previsioni orarie (temperatura, nuvolosità). La previsione riscaldamento le usa per il resto di oggi e per domani al posto della temperatura esterna di oggi. Vuoto = nessuna previsione. Gratuito, senza account né chiave API: Open-Meteo Enhanced (open_meteo_local; nuvolosità oraria, giorni locali). Senza previsioni la previsione ripete il meteo di oggi."
+          "weather_entity": "Un'entità meteo con previsioni orarie (temperatura, nuvolosità). La previsione riscaldamento le usa per il resto di oggi e per domani al posto della temperatura esterna di oggi. Vuoto = nessuna previsione. Gratuito, senza account né chiave API: Open-Meteo Enhanced (open_meteo_local; nuvolosità oraria, giorni locali). Senza previsioni la previsione ripete il meteo di oggi.",
+          "lwt_trim_forecast": "Spento: non viene calcolato nulla. Consiglia: Daikin Cycle ML guarda avanti sul tempo di risposta del pavimento (previsioni meteo, sole, dispersione misurata) e pubblica la correzione che l'acqua di mandata dovrebbe avere adesso (sensore Correzione LWT consigliata). Niente la segue ancora: il blueprint di correzione comfort mantiene la propria regola sulla stanza; la scheda Controllo confronta le due. Richiede un'entità meteo e una dispersione appresa."
         }
       }
     },
@@ -967,6 +969,9 @@
       },
       "heat_forecast": {
         "name": "Previsione riscaldamento"
+      },
+      "recommended_lwt_trim": {
+        "name": "Correzione LWT consigliata"
       },
       "control": {
         "name": "Controllo",
@@ -1715,6 +1720,12 @@
         "performance": "Prestazioni PdC",
         "reports": "Report",
         "building": "Edificio"
+      }
+    },
+    "lwt_trim_forecast": {
+      "options": {
+        "off": "Spento",
+        "advise": "Consiglia (ombra, niente lo segue)"
       }
     }
   },
