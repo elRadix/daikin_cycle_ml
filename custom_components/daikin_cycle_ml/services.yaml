@@ -647,3 +647,66 @@ recompute_building:
       selector:
         config_entry:
           integration: daikin_cycle_ml
+
+get_card_setup:
+  name: Get card setup
+  description: What the Setup tab of a native card shows - the versions, the settings the card uses (with Configure's labels), the data status and the rules.
+  fields:
+    entry_id:
+      name: Config entry
+      description: Config entry ID. Optional with one heat pump.
+      required: false
+      selector:
+        config_entry:
+          integration: daikin_cycle_ml
+    card:
+      name: Card
+      description: The native card.
+      required: true
+      selector:
+        select:
+          translation_key: card_setup_card
+          options:
+            - daily_summary
+            - efficiency
+            - performance
+            - reports
+            - building
+    language:
+      name: Language
+      description: Language of the labels (en, nl, fr, it).
+      required: false
+      default: en
+      selector:
+        text:
+
+set_card_settings:
+  name: Set card settings
+  description: Change the settings of one native card (the same options and ranges as Configure). Administrators only; an empty value restores the default. Saving reloads the integration.
+  fields:
+    entry_id:
+      name: Config entry
+      description: Config entry ID. Optional with one heat pump.
+      required: false
+      selector:
+        config_entry:
+          integration: daikin_cycle_ml
+    card:
+      name: Card
+      description: The native card whose settings change.
+      required: true
+      selector:
+        select:
+          translation_key: card_setup_card
+          options:
+            - daily_summary
+            - efficiency
+            - performance
+            - reports
+            - building
+    settings:
+      name: Settings
+      description: "The options to change, e.g. {\"short_run_threshold_min\": 25}."
+      required: true
+      selector:
+        object:

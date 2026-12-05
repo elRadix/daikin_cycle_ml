@@ -1,0 +1,350 @@
+"""#588: the Setup tab of the native cards (get_card_setup, set_card_settings).
+
+``get_card_setup`` returns, for one card: the versions, the settings the card
+depends on (value, default, range and Configure's own label and help text in
+the asked language, so the card and Configure always say the same), the data
+status (each input the card needs, present or missing) and the rules and
+counts it judges by. ``set_card_settings`` writes those settings, only the
+card's own and only within Configure's ranges, for an administrator; a change
+reloads the integration, as saving Configure does (#571).
+"""
+from __future__ import annotations
+
+import re
+from functools import partial
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.exceptions import ServiceValidationError, Unauthorized
+from homeassistant.helpers.translation import async_get_translations
+
+from .config_flow import NEEDS_MANUAL_RELOAD
+from .const import (
+    ATTR_FLOW_SENSOR,
+    ATTR_INLET_WATER_R4T,
+    ATTR_LEAVING_WATER_AFTER_BUH,
+    ATTR_OUTDOOR_AIR_R1T,
+    DEFAULT_COMFORT_MAX_C,
+    DEFAULT_COMFORT_MIN_C,
+    DEFAULT_COMPRESSOR_RPS_THRESHOLD,
+    DEFAULT_FALLBACK_POWER_THRESHOLD_W,
+    DEFAULT_GOOD_DT_K,
+    DEFAULT_GOOD_OFF_MIN,
+    DEFAULT_GOOD_RUN_MIN,
+    DEFAULT_PENDULUM_CPD,
+    DEFAULT_SHORT_OFF_MIN,
+    DEFAULT_SHORT_RUN_MIN,
+    DEFAULT_TARGET_CYCLES_PER_DAY,
+    DOMAIN,
+    VERSION,
+)
+from .engine import heat_loss as _heat_loss
+from .engine.period_reports import DD_SCHEMES
+
+# field -> kind, Configure's range or choices, default, where Configure keeps
+# its label (options.step.<path>.data.<field>)
+_SENS = "device.sections.sensors"
+FIELDS: dict[str, dict[str, Any]] = {
+    "short_run_threshold_min": {"num": (1, 240, 1), "unit": "min", "default": DEFAULT_SHORT_RUN_MIN, "t": "pendulum.sections.run_off"},
+    "short_off_threshold_min": {"num": (1, 120, 1), "unit": "min", "default": DEFAULT_SHORT_OFF_MIN, "t": "pendulum.sections.run_off"},
+    "pendulum_cycles_per_day": {"num": (1, 200, 1), "unit": "", "default": DEFAULT_PENDULUM_CPD, "t": "pendulum.sections.pendulum"},
+    "good_run_threshold_min": {"num": (1, 240, 1), "unit": "min", "default": DEFAULT_GOOD_RUN_MIN, "t": "quality_ml.sections.quality"},
+    "good_off_threshold_min": {"num": (1, 240, 1), "unit": "min", "default": DEFAULT_GOOD_OFF_MIN, "t": "quality_ml.sections.quality"},
+    "good_dt_threshold_k": {"num": (0.0, 20.0, 0.5), "unit": "K", "default": DEFAULT_GOOD_DT_K, "t": "quality_ml.sections.quality"},
+    "target_cycles_per_day": {"num": (1, 100, 1), "unit": "", "default": DEFAULT_TARGET_CYCLES_PER_DAY, "t": "quality_ml.sections.quality"},
+    "comfort_min_c": {"num": (15.0, 22.0, 0.5), "unit": "°C", "default": DEFAULT_COMFORT_MIN_C, "t": "device.sections.comfort"},
+    "comfort_max_c": {"num": (22.0, 28.0, 0.5), "unit": "°C", "default": DEFAULT_COMFORT_MAX_C, "t": "device.sections.comfort"},
+    "compressor_rps_threshold": {"num": (0, 100, 1), "unit": "rps", "default": DEFAULT_COMPRESSOR_RPS_THRESHOLD, "t": "device.sections.detection"},
+    "fallback_power_threshold_w": {"num": (0, 10000, 10), "unit": "W", "default": DEFAULT_FALLBACK_POWER_THRESHOLD_W, "t": "device.sections.detection"},
+    "buh_step1_kw": {"num": (0.0, 20.0, 0.5), "unit": "kW", "default": 3.0, "t": "cop_calc.sections.electrical"},
+    "buh_step2_kw": {"num": (0.0, 20.0, 0.5), "unit": "kW", "default": 3.0, "t": "cop_calc.sections.electrical"},
+    "supply_phases": {"opts": ["1", "3"], "default": "1", "t": "cop_calc.sections.electrical"},
+    "degree_day_scheme": {"opts": ["auto", *DD_SCHEMES], "default": "auto", "t": "advanced.sections.season", "sel": "degree_day_scheme"},
+    "indoor_temp_sensor": {"entity": "sensor", "default": None, "t": _SENS},
+    "power_sensor_entity": {"entity": "sensor", "default": None, "t": _SENS},
+    "buh_power_sensor_entity": {"entity": "sensor", "default": None, "t": _SENS},
+    "cop_sensor_entity": {"entity": "sensor", "default": None, "t": _SENS},
+    "outdoor_sensor_entity": {"entity": "sensor", "default": None, "t": "home_profile"},
+    "weather_entity": {"entity": "weather", "default": None, "t": "home_profile"},
+}
+
+# card -> its settings, the inputs it needs and the rules it shows
+CARDS: dict[str, dict[str, list[str]]] = {
+    "daily_summary": {
+        "fields": ["short_run_threshold_min", "short_off_threshold_min", "good_run_threshold_min",
+                   "good_off_threshold_min", "good_dt_threshold_k", "target_cycles_per_day", "pendulum_cycles_per_day"],
+        "checks": ["source", "water", "flow", "outdoor", "power", "model"],
+    },
+    "efficiency": {
+        "fields": ["good_dt_threshold_k", "comfort_min_c", "comfort_max_c", "indoor_temp_sensor",
+                   "power_sensor_entity", "buh_power_sensor_entity", "cop_sensor_entity"],
+        "checks": ["source", "water", "flow", "outdoor", "power", "buh_power", "room", "weather", "model"],
+    },
+    "performance": {
+        "fields": ["compressor_rps_threshold", "fallback_power_threshold_w", "buh_step1_kw", "buh_step2_kw", "supply_phases"],
+        "checks": ["source", "water", "flow", "outdoor", "power", "buh_power", "model"],
+    },
+    "reports": {
+        "fields": ["degree_day_scheme", "weather_entity", "outdoor_sensor_entity"],
+        "checks": ["source", "outdoor", "power", "room", "weather", "history"],
+    },
+    "building": {
+        "fields": ["indoor_temp_sensor", "outdoor_sensor_entity", "weather_entity"],
+        "checks": ["source", "water", "flow", "outdoor", "room", "weather", "floor_area", "heat_loss_days"],
+    },
+}
+_ENTITY_RE = {"sensor": re.compile(r"^sensor\.[a-z0-9_]+\Z"), "weather": re.compile(r"^weather\.[a-z0-9_]+\Z")}
+
+
+def _num(v: Any) -> float | None:
+    if v is None or isinstance(v, bool):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _state_ok(hass: HomeAssistant, entity_id: Any) -> bool | None:
+    """None: not set; True: a reading; False: set but no reading."""
+    if not entity_id:
+        return None
+    st = hass.states.get(str(entity_id))
+    return st is not None and st.state not in ("unknown", "unavailable", "", None)
+
+
+def field_value(coord: Any, key: str) -> Any:
+    """The value in use: the entry's option, else the model default, else ours."""
+    explicit = dict(getattr(coord.entry, "options", None) or {})
+    if key in explicit:
+        return explicit[key]
+    effective = getattr(coord, "options", None) or {}
+    return effective.get(key, FIELDS[key]["default"])
+
+
+def checks(hass: HomeAssistant, coord: Any, names: list[str],
+           report_state: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Each input: ``ok`` (present), ``optional`` (not set, not needed),
+    ``warn`` (set but not usable) or ``missing``, with the value found."""
+    snap = getattr(coord, "data", None)
+    attrs = dict(getattr(snap, "attrs", None) or {})
+    opts = dict(getattr(coord.entry, "options", None) or {})
+    out: list[dict[str, Any]] = []
+
+    def add(key: str, status: str, value: Any = None) -> None:
+        out.append({"key": key, "status": status, "value": value})
+
+    for name in names:
+        if name == "source":
+            missing = list(getattr(snap, "missing_attrs", None) or [])
+            fresh = float(getattr(snap, "last_success_ts", 0.0) or 0.0) > 0
+            add(name, "warn" if missing or not fresh else "ok", missing or getattr(coord, "source_entity", None))
+        elif name == "water":
+            have = [a for a in (ATTR_LEAVING_WATER_AFTER_BUH, ATTR_INLET_WATER_R4T) if _num(attrs.get(a)) is not None]
+            add(name, "ok" if len(have) == 2 else "missing", len(have))
+        elif name == "flow":
+            add(name, "ok" if _num(attrs.get(ATTR_FLOW_SENSOR)) is not None else "missing", _num(attrs.get(ATTR_FLOW_SENSOR)))
+        elif name == "outdoor":
+            own = _state_ok(hass, opts.get("outdoor_sensor_entity"))
+            unit = _num(attrs.get(ATTR_OUTDOOR_AIR_R1T))
+            add(name, "ok" if own or unit is not None else ("warn" if own is False else "missing"),
+                opts.get("outdoor_sensor_entity") or unit)
+        elif name == "power":
+            pm = dict(getattr(coord, "power_meter_status", None) or {})
+            add(name, "ok" if pm.get("used") else ("warn" if opts.get("power_sensor_entity") else "optional"),
+                pm.get("reason"))
+        elif name in ("buh_power", "room", "weather"):
+            key = {"buh_power": "buh_power_sensor_entity", "room": "indoor_temp_sensor", "weather": "weather_entity"}[name]
+            ok = _state_ok(hass, opts.get(key))
+            if name == "weather" and ok:
+                ok = not (getattr(coord, "_weather", None) or {}).get("error")
+            need = "optional" if name == "buh_power" else "missing"
+            add(name, need if ok is None else ("ok" if ok else "warn"), opts.get(key))
+        elif name == "model":
+            model = str(coord.entry.data.get("model") or "")
+            add(name, "ok" if model not in ("", "basisprofiel", "custom") else "missing", model or None)
+        elif name == "floor_area":
+            area = _num(opts.get("floor_area_m2"))
+            add(name, "ok" if area else "missing", area)
+        elif name == "heat_loss_days":
+            days = int((getattr(coord, "heat_loss", None) or {}).get("valid_days") or 0)
+            add(name, "ok" if days >= _heat_loss.MIN_DAYS else "warn", [days, _heat_loss.MIN_DAYS])
+        elif name == "history":
+            days = int((report_state or {}).get("days") or 0)
+            add(name, "ok" if days else "warn", days)
+    return out
+
+
+def rules(coord: Any, card: str, report_state: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The thresholds and counts a card judges by (raw values; the card words them)."""
+    v = lambda k: field_value(coord, k)  # noqa: E731
+    store = getattr(coord, "store", None)
+    cycles = store.count() if store is not None and hasattr(store, "count") else None
+    if card == "daily_summary":
+        return {"short_run_min": v("short_run_threshold_min"), "short_off_min": v("short_off_threshold_min"),
+                "good_run_min": v("good_run_threshold_min"), "good_dt_k": v("good_dt_threshold_k"),
+                "good_off_min": v("good_off_threshold_min"), "target_cycles": v("target_cycles_per_day"),
+                "pendulum_day": v("pendulum_cycles_per_day"), "cycles_stored": cycles}
+    if card == "efficiency":
+        snap = getattr(coord, "data", None)
+        return {"good_dt_k": v("good_dt_threshold_k"), "comfort": [v("comfort_min_c"), v("comfort_max_c")],
+                "cop_source": getattr(snap, "cop_source", None), "datasheet": getattr(snap, "datasheet_model", None),
+                "cycles_stored": cycles}
+    if card == "performance":
+        rl = dict(getattr(coord, "_rps_learned", None) or {})
+        return {"rps_threshold": v("compressor_rps_threshold"), "rps_learned": [rl.get("rps_min"), rl.get("rps_max")],
+                "phases": v("supply_phases"), "buh_kw": [v("buh_step1_kw"), v("buh_step2_kw")]}
+    if card == "reports":
+        st = dict(report_state or {})
+        return {"scheme": getattr(coord, "degree_day_scheme", None), "days": st.get("days"),
+                "first_day": st.get("first_day"), "last_final_day": st.get("last_final_day")}
+    hl = dict(getattr(coord, "heat_loss", None) or {})
+    return {"heat_loss_days": [hl.get("valid_days"), _heat_loss.MIN_DAYS], "published": bool(hl.get("published")),
+            "method": hl.get("method"),
+            "room_source": (getattr(coord.entry, "options", None) or {}).get("room_source") or "auto"}
+
+
+async def labels(hass: HomeAssistant, language: str, keys: list[str]) -> dict[str, dict[str, Any]]:
+    """Configure's own label and help text of each field, in ``language``."""
+    tr = await async_get_translations(hass, language, "options", [DOMAIN])
+    sel = await async_get_translations(hass, language, "selector", [DOMAIN])
+    base = f"component.{DOMAIN}.options.step."
+    out: dict[str, dict[str, Any]] = {}
+    for k in keys:
+        path = FIELDS[k]["t"]
+        out[k] = {"label": tr.get(f"{base}{path}.data.{k}") or k,
+                  "help": tr.get(f"{base}{path}.data_description.{k}")}
+        if FIELDS[k].get("sel"):
+            out[k]["choices"] = {o: sel.get(f"component.{DOMAIN}.selector.{FIELDS[k]['sel']}.options.{o}") or o
+                                 for o in FIELDS[k]["opts"]}
+    return out
+
+
+async def get_setup(hass: HomeAssistant, coord: Any, card: str, language: str) -> dict[str, Any]:
+    spec = CARDS[card]
+    names = await labels(hass, language, spec["fields"])
+    report_state = await _report_state(coord)
+    fields = []
+    for k in spec["fields"]:
+        f = FIELDS[k]
+        item: dict[str, Any] = {"key": k, "value": field_value(coord, k), "default": f["default"],
+                                "set": k in (getattr(coord.entry, "options", None) or {}), **names[k]}
+        if "num" in f:
+            item.update(kind="number", min=f["num"][0], max=f["num"][1], step=f["num"][2], unit=f["unit"])
+        elif "opts" in f:
+            item.update(kind="select", options=list(f["opts"]))
+        else:
+            item.update(kind="entity", domain=f["entity"])
+        fields.append(item)
+    return {"card": card, "entry_id": coord.entry.entry_id, "version": VERSION,
+            "model": coord.entry.data.get("model"), "title": coord.entry.title,
+            "fields": fields, "checks": checks(hass, coord, spec["checks"], report_state),
+            "rules": rules(coord, card, report_state)}
+
+
+async def _report_state(coord: Any) -> dict[str, Any]:
+    """#508: the period-report state (days kept, first and last final day)."""
+    from .storage.report_builder import REPORTS_STATE_KEY  # pylint: disable=import-outside-toplevel
+    db = getattr(coord, "db", None)
+    if db is None or not getattr(db, "is_open", False):
+        return {}
+    state = await db.async_get_model_state(REPORTS_STATE_KEY)
+    return dict(state) if isinstance(state, dict) else {}
+
+
+def clean(hass: HomeAssistant, card: str, changes: dict[str, Any]) -> dict[str, Any]:
+    """The card's changes, checked against Configure's ranges (None clears)."""
+    out: dict[str, Any] = {}
+    for k, raw in changes.items():
+        if k not in CARDS[card]["fields"]:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="setting_not_allowed",
+                                         translation_placeholders={"key": str(k), "card": card})
+        f, val = FIELDS[k], raw
+        if raw is None or raw == "":
+            out[k] = None
+            continue
+        if "num" in f:
+            x = _num(raw)
+            lo, hi, step = f["num"]
+            if x is None or not lo <= x <= hi:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="setting_invalid",
+                                             translation_placeholders={"key": k, "value": str(raw)})
+            val = int(x) if float(step).is_integer() and float(x).is_integer() else x
+        elif "opts" in f:
+            val = str(raw)
+            if val not in f["opts"]:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="setting_invalid",
+                                             translation_placeholders={"key": k, "value": val})
+        else:
+            val = str(raw).strip()
+            if not _ENTITY_RE[f["entity"]].match(val) or hass.states.get(val) is None:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="setting_invalid",
+                                             translation_placeholders={"key": k, "value": val})
+        out[k] = val
+    return out
+
+
+async def _require_admin(hass: HomeAssistant, call: ServiceCall) -> None:
+    uid = getattr(call.context, "user_id", None)
+    if not uid:
+        return                                   # an automation or script: Home Assistant itself
+    user = await hass.auth.async_get_user(uid)
+    if user is None or not user.is_admin:
+        raise Unauthorized(context=call.context)
+
+
+async def set_settings(hass: HomeAssistant, call: ServiceCall, coord: Any) -> dict[str, Any]:
+    await _require_admin(hass, call)
+    card = str(call.data["card"])
+    changes = clean(hass, card, dict(call.data.get("settings") or {}))
+    entry = coord.entry
+    old = dict(entry.options or {})
+    new = dict(old)
+    for k, v in changes.items():
+        if v is None:
+            new.pop(k, None)
+        else:
+            new[k] = v
+    changed = sorted(k for k in changes if old.get(k) != new.get(k))
+    if changed:
+        hass.config_entries.async_update_entry(entry, options=new)
+        if not NEEDS_MANUAL_RELOAD:  # pragma: no branch - True only before OptionsFlowWithReload
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+    return {"card": card, "changed": changed, "reload": bool(changed)}
+
+
+SERVICE_GET_CARD_SETUP = "get_card_setup"
+SERVICE_SET_CARD_SETTINGS = "set_card_settings"
+CARD_SETUP_SERVICES = (SERVICE_GET_CARD_SETUP, SERVICE_SET_CARD_SETTINGS)
+SCHEMA_GET_CARD_SETUP = vol.Schema({
+    vol.Optional("entry_id"): str,
+    vol.Required("card"): vol.In(list(CARDS)),
+    vol.Optional("language", default="en"): vol.All(str, vol.Length(min=2, max=10)),
+})
+SCHEMA_SET_CARD_SETTINGS = vol.Schema({
+    vol.Optional("entry_id"): str,
+    vol.Required("card"): vol.In(list(CARDS)),
+    vol.Required("settings"): dict,
+})
+
+
+def _coordinator(hass: HomeAssistant, call: ServiceCall) -> Any:
+    from .services import _resolve_optional_coordinator  # pylint: disable=import-outside-toplevel
+    return _resolve_optional_coordinator(hass, call.data.get("entry_id"))
+
+
+async def _handle_get(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    return await get_setup(hass, _coordinator(hass, call), str(call.data["card"]), str(call.data["language"]))
+
+
+async def _handle_set(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    return await set_settings(hass, call, _coordinator(hass, call))
+
+
+def async_register_card_setup_services(hass: HomeAssistant) -> None:
+    hass.services.async_register(DOMAIN, SERVICE_GET_CARD_SETUP, partial(_handle_get, hass),
+                                 schema=SCHEMA_GET_CARD_SETUP, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register(DOMAIN, SERVICE_SET_CARD_SETTINGS, partial(_handle_set, hass),
+                                 schema=SCHEMA_SET_CARD_SETTINGS, supports_response=SupportsResponse.OPTIONAL)

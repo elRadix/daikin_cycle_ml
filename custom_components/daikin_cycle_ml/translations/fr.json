@@ -1472,6 +1472,42 @@
                     "description": "ID de l'entrée. Facultatif avec une seule pompe à chaleur."
                 }
             }
+        },
+        "get_card_setup": {
+            "name": "Lire la configuration de la carte",
+            "description": "Ce que l'onglet Réglages d'une carte native affiche : les versions, les réglages utilisés par la carte (avec les libellés de Configurer), l'état des données et les règles.",
+            "fields": {
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée de configuration. Facultatif avec une seule pompe à chaleur."
+                },
+                "card": {
+                    "name": "Carte",
+                    "description": "La carte native."
+                },
+                "language": {
+                    "name": "Langue",
+                    "description": "Langue des libellés (en, nl, fr, it)."
+                }
+            }
+        },
+        "set_card_settings": {
+            "name": "Modifier les réglages de la carte",
+            "description": "Modifie les réglages d'une carte native (les mêmes options et plages que Configurer). Administrateurs uniquement ; une valeur vide rétablit la valeur par défaut. L'enregistrement recharge l'intégration.",
+            "fields": {
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée de configuration. Facultatif avec une seule pompe à chaleur."
+                },
+                "card": {
+                    "name": "Carte",
+                    "description": "La carte native."
+                },
+                "settings": {
+                    "name": "Réglages",
+                    "description": "Les options à modifier, p. ex. {\"short_run_threshold_min\": 25}."
+                }
+            }
         }
     },
     "selector": {
@@ -1552,6 +1588,15 @@
                 "unit": "Pompe à chaleur / thermostat seulement",
                 "combined": "Moyenne des deux"
             }
+        },
+        "card_setup_card": {
+            "options": {
+                "daily_summary": "Résumé du jour",
+                "efficiency": "Efficacité",
+                "performance": "Performances PAC",
+                "reports": "Rapports",
+                "building": "Bâtiment"
+            }
         }
     },
     "exceptions": {
@@ -1581,6 +1626,12 @@
         },
         "report_range_needs_dates": {
             "message": "Une plage de dates demande une date de début et une date de fin."
+        },
+        "setting_not_allowed": {
+            "message": "{key} n'est pas un réglage de la carte {card}."
+        },
+        "setting_invalid": {
+            "message": "{value} n'est pas une valeur valide pour {key}."
         }
     }
 }

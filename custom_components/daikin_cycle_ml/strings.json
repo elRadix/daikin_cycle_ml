@@ -1160,6 +1160,15 @@
         "unit": "Heat pump / thermostat only",
         "combined": "Mean of both"
       }
+    },
+    "card_setup_card": {
+      "options": {
+        "daily_summary": "Daily summary",
+        "efficiency": "Efficiency",
+        "performance": "HP Performance",
+        "reports": "Reports",
+        "building": "Building"
+      }
     }
   },
   "services": {
@@ -1552,6 +1561,42 @@
           "description": "Config entry ID. Optional with one heat pump."
         }
       }
+    },
+    "get_card_setup": {
+      "name": "Get card setup",
+      "description": "What the Setup tab of a native card shows: the versions, the settings the card uses (with Configure's labels), the data status and the rules.",
+      "fields": {
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        },
+        "card": {
+          "name": "Card",
+          "description": "The native card."
+        },
+        "language": {
+          "name": "Language",
+          "description": "Language of the labels (en, nl, fr, it)."
+        }
+      }
+    },
+    "set_card_settings": {
+      "name": "Set card settings",
+      "description": "Change the settings of one native card (the same options and ranges as Configure). Administrators only; an empty value restores the default. Saving reloads the integration.",
+      "fields": {
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        },
+        "card": {
+          "name": "Card",
+          "description": "The native card."
+        },
+        "settings": {
+          "name": "Settings",
+          "description": "The options to change, e.g. {\"short_run_threshold_min\": 25}."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1581,6 +1626,12 @@
     },
     "report_range_needs_dates": {
       "message": "A date range needs a start and an end date."
+    },
+    "setting_not_allowed": {
+      "message": "{key} is not a setting of the {card} card."
+    },
+    "setting_invalid": {
+      "message": "{value} is not a valid value for {key}."
     }
   }
 }

@@ -227,8 +227,10 @@ the UI).
 | `rebuild_reports` | `full` | Builds the reports now; `full` clears and rebuilds them from the kept history |
 | `set_home_profile` | `floor_area_m2`, `home_type`, `build_period`, `heating_system`, `screed_thickness_cm`, `design_temp_c`, `ref_indoor_c`, `calc_heat_loss_w`, `outdoor_sensor_entity`, `room_source` | Changes the home profile (left out = kept, `null` = cleared); reloads the integration ([Building](BUILDING.md#11-services)) |
 | `recompute_building` | | Fills days missing building values from the kept history and refits the heat loss now ([Building](BUILDING.md#11-services)) |
+| `get_card_setup` | `card`, `language`, `entry_id` | What a native card's Setup tab shows: its settings with Configure's labels, help and ranges, the status of every input it needs (missing room sensor, weather, power meter, ...) and the rules it judges by |
+| `set_card_settings` | `card`, `settings`, `entry_id` | Saves settings from a native card's Setup tab: only that card's own Configure options, within Configure's ranges, administrators only (`null` restores the default); reloads the integration |
 
-Services that return data (`export_*`, `recompute_*`, `set_model_profile`, `get_report`, `rebuild_reports`, `set_home_profile`)
+Services that return data (`export_*`, `recompute_*`, `set_model_profile`, `get_report`, `rebuild_reports`, `set_home_profile`, `get_card_setup`, `set_card_settings`)
 can be called with *Return response* in Developer tools.
 
 ## 6. Repair issues

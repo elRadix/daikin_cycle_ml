@@ -4,6 +4,15 @@
 
 ### Added
 
+- Card setup services (#588): `get_card_setup` returns what a native
+  card's Setup tab shows (the card's own settings with the labels, help
+  and ranges of Configure, the status of each input it needs such as a
+  room sensor or weather forecast, and the rules it judges by);
+  `set_card_settings` saves that card's settings only, within Configure's
+  ranges, for administrators, and reloads the integration. The Setup tab
+  in the cards follows in the next change.
+- Tests: `tests/test_588_card_setup.py`.
+
 - Weather forecast (#585): the Building (Live), Efficiency (Today) and
   Reports (Forecast) cards ask for a weather forecast when none is set
   (the heat forecast then repeats today's weather, 20-25 % off in a warming

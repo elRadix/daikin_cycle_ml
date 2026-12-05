@@ -1472,6 +1472,42 @@
           "description": "Configuratie-item-ID. Optioneel bij één warmtepomp."
         }
       }
+    },
+    "get_card_setup": {
+      "name": "Kaartinstellingen ophalen",
+      "description": "Wat het tabblad Instellingen van een native kaart toont: de versies, de instellingen die de kaart gebruikt (met de labels van Configureren), de gegevensstatus en de regels.",
+      "fields": {
+        "entry_id": {
+          "name": "Configuratie-item",
+          "description": "ID van het configuratie-item. Optioneel bij één warmtepomp."
+        },
+        "card": {
+          "name": "Kaart",
+          "description": "De native kaart."
+        },
+        "language": {
+          "name": "Taal",
+          "description": "Taal van de labels (en, nl, fr, it)."
+        }
+      }
+    },
+    "set_card_settings": {
+      "name": "Kaartinstellingen wijzigen",
+      "description": "Wijzig de instellingen van één native kaart (dezelfde opties en bereiken als Configureren). Alleen beheerders; een lege waarde zet de standaard terug. Opslaan herlaadt de integratie.",
+      "fields": {
+        "entry_id": {
+          "name": "Configuratie-item",
+          "description": "ID van het configuratie-item. Optioneel bij één warmtepomp."
+        },
+        "card": {
+          "name": "Kaart",
+          "description": "De native kaart."
+        },
+        "settings": {
+          "name": "Instellingen",
+          "description": "De te wijzigen opties, bv. {\"short_run_threshold_min\": 25}."
+        }
+      }
     }
   },
   "selector": {
@@ -1552,6 +1588,15 @@
         "unit": "Alleen warmtepomp / thermostaat",
         "combined": "Gemiddelde van beide"
       }
+    },
+    "card_setup_card": {
+      "options": {
+        "daily_summary": "Dagoverzicht",
+        "efficiency": "Efficiëntie",
+        "performance": "WP-prestaties",
+        "reports": "Rapporten",
+        "building": "Gebouw"
+      }
     }
   },
   "exceptions": {
@@ -1581,6 +1626,12 @@
     },
     "report_range_needs_dates": {
       "message": "Een datumbereik heeft een begin- en een einddatum nodig."
+    },
+    "setting_not_allowed": {
+      "message": "{key} is geen instelling van de kaart {card}."
+    },
+    "setting_invalid": {
+      "message": "{value} is geen geldige waarde voor {key}."
     }
   }
 }

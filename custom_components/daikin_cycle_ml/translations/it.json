@@ -1472,6 +1472,42 @@
           "description": "ID della voce di configurazione. Facoltativo con una pompa di calore."
         }
       }
+    },
+    "get_card_setup": {
+      "name": "Leggi la configurazione della scheda",
+      "description": "Ciò che mostra la scheda Impostazioni di una scheda nativa: le versioni, le impostazioni usate dalla scheda (con le etichette di Configura), lo stato dei dati e le regole.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una sola pompa di calore."
+        },
+        "card": {
+          "name": "Scheda",
+          "description": "La scheda nativa."
+        },
+        "language": {
+          "name": "Lingua",
+          "description": "Lingua delle etichette (en, nl, fr, it)."
+        }
+      }
+    },
+    "set_card_settings": {
+      "name": "Modifica le impostazioni della scheda",
+      "description": "Modifica le impostazioni di una scheda nativa (le stesse opzioni e intervalli di Configura). Solo amministratori; un valore vuoto ripristina il predefinito. Il salvataggio ricarica l'integrazione.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una sola pompa di calore."
+        },
+        "card": {
+          "name": "Scheda",
+          "description": "La scheda nativa."
+        },
+        "settings": {
+          "name": "Impostazioni",
+          "description": "Le opzioni da modificare, ad es. {\"short_run_threshold_min\": 25}."
+        }
+      }
     }
   },
   "selector": {
@@ -1552,6 +1588,15 @@
         "unit": "Solo pompa di calore / termostato",
         "combined": "Media di entrambi"
       }
+    },
+    "card_setup_card": {
+      "options": {
+        "daily_summary": "Riepilogo giornaliero",
+        "efficiency": "Efficienza",
+        "performance": "Prestazioni PdC",
+        "reports": "Report",
+        "building": "Edificio"
+      }
     }
   },
   "exceptions": {
@@ -1581,6 +1626,12 @@
     },
     "report_range_needs_dates": {
       "message": "Un intervallo di date richiede una data di inizio e una di fine."
+    },
+    "setting_not_allowed": {
+      "message": "{key} non è un'impostazione della scheda {card}."
+    },
+    "setting_invalid": {
+      "message": "{value} non è un valore valido per {key}."
     }
   }
 }

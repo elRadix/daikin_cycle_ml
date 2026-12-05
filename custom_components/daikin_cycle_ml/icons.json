@@ -275,6 +275,12 @@
     },
     "recompute_building": {
       "service": "mdi:home-search-outline"
+    },
+    "get_card_setup": {
+      "service": "mdi:card-search-outline"
+    },
+    "set_card_settings": {
+      "service": "mdi:card-bulleted-settings-outline"
     }
   }
 }

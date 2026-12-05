@@ -27,6 +27,8 @@ EXPECTED_SERVICES = {
     "rebuild_reports",
     "set_home_profile",  # #495
     "recompute_building",
+    "get_card_setup",  # #588
+    "set_card_settings",
 }
 
 
