@@ -27,7 +27,8 @@
 - tests/test_605_prod1_events.py (replays of the prod-1 records, fail on
   1.37.0); test_596_forecast_alignment pins the wall clock (failed once
   2026-12-05 had passed). Restart replay of the starts count and DST
-  day-key cases in the same file.
+  day-key cases in the same file. tests/test_605_hunt.py (quiet hours
+  formats, report service dates).
 
 ### Added
 
@@ -79,6 +80,12 @@
   baseline and the day-ahead forecast log used now +/- 86400 s, one day
   off in the last hour of a 25 h day and of the day before a 23 h day.
   They now step a calendar day.
+- Quiet hours typed in another format (Part of #605): only "HH:MM" was
+  read; "23:30:00" and "23.30" silently fell back to 22:00-07:00. Seconds,
+  a dot or "u" between hours and minutes and a bare hour are now read.
+- Reports service dates (Part of #605): a date that does not exist
+  ("2026-02-30") passed the pattern and made `get_report` (range) and
+  `export_reports` fail with an error instead of a validation message.
 
 - Dutch Configure text (#596): the forecast trim option pointed at the
   tab "Sturing"; the Efficiency card names it "Regeling".

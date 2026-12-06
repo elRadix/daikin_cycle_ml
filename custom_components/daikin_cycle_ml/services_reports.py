@@ -5,6 +5,7 @@ the reports never sit in large state attributes (R401).
 """
 from __future__ import annotations
 
+import datetime as dt
 from functools import partial
 from typing import Any
 
@@ -24,7 +25,17 @@ SERVICE_REBUILD_REPORTS = "rebuild_reports"
 REPORT_SERVICES = (SERVICE_GET_REPORT, SERVICE_EXPORT_REPORTS, SERVICE_REBUILD_REPORTS)
 
 _MODES = [pr.ALL, *pr.MODES]
-_DAY = vol.Match(r"^\d{4}-\d{2}-\d{2}\Z")
+def _real_day(value: str) -> str:
+    """#605: a calendar date ("2026-02-30" passed the pattern and made the
+    range report raise ValueError instead of a validation error)."""
+    try:
+        dt.date.fromisoformat(value)
+    except ValueError as err:
+        raise vol.Invalid(f"not a date: {value}") from err
+    return value
+
+
+_DAY = vol.All(vol.Match(r"^\d{4}-\d{2}-\d{2}\Z"), _real_day)
 
 SCHEMA_GET_REPORT = vol.Schema({
     vol.Optional("entry_id"): str,

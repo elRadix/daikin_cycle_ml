@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -242,14 +243,21 @@ def _prefix_emoji(
     return f"{emoji} {message}"
 
 
+# Quiet hours are typed as free text: "22:30", "22:30:00" (a time picker),
+# "22.30" / "22u30" (Dutch) or "7".
+_HHMM = re.compile(r"^\s*(\d{1,2})(?:\s*[:.hHuU]\s*(\d{1,2})?)?(?:\s*[:.]\s*\d{1,2})?\s*$")
+
+
 def _parse_hhmm(value: str | None, fallback: str) -> tuple[int, int]:
-    src = (value or fallback).strip()
-    try:
-        hh, mm = src.split(":", 1)
-        return int(hh) % 24, int(mm) % 60
-    except (ValueError, AttributeError):
-        fh, fm = fallback.split(":", 1)
-        return int(fh), int(fm)
+    """(hour, minute) of a typed time; the fallback when it is not a time.
+
+    Before, only "HH:MM" was read: "22:30:00" and "22.30" silently fell back
+    to the default quiet hours."""
+    for src in (value, fallback):
+        m = _HHMM.match(str(src)) if src is not None else None
+        if m and int(m.group(1)) < 24 and int(m.group(2) or 0) < 60:
+            return int(m.group(1)), int(m.group(2) or 0)
+    return 0, 0
 
 
 def _in_quiet_hours(
