@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Efficiency card Control screenshot and thumbnail rendered again: they
+  show the house settings badge, Sync and Blueprint updates (#625).
+
 ## [1.39.0] - 2026-12-06
 
 ### Added

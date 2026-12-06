@@ -13,6 +13,8 @@
   versions of this release; **Update to X.Y.Z** imports the file of the
   release tag, checks its version and saves it over the old one. Only an
   administrator sees the list (#625).
+- Control screenshot and thumbnail show the house settings badge,
+  **Sync house settings** and **Blueprint updates** (same filenames).
 
 ## [1.14.0] - 2026-12-06
 
