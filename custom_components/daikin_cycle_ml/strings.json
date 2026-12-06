@@ -49,14 +49,14 @@
           "fallback_power_threshold_w": "Fallback power threshold",
           "indoor_temp_sensor": "Indoor temperature sensor",
           "room_setpoint_entity": "Room setpoint (optional)",
-          "power_sensor_entity": "Power sensor (optional fallback)"
+          "power_sensor_entity": "Power meter (optional, recommended)"
         },
         "data_description": {
           "compressor_rps_threshold": "Compressor ON when RPS >= this value. Default 3. Increase to ignore brief spikes.",
           "fallback_power_threshold_w": "Power threshold (W) for the fallback sensor. Default 200. Lower = more sensitive.",
           "indoor_temp_sensor": "Optional sensor for indoor temperature (used for ML feature indoor_temp_avg).",
           "room_setpoint_entity": "Optional. The room temperature you want: a thermostat (its target), an input_number, a number or a sensor. Without it the Daikin room setpoint (RT setpoint) is used, else the reference indoor temperature of the home profile. Set it when you control on leaving water and have no Daikin room thermostat.",
-          "power_sensor_entity": "Optional. Used as fallback when RPS is unavailable or zero. Leave empty to disable."
+          "power_sensor_entity": "Optional, recommended. Electrical power of the heat pump from a meter (W or kW, not kWh), for example a Shelly. When set it is the first source of the electrical power, the energy and every COP; without it the ESPAltherma value or an estimate is used. It also tells running from standing still when the compressor speed (RPS) is missing. If the meter also measures the backup heater, leave the backup-heater power sensor empty. Leave empty to disable."
         },
         "description": "Thresholds that decide when the compressor counts as ON.\n\n- **Compressor RPS threshold** (default 3): ON when RPS ≥ this. Increase to ignore brief spikes.\n- **Power sensor** (optional): used as fallback when RPS is unavailable.\n- **Fallback power threshold** (default 200 W): lower = more sensitive.",
         "title": "Cycle detection"
@@ -719,14 +719,14 @@
               "cop_sensor_entity": "COP sensor",
               "indoor_temp_sensor": "Indoor temperature sensor",
               "room_setpoint_entity": "Room setpoint (optional)",
-              "power_sensor_entity": "Power sensor (fallback)",
+              "power_sensor_entity": "Power meter (optional, recommended)",
               "buh_power_sensor_entity": "BUH power sensor"
             },
             "data_description": {
               "cop_sensor_entity": "Global COP sensor, e.g. sensor.altherma_global_cop. Used for cop_samples.",
               "indoor_temp_sensor": "Optional. Used for the indoor_temp_avg feature (dim #10).",
               "room_setpoint_entity": "Optional. The room temperature you want: a thermostat (its target), an input_number, a number or a sensor. Without it the Daikin room setpoint (RT setpoint) is used, else the reference indoor temperature of the home profile. Set it when you control on leaving water and have no Daikin room thermostat.",
-              "power_sensor_entity": "Optional. Used as fallback when RPS is unavailable.",
+              "power_sensor_entity": "Optional, recommended. Electrical power of the heat pump from a meter (W or kW, not kWh), for example a Shelly. When set it is the first source of the electrical power, the energy and every COP; without it the ESPAltherma value or an estimate is used. It also tells running from standing still when the compressor speed (RPS) is missing. If the meter also measures the backup heater, leave the backup-heater power sensor empty. Leave empty to disable.",
               "buh_power_sensor_entity": "Optional. Power meter of the backup heater when it is on its own circuit (e.g. sensor.weerstand_power). Added to the power sensor for electrical power and COP; not used for compressor detection."
             },
             "name": "Sensors"

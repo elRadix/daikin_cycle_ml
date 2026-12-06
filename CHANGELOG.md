@@ -4,6 +4,11 @@
 
 ### Changed
 
+- Power sensor help text (Part of #613): it said "fallback when RPS is
+  unavailable"; a meter is the first source of the electrical power, the
+  energy and every COP. Renamed *Power meter (optional, recommended)*, in
+  every language, with the note not to add the backup-heater sensor when
+  the meter already measures it.
 - Room setpoint (Part of #613): the Efficiency card and the heating-curve
   advice fall back to the home profile's reference indoor temperature, as
   the option promises (only the blueprints did). One resolver: the *Room

@@ -30,14 +30,14 @@
         "description": "Drempels die bepalen wanneer de compressor als AAN telt.\n\n- **Compressor RPS-drempel** (standaard 3): AAN wanneer RPS ≥ deze waarde. Verhoog om korte pieken te negeren.\n- **Vermogenssensor** (optioneel): gebruikt als fallback wanneer RPS niet beschikbaar is.\n- **Fallback-vermogensdrempel** (standaard 200 W): lager = gevoeliger.",
         "data": {
           "compressor_rps_threshold": "Compressor RPS-drempel",
-          "power_sensor_entity": "Vermogenssensor (optionele fallback)",
+          "power_sensor_entity": "Vermogensmeter (optioneel, aanbevolen)",
           "fallback_power_threshold_w": "Fallback-vermogensdrempel",
           "indoor_temp_sensor": "Binnentemperatuur-sensor",
           "room_setpoint_entity": "Gewenste kamertemperatuur (optioneel)"
         },
         "data_description": {
           "compressor_rps_threshold": "Compressor AAN wanneer RPS ≥ deze waarde. Standaard 3. Verhoog om korte pieken te negeren.",
-          "power_sensor_entity": "Optioneel. Wordt gebruikt als fallback wanneer RPS niet beschikbaar of nul is. Laat leeg om uit te schakelen.",
+          "power_sensor_entity": "Optioneel, aanbevolen. Elektrisch vermogen van de warmtepomp uit een meter (W of kW, geen kWh), bijvoorbeeld een Shelly. Ingesteld is hij de eerste bron voor het elektrisch vermogen, het verbruik en elke COP; zonder meter wordt de ESPAltherma-waarde of een schatting gebruikt. Hij helpt ook draaien en stilstaan te onderscheiden als de compressorsnelheid (RPS) ontbreekt. Meet de meter ook de bijverwarming, laat dan de vermogenssensor van de bijverwarming leeg. Laat leeg om uit te schakelen.",
           "fallback_power_threshold_w": "Vermogensdrempel (W) voor de fallbacksensor. Standaard 200. Lager = gevoeliger.",
           "indoor_temp_sensor": "Optionele sensor voor binnentemperatuur (gebruikt voor ML-feature indoor_temp_avg).",
           "room_setpoint_entity": "Optioneel. De kamertemperatuur die u wilt: een thermostaat (zijn doel), een input_number, een number of een sensor. Zonder deze wordt het Daikin-kamersetpoint (RT setpoint) gebruikt, anders de referentie-binnentemperatuur van het woningprofiel. Stel hem in als u op aanvoerwater regelt zonder Daikin-kamerthermostaat."
@@ -350,14 +350,14 @@
           "sensors": {
             "name": "Sensoren",
             "data": {
-              "power_sensor_entity": "Vermogensensor (fallback)",
+              "power_sensor_entity": "Vermogensmeter (optioneel, aanbevolen)",
               "cop_sensor_entity": "COP-sensor",
               "indoor_temp_sensor": "Binnentemperatuur sensor",
               "room_setpoint_entity": "Gewenste kamertemperatuur (optioneel)",
               "buh_power_sensor_entity": "Vermogensensor back-upverwarming (BUH)"
             },
             "data_description": {
-              "power_sensor_entity": "Optioneel. Fallback wanneer RPS niet beschikbaar is.",
+              "power_sensor_entity": "Optioneel, aanbevolen. Elektrisch vermogen van de warmtepomp uit een meter (W of kW, geen kWh), bijvoorbeeld een Shelly. Ingesteld is hij de eerste bron voor het elektrisch vermogen, het verbruik en elke COP; zonder meter wordt de ESPAltherma-waarde of een schatting gebruikt. Hij helpt ook draaien en stilstaan te onderscheiden als de compressorsnelheid (RPS) ontbreekt. Meet de meter ook de bijverwarming, laat dan de vermogenssensor van de bijverwarming leeg. Laat leeg om uit te schakelen.",
               "cop_sensor_entity": "Globale COP-sensor, b.v. sensor.altherma_global_cop.",
               "indoor_temp_sensor": "Optioneel. Voor de indoor_temp_avg feature (dim #10).",
               "room_setpoint_entity": "Optioneel. De kamertemperatuur die u wilt: een thermostaat (zijn doel), een input_number, een number of een sensor. Zonder deze wordt het Daikin-kamersetpoint (RT setpoint) gebruikt, anders de referentie-binnentemperatuur van het woningprofiel. Stel hem in als u op aanvoerwater regelt zonder Daikin-kamerthermostaat.",

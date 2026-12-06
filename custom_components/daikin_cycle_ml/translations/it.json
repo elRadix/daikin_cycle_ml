@@ -30,14 +30,14 @@
         "description": "Soglie che determinano quando il compressore è considerato ACCESO.\n\n- **Soglia RPS compressore** (predefinito 3): ACCESO quando RPS ≥ questo valore. Aumenta per ignorare brevi picchi.\n- **Sensore di potenza** (facoltativo): usato come riserva quando gli RPS non sono disponibili.\n- **Soglia di potenza di riserva** (predefinito 200 W): più basso = più sensibile.",
         "data": {
           "compressor_rps_threshold": "Soglia RPS compressore",
-          "power_sensor_entity": "Sensore di potenza (riserva facoltativa)",
+          "power_sensor_entity": "Misuratore di potenza (facoltativo, consigliato)",
           "fallback_power_threshold_w": "Soglia di potenza di riserva",
           "indoor_temp_sensor": "Sensore temperatura interna",
           "room_setpoint_entity": "Setpoint stanza (facoltativo)"
         },
         "data_description": {
           "compressor_rps_threshold": "Compressore ACCESO quando RPS >= questo valore. Predefinito 3. Aumenta per ignorare brevi picchi.",
-          "power_sensor_entity": "Facoltativo. Usato come riserva quando gli RPS sono assenti o zero. Lascia vuoto per disattivare.",
+          "power_sensor_entity": "Facoltativo, consigliato. Potenza elettrica della pompa di calore da un misuratore (W o kW, non kWh), per esempio uno Shelly. Se impostato è la prima fonte della potenza elettrica, dell'energia e di ogni COP; senza, si usa il valore di ESPAltherma o una stima. Distingue anche marcia e fermo quando manca la velocità del compressore (RPS). Se il misuratore misura anche la resistenza ausiliaria, lascia vuoto il sensore di potenza della resistenza. Lascia vuoto per disattivare.",
           "fallback_power_threshold_w": "Soglia di potenza (W) per il sensore di riserva. Predefinito 200. Più basso = più sensibile.",
           "indoor_temp_sensor": "Sensore facoltativo per la temperatura interna (usato per la feature ML indoor_temp_avg).",
           "room_setpoint_entity": "Facoltativo. La temperatura della stanza desiderata: un termostato (il suo obiettivo), un input_number, un number o un sensore. Senza, si usa il setpoint ambiente Daikin (RT setpoint), altrimenti la temperatura interna di riferimento del profilo casa. Impostalo se regoli sull'acqua di mandata senza termostato ambiente Daikin."
@@ -350,14 +350,14 @@
           "sensors": {
             "name": "Sensori",
             "data": {
-              "power_sensor_entity": "Sensore di potenza (riserva)",
+              "power_sensor_entity": "Misuratore di potenza (facoltativo, consigliato)",
               "cop_sensor_entity": "Sensore COP",
               "indoor_temp_sensor": "Sensore temperatura interna",
               "room_setpoint_entity": "Setpoint stanza (facoltativo)",
               "buh_power_sensor_entity": "Sensore potenza BUH"
             },
             "data_description": {
-              "power_sensor_entity": "Facoltativo. Usato come riserva quando gli RPS non sono disponibili.",
+              "power_sensor_entity": "Facoltativo, consigliato. Potenza elettrica della pompa di calore da un misuratore (W o kW, non kWh), per esempio uno Shelly. Se impostato è la prima fonte della potenza elettrica, dell'energia e di ogni COP; senza, si usa il valore di ESPAltherma o una stima. Distingue anche marcia e fermo quando manca la velocità del compressore (RPS). Se il misuratore misura anche la resistenza ausiliaria, lascia vuoto il sensore di potenza della resistenza. Lascia vuoto per disattivare.",
               "cop_sensor_entity": "Sensore COP globale, es. sensor.altherma_global_cop. Usato per cop_samples.",
               "indoor_temp_sensor": "Facoltativo. Usato per la feature indoor_temp_avg (dim #10).",
               "room_setpoint_entity": "Facoltativo. La temperatura della stanza desiderata: un termostato (il suo obiettivo), un input_number, un number o un sensore. Senza, si usa il setpoint ambiente Daikin (RT setpoint), altrimenti la temperatura interna di riferimento del profilo casa. Impostalo se regoli sull'acqua di mandata senza termostato ambiente Daikin.",

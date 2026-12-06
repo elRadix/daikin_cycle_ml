@@ -30,14 +30,14 @@
                 "description": "Seuils qui décident quand le compresseur est compté en marche.\n\n- **Seuil de vitesse compresseur** (3 par défaut) : en marche quand la vitesse (tr/s) ≥ ce seuil. Augmenter pour ignorer les pointes brèves.\n- **Capteur de puissance** (facultatif) : utilisé en secours quand la vitesse n'est pas disponible.\n- **Seuil de puissance de secours** (200 W par défaut) : plus bas = plus sensible.",
                 "data": {
                     "compressor_rps_threshold": "Seuil de vitesse compresseur (tr/s)",
-                    "power_sensor_entity": "Capteur de puissance (secours, facultatif)",
+                    "power_sensor_entity": "Compteur de puissance (facultatif, recommandé)",
                     "fallback_power_threshold_w": "Seuil de puissance de secours",
                     "indoor_temp_sensor": "Capteur de température intérieure",
                     "room_setpoint_entity": "Consigne de la pièce (facultatif)"
                 },
                 "data_description": {
                     "compressor_rps_threshold": "Compresseur en marche quand la vitesse ≥ cette valeur. 3 par défaut. Augmenter pour ignorer les pointes brèves.",
-                    "power_sensor_entity": "Facultatif. Utilisé en secours quand la vitesse est absente ou nulle. Laisser vide pour désactiver.",
+                    "power_sensor_entity": "Facultatif, recommandé. Puissance électrique de la pompe à chaleur mesurée par un compteur (W ou kW, pas kWh), par exemple un Shelly. Renseigné, il est la première source de la puissance électrique, de l'énergie et de chaque COP ; sans lui, la valeur d'ESPAltherma ou une estimation est utilisée. Il distingue aussi marche et arrêt quand la vitesse du compresseur (RPS) manque. Si le compteur mesure aussi l'appoint électrique, laissez vide le capteur de puissance de l'appoint. Laisser vide pour désactiver.",
                     "fallback_power_threshold_w": "Seuil de puissance (W) du capteur de secours. 200 par défaut. Plus bas = plus sensible.",
                     "indoor_temp_sensor": "Capteur facultatif de température intérieure (utilisé par l'apprentissage et les garde-fous de confort).",
                     "room_setpoint_entity": "Facultatif. La température de pièce voulue : un thermostat (sa consigne), un input_number, un number ou un capteur. Sans elle, la consigne de pièce Daikin (RT setpoint) est utilisée, sinon la température intérieure de référence du profil du logement. Réglez-la si vous régulez sur l'eau de départ sans thermostat d'ambiance Daikin."
@@ -350,14 +350,14 @@
                     "sensors": {
                         "name": "Capteurs",
                         "data": {
-                            "power_sensor_entity": "Capteur de puissance (secours)",
+                            "power_sensor_entity": "Compteur de puissance (facultatif, recommandé)",
                             "cop_sensor_entity": "Capteur de COP",
                             "indoor_temp_sensor": "Capteur de température intérieure",
                             "room_setpoint_entity": "Consigne de la pièce (facultatif)",
                             "buh_power_sensor_entity": "Capteur de puissance de l'appoint (BUH)"
                         },
                         "data_description": {
-                            "power_sensor_entity": "Facultatif. Utilisé en secours quand la vitesse du compresseur est absente.",
+                            "power_sensor_entity": "Facultatif, recommandé. Puissance électrique de la pompe à chaleur mesurée par un compteur (W ou kW, pas kWh), par exemple un Shelly. Renseigné, il est la première source de la puissance électrique, de l'énergie et de chaque COP ; sans lui, la valeur d'ESPAltherma ou une estimation est utilisée. Il distingue aussi marche et arrêt quand la vitesse du compresseur (RPS) manque. Si le compteur mesure aussi l'appoint électrique, laissez vide le capteur de puissance de l'appoint. Laisser vide pour désactiver.",
                             "cop_sensor_entity": "Capteur de COP global, par ex. sensor.altherma_global_cop. Utilisé pour les échantillons de COP.",
                             "indoor_temp_sensor": "Facultatif. Utilisé par l'apprentissage et les garde-fous de confort.",
                             "room_setpoint_entity": "Facultatif. La température de pièce voulue : un thermostat (sa consigne), un input_number, un number ou un capteur. Sans elle, la consigne de pièce Daikin (RT setpoint) est utilisée, sinon la température intérieure de référence du profil du logement. Réglez-la si vous régulez sur l'eau de départ sans thermostat d'ambiance Daikin.",

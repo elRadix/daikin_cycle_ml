@@ -57,7 +57,7 @@ are not needed for detection.
 
 | Option | Use |
 |---|---|
-| `power_sensor_entity` | Electrical power of the heat pump in W (a real meter is the best COP source) |
+| `power_sensor_entity` | Electrical power of the heat pump from a meter in W or kW (for example a Shelly). Not a fallback: when set it is the first source of the electrical power, the energy and every COP (before the ESPAltherma value and the estimate), and it tells running from standing still when RPS is missing. If it also measures the backup heater, leave `buh_power_sensor_entity` empty |
 | `buh_power_sensor_entity` | Electrical power of the backup heater, added for COP only |
 | `cop_sensor_entity` | A COP sensor of your own (otherwise COP is computed) |
 | `indoor_temp_sensor` | Room temperature for the curve advice's comfort guard |
