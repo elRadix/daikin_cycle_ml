@@ -82,11 +82,13 @@ get the block added; their measured values do not change).
 days before today) to today as it goes:
 
 - **So far**: every hour at its own measured outdoor temperature, the room
-  and the sun so far, plus the hot water pro rata: what the heat pump should
+  and the sun so far, plus the hot water: what the heat pump should
   have used by now (`expected_so_far_kwh`), against what it used
-  (`actual_so_far_kwh`, `delta_kwh`, `delta_pct`). Hot water is lumpy: a
-  tank heated in the morning reads as "above expected" until the day
-  catches up.
+  (`actual_so_far_kwh`, `delta_kwh`, `delta_pct`). Hot water runs at its
+  own hours: what the tank already used today (up to a normal day's) is
+  expected so far, and the rest of the day expects only what is left, so a
+  tank heated at night no longer reads as "above expected" in the morning
+  ([#605](https://github.com/elRadix/daikin_cycle_ml/issues/605)).
 - **Today** (the state): so far plus the rest of the day at the latest
   hour's outdoor temperature.
 - **Tomorrow**: a whole day at today's outdoor mean, yesterday's sun and
@@ -291,7 +293,10 @@ The tables `daily_stats` and `period_reports` are described in
 - **Sensor `last_month_report`**: the COP of the last finished month; its
   attributes hold `period`, `el_kwh`, `th_kwh`, `el_per_dd`,
   `cop_vs_previous_pct`, `cop_vs_last_year_pct`, `verdict_vs_previous`,
-  `verdict_vs_last_year` and more ([Entities](ENTITIES.md#24-cop)). See the
+  `verdict_vs_last_year`, the weather-matched `cop_matched_vs_previous_pct`
+  the verdict judges, `verdict_by_vs_previous` (what made it *watch* or
+  *act*), `coverage_days` (share of the month's days with data: 1 = every
+  day) with `days_with_data` / `days_in_period`, and more ([Entities](ENTITIES.md#24-cop)). See the
   [monthly report recipe](RECIPES.md#monthly-report-to-your-phone).
 - **Service `get_report`** (*Return response* in Developer tools):
 

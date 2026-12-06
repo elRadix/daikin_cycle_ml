@@ -66,7 +66,9 @@ def _clock(monkeypatch):
 
 def test_reported_counters_are_not_used() -> None:
     c, s = _coord(dict(REPORTED)), _snap(dict(REPORTED))
-    assert S._value_compressor_starts_today(s, c) == 1          # not 110
+    # #605: the closed 03:00 run + the open run started at 14:04 (a start
+    # counts when it begins, not only when the run closes); not 110
+    assert S._value_compressor_starts_today(s, c) == 2
     assert S._value_runtime_compressor_today_s(s, c) == 2 * 3600 + 20 * 60  # not 531 h
     assert S._value_runtime_buh_today_s(s, c) == 0              # not 2 h 20
     assert S._value_defrost_count_today(s, c) == 1              # not 33

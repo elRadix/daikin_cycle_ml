@@ -111,6 +111,14 @@ def value_of(st: State | None) -> str | None:
     return st.state
 
 
+def old_value(st: State | None, key: str | None) -> Any:
+    """#605: the old value of what a call sets: a climate's temperature for
+    a set_temperature call, not "heat/-2.0" next to a plain -3."""
+    if st is not None and key is not None and key in st.attributes:
+        return st.attributes.get(key)
+    return value_of(st)
+
+
 def _call_entities(data: Any) -> list[str]:
     ids = (data or {}).get("entity_id")
     if isinstance(ids, str):
@@ -164,12 +172,18 @@ class ControlTracker:
         from .blueprint_support import controls_cached
         ents = set(ct.controlled_entities(self.state, time.time()))
         entry = getattr(self.coordinator, "entry", None)
+        roles: dict[str, str] = {}
         if entry is not None:
             ctl = controls_cached(self.hass, entry)
             for backend in ("p1p2", "onecta", "espaltherma_v2"):
                 for role, ent in (ctl.get(backend) or {}).items():
                     if role in WATCHED_ROLES:
                         ents.add(ent)
+                        # #605: two entities of one role (bridge climate and
+                        # number offset) report the same write
+                        roles[ent] = "lwt_offset" if role == "lwt_offset_climate" else role
+        if roles != self.state.get("entity_roles"):
+            self.state["entity_roles"] = roles
         return frozenset(e for e in ents if e.split(".", 1)[0] in CONTROL_DOMAINS)
 
     def refresh_watch(self) -> None:
@@ -199,9 +213,10 @@ class ControlTracker:
                 st = self.hass.states.get(ent)
                 data = dict(event.data.get("service_data") or {})
                 data.pop("entity_id", None)
-                new = next(iter(data.values()), event.data.get("service"))
+                key = next(iter(data), None)
+                new = data[key] if key is not None else event.data.get("service")
                 ct.record_change(self.state, now=time.time(), entity=ent,
-                                 old=value_of(st), new=new, by="user", user_id=user)
+                                 old=old_value(st, key), new=new, by="user", user_id=user)
                 self._save()
 
     @callback

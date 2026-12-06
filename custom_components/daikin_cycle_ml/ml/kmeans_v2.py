@@ -36,12 +36,20 @@ LONG_CYCLE_MIN = 180.0
 ID_STRIDE = 10
 
 
+def _flag(v: Any) -> bool:
+    """A stored 0/1 flag: bool, int or "0"/"1" ("0" is truthy as a string)."""
+    try:
+        return int(float(v or 0)) == 1
+    except (TypeError, ValueError):
+        return False
+
+
 def _train_rows(
     cycles: Sequence[Mapping[str, Any]],
 ) -> dict[str, list[dict[str, float | None]]]:
     by_mode: dict[str, list[dict[str, float | None]]] = {}
     for rec in cycles:
-        if rec.get("is_transient") or int(rec.get("boiler_contribution_samples") or 0) > 0:
+        if _flag(rec.get("is_transient")) or int(rec.get("boiler_contribution_samples") or 0) > 0:
             continue
         vals = behaviour_values(rec, lwt_avg=rec.get("lwt_avg"))
         if vals.get("duration_s") is None:

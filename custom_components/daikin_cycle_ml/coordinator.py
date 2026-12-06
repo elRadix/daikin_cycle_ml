@@ -141,6 +141,8 @@ from .engine.anomaly_engine import AnomalyResult, evaluate_behaviour
 from .engine.attribute_compat import build_compat_view
 from .engine.attribute_reader import missing_required, read
 from .engine import defrost_limit
+from .engine.cycle_events import pause_for as _pause_for
+from .engine.cycle_events import short_run_key
 from .engine import hmax_learning as _hmax_learning
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
@@ -922,6 +924,25 @@ def _pick_room(choice: str, sensor: float | None, unit: float | None) -> tuple[f
     if sensor is not None:
         return sensor, "sensor"
     return unit, ("controller" if unit is not None else None)
+
+ROLLUPS_7D_EVERY_S = 300.0  # #605: 7-day alert aggregates, refreshed every 5 min
+
+
+def short_off_pause_of(coord: Any, snap: Any, now: float, *, dhw_tail: bool = False) -> dict[str, Any] | None:
+    """#605: the short pause before the last closed run, one rule for the
+    binary sensor and the alert (threshold in use: learned or configured)."""
+    opts = getattr(coord, "options", None) or {}
+    so_min: Any = int(opts.get("short_off_threshold_min", 5))
+    eff = getattr(coord, "_effective_threshold", None)
+    if callable(eff):
+        v = eff("short_off_threshold_min", so_min)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            so_min = v
+    return _pause_for(
+        getattr(coord, "store", None), opts, now=now,
+        mode_now=getattr(snap, "mode", None), short_off_min=so_min, dhw_tail=dhw_tail,
+    )
+
 
 class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     """Reads the source sensor every UPDATE_INTERVAL_SECONDS."""
@@ -3332,7 +3353,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             t_in=float(acc.get("indoor_sum") or 0.0) / indoor_s if indoor_s else None,
             sun_h=_safe_float_opt(acc.get("sun_h")),
             el_so_far=sum(float(m.get("el") or 0.0) for m in energy.values()),
-            weather=self._weather_windows(time.time()))
+            weather=self._weather_windows(time.time()),
+            dhw_el_so_far=_safe_float_opt((energy.get("dhw") or {}).get("el")))
         w = getattr(self, "_weather", None) or {}
         res["weather_entity"] = w.get("entity")
         res["weather_error"] = w.get("error")
@@ -6213,10 +6235,6 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "short_run_threshold_min",
             int(self.options.get("short_run_threshold_min", 20)),
         ) * 60
-        short_off_th = self._effective_threshold(
-            "short_off_threshold_min",
-            int(self.options.get("short_off_threshold_min", 5)),
-        ) * 60
         pend_hour = int(self.options.get("pendulum_cycles_per_hour", 4))
         pend_day = self._effective_threshold(
             "pendulum_cycles_per_day",
@@ -6247,32 +6265,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             and not _is_dhw_tail
             and dur < short_run_th
         )
-        # #245: completed gap from last cycle record, not live off-time
-        # v1.19.7: mirror binary_sensor._is_short_off (transient skip)
-        if last and _is_transient_int(last.get("is_transient")):
-            is_short_off = False
-        else:
-            off = (last or {}).get("off_s")
-            _off_stale = False
-            _off_end_ts = (last or {}).get("end_ts")
-            if isinstance(_off_end_ts, (int, float)) and (now - _off_end_ts) > 3600.0:
-                _off_stale = True
-            if _off_stale or not isinstance(off, (int, float)) or off >= short_off_th or _is_dhw_tail:
-                is_short_off = False
-            else:
-                # v1.19.7 fix #10: require at least one short run in the pair
-                _cycles = self.store.cycles()
-                if len(_cycles) < 2:
-                    is_short_off = True
-                else:
-                    _prev_max_s = int(self.options.get("short_run_threshold_min", 20)) * 60
-                    # (last or {}) idiom: mypy can't prove `last` is not None
-                    # here even though the off_s check above guarantees it.
-                    _last_dur = (last or {}).get("duration_s")
-                    _prev_dur = _cycles[-2].get("duration_s")
-                    _last_short = isinstance(_last_dur, (int, float)) and _last_dur < _prev_max_s
-                    _prev_short = isinstance(_prev_dur, (int, float)) and _prev_dur < _prev_max_s
-                    is_short_off = bool(_last_short or _prev_short)
+        # #605: one rule with binary_sensor._is_short_off; a pause or run
+        # already alerted is not alerted again after the aggregation window
+        _pause = short_off_pause_of(self, snap, now, dhw_tail=bool(_is_dhw_tail))
+        is_short_off = _pause is not None and _pause.get("key") != getattr(
+            self, "_short_off_alerted_key", None)
+        self._short_off_pending_key = _pause.get("key") if _pause else None
+        _run_key = short_run_key(last if isinstance(last, dict) else None)
+        self._short_run_pending_key = _run_key if is_short_run else None
+        if is_short_run and _run_key is not None and _run_key == getattr(
+                self, "_short_run_alerted_key", None):
+            is_short_run = False
         # v1.19.6 scope A: HEATING-only (mirror binary_sensor._is_pendulum_hourly)
         is_pend_h = (
             self.store.cycles_in_window_mode(now, 3600, MODE_HEATING) >= pend_hour
@@ -7027,12 +7030,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if dur is not None:
                 with contextlib.suppress(TypeError, ValueError):
                     ctx["short_run"]["duration_min"] = int(float(dur) / 60)
-        try:
-            off = self.store.off_time_since_last(now)
-            if off is not None:
-                ctx["short_off"]["off_min"] = max(1, round(off / 60))
-        except Exception:
-            _LOGGER.debug("alert ctx short_off failed", exc_info=True)
+        # #605: the measured pause before the last run, not the time since
+        # it closed ("after 35 min (less than 5 min)" on prod-1)
+        _pause = short_off_pause_of(self, snap, now)
+        if _pause is not None:
+            ctx["short_off"]["off_min"] = max(1, round(float(_pause["off_s"]) / 60))
         anomaly = getattr(snap, "anomaly", None) if snap else None
         if anomaly is not None:
             z = getattr(anomaly, "max_abs_z", None)
@@ -7239,9 +7241,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
         """Evaluate + emit alerts. Never raises."""
         try:
-            await self._refresh_7d_rollups()
-            states = self._alert_binary_states(snap)
             now = time.time()
+            # #605: 7-day aggregates read four DB queries; on every 30 s tick
+            # and without a budget they made the tick wait 26 s on prod-1
+            # behind a call that held the database. Every few minutes,
+            # bounded like the other DB views.
+            if now - float(getattr(self, "_rollups_7d_ts", 0.0) or 0.0) >= ROLLUPS_7D_EVERY_S:
+                self._rollups_7d_ts = now
+                await self._bounded_refresh("rollups_7d", self._refresh_7d_rollups())
+            states = self._alert_binary_states(snap)
             alerts = evaluate_alerts(
                 states, self.options, now, self._last_alert_sent,
                 context=self._build_alert_context(snap),
@@ -7251,6 +7259,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             for alert in alerts:
                 await self._emit_alert(alert)
                 self._last_alert_sent[alert.alert_type] = now
+                # #605: one alert per pause / per short run
+                if alert.alert_type == "short_off":
+                    self._short_off_alerted_key = getattr(self, "_short_off_pending_key", None)
+                elif alert.alert_type == "short_run":
+                    self._short_run_alerted_key = getattr(self, "_short_run_pending_key", None)
                 self._schedule_alert_save()
                 self._alerts_today_dirty = True
                 # v1.19.7 fix #14: persist alert to DB (was dead code)

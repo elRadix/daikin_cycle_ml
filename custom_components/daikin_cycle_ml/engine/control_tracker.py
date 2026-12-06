@@ -41,6 +41,10 @@ MAX_CHANGES = 40
 ACTIVE_S = 7 * 86400.0     # a controller without a report for 7 days is idle
 STABILIZE_S = 48 * 3600.0  # first 48 h after the first write
 MATCH_S = 180.0            # a reported write and its state change
+# #605: the P1/P2 bridge reports a written value only once the unit has it
+# (prod-1: 20-50 min after the write), often on a second entity of the same
+# role (number.*_leaving_water_offset next to the bridge climate)
+READBACK_S = 5400.0
 DAY_S = 86400.0
 ROOM_EVERY_S = 1800.0
 ROOM_KEEP_S = 7 * 86400.0
@@ -78,7 +82,9 @@ def _val(v: Any) -> Any:
 
 
 def new_state() -> dict[str, Any]:
-    return {"version": 1, "controllers": {}, "changes": [], "rooms": [], "shadow": []}
+    # entity_roles (#605): watched entity -> role, for the P1/P2 readback
+    return {"version": 1, "controllers": {}, "changes": [], "rooms": [], "shadow": [],
+            "entity_roles": {}}
 
 
 def normalize(data: Any) -> dict[str, Any]:
@@ -93,6 +99,9 @@ def normalize(data: Any) -> dict[str, Any]:
         val = data.get(key)
         if isinstance(val, list):
             out[key] = [x for x in val if isinstance(x, (Mapping, list))]
+    roles = data.get("entity_roles")
+    if isinstance(roles, Mapping):
+        out["entity_roles"] = {str(k): str(v) for k, v in roles.items()}
     return out
 
 
@@ -154,10 +163,45 @@ def _reported(state: Mapping[str, Any], entity: str, ts: float) -> bool:
     return False
 
 
+def _numval(v: Any) -> float | None:
+    """A written value as a number: -3, "-3" or a climate's "heat/-3.0"."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    try:
+        return float(str(v).rsplit("/", 1)[-1])
+    except (TypeError, ValueError):
+        return None
+
+
+def _readback(state: Mapping[str, Any], ch: Mapping[str, Any]) -> bool:
+    """#605: the unit reporting a value a blueprint or a person wrote to
+    another entity of the same role (or the same entity) not long before."""
+    roles: Mapping[str, Any] = state.get("entity_roles") or {}
+    ent = str(ch.get("entity"))
+    role = roles.get(ent)
+    val = _numval(ch.get("new"))
+    if val is None:
+        return False
+    ts = float(ch.get("ts", 0))
+
+    def same(e: Any) -> bool:
+        return e == ent or (role is not None and roles.get(e) == role)
+
+    writes: list[Mapping[str, Any]] = [
+        a for ctrl in (state.get("controllers") or {}).values() for a in ctrl.get("actions") or ()]
+    writes += [c for c in state.get("changes") or () if c.get("by") == "user"]
+    return any(same(w.get("entity")) and 0 <= ts - float(w.get("ts", 0)) <= READBACK_S
+               and _numval(w.get("new")) == val for w in writes)
+
+
 def resolve_changes(state: dict[str, Any], now: float) -> None:
     """Pending changes: a blueprint reported it -> dropped; else after MATCH_S external.
 
     A person's call recorded on the same entity just before also explains it.
+    #605: the unit reporting a recent write back (P1/P2 readback) is kept
+    as ``readback``, not counted as an external change.
     """
     keep: list[dict[str, Any]] = []
     changes = state.get("changes") or []
@@ -167,6 +211,10 @@ def resolve_changes(state: dict[str, Any], now: float) -> None:
             continue
         ts = float(ch.get("ts", 0))
         if _reported(state, str(ch.get("entity")), ts):
+            continue
+        if _readback(state, ch):
+            ch["by"] = "readback"
+            keep.append(ch)
             continue
         if any(o.get("by") == "user" and o.get("entity") == ch.get("entity")
                and 0 <= ts - float(o.get("ts", 0)) <= MATCH_S for o in changes):
@@ -412,6 +460,8 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
         "controlled_entities": controlled,
         "manual_changes_24h": len(manual),
         "external_changes_24h": len(external),
+        # #605: the unit reporting a recent write back (P1/P2), not counted above
+        "readbacks_24h": sum(1 for c in day_changes if c.get("by") == "readback"),
         "changes": [c for c in day_changes if c.get("by") != "pending"][-10:],
         "suggestions": suggestions(options or {}, turnover_c),
     }

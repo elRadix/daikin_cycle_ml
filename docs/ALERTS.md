@@ -66,6 +66,11 @@ weather), the room thermostat hysteresis and the minimum run time. A
 single short pause is usually a hot-water switch or a defrost: the heat
 pump keeps its own minimum pause. Segments of one run (a heating ↔
 hot-water switch, the 48 h cap) never count as short runs or pauses.
+A pause is judged when the run after it starts: a pause more than an
+hour ago (a long run followed it) is not alerted, a transient pump pulse
+before it is not a short run, and the message gives the measured pause.
+One pause or one short run is alerted once, not again after the
+aggregation window ([#605](https://github.com/elRadix/daikin_cycle_ml/issues/605)).
 
 **`ml_anomaly`.** The message names the value that stood out
 (`top_dim_name`). One alert after a settings change is expected; repeated

@@ -94,13 +94,26 @@ def test_long_run_short_gap_long_run_not_fired():
 
 
 def test_short_prev_run_short_gap_fires():
-    """2min run → 61s gap → 360min run: previous cycle was short → fires."""
+    """2min run → 61s gap → 40min run: previous cycle was short → fires."""
+    store = _mk_store([
+        _cy(end_offset_s=-2600, dur=120),              # 2min
+        _cy(end_offset_s=-30, dur=2400, off_s=61),     # 40min, pause 40.5 min ago
+    ])
+    assert _bs_short_off(store) is True
+    assert _co_short_off(store) is True
+
+
+def test_short_prev_run_short_gap_then_long_run_is_old_news():
+    """#605: 2min run → 61s gap → 360min run. Until #605 this fired when
+    the 360 min run closed, 6 h after the pause (prod-1: a pause of 05:24
+    alerted at 03:02 the next night). The pause is judged at its time:
+    more than an hour ago, so it is not a live short pause."""
     store = _mk_store([
         _cy(end_offset_s=-22000, dur=120),             # 2min
         _cy(end_offset_s=-30, dur=21600, off_s=61),    # 360min
     ])
-    assert _bs_short_off(store) is True
-    assert _co_short_off(store) is True
+    assert _bs_short_off(store) is False
+    assert _co_short_off(store) is False
 
 
 def test_short_last_run_short_gap_fires():
@@ -168,12 +181,13 @@ def test_dhw_still_skipped():
 def test_custom_short_run_threshold_affects_short_off():
     """Raising short_run_threshold to 60min makes 30min runs count as short."""
     store = _mk_store([
-        _cy(end_offset_s=-7300, dur=3600),             # 60min run
-        _cy(end_offset_s=-30, dur=3600, off_s=30),     # 60min run, 30s gap
+        _cy(end_offset_s=-6700, dur=3600),             # 60min run
+        _cy(end_offset_s=-30, dur=3000, off_s=30),     # 50min run, 30s gap
     ])
-    # Default 20min: both runs 60min > 20min -> no fire
+    # (#605: the second run is 50 min so its pause is < 1 h ago)
+    # Default 20min: both runs > 20min -> no fire
     assert _bs_short_off(store) is False
-    # Threshold 70min: both runs 60min < 70min -> short -> fires
+    # Threshold 70min: both runs < 70min -> short -> fires
     c = _mk_coord(store, options={"short_run_threshold_min": 70})
     assert bs._is_short_off(_mk_snap(), c) is True
 

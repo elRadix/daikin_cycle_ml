@@ -12,6 +12,8 @@ def _mk_coord(
     c.options = options or {}
     c.store = MagicMock()
     c.store.last_cycle = MagicMock(return_value=last_cycle)
+    # #605: the short-off rule reads the last two records
+    c.store.cycles = MagicMock(return_value=[last_cycle] if last_cycle else [])
     c.store.off_time_since_last = MagicMock(return_value=off_time)
     c.store.cycles_in_window = MagicMock(return_value=cycles_hour)
     # v1.19.6 (FIX A): mode-aware mock. FIX A now calls

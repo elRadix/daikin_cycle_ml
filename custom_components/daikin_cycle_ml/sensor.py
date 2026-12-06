@@ -70,6 +70,7 @@ from .engine.thermal import (
 )
 from .engine.timer_health import is_stale
 from .entity import DaikinCycleMLEntity, async_remove_stale_entities
+from .storage.store import _is_transient_int
 
 _ALERTS_ATTR_MAX_ITEMS = 10
 _ALERTS_ATTR_BYTE_LIMIT = 14 * 1024  # 14 KB safety margin under HA's 16384
@@ -577,8 +578,9 @@ def _attrs_today(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]
     cycles = c.store.cycles_today(_now())
     durations = [cy.get("duration_s") for cy in cycles]
     short_runs = c.store.get("short_runs_today", 0)
-    transient = [cy for cy in cycles if cy.get("is_transient")]
-    non_transient = [cy for cy in cycles if not cy.get("is_transient")]
+    # #605: stored flags may be "0"/"1" strings (a "0" is truthy)
+    transient = [cy for cy in cycles if _is_transient_int(cy.get("is_transient"))]
+    non_transient = [cy for cy in cycles if not _is_transient_int(cy.get("is_transient"))]
     avg_dur = _avg(durations)
     avg_off = _avg_off_time(cycles)
     max_dur = _max_or_none(durations)
@@ -1109,15 +1111,35 @@ def _value_runtime_buh_today_s(
     )))
 
 
+def _starts_today(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> list[tuple[float, str]]:
+    """#605: compressor starts of today as (start_ts, mode).
+
+    A record that continues a run (heating <-> DHW split, restart) is not a
+    start and a pump-only transient pulse is not a compressor run; the open
+    run is a start as soon as it began, not only once it closes (prod-1 at
+    09:06: the 03:02 DHW split counted, the 05:45 heating start did not).
+    """
+    try:
+        cycles = c.store.cycles_today(_now()) or []
+    except Exception:
+        cycles = []
+    out = [(float(cy.get("start_ts") or 0.0), str(cy.get("mode") or "unknown")) for cy in cycles
+           if cy.get("continued") is not True and not _is_transient_int(cy.get("is_transient"))]
+    start = float(getattr(s, "cycle_start_ts", 0.0) or 0.0)
+    det = getattr(c, "detector", None)
+    if (getattr(s, "state", None) == "running" and start > 0
+            and getattr(det, "_continued", False) is not True
+            and time.strftime("%Y-%m-%d", time.localtime(start))
+            == time.strftime("%Y-%m-%d", time.localtime(_now()))):
+        out.append((start, str(getattr(s, "mode", None) or "unknown")))
+    return out
+
+
 def _value_compressor_starts_today(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> int:
     attrs = _today_attrs(s, c)
-    try:
-        cycles = c.store.cycles_today(_now())
-        computed = len(cycles) if cycles else 0
-    except Exception:
-        computed = 0
+    computed = len(_starts_today(s, c))
     value, _src = compressor_starts_today(attrs, computed)
     return value
 
@@ -1326,21 +1348,14 @@ def _attrs_compressor_starts_today(
     """v1.22.8: source-honest attrs. Entity state may be native; per-mode/
     last-hour splits remain computed because firmware exposes no split."""
     attrs = _today_attrs(s, c)
-    try:
-        cycles = c.store.cycles_today(_now())
-    except Exception:
-        cycles = []
+    starts = _starts_today(s, c)
     per_mode: dict[str, int] = {"heating": 0, "dhw": 0, "cooling": 0}
-    for cy in cycles:
-        mode = cy.get("mode") or "unknown"
+    for _ts, mode in starts:
         if mode in per_mode:
             per_mode[mode] += 1
     hour_ago = _now() - 3600.0
-    recent = sum(
-        1 for cy in cycles
-        if float(cy.get("start_ts") or 0.0) >= hour_ago
-    )
-    computed_count = len(cycles)
+    recent = sum(1 for ts, _m in starts if ts >= hour_ago)
+    computed_count = len(starts)
     native_count = read_native_compressor_starts(attrs)
     return {
         "native_daily": _native_daily(s, c),  # #466

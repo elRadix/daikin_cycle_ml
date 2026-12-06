@@ -132,7 +132,8 @@ def confidence(models: Mapping[str, Any]) -> str:
 def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, float]], *,
              elapsed_s: float, weekday: int, t_in: float | None, sun_h: float | None,
              el_so_far: float, day_s: float = DAY_S,
-             weather: Mapping[str, Any] | None = None) -> dict[str, Any]:
+             weather: Mapping[str, Any] | None = None,
+             dhw_el_so_far: float | None = None) -> dict[str, Any]:
     """Today so far, the rest of today and tomorrow. ``weekday``: 0 = Monday.
 
     ``weather``: the forecast windows ``rest`` (now to midnight) and
@@ -194,7 +195,14 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
         row.update(heat_exp=_r(heat_h), el_exp=_r(e + e_dhw), el=_r(row["el"]),
                    cum_exp=_r(cum_exp), cum_el=_r(cum_el))
     el_heat_so_far += _el(models, missing_raw * scale, t_mean) or 0.0
-    el_so_far_exp = el_heat_so_far + dhw_day * min(1.0, elapsed_s / day_s)
+    # #605: hot water runs at its own hours, not spread over the day. What
+    # it already used today (up to a normal day's) is expected so far, and
+    # the rest of the day expects only what is left: prod-1 heated its tank
+    # 03:00-05:35 and read 16.5 % "above expected" at 09:00
+    dhw_so_far = dhw_day * min(1.0, elapsed_s / day_s)
+    if dhw_el_so_far is not None and dhw_el_so_far > dhw_so_far:
+        dhw_so_far = min(dhw_day, float(dhw_el_so_far))
+    el_so_far_exp = el_heat_so_far + dhw_so_far
 
     # the rest of today: the weather forecast's hours, else the latest hour's
     # temperature; the sun: clear-sky sun x the cloud factor, else what is
@@ -217,7 +225,7 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
         el_rest_heat = _el(models, heat_rest, t_now)
     heat_rest, el_rest_heat, fl_rest = _floored(
         models, heat_rest, el_rest_heat, win["t_mean"] if win and rest_s > 0 else t_now, rest_s)
-    el_rest = (el_rest_heat or 0.0) + dhw_day * rest_s / day_s
+    el_rest = (el_rest_heat or 0.0) + max(0.0, dhw_day - dhw_so_far) * (1.0 if rest_s > 0 else 0.0)
     today_el = el_so_far_exp + el_rest
 
     # tomorrow: the forecast's 24 hours, else today's outdoor mean and yesterday's sun

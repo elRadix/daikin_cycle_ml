@@ -209,7 +209,10 @@ async def last_month_summary(conn: Any, scheme: str, today: str) -> dict[str, An
         "period": row["period_key"], "finalised": row["finalised"],
         "cop": data.get("cop"), "el_kwh": data.get("el_kwh"), "th_kwh": data.get("th_kwh"),
         "runtime_h": data.get("runtime_h"), "outdoor_mean": data.get("outdoor_mean"),
+        # coverage_days is the share of the month's days with data (1 = all);
+        # #605: the day counts next to it, so "1" is not read as one day
         "coverage_days": data.get("coverage_days"),
+        "days_with_data": data.get("n_days_data"), "days_in_period": data.get("n_days"),
         "el_per_dd": rc.derived(data, scheme).get("el_per_dd"), "scheme": scheme,
     }
     for against in ("previous", "last_year"):
@@ -217,8 +220,15 @@ async def last_month_summary(conn: Any, scheme: str, today: str) -> dict[str, An
         cmp = rc.compare(data, ref["data"] if ref else None, scheme)
         metrics = cmp["metrics"]
         out[f"cop_vs_{against}_pct"] = (metrics.get("cop") or {}).get("delta_pct")
+        # #605: the verdict judges the COP at the same outdoor temperature
+        # when both months share bands; the plain COP change of a colder
+        # month next to a "watch" verdict read as a fault
+        out[f"cop_matched_vs_{against}_pct"] = (metrics.get("cop_matched") or {}).get("delta_pct")
         out[f"el_per_dd_vs_{against}_pct"] = (metrics.get("el_per_dd") or {}).get("delta_pct")
         out[f"verdict_vs_{against}"] = cmp["verdicts"].get("overall")
+        # #605: which metrics made the verdict (all but "good")
+        out[f"verdict_by_vs_{against}"] = {
+            k: v for k, v in (cmp["verdicts"] or {}).items() if k != "overall" and v != rc.GOOD}
     return out
 
 

@@ -384,7 +384,13 @@ Cycle ML with `daikin_cycle_ml.report_action`. Daikin Cycle ML also
 watches the control entities: a change a person makes in Home Assistant
 (`context.user_id`) is a **manual** change, a change nobody reported and
 no person made there comes from **outside** (the Daikin app, the
-controller, another automation). The `control` sensor shows it:
+controller, another automation). The P1/P2 bridge reports a written
+value only once the unit has it, often 20-50 min later and on a second
+entity of the same role (the `number` offset next to the bridge
+climate): a value written by a blueprint or a person in the last 90 min
+coming back is a **readback** (`readbacks_24h`), not an outside change
+([#605](https://github.com/elRadix/daikin_cycle_ml/issues/605)). The
+`control` sensor shows it:
 
 | State | Meaning |
 |---|---|

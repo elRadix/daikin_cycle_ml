@@ -101,11 +101,16 @@ def test_last_record_bad_duration_safe():
 
 
 def test_off_time_filled():
+    # #605: the measured pause before the last run (off_s), not the time
+    # since that run closed (off_time_since_last, here 10 min)
+    import time as _t
     st = _default_store_mock()
-    st.off_time_since_last.return_value = 600.0  # 10 min
+    st.off_time_since_last.return_value = 600.0
+    st.cycles.return_value = [{"start_ts": _t.time() - 300, "end_ts": _t.time() - 60,
+                               "duration_s": 240, "mode": "heating", "off_s": 120}]
     c = _bare_coord(store=st)
     ctx = c._build_alert_context(DataSnapshot())
-    assert ctx["short_off"]["off_min"] == 10
+    assert ctx["short_off"]["off_min"] == 2
 
 
 def test_anomaly_fills_ml_block():

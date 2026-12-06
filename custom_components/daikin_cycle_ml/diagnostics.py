@@ -640,6 +640,11 @@ def _runtime_check(coord: Any, snap: Any, now: float | None = None) -> dict[str,
     }
 
 
+def _slow_db_ops(db: Any) -> list[dict[str, Any]]:
+    ops = getattr(db, "slow_ops", None)
+    return [dict(o) for o in ops] if isinstance(ops, list) else []
+
+
 def _int_or_zero(v: Any) -> int:
     """#353: tolerate mocks / missing attributes in diagnostics."""
     return int(v) if isinstance(v, int) and not isinstance(v, bool) else 0
@@ -879,6 +884,9 @@ async def async_get_config_entry_diagnostics(
             # #353 A3c: cop samples waiting after a lock + last VACUUM.
             "pending_cop_samples": _int_or_zero(getattr(db, "pending_cop_samples", 0)),
             "last_vacuum": dict(getattr(db, "last_vacuum", {}) or {}),
+            # #605: calls that held the connection >= 2 s (busy_at_start
+            # empty = it found the DB free: the holder, not a waiter)
+            "slow_ops": _slow_db_ops(db),
         },
         "detector": _detector_snapshot(coord),
         "features": await _features_db(coord),

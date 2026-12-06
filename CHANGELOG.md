@@ -4,6 +4,15 @@
 
 ### Changed
 
+- Heat forecast (Part of #605): hot water already used today (up to a
+  normal day's) is expected so far, the rest of the day expects only what
+  is left; a tank heated at night read as 16.5 % above the expected day.
+- Last month report sensor (Part of #605): `days_with_data` and
+  `days_in_period` next to `coverage_days` (a share, 1 = every day),
+  `cop_matched_vs_previous_pct` / `_last_year_pct` (the COP the verdict
+  judges) and `verdict_by_vs_previous` / `_last_year` (what made it watch
+  or act).
+
 - P1/P2: field settings and quiet mode are written only on unit types that
   accept them (Part of #603). The P1/P2 bridge does not report an ignored
   change back, so the unit type decides: split hybrids yes, EJHA monobloc
@@ -15,6 +24,9 @@
 ### Tests
 
 - tests/test_603_p1p2_writes.py
+- tests/test_605_prod1_events.py (replays of the prod-1 records, fail on
+  1.37.0); test_596_forecast_alignment pins the wall clock (failed once
+  2026-12-05 had passed).
 
 ### Added
 
@@ -29,6 +41,33 @@
   EN / NL / FR / IT.
 
 ### Fixed
+
+- Short pause alert for an old pause (Part of #605). A pause is judged
+  when the run after it starts, not when that run closes: prod-1 alerted a
+  4.5 min pause of 05:24 at 03:02 the next night ("after 1 min") and again
+  at 03:37 ("after 35 min (less than 5.0 min)"). The message gives the
+  measured pause; a transient pump pulse is not the short run of the pair;
+  one pause and one short run are alerted once, not again after the
+  aggregation window; the binary sensor and the alert share one rule
+  (engine/cycle_events.py).
+- 30 s update while handling alerts (Part of #605): the four 7-day
+  database views behind the defrost / backup-heater alerts were read on
+  every 30 s update without a time limit, and prod-1 waited 26 s behind a
+  call that held the database. They refresh every 5 min, bounded like the
+  other views. Diagnostics `database.slow_ops` lists calls of 2 s or more
+  with the calls already running when each started, to name the holder.
+- P1/P2 readback counted as an outside change (Part of #605): the bridge
+  reports a written offset 20-50 min later on the `number` entity next to
+  the bridge climate. A value written by a blueprint or a person in the
+  last 90 min coming back is a readback (`control.readbacks_24h`), not an
+  external change. A manual change of a thermostat temperature shows the
+  old temperature, not `heat/-2.0`.
+- Compressor starts today (Part of #605): the computed count and its
+  split per mode count runs that started today, the open run included; a
+  heating / hot-water split and a pump pulse are not starts (prod-1 at
+  09:06 counted the 03:02 split and missed the 05:45 start). A stored
+  transient flag "0" read as transient on the cycles-today attributes and
+  in the k-means training rows.
 
 - Dutch Configure text (#596): the forecast trim option pointed at the
   tab "Sturing"; the Efficiency card names it "Regeling".

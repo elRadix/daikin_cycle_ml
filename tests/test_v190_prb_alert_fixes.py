@@ -87,9 +87,9 @@ def test_no_bare_notif_id_pendulum_constant():
 
 def test_short_off_trigger_uses_short_off_key():
     src = (_ROOT / "coordinator.py").read_text(encoding="utf-8")
-    assert (
-        'short_off_th = self._effective_threshold(\n            "short_off_threshold_min",'
-    ) in src
+    # #605: the threshold moved into short_off_pause_of (shared with the
+    # binary sensor); it still asks for the short_off key
+    assert 'eff("short_off_threshold_min", so_min)' in src
     assert (
         'short_off_th = self._effective_threshold(\n            "good_off_threshold_min",'
     ) not in src

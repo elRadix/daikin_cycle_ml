@@ -29,7 +29,7 @@ from .const import (
     UPDATE_INTERVAL_SECONDS,
     tolerant_on,
 )
-from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot
+from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot, short_off_pause_of
 from .engine.timer_health import is_stale
 from .entity import DaikinCycleMLEntity, async_remove_stale_entities
 from .storage.store import _is_transient_int
@@ -136,48 +136,12 @@ def _short_cycling_pattern_attrs(s: DataSnapshot, c: DaikinCycleMLCoordinator) -
 
 
 def _is_short_off(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:
-    # 52b5: skip DHW -- off-times during DHW are not meaningful
-    # v1.19.6 FASE 5B: guard against corrupt non-dict last_cycle.
+    # #605: one rule with the alert (engine.cycle_events): the pause of the
+    # last closed run, judged at the run's start, never a pause hours ago.
     last = c.store.last_cycle()
     if last and not isinstance(last, dict):
         return False
-    # v1.19.7: pump-only LWT pulses are not real off-times. Skip transient
-    # predecessor -- same principle as #246 (short_run) and v1.19.6 (#257).
-    if last and _is_transient_int(last.get("is_transient")):
-        return False
-    if last and str(last.get("mode", "")).strip().lower() == "dhw":
-        return False
-    if str(getattr(s, "mode", "")).strip().lower() == "dhw":
-        return False
-    # #245: use the completed gap from the cycle record, not the live
-    # off_time_since_last(now). Live off-time resets to ~0 when a cycle
-    # ends, which would fire the alert immediately after EVERY cycle
-    # regardless of the actual gap before it.
-    off = (last or {}).get("off_s")
-    if not isinstance(off, (int, float)):
-        return False
-    # v1.19.7 #259: a stale cycle (end_ts > 1h ago) is not a live off-time.
-    end_ts_off = (last or {}).get("end_ts")
-    if isinstance(end_ts_off, (int, float)) and (_now() - end_ts_off) > 3600.0:
-        return False
-    threshold = int(c.options.get("short_off_threshold_min", 5)) * 60
-    if off >= threshold:
-        return False
-    # v1.19.7 fix #10: short_off requires at least one short run in the pair.
-    # A short gap between two long runs (e.g. 264min -> 60s -> 84min) is
-    # normal hysteresis restart, not short-cycling. Short-cycling is
-    # short-run -> short-off -> short-run.
-    cycles = c.store.cycles()
-    if len(cycles) < 2:
-        return True  # no prev cycle to compare, preserve old behavior
-    prev_max_s = int(c.options.get("short_run_threshold_min", 20)) * 60
-    # (last or {}) idiom: mypy can't prove `last` is not None here even
-    # though the off_s check above guarantees it. Behavior identical.
-    last_dur = (last or {}).get("duration_s")
-    prev_dur = cycles[-2].get("duration_s")
-    last_is_short = isinstance(last_dur, (int, float)) and last_dur < prev_max_s
-    prev_is_short = isinstance(prev_dur, (int, float)) and prev_dur < prev_max_s
-    return bool(last_is_short or prev_is_short)
+    return short_off_pause_of(c, s, _now()) is not None
 
 
 def _is_source_stale(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:

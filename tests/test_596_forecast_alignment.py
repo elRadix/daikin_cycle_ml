@@ -95,7 +95,10 @@ def _coord(outdoor: float | None) -> Any:
     return c
 
 
-def test_coordinator_aligns_its_reads() -> None:
+def test_coordinator_aligns_its_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    # the blueprint read uses the wall clock: pin it to NOW, or the hourly
+    # forecast of 2026-12-05 lies in the past once that day is over
+    monkeypatch.setattr(bs.time, "time", lambda: NOW)
     c = _coord(4.7)
     al = c._weather_aligned(NOW)
     assert al["shift_k"] == pytest.approx(1.1) and c._weather["bias_k"] == pytest.approx(1.1)

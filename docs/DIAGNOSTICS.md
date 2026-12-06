@@ -64,7 +64,7 @@ the ESPAltherma values. Read it first if that matters to you.
 | `clusters` | k-means centroids, labels, cycles per cluster, stale models | cluster sensors that look wrong |
 | `features` | the feature vector of the last closed cycle with its names | ML input that looks wrong |
 | `cop_analysis` | heating-curve advice state, outdoor bands with their best water temperature and COP, band edges, COP today, number of COP samples | curve advice and the Curve tab |
-| `database` | path, table counts, daily summaries, migrations, integrity, retention, pending COP samples, last vacuum | database errors, missing history |
+| `database` | path, table counts, daily summaries, migrations, integrity, retention, pending COP samples, last vacuum; `slow_ops`: calls that took 2 s or more, with the calls already running when each started (empty `busy_at_start` = it found the database free, the one that held it) | database errors, missing history |
 | `alerts` | which alerts were sent and when | missing or repeated notifications |
 | `bivalent` | hybrid and bivalent detection, boiler signals | boiler time counted as heat-pump time |
 | `defrost` | defrosts today, current defrost, 7-day limit | defrost alerts |

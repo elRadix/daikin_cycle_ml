@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import inspect
 import datetime as _dt
 import json
 import logging
@@ -4000,3 +4002,48 @@ class CycleDB:
             return int(row[0]) if row else 0
         except Exception:
             return 0
+
+
+# #605: which database call held the connection. prod-1 waited 26-30 s
+# in a tick (13 late saves in 9 h) and the diagnostics named only the
+# waiters. Every CycleDB coroutine is timed; a call that took at least
+# SLOW_DB_OP_S is kept with the calls that were already running when it
+# started ("busy_at_start" 0 = it found the connection free: the holder,
+# not a waiter).
+SLOW_DB_OP_S = 2.0
+SLOW_DB_OPS_KEPT = 12
+
+
+def _timed(name: str, fn: Any) -> Any:
+    import functools
+
+    @functools.wraps(fn)
+    async def wrapper(self: CycleDB, *args: Any, **kwargs: Any) -> Any:
+        inflight: list[str] = self.__dict__.setdefault("_inflight", [])
+        busy = list(inflight)
+        inflight.append(name)
+        t0 = time.monotonic()
+        try:
+            return await fn(self, *args, **kwargs)
+        finally:
+            dur = time.monotonic() - t0
+            with contextlib.suppress(ValueError):
+                inflight.remove(name)
+            if dur >= SLOW_DB_OP_S:
+                slow: deque[dict[str, Any]] = self.__dict__.setdefault(
+                    "_slow_ops", deque(maxlen=SLOW_DB_OPS_KEPT))
+                slow.append({"op": name, "ts": round(time.time() - dur, 1),
+                             "duration_s": round(dur, 2), "busy_at_start": busy[:5]})
+
+    return wrapper
+
+
+def _slow_ops(self: CycleDB) -> list[dict[str, Any]]:
+    """#605: the slowest recent calls, oldest first."""
+    return list(self.__dict__.get("_slow_ops", ()))
+
+
+for _name, _fn in list(vars(CycleDB).items()):
+    if _name.startswith("async_") and inspect.iscoroutinefunction(_fn):
+        setattr(CycleDB, _name, _timed(_name, _fn))
+CycleDB.slow_ops = property(_slow_ops)  # type: ignore[attr-defined]
