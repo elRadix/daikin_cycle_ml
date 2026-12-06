@@ -4,6 +4,15 @@
 
 ### Changed
 
+- ESPAltherma pin moved to beta 1d95523 (Part of #552): no definition,
+  label or v2 catalog name changed. Upstream added *Release a held target
+  after* (a held target goes back to the unit's curve when nobody sends it
+  again); the blueprint docs now name that setting and the working-memory
+  box as ESPAltherma shows them, with 30 minutes, above the blueprints'
+  10-minute refresh.
+- Getting started: tick `BUH Step2` in ESPAltherma (not selected by
+  default upstream; some units run step 2 alone, ESPAltherma #724). The
+  integration already counts either step as the backup heater on.
 - Docs say **Marketplace** instead of HACS: since Home Assistant 2026.11
   HACS is built in as Settings → Marketplace. The README button opens the
   repository in the Marketplace (`marketplace_repository`); install,

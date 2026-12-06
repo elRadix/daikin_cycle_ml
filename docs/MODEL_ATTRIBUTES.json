@@ -2,8 +2,8 @@
   "_meta": {
     "source": "https://github.com/raomin/ESPAltherma",
     "branch": "beta",
-    "commit": "dcf3b483d585f4f674ec47eb7239f5c09c025735",
-    "generated_at": "2026-11-28T15:44:17.319618+00:00",
+    "commit": "1d955232379f560311b915865fb154404cd2a5a7",
+    "generated_at": "2026-12-06T14:21:31.335952+00:00",
     "note": "ESPAltherma definitions are TEMPLATES. Users uncomment the labels they need. This index includes both active and commented labels — the union is the compatibility set the resolver must accept.",
     "root_model_count": 41,
     "unique_labels": 424

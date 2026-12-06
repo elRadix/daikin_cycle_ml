@@ -41,7 +41,7 @@ out. Enable at least these, then reboot the ESP board.
 | `Outdoor air temp.(R1T)` | COP per outdoor band, heating curve |
 | `Flow sensor (l/min)` | Heat output |
 | `Water pump operation` | Pump state (optional for detection) |
-| `BUH Step1`, `BUH Step2` | Backup heater (optional for detection) |
+| `BUH Step1`, `BUH Step2` | Backup heater (optional for detection). Tick `BUH Step2` in ESPAltherma's Values: it is not selected by default, and some units (EHBX04EF6V) switch step 2 on alone |
 | `LW setpoint (main)` | Setpoint tracking |
 
 Recommended as well: `INV frequency (rps)` (compressor speed, the start

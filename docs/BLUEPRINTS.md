@@ -282,7 +282,10 @@ Every method is optional:
 | ESPAltherma v2 power limit | A power limit below the compressor minimum (stops it cleanly), refreshed every 5 minutes | The normal limit |
 
 The ESPAltherma power limit is never chosen by Auto and writes nothing
-until you confirm *working memory only* + auto-release. A state that a
+until you confirm *working memory only* + auto-release (ESPAltherma
+Settings → Experimental: *Keep the targets in the unit's working memory
+only* and *Release a held target after*, for example 30 minutes; ESPAltherma
+beta of 2026-12-02 or later). A state that a
 person set by hand (quiet mode on, thermostat off) is never released by
 the guard. P1/P2 writes wait while the write budget is at or below the
 minimum.
@@ -568,7 +571,7 @@ Notifications** and listed in [Alerts](ALERTS.md), link to the Control tab:
 | Hot water stops | Heat pump switched off entirely | Thermostat is the default control | Prefer the thermostat or a zone switch over the main switch |
 | P1/P2 bridge overload | Writes refused, bus errors | Write budget minimum (20, 50 for field settings) | Keep the minimums |
 | Controller permanent memory (EEPROM) wear | Field settings 1-00..1-03 wear out | Manual script only, changed points only, at most every 7 days | Run it a few times per season at most |
-| ESPAltherma v2 flash wear / stale targets | Writes stored in flash, target stays after Home Assistant stops | Nothing written until you confirm working memory; target refreshed every 10 min, power limit every 5 min | Set *keep targets in working memory only* and an auto-release timeout (30 min) in ESPAltherma |
+| ESPAltherma v2 flash wear / stale targets | Writes stored in flash, target stays after Home Assistant stops | Nothing written until you confirm working memory; target refreshed every 10 min, power limit every 5 min | In ESPAltherma, Settings → Experimental: tick *Keep the targets in the unit's working memory only* and set *Release a held target after* to 30 minutes (more than the 10-minute refresh) |
 | Onecta cloud limits | Rate limiting, delays | At most one offset step per cooldown | Keep the cooldown at 2 h or more |
 | Curve learning polluted | Wrong heating-curve advice | Learning phase guard, *pause while learning* | Use one of them in the first weeks |
 | Warranty / installer settings | Changes to how the installer set up the unit | Only the curve sync touches field settings, by hand | Ask your installer before changing field settings |

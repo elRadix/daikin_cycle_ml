@@ -2,8 +2,8 @@
   "_meta": {
     "source": "raomin/ESPAltherma",
     "branch": "beta",
-    "commit": "dcf3b483d585f4f674ec47eb7239f5c09c025735",
-    "commit_date": "2026-11-27",
+    "commit": "1d955232379f560311b915865fb154404cd2a5a7",
+    "commit_date": "2026-12-02",
     "file": "data/catalog_names.txt",
     "note": "ESPAltherma v2 names (MQTT keys / HA ids). v1 uses MODEL_ATTRIBUTES.json."
   },
