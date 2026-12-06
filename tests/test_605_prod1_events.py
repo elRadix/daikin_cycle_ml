@@ -240,3 +240,46 @@ def test_edges_of_the_helpers() -> None:
     st = CycleStore()
     st.add_cycle({"start_ts": 1.0, "duration_s": 5, "mode": "heating"})
     assert st.off_time_since_last(10.0) is None                     # no end_ts
+
+
+def test_starts_today_after_a_restart_rows_from_the_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    # #605: rows read back from the DB have no continued key; the 03:02
+    # DHW segment (gap 0 to the heating run before it) is still no start
+    now = 1796544389.0
+    monkeypatch.setattr(S, "_now", lambda: now)
+    rows = [{k: v for k, v in r.items() if k not in ("continued", "ended_by", "off_s")} for r in (HEATING, DHW)]
+    st = CycleStore()
+    st.hydrate_from_rows(rows)
+    c = SimpleNamespace(store=st, detector=SimpleNamespace(_continued=False), last_attrs={})
+    s = DataSnapshot(state="running", mode="heating", cycle_start_ts=1796531723.4)
+    assert S._attrs_compressor_starts_today(s, c)["computed_count"] == 1     # was 2
+
+
+def test_continues_by_gap() -> None:
+    cap = 48 * 3600.0
+    prev = {"start_ts": 0.0, "end_ts": cap, "duration_s": cap}
+    assert ce.continues({"start_ts": cap + 30}, prev, cap_s=cap)             # run after the 48 h cap
+    assert not ce.continues({"start_ts": cap + 30}, {**prev, "duration_s": 3600}, cap_s=cap)
+    assert not ce.continues({"start_ts": cap + 600}, prev, cap_s=cap)
+    assert ce.continues({"start_ts": 5.0, "continued": True}, None, cap_s=cap)
+    assert not ce.continues({"start_ts": cap, "continued": False}, prev, cap_s=cap)
+    assert not ce.continues({"start_ts": 1.0}, None, cap_s=cap)
+    assert not ce.continues({"start_ts": None}, prev, cap_s=cap)
+
+
+@pytest.mark.parametrize(("local", "offset", "day"), [
+    ("2026-10-25 23:30", -1, "2026-10-24"),     # 25 h day (DST end): -86400 s read 2026-10-25
+    ("2027-03-27 23:30", 1, "2027-03-28"),      # day before a 23 h day: +86400 s read 03-29
+    ("2026-12-06 09:06", -1, "2026-12-05"),
+])
+def test_local_day_across_dst(monkeypatch: pytest.MonkeyPatch, local: str, offset: int, day: str) -> None:
+    monkeypatch.setenv("TZ", "Europe/Amsterdam")
+    time.tzset()
+    try:
+        ts = time.mktime(time.strptime(local, "%Y-%m-%d %H:%M"))
+        assert co.local_day(ts, offset) == day
+        old = time.strftime("%Y-%m-%d", time.localtime(ts + offset * 86400))
+        assert old != day or local.startswith("2026-12-06")                # the old arithmetic
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()

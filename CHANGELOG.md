@@ -26,7 +26,8 @@
 - tests/test_603_p1p2_writes.py
 - tests/test_605_prod1_events.py (replays of the prod-1 records, fail on
   1.37.0); test_596_forecast_alignment pins the wall clock (failed once
-  2026-12-05 had passed).
+  2026-12-05 had passed). Restart replay of the starts count and DST
+  day-key cases in the same file.
 
 ### Added
 
@@ -68,6 +69,16 @@
   09:06 counted the 03:02 split and missed the 05:45 start). A stored
   transient flag "0" read as transient on the cycles-today attributes and
   in the k-means training rows.
+- Compressor starts today after a restart (Part of #605): cycles read
+  back from the database have no `continued` flag, so a heating /
+  hot-water split counted as a start again after Home Assistant
+  restarted. A segment is now recognised by its gap to the record before
+  it (same timestamp for a split, the next tick after the 48 h cap).
+- Yesterday / tomorrow day keys across DST (Part of #605): the nightly
+  cycle-count feed, the report catch-up check, the daily thermal
+  baseline and the day-ahead forecast log used now +/- 86400 s, one day
+  off in the last hour of a 25 h day and of the day before a 23 h day.
+  They now step a calendar day.
 
 - Dutch Configure text (#596): the forecast trim option pointed at the
   tab "Sturing"; the Efficiency card names it "Regeling".

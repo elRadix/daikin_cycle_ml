@@ -12,6 +12,7 @@ import traceback
 from collections import deque
 from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
+import datetime
 from datetime import timedelta
 from typing import Any, Concatenate, ParamSpec, TypeVar, cast
 
@@ -925,6 +926,14 @@ def _pick_room(choice: str, sensor: float | None, unit: float | None) -> tuple[f
         return sensor, "sensor"
     return unit, ("controller" if unit is not None else None)
 
+def local_day(ts: float, offset: int = 0) -> str:
+    """#605: the local calendar day ``offset`` days from ``ts``. ``ts`` +/-
+    86400 s misses by a day in the last hour of a 25 h day (DST end) and of
+    the day before a 23 h day (DST start)."""
+    day = datetime.date.fromtimestamp(float(ts)) + datetime.timedelta(days=offset)
+    return day.isoformat()
+
+
 ROLLUPS_7D_EVERY_S = 300.0  # #605: 7-day alert aggregates, refreshed every 5 min
 
 
@@ -1300,9 +1309,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # v1.19.3: feed adaptive daily-cycle-count for yesterday
         try:
             if self.db is not None:
-                yesterday = time.strftime(
-                    "%Y-%m-%d", time.localtime(time.time() - 86400)
-                )
+                yesterday = local_day(time.time(), -1)
                 rows = await self.db.async_daily_summary(days=2)
                 total = sum(
                     int(r.get("cycles", 0) or 0)
@@ -3424,7 +3431,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         f = self.heat_forecast
         if f.get("source") != "forecast" or f.get("tomorrow_el_kwh") is None:
             return
-        tomorrow = time.strftime("%Y-%m-%d", time.localtime(now + 86400))
+        tomorrow = local_day(now, 1)
         try:
             await self.db.async_set_model_state(f"forecast_log.{tomorrow}", {
                 "el_kwh": f["tomorrow_el_kwh"], "heat_kwh": f.get("tomorrow_heat_kwh"),
@@ -3688,7 +3695,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # now instead of at 03:00 (#542 day reports of earlier days,
                 # missed nightly builds), as the Reports card promises
                 state = await self.db.async_get_model_state(_report_builder.REPORTS_STATE_KEY) or {}
-                yesterday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
+                yesterday = local_day(time.time(), -1)
                 if (not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
                         or state.get("expect_v") != _day_expect.EXPECT_VERSION   # #547: backfill once
                         or state.get("checks_v") != _period_reports.CHECKS_VERSION):  # #570: recheck once
@@ -6177,9 +6184,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     state[mode] = {"mean": 0.0, "m2": 0.0, "n": 0, "last_day": ""}
 
             # Yesterday's local-day key (matches _energy_day_key convention)
-            yesterday = time.strftime(
-                "%Y-%m-%d", time.localtime(time.time() - 86400.0)
-            )
+            yesterday = local_day(time.time(), -1)
 
             energy_y = await _db.async_get_model_state(
                 f"energy_acc.{yesterday}", default={}

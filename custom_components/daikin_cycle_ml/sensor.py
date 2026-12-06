@@ -14,7 +14,7 @@ import json
 import logging
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -71,6 +71,8 @@ from .engine.thermal import (
 from .engine.timer_health import is_stale
 from .entity import DaikinCycleMLEntity, async_remove_stale_entities
 from .storage.store import _is_transient_int
+from .engine.cycle_events import SPLIT_GAP_S, continues
+from .const import MAX_CYCLE_DURATION_S
 
 _ALERTS_ATTR_MAX_ITEMS = 10
 _ALERTS_ATTR_BYTE_LIMIT = 14 * 1024  # 14 KB safety margin under HA's 16384
@@ -1120,11 +1122,25 @@ def _starts_today(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> list[tuple[fl
     09:06: the 03:02 DHW split counted, the 05:45 heating start did not).
     """
     try:
-        cycles = c.store.cycles_today(_now()) or []
+        cycles = sorted(c.store.cycles_today(_now()) or [], key=lambda cy: float(cy.get("start_ts") or 0.0))
     except Exception:
         cycles = []
-    out = [(float(cy.get("start_ts") or 0.0), str(cy.get("mode") or "unknown")) for cy in cycles
-           if cy.get("continued") is not True and not _is_transient_int(cy.get("is_transient"))]
+    # #605: after a restart the rows come from the database without the
+    # continued flag: a split / cap segment is found by its gap to the
+    # record before it (for the first one of the day: yesterday's last)
+    prev: Mapping[str, Any] | None = None
+    if cycles:
+        first = float(cycles[0].get("start_ts") or 0.0)
+        ends = [cy for cy in c.store.cycles() if isinstance(cy, Mapping)
+                and isinstance(cy.get("end_ts"), (int, float)) and float(cy["end_ts"]) <= first + SPLIT_GAP_S
+                and float(cy.get("start_ts") or 0.0) < first]
+        prev = max(ends, key=lambda cy: float(cy["end_ts"])) if ends else None
+    out: list[tuple[float, str]] = []
+    for cy in cycles:
+        if not _is_transient_int(cy.get("is_transient")) and not continues(
+                cy, prev, cap_s=MAX_CYCLE_DURATION_S):
+            out.append((float(cy.get("start_ts") or 0.0), str(cy.get("mode") or "unknown")))
+        prev = cy
     start = float(getattr(s, "cycle_start_ts", 0.0) or 0.0)
     det = getattr(c, "detector", None)
     if (getattr(s, "state", None) == "running" and start > 0

@@ -85,6 +85,30 @@ def short_off_pause(
     return {"off_s": off, "key": start}
 
 
+# #605: rows read back from the database after a restart have no
+# ``continued`` key (no column): a segment is recognised by its gap to the
+# record before it. A heating <-> DHW split starts the next segment at the
+# same timestamp; the run after the 48 h cap starts on the next tick.
+SPLIT_GAP_S = 5.0
+CAP_GAP_S = 120.0
+
+
+def continues(rec: Mapping[str, Any], prev: Mapping[str, Any] | None, *, cap_s: float) -> bool:
+    """True when ``rec`` continues the run of ``prev`` (no compressor start)."""
+    if "continued" in rec:
+        return rec.get("continued") is True
+    if not isinstance(prev, Mapping):
+        return False
+    start, end = _num(rec.get("start_ts")), _num(prev.get("end_ts"))
+    if start is None or end is None:
+        return False
+    gap = start - end
+    if 0.0 <= gap <= SPLIT_GAP_S:
+        return True
+    dur = _num(prev.get("duration_s"))
+    return 0.0 <= gap <= CAP_GAP_S and dur is not None and dur >= cap_s - CAP_GAP_S
+
+
 def short_run_key(last: Mapping[str, Any] | None) -> float | None:
     """The run a short-run alert is about (its start), for once-per-run."""
     return _num((last or {}).get("start_ts")) if isinstance(last, Mapping) else None
