@@ -244,8 +244,10 @@
       + (x.tab !== "advice" ? ` <button class="go" data-act="tab" data-tab="${x.tab}">${esc(t.todo_see)} ${esc(t["tab_" + x.tab])} ›</button>` : "")
       + `</span></li>`;
     const list = (keys, alt) => keys.map((k) => byKey[k]).filter(Boolean).map((x) => item(x, alt)).join("");
-    const block = (d, small) => `<div class="dx ${d.lvl}${small ? " sm" : ""}" data-dx="${d.id}"><div class="dh">${LVL_ICON[d.lvl]} ${esc(D[d.id + "_t"])}</div>`
-      + `<div class="da">${esc(f.fill(D[d.id + "_a"], d.p))}</div>`
+    /* #611: a blueprint corrects it: a way to the Control tab */
+    const toCtl = (d) => (/^trim_/.test(d.id) ? ` <button class="go" data-act="tab" data-tab="control">${esc(t.todo_see)} ${esc(t.tab_control)} ›</button>` : "");
+    const block = (d, small) => `<div class="dx ${d.lvl}${small ? " sm" : ""}" data-dx="${d.id}"><div class="dh">${LVL_ICON[d.lvl]} ${esc(f.fill(D[d.id + "_t"], d.p))}</div>`
+      + `<div class="da">${esc(f.fill(D[d.id + "_a"], d.p))}${toCtl(d)}</div>`
       + (small ? "" : `<div class="db">${esc(D.dx_because)}</div>`) + `<ul>${list(d.because, d.alt)}</ul></div>`;
     let s = `<div class="todo" id="todo">${sect(D.dx_title, a.actions.length ? String(a.actions.length) : "")}`;
     if (!dx.head) {

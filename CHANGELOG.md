@@ -4,6 +4,12 @@
 
 ### Changed
 
+- Efficiency card 1.12.0 (Part of #611): the Control tab lists every
+  official blueprint with what it does, what it needs and an *Add to Home
+  Assistant* import button (all five with *Start here* for new users).
+  The advice no longer says *Lower the heating curve by 2 °C* while the
+  comfort trim steers the water (*Room warm: the trim corrects it*), or
+  next to the integration's *Keep the curve* (wait a day, then 1 °C).
 - Heat forecast (Part of #605): hot water already used today (up to a
   normal day's) is expected so far, the rest of the day expects only what
   is left; a tank heated at night read as 16.5 % above the expected day.
@@ -23,6 +29,7 @@
 
 ### Tests
 
+- tests/test_611_blueprint_onboarding.py
 - `tests/test_605_prod1_db.py`: the prod-1 database (72 days, anonymised
   by the new `tools/ingest_db.py` into `tests/fixtures/db/`) replayed:
   stored history consistent, schema bootstrap keeps every row, roll-up

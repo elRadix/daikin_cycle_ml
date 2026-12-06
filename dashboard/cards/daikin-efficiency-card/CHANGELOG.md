@@ -1,5 +1,31 @@
 # Changelog · Efficiency card (native)
 
+## [1.12.0] - 2026-12-06
+
+### Added
+
+- Control tab: **Add a blueprint** (#611). Each official blueprint with
+  what it does, what it needs and an **Add to Home Assistant** button
+  (Home Assistant's blueprint import link), the three steps to create an
+  automation from it, and links to your blueprints and the guide. Without
+  any blueprint, all five are shown first with *Start here* on the comfort
+  trim; with blueprints in use, the ones not used yet follow under *More
+  blueprints*. EN / NL / FR / IT.
+
+### Changed
+
+- Advice: while a blueprint steers the water temperature (comfort trim,
+  curve sync), a warm or cool room is its job (#611). The main advice says
+  *Room warm: <name> corrects it*, leaves the heating curve alone and links
+  the Control tab, instead of *Lower the heating curve by 2 °C*; the curve
+  change by hand comes back only when the trim has sat at its limit for a
+  day. The integration's own "lower" / "raise" shows as *points the same
+  way: the trim takes the water there step by step*.
+- Advice: a room off its setpoint while the integration (with its own room
+  sensor) keeps the curve says *wait: if the room stays this warm for a
+  day, lower the curve by 1 °C* (*The room is warmer than its setpoint*)
+  instead of a 2 °C step next to *Keep the curve* (#611).
+
 ## [1.11.1] - 2026-12-05
 
 ### Fixed

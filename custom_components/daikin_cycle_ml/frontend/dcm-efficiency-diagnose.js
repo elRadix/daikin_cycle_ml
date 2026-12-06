@@ -107,6 +107,32 @@
     if (is("curveFit", "cv_rising")) {
       R.push(["curve_shape", { because: ["curveFit"] }]);
     }
+    return whoActs(m, R, is);
+  }
+
+  /* #611: who acts on a curve headline. A blueprint that steers the water
+     (comfort trim, curve sync) corrects the room itself: say so instead of
+     a step by hand, unless it has sat at its limit for a day. Without one,
+     a room reading the integration's curve advice does not back (it has a
+     room sensor and keeps the curve) is a wait-a-day note, never a step
+     that contradicts it. */
+  function whoActs(m, R, is) {
+    const own = P.control ? P.control.curveOwner(m) : null;
+    const bp = own ? (m.ctl.a.blueprints || {})[own.id] || {} : {};
+    const limit = bp.reason_verdict === "at_limit";
+    for (const r of R) {
+      if (r[0] !== "curve_high" && r[0] !== "curve_low") continue;
+      const up = r[0] === "curve_low";
+      if (own && !limit) {
+        r[0] = up ? "trim_low" : "trim_high";
+        r[1].p = Object.assign({}, r[1].p, { name: own.name });
+        r[1].cap = "info";
+      } else if (!own && r[1].p.room !== null && m.advice.state === "keep" && !m.advice.suppressed
+        && !is("advice", "ad_no_room")) {
+        /* the integration sees the room too (its own sensor) and keeps the curve */
+        r[0] = up ? "room_cool" : "room_warm";
+      }
+    }
     return R;
   }
 
@@ -114,7 +140,7 @@
   function diagnose(m, a) {
     const order = rules(m, a).map(([id, r], i) => {
       const lvls = r.because.map((key) => (a[key] ? a[key].lvl : "info"));
-      const lvl = lvls.reduce((x, y) => (RANK[y] > RANK[x] ? y : x), "watch");
+      const lvl = r.cap || lvls.reduce((x, y) => (RANK[y] > RANK[x] ? y : x), "watch");
       const because = r.because.filter((key, j, arr) => a[key] && arr.indexOf(key) === j)
         .sort((x, y) => RANK[a[y].lvl] - RANK[a[x].lvl]);   /* worst first (stable) */
       return { id, i, lvl, p: r.p || {}, because };
@@ -140,6 +166,9 @@
   const ALT = {
     capacity: { comfort: "alt_room_low" },
     buh_lag: { comfort: "alt_room_low" },
+    /* #611: the trim moves the water, the curve stays: the room is a fact */
+    trim_high: { comfort: "alt_room_high", advice: "alt_trim_lower" },
+    trim_low: { comfort: "alt_room_low", advice: "alt_trim_raise" },
   };
 
   /* advice under the heating curve, in the direction of the headline */
@@ -184,6 +213,9 @@
       dx_title: "Main advice", dx_because: "Because", dx_more: "Also", dx_ok_t: "All good",
       dx_held: "On hold until the main advice above is dealt with:",
       alt_room_low: "The room is {abs} K below its setpoint ({room} ° / {sp} °).",
+      alt_room_high: "The room is {abs} K above its setpoint ({room} ° / {sp} °).",
+      alt_trim_lower: "The heating-curve advice points the same way ({step} °C cooler water): the trim takes the water there step by step.",
+      alt_trim_raise: "The heating-curve advice points the same way ({step} °C warmer water): the trim takes the water there step by step.",
       dx_ok_a: "Nothing needs attention. The checks keep running: water, compressor, flow, comfort and efficiency.",
       measure_t: "Check the measurement first",
       measure_a: "The COP reads higher than the heat pump can deliver, or heat in and heat out do not match. Check the flow sensor and the power meter (Configure → Device) before acting on the efficiency checks below.",
@@ -192,6 +224,10 @@
       capacity_a: "The room stays below the setpoint while the unit already runs below its target or with the backup heater. A warmer curve will not help: check the capacity for this weather and the backup-heater settings.",
       curve_low_t: "Raise the heating curve", curve_low_a: "Raise the curve by {step} °C and wait a day before the next step; the unit reaches its target, so a warmer target warms the room.",
       curve_high_t: "Lower the heating curve", curve_high_a: "Lower the curve by {step} °C and wait a day before the next step: cooler water raises the COP and the room stays comfortable.",
+      trim_high_t: "Room warm: {name} corrects it", trim_high_a: "{name} steers the water temperature: it lowers the water one step at a time and waits between steps. Leave the heating curve as it is. Lower the curve by hand only when the Control tab says the trim has sat at its limit for over a day.",
+      trim_low_t: "Room cool: {name} corrects it", trim_low_a: "{name} steers the water temperature: it raises the water one step at a time and waits between steps. Leave the heating curve as it is. Raise the curve by hand only when the Control tab says the trim has sat at its limit for over a day.",
+      room_warm_t: "The room is warmer than its setpoint", room_warm_a: "The room is {room} ° for a setpoint of {sp} °, but the heating-curve advice keeps the curve for now (see below). Wait: if the room stays this warm for a day, lower the curve by 1 °C.",
+      room_cool_t: "The room is cooler than its setpoint", room_cool_a: "The room is {room} ° for a setpoint of {sp} °, but the heating-curve advice keeps the curve for now (see below). Wait: if the room stays this cool for a day, raise the curve by 1 °C.",
       cycling_t: "Too many compressor starts", cycling_a: "The heat pump gives more than the house needs at {out} °C. Lower the curve for mild weather, or raise the hysteresis / anti-recycling time.",
       flow_high_t: "Water flow higher than needed", flow_high_a: "ΔT {dt} K for a {target} K target: lower the pump speed (or the flow target) so the water cools down more in the emitters.",
       flow_low_t: "Water flow too low", flow_low_a: "ΔT {dt} K for a {target} K target: raise the pump speed and check the filter and closed valves.",
@@ -227,6 +263,9 @@
       dx_title: "Belangrijkste advies", dx_because: "Omdat", dx_more: "Verder", dx_ok_t: "Alles in orde",
       dx_held: "In de wacht tot het belangrijkste advies hierboven is opgelost:",
       alt_room_low: "De kamer is {abs} K onder het setpoint ({room} ° / {sp} °).",
+      alt_room_high: "De kamer is {abs} K boven het setpoint ({room} ° / {sp} °).",
+      alt_trim_lower: "Het stooklijnadvies wijst dezelfde kant op ({step} °C koeler water): de bijsturing brengt het water er stap voor stap.",
+      alt_trim_raise: "Het stooklijnadvies wijst dezelfde kant op ({step} °C warmer water): de bijsturing brengt het water er stap voor stap.",
       dx_ok_a: "Niets vraagt aandacht. De controles lopen door: water, compressor, debiet, comfort en rendement.",
       measure_t: "Controleer eerst de meting",
       measure_a: "De COP is hoger dan de warmtepomp kan leveren, of warmte in en warmte uit kloppen niet. Controleer de debietsensor en de vermogensmeter (Configureren → Apparaat) voor je iets doet met de rendementscontroles hieronder.",
@@ -235,6 +274,10 @@
       capacity_a: "De kamer blijft onder het setpoint terwijl de unit al onder zijn doel draait of met de bijverwarming. Een warmere stooklijn helpt niet: controleer het vermogen voor dit weer en de instellingen van de bijverwarming.",
       curve_low_t: "Verhoog de stooklijn", curve_low_a: "Verhoog de stooklijn met {step} °C en wacht een dag voor de volgende stap; de unit haalt zijn doel, dus een warmer doel verwarmt de kamer.",
       curve_high_t: "Verlaag de stooklijn", curve_high_a: "Verlaag de stooklijn met {step} °C en wacht een dag voor de volgende stap: koeler water verhoogt de COP en de kamer blijft comfortabel.",
+      trim_high_t: "Kamer warm: {name} corrigeert het", trim_high_a: "{name} stuurt de watertemperatuur: hij verlaagt het water stap voor stap en wacht tussen de stappen. Laat de stooklijn zoals hij is. Verlaag de stooklijn pas met de hand als het tabblad Regeling zegt dat de bijsturing al meer dan een dag op zijn grens zit.",
+      trim_low_t: "Kamer koel: {name} corrigeert het", trim_low_a: "{name} stuurt de watertemperatuur: hij verhoogt het water stap voor stap en wacht tussen de stappen. Laat de stooklijn zoals hij is. Verhoog de stooklijn pas met de hand als het tabblad Regeling zegt dat de bijsturing al meer dan een dag op zijn grens zit.",
+      room_warm_t: "De kamer is warmer dan het setpoint", room_warm_a: "De kamer is {room} ° bij een setpoint van {sp} °, maar het stooklijnadvies behoudt de stooklijn voorlopig (zie hieronder). Wacht: blijft de kamer een dag zo warm, verlaag de stooklijn dan met 1 °C.",
+      room_cool_t: "De kamer is koeler dan het setpoint", room_cool_a: "De kamer is {room} ° bij een setpoint van {sp} °, maar het stooklijnadvies behoudt de stooklijn voorlopig (zie hieronder). Wacht: blijft de kamer een dag zo koel, verhoog de stooklijn dan met 1 °C.",
       cycling_t: "Te veel compressorstarts", cycling_a: "De warmtepomp geeft bij {out} °C meer dan het huis nodig heeft. Verlaag de stooklijn voor zacht weer, of verhoog de hysterese / anti-pendeltijd.",
       flow_high_t: "Waterdebiet hoger dan nodig", flow_high_a: "ΔT {dt} K bij een doel van {target} K: verlaag de pompsnelheid (of het debietdoel) zodat het water meer afkoelt in de afgifte.",
       flow_low_t: "Waterdebiet te laag", flow_low_a: "ΔT {dt} K bij een doel van {target} K: verhoog de pompsnelheid en controleer het filter en dichte kranen.",
@@ -270,6 +313,9 @@
       dx_title: "Conseil principal", dx_because: "Parce que", dx_more: "Aussi", dx_ok_t: "Tout va bien",
       dx_held: "En attente tant que le conseil principal ci-dessus n'est pas réglé :",
       alt_room_low: "La pièce est {abs} K sous sa consigne ({room} ° / {sp} °).",
+      alt_room_high: "La pièce est {abs} K au-dessus de sa consigne ({room} ° / {sp} °).",
+      alt_trim_lower: "Le conseil de loi d'eau va dans le même sens (eau {step} °C plus fraîche) : l'ajustement y amène l'eau pas à pas.",
+      alt_trim_raise: "Le conseil de loi d'eau va dans le même sens (eau {step} °C plus chaude) : l'ajustement y amène l'eau pas à pas.",
       dx_ok_a: "Rien ne demande d'attention. Les contrôles continuent : eau, compresseur, débit, confort et rendement.",
       measure_t: "Vérifiez d'abord la mesure",
       measure_a: "Le COP est plus élevé que ce que la pompe à chaleur peut fournir, ou la chaleur entrante et sortante ne concordent pas. Vérifiez le capteur de débit et le compteur électrique (Configurer → Appareil) avant d'agir sur les contrôles de rendement ci-dessous.",
@@ -278,6 +324,10 @@
       capacity_a: "La pièce reste sous la consigne alors que l'unité tourne déjà sous sa cible ou avec l'appoint. Une loi d'eau plus chaude n'aidera pas : vérifiez la puissance pour ce temps et les réglages de l'appoint.",
       curve_low_t: "Relevez la loi d'eau", curve_low_a: "Relevez la loi d'eau de {step} °C et attendez un jour avant l'étape suivante ; l'unité atteint sa cible, une cible plus chaude chauffe donc la pièce.",
       curve_high_t: "Baissez la loi d'eau", curve_high_a: "Baissez la loi d'eau de {step} °C et attendez un jour avant l'étape suivante : une eau plus fraîche augmente le COP et la pièce reste confortable.",
+      trim_high_t: "Pièce chaude : {name} corrige", trim_high_a: "{name} pilote la température de l'eau : il baisse l'eau pas à pas et attend entre deux pas. Laissez la loi d'eau telle quelle. Ne la baissez à la main que si l'onglet Pilotage indique que l'ajustement est à sa limite depuis plus d'un jour.",
+      trim_low_t: "Pièce fraîche : {name} corrige", trim_low_a: "{name} pilote la température de l'eau : il monte l'eau pas à pas et attend entre deux pas. Laissez la loi d'eau telle quelle. Ne la relevez à la main que si l'onglet Pilotage indique que l'ajustement est à sa limite depuis plus d'un jour.",
+      room_warm_t: "La pièce est plus chaude que la consigne", room_warm_a: "La pièce est à {room} ° pour une consigne de {sp} °, mais le conseil de loi d'eau la garde pour l'instant (voir plus bas). Attendez : si la pièce reste aussi chaude un jour, baissez la loi d'eau de 1 °C.",
+      room_cool_t: "La pièce est plus fraîche que la consigne", room_cool_a: "La pièce est à {room} ° pour une consigne de {sp} °, mais le conseil de loi d'eau la garde pour l'instant (voir plus bas). Attendez : si la pièce reste aussi fraîche un jour, relevez la loi d'eau de 1 °C.",
       cycling_t: "Trop de démarrages du compresseur", cycling_a: "La pompe à chaleur fournit à {out} °C plus que la maison ne demande. Baissez la loi d'eau pour le temps doux, ou augmentez l'hystérésis / le temps anti-cycle.",
       flow_high_t: "Débit d'eau plus élevé que nécessaire", flow_high_a: "ΔT {dt} K pour une cible de {target} K : baissez la vitesse de la pompe (ou la cible de débit) pour que l'eau se refroidisse davantage dans les émetteurs.",
       flow_low_t: "Débit d'eau trop faible", flow_low_a: "ΔT {dt} K pour une cible de {target} K : augmentez la vitesse de la pompe et vérifiez le filtre et les vannes fermées.",
@@ -313,6 +363,9 @@
       dx_title: "Consiglio principale", dx_because: "Perché", dx_more: "Inoltre", dx_ok_t: "Tutto bene",
       dx_held: "In attesa finché il consiglio principale qui sopra non è risolto:",
       alt_room_low: "La stanza è {abs} K sotto il suo setpoint ({room} ° / {sp} °).",
+      alt_room_high: "La stanza è {abs} K sopra il suo setpoint ({room} ° / {sp} °).",
+      alt_trim_lower: "Il consiglio sulla curva va nella stessa direzione (acqua più fresca di {step} °C): la regolazione ci porta l'acqua un passo alla volta.",
+      alt_trim_raise: "Il consiglio sulla curva va nella stessa direzione (acqua più calda di {step} °C): la regolazione ci porta l'acqua un passo alla volta.",
       dx_ok_a: "Niente richiede attenzione. I controlli continuano: acqua, compressore, portata, comfort ed efficienza.",
       measure_t: "Controlla prima la misura",
       measure_a: "Il COP è più alto di quanto la pompa di calore possa fornire, oppure il calore in ingresso e in uscita non coincidono. Controlla il sensore di portata e il contatore elettrico (Configura → Dispositivo) prima di agire sui controlli di efficienza qui sotto.",
@@ -321,6 +374,10 @@
       capacity_a: "La stanza resta sotto il setpoint mentre l'unità lavora già sotto il suo obiettivo o con la resistenza ausiliaria. Una curva climatica più calda non aiuta: controlla la potenza per questo clima e le impostazioni della resistenza ausiliaria.",
       curve_low_t: "Alza la curva climatica", curve_low_a: "Alza la curva climatica di {step} °C e attendi un giorno prima del passo successivo; l'unità raggiunge il suo obiettivo, quindi un obiettivo più caldo scalda la stanza.",
       curve_high_t: "Abbassa la curva climatica", curve_high_a: "Abbassa la curva climatica di {step} °C e attendi un giorno prima del passo successivo: acqua più fresca alza il COP e la stanza resta confortevole.",
+      trim_high_t: "Stanza calda: ci pensa {name}", trim_high_a: "{name} regola la temperatura dell'acqua: la abbassa un passo alla volta e attende tra i passi. Lascia la curva climatica com'è. Abbassala a mano solo quando la scheda Controllo dice che la regolazione è al suo limite da più di un giorno.",
+      trim_low_t: "Stanza fresca: ci pensa {name}", trim_low_a: "{name} regola la temperatura dell'acqua: la alza un passo alla volta e attende tra i passi. Lascia la curva climatica com'è. Alzala a mano solo quando la scheda Controllo dice che la regolazione è al suo limite da più di un giorno.",
+      room_warm_t: "La stanza è più calda del setpoint", room_warm_a: "La stanza è a {room} ° con un setpoint di {sp} °, ma il consiglio sulla curva la mantiene per ora (vedi sotto). Attendi: se la stanza resta così calda per un giorno, abbassa la curva di 1 °C.",
+      room_cool_t: "La stanza è più fresca del setpoint", room_cool_a: "La stanza è a {room} ° con un setpoint di {sp} °, ma il consiglio sulla curva la mantiene per ora (vedi sotto). Attendi: se la stanza resta così fresca per un giorno, alza la curva di 1 °C.",
       cycling_t: "Troppi avvii del compressore", cycling_a: "A {out} °C la pompa di calore fornisce più di quanto la casa richieda. Abbassa la curva climatica per il clima mite, o aumenta l'isteresi / il tempo anti-ciclo.",
       flow_high_t: "Portata d'acqua più alta del necessario", flow_high_a: "ΔT {dt} K per un obiettivo di {target} K: abbassa la velocità della pompa (o l'obiettivo di portata) così che l'acqua si raffreddi di più nei terminali.",
       flow_low_t: "Portata d'acqua troppo bassa", flow_low_a: "ΔT {dt} K per un obiettivo di {target} K: aumenta la velocità della pompa e controlla il filtro e le valvole chiuse.",

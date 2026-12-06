@@ -14,6 +14,14 @@
   "use strict";
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md";
+  /* #611: the official blueprints, in the order a new user should try them,
+     with Home Assistant's import link (the same URLs as docs/BLUEPRINTS.md) */
+  const CATALOG = [["damped_lwt_comfort_trim", "automation"], ["room_temp_climate_start_stop", "automation"],
+    ["mild_weather_turnover_guard", "automation"], ["learning_phase_guard", "automation"], ["p1p2_curve_sync", "script"]];
+  const BP_SRC = "https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/";
+  const MY_BLUEPRINTS = "https://my.home-assistant.io/redirect/blueprints/";
+  const importUrl = (id, kind) => "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
+    + encodeURIComponent(`${BP_SRC}${kind}/daikin_cycle_ml/${id}.yaml`);
   /* the same table as engine/control_tracker.py (EXCLUSIVE / SINGLE); a test keeps them equal */
   const EXCLUSIVE = [["room_temp_climate_start_stop", "mild_weather_turnover_guard"],
     ["room_temp_climate_start_stop", "damped_lwt_comfort_trim"]];
@@ -50,6 +58,17 @@
         refresh: "refresh", refused: "refused", notify: "message" },
       by: { user: "by hand", external: "outside Home Assistant or by another automation" },
       none_bp: "No automation uses a Daikin Cycle ML blueprint yet. Blueprints can trim the water temperature, stop the heating when the room is warm or keep the unit quiet in mild weather.",
+      add: { title: "Add a blueprint", more: "More blueprints",
+        intro: "New here? Blueprints are ready-made automations for your heat pump. Daikin Cycle ML watches them and shows on this tab how each one does. Start with one:",
+        btn: "Add to Home Assistant", inuse: "In use", rec: "Start here", open: "Open my blueprints",
+        steps: "1. Tap Add to Home Assistant and confirm the import. 2. Open the blueprint (Settings → Automations & scenes → Blueprints) and tap Create automation. 3. Pick your entities and save: it shows up here.",
+        what: { damped_lwt_comfort_trim: "Keeps the room on its target by moving the water temperature 1 K at a time and waiting for the floor or radiators to react. Cooler water when the room is warm (saves energy), warmer when it is cool.",
+          room_temp_climate_start_stop: "Turns the heating off when the room is warm enough and on again when it cools down, with a minimum on and off time against short runs.",
+          mild_weather_turnover_guard: "In mild weather, holds the heat pump back (quiet mode or off) while the room is too warm: fewer short runs in spring and autumn.",
+          learning_phase_guard: "Pauses your own water-temperature automations while the heating-curve advice is still learning, so they do not disturb its measurements.",
+          p1p2_curve_sync: "A script you start yourself: writes the heating curve the advice suggests into the unit (field settings 1-00 to 1-03)." },
+        needs: { damped_lwt_comfort_trim: "Needs a room temperature and a water offset or setpoint (P1/P2, Onecta or ESPAltherma v2).", room_temp_climate_start_stop: "Needs a thermostat or a heating switch. Use it instead of the comfort trim, not together.", mild_weather_turnover_guard: "Needs quiet mode, a thermostat or a switch; without one it only sends a message.",
+          learning_phase_guard: "Needs nothing extra: it turns your own automations off and on.", p1p2_curve_sync: "Needs P1/P2 with field settings. It writes to the unit's memory: use it rarely." } },
       guide: "Blueprint guide", nochanges: "No change by hand or from outside.",
       s: { cooldown_h: "Cooldown between steps", deadband_k: "Deadband", offset: "Offset range", lwt: "Water temperature range",
         hysteresis_k: "Room hysteresis", min_on_min: "Minimum on time", min_off_min: "Minimum off time", frost_guard_c: "Frost guard below",
@@ -96,6 +115,17 @@
         refresh: "vernieuwd", refused: "geweigerd", notify: "bericht" },
       by: { user: "met de hand", external: "buiten Home Assistant of door een andere automatisering" },
       none_bp: "Nog geen automatisering gebruikt een Daikin Cycle ML-blueprint. Blueprints kunnen de watertemperatuur bijsturen, de verwarming stoppen als de kamer warm is of de unit stil houden bij zacht weer.",
+      add: { title: "Blueprint toevoegen", more: "Meer blueprints",
+        intro: "Nieuw? Blueprints zijn kant-en-klare automatiseringen voor je warmtepomp. Daikin Cycle ML volgt ze en toont op dit tabblad hoe elk het doet. Begin met één:",
+        btn: "Toevoegen aan Home Assistant", inuse: "In gebruik", rec: "Begin hier", open: "Open mijn blueprints",
+        steps: "1. Tik op Toevoegen aan Home Assistant en bevestig de import. 2. Open de blueprint (Instellingen → Automatiseringen & scènes → Blueprints) en tik op Automatisering maken. 3. Kies je entiteiten en sla op: hij verschijnt hier.",
+        what: { damped_lwt_comfort_trim: "Houdt de kamer op zijn doel door de watertemperatuur 1 K per keer te verschuiven en te wachten tot vloer of radiatoren reageren. Koeler water als de kamer warm is (bespaart energie), warmer als hij koel is.",
+          room_temp_climate_start_stop: "Zet de verwarming uit als de kamer warm genoeg is en weer aan als hij afkoelt, met een minimale aan- en uittijd tegen korte runs.",
+          mild_weather_turnover_guard: "Houdt bij zacht weer de warmtepomp tegen (stille modus of uit) zolang de kamer te warm is: minder korte runs in voor- en najaar.",
+          learning_phase_guard: "Pauzeert je eigen watertemperatuur-automatiseringen zolang het stooklijnadvies nog leert, zodat ze zijn metingen niet verstoren.",
+          p1p2_curve_sync: "Een script dat je zelf start: schrijft de stooklijn die het advies voorstelt in de unit (veldinstellingen 1-00 tot 1-03)." },
+        needs: { damped_lwt_comfort_trim: "Nodig: een kamertemperatuur en een wateroffset of -setpoint (P1/P2, Onecta of ESPAltherma v2).", room_temp_climate_start_stop: "Nodig: een thermostaat of een verwarmingsschakelaar. Gebruik hem in plaats van de comfortbijsturing, niet samen.", mild_weather_turnover_guard: "Nodig: stille modus, een thermostaat of een schakelaar; zonder stuurt hij alleen een bericht.",
+          learning_phase_guard: "Niets extra nodig: hij zet je eigen automatiseringen uit en aan.", p1p2_curve_sync: "Nodig: P1/P2 met veldinstellingen. Hij schrijft in het geheugen van de unit: gebruik hem zelden." } },
       guide: "Blueprint-handleiding", nochanges: "Geen wijziging met de hand of van buitenaf.",
       s: { cooldown_h: "Wachttijd tussen stappen", deadband_k: "Dode band", offset: "Offsetbereik", lwt: "Bereik watertemperatuur",
         hysteresis_k: "Kamerhysterese", min_on_min: "Minimale aantijd", min_off_min: "Minimale uittijd", frost_guard_c: "Vorstbeveiliging onder",
@@ -142,6 +172,17 @@
         refresh: "rafraîchi", refused: "refusé", notify: "message" },
       by: { user: "à la main", external: "hors de Home Assistant ou par une autre automatisation" },
       none_bp: "Aucune automatisation n'utilise encore un blueprint Daikin Cycle ML. Les blueprints peuvent ajuster la température de l'eau, arrêter le chauffage quand la pièce est chaude ou garder l'unité silencieuse par temps doux.",
+      add: { title: "Ajouter un blueprint", more: "Autres blueprints",
+        intro: "Nouveau ? Les blueprints sont des automatisations prêtes à l'emploi pour votre pompe à chaleur. Daikin Cycle ML les suit et montre dans cet onglet comment chacun se comporte. Commencez par un :",
+        btn: "Ajouter à Home Assistant", inuse: "Utilisé", rec: "Commencez ici", open: "Ouvrir mes blueprints",
+        steps: "1. Touchez Ajouter à Home Assistant et confirmez l'import. 2. Ouvrez le blueprint (Paramètres → Automatisations et scènes → Blueprints) et touchez Créer une automatisation. 3. Choisissez vos entités et enregistrez : il apparaît ici.",
+        what: { damped_lwt_comfort_trim: "Garde la pièce à sa consigne en déplaçant la température de l'eau de 1 K à la fois et en attendant que le plancher ou les radiateurs réagissent. Eau plus fraîche quand la pièce est chaude (économie d'énergie), plus chaude quand elle est fraîche.",
+          room_temp_climate_start_stop: "Arrête le chauffage quand la pièce est assez chaude et le relance quand elle refroidit, avec une durée minimale de marche et d'arrêt contre les cycles courts.",
+          mild_weather_turnover_guard: "Par temps doux, retient la pompe à chaleur (mode silencieux ou arrêt) tant que la pièce est trop chaude : moins de cycles courts au printemps et en automne.",
+          learning_phase_guard: "Met en pause vos propres automatisations de température d'eau tant que le conseil de loi d'eau apprend encore, pour ne pas fausser ses mesures.",
+          p1p2_curve_sync: "Un script que vous lancez vous-même : écrit dans l'unité la loi d'eau que le conseil propose (réglages sur site 1-00 à 1-03)." },
+        needs: { damped_lwt_comfort_trim: "Il faut une température de pièce et un décalage ou une consigne d'eau (P1/P2, Onecta ou ESPAltherma v2).", room_temp_climate_start_stop: "Il faut un thermostat ou un interrupteur de chauffage. À utiliser à la place de l'ajustement confort, pas avec.", mild_weather_turnover_guard: "Il faut le mode silencieux, un thermostat ou un interrupteur ; sans, il envoie seulement un message.",
+          learning_phase_guard: "Rien de plus : il désactive et réactive vos propres automatisations.", p1p2_curve_sync: "Il faut P1/P2 avec les réglages sur site. Il écrit dans la mémoire de l'unité : à utiliser rarement." } },
       guide: "Guide des blueprints", nochanges: "Aucun changement manuel ou extérieur.",
       s: { cooldown_h: "Délai entre deux pas", deadband_k: "Zone morte", offset: "Plage de décalage", lwt: "Plage de température d'eau",
         hysteresis_k: "Hystérésis de la pièce", min_on_min: "Durée minimale de marche", min_off_min: "Durée minimale d'arrêt", frost_guard_c: "Hors-gel sous",
@@ -188,6 +229,17 @@
         refresh: "aggiornato", refused: "rifiutata", notify: "messaggio" },
       by: { user: "a mano", external: "fuori da Home Assistant o da un'altra automazione" },
       none_bp: "Nessuna automazione usa ancora un blueprint di Daikin Cycle ML. I blueprint possono regolare la temperatura dell'acqua, fermare il riscaldamento quando la stanza è calda o tenere l'unità silenziosa con clima mite.",
+      add: { title: "Aggiungi un blueprint", more: "Altri blueprint",
+        intro: "Nuovo? I blueprint sono automazioni pronte per la tua pompa di calore. Daikin Cycle ML le segue e mostra in questa scheda come va ognuna. Inizia con una:",
+        btn: "Aggiungi a Home Assistant", inuse: "In uso", rec: "Inizia da qui", open: "Apri i miei blueprint",
+        steps: "1. Tocca Aggiungi a Home Assistant e conferma l'importazione. 2. Apri il blueprint (Impostazioni → Automazioni e scene → Blueprint) e tocca Crea automazione. 3. Scegli le tue entità e salva: compare qui.",
+        what: { damped_lwt_comfort_trim: "Tiene la stanza sull'obiettivo spostando la temperatura dell'acqua di 1 K alla volta e attendendo che pavimento o radiatori reagiscano. Acqua più fresca quando la stanza è calda (risparmio), più calda quando è fresca.",
+          room_temp_climate_start_stop: "Spegne il riscaldamento quando la stanza è abbastanza calda e lo riaccende quando si raffredda, con un tempo minimo di accensione e spegnimento contro i cicli brevi.",
+          mild_weather_turnover_guard: "Con clima mite trattiene la pompa di calore (modalità silenziosa o spenta) finché la stanza è troppo calda: meno cicli brevi in primavera e autunno.",
+          learning_phase_guard: "Mette in pausa le tue automazioni sulla temperatura dell'acqua finché il consiglio sulla curva sta imparando, così non disturbano le sue misure.",
+          p1p2_curve_sync: "Uno script che avvii tu: scrive nell'unità la curva climatica suggerita dal consiglio (impostazioni di campo da 1-00 a 1-03)." },
+        needs: { damped_lwt_comfort_trim: "Serve una temperatura della stanza e un offset o setpoint dell'acqua (P1/P2, Onecta o ESPAltherma v2).", room_temp_climate_start_stop: "Serve un termostato o un interruttore del riscaldamento. Usalo al posto della regolazione comfort, non insieme.", mild_weather_turnover_guard: "Serve la modalità silenziosa, un termostato o un interruttore; senza, invia solo un messaggio.",
+          learning_phase_guard: "Non serve altro: spegne e riaccende le tue automazioni.", p1p2_curve_sync: "Serve P1/P2 con le impostazioni di campo. Scrive nella memoria dell'unità: usalo di rado." } },
       guide: "Guida ai blueprint", nochanges: "Nessuna modifica manuale o esterna.",
       s: { cooldown_h: "Attesa tra i passi", deadband_k: "Banda morta", offset: "Intervallo offset", lwt: "Intervallo temperatura acqua",
         hysteresis_k: "Isteresi stanza", min_on_min: "Tempo minimo acceso", min_off_min: "Tempo minimo spento", frost_guard_c: "Antigelo sotto",
@@ -302,6 +354,24 @@
     return `<div class="sg">${rows}</div><div class="note">${esc(f.fill(t.basis[sg.basis] || t.basis.default, { hs: sg.heating_system }))}</div>`;
   }
 
+  /* #611: the blueprints to add, each with what it does, what it needs and
+     Home Assistant's import link; new users see all of them first, the
+     others only the ones no automation uses yet */
+  function catalog(bps, t, fresh) {
+    const esc = P.data.esc, x = t.add;
+    const used = new Set(Object.values(bps || {}).map((b) => b.blueprint));
+    const todo = fresh ? CATALOG : CATALOG.filter(([id]) => !used.has(id));
+    if (!todo.length) return "";
+    const link = (href, txt, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener noreferrer">${esc(txt)}</a>`;
+    const items = todo.map(([id, kind], i) => `<li class="add" data-add="${id}"><div class="bph"><b>${esc(t.names[id])}</b>`
+      + (fresh && i === 0 ? ` <span class="bpv good">${esc(x.rec)}</span>` : used.has(id) ? ` <span class="bpv">${esc(x.inuse)}</span>` : "") + `</div>`
+      + `<div class="bpw">${esc(x.what[id])}</div><div class="muted">${esc(x.needs[id])}</div>`
+      + `<div class="bpb">${link(importUrl(id, kind), "➕ " + x.btn, "imp")}</div></li>`).join("");
+    return `<div class="sect">${esc(fresh ? x.title : x.more)}</div>` + (fresh ? `<div class="note">${esc(x.intro)}</div>` : "")
+      + `<ul class="bps">${items}</ul><div class="note">${esc(x.steps)}</div>`
+      + `<div class="note">${link(MY_BLUEPRINTS, "📂 " + x.open, "")} · ${link(GUIDE, "📘 " + t.guide, "")}</div>`;
+  }
+
   /* #596: the forecast trim advice (opt-in): on / off, the advice, its drivers, the shadow comparison */
   function forecast(m, t, f, ui) {
     const esc = P.data.esc, st = m.trim;
@@ -334,7 +404,7 @@
 
   function render(m, tt, f, ui) {
     const esc = P.data.esc, c = m.ctl, lang = T[m.lang] ? m.lang : "en", t = tr(lang);
-    if (!c) return `<div class="note">${esc(t.none_bp)} <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${esc(t.guide)}</a></div>` + forecast(m, t, f, ui);
+    if (!c) return `<div class="note">${esc(t.none_bp)}</div>` + catalog({}, t, true) + forecast(m, t, f, ui);
     const A = c.a, bps = A.blueprints || {}, who = c.state in t.who ? c.state : "manual";
     const n = (A.active || []).length;
     const top = A.verdict && A.verdict !== "none" ? (LVL[A.verdict] || "info") : who === "mixed" ? "watch" : "good";
@@ -344,9 +414,9 @@
     const keys = Object.keys(bps).sort((x, y) => (bps[y].enabled - bps[x].enabled) || x.localeCompare(y));
     s += `<div class="sect">${esc(t.sec_bp)}</div>`;
     s += keys.length ? `<ul class="bps">${keys.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`
-      : `<div class="note">${esc(t.none_bp)}</div>`;
+      : `<div class="note">${esc(t.none_bp)}</div>` + catalog(bps, t, true);
     if (ui.ctlMsg) s += `<div class="note warn" role="status">${esc(ui.ctlMsg)}</div>`;
-    s += `<div class="note">📘 <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${esc(t.guide)}</a></div>`;
+    if (keys.length) s += `<div class="note">📘 <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${esc(t.guide)}</a></div>`;
     const ch = (A.changes || []).filter((x) => x.by === "user" || x.by === "external");
     s += `<div class="sect">${esc(t.sec_changes)}</div>`;
     s += ch.length ? `<ul class="chg">${ch.slice().reverse().map((x) => `<li${(A.controlled_entities || {})[x.entity] ? ' class="watch"' : ""}>`
@@ -354,7 +424,7 @@
       : `<div class="note">${esc(t.nochanges)}</div>`;
     s += forecast(m, t, f, ui);
     s += `<div class="sect">${esc(t.sec_sugg)}</div>` + suggestions(A.suggestions, t, f);
-    return s;
+    return keys.length ? s + catalog(bps, t, false) : s;
   }
 
   /* the curve advice under a blueprint that steers the water: the note replaces the apply buttons */
@@ -414,9 +484,11 @@
     .sgr span { color: var(--secondary-text-color); } .sgr b { text-align: right; font-variant-numeric: tabular-nums; }
     .fc { border-radius: 10px; padding: 8px 10px; margin: 6px 0; background: var(--secondary-background-color); }
     .fc .go { border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; margin: 2px 6px 2px 0; }
+    .add { border-radius: 10px; padding: 8px 10px; margin: 6px 0; background: var(--secondary-background-color); border-left: 5px solid var(--dcm-accent, #0097E0); }
+    .add .imp { display: inline-block; border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; color: var(--dcm-accent, #0097E0); text-decoration: none; font-weight: 600; }
     .fcv { margin-bottom: 6px; line-height: 1.4; } .fc .note { background: none; padding: 0; margin: 6px 0; }
   `;
 
-  Object.assign(P, { control: { T, EXCLUSIVE, SINGLE, GUIDE, STYLE, conflicts, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast } });
+  Object.assign(P, { control: { T, EXCLUSIVE, SINGLE, GUIDE, CATALOG, importUrl, catalog, STYLE, conflicts, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();
