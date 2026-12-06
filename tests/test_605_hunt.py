@@ -118,3 +118,88 @@ def test_stale_defrost_without_a_start_and_energy_below_the_high_water_mark() ->
     e._energy_hwm["heating"]["el"] = 5.0                  # a higher value reported earlier today
     e._tick_energy({ATTR_BUH_STEP1: "ON"}, 1030.0, mode="heating", power_w=3000.0, cop=None)
     assert e.energy_snapshot["heating"]["el"] == 5.0
+
+
+def _buh_coord(**opts: object):
+    from unittest.mock import MagicMock
+
+    from tests.test_c5_coordinator_methods import _bare as _bare_c5, _zero_acc
+    c = _bare_c5()
+    c.detector.state = "idle"
+    c._last_energy_tick_ts = 1000.0
+    c._energy_acc = _zero_acc()
+    c.options = {"buh_step1_kw": 3.0, "buh_step2_kw": 3.0, **opts}
+    c.buh_power_sensor = None
+    c.hass = MagicMock()
+    return c
+
+
+def test_backup_heater_alone_without_any_power_reading_uses_the_step_kw() -> None:
+    # #605: compressor off: no inverter current, so no power estimate; the
+    # BUH was not booked at all. Now step 1 / step 2 x the configured kW.
+    from unittest.mock import patch
+
+    from custom_components.daikin_cycle_ml import coordinator as co
+    from custom_components.daikin_cycle_ml.const import ATTR_BUH_STEP1, ATTR_BUH_STEP2
+    c = _buh_coord(buh_step1_kw=2.0, buh_step2_kw=4.0)
+    with patch.object(co, "_compute_thermal_power_live", return_value=(2.1, "flow_dt")):   # the BUH's own heat
+        c._tick_energy({ATTR_BUH_STEP1: "ON", ATTR_BUH_STEP2: "ON"}, 1030.0, mode="heating", power_w=None, cop=None)
+    assert c.energy_snapshot["heating"]["el"] == pytest.approx(6.0 * 30 / 3600)
+    assert c.energy_snapshot["heating"]["th"] == 0.0                      # not heat-pump output
+    c._tick_energy({ATTR_BUH_STEP1: "ON", ATTR_BUH_STEP2: "OFF"}, 1060.0, mode="heating", power_w=None, cop=None)
+    assert c.energy_snapshot["heating"]["el"] == pytest.approx((6.0 + 2.0) * 30 / 3600)
+
+
+def test_backup_heater_alone_reads_its_own_meter() -> None:
+    from unittest.mock import MagicMock
+
+    from custom_components.daikin_cycle_ml.const import ATTR_BUH_STEP1
+    c = _buh_coord()
+    c.buh_power_sensor = "sensor.buh_power"
+    c.hass.states.get = MagicMock(return_value=MagicMock(state="2870", attributes={"unit_of_measurement": "W"}))
+    c._tick_energy({ATTR_BUH_STEP1: "ON"}, 1030.0, mode="dhw", power_w=None, cop=None)
+    assert c.energy_snapshot["dhw"]["el"] == pytest.approx(2.87 * 30 / 3600)   # the real value, not 3 kW
+
+
+def test_buh_meter_kwh_without_a_main_meter_and_never_stale() -> None:
+    # #605: the BUH meter was read only inside the main meter's read: no
+    # main meter -> 0 kWh; main meter dropping out -> the last W kept counting
+    from unittest.mock import MagicMock
+
+    from custom_components.daikin_cycle_ml.const import ATTR_BUH_STEP1, ATTR_DEFROST_OPERATION
+    from tests.test_v1200_defrost_buh_fixes import _bare
+    c = _bare()
+    c.buh_power_sensor = "sensor.buh_power"
+    c._buh_meter_kwh = 0.0
+    c._last_buh_meter_w = 3000.0                                          # stale from an earlier read
+    st = MagicMock(state="3000", attributes={"unit_of_measurement": "W"})
+    c.hass.states.get = MagicMock(return_value=st)
+    c._last_runtime_tick_ts = 1000.0
+    c._tick_buh_and_defrost({ATTR_BUH_STEP1: "ON", ATTR_DEFROST_OPERATION: "OFF"}, 1030.0)
+    assert c._buh_meter_kwh == pytest.approx(3.0 * 30 / 3600)
+    st.state = "0"                                                        # heater off: the meter says 0
+    c._tick_buh_and_defrost({ATTR_BUH_STEP1: "OFF", ATTR_DEFROST_OPERATION: "OFF"}, 1060.0)
+    assert c._buh_meter_kwh == pytest.approx(3.0 * 30 / 3600)
+
+
+def test_buh_power_edges() -> None:
+    from unittest.mock import MagicMock, patch
+
+    from custom_components.daikin_cycle_ml import coordinator as co
+    from custom_components.daikin_cycle_ml.const import ATTR_BUH_STEP1
+    c = _buh_coord()
+    assert c._buh_power_w({ATTR_BUH_STEP1: "OFF"}) is None             # no step on, no meter
+    c.buh_power_sensor = "sensor.buh_power"
+    c.hass.states.get = MagicMock(return_value=None)                    # meter unavailable: the estimate
+    assert c._buh_power_w({ATTR_BUH_STEP1: "ON"}) == 3000.0
+    c.hass.states.get = MagicMock(return_value=MagicMock(state="0", attributes={"unit_of_measurement": "W"}))
+    c._tick_energy({ATTR_BUH_STEP1: "ON"}, 1030.0, mode="heating", power_w=None, cop=None)
+    assert c.energy_snapshot["heating"]["el"] == 0.0                    # the meter says 0 W
+    c.detector.state = "running"                                        # with the compressor: meter power
+    with patch.object(co, "_compute_thermal_power_live", return_value=(None, "none")):
+        c._tick_energy({ATTR_BUH_STEP1: "ON"}, 1060.0, mode="heating", power_w=3600.0, cop=None)
+    assert c.energy_snapshot["heating"]["el"] == pytest.approx(3.6 * 30 / 3600)
+    c._energy_hwm["heating"]["el"] = 9.0                                # a higher value reported earlier
+    with patch.object(co, "_compute_thermal_power_live", return_value=(None, "none")):
+        c._tick_energy({ATTR_BUH_STEP1: "ON"}, 1090.0, mode="heating", power_w=3600.0, cop=None)
+    assert c.energy_snapshot["heating"]["el"] == 9.0

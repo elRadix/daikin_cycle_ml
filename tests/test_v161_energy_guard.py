@@ -173,12 +173,16 @@ def test_buh_only_step2_counts() -> None:
 
 
 def test_buh_only_no_power_sensor_skipped() -> None:
+    """#605: was "skipped" (0 kWh). Without a power reading the backup heater
+    alone is booked as step 1 / step 2 x the configured kW (default 3 kW per
+    step), the same estimate as the BUH energy attribute; still no thermal."""
     c = _bare(detector_state="idle")
     attrs = {ATTR_BUH_STEP1: True, ATTR_BUH_STEP2: False}
     with patch.object(coord_mod, "_compute_thermal_power_live", return_value=(None, "none")):
         c._tick_energy(attrs, now=SEED_TS + 30.0, mode="heating", power_w=None, cop=None)
     a = _acc(c)
-    assert a["heating"]["el"] == 0.0
+    assert a["heating"]["el"] == pytest.approx(3.0 * 30.0 / 3600.0)
+    assert a["heating"]["th"] == 0.0
 
 
 def test_buh_step_values_must_be_true_not_truthy() -> None:

@@ -2205,6 +2205,28 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return None
         return _normalize_power_w(raw, st.attributes.get("unit_of_measurement"))
 
+    def _buh_power_w(self, attrs: Mapping[str, Any] | None) -> float | None:
+        """#605: the backup heater's power now: its own meter when one is
+        set (the real value), else step 1 / step 2 x the kW set in Configure
+        (an estimate). None when no step is on and there is no meter."""
+        if getattr(self, "buh_power_sensor", None):
+            meter = self._power_from_buh_meter()
+            if meter is not None:
+                return meter
+        from .const import buh_step_kw_for_model
+        a = attrs or {}
+        on1, on2 = tolerant_on(a.get(ATTR_BUH_STEP1)), tolerant_on(a.get(ATTR_BUH_STEP2))
+        if not (on1 or on2):
+            return None
+        entry = getattr(self, "entry", None)
+        data = getattr(entry, "data", None)
+        model = data.get("model") if isinstance(data, Mapping) else None
+        d1, d2 = buh_step_kw_for_model(model if isinstance(model, str) else None)
+        opts = getattr(self, "options", None) or {}
+        kw = (float(opts.get("buh_step1_kw") or d1) if on1 else 0.0) + (
+            float(opts.get("buh_step2_kw") or d2) if on2 else 0.0)
+        return kw * 1000.0
+
     def _power_from_v2_stats(
         self, now: float, attrs: dict[str, Any] | None
     ) -> float | None:
@@ -3878,10 +3900,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 if d_now or self._prev_defrost or (
                         self._last_defrost_end_ts and now - self._last_defrost_end_ts <= DEFROST_BUH_RECOVERY_S):
                     self._buh_defrost_s += dt_s
-            # #515: energy from the backup heater's own meter, when set
-            meter_w = getattr(self, "_last_buh_meter_w", None)
-            if getattr(self, "buh_power_sensor", None) and isinstance(meter_w, (int, float)) and meter_w > 0:
-                self._buh_meter_kwh += float(meter_w) * dt_s / 3_600_000.0
+            # #515: energy from the backup heater's own meter, when set.
+            # #605: read every tick; it was the value cached by the main
+            # meter's read, so without a main meter (or while it read 0) the
+            # BUH meter was never read, and a stale value kept counting
+            if getattr(self, "buh_power_sensor", None):
+                meter_w = self._power_from_buh_meter()
+                self._last_buh_meter_w = meter_w
+                if isinstance(meter_w, (int, float)) and meter_w > 0:
+                    self._buh_meter_kwh += float(meter_w) * dt_s / 3_600_000.0
 
             defrost_raw = attrs.get(ATTR_DEFROST_OPERATION)
             if not _is_valid_state(defrost_raw):
@@ -3977,6 +4004,19 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if not (compressor_on or buh_on):
                 return
             m = mode
+            if buh_on and not compressor_on:
+                # #605: the backup heater alone. Its heat is not heat-pump
+                # output (no thermal, R286b); its electricity is the meter's
+                # reading, else the BUH meter, else step 1 / step 2 x kW.
+                # Before, a flow x dT reading of the BUH's own heat sent this
+                # tick down the heat-pump path, which booked no electricity.
+                buh_w = power_w if power_w is not None and power_w > 0.0 else self._buh_power_w(attrs)
+                if buh_w is not None and buh_w > 0.0:
+                    acc = self._ensure_energy_acc()
+                    acc[m]["el"] += (buh_w / 1000.0) * dt_s / 3600.0
+                    if acc[m]["el"] > self._energy_hwm[m]["el"]:
+                        self._energy_hwm[m]["el"] = acc[m]["el"]
+                return
             kw_th, _src = _compute_thermal_power_live(
                 power_w=power_w,
                 cop=cop,

@@ -95,6 +95,16 @@
   heater as on only for the value True; ESPAltherma sends "ON" / "1", so
   electricity used by the backup heater alone (compressor off) was never
   booked. The sensors now also show it straight away (high-water mark).
+  With the compressor off the energy is the power meter's reading, else
+  the backup heater's own meter, else step 1 / step 2 x the kW set in
+  Configure (an estimate); before, there was often no reading at all (the
+  estimate needs inverter current) and the heater's own heat sent the
+  tick down the heat-pump path, which booked no electricity.
+- Backup heater meter energy (Part of #605): the BUH power sensor was read
+  only inside the main power meter's read. Without a main meter, or while
+  it read 0, the BUH meter kWh stayed 0 (shown as "power_meter"), and a
+  dropout of the main meter kept counting the last BUH watts. The BUH
+  meter is now read every tick.
 - COP samples with the compressor off (Part of #605): the pump's overrun
   over the standby draw read as a COP of 5-10 (flow 15 l/min, dT 0.2 K,
   25 W) and was stored; such rows also fed the lost-run rebuild. Samples

@@ -83,18 +83,23 @@ def test_buh_energy_from_the_meter_when_set():
 
 
 def test_meter_power_is_summed_each_tick_and_survives_a_restart():
+    # #605: the BUH meter is read every tick (it was the W cached by the
+    # main meter's read): the meter's state drives the sum, not a cache
+    from unittest.mock import MagicMock
     c = _bare()
     c.buh_power_sensor = OPTS["buh_power_sensor_entity"]
+    meter = MagicMock(state="3000", attributes={"unit_of_measurement": "W"})
+    c.hass = MagicMock()
+    c.hass.states.get = MagicMock(return_value=meter)
     c._last_runtime_tick_ts = 1000.0
-    c._last_buh_meter_w = 3000.0
     c._tick_buh_and_defrost({ATTR_BUH_STEP1: True}, 1030.0)      # 3 kW for 30 s
     assert c._buh_meter_kwh == pytest.approx(0.025)
-    c._last_buh_meter_w = 0.0
+    meter.state = "0"
     c._tick_buh_and_defrost({ATTR_BUH_STEP1: False}, 1060.0)
     assert c._buh_meter_kwh == pytest.approx(0.025)
     assert c.runtime_snapshot["buh_meter_kwh"] == pytest.approx(0.025)
     c.buh_power_sensor = None                                     # no meter: nothing summed
-    c._last_buh_meter_w = 3000.0
+    meter.state = "3000"
     c._tick_buh_and_defrost({ATTR_BUH_STEP1: True}, 1090.0)
     assert c._buh_meter_kwh == pytest.approx(0.025)
 
