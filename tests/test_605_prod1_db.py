@@ -16,6 +16,7 @@ anonymised by ``tools/ingest_db.py``. These tests replay what it holds:
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import shutil
 import sqlite3
@@ -87,15 +88,22 @@ def test_no_entity_id_left_but_placeholders():
 
 
 def test_ingest_is_stable(tmp_path):
-    """Same source -> same bytes (no time stamp in the gzip header)."""
+    """Same source -> same rows, and the same bytes twice in one run (no time
+    stamp in the gzip header). The bytes are not compared with the committed
+    file: SQLite versions quote floats differently in a dump (CI)."""
     tools = _tools()
     src = tmp_path / "src.db"
     tools.load(FIXTURE, src).close()
     conn, summary = tools.build(src, 0)
-    out = tmp_path / "again.sql.gz"
+    out, again = tmp_path / "a.sql.gz", tmp_path / "b.sql.gz"
     tools.dump_gz(conn, out)
+    tools.dump_gz(conn, again)
     assert summary["rows"] == ENTRY["rows"]
-    assert gzip.decompress(out.read_bytes()) == gzip.decompress(FIXTURE.read_bytes())
+    assert hashlib.sha256(out.read_bytes()).digest() == hashlib.sha256(again.read_bytes()).digest()
+    fresh, orig = tools.load(out), tools.load(FIXTURE)
+    for table in ENTRY["rows"]:
+        q = f"SELECT * FROM {table} ORDER BY rowid"
+        assert fresh.execute(q).fetchall() == orig.execute(q).fetchall(), table
     short, _ = tools.build(src, 3)
     assert short.execute("SELECT MIN(day) FROM daily_stats").fetchone()[0] >= "2026-12-03"
 
