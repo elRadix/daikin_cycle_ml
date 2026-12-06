@@ -313,6 +313,9 @@ MODEL_LABELS = {
 # --- Core attribute keys (fixed set, not user-selectable) ---
 ATTR_COP = "COP"
 ATTR_INV_FREQUENCY_RPS = "INV frequency (rps)"
+# #615: the P1/P2 bridge's compressor on/off, for a bridge that publishes no
+# compressor frequency (EVLQ hybrid): it starts and ends runs in its place.
+ATTR_COMPRESSOR_ON_P1P2 = "Compressor on (P1/P2)"
 ATTR_INV_FREQUENCY_2_RPS = "INV frequency 2 (rps)"
 ATTR_OPERATION_MODE = "Operation Mode"
 ATTR_IU_OPERATION_MODE = "I/U operation mode"

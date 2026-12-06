@@ -9,6 +9,7 @@ from ..const import (
     ATTR_3WAY_VALVE,
     ATTR_BUH_STEP1,
     ATTR_BUH_STEP2,
+    ATTR_COMPRESSOR_ON_P1P2,
     ATTR_COP,
     ATTR_DEFROST_OPERATION,
     ATTR_FLOW_SENSOR,
@@ -157,6 +158,10 @@ def detect_compressor_on(
     rps = _safe_float(attrs.get(ATTR_INV_FREQUENCY_RPS))
     if rps is not None and rps > rps_thr:
         return True
+    # #615: a P1/P2 bridge without the frequency reports the compressor on/off
+    p1p2_on = attrs.get(ATTR_COMPRESSOR_ON_P1P2)
+    if rps is None and p1p2_on in ("ON", "OFF"):
+        return bool(p1p2_on == "ON")
     # #514: power is evidence only while the unit's speed is unknown, or no
     # backup heater runs: a meter that carries the backup heater (P1 phase)
     # read 3 kW at a valid 0 rps and opened a 2 min "hot-water run"

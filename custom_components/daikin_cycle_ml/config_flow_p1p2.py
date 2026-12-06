@@ -21,7 +21,7 @@ from .engine import p1p2
 # when present (meters, refrigerant, room) but not asked for.
 FORM_ROLES: tuple[str, ...] = (
     "op_heating", "op_cooling", "threeway_valve", "defrost", "compressor_hz",
-    "leaving_r2t", "leaving_r1t", "inlet_r4t", "outdoor", "flow", "pump",
+    "compressor_on", "leaving_r2t", "leaving_r1t", "inlet_r4t", "outdoor", "flow", "pump",
     "buh1", "buh2", "lw_setpoint", "dhw_tank", "heat_power", "hp_power",
     "buh_power", "gasboiler_active",
 )
@@ -68,6 +68,8 @@ def validate(hass: HomeAssistant, user_input: Mapping[str, Any]) -> tuple[dict[s
     for key in CRITICAL_ROLES:
         if key in LEAVING_ROLES and any(mapping.get(k) for k in LEAVING_ROLES):
             continue
+        if key in p1p2.COMPRESSOR_ROLES and any(mapping.get(k) for k in p1p2.COMPRESSOR_ROLES):
+            continue  # #615: frequency or on/off
         if not mapping.get(key):
             errors[key] = "p1p2_role_required"
     for key, eid in mapping.items():

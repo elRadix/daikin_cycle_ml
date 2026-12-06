@@ -40,6 +40,7 @@
 
 ### Tests
 
+- tests/test_615_p1p2_no_compressor_hz.py
 - tests/test_613_room_setpoint_fallback.py
 - tests/test_611_blueprint_onboarding.py
 - `tests/test_605_prod1_db.py`: the prod-1 database (72 days, anonymised
@@ -69,6 +70,12 @@
 
 ### Fixed
 
+- P1/P2 setup blocked when the bridge publishes no compressor frequency
+  (Part of #615). An EVLQ hybrid's bridge has no `…_mode_compressor_rpm`,
+  and the setup refused to go on without it. The compressor on/off
+  (`…_mode_compressor`) now counts for the compressor: the setup accepts
+  either, and runs start and end on the on/off when there is no frequency
+  (the frequency wins when both are there).
 - COP hourly roll-up cut at its window edge (Part of #605). The 30-day
   window started mid-hour, so the hour turning 30 days old was re-rolled
   from its newest samples only (prod-1: 68 of 1348 hours lost up to 7 of

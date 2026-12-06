@@ -42,6 +42,7 @@ from ..const import (
     ATTR_BOILER_OPERATION_DEMAND,
     ATTR_BUH_STEP1,
     ATTR_BUH_STEP2,
+    ATTR_COMPRESSOR_ON_P1P2,
     ATTR_DEFROST_OPERATION,
     ATTR_DHW_TANK_TEMP,
     ATTR_FLOW_SENSOR,
@@ -114,7 +115,7 @@ ROLES: tuple[Role, ...] = (
     Role("lw_setpoint", SENSOR, ("lwt_lwt_setpoint",), "temp", True, ATTR_LW_SETPOINT),
     Role("compressor_hz", SENSOR, ("mode_compressor_rpm",), "hz", True, ATTR_INV_FREQUENCY_RPS),
     # extended
-    Role("compressor_on", BINARY, ("mode_compressor",), "binary"),
+    Role("compressor_on", BINARY, ("mode_compressor",), "binary", False, ATTR_COMPRESSOR_ON_P1P2),
     Role("leaving_r1t", SENSOR, ("sensors_temperature_r1t_hp2gas_water",), "temp", False,
          ATTR_LEAVING_WATER_BEFORE_BUH),
     Role("dhw_tank", SENSOR, ("dhw_temperature_r5t_dhw_tank",), "temp", False, ATTR_DHW_TANK_TEMP),
@@ -143,6 +144,17 @@ ROLES: tuple[Role, ...] = (
 )
 ROLE_BY_KEY = {r.key: r for r in ROLES}
 REQUIRED_ROLES = tuple(r.key for r in ROLES if r.required)
+# #615: a bridge without a compressor frequency (EVLQ hybrid: no
+# ``mode_compressor_rpm``) still has the compressor's on/off. Either one
+# follows the runs; the frequency is used when both are there.
+COMPRESSOR_ROLES = ("compressor_hz", "compressor_on")
+
+
+def _needed(key: str, have: Callable[[str], bool]) -> bool:
+    """A required role still missing (the compressor: frequency or on/off)."""
+    if key == "compressor_hz" and have("compressor_on"):
+        return False
+    return not have(key)
 
 # The bridge has no I/U operation mode: the 3-way valve tells when the tank
 # is heated (as for ESPAltherma definitions without it, #454 / #487).
@@ -212,7 +224,7 @@ def detect(entity_ids: Iterable[str], prefix: str | None = None) -> Detection:
             if any(p == want for p in counts):
                 continue
         out.mapping[key] = sorted(cands, key=order)[0][2]
-    out.missing_required = [k for k in REQUIRED_ROLES if k not in out.mapping]
+    out.missing_required = [k for k in REQUIRED_ROLES if _needed(k, lambda r: r in out.mapping)]
     return out
 
 
@@ -315,11 +327,15 @@ def resolve(mapping: Mapping[str, str], get_state: Callable[[str], Any]) -> Reso
 
     skip = set(NOT_PUBLISHED)
     skip.update(ROLE_BY_KEY[k].label or "" for k in OPTIONAL_PARTS if not mapping.get(k))
+    if ATTR_INV_FREQUENCY_RPS not in out.attrs and ATTR_COMPRESSOR_ON_P1P2 in out.attrs:
+        # #615: the on/off follows the runs; there is no speed to report
+        skip.add(ATTR_INV_FREQUENCY_RPS)
     if ATTR_LEAVING_WATER_BEFORE_BUH in out.attrs:
         # R1T is the leaving water when R2T is not fitted (no backup heater)
         skip.add(ATTR_LEAVING_WATER_AFTER_BUH)
     out.missing_required = [a for a in REQUIRED_ATTRIBUTES if a not in out.attrs and a not in skip]
-    out.unmapped = [k for k in REQUIRED_ROLES if not mapping.get(k) and k not in OPTIONAL_PARTS]
+    out.unmapped = [k for k in REQUIRED_ROLES
+                    if _needed(k, lambda r: bool(mapping.get(r))) and k not in OPTIONAL_PARTS]
     return out
 
 
