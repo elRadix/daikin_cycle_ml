@@ -253,7 +253,6 @@ variables:
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
   bp_version: "1.4.0"
-  # #629: room thermostat control or a fixed setpoint (no curve): no offset to trim
   unit_trim: "{{ (ctl.get('unit_control') or {}).get('trim') or 'unknown' }}"
   unit_ok: "{{ backend == 'espaltherma_v2' or unit_trim not in ['room_thermostat', 'fixed_setpoint'] }}"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
@@ -281,7 +280,6 @@ variables:
   target_in: !input target_entity
   target: >-
     {% if target_in and target_in.startswith('climate.') %}{{ state_attr(target_in, 'temperature') | float(target_fixed) }}{% elif target_in %}{{ states(target_in) | float(target_fixed) }}{% else %}{{ target_fixed }}{% endif %}
-  # #625: the house settings of Daikin Cycle ML (this automation's copy), else the inputs
   house_in: !input house_settings
   house: >-
     {{ ((state_attr(control_sensor, 'tuned') or {}).get(me) or state_attr(control_sensor, 'suggestions') or {})
@@ -356,8 +354,7 @@ variables:
     {{ d | int }}{% endif %}
   esp_target: >-
     {% if base_lwt is number and desired is number %}{{ [[(base_lwt + desired) | round(0), min_lwt] | max, max_lwt] | min }}{% else %}{{ none }}{% endif %}
-  label: >-
-    Room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C{{ ', forecast advice ' ~ advice | int ~ ' K' if advice is number else '' }}
+  label: "Room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C{{ ', forecast advice ' ~ advice | int ~ ' K' if advice is number else '' }}"
 
 actions:
   - choose:
@@ -369,27 +366,17 @@ actions:
               notification_id: dcm_blueprint_trim_no_dcm
               title: Daikin Cycle ML - LWT trim
               message: No Daikin Cycle ML sensor found. Install or select it in the blueprint.
-      # #629: the unit steers the water itself, or has no curve: say what to change, write nothing
-      # (on its first run, then once a day: a dismissed message does not come back every 10 minutes)
-      - conditions: >-
-          {{ not unit_ok and not offset_in and (this.attributes.last_triggered is none
-             or (now().hour == 12 and now().minute < 10)) }}
+      # #629: room thermostat control / no curve: say what to change (first run, then daily), write nothing
+      - conditions: "{{ not unit_ok and not offset_in and (this.attributes.last_triggered is none or (now().hour == 12 and now().minute < 10)) }}"
         sequence:
           - action: persistent_notification.create
             data:
               notification_id: dcm_blueprint_trim_unit
               title: Daikin Cycle ML - LWT trim cannot work on this unit
               message: >-
-                {% if unit_trim == 'room_thermostat' %}The heat pump runs on room
-                thermostat control ([C-07]=2, for example a Madoka as room
-                thermostat): it sets the water temperature itself from its own room
-                sensor, so a water offset would work against it. Set the control
-                method to leaving water ([C-07]=0) at the unit, or use the Room
-                start/stop blueprint instead.{% else %}The heat pump runs on a fixed
-                water temperature (no heating curve): Daikin only offers an offset
-                with a weather-dependent setpoint. Set the setpoint mode to weather
-                dependent at the unit (installer menu), or use the Room start/stop
-                blueprint instead.{% endif %} Nothing was written.
+                {% if unit_trim == 'room_thermostat' %}The heat pump runs on room thermostat control ([C-07]=2, for example a Madoka as room thermostat): it sets the water temperature itself, so a water offset would work against it. Set the control method to leaving water ([C-07]=0) at the unit,
+                {% else %}The heat pump runs on a fixed water temperature (no heating curve): Daikin only offers an offset with a weather-dependent setpoint. Set the setpoint mode to weather dependent at the unit (installer menu),{% endif %}
+                or use the Room start/stop blueprint instead. Nothing was written.
       # A selected/detected offset entity that holds an absolute temperature
       - conditions: "{{ backend in ['p1p2', 'onecta'] and offset_entity and offset_now is number and not offset_valid and notify_problems }}"
         sequence:
