@@ -331,6 +331,22 @@ def room_setpoint_from_entity(hass: Any, entity_id: Any) -> float | None:
     return val if math.isfinite(val) and 5.0 <= val <= 35.0 else None
 
 
+def resolve_room_setpoint(hass: Any, options: Any, controller_sp: Any) -> tuple[float | None, str | None]:
+    """#613: the room temperature wanted and where it comes from: the
+    *Room setpoint* option (``entity``), else the Daikin room thermostat's
+    RT setpoint (``controller``), else the home profile's reference indoor
+    temperature (``profile``); (None, None) when none is known."""
+    opts = options if isinstance(options, Mapping) else {}
+    own = room_setpoint_from_entity(hass, opts.get(CONF_ROOM_SETPOINT_ENTITY))
+    if own is not None:
+        return own, "entity"
+    for value, src in ((controller_sp, "controller"), (opts.get(CONF_REF_INDOOR_C), "profile")):
+        v = _safe_float_opt(value)
+        if v is not None and 5.0 <= v <= 35.0:  # also drops NaN
+            return v, src
+    return None, None
+
+
 def _stooklijn_room(attrs: Any) -> dict[str, float | None]:
     """Room temperature and room setpoint from the controller's own values."""
     from .engine.thermal import live_temps_from_view
@@ -5027,12 +5043,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # so "raise the curve" is only advised when the room is cold.
             _room = _stooklijn_room(_attrs)
             indoor_avg = _room.get('room_c')
-            rt_setpoint = _room.get('room_setpoint_c')
-            # the user's own room setpoint wins over the controller's RT setpoint
-            _own_sp = room_setpoint_from_entity(
-                getattr(self, 'hass', None), (getattr(self, 'options', None) or {}).get(CONF_ROOM_SETPOINT_ENTITY))
-            if _own_sp is not None:
-                rt_setpoint = _own_sp
+            # the user's own room setpoint, else the controller's RT setpoint,
+            # else the home profile's reference indoor temperature (#613)
+            rt_setpoint, _ = resolve_room_setpoint(
+                getattr(self, 'hass', None), getattr(self, 'options', None), _room.get('room_setpoint_c'))
             _ient = getattr(self, 'indoor_temp_entity', None)
             if _ient and self.hass is not None:
                 try:

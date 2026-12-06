@@ -315,6 +315,8 @@
     live.target = num(adv.huidige_setpoint) !== null ? num(adv.huidige_setpoint) : live.sp;
     live.started = num(at("current_cycle").started_at);
     live.source = (tp && tp.attributes && tp.attributes.calculation_source) || null;
+    /* #613: where the room setpoint comes from (entity / controller / profile) */
+    live.roomSpSrc = (tp && tp.attributes && tp.attributes.room_setpoint_source) || null;
     live.lwt10 = mean10(buf, now, "lwt");
     live.cop10 = mean10(buf, now, "cop");
     live.power10 = mean10(buf, now, "power");
@@ -327,7 +329,7 @@
       const ra = roomE.attributes || {}, th = config.room_entity.startsWith("climate.");
       const rt = th ? num(ra.current_temperature) : num(roomE.state);
       if (rt !== null) live.room = rt;
-      if (th && num(ra.temperature) !== null) live.roomSp = num(ra.temperature);
+      if (th && num(ra.temperature) !== null) { live.roomSp = num(ra.temperature); live.roomSpSrc = "card"; }
     }
     const ca = (clE && clE.attributes) || {};
     const control = clE ? {

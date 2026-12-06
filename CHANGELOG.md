@@ -4,6 +4,12 @@
 
 ### Changed
 
+- Room setpoint (Part of #613): the Efficiency card and the heating-curve
+  advice fall back to the home profile's reference indoor temperature, as
+  the option promises (only the blueprints did). One resolver: the *Room
+  setpoint* option, else the Daikin RT setpoint, else the home profile;
+  `thermal_power_live.room_setpoint_source` says which. Efficiency card
+  1.12.1 says where to set the room setpoint when there is none.
 - Efficiency card 1.12.0 (Part of #611): the Control tab lists every
   official blueprint with what it does, what it needs and an *Add to Home
   Assistant* import button (all five with *Start here* for new users).
@@ -29,6 +35,7 @@
 
 ### Tests
 
+- tests/test_613_room_setpoint_fallback.py
 - tests/test_611_blueprint_onboarding.py
 - `tests/test_605_prod1_db.py`: the prod-1 database (72 days, anonymised
   by the new `tools/ingest_db.py` into `tests/fixtures/db/`) replayed:

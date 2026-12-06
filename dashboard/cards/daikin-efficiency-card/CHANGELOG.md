@@ -1,5 +1,17 @@
 # Changelog · Efficiency card (native)
 
+## [1.12.1] - 2026-12-06
+
+### Fixed
+
+- No room setpoint (#613): the Advice tab now says where to set it
+  (Configure → Device → Sensors → Room setpoint: a thermostat's target, an
+  input_number or a number) and that a room temperature sensor is not the
+  setpoint. The hint about the card's `room_entity` shows only when the
+  room temperature itself is missing. A setpoint taken from the home
+  profile says so. Needs the integration's
+  `thermal_power_live.room_setpoint_source`.
+
 ## [1.12.0] - 2026-12-06
 
 ### Added

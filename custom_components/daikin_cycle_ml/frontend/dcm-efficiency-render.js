@@ -300,7 +300,10 @@
     s += P.control.ownerNote(m) || control(m, hold ? Object.assign({}, x, { k: "held" }) : x, t, f);
     s += sect(t.comfort_guard, L.room !== null ? f.n1(L.room) + " °" + (L.roomSp !== null ? " / " + f.n1(L.roomSp) + " °" : "") : "")
       + verdict(a, "comfort", V, t, f) + sect(t.tracker) + verdict(a, "tracker", V, t, f);
-    if (L.room === null || L.roomSp === null) s += `<div class="note">🌡️ ${esc(t.room_need)}</div>`;
+    /* #613: a missing room reading and a missing setpoint are fixed in different places */
+    if (L.room === null) s += `<div class="note">🌡️ ${esc(t.room_need)}</div>`;
+    if (L.roomSp === null) s += `<div class="note" data-sp-need="1">🎯 ${esc(t.sp_need)}</div>`;
+    else if (L.roomSpSrc === "profile") s += `<div class="note" data-sp-src="profile">🎯 ${esc(f.fill(t.sp_profile, { sp: L.roomSp }))}</div>`;
     return s + `<div class="note">🔁 ${esc(t.when_change)}</div>` + (m.control || P.control.curveOwner(m) ? "" : `<div class="note">🛠️ ${esc(t.how_change)}</div>`);
   }
 

@@ -35,8 +35,6 @@ from .const import (
     CONF_HEATING_SYSTEM,
     CONF_LWT_TRIM_FORECAST,
     CONF_P1P2_PREFIX,
-    CONF_REF_INDOOR_C,
-    CONF_ROOM_SETPOINT_ENTITY,
     CONF_SCREED_CM,
     CONF_SOURCE_TYPE,
     DOMAIN,
@@ -214,13 +212,9 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     if room is None:
         room = temps.get("room_c")
     opts = getattr(c, "options", None) or {}
-    # the user's own room setpoint, else the controller's, else the reference
-    from .coordinator import room_setpoint_from_entity
-    setpoint = room_setpoint_from_entity(hass, opts.get(CONF_ROOM_SETPOINT_ENTITY))
-    if setpoint is None:
-        setpoint = temps.get("room_setpoint_c")
-    if setpoint is None:
-        setpoint = _num(opts.get(CONF_REF_INDOOR_C))
+    # the user's own room setpoint, else the controller's, else the reference (#613: one resolver)
+    from .coordinator import resolve_room_setpoint
+    setpoint, _ = resolve_room_setpoint(hass, opts, temps.get("room_setpoint_c"))
     hl = getattr(c, "_heat_loss", None) or {}
     turnover = _num(hl.get("turnover_c"))
     outdoor = temps.get("outdoor_c")
