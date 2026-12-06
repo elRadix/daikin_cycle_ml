@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### Added
+
+- Blueprints take the house settings (#625). Comfort trim 1.3.0, room
+  start / stop 1.2.0 and mild-weather guard 1.4.0 have **Use the house
+  settings** (on by default): they read the control sensor's settings for
+  the house at every run instead of fixed values. Each automation gets its
+  own copy that widens one step when it keeps reversing itself (cooldown,
+  deadband, hysteresis, minimum times; once per 2 days, at most 4 steps)
+  and relaxes after two quiet weeks; the hunting alert names the new
+  values (EN / NL / FR / IT). New control attributes `tuned`,
+  `blueprint_catalog` and per blueprint `house` / `level` / `sync`.
+- Efficiency card 1.15.0 (Control): **Sync house settings** writes the
+  house settings into an automation with its own values (after a
+  confirmation that lists the changes), and **Blueprint updates** compares
+  the installed blueprints with this release and updates them
+  (blueprint/import of the release tag, version checked, blueprint/save)
+  (#625).
+
 ### Fixed
 
 - Advice judged on a time frame, never on one reading (#623, HVAC review

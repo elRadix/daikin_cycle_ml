@@ -146,6 +146,7 @@ ALERTS = {
         "what": "The automation {automation} keeps reversing its own changes ({count} times in the last one to two days).",
         "what_plain": "A blueprint keeps reversing its own changes.",
         "todo": "The room needs more time to respond than the blueprint gives it. Increase its cooldown or minimum on / off time, or widen its deadband or hysteresis; the suggested values are on the control sensor.",
+        "todo_tuned": "Daikin Cycle ML widened the settings it suggests for this automation: {tuned}. With \"Use the house settings\" on, the blueprint uses them from its next run; otherwise press Sync in the Efficiency card → Control.",
     },
 }
 
@@ -160,3 +161,6 @@ KMEANS_REASONS = {
     "no_db": "The integration's database is not loaded. Restart Home Assistant.",
     None: "The weekly learning did not run. Restart Home Assistant.",
 }
+
+# #625: names of the settings a hunting blueprint gets wider
+TUNED_NAMES = {'cooldown_h': ('cooldown', 'h'), 'deadband_k': ('deadband', 'K'), 'hysteresis_k': ('hysteresis', 'K'), 'min_on_min': ('minimum on time', 'min'), 'min_off_min': ('minimum off time', 'min'), 'guard_hysteresis_k': ('hysteresis', 'K'), 'guard_min_hold_min': ('minimum hold', 'min')}

@@ -13,6 +13,13 @@ down or it gets colder outside. Full description:
 
 ## Settings examples
 
+From 1.4.0 you do not need to copy these: **Use the house settings** (on
+by default) takes the values for your house from Daikin Cycle ML at
+every run, one step wider each time the automation keeps reversing
+itself ([the house settings](../../BLUEPRINTS.md#the-house-settings),
+[#625](https://github.com/elRadix/daikin_cycle_ml/issues/625)). Turn it off to use your own values; the
+Efficiency card can sync them later.
+
 | Setting | Default | Underfloor | Radiators | Fan coils |
 |---|---|---|---|---|
 | Hysteresis | 0.4 K | 0.4 K | 0.4 K | 0.4 K |

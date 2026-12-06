@@ -2,6 +2,20 @@
 
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
+With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
+(Control → Blueprint updates).
+
+## [1.2.0] - 2026-12-06
+
+### Added
+
+- **Use the house settings** (on by default, #625): the hysteresis, minimum on / off time, frost guard and turnover fallback come from
+  Daikin Cycle ML at every run: your home profile, and wider after this
+  automation kept reversing itself (one step per episode, back after two
+  quiet weeks). Turn it off to keep the values set in the automation; the
+  Efficiency card then offers **Sync** when they differ from the house.
+  After the update an existing automation uses the house settings too:
+  turn the option off in the automation if you want your own values.
 
 ## [1.1.0] - 2026-12-05
 

@@ -39,7 +39,8 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN
+from .const import DOMAIN, VERSION
+from .engine import blueprint_tuning as bt
 from .engine import control_tracker as ct
 
 _LOGGER = logging.getLogger(__name__)
@@ -97,8 +98,13 @@ def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
                 continue
             st = hass.states.get(ent.entity_id)
             enabled = st is not None and (domain == "script" or st.state == "on")
+            # #625: the inputs set in the automation (the blueprint defaults are left out)
+            raw = getattr(ent, "raw_config", None)
+            use = raw.get("use_blueprint") if isinstance(raw, Mapping) else None
+            inputs = use.get("input") if isinstance(use, Mapping) else None
             out[ent.entity_id] = {"blueprint": name, "domain": domain, "enabled": enabled,
-                                  "since": st.last_changed.timestamp() if st is not None else None}
+                                  "since": st.last_changed.timestamp() if st is not None else None,
+                                  "inputs": dict(inputs) if isinstance(inputs, Mapping) else {}}
     return out
 
 
@@ -234,6 +240,20 @@ class ControlTracker:
     async def _on_interval(self, _now: Any = None) -> None:
         self.sample_room()
         self.refresh_watch()
+        self.tune()
+
+    def tune(self) -> None:
+        """#625: widen the settings of an automation that keeps reversing
+        itself, relax them after two quiet weeks."""
+        now = time.time()
+        rooms = list(self.state.get("rooms") or [])
+        hunting: dict[str, str] = {}
+        for auto, ctrl in ct.active_controllers(self.state, now).items():
+            v = ct.verdict(ctrl, rooms, now)
+            if v["verdict"] == "act" and v["reason"] in ("hunting", "flapping"):
+                hunting[auto] = str(ctrl.get("blueprint") or "")
+        if bt.tune(self.state, now, hunting):
+            self._save()
 
     def sample_room(self) -> None:
         from .blueprint_support import live_flags
@@ -292,7 +312,17 @@ class ControlTracker:
         hl = getattr(self.coordinator, "_heat_loss", None) or {}
         opts = getattr(self.coordinator, "options", None) or {}
         now = time.time()
-        out = ct.summary(self.state, now, opts, hl.get("turnover_c"), discover_instances(self.hass))
+        inst = discover_instances(self.hass)
+        out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst)
+        # #625: per automation the house settings (wider after hunting), whether
+        # it reads them itself, and what differs; the blueprints this release ships
+        versions = {a: c.get("version") for a, c in (self.state.get("controllers") or {}).items()}
+        per = bt.per_automation(out["suggestions"], self.state.get("tuning") or {}, inst, versions)
+        out["tuned"] = {a: p["values"] for a, p in per.items()}
+        for auto, row in out["blueprints"].items():
+            if auto in per:
+                row.update(house=per[auto]["house"], level=per[auto]["level"], sync=per[auto]["sync"])
+        out["blueprint_catalog"] = bt.catalog(f"v{VERSION}")
         adv = self._advice()
         if adv:
             # #596: the trim controller shows the shadow advice and its drivers
@@ -327,7 +357,17 @@ class ControlTracker:
                 "blocked_by": [] if off or not active else ct.to_turn_off(inst, automation)}
 
     def alerts(self) -> tuple[dict[str, bool], dict[str, dict[str, Any]]]:
-        return ct.alert_states(self.state, time.time())
+        states, ctx = ct.alert_states(self.state, time.time())
+        hunt = ctx.get("blueprint_hunting")
+        if hunt:
+            # #625: the settings it now gets (wider than before it hunted)
+            t = (self.state.get("tuning") or {}).get(hunt["automation"]) or {}
+            if t.get("level"):
+                hl = getattr(self.coordinator, "_heat_loss", None) or {}
+                base = ct.suggestions(getattr(self.coordinator, "options", None) or {}, hl.get("turnover_c"))
+                bp = str(hunt.get("blueprint") or "")
+                hunt["tuned_values"] = bt.describe(bp, bt.tuned(base, bp, int(t["level"])))
+        return states, ctx
 
 
 def tracker_of(coordinator: Any) -> ControlTracker | None:

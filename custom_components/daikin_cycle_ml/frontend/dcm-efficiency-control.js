@@ -114,7 +114,7 @@
     return `<li class="bp ${lvl}" data-bp-row="${esc(auto)}"><div class="bph">${ICON[lvl]} <b>${name}</b> <span class="muted">${esc(t.names[bp.blueprint] || bp.blueprint || "")}`
       + `${ctrl.version ? " · " + esc(ctrl.version) : ""}</span> <span class="bpv ${lvl}">${esc(t.vd[bp.verdict] || bp.verdict)}</span></div>`
       + (why ? `<div class="bpw">${esc(why)}</div>` : "") + (lastTxt ? `<div class="muted">${esc(lastTxt)}</div>` : "")
-      + `<div class="bpb">${btns}</div>` + links(c, auto, bp.blueprint, t) + `</li>`;
+      + `<div class="bpb">${btns}</div>` + (P.bpsync ? P.bpsync.badge(c, auto, ui) : "") + links(c, auto, bp.blueprint, t) + `</li>`;   /* #625 */
   }
 
   /* #617: open the automation in Home Assistant to change its settings, and the blueprint's manual */
@@ -219,6 +219,7 @@
   function render(m, tt, f, ui) {
     const esc = P.data.esc, c = m.ctl, lang = has(m.lang) ? m.lang : "en", t = tr(lang), U = P.ui;
     if (!c) return U.status("info", t.who_title + ": " + t.who.manual, t.none_bp) + forecast(m, t, f, ui) + addRow({}, t, ui, true);
+    c.lang = lang;
     const A = c.a, bps = A.blueprints || {}, who = c.state in t.who ? c.state : "manual";
     const n = (A.active || []).length;
     const top = A.verdict && A.verdict !== "none" ? (LVL[A.verdict] || "info") : who === "mixed" ? "watch" : "good";
@@ -243,6 +244,8 @@
         `<ul class="bps">${rest.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`);
     }
     if (A.suggestions) s += U.sec(ui, "ctl-sugg", t.sec_sugg, f.fill(t.sugg_sum, { n: SUGG.length }), "", suggestions(A.suggestions, t, f));
+    const upd = P.bpsync && A.blueprint_catalog ? P.bpsync.updates(c, ui) : null;   /* #625 */
+    if (upd) s += U.sec(ui, "ctl-upd", P.bpsync.T[lang].sec_upd, upd.sum, upd.worst, upd.body);
     return s + addRow(bps, t, ui, !keys.length);
   }
 

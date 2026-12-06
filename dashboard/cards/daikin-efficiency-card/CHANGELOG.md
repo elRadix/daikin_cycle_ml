@@ -1,5 +1,19 @@
 # Changelog · Efficiency card (native)
 
+## [1.15.0] - 2026-12-06
+
+### Added
+
+- Control tab: per blueprint row whether it uses the house settings
+  (and how many steps wider after it kept reversing itself) or its own
+  values, with **Sync house settings**: a confirmation lists each value
+  (now → house) and **Write** saves them into the automation (#625).
+  YAML automations show the difference without a button.
+- **Blueprint updates**: the installed official blueprints against the
+  versions of this release; **Update to X.Y.Z** imports the file of the
+  release tag, checks its version and saves it over the old one. Only an
+  administrator sees the list (#625).
+
 ## [1.14.0] - 2026-12-06
 
 ### Changed

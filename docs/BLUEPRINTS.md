@@ -582,9 +582,44 @@ stop it at once: the heat pump then keeps the last value written, except
 ESPAltherma v2 in working memory, which returns to its own curve after
 the auto-release timeout.
 
+## The house settings
+
+The `control` sensor knows the settings that suit your house (home
+profile: heating system, screed, learned turnover point). From comfort
+trim 1.3.0, room start / stop 1.2.0 and mild-weather guard 1.4.0 the
+blueprint reads them at every run: the input **Use the house settings**
+is on by default, and the values you fill in are only used when it is
+off or Daikin Cycle ML is not there ([#625](https://github.com/elRadix/daikin_cycle_ml/issues/625)).
+
+Each automation gets its own copy. When it keeps reversing itself (a
+trim that hunts, a start / stop that flaps), Daikin Cycle ML makes its
+copy one step wider, at most once per two days and four steps in all:
+
+| Blueprint | One step wider | Limit |
+|---|---|---|
+| Comfort trim | cooldown × 1.5, deadband + 0.1 K | 12 h, 0.8 K |
+| Room start / stop | hysteresis + 0.1 K, minimum on / off time + 15 min | 1.0 K, 180 min |
+| Mild-weather guard | hysteresis + 0.2 K, minimum hold + 15 min | 2.0 K, 180 min |
+
+After two quiet weeks it goes one step back. The hunting alert names the
+new values. The control sensor shows them under `tuned` (per automation)
+and `blueprints.<automation>.level`.
+
+With **Use the house settings** off, the Efficiency card (Control →
+the blueprint's row) says how many of its values differ, and **Sync house
+settings** writes them into the automation after you confirm (an
+administrator; automations made in YAML say where to change them).
+
 ## Updating a blueprint
 
-Each blueprint carries its `source_url`. **Settings → Automations &
+The Efficiency card (Control → **Blueprint updates**) compares the
+installed official blueprints with the versions of this Daikin Cycle ML
+release and offers **Update to X.Y.Z** (an administrator). It imports the
+file of the release tag, checks its version and saves it over the old
+one; Home Assistant then reloads the automations that use it, which keep
+their settings.
+
+Each blueprint also carries its `source_url`. **Settings → Automations &
 scenes → Blueprints → ⋮ → Re-import blueprint** fetches the newest
 version; your automations keep their settings. Read the blueprint's own
 changelog first (linked from its guide in [the table](#the-blueprints)): a

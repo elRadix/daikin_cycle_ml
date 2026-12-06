@@ -146,6 +146,7 @@ ALERTS = {
         "what": "L'automazione {automation} annulla di continuo le proprie modifiche ({count} volte negli ultimi uno o due giorni).",
         "what_plain": "Un blueprint annulla di continuo le proprie modifiche.",
         "todo": "La stanza ha bisogno di più tempo per reagire di quanto il blueprint le conceda. Aumenta l'attesa o il tempo minimo di accensione / spegnimento, oppure allarga la banda morta o l'isteresi; i valori consigliati sono sul sensore di controllo.",
+        "todo_tuned": "Daikin Cycle ML ha allargato le impostazioni che consiglia per questa automazione: {tuned}. Con \"Usa le impostazioni della casa\" attivo, il blueprint le usa dalla prossima esecuzione; altrimenti premi Sincronizza nella scheda Efficienza → Controllo.",
     },
 }
 
@@ -160,3 +161,6 @@ KMEANS_REASONS = {
     "no_db": "Il database dell'integrazione non è caricato. Riavvia Home Assistant.",
     None: "L'apprendimento settimanale non è stato eseguito. Riavvia Home Assistant.",
 }
+
+# #625: names of the settings a hunting blueprint gets wider
+TUNED_NAMES = {'cooldown_h': ('attesa', 'h'), 'deadband_k': ('banda morta', 'K'), 'hysteresis_k': ('isteresi', 'K'), 'min_on_min': ('accensione minima', 'min'), 'min_off_min': ('spegnimento minimo', 'min'), 'guard_hysteresis_k': ('isteresi', 'K'), 'guard_min_hold_min': ('attesa minima', 'min')}

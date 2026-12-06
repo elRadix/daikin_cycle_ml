@@ -64,7 +64,7 @@ async def test_control_tab_log_links_and_order(hass: HomeAssistant) -> None:
         assert html.index('data-log="user"') < html.index('data-log="blueprint"'), lang   # newest first
         assert 'data-act="bp-edit"' in html and "docs/blueprints/damped_lwt_comfort_trim/README.md" in html, lang
         order = [m.group(1) for m in re.finditer(r'data-sec="(ctl-[a-z]+)"', html)]
-        assert order == ["ctl-log", "ctl-all", "ctl-sugg"], (lang, order)   # all five installed: no add row
+        assert order == ["ctl-log", "ctl-all", "ctl-sugg", "ctl-upd"], (lang, order)   # all five installed: no add row; #625 updates
         assert html.index('data-sec="ctl-sugg"') < html.index("BLUEPRINTS.md"), lang                # the guide below
 
     en = _text(out["en"]["html"]["control"])

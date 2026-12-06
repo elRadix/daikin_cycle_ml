@@ -24,6 +24,8 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
+from .blueprint_tuning import normalize as _tuning
+
 BLUEPRINT_ROLES: dict[str, str] = {
     "damped_lwt_comfort_trim": "lwt_offset",
     "room_temp_climate_start_stop": "start_stop",
@@ -84,7 +86,7 @@ def _val(v: Any) -> Any:
 def new_state() -> dict[str, Any]:
     # entity_roles (#605): watched entity -> role, for the P1/P2 readback
     return {"version": 1, "controllers": {}, "changes": [], "rooms": [], "shadow": [],
-            "entity_roles": {}}
+            "entity_roles": {}, "tuning": {}}
 
 
 def normalize(data: Any) -> dict[str, Any]:
@@ -102,6 +104,7 @@ def normalize(data: Any) -> dict[str, Any]:
     roles = data.get("entity_roles")
     if isinstance(roles, Mapping):
         out["entity_roles"] = {str(k): str(v) for k, v in roles.items()}
+    out["tuning"] = _tuning(data.get("tuning"))   # #625
     return out
 
 
@@ -325,6 +328,7 @@ def suggestions(options: Mapping[str, Any], turnover_c: Any = None) -> dict[str,
         "max_lwt_c": MAX_LWT_C.get(hs, 50),
         "hysteresis_k": 0.3,
         "guard_hysteresis_k": 0.4,
+        "guard_min_hold_min": 45,
         "min_on_min": 60,
         "min_off_min": 45,
         "frost_guard_c": 2.0,

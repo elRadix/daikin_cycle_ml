@@ -146,6 +146,7 @@ ALERTS = {
         "what": "De automatisering {automation} draait zijn eigen wijzigingen steeds terug ({count} keer in de laatste een à twee dagen).",
         "what_plain": "Een blueprint draait zijn eigen wijzigingen steeds terug.",
         "todo": "De kamer heeft meer tijd nodig om te reageren dan de blueprint geeft. Verhoog de wachttijd of de minimale aan- / uittijd, of maak de dode zone of hysterese breder; de voorgestelde waarden staan op de regeling-sensor.",
+        "todo_tuned": "Daikin Cycle ML heeft de voorgestelde instellingen voor deze automatisering ruimer gemaakt: {tuned}. Met \"Gebruik de instellingen van het huis\" aan neemt de blueprint ze over vanaf de volgende run; anders: Synchroniseer in de Rendement-kaart → Regeling.",
     },
 }
 
@@ -160,3 +161,6 @@ KMEANS_REASONS = {
     "no_db": "De database van de integratie is niet geladen. Herstart Home Assistant.",
     None: "Het wekelijkse leren is niet gelopen. Herstart Home Assistant.",
 }
+
+# #625: names of the settings a hunting blueprint gets wider
+TUNED_NAMES = {'cooldown_h': ('wachttijd', 'u'), 'deadband_k': ('dode zone', 'K'), 'hysteresis_k': ('hysterese', 'K'), 'min_on_min': ('minimale aantijd', 'min'), 'min_off_min': ('minimale uittijd', 'min'), 'guard_hysteresis_k': ('hysterese', 'K'), 'guard_min_hold_min': ('minimale houdtijd', 'min')}

@@ -148,10 +148,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.14.0";
+  const CARD_VERSION = "1.15.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
-  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext"];
+  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync"];
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
 
   const STYLE = `
@@ -366,7 +366,7 @@
         this._sig = sig;
         if (!this.shadowRoot) {
           this.attachShadow({ mode: "open" });
-          this.shadowRoot.innerHTML = `<style>${STYLE}${P.control.STYLE}${P.ui.STYLE}</style><ha-card><div id="root"></div></ha-card>`;
+          this.shadowRoot.innerHTML = `<style>${STYLE}${P.control.STYLE}${P.bpsync.STYLE}${P.ui.STYLE}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });
@@ -383,7 +383,7 @@
         const a = P.assess.assess(m);
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", m.lang);
-        dcmPatch(root, P.render.render(m, a, this._config, this._ui));
+        dcmPatch(root, P.render.render(m, a, this._config, this._ui)); if (this._ui.tab === "control" && m.ctl && m.ctl.a.blueprint_catalog) P.bpsync.load(this);   /* #625 */
         this._diagInfo = { lang: m.lang, ids: m.ids };
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
@@ -401,7 +401,7 @@
           if (!act) continue;
           if (act === "tab") this._ui.tab = el.getAttribute("data-tab");
           else if (act === "todo") this._ui.tab = "advice";
-          else if (act.indexOf("bp-") === 0 || act.indexOf("fc-") === 0) { this._ctlEntry = () => dcmDiagEntry(this._hass, this._ids); return P.control.click(this, el, act); }
+          else if (/^(bp|fc|bs)-/.test(act)) { this._ctlEntry = () => dcmDiagEntry(this._hass, this._ids); return (act[1] === "s" ? P.bpsync : P.control).click(this, el, act); }
           else if (act === "range") this._ui.range = el.getAttribute("data-range");
           else if (act === "set-lwt") {
             const v = Number(el.getAttribute("data-v"));

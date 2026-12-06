@@ -104,3 +104,14 @@ confirmed top speed. A warm-up at full speed shows *Near its limit*.
 
 The room error is the mean of the last hour (15 minutes at least); before
 that the trim says *collecting the room temperature* and keeps its value.
+
+## Blueprints that keep reversing themselves
+
+| Situation | What happens |
+|---|---|
+| A blueprint reverses itself (trim up and down, start / stop flapping) | Its own copy of the house settings gets one step wider (at most once per 2 days, 4 steps); the alert names the new values |
+| Two quiet weeks | One step back |
+| **Use the house settings** on | The blueprint uses the wider values from its next run |
+| **Use the house settings** off | The Efficiency card shows what differs, **Sync house settings** writes it |
+
+Details: [blueprints](BLUEPRINTS.md#the-house-settings).

@@ -38,6 +38,7 @@ CARD_FILES = (
     "dcm-efficiency-diagnose.js",
     "dcm-efficiency-control.js",
     "dcm-efficiency-ctltext.js",   # #617: the Control tab's texts
+    "dcm-efficiency-bpsync.js",    # #625: blueprint settings sync + updates
     "dcm-efficiency-ui.js",        # #617: rows that open, graph stats
     "dcm-efficiency-dyntext.js",   # #623: warm-up / held-back tracker texts
     "daikin-efficiency-card.js",

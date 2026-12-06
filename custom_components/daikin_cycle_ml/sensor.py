@@ -2156,6 +2156,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "hourly",                                    # heat_forecast
         "entity_map", "controls",                    # cycle_state (#574)
         "controllers", "changes", "controlled_entities",  # control (#574)
+        "tuned", "blueprint_catalog",                # control (#625)
     })
 
 

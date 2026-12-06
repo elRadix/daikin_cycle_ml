@@ -16,9 +16,9 @@ blueprint:
     chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.2.1. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.3.0. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
-    blueprint has control. 1.2.1 follows the forecast trim advice (a change from the water temperature now) when set to "follow" (Efficiency card, Control tab). Read the guide and the risks first:
+    blueprint has control. 1.2.1 follows the forecast trim advice (a change from the water temperature now) when set to "follow" (Efficiency card, Control tab). 1.3.0 uses the house settings of Daikin Cycle ML (home profile, wider after it kept reversing itself) unless you turn that off. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -60,11 +60,7 @@ blueprint:
           name: Target room temperature
           default: 21
           selector:
-            number:
-              min: 15
-              max: 26
-              step: 0.5
-              unit_of_measurement: "°C"
+            number: {min: 15, max: 26, step: 0.5, unit_of_measurement: "°C"}
         target_entity:
           name: Target from a helper or thermostat (optional)
           description: An input_number or climate entity whose target overrides the number above.
@@ -78,11 +74,7 @@ blueprint:
           description: No change while the room is within target ± this value.
           default: 0.3
           selector:
-            number:
-              min: 0.1
-              max: 1.5
-              step: 0.1
-              unit_of_measurement: "K"
+            number: {min: 0.1, max: 1.5, step: 0.1, unit_of_measurement: "K"}
     backend_section:
       name: Control backend
       icon: mdi:tune-variant
@@ -125,61 +117,47 @@ blueprint:
           name: Minimum P1/P2 write budget
           default: 20
           selector:
-            number:
-              min: 5
-              max: 90
-              step: 5
+            number: {min: 5, max: 90, step: 5}
     limits:
       name: Limits and damping
       icon: mdi:shield-check-outline
       input:
+        house_settings:
+          name: Use the house settings
+          description: >-
+            Takes the deadband, offset range, cooldown and water limits from
+            Daikin Cycle ML at every run (your home profile, wider after the
+            blueprint kept reversing itself). Off: the values set here.
+          default: true
+          selector:
+            boolean:
         min_offset:
           name: Lowest offset
           default: -3
           selector:
-            number:
-              min: -10
-              max: 0
-              step: 1
-              unit_of_measurement: "K"
+            number: {min: -10, max: 0, step: 1, unit_of_measurement: "K"}
         max_offset:
           name: Highest offset
           default: 3
           selector:
-            number:
-              min: 0
-              max: 10
-              step: 1
-              unit_of_measurement: "K"
+            number: {min: 0, max: 10, step: 1, unit_of_measurement: "K"}
         cooldown_hours:
           name: Cooldown between steps
           description: 3-4 h for underfloor heating, 1-2 h for radiators.
           default: 3
           selector:
-            number:
-              min: 0.5
-              max: 12
-              step: 0.5
-              unit_of_measurement: "h"
+            number: {min: 0.5, max: 12, step: 0.5, unit_of_measurement: "h"}
         min_lwt:
           name: Minimum water temperature
           description: A step down that would take the water below this is skipped.
           default: 25
           selector:
-            number:
-              min: 15
-              max: 45
-              step: 1
-              unit_of_measurement: "°C"
+            number: {min: 15, max: 45, step: 1, unit_of_measurement: "°C"}
         max_lwt:
           name: Maximum water temperature
           default: 50
           selector:
-            number:
-              min: 25
-              max: 65
-              step: 1
-              unit_of_measurement: "°C"
+            number: {min: 25, max: 65, step: 1, unit_of_measurement: "°C"}
         follow_advice:
           name: Follow the forecast trim advice
           description: When it is set to "follow" in Daikin Cycle ML; the room rule while it is unknown.
@@ -274,7 +252,7 @@ variables:
   emap: "{{ state_attr(dcm, 'entity_map') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.2.1"
+  bp_version: "1.3.0"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -300,12 +278,23 @@ variables:
   target_in: !input target_entity
   target: >-
     {% if target_in and target_in.startswith('climate.') %}{{ state_attr(target_in, 'temperature') | float(target_fixed) }}{% elif target_in %}{{ states(target_in) | float(target_fixed) }}{% else %}{{ target_fixed }}{% endif %}
-  deadband: !input deadband
-  min_off: !input min_offset
-  max_off: !input max_offset
-  min_lwt: !input min_lwt
-  max_lwt: !input max_lwt
-  cooldown_h: !input cooldown_hours
+  # #625: the house settings of Daikin Cycle ML (this automation's copy), else the inputs
+  house_in: !input house_settings
+  house: >-
+    {{ ((state_attr(control_sensor, 'tuned') or {}).get(me) or state_attr(control_sensor, 'suggestions') or {})
+    if house_in and control_sensor else {} }}
+  deadband_in: !input deadband
+  min_off_in: !input min_offset
+  max_off_in: !input max_offset
+  min_lwt_in: !input min_lwt
+  max_lwt_in: !input max_lwt
+  cooldown_in: !input cooldown_hours
+  deadband: "{{ house.get('deadband_k', deadband_in) }}"
+  min_off: "{{ house.get('min_offset_k', min_off_in) }}"
+  max_off: "{{ house.get('max_offset_k', max_off_in) }}"
+  min_lwt: "{{ house.get('min_lwt_c', min_lwt_in) }}"
+  max_lwt: "{{ house.get('max_lwt_c', max_lwt_in) }}"
+  cooldown_h: "{{ house.get('cooldown_h', cooldown_in) }}"
   cooldown_s: "{{ (cooldown_h | float(3)) * 3600 }}"
   helper: !input last_step_helper
   learning_pause: !input pause_while_learning

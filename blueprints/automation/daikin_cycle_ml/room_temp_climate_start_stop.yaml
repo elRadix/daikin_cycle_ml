@@ -18,9 +18,11 @@ blueprint:
     Daikin Cycle ML's Configure.
 
 
-    Version 1.1.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.2.0. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
-    blueprint has control. Read the guide and the risks first:
+    blueprint has control. 1.2.0 uses the house settings of Daikin Cycle ML
+    (home profile, wider after it kept switching on and off) unless you
+    turn that off. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -86,6 +88,15 @@ blueprint:
       name: What to start and stop
       icon: mdi:power
       input:
+        house_settings:
+          name: Use the house settings
+          description: >-
+            Takes the hysteresis, minimum on / off time, frost guard and
+            turnover fallback from Daikin Cycle ML at every run (your home
+            profile, wider after it kept switching). Off: the values set here.
+          default: true
+          selector:
+            boolean:
         control_mode:
           name: Control
           default: climate
@@ -170,7 +181,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.1.0"
+  bp_version: "1.2.0"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -194,12 +205,22 @@ variables:
   sp_in: !input setpoint_entity
   setpoint: >-
     {% if sp_in and sp_in.startswith('climate.') %}{{ state_attr(sp_in, 'temperature') | float(sp_fixed) }}{% elif sp_in %}{{ states(sp_in) | float(sp_fixed) }}{% else %}{{ sp_fixed }}{% endif %}
-  hyst: !input hysteresis
-  min_on: !input min_on_minutes
-  min_off: !input min_off_minutes
+  # #625: the house settings of Daikin Cycle ML (this automation's copy), else the inputs
+  house_in: !input house_settings
+  house: >-
+    {{ ((state_attr(control_sensor, 'tuned') or {}).get(me) or state_attr(control_sensor, 'suggestions') or {})
+    if house_in and control_sensor else {} }}
+  hyst_in: !input hysteresis
+  min_on_in: !input min_on_minutes
+  min_off_in: !input min_off_minutes
+  fallback_in: !input turnover_fallback
+  frost_in: !input frost_guard
+  hyst: "{{ house.get('hysteresis_k', hyst_in) }}"
+  min_on: "{{ house.get('min_on_min', min_on_in) }}"
+  min_off: "{{ house.get('min_off_min', min_off_in) }}"
   gate: !input only_above_turnover
-  fallback: !input turnover_fallback
-  frost: !input frost_guard
+  fallback: "{{ house.get('turnover_c', fallback_in) }}"
+  frost: "{{ house.get('frost_guard_c', frost_in) }}"
   outdoor: "{{ auto.get('outdoor_c') }}"
   turnover: "{{ auto.get('turnover_c') if auto.get('turnover_c') is number else fallback }}"
   above_turnover: "{{ outdoor is number and outdoor > turnover }}"

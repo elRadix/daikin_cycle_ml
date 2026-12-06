@@ -155,13 +155,21 @@ def message_parts(alert_type: str, ctx: Mapping[str, Any], language: str) -> dic
         return {"title": alert_type, "level": LEVEL_INFO, "level_text": mod.LEVELS[LEVEL_INFO],
                 "what": "", "todo": "", "see": None, "used": set()}
     what = fill(text["what"], ctx, lang) or text["what_plain"]
+    todo = text["todo"]
+    tv = ctx.get("tuned_values")
+    if "todo_tuned" in text and isinstance(tv, Mapping) and tv:
+        # #625: the wider settings the hunting blueprint gets now
+        names = getattr(mod, "TUNED_NAMES", {})
+        parts = [f"{names[k][0]} {v} {names[k][1]}" for k, v in tv.items() if k in names and v is not None]
+        if parts:
+            todo = text["todo_tuned"].format(tuned=localize_number(", ".join(parts), lang))
     used = fields(text["what"]) if what != text["what_plain"] else set()
     return {
         "title": text["title"],
         "level": LEVEL.get(alert_type, LEVEL_INFO),
         "level_text": mod.LEVELS[LEVEL.get(alert_type, LEVEL_INFO)],
         "what": what,
-        "todo": text["todo"],
+        "todo": todo,
         "see": see_line(alert_type, lang),
         "used": used,
     }

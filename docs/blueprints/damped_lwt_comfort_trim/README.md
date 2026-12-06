@@ -11,6 +11,13 @@ v2 water target. Full description: [main guide](../../BLUEPRINTS.md#damped-lwt-c
 
 ## Settings examples
 
+From 1.3.0 you do not need to copy these: **Use the house settings** (on
+by default) takes the values for your house from Daikin Cycle ML at
+every run, one step wider each time the automation keeps reversing
+itself ([the house settings](../../BLUEPRINTS.md#the-house-settings),
+[#625](https://github.com/elRadix/daikin_cycle_ml/issues/625)). Turn it off to use your own values; the
+Efficiency card can sync them later.
+
 | Setting | Default | Underfloor, thick screed (≥ 7 cm) | Underfloor, thin screed (≤ 4 cm) | Radiators | Fan coils |
 |---|---|---|---|---|---|
 | Cooldown between steps | 3 h | 4.5 h | 2.5 h | 1.5 h | 1 h |

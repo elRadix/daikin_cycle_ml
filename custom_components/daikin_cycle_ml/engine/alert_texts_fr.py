@@ -146,6 +146,7 @@ ALERTS = {
         "what": "L'automatisation {automation} annule sans cesse ses propres changements ({count} fois au cours des un à deux derniers jours).",
         "what_plain": "Un blueprint annule sans cesse ses propres changements.",
         "todo": "La pièce a besoin de plus de temps pour réagir que le blueprint ne lui en laisse. Augmentez son délai ou son temps minimal de marche / d'arrêt, ou élargissez sa zone morte ou son hystérésis ; les valeurs conseillées sont sur le capteur de pilotage.",
+        "todo_tuned": "Daikin Cycle ML a élargi les réglages qu'il conseille pour cette automatisation : {tuned}. Avec « Utiliser les réglages de la maison » activé, le blueprint les prend dès sa prochaine exécution ; sinon, Synchroniser dans la carte Rendement → Pilotage.",
     },
 }
 
@@ -160,3 +161,6 @@ KMEANS_REASONS = {
     "no_db": "La base de données de l'intégration n'est pas chargée. Redémarrez Home Assistant.",
     None: "L'apprentissage hebdomadaire n'a pas tourné. Redémarrez Home Assistant.",
 }
+
+# #625: names of the settings a hunting blueprint gets wider
+TUNED_NAMES = {'cooldown_h': ('délai', 'h'), 'deadband_k': ('zone morte', 'K'), 'hysteresis_k': ('hystérésis', 'K'), 'min_on_min': ('marche minimale', 'min'), 'min_off_min': ('arrêt minimal', 'min'), 'guard_hysteresis_k': ('hystérésis', 'K'), 'guard_min_hold_min': ('maintien minimal', 'min')}
