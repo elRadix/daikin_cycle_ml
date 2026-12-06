@@ -161,6 +161,7 @@ async def _async_setup_database(
             await db.async_migrate_to_v32()  # #419 runs lost on restart
             await db.async_migrate_to_v33()  # #436 daily_summary.runs
             await db.async_migrate_to_v34()  # #473 sample heat / power / speed
+            await db.async_migrate_to_v35()  # #605 cop_hourly cut at the window edge
             _LOGGER.info("v19 thermal rebuild: %s", v19)
         except Exception:
             _LOGGER.exception('v19 thermal rebuild migration failed')

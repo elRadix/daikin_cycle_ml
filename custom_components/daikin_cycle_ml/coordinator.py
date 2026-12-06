@@ -6822,6 +6822,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # See git history / R331 for pre-fix version.
         advice_text = ""
         # (end SB-2 block)
+        _ds_mean = _window_mean(getattr(self, "_cop_ds_window", None), COP_DS_MIN_SAMPLES)
         mode_str = "unknown"
         if snap is not None:
             _m = str(getattr(snap, "mode", "") or "").strip()
@@ -7020,9 +7021,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 "advice": advice_text,
             },
             "cop_vs_datasheet_low": {
-                "pct_diff": _f(getattr(snap, "cop_vs_datasheet_pct", None)),
+                # #605: the 1 h mean that raised the alert, not this tick
+                # (prod-1: "COP differs 42.2 %" under "COP below datasheet")
+                "pct_diff": _f(_ds_mean if _ds_mean is not None
+                               else getattr(snap, "cop_vs_datasheet_pct", None)),
+                # #605: the cache key is cop_datasheet_live (cop_expected
+                # was never set, the text always read "(datasheet)")
                 "cop_expected": str(
-                    getattr(self, "_datasheet_cache", {}).get("cop_expected")
+                    getattr(self, "_datasheet_cache", {}).get("cop_datasheet_live")
                     or "datasheet"
                 ),
                 "mode": mode_str,

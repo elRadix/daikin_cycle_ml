@@ -1,0 +1,27 @@
+{
+  "files": [
+    {
+      "file": "epra12eav3_20261206.sql.gz",
+      "model": "EPRA12EAV3",
+      "origin": "maintainer",
+      "days": 0,
+      "note": "maintainer install, 24/7 heating with nightly DHW, BUH power sensor, damped LWT blueprint; 2026-09-26..2026-12-06",
+      "first_day": "2026-09-26",
+      "last_day": "2026-12-06",
+      "newest_ts": 1796549383.386,
+      "utc_offset_h": 1.0,
+      "rows": {
+        "alerts": 171,
+        "cop_hourly": 1348,
+        "cop_samples": 13237,
+        "cycles": 350,
+        "daily_stats": 197,
+        "daily_summary": 126,
+        "features": 323,
+        "model_state": 173,
+        "period_reports": 248
+      },
+      "entities_replaced": 6
+    }
+  ]
+}

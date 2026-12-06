@@ -2395,7 +2395,19 @@ class CycleDB:
         samples. Every row whose count or mean differs from its unflagged
         samples is rebuilt; a row without samples is deleted.
         """
-        marker = await self.async_get_model_state("data_migration_v31_completed")
+        return await self._repair_cop_hourly("data_migration_v31_completed", "v31")
+
+    async def async_migrate_to_v35(self) -> dict[str, Any]:
+        """#605: rebuild the hours the roll-up cut at its window edge.
+
+        The roll-up window started mid-hour, so the hour turning 30 days
+        old was re-rolled from its newest samples only. Same repair as
+        v31: every hour whose count or mean differs from its samples."""
+        return await self._repair_cop_hourly("data_migration_v35_completed", "v35")
+
+    async def _repair_cop_hourly(self, marker_key: str, tag: str) -> dict[str, Any]:
+        """Rebuild cop_hourly rows that differ from their samples, once."""
+        marker = await self.async_get_model_state(marker_key)
         if isinstance(marker, dict) and marker.get("completed"):
             return {"skipped": 1}
         await self.async_ensure_cop_samples_table()
@@ -2404,7 +2416,9 @@ class CycleDB:
         async with conn.execute(
             "SELECT CAST(ts / 3600 AS INTEGER), COALESCE(mode, 'unknown'), "
             "COUNT(*), AVG(cop) FROM cop_samples "
-            "WHERE COALESCE(is_transition_artifact, 0) = 0 GROUP BY 1, 2"
+            "WHERE COALESCE(is_transition_artifact, 0) = 0 "
+            # same pure-HP filter as the roll-up (#443)
+            "AND COALESCE(boiler_active, 0) = 0 GROUP BY 1, 2"
         ) as cur:
             actual = {(int(r[0]), r[1]): (int(r[2]), float(r[3]))
                       for r in await cur.fetchall()}
@@ -2437,8 +2451,8 @@ class CycleDB:
         await conn.commit()
         stats = {"hours_rebuilt": len(hours), "rows_deleted": len(orphans),
                  "completed": True}
-        await self.async_set_model_state("data_migration_v31_completed", stats)
-        _LOGGER.info("v31 migration: %s", stats)
+        await self.async_set_model_state(marker_key, stats)
+        _LOGGER.info("%s migration: %s", tag, stats)
         return stats
 
     async def async_migrate_to_v32(self) -> dict[str, Any]:
@@ -3556,7 +3570,10 @@ class CycleDB:
         await self.async_create_cop_hourly_v14()
         conn = self._require()
         now = time.time()
-        cutoff = now - float(window_hours) * 3600.0
+        # #605: start at a whole hour. A cutoff inside the oldest hour
+        # re-rolled that hour from its newest samples only (prod-1: 68 of
+        # 1348 hours lost up to 7 of 12 samples when they turned 30 days).
+        cutoff = float(int((now - float(window_hours) * 3600.0) // 3600) * 3600)
 
         # Issue #218 (Block B): aggregate only pure-HP samples.
         # Co-fire samples are excluded to keep cop_hourly representative

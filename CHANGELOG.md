@@ -23,6 +23,11 @@
 
 ### Tests
 
+- `tests/test_605_prod1_db.py`: the prod-1 database (72 days, anonymised
+  by the new `tools/ingest_db.py` into `tests/fixtures/db/`) replayed:
+  stored history consistent, schema bootstrap keeps every row, roll-up
+  window edge, v35 repair, short pause at the DHW hand-over, room drift,
+  COP-below-datasheet text, day rows without a closed run.
 - tests/test_603_p1p2_writes.py
 - tests/test_605_prod1_events.py (replays of the prod-1 records, fail on
   1.37.0); test_596_forecast_alignment pins the wall clock (failed once
@@ -44,6 +49,22 @@
   EN / NL / FR / IT.
 
 ### Fixed
+
+- COP hourly roll-up cut at its window edge (Part of #605). The 30-day
+  window started mid-hour, so the hour turning 30 days old was re-rolled
+  from its newest samples only (prod-1: 68 of 1348 hours lost up to 7 of
+  12 samples). The window starts at a whole hour; data migration v35
+  rebuilds the stored hours that differ from their samples.
+- Room drift across two sources (Part of #605). When the room sensor was
+  unavailable for a moment the unit's own reading (prod-1: a fixed 20.0)
+  became the day's last or first room value: drift -2.41 K and +2.09 K,
+  and both days were left out of the heat-loss check. Drift now compares
+  the day's best source with itself.
+- "COP below datasheet" text (Part of #605): shows the 1 h mean that
+  raised the alert (was the tick value, "differs 42.2 %") and the
+  datasheet COP (was always "(datasheet)").
+- Day rows without a closed run (Part of #605): shortest and longest run
+  are unknown, not 0.0 min.
 
 - Short pause alert for an old pause (Part of #605). A pause is judged
   when the run after it starts, not when that run closes: prod-1 alerted a

@@ -197,11 +197,13 @@ SELECT id, datetime(ts, 'unixepoch', 'localtime') AS t, ROUND(cop, 2) AS cop,
 FROM cop_samples ORDER BY ts DESC LIMIT 30;
 
 .print
-.print ===== 3.5 cop_samples outside any cycle (compressor off?) last 7 days =====
+.print ===== 3.5 cop_samples outside any closed cycle (compressor off?) last 7 days =====
+-- the open run is not in cycles yet: samples after the last end are skipped
 SELECT date(s.ts, 'unixepoch', 'localtime') AS day, COUNT(*) AS n,
        ROUND(AVG(s.cop), 2) AS avg_cop, ROUND(AVG(s.rps), 1) AS avg_rps
 FROM cop_samples s
 WHERE s.ts >= strftime('%s', 'now', '-7 days')
+  AND s.ts < (SELECT MAX(end_ts) FROM cycles)
   AND NOT EXISTS (SELECT 1 FROM cycles c
                   WHERE s.ts BETWEEN c.start_ts - 60 AND COALESCE(c.end_ts, c.start_ts + c.duration_s) + 60)
 GROUP BY day ORDER BY day DESC;
@@ -216,16 +218,16 @@ FROM cop_samples GROUP BY ts HAVING n > 1 ORDER BY ts DESC LIMIT 20;
 -- =====================================================================
 .print
 .print ===== 4.1 cop_hourly: range =====
+-- ts_hour = epoch hours (ts // 3600)
 SELECT COUNT(*) AS n,
-       datetime(MIN(ts_hour), 'unixepoch', 'localtime') AS first,
-       datetime(MAX(ts_hour), 'unixepoch', 'localtime') AS last,
-       SUM(cop_mean < 1 OR cop_mean > 8) AS cop_out_of_range,
-       SUM(ts_hour % 3600 <> 0) AS not_on_hour
+       datetime(MIN(ts_hour) * 3600, 'unixepoch', 'localtime') AS first,
+       datetime(MAX(ts_hour) * 3600, 'unixepoch', 'localtime') AS last,
+       SUM(cop_mean < 1 OR cop_mean > 8) AS cop_out_of_range
 FROM cop_hourly;
 
 .print
 .print ===== 4.2 last 48 hours =====
-SELECT datetime(ts_hour, 'unixepoch', 'localtime') AS hour, mode, n_samples,
+SELECT datetime(ts_hour * 3600, 'unixepoch', 'localtime') AS hour, mode, n_samples,
        ROUND(cop_mean, 2) AS mean, ROUND(cop_p10, 2) AS p10, ROUND(cop_p50, 2) AS p50,
        ROUND(cop_p90, 2) AS p90, ROUND(cop_std, 2) AS std, ROUND(lwt_mean, 1) AS lwt,
        ROUND(outdoor_mean, 1) AS outd, ROUND(flow_mean, 1) AS flow
@@ -234,17 +236,17 @@ FROM cop_hourly ORDER BY ts_hour DESC, mode LIMIT 48;
 .print
 .print ===== 4.3 cop_hourly n_samples vs cop_samples recount (last 7 days, mismatch only) =====
 -- cop_hourly may exclude flagged samples: small differences are expected
-SELECT datetime(h.ts_hour, 'unixepoch', 'localtime') AS hour, h.mode,
+SELECT datetime(h.ts_hour * 3600, 'unixepoch', 'localtime') AS hour, h.mode,
        h.n_samples AS hourly_n,
        (SELECT COUNT(*) FROM cop_samples s
-         WHERE s.ts >= h.ts_hour AND s.ts < h.ts_hour + 3600 AND s.mode = h.mode) AS samples_all,
+         WHERE s.ts >= h.ts_hour * 3600 AND s.ts < h.ts_hour * 3600 + 3600 AND s.mode = h.mode) AS samples_all,
        (SELECT COUNT(*) FROM cop_samples s
-         WHERE s.ts >= h.ts_hour AND s.ts < h.ts_hour + 3600 AND s.mode = h.mode
+         WHERE s.ts >= h.ts_hour * 3600 AND s.ts < h.ts_hour * 3600 + 3600 AND s.mode = h.mode
            AND s.is_transition_artifact = 0 AND s.cop BETWEEN 1 AND 8) AS samples_clean
 FROM cop_hourly h
-WHERE h.ts_hour >= strftime('%s', 'now', '-7 days')
+WHERE h.ts_hour >= strftime('%s', 'now', '-7 days') / 3600
   AND h.n_samples <> (SELECT COUNT(*) FROM cop_samples s
-         WHERE s.ts >= h.ts_hour AND s.ts < h.ts_hour + 3600 AND s.mode = h.mode
+         WHERE s.ts >= h.ts_hour * 3600 AND s.ts < h.ts_hour * 3600 + 3600 AND s.mode = h.mode
            AND s.is_transition_artifact = 0 AND s.cop BETWEEN 1 AND 8)
 ORDER BY h.ts_hour DESC LIMIT 50;
 

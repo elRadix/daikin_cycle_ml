@@ -182,8 +182,9 @@ def build_mode_row(src: Mapping[str, Any], *, sample_interval_s: float) -> dict[
         "cop": _r(th / el) if el >= MIN_EL_KWH else None,
         "runtime_s": int(runtime), "cycles": cycles, "runs": runs,
         "run_mean_min": _r(_div(runtime / 60.0, float(runs)), 1),
-        "run_max_min": _r(_div(float(ds.get("duration_max") or 0), 60.0), 1),
-        "run_min_min": _r(_div(float(ds.get("duration_min") or 0), 60.0), 1),
+        # #605: no closed run on the day (NULL) is unknown, not 0 min
+        "run_max_min": _r(_div(_num(ds.get("duration_max")), 60.0), 1),
+        "run_min_min": _r(_div(_num(ds.get("duration_min")), 60.0), 1),
         "quality_mean": _r(_div(float(ds.get("quality_sum") or 0), float(cycles)), 1),
         "dt_max_mean": _r(_div(float(ds.get("dt_max_sum") or 0), float(cycles)), 2),
         "rps_mean": _r(_div(float(ds.get("rps_sum") or 0), float(cycles)), 1),

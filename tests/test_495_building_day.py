@@ -58,7 +58,10 @@ def test_tick_and_day_fields():
     bd.tick(acc, HEAT, dt_s=0, indoor=50.0, indoor_src="sensor", sun_elevation=90.0)        # ignored
     bd.tick(acc, HEAT, dt_s=60, indoor=99.0, indoor_src="sensor", sun_elevation="x")        # bad room
     f = bd.day_fields({"building": acc})
-    assert f["indoor_mean"] == 21.0 and f["indoor_drift"] == 2.0 and f["indoor_s"] == 5400
+    # #605: drift compares the day's best source with itself: the sensor's
+    # 21.0 replaces the controller's first 20.0 and the later controller
+    # 22.0 is not the last value (was 22.0 - 20.0 = 2.0 across sources)
+    assert f["indoor_mean"] == 21.0 and f["indoor_drift"] == 0.0 and f["indoor_s"] == 5400
     assert f["indoor_source"] == "sensor"              # a sensor seen once wins
     p = 18.0 * 4.186 * 4.0 / 60.0
     assert f["heat_sh_signed_kwh"] == pytest.approx(p * (3600 + 60) / 3600, abs=0.01)   # boiler tick left out
