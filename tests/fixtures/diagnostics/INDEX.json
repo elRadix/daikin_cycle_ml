@@ -266,6 +266,25 @@
   "generated_at": "2026-12-05T23:41:03.254230+01:00"
  },
  {
+  "file": "epra12eav3_1_37_0_441e207ca5_202612060906.json",
+  "anon_id": "441e207ca5",
+  "origin": "maintainer",
+  "note": "EPRA12EAV3 + ETVX12S23EJ6V on 1.37.0, 9 h after a restart: 30 s tick waiting on the DB in alerts_dispatch (13 late persist_acc), short_off alert for a pause from the previous day (off_min = time since last end, repeated after the aggregation window), P1/P2 offset readback 20-50 min after a write counted as external, November report coverage_days 1",
+  "model": "epra12eav3",
+  "unit_model": "ETVX12S23EJ6V",
+  "integration_version": "1.37.0",
+  "ha_version": "2026.12.0",
+  "source_type": "auto",
+  "source_chosen": "individual",
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 350,
+  "cop_samples": 13220,
+  "generated_at": "2026-12-06T09:06:29.790792+01:00"
+ },
+ {
   "file": "erga08evh7_1_24_0_79d6c70b01_202611191934.json",
   "anon_id": "79d6c70b01",
   "origin": "user",
