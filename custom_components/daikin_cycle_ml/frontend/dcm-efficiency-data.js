@@ -57,7 +57,7 @@
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];
   /* entities whose history feeds the graphs */
   const HISTORY_ROLES = ["thermal_power_live", "compressor_running", "defrost_active", "dhw_active", "buh_active"];
-  const RANGES = { "30m": 1800, "3h": 10800, "24h": 86400 };
+  const RANGES = { "30m": 1800, "3h": 10800, "6h": 21600, "12h": 43200, "24h": 86400 };
   const SPANS = Object.assign({ "10m": 600 }, RANGES);
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)

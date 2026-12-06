@@ -235,7 +235,8 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     assert "Still stabilizing" in en and "First 48 h after its first change" in en
     assert "Paused: Comfort trim has control" in en and "Give it control" in en
     assert "Turned off." in en and "Turn on" in en and "Script: runs when you start it." in en
-    assert "LWT offset 1 → 2 by hand" in en and '<li class="watch">' in html["en"]["control"]
+    # #617: the change by hand is in the log, marked on a setting a blueprint controls
+    assert "By hand LWT offset · 1 → 2" in en and '<li data-log="user" class="watch">' in html["en"]["control"]
     assert "Last: step 0 → 1" in en and "4,5 h" not in en and "4.5 h" in en
     assert "From your home profile (underfloor)." in en and "6.0 °C" in en
     assert 'data-tab="control">Control<i class="tdot watch"' in html["en"]["live"]

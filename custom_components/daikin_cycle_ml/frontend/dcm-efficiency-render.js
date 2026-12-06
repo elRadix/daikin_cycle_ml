@@ -40,6 +40,8 @@
       + `<span>${P.data.esc(f.fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}</span></div>`;
   }
 
+  /* the worst level of the given checks, for a row's dot ("" when all good) */
+  const lv = (a, ...keys) => { const l = keys.map((k) => a[k] && a[k].lvl); return l.includes("bad") ? "bad" : l.includes("watch") ? "watch" : ""; };
   const tile = (label, value, sub, color) => `<div class="tile"><div class="tl">${P.data.esc(label)}</div>`
     + `<div class="tv"${color ? ` style="color:${color}"` : ""}>${P.data.esc(value)}</div>${sub ? `<div class="ts">${P.data.esc(sub)}</div>` : ""}</div>`;
 
@@ -90,18 +92,23 @@
     s += `<div class="wins">` + Object.keys(P.data.RANGES).map((r) => `<button class="win${r === ui.range ? " on" : ""}" data-act="range" data-range="${r}">${esc(r)}</button>`).join("") + `</div>`;
     if (ui.historyFailed) s += `<div class="note">ℹ️ ${esc(t.history_off)}</div>`;
     const w = m.win, bands = [{ role: "defrost_active", color: C.defrost }, { role: "dhw_active", color: C.dhw }, { role: "buh_active", color: C.buh }];
-    const tm = (ms) => f.time(ms);
+    const tm = (ms) => f.time(ms), lang = m.lang;
+    /* #617: now / min / avg / max of every line over the chosen range */
+    const st = (win, lines) => P.ui.stats(win, lines, lang, f);
     s += sect(t.ch_water) + P.charts.lineChart(w, {
       title: t.ch_water, bands, empty: t.no_history, yL: { pad: 6, step: 2, unit: "°C" },
       refBands: [{ get: (p) => p.sp, k: LIM.track_ok_k, color: C.target }],
       series: [{ get: (p) => p.sp, color: C.target, dash: "5 3", width: 1.5 }, { get: (p) => p.ret, color: C.ret }, { get: (p) => p.lwt, color: C.lwt }],
     }, tm) + legend([{ c: C.lwt, l: t.lwt }, { c: C.ret, l: t.ret }, { c: C.target, l: t.setpoint + " ±1 K" }, { c: C.defrost, l: t.defrost }, { c: C.dhw, l: t.dhw }, { c: C.buh, l: t.buh }])
+      + st(w, [{ k: "lwt", l: t.lwt, c: C.lwt, get: (p) => p.lwt, d: 1, u: "°C" }, { k: "ret", l: t.ret, c: C.ret, get: (p) => p.ret, d: 1, u: "°C" },
+        { k: "sp", l: t.setpoint, c: C.target, get: (p) => p.sp, d: 1, u: "°C", dash: 1 }])
       + verdict(a, "water", V, t, f);
     s += sect(t.ch_compressor) + P.charts.lineChart(w, {
       title: t.ch_compressor, bands, markers: "compressor_running", empty: t.no_history,
       yL: { fixed: { lo: 0, hi: Math.max(60, ...w.samples.map((p) => p.rps || 0)) }, unit: t.rps }, yR: { pad: 500, step: 500, unit: "W" },
       series: [{ get: (p) => p.power, color: C.power, axis: "r", width: 1.5 }, { get: (p) => p.rps, color: C.rps }],
     }, tm) + legend([{ c: C.rps, l: t.rps }, { c: C.power, l: t.power }, { c: C.good, l: "▲ " + t.start }, { c: C.bad, l: "▲ " + t.stop }])
+      + st(w, [{ k: "rps", l: t.rps, c: C.rps, get: (p) => p.rps, d: 0 }, { k: "power", l: t.power, c: C.power, get: (p) => p.power, d: 0, u: "W" }])
       + verdict(a, "compressor", V, t, f);
     const DT = P.assess.dtLimits(m.specs);
     s += sect(t.ch_hydraulics) + P.charts.lineChart(w, {
@@ -109,11 +116,14 @@
       refs: [{ y: m.specs.minFlow, color: C.bad, label: t.min_flow }, { y: DT.design, axis: "r", color: C.dt, label: t.design_dt.replace("{dt}", (DT.design % 1 === 0 ? f.n0(DT.design) : f.n1(DT.design))) }],
       series: [{ get: (p) => p.dt, color: C.dt, axis: "r", width: 1.5 }, { get: (p) => p.flow, color: C.flow }],
     }, tm) + legend([{ c: C.flow, l: t.flow + " (←)" }, { c: C.dt, l: t.dt + " (→)" }, { c: C.dt, l: "- - " + t.design_dt.replace("{dt}", (DT.design % 1 === 0 ? f.n0(DT.design) : f.n1(DT.design))) }].concat(m.specs.minFlow !== null ? [{ c: C.bad, l: "- - " + t.min_flow }] : []))
+      + st(w, [{ k: "flow", l: t.flow, c: C.flow, get: (p) => p.flow, d: 1, u: "l/min" }, { k: "dt", l: t.dt, c: C.dt, get: (p) => p.dt, d: 1, u: "K" }])
       + verdict(a, "hydraulics", V, t, f);
     s += sect(t.ch_comfort) + P.charts.lineChart(m.day, {
       title: t.ch_comfort, empty: t.no_history, yL: { pad: 4, step: 2, unit: "°C" }, yR: { pad: 6, step: 2, unit: "°C" },
       series: [{ get: (p) => p.out, color: C.out, axis: "r", width: 1.5 }, { get: (p) => p.roomSp, color: C.roomSp, dash: "5 3", width: 1.5 }, { get: (p) => p.room, color: C.room }],
     }, tm) + legend([{ c: C.room, l: t.room }, { c: C.roomSp, l: t.room_sp }, { c: C.out, l: t.outdoor + " (→)" }])
+      + st(m.day, [{ k: "room", l: t.room, c: C.room, get: (p) => p.room, d: 1, u: "°C" }, { k: "roomSp", l: t.room_sp, c: C.roomSp, get: (p) => p.roomSp, d: 1, u: "°C", dash: 1 },
+        { k: "out", l: t.outdoor, c: C.out, get: (p) => p.out, d: 1, u: "°C" }])
       + verdict(a, "comfort", V, t, f) + verdict(a, "cop", V, t, f);
     s += `<button class="more" data-act="adv">${esc(ui.adv ? t.adv_hide : t.adv_show)}</button>`;
     if (ui.adv) {
@@ -122,12 +132,12 @@
         title: t.ch_liquid, bands, empty: t.no_history, yL: { fixed: liquidRange(w.samples.map(liq)), unit: "K" },
         refs: [{ y: LIM.liquid_watch_k, color: C.watch, label: LIM.liquid_watch_k + " K" }],
         series: [{ get: liq, color: C.liquid }],
-      }, tm) + verdict(a, "liquid", V, t, f);
+      }, tm) + st(w, [{ k: "liquid", l: t.ch_liquid, c: C.liquid, get: liq, d: 1, u: "K" }]) + verdict(a, "liquid", V, t, f);
     }
     return s;
   }
 
-  function renderToday(m, a, V, t, f) {
+  function renderToday(m, a, V, t, f, ui) {
     const T = m.today, C = P.charts.C;
     let s = `<div class="tiles">` + tile(t.cop_today, f.n2(T.cop)) + tile(t.el_today, f.n1(T.el) + " kWh")
       + tile(t.th_today, f.n1(T.th) + " kWh") + tile(t.runtime, f.dur(T.runtime_s)) + tile(t.starts, f.n0(T.starts))
@@ -146,15 +156,15 @@
     if (T.wx) s += `<div class="note">${P.data.esc(T.wx.k === "none" ? t.wx_none : t.wx_err.replace("{e}", T.wx.e))}</div>`;
     const rows = T.modes.filter((x) => (x.el || 0) > 0 || (x.th || 0) > 0);
     if (rows.length) {
-      s += sect(t.by_mode) + `<div class="mt">` + rows.map((x) => `<div class="mr"><span>${P.data.esc(t[x.k])}</span><span>${P.data.esc(f.n1(x.el))} kWh ${P.data.esc(t.elec)}</span>`
-        + `<span>${P.data.esc(f.n1(x.th))} kWh ${P.data.esc(t.heat_out)}</span><b>COP ${P.data.esc(f.n2(x.el > 0 ? x.th / x.el : null))}</b></div>`).join("") + `</div>`;
+      s += P.ui.sec(ui, "today-mode", t.by_mode, rows.map((x) => t[x.k]).join(" · "), "", `<div class="mt">` + rows.map((x) => `<div class="mr"><span>${P.data.esc(t[x.k])}</span><span>${P.data.esc(f.n1(x.el))} kWh ${P.data.esc(t.elec)}</span>`
+        + `<span>${P.data.esc(f.n1(x.th))} kWh ${P.data.esc(t.heat_out)}</span><b>COP ${P.data.esc(f.n2(x.el > 0 ? x.th / x.el : null))}</b></div>`).join("") + `</div>`);
     }
     s += sect(t.cop_hourly) + P.charts.copBars(m.curve.recentAll, m.now, t, (ms) => f.time(ms))
       + legend([{ c: C.lwt, l: t.heating }, { c: C.dhw, l: t.dhw }]);
     return s + verdict(a, "cycles", V, t, f) + verdict(a, "events", V, t, f);
   }
 
-  function renderEff(m, a, V, t, f) {
+  function renderEff(m, a, V, t, f, ui) {
     const E = m.eff, S = m.specs, C = P.charts.C, max = Math.max(7, (S.nomCop || 0) + 1, E.week || 0);
     const row = (lab, val) => `<div class="gr"><span>${P.data.esc(lab)}</span>${P.charts.gauge(val, max, C.cop, S.nomCop)}<b>${P.data.esc(f.n2(val))}</b></div>`;
     let s = sect("COP", t.p10p90 + " " + f.n2(E.p10) + "–" + f.n2(E.p90) + " (" + t.week.toLowerCase() + ")")
@@ -164,12 +174,12 @@
     if (modes.length) s += `<div class="tiles">` + modes.map((k) => tile(t[k] + " · " + t.week, f.n2(P.data.num(bm[k].cop_mean)), f.n0(P.data.num(bm[k].n_hours)) + " h")).join("") + `</div>`;
     s += sect(t.vs_sheet) + `<div class="tiles">` + tile(t.norm, f.n2(E.norm), t.nominal + " " + f.n2(S.nomCop))
       + tile(t.vs_sheet, E.vsSheet === null ? "—" : (E.vsSheet > 0 ? "+" : "") + f.n1(E.vsSheet) + " %") + `</div>` + verdict(a, "sheet", V, t, f);
-    s += sect(t.spf) + `<div class="gauges">` + `<div class="gr"><span>${P.data.esc(t.spf)}</span>${P.charts.gauge(E.spf, max, C.cop, S.scop35)}<b>${P.data.esc(f.n2(E.spf))}</b></div>`
+    s += P.ui.sec(ui, "eff-spf", t.spf, f.n2(E.spf), lv(a, "spf"), `<div class="gauges">` + `<div class="gr"><span>${P.data.esc(t.spf)}</span>${P.charts.gauge(E.spf, max, C.cop, S.scop35)}<b>${P.data.esc(f.n2(E.spf))}</b></div>`
       + `<div class="gr"><span>${P.data.esc(t.scop35)}</span>${P.charts.gauge(S.scop35, max, "var(--secondary-text-color)")}<b>${P.data.esc(f.n2(S.scop35))}</b></div>`
       + `<div class="gr"><span>${P.data.esc(t.scop55)}</span>${P.charts.gauge(S.scop55, max, "var(--secondary-text-color)")}<b>${P.data.esc(f.n2(S.scop55))}</b></div></div>`
-      + `<div class="tiles">` + tile(t.spf_ytd, f.n2(E.spfYtd)) + tile(t.scop365, f.n2(E.scop365)) + `</div>` + verdict(a, "spf", V, t, f);
-    s += sect(t.degradation) + `<div class="tiles">` + tile(t.week, E.degrWeek === null ? "—" : f.n1(E.degrWeek) + " %")
-      + tile(t.trend30, E.trend === null ? "—" : f.n1(E.trend) + " %") + `</div>` + verdict(a, "trend", V, t, f);
+      + `<div class="tiles">` + tile(t.spf_ytd, f.n2(E.spfYtd)) + tile(t.scop365, f.n2(E.scop365)) + `</div>` + verdict(a, "spf", V, t, f));
+    s += P.ui.sec(ui, "eff-trend", t.degradation, E.trend === null ? "—" : f.n1(E.trend) + " %", lv(a, "trend"), `<div class="tiles">` + tile(t.week, E.degrWeek === null ? "—" : f.n1(E.degrWeek) + " %")
+      + tile(t.trend30, E.trend === null ? "—" : f.n1(E.trend) + " %") + `</div>` + verdict(a, "trend", V, t, f));
     return s;
   }
 
@@ -204,29 +214,32 @@
         { c: C.out, l: t.now, s: "dot" }, { c: P.charts.RING, l: t.recent_pts, s: "ring" }, { c: C.defrost, l: t.defrost_zone }])
       + `<div class="note-k">${esc(t.pt_key)} ${esc(t.pt_tap)}</div>`;
     s += verdict(a, "curveFit", V, t, f) + verdict(a, "curveLive", V, t, f) + renderLwt(a, t, f, m.lang in P.i18n ? m.lang : "en");
-    s += sect(t.strip24) + P.charts.strip24(m.day, t, (ms) => f.time(ms));
+    /* #617: the graph as it was; below it the tiles, then rows that open */
+    s += `<div class="tiles">` + tile(t.tile_now, f.n1(L.lwt) + " °") + tile(t.tile_best, f.n1(m.advice.optimal) + " °")
+      + tile(t.tile_save, f.n1(m.advice.saving) + " %") + tile(t.tile_trend, m.eff.trend === null ? "—" : f.n1(m.eff.trend) + " %") + `</div>`;
+    s += P.ui.sec(ui, "curve-24h", t.strip24, "", "", P.charts.strip24(m.day, t, (ms) => f.time(ms)));
     const cop = L.cop10 !== null ? L.cop10 : L.cop, car = P.data.carnot(L.lwt, L.out);
     const eta = cop !== null && car ? cop / car : null;
     const demand = L.flow !== null && L.dt !== null ? (L.flow / 60) * 4.186 * L.dt : null;
     const supply = L.power !== null && L.cop !== null ? (L.power * L.cop) / 1000 : null;
     const T = m.today, share = T.runtime_s > 0 && T.defrost_s !== null ? (T.defrost_s / T.runtime_s) * 100 : null;
-    s += `<div class="panels"><div class="panel"><div class="tl">${esc(t.carnot)}</div><div class="tv">${esc(eta === null ? "—" : f.n0(eta * 100) + " %")}</div>`
+    let e = `<div class="panels"><div class="panel"><div class="tl">${esc(t.carnot)}</div><div class="tv">${esc(eta === null ? "—" : f.n0(eta * 100) + " %")}</div>`
       + P.charts.gauge(eta === null ? null : eta * 100, 100, "#8E2463") + `<div class="ts">max COP ${esc(f.n1(car))}</div></div>`
       + `<div class="panel"><div class="tl">${esc(t.balance)}</div><div class="tv">${esc(demand !== null && supply !== null ? (demand - supply >= 0 ? "+" : "") + f.n2(demand - supply) + " kW" : "—")}</div>`
       + `<div class="ts">${esc(t.demand)} ${esc(f.n2(demand))} · ${esc(t.supply)} ${esc(f.n2(supply))} kW</div></div>`
       + `<div class="panel"><div class="tl">${esc(t.defrost_impact)}</div><div class="tv">${esc(f.n0(T.defrosts))} ×</div>`
       + `<div class="ts">${esc(f.dur(T.defrost_s))}${share !== null ? " · " + esc(f.n0(share)) + " %" : ""}</div></div></div>`;
-    s += verdict(a, "carnot", V, t, f) + verdict(a, "balance", V, t, f) + verdict(a, "events", V, t, f);
+    e += verdict(a, "carnot", V, t, f) + verdict(a, "balance", V, t, f) + verdict(a, "events", V, t, f);
+    s += P.ui.sec(ui, "curve-eff", t.carnot, eta === null ? "—" : f.n0(eta * 100) + " %", lv(a, "carnot", "balance", "events"), e);
     const fit = Cv.fit, n = Cv.pts.reduce((x, p) => x + (p.n || 0), 0);
     const rng = (lo, hi) => (lo === null || hi === null ? "—" : f.n0(lo) + " … " + f.n0(hi) + " °C");
-    s += `<div class="specs"><div class="tl">${esc(t.specs_box)} · ${esc(m.model)}</div><div class="sg">`
+    s += P.ui.sec(ui, "curve-spec", t.specs_box, fit ? "LWT = " + f.n1(fit.a) + (fit.b < 0 ? " − " : " + ") + f.n2(Math.abs(fit.b)) + " × T" : m.model || "", "",
+      `<div class="specs"><div class="tl">${esc(t.specs_box)} · ${esc(m.model)}</div><div class="sg">`
       + `<span>${esc(t.spec_lwt)}</span><b>${esc(rng(S.lwtMin, S.lwtMax))}</b><span>${esc(t.spec_out)}</span><b>${esc(rng(S.outMin, S.outMax))}</b>`
       + `<span>${esc(t.spec_cop)}</span><b>${esc(f.n2(S.nomCop))}</b><span>${esc(t.spec_defrost)}</span><b>${esc(f.n0(S.defrostBelow))} °C</b>`
       + `<span>${esc(t.spec_buh)}</span><b>${esc(f.n0(S.buhAbove))} °C</b><span>${esc(t.spec_off)}</span><b>${esc(f.n0(S.offAbove))} °C</b>`
       + `<span>${esc(t.formula)}</span><b>${esc(fit ? "LWT = " + f.n1(fit.a) + (fit.b < 0 ? " − " : " + ") + f.n2(Math.abs(fit.b)) + " × T_out" : "—")}</b>`
-      + `<span>${esc(t.samples)}</span><b>${esc(f.n0(n))} · ${esc(Cv.pts.length)} ${esc(t.bands)}</b></div></div>`;
-    s += `<div class="tiles">` + tile(t.tile_now, f.n1(L.lwt) + " °") + tile(t.tile_best, f.n1(m.advice.optimal) + " °")
-      + tile(t.tile_save, f.n1(m.advice.saving) + " %") + tile(t.tile_trend, m.eff.trend === null ? "—" : f.n1(m.eff.trend) + " %") + `</div>`;
+      + `<span>${esc(t.samples)}</span><b>${esc(f.n0(n))} · ${esc(Cv.pts.length)} ${esc(t.bands)}</b></div></div>`);
     return s;
   }
 
@@ -344,8 +357,8 @@
         + (lv === "bad" || lv === "watch" ? `<i class="tdot ${lv}" role="img" aria-label="${esc(t["lvl_" + lv])}"></i>` : "") + `</button>`).join("")
       + `</div><div class="body">`;
     if (tab === "live") s += renderLive(m, a, V, t, f, ui, config);
-    else if (tab === "today") s += renderToday(m, a, V, t, f);
-    else if (tab === "eff") s += renderEff(m, a, V, t, f);
+    else if (tab === "today") s += renderToday(m, a, V, t, f, ui);
+    else if (tab === "eff") s += renderEff(m, a, V, t, f, ui);
     else if (tab === "curve") s += renderCurve(m, a, V, t, f, ui);
     else if (tab === "advice") s += renderAdvice(m, a, V, t, f);
     else if (tab === "control") s += P.control.render(m, t, f, ui);

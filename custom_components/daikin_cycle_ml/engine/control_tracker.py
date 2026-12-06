@@ -463,8 +463,35 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
         # #605: the unit reporting a recent write back (P1/P2), not counted above
         "readbacks_24h": sum(1 for c in day_changes if c.get("by") == "readback"),
         "changes": [c for c in day_changes if c.get("by") != "pending"][-10:],
+        "log": control_log(state),
         "suggestions": suggestions(options or {}, turnover_c),
     }
+
+
+LOG_SIZE = 10
+
+
+def control_log(state: Mapping[str, Any], size: int = LOG_SIZE) -> list[dict[str, Any]]:
+    """#617: the last ``size`` events, newest first: what a blueprint did
+    (``by`` = blueprint, with its automation, blueprint and kind) and what
+    a person or something outside changed (``by`` = user / external /
+    readback). Not limited to 24 h: the card shows the latest whatever their age."""
+    events: list[dict[str, Any]] = []
+    for auto, ctrl in (state.get("controllers") or {}).items():
+        for act in ctrl.get("actions") or ():
+            ev = {"ts": act.get("ts"), "by": "blueprint", "automation": auto,
+                  "blueprint": ctrl.get("blueprint"), "kind": act.get("kind"),
+                  "entity": act.get("entity") or "", "old": act.get("old"), "new": act.get("new"),
+                  "reason": act.get("reason") or ""}
+            if act.get("source"):
+                ev["source"] = act["source"]
+            events.append(ev)
+    for ch in state.get("changes") or ():
+        if ch.get("by") in ("user", "external", "readback"):
+            events.append({"ts": ch.get("ts"), "by": ch.get("by"), "entity": ch.get("entity") or "",
+                           "old": ch.get("old"), "new": ch.get("new")})
+    events.sort(key=lambda e: float(e.get("ts") or 0), reverse=True)
+    return events[:size]
 
 
 def alert_states(state: dict[str, Any], now: float) -> tuple[dict[str, bool], dict[str, dict[str, Any]]]:

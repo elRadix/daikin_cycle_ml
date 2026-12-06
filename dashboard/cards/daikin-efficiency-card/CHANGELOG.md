@@ -1,5 +1,39 @@
 # Changelog · Efficiency card (native)
 
+## [1.13.0] - 2026-12-06
+
+### Changed
+
+- Shorter, summary first (#617). Sections other than the main graphs are
+  rows that open and close, each with a one-line summary and a coloured
+  dot; rows that need attention open by themselves, and the card
+  remembers what you open (per browser). Help starts closed. The tabs sit
+  on one row that scrolls on a phone.
+- Live: every graph stays open. New time ranges 6 h and 12 h (30 m, 3 h,
+  6 h, 12 h, 24 h). Under each graph a table gives now / min / avg / max
+  of every line over the chosen range (time-weighted mean).
+- Curve: the graph is unchanged; below it the advice, the four tiles, then
+  rows for the last 24 hours, efficiency now (Carnot, heat balance,
+  defrosts) and the datasheet with the fitted formula.
+- Control: "Active now" first (each running blueprint with its verdict and
+  last action), then the forecast trim with the advised offset in large
+  figures and its reasons as bars, then the log, all blueprints, the
+  settings, and "Add a blueprint" at the bottom.
+
+### Added
+
+- Control: a log of the last 10 actions, by a blueprint, by hand or from
+  outside Home Assistant, with what changed and why.
+- Control: every blueprint links to its manual, and a running automation
+  opens in Home Assistant's editor to change its settings.
+- New screenshots and tab tours (English, Italian) of the new layout, same
+  filenames.
+
+### Fixed
+
+- Control: a forecast reason that rounds to 0.0 K is no longer listed
+  ("Sun −0.0 K").
+
 ## [1.12.1] - 2026-12-06
 
 ### Fixed

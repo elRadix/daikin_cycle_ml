@@ -4,6 +4,17 @@
 
 ### Changed
 
+- Efficiency card 1.13.0 (Part of #617): shorter tabs that are easier to
+  follow. Details sit in rows that open and close (open by themselves when
+  they need attention, remembered per browser); Help starts closed. Live
+  keeps every graph and adds a now / min / avg / max table under each, and
+  6 h and 12 h ranges. Curve keeps its graph; the 24 h strip, Carnot and
+  balance, and the specifications move into rows. Control shows what is
+  active first, the forecast trim as one number with a bar per reason,
+  links to each blueprint's manual and to its automation (*Change its
+  settings*), a log of the last 10 changes (blueprint, by hand, from
+  outside) and *Add a blueprint* at the bottom, above Help. The
+  screenshots and tab tours are new.
 - Power sensor help text (Part of #613): it said "fallback when RPS is
   unavailable"; a meter is the first source of the electrical power, the
   energy and every COP. Renamed *Power meter (optional, recommended)*, in
@@ -40,6 +51,7 @@
 
 ### Tests
 
+- tests/test_617_efficiency_redesign.py
 - tests/test_615_p1p2_no_compressor_hz.py
 - tests/test_613_room_setpoint_fallback.py
 - tests/test_611_blueprint_onboarding.py
@@ -58,6 +70,9 @@
 
 ### Added
 
+- Control sensor attribute `log` (Part of #617): the last 10 control events,
+  newest first: blueprint actions (automation, blueprint, kind, old → new,
+  reason) and changes by hand, from outside or read back.
 - Optional room setpoint entity (Part of #596): Configure → Device →
   Sensors → *Room setpoint*, a thermostat (its target), an `input_number`,
   a `number` or a sensor. For leaving-water control without a Daikin room

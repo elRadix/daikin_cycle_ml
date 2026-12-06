@@ -26,7 +26,8 @@ COMP = ROOT / "custom_components/daikin_cycle_ml"
 FRONT = COMP / "frontend"
 PARTS = ["dcm-efficiency-data.js", "dcm-efficiency-assess.js", "dcm-efficiency-charts.js",
          "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js",
-         "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js"]
+         "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js",
+         "dcm-efficiency-ctltext.js", "dcm-efficiency-ui.js"]
 MAIN = "daikin-efficiency-card.js"
 # main file first, parts in reverse: the element waits for every part
 ORDER = [MAIN] + PARTS[::-1]
@@ -193,9 +194,9 @@ def out() -> dict:
 
 def test_parts_load_in_any_order_and_register(out):
     # nothing is defined until the last part arrives
-    # main file + 8 parts (#42 added dcm-efficiency-diagnose.js, #574 dcm-efficiency-control.js):
-    # defined with the last one
-    assert out["defined"] == [0, 0, 0, 0, 0, 0, 0, 0, 2]
+    # main file + 10 parts (#42 added dcm-efficiency-diagnose.js, #574 dcm-efficiency-control.js,
+    # #617 dcm-efficiency-ctltext.js + dcm-efficiency-ui.js): defined with the last one
+    assert out["defined"] == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
     assert out["tags"] == ["daikin-efficiency-card", "daikin-efficiency-card-editor"]
     assert [c["type"] for c in out["picker"]] == ["daikin-efficiency-card"]
 
@@ -422,8 +423,9 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     out.lines = R().querySelectorAll('polyline').length;
     q('[data-range="30m"]').click(); out.range2 = q('.win.on').dataset.range;
     q('[data-act="adv"]').click(); out.adv = R().querySelectorAll('.vd[data-vd="liquid"]').length;
-    q('[data-act="help"]').click(); out.helpClosed = !q('.hb');
+    out.helpStartsClosed = !q('.hb');                                     // #617: Help starts closed
     q('[data-act="help"]').click(); out.helpOpen = !!q('.hb');
+    q('[data-act="help"]').click(); out.helpClosed = !q('.hb');
     q('[data-tab="curve"]').click(); out.curve = tab();
     /* #491: the live dot's pop-up is open; tapping another dot opens its own */
     const livePop = !!q('.pop[data-key="now"]');
@@ -480,7 +482,7 @@ def test_card_in_chromium():
         "binary_sensor.daikin_cycle_ml_buh_active"])
     assert r["first"] == "live" and r["range"] == "24h" and r["range2"] == "30m"
     assert r["lines"] >= 6 and r["adv"] == 1
-    assert r["helpClosed"] is True and r["helpOpen"] is True
+    assert r["helpStartsClosed"] is True and r["helpOpen"] is True and r["helpClosed"] is True
     assert r["curve"] == "curve" and r["detail"] is True
     assert r["today"] >= 3 and r["eff"] >= 3 and r["advice"] >= 2  # advice itself is the big box
     assert r["stable"] is True

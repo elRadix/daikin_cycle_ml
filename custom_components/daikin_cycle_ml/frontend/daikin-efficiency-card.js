@@ -20,7 +20,7 @@
  *   device_id:   pick the heat pump when there are several
  *   title:       header title
  *   default_tab: live | today | eff | curve | advice
- *   range:       30m | 3h | 24h (Live graphs)
+ *   range:       30m | 3h | 6h | 12h | 24h (Live graphs)
  *   tabs:        list of tabs to show (default: all)
  *   language:    '' (auto) | en | nl | fr
  *   show_help:   true | false
@@ -148,10 +148,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.12.1";
+  const CARD_VERSION = "1.13.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
-  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control"];
+  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui"];
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
 
   const STYLE = `
@@ -187,12 +187,9 @@
     .go { border: 0; background: none; padding: 2px 0; margin-left: 4px; color: var(--dcm-accent, #0097E0); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .chip.good { background: #43A047; } .chip.watch { background: #FB8C00; } .chip.bad { background: #E53935; } .chip.info { background: #1E88E5; }
     .note-s { grid-column: 1 / -1; font-size: .72em; color: var(--secondary-text-color); }
-    .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--divider-color); }
-    .tabs.n4 { grid-template-columns: repeat(4, 1fr); } .tabs.n3 { grid-template-columns: repeat(3, 1fr); }
-    .tabs.n2 { grid-template-columns: repeat(2, 1fr); } .tabs.n1 { grid-template-columns: 1fr; } .tabs.n6 { grid-template-columns: repeat(6, 1fr); }
-    @container (max-width: 380px) { .tabs, .tabs.n4 { grid-template-columns: repeat(3, 1fr); } } @container (max-width: 520px) { .tabs.n6 { grid-template-columns: repeat(3, 1fr); } }
-    .tab { min-width: 0; overflow-wrap: break-word; hyphens: auto; line-height: 1.15; border: 0; background: none; padding: 8px 4px; cursor: pointer; font: inherit;
-      font-size: .84em; font-weight: 700; color: var(--secondary-text-color); border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; min-height: 40px; }
+    .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 6px 8px 0; border-bottom: 1px solid var(--divider-color); } .tabs::-webkit-scrollbar { display: none; }
+    .tab { flex: 1 0 auto; white-space: nowrap; line-height: 1.15; border: 0; background: none; padding: 8px 4px; cursor: pointer; font: inherit;
+      font-size: .84em; font-weight: 700; color: var(--secondary-text-color); border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; min-height: 40px; padding-inline: 10px; }
     .tab.on { color: var(--primary-text-color); border-bottom-color: var(--dcm-accent, #0097E0); background: var(--secondary-background-color); }
     .tab:focus-visible, .win:focus-visible, .more:focus-visible, .hh:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); }
     .body { padding: 10px 14px 14px; color: var(--primary-text-color); }
@@ -288,7 +285,7 @@
         }
         if (config.range && !D.RANGES[config.range]) throw new Error("range must be one of: " + Object.keys(D.RANGES).join(", "));
         this._config = Object.assign({}, config);
-        this._ui = { tab: config.default_tab || "live", range: config.range || "3h", adv: false, help: true, bucket: "now", historyFailed: false };
+        this._ui = { tab: config.default_tab || "live", range: config.range || "3h", adv: false, help: false, bucket: "now", historyFailed: false, open: P.ui.loadOpen() };
         this._buf = this._buf || { samples: [], spans: {} };
         this._sig = null;
         this._draw();
@@ -367,7 +364,7 @@
         this._sig = sig;
         if (!this.shadowRoot) {
           this.attachShadow({ mode: "open" });
-          this.shadowRoot.innerHTML = `<style>${STYLE}${P.control.STYLE}</style><ha-card><div id="root"></div></ha-card>`;
+          this.shadowRoot.innerHTML = `<style>${STYLE}${P.control.STYLE}${P.ui.STYLE}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });
@@ -375,6 +372,7 @@
           /* #588: the Setup tab (dcm-setup.js) mounts on the next redraw once loaded */
           if (window.addEventListener) window.addEventListener("dcm-setup-ready", () => { this._sig = null; this._draw(); }, { once: true });
           this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
+          this.shadowRoot.addEventListener("toggle", (ev) => P.ui.onToggle(this, ev), true);   /* #617: a row opened or closed */
         }
         this._w = this._chartWidth();
         P.charts.setWidth(this._w);
