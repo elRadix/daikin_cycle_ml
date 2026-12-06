@@ -27,7 +27,7 @@ Seasonal SPF gauge, COP per period and mode, the live power flow and today's ene
 **Backend**
 - **Daikin Cycle ML** 1.24 or newer (re-paste the YAML after an update)
 
-**Frontend (HACS cards)**
+**Frontend (cards from the Marketplace)**
 
 | Card | Repo | Purpose |
 |---|---|---|
@@ -35,13 +35,13 @@ Seasonal SPF gauge, COP per period and mode, the live power flow and today's ene
 | **button-card** | [custom-cards/button-card](https://github.com/custom-cards/button-card) | Body renderer (HTML + SVG) |
 | **card-mod** | [thomasloven/lovelace-card-mod](https://github.com/thomasloven/lovelace-card-mod) | Outer border + shadow + theme sync |
 
-*Install each via HACS → Frontend → Explore & Download Repositories. Restart Home Assistant after installing a new frontend card.*
+*Install each via Settings → Marketplace (HACS before Home Assistant 2026.11). Restart Home Assistant after installing a new frontend card.*
 
 ---
 
 ## Installation
 
-1. Install the 3 HACS frontend cards (see above).
+1. Install the 3 frontend cards (see above).
 2. Restart Home Assistant.
 3. Hard-refresh browser (`Ctrl`+`Shift`+`R`).
 4. Open Lovelace → Edit dashboard → `+ Add Card` → Manual.
@@ -254,7 +254,7 @@ Common causes:
 - Non-numeric state from a fallback entity
 - `hp_specs` unavailable (card should still render — check F12 console)
 
-Reinstall button-card via HACS if persistent. Check browser console (F12) for full stack.
+Reinstall button-card via the Marketplace if persistent. Check browser console (F12) for full stack.
 
 ### Fan not spinning
 

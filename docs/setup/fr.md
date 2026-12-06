@@ -17,7 +17,7 @@ existent aussi en français.
 
 ## 1. Ce qu'il faut
 
-- **Home Assistant** 2026.9 ou plus récent, avec **HACS** ;
+- **Home Assistant** 2026.9 ou plus récent, avec la **Marketplace** (HACS avant Home Assistant 2026.11) ;
 - **ESPAltherma** qui lit votre pompe à chaleur : le capteur unique
   classique (v1, en général `sensor.althermasensors` avec toutes les valeurs
   en attributs) ou les entités séparées d'ESPAltherma v2
@@ -48,7 +48,7 @@ publie votre capteur dans **Outils de développement → États**.
 
 ## 2. Installation
 
-1. **HACS → Intégrations →** cherchez **Daikin Cycle ML** → **Télécharger**.
+1. **Paramètres → Marketplace →** cherchez **Daikin Cycle ML** → **Télécharger**.
    Introuvable ? Ajoutez d'abord `https://github.com/elRadix/daikin_cycle_ml`
    comme dépôt personnalisé (catégorie *Intégration*).
 2. **Redémarrez Home Assistant.**
@@ -162,7 +162,7 @@ par la fin de l'identifiant si un exemple ne correspond pas.
 ## 5. Les cartes
 
 Trois cartes fournies par l'intégration elle-même, sans cartes frontend
-HACS : **Ajouter une carte → cherchez *Daikin*** → Daily summary,
+**Ajouter une carte → cherchez *Daikin*** → Daily summary,
 Efficiency ou Performance. Elles suivent la langue de Home Assistant
 (français compris) et le mode sombre. Après une mise à jour, actualisez le
 navigateur une fois (`Ctrl`+`Shift`+`R` ; dans l'application : tirer vers

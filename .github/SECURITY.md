@@ -72,7 +72,7 @@ will agree on a coordinated disclosure date.
 - **Transitive dependencies of Home Assistant** (for example
   `cryptography`, `pyjwt`) -- report upstream. Daikin Cycle ML does
   not control these versions.
-- **Third-party HACS frontend cards** used alongside this
+- **Third-party frontend cards (from the Marketplace)** used alongside this
   integration (button-card, mushroom, stack-in-card, card_mod)
 - **User misconfiguration** (wrong sensor entity, disabled
   authentication on the HA instance, etc.)

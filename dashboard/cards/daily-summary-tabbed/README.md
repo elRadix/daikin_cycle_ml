@@ -30,7 +30,7 @@ Per-day data in five tabs (overview, quality, cycles, duration, events) over 7, 
 
 - **Daikin Cycle ML** 1.24 or newer (re-paste the YAML after an update)
 
-### Frontend (HACS cards)
+### Frontend (cards from the Marketplace)
 
 | Card | Repo | Purpose |
 |---|---|---|
@@ -38,13 +38,13 @@ Per-day data in five tabs (overview, quality, cycles, duration, events) over 7, 
 | `button-card` | custom-cards/button-card | Content renderer |
 | `card-mod` | thomasloven/lovelace-card-mod | Border + shadow styling |
 
-Install each via **HACS → Frontend → Explore & Download Repositories**. Restart Home Assistant after installing a new frontend card.
+Install each via **Settings → Marketplace** (HACS before Home Assistant 2026.11). Restart Home Assistant after installing a new frontend card.
 
 ---
 
 ## Installation
 
-1. Install the three HACS frontend cards (see above).
+1. Install the three frontend cards (see above).
 2. Restart Home Assistant.
 3. Hard-refresh browser (Ctrl+Shift+R).
 4. Open **Lovelace → Edit dashboard → + Add Card → Manual**.
@@ -178,7 +178,7 @@ Resolver could not find the 3 core entities. Check:
 - Run the template query above to see what entities exist
 
 ### "Summary error: card is not defined"
-JavaScript exception in `button-card`. Check browser console (F12). Reinstall `button-card` via HACS if persistent.
+JavaScript exception in `button-card`. Check browser console (F12). Reinstall `button-card` via the Marketplace if persistent.
 
 ### Popup does not appear
 - `button-card` version too old (needs v3.5+)

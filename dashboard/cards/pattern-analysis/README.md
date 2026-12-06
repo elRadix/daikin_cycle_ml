@@ -28,7 +28,7 @@ Three tabs: how long your runs last (distribution), cycles against run length pe
 
 - **Daikin Cycle ML** 1.24 or newer (re-paste the YAML after an update)
 
-### Frontend (HACS cards)
+### Frontend (cards from the Marketplace)
 
 | Card | Repo | Purpose |
 |---|---|---|
@@ -36,13 +36,13 @@ Three tabs: how long your runs last (distribution), cycles against run length pe
 | button-card | [custom-cards/button-card](https://github.com/custom-cards/button-card) | Content renderer |
 | card-mod | [thomasloven/lovelace-card-mod](https://github.com/thomasloven/lovelace-card-mod) | Border + shadow styling |
 
-Install each via **HACS → Frontend → Explore & Download Repositories**. Restart Home Assistant after installing a new frontend card.
+Install each via **Settings → Marketplace** (HACS before Home Assistant 2026.11). Restart Home Assistant after installing a new frontend card.
 
 ---
 
 ## Installation
 
-1. Install the three HACS frontend cards (see above).
+1. Install the three frontend cards (see above).
 2. Restart Home Assistant.
 3. Hard-refresh browser (Ctrl+Shift+R).
 4. Open **Lovelace → Edit dashboard → + Add Card → Manual**.

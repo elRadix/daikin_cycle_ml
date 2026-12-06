@@ -160,3 +160,17 @@ def test_icons_json_present_and_parses():
     assert icons.exists()
     data = _json.loads(icons.read_text())
     assert "entity" in data
+
+
+def test_docs_say_marketplace_not_hacs():
+    """HACS is the Marketplace since Home Assistant 2026.11: the README button
+    opens the repository there, and no install step points to HACS alone."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "redirect/marketplace_repository/?owner=elRadix&repository=daikin_cycle_ml&category=integration" in readme
+    assert "hacs_repository" not in readme
+    docs = [REPO_ROOT / "README.md", *(REPO_ROOT / "docs").rglob("*.md"), *(REPO_ROOT / "dashboard").rglob("README.md"),
+            *(REPO_ROOT / ".github" / "ISSUE_TEMPLATE").glob("*.yml")]
+    for path in docs:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if re.search(r"HACS\s*(→|->)|via HACS\b|HACS frontend", line):
+                raise AssertionError(f"{path.relative_to(REPO_ROOT)}: {line.strip()}")

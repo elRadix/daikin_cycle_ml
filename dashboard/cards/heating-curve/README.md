@@ -36,7 +36,7 @@ point. English, Dutch and French, dark mode.
 
 ## Install
 
-Needs button-card, stack-in-card and card-mod (HACS → Frontend). Copy
+Needs button-card, stack-in-card and card-mod (Settings → Marketplace (HACS before Home Assistant 2026.11)). Copy
 [`heating-curve.yaml`](heating-curve.yaml), then **Edit dashboard → + Add
 card → Manual**, paste, **Save**. Re-paste after an update when the
 release notes list this card. Details: [YAML card guide](../README.md).

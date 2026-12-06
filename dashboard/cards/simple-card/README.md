@@ -26,9 +26,9 @@ as an em-dash placeholder (no errors, no broken layout).
 
 ## Dependencies
 
-Install each via **HACS -> Frontend -> Explore & Download Repositories**:
+Install each via **Settings -> Marketplace** (HACS before Home Assistant 2026.11):
 
-| Card | Purpose | HACS repo |
+| Card | Purpose | Repository |
 |---|---|---|
 | `stack-in-card` | Outer container that vertically stacks the cards | `custom-cards/stack-in-card` |
 | `button-card` | Dynamic HTML render (the entire body) | `custom-cards/button-card` |
@@ -40,7 +40,7 @@ Install each via **HACS -> Frontend -> Explore & Download Repositories**:
 
 ## Installation
 
-1. **Install the three dependencies** (see above) via HACS.
+1. **Install the three dependencies** (see above) via the Marketplace.
 2. **Restart Home Assistant** - required after installing a new frontend card.
 3. Hard-refresh the browser (Ctrl+Shift+R).
 4. Open a dashboard in edit mode, click **+ Add Card**.
@@ -90,7 +90,7 @@ mode. The header shows the heat pump model, family and power. Details:
 If your integration entities don't match the default prefix
 (`sensor.daikin_cycle_ml_*` / `binary_sensor.daikin_cycle_ml_*`), update
 the two `var S = {...}` / `var B = {...}` objects near the top of the JS
-block. The `UPD` variable points to the HACS update entity.
+block. The `UPD` variable points to the Marketplace update entity.
 
 ---
 
@@ -173,7 +173,7 @@ container style.
 
 | Symptom | Fix |
 |---|---|
-| Card renders as plain YAML text | HACS frontend cards not installed. See **Dependencies**. |
+| Card renders as plain YAML text | Frontend cards not installed (Marketplace). See **Dependencies**. |
 | `Custom element doesn't exist: stack-in-card` | Frontend card not loaded - restart HA, hard-refresh browser. |
 | Body shows empty / blank | Re-paste the latest card YAML (cards resolve entity IDs in any language since #390), then check the browser console for JS errors. |
 | COP shows a dash placeholder | No COP sample collected yet - check `sensor.daikin_cycle_ml_cop_today` in **Developer Tools -> States**. |

@@ -128,9 +128,9 @@ The card auto-resolves via `daikin_cycle_ml`-prefixed entities first, then falls
 3. Paste the full contents of `card.yaml`
 4. **Save**
 
-No HACS resource install needed — the card bundles its own CSS/JS via `card_mod` and `button-card` (both must be installed via HACS).
+No resource install needed — the card bundles its own CSS/JS via `card_mod` and `button-card` (both must be installed via the Marketplace).
 
-### Required HACS frontend cards
+### Required frontend cards (Marketplace)
 
 - `stack-in-card`
 - `button-card`
@@ -317,7 +317,7 @@ See [Variables, language and theme](#variables-language-and-theme).
 | "Daikin Cycle ML entities not found" | Integration not loaded, or all three sensors renamed | Verify entity IDs in Developer Tools → States |
 | "Waiting for Daikin data..." | No `bucket` attribute yet | Wait for first full heating cycle |
 | "Insufficient data for chart" | Fewer than 2 outdoor temp buckets | Normal on fresh install; accumulates over days |
-| Empty card, no error | Missing HACS frontend dep | Install all 4 required cards |
+| Empty card, no error | Missing frontend card (Marketplace) | Install all 4 required cards |
 | Hero says "Lower LWT" but note says "raise" | Old card version | Use the version in this folder (v1, 2026-11-13) |
 
 ---

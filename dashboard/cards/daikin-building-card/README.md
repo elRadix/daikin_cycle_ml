@@ -34,7 +34,7 @@ whether the installer's calculation was right.
 
 ## Installation
 
-1. Update Daikin Cycle ML (HACS) and restart Home Assistant.
+1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.
 2. Refresh the browser once.
 3. **Edit dashboard → + Add card**, search **Daikin Cycle ML · Building**.
 

@@ -12,7 +12,7 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 
 **Local-only. No cloud. No accounts.** Everything runs inside your Home Assistant box.
 
-<!-- GitHub only: build badges and the HACS button -->
+<!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
 [![Version](https://img.shields.io/badge/version-1.37.0-orange.svg)](https://github.com/elRadix/daikin_cycle_ml/releases/latest)
 [![Tests](https://img.shields.io/badge/tests-8636-brightgreen.svg)](#quality)
@@ -23,9 +23,9 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9%2B-blue.svg)](https://www.home-assistant.io/)
 [![IQS](https://img.shields.io/badge/IQS-Platinum-blueviolet.svg)](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/DEVELOPMENT.md#8-integration-quality-scale)
 [![License](https://img.shields.io/badge/license-non--commercial-blue.svg)](https://github.com/elRadix/daikin_cycle_ml/blob/main/LICENSE)
-[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=elRadix&repository=daikin_cycle_ml&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=elRadix&repository=daikin_cycle_ml&category=integration)
 
 <!-- ha-marketplace:exclude-end -->
 **Setup guide:**
@@ -160,14 +160,15 @@ With the bridge, turn on its counter requests (`switch.…_bridge_counter_reques
 
 ---
 
-<!-- GitHub only: how to install through HACS or by hand -->
+<!-- GitHub only: how to install through the Marketplace or by hand -->
 <!-- ha-marketplace:exclude-start -->
 ## Installation
 
-**HACS (recommended):** HACS → Integrations → search **Daikin Cycle ML** →
-Download → restart Home Assistant. Not found? Add
-`https://github.com/elRadix/daikin_cycle_ml` as a custom repository
-(category *Integration*) first.
+**Marketplace (recommended):** **Settings → Marketplace** → search
+**Daikin Cycle ML** → Download → restart Home Assistant. Not found? Use
+**Add from link** (top right) with `https://github.com/elRadix/daikin_cycle_ml`
+first, or the button above. Home Assistant before 2026.11: the same in
+HACS (custom repository, category *Integration*).
 
 **Manual:** copy `custom_components/daikin_cycle_ml/` to
 `/config/custom_components/` and restart Home Assistant.

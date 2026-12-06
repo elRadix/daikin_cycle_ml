@@ -17,7 +17,7 @@ zijn ook in het Nederlands.
 
 ## 1. Wat je nodig hebt
 
-- **Home Assistant** 2026.9 of nieuwer, met **HACS**;
+- **Home Assistant** 2026.9 of nieuwer, met de **Marketplace** (HACS vóór Home Assistant 2026.11);
 - **ESPAltherma** die je warmtepomp uitleest: de klassieke ene sensor
   (v1, meestal `sensor.althermasensors` met alle waarden als attributen)
   of de losse entiteiten van ESPAltherma v2 (`sensor.espaltherma_*`);
@@ -46,7 +46,7 @@ publiceert in **Ontwikkelhulpmiddelen → Statussen**.
 
 ## 2. Installeren
 
-1. **HACS → Integraties →** zoek **Daikin Cycle ML** → **Downloaden**. Niet
+1. **Instellingen → Marketplace →** zoek **Daikin Cycle ML** → **Downloaden**. Niet
    gevonden? Voeg eerst `https://github.com/elRadix/daikin_cycle_ml` toe als
    aangepaste repository (categorie *Integratie*).
 2. **Herstart Home Assistant.**
@@ -157,7 +157,7 @@ id als een voorbeeld niet overeenkomt.
 
 ## 5. De kaarten
 
-Drie kaarten die de integratie zelf levert, zonder HACS-frontendkaarten:
+Drie kaarten die de integratie zelf levert, zonder frontendkaarten uit de Marketplace:
 **Kaart toevoegen → zoek *Daikin*** → Daily summary, Efficiency of
 Performance. Ze volgen de taal van Home Assistant (Nederlands inbegrepen)
 en de donkere modus. Na een update ververs je de browser één keer

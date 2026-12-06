@@ -28,7 +28,7 @@ same unit can be at full compressor speed while that number still says
 
 ## Installation
 
-1. Update Daikin Cycle ML (HACS) and restart Home Assistant.
+1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.
 2. Refresh the browser once.
 3. **Edit dashboard → + Add card**, search **Daikin Cycle ML · Performance**.
 

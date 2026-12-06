@@ -123,7 +123,7 @@ def test_readme_leaves_github_only_parts_out_of_the_marketplace():
     assert marks and marks == ["start", "end"] * (len(marks) // 2)          # paired, never nested
     shown = re.sub(r"<!--\s*ha-marketplace:exclude-start\s*-->.*?<!--\s*ha-marketplace:exclude-end\s*-->", "", readme, flags=re.S)
     # GitHub-only: install instructions, build badges, quality, development
-    for gone in ("## Installation", "## Quality", "## Contributing", "## Contents", "img.shields.io/badge/version-", "hacs_repository.svg"):
+    for gone in ("## Installation", "## Quality", "## Contributing", "## Contents", "img.shields.io/badge/version-", "marketplace_repository.svg"):
         assert gone not in shown, gone
     # what a Marketplace user needs stays
     for kept in ("## Native cards", "## What it does", "## Setup", "## Supported heat pumps", "## Documentation",

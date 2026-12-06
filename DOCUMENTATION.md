@@ -516,7 +516,7 @@ is `kW`. `ΔT = abs(LWT − inlet)`.
 ### 10.5 Device registry
 
 27 entities total in `core.entity_registry` — 25 integration + 2
-HACS-managed companions.
+Marketplace-managed companions (HACS before Home Assistant 2026.11).
 
 ---
 

@@ -141,7 +141,7 @@ every day.
 Setup:
 
 1. Install *Open-Meteo Enhanced* as its README describes (Home Assistant
-   Marketplace or HACS), restart Home Assistant.
+   the Marketplace), restart Home Assistant.
 2. Settings → Devices & services → Add integration → *Open-Meteo
    Enhanced* → choose the zone of your house (*Home*). It creates one
    `weather.*` entity for that zone.

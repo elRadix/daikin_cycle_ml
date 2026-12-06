@@ -16,14 +16,14 @@ and the [CHANGELOG](../CHANGELOG.md).
 
 ## 1. Updating
 
-1. **HACS → Daikin Cycle ML → Update** (or copy the new
+1. **Settings → Marketplace → Daikin Cycle ML → Update** (HACS before Home Assistant 2026.11) (or copy the new
    `custom_components/daikin_cycle_ml/` for a manual install).
 2. **Restart Home Assistant.** A reload of the integration is not enough
    for new translations and new entities.
 3. **Refresh the browser once** (`Ctrl`+`Shift`+`R`; in the app, pull
    down) so the native cards load their new version.
 4. **YAML cards:** re-paste the YAML from `dashboard/cards/` when the
-   release notes list that card; HACS does not update pasted cards.
+   release notes list that card; the Marketplace does not update pasted cards.
 5. Read the release notes' *After updating* section: it says when a card
    needs re-pasting or an option is worth a look.
 
@@ -75,7 +75,7 @@ older one. If you must:
    `export_cop_hourly` services write JSON or CSV
    ([Entities §5](ENTITIES.md#5-services)).
 2. Note your options (screenshots of Configure).
-3. **HACS → Daikin Cycle ML → ⋮ → Redownload** and pick the older version,
+3. **Settings → Marketplace → Daikin Cycle ML → ⋮ → Redownload** and pick the older version,
    then restart.
 4. If the integration does not load: remove it, delete
    `/config/.storage/daikin_cycle_ml_<entry>.db`, restart and add it again.

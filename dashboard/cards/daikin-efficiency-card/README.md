@@ -37,7 +37,7 @@ Full tabs:
 ## Requirements
 
 - **daikin_cycle_ml** with this card (next release after v1.26.1).
-- No HACS frontend cards (no button-card, card-mod, apexcharts).
+- No frontend cards from the Marketplace (no button-card, card-mod, apexcharts).
 - The recorder (on by default) for the graph history. Without it the
   graphs start empty and fill while the page is open.
 
@@ -45,7 +45,7 @@ Full tabs:
 
 ## Installation
 
-1. Update Daikin Cycle ML (HACS) and restart Home Assistant.
+1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.
 2. Refresh the browser once (`Ctrl`+`Shift`+`R`; in the app: pull down).
 3. **Edit dashboard → + Add card**, search **Daikin Cycle ML · Efficiency**.
 4. Pick the options in the visual editor (all optional) and **Save**.

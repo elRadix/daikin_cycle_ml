@@ -105,7 +105,7 @@ new Home Assistant release (the test install is not pinned) and ESPAltherma
 drift. CodeQL runs as GitHub's default setup.
 The `hacs` workflow skips only HACS's license check: the non-commercial
 LICENSE is not an SPDX license GitHub can identify, and that check applies
-to the HACS default store, not to a custom repository.
+to the Marketplace catalog (hacs/default), not to a custom repository.
 
 ## 6. Local CI scripts
 

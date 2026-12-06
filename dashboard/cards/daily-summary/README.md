@@ -120,7 +120,7 @@ mode. The header shows the heat pump model, family and power. Details:
 
 ### Requirements
 
-HACS frontend cards (install via **HACS → Frontend**):
+Frontend cards (install via **Settings → Marketplace** (HACS before Home Assistant 2026.11)):
 
 | Card | Purpose |
 |---|---|
@@ -136,7 +136,7 @@ Integration:
 
 ### Step 1: Install the frontend cards
 
-Via **HACS → Frontend → Explore & Download Repositories**:
+Via **Settings → Marketplace**:
 
 - `custom-cards/stack-in-card`
 - `custom-cards/button-card`

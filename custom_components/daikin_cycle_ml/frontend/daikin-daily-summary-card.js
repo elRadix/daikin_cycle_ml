@@ -3,7 +3,7 @@
  *
  *   type: custom:daikin-daily-summary-card
  *
- * Served by the integration itself: no HACS frontend cards needed
+ * Served by the integration itself: no Marketplace frontend cards needed
  * (no button-card, stack-in-card, card-mod). Loaded automatically on
  * every dashboard once the integration is set up.
  *

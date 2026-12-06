@@ -10,7 +10,7 @@
 #     chart_height: 280         # pixels
 #     show_hints: true          # false = hide hint notes
 #
-# Requires HACS frontend cards:
+# Requires frontend cards from the Marketplace:
 #   stack-in-card, mushroom-template-card, button-card, card-mod
 # ============================================================
 

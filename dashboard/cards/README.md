@@ -16,16 +16,16 @@ the [dashboard overview](../README.md).
 
 ## Install
 
-1. Install the three frontend cards below (HACS → Frontend), restart Home
+1. Install the three frontend cards below (Settings → Marketplace (HACS before Home Assistant 2026.11)), restart Home
    Assistant and refresh the browser (`Ctrl`+`Shift`+`R`).
 2. Open the card's folder and copy the whole YAML file.
 3. **Edit dashboard → + Add card → Manual**, paste, **Save**.
 4. After an integration update, re-paste the YAML when the release notes
-   list the card (HACS does not update pasted cards).
+   list the card (the Marketplace does not update pasted cards).
 
 ## Requirements
 
-HACS → Frontend:
+Settings → Marketplace, type *Dashboard*:
 
 | Card | Repository | Used for |
 |---|---|---|

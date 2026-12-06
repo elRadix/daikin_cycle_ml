@@ -36,7 +36,7 @@ paste**, and it updates with the integration.
 *vs. the [Daily summary (tabbed)](../daily-summary-tabbed/README.md) YAML
 card:* the same per-day data and figures, plus the **Today** tab with the
 live run and today's alerts, a **visual editor**, the **card picker**,
-**several heat pumps**, and **no HACS frontend cards**. Updates arrive with
+**several heat pumps**, and **no frontend cards from the Marketplace**. Updates arrive with
 the integration: no re-pasting.
 
 ---
@@ -56,7 +56,7 @@ the integration: no re-pasting.
 
 ## Installation
 
-1. Update Daikin Cycle ML (HACS) and restart Home Assistant.
+1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.
 2. Refresh the browser once (`Ctrl`+`Shift`+`R`; in the app: pull down).
 3. **Edit dashboard → + Add card**, search **Daikin Cycle ML · Daily summary**.
 4. Pick the options in the visual editor (all optional) and **Save**.

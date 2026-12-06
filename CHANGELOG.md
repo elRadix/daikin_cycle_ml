@@ -4,6 +4,11 @@
 
 ### Changed
 
+- Docs say **Marketplace** instead of HACS: since Home Assistant 2026.11
+  HACS is built in as Settings → Marketplace. The README button opens the
+  repository in the Marketplace (`marketplace_repository`); install,
+  update and card steps point there, with HACS named only for Home
+  Assistant before 2026.11 (the minimum is still 2026.9).
 - Efficiency card 1.13.0 (Part of #617): shorter tabs that are easier to
   follow. Details sit in rows that open and close (open by themselves when
   they need attention, remembered per browser); Help starts closed. Live
@@ -51,6 +56,7 @@
 
 ### Tests
 
+- tests/test_marketplace_compliance.py: docs say Marketplace, not HACS
 - tests/test_617_efficiency_redesign.py
 - tests/test_615_p1p2_no_compressor_hz.py
 - tests/test_613_room_setpoint_fallback.py

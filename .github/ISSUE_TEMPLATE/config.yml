@@ -6,6 +6,6 @@ contact_links:
   - name: 📖 Documentation
     url: https://github.com/elRadix/daikin_cycle_ml#readme
     about: README, DATABASE.md, and dashboard docs. Read these first.
-  - name: 🚀 Latest release / HACS
+  - name: 🚀 Latest release / Marketplace
     url: https://github.com/elRadix/daikin_cycle_ml/releases/latest
     about: Make sure you're on the latest version before filing a bug.
