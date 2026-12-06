@@ -144,6 +144,12 @@ def _outdoor_key(token: str) -> tuple[str, str] | None:
     for key in sorted(choices + list(MODEL_ALIASES), key=len, reverse=True):
         if low.startswith(key):
             return MODEL_ALIASES.get(key, key), "alias"
+    # #615: a code without its suffix (EHYHBH08AA from the label, without
+    # V3) resolves when every known code it starts matches one model
+    if len(low) >= 8:
+        hits = {MODEL_ALIASES.get(key, key) for key in choices + list(MODEL_ALIASES) if key.startswith(low)}
+        if len(hits) == 1:
+            return hits.pop(), "alias"
     for pat, tmpl in _MONOBLOC_RULES:
         m = pat.match(token)
         if m:  # every template yields a model key (pinned by the tests)

@@ -85,6 +85,10 @@
 
 ### Fixed
 
+- Model from the label (Part of #615): an indoor code without its suffix,
+  such as EHYHBH08AA (Altherma R Hybrid with EVLQ08CAV3), was not
+  recognised; a code now resolves when every known code that starts with
+  it belongs to one model.
 - P1/P2 setup blocked when the bridge publishes no compressor frequency
   (Part of #615). An EVLQ hybrid's bridge has no `…_mode_compressor_rpm`,
   and the setup refused to go on without it. The compressor on/off

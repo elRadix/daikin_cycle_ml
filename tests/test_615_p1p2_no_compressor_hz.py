@@ -109,3 +109,12 @@ async def test_setup_continues_with_the_on_off(hass) -> None:
             r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
         assert r["type"] == FlowResultType.CREATE_ENTRY
         assert r["data"][CONF_P1P2_MAP]["compressor_on"] == "binary_sensor.hc_mode_compressor"
+
+
+def test_indoor_code_from_the_label_resolves() -> None:
+    """Tweakers follow-up: EHYHBH08AA (label, without V3) with EVLQ08CAV3 was unknown."""
+    from custom_components.daikin_cycle_ml.engine.model_catalog import resolve_model_text
+    for text in ("EHYHBH08AA", "ehyhbh08aa", "EHYHBH08AA / EVLQ08CAV3", "EVLQ08CAV3"):
+        assert resolve_model_text(text).key == "evlq08cv3", text      # was None for the indoor code
+    assert resolve_model_text("EHYHBH05AA").key == "evlq05cv3"
+    assert resolve_model_text("EHYHBH0").key is None                   # too short to be one unit
