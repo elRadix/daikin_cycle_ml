@@ -135,8 +135,11 @@ def test_defrost_multiple_cycles_accumulate() -> None:
     # Cycle 1: 200s
     c._tick_buh_and_defrost({ATTR_DEFROST_OPERATION: True}, t)
     c._tick_buh_and_defrost({ATTR_DEFROST_OPERATION: False}, t + 200)
-    # Cycle 2: 400s
-    c._tick_buh_and_defrost({ATTR_DEFROST_OPERATION: True}, t + 1000)
+    # Cycle 2: 400s. #605: the coordinator ticks every 30 s; a defrost not
+    # seen for 5 min (DEFROST_GAP_S) ended at the last tick it was seen on,
+    # so the defrost is seen in between, as in production
+    for dt in (1000, 1100, 1200, 1300):
+        c._tick_buh_and_defrost({ATTR_DEFROST_OPERATION: True}, t + dt)
     c._tick_buh_and_defrost({ATTR_DEFROST_OPERATION: False}, t + 1400)
     assert c._defrost_count_today == 2
     assert c._defrost_duration_s == pytest.approx(600.0, abs=1.0)

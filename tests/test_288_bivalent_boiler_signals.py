@@ -84,11 +84,11 @@ def test_alert_kwargs_monovalent_unchanged():
     assert kw["boiler_active"] is False
 
 
-async def _collect(tmp_path, monkeypatch, *, bivalent: bool) -> int:
+async def _collect(tmp_path, monkeypatch, *, bivalent: bool, state: str = "idle") -> int:
     db = await _mk_db(tmp_path)
     try:
         c = _make_coord_for_gate(db)
-        c.data.state = "idle"          # HP off, boiler heating (Direct SH)
+        c.data.state = state           # HP off, boiler heating (Direct SH)
         c.data.boiler_active = True
         c.data.boiler_heat_active = True
         c.data.is_bivalent = bivalent
@@ -122,7 +122,9 @@ async def test_bivalent_boiler_only_sample_skipped(tmp_path, monkeypatch):
 
 
 async def test_monovalent_sample_still_collected(tmp_path, monkeypatch):
-    assert await _collect(tmp_path, monkeypatch, bivalent=False) == 1
+    # #605: samples only while the compressor runs; on a monovalent unit the
+    # boiler signal is ignored, so a running HP still samples
+    assert await _collect(tmp_path, monkeypatch, bivalent=False, state="running") == 1
 
 
 @pytest.mark.parametrize(

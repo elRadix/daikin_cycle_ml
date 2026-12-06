@@ -934,6 +934,7 @@ def local_day(ts: float, offset: int = 0) -> str:
     return day.isoformat()
 
 
+DEFROST_GAP_S = 300.0  # #605: no sample this long: the defrost seen before has ended
 ROLLUPS_7D_EVERY_S = 300.0  # #605: 7-day alert aggregates, refreshed every 5 min
 
 
@@ -977,6 +978,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _last_defrost_end_ts: float = 0.0
     _prev_defrost: bool = False
     _defrost_start_ts: float | None = None
+    _defrost_on_ts: float | None = None
     _defrost_count_today: int = 0
     _defrost_duration_s: float = 0.0
     _defrost_prior_s: float | None = None  # v1.20.0 #280
@@ -3889,6 +3891,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             defrost_on = tolerant_on(defrost_raw)
             if defrost_on:
                 self._mark_event_hour(now)
+            # #605: a defrost seen before a gap in the source (dropout: the
+            # defrost state is kept, #308) ended at the last tick it was seen
+            # on; the gap is not defrost time
+            seen = getattr(self, "_defrost_on_ts", None) or self._defrost_start_ts
+            if (self._prev_defrost and isinstance(seen, (int, float))
+                    and now - float(seen) > DEFROST_GAP_S):
+                if self._defrost_start_ts is not None:
+                    dur = max(0.0, float(seen) - float(self._defrost_start_ts))
+                    base = self._defrost_prior_s if self._defrost_prior_s is not None else self._defrost_duration_s
+                    self._defrost_duration_s = max(float(base) + dur, 0.0)
+                self._defrost_start_ts = None
+                self._defrost_prior_s = None
+                self._last_defrost_end_ts = float(seen)
+                self._prev_defrost = False
+            if defrost_on:
+                self._defrost_on_ts = now
             prior = self._defrost_prior_s
             if defrost_on and not self._prev_defrost:
                 self._defrost_count_today += 1
@@ -3953,10 +3971,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 compressor_on = self.detector.state == "running"
             except Exception:
                 compressor_on = False
-            buh_on = (
-                attrs.get(ATTR_BUH_STEP1) is True
-                or attrs.get(ATTR_BUH_STEP2) is True
-            )
+            # #605: ESPAltherma sends "ON" / "1", not True: the backup heater
+            # alone (compressor off) was never booked
+            buh_on = tolerant_on(attrs.get(ATTR_BUH_STEP1)) or tolerant_on(attrs.get(ATTR_BUH_STEP2))
             if not (compressor_on or buh_on):
                 return
             m = mode
@@ -3977,6 +3994,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 if buh_on and power_w is not None and power_w > 0.0:
                     acc = self._ensure_energy_acc()
                     acc[m]["el"] += (power_w / 1000.0) * dt_s / 3600.0
+                    # #605: the sensors read the high-water mark
+                    if acc[m]["el"] > self._energy_hwm[m]["el"]:
+                        self._energy_hwm[m]["el"] = acc[m]["el"]
                 return
             kw_el: float | None = None
             if power_w is not None and power_w > 0.0:
@@ -5368,6 +5388,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         _st = getattr(data_obj, 'state', '')
         _hp_on = isinstance(_st, str) and _st == 'running'
         if _ba and not _hp_on:
+            return
+        # #605: no sample with the compressor off. The pump's overrun with
+        # a small dT over the standby draw read as COP 5-10 (flow 15 l/min,
+        # dT 0.2 K, 25 W: 8.4); such rows also rebuild runs that never
+        # happened (#419 lost-run rebuild reads cop_samples).
+        if isinstance(_st, str) and _st and not _hp_on:
             return
         # M2 2b-2: derive granular mode from heat/dhw flags (isinstance-guarded).
         _bh = getattr(data_obj, 'boiler_heat_active', False)

@@ -42,7 +42,7 @@ def _full_attrs():
 
 async def test_collect_no_cop_sensor_uses_data_cop():
     """cop_sensor_entity empty → fall back to self.data.cop with source attrs."""
-    snap = DataSnapshot(attrs=_full_attrs())
+    snap = DataSnapshot(attrs=_full_attrs(), state="running")  # #605: samples only while running
     snap.cop = 3.2
     c = _make_coord(cop_sensor_entity="", data=snap)
     await c._maybe_collect_cop_sample(99999.0)
@@ -53,7 +53,7 @@ async def test_collect_no_cop_sensor_uses_data_cop():
 
 async def test_collect_data_cop_invalid_float_skips():
     """data.cop='garbage' → float raises → exception branch → skip."""
-    snap = DataSnapshot(attrs=_full_attrs())
+    snap = DataSnapshot(attrs=_full_attrs(), state="running")  # #605: samples only while running
     snap.cop = "garbage"  # type: ignore[assignment]
     c = _make_coord(cop_sensor_entity="", data=snap)
     await c._maybe_collect_cop_sample(99999.0)
@@ -62,7 +62,7 @@ async def test_collect_data_cop_invalid_float_skips():
 
 async def test_collect_data_cop_zero_skips():
     """data.cop=0 → not > 0 → skip."""
-    snap = DataSnapshot(attrs=_full_attrs())
+    snap = DataSnapshot(attrs=_full_attrs(), state="running")  # #605: samples only while running
     snap.cop = 0.0
     c = _make_coord(cop_sensor_entity="", data=snap)
     await c._maybe_collect_cop_sample(99999.0)
@@ -71,7 +71,7 @@ async def test_collect_data_cop_zero_skips():
 
 async def test_collect_data_cop_none_skips():
     """No cop_sensor + no data.cop → skip."""
-    snap = DataSnapshot(attrs=_full_attrs())
+    snap = DataSnapshot(attrs=_full_attrs(), state="running")  # #605: samples only while running
     snap.cop = None
     c = _make_coord(cop_sensor_entity="", data=snap)
     await c._maybe_collect_cop_sample(99999.0)
@@ -80,7 +80,7 @@ async def test_collect_data_cop_none_skips():
 
 async def test_collect_source_attrs_good_quality():
     """Full source attrs + valid cop_sensor → data_quality='Good' → insert."""
-    snap = DataSnapshot(attrs=_full_attrs())
+    snap = DataSnapshot(attrs=_full_attrs(), state="running")  # #605: samples only while running
     c = _make_coord(data=snap)
     c.hass.states.get = MagicMock(return_value=_state("4.2"))
     await c._maybe_collect_cop_sample(99999.0)
@@ -100,7 +100,7 @@ async def test_collect_source_attrs_partial_quality_skips():
         "Outdoor air temp.(R1T)": 7.5,
         "Flow sensor (l/min)": 15.5,
     }
-    snap = DataSnapshot(attrs=attrs)
+    snap = DataSnapshot(attrs=attrs, state="running")  # #605: samples only while running
     c = _make_coord(data=snap)
     c.hass.states.get = MagicMock(return_value=_state("4.2"))
     await c._maybe_collect_cop_sample(99999.0)
@@ -111,7 +111,7 @@ async def test_collect_source_attrs_defrost_on_skips():
     """Source Defrost Operation=ON → sample.defrost=True → gate skips."""
     attrs = dict(_full_attrs())
     attrs["Defrost Operation"] = "ON"
-    snap = DataSnapshot(attrs=attrs)
+    snap = DataSnapshot(attrs=attrs, state="running")  # #605: samples only while running
     c = _make_coord(data=snap)
     c.hass.states.get = MagicMock(return_value=_state("4.2"))
     await c._maybe_collect_cop_sample(99999.0)
@@ -125,7 +125,7 @@ async def test_collect_source_attrs_lwt_fallback_to_r1t():
         "Leaving water temp. before BUH (R1T)": 30.5,
         "Flow sensor (l/min)": 15.5,
     }
-    snap = DataSnapshot(attrs=attrs)
+    snap = DataSnapshot(attrs=attrs, state="running")  # #605: samples only while running
     c = _make_coord(data=snap)
     c.hass.states.get = MagicMock(return_value=_state("4.2"))
     await c._maybe_collect_cop_sample(99999.0)
@@ -141,7 +141,7 @@ async def test_collect_source_attrs_missing_outdoor_partial_skip():
         "Inlet water temp.(R4T)": 28.0,
         "Flow sensor (l/min)": 15.5,
     }
-    snap = DataSnapshot(attrs=attrs)
+    snap = DataSnapshot(attrs=attrs, state="running")  # #605: samples only while running
     c = _make_coord(data=snap)
     c.hass.states.get = MagicMock(return_value=_state("4.2"))
     await c._maybe_collect_cop_sample(99999.0)
@@ -154,7 +154,7 @@ async def test_collect_source_attrs_missing_flow_inserts():
         "Leaving water temp. after BUH (R2T)": 32.0,
         "Outdoor air temp.(R1T)": 7.5,
     }
-    snap = DataSnapshot(attrs=attrs)
+    snap = DataSnapshot(attrs=attrs, state="running")  # #605: samples only while running
     c = _make_coord(data=snap)
     c.hass.states.get = MagicMock(return_value=_state("4.2"))
     await c._maybe_collect_cop_sample(99999.0)

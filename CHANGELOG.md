@@ -28,7 +28,8 @@
   1.37.0); test_596_forecast_alignment pins the wall clock (failed once
   2026-12-05 had passed). Restart replay of the starts count and DST
   day-key cases in the same file. tests/test_605_hunt.py (quiet hours
-  formats, report service dates).
+  formats, report service dates, defrost dropout, backup heater energy,
+  COP samples while idle).
 
 ### Added
 
@@ -86,6 +87,18 @@
 - Reports service dates (Part of #605): a date that does not exist
   ("2026-02-30") passed the pattern and made `get_report` (range) and
   `export_reports` fail with an error instead of a validation message.
+- Defrost time across a source dropout (Part of #605): the defrost state
+  is kept through missing samples (#308), so a 30 min dropout during a
+  2 min defrost counted 32 min. A defrost not seen for 5 min now ends at
+  the last sample it was seen on.
+- Backup heater energy (Part of #605): the energy tick took the backup
+  heater as on only for the value True; ESPAltherma sends "ON" / "1", so
+  electricity used by the backup heater alone (compressor off) was never
+  booked. The sensors now also show it straight away (high-water mark).
+- COP samples with the compressor off (Part of #605): the pump's overrun
+  over the standby draw read as a COP of 5-10 (flow 15 l/min, dT 0.2 K,
+  25 W) and was stored; such rows also fed the lost-run rebuild. Samples
+  are now taken only while the compressor runs.
 
 - Dutch Configure text (#596): the forecast trim option pointed at the
   tab "Sturing"; the Efficiency card names it "Regeling".

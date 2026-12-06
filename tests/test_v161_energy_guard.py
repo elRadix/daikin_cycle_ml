@@ -182,13 +182,22 @@ def test_buh_only_no_power_sensor_skipped() -> None:
 
 
 def test_buh_step_values_must_be_true_not_truthy() -> None:
-    """String "on" or 1 must NOT be treated as BUH active (strict identity)."""
+    """Off values ("OFF", "0", 0, False) are not BUH active.
+
+    #605: the contract was strict identity (only True); ESPAltherma sends
+    "ON" (v1) or "1" (v2), so the backup heater alone was never booked. The
+    energy tick now reads the step like the BUH runtime does (tolerant_on):
+    a truthy "OFF" string still does not count."""
     c = _bare(detector_state="idle")
-    attrs = {ATTR_BUH_STEP1: 1, ATTR_BUH_STEP2: "on"}
+    attrs = {ATTR_BUH_STEP1: "OFF", ATTR_BUH_STEP2: "0"}
     with patch.object(coord_mod, "_compute_thermal_power_live", return_value=(None, "none")):
         c._tick_energy(attrs, now=SEED_TS + 30.0, mode="heating", power_w=2000.0, cop=None)
     a = _acc(c)
     assert a["heating"]["el"] == 0.0
+    attrs = {ATTR_BUH_STEP1: 1, ATTR_BUH_STEP2: "on"}
+    with patch.object(coord_mod, "_compute_thermal_power_live", return_value=(None, "none")):
+        c._tick_energy(attrs, now=SEED_TS + 60.0, mode="heating", power_w=2000.0, cop=None)
+    assert _acc(c)["heating"]["el"] == pytest.approx(2.0 * 30 / 3600)
 
 
 # --- dt_s behavior ----------------------------------------------------------
