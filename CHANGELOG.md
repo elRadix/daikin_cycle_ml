@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.38.0] - 2026-12-06
+
 ### Changed
 
 - ESPAltherma pin moved to beta 1d95523 (Part of #552): no definition,
