@@ -319,3 +319,11 @@ def test_control_tab_in_chromium() -> None:
     for name, res in r.items():
         assert res["errors"] == [] and res["width"], name
         assert (SHOTS / f"{name}.png").stat().st_size > 10_000
+
+
+async def test_summary_without_an_entry_has_no_unit_control(hass: HomeAssistant) -> None:
+    from types import SimpleNamespace
+
+    from custom_components.daikin_cycle_ml.control import ControlTracker
+    tracker = ControlTracker(hass, SimpleNamespace(), "E1")
+    assert "unit_control" not in tracker.summary()
