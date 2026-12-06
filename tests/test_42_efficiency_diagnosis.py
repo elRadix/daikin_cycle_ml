@@ -23,7 +23,7 @@ import pytest
 
 from tests.test_corpus_native_cards import EFF, FRONT as CFRONT, NO_STATES, RUNNER as CRUNNER, _doc, _hass_case
 from tests.test_diagnostics_corpus import FILES
-from tests.test_efficiency_native_card import _case, _run, _set, _text
+from tests.test_efficiency_native_card import _case, _run, _set, _settled, _text
 
 CURVE = {"curve_high", "curve_low"}
 
@@ -49,12 +49,15 @@ def test_latest_installs(corpus):
     assert [x[0] for x in d["more"]] == ["buh"] and d["rest"] == []
     # 1.33.0, EDLA04 on the P1/P2 bridge: only the datasheet comparison
     assert corpus["edla04ev3_1_33_0_d5616d23b3_202611282326"]["dx"]["head"] == ["eff_low", "watch", ["sheet"]]
-    # 1.31.0, EPRA12 prod-1: water far below target with the backup heater:
-    # the heat pump alone does not reach it, and the curve advice says not
-    # to raise it
+    # 1.31.0, EPRA12 prod-1: water below target, backup heater used earlier
+    # today. Before #623 this read "buh_lag" (the heat pump cannot reach
+    # the curve, bad) from one live reading. #623 (HVAC): one reading is
+    # no shortfall; the diagnostics hold no settled hour of history, so the
+    # tracker collects / sees the compressor at part speed (32 of 74 rps)
+    # and only this morning's backup-heater minutes remain, as a watch
     d = corpus["epra12eav3_1_31_0_441e207ca5_202611281225"]["dx"]
-    assert d["head"][:2] == ["buh_lag", "bad"] and set(d["head"][2]) == {"tracker", "events"}
-    assert ["watch", "lw_no_raise"] in d["lwt"]
+    assert d["head"] == ["buh", "watch", ["events"]]
+    assert ["watch", "lw_no_raise"] not in d["lwt"]
     # 1.31.0, ERRA08 split: the integration says lower the curve, the room is
     # fine: one advice, and the curve advice moves the mild end (8 °C outdoor)
     d = corpus["epra08eav3_1_31_0_b63203fae1_202611281009"]["dx"]
@@ -102,13 +105,17 @@ def _scenarios() -> dict:
     for lang in ("en", "nl", "fr"):   # #475: COP below datasheet, day comparison critical
         c["act_" + lang] = _set(_set({**_case(lang), "history": {}}, "thermal_power_live", input_cop=3.8),
                                 "cop_vs_datasheet_pct", "-31", band="critical")
-    c["cold_on_target"] = _set(_case(), "thermal_power_live", room_c=19.0)
-    c["cold_lagging"] = _set(_set({**_case(), "history": {}}, "thermal_power_live", room_c=19.0, lwt_c=32.4),
+    c["cold_on_target"] = _settled(_case(), room_c=19.0)
+    # #623: a lag is judged on an hour of settled heating ...
+    c["cold_lagging"] = _set(_settled(_case(), room_c=19.0, lwt_c=32.4),
                              "heating_curve_advice", "raise_lwt", step_c=2, doel_setpoint=35.0, reason="")
-    c["warm"] = _set(_set(_case(), "thermal_power_live", room_c=21.8), "heating_curve_advice", "lower_lwt",
+    # ... one reading below the target only collects: warming up, wait
+    c["cold_one_reading"] = _set(_set({**_case(), "history": {}}, "thermal_power_live", room_c=19.0, lwt_c=32.4),
+                                 "heating_curve_advice", "raise_lwt", step_c=2, doel_setpoint=35.0, reason="")
+    c["warm"] = _set(_settled(_case(), room_c=21.8), "heating_curve_advice", "lower_lwt",
                      step_c=2, doel_setpoint=32.0, besparing_cop_pct=4.0, reason="")
     # the original contradiction: "lower" from the integration with a cold room
-    c["lower_but_cold"] = _set(_set(_case(), "thermal_power_live", room_c=19.0), "heating_curve_advice", "lower_lwt",
+    c["lower_but_cold"] = _set(_settled(_case(), room_c=19.0), "heating_curve_advice", "lower_lwt",
                                step_c=2, doel_setpoint=32.0, reason="")
     c["suspect"] = _set(_set({**_case(), "history": {}}, "thermal_power_live", input_cop=7.0),
                         "heating_curve_advice", "lower_lwt", step_c=2, doel_setpoint=32.0, reason="")
@@ -161,6 +168,14 @@ def test_comfort_decides_the_direction(out):
     assert "The room is 1.5 K below its setpoint (19 ° / 20.5 °)." in todo
     assert "the curve is probably too low" not in _text(r["html"]["advice"])
     assert "On hold until the main advice above is dealt with: Raise the curve by 2 °C" in todo
+    # #623: the same cold room with one reading below the target (no
+    # settled hour yet): the water is still on its way, a warmer curve
+    # would only move the target away; the integration's "raise" waits
+    # (this morning's backup-heater minutes rank first as a watch; the
+    # warming-up diagnosis is info and follows under "Also")
+    r = out["cold_one_reading"]
+    assert 'data-dx="warming"' in r["html"]["advice"] and "lw_no_raise_wait" in _lw(r)   # on its way, not short
+    assert not any(k.startswith("lw_raise_") for k in _lw(r))
     # warm room with "lower" from the integration: one advice with the
     # integration's step (2 °C, from the measured bands), on the Advice and
     # the Curve tab alike
@@ -197,9 +212,11 @@ def test_nothing_to_do(out):
 def test_texts_complete(out):
     src = (CFRONT / "dcm-efficiency-diagnose.js").read_text(encoding="utf-8")
     proc = subprocess.run(["node", "-e", """
-const vm = require('vm'), fs = require('fs'); const win = {};
-vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), vm.createContext({ window: win }));
-process.stdout.write(JSON.stringify(win.DaikinEfficiencyCardParts.diagnose.T));""", str(CFRONT / "dcm-efficiency-diagnose.js")],
+const vm = require('vm'), fs = require('fs'); const win = {}, ctx = vm.createContext({ window: win });
+for (const f of process.argv.slice(1)) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx);
+win.DaikinEfficiencyCardParts.dyntext.merge();   /* #623: texts of the dyntext part */
+process.stdout.write(JSON.stringify(win.DaikinEfficiencyCardParts.diagnose.T));""",
+                           str(CFRONT / "dcm-efficiency-diagnose.js"), str(CFRONT / "dcm-efficiency-dyntext.js")],
         capture_output=True, text=True, timeout=60, check=True)
     T = json.loads(proc.stdout)
     ph = lambda s: sorted(re.findall(r"\{(\w+)\}", s))  # noqa: E731

@@ -58,7 +58,7 @@
   /* entities whose history feeds the graphs */
   const HISTORY_ROLES = ["thermal_power_live", "compressor_running", "defrost_active", "dhw_active", "buh_active"];
   const RANGES = { "30m": 1800, "3h": 10800, "6h": 21600, "12h": 43200, "24h": 86400 };
-  const SPANS = Object.assign({ "10m": 600 }, RANGES);
+  const SPANS = Object.assign({ "10m": 600, "1h": 3600 }, RANGES);
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -135,9 +135,16 @@
 
   /* history/history_during_period (compressed) -> samples + on/off spans.
      ``hist`` = {entity_id: [{s, a?, lu}]}; times in seconds. */
-  function parseHistory(hist, ids) {
+  function parseHistory(hist, ids, roomId) {
     const out = { samples: [], spans: {} };
     if (!hist || typeof hist !== "object") return out;
+    /* #623: the card's own room entity (sensor or thermostat) over time */
+    const rr = roomId && hist[roomId];
+    if (Array.isArray(rr)) {
+      const th = roomId.startsWith("climate.");
+      out.room = rr.filter(Boolean).map((r) => ({ t: num(r.lu !== undefined ? r.lu : r.lc),
+        room: th ? num((r.a || {}).current_temperature) : num(r.s) })).filter((r) => r.t !== null);
+    }
     const tp = ids.thermal_power_live && hist[ids.thermal_power_live];
     if (Array.isArray(tp)) {
       let lastA = {};
@@ -189,16 +196,34 @@
 
   /* time-weighted 10-min mean of a field over the time the compressor
      delivers heat (each value holds until the next sample) */
-  function mean10(buf, now, field) {
-    const w = windowed(buf, now, "10m");
+  function mean10(buf, now, field, span, any, minS) {
+    const w = windowed(buf, now, span || "10m");
     let sum = 0, dur = 0;
     w.samples.forEach((s, i) => {
       const end = i + 1 < w.samples.length ? w.samples[i + 1].t : now;
       const v = s[field];
-      if (!(s.kw > 0) || v === null || !isFinite(v) || end <= s.t) return;
+      if (!(any || s.kw > 0) || v === null || !isFinite(v) || end <= s.t) return;
       sum += v * (end - s.t); dur += end - s.t;
     });
-    return dur > 0 ? sum / dur : null;
+    return dur > 0 && dur >= (minS || 0) ? sum / dur : null;
+  }
+
+  /* #623: how the water moves. ``rise`` = K per 10 min over the last 15 min
+     of delivered heat (least squares, null with fewer than 3 samples or
+     less than 5 min of them); ``stepUp`` = how far the target rose in the
+     last 30 min (a new target needs time to be reached) */
+  function motion(buf, now) {
+    const w = buf.samples.filter((s) => s.t >= now - 900 && s.t <= now && s.kw > 0 && s.lwt !== null && isFinite(s.lwt));
+    let rise = null;
+    if (w.length >= 3 && w[w.length - 1].t - w[0].t >= 300) {
+      const mt = mean(w.map((s) => s.t)), my = mean(w.map((s) => s.lwt));
+      let sxy = 0, sxx = 0;
+      for (const s of w) { sxy += (s.t - mt) * (s.lwt - my); sxx += (s.t - mt) ** 2; }
+      rise = sxx > 0 ? (sxy / sxx) * 600 : null;
+    }
+    const sp = buf.samples.filter((s) => s.t >= now - 1800 && s.t <= now && s.sp !== null && isFinite(s.sp)).map((s) => s.sp);
+    const stepUp = sp.length >= 2 ? sp[sp.length - 1] - Math.min(...sp) : 0;
+    return { rise, stepUp };
   }
 
   /* least squares weighted by n: lwt = a + b * outdoor */
@@ -318,6 +343,13 @@
     /* #613: where the room setpoint comes from (entity / controller / profile) */
     live.roomSpSrc = (tp && tp.attributes && tp.attributes.room_setpoint_source) || null;
     live.lwt10 = mean10(buf, now, "lwt");
+    /* #623: the room over the last hour (30 min of it at least) */
+    live.room1h = mean10(buf, now, "room", "1h", true, 1800);
+    /* #623: warming up, a raised target, a recent defrost: not a shortfall */
+    const mo = motion(buf, now);
+    live.rise = mo.rise; live.stepUp = mo.stepUp;
+    live.sinceDefrost = lastDefrost !== null && now >= lastDefrost ? now - lastDefrost : null;
+    live.win = P.assess ? P.assess.settledWindow(buf, now) : null;   /* the settled last hour */
     live.cop10 = mean10(buf, now, "cop");
     live.power10 = mean10(buf, now, "power");
     live.kw10 = mean10(buf, now, "kw");
@@ -329,6 +361,10 @@
       const ra = roomE.attributes || {}, th = config.room_entity.startsWith("climate.");
       const rt = th ? num(ra.current_temperature) : num(roomE.state);
       if (rt !== null) live.room = rt;
+      /* #623: the hour of this entity, never the integration's other sensor */
+      const rs = (buf.room || []).slice(), ru = Date.parse(roomE.last_updated || "") / 1000 || now;
+      if (rt !== null && (!rs.length || ru > rs[rs.length - 1].t)) rs.push({ t: ru, room: rt });
+      live.room1h = buf.room ? mean10({ samples: rs, spans: {} }, now, "room", "1h", true, 1800) : null;
       if (th && num(ra.temperature) !== null) { live.roomSp = num(ra.temperature); live.roomSpSrc = "card"; }
     }
     const ca = (clE && clE.attributes) || {};
@@ -350,6 +386,8 @@
         outMax: num(specs.outdoor_max_c), nomCop: num(specs.nom_cop), scop35: num(specs.scop_w35),
         scop55: num(specs.scop_w55), buhAbove: num(specs.buh_above_c), defrostBelow: num(specs.defrost_below_c),
         offAbove: num(specs.off_above_c), kw: num(specs.kw), points: Array.isArray(specs.points) ? specs.points : [],
+        /* #623: top compressor speed (model profile, else learned from the runs) */
+        rpsMax: num(specs.rps_max) !== null ? num(specs.rps_max) : num((specs.rps_learned || {}).rps_max),
         minFlow: num(config && config.min_flow),
         /* #466: target ΔT of this installation (card option target_dt, 2-15 K) */
         /* #492: else the ΔT target set in the integration (good dT threshold) */
@@ -437,7 +475,7 @@
     data: {
       DOMAIN, LANGS, SUFFIX, BINARY, REQUIRED_ROLES, HISTORY_ROLES, RANGES,
       esc, num, on, mean, pickLang, resolveEntities, sampleOf, parseHistory, toSpans, windowed,
-      mean10, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive,
+      mean10, motion, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive,
     },
   });
   if (window.__dcmEffBoot) window.__dcmEffBoot();

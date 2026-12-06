@@ -148,10 +148,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.13.0";
+  const CARD_VERSION = "1.14.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
-  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui"];
+  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext"];
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
 
   const STYLE = `
@@ -271,6 +271,7 @@
 
   function define() {
     if (!PARTS.every((k) => P[k]) || customElements.get(TAG)) return;
+    P.dyntext.merge();   /* #623: tracker texts into the verdict table */
     const D = P.data;
 
     class DaikinEfficiencyCard extends HTMLElement {
@@ -326,7 +327,8 @@
         this._histAsked = true;
         const hass = this._hass;
         this._ids = D.resolveEntities(hass, this._config);
-        const ids = D.HISTORY_ROLES.map((r) => this._ids[r]).filter(Boolean);
+        const room = typeof this._config.room_entity === "string" ? this._config.room_entity : null;
+        const ids = D.HISTORY_ROLES.map((r) => this._ids[r]).concat(room ? [room] : []).filter(Boolean);
         if (!ids.length || typeof hass.callWS !== "function") { this._ui.historyFailed = true; return; }
         const now = Date.now();
         try {
@@ -335,7 +337,7 @@
             start_time: new Date(now - 86400000).toISOString(), end_time: new Date(now).toISOString(),
             minimal_response: false, no_attributes: false, significant_changes_only: false,
           });
-          const parsed = D.parseHistory(res, this._ids);
+          const parsed = D.parseHistory(res, this._ids, room);
           const live = this._buf.samples.filter((s) => !parsed.samples.length || s.t > parsed.samples[parsed.samples.length - 1].t);
           parsed.samples = parsed.samples.concat(live);
           this._buf = parsed;

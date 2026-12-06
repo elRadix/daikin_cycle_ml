@@ -27,7 +27,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from tests.test_574_control import _clear_cache, _eid, _fake_component, _refresh  # noqa: F401
 from tests.test_574_control_card import BROWSER, LANGS, SHOTS, _control_states, _node, _with_control
-from tests.test_efficiency_native_card import FRONT, ORDER, _case, _run, _set, _text
+from tests.test_efficiency_native_card import FRONT, ORDER, _case, _run, _set, _settled, _text
 from tests.test_native_cards_responsive import _playwright
 
 # the Control tab's Chromium runner, without its jump to the Control tab (the advice is shot too)
@@ -56,8 +56,11 @@ def _main(html: str) -> str:
 
 
 def _keep(case: dict[str, Any], room: float, reason: str = "low_confidence") -> dict[str, Any]:
-    """The integration keeps the curve (it has a room sensor) while the live room is off."""
-    return _set(_set(case, "thermal_power_live", room_c=room), "heating_curve_advice", "keep", reason=reason, step_c=0, delta_c=0.0)
+    """The integration keeps the curve (it has a room sensor) while the room is off.
+
+    #623: the card reads the room over its last hour, so the hour holds it.
+    """
+    return _set(_settled(case, room_c=room), "heating_curve_advice", "keep", reason=reason, step_c=0, delta_c=0.0)
 
 
 def test_catalog_links_match_the_docs_and_the_blueprint_files() -> None:
@@ -84,7 +87,7 @@ async def test_new_user_catalog_and_coherent_advice(hass: HomeAssistant) -> None
     cases["keep_cool"] = _keep(_case("nl"), 19.0)
     cases["trim_warm"] = _keep(_with_control("en", first), 21.8)
     lower = _set(_with_control("en", first), "heating_curve_advice", "lower_lwt", step_c=2, doel_setpoint=32.0, reason="")
-    cases["trim_lower"] = _set(lower, "thermal_power_live", room_c=21.8)
+    cases["trim_lower"] = _settled(lower, room_c=21.8)
     at_limit = copy.deepcopy(first)
     at_limit["attributes"]["blueprints"]["automation.comfort_trim"]["reason_verdict"] = "at_limit"
     cases["trim_at_limit"] = _keep(_with_control("en", at_limit), 21.8)

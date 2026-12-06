@@ -225,6 +225,7 @@ Start at the [documentation index](https://github.com/elRadix/daikin_cycle_ml/bl
 |---|---|
 | [Getting started](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/GETTING_STARTED.md) | Requirements, setup wizard with screenshots, first hour / day / week |
 | [FAQ](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/FAQ.md) | Common questions and known limitations |
+| [Advice](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/ADVICE.md) | What every advice means by situation (room, water, weather, backup heater), judged on a time frame |
 | [Blueprints](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md) | Ready-made automations: comfort trim, room start / stop, mild-weather guard, learning guard, P1/P2 curve sync; risks |
 | [Recipes](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/RECIPES.md) | Automations: advice to your phone, cycle log, daily summary, energy dashboard |
 | [Configuration](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/CONFIGURATION.md) | Every wizard screen and option, reconfigure, bivalent / hybrid, cookbook |

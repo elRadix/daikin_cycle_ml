@@ -27,7 +27,7 @@ FRONT = COMP / "frontend"
 PARTS = ["dcm-efficiency-data.js", "dcm-efficiency-assess.js", "dcm-efficiency-charts.js",
          "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js",
          "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js",
-         "dcm-efficiency-ctltext.js", "dcm-efficiency-ui.js"]
+         "dcm-efficiency-ctltext.js", "dcm-efficiency-ui.js", "dcm-efficiency-dyntext.js"]
 MAIN = "daikin-efficiency-card.js"
 # main file first, parts in reverse: the element waits for every part
 ORDER = [MAIN] + PARTS[::-1]
@@ -55,7 +55,7 @@ const out = { defined, tags: Object.keys(ctx.customElements._d), picker: win.cus
 for (const [name, c] of Object.entries(D.cases)) {
   const hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang } };
   const ids = P.data.resolveEntities(hass, c.config || {});
-  const buf = P.data.parseHistory(c.history || {}, ids);
+  const buf = P.data.parseHistory(c.history || {}, ids, (c.config || {}).room_entity);
   const now = Date.parse(c.now) / 1000;
   const m = P.data.buildModel(hass, c.config || {}, buf, now, c.range || '3h'); m.buf = buf;
   const a = P.assess.assess(m);
@@ -136,13 +136,38 @@ def _set(case: dict, key: str, state=None, **attrs) -> dict:
     return case
 
 
+def _settled(case: dict, minutes: int = 60, run_h: float = 2.0, **live) -> dict:
+    """#623: an hour of settled heating as the card's history.
+
+    The tracker judges the last hour of settled heating, never one reading:
+    a scenario about the water's tracking needs that hour. The samples
+    repeat the live attributes (with ``live`` applied) every 3 min; the
+    compressor has run ``run_h`` hours, no hot water, defrost or backup
+    heater. Built on the real-integration fixture states (R397).
+    """
+    from datetime import datetime
+    now = datetime.fromisoformat(case["now"]).timestamp()
+    ids = {v["translation_key"]: k for k, v in case["entities"].items()}
+    tp = ids["thermal_power_live"]
+    st = case["states"][tp]
+    attrs = {**st["attributes"], **live}
+    rows = [{"s": st["state"], "lu": now - minutes * 60 + i * 180, "a": attrs} for i in range(minutes // 3 + 1)]
+    hist = {tp: rows, ids["compressor_running"]: [{"s": "on", "lu": now - run_h * 3600}]}
+    for key in ("defrost_active", "dhw_active", "buh_active"):
+        hist[ids[key]] = [{"s": "off", "lu": now - 24 * 3600}]
+    case = _set(case, "thermal_power_live", **live)
+    return {**case, "history": hist}
+
+
 def _scenarios() -> dict:
     c = {lang: _case(lang) for lang in ("en", "nl", "fr", "it")}
     c["no_registry"] = {**_case("nl"), "entities": {}}
     c["it_no_registry"] = {**_case("it"), "entities": {}}
     c["none"] = {**_case(), "states": {}, "entities": {}}
-    c["far_above"] = _set({**_case(), "history": {}}, "thermal_power_live", lwt_c=37.5)
-    c["below"] = _set({**_case(), "history": {}}, "thermal_power_live", lwt_c=32.4)
+    # #623: judged on an hour of settled heating (one reading only collects)
+    c["far_above"] = _settled(_case(), lwt_c=37.5)
+    c["below"] = _settled(_case(), lwt_c=32.4)
+    c["below_one_reading"] = _set({**_case(), "history": {}}, "thermal_power_live", lwt_c=32.4)
     c["dhw"] = _set(_case(), "dhw_active", "on")
     c["defrost"] = _set(_case(), "defrost_active", "on")
     warm = _set(_case(), "compressor_running", "off")
@@ -151,8 +176,10 @@ def _scenarios() -> dict:
     c["min_flow"] = {**_case(), "config": {"min_flow": 20}}
     c["no_flow"] = _set(_case(), "thermal_power_live", input_flow_lmin=0)
     c["short"] = _set(_case(), "compressor_starts_today", starts_last_hour=5)
-    c["room_cold"] = _set(_case(), "thermal_power_live", room_c=19.0)
-    c["room_warm"] = _set(_case(), "thermal_power_live", room_c=21.8)
+    # #623: the room is judged on its last hour
+    c["room_cold"] = _settled(_case(), room_c=19.0)
+    c["room_warm"] = _settled(_case(), room_c=21.8)
+    c["room_cold_one_reading"] = _set(_case(), "thermal_power_live", room_c=19.0)
     c["no_room"] = _set(_case(), "thermal_power_live", room_c=None)
     c["cop_low"] = _set({**_case(), "history": {}}, "thermal_power_live", input_cop=3.0)
     # #569: no power meter / far below the rated output: shown, not judged
@@ -194,9 +221,10 @@ def out() -> dict:
 
 def test_parts_load_in_any_order_and_register(out):
     # nothing is defined until the last part arrives
-    # main file + 10 parts (#42 added dcm-efficiency-diagnose.js, #574 dcm-efficiency-control.js,
-    # #617 dcm-efficiency-ctltext.js + dcm-efficiency-ui.js): defined with the last one
-    assert out["defined"] == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+    # main file + 11 parts (#42 added dcm-efficiency-diagnose.js, #574 dcm-efficiency-control.js,
+    # #617 dcm-efficiency-ctltext.js + dcm-efficiency-ui.js, #623 dcm-efficiency-dyntext.js):
+    # defined with the last one
+    assert out["defined"] == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
     assert out["tags"] == ["daikin-efficiency-card", "daikin-efficiency-card-editor"]
     assert [c["type"] for c in out["picker"]] == ["daikin-efficiency-card"]
 
@@ -284,6 +312,10 @@ def test_real_integration_verdicts(out):
 @pytest.mark.parametrize(("case", "key", "expected"), [
     ("far_above", "tracker", ["bad", "trk_far_above"]),
     ("below", "tracker", ["watch", "trk_below"]),
+    # #623: one reading below the target, no settled hour: collecting, not judged
+    ("below_one_reading", "tracker", ["info", "trk_collecting"]),
+    # #623: one cold reading against an hour at 20.4 ° (setpoint 20.5): comfortable
+    ("room_cold_one_reading", "comfort", ["good", "r_ok"]),
     ("dhw", "tracker", ["info", "trk_dhw"]),
     ("defrost", "tracker", ["info", "trk_defrost"]),
     ("defrost", "water", ["info", "w_defrost"]),

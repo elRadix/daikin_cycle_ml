@@ -80,7 +80,7 @@ Energy dashboard reads them directly.
 
 | Key | Unit | Meaning |
 |---|---|---|
-| `thermal_power_live` | kW | Heat output now: flow × 4.18 × ΔT / 60, else power × COP. Attributes: the inputs (`input_power_w`, `input_cop`, `input_flow_lmin`, `input_dt_k`, `input_rps`, `calculation_source`) and live temperatures (`lwt_c`, `lwt_after_buh_c`, `return_c`, `outdoor_c`, `lw_setpoint_c`, `room_c`, `room_setpoint_c`, `refrigerant_liquid_c`) |
+| `thermal_power_live` | kW | Heat output now: flow × 4.18 × ΔT / 60, else power × COP. Attributes: the inputs (`input_power_w`, `input_cop`, `input_flow_lmin`, `input_dt_k`, `input_rps`, `calculation_source`) and live temperatures (`lwt_c`, `lwt_after_buh_c`, `return_c`, `outdoor_c`, `lw_setpoint_c`, `room_c`, `room_setpoint_c`, `refrigerant_liquid_c`); `lwt_tracking` (#623): the last hour of settled heating (`hold`, `gap_k`, `collected_min`, `rps`), read by the Performance card |
 | `electrical_power_estimated` | W | Electrical input now (diagnostic). `source`: `power_meter`, `espaltherma_v2_stats`, `inverter_estimated_v1` or `none`; see [Configuration](CONFIGURATION.md) for the priority |
 
 ### 2.4 COP
@@ -141,15 +141,29 @@ estimated electricity or below 30 % of the rated output (#569).
 | `besparing_cop_pct` | Expected COP gain |
 | `betrouwbaarheid` | Confidence 0-1 |
 | `bucket`, `samples`, `buckets` | Current outdoor band, its samples, all bands |
-| `tracking_error` | Water temperature minus setpoint |
+| `tracking_error` | Setpoint minus the water temperature of the settled hour (see below) |
+| `tracking_hold`, `tracking_window` | Why the tracking was not judged (`collecting`, `rising`, `target_raised`, `held_back`), and the time frame behind it (`collected_min`, `gap_k`, `rps`) |
+| `room_window` | The room temperature the advice read (`room_c`) and over how many minutes (`collected_min`; none: one live reading, which only guards) |
 | `comfort_cap`, `err_indoor` | Comfort guard and room error |
-| `reason` | Why: `no_recent_heating`, `dhw_active`, `buh_active`, `within_deadband`, `room_warm_enough`, `room_too_warm`, `comfort_floor_reached`, `comfort_ceiling_reached`, `unit_tracking_behind`, `low_confidence`, `no_indoor_sensor` |
+| `reason` | Why: `no_recent_heating`, `dhw_active`, `buh_active`, `within_deadband`, `room_warm_enough`, `room_too_warm`, `room_above_setpoint`, `room_below_setpoint`, `comfort_floor_reached`, `comfort_ceiling_reached`, `unit_tracking_behind`, `low_confidence`, `no_indoor_sensor` |
 | `overheating` | Days of the last week whose mean room temperature stayed more than 0.3 K above `comfort_max_c` while the unit heated (`days`, `max_excess_k`) |
 | `curve_flatness` | Water temperature spread over the outdoor bands with 20+ samples; `flat` when it changes 2 K or less over 10 K or more of outdoor temperature (a fixed flow temperature) |
 
 Raising is only advised when the room is more than 0.5 K below its
 setpoint (or below `comfort_min_c` without a room setpoint); lowering never
-while the room is cold. A room whose day mean stayed above `comfort_max_c`
+while the room is cold.
+
+#623: the advice reads a time frame, never one reading. The water is
+judged on the last hour of settled heating (steady heating, from 30 min
+into a run, 20 min after a defrost, no backup heater), once it holds 30
+minutes of it; below its target it is not judged while it still rises,
+after a raised target, or with the compressor under 85 % of its top speed
+(the unit holds back on purpose). The room is read over the last hour
+(30 minutes at least). A settled room more than 1 K above its setpoint
+gets `lower_lwt` (`room_above_setpoint`, 1 °C per 0.5 K, at most 3), also
+on a curve equal to its history; more than 0.5 K below gets `raise_lwt`
+(`room_below_setpoint`) only when the water was judged to reach its target.
+See [Advice](ADVICE.md). A room whose day mean stayed above `comfort_max_c`
 in the last 3 days gets `lower_lwt` with reason `room_too_warm`: one step
 per 0.2 K above the maximum, 1 to 3 °C. The room comes from `indoor_temp_sensor`, else the
 controller's room sensor. Samples taken with the backup heater on are left
@@ -170,7 +184,7 @@ steps the way it points. How it is computed:
 | Attribute | Meaning |
 |---|---|
 | `enabled`, `mode`, `shadow` | Option on; `advise` or `follow`; `shadow` true while nothing follows it |
-| `reason_unknown` | `disabled`, `not_computed`, `heat_loss_not_learned`, `no_forecast`, `forecast_stale`, `curve_learning`, `cooling`, `source_stale`, `no_room`, `no_target`, `no_lwt`, `no_outdoor`, `no_heat_demand`, `dhw`, `defrost` |
+| `reason_unknown` | `disabled`, `not_computed`, `heat_loss_not_learned`, `no_forecast`, `forecast_stale`, `curve_learning`, `cooling`, `source_stale`, `no_room`, `no_target`, `no_lwt`, `no_outdoor`, `no_heat_demand`, `dhw`, `defrost`, `collecting_room` (#623: the room error is the mean of the last hour, read once 15 min of readings are in) |
 | `held_by` | Last value kept during hot water or defrost (45 min) or a short input gap (30 min) |
 | `drivers` | Contribution in K of `sun`, `cold_ahead`, `mild_ahead` and `room_error` |
 | `raw_k` | Advice before rounding, limits and the one-step rule |

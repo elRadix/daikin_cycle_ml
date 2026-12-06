@@ -62,9 +62,11 @@ water temperature (an estimate). When the unit delivers more than the
 estimate, the maximum is raised to what it does: a heat pump cannot
 deliver more than it can.
 
-**At its limit** (red) only when both are true for the current sample:
+**At its limit** (red) only when both are true over the last hour of
+settled heating (1.7.2, [#623](https://github.com/elRadix/daikin_cycle_ml/issues/623); settled leaves out the first 30 minutes of a run,
+20 minutes after a defrost and the backup heater):
 
-- the leaving water is more than 2 K below its target (the unit cannot
+- the leaving water stays more than 2 K below its target (the unit cannot
   keep up), and
 - the compressor runs within 10 % of a **confirmed** top speed (your
   value in the model profile); without one, the heat is at the estimated
@@ -77,7 +79,9 @@ while the heat pump still has reserve, the card says so.
 
 Verdicts: running with room to spare, working hard, at its limit (with or
 without the backup heater), backup heater on with reserve, defrost,
-compressor off.
+compressor off. While the water warms up, recovers from a defrost or
+the hour is still collecting, a full-speed compressor shows *Near its
+limit*, never *At its limit*. See the [advice catalogue](../../../docs/ADVICE.md).
 
 ## Model profile
 

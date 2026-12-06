@@ -236,27 +236,78 @@ def analyze_stooklijn(
     rt_setpoint: float | None = None,
     tracking_lwt: Any = _LEGACY,
     overheat_k: float | None = None,
+    room_settled: bool = True,
 ) -> StooklijnAdvies:
     """Heating-curve advice. ``overheat_k`` (#582): how far the room's day
-    mean stayed above ``comfort_max`` on the last days while the unit heated."""
+    mean stayed above ``comfort_max`` on the last days while the unit heated.
+    ``room_settled`` (#623): ``indoor_avg`` is a mean over a time frame; only
+    then may the room alone move the curve (see ``_room_override``)."""
     advies = _analyze_stooklijn(
         samples, comfort_min, indoor_avg, now=now, setpoint_lwt=setpoint_lwt,
         comfort_max=comfort_max, rt_setpoint=rt_setpoint, tracking_lwt=tracking_lwt,
     )
+    advies = _overheat_override(advies, overheat_k, indoor_avg, comfort_min, setpoint_lwt)
+    if room_settled:
+        _room_override(advies, indoor_avg, comfort_min, comfort_max, setpoint_lwt)
+    return advies
+
+
+ROOM_STEP_K = 0.5          # #623: 1 K of curve per 0.5 K of settled room error
+ROOM_WARM_K = 1.0          # lower from 1 K too warm (the card's r_warm), raise
+                           # from ROOM_OK_K too cold (the card's r_cool)
+ROOM_OVERRIDE_FROM = ('keep', 'raise_lwt')
+
+
+def _set_step(advies: StooklijnAdvies, step: int, setpoint_lwt: float | None, reason: str) -> None:
+    advies.state = 'lower_lwt' if step < 0 else 'raise_lwt'
+    advies.reason = reason
+    advies.step_c = abs(step)
+    advies.delta_c = float(step)
+    advies.doel_setpoint = round(setpoint_lwt + step, 1) if setpoint_lwt is not None else None
+    advies.besparing_cop_pct = min(abs(step) * 2.0, 15.0) if step < 0 else 0.0
+    advies.comfort_impact = round(step * K_EMIT_DEFAULT, 2)
+    advies.offset_delta_c = advies.delta_c
+    advies.slope_delta = _slope_delta(advies.delta_c, advies.outdoor)
+
+
+def _room_override(advies: StooklijnAdvies, indoor_avg: float | None, comfort_min: float,
+                   comfort_max: float, setpoint_lwt: float | None) -> None:
+    """#623 (HVAC): the room against its own setpoint, over a settled time frame.
+
+    The bucket comparison above only moves the curve when the target differs
+    from what the unit ran before in this weather: a room that sits 1 K too
+    warm (or too cold) on a curve equal to its history stayed "keep"
+    forever. A room mean more than ROOM_WARM_K above its setpoint lowers the
+    curve (1 K per 0.5 K, at most LWT_STEP_MAX), also while the water is
+    below its target (the room is warm anyway). A room mean more than
+    ROOM_OK_K below raises it only when the water was judged to reach its
+    target (tracking measured and within tolerance): a unit that is behind,
+    still warming up or holding back is not helped by a higher target.
+    """
+    err = advies.err_indoor
+    if err is None or indoor_avg is None or advies.huidige_lwt is None or advies.reason == 'no_recent_heating':
+        return
+    step = int(min(LWT_STEP_MAX, max(LWT_STEP_MIN, round(abs(err) / ROOM_STEP_K))))
+    if err < -ROOM_WARM_K and indoor_avg >= comfort_min and (
+            advies.state in ROOM_OVERRIDE_FROM or (advies.state == 'lower_lwt' and advies.step_c < step)):
+        _set_step(advies, -step, setpoint_lwt, 'room_above_setpoint')
+        return
+    te = advies.tracking_error
+    if (err > ROOM_OK_K and indoor_avg < comfort_max and advies.state == 'keep'
+            and advies.reason in ('within_deadband', 'low_confidence', 'comfort_ceiling_reached', 'insufficient_samples', '')
+            and te is not None and abs(te) <= LWT_TRACKING_TOLERANCE):
+        _set_step(advies, step, setpoint_lwt, 'room_below_setpoint')
+
+
+def _overheat_override(advies: StooklijnAdvies, overheat_k: float | None, indoor_avg: float | None,
+                       comfort_min: float, setpoint_lwt: float | None) -> StooklijnAdvies:
+    """#582: the room's day mean above the comfort maximum lowers the curve."""
     if (overheat_k is None or overheat_k <= 0 or advies.state not in ('keep', 'raise_lwt')
             or advies.huidige_lwt is None or advies.reason in OVERHEAT_NO_OVERRIDE
             or (indoor_avg is not None and indoor_avg < comfort_min)):
         return advies
     step = int(min(LWT_STEP_MAX, max(LWT_STEP_MIN, round(overheat_k / K_EMIT_DEFAULT))))
-    advies.state = 'lower_lwt'
-    advies.reason = 'room_too_warm'
-    advies.step_c = step
-    advies.delta_c = float(-step)
-    advies.doel_setpoint = round(setpoint_lwt - step, 1) if setpoint_lwt is not None else None
-    advies.besparing_cop_pct = min(step * 2.0, 15.0)
-    advies.comfort_impact = round(-step * K_EMIT_DEFAULT, 2)
-    advies.offset_delta_c = advies.delta_c
-    advies.slope_delta = _slope_delta(advies.delta_c, advies.outdoor)
+    _set_step(advies, -step, setpoint_lwt, 'room_too_warm')
     return advies
 
 

@@ -105,6 +105,15 @@ def _cases() -> dict:
     c["limit"] = _set(_with_profile(_case("en")), "thermal_power_live", input_rps=95, lwt_c=31.5)
     c["limit_buh"] = _set(_set(_with_profile(_case("en")), "thermal_power_live", input_rps=95, lwt_c=31.5), "buh_active", "on")
     c["fast_on_target"] = _set(_with_profile(_case("en")), "thermal_power_live", input_rps=95)
+    # #623: "at its limit" over a settled time frame, never one reading.
+    # Warm-up: the run started 10 min ago (older integration, no window)
+    c["limit_warmup"] = _set(json.loads(json.dumps(c["limit"])), "current_cycle", started_at=FIXTURE_NOW - 600)
+    # the integration's hour of settled heating decides when it has one
+    lim = lambda **t: _set(json.loads(json.dumps(c["limit"])), "thermal_power_live", lwt_tracking=t)  # noqa: E731
+    c["limit_window"] = lim(hold=None, gap_k=-3.0, collected_min=55, rps=94)
+    c["limit_window_rising"] = lim(hold="rising", gap_k=-3.0, collected_min=55, rps=94)
+    c["limit_window_collecting"] = lim(hold="collecting", gap_k=None, collected_min=12, rps=None)
+    c["limit_window_on_target"] = lim(hold=None, gap_k=-0.6, collected_min=60, rps=90)   # a short dip now
     c["buh_reserve"] = _set(_with_profile(_case("en")), "buh_active", "on")
     c["seen"] = _set(_datasheet_only(_case("en")), "thermal_power_live", **{"state": "11.0"})
     c["near"] = _set(_with_profile(_case("en")), "thermal_power_live", input_rps=86)
@@ -204,6 +213,11 @@ def test_loads_against_the_profile_limits(out):
     ("fast_on_target", "watch", "near_limit"), ("buh_reserve", "watch", "buh_on"),
     ("near", "watch", "near_limit"), ("idle", "info", "idle"), ("defrost", "info", "defrost"), ("cop_low", "good", "ok"),
     ("buh_recovery", "info", "defrost"), ("buh_late", "watch", "buh_on"),
+    # #623: warm-up, a rising water and a window still collecting are no limit
+    # (full speed: near its limit); a settled hour 3 K short at top speed is
+    ("limit_warmup", "watch", "near_limit"), ("limit_window", "bad", "at_limit"),
+    ("limit_window_rising", "watch", "near_limit"), ("limit_window_collecting", "watch", "near_limit"),
+    ("limit_window_on_target", "watch", "near_limit"),
 ])
 def test_verdicts(out, case, lvl, key):
     assert (out["cases"][case]["lvl"], out["cases"][case]["key"]) == (lvl, key)

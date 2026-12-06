@@ -21,7 +21,7 @@ from custom_components.daikin_cycle_ml.engine.cop_analyzer import CopSample, ana
 from tests.test_467_performance_card import FILES as PERF_FILES
 from tests.test_467_performance_card import _run as perf_run
 from tests.test_467_performance_card import _with_profile
-from tests.test_efficiency_native_card import FRONT, ORDER, _case, _set, _text
+from tests.test_efficiency_native_card import FRONT, ORDER, _case, _set, _settled, _text
 from tests.test_efficiency_native_card import _run as eff_run
 from tests.test_native_cards_responsive import _playwright
 
@@ -41,7 +41,8 @@ process.stdout.write(JSON.stringify([R.liquidRange([]), R.liquidRange([-5.2, 3, 
 
 def _raise(case: dict, room: float) -> dict:
     case = _set(case, "heating_curve_advice", "raise_lwt", step_c=2, doel_setpoint=28.0, besparing_cop_pct=0.0, reason="")
-    return _set(case, "thermal_power_live", room_c=room, room_setpoint_c=22.0)
+    # #623: the card judges the room on its last hour: the hour holds it
+    return _settled(case, room_c=room, room_setpoint_c=22.0)
 
 
 @pytest.fixture(scope="module")
@@ -49,8 +50,8 @@ def eff() -> dict:
     return eff_run({
         "warm": _raise(_case("nl"), 22.5),                 # the report: comfortable room, raise advised
         "cold": _raise(_case("en"), 20.8),
-        "lower_cold": _set(_set(_case("en"), "heating_curve_advice", "lower_lwt", step_c=2, doel_setpoint=24.0,
-                                besparing_cop_pct=4.0, reason=""), "thermal_power_live", room_c=20.8, room_setpoint_c=22.0),
+        "lower_cold": _settled(_set(_case("en"), "heating_curve_advice", "lower_lwt", step_c=2, doel_setpoint=24.0,
+                                besparing_cop_pct=4.0, reason=""), room_c=20.8, room_setpoint_c=22.0),
         "warm_engine": _set(_case("en"), "heating_curve_advice", "keep", step_c=0, reason="room_warm_enough"),
     })
 

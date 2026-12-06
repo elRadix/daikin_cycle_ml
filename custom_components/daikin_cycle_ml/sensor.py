@@ -381,7 +381,15 @@ def _attrs_thermal_power_live(
         "input_rps": rps,
         "calculation_source": source,
         **_live_temps(s, c),
+        # #623: the last hour of settled heating (Performance card "at its limit")
+        "lwt_tracking": _lwt_tracking(c),
     }
+
+
+def _lwt_tracking(c: DaikinCycleMLCoordinator) -> dict[str, Any] | None:
+    fn = getattr(c, "lwt_tracking_now", None)
+    out = fn() if callable(fn) else None
+    return out if isinstance(out, dict) else None
 
 
 def _live_temps(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
@@ -849,6 +857,12 @@ def _attrs_stooklijn(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, 
         'huidige_setpoint': data.get('setpoint_lwt'),
         'doel_setpoint': data.get('doel_setpoint'),
         'tracking_error': data.get('tracking_error'),
+        # #623: why the tracking was not judged (collecting, rising, target_raised, held_back)
+        'tracking_hold': data.get('tracking_hold'),
+        # #623: the time frame behind it (settled minutes, mean gap, speed)
+        'tracking_window': data.get('tracking_window'),
+        # #623: the room mean the advice read (None minutes: one live reading)
+        'room_window': data.get('room_window'),
         'comfort_cap': data.get('comfort_cap'),
         "optimale_lwt": data.get("optimale_lwt"),
         "reason": data.get("reason", ""),

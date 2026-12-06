@@ -2,6 +2,48 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Advice judged on a time frame, never on one reading (#623, HVAC review
+  replayed on the 61 runs of a real EPRA12 database). The old guard read
+  the live leaving water against its target and called the unit
+  *tracking behind* in 59 of the 61 runs, in every weather: half the runs
+  need 14 minutes or more to come within 1 K of their level, one in ten
+  an hour, the slowest almost three hours. The new window (last hour,
+  judged once 30 minutes of settled heating are in; settled leaves out
+  the first 30 minutes of a run, 20 minutes after a defrost and the
+  backup heater) flags none of them. Below the target at part speed is
+  the unit holding back, not a capacity limit (engine/lwt_tracking.py).
+- Heating-curve advice: a room settled more than 1 K above its setpoint
+  lowers the curve (1 °C per 0.5 K, max 3, reason `room_above_setpoint`)
+  even when the curve matches what ran before; a room more than 0.5 K
+  below raises it only when the water reaches its target
+  (`room_below_setpoint`). The room is the mean of the last hour.
+- Efficiency card 1.14.0: water and room judged on the same hour;
+  *Collecting* until the hour is in; the backup heater during a warm-up
+  *helps while warming up* instead of *must take over*; a cold room with
+  the water far above its target says the heat does not reach the room
+  (never a warmer curve, never "a lower curve helps"); the Curve tab says
+  to wait while the water warms up; a room entity set on the card is
+  judged on its own last hour.
+- Performance card 1.7.2: *At its limit* only over the settled hour.
+- Forecast trim: the room error is the mean of the last hour (15 minutes
+  at least, reason `collecting_room` until then).
+
+### Added
+
+- `heating_curve_advice` attributes `tracking_hold`, `tracking_window`,
+  `room_window`; `thermal_power_live` attribute `lwt_tracking`.
+- docs/ADVICE.md: the advice catalogue, situation by situation, with the
+  reasoning.
+
+### Tests
+
+- tests/test_623_advice_dynamics.py (replay of the database, the window,
+  room override, coordinator wiring) and tests/test_623_advice_catalog.py
+  (45 situations: frost / mild / warm, cold / comfortable / warm room,
+  five water states, through the real card).
+
 ## [1.38.0] - 2026-12-06
 
 ### Changed

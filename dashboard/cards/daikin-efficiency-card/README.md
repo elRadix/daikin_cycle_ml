@@ -100,6 +100,11 @@ details sit in rows that open and close, each with a one-line summary and
 a coloured dot. Rows that need attention open by themselves; what you open
 or close is remembered in this browser. Help starts closed.
 
+**Time frames** (1.14.0, [#623](https://github.com/elRadix/daikin_cycle_ml/issues/623)): the water against its target is judged on
+the last hour of settled heating (30 minutes at least), the room on its
+mean over the last hour. Until then the card says *Collecting*. Every
+situation and its advice: [advice catalogue](../../../docs/ADVICE.md).
+
 **Hero** (always on top): running state and mode, COP as a 10-minute
 mean, electrical power → heat output, and the overall status (the worst
 verdict of the live graphs and today).

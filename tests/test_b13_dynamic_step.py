@@ -115,7 +115,17 @@ def test_scenario_F_tracking_dampening():
 
 
 def test_comfort_ceiling_raise():
+    # the bucket history asks a warmer target (30 vs 26), the comfort
+    # ceiling stops it ...
     a = _call(_mk_settled(11, 30.0, 26.0), setpoint_lwt=26.0, indoor=24.5, comfort_max=24.0)
+    # ... and #623 (HVAC): a room 4.5 K above its 20 ° setpoint, read over a
+    # settled time frame, is overheated: lower the curve instead of keeping
+    # it. Step = round(4.5 / 0.5) = 9, capped at LWT_STEP_MAX 3.
+    assert a.state == "lower_lwt" and a.reason == "room_above_setpoint"
+    assert a.step_c == 3 and a.doel_setpoint == 23.0
+    # one live room reading (no settled hour) keeps the old guard
+    a = analyze_stooklijn(_mk_settled(11, 30.0, 26.0), comfort_min=20.0, indoor_avg=24.5,
+                          setpoint_lwt=26.0, comfort_max=24.0, rt_setpoint=20.0, room_settled=False)
     assert a.state == "keep"
     assert a.reason == "comfort_ceiling_reached"
 

@@ -39,6 +39,7 @@ CARD_FILES = (
     "dcm-efficiency-control.js",
     "dcm-efficiency-ctltext.js",   # #617: the Control tab's texts
     "dcm-efficiency-ui.js",        # #617: rows that open, graph stats
+    "dcm-efficiency-dyntext.js",   # #623: warm-up / held-back tracker texts
     "daikin-efficiency-card.js",
     # performance card (#467): same pattern, two parts + element
     "dcm-performance-model.js",

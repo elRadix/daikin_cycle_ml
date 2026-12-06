@@ -145,6 +145,7 @@ from .engine import defrost_limit
 from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import short_run_key
 from .engine import hmax_learning as _hmax_learning
+from .engine.lwt_tracking import LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
 from .engine.physics import datasheet_not_judged as _datasheet_not_judged
@@ -2790,6 +2791,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             snap.cop_datasheet_ref["not_judged"] = _not_judged
             self._track_cop_ds_pct(
                 now, None if _not_judged else snap.cop_vs_datasheet_pct)
+            self._record_lwt_motion(now)
             self._tick_mark("datasheet")
             await self._async_dispatch_alerts(snap)
             self._tick_mark("alerts_dispatch")
@@ -4737,19 +4739,102 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         return view
 
     def _steady_live_lwt(self, now: float) -> float | None:
-        """#415: live R1T while heating runs steadily, else None.
+        """#415 / #623: the leaving water to judge the tracking with, or None.
 
-        The setpoint and the LWT must come from the same moment: the last
-        stored heating sample can be an hour old (the run's stop ramp).
+        #415: the setpoint and the LWT must come from the same moment (the
+        last stored heating sample can be an hour old). #623: one live
+        reading cannot say the unit is behind: the guard collects the last
+        hour and judges its settled readings (steady heating, 30 min into
+        the run, 20 min after a defrost) once it holds 30 min of them.
+        Returned: the current target plus their mean gap, so a water still
+        warming up, a raised target, or a unit holding back at part speed
+        never reads as a shortfall. ``_tracking_hold`` says why not.
         """
+        self._tracking_hold = None
+        attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
+        sp = _safe_float_opt(attrs.get(ATTR_LW_SETPOINT))
         try:
             view = self._steady_heating_view(now)
         except Exception:
             _LOGGER.debug("steady live LWT unavailable", exc_info=True)
             return None
-        if view is None:
+        if view is None or sp is None:
             return None
-        return _safe_float_opt(view.get("Leaving water temp. before BUH (R1T)"))
+        j = self._lwt_motion().judge(now, self._rps_top())
+        self._tracking_hold = j.hold
+        self._tracking_window = {"collected_min": round(j.collected_s / 60.0),
+                                 "gap_k": j.gap, "rps": j.rps}
+        if j.hold or j.gap is None:
+            return None
+        return round(sp + j.gap, 2)
+
+    def lwt_tracking_now(self) -> dict[str, Any] | None:
+        """#623: the tracking time frame as the Performance card reads it
+        (it has no history): why it is not judged, or the settled hour's
+        mean gap and compressor speed. None before the first reading."""
+        mo = getattr(self, "_lwt_motion_state", None)
+        if mo is None or not mo.rows:
+            return None
+        j = mo.judge(mo.rows[-1].t, self._rps_top())
+        return {"hold": j.hold, "gap_k": None if j.gap is None else round(j.gap, 1),
+                "collected_min": round(j.collected_s / 60.0),
+                "rps": None if j.rps is None else round(j.rps)}
+
+    def _lwt_motion(self) -> LwtMotion:
+        """#623: the last 60 minutes of leaving water and its target."""
+        mo = getattr(self, "_lwt_motion_state", None)
+        if mo is None:
+            mo = self._lwt_motion_state = LwtMotion()
+        return mo
+
+    def _record_lwt_motion(self, now: float) -> None:
+        """#623: one reading per tick for the tracking time frame."""
+        attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
+        try:
+            view = build_compat_view(attrs)
+            steady = self._steady_heating_view(now) is not None
+        except Exception:  # pragma: no cover - defensive, attrs are a dict
+            _LOGGER.debug("tracking reading unavailable", exc_info=True)
+            return
+        start = self.detector.snapshot().get("start_ts")
+        ends = [float(x) for x in (getattr(self, "_last_defrost_end_ts", 0.0),
+                                    getattr(self, "_last_defrost_ts", 0.0))
+                if isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0]
+        settled = settled_at(now, steady=steady,
+                             run_start=float(start) if isinstance(start, (int, float)) else None,
+                             last_defrost=max(ends) if ends else None)
+        self._lwt_motion().record(
+            now, _safe_float_opt(view.get("Leaving water temp. before BUH (R1T)")),
+            _safe_float_opt(attrs.get(ATTR_LW_SETPOINT)),
+            _safe_float_opt(view.get(ATTR_INV_FREQUENCY_RPS)), settled)
+        self._room_mean().record(now, self._room_now(attrs))
+
+    def _room_mean(self) -> TimeMean:
+        """#623: the room temperature over the last hour (curve advice)."""
+        rm = getattr(self, "_room_mean_state", None)
+        if rm is None:
+            rm = self._room_mean_state = TimeMean()
+        return rm
+
+    def _room_now(self, attrs: dict[str, Any]) -> float | None:
+        """The room temperature the curve advice reads: the indoor sensor
+        of the options, else the controller's own room temperature."""
+        room = _safe_float_opt(_stooklijn_room(attrs).get('room_c'))
+        ient = getattr(self, 'indoor_temp_entity', None)
+        hass = getattr(self, 'hass', None)
+        if ient and hass is not None:
+            st = hass.states.get(ient)
+            if st is not None and st.state not in ('unknown', 'unavailable', ''):
+                room = _safe_float_opt(st.state)
+        return room
+
+    def _rps_top(self) -> float | None:
+        """#623: top compressor speed: the model profile's, else learned."""
+        prof = getattr(self, "_model_profile", None) or {}
+        entry = getattr(self, "entry", None)
+        model = str(entry.data.get("model") or "") if entry is not None else ""
+        manual = (prof.get("fields") or {}).get("rps_max") if prof.get("model") == model else None
+        return _safe_float_opt(manual or (getattr(self, "_rps_learned", None) or {}).get("rps_max"))
 
     def _track_cop_ds_pct(self, now: float, pct: Any) -> None:
         """#415: keep COP-vs-datasheet values of steady heating (1 h)."""
@@ -5042,19 +5127,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # room setpoint feed the advice too (the card already shows them),
             # so "raise the curve" is only advised when the room is cold.
             _room = _stooklijn_room(_attrs)
-            indoor_avg = _room.get('room_c')
             # the user's own room setpoint, else the controller's RT setpoint,
             # else the home profile's reference indoor temperature (#613)
             rt_setpoint, _ = resolve_room_setpoint(
                 getattr(self, 'hass', None), getattr(self, 'options', None), _room.get('room_setpoint_c'))
-            _ient = getattr(self, 'indoor_temp_entity', None)
-            if _ient and self.hass is not None:
-                try:
-                    _st = self.hass.states.get(_ient)
-                    if _st is not None and _st.state not in ('unknown', 'unavailable', ''):
-                        indoor_avg = float(_st.state)
-                except (TypeError, ValueError, AttributeError):
-                    pass
+            # #623: the room over the last hour; one reading (a door, the
+            # sun on the sensor) only guards, it never moves the curve alone
+            _rm = self._room_mean().mean(now)
+            indoor_avg = round(_rm[0], 2) if _rm else self._room_now(_attrs if isinstance(_attrs, dict) else {})
+            self._room_window = {"room_c": indoor_avg, "collected_min": _rm[1] if _rm else None}
             advies = analyze_stooklijn(
                 samples,
                 comfort_min=comfort_min,
@@ -5064,6 +5145,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 comfort_max=comfort_max,
                 tracking_lwt=self._steady_live_lwt(now),
                 overheat_k=_recent_overheat_k(getattr(self, '_heat_loss', None), now),
+                room_settled=_rm is not None,
             )
             buckets = bucket_summary(samples)
             self._stooklijn_cache = {
@@ -5082,6 +5164,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 'step_c': advies.step_c,
                 'delta_c': advies.delta_c,
                 'tracking_error': advies.tracking_error,
+                # #623: why the tracking was not judged (warming up, ...)
+                'tracking_hold': getattr(self, '_tracking_hold', None),
+                'tracking_window': getattr(self, '_tracking_window', None),
+                'room_window': getattr(self, '_room_window', None),
                 'err_indoor': advies.err_indoor,
                 'urgency': advies.urgency,
                 'comfort_cap': advies.comfort_cap,

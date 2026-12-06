@@ -67,7 +67,7 @@
         d: { sun: "Sun", cold_ahead: "Colder ahead", mild_ahead: "Milder ahead", room_error: "Room off target" },
         r: { disabled: "turned off", not_computed: "starting", heat_loss_not_learned: "the heat loss is still being measured (Building card)", no_forecast: "no hourly weather forecast (set a weather entity in Setup)",
           forecast_stale: "the weather forecast is older than 3 h", curve_learning: "the heating-curve advice is still learning", cooling: "cooling", source_stale: "the heat pump's data is not updating",
-          no_room: "no room temperature", no_target: "no room target", no_lwt: "no water setpoint", no_outdoor: "no outdoor temperature", no_heat_demand: "the house needs no heating now", dhw: "hot water", defrost: "defrost" } },
+          no_room: "no room temperature", no_target: "no room target", no_lwt: "no water setpoint", no_outdoor: "no outdoor temperature", no_heat_demand: "the house needs no heating now", collecting_room: "collecting the room temperature (15 min) before it steers", dhw: "hot water", defrost: "defrost" } },
     },
     nl: {
       sec_active: "Nu actief", none_active: "Geen blueprint stuurt de warmtepomp op dit moment.", sec_all: "Alle blueprints", all_sum: "{n} · {on} aan",
@@ -130,7 +130,7 @@
         d: { sun: "Zon", cold_ahead: "Kouder op komst", mild_ahead: "Zachter op komst", room_error: "Kamer naast doel" },
         r: { disabled: "uitgezet", not_computed: "start", heat_loss_not_learned: "het warmteverlies wordt nog gemeten (Gebouw-kaart)", no_forecast: "geen weersverwachting per uur (stel een weer-entiteit in bij Instellingen)",
           forecast_stale: "de weersverwachting is ouder dan 3 u", curve_learning: "het stooklijnadvies leert nog", cooling: "koelen", source_stale: "de gegevens van de warmtepomp worden niet bijgewerkt",
-          no_room: "geen kamertemperatuur", no_target: "geen kamerdoel", no_lwt: "geen water-setpoint", no_outdoor: "geen buitentemperatuur", no_heat_demand: "het huis heeft nu geen verwarming nodig", dhw: "warm tapwater", defrost: "ontdooien" } },
+          no_room: "geen kamertemperatuur", no_target: "geen kamerdoel", no_lwt: "geen water-setpoint", no_outdoor: "geen buitentemperatuur", no_heat_demand: "het huis heeft nu geen verwarming nodig", collecting_room: "kamertemperatuur verzamelen (15 min) voor die stuurt", dhw: "warm tapwater", defrost: "ontdooien" } },
     },
     fr: {
       sec_active: "Actif maintenant", none_active: "Aucun blueprint ne pilote la pompe à chaleur en ce moment.", sec_all: "Tous les blueprints", all_sum: "{n} · {on} actifs",
@@ -193,7 +193,7 @@
         d: { sun: "Soleil", cold_ahead: "Plus froid à venir", mild_ahead: "Plus doux à venir", room_error: "Pièce hors consigne" },
         r: { disabled: "désactivé", not_computed: "démarrage", heat_loss_not_learned: "les déperditions sont encore mesurées (carte Bâtiment)", no_forecast: "pas de prévision météo horaire (choisissez une entité météo dans Réglages)",
           forecast_stale: "la prévision météo date de plus de 3 h", curve_learning: "le conseil de loi d'eau apprend encore", cooling: "rafraîchissement", source_stale: "les données de la pompe à chaleur ne sont plus mises à jour",
-          no_room: "pas de température de pièce", no_target: "pas de consigne de pièce", no_lwt: "pas de consigne d'eau", no_outdoor: "pas de température extérieure", no_heat_demand: "la maison n'a pas besoin de chauffage maintenant", dhw: "eau chaude", defrost: "dégivrage" } },
+          no_room: "pas de température de pièce", no_target: "pas de consigne de pièce", no_lwt: "pas de consigne d'eau", no_outdoor: "pas de température extérieure", no_heat_demand: "la maison n'a pas besoin de chauffage maintenant", collecting_room: "collecte de la température de pièce (15 min) avant qu'elle pilote", dhw: "eau chaude", defrost: "dégivrage" } },
     },
     it: {
       sec_active: "Attivo ora", none_active: "Nessun blueprint regola la pompa di calore in questo momento.", sec_all: "Tutti i blueprint", all_sum: "{n} · {on} accesi",
@@ -256,7 +256,7 @@
         d: { sun: "Sole", cold_ahead: "Più freddo in arrivo", mild_ahead: "Più mite in arrivo", room_error: "Stanza fuori obiettivo" },
         r: { disabled: "spento", not_computed: "avvio", heat_loss_not_learned: "la dispersione è ancora in misura (scheda Edificio)", no_forecast: "nessuna previsione meteo oraria (imposta un'entità meteo in Impostazioni)",
           forecast_stale: "la previsione meteo ha più di 3 h", curve_learning: "il consiglio sulla curva sta ancora imparando", cooling: "raffrescamento", source_stale: "i dati della pompa di calore non si aggiornano",
-          no_room: "nessuna temperatura della stanza", no_target: "nessun obiettivo della stanza", no_lwt: "nessun setpoint dell'acqua", no_outdoor: "nessuna temperatura esterna", no_heat_demand: "la casa ora non ha bisogno di riscaldamento", dhw: "acqua calda", defrost: "sbrinamento" } },
+          no_room: "nessuna temperatura della stanza", no_target: "nessun obiettivo della stanza", no_lwt: "nessun setpoint dell'acqua", no_outdoor: "nessuna temperatura esterna", no_heat_demand: "la casa ora non ha bisogno di riscaldamento", collecting_room: "raccolta della temperatura della stanza (15 min) prima che guidi", dhw: "acqua calda", defrost: "sbrinamento" } },
     },
   };
 

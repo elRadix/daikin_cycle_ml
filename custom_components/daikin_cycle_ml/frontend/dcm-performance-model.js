@@ -26,6 +26,8 @@
     dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo"],
     buh_active: ["buh_active", "buh_actief", "appoint_en_marche", "buh_attivo"],
     defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi"],
+    /* #623: the run's start (warm-up is no limit) */
+    current_cycle: ["current_cycle", "huidige_cyclus", "cycle_en_cours", "ciclo_attuale"],
     /* #495: the house line (optional) */
     building_heat_loss: ["building_heat_loss", "warmteverlies_woning", "deperditions_du_logement", "dispersione_termica_edificio"],
   };
@@ -37,6 +39,7 @@
   const DEFROST_BUH_S = 900 + 1200;
   const TOP = 0.9;       /* #478: within 10 % of a confirmed top speed = full speed */
   const LAG_K = 2;       /* water more than 2 K below its target = the unit cannot keep up */
+  const SETTLE_S = 1800, RECOVER_S = 1200;   /* #623: warm-up, defrost recovery */
   const NEAR_K = 3;   /* within 3 K of a known point counts as known (no "add a point" note) */
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)
@@ -233,7 +236,18 @@
        stays below its target and the compressor is at a confirmed top speed
        (without one: at the estimated maximum heat). The backup heater is
        shown from its own signal, never predicted. */
-    const lagging = live.target !== null && live.lwt !== null && live.lwt < live.target - LAG_K;
+    /* #623: and only over a settled time frame. The integration judges the
+       last hour of settled heating (lwt_tracking); a warm-up, a defrost
+       recovery or a raised target is no limit. Without it (older
+       integration): not in the first 30 min of a run or 20 min after a
+       defrost. */
+    const trk = a.lwt_tracking && typeof a.lwt_tracking === "object" ? a.lwt_tracking : null;
+    const t0 = now === undefined ? Date.now() / 1000 : now, started = num(at("current_cycle").started_at);
+    const settled = trk ? trk.hold === null && num(trk.gap_k) !== null
+      : !(started !== null && t0 - started < SETTLE_S) && !(lastDefrost !== null && t0 - lastDefrost < RECOVER_S);
+    live.settled = settled; live.trackHold = trk ? trk.hold : null;
+    const lagging = settled && live.target !== null && live.lwt !== null
+      && (trk ? num(trk.gap_k) < -LAG_K : live.lwt < live.target - LAG_K);
     const fullSpeed = L.fTop !== null && live.rps !== null && live.rps >= TOP * L.fTop;
     const atLimit = lagging && (L.fTop !== null ? fullSpeed : loads.thermal !== null && loads.thermal >= BAD);
     const nearSpeed = L.fTop !== null && live.rps !== null && live.rps >= (WATCH / 100) * L.fTop;

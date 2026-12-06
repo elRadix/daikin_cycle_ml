@@ -52,6 +52,9 @@ ROOM_MAX_K = 2.0
 ROOM_DEADBAND_K = 0.2
 COMFORT_WINS_K = 0.3
 MIN_DEMAND_K = 0.5           # demand now below UA x this: no heating need
+ROOM_WINDOW_S = 3600.0       # #623: the room error is the mean of the last hour ...
+ROOM_COLLECT_S = 900.0       # ... once 15 min of readings are in (a door, a shower,
+                             # the sun on the sensor do not steer the water)
 DEFAULT_SCREED_CM = 6.0
 
 # hours the emitters need to answer a change of the leaving water
@@ -62,7 +65,7 @@ EXPONENT: dict[str, float] = {"underfloor": 1.1, "radiators": 1.3, "fan_coils": 
 
 REASONS = ("heat_loss_not_learned", "no_forecast", "forecast_stale", "curve_learning",
            "cooling", "source_stale", "no_room", "no_target", "no_lwt", "no_outdoor",
-           "no_heat_demand", "dhw", "defrost")
+           "no_heat_demand", "dhw", "defrost", "collecting_room")
 HOLD_REASONS = frozenset({"dhw", "defrost"})
 
 
@@ -257,6 +260,19 @@ def new_state() -> dict[str, Any]:
             "reason": "not_computed", "detail": {}}
 
 
+def room_window(state: dict[str, Any], room: float | None, now: float) -> dict[str, Any] | None:
+    """#623: the room temperature over the last hour (one reading per
+    evaluation); None until 15 min of readings are in."""
+    hist = [h for h in state.get("room_hist") or [] if now - float(h[0]) <= ROOM_WINDOW_S]
+    if room is not None:
+        hist.append([now, room])
+    state["room_hist"] = hist
+    if not hist or now - float(hist[0][0]) < ROOM_COLLECT_S:
+        return None
+    return {"mean_c": sum(float(h[1]) for h in hist) / len(hist),
+            "min": round((now - float(hist[0][0])) / 60.0)}
+
+
 def step(state: dict[str, Any], inp: Mapping[str, Any], now: float,
          trim_range: int = TRIM_RANGE_K) -> bool:
     """Evaluate once per EVAL_S; returns True when it evaluated."""
@@ -265,8 +281,12 @@ def step(state: dict[str, Any], inp: Mapping[str, Any], now: float,
     state["eval_ts"] = now
     reason = gate(inp, now)
     res: dict[str, Any] = {}
-    if reason is None:
-        res = compute(inp, now)
+    room = room_window(state, _num(inp.get("room_c")), now)
+    if reason is None and room is None:
+        reason = "collecting_room"
+    if reason is None and room is not None:
+        res = compute({**inp, "room_c": room["mean_c"]}, now)
+        res.update({"room_live_c": round(float(inp["room_c"]), 2), "room_window_min": room["min"]})
         reason = res.get("reason")
     value = state.get("value")
     if reason is not None:

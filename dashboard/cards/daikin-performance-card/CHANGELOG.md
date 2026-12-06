@@ -1,5 +1,17 @@
 # Changelog · Performance card (native)
 
+## [1.7.2] - 2026-12-06
+
+### Fixed
+
+- *At its limit* is judged on the last hour of settled heating, no longer
+  on one reading (#623). A run's warm-up (on the reviewed installation half
+  the runs needed 14 minutes or more, one in ten an hour) and the water
+  after a defrost show *Near its limit*: the water is on its way, not short
+  of capacity. The card reads the integration's window
+  (`thermal_power_live` attribute `lwt_tracking`); an older integration
+  falls back to the run age and the last defrost.
+
 ## [1.7.1] - 2026-12-05
 
 ### Fixed

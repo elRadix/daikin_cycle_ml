@@ -144,7 +144,29 @@ def test_confidence() -> None:
 # ---------- the published state ----------
 
 def _run(st: dict[str, Any], inp: dict[str, Any], now: float) -> bool:
+    """One evaluation with the room settled at ``room_c`` (#623: the room
+    error is the mean of the last hour, read once 15 min are in)."""
+    if isinstance(inp.get("room_c"), (int, float)):
+        st["room_hist"] = [[now - m.ROOM_COLLECT_S, inp["room_c"]]]
     return m.step(st, inp, now)
+
+
+def test_room_error_is_the_mean_of_the_last_hour() -> None:
+    # #623: one reading does not steer the water: the first 15 min only
+    # collect, then the room error is the mean of the readings of the hour
+    now = _at(20)
+    st = m.new_state()
+    assert m.step(st, _inp(now, room_c=21.0), now) and st["reason"] == "collecting_room"
+    assert m.view(st)["state"] is None and m.view(st)["reason_unknown"] == "collecting_room"
+    for k, room in enumerate((21.0, 21.0, 18.0), start=1):        # a door opens on the last one
+        m.step(st, _inp(now, room_c=room), now + k * m.EVAL_S)
+    d = st["detail"]
+    assert d["room_live_c"] == 18.0 and d["room_window_min"] == 15
+    assert d["room_error_k"] == pytest.approx(21.0 - 20.25, abs=0.01)   # mean 20.25, not 18
+    # older than an hour drops; a missing reading adds nothing
+    st["room_hist"] = [[now - 4000, 10.0], [now - 1000, 21.0]]
+    assert m.room_window(st, None, now) == {"mean_c": 21.0, "min": 17}
+    assert m.room_window(m.new_state(), None, now) is None
 
 
 def test_first_value_after_two_passes_then_throttled() -> None:

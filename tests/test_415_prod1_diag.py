@@ -314,7 +314,19 @@ NOW = 1_000_000.0
 
 
 def test_steady_live_lwt():
-    assert _steady_coord()._steady_live_lwt(NOW) == 29.6
+    # #415 contract: the LWT and the setpoint come from the same moment.
+    # #623: one live reading no longer decides; the guard first collects
+    # 30 min of settled readings in the last hour (warm-up, defrost and a
+    # raised target excluded) and returns the target plus their mean gap:
+    # 35 min of R1T 29.6 against a target of 30.0 -> 30.0 - 0.4 = 29.6.
+    c = _steady_coord(age=3 * 3600, attrs={R1T: 29.6, "Defrost Operation": "OFF",
+                                           "LW setpoint (main)": 30.0})
+    assert c._steady_live_lwt(NOW) is None and c._tracking_hold == "collecting"
+    for i in range(36):
+        c._record_lwt_motion(NOW - 35 * 60 + i * 60)
+    assert c._steady_live_lwt(NOW) == 29.6
+    assert c._tracking_hold is None
+    assert c._tracking_window == {"collected_min": 35, "gap_k": -0.4, "rps": None}
 
 
 @pytest.mark.parametrize("kw", [

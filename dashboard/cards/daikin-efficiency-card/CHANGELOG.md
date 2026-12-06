@@ -1,5 +1,38 @@
 # Changelog · Efficiency card (native)
 
+## [1.14.0] - 2026-12-06
+
+### Changed
+
+- The water against its target is judged on the last hour of settled
+  heating, never on one reading (#623). Settled leaves out the first 30
+  minutes of a run, 20 minutes after a defrost, hot water and the backup
+  heater; until 30 minutes are in, the card says *Collecting* with the
+  minutes it has. Below its target at part speed reads *Holds back*
+  (capacity left), only near the compressor's top speed *below its
+  target*.
+- The room is judged on its mean over the last hour (30 minutes at
+  least) for comfort and the advice.
+- Backup heater while the water warms up or the hour is collecting:
+  *helps while warming up*, no longer *must take over*.
+- A room sensor or thermostat set on the card (`room_entity`) is judged
+  on its own last hour (its history is loaded with the card's).
+- *Do not raise the curve* gives the reason that fits: the unit is short,
+  the water is still on its way, or the water is already above its target.
+- Water far above its target with a cold room no longer says *a lower
+  curve helps*: the heat does not get from the water into the room.
+
+### Added
+
+- Advice *The heat does not reach the room*: a cold room while the water
+  stays far above its target (valves, thermostatic heads, flow, air, the
+  room sensor's place); never a warmer curve.
+- Advice *Still warming up*: a cold room while the water is on its way;
+  the Curve tab says to wait instead of *raise*.
+- Texts for the new states in English, Dutch, French and Italian
+  (`dcm-efficiency-dyntext.js`). The full catalogue:
+  [docs/ADVICE.md](../../../docs/ADVICE.md).
+
 ## [1.13.0] - 2026-12-06
 
 ### Changed
