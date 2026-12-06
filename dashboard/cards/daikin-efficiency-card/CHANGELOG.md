@@ -1,5 +1,15 @@
 # Changelog · Efficiency card (native)
 
+## [1.16.0] - 2026-12-06
+
+### Added
+
+- Control tab: on a unit with room thermostat control ([C-07]=2, for
+  example a Madoka as room thermostat) or a fixed water temperature (no
+  heating curve), a warning says the comfort trim cannot work and what to
+  change at the unit. **Add a blueprint** then recommends Room start/stop
+  first and marks the comfort trim *Not for this unit* (#629).
+
 ## [1.15.0] - 2026-12-06
 
 ### Added

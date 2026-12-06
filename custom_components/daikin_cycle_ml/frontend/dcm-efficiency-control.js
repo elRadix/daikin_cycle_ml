@@ -141,14 +141,18 @@
   /* #611: the blueprints to add, each with what it does, what it needs and
      Home Assistant's import link; new users see all of them first, the
      others only the ones no automation uses yet */
-  function catalog(bps, t, fresh) {
-    const esc = P.data.esc, x = t.add;
+  /* #629: room thermostat control / fixed setpoint -> the comfort trim cannot work here */
+  const unitBad = (uc) => (uc && ["room_thermostat", "fixed_setpoint"].includes(uc.trim) ? uc.trim : null);
+  function catalog(bps, t, fresh, uc) {
+    const esc = P.data.esc, x = t.add, bad = unitBad(uc);
     const used = new Set(Object.values(bps || {}).map((b) => b.blueprint));
-    const todo = fresh ? CATALOG : CATALOG.filter(([id]) => !used.has(id));
+    const order = bad ? CATALOG.slice(1, 2).concat(CATALOG.slice(2), CATALOG.slice(0, 1)) : CATALOG;
+    const todo = fresh ? order : order.filter(([id]) => !used.has(id));
     if (!todo.length) return "";
     const link = (href, txt, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener noreferrer">${esc(txt)}</a>`;
     const items = todo.map(([id, kind], i) => `<li class="add" data-add="${id}"><div class="bph"><b>${esc(t.names[id])}</b>`
-      + (fresh && i === 0 ? ` <span class="bpv good">${esc(x.rec)}</span>` : used.has(id) ? ` <span class="bpv">${esc(x.inuse)}</span>` : "") + `</div>`
+      + (bad && id === CATALOG[0][0] ? ` <span class="bpv watch">${esc(t.unit.unsuitable)}</span>` : fresh && i === 0 ? ` <span class="bpv good">${esc(x.rec)}</span>`
+        : used.has(id) ? ` <span class="bpv">${esc(x.inuse)}</span>` : "") + `</div>`
       + `<div class="bpw">${esc(x.what[id])}</div><div class="muted">${esc(x.needs[id])}</div>`
       + `<div class="bpb">${link(importUrl(id, kind), "➕ " + x.btn, "imp")} ${link(manualUrl(id), "📘 " + t.manual, "go")}</div></li>`).join("");
     return (fresh ? `<div class="note">${esc(x.intro)}</div>` : "")
@@ -207,13 +211,13 @@
     }).join("") + `</ul>`;
   }
 
-  function addRow(bps, t, ui, fresh) {
+  function addRow(bps, t, ui, fresh, uc) {
     const used = new Set(Object.values(bps || {}).map((b) => b.blueprint));
     const n = fresh ? CATALOG.length : CATALOG.filter(([id]) => !used.has(id)).length;
-    const body = catalog(bps, t, fresh);
+    const body = catalog(bps, t, fresh, uc), first = unitBad(uc) ? CATALOG[1][0] : CATALOG[0][0];
     if (!body) return `<div class="note">📘 <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${P.data.esc(t.guide)}</a></div>`;
     const ov = ui.open && typeof ui.open["ctl-add"] === "boolean" ? ui : Object.assign({}, ui, { open: Object.assign({}, ui.open, { "ctl-add": fresh }) });
-    return P.ui.sec(ov, "ctl-add", fresh ? t.add.title : t.add.more, fresh ? t.add.rec + ": " + t.names[CATALOG[0][0]] : String(n), "", body);
+    return P.ui.sec(ov, "ctl-add", fresh ? t.add.title : t.add.more, fresh ? t.add.rec + ": " + t.names[first] : String(n), "", body);
   }
 
   function render(m, tt, f, ui) {
@@ -227,6 +231,8 @@
       + `<div class="da">${esc(f.fill(t.who_a[who], { n }))}</div>`
       + (t.overall[A.verdict] ? `<div class="db">${esc(t.overall[A.verdict])}</div>` : "") + `</div>`;
     if (ui.ctlMsg) s += `<div class="note warn" role="status">${esc(ui.ctlMsg)}</div>`;
+    const bad = unitBad(A.unit_control);
+    if (bad) s += `<div class="note warn" data-unit="${bad}">⚠️ ${esc(t.unit[bad])}</div>`;
     const keys = Object.keys(bps).sort((x, y) => (bps[y].enabled - bps[x].enabled) || x.localeCompare(y));
     const active = keys.filter((k) => (A.active || []).includes(k));
     s += `<div class="sect">${esc(t.sec_active)}</div>`;
@@ -246,7 +252,7 @@
     if (A.suggestions) s += U.sec(ui, "ctl-sugg", t.sec_sugg, f.fill(t.sugg_sum, { n: SUGG.length }), "", suggestions(A.suggestions, t, f));
     const upd = P.bpsync && A.blueprint_catalog ? P.bpsync.updates(c, ui) : null;   /* #625 */
     if (upd) s += U.sec(ui, "ctl-upd", P.bpsync.T[lang].sec_upd, upd.sum, upd.worst, upd.body);
-    return s + addRow(bps, t, ui, !keys.length);
+    return s + addRow(bps, t, ui, !keys.length, A.unit_control);
   }
 
   /* the curve advice under a blueprint that steers the water: the note replaces the apply buttons */
@@ -337,7 +343,7 @@
     .log .lb.blueprint { color: #1565C0; } .log .lb.user { color: #E65100; } .log .lb.external { color: #6A1B9A; }
   `;
 
-  Object.assign(P, { control: { EXCLUSIVE, SINGLE, GUIDE, CATALOG, importUrl, catalog, STYLE, conflicts, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, manualUrl, navigate } });
+  Object.assign(P, { control: { EXCLUSIVE, SINGLE, GUIDE, CATALOG, importUrl, catalog, unitBad, STYLE, conflicts, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, manualUrl, navigate } });
   Object.defineProperty(P.control, "T", { get: () => P.ctltext.T, enumerable: true });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

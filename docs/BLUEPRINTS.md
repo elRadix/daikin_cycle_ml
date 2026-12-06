@@ -66,6 +66,17 @@ blueprint** and paste the link of the file under
 - To control something: Daikin Onecta, the P1/P2 MQTT bridge, or
   ESPAltherma v2 with its experimental control. Without any of these, the
   guard can still tell you when the house overheats.
+- For the **comfort trim**: the unit controls on the leaving water
+  ([C-07]=0, or [C-07]=1 with an external on/off thermostat) and has a
+  weather-dependent setpoint (a heating curve). Daikin only offers a water
+  offset in that mode. On **room thermostat control** ([C-07]=2, for
+  example a Madoka used as room thermostat) the unit sets the water
+  temperature itself, and with a **fixed** water temperature there is no
+  offset at all. Daikin Cycle ML reads both from Onecta or the P1/P2 bridge
+  ([#629](https://github.com/elRadix/daikin_cycle_ml/issues/629)): the
+  Control tab says so, recommends **Room start/stop** and the trim writes
+  nothing. Both settings are changed at the unit (installer menu), not
+  from the cloud.
 - A notify target in **Configure → Notifications** if you want the
   messages on your phone (else they appear as persistent notifications in
   Home Assistant).
@@ -111,14 +122,23 @@ What is found, and how:
 
 | Backend | Found by | Roles |
 |---|---|---|
-| Daikin Onecta | Its own entity keys (any name, any language) | `room_climate` (room temperature thermostat), `lwt_offset` (the *number* "Leaving water offset"), `lwt_offset_climate`, `dhw` |
-| P1/P2 MQTT bridge | The end of the entity id, any prefix (`hc_`, `bridge0_`, ...); with several bridges the one set in Configure, else the one with most roles | `lwt_offset` (`climate.*_lwt_deviation_heating`), `lwt_absolute` (`climate.*_lwt_abs_heating`, never used as an offset), `write_budget`, `quiet_mode`, `heat_pump_switch`, `room_climate`, `control_mode`, `curve_1_00`..`curve_1_03` (only when the bridge exposes them as writable numbers); `controls.p1p2_writes`: which changes this unit type accepts |
+| Daikin Onecta | Its own entity keys (any name, any language) | `room_climate` (room temperature thermostat), `lwt_offset` (the *number* "Leaving water offset"), `lwt_offset_climate` (on/off only since Onecta 6.x), `lwt_absolute` (the *number* "Leaving water temperature" of a fixed setpoint, never used as an offset), `control_mode` and `setpoint_mode` (its sensors), `dhw` |
+| P1/P2 MQTT bridge | The end of the entity id, any prefix (`hc_`, `bridge0_`, ...); with several bridges the one set in Configure, else the one with most roles | `lwt_offset` (`climate.*_lwt_deviation_heating`), `lwt_absolute` (`climate.*_lwt_abs_heating`, never used as an offset), `write_budget`, `quiet_mode`, `heat_pump_switch`, `room_climate`, `control_mode` (`select.*_fieldsettings_rt_lwt`), `setpoint_mode` (`select.*_mode_program_wd_abs`), `curve_1_00`..`curve_1_03` (only when the bridge exposes them as writable numbers); `controls.p1p2_writes`: which changes this unit type accepts |
 | ESPAltherma v2 control | MQTT numbers named like `espaltherma ... leaving water target / setpoint` and `espaltherma ... power limit` | `lwt_target`, `power_limit` |
 
 `safe_to_adjust` is on only while the compressor runs for space heating,
 for at least 15 minutes, without a defrost. `curve_learning` is on while
 the heating-curve advice has no data yet (`no_data`); just after a restart
 the advice is `unknown` and that does **not** count as learning.
+
+`controls.unit_control` ([#629](https://github.com/elRadix/daikin_cycle_ml/issues/629))
+says how the unit is controlled: `control_method` (`lwt`,
+`external_thermostat`, `room_thermostat`), `setpoint_mode`
+(`weather_dependent`, `fixed`), `source` (`onecta`, `p1p2`) and `trim`:
+`ok`, `room_thermostat`, `fixed_setpoint` or `unknown` (ESPAltherma does
+not report it). With Onecta the setpoints it exposes decide first (Onecta
+notes its control mode value can disagree with them); its `controlmode`
+and `setpointmode` sensors settle the rest.
 
 Every entity field in a blueprint is optional: empty means "use what was
 found". Fill one in to override. With two heat pumps, pick the right
@@ -632,6 +652,7 @@ new setting gets a safe default.
 | *No Daikin Cycle ML sensor found* | The integration is loaded and its **Cycle state** sensor exists and is enabled; with two heat pumps select it in the blueprint |
 | Nothing happens | The automation's **Traces** show each value (`room`, `backend`, `offset_entity`, `step`, `up_ok`, `down_ok`, `cooldown_ok`) and why a step was 0 |
 | The backend is `none` | `controls.backends` is empty: no Onecta, P1/P2 or ESPAltherma control entity was found; select the entity in the blueprint |
+| *LWT trim cannot work on this unit* / no offset entity (Madoka, room thermostat) | `controls.unit_control.trim` is `room_thermostat` (the unit steers on its own room sensor, [C-07]=2) or `fixed_setpoint` (no heating curve, so no offset). Set the control method to leaving water ([C-07]=0) and the setpoint mode to weather dependent at the unit, or use **Room start/stop**: it switches the Onecta room thermostat (the climate entity of the heating zone; leave *Thermostat* empty and it is found). Selecting an offset entity in the blueprint overrides the check |
 | Steps never go up | `safe_to_adjust` is off: no heating run of 15 minutes yet, a defrost, or hot water |
 | No message on the phone | Configure's notify target, quiet hours; test with `daikin_cycle_ml.send_test_notification` |
 | Room start / stop does not start heating again | It was switched off by a person; switch it on yourself once |

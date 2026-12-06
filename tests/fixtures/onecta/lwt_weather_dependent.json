@@ -1,0 +1,387 @@
+{
+ "note": "ETVX split, LWT control, weather-dependent curve, offset as number and climate on/off (Onecta 6.2.1)",
+ "onecta_version": "6.2.1",
+ "unit": {
+  "gateway_model": "BRP069A78",
+  "controlMode": "leavingWaterTemperature",
+  "setpointMode": "weatherDependent",
+  "indoorUnitHydro_model": "ETVX12S23EJ6V"
+ },
+ "entities": [
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isholidaymodeactive",
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isinemergencystate",
+   "state": "off",
+   "attributes": {
+    "device_class": "problem"
+   }
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isinerrorstate",
+   "state": "off",
+   "attributes": {
+    "device_class": "problem"
+   }
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isininstallerstate",
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isinwarningstate",
+   "state": "off",
+   "attributes": {
+    "device_class": "problem"
+   }
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isfirmwareupdatesupported",
+   "state": "on",
+   "attributes": {}
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isholidaymodeactive",
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isinemergencystate",
+   "state": "off",
+   "attributes": {
+    "device_class": "problem"
+   }
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isinerrorstate",
+   "state": "off",
+   "attributes": {
+    "device_class": "problem"
+   }
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isininstallerstate",
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "isinwarningstate",
+   "state": "off",
+   "attributes": {
+    "device_class": "problem"
+   }
+  },
+  {
+   "domain": "binary_sensor",
+   "translation_key": "ispowerfulmodeactive",
+   "state": "off",
+   "attributes": {}
+  },
+  {
+   "domain": "button",
+   "translation_key": "refresh",
+   "state": "2026-12-03T19:26:29.935405+00:00",
+   "attributes": {}
+  },
+  {
+   "domain": "climate",
+   "translation_key": "leaving_water_offset",
+   "state": "heat",
+   "attributes": {
+    "hvac_modes": [
+     "off",
+     "heat",
+     "cool",
+     "heat_cool"
+    ],
+    "supported_features": 400
+   }
+  },
+  {
+   "domain": "number",
+   "translation_key": "leaving_water_offset",
+   "state": "-2.0",
+   "attributes": {
+    "min": -10.0,
+    "max": 10.0,
+    "step": 1.0,
+    "device_class": "temperature_delta"
+   }
+  },
+  {
+   "domain": "select",
+   "translation_key": "schedule",
+   "state": "User defined",
+   "attributes": {
+    "options": [
+     "User defined"
+    ]
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "controlmode",
+   "state": "leaving_water_temperature",
+   "attributes": {
+    "options": [
+     "leaving_water_temperature",
+     "external_room_temperature",
+     "room_temperature"
+    ],
+    "device_class": "enum"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "coolingdailyelectricalconsumption",
+   "state": "0",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "coolingweeklyelectricalconsumption",
+   "state": "0",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "coolingyearlyelectricalconsumption",
+   "state": "724",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "errorcode",
+   "state": "-",
+   "attributes": {}
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "heatingdailyelectricalconsumption",
+   "state": "12",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "heatingweeklyelectricalconsumption",
+   "state": "101",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "heatingyearlyelectricalconsumption",
+   "state": "1717",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "outdoortemperature",
+   "state": "5",
+   "attributes": {
+    "device_class": "temperature"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "setpointmode",
+   "state": "weather_dependent",
+   "attributes": {
+    "options": [
+     "fixed",
+     "weather_dependent",
+     "weather_dependent_heating_fixed_cooling",
+     "weather_dependent_cooling_fixed_heating"
+    ],
+    "device_class": "enum"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "operationmode",
+   "state": "heating",
+   "attributes": {
+    "options": [
+     "fan_only",
+     "heating",
+     "cooling",
+     "auto",
+     "dry",
+     "off",
+     "heating_day",
+     "heating_night",
+     "humidification",
+     "standby"
+    ],
+    "device_class": "enum"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "leavingwatertemperature",
+   "state": "28",
+   "attributes": {
+    "device_class": "temperature"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "ratelimitremainingday",
+   "state": "136",
+   "attributes": {}
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "operationmode",
+   "state": "heating",
+   "attributes": {
+    "options": [
+     "fan_only",
+     "heating",
+     "cooling",
+     "auto",
+     "dry",
+     "off",
+     "heating_day",
+     "heating_night",
+     "humidification",
+     "standby"
+    ],
+    "device_class": "enum"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "coolingmonthlyelectricalconsumption",
+   "state": "0",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "heatingmonthlyelectricalconsumption",
+   "state": "84",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "errorcode",
+   "state": "-",
+   "attributes": {}
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "heatupmode",
+   "state": "schedule_only",
+   "attributes": {
+    "options": [
+     "reheat_only",
+     "reheat_schedule",
+     "schedule_only",
+     "scheduled_reheat"
+    ],
+    "device_class": "enum"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "heatingdailyelectricalconsumption",
+   "state": "7",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "heatingmonthlyelectricalconsumption",
+   "state": "22",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "heatingweeklyelectricalconsumption",
+   "state": "25",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "heatingyearlyelectricalconsumption",
+   "state": "839",
+   "attributes": {
+    "device_class": "energy"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "setpointmode",
+   "state": "weather_dependent",
+   "attributes": {
+    "options": [
+     "fixed",
+     "weather_dependent",
+     "weather_dependent_heating_fixed_cooling",
+     "weather_dependent_cooling_fixed_heating"
+    ],
+    "device_class": "enum"
+   }
+  },
+  {
+   "domain": "sensor",
+   "translation_key": "tanktemperature",
+   "state": "23",
+   "attributes": {
+    "device_class": "temperature"
+   }
+  },
+  {
+   "domain": "update",
+   "translation_key": "firmwareupdate",
+   "state": "off",
+   "attributes": {
+    "supported_features": 0,
+    "device_class": "firmware"
+   }
+  },
+  {
+   "domain": "water_heater",
+   "translation_key": null,
+   "state": "heat_pump",
+   "attributes": {
+    "supported_features": 10
+   }
+  }
+ ]
+}

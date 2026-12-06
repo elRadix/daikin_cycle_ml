@@ -7,6 +7,14 @@ outside *target ± deadband*, then waits the cooldown so the floor or the
 radiators can react. Writes the P1/P2 or Onecta offset, or the ESPAltherma
 v2 water target. Full description: [main guide](../../BLUEPRINTS.md#damped-lwt-comfort-trim).
 
+**Needs** a unit that controls on the leaving water with a heating curve
+(weather-dependent setpoint): only then does Daikin offer an offset. On
+room thermostat control ([C-07]=2, for example a Madoka as room
+thermostat) or with a fixed water temperature, 1.4.0 writes nothing and
+says what to change at the unit; use
+[Room start/stop](../room_temp_climate_start_stop/README.md) there instead
+([#629](https://github.com/elRadix/daikin_cycle_ml/issues/629)).
+
 **[Settings examples](#settings-examples)** · **[Start and stop](#start-and-stop)** · **[Is it working?](#is-it-working)** · **[Alerts](#alerts)** · **[With other blueprints](#with-other-blueprints)** · [CHANGELOG](CHANGELOG.md) · [All blueprints](../../BLUEPRINTS.md)
 
 ## Settings examples

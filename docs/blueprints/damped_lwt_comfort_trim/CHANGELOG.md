@@ -5,6 +5,17 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.4.0] - 2026-12-06
+
+### Changed
+
+- Writes nothing on a unit with **room thermostat control** ([C-07]=2, for
+  example a Madoka as room thermostat) or a **fixed water temperature** (no
+  heating curve, so no offset), as reported by Onecta or the P1/P2 bridge
+  (#629). One notification says what to change at the unit, or to use
+  Room start/stop instead (on the first run, then once a day). An offset
+  entity you select yourself overrides the check.
+
 ## [1.3.0] - 2026-12-06
 
 ### Added

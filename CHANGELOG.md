@@ -2,10 +2,36 @@
 
 ## [Unreleased]
 
+### Added
+
+- Blueprints know how the unit is controlled (#629):
+  `controls.unit_control` gives the control method ([C-07]: leaving
+  water, external or room thermostat), the setpoint mode (weather
+  dependent or fixed) and whether the comfort trim can work. Read from
+  Daikin Onecta (its setpoints first, then its `controlmode` /
+  `setpointmode` sensors) or the P1/P2 bridge (RT/LWT and WD/ABS selects).
+  Onecta's absolute *Leaving water temperature* number of a fixed setpoint
+  is now the `lwt_absolute` role, never written as an offset.
+- Damped LWT comfort trim 1.4.0: on room thermostat control (for example a
+  Madoka as room thermostat) or a fixed water temperature it writes
+  nothing and says once what to change at the unit, or to use Room
+  start/stop (#629).
+- Efficiency card 1.16.0: the Control tab warns on such a unit and
+  recommends Room start/stop under **Add a blueprint** (#629).
+- `tools/ingest_onecta_diagnostics.py`: trims a Daikin Onecta diagnostics
+  file into a control fixture (`tests/fixtures/onecta`, #629).
+
 ### Changed
 
 - Efficiency card Control screenshot and thumbnail rendered again: they
   show the house settings badge, Sync and Blueprint updates (#625).
+
+### Tests
+
+- `tests/test_629_unit_control.py`: both Onecta installs (room thermostat
+  with a fixed setpoint, LWT control with a curve and the Onecta 6.x
+  entities), a control mode that disagrees with the setpoints, P1/P2, the
+  comfort trim run and the Control tab in EN / NL / FR / IT (#629).
 
 ## [1.39.0] - 2026-12-06
 

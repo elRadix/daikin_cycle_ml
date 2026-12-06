@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+from collections.abc import Mapping
 from functools import partial
 from typing import Any
 
@@ -64,6 +65,11 @@ _ONECTA_KEYS: dict[tuple[str, str], str] = {
     ("climate", "leaving_water_temperature"): "lwt_climate",
     ("climate", "leaving_water_offset"): "lwt_offset_climate",
     ("number", "leaving_water_offset"): "lwt_offset",
+    # #629: fixed setpoint (no curve) -> an absolute water temperature, never an offset
+    ("number", "leaving_water_temperature"): "lwt_absolute",
+    # #629: how the unit is controlled ([C-07]) and whether it has a heating curve
+    ("sensor", "controlmode"): "control_mode",
+    ("sensor", "setpointmode"): "setpoint_mode",
 }
 
 # P1/P2 MQTT bridge: object-id endings (any prefix, see engine/p1p2.py).
@@ -78,6 +84,7 @@ _P1P2_ENDINGS: tuple[tuple[str, str, str], ...] = (
     ("select", "quiet_quiet_mode", "quiet_mode"),
     ("switch", "mode_altherma_on", "heat_pump_switch"),
     ("select", "fieldsettings_rt_lwt", "control_mode"),
+    ("select", "mode_program_wd_abs", "setpoint_mode"),
 )
 _P1P2_CURVE = re.compile(r"fieldsettings_1_0([0-3])_")
 
@@ -163,8 +170,73 @@ def controls_cached(hass: HomeAssistant, entry: Any) -> dict[str, Any]:
     if data.get(CONF_SOURCE_TYPE) == SOURCE_TYPE_P1P2 and "p1p2" in res["backends"]:
         res["backends"] = ["p1p2", *[b for b in res["backends"] if b != "p1p2"]]
     res["p1p2_writes"] = p1p2_write_support(hass, data.get("model"))
+    res["unit_control"] = unit_control(hass, res)
     _cache[entry.entry_id] = (now, res)
     return res
+
+
+def _state(hass: HomeAssistant, entity_id: str | None) -> str:
+    st = hass.states.get(entity_id) if entity_id else None
+    v = str(st.state).strip() if st is not None else ""
+    return "" if v in ("unknown", "unavailable") else v
+
+
+def _method_of(raw: str) -> str | None:
+    """Onecta controlmode / P1/P2 RT-LWT select -> lwt / external_thermostat / room_thermostat."""
+    v = raw.lower().replace(" ", "_")
+    if not v:
+        return None
+    if v in ("lwt", "leaving_water_temperature") or v.startswith("leaving"):
+        return "lwt"
+    if "ext" in v:
+        return "external_thermostat"
+    return "room_thermostat" if "room" in v or v == "rt" else None
+
+
+def _setpoint_of(raw: str) -> str | None:
+    """Onecta setpointmode / P1/P2 WD-ABS select -> weather_dependent / fixed (for heating)."""
+    v = raw.lower().replace(" ", "_")
+    if v in ("wd", "weather_dependent", "weather_dependent_heating_fixed_cooling"):
+        return "weather_dependent"
+    if v in ("abs", "fixed", "weather_dependent_cooling_fixed_heating"):
+        return "fixed"
+    return None
+
+
+def unit_control(hass: HomeAssistant, ctl: Mapping[str, Any]) -> dict[str, Any]:
+    """#629: the unit's control method ([C-07]) and setpoint mode, and whether
+    the comfort trim can work on it.
+
+    The setpoints Onecta / the bridge expose decide first (Onecta warns its
+    controlmode value can disagree with them); the reported mode settles the
+    rest. ``trim``: ok / room_thermostat / fixed_setpoint / unknown."""
+    for source in ("onecta", "p1p2"):
+        roles = ctl.get(source) or {}
+        if roles:
+            break
+    else:
+        return {"source": None, "control_method": None, "setpoint_mode": None, "trim": "unknown"}
+    has_offset = "lwt_offset" in roles or "lwt_offset_climate" in roles
+    has_lwt = has_offset or "lwt_absolute" in roles or "lwt_climate" in roles
+    reported = _method_of(_state(hass, roles.get("control_mode")))
+    if source == "onecta" and "room_climate" in roles and not has_lwt:
+        method: str | None = "room_thermostat"
+    elif source == "onecta" and has_lwt and "room_climate" not in roles:
+        method = "lwt" if reported != "external_thermostat" else reported
+    else:
+        method = reported
+    setpoint = _setpoint_of(_state(hass, roles.get("setpoint_mode")))
+    if has_offset:
+        setpoint = "weather_dependent"
+    elif setpoint is None and ("lwt_absolute" in roles or "lwt_climate" in roles):
+        setpoint = "fixed"
+    if method == "room_thermostat":
+        trim = "room_thermostat"
+    elif setpoint == "fixed" and not has_offset:
+        trim = "fixed_setpoint"
+    else:
+        trim = "ok" if has_offset else "unknown"
+    return {"source": source, "control_method": method, "setpoint_mode": setpoint, "trim": trim}
 
 
 def _unit_model(hass: HomeAssistant) -> str:

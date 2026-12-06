@@ -323,6 +323,11 @@ class ControlTracker:
             if auto in per:
                 row.update(house=per[auto]["house"], level=per[auto]["level"], sync=per[auto]["sync"])
         out["blueprint_catalog"] = bt.catalog(f"v{VERSION}")
+        entry = getattr(self.coordinator, "entry", None)
+        if entry is not None:
+            from .blueprint_support import controls_cached
+            # #629: room thermostat control / fixed setpoint: the comfort trim cannot work
+            out["unit_control"] = controls_cached(self.hass, entry).get("unit_control")
         adv = self._advice()
         if adv:
             # #596: the trim controller shows the shadow advice and its drivers
