@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.39.0] - 2026-12-06
+
 ### Added
 
 - Blueprints take the house settings (#625). Comfort trim 1.3.0, room
@@ -61,6 +63,9 @@
   room override, coordinator wiring) and tests/test_623_advice_catalog.py
   (45 situations: frost / mild / warm, cold / comfortable / warm room,
   five water states, through the real card).
+- tests/test_625_blueprint_settings.py (blueprint versions and defaults
+  pinned to the files, tuning, the fan-coil hunting replay, the trim run
+  with the house settings, Sync and Update in Node and Chromium).
 
 ## [1.38.0] - 2026-12-06
 
