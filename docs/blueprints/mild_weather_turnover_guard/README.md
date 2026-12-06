@@ -34,6 +34,12 @@ room is already warmer than target + hysteresis. It keeps holding while
 the forecast stays mild and releases when the forecast turns colder or
 the room cools below target − hysteresis.
 
+**P1/P2 quiet mode works only on hybrids** (blueprint 1.3.0, [#603](https://github.com/elRadix/daikin_cycle_ml/issues/603)): split
+hybrids accept a quiet mode change, possibly the EJHA monobloc hybrids;
+full-electric units ignore it while Home Assistant shows it as done (the
+bridge does not report the real value back). *Auto* therefore uses quiet
+mode only on those units, and the room thermostat on others.
+
 Start with **Only notify me** for a week if you are unsure: you get a
 message each time it would have held back, nothing is switched.
 
@@ -75,6 +81,8 @@ within a few minutes of its first change:
   Raise the minimum time between hold and release or the hysteresis.
 - `blueprint_manual_change`: someone changed quiet mode or the thermostat
   by hand. A state a person set is never released by the guard.
+- Quiet mode chosen on a unit type that ignores it: the hold message says
+  so; check that the compressor slows down, or choose the thermostat.
 
 ## With other blueprints
 

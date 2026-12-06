@@ -124,6 +124,15 @@ Avec le pont MQTT P1/P2 d'Arnold Niessen (sans ESPAltherma) :
    [Your model is not listed](../MODEL_COMPATIBILITY.md#your-model-is-not-listed) (en anglais).
 4. L'assistant continue ensuite comme ci-dessus.
 
+**Modifier des réglages via le pont** ([#603](https://github.com/elRadix/daikin_cycle_ml/issues/603)) : modifier les réglages sur
+site (aussi la loi d'eau 1-00..1-03) et le mode silencieux fonctionne sur
+les hybrides split, peut-être sur les hybrides monobloc EJHA04*, et pas
+sur la plupart ou tous les modèles tout électriques. Le décalage de
+température d'eau fonctionne partout. Le pont ne signale pas une
+modification ignorée : les blueprints n'écrivent les réglages sur site et
+le mode silencieux que sur les unités qui les acceptent. Choisissez le bon
+modèle : le pont ne signale pas le modèle.
+
 ![Étape pont MQTT P1/P2](../images/setup/fr/11-p1p2-map.png)
 
 Activez les compteurs du pont (`switch.<préfixe>_bridge_counter_request_function`)

@@ -155,8 +155,9 @@ async def test_sim_cross_midnight_heating_cycle(tmp_path):
 
         # B1 fix: DAY_START_TS is fixed at 2026-11-05.
         # With days=7 the query filters out 2026-11-05 once today > 2026-11-12.
-        # Use days=30 to keep the test time-independent.
-        rows = await db.async_daily_summary(days=30)
+        # days=30 ran out on 2026-12-06 (11-05 left the window): a wide
+        # window keeps the test time-independent.
+        rows = await db.async_daily_summary(days=3650)
         by = {(r["day"], r["mode"]): r for r in rows}
 
         # Both days should have heating entries

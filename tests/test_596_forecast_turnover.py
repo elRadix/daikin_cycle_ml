@@ -73,7 +73,7 @@ async def test_guard_holds_early_before_a_mild_afternoon(hass: HomeAssistant, tm
     await _run(hass)
     assert _vals(calls["select.select_option"], "option") == ["Always on"]     # 6 °C now, mild ahead
     rep = calls["daikin_cycle_ml.report_action"][0].data
-    assert rep["kind"] == "hold" and rep["version"] == "1.2.0"
+    assert rep["kind"] == "hold" and rep["version"] == "1.3.0"   # #603: 1.3.0 (quiet mode only on hybrids)
     assert "forecast stays above it for 6.0 h (min 10.0 °C)" in rep["reason"]
     # still below turnover - 1 now, but the forecast stays mild: no release
     hass.states.async_set(QUIET, "Always on")

@@ -8,6 +8,15 @@ can set the offset back to 0. At most every 7 days, only the points that
 differ, only with a write budget above 50. Full description:
 [main guide](../../BLUEPRINTS.md#p1p2-heating-curve-sync).
 
+**Only on hybrids** ([#603](https://github.com/elRadix/daikin_cycle_ml/issues/603)): split hybrids accept a change of 1-00..1-03,
+possibly the EJHA monobloc hybrids; full-electric units ignore it while
+Home Assistant shows the new value (the bridge does not report the real
+value back). The script refuses on other unit types unless you turn on
+*My unit accepts field-setting changes (override)* after checking on the
+unit's controller. On a full-electric unit, change the curve on the unit's
+controller or use the offset (comfort trim). A change may only take effect
+after the unit restarts.
+
 **[Settings examples](#settings-examples)** · **[Start and stop](#start-and-stop)** · **[Is it working?](#is-it-working)** · **[Alerts](#alerts)** · **[With other blueprints](#with-other-blueprints)** · [CHANGELOG](CHANGELOG.md) · [All blueprints](../../BLUEPRINTS.md)
 
 ## Settings examples
@@ -22,6 +31,7 @@ card's Curve tab for your own values.
 | 1-02 Water at the cold point | 35 °C | 33-35 °C | 40-45 °C | 50-55 °C |
 | 1-03 Water at the mild point | 25 °C | 22-25 °C | 25-28 °C | 30 °C |
 | Set the offset back to 0 | on | on | on | on |
+| My unit accepts field-setting changes (override) | off | off | off | off |
 
 With the comfort trim: let it run a few weeks, then move its average
 offset into the curve with this script (offset back to 0).
@@ -49,8 +59,8 @@ within a few minutes of its first change:
 
 ## Alerts
 
-- No alert of its own. It tells you in a message why it refused (not a
-  writable number, low write budget, less than 7 days since the last
+- No alert of its own. It tells you in a message why it refused (a unit
+  type that ignores field settings, not a writable number, low write budget, less than 7 days since the last
   sync, points that do not make a heating curve).
 
 ## With other blueprints

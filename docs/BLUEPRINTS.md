@@ -112,7 +112,7 @@ What is found, and how:
 | Backend | Found by | Roles |
 |---|---|---|
 | Daikin Onecta | Its own entity keys (any name, any language) | `room_climate` (room temperature thermostat), `lwt_offset` (the *number* "Leaving water offset"), `lwt_offset_climate`, `dhw` |
-| P1/P2 MQTT bridge | The end of the entity id, any prefix (`hc_`, `bridge0_`, ...); with several bridges the one set in Configure, else the one with most roles | `lwt_offset` (`climate.*_lwt_deviation_heating`), `lwt_absolute` (`climate.*_lwt_abs_heating`, never used as an offset), `write_budget`, `quiet_mode`, `heat_pump_switch`, `room_climate`, `control_mode`, `curve_1_00`..`curve_1_03` (only when the bridge exposes them as writable numbers) |
+| P1/P2 MQTT bridge | The end of the entity id, any prefix (`hc_`, `bridge0_`, ...); with several bridges the one set in Configure, else the one with most roles | `lwt_offset` (`climate.*_lwt_deviation_heating`), `lwt_absolute` (`climate.*_lwt_abs_heating`, never used as an offset), `write_budget`, `quiet_mode`, `heat_pump_switch`, `room_climate`, `control_mode`, `curve_1_00`..`curve_1_03` (only when the bridge exposes them as writable numbers); `controls.p1p2_writes`: which changes this unit type accepts |
 | ESPAltherma v2 control | MQTT numbers named like `espaltherma ... leaving water target / setpoint` and `espaltherma ... power limit` | `lwt_target`, `power_limit` |
 
 `safe_to_adjust` is on only while the compressor runs for space heating,
@@ -274,7 +274,7 @@ Every method is optional:
 
 | Method | Holds back by | Released by |
 |---|---|---|
-| **Auto** (default) | P1/P2 quiet mode when the bridge has it, else the room thermostat, else only a message | |
+| **Auto** (default) | P1/P2 quiet mode when the bridge has it and the unit accepts it (hybrids, see [Which unit accepts which change](#which-unit-accepts-which-change)), else the room thermostat, else only a message | |
 | Only notify me | A message at most every 6 hours; nothing is switched | |
 | P1/P2 quiet mode | Selecting *Always on* (lower compressor speed) | *Always off* (both options can be changed) |
 | Thermostat off | `climate` off | heat |
@@ -327,6 +327,10 @@ Efficiency card's heating-curve tab to pick the values.
 
 It refuses (and tells you why) when:
 
+- the **unit type** ignores field-setting changes (only split hybrids,
+  possibly the EJHA monobloc hybrids, accept them; see [Which unit accepts which change](#which-unit-accepts-which-change)),
+  unless *My unit accepts field-setting changes (override)* is on;
+
 - a setting is not a **writable number** on the bridge (many bridges show
   1-00..1-03 as read-only sensors; writing field settings must be enabled
   in the bridge);
@@ -335,7 +339,31 @@ It refuses (and tells you why) when:
 - the points do not make a heating curve (cold point not below the mild
   point, or less water at the cold point than at the mild point).
 
-Only the points that differ are written.
+Only the points that differ are written. The bridge does not report the
+real value back, so the message says the change was sent, not that the unit
+took it: check the curve on the unit's controller (it may only take effect
+after the unit restarts).
+
+### Which unit accepts which change
+
+The P1/P2 bridge sends a value to Home Assistant only when it changes on
+the Daikin side. After a change the controller ignores, Home Assistant
+still shows the new value, so an ignored change cannot be seen afterwards.
+Daikin Cycle ML therefore decides from the unit type (from the unit code
+the unit reports, else the configured model), as reported by the bridge
+developer ({I}):
+
+| Change through the P1/P2 bridge | Split hybrid (EVLQ, EHYHB, EHYKOMB) | Monobloc hybrid (EJHA) | Full-electric (EBLA, EPRA, ERGA, ...) |
+|---|---|---|---|
+| Field settings (heating curve 1-00..1-03) | Yes | Probably | No (ignored) |
+| Quiet mode (level, on / off) | Yes | Probably | No (ignored) |
+| Leaving-water offset (comfort trim) | Yes | Yes | Yes |
+
+Only what you can change on the bridge's dashboard (climate, number,
+select, switch and button entities) reaches the unit; changing a sensor
+in Home Assistant sends nothing. The blueprints read the result from the
+`controls.p1p2_writes` attribute (`kind`, `field_settings`, `quiet_mode`:
+`yes`, `maybe` or `no`).
 
 ## Which ones to combine
 

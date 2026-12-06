@@ -3,6 +3,16 @@
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
 
+## [1.3.0] - 2026-12-06
+
+### Changed
+
+- *Auto* uses P1/P2 quiet mode only on units that accept it ([#603](https://github.com/elRadix/daikin_cycle_ml/issues/603)): split
+  hybrids, possibly the EJHA monobloc hybrids. Full-electric units ignore
+  a quiet mode change while Home Assistant shows it as done, so *Auto*
+  uses the room thermostat there (or only a message). Choosing quiet mode
+  yourself still works; the message then warns that the unit may ignore it.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added

@@ -17,7 +17,10 @@ blueprint:
     go to the notify target chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.2.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.3.0. Auto uses P1/P2 quiet mode only on units that accept it
+    (split hybrids, possibly the EJHA monobloc hybrids): full-electric units
+    ignore a quiet mode change while Home Assistant shows it as done.
+    Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
     blueprint has control. Optionally holds back early when the weather
     forecast stays above the turnover point (opt-in). Read the guide and the risks first:
@@ -94,18 +97,19 @@ blueprint:
           name: How to hold the heat pump back
           description: >-
             Every method is optional. Auto uses P1/P2 quiet mode when the
-            bridge has it, else the room thermostat; when nothing is found it
-            only tells you. The ESPAltherma power limit is never chosen
+            bridge has it and the unit accepts it (split hybrids, possibly
+            EJHA monobloc hybrids; full-electric units ignore it), else the
+            room thermostat; when nothing is found it only tells you. The ESPAltherma power limit is never chosen
             automatically.
           default: auto
           selector:
             select:
               options:
-                - label: Auto (quiet mode, else thermostat, else only notify)
+                - label: Auto (quiet mode on hybrids, else thermostat, else only notify)
                   value: auto
                 - label: Only notify me
                   value: notify
-                - label: P1/P2 quiet mode (lower compressor speed)
+                - label: P1/P2 quiet mode (lower compressor speed; hybrids only)
                   value: quiet_mode
                 - label: ESPAltherma v2 power limit (experimental)
                   value: power_limit
@@ -187,7 +191,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.2.0"
+  bp_version: "1.3.0"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -196,10 +200,12 @@ variables:
   method_in: !input method
   entity_in: !input control_entity
   p1p2: "{{ ctl.get('p1p2') or {} }}"
+  # P1/P2: does this unit type accept a quiet mode change? (the bridge never confirms one)
+  quiet_ok: "{{ ((ctl.get('p1p2_writes') or {}).get('quiet_mode') or 'yes') in ['yes', 'maybe'] }}"
   room_climate: "{{ (ctl.get('onecta') or {}).get('room_climate', '') or p1p2.get('room_climate', '') }}"
   method: >-
     {% if method_in != 'auto' %}{{ method_in }}
-    {% elif p1p2.get('quiet_mode') %}quiet_mode{% elif room_climate %}climate{% else %}notify{% endif %}
+    {% elif p1p2.get('quiet_mode') and quiet_ok %}quiet_mode{% elif room_climate %}climate{% else %}notify{% endif %}
   entity: >-
     {% if entity_in %}{{ entity_in }}
     {% elif method == 'quiet_mode' %}{{ p1p2.get('quiet_mode', '') }}
@@ -310,7 +316,10 @@ actions:
                 data:
                   entry_id: "{{ entry_id }}"
                   title: "Daikin Cycle ML - {{ 'mild weather: holding back' if hold else 'mild weather guard released' }}"
-                  message: "{{ entity }} ({{ method }}): {{ why }}."
+                  message: >-
+                    {{ entity }} ({{ method }}): {{ why }}.{{ ' This unit type usually ignores quiet mode
+                    changes (only split hybrids accept them): check that the compressor slows down, or choose
+                    the thermostat.' if method == 'quiet_mode' and not quiet_ok else '' }}
       # ESPAltherma v2 keeps a working-memory value only while it is refreshed
       - conditions: "{{ usable and method == 'power_limit' and held }}"
         sequence:

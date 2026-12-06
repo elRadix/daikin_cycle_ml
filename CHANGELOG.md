@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Changed
+
+- P1/P2: field settings and quiet mode are written only on unit types that
+  accept them (Part of #603). The P1/P2 bridge does not report an ignored
+  change back, so the unit type decides: split hybrids yes, EJHA monobloc
+  hybrids probably, full-electric units no. New `controls.p1p2_writes`
+  attribute (engine/p1p2_writes.py); turnover guard 1.3.0 (*Auto* skips
+  quiet mode on full-electric units), curve sync 1.2.0 (refuses there,
+  with an override; says the change is sent, not confirmed).
+
+### Tests
+
+- tests/test_603_p1p2_writes.py
+
 ### Added
 
 - Optional room setpoint entity (Part of #596): Configure → Device →

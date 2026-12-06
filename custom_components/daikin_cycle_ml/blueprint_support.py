@@ -44,6 +44,7 @@ from .const import (
     SOURCE_TYPE_P1P2,
 )
 from .engine import lwt_trim_forecast as _lwt_trim
+from .engine import p1p2_writes as _p1p2_writes
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -163,8 +164,28 @@ def controls_cached(hass: HomeAssistant, entry: Any) -> dict[str, Any]:
     res = detect_controls(hass, data.get(CONF_P1P2_PREFIX))
     if data.get(CONF_SOURCE_TYPE) == SOURCE_TYPE_P1P2 and "p1p2" in res["backends"]:
         res["backends"] = ["p1p2", *[b for b in res["backends"] if b != "p1p2"]]
+    res["p1p2_writes"] = p1p2_write_support(hass, data.get("model"))
     _cache[entry.entry_id] = (now, res)
     return res
+
+
+def _unit_model(hass: HomeAssistant) -> str:
+    """The code the unit reports (catalog match first, else any raw code)."""
+    from .engine.model_catalog import detected_unit_model
+    code = detected_unit_model(hass)
+    if code:
+        return code
+    for st in hass.states.async_all("sensor"):
+        if st.entity_id.endswith("_unit_model") and st.state not in ("", "unknown", "unavailable"):
+            return str(st.state)[:64]
+    return ""
+
+
+def p1p2_write_support(hass: HomeAssistant, model: str | None) -> dict[str, Any]:
+    """Field settings and quiet mode through the P1/P2 bridge: accepted on
+    this unit type? (the bridge never confirms a write, see engine/p1p2_writes)."""
+    from .const import family_for_model
+    return _p1p2_writes.support(model, _unit_model(hass), family_for_model(model) if model else None)
 
 
 def _num(v: Any) -> float | None:

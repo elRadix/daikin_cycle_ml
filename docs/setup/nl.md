@@ -123,6 +123,14 @@ Met de P1/P2 MQTT-bridge van Arnold Niessen (geen ESPAltherma nodig):
 
 ![Stap P1/P2 MQTT-bridge](../images/setup/nl/11-p1p2-map.png)
 
+**Instellingen wijzigen via de bridge** ([#603](https://github.com/elRadix/daikin_cycle_ml/issues/603)): field settings (ook de
+stooklijn 1-00..1-03) en de stille modus wijzigen werkt op split hybrides,
+mogelijk op de EJHA04* monobloc hybrides, en niet op de meeste of alle
+full-electrics. De AWT-offset werkt op alles. De bridge meldt een
+genegeerde wijziging niet terug, dus de blueprints schrijven field settings
+en stille modus alleen op units die ze aannemen. Kies het juiste model: de
+bridge meldt het model niet.
+
 Zet in de bridge de tellers aan (`switch.<prefix>_bridge_counter_request_function`),
 dan komen ook de energietellers en de veldinstellingen binnen. Alles over
 de bridge: [P1/P2 MQTT bridge](../P1P2.md) (Engels).
