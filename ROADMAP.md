@@ -1,12 +1,74 @@
 # Roadmap — Daikin Cycle ML
 
-**Current version:** 1.2.1 (released 2026-09-28)
-**Last updated:** 2026-09-28
+**Current version:** 1.40.1 (released 2026-12-07)
+**Last updated:** 2026-12-07
 **Maintainer:** elRadix
+
+Section 0 is the active programme. Sections 1 to 7 are the 2026-09
+plan, kept for history.
 
 This file tracks what shipped, what is being built, and what is
 deliberately deferred. It is *not* a changelog (see `CHANGELOG.md`)
 and *not* a task list (see the active handoff).
+
+---
+
+## 0. Planning and control programme (2026-12)
+
+Live order, checklists and status: issue
+[#653](https://github.com/elRadix/daikin_cycle_ml/issues/653). Each
+tracker keeps its own design; #653 sets the order and the architecture.
+
+**Start:** M0 step 1, the fail-safe release (#646 §1). The current
+blueprints already write to the heat pump, and nothing restores a
+changed value yet.
+
+| Milestone | Content | Trackers |
+|---|---|---|
+| M0 Foundations | Fail-safe release, advice contract + shadow score, write budget, priority | #646 #645 |
+| M1 Measure | Energy setup (PV, battery, prices, gas), tank monitoring, schedules, boiler gas | #641 #651 #642 #644 |
+| M2 Ledger | Frozen reference, savings table + sensor, Energy statistics, backtest, readiness | #639 #652 #646 |
+| M3 Show | Planner card, advice log, Reports Savings tab, advise / ask / act modes | #652 #645 #639 |
+| M4 Smart hot water | Learned weekly demand, best reheat slot, Hot water tab | #651 #642 #652 |
+| M5 Solar boost | Energy balance, forecast plan, Today timeline, blueprint | #641 #652 |
+| M6 Cheap hours | Prices, cost report, planner, blueprint | #643 |
+| M7 Hybrid price switch | Heat cost, advice, blueprint | #644 |
+| M8 Wider | Zones, cooling, schedule write, act mode for hot water | #646 #642 #651 #652 |
+
+Independent, any time: #631, #632.
+
+### Principles
+
+1. Measure, then advise, then act. No blueprint writes before its
+   advice has run in advise mode with a shadow score (#645).
+2. Safety before features: every write goes through one registry
+   (held value, value to return to, write budget, priority; #646).
+3. One contract: blueprints use `report_action` (advice, action,
+   release); cards and automations read sensors only.
+4. Honest numbers: measured, modelled or estimated, against a
+   reference frozen when control starts (#639). Losses are shown.
+5. Adaptive UI: nothing is shown for a feature that is not set up or
+   not reporting (#652).
+6. Real data in tests (R397, R398, R400).
+
+### Layers (dependencies point down only)
+
+| Layer | Holds |
+|---|---|
+| Inputs | Source attributes, home profile (Energy section), options |
+| Engine (`engine/`, no HA imports) | Tank model, planner, savings methods, advice scoring, reference model |
+| Storage (`storage/db.py`, numbered migrations) | Tank samples, control savings, advice records, frozen reference |
+| Control (`engine/control_tracker.py`) | Held values + restore, write budget, priority, readiness, backtest |
+| Coordinator | Wiring only: tick, nightly rollup, restore on start |
+| Sensors | `plan`, `savings`, `dhw_usage`, `control`; growing attributes unrecorded (R401) |
+| Presentation | Planner card, Reports Savings tab, Efficiency Control tab, blueprints |
+
+### Gates
+
+- A milestone starts when the previous milestone's integration steps
+  have merged; card steps may trail by one milestone.
+- A blueprint gets Act only after readiness is complete, a backtest is
+  shown and at least 14 days in Advise with a shadow score.
 
 ---
 
