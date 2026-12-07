@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.40.1] - 2026-12-07
+
 ### Fixed
 
 - Hybrid (Altherma R Hybrid) quality (#648, discussion #647): during a
