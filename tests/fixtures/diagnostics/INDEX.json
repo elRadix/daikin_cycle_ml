@@ -418,6 +418,25 @@
   "generated_at": "2026-12-05T09:05:59.483069+01:00"
  },
  {
+  "file": "evlq08cv3_1_39_0_a5a9d45bf3_202612072000.json",
+  "anon_id": "a5a9d45bf3",
+  "origin": "user",
+  "note": "Altherma R Hybrid EVLQ08CV3 via P1/P2, no DHW tank: continuous runs broken at defrost, low daily quality (discussion #647)",
+  "model": "evlq08cv3",
+  "unit_model": null,
+  "integration_version": "1.39.0",
+  "ha_version": "2026.12.0",
+  "source_type": "p1p2",
+  "source_chosen": null,
+  "is_hybrid": true,
+  "is_bivalent": false,
+  "dhw_present": false,
+  "power_meter": false,
+  "cycles": 9,
+  "cop_samples": 2457,
+  "generated_at": "2026-12-07T20:00:14.561393+01:00"
+ },
+ {
   "file": "custom_1_22_0_b10c6ddd4c_undated.json",
   "anon_id": "b10c6ddd4c",
   "origin": "user",

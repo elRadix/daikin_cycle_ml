@@ -61,8 +61,12 @@ class CycleStore:
 
     def rollback_last_cycles(self, n: int) -> int:
         """Undo last n add_cycle calls (v1.12.9 #131 PR-2). Bridge merges
-        absorb 2, simple merges 1. good/bad_cycles_today are NOT touched
-        (score_and_count ran pre-merge). Returns #actually rolled back.
+        absorb 2, simple merges 1. Returns #actually rolled back.
+
+        #648: the counters score_and_count raised for an absorbed piece
+        (short run / short pause / good / bad, listed in ``counted``) are
+        taken back too, when they were raised today. A hybrid's run split
+        at every defrost kept 10 short pauses for one run before.
         """
         if n <= 0 or not self._cycles:
             return 0
@@ -71,6 +75,7 @@ class CycleStore:
             if not self._cycles:
                 break
             popped = self._cycles.pop()
+            self._uncount(popped)
             _mode = popped.get("mode")
             self._counters["cycles_total"] = max(
                 0, self._counters.get("cycles_total", 0) - 1)
@@ -83,6 +88,19 @@ class CycleStore:
             rolled += 1
         return rolled
 
+    def day_key(self) -> str | None:
+        """The day the ``*_today`` counters belong to."""
+        v: object = self._counters.get("_day_key")
+        return v if isinstance(v, str) else None
+
+    def _uncount(self, record: Mapping[str, Any]) -> None:
+        counted = record.get("counted")
+        if not isinstance(counted, list) or record.get("counted_day") != self.day_key():
+            return
+        for key in counted:
+            if isinstance(key, str) and key.endswith("_today"):
+                self._counters[key] = max(0, int(self._counters.get(key, 0)) - 1)
+
     def cycles(self) -> list[dict[str, Any]]:
         return list(self._cycles)
 
@@ -90,6 +108,11 @@ class CycleStore:
         if not self._cycles:
             return None
         return dict(self._cycles[-1])
+
+    def update_last_cycle(self, fields: Mapping[str, Any]) -> None:
+        """#648: change fields of the last stored cycle in place."""
+        if self._cycles:
+            self._cycles[-1].update(fields)
 
     async def sync_last_cycle_from_db(self, db: Any) -> bool:
         """#329b: re-fetch last cycle from DB and replace in-memory entry."""

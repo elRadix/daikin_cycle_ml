@@ -1,5 +1,16 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.5.1] - 2026-12-07
+
+### Fixed
+
+- **Quality** tab (#648): a day covered only by a run that started on an
+  earlier day (a heat pump running for days without stopping) showed no
+  score. It now shows that run's score as an open, dashed point and in the
+  day details ("run from an earlier day"). The period average and the
+  good / mid / low day counts still count each cycle once, on its start
+  day.
+
 ## [1.5.0] - 2026-12-05
 
 ### Added

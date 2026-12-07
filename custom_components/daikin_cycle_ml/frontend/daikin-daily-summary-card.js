@@ -139,7 +139,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.5.0";
+  const CARD_VERSION = "1.5.1";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -201,8 +201,8 @@
       duration_chart: "Runtime per day", events_chart: "Events per day",
       good: "Good ≥70", mid: "Mid 40–70", low: "Low <40", avg: "average",
       tap_day: "Tap a day for details", close: "Close",
-      day_open: "includes the run still going",
-      h_quality: "Quality = average score of the cycles that started that day (0–100). The average counts every cycle once.",
+      day_open: "includes the run still going", carried: "run from an earlier day",
+      h_quality: "Quality = average score of the cycles that started that day (0–100). The average counts every cycle once. A day covered only by a run that started earlier shows that run's score as an open point, outside the average.",
       h_cycles: "A cycle is one continuous compressor run. Many short cycles cost efficiency and wear.",
       h_duration: "Runtime per day split per mode. Runs crossing midnight count on both days.",
       h_events: "Backup-heater minutes and defrosts per day. Few is good.",
@@ -233,8 +233,8 @@
       duration_chart: "Bedrijfstijd per dag", events_chart: "Events per dag",
       good: "Goed ≥70", mid: "Matig 40–70", low: "Laag <40", avg: "gemiddelde",
       tap_day: "Tik op een dag voor details", close: "Sluiten",
-      day_open: "inclusief de lopende run",
-      h_quality: "Kwaliteit = gemiddelde score van de cycli die die dag startten (0–100). Het gemiddelde telt elke cyclus één keer.",
+      day_open: "inclusief de lopende run", carried: "run van een eerdere dag",
+      h_quality: "Kwaliteit = gemiddelde score van de cycli die die dag startten (0–100). Het gemiddelde telt elke cyclus één keer. Een dag met alleen een run die eerder startte toont de score van die run als open punt, buiten het gemiddelde.",
       h_cycles: "Een cyclus is één ononderbroken compressorrun. Veel korte cycli kosten rendement en slijtage.",
       h_duration: "Bedrijfstijd per dag per modus. Runs over middernacht tellen op beide dagen.",
       h_events: "Minuten backup heater en ontdooiingen per dag. Weinig is goed.",
@@ -265,8 +265,8 @@
       duration_chart: "Marche par jour", events_chart: "Événements par jour",
       good: "Bon ≥70", mid: "Moyen 40–70", low: "Faible <40", avg: "moyenne",
       tap_day: "Toucher un jour pour le détail", close: "Fermer",
-      day_open: "cycle en cours compris",
-      h_quality: "Qualité = score moyen des cycles démarrés ce jour-là (0–100). La moyenne compte chaque cycle une fois.",
+      day_open: "cycle en cours compris", carried: "cycle d'un jour précédent",
+      h_quality: "Qualité = score moyen des cycles démarrés ce jour-là (0–100). La moyenne compte chaque cycle une fois. Un jour couvert seulement par un cycle démarré plus tôt montre le score de ce cycle en point ouvert, hors moyenne.",
       h_cycles: "Un cycle est une marche continue du compresseur. Beaucoup de cycles courts coûtent rendement et usure.",
       h_duration: "Marche par jour et par mode. Un cycle à cheval sur minuit compte sur les deux jours.",
       h_events: "Minutes d'appoint et dégivrages par jour. Peu, c'est bien.",
@@ -297,8 +297,8 @@
       duration_chart: "Funzionamento per giorno", events_chart: "Eventi per giorno",
       good: "Buono ≥70", mid: "Medio 40–70", low: "Scarso <40", avg: "media",
       tap_day: "Tocca un giorno per i dettagli", close: "Chiudi",
-      day_open: "compreso il ciclo in corso",
-      h_quality: "Qualità = punteggio medio dei cicli avviati quel giorno (0–100). La media conta ogni ciclo una volta.",
+      day_open: "compreso il ciclo in corso", carried: "ciclo di un giorno precedente",
+      h_quality: "Qualità = punteggio medio dei cicli avviati quel giorno (0–100). La media conta ogni ciclo una volta. Un giorno coperto solo da un ciclo iniziato prima mostra il punteggio di quel ciclo come punto vuoto, fuori dalla media.",
       h_cycles: "Un ciclo è un funzionamento continuo del compressore. Molti cicli brevi costano efficienza e usura.",
       h_duration: "Funzionamento per giorno e per modalità. I cicli a cavallo della mezzanotte contano su entrambi i giorni.",
       h_events: "Minuti di resistenza ausiliaria e sbrinamenti per giorno. Pochi è bene.",
@@ -379,7 +379,7 @@
       if (!r || !r.day) continue;
       const d = by[r.day] || (by[r.day] = {
         day: r.day, cycles: 0, runs: 0, dur_min: 0, dur_max: 0,
-        q_sum: 0, q_w: 0, quality: null, buh: 0, defrost: 0,
+        q_sum: 0, q_w: 0, quality: null, q_run: null, buh: 0, defrost: 0,
         buh_min: null, defrost_events: null,
         modes: { heating: null, dhw: null, cooling: null },
       });
@@ -391,11 +391,15 @@
       d.buh += num(r.buh) || 0; d.defrost += num(r.defrost) || 0;
       const q = num(r.quality_avg);
       if (q !== null) { const w = Math.max(1, cyc); d.q_sum += q * w; d.q_w += w; }
+      /* #648: a day only a run from an earlier day covered: that run's score */
+      const qr = num(r.quality_run);
+      if (qr !== null && (d.q_run === null || qr < d.q_run)) d.q_run = qr;
       const m = MODES.includes(r.mode) ? r.mode : null;
       if (m) d.modes[m] = { cycles: cyc, runs, dur_min: dur, quality: q, dur_max: num(r.dur_max) || 0 };
     }
     return Object.values(by).map((d) => {
       d.quality = d.q_w > 0 ? d.q_sum / d.q_w : null;
+      if (d.quality !== null) d.q_run = null;
       d.avg_run = d.runs > 0 ? d.dur_min / d.runs : null;
       const e = ev[d.day];
       if (e) {
@@ -557,7 +561,7 @@
 
   function qualityChart(days, avg, f, sel) {
     const h = chartH(170);
-    const qs = days.map((d) => d.quality).filter((q) => q !== null);
+    const qs = days.map((d) => (d.quality !== null ? d.quality : d.q_run)).filter((q) => q !== null);
     const lo = qs.length && Math.min(...qs) >= 70 ? 50 : qs.length && Math.min(...qs) >= 40 ? 20 : 0;
     const base = chartFrame(h, 100 - lo, [], String);
     const fr = Object.assign({}, base, { y: (v) => base.y(Math.max(0, v - lo)) });
@@ -567,13 +571,18 @@
     const band = (a, b, col) => `<rect x="${fr.left}" y="${fr.y(b)}" width="${fr.right - fr.left}" height="${fr.y(a) - fr.y(b)}" fill="${col}" opacity="0.08"/>`;
     let s = band(70, 100, C.good) + (lo < 70 ? band(Math.max(lo, 40), 70, C.mid) : "") + (lo < 40 ? band(lo, 40, C.low) : "");
     const pts = [];
-    days.forEach((d, i) => { if (d.quality !== null) pts.push({ d, x: fr.left + ax.slot * (i + 0.5), y: fr.y(d.quality) }); });
+    days.forEach((d, i) => {
+      const q = d.quality !== null ? d.quality : d.q_run;
+      if (q !== null) pts.push({ d, q, run: d.quality === null, x: fr.left + ax.slot * (i + 0.5), y: fr.y(q) });
+    });
     if (avg !== null) s += `<line x1="${fr.left}" x2="${fr.right}" y1="${fr.y(avg)}" y2="${fr.y(avg)}" class="avgline"/>`;
     if (pts.length > 1) s += `<polyline points="${pts.map((p) => p.x + "," + p.y).join(" ")}" class="qline"/>`;
     pts.forEach((p, i) => {
       const last = i === pts.length - 1;
-      s += `<circle cx="${p.x}" cy="${p.y}" r="${last ? 5 : 4}" fill="var(--card-background-color, #fff)" stroke="${qColor(p.d.quality)}" stroke-width="2.5"/>`;
-      if (days.length <= 15) s += `<text x="${p.x}" y="${p.y - 8}" class="val" text-anchor="middle" fill="${qColor(p.d.quality)}">${esc(f.n0(p.d.quality))}</text>`;
+      s += p.run
+        ? `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="none" stroke="${qColor(p.q)}" stroke-width="1.5" stroke-dasharray="2 2" opacity="0.8"/>`
+        : `<circle cx="${p.x}" cy="${p.y}" r="${last ? 5 : 4}" fill="var(--card-background-color, #fff)" stroke="${qColor(p.q)}" stroke-width="2.5"/>`;
+      if (days.length <= 15 && !p.run) s += `<text x="${p.x}" y="${p.y - 8}" class="val" text-anchor="middle" fill="${qColor(p.q)}">${esc(f.n0(p.q))}</text>`;
     });
     days.forEach((d, i) => {
       s += `<rect x="${fr.left + ax.slot * i}" y="${fr.top}" width="${ax.slot}" height="${fr.bottom - fr.top}" class="hit${sel === d.day ? " on" : ""}" data-day="${esc(d.day)}"/>`;
@@ -677,7 +686,9 @@
     return `<div class="detail" role="dialog"><div class="dh"><b>${esc(f.wd(d.day))} ${esc(f.dm(d.day))}</b>`
       + `<button class="x" data-act="close" aria-label="${esc(t.close)}">✕</button></div>`
       + `<div class="tiles">`
-      + tile(t.quality, d.quality === null ? "—" : f.n0(d.quality), qColor(d.quality))
+      + (d.quality === null && d.q_run !== null
+        ? tile(t.quality, f.n0(d.q_run), qColor(d.q_run), t.carried)
+        : tile(t.quality, d.quality === null ? "—" : f.n0(d.quality), qColor(d.quality)))
       + tile(t.cycles, f.n0(d.cycles))
       + tile(t.runtime, f.dur(d.dur_min))
       + tile(t.avg_run, f.dur(d.avg_run), null, open ? t.day_open : "")
@@ -761,7 +772,8 @@
   function renderQuality(days, ps, t, f, ui) {
     return `<div class="sect">${esc(t.quality_chart)} <span class="muted">· ${esc(t.avg)} ${esc(ps.quality === null ? "—" : f.n0(ps.quality))}</span></div>`
       + qualityChart(days, ps.quality, f, ui.day)
-      + legend([{ c: C.good, l: t.good }, { c: C.mid, l: t.mid }, { c: C.low, l: t.low }, { c: C.avg, l: t.avg }])
+      + legend([{ c: C.good, l: t.good }, { c: C.mid, l: t.mid }, { c: C.low, l: t.low }, { c: C.avg, l: t.avg }]
+        .concat(days.some((d) => d.q_run !== null) ? [{ c: "transparent", l: "◌ " + t.carried }] : []))
       + `<div class="tiles">`
       + tile(t.avg_quality, ps.quality === null ? "—" : f.n0(ps.quality), qColor(ps.quality))
       + tile(t.good_days, f.n0(ps.good), C.good) + tile(t.mid_days, f.n0(ps.mid), C.mid) + tile(t.low_days, f.n0(ps.low), C.low)

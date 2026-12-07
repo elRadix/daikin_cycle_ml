@@ -679,7 +679,14 @@ class CycleDetector:
         # phantom "short cycle" alerts on hybrid installs.
         if boiler_active and not on:
             if self._state == STATE_RUNNING:
-                return self._close(now)
+                # #648: the hybrid's gas boiler heats the water during a
+                # defrost; the run goes on once the defrost is over
+                if self._defrost_hold(attrs):
+                    return None
+                record = self._close(now)
+                # #648: the boiler took over; the pause after it is its turn
+                record["ended_by"] = "boiler"
+                return record
             return None
 
         # R307: RUNNING + pump=OFF -> tolerate pump-off while compressor runs.
@@ -731,12 +738,19 @@ class CycleDetector:
 
         # #454: the compressor stops inside a defrost (EDLA: 0 rps for ~2 min
         # in a 9 min defrost). That is part of the run, not its end.
+        if self._defrost_hold(attrs):
+            return None
+
+        return self._close(now)
+
+    def _defrost_hold(self, attrs: Mapping[str, Any]) -> bool:
+        """#454: keep the run open while the unit reports defrost, up to
+        DEFROST_HOLD_MAX_S of compressor stop."""
         if (
             _is_on(attrs, ATTR_DEFROST_OPERATION)
             and getattr(self, "_defrost_hold_s", 0.0) < DEFROST_HOLD_MAX_S
         ):
             self._defrost_hold_s = getattr(self, "_defrost_hold_s", 0.0) + self._tick_dt
             self._accumulate(attrs)
-            return None
-
-        return self._close(now)
+            return True
+        return False

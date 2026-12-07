@@ -58,6 +58,16 @@ is from good, up to its maximum; the score is 100 minus the sum, rounded,
   short runs.
 - **Live score.** `quality_today` includes the run in progress; its live
   score does not judge length or ΔT, which can only grow.
+- **Merged runs.** Two pieces of one run less than 2 min apart are merged
+  into one row. The merged run is scored again on its full length, the
+  pause before it is kept, and the counters of the absorbed piece are taken
+  back.
+- **Hybrid.** During a defrost the gas boiler heats and the compressor
+  stops: the run goes on (the defrost hold). A stop of up to 20 min while
+  the boiler heats is the boiler's turn, not a short pause.
+- **Per day.** A day's quality is the average of the cycles that started
+  that day. A day covered only by a run from an earlier day shows that
+  run's score (`quality_run`), outside the average.
 
 ## 3. Behaviour baseline and `ml_anomaly`
 

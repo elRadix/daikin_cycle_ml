@@ -121,6 +121,10 @@ One point per day: the average score of the cycles that started that day.
 Bands: good ≥ 70, mid 40–70, low < 40; the dashed line is the period
 average.
 
+A day covered only by a run that started earlier (one run of several days)
+shows that run's score as an open, dashed point. It is not counted again in
+the average or the day counts.
+
 ### Cycles
 
 Cycles per day per mode (heating, hot water, cooling). Many short cycles

@@ -1336,6 +1336,14 @@ class CycleDB:
             deleted += 1
         return deleted
 
+    async def async_set_cycle_quality(self, cycle_id: int, score: int) -> None:
+        """#648: store a merged run's new quality score."""
+        conn = self._require()
+        await conn.execute(
+            "UPDATE cycles SET quality_score = ? WHERE id = ?", (int(score), int(cycle_id)),
+        )
+        await conn.commit()
+
     async def async_get_dhw_cycle_count(self) -> int:
         conn = self._require()
         cur = await conn.execute("SELECT COUNT(*) FROM cycles WHERE mode='dhw'")
@@ -3288,7 +3296,45 @@ class CycleDB:
                 d["dt_max_avg"] = None
                 d["rps_avg"] = None
             out.append(d)
+        await self._carry_run_quality(conn, out)
         return out
+
+    async def _carry_run_quality(self, conn: Any, rows: list[dict[str, Any]]) -> None:
+        """#648: ``quality_run`` on a day no cycle started but a run covered.
+
+        The score belongs to the day the run started (R709); a run of
+        several days left the days after it without a score. The run with
+        the most time on the day gives its score (closed runs only).
+        """
+        todo = [d for d in rows if not d.get("cycles") and d.get("runs")]
+        for d in rows:
+            d["quality_run"] = None
+        if not todo:
+            return
+        bounds: dict[int, tuple[float, float]] = {}
+        for d in todo:
+            start = time.mktime(time.strptime(str(d["day"]), "%Y-%m-%d"))
+            bounds[id(d)] = (start, _next_day_start(start))
+        lo = min(b[0] for b in bounds.values())
+        hi = max(b[1] for b in bounds.values())
+        async with conn.execute(
+            "SELECT start_ts, end_ts, mode, quality_score FROM cycles "
+            "WHERE end_ts IS NOT NULL AND start_ts < ? AND end_ts > ? "
+            "AND COALESCE(is_transient, 0) = 0 AND quality_score IS NOT NULL",
+            (hi, lo),
+        ) as cur:
+            runs = [tuple(r) for r in await cur.fetchall()]
+        for d in todo:
+            d_start, d_end = bounds[id(d)]
+            best: tuple[float, Any] | None = None
+            for r_start, r_end, r_mode, score in runs:
+                if (r_mode or "unknown") != (d.get("mode") or "unknown"):
+                    continue
+                ov = min(float(r_end), d_end) - max(float(r_start), d_start)
+                if ov > 0 and (best is None or ov > best[0]):
+                    best = (ov, score)
+            if best is not None:
+                d["quality_run"] = int(best[1])
 
     async def async_update_cycle_cluster(  # pragma: no cover
         self, cycle_id: int, cluster_id: int

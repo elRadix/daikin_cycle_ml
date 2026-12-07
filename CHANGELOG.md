@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Hybrid (Altherma R Hybrid) quality (#648, discussion #647): during a
+  defrost the gas boiler heats the water while the compressor stops. The
+  boiler-only rule (#218) ended the run before the defrost hold (#454)
+  applied, so every defrost (25 a day at 0-2 °C) split the run. The hold
+  now comes first.
+- A forward merge (#131) takes back the short-run, short-pause, good and
+  bad counters of the pieces it absorbs. A hybrid showed 10 short pauses
+  and 5 bad cycles on a day with one run, and the inflated short-run ratio
+  cost later cycles up to 20 points.
+- A merged run is rescored on its full length (short run, ΔT, backup
+  heater, defrost). It kept the score of its first piece, short-run
+  penalty included, after it had grown to many hours. The pause before
+  the run stays as it was; today's short-run ratio is recomputed.
+- On a hybrid, a compressor stop of up to 20 min while the gas boiler
+  heats is the boiler's turn, not a short pause: the next run gets no
+  short-pause penalty and it is not counted as one. The closed run says
+  `ended_by: boiler`.
+- `daily_summary_recent` days get `quality_run`: the score of the run that
+  covered a day on which no cycle started. A run of several days left the
+  days after its start without a score.
+- Daily summary card 1.5.1: those days show the run's score as an open,
+  dashed point and in the day details, outside the average.
+
+### Tests
+
+- `test_648_hybrid_defrost_quality.py`: the reporter's attributes (P1/P2,
+  EVLQ08CV3) with boiler + defrost, merge counters and rescore on a real
+  database, the carried day score through the sensor and the card in
+  EN / NL / FR / IT, the boiler's turn. The diagnostics joined the corpus.
+
 ## [1.40.0] - 2026-12-07
 
 ### Added

@@ -521,6 +521,10 @@ def _window_mean(window: Any, min_samples: int) -> float | None:
     return float(sum(v for _, v in window)) / len(window)
 
 
+# #648: a compressor stop the hybrid's boiler covered, up to the defrost hold
+BOILER_TURN_MAX_S = 20 * 60.0
+
+
 def score_and_count(
     record: dict[str, Any],
     options: dict[str, Any] | None,
@@ -549,6 +553,16 @@ def score_and_count(
     # Neither is a short off / short run of the compressor.
     if record.get("continued"):
         off_s = None
+    # #648: on a hybrid the gas boiler heated while the compressor was off
+    # (it took over in or after a defrost): not a short pause of the heat
+    # pump's cycling, as long as it stays within the defrost hold
+    _prev = store.last_cycle() if callable(getattr(store, "last_cycle", None)) else None
+    if (
+        isinstance(_prev, Mapping) and _prev.get("ended_by") == "boiler"
+        and isinstance(off_s, (int, float)) and off_s <= BOILER_TURN_MAX_S
+    ):
+        record["after_boiler_s"] = float(off_s)
+        off_s = None
     _segment = bool(record.get("continued")) or record.get("ended_by") in (
         "split", "cap",
     )
@@ -565,9 +579,15 @@ def score_and_count(
     _sr_min = int(_opts.get("short_run_threshold_min", 20))
     _so_min = int(_opts.get("short_off_threshold_min", 5))
     _dur = None if _segment else record.get("duration_s")
+    # #648: the counters this cycle raised, taken back when a merge absorbs it
+    counted: list[str] = []
+    record["counted"] = counted
+    _dk = getattr(store, "day_key", None)
+    record["counted_day"] = _dk() if callable(_dk) else None
     if isinstance(_dur, (int, float)) and _dur < _sr_min * 60:
         try:
             store.record_short_run()
+            counted.append("short_runs_today")
         except Exception:
             _LOGGER.warning(
                 "record_short_run failed", exc_info=True
@@ -575,6 +595,7 @@ def score_and_count(
     if isinstance(off_s, (int, float)) and off_s < _so_min * 60:
         try:
             store.record_short_off()
+            counted.append("short_offs_today")
         except Exception:
             _LOGGER.warning(
                 "record_short_off failed", exc_info=True
@@ -610,10 +631,35 @@ def score_and_count(
                 else "bad_cycles_today"
             )
             store.increment(key)
+            counted.append(key)
         except Exception:
             _LOGGER.warning(
                 "cycle counter increment failed", exc_info=True
             )
+
+
+def rescore_merged(
+    keeper: Mapping[str, Any] | None,
+    merged: Mapping[str, Any],
+    options: Mapping[str, Any] | None,
+    short_cycle_ratio: float | None = None,
+) -> tuple[int, dict[str, float]]:
+    """#648: score of a run a merge made longer.
+
+    Length, dT, backup heater and defrost are judged on the whole run, the
+    day's short-run ratio on ``short_cycle_ratio`` when known (today's
+    counters). The pause before the run, and the ratio of an earlier day,
+    are what they were when the first piece closed (``keeper``: that piece
+    as scored, if known).
+    """
+    old = (keeper or {}).get("quality_penalties")
+    old = old if isinstance(old, Mapping) else {}
+    pen = score_breakdown(merged, options, segment=bool((keeper or {}).get("continued")),
+                          short_cycle_ratio=short_cycle_ratio)
+    for key in ("short_off",) if short_cycle_ratio is not None else ("short_off", "short_ratio"):
+        v = old.get(key)
+        pen[key] = float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0
+    return max(0, min(100, int(round(100.0 - sum(pen.values()))))), pen
 
 
 def _buh_time_ratio(
@@ -764,6 +810,8 @@ def _compute_daily_summary_recent(
             "dur_min_avg": round(total_s / runs / 60.0, 1) if runs else 0.0,
             "dur_max": round(dur_max_s / 60.0, 1),
             "quality_avg": round(q_sum / cycles, 1) if cycles else None,
+            # #648: the score of the run that covered a day no cycle started
+            "quality_run": r.get("quality_run") if not cycles else None,
             "buh": int(r.get("buh_count") or 0),
             "defrost": int(r.get("defrost_count") or 0),
         })
@@ -4206,6 +4254,47 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         return cop_avg, lwt_avg, indoor_avg
 
     # ---------- Batch 7c ML pipeline ----------
+    async def _rescore_merged_keeper(self, keeper: dict[str, Any] | None) -> None:
+        """#648: score the merged run on its full length (DB + store + counters).
+
+        A first piece that closed as a short run is no longer one: its
+        short-run count is taken back and today's ratio recomputed.
+        """
+        merged = self.store.last_cycle()
+        if (
+            self.db is None or not merged or not keeper
+            or merged.get("start_ts") != keeper.get("start_ts")
+            or not isinstance(merged.get("id"), int)
+        ):
+            return
+        counted = keeper.get("counted")
+        counted = list(counted) if isinstance(counted, list) else None
+        today = counted is not None and keeper.get("counted_day") == self.store.day_key()
+        ratio: float | None = None
+        if today and counted is not None:
+            sr_s = float(self.options.get("short_run_threshold_min", 20)) * 60
+            dur = merged.get("duration_s")
+            if "short_runs_today" in counted and isinstance(dur, (int, float)) and dur >= sr_s:
+                self.store.increment("short_runs_today", -1)
+                counted.remove("short_runs_today")
+            ratio = round(100.0 * self.store.get("short_runs_today", 0)
+                          / max(1, self.store.get("cycles_today", 0)), 2)
+        score, pen = rescore_merged(keeper, merged, self.options, ratio)
+        old = merged.get("quality_score")
+        if score != old:
+            await self.db.async_set_cycle_quality(merged["id"], score)
+            if today and counted is not None and isinstance(old, int):
+                was = "good_cycles_today" if old >= GOOD_CYCLE_MIN_SCORE else "bad_cycles_today"
+                now = "good_cycles_today" if score >= GOOD_CYCLE_MIN_SCORE else "bad_cycles_today"
+                if was != now and was in counted:
+                    self.store.increment(was, -1)
+                    self.store.increment(now)
+                    counted = [now if k == was else k for k in counted]
+        self.store.update_last_cycle({
+            "quality_penalties": pen, "quality_score": score,
+            "counted": counted, "counted_day": keeper.get("counted_day"),
+        })
+
     async def _process_new_cycle(
         self, record: dict[str, Any], snap: DataSnapshot
     ) -> None:
@@ -4242,8 +4331,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 absorbed = await self.db.async_merge_cycle_forward(cid)
                 if absorbed > 0:
                     rolled = self.store.rollback_last_cycles(absorbed)
+                    keeper = self.store.last_cycle()
                     # #329b: sync in-memory store with extended keeper in DB
                     await self.store.sync_last_cycle_from_db(self.db)
+                    await self._rescore_merged_keeper(keeper)
                     _LOGGER.debug(
                         "cycle %s forward-merged (%d deleted, %d rolled back)",
                         cid, absorbed, rolled,
