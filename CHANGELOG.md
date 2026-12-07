@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-12-07
+
 ### Added
 
 - Blueprints know how the unit is controlled (#629):
