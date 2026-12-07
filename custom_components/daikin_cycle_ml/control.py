@@ -117,6 +117,14 @@ def value_of(st: State | None) -> str | None:
     return st.state
 
 
+def target_appeared(old: State | None, new: State | None) -> bool:
+    """#636: a climate whose target was not known (the P1/P2 bridge
+    reconnecting: "heat/None") getting it back is not a change."""
+    return (old is not None and new is not None and old.domain == "climate"
+            and old.state == new.state and old.attributes.get("temperature") is None
+            and new.attributes.get("temperature") is not None)
+
+
 def old_value(st: State | None, key: str | None) -> Any:
     """#605: the old value of what a call sets: a climate's temperature for
     a set_temperature call, not "heat/-2.0" next to a plain -3."""
@@ -227,14 +235,20 @@ class ControlTracker:
 
     @callback
     def _on_state(self, event: Event[EventStateChangedData]) -> None:
-        old, new = value_of(event.data["old_state"]), value_of(event.data["new_state"])
-        if old is None or new is None or old == new:
+        old_st, new_st = event.data["old_state"], event.data["new_state"]
+        old, new = value_of(old_st), value_of(new_st)
+        if old is None or new is None or old == new or target_appeared(old_st, new_st):
             return
         user = event.context.user_id
         if user:      # the call listener has it (and its value)
             return
-        ct.record_change(self.state, now=time.time(), entity=event.data["entity_id"],
-                         old=old, new=new, by="pending")
+        ent = event.data["entity_id"]
+        roles: Mapping[str, str] = self.state.get("entity_roles") or {}
+        # #636: the second entity of a role catching up with the first one
+        # (Onecta's number after the P1/P2 bridge, however late) is a readback
+        siblings = {e: value_of(self.hass.states.get(e)) for e in roles if e != ent}
+        by = "readback" if ct.matches_sibling(roles, ent, new, siblings) else "pending"
+        ct.record_change(self.state, now=time.time(), entity=ent, old=old, new=new, by=by)
         self._save()
 
     async def _on_interval(self, _now: Any = None) -> None:

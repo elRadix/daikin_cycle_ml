@@ -31,8 +31,18 @@
 - Efficiency card Control screenshot and thumbnail rendered again: they
   show the house settings badge, Sync and Blueprint updates (#625).
 
+### Fixed
+
+- Control: the P1/P2 bridge reconnecting (its climate target unknown,
+  then back) and Onecta's offset catching up with the bridge more than
+  90 min after a write no longer count as outside changes, so the badge no
+  longer shows "Blueprint + manual" when nobody changed anything (#636).
+
 ### Tests
 
+- `tests/test_636_control_false_external.py`: prod-1's control changes
+  replayed: the bridge reconnect is no change, the late Onecta value a
+  readback, a value nobody holds still external (#636).
 - `tests/test_629_unit_control.py`: both Onecta installs (room thermostat
   with a fixed setpoint, LWT control with a curve and the Onecta 6.x
   entities), a control mode that disagrees with the setpoints, P1/P2, the

@@ -199,6 +199,17 @@ def _readback(state: Mapping[str, Any], ch: Mapping[str, Any]) -> bool:
                and _numval(w.get("new")) == val for w in writes)
 
 
+def matches_sibling(roles: Mapping[str, Any], entity: str, new: Any,
+                    values: Mapping[str, Any]) -> bool:
+    """#636: ``new`` is what another entity of the same role already holds:
+    the unit (or Onecta's cloud) reporting a value written on the other one."""
+    role = roles.get(entity)
+    val = _numval(new)
+    if role is None or val is None:
+        return False
+    return any(e != entity and roles.get(e) == role and _numval(v) == val for e, v in values.items())
+
+
 def resolve_changes(state: dict[str, Any], now: float) -> None:
     """Pending changes: a blueprint reported it -> dropped; else after MATCH_S external.
 
