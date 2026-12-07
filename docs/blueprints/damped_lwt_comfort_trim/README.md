@@ -5,7 +5,9 @@
 Moves the water temperature (LWT) one degree at a time when the room is
 outside *target ± deadband*, then waits the cooldown so the floor or the
 radiators can react. Writes the P1/P2 or Onecta offset, or the ESPAltherma
-v2 water target. Full description: [main guide](../../BLUEPRINTS.md#damped-lwt-comfort-trim).
+v2 water target. From 1.5.0 the target is the room setpoint Daikin Cycle
+ML knows (Room setpoint option or Daikin thermostat), unless you set a
+target entity or turn off *Follow the room setpoint* (#634). Full description: [main guide](../../BLUEPRINTS.md#damped-lwt-comfort-trim).
 
 **Needs** a unit that controls on the leaving water with a heating curve
 (weather-dependent setpoint): only then does Daikin offer an offset. On

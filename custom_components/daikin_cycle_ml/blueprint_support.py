@@ -286,7 +286,7 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     opts = getattr(c, "options", None) or {}
     # the user's own room setpoint, else the controller's, else the reference (#613: one resolver)
     from .coordinator import resolve_room_setpoint
-    setpoint, _ = resolve_room_setpoint(hass, opts, temps.get("room_setpoint_c"))
+    setpoint, sp_src = resolve_room_setpoint(hass, opts, temps.get("room_setpoint_c"))
     hl = getattr(c, "_heat_loss", None) or {}
     turnover = _num(hl.get("turnover_c"))
     outdoor = temps.get("outdoor_c")
@@ -300,6 +300,8 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         "outdoor_c": outdoor,
         "room_c": room,
         "room_setpoint_c": setpoint,
+        # #634: entity / controller / profile: the trim follows only a setpoint someone chose
+        "room_setpoint_source": sp_src,
         "lw_setpoint_c": temps.get("lw_setpoint_c"),
         "turnover_c": turnover,
         "above_turnover": None if turnover is None or outdoor is None else outdoor > turnover,

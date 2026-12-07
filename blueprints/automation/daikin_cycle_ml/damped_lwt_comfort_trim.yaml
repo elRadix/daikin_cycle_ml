@@ -16,9 +16,9 @@ blueprint:
     chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.4.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.5.0. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
-    blueprint has control. 1.2.1 follows the forecast trim advice (a change from the water temperature now) when set to "follow" (Efficiency card, Control tab). 1.3.0 uses the house settings of Daikin Cycle ML (home profile, wider after it kept reversing itself) unless you turn that off. 1.4.0 writes nothing on a unit with room thermostat control or a fixed water temperature (no heating curve) and says what to change. Read the guide and the risks first:
+    blueprint has control. 1.2.1 follows the forecast trim advice (a change from the water temperature now) when set to "follow" (Efficiency card, Control tab). 1.3.0 uses the house settings of Daikin Cycle ML (home profile, wider after it kept reversing itself) unless you turn that off. 1.4.0 writes nothing on a unit with room thermostat control or a fixed water temperature (no heating curve) and says what to change. 1.5.0 aims at the room setpoint Daikin Cycle ML knows unless you turn that off. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -35,11 +35,7 @@ blueprint:
           name: Daikin Cycle ML cycle state sensor
           description: Only needed with two or more heat pumps.
           default: ""
-          selector:
-            entity:
-              filter:
-                - integration: daikin_cycle_ml
-                  domain: sensor
+          selector: {entity: {filter: {integration: daikin_cycle_ml, domain: sensor}}}
     room:
       name: Room and comfort
       icon: mdi:home-thermometer-outline
@@ -51,24 +47,22 @@ blueprint:
             controller's own room temperature. An average of several rooms
             (for example sensor.avg_home) works best.
           default: ""
-          selector:
-            entity:
-              filter:
-                - domain: sensor
-                  device_class: temperature
+          selector: {entity: {filter: {domain: sensor, device_class: temperature}}}
         target_temp:
           name: Target room temperature
           default: 21
           selector:
             number: {min: 15, max: 26, step: 0.5, unit_of_measurement: "°C"}
+        follow_room_setpoint:
+          name: Follow the room setpoint
+          description: Without a target entity, aim at the room setpoint Daikin Cycle ML knows (its Room setpoint option or the Daikin thermostat) instead of the number above.
+          default: true
+          selector: {boolean: {}}
         target_entity:
           name: Target from a helper or thermostat (optional)
           description: An input_number or climate entity whose target overrides the number above.
           default: ""
-          selector:
-            entity:
-              filter:
-                - domain: [input_number, climate]
+          selector: {entity: {filter: {domain: [input_number, climate]}}}
         deadband:
           name: Deadband
           description: No change while the room is within target ± this value.
@@ -101,18 +95,12 @@ blueprint:
             ..._lwt_abs_heating, that is the absolute temperature). Onecta:
             number ..._leaving_water_offset.
           default: ""
-          selector:
-            entity:
-              filter:
-                - domain: [climate, number]
+          selector: {entity: {filter: {domain: [climate, number]}}}
         write_budget_entity:
           name: P1/P2 write budget (optional)
           description: Empty = auto (number ..._bridge_write_budget).
           default: ""
-          selector:
-            entity:
-              filter:
-                - domain: [number, sensor]
+          selector: {entity: {filter: {domain: [number, sensor]}}}
         min_write_budget:
           name: Minimum P1/P2 write budget
           default: 20
@@ -177,10 +165,7 @@ blueprint:
             restart. Only for your own dashboards: an input_datetime (date
             and time) that also gets the time of the last step.
           default: ""
-          selector:
-            entity:
-              filter:
-                - domain: input_datetime
+          selector: {entity: {filter: {domain: input_datetime}}}
     espaltherma:
       name: ESPAltherma v2 (experimental)
       icon: mdi:chip
@@ -189,10 +174,7 @@ blueprint:
         esp_target_entity:
           name: Leaving water target (number)
           default: ""
-          selector:
-            entity:
-              filter:
-                - domain: number
+          selector: {entity: {filter: {domain: number}}}
         esp_working_memory:
           name: I set "keep targets in working memory only" and an auto-release timeout
           description: Without both, writes can wear the hydro board's flash. Nothing is written until this is on.
@@ -252,7 +234,7 @@ variables:
   emap: "{{ state_attr(dcm, 'entity_map') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.4.0"
+  bp_version: "1.5.0"
   unit_trim: "{{ (ctl.get('unit_control') or {}).get('trim') or 'unknown' }}"
   unit_ok: "{{ backend == 'espaltherma_v2' or unit_trim not in ['room_thermostat', 'fixed_setpoint'] }}"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
@@ -278,8 +260,11 @@ variables:
   room: "{{ states(room_in) | float(none) if room_in else auto.get('room_c') }}"
   target_fixed: !input target_temp
   target_in: !input target_entity
+  # #634: the room setpoint someone chose (option or Daikin thermostat), not the profile's reference
+  follow_sp: !input follow_room_setpoint
+  room_sp: "{{ auto.get('room_setpoint_c') if follow_sp and auto.get('room_setpoint_source') in ['entity', 'controller'] else none }}"
   target: >-
-    {% if target_in and target_in.startswith('climate.') %}{{ state_attr(target_in, 'temperature') | float(target_fixed) }}{% elif target_in %}{{ states(target_in) | float(target_fixed) }}{% else %}{{ target_fixed }}{% endif %}
+    {% if target_in and target_in.startswith('climate.') %}{{ state_attr(target_in, 'temperature') | float(target_fixed) }}{% elif target_in %}{{ states(target_in) | float(target_fixed) }}{% elif room_sp is number %}{{ room_sp }}{% else %}{{ target_fixed }}{% endif %}
   house_in: !input house_settings
   house: >-
     {{ ((state_attr(control_sensor, 'tuned') or {}).get(me) or state_attr(control_sensor, 'suggestions') or {})

@@ -108,7 +108,7 @@ async def test_trim_steps_the_way_the_advice_points(hass: HomeAssistant, tmp_pat
     await _run(hass)
     assert _vals(calls["number.set_value"], "value") == [1]           # one step down from 2
     rep = calls["daikin_cycle_ml.report_action"][0].data
-    assert rep["source"] == "advice" and rep["version"] == "1.4.0" and (rep["old"], rep["new"]) == (2, 1)   # #625: 1.3.0; #629: 1.4.0
+    assert rep["source"] == "advice" and rep["version"] == "1.5.0" and (rep["old"], rep["new"]) == (2, 1)   # #625: 1.3.0; #629: 1.4.0; #634: 1.5.0
     assert "forecast advice -2 K" in rep["reason"]
     await _stop(hass)
 

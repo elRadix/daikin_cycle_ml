@@ -5,6 +5,18 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.5.0] - 2026-12-07
+
+### Changed
+
+- Aims at the **room setpoint** Daikin Cycle ML knows (its *Room setpoint*
+  option or the Daikin room thermostat) instead of its own *Target room
+  temperature* (#634). The integration's trim advice already aims there:
+  two targets half a degree apart made the offset step back and forth.
+  The home profile's reference temperature is not followed. A *Target
+  entity* still wins; the new input **Follow the room setpoint** (on by
+  default) turns it off.
+
 ## [1.4.0] - 2026-12-06
 
 ### Changed

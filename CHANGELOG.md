@@ -16,6 +16,11 @@
   Madoka as room thermostat) or a fixed water temperature it writes
   nothing and says once what to change at the unit, or to use Room
   start/stop (#629).
+- Damped LWT comfort trim 1.5.0: aims at the room setpoint Daikin Cycle ML
+  knows (Room setpoint option or Daikin thermostat) instead of its own
+  target, so it no longer works against the trim advice half a degree
+  away; new input *Follow the room setpoint* (on). The `automation`
+  attribute gains `room_setpoint_source` (#634).
 - Efficiency card 1.16.0: the Control tab warns on such a unit and
   recommends Room start/stop under **Add a blueprint** (#629).
 - `tools/ingest_onecta_diagnostics.py`: trims a Daikin Onecta diagnostics
@@ -32,6 +37,9 @@
   with a fixed setpoint, LWT control with a curve and the Onecta 6.x
   entities), a control mode that disagrees with the setpoints, P1/P2, the
   comfort trim run and the Control tab in EN / NL / FR / IT (#629).
+- `tests/test_634_trim_room_setpoint.py`: the trim follows the thermostat
+  and the option's setpoint, not the profile reference; the input off and
+  a target entity keep the own target (#634).
 
 ## [1.39.0] - 2026-12-06
 
