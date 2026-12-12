@@ -36,6 +36,33 @@ ONECTA = {"water_heater.altherma": {"schedule": {"value": {"modes": {"heating": 
     "cooling": "not a mode"}}}}}
 
 
+# #642: a real response (Onecta, Altherma tank, 2026-12-12): one entry per
+# entity with "schedules" -> mode -> schedule id, no "modes" / "currentSchedule"
+# wrapper. Comfort 11:00-15:00 Monday to Saturday, off all Sunday.
+_DAY = {"00:00:00": {"domesticHotWaterTemperature": "turn_off"},
+        "11:00:00": {"domesticHotWaterTemperature": "comfort"},
+        "15:00:00": {"domesticHotWaterTemperature": "turn_off"}}
+REAL = {"water_heater.water_heater": {"schedules": {"heating": {"scheduleHeatingMode1": {
+    "settable": True,
+    "name": {"settable": False, "requiresReboot": False, "value": "User defined"},
+    "meta": {"isReadOnly": False, "actionPeriods": list(ds.WEEKDAYS)},
+    "actions": {**{d: _DAY for d in ds.WEEKDAYS[:6]},
+                "sunday": {t: {"domesticHotWaterTemperature": "turn_off"} for t in _DAY}}}}}}}
+
+
+def test_real_onecta_response() -> None:
+    p = ds.parse_onecta(REAL)
+    assert p is not None and set(p) == {"heating"}
+    sch = p["heating"]["schedules"]
+    assert [(x["id"], x["name"], x["read_only"]) for x in sch] == [("scheduleHeatingMode1", "User defined", False)]
+    assert p["heating"]["current"] is None and p["heating"]["undefined"] == []
+    r = ds.reheats(p)
+    assert [(x["weekday"], x["time_s"]) for x in r] == [(d, 11 * 3600) for d in ds.WEEKDAYS[:6]]
+    # a "schedules" key that holds no schedules is not taken for one
+    assert ds.parse_onecta({"x": {"schedules": {"heating": {"a": {"name": "n"}}}}}) is None
+    assert ds.parse_onecta({"x": {"schedules": {"heating": "off"}}}) is None
+
+
 def test_parse_onecta() -> None:
     p = ds.parse_onecta(ONECTA)
     assert p is not None and set(p) == {"heating"}
@@ -137,6 +164,10 @@ async def test_judge_from_the_onecta_schedule(hass: HomeAssistant) -> None:
     assert res["reason"] == "few_runs" and res["next_day"] == []          # no COP model yet
     diag = await du.diagnostics(c)
     assert diag is not None and diag["onecta_schedule_raw"] == ONECTA and diag["schedule"]["source"] == "schedule"
+    # the real response (#642): Monday to Saturday at 11:00
+    await _with_onecta(hass, REAL)
+    res = await usage.async_judge_schedule(now)
+    assert res["source"] == "schedule" and [x["time_s"] for x in res["reheats"]] == [11 * 3600] * 6
 
 
 async def test_judge_from_runs_with_a_forecast(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:

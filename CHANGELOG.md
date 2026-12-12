@@ -217,6 +217,10 @@
   plus the reserve are left, so Onecta's own polling and the app keep
   working. Daikin's limit of 200 calls a day is now confirmed (Onecta
   source and diagnostics), no longer "about".
+- Hot-water schedule (#642): the Onecta schedule is read in the shape
+  Onecta really returns (`schedules` -> mode -> schedule, values wrapped
+  with `requiresReboot`); before, a real schedule was not found and the
+  reheats came only from the runs. Confirmed on a real install.
 - Write budget (#646 §2): ESPAltherma no longer has one. Its firmware
   writes a target to the unit's working memory at once and to its
   permanent memory at most every 5 minutes (never in working-memory-only

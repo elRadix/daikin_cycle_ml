@@ -5,8 +5,9 @@
   flag, allowed action types and the actions per weekday. Values may come
   wrapped (``{"value": x}``) and times as ``HH:MM``, ``HH:MM:SS`` or
   ``HHMM``. Schedules without a name or named ``undefined`` are listed by
-  id. The format follows the Onecta README and Daikin's cloud API; real
-  responses are still to be confirmed (blocked-hw).
+  id. Two shapes: the Onecta README / cloud API one (``modes`` -> mode ->
+  ``schedules``) and the one Onecta returns (``schedules`` -> mode ->
+  schedule id, without a current schedule), confirmed on a real install.
 - ``reheats``: the reheat starts of the active hot-water schedule.
 - ``pattern``: without a schedule, the reheats learned from the runs (a
   start slot seen on at least ``MIN_SEEN`` days).
@@ -45,8 +46,12 @@ TEXTS = {
 }
 
 
+# Daikin wraps a value with its metadata: {"value": x, "settable": ..., "requiresReboot": ...}
+_META = {"value", "settable", "requiresReboot", "minValue", "maxValue", "stepValue", "values", "maxLength"}
+
+
 def _val(v: Any) -> Any:
-    return v.get("value") if isinstance(v, Mapping) and set(v) <= {"value", "settable"} and "value" in v else v
+    return v.get("value") if isinstance(v, Mapping) and set(v) <= _META and "value" in v else v
 
 
 def time_s(key: Any) -> int | None:
@@ -61,12 +66,21 @@ def hhmm(sec: float) -> str:
     return f"{s // 3600:02d}:{s % 3600 // 60:02d}"
 
 
+def _is_schedule(s: Any) -> bool:
+    return isinstance(_val(s), Mapping) and isinstance(_val(_val(s).get("actions")), Mapping)
+
+
 def _find_modes(obj: Any, depth: int = 0) -> Mapping[str, Any] | None:
     if not isinstance(obj, Mapping) or depth > 6:
         return None
     modes = _val(obj.get("modes"))
     if isinstance(modes, Mapping):
         return modes
+    # Onecta's own response: schedules -> mode -> schedule id -> schedule
+    sch = _val(obj.get("schedules"))
+    if isinstance(sch, Mapping) and any(isinstance(_val(m), Mapping) and any(_is_schedule(x) for x in _val(m).values())
+                                        for m in sch.values()):
+        return {mode: {"schedules": body} for mode, body in sch.items()}
     for v in obj.values():
         found = _find_modes(_val(v), depth + 1)
         if found is not None:
