@@ -301,6 +301,9 @@
     },
     "set_blueprint_active": {
       "service": "mdi:robot-confused-outline"
+    },
+    "release_control": {
+      "service": "mdi:hand-back-left-outline"
     }
   }
 }

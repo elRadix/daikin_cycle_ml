@@ -425,7 +425,11 @@ async def async_remove_entry(
     are user artifacts, not integration state.
 
     Never raises. Log-and-continue on OSError.
+
+    #646 §1: first puts back every value a blueprint held on the heat pump.
     """
+    from .control import async_release_removed_entry
+    await async_release_removed_entry(hass, entry.entry_id)
     try:
         from .storage.migration import _per_entry_db_path
 

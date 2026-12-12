@@ -1611,6 +1611,14 @@
           "name": "Paused automations",
           "description": "Automations the learning guard paused."
         },
+        "restore": {
+          "name": "Value to restore",
+          "description": "The value Daikin Cycle ML puts back when the blueprint is turned off or removed, Home Assistant stops or the source goes stale. Empty: the old value of the first write."
+        },
+        "max_hold_h": {
+          "name": "Maximum hold time",
+          "description": "After this many hours the value is put back, also when the blueprint stays on (for a boost). Empty: no limit."
+        },
         "entry_id": {
           "name": "Config entry",
           "description": "Config entry ID. Optional with one heat pump."
@@ -1632,6 +1640,24 @@
         "turn_off_conflicting": {
           "name": "Turn off conflicting blueprints",
           "description": "Turn off the blueprints that may not run together with this one."
+        },
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        }
+      }
+    },
+    "release_control": {
+      "name": "Release control",
+      "description": "Puts back every value a Daikin Cycle ML blueprint holds away from its normal setting (all, or those of one automation or entity).",
+      "fields": {
+        "automation": {
+          "name": "Automation",
+          "description": "Only the values this automation holds."
+        },
+        "entity": {
+          "name": "Entity",
+          "description": "Only this entity."
         },
         "entry_id": {
           "name": "Config entry",

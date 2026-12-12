@@ -24,6 +24,7 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
+from . import control_hold as _hold
 from .blueprint_tuning import normalize as _tuning
 
 BLUEPRINT_ROLES: dict[str, str] = {
@@ -86,7 +87,7 @@ def _val(v: Any) -> Any:
 def new_state() -> dict[str, Any]:
     # entity_roles (#605): watched entity -> role, for the P1/P2 readback
     return {"version": 1, "controllers": {}, "changes": [], "rooms": [], "shadow": [],
-            "entity_roles": {}, "tuning": {}}
+            "entity_roles": {}, "tuning": {}, "held": {}, "released": []}
 
 
 def normalize(data: Any) -> dict[str, Any]:
@@ -97,7 +98,7 @@ def normalize(data: Any) -> dict[str, Any]:
     ctrls = data.get("controllers")
     if isinstance(ctrls, Mapping):
         out["controllers"] = {str(k): dict(v) for k, v in ctrls.items() if isinstance(v, Mapping)}
-    for key in ("changes", "rooms", "shadow"):
+    for key in ("changes", "rooms", "shadow", "released"):
         val = data.get(key)
         if isinstance(val, list):
             out[key] = [x for x in val if isinstance(x, (Mapping, list))]
@@ -105,6 +106,7 @@ def normalize(data: Any) -> dict[str, Any]:
     if isinstance(roles, Mapping):
         out["entity_roles"] = {str(k): str(v) for k, v in roles.items()}
     out["tuning"] = _tuning(data.get("tuning"))   # #625
+    out["held"] = _hold.normalize(data.get("held"))  # #646 §1
     return out
 
 
@@ -480,6 +482,7 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
         "changes": [c for c in day_changes if c.get("by") != "pending"][-10:],
         "log": control_log(state),
         "suggestions": suggestions(options or {}, turnover_c),
+        **_hold.view(state, now),     # #646 §1: held values, last releases
     }
 
 

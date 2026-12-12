@@ -847,6 +847,22 @@ report_action:
           multiple: true
           filter:
             - domain: automation
+    restore:
+      name: Value to restore
+      description: The value Daikin Cycle ML puts back when the blueprint is turned off or removed, Home Assistant stops or the source goes stale. Empty means the old value of the first write.
+      required: false
+      selector:
+        text:
+    max_hold_h:
+      name: Maximum hold time
+      description: After this many hours the value is put back, also when the blueprint stays on (for a boost). Empty means no limit.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 168
+          step: 0.5
+          unit_of_measurement: h
 
 set_blueprint_active:
   name: Activate or deactivate a blueprint
@@ -880,3 +896,29 @@ set_blueprint_active:
       default: true
       selector:
         boolean:
+
+release_control:
+  name: Release control
+  description: Puts back every value a Daikin Cycle ML blueprint holds away from its normal setting (all, or those of one automation or entity).
+  fields:
+    entry_id:
+      name: Config entry
+      description: Config entry ID. Optional with one heat pump.
+      required: false
+      selector:
+        config_entry:
+          integration: daikin_cycle_ml
+    automation:
+      name: Automation
+      description: Only the values this automation holds.
+      required: false
+      selector:
+        entity:
+          filter:
+            - domain: [automation, script]
+    entity:
+      name: Entity
+      description: Only this entity.
+      required: false
+      selector:
+        entity:

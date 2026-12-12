@@ -1611,6 +1611,14 @@
           "name": "Gepauzeerde automatiseringen",
           "description": "Automatiseringen die de leerfase-bewaker pauzeerde."
         },
+        "restore": {
+          "name": "Terug te zetten waarde",
+          "description": "De waarde die Daikin Cycle ML terugzet als de blueprint uitgezet of verwijderd wordt, Home Assistant stopt of de bron verouderd is. Leeg: de oude waarde van de eerste schrijfactie."
+        },
+        "max_hold_h": {
+          "name": "Maximale houdtijd",
+          "description": "Na zoveel uur wordt de waarde teruggezet, ook als de blueprint aan blijft (voor een boost). Leeg: geen limiet."
+        },
         "entry_id": {
           "name": "Config-entry",
           "description": "Config-entry-ID. Optioneel met één warmtepomp."
@@ -1632,6 +1640,24 @@
         "turn_off_conflicting": {
           "name": "Botsende blueprints uitzetten",
           "description": "Zet de blueprints uit die niet samen met deze mogen draaien."
+        },
+        "entry_id": {
+          "name": "Config-entry",
+          "description": "Config-entry-ID. Optioneel met één warmtepomp."
+        }
+      }
+    },
+    "release_control": {
+      "name": "Sturing vrijgeven",
+      "description": "Zet elke waarde terug die een Daikin Cycle ML-blueprint weg van de normale instelling houdt (alle, of die van één automatisering of entiteit).",
+      "fields": {
+        "automation": {
+          "name": "Automatisering",
+          "description": "Alleen de waarden die deze automatisering vasthoudt."
+        },
+        "entity": {
+          "name": "Entiteit",
+          "description": "Alleen deze entiteit."
         },
         "entry_id": {
           "name": "Config-entry",

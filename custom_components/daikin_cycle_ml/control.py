@@ -15,6 +15,7 @@ last curve sync and what the learning guard paused survive a restart.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import Mapping
@@ -24,7 +25,7 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.const import EVENT_CALL_SERVICE
+from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import (
     Event,
     EventStateChangedData,
@@ -34,19 +35,24 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, VERSION
 from .engine import blueprint_tuning as bt
+from .engine import control_hold as ch
 from .engine import control_tracker as ct
 
 _LOGGER = logging.getLogger(__name__)
 
 SERVICE_REPORT_ACTION = "report_action"
 SERVICE_SET_ACTIVE = "set_blueprint_active"
+SERVICE_RELEASE = "release_control"
+HOLD_CHECK_S = 60          # #646 §1: how often held values are checked
+REMOVE_GRACE_S = 180.0     # an automation reload removes and re-adds it
+RESTORE_TIMEOUT_S = 10.0   # per restore call (Onecta is a cloud call)
 STORE_VERSION = 1
 SAVE_DELAY_S = 10
 CONTROL_DOMAINS = frozenset({"number", "climate", "select", "switch", "input_boolean", "water_heater"})
@@ -70,6 +76,15 @@ SCHEMA_REPORT = vol.Schema({
     vol.Optional("at_limit", default=False): cv.boolean,
     vol.Optional("paused"): vol.Any(None, cv.entity_ids),
     vol.Optional("source"): vol.Any(None, vol.In(ct.STEP_SOURCES)),
+    # #646 §1: the value to put back (default: the old value of the first write)
+    vol.Optional("restore"): vol.Any(None, vol.Coerce(float), cv.string),
+    vol.Optional("max_hold_h"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0))),
+    vol.Optional("entry_id"): cv.string,
+})
+
+SCHEMA_RELEASE = vol.Schema({
+    vol.Optional("automation"): cv.entity_id,
+    vol.Optional("entity"): cv.entity_id,
     vol.Optional("entry_id"): cv.string,
 })
 
@@ -140,6 +155,39 @@ def _call_entities(data: Any) -> list[str]:
     return [str(i) for i in ids] if isinstance(ids, (list, tuple)) else []
 
 
+async def async_restore(hass: HomeAssistant, state: dict[str, Any], entities: list[str],
+                        reason: str) -> list[dict[str, Any]]:
+    """#646 §1: put the held values of ``entities`` back. Each restore is
+    logged as a release by the blueprint that held it, so its state change
+    is not counted as a change from outside."""
+    out: list[dict[str, Any]] = []
+    for ent in entities:
+        row = (state.get("held") or {}).get(ent)
+        if row is None:
+            continue
+        call = ch.restore_call(ent, row.get("normal"))
+        now = time.time()
+        if call is None:
+            rec = ch.release(state, ent, now=now, reason=reason, ok=False,
+                             error="no way to restore this entity", keep=False)
+        else:
+            domain, service, data = call
+            try:
+                async with asyncio.timeout(RESTORE_TIMEOUT_S):
+                    await hass.services.async_call(domain, service, data, blocking=True)
+            except (HomeAssistantError, TimeoutError, ValueError, vol.Invalid) as err:
+                _LOGGER.warning("fail-safe release of %s (%s) failed: %s", ent, reason, err)
+                rec = ch.release(state, ent, now=now, reason=reason, ok=False, error=str(err))
+            else:
+                ct.record_action(state, now=now, automation=str(row.get("automation") or ""),
+                                 blueprint=str(row.get("blueprint") or ""), kind="release",
+                                 entity=ent, old=row.get("value"), new=row.get("normal"),
+                                 reason=f"fail-safe: {reason}")
+                rec = ch.release(state, ent, now=now, reason=reason, ok=True)
+        out += [rec] if rec is not None else []
+    return out
+
+
 class ControlTracker:
     """One per config entry; set as coordinator.control."""
 
@@ -152,6 +200,9 @@ class ControlTracker:
         self._unsubs: list[Any] = []
         self._state_unsub: Any = None
         self._watched: frozenset[str] = frozenset()
+        self._missing: dict[str, float] = {}   # #646 §1: owner automation -> first seen missing
+        self._stale_checks = 0
+        self._stop_unsub: Any = None
 
     # ---------- lifecycle ----------
 
@@ -166,11 +217,18 @@ class ControlTracker:
         self._unsubs.append(async_track_time_interval(
             self.hass, self._on_interval, timedelta(seconds=ct.ROOM_EVERY_S),
             cancel_on_shutdown=True))
+        self._unsubs.append(async_track_time_interval(
+            self.hass, self._on_hold_check, timedelta(seconds=HOLD_CHECK_S),
+            cancel_on_shutdown=True))
+        self._stop_unsub = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._on_stop)
         self.refresh_watch()
 
     async def async_unload(self) -> None:
         for unsub in self._unsubs:
             unsub()
+        if self._stop_unsub is not None:
+            self._stop_unsub()
+            self._stop_unsub = None
         self._unsubs.clear()
         if self._state_unsub is not None:
             self._state_unsub()
@@ -231,6 +289,7 @@ class ControlTracker:
                 new = data[key] if key is not None else event.data.get("service")
                 ct.record_change(self.state, now=time.time(), entity=ent,
                                  old=old_value(st, key), new=new, by="user", user_id=user)
+                ch.take_over(self.state, ent)   # #646 §1: the person owns it now
                 self._save()
 
     @callback
@@ -294,6 +353,10 @@ class ControlTracker:
             reason=data.get("reason") or "", cooldown_h=data.get("cooldown_h"),
             target=data.get("target"), at_limit=bool(data.get("at_limit")),
             paused=data.get("paused"), source=data.get("source"))
+        ch.register(self.state, now=now, automation=data["automation"], blueprint=data["blueprint"],
+                    kind=action["kind"], entity=data.get("entity"), old=data.get("old"),
+                    new=data.get("new"), restore=data.get("restore"),
+                    max_hold_h=data.get("max_hold_h"))
         if data["blueprint"] == "damped_lwt_comfort_trim" and action["kind"] == "step":
             self._shadow_step(now, data)
         self._save()
@@ -352,6 +415,63 @@ class ControlTracker:
                     ctrl["advice"] = brief
             out["shadow"] = ct.shadow_summary(self.state, now)
         return out
+
+    # ---------- #646 §1: fail-safe release ----------
+
+    async def async_release(self, entities: list[str], reason: str) -> list[dict[str, Any]]:
+        if not entities:
+            return []
+        out = await async_restore(self.hass, self.state, entities, reason)
+        await self._store.async_save(self.state)
+        return out
+
+    def _due(self, now: float) -> list[tuple[str, str]]:
+        """Held values whose automation is off or gone (after a grace for a
+        reload), past its maximum hold time or silent for a week."""
+        held = self.state.get("held") or {}
+        if not held:
+            self._missing.clear()
+            return []
+        disabled: set[str] = set()
+        removed: set[str] = set()
+        if self.hass.is_running:
+            inst = discover_instances(self.hass)
+            for row in held.values():
+                auto = str(row.get("automation") or "")
+                info = inst.get(auto)
+                if info is None:
+                    first = self._missing.setdefault(auto, now)
+                    if now - first >= REMOVE_GRACE_S:
+                        removed.add(auto)
+                else:
+                    self._missing.pop(auto, None)
+                    if info["domain"] == "automation" and not info["enabled"]:
+                        disabled.add(auto)
+        return ch.due(self.state, now, disabled=disabled, removed=removed)
+
+    def _source_stale(self) -> bool:
+        from .binary_sensor import _is_source_stale
+        snap = getattr(self.coordinator, "data", None)
+        return snap is not None and bool(_is_source_stale(snap, self.coordinator))
+
+    async def _on_hold_check(self, _now: Any = None) -> None:
+        if not self.state.get("held"):
+            self._stale_checks = 0
+            return
+        self._stale_checks = self._stale_checks + 1 if self._source_stale() else 0
+        if self._stale_checks >= ch.STALE_CHECKS:
+            self._stale_checks = 0
+            await self.async_release(ch.select(self.state), "source_stale")
+            return
+        by_reason: dict[str, list[str]] = {}
+        for ent, reason in self._due(time.time()):
+            by_reason.setdefault(reason, []).append(ent)
+        for reason, ents in by_reason.items():
+            await self.async_release(ents, reason)
+
+    async def _on_stop(self, _event: Any = None) -> None:
+        self._stop_unsub = None     # a fired one-shot listener is gone
+        await self.async_release(ch.select(self.state), "shutdown")
 
     def blocked(self) -> list[str]:
         """Blueprint instances that may not write now (another one has control)."""
@@ -432,8 +552,38 @@ async def _handle_set_active(hass: HomeAssistant, call: ServiceCall) -> dict[str
                                           call.data["turn_off_conflicting"])
 
 
+async def _handle_release(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    from .services import _resolve_optional_coordinator
+    coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
+    tracker = tracker_of(coord)
+    if tracker is None:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_entry")
+    ents = ch.select(tracker.state, automation=call.data.get("automation"),
+                     entity=call.data.get("entity"))
+    recs = await tracker.async_release(ents, "service")
+    return {"released": [r["entity"] for r in recs if r["ok"]],
+            "failed": [{"entity": r["entity"], "error": r.get("error")} for r in recs if not r["ok"]],
+            "held": ch.select(tracker.state)}
+
+
+async def async_release_removed_entry(hass: HomeAssistant, entry_id: str) -> list[dict[str, Any]]:
+    """#646 §1: the integration is removed: put back what its blueprints held."""
+    store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.control_{entry_id}")
+    try:
+        state = ct.normalize(await store.async_load())
+    except (OSError, ValueError):
+        _LOGGER.warning("control store unreadable on removal, nothing released", exc_info=True)
+        return []
+    out = await async_restore(hass, state, ch.select(state), "uninstall")
+    if out:
+        await store.async_save(state)
+    return out
+
+
 def async_register_control_service(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, SERVICE_REPORT_ACTION, partial(_handle_report, hass),
                                  schema=SCHEMA_REPORT, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, SERVICE_SET_ACTIVE, partial(_handle_set_active, hass),
                                  schema=SCHEMA_SET_ACTIVE, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, SERVICE_RELEASE, partial(_handle_release, hass),
+                                 schema=SCHEMA_RELEASE, supports_response=SupportsResponse.OPTIONAL)

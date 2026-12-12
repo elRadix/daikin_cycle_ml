@@ -32,6 +32,7 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 - [Monitoring and alerts](#monitoring-and-alerts)
 - [Best practice](#best-practice)
 - [Risks](#risks)
+- [Fail-safe release](#fail-safe-release)
 - [Updating a blueprint](#updating-a-blueprint)
 - [Troubleshooting](#troubleshooting)
 
@@ -607,9 +608,53 @@ Notifications** and listed in [Alerts](ALERTS.md), link to the Control tab:
 
 The blueprints are provided as they are, without any warranty; you stay
 responsible for your heat pump. Turn an automation off (or delete it) to
-stop it at once: the heat pump then keeps the last value written, except
-ESPAltherma v2 in working memory, which returns to its own curve after
-the auto-release timeout.
+stop it at once: Daikin Cycle ML then puts back the value it changed (see
+[Fail-safe release](#fail-safe-release)).
+
+## Fail-safe release
+
+Daikin Onecta keeps an offset or setpoint after Home Assistant stops. A
+step left at +3 K by a crash would run for days. Since
+[#646](https://github.com/elRadix/daikin_cycle_ml/issues/646), every value
+a blueprint writes away from its normal setting is **held**: Daikin Cycle
+ML remembers the value and the value to return to (the old value of the
+first write, or the blueprint's `restore`).
+
+It puts the value back:
+
+| When | Reason in the log |
+|---|---|
+| The automation is turned off | `disabled` |
+| The automation is deleted (after 3 minutes, so a reload of your automations does not count) | `removed` |
+| Home Assistant stops | `shutdown` |
+| The ESPAltherma / P1/P2 source has been stale for two checks in a row | `source_stale` |
+| The blueprint's maximum hold time (`max_hold_h`, for a boost) has passed | `max_time` |
+| The automation has not reported for 7 days | `silent` |
+| You call `daikin_cycle_ml.release_control` | `service` |
+| You remove the integration | `uninstall` |
+
+- Held values are checked every minute.
+- A value a person changes in Home Assistant is theirs: it is no longer
+  held and never put back.
+- A curve sync (field settings 1-00..1-03) is a change you asked for and
+  is never held.
+- A restore that fails (the cloud or the bridge did not answer) is tried
+  again at the next check; one that cannot work (an entity without a
+  matching service) is logged and dropped.
+- The `control` sensor lists every held value (`held`: entity, value,
+  normal value, since when, maximum hold time) and the last releases
+  (`released`). Each restore also shows in the control log as a
+  *release* of the blueprint, so it is not counted as a change from
+  outside.
+
+Release everything now:
+
+```yaml
+action: daikin_cycle_ml.release_control
+```
+
+Add `automation:` or `entity:` to release only what one automation or
+entity holds.
 
 ## The house settings
 

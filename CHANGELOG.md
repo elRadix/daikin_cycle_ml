@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Added
+
+- Fail-safe release (#646 §1, roadmap #653 M0): every value a blueprint
+  writes away from its normal setting is held with the value to return to.
+  Daikin Cycle ML puts it back when the automation is turned off or
+  deleted, Home Assistant stops, the source is stale, the maximum hold time
+  passes, the automation is silent for 7 days or the integration is
+  removed. New service `daikin_cycle_ml.release_control`; `report_action`
+  takes `restore` and `max_hold_h`; the `control` sensor shows `held` and
+  `released`; diagnostics section `control_hold`. A value a person changes
+  is theirs and is not put back; a curve sync is never held.
+- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`.
+
 ## [1.40.2] - 2026-12-12
 
 ### Fixed

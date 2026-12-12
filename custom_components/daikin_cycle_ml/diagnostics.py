@@ -560,6 +560,14 @@ def _lwt_trim_snapshot(coord: Any) -> dict[str, Any]:
     return out
 
 
+def _control_hold_snapshot(coord: Any) -> dict[str, Any] | None:
+    """#646 §1: values blueprints hold away from normal, the last releases."""
+    from .control import tracker_of
+    from .engine import control_hold as _ch
+    tracker = tracker_of(coord)
+    return _ch.view(tracker.state, time.time()) if tracker is not None else None
+
+
 def _cop_cross_check(coord: Any, snap: Any) -> dict[str, Any]:
     """#408 D: COP used vs measured (flow x dT / power) vs ESPAltherma.
 
@@ -918,6 +926,7 @@ async def async_get_config_entry_diagnostics(
         "transitions": _detector_transitions(coord),
         "repairs": _repairs_snapshot(hass),
         "lwt_trim_forecast": _lwt_trim_snapshot(coord),
+        "control_hold": _control_hold_snapshot(coord),
     }
     # #570: redact the keys everywhere, not only in the entry: the home
     # profile is repeated in entity attributes

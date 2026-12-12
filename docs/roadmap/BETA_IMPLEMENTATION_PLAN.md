@@ -70,7 +70,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 
 | # | Checklist item | Deliverable | Files | Tests | Docs | Commit | Note |
 |---|---|---|---|---|---|---|---|
-| 1 | #646 §1 | Held-values registry; restore on disable, uninstall, shutdown, `source_stale`, max boost time; `release_control` service; held values on the control sensor | `engine/control_tracker.py` (or `engine/control_hold.py`), `control.py`, `services.yaml`, `strings.json`, translations | engine unit tests; HA tests for each restore trigger; service test | BLUEPRINTS.md fail-safe section, CHANGELOG | todo | real Onecta cloud write on release: blocked-hw (verify the restore call is accepted by Onecta) |
+| 1 | #646 §1 | Held-values registry; restore on disable, uninstall, shutdown, `source_stale`, max boost time; `release_control` service; held values on the control sensor | `engine/control_tracker.py` (or `engine/control_hold.py`), `control.py`, `services.yaml`, `strings.json`, translations | engine unit tests; HA tests for each restore trigger; service test | BLUEPRINTS.md fail-safe section, CHANGELOG | done (see log) | real Onecta cloud write on release: blocked-hw (verify the restore call is accepted by Onecta). Control tab list + release-all button: with #645 PR2 (M3 card step, may trail one milestone) |
 | 2 | #645 PR1 | `report_action` kind `advice` (action, best_time, why, expected_saving / lost, confidence, comfort, expires); open advice + outcome + why-no-advice; generalised shadow scoring; `advice` + `advice_score` on the control sensor; diagnostics | `engine/advice.py`, `engine/control_tracker.py`, `control.py`, `services.yaml`, translations | engine tests; service schema test; sensor attribute test | BLUEPRINTS.md advice contract | todo | |
 | 3 | #646 §2 + §3 | Write budget per backend (reserve, shares, budget-to-advice); global priority order; loser gets a "held back by" advice line | `engine/control_budget.py`, `engine/control_tracker.py`, `control.py` | engine tests with conflicting blueprints; budget exhaustion test | BLUEPRINTS.md | todo | Onecta daily limit 200 is TE VERIFIEREN (#646) |
 | 3a | #659 | Adaptive cooldown from house response, no early reversal, hold after DHW / defrost, reversal damping, `room_target_mismatch`; trim blueprint bump | `engine/trim_response.py`, `control.py`, trim blueprint YAML, `engine/blueprint_tuning.py` | replay test of the prod-1 step / room series (old >= 4 reversals, new <= 1) | BLUEPRINTS.md, blueprint README + CHANGELOG | todo | |
@@ -110,7 +110,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 
 ## 4. Gate checklist
 
-- [ ] M0 fail-safe release (#646 §1) is the first feature commit on `beta`.
+- [x] M0 fail-safe release (#646 §1) is the first feature commit on `beta`.
 - [ ] A milestone starts only when the previous milestone's integration
   steps are committed and `scripts/ci-local.sh` passes. Card steps may
   trail by one milestone.
@@ -139,3 +139,14 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 ## Progress log
 
 Each commit on `beta` adds a line here (SHA, item).
+
+Local gates: `scripts/ci-fast.sh` with the CI-pinned mypy
+(`homeassistant==2026.9.3`, `MYPY=/tmp/claude-0/mypyci/bin/mypy`); full
+pytest with xdist. Known local-only failures that also occur on `main`
+without these changes: `test_515_prod1_audit::test_late_failure_is_logged_not_raised`
+(error at setup; covers `coordinator.py:971`) and two `test_v2_config_flow`
+tests under xdist (pass alone).
+
+| Commit | Item |
+|---|---|
+| c158986 | plan |

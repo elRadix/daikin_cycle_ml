@@ -67,6 +67,7 @@ the ESPAltherma values. Read it first if that matters to you.
 | `database` | path, table counts, daily summaries, migrations, integrity, retention, pending COP samples, last vacuum; `slow_ops`: calls that took 2 s or more, with the calls already running when each started (empty `busy_at_start` = it found the database free, the one that held it) | database errors, missing history |
 | `alerts` | which alerts were sent and when | missing or repeated notifications |
 | `bivalent` | hybrid and bivalent detection, boiler signals | boiler time counted as heat-pump time |
+| `control_hold` | values blueprints hold away from their normal setting and the last fail-safe releases (#646) | a changed value that was not put back |
 | `defrost` | defrosts today, current defrost, 7-day limit | defrost alerts |
 | `buh` | the backup heater's current step (0 off, 1, 2) and today's seconds per step | backup-heater alerts and energy |
 | `model_profile` | your stored model profile, learned compressor range and learned maximum heat | Performance card limits |

@@ -1611,6 +1611,14 @@
                     "name": "Automatisations en pause",
                     "description": "Automatisations mises en pause par la garde d'apprentissage."
                 },
+                "restore": {
+                    "name": "Valeur à rétablir",
+                    "description": "La valeur que Daikin Cycle ML remet quand le blueprint est désactivé ou supprimé, quand Home Assistant s'arrête ou quand la source n'est plus à jour. Vide : l'ancienne valeur de la première écriture."
+                },
+                "max_hold_h": {
+                    "name": "Durée de maintien maximale",
+                    "description": "Après ce nombre d'heures la valeur est remise, même si le blueprint reste actif (pour un boost). Vide : sans limite."
+                },
                 "entry_id": {
                     "name": "Entrée de configuration",
                     "description": "ID de l'entrée de configuration. Facultatif avec une seule pompe à chaleur."
@@ -1632,6 +1640,24 @@
                 "turn_off_conflicting": {
                     "name": "Désactiver les blueprints en conflit",
                     "description": "Désactive les blueprints qui ne peuvent pas fonctionner avec celui-ci."
+                },
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée de configuration. Facultatif avec une seule pompe à chaleur."
+                }
+            }
+        },
+        "release_control": {
+            "name": "Libérer le contrôle",
+            "description": "Remet chaque valeur qu'un blueprint Daikin Cycle ML maintient hors de son réglage normal (toutes, ou celles d'une automatisation ou d'une entité).",
+            "fields": {
+                "automation": {
+                    "name": "Automatisation",
+                    "description": "Seulement les valeurs maintenues par cette automatisation."
+                },
+                "entity": {
+                    "name": "Entité",
+                    "description": "Seulement cette entité."
                 },
                 "entry_id": {
                     "name": "Entrée de configuration",

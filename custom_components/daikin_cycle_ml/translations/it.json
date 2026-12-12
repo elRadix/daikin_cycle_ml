@@ -1611,6 +1611,14 @@
           "name": "Automazioni in pausa",
           "description": "Automazioni messe in pausa dalla guardia di apprendimento."
         },
+        "restore": {
+          "name": "Valore da ripristinare",
+          "description": "Il valore che Daikin Cycle ML rimette quando il blueprint viene disattivato o rimosso, Home Assistant si ferma o la sorgente non è aggiornata. Vuoto: il vecchio valore della prima scrittura."
+        },
+        "max_hold_h": {
+          "name": "Tempo massimo di mantenimento",
+          "description": "Dopo queste ore il valore viene rimesso, anche se il blueprint resta attivo (per un boost). Vuoto: nessun limite."
+        },
         "entry_id": {
           "name": "Voce di configurazione",
           "description": "ID della voce di configurazione. Facoltativo con una sola pompa di calore."
@@ -1632,6 +1640,24 @@
         "turn_off_conflicting": {
           "name": "Disattiva i blueprint in conflitto",
           "description": "Disattiva i blueprint che non possono funzionare insieme a questo."
+        },
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una sola pompa di calore."
+        }
+      }
+    },
+    "release_control": {
+      "name": "Rilascia il controllo",
+      "description": "Rimette ogni valore che un blueprint Daikin Cycle ML tiene lontano dalla sua impostazione normale (tutti, o quelli di un'automazione o entità).",
+      "fields": {
+        "automation": {
+          "name": "Automazione",
+          "description": "Solo i valori tenuti da questa automazione."
+        },
+        "entity": {
+          "name": "Entità",
+          "description": "Solo questa entità."
         },
         "entry_id": {
           "name": "Voce di configurazione",
