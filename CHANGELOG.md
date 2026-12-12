@@ -71,8 +71,22 @@
   field settings [1-00]..[1-03]), with a confidence per point. Attribute
   `curve_2pt` on `heating_curve_advice`; diagnostics section `curve_2pt`.
   On prod-1's days (fan coils, flat LWT of about 30 °C) it advises 38 / 25.
+- Savings against your own frozen baseline (#639, part 1): the #547 models
+  (heat-loss fit, COP per outdoor band, hot water per weekday) are frozen
+  once, at the first blueprint write, or after 30 qualifying days without a
+  blueprint, or by the new service `daikin_cycle_ml.reset_savings_baseline`
+  (`model_state['savings_baseline']`). Every finalised day after it gets a
+  `savings` block in `daily_stats` (electricity the frozen heat pump would
+  have used for the day's heat and hot water, COP against the frozen COP at
+  the same outdoor temperature, starts and BUH minutes avoided, the room
+  temperature effect apart, the share of the day under a blueprint) and
+  every period a `savings` aggregate with a status (collecting, no
+  measurable difference, measured) and a confidence. No figure below 14
+  baseline days and 7 judged days; a day colder than the baseline ever saw
+  is not judged. On prod-1 (no blueprint) it reads -3 % at an unchanged
+  COP: no measurable difference.
 - Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`, `test_660_curve_2pt.py`,
-  `test_645_advice.py`.
+  `test_639_savings.py`, `test_645_advice.py`.
 
 ## [1.40.2] - 2026-12-12
 

@@ -287,6 +287,9 @@
     "rebuild_reports": {
       "service": "mdi:database-refresh-outline"
     },
+    "reset_savings_baseline": {
+      "service": "mdi:piggy-bank-outline"
+    },
     "set_home_profile": {
       "service": "mdi:home-edit-outline"
     },

@@ -28,6 +28,7 @@ EXPECTED_SERVICES = {
     "get_report",  # #508
     "export_reports",
     "rebuild_reports",
+    "reset_savings_baseline",  # #639
     "set_home_profile",  # #495
     "recompute_building",
     "get_card_setup",  # #588

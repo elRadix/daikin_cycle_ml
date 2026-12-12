@@ -128,6 +128,14 @@ prunes it.
   (data migration `data_migration_building_v2_completed`, or the service
   `recompute_building`) carry `building_reconstructed: true`; a day built
   again without live values keeps them (#583).
+- `all`, `savings` ([#639](https://github.com/elRadix/daikin_cycle_ml/issues/639),
+  [Reports](REPORTS.md#9-savings)): finalised days from the baseline's
+  freeze day: `el_expected_kwh` (the frozen COP for the day's heat plus the
+  frozen hot water of the weekday), `el_kwh`, `saved_kwh`, `saved_pct`,
+  `cop`, `cop_base`, `heat_expected_kwh`, `room_kwh`, `starts_avoided`,
+  `buh_avoided_min`, `quality_delta`, `control` / `control_share` and
+  `reason` (`checks`, `cooling`, `out_of_range`, `no_model`,
+  `base_collecting`). Rewritten when the baseline changes.
 - `all`, `expect` ([#547](https://github.com/elRadix/daikin_cycle_ml/issues/547),
   [Reports](REPORTS.md#11-expected-against-actual)): the day judged with the
   120 days before it: `ua_day_w_k` (+ `ua_day_dt_k`, `ua_day_basis`,
@@ -173,7 +181,8 @@ mean / min / max, degree-day sums, events, `n_days` / `n_days_recorded` /
 `n_days_data` / `n_days_valid` and the number of days per failed check.
 `all` rows add `expect`: the period's UA, heat needed against delivered,
 expected against actual electricity and the forecast's error, bias and hit
-rate (#547). **Kept forever.**
+rate (#547), and `savings`: the period against the frozen baseline (#639).
+**Kept forever.**
 
 ### 2.10 `dhw_tank_samples`
 
@@ -189,6 +198,7 @@ Created by data migration `v36`; filled once from the recorder history
 | Key | Contents |
 |---|---|
 | `baseline_state` | Behaviour baseline ([ML §3](ML.md#3-behaviour-baseline-and-ml_anomaly)) |
+| `savings_baseline` | The frozen savings baseline (#639): `source` (`blueprint`, `own_history`, `reset`), `freeze_day`, the #547 fit, COP bands and hot-water model of that day, `heat_scale`, starts per running hour, BUH minutes per degree day, quality ([Reports §7](REPORTS.md#9-savings)) |
 | `forecast_log.<day>` | The day-ahead weather forecast of that day (`el_kwh`, `heat_kwh`, `t_out`, `cloud_pct`, `made_ts`, `entity`), written hourly until the day begins (#547, [Reports §1.3](REPORTS.md#13-with-a-weather-forecast)) |
 | `adaptive_thresholds` | Run and pause samples per mode ([ML §4](ML.md#4-adaptive-thresholds)) |
 | `kmeans_state` | Clusters per mode and retrain status |

@@ -1469,6 +1469,16 @@
         }
       }
     },
+    "reset_savings_baseline": {
+      "name": "Reimposta riferimento risparmio",
+      "description": "Inizia a misurare il risparmio da oggi. Il riferimento viene fissato di nuovo dai giorni precedenti; i valori di risparmio precedenti vengono scartati.",
+      "fields": {
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una pompa di calore."
+        }
+      }
+    },
     "set_home_profile": {
       "name": "Imposta profilo abitazione",
       "description": "Modifica il profilo abitazione (gli stessi campi di Configura → Profilo abitazione). I campi omessi mantengono il loro valore; un valore vuoto lo cancella. Il salvataggio ricarica l'integrazione.",

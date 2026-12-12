@@ -1,4 +1,5 @@
-"""Period-report services (#508): get_report, export_reports, rebuild_reports.
+"""Period-report services (#508): get_report, export_reports, rebuild_reports,
+reset_savings_baseline (#639).
 
 The Reports card reads through ``get_report`` (a response-only service), so
 the reports never sit in large state attributes (R401).
@@ -22,7 +23,8 @@ from .storage.report_query import HISTORY_DEFAULT
 SERVICE_GET_REPORT = "get_report"
 SERVICE_EXPORT_REPORTS = "export_reports"
 SERVICE_REBUILD_REPORTS = "rebuild_reports"
-REPORT_SERVICES = (SERVICE_GET_REPORT, SERVICE_EXPORT_REPORTS, SERVICE_REBUILD_REPORTS)
+SERVICE_RESET_SAVINGS = "reset_savings_baseline"
+REPORT_SERVICES = (SERVICE_GET_REPORT, SERVICE_EXPORT_REPORTS, SERVICE_REBUILD_REPORTS, SERVICE_RESET_SAVINGS)
 
 _MODES = [pr.ALL, *pr.MODES]
 def _real_day(value: str) -> str:
@@ -65,6 +67,8 @@ SCHEMA_REBUILD_REPORTS = vol.Schema({
     vol.Optional("entry_id"): str,
     vol.Optional("full", default=False): bool,
 })
+
+SCHEMA_RESET_SAVINGS = vol.Schema({vol.Optional("entry_id"): str})
 
 
 def _conn(coord: Any) -> Any:
@@ -123,14 +127,24 @@ async def _handle_rebuild_reports(hass: HomeAssistant, call: ServiceCall) -> dic
     return {"full": full, **stats}
 
 
+async def _handle_reset_savings(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    """#639: freeze the savings baseline again from the days before today."""
+    from .savings_tracker import async_refresh, meta  # pylint: disable=import-outside-toplevel
+    coord = _coordinator(hass, call)
+    _conn(coord)
+    res = await async_refresh(hass, coord, reset=True)
+    return {"baseline": meta(res.get("baseline")), "status": res.get("status")}
+
+
 def async_register_report_services(hass: HomeAssistant) -> None:
     for name, handler, schema in (
         (SERVICE_GET_REPORT, _handle_get_report, SCHEMA_GET_REPORT),
         (SERVICE_EXPORT_REPORTS, _handle_export_reports, SCHEMA_EXPORT_REPORTS),
         (SERVICE_REBUILD_REPORTS, _handle_rebuild_reports, SCHEMA_REBUILD_REPORTS),
+        (SERVICE_RESET_SAVINGS, _handle_reset_savings, SCHEMA_RESET_SAVINGS),
     ):
         hass.services.async_register(
             DOMAIN, name, partial(handler, hass), schema=schema,
-            supports_response=(SupportsResponse.ONLY if name != SERVICE_REBUILD_REPORTS
+            supports_response=(SupportsResponse.ONLY if name in (SERVICE_GET_REPORT, SERVICE_EXPORT_REPORTS)
                                else SupportsResponse.OPTIONAL),
         )

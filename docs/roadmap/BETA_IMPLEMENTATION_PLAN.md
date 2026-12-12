@@ -161,3 +161,4 @@ tests under xdist (pass alone).
 | c288d2c | M1.7 #644 PR1 boiler gas per run + measured efficiency |
 | 94c434b | M1.7a #660 two-point curve advice |
 | — | M1 gate: ci-local on 94c434b: 8994 tests, 0 failures; ruff, mypy strict (96 files), markdown pass; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error (teardown, also on main) |
+| (this commit) | M2.8 #639 PR1 savings baseline + day blocks + period aggregates + reset service |

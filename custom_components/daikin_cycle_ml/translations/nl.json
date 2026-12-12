@@ -1469,6 +1469,16 @@
         }
       }
     },
+    "reset_savings_baseline": {
+      "name": "Besparingsbasislijn opnieuw instellen",
+      "description": "Begin vandaag opnieuw met het meten van besparingen. De basislijn wordt opnieuw vastgelegd uit de dagen vóór vandaag; eerdere besparingscijfers vervallen.",
+      "fields": {
+        "entry_id": {
+          "name": "Configuratie-item",
+          "description": "Configuratie-item-ID. Optioneel bij één warmtepomp."
+        }
+      }
+    },
     "set_home_profile": {
       "name": "Woningprofiel instellen",
       "description": "Wijzig het woningprofiel (dezelfde velden als Configureren → Woningprofiel). Weggelaten velden houden hun waarde; een lege waarde wist ze. Opslaan herlaadt de integratie.",

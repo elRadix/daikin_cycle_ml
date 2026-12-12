@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from collections.abc import Callable, Coroutine
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -365,10 +366,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
     except Exception:
         _LOGGER.exception('Failed to setup blueprint control tracking')
     await _async_setup_energy(hass, coordinator, entry)  # #658
-    await _async_setup_dhw_usage(hass, coordinator, entry)  # #651
+    from .dhw_usage import async_setup_dhw_usage  # noqa: PLC0415
+    await _async_setup_db_task(entry, async_setup_dhw_usage(hass, coordinator), "hot-water tank measurement")  # #651
     from .boiler_meter import async_setup_boiler_meter  # noqa: PLC0415
     entry.async_on_unload(await async_setup_boiler_meter(hass, coordinator, entry.entry_id))  # #644
-    await _async_setup_curve_advice(hass, coordinator, entry)  # #660
+    from .curve_advice import async_setup_curve_advice  # noqa: PLC0415
+    await _async_setup_db_task(entry, async_setup_curve_advice(hass, coordinator), "two-point curve advice")  # #660
+    from .savings_tracker import async_setup_savings  # noqa: PLC0415
+    await _async_setup_db_task(entry, async_setup_savings(hass, coordinator), "savings")  # #639
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _LOGGER.info(
         "Daikin Cycle ML %s setup for entry %s", VERSION, entry.entry_id
@@ -386,26 +391,15 @@ async def _async_setup_energy(hass: HomeAssistant, coordinator: Any, entry: Any)
         _LOGGER.warning("energy auto-detect failed: %s", err)
 
 
-async def _async_setup_dhw_usage(hass: HomeAssistant, coordinator: Any, entry: Any) -> None:
-    """#651: the hot-water tank series; a database error leaves it off."""
-    from .dhw_usage import DB_ERRORS, async_setup_dhw_usage  # noqa: PLC0415
-    try:
-        stop = await async_setup_dhw_usage(hass, coordinator)
-    except DB_ERRORS as err:
-        _LOGGER.warning("hot-water tank measurement not started: %s", err)
-        return
-    if stop is not None:
-        entry.async_on_unload(stop)
-
-
-async def _async_setup_curve_advice(hass: HomeAssistant, coordinator: Any, entry: Any) -> None:
-    """#660: the two-point curve advice; a database error leaves it empty."""
-    from .curve_advice import async_setup_curve_advice  # noqa: PLC0415
+async def _async_setup_db_task(entry: Any, setup: Coroutine[Any, Any, Callable[[], None] | None],
+                                what: str) -> None:
+    """A periodic task on the database (#651 tank, #660 curve, #639 savings):
+    a database error leaves it off, setup goes on."""
     from .dhw_usage import DB_ERRORS  # noqa: PLC0415
     try:
-        stop = await async_setup_curve_advice(hass, coordinator)
+        stop = await setup
     except DB_ERRORS as err:
-        _LOGGER.warning("two-point curve advice not started: %s", err)
+        _LOGGER.warning("%s not started: %s", what, err)
         return
     if stop is not None:
         entry.async_on_unload(stop)

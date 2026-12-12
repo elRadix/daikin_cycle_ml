@@ -1469,6 +1469,16 @@
                 }
             }
         },
+        "reset_savings_baseline": {
+            "name": "Réinitialiser la référence d'économies",
+            "description": "Commence à mesurer les économies à partir d'aujourd'hui. La référence est figée à nouveau à partir des jours précédents ; les chiffres d'économies antérieurs sont supprimés.",
+            "fields": {
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée. Facultatif avec une seule pompe à chaleur."
+                }
+            }
+        },
         "set_home_profile": {
             "name": "Définir le profil du logement",
             "description": "Modifie le profil du logement (les mêmes champs que Configurer → Profil du logement). Les champs omis gardent leur valeur ; une valeur vide l'efface. L'enregistrement recharge l'intégration.",

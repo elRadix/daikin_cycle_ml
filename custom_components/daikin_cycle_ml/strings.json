@@ -1577,6 +1577,16 @@
         }
       }
     },
+    "reset_savings_baseline": {
+      "name": "Reset savings baseline",
+      "description": "Start measuring savings from today. The baseline is frozen again from the days before today; earlier savings figures are dropped.",
+      "fields": {
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        }
+      }
+    },
     "set_home_profile": {
       "name": "Set home profile",
       "description": "Change the home profile (the same fields as Configure → Home profile). Fields left out keep their value; an empty value clears it. Saving reloads the integration.",

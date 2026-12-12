@@ -1,0 +1,161 @@
+"""#639: savings against the frozen baseline, worked out every 6 hours from
+the finalised days (``daily_stats``) with ``engine/savings.py``.
+
+- The baseline is stored once in ``model_state['savings_baseline']`` and
+  only replaced by a blueprint baseline (own history -> blueprint) or by
+  the service ``reset_savings_baseline``.
+- Each finalised day after the freeze gets a ``savings`` block in its
+  ``all`` row; the periods it belongs to are aggregated again (the Reports
+  card reads them through ``get_report``).
+- ``coordinator.savings``: the ``savings`` sensor and the diagnostics.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import time
+from collections import defaultdict
+from collections.abc import Callable
+from datetime import timedelta
+from typing import Any
+
+import aiosqlite
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.util import dt as dt_util
+
+from .engine import period_reports as pr
+from .engine import savings as sv
+from .storage import report_builder as rb
+from .storage import reports as rp
+
+BASELINE_KEY = "savings_baseline"
+EVERY = timedelta(hours=6)
+DAYS_BACK = 400            # days judged (a season and a half)
+RECENT_DAYS = 62           # days listed on the sensor
+PERIODS = ("week", "month", "season")
+
+
+def _shift(day: str, days: int) -> str:
+    return (dt.date.fromisoformat(day) + dt.timedelta(days=days)).isoformat()
+
+
+def _controllers(coordinator: Any) -> dict[str, Any]:
+    from .control import tracker_of  # noqa: PLC0415
+    t = tracker_of(coordinator)
+    return dict((t.state.get("controllers") or {}) if t is not None else {})
+
+
+def meta(base: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The baseline without its models (sensor attribute)."""
+    if not base:
+        return None
+    return {k: base.get(k) for k in ("source", "freeze_day", "first_day", "last_day", "days", "ready",
+                                      "scheme", "heat_scale", "controlled_before")}
+
+
+async def _periods(conn: Any, days: set[str], today: str, ssm: int) -> None:
+    """Aggregate the ``all`` rows of the periods of ``days`` again (their
+    savings blocks changed; a frozen period too)."""
+    final_limit = _shift(today, -rb.FINALISE_AFTER_DAYS)
+    for ptype, key in sorted({p for d in days for p in pr.periods_of_day(d, ssm)}):
+        first, last = pr.period_bounds(ptype, key, ssm)
+        rows = await rp.fetch_days(conn, first, last, pr.ALL)   # holds the changed day
+        n_days = len(pr.day_range(first, min(last, today)))
+        final = last <= final_limit and all(r["finalised"] for r in rows)
+        await rp.upsert_period(conn, ptype, key, pr.ALL, first, last,
+                               pr.aggregate(rows, n_days_in_period=n_days), final, force=True)
+    await conn.commit()
+
+
+async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None,
+                        reset: bool = False) -> dict[str, Any]:
+    now = time.time() if now is None else now
+    tz = dt_util.get_default_time_zone()
+    today = dt.datetime.fromtimestamp(now, tz).date().isoformat()
+    first = _shift(today, -DAYS_BACK)
+    db = coordinator.db
+    conn = db._require()
+    by_day: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    for row in await rp.fetch_days(conn, first, _shift(today, -1)):
+        by_day[row["day"]][row["mode"]] = row
+    days = sorted(by_day)
+    scheme = str(getattr(coordinator, "degree_day_scheme", None) or "nl18")
+    final = [d for d in days if pr.ALL in by_day[d] and all(r["finalised"] for r in by_day[d].values())]
+    values = [v for d in final if (v := sv.day_values(d, by_day[d], scheme)[0]) is not None]
+    hourly = await rb.hourly_cop_by_day(conn, first, _shift(today, -1))
+    cap = await rb.capacity_k(conn)
+
+    def models_at(day: str) -> sv.Models:
+        window = [d for d in days if _shift(day, -sv.BASE_DAYS) <= d < day]
+        return rb.trailing_models(by_day, window, day, hourly, cap)
+
+    ctrls = _controllers(coordinator)
+    stored = await db.async_get_model_state(BASELINE_KEY)
+    if reset:
+        base: dict[str, Any] | None = sv.reset(values, models_at(today), today=today, scheme=scheme, now=now)
+    else:
+        base = sv.choose(stored if isinstance(stored, dict) else None, values, models_at,
+                         first_write_day=sv.first_write_day(ctrls, tz), scheme=scheme, now=now)
+    if base is not None and base != stored:
+        await db.async_set_model_state(BASELINE_KEY, base)
+
+    spans = sv.spans_of(ctrls, now)
+    blocks: dict[str, dict[str, Any]] = {}
+    updates: list[tuple[str, str, dict[str, Any]]] = []
+    for day in final:
+        want: dict[str, Any] | None = None
+        if base is not None and day >= str(base["freeze_day"]):
+            v, why = sv.day_values(day, by_day[day], scheme)
+            want = (sv.judge(v, base, sv.control_share(day, spans, tz)) if v is not None
+                    else {"v": sv.SAVINGS_VERSION, "freeze_day": base["freeze_day"], "reason": why})
+            blocks[day] = want
+        data = by_day[day][pr.ALL]["data"]
+        if data.get("savings") != want:
+            new = {k: val for k, val in data.items() if k != "savings"}
+            if want is not None:
+                new["savings"] = want
+            updates.append((day, pr.ALL, new))
+    if updates:
+        await rp.set_day_data(conn, updates)
+        await _periods(conn, {d for d, _, _ in updates}, today, pr.season_start_month(coordinator.options))
+
+    ssm = pr.season_start_month(getattr(coordinator, "options", None))
+    last = final[-1] if final else _shift(today, -1)
+    periods: dict[str, Any] = {}
+    for ptype in PERIODS:
+        key = pr.period_key(ptype, last, ssm)
+        lo, hi = pr.period_bounds(ptype, key, ssm)
+        periods[ptype] = {"key": key, **sv.aggregate([b for d, b in blocks.items() if lo <= d <= hi])}
+    periods["since_freeze"] = sv.aggregate(list(blocks.values()))
+    by_control = {t: sv.aggregate([b for b in blocks.values() if b.get("control") == t]) for t in sv.CONTROL_TAGS}
+    month = periods["month"]
+    res = {
+        "state": month["saved_kwh"] if month["shown"] else None,
+        "status": month["status"], "confidence": month["confidence"],
+        "baseline": meta(base), "periods": periods, "by_control": by_control,
+        "days": [{"day": d, **{k: b.get(k) for k in ("saved_kwh", "saved_pct", "cop", "cop_base", "control", "reason")}}
+                 for d, b in sorted(blocks.items())[-RECENT_DAYS:]],
+        "ts": round(now),
+    }
+    coordinator.savings = res
+    return res
+
+
+async def async_setup_savings(hass: HomeAssistant, coordinator: Any) -> Callable[[], None] | None:
+    db = getattr(coordinator, "db", None)
+    if db is None or not isinstance(getattr(db, "_conn", None), aiosqlite.Connection):
+        return None
+    await async_refresh(hass, coordinator)
+
+    async def _tick(_now: Any = None) -> None:
+        await async_refresh(hass, coordinator)
+
+    return async_track_time_interval(hass, _tick, EVERY, cancel_on_shutdown=True)
+
+
+async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
+    res = getattr(coordinator, "savings", None)
+    if res is None:
+        return None
+    base = await coordinator.db.async_get_model_state(BASELINE_KEY)
+    return {"summary": {k: v for k, v in res.items() if k != "days"}, "days": res.get("days"), "baseline": base}

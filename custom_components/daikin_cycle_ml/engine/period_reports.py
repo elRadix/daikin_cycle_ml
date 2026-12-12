@@ -15,7 +15,7 @@ import statistics
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from . import day_expect
+from . import day_expect, savings
 from .building_day import day_fields as building_day_fields
 from .physics import cop_accept_ceiling
 
@@ -449,4 +449,6 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
         "cop_bands": bands,  # outdoor band (2 K, lower edge) -> [th kWh, el kWh, days]
         # #547: heat loss, expected and forecast electricity of the period (whole-day rows)
         "expect": day_expect.aggregate([e for r in days if isinstance(e := (r.get("data") or {}).get("expect"), dict)]),
+        # #639: against the frozen baseline (whole-day rows after the freeze)
+        "savings": savings.aggregate(sav) if (sav := [blk for r in days if isinstance(blk := (r.get("data") or {}).get("savings"), dict)]) else None,
     }

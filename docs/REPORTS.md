@@ -15,6 +15,7 @@ available to automations through a sensor and a service.
 - [6. When reports are built](#6-when-reports-are-built)
 - [7. Using the reports](#7-using-the-reports)
 - [8. Limits](#8-limits)
+- [9. Savings](#9-savings)
 
 ## 1. What is in a report
 
@@ -318,3 +319,74 @@ data:
 - COP needs electrical energy: without a power sensor or ESPAltherma
   power values, reports show running, temperatures and events only.
 - A heat pump replaced or set up again starts a new history.
+
+## 9. Savings
+
+Savings answer one question: does the heat pump now turn electricity into
+heat better than it did before, at the same weather? They are measured
+against your own history, never against a datasheet or other homes (#639).
+
+### 9.1 The frozen baseline
+
+The expected-against-actual figures of [§1.1](#11-expected-against-actual)
+follow the house over the last 120 days, so an improvement fades out of
+them. Savings use the same models (heat-loss fit, COP per 2 K outdoor band,
+hot-water kWh per weekday), frozen once:
+
+| Source | When |
+|---|---|
+| `blueprint` | The day a blueprint first writes a value, with at least 14 qualifying days before it |
+| `own_history` | Without a blueprint: the first day after 30 qualifying days on which the fit is published and COP bands exist. A blueprint baseline replaces it once a blueprint writes |
+| `reset` | The service `daikin_cycle_ml.reset_savings_baseline`: the days before today |
+
+A qualifying day is a finalised day with valid heating (and hot-water)
+energy, no cooling and an outdoor temperature. The baseline is stored in
+`model_state['savings_baseline']` and does not move afterwards.
+
+### 9.2 One day
+
+Each finalised day from the freeze day on gets a `savings` block:
+
+- `el_expected_kwh`: the heat the day delivered divided by the frozen COP at
+  the day's outdoor temperature, plus the frozen hot-water kWh of the
+  weekday. `saved_kwh` = expected - used, `saved_pct` the same in per cent.
+  This is the efficiency gain; it does not lean on the house model.
+- `cop` against `cop_base`; `starts_avoided` (frozen starts per running hour
+  x running hours, minus the starts); `buh_avoided_min` (frozen BUH minutes
+  per degree day x degree days, minus the BUH minutes).
+- `heat_expected_kwh`: the heat the frozen house needed at the day's
+  weather and room temperature, scaled by the fit's own error over the
+  baseline days (`heat_scale`). It moves with the season, so it is not part
+  of the saving.
+- `room_kwh`: electricity for a room warmer (+) or cooler (-) than the
+  baseline's room temperature. A cooler house is never counted as a saving.
+- `control`: `blueprint` (90 % of the day or more under a blueprint),
+  `manual` (10 % or less) or `mixed`, with `control_share`.
+
+A day colder or warmer than any band the baseline saw (one band of margin)
+gets `reason: out_of_range` and no figures: the baseline never ran in that
+weather.
+
+### 9.3 A period
+
+Weeks, months and seasons sum their days (`savings` in each period report).
+The daily differences give the confidence:
+
+| Status | Meaning |
+|---|---|
+| `collecting` | Fewer than 7 judged days, or a baseline of fewer than 14 days |
+| `no_difference` | The difference is inside twice the standard error of the daily differences |
+| `measured` | Confidence `high` (28 days or more, over three standard errors), `medium` (14 days or more) or `low` |
+
+A figure is shown (`shown: true`) only when it is measured with medium or
+high confidence. Blueprint, mixed and manual days are counted apart
+(`control_days`): a saving in a period with a blueprint is a difference in
+that period, not proof that the blueprint caused it.
+
+### 9.4 Limits
+
+- A baseline from the shoulder season judges no cold days until a reset in
+  winter; prod-1's own-history baseline (October) left out a -2 °C day.
+- Changes outside the heat pump (insulation, a new occupant, the hot-water
+  habits) move the figures as well.
+- Hybrid boiler gas is not part of the saving yet.
