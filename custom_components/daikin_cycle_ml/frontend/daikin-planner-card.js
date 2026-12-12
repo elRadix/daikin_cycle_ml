@@ -13,7 +13,7 @@
  * Options (all optional):
  *   device_id:   heat pump device (when you have several)
  *   title:       card title
- *   default_tab: today | actions | savings
+ *   default_tab: today | actions | water | savings
  *   language:    '' (auto) | en | nl | fr | it
  */
 (function () {
@@ -133,10 +133,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.1.0";
+  const CARD_VERSION = "1.2.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render"];
+  const PARTS = ["model", "i18n", "render", "water"];
   const NARROW_PX = 520;
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
@@ -159,6 +159,8 @@
     .tab:focus-visible, .x:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
     .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .tile { background: var(--secondary-background-color); border-radius: 12px; padding: 8px 10px; min-width: 0; border-left: 4px solid transparent; }
+    .tiles.t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .note.adv { border-left: 4px solid #8E24AA; }
     .tile.wide { grid-column: 1 / -1; border-left-color: var(--dcm-accent, #0097E0); }
     .tile.lv-cheap { border-left-color: #43A047; } .tile.lv-expensive { border-left-color: #E53935; }
     .tk { font-size: .72em; font-weight: 700; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -209,7 +211,7 @@
     th { font-size: .78em; color: var(--secondary-text-color); font-weight: 700; }
     td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } td.neg { color: #C62828; }
     @container (max-width: 520px) {
-      .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tiles, .tiles.t4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .tl .ax { font-size: 11px; } .tl .ln { font-size: 11.5px; } .tl .sc { font-size: 10px; } .tl .nowt { font-size: 10.5px; }
     }
   `;
@@ -268,8 +270,10 @@
         const ids = M.resolveEntities(this._hass, this._config);
         const st = ids.plan && this._hass.states[ids.plan];
         const sv = ids.savings && this._hass.states[ids.savings];
+        const hw = ids.dhw_usage && this._hass.states[ids.dhw_usage];
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
-        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-");
+        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
+          + "#" + (hw ? hw.last_updated : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
         this._m = M.buildModel(this._hass, this._config, this._ui);

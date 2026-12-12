@@ -1,0 +1,183 @@
+/*
+ * Daikin Cycle ML — Planner card: the Hot water tab (#652 phase 3, on the
+ * #651 tank measurement). Part of custom:daikin-planner-card (see
+ * daikin-planner-card.js). Pure functions, no DOM: tested under Node.
+ *
+ * Everything comes from the integration's dhw_usage sensor: today's draws
+ * and standing loss (#651 phase 1), the weekly pattern (phase 2), the tank
+ * temperature advice (phase 3) and the reheats judged with the next boost
+ * (#642). Today's tank curve is the plan sensor's tank series. Texts are
+ * built here in the card's language from the numbers, never copied from
+ * the server's text.
+ */
+(function () {
+  "use strict";
+
+  const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
+  const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+  const SLOTS = 48;
+  const PURPLE = "#8E24AA";
+
+  function weekdayNames(lang) {
+    let f;
+    try { f = new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" }); }
+    catch (e) { f = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }); }
+    /* 2024-01-01 was a Monday */
+    return DAYS.map((_, i) => f.format(new Date(Date.UTC(2024, 0, 1 + i))).replace(/\.$/, ""));
+  }
+
+  function heatmap(profile) {
+    const w = (profile && profile.weekdays) || {};
+    let max = 0;
+    const rows = DAYS.map((d) => {
+      const day = w[d] || null;
+      const cells = new Array(SLOTS).fill(null);
+      for (const s of (day && day.slots) || []) {
+        const i = P.model.num(s.slot), p = P.model.num(s.p);
+        if (i !== null && i >= 0 && i < SLOTS && p !== null) {
+          cells[i] = { p, kwh: P.model.num(s.kwh_draw), time: s.time };
+          max = Math.max(max, p);
+        }
+      }
+      return { day: d, cells, kwh: day ? P.model.num(day.kwh_day) : null, conf: day ? day.confidence : null };
+    });
+    return { rows, max };
+  }
+
+  function adviceText(sa, T, lang, days) {
+    if (!sa || P.model.num(sa.needed_c) === null) return null;
+    const f = P.model.fill, w = sa.worst || {};
+    const dayName = (d) => days[DAYS.indexOf(d)] || d || "";
+    let s = f(T.need, { need: sa.needed_c, day: dayName(w.weekday), time: w.time || "" });
+    const adv = sa.advice || {};
+    if (adv.kind === "lower") {
+      s += " " + f(T.lower, { from: adv.from_c, to: adv.setpoint_c, kwh: P.model.num(adv.kwh_week) === null ? "—" : Number(adv.kwh_week).toFixed(1) });
+      if (P.model.num(adv.eur_month) !== null) s += " " + f(T.per_month, { eur: Number(adv.eur_month).toFixed(2) });
+    } else if (adv.kind === "raise") {
+      s += " " + f(T.raise, { from: adv.from_c, to: adv.setpoint_c });
+    } else if (sa.reason === "setpoint_ok") {
+      s += " " + T.fits;
+    }
+    for (const r of (sa.late_reheats || []).slice(0, 1)) {
+      s += " " + f(T.late, { reheat: r.reheat, h: r.hours, time: r.time, day: dayName(r.weekday) });
+    }
+    return s;
+  }
+
+  /* the Hot water tab's model, or null when no tank reports */
+  function model(hass, ids, T0, lang, hhmm, tl) {
+    const st = ids.dhw_usage && hass.states[ids.dhw_usage];
+    if (!st) return null;
+    const a = st.attributes || {}, num = P.model.num, f = P.model.fill, T = T0.w;
+    if (a.reason === "no_tank" || (num(a.tank_c) === null && !a.profile)) return null;
+    const fmt = (v, d) => (num(v) === null ? T0.none : Number(v).toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d }));
+    const sa = a.setpoint_advice || null, sched = a.schedule || {}, prof = a.profile || null;
+    const days = weekdayNames(lang);
+    const sp = sa ? num(sa.setpoint_c) : null;
+    const tiles = [
+      { k: T.tank_now, v: num(a.tank_c) === null ? T0.none : fmt(a.tank_c, 1) + " °C",
+        sub: sp === null ? null : f(T.setpoint, { sp: fmt(sp, 0), src: T.src[sa.setpoint_source] || "" }) },
+      { k: T.drawn, v: num(st.state) === null ? T0.none : fmt(st.state, 2) + " kWh",
+        sub: f(num(a.draws_today) === 1 ? T.draws_1 : T.draws_n, { n: num(a.draws_today) || 0, l: num(a.litres_40_today) || 0 }) },
+      { k: T.loss, v: num(a.standing_loss_k_per_h) === null ? T0.none : fmt(a.standing_loss_k_per_h, 2) + " K/h",
+        sub: num(a.standing_loss_kwh_day) === null ? null : f(T.per_day, { kwh: fmt(a.standing_loss_kwh_day, 2) }) },
+      { k: T.needed, v: sa && num(sa.needed_c) !== null ? fmt(sa.needed_c, 0) + " °C" : T0.none,
+        sub: sa && sa.advice ? T.kind[sa.advice.kind] : (sa && sa.reason === "setpoint_ok" ? T.kind.ok : null) },
+    ];
+    const plan = sched.boost_plan || {}, b = plan.boost || null;
+    const next = b ? { title: f(T.boost, { start: b.start, reheat: b.reheat }),
+      why: f(T.boost_why, { t: fmt(b.t_out, 0), cop: fmt(b.cop, 1), rt: fmt(b.reheat_t_out, 0), rcop: fmt(b.reheat_cop, 1), kwh: fmt(b.saving_kwh, 1) }) }
+      : { title: T.no_boost, why: T.boost_reason[plan.reason] || T.boost_reason.none };
+    /* #652: the next reheat and its target (the setpoint) */
+    const nr = plan.next_reheat || null;
+    const reheat = nr && nr.time ? f(T.reheat_to, { time: nr.time, sp: sp === null ? T0.none : fmt(sp, 0) }) : null;
+    const leg = sched.legionella || null;
+    const notes = [];
+    if (leg && leg.status === "overdue") notes.push({ cls: "warn", text: num(leg.days_since) === null ? T.leg.never : f(T.leg.overdue, { d: fmt(leg.days_since, 0) }) });
+    else if (leg && leg.status === "ok") notes.push({ cls: "", text: f(T.leg.ok, { d: fmt(leg.days_since, 1) }) });
+    else if (leg && leg.status === "off") notes.push({ cls: "warn", text: T.leg.off });
+    if (!prof || !prof.ready) notes.push({ cls: "", text: f(T.learning, { n: prof ? prof.days || 0 : 0, need: 7 }) });
+    const draws = (Array.isArray(a.draws) ? a.draws : []).map((d) => ({ ts: num(d.onset_ts) || num(d.ts), k: num(d.k),
+      kwh: num(d.kwh), l: num(d.litres_40) })).filter((d) => d.ts !== null);
+    return {
+      T, tiles, next, notes, days, hm: heatmap(prof), ready: !!(prof && prof.ready),
+      advice: adviceText(sa, T, lang, days),
+      draws: draws.map((d) => Object.assign(d, { time: hhmm(d.ts), x: tl && tl.start !== null ? tl.x(d.ts) : null })),
+      tank: tl ? tl.tank : [], nowX: tl ? tl.nowX : null, fmt, reheat,
+    };
+  }
+
+  /* ---------- HTML ---------- */
+
+  function tankSvg(w, labels) {
+    const esc = P.model.esc, W = 640, L = 34, PW = W - L - 8, H = 96, y0 = 8, h = 60;
+    if (w.tank.length < 2) return "";
+    const v = w.tank.map((p) => p.v), lo = Math.floor(Math.min(...v) - 1), hi = Math.ceil(Math.max(...v) + 1), span = hi - lo || 1;
+    const X = (fx) => L + fx * PW, Y = (t) => y0 + h - ((t - lo) / span) * h;
+    let s = `<svg class="tl wt" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(w.T.curve)}">`
+      + `<rect class="bg" x="${L}" y="${y0}" width="${PW}" height="${h}" rx="3"/>`
+      + `<text class="sc" x="2" y="${y0 + 8}">${hi}°</text><text class="sc" x="2" y="${y0 + h}">${lo}°</text>`;
+    for (let i = 0; i <= 24; i += 6) {
+      const x = X(i / 24).toFixed(1);
+      s += `<line class="gl" x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + h}"/>` + (i < 24 && labels[i] ? `<text class="ax" x="${x}" y="${H - 4}">${esc(labels[i])}</text>` : "");
+    }
+    s += `<path d="${w.tank.map((p, i) => (i ? "L" : "M") + X(p.x).toFixed(1) + " " + Y(p.v).toFixed(1)).join("")}" fill="none" stroke="${PURPLE}" stroke-width="2" stroke-linejoin="round"/>`;
+    for (const d of w.draws) {
+      if (d.x === null) continue;
+      const x = X(d.x);
+      s += `<path d="M${x.toFixed(1)} ${y0 + h + 2}l-4 7h8z" fill="#0097E0"><title>${esc(d.time + " · " + (d.l === null ? "" : d.l + " L"))}</title></path>`;
+    }
+    if (w.nowX !== null && w.nowX > 0 && w.nowX < 1) s += `<line class="now" x1="${X(w.nowX).toFixed(1)}" y1="${y0}" x2="${X(w.nowX).toFixed(1)}" y2="${y0 + h}"/>`;
+    return s + "</svg>";
+  }
+
+  function heatSvg(w) {
+    const esc = P.model.esc, W = 640, L = 40, R = 52, PW = W - L - R, ch = 15, H = 7 * ch + 20, cw = PW / SLOTS;
+    let s = `<svg class="tl wh" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(w.T.week)}">`;
+    w.hm.rows.forEach((r, j) => {
+      const y = 2 + j * ch;
+      s += `<text class="ln" x="2" y="${y + 11}">${esc(w.days[j])}</text>`
+        + `<rect class="bg" x="${L}" y="${y}" width="${PW}" height="${ch - 2}" rx="2"/>`;
+      r.cells.forEach((c, i) => {
+        if (!c || c.p <= 0) return;
+        const op = (0.18 + 0.82 * (c.p / (w.hm.max || 1))).toFixed(2);
+        s += `<rect x="${(L + i * cw + 0.4).toFixed(1)}" y="${y}" width="${Math.max(1, cw - 0.8).toFixed(1)}" height="${ch - 2}" rx="1.5" fill="${PURPLE}" opacity="${op}">`
+          + `<title>${esc(w.days[j] + " " + c.time + " · " + Math.round(c.p * 100) + " %" + (c.kwh === null ? "" : " · " + c.kwh + " kWh"))}</title></rect>`;
+      });
+      if (r.kwh !== null) s += `<text class="sc" x="${W - R + 4}" y="${y + 10}">${esc(w.fmt(r.kwh, 1))} kWh</text>`;
+    });
+    for (let hh = 0; hh <= 24; hh += 6) {
+      const x = (L + hh * 2 * cw).toFixed(1);
+      s += `<text class="ax" x="${x}" y="${H - 3}">${String(hh).padStart(2, "0")}:00</text>`;
+    }
+    return s + "</svg>";
+  }
+
+  function render(m) {
+    const w = m.water, esc = P.model.esc, T = w.T;
+
+    const tiles = `<div class="tiles t4">` + w.tiles.map((t) => `<div class="tile"><div class="tk">${esc(t.k)}</div>`
+      + `<div class="tv">${esc(t.v)}</div>${t.sub ? `<div class="ts">${esc(t.sub)}</div>` : ""}</div>`).join("") + `</div>`;
+    const next = `<div class="act k-dhw_reheat"><div class="ah"><b>${esc(w.next.title)}</b>`
+      + `<span class="bs">${esc(T.basis)}</span></div><div class="aw">${esc(w.next.why)}</div>`
+      + (w.reheat ? `<div class="aw"><b>${esc(w.reheat)}</b></div>` : "")
+      + `</div>`;
+    const labels = (m.hours || []).map((x) => x.label);
+    const curve = tankSvg(w, labels);
+    const draws = w.draws.length
+      ? `<div class="tw"><table><tr><th>${esc(T.col.time)}</th><th class="r">${esc(T.col.l)}</th><th class="r">kWh</th><th class="r">K</th></tr>`
+        + w.draws.map((d) => `<tr><td>${esc(d.time)}</td><td class="r">${d.l === null ? "—" : esc(d.l)}</td>`
+          + `<td class="r">${esc(w.fmt(d.kwh, 2))}</td><td class="r">${esc(w.fmt(d.k, 1))}</td></tr>`).join("") + `</table></div>`
+      : `<div class="muted">${esc(T.no_draws)}</div>`;
+    return tiles
+      + (w.advice ? `<div class="note adv">${esc(w.advice)}</div>` : "")
+      + next
+      + (curve ? `<h4>${esc(T.curve)}</h4><div class="chart">${curve}</div>` : "")
+      + `<h4>${esc(T.today_draws)}</h4>` + draws
+      + `<h4>${esc(T.week)}</h4>` + (w.ready ? `<div class="chart">${heatSvg(w)}</div><div class="muted">${esc(T.week_hint)}</div>` : "")
+      + w.notes.map((n) => `<div class="note ${n.cls}">${esc(n.text)}</div>`).join("");
+  }
+
+  P.water = { model, render, heatmap, adviceText, weekdayNames };
+  if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
+})();

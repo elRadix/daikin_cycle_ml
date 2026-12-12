@@ -53,12 +53,14 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
          t_at: Callable[[float], float | None], model: Mapping[str, Any] | None,
          kwh_heat: float, window: tuple[int, int] = WINDOW, boost_min: int = BOOST_MIN,
          lang: str = "en") -> dict[str, Any]:
-    """The next boost worth doing, or a reason why none is."""
-    if model is None:
-        return {"boost": None, "reason": "few_runs"}
+    """The next boost worth doing, or a reason why none is; with the next
+    reheat in the coming 24 h (#652 Hot water tab)."""
     ahead = _reheats_ahead(items, days, now)
+    nxt = {"ts": ahead[0], "time": hhmm(_sod(ahead[0], days))} if ahead else None
+    if model is None:
+        return {"boost": None, "reason": "few_runs", "next_reheat": nxt}
     if not ahead:
-        return {"boost": None, "reason": "no_reheats"}
+        return {"boost": None, "reason": "no_reheats", "next_reheat": None}
     length = boost_min * 60.0
     for i, reheat in enumerate(ahead):
         t_r = t_at(reheat)
@@ -89,8 +91,8 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
         boost["text"] = TEXTS.get(lang, TEXTS["en"]).format(
             start=boost["start"], t_out=boost["t_out"], cop=f"{best[2]:.1f}", reheat=boost["reheat"],
             cop_r=f"{cop_r:.1f}", kwh=f"{save:.1f}")
-        return {"boost": boost, "reason": None}
-    return {"boost": None, "reason": "no_gain"}
+        return {"boost": boost, "reason": None, "next_reheat": nxt}
+    return {"boost": None, "reason": "no_gain", "next_reheat": nxt}
 
 
 def _sod(ts: float, days: Sequence[tuple[float, str]]) -> float:

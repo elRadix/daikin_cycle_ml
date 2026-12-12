@@ -1,5 +1,22 @@
 # Changelog · Planner card (native)
 
+## [1.2.0] - 2026-12-12
+
+### Added
+
+- **Hot water** tab (#652 phase 3), shown when a hot-water tank reports
+  (#651): tiles for the tank now (with the setpoint and where it comes
+  from: ESPAltherma, Onecta or seen in the runs), hot water drawn today
+  (draws, litres at 40 °C), standing loss (K/h, kWh a day) and the tank
+  temperature your largest draw needs. Below them the setpoint advice
+  (lower, raise or fits, with the saving a week and a month), the next
+  boost of the Smart hot water plan against the usual reheat (#642) or why
+  none is planned, the next reheat and its target (the setpoint), today's tank curve with the draws marked, today's draws,
+  the weekly pattern as a heat map (weekday x half hour, darker = more
+  often, kWh per day) and the disinfection check (60 °C within 8 days).
+  EN / NL / FR / IT, dark mode, four tiles in a row on a wide card.
+- `default_tab: water`.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added

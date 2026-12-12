@@ -44,7 +44,7 @@ The plan is made within 15 minutes of the start and then every 15 minutes.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `default_tab` | `today` | `today`, `actions` (Plan) or `savings` |
+| `default_tab` | `today` | `today`, `actions` (Plan), `water` (Hot water) or `savings` |
 | `title` | Planner | Card title |
 | `device_id` | first heat pump | The heat pump device, when you have several |
 | `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
@@ -79,6 +79,20 @@ temperature, runs and plan. Tap again or × to close.
 - **Plan**: every planned action with the reason and the saving, marked
   *modelled*; below it the cheap, dear, sunny (1 kW and more) and mild
   hours (above your turnover point: the heat pump will cycle more).
+- **Hot water** (when a tank reports, #651): the tank now and its setpoint
+  (from ESPAltherma, the Onecta water heater or the highest temperature a
+  reheat reached), hot water drawn today in kWh and litres at 40 °C, the
+  standing loss, and the temperature your largest draw of the week needs.
+  The advice says whether the setpoint can go lower (with the kWh a week
+  and the euros a month) or must go up, and names a scheduled reheat that
+  comes long after a big draw. The next **boost** of the Smart hot water
+  blueprint (#642) shows its outdoor temperature and COP against the usual
+  reheat, or why none is planned, and the next reheat with the temperature
+  it heats the tank to. Below: today's tank curve with the draws
+  (blue marks), today's draws, the **weekly pattern** (each row a weekday,
+  each cell half an hour, darker = hot water more often; kWh a day on the
+  right; from the first week on) and the disinfection check: when the tank
+  was last at 60 °C or more.
 - **Savings** (once a blueprint has acted): what each blueprint saved or
   cost per week, month, season and in total, from the control ledger.
 - **Setup** (the gear at the bottom): the data the card uses, its settings

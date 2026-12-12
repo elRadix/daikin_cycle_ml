@@ -193,6 +193,7 @@
       + `aria-selected="${t === m.tab}" data-tab="${t}">${esc(T.tabs[t])}</button>`).join("") + `</div>`;
     if (m.tab === "today") h += tiles(m) + `<div class="chart">${timelineSvg(m)}</div>` + legend(m) + hourBox(m) + notes(m);
     else if (m.tab === "actions") h += actionList(m) + notes(m);
+    else if (m.tab === "water") h += P.water.render(m);
     else h += savingsTable(m);
     return h + `<div class="muted ro">${esc(T.read_only)}</div></div>`;
   }

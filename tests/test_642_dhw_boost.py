@@ -47,14 +47,16 @@ def test_plan_boosts_in_the_afternoon_before_the_night_reheat() -> None:
     # the slot running now still counts; a slot that ends before now does not
     assert db.plan(items, days=DAYS, now=13.25 * H, t_at=t_at, model=MODEL, kwh_heat=2.5)["boost"]["start"] == "13:00"
     later = db.plan(items, days=DAYS, now=16 * H, t_at=t_at, model=MODEL, kwh_heat=2.5)
-    assert later == {"boost": None, "reason": "no_gain"}       # only cold slots left before 05:00
+    assert later == {"boost": None, "reason": "no_gain",       # only cold slots left before 05:00
+                     "next_reheat": {"ts": DAY + 5 * H, "time": "05:00"}}   # #652: the tab names it anyway
 
 
 def test_plan_reasons_and_the_reheat_before() -> None:
     items = [{"weekday": "daily", "time_s": 5 * 3600}]
-    assert db.plan(items, days=DAYS, now=0.0, t_at=t_at, model=None, kwh_heat=2)["reason"] == "few_runs"
+    few = db.plan(items, days=DAYS, now=0.0, t_at=t_at, model=None, kwh_heat=2)
+    assert few["reason"] == "few_runs" and few["next_reheat"] == {"ts": 5 * H, "time": "05:00"}
     assert db.plan([{"weekday": "sunday", "time_s": 0}], days=DAYS, now=0.0, t_at=t_at, model=MODEL,
-                   kwh_heat=2)["reason"] == "no_reheats"
+                   kwh_heat=2) == {"boost": None, "reason": "no_reheats", "next_reheat": None}
     assert db.plan(items, days=DAYS, now=8 * H, t_at=lambda ts: 5.0, model=MODEL, kwh_heat=2)["reason"] == "no_gain"
     assert db.plan(items, days=DAYS, now=8 * H, t_at=lambda ts: None, model=MODEL, kwh_heat=2)["reason"] == "no_gain"
     # the forecast misses the afternoon: no slot, nothing planned

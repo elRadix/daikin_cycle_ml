@@ -265,6 +265,16 @@
   hot water); its advice is right when the boost slot was 1 K or more
   warmer outside than the reheat (room samples now keep the outdoor
   temperature).
+- Planner card 1.2.0, **Hot water** tab (#652 phase 3, on #651 and #642;
+  only when a tank reports): the tank now with its setpoint and where it
+  comes from, hot water drawn today (draws, litres at 40 °C), standing
+  loss, the tank temperature your largest draw needs with the advice to
+  lower or raise the setpoint, the next planned boost against the usual
+  reheat (outdoor temperature, COP, saving) or why there is none, the next
+  reheat and its target (`boost_plan.next_reheat`), today's
+  tank curve with the draws, today's draws, the weekly pattern as a heat
+  map (weekday x half hour, kWh per day) and the disinfection (60 °C)
+  check. Texts built in the card in EN / NL / FR / IT; `default_tab: water`.
 
 ### Changed
 

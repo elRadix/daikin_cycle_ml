@@ -22,21 +22,24 @@ from typing import Any
 import pytest
 
 from custom_components.daikin_cycle_ml import control_ledger as cl
+from custom_components.daikin_cycle_ml import dhw_usage as du
 from custom_components.daikin_cycle_ml import plan_builder as pb
 from custom_components.daikin_cycle_ml import savings_tracker as st
 from custom_components.daikin_cycle_ml.const import DOMAIN
+from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from tests.test_639_savings import _now, _with_history
+from tests.test_651_dhw_profile import MON, _weeks
 from tests.test_652_plan_builder import NOON, _wire
 from tests.test_native_cards_responsive import _playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
-FILES = ["dcm-planner-model.js", "dcm-planner-i18n.js", "dcm-planner-render.js", "daikin-planner-card.js"]
+FILES = ["dcm-planner-model.js", "dcm-planner-i18n.js", "dcm-planner-render.js", "dcm-planner-water.js", "daikin-planner-card.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-planner-shots"
 LANGS = ("en", "nl", "fr", "it")
-TABS = ["today", "actions", "savings"]
+TABS = ["today", "actions", "water", "savings"]
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 
@@ -45,7 +48,8 @@ def _text(h: str) -> str:
     return _html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h))).strip()
 
 
-async def _states(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, savings: bool = True) -> dict[str, Any]:
+async def _states(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, savings: bool = True,
+                  hook: Any = None) -> dict[str, Any]:
     """The card's hass from the real integration: plan + savings sensors."""
     await hass.config.async_set_time_zone("Europe/Brussels")
     c = await _with_history(hass)
@@ -60,6 +64,8 @@ async def _states(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, savings:
         monkeypatch.setattr(cl, "_points", points)
         await st.async_refresh(hass, c, now=_now())     # learns the house cool-down too: wire the plan after it
     await _wire(hass, c, NOON, monkeypatch)
+    if hook is not None:
+        await hook(c)
     await pb.async_refresh(hass, c, now=NOON)
     c.async_update_listeners()
     await hass.async_block_till_done()
@@ -121,7 +127,7 @@ async def test_planner_card_under_node(hass: HomeAssistant, monkeypatch: pytest.
             assert set(out["i18n"][k][sub]) == set(out["i18n"]["en"][sub]), (k, sub)
     en = out["cases"]["en"]
     m = en["model"]
-    assert m["status"] == "ok" and m["tabs"] == ["today", "actions", "savings"] and m["n"] == 24
+    assert m["status"] == "ok" and m["tabs"] == ["today", "actions", "water", "savings"] and m["n"] == 24
     assert m["lanes"] == ["price", "solar", "t_out", "tank", "hp", "runs", "plan"]
     assert m["ids"]["plan"].startswith("sensor.") and m["ids"]["savings"]
     today = _text(en["html"]["today"])
@@ -152,10 +158,83 @@ async def test_planner_card_without_savings_or_price(hass: HomeAssistant, monkey
     a["house"] = None
     out = _node({"bare": {**base, "lang": "en", "cfg": {"default_tab": "savings"}}})
     m = out["cases"]["bare"]["model"]
-    assert m["tabs"] == ["today", "actions"]                               # no blueprint ledger: tab hidden
+    assert m["tabs"] == ["today", "actions", "water"]                      # no blueprint ledger: tab hidden
     notes = " ".join(n["text"] for n in m["notes"])
     assert "No import price" in notes and "heat storage" in notes
     assert m["tiles"][2]["v"] == "—"
+
+
+
+ONECTA = json.loads((ROOT / "tests/fixtures/states/onecta_water_heater.json").read_text(encoding="utf-8"))
+
+
+async def _hot_water(hass: HomeAssistant, c: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#652 ph3: the dhw_usage sensor from the #651 / #642 pipeline: five
+    weeks of tank samples (showers, 02:00 reheats), the hot-water runs, a
+    warm afternoon in the forecast and the Onecta water heater (42 °C)."""
+    usage = c.dhw_tank
+    conn = usage._conn()
+    await conn.execute("DELETE FROM dhw_tank_samples")
+    await ds.insert(conn, [r for r in _weeks(5) if r[0] <= NOON])
+    for i in range(34):                                       # the 02:00 reheats, COP by outdoor temperature
+        start = MON + i * 86400 + 2 * 3600
+        t = -2.0 + (i % 2) * 10.0
+        await conn.execute("INSERT INTO cycles (start_ts, end_ts, duration_s, mode, thermal_kw_avg, cop_avg, outdoor_temp) "
+                           "VALUES (?, ?, 3600, 'dhw', 2.5, ?, ?)", (start, start + 3600, 2.0 + (i % 2), t))
+    await conn.commit()
+    ent = er.async_get(hass).async_get_or_create("water_heater", ONECTA["platform"], "tank1")
+    hass.states.async_set(ent.entity_id, ONECTA["state"], ONECTA["attributes"])
+    rows = []
+    for h in range(-24, 48):
+        ts = NOON + h * 3600
+        local = time.localtime(ts).tm_hour
+        rows.append({"ts": ts, "t": 9.0 if 12 <= local <= 17 else -3.0, "cloud": 50.0})
+    c._weather = {**c._weather, "rows": rows}
+    await usage.async_judge_schedule(NOON)
+    await usage.async_learn(NOON)
+    usage.cache = await ds.fetch(conn, NOON - du.WEEK_S)
+    usage.refresh(NOON)
+
+
+async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def hook(c: Any) -> None:
+        await _hot_water(hass, c, monkeypatch)
+    base = await _states(hass, monkeypatch, savings=False, hook=hook)
+    hid = next(k for k, v in base["entities"].items() if v["translation_key"] == "dhw_usage")
+    early = json.loads(json.dumps(base))                     # the first week: still learning, no boost yet
+    a = early["states"][hid]["attributes"]
+    a["profile"]["ready"], a["profile"]["days"] = False, 3
+    a["schedule"]["boost_plan"] = {"boost": None, "reason": "few_runs"}
+    a["schedule"]["legionella"] = {"status": "ok", "days_since": 2.4}
+    a["draws"], a["draws_today"], a["setpoint_advice"] = [], 0, None
+    gone = json.loads(json.dumps(base))
+    gone["states"][hid] = {**gone["states"][hid], "state": "unknown", "attributes": {"reason": "no_tank", "schedule": None}}
+    out = _node({**{lang: {**base, "lang": lang} for lang in LANGS}, "early": {**early, "lang": "en"}, "gone": {**gone, "lang": "en"}})
+    for k in LANGS:                                          # every Hot water text in every language
+        assert set(out["i18n"][k]["w"]) == set(out["i18n"]["en"]["w"]), k
+        for sub in ("src", "kind", "boost_reason", "leg", "col"):
+            assert set(out["i18n"][k]["w"][sub]) == set(out["i18n"]["en"]["w"][sub]), (k, sub)
+    en = out["cases"]["en"]
+    assert en["model"]["tabs"] == ["today", "actions", "water"] and en["model"]["ids"]["dhw_usage"] == hid
+    w = _text(en["html"]["water"])
+    assert "Tank now 41.0 °C setpoint 43 °C · ESPAltherma" in w and "1 draw · 36 L at 40 °C" in w
+    assert "Standing loss 0.16 K/h 0.82 kWh/day" in w and "Needed 49 °C too low" in w
+    assert "Your largest draw (Mon 08:00) needs 49 °C in the tank. Raise your setpoint from 43 °C to 49 °C." in w
+    assert "Boost 13:00 instead of 03:00" in w and "9 °C outside, COP 3.1" in w and "saves 0.5 kWh" in w
+    assert "Next reheat 03:00 · to 43 °C" in w
+    assert "Tank today" in w and "Draws today" in w and "Weekly pattern" in w and "Darker = more often" in w
+    assert "since the measurement started" in w                           # never at 60 °C in five weeks
+    assert 'class="tl wt"' in en["html"]["water"] and en["html"]["water"].count("<rect x=") >= 12   # curve + heat map
+    for lang, words in (("nl", ("Boiler nu", "Boost 13:00 in plaats van 03:00", "Weekpatroon")),
+                        ("fr", ("Ballon maintenant", "Boost à 13:00 au lieu de 03:00", "Profil hebdomadaire")),
+                        ("it", ("Serbatoio ora", "Boost alle 13:00 invece delle 03:00", "Profilo settimanale"))):
+        h = _text(out["cases"][lang]["html"]["water"])
+        assert all(x in h for x in words), (lang, h[:300])
+    e = _text(out["cases"]["early"]["html"]["water"])
+    assert "No boost planned" in e and "Too few hot-water runs" in e and "No draws yet today." in e
+    assert "Learning your weekly pattern: 3 of 7 days." in e and "60 °C reached 2.4 days ago" in e and "Weekly pattern" in e
+    assert "Darker" not in e and "Needed —" in e and "Next reheat" not in e
+    assert out["cases"]["gone"]["model"]["tabs"] == ["today", "actions"]   # no tank: no tab
 
 
 BROWSER = r"""
@@ -283,3 +362,60 @@ async def test_planner_card_in_chromium(hass: HomeAssistant, monkeypatch: pytest
                                "after": r["rescan"]["label"], "enabled": True, "sent": [True]}, (name, r["rescan"])
         assert r["calls"][0]["service_data"]["entry_id"] == base["devices"][next(iter(base["devices"]))]["config_entry_id"]
     assert out["phone"]["svgW"] < out["desktop"]["svgW"]
+
+
+WATER_BROWSER = r"""
+const { chromium } = require('playwright'); const fs = require('fs');
+const D = JSON.parse(fs.readFileSync(0, 'utf8'));
+(async () => {
+  const b = await chromium.launch(); const out = {};
+  for (const [name, w, dark, lang] of [['phone', 390, false, 'en'], ['desktop', 900, true, 'nl']]) {
+    const p = await b.newPage({ viewport: { width: w, height: 1400 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light' });
+    const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+    const css = dark ? ':root{--card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--secondary-background-color:#282828;--divider-color:#3a3a3a}body{background:#111}'
+      : ':root{--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#727272;--secondary-background-color:#f3f3f3;--divider-color:#e0e0e0}body{background:#fafafa}';
+    await p.setContent(`<html><head><style>${css}</style></head><body style="margin:0;padding:8px;font-family:sans-serif"><div id="c"></div></body></html>`);
+    await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement { connectedCallback(){ this.style.display='block'; this.style.background='var(--card-background-color)'; this.style.borderRadius='12px'; } });"
+      + "customElements.define('ha-form', class extends HTMLElement {});" });
+    for (const f of [D.setup].concat(D.files)) await p.addScriptTag({ content: fs.readFileSync(f, 'utf8') });
+    out[name] = await p.evaluate(async (args) => {
+      const [D, lang, resp] = args;
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const el = document.createElement('daikin-planner-card'); el.setConfig({ default_tab: 'water' });
+      document.getElementById('c').appendChild(el);
+      el.hass = { states: D.states, entities: D.entities, devices: D.devices, config: D.config, language: lang, locale: { language: lang },
+        user: { is_admin: true }, callWS: async () => ({ response: resp }) };
+      await wait(60);
+      const R = el.shadowRoot, q = (s) => R.querySelector(s);
+      const box = (s) => { const e = q(s); return e ? e.getBoundingClientRect().width : 0; };
+      return { active: q('[data-tab="water"]') && q('[data-tab="water"]').className, tiles: R.querySelectorAll('.tiles.t4 .tile').length,
+        curve: box('svg.wt'), heat: box('svg.wh'), fits: document.documentElement.scrollWidth <= window.innerWidth + 1 };
+    }, [D.base, lang, D.resp[lang]]);
+    out[name].errors = errors;
+    await p.waitForTimeout(50);
+    await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-water.png' });
+  }
+  await b.close();
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+async def test_hot_water_tab_in_chromium(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def hook(c: Any) -> None:
+        await _hot_water(hass, c, monkeypatch)
+    base = await _states(hass, monkeypatch, savings=False, hook=hook)
+    resp = {lang: await hass.services.async_call(DOMAIN, "get_card_setup", {"card": "planner", "language": lang},
+                                                 blocking=True, return_response=True) for lang in ("en", "nl")}
+    resp = json.loads(json.dumps(resp, default=str))
+    SHOTS.mkdir(exist_ok=True)
+    proc = subprocess.run(["node", "-e", WATER_BROWSER], capture_output=True, text=True, timeout=180, check=False,
+                          input=json.dumps({"files": [str(FRONT / f) for f in FILES], "setup": str(FRONT / "dcm-setup.js"),
+                                            "base": base, "resp": resp, "shots": str(SHOTS)}))
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    for name in ("phone", "desktop"):
+        r = out[name]
+        assert r["errors"] == [] and r["fits"] and r["tiles"] == 4, (name, r)
+        assert "on" in r["active"] and r["curve"] > 300 and r["heat"] > 300, (name, r)

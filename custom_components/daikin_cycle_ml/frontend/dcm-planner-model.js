@@ -13,13 +13,14 @@
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr", "it"];
-  const TABS = ["today", "actions", "savings"];
+  const TABS = ["today", "actions", "water", "savings"];
   const PLANNED = ["dhw_reheat", "preheat", "coast"];
   const BANDS = ["cheap", "expensive", "solar", "mild"];
   const SUFFIX = {
     plan: ["plan", "planning", "planification", "pianificazione"],
     savings: ["savings", "besparing", "economies", "risparmio"],
     cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
+    dhw_usage: ["dhw_usage", "warmwaterverbruik", "consommation_d_eau_chaude", "consumo_di_acqua_calda"],   // #652 ph3
   };
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)
@@ -183,12 +184,15 @@
     const hhmm = clock(hass, lang), cash = money(hass, lang);
     const sv = ids.savings && hass.states[ids.savings];
     const rows = savingsRows(sv && sv.attributes);
+    const tl = timeline(a);
+    m.tl = tl;
+    /* #652 ph3: the Hot water tab, only while a tank reports */
+    m.water = P.water ? P.water.model(hass, ids, T, lang, hhmm, tl) : null;
+    if (m.water) m.tabs.push("water");
     if (rows.length) m.tabs.push("savings");
     const want = (ui && ui.tab) || (config && config.default_tab) || "today";
     m.tab = m.tabs.includes(want) ? want : "today";
     m.status = "ok";
-    const tl = timeline(a);
-    m.tl = tl;
     m.hours = tl.price.map((r) => ({ i: r.i, ts: r.ts, label: hhmm(r.ts) }));
     const now = num(a.now);
     const acts = (Array.isArray(a.actions) ? a.actions : []).map((ac) => actionView(ac, T, hhmm, cash, now));
