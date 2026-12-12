@@ -1,5 +1,18 @@
 # Changelog · Efficiency card (native)
 
+## [1.21.0] - 2026-12-12
+
+### Added
+
+- Control tab (#646 §1): the values blueprints hold away from their normal
+  setting, at the top: which setting, the value and its normal one, which
+  automation, since when and when it is put back at the latest. **Release
+  all** (an administrator) calls `daikin_cycle_ml.release_control` and
+  says what was and was not put back. **Last releases** lists the last
+  restores with their reason (by hand, automation off or removed, maximum
+  hold time, automation silent, data stale, Home Assistant stopped) and
+  marks a failed one orange. EN / NL / FR / IT.
+
 ## [1.20.0] - 2026-12-12
 
 ### Added

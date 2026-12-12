@@ -51,7 +51,7 @@
     const a = st.attributes || {}, names = {};
     const autos = new Set(Object.keys(a.blueprints || {}).concat(Object.keys(a.controllers || {}), a.active || [],
       (a.advice || []).map((r) => r && r.automation).filter(Boolean)));
-    for (const c of (a.changes || []).concat(a.log || [])) if (c.entity) autos.add(c.entity);
+    for (const c of (a.changes || []).concat(a.log || [], a.held || [], a.released || [])) if (c && c.entity) autos.add(c.entity);
     const edit = {};
     for (const id of autos) {
       const s = hass && hass.states && hass.states[id];
@@ -297,6 +297,7 @@
     if (ui.ctlMsg) s += `<div class="note warn" role="status">${esc(ui.ctlMsg)}</div>`;
     const bad = unitBad(A.unit_control);
     if (bad) s += `<div class="note warn" data-unit="${bad}">⚠️ ${esc(t.unit[bad])}</div>`;
+    if (P.safety) s += P.safety.held(c, f, ui, m.admin !== false);   /* #646 §1: held values, Release all */
     const keys = Object.keys(bps).sort((x, y) => (bps[y].enabled - bps[x].enabled) || x.localeCompare(y));
     const active = keys.filter((k) => (A.active || []).includes(k));
     s += `<div class="sect">${esc(t.sec_active)}</div>`;

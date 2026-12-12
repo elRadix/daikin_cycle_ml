@@ -682,6 +682,10 @@ action: daikin_cycle_ml.release_control
 Add `automation:` or `entity:` to release only what one automation or
 entity holds.
 
+The Efficiency card's Control tab lists the held values at the top, with
+a **Release all** button (an administrator) and the last releases with
+their reason.
+
 ## Advice first
 
 Since [#645](https://github.com/elRadix/daikin_cycle_ml/issues/645) a

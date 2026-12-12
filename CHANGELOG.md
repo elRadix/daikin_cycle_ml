@@ -61,6 +61,9 @@
 - Efficiency card 1.20.0, Control tab: the gain of every blueprint since it
   started controlling, in kWh and money with the days judged and the
   confidence (control ledger, #639 PR3 / #652), after its first 48 h.
+- Efficiency card 1.21.0, Control tab: the values blueprints hold away
+  from their normal setting, with **Release all** and the last releases
+  with their reason (#646 §1).
 - Daily summary card 1.6.0, Today tab: one line against the savings
   baseline, the last judged day and the month (#639 PR3).
 - One write budget per backend for all blueprints (#646): writes are counted per

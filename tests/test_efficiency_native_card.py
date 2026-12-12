@@ -28,7 +28,7 @@ PARTS = ["dcm-efficiency-data.js", "dcm-efficiency-assess.js", "dcm-efficiency-c
          "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js",
          "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js",
          "dcm-efficiency-ctltext.js", "dcm-efficiency-ui.js", "dcm-efficiency-dyntext.js",
-         "dcm-efficiency-bpsync.js"]
+         "dcm-efficiency-bpsync.js", "dcm-efficiency-safety.js"]
 MAIN = "daikin-efficiency-card.js"
 # main file first, parts in reverse: the element waits for every part
 ORDER = [MAIN] + PARTS[::-1]
@@ -224,8 +224,8 @@ def test_parts_load_in_any_order_and_register(out):
     # nothing is defined until the last part arrives
     # main file + 11 parts (#42 added dcm-efficiency-diagnose.js, #574 dcm-efficiency-control.js,
     # #617 dcm-efficiency-ctltext.js + dcm-efficiency-ui.js, #623 dcm-efficiency-dyntext.js,
-    # #625 dcm-efficiency-bpsync.js): defined with the last one
-    assert out["defined"] == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+    # #625 dcm-efficiency-bpsync.js, #646 dcm-efficiency-safety.js): defined with the last one
+    assert out["defined"] == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
     assert out["tags"] == ["daikin-efficiency-card", "daikin-efficiency-card-editor"]
     assert [c["type"] for c in out["picker"]] == ["daikin-efficiency-card"]
 
