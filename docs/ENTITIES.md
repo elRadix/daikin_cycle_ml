@@ -264,6 +264,27 @@ confidence: a number is only shown when it is measured.
 
 Reset the baseline with the service `daikin_cycle_ml.reset_savings_baseline`.
 
+#### Plan
+
+`plan` ([#652](https://github.com/elRadix/daikin_cycle_ml/issues/652),
+every 15 min): today's timeline for the Planner card. The state is the
+next planned action (`dhw_reheat`, `preheat`, `coast`), unknown when
+nothing is planned. It only reads: nothing is switched. Every figure says
+its basis; the plan's savings are `modelled` (our measured heat loss, heat
+storage and hot-water COP against today's prices).
+
+| Attribute | Meaning |
+|---|---|
+| `day`, `start`, `end`, `now`, `hours` | The local day (23 or 25 hours on a DST day) and the time of the refresh |
+| `price`, `price_kind` | Import price per hour with `level` `cheap` / `normal` / `expensive` (lower, middle and upper third of the day's range, only when it spans 15 % of the mean); `fixed`, `entity` or `dynamic` (a provider's price list) (not recorded) |
+| `solar` | Solar forecast per hour in kW (the Energy dashboard's forecast) (not recorded) |
+| `t_out` | Outdoor temperature per hour, `src` `measured` before now and `forecast` after it (not recorded) |
+| `tank`, `tank_plan` | Measured tank temperature today; the planned curve from now (standing loss, then the reheat's usual top) (not recorded) |
+| `hp_plan`, `room_plan`, `house` | The heat planner's power per hour and room temperature, its cost against holding the room flat; `house.ok` false with `reason` `infeasible` when the heat pump cannot keep the room (not recorded) |
+| `runs` | Today's compressor runs: `start`, `end`, `mode`, `defrost`, `buh` (not recorded) |
+| `actions` | `dhw_reheat` (`planned` and `moved`), `preheat`, `coast`, and the bands `cheap`, `expensive`, `solar` (1 kW and more) and `mild` (above the turnover point), each with `start` / `end`, `saving_kwh`, `saving_cost` and `basis` where it applies (not recorded) |
+| `next`, `saving_cost`, `saving_kwh` | The next planned action and the day's modelled saving |
+
 #### Totals for long-term statistics
 
 Four running totals ([#646](https://github.com/elRadix/daikin_cycle_ml/issues/646),

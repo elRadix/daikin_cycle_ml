@@ -111,6 +111,18 @@
   heat-arrival delay, house zone from our measured UA and C). Not wired to
   an entity yet: the planner steps of the roadmap use it. Notice in
   LICENSES/EMHASS-MIT.txt, credit in README and docs/ML.md §12.
+- Today's plan (#652, roadmap #653 M3): new sensor `plan` with the day's
+  timeline on hourly slots, every 15 min. Before now it holds what was
+  measured (outdoor temperature, compressor runs, tank temperature), after
+  it the forecast and the plan: import price with cheap / normal /
+  expensive hours, solar forecast, outdoor forecast, the tank's planned
+  curve and the heat pump's planned power. Actions, each with its expected
+  saving and basis (`modelled`): a hot-water reheat moved to the cheapest
+  hour of the 6 before it (solar counted at the export price), and
+  pre-heat / coast hours from the heat planner on our measured heat loss
+  and learned heat storage, against holding the room flat. State = the next
+  action. Reads only: nothing is switched. Attributes not recorded;
+  diagnostics section `day_plan`.
 - Whole-house heat storage (#655, part 2): learned from nights the
   compressor is off (room falling towards outside, T = T_out + dT x
   e^(-t/tau)); C = UA x tau once 3 nights are found (room sensor needed).
@@ -131,7 +143,9 @@
   so Home Assistant keeps them for years and they can go on the Energy
   dashboard or a statistics graph. Totals in diagnostics (`savings`).
 - Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`, `test_660_curve_2pt.py`,
-  `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`.
+  `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
+  `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
+  `test_652_plan_builder.py`.
 
 ## [1.40.2] - 2026-12-12
 

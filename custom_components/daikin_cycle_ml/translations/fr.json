@@ -1026,6 +1026,9 @@
             "savings": {
                 "name": "Économies"
             },
+            "plan": {
+                "name": "Planification"
+            },
             "boiler_gas_efficiency": {
                 "name": "Rendement gaz de la chaudière"
             },

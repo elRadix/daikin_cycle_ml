@@ -1026,6 +1026,9 @@
       "savings": {
         "name": "Besparing"
       },
+      "plan": {
+        "name": "Planning"
+      },
       "boiler_gas_efficiency": {
         "name": "Rendement gasketel"
       },

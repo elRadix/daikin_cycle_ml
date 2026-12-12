@@ -1904,6 +1904,13 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "value_fn": lambda s, c: (getattr(c, "savings", None) or {}).get("state"),
         "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "savings", None) or {}).items() if k != "state"},
     },
+    {
+        # #652: today's timeline (prices, solar, outdoor, tank, runs) and the plan's actions
+        "key": "plan", "name": "Plan",
+        "value_fn": lambda s, c: ((getattr(c, "day_plan", None) or {}).get("next") or {}).get("kind")
+        if getattr(c, "day_plan", None) else None,
+        "attr_fn": lambda s, c: dict(getattr(c, "day_plan", None) or {}),
+    },
     # #646 §9: running totals for long-term statistics / the Energy dashboard
     {
         "key": "savings_total", "name": "Savings total",
@@ -2222,6 +2229,7 @@ LARGE_ATTR_SENSORS = frozenset({
     "dhw_usage",                                     # #651: today's draws
     "boiler_gas_efficiency",                         # #644: last boiler runs
     "savings",                                       # #639: days, periods
+    "plan",                                          # #652: today's hourly rows
 })
 
 
@@ -2243,6 +2251,8 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "curve_2pt",                                 # heating_curve_advice (#660)
         "periods", "by_control",                     # savings (#639; "days" above)
         "readiness", "backtest",                     # control (#646)
+        "price", "solar", "t_out", "tank", "tank_plan",  # plan (#652)
+        "hp_plan", "room_plan", "runs", "actions",
     })
 
 

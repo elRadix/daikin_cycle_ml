@@ -1,0 +1,191 @@
+"""#652 phase 4: today's timeline for the Planner card (and the plan sensor).
+
+Gathers what Home Assistant and our database know about the day (prices,
+solar forecast, measured and forecast outdoor temperature, compressor
+runs, tank samples, the hot-water schedule, the house model) and hands it
+to ``engine.day_plan``. Runs every ``EVERY``; the result is
+``coordinator.day_plan``. Reads only: nothing is switched.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import time
+from collections.abc import Callable
+from datetime import timedelta
+from typing import Any
+
+import aiosqlite
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.util import dt as dt_util
+
+from .control_ledger import _points, price_source
+from .engine import day_plan as dp
+from .engine import dhw_schedule as dsch
+from .engine import energy_detect as ed
+from .engine import heat_model as hm
+from .engine import weather_forecast as wf
+from .storage import dhw_samples as ds
+
+_LOGGER = logging.getLogger(__name__)
+EVERY = timedelta(minutes=15)
+SUPPLY_DAYS = 14
+MIN_SUPPLY_HOURS = 12
+DEFAULT_SUPPLY_C = 35.0
+DEFAULT_HP_KW = 3.0
+
+
+def _num(v: Any) -> float | None:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if x == x else None
+
+
+async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[list[tuple[float, float]], str | None]:
+    """The import price as a step series from ``start`` on, and its kind."""
+    src = price_source(coordinator)
+    if src is None:
+        return [], None
+    if src["kind"] == "fixed":
+        return [(start, float(src["number"]))], "fixed"
+    ent = str(src["entity"])
+    past = await _points(hass, ent, start)
+    st = hass.states.get(ent)
+    reg = er.async_get(hass).async_get(ent)
+    ahead = ed.hourly_prices(reg.platform, dict(st.attributes)) if reg is not None and st is not None else []
+    if not ahead and st is not None and (v := _num(st.state)) is not None:
+        past.append((time.time(), v))
+    if ahead:                                    # the provider's list wins where it has an hour
+        past = [p for p in past if p[0] < ahead[0][0]] + ahead
+    return sorted(past), "dynamic" if ahead else "entity"
+
+
+def export_price(coordinator: Any) -> float | None:
+    line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("export_price") or {})
+    return float(line["number"]) if isinstance(line.get("number"), (int, float)) else None
+
+
+async def solar(hass: HomeAssistant, coordinator: Any) -> dict[float, float]:
+    line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("solar") or {})
+    ids = [str(e) for e in line.get("forecast_entries") or []]
+    if not ids:
+        return {}
+    from .energy_setup import async_solar_forecast  # pylint: disable=import-outside-toplevel
+    out: dict[float, float] = {}
+    for iso, wh in (await async_solar_forecast(hass, ids)).items():
+        ts = ed._ts(iso)                              # pylint: disable=protected-access
+        if ts is not None:
+            out[ts - ts % 3600.0] = out.get(ts - ts % 3600.0, 0.0) + float(wh)
+    return out
+
+
+async def _hourly_rows(conn: Any, start: float) -> list[tuple[float, str, float | None, float | None]]:
+    async with conn.execute("SELECT ts_hour, mode, outdoor_mean, lwt_mean FROM cop_hourly WHERE ts_hour >= ? "
+                            "ORDER BY ts_hour", (int(start // 3600),)) as cur:
+        return [(float(h) * 3600.0, str(m), _num(o), _num(lw)) for h, m, o, lw in await cur.fetchall()]
+
+
+async def _runs(conn: Any, start: float, end: float) -> list[dict[str, Any]]:
+    async with conn.execute("SELECT start_ts, end_ts, mode, defrost_used, buh_used FROM cycles "
+                            "WHERE start_ts < ? AND (end_ts IS NULL OR end_ts > ?) ORDER BY start_ts",
+                            (end, start)) as cur:
+        rows = await cur.fetchall()
+    return [{"start": float(s), "end": float(e) if e is not None else end, "mode": m or "unknown",
+             "defrost": bool(d), "buh": bool(b)} for s, e, m, d, b in rows]
+
+
+def supply_fit(rows: list[tuple[float, str, float | None, float | None]]) -> Callable[[float], float]:
+    """Leaving water temperature against outdoor from the heating hours
+    (least squares); a flat ``DEFAULT_SUPPLY_C`` with too few hours."""
+    pts = [(o, lw) for _h, m, o, lw in rows if m == "heating" and o is not None and lw is not None]
+    if len(pts) < MIN_SUPPLY_HOURS:
+        return lambda o: DEFAULT_SUPPLY_C
+    mo = sum(p[0] for p in pts) / len(pts)
+    ml = sum(p[1] for p in pts) / len(pts)
+    den = sum((p[0] - mo) ** 2 for p in pts)
+    b = min(0.0, sum((p[0] - mo) * (p[1] - ml) for p in pts) / den) if den > 0 else 0.0
+    lo, hi = min(p[1] for p in pts), max(p[1] for p in pts)
+    return lambda o: min(max(ml + b * (o - mo), lo), hi)
+
+
+def _room(hass: HomeAssistant, coordinator: Any) -> tuple[float | None, float | None]:
+    from .coordinator import resolve_room_setpoint  # pylint: disable=import-outside-toplevel
+    ent = getattr(coordinator, "indoor_temp_entity", None)
+    st = hass.states.get(ent) if ent else None
+    target, _src = resolve_room_setpoint(hass, getattr(coordinator, "options", None) or {}, None)
+    return (_num(st.state) if st is not None else None), target
+
+
+def dhw_inputs(coordinator: Any, day_start: float) -> dict[str, Any]:
+    sch = getattr(coordinator, "dhw_schedule", None) or {}
+    use = getattr(coordinator, "dhw_usage", None) or {}
+    model = sch.get("cop_model")
+    wd = dsch.WEEKDAYS[dt_util.as_local(dt_util.utc_from_timestamp(day_start + 3600.0)).weekday()]
+    times = sorted({int(it["time_s"]) for it in sch.get("reheats") or [] if it.get("weekday") in (wd, "daily")})
+    litres = _num(use.get("litres"))
+    loss_k = _num(use.get("standing_loss_k_per_h"))
+    kwh = [float(r["kwh"]) for r in sch.get("next_day") or [] if r.get("kwh")]
+    return {"reheats": [day_start + t for t in times],
+            "cop_at": (lambda t: dsch.cop_at(model, t)) if model else None,
+            "heat_kwh": sum(kwh) / len(kwh) if kwh else 2.0,
+            "loss_kw": loss_k * hm.tank_capacity_kwh_k(litres) if loss_k is not None and litres else 0.0,
+            "tank_c": _num(use.get("tank_c")), "loss_k_per_h": loss_k, "top_c": _num(use.get("hp_max_tank_c"))}
+
+
+async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None) -> dict[str, Any]:
+    now = time.time() if now is None else now
+    tz = dt_util.get_default_time_zone()
+    day = dt.datetime.fromtimestamp(now, tz).date()
+    hours = dp.day_hours(day, tz)
+    conn = coordinator.db._require()               # pylint: disable=protected-access
+    rows = await _hourly_rows(conn, now - SUPPLY_DAYS * 86400.0)
+    measured: dict[float, float] = {}
+    for h, _m, o, _lw in rows:
+        if o is not None and h >= hours[0]:
+            measured.setdefault(h, o)
+    wrows = coordinator._weather_aligned(now).get("rows") or []   # pylint: disable=protected-access
+    pr, kind = await prices(hass, coordinator, hours[0])
+    room, target = _room(hass, coordinator)
+    fit = getattr(coordinator, "_heat_loss", None) or {}
+    house = {"fit": fit, "cooldown": getattr(coordinator, "house_cooldown", None) or {}, "room_c": room,
+             "target_c": target, "supply_c": supply_fit(rows), "turnover_c": _num(fit.get("turnover_c")),
+             "cop_at": None, "hp_max_kw": DEFAULT_HP_KW}
+    inp = {"prices": pr, "price_kind": kind, "export_price": export_price(coordinator),
+           "solar_wh": await solar(hass, coordinator), "measured_out": measured,
+           "forecast_t": (lambda ts: wf.t_at(wrows, ts)) if wrows else None,
+           "runs": await _runs(conn, hours[0], hours[-1] + 3600.0),
+           "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
+           "dhw": dhw_inputs(coordinator, hours[0]), "house": house}
+    res = dp.build(day=day, tz=tz, now=now, inp=inp)
+    res["ts"] = now
+    coordinator.day_plan = res
+    return res
+
+
+async def async_setup_plan(hass: HomeAssistant, coordinator: Any) -> Callable[[], None] | None:
+    db = getattr(coordinator, "db", None)
+    if db is None or not isinstance(getattr(db, "_conn", None), aiosqlite.Connection):
+        return None
+    await async_refresh(hass, coordinator)
+
+    async def _tick(_now: Any = None) -> None:
+        await async_refresh(hass, coordinator)
+
+    return async_track_time_interval(hass, _tick, EVERY, cancel_on_shutdown=True)
+
+
+def diagnostics(coordinator: Any) -> dict[str, Any] | None:
+    res = getattr(coordinator, "day_plan", None)
+    if not isinstance(res, dict):
+        return None
+    return {k: res.get(k) for k in ("day", "ts", "hours", "price_kind", "house", "next", "saving_cost",
+                                    "saving_kwh")} | {
+        "price_hours": sum(1 for p in res.get("price") or [] if p.get("v") is not None),
+        "solar_hours": sum(1 for s in res.get("solar") or [] if s.get("kw") is not None),
+        "forecast_hours": sum(1 for t in res.get("t_out") or [] if t.get("src") == "forecast"),
+        "runs": len(res.get("runs") or []), "tank_samples": len(res.get("tank") or []),
+        "actions": [{"kind": a["kind"], "start": a["start"], "end": a["end"]} for a in res.get("actions") or []]}

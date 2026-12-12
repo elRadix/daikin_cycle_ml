@@ -1026,6 +1026,9 @@
       "savings": {
         "name": "Risparmio"
       },
+      "plan": {
+        "name": "Pianificazione"
+      },
       "boiler_gas_efficiency": {
         "name": "Rendimento gas caldaia"
       },

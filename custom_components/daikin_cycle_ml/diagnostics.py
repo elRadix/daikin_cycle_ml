@@ -842,6 +842,11 @@ async def _savings_diagnostics(coord: Any) -> dict[str, Any] | None:
     return await _sv(coord)
 
 
+def _plan_diagnostics(coord: Any) -> dict[str, Any] | None:
+    from .plan_builder import diagnostics as _pl  # noqa: PLC0415
+    return _pl(coord)
+
+
 def _boiler_gas_diagnostics(coord: Any) -> dict[str, Any] | None:
     from .boiler_meter import diagnostics as _bg  # noqa: PLC0415
     return _bg(coord)
@@ -981,6 +986,7 @@ async def async_get_config_entry_diagnostics(
         "curve_2pt": _curve_2pt_diagnostics(coord),            # #660: daily points, fit, both points
         "savings": await _savings_diagnostics(coord),          # #639: frozen baseline, periods, days
         "house_cooldown": getattr(coord, "house_cooldown", None),  # #655: night cooling, tau, C
+        "day_plan": _plan_diagnostics(coord),                  # #652: today's timeline inputs + actions
     }
     # #570: redact the keys everywhere, not only in the entry: the home
     # profile is repeated in entity attributes

@@ -195,6 +195,9 @@
       "savings": {
         "default": "mdi:piggy-bank-outline"
       },
+      "plan": {
+        "default": "mdi:timeline-clock-outline"
+      },
       "boiler_gas_efficiency": {
         "default": "mdi:fire-circle"
       },

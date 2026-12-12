@@ -374,6 +374,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
     await _async_setup_db_task(entry, async_setup_curve_advice(hass, coordinator), "two-point curve advice")  # #660
     from .savings_tracker import async_setup_savings  # noqa: PLC0415
     await _async_setup_db_task(entry, async_setup_savings(hass, coordinator), "savings")  # #639
+    from .plan_builder import async_setup_plan  # noqa: PLC0415
+    await _async_setup_db_task(entry, async_setup_plan(hass, coordinator), "day plan")  # #652
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _LOGGER.info(
         "Daikin Cycle ML %s setup for entry %s", VERSION, entry.entry_id

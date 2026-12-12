@@ -1,0 +1,281 @@
+"""#652 phase 4: the day's timeline for the Planner card.
+
+One local day (00:00 to 24:00; 23 or 25 hours on a DST day) on hourly
+slots. Before ``now`` the rows hold what was measured, after it the
+forecast and the plan:
+
+- ``price``: the import price per hour with a level (cheap / normal /
+  expensive: the lower, middle and upper third of the day's range; only
+  when the range is at least ``MIN_SPREAD`` of the mean);
+- ``solar``: the solar forecast (kW mean per hour);
+- ``t_out``: measured outdoor temperature, then the (aligned) forecast;
+- ``tank``: measured tank temperature, then the planned curve (standing
+  loss until the planned reheat, then the reheat's usual top);
+- ``hp_plan``: planned heat-pump power when the house plan runs;
+- ``runs``: today's compressor runs (heating / hot water / defrost).
+
+Actions (each with a start, an end, the expected saving in kWh and money
+and its basis, always ``modelled`` here):
+
+- ``dhw_reheat``: each scheduled reheat moved to its cheapest slot in the
+  ``DHW_LEAD_H`` before it (never later: the water must be hot in time),
+  priced at COP(outdoor) x price, with the extra standing loss of heating
+  early and solar counted at the export price when it covers the heat pump;
+- ``preheat`` / ``coast``: hours where the cheapest house plan (``heat_dp``
+  on our measured UA and learned heat storage, band target -0.5 to +1.0 K)
+  runs harder or idles compared with holding the target flat;
+- ``cheap``, ``expensive``, ``solar``, ``mild``: information bands
+  (``mild``: forecast above the turnover point, the unit will cycle).
+
+No Home Assistant import (engine rule). Pure, no I/O.
+"""
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
+from . import heat_dp as hdp
+from . import heat_model as hm
+
+H = 3600.0
+MIN_SPREAD = 0.15          # (max - min) / mean of the day's prices before levels are shown
+DHW_LEAD_H = 6             # a reheat may move at most this many hours earlier
+DHW_MIN_SAVING = 0.03      # share of the reheat's cost before a move is advised
+DHW_HP_KW = 2.0            # electric power of a reheat, for the solar cover test
+SOLAR_BAND_KW = 1.0
+BAND_LO_K, BAND_HI_K = 0.5, 1.0
+PREHEAT_MIN_KW = 0.3       # plan minus flat hold before an hour is preheat / coast
+PREHEAT_MIN_SAVING = 0.02  # share of the flat cost before the house plan is shown
+COMFORT_PENALTY = 5.0      # per K below the target per hour (well above any price)
+
+
+def day_hours(day: dt.date, tz: dt.tzinfo) -> list[float]:
+    """Hour starts of the local day (23 / 24 / 25)."""
+    start = dt.datetime.combine(day, dt.time(), tzinfo=tz).timestamp()
+    end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tzinfo=tz).timestamp()
+    return [start + k * H for k in range(int(round((end - start) / H)))]
+
+
+def _at(points: Sequence[tuple[float, float]], ts: float) -> float | None:
+    """The value of a step series at ``ts`` (the last point at or before it)."""
+    val = None
+    for t, v in points:
+        if t > ts:
+            break
+        val = v
+    return val
+
+
+def price_row(hours: Sequence[float], prices: Sequence[tuple[float, float]]) -> list[dict[str, Any]]:
+    vals = [_at(prices, h + 1.0) for h in hours]
+    known = [v for v in vals if v is not None]
+    levels: list[str | None] = [None] * len(vals)
+    if len(known) >= 3:
+        mean = sum(known) / len(known)
+        span = max(known) - min(known)
+        lo, hi = min(known) + span / 3.0, max(known) - span / 3.0
+        if mean > 0 and span / mean >= MIN_SPREAD:
+            levels = [None if v is None else "cheap" if v < lo else "expensive" if v > hi else "normal"
+                      for v in vals]
+    return [{"ts": h, "v": None if v is None else round(v, 4), "level": lv}
+            for h, v, lv in zip(hours, vals, levels, strict=True)]
+
+
+def solar_row(hours: Sequence[float], wh: Mapping[float, float]) -> list[dict[str, Any]]:
+    return [{"ts": h, "kw": round(float(wh[h]) / 1000.0, 2) if h in wh else None} for h in hours]
+
+
+def t_out_row(hours: Sequence[float], now: float, measured: Mapping[float, float],
+              forecast: Callable[[float], float | None]) -> list[dict[str, Any]]:
+    out = []
+    for h in hours:
+        if h + H <= now and h in measured:
+            out.append({"ts": h, "v": round(measured[h], 1), "src": "measured"})
+        elif (f := forecast(h + H / 2)) is not None and h + H > now:
+            out.append({"ts": h, "v": round(f, 1), "src": "forecast"})
+        else:
+            out.append({"ts": h, "v": round(measured[h], 1) if h in measured else None,
+                        "src": "measured" if h in measured else None})
+    return out
+
+
+def _bands(hours: Sequence[float], flags: Sequence[bool], kind: str, **extra: Any) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    start = None
+    for h, f in zip(list(hours) + [hours[-1] + H], list(flags) + [False], strict=True):
+        if f and start is None:
+            start = h
+        elif not f and start is not None:
+            out.append({"kind": kind, "start": start, "end": h, **extra})
+            start = None
+    return out
+
+
+def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, price: Sequence[dict[str, Any]],
+              solar: Sequence[dict[str, Any]], t_out: Sequence[dict[str, Any]], cop_at: Callable[[float], float],
+              heat_kwh: float, loss_kw: float, export_price: float | None) -> list[dict[str, Any]]:
+    """The cheapest slot for each reheat still ahead today."""
+    idx = {h: k for k, h in enumerate(hours)}
+    out: list[dict[str, Any]] = []
+    for at in reheats:
+        hk = idx.get(at - at % H) if at >= now else None
+        if hk is None:
+            continue
+
+        def cost(k: int, lead_h: float) -> float | None:
+            p, t = price[k]["v"], t_out[k]["v"]
+            if p is None or t is None:
+                return None
+            sol = solar[k]["kw"] if solar else None
+            if export_price is not None and sol is not None and sol >= DHW_HP_KW:
+                p = min(p, export_price)
+            return float((heat_kwh + loss_kw * lead_h) / cop_at(t) * p)
+        base = cost(hk, 0.0)
+        if base is None:
+            continue
+        best = (hk, base)
+        for k in range(max(0, hk - DHW_LEAD_H), hk):
+            if hours[k] + H <= now:
+                continue
+            c = cost(k, (at - hours[k]) / H)
+            if c is not None and c < best[1] - 1e-9:
+                best = (k, c)
+        k, c = best
+        save = base - c
+        if k == hk or save < DHW_MIN_SAVING * base:
+            out.append({"kind": "dhw_reheat", "start": at, "end": at + H, "moved": False, "planned": at,
+                        "saving_cost": 0.0, "saving_kwh": 0.0, "basis": "modelled"})
+            continue
+        lead = (at - hours[k]) / H
+        kwh_base = heat_kwh / cop_at(float(t_out[hk]["v"]))
+        kwh_best = (heat_kwh + loss_kw * lead) / cop_at(float(t_out[k]["v"]))
+        out.append({"kind": "dhw_reheat", "start": hours[k], "end": hours[k] + H, "moved": True, "planned": at,
+                    "saving_cost": round(save, 3), "saving_kwh": round(kwh_base - kwh_best, 2),
+                    "basis": "modelled"})
+    return out
+
+
+def tank_plan(*, now: float, tank_c: float | None, loss_k_per_h: float | None, reheats: Sequence[dict[str, Any]],
+              top_c: float | None, end: float, step_s: float = 1800.0) -> list[dict[str, Any]]:
+    """The tank from now: standing loss, then each planned reheat to ``top_c``."""
+    if tank_c is None or loss_k_per_h is None or top_c is None:
+        return []
+    starts = sorted(float(r["start"]) for r in reheats)
+    out, t, ts = [], tank_c, now
+    while ts <= end:
+        out.append({"ts": ts, "v": round(t, 1)})
+        nxt = ts + step_s
+        if any(ts <= s < nxt for s in starts):
+            t = max(t, top_c)
+        else:
+            t -= loss_k_per_h * step_s / H
+        ts = nxt
+    return out
+
+
+def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, Any]],
+               t_out: Sequence[dict[str, Any]], fit: Mapping[str, Any], cooldown: Mapping[str, Any],
+               room_c: float | None, target_c: float | None, supply_c: Callable[[float], float],
+               cop_at: Callable[[float], float] | None, hp_max_kw: float,
+               max_heat_kw: float | None) -> dict[str, Any] | None:
+    """The cheapest way through the hours ahead against holding the target."""
+    ks = [k for k, h in enumerate(hours) if h + H > now and price[k]["v"] is not None and t_out[k]["v"] is not None]
+    if len(ks) < 3 or room_c is None or target_c is None:
+        return None
+    ks = ks[:next((i for i in range(1, len(ks)) if ks[i] != ks[i - 1] + 1), len(ks))]   # contiguous
+    pr = [float(price[k]["v"]) for k in ks]
+    out = [float(t_out[k]["v"]) for k in ks]
+    sup = [supply_c(o) for o in out]
+    cfn = (lambda s, o: cop_at(o)) if cop_at is not None else None
+    band = (target_c - BAND_LO_K, target_c + BAND_HI_K)
+    plan_p = hm.house_params(fit, cooldown, band=band, target=target_c, outdoor=out, supply_c=sup,
+                             hp_max_kw=hp_max_kw, max_heat_kw=max_heat_kw, comfort_penalty=COMFORT_PENALTY)
+    if plan_p is None:
+        return None
+    plan_p.cop_fn = cfn
+    flat_p = hm.house_params(fit, cooldown, band=(target_c, target_c), target=target_c, outdoor=out, supply_c=sup,
+                             hp_max_kw=hp_max_kw, max_heat_kw=max_heat_kw, comfort_penalty=COMFORT_PENALTY)
+    assert flat_p is not None
+    flat_p.cop_fn = cfn
+    start = min(max(room_c, band[0]), band[1])
+    plan = hdp.solve(pr, out, plan_p, time_step=1.0, start=start)
+    flat = hdp.solve(pr, out, flat_p, time_step=1.0, start=target_c)
+    if plan["infeasible"] or flat["infeasible"]:
+        return {"ok": False, "reason": "infeasible"}
+    save = flat["cost"] - plan["cost"]
+    res: dict[str, Any] = {
+        "ok": True, "saving_cost": round(save, 3),
+        "saving_kwh": round(sum(flat["hp_kw"]) - sum(plan["hp_kw"]), 2),
+        "hp_plan": [{"ts": hours[k], "kw": round(v, 2)} for k, v in zip(ks, plan["hp_kw"], strict=True)],
+        "room_plan": [{"ts": hours[k] + H, "v": round(v, 2)} for k, v in zip(ks, plan["trajectory"][1:], strict=True)],
+        "flat_cost": round(flat["cost"], 3), "plan_cost": round(plan["cost"], 3), "actions": []}
+    if flat["cost"] <= 0 or save < PREHEAT_MIN_SAVING * flat["cost"]:
+        return res
+    sel = [ks[0] + i for i in range(len(ks))]
+    diff = [p - f for p, f in zip(plan["hp_kw"], flat["hp_kw"], strict=True)]
+    hrs = [hours[k] for k in sel]
+    res["actions"] = (_bands(hrs, [d >= PREHEAT_MIN_KW for d in diff], "preheat", basis="modelled")
+                      + _bands(hrs, [d <= -PREHEAT_MIN_KW for d in diff], "coast", basis="modelled"))
+    return res
+
+
+def info_bands(hours: Sequence[float], price: Sequence[dict[str, Any]], solar: Sequence[dict[str, Any]],
+               t_out: Sequence[dict[str, Any]], turnover_c: float | None) -> list[dict[str, Any]]:
+    out = _bands(hours, [p["level"] == "cheap" for p in price], "cheap")
+    out += _bands(hours, [p["level"] == "expensive" for p in price], "expensive")
+    if solar:
+        out += _bands(hours, [(s["kw"] or 0.0) >= SOLAR_BAND_KW for s in solar], "solar")
+    if turnover_c is not None:
+        out += _bands(hours, [t["v"] is not None and t["v"] >= turnover_c for t in t_out], "mild",
+                      turnover_c=round(turnover_c, 1))
+    return out
+
+
+def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) -> dict[str, Any]:
+    """The timeline of ``day``; ``inp`` holds the inputs the runner found
+    (every key optional): prices, price_kind, export_price, solar_wh,
+    measured_out, forecast_t, runs, tank_samples, dhw, house."""
+    hours = day_hours(day, tz)
+    end = hours[-1] + H
+    price = price_row(hours, inp.get("prices") or [])
+    solar = solar_row(hours, inp.get("solar_wh") or {}) if inp.get("solar_wh") else []
+    fc: Callable[[float], float | None] = inp.get("forecast_t") or (lambda ts: None)
+    t_out = t_out_row(hours, now, inp.get("measured_out") or {}, fc)
+    dhw = inp.get("dhw") or {}
+    house = inp.get("house") or {}
+    actions = info_bands(hours, price, solar, t_out, house.get("turnover_c"))
+    moves: list[dict[str, Any]] = []
+    if dhw.get("cop_at") is not None and dhw.get("reheats"):
+        moves = dhw_moves(dhw["reheats"], hours=hours, now=now, price=price, solar=solar, t_out=t_out,
+                          cop_at=dhw["cop_at"], heat_kwh=float(dhw.get("heat_kwh") or 2.0),
+                          loss_kw=float(dhw.get("loss_kw") or 0.0), export_price=inp.get("export_price"))
+        actions += moves
+    hp = None
+    if house.get("fit") and house.get("cooldown") and now < end:
+        hp = house_plan(hours=hours, now=now, price=price, t_out=t_out, fit=house["fit"], cooldown=house["cooldown"],
+                        room_c=house.get("room_c"), target_c=house.get("target_c"),
+                        supply_c=house.get("supply_c") or (lambda o: 35.0), cop_at=house.get("cop_at"),
+                        hp_max_kw=float(house.get("hp_max_kw") or 3.0), max_heat_kw=house.get("max_heat_kw"))
+        if hp and hp.get("ok"):
+            actions += hp["actions"]
+    tank = [{"ts": t, "v": round(v, 1)} for t, v in inp.get("tank_samples") or [] if hours[0] <= t < min(now, end)]
+    plan_tank = (tank_plan(now=max(now, hours[0]), tank_c=dhw.get("tank_c"), loss_k_per_h=dhw.get("loss_k_per_h"),
+                           reheats=[m for m in moves], top_c=dhw.get("top_c"), end=end)
+                 if now < end and dhw.get("tank_c") is not None else [])
+    planned = [a for a in actions if a["kind"] in ("dhw_reheat", "preheat", "coast")]
+    ahead = sorted((a for a in planned if a["end"] > now), key=lambda a: a["start"])
+    saving_cost = sum(a.get("saving_cost") or 0.0 for a in moves) + (hp["saving_cost"] if hp and hp.get("actions") else 0.0)
+    saving_kwh = sum(a.get("saving_kwh") or 0.0 for a in moves) + (hp["saving_kwh"] if hp and hp.get("actions") else 0.0)
+    return {
+        "day": day.isoformat(), "start": hours[0], "end": end, "now": now, "hours": len(hours),
+        "price": price, "price_kind": inp.get("price_kind"), "solar": solar, "t_out": t_out,
+        "tank": tank, "tank_plan": plan_tank,
+        "hp_plan": (hp or {}).get("hp_plan") or [], "room_plan": (hp or {}).get("room_plan") or [],
+        "house": None if hp is None else {k: hp.get(k) for k in ("ok", "reason", "saving_cost", "saving_kwh",
+                                                                  "flat_cost", "plan_cost")},
+        "runs": [r for r in inp.get("runs") or [] if r["end"] > hours[0] and r["start"] < end],
+        "actions": sorted(actions, key=lambda a: (a["start"], a["kind"])),
+        "next": ahead[0] if ahead else None,
+        "saving_cost": round(saving_cost, 3), "saving_kwh": round(saving_kwh, 2),
+    }

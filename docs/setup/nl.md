@@ -177,6 +177,15 @@ De totalen `savings_total`, `avoided_cost_total`, `heat_cost_total` en
 statistiekgrafiek of het Energie-dashboard
 ([Entities](../ENTITIES.md#totals-for-long-term-statistics), Engels).
 
+**Planning van vandaag.** De sensor `plan` toont de dag per uur: wat er
+gemeten is (buitentemperatuur, compressorruns, boilertemperatuur) en
+daarna de voorspelling en het plan (stroomprijs met goedkope en dure
+uren, zonne-energie, de geplande boilercurve). Acties zijn een
+warmwateropwarming in het goedkoopste uur ervoor en uren om voor te
+stoken of uit te rollen, elk met de verwachte besparing (berekend, niet
+gemeten). Er wordt niets geschakeld
+([Entities](../ENTITIES.md#plan), Engels).
+
 **Klaar en terugblik.** Voor je een blueprint aanzet toont de sensor
 `control` per blueprint wat klaar is (`readiness`, bijvoorbeeld 3 van 4)
 en wat hij over je laatste 30 dagen zou hebben gedaan (`backtest`: kWh

@@ -580,6 +580,9 @@
       "savings": {
         "name": "Savings"
       },
+      "plan": {
+        "name": "Plan"
+      },
       "boiler_gas_efficiency": {
         "name": "Boiler gas efficiency"
       },

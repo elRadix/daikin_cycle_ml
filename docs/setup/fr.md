@@ -182,6 +182,15 @@ Home Assistant conserve pendant des années les totaux `savings_total`,
 à un graphique de statistiques ou au tableau de bord Énergie
 ([Entities](../ENTITIES.md#totals-for-long-term-statistics), en anglais).
 
+**Plan du jour.** Le capteur `plan` montre la journée heure par heure : ce
+qui a été mesuré (température extérieure, cycles du compresseur,
+température du ballon), puis la prévision et le plan (prix de
+l'électricité avec les heures bon marché et chères, production solaire,
+courbe prévue du ballon). Les actions sont un réchauffage de l'eau chaude
+avancé à l'heure la moins chère et des heures de préchauffe ou de roue
+libre, chacune avec l'économie attendue (calculée, pas mesurée). Rien
+n'est commuté ([Entities](../ENTITIES.md#plan), en anglais).
+
 **Prêt et rétrospective.** Avant d'activer un blueprint, le capteur
 `control` montre pour chaque blueprint ce qui est prêt (`readiness`, par
 exemple 3 sur 4) et ce qu'il aurait fait sur vos 30 derniers jours

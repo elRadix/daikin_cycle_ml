@@ -1085,6 +1085,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     energy_totals: dict[str, Any] | None = None  # #646 §9: statistics totals
     backtest: dict[str, Any] | None = None       # #646 §4: blueprint backtest
     house_cooldown: dict[str, Any] | None = None  # #655: house tau and C from night cooling
+    day_plan: dict[str, Any] | None = None        # #652: today's timeline for the Planner card
     _expect_models: dict[str, Any] | None = None  # #547
     _forecast_hours: dict[str, dict[str, float]] | None = None  # #547
     _weather: dict[str, Any] | None = None  # #547 A PR 4: last hourly weather forecast
