@@ -19,6 +19,7 @@ import pytest
 from custom_components.daikin_cycle_ml import blueprint_support as bs
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from tests.test_574_blueprint_support import _setup as _setup_entry
 from tests.test_574_blueprints import HASS, TRIM, _automation_attrs, _ctl, _run, _setup, _stop
 from tools import ingest_onecta_diagnostics as ing
@@ -183,6 +184,7 @@ async def test_trim_on_room_thermostat_or_fixed_setpoint(hass: HomeAssistant, tm
                                                          trim: str, words: str, writes: list[int]) -> None:
     """#629: a fixed setpoint has no offset: nothing written. #666: room
     thermostat control ([C-07]=2) accepts the offset: warned once, then written."""
+    freezer.move_to(dt_util.now().replace(hour=8, minute=0))   # the fixed-setpoint warning repeats at noon
     hass.states.async_set("number.hp_leaving_water_offset", "0")
     calls = await _setup(hass, tmp_path, TRIM, {"cooldown_hours": 0.5}, _attrs(trim))
     freezer.tick(3600)
