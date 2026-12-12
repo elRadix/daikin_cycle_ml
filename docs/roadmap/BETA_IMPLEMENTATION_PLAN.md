@@ -100,7 +100,11 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 
 | # | Items | Status | Note |
 |---|---|---|---|
-| 12-15 | #652 ph2 Planner card; #645 PR2 advice list; #639 PR3 Reports Savings tab; #645 PR3 + PR4 modes and notifications | todo | native card rules R402 |
+| 12 | #652 ph2 (+ ph4 timeline) Planner card | done | native Planner card with today's timeline and plan sensor; Setup button like the other cards; Setup tab shows and links the energy inputs (prices, solar forecast, tank, weather). R402: Node EN/NL/FR/IT + Chromium |
+| 13 | #645 PR2 advice list | done | Control tab Advice list, Dismiss (`dismiss_advice`), week score; Efficiency card 1.18.0 |
+| 14 | #639 PR3 Reports Savings tab | todo | |
+| 15a | #645 PR3 modes | done | *Mode* input Act / Advise only on the four automation blueprints (trim 1.7.0, start / stop 1.3.0, turnover guard 1.5.0, learning guard 1.2.0); curve sync 1.3.0 *Propose only* (old → new points first). Default stays **Act**: a blueprint input default also applies to existing automations, so locked decision 4 (existing automations keep their behaviour) wins over decision 1 (new automations start in Advise); new users pick Advise when creating. The 14-day Advise / readiness gate before Act (gate checklist) is not enforced yet |
+| 15b | #645 PR4 notifications | in progress | Ask mode (advice with Apply / Dismiss mobile-app actions, Apply in the card, the blueprint applies that step after the tap) and an opt-in daily digest; quiet hours respected |
 | 16-18 | #651 ph2 + ph3, #642 PR2, #652 ph3 Hot water tab | todo | |
 | 19-21 | #641 PR2..PR5, #652 ph4 | todo | PV forecast skill needs real days |
 | 22 | #643 PR1..PR4 | todo | |
@@ -170,3 +174,10 @@ tests under xdist (pass alone).
 | d6f7d75 | M2.11a #655 part 2 whole-house heat storage from night cooling |
 | 9e4e3e9 | M2.11b #646 + #657 heat_dp / heat_model (EMHASS port) |
 | — | M2 gate: ci-local on 9e4e3e9: 9068 tests, 0 failures; coverage 100.00 %, ruff, mypy strict, markdown pass; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error (teardown, also on main). #655 heat-arrival delay left for the planner steps (inertia filter in `engine/heat_model.py`, not wired) |
+| 9fe4631 | M2 gate recorded |
+| 1e7ec71 | M3.12 #652 ph4 today's timeline + plan sensor |
+| b04c963 | M3.12 #652 ph2 native Planner card |
+| 509db42 | M3.12 #652 Planner Setup button checked like the other cards |
+| 9241918 | M3.12 #652 Planner Setup tab shows and links the energy inputs |
+| c6b2a1f | M3.13 #645 PR2 advice list in the Control tab (card 1.18.0, `dismiss_advice`) |
+| 83cbe17 | M3.15a #645 PR3 Advise mode in every official blueprint (full suite 100.00 %, only the known `test_515`) |
