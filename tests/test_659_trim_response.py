@@ -272,6 +272,9 @@ async def test_room_note_in_configure(hass: HomeAssistant, monkeypatch: pytest.M
     assert tracker.room_note("de-CH") == "\u26a0\ufe0f " + control.ROOM_NOTE["en"]
     assert tracker.room_note("") == tracker.room_note("en")
     hass.config.language = "fr"
+    from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLOptionsFlow
+    # another suite patches OptionsFlow.config_entry: pin it to this entry
+    monkeypatch.setattr(DaikinCycleMLOptionsFlow, "config_entry", property(lambda self: entry), raising=False)
     r = await hass.config_entries.options.async_init(entry.entry_id)
     r = await hass.config_entries.options.async_configure(r["flow_id"], user_input={"next_step_id": "device"})
     assert r["step_id"] == "device"
