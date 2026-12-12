@@ -879,6 +879,8 @@ def _attrs_stooklijn(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, 
         # the flow temperature follows the weather at all
         "overheating": data.get("overheating"),
         "curve_flatness": data.get("curve_flatness"),
+        # #660: the whole two-point curve, from the house's own days
+        "curve_2pt": getattr(c, "curve_2pt", None),
         # #427: DHW too; the measured data stays (buckets, LWT)
         "suppressed_by": (
             data.get("reason")
@@ -2181,6 +2183,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "tuned", "blueprint_catalog",                # control (#625)
         "draws", "schedule",                         # dhw_usage (#651, #642)
         "last_runs",                                 # boiler_gas_efficiency (#644)
+        "curve_2pt",                                 # heating_curve_advice (#660)
     })
 
 

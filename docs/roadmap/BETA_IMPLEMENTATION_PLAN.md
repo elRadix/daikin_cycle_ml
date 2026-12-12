@@ -83,7 +83,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 | 5 | #651 ph1 | Tank sample series, draw detection, standby loss kW, HP max tank temp without BSH, recorder backfill, `dhw_usage` sensor | `engine/dhw_tank.py`, `storage/dhw_samples.py` (v36), `dhw_usage.py`, `sensor.py` | migration on the prod-1 DB; draw detection replay | ENTITIES.md, DATABASE.md, DIAGNOSTICS.md | done | R5T lag per tank type: blocked-hw for calibration |
 | 6 | #642 PR1 | Onecta schedule reader, DHW pattern from own runs, slot scoring | `engine/dhw_schedule.py`, `dhw_usage.py` (`schedule` attribute) | parser, pattern, COP model, judge, Onecta service mock | ENTITIES.md, DIAGNOSTICS.md | done | real `get_schedule_data` responses needed: blocked-hw for format confirmation |
 | 7 | #644 PR1 | Gas meter detection, gas kWh per boiler run, learned boiler efficiency | `engine/boiler_gas.py`, `boiler_meter.py`, sensor `boiler_gas_efficiency`, option `gas_calorific_kwh_m3` | engine (DSMR 5 min, hourly meter, no meter), hybrid replay through the coordinator | ENTITIES.md, CONFIGURATION.md, DIAGNOSTICS.md | done | real hybrid gas data: blocked-hw |
-| 7a | #660 | Two-point curve advice `curve_2pt` | `engine/curve_2pt.py`, heating curve sensor | prod-1 replay -10 -> 38, +15 -> 26 | CONFIGURATION.md | todo | |
+| 7a | #660 | Two-point curve advice `curve_2pt` | `engine/curve_2pt.py`, `curve_advice.py`, `heating_curve_advice.curve_2pt` | prod-1 DB replay: 38 / 25 (fan coils, ±1), radiators flatter | ENTITIES.md, DIAGNOSTICS.md | done | Card (LWT tab: current vs advised, daily points) and the one-per-change notification: with the M3 card step. Anchors from P1/P2 [1-00]/[1-01], tracking gap and trim median offset: engine takes them, wiring TE VERIFIEREN with a P1/P2 install |
 
 ### M2 Ledger and heat model
 
@@ -158,4 +158,5 @@ tests under xdist (pass alone).
 | 0b8a778 | M1.4 #658 energy auto-detect |
 | 44f048c | M1.5 #651 ph1 hot-water tank measurement |
 | 4e11be3 | M1.6 #642 PR1 hot-water schedule read + judge |
-| (this commit) | M1.7 #644 PR1 boiler gas per run + measured efficiency |
+| c288d2c | M1.7 #644 PR1 boiler gas per run + measured efficiency |
+| (this commit) | M1.7a #660 two-point curve advice |

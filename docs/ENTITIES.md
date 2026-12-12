@@ -169,6 +169,33 @@ per 0.2 K above the maximum, 1 to 3 °C. The room comes from `indoor_temp_sensor
 controller's room sensor. Samples taken with the backup heater on are left
 out.
 
+#### Two-point curve
+
+Attribute `curve_2pt` of `heating_curve_advice`
+([#660](https://github.com/elRadix/daikin_cycle_ml/issues/660), advice
+only, every hour): the whole curve to set in the unit (field settings
+[1-00]..[1-03]), from the finalised days with an indoor temperature.
+Each day gives the outdoor and indoor mean and the mean water
+temperature; an emitter law (heat = K × (water - room)^n, n from
+`heating_system`: fan coils 1.0, underfloor 1.1, radiators 1.3, mixed
+1.2, fitted within 0.15 after 30 days over 8 K) and the house's heat-loss
+fit give the water temperature that holds the room target (the room
+setpoint, else `comfort_min_c`) at every outdoor temperature. A straight
+line through that table is read at -10 and +15 °C and rounded to whole
+°C, never below the emitter floor (fan coils 25, underfloor 22,
+radiators 28 °C).
+
+| Key | Meaning |
+|---|---|
+| `low_ambient_c`, `low_lwt_c`, `high_ambient_c`, `high_lwt_c` | The two points |
+| `confidence` | Per point: `measured` (3 days within 3 K), `interpolated`, `extrapolated` |
+| `table` | Required water temperature per °C of outdoor temperature |
+| `delta_per_5k` | The curve's slope per 5 K |
+| `days`, `days_by_band` | Days used, per 2 K band |
+| `basis` | `heat_model` (the heat-loss fit) or `measured` (the day's space heat) |
+| `fit` | `k_kw`, `n`, `residual`, the ΔT against the load |
+| `reason_unknown` | `few_days` (fewer than 14 days, 3 bands or 6 K), `no_heat` |
+
 #### Forecast trim advice
 
 `recommended_lwt_trim` (K, opt-in: Configure → Home profile →

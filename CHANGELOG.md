@@ -64,7 +64,14 @@
   late gas meters. New sensor `boiler_gas_efficiency` (heat per kWh of gas,
   after 3 runs); store `daikin_cycle_ml.boiler_<entry>`; diagnostics
   section `boiler_gas`.
-- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`,
+- Two-point heating curve advice (#660, advice only): from the finalised
+  days (outdoor, indoor, mean water temperature), the house's heat-loss fit
+  and an emitter law per heating system, the curve that holds the room
+  target is worked out every hour and read at -10 and +15 °C (the Daikin
+  field settings [1-00]..[1-03]), with a confidence per point. Attribute
+  `curve_2pt` on `heating_curve_advice`; diagnostics section `curve_2pt`.
+  On prod-1's days (fan coils, flat LWT of about 30 °C) it advises 38 / 25.
+- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`, `test_660_curve_2pt.py`,
   `test_645_advice.py`.
 
 ## [1.40.2] - 2026-12-12

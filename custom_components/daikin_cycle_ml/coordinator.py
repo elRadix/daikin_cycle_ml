@@ -1078,6 +1078,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     dhw_schedule: dict[str, Any] | None = None  # #642: reheats judged by forecast + COP
     boiler_gas: dict[str, Any] | None = None    # #644: gas per boiler run, measured efficiency
     boiler_meter: Any = None                    # #644: boiler_meter.BoilerMeter
+    curve_2pt: dict[str, Any] | None = None     # #660: two-point heating curve advice
+    curve_2pt_points: list[dict[str, Any]] | None = None
     _expect_models: dict[str, Any] | None = None  # #547
     _forecast_hours: dict[str, dict[str, float]] | None = None  # #547
     _weather: dict[str, Any] | None = None  # #547 A PR 4: last hourly weather forecast
