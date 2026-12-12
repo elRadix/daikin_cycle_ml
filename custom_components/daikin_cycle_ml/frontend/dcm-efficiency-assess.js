@@ -148,6 +148,8 @@
     const L = m.live, S = m.specs;
     if (L.lwt === null) return v("info", "w_no_data");
     const DT = dtLimits(S);
+    const design = L.kw !== null && L.kw > 0 ? (L.kw / (4.186 * DT.design)) * 60 : null;
+    const atMinFlow = S.minFlow !== null && design !== null && design <= S.minFlow;
     const p = { lwt: r1(L.lwt), ret: r1(L.ret), dt: r1(L.dt), max: S.lwtMax, min: S.lwtMin, buh: S.buhAbove,
       target: DT.design, low: DT.low, high: DT.high };
     if (S.lwtMax !== null && L.lwt > S.lwtMax) return v("bad", "w_over_max", p);
@@ -156,7 +158,7 @@
     if (L.mode === "dhw") return v("info", "w_dhw", p);
     if (S.buhAbove !== null && L.lwt > S.buhAbove) return v("watch", "w_buh_zone", p);
     if (L.dt === null) return v("info", "w_no_dt", p);
-    if (L.dt < DT.low) return v("watch", "w_dt_low", p);
+    if (L.dt < DT.low && !atMinFlow) return v("watch", "w_dt_low", p);
     if (L.dt > DT.high) return v("watch", "w_dt_high", p);
     return v("good", "w_ok", p);
   }
@@ -182,7 +184,10 @@
     if (L.flow <= 0) return v("bad", "h_no_flow", p);
     if (S.minFlow !== null && L.flow < S.minFlow) return v("bad", "h_below_min", p);
     if (L.mode === "heating" && L.dt !== null && L.dt > DT.high) return v("watch", "h_low", p);
-    if (L.mode === "heating" && L.dt !== null && L.dt < DT.low) return v("watch", "h_high", p);
+    if (L.mode === "heating" && L.dt !== null && L.dt < DT.low) {
+      if (S.minFlow !== null && design !== null && design <= S.minFlow) return v("good", "h_ok", p);
+      return v("watch", "h_high", p);
+    }
     return v("good", "h_ok", p);
   }
 
