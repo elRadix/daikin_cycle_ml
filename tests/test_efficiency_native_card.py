@@ -272,7 +272,8 @@ def test_every_verdict_of_the_assessment_has_a_text(out):
 @pytest.mark.parametrize("lang", ["en", "nl", "fr", "it", "no_registry", "it_no_registry"])
 def test_real_integration_renders_every_tab(out, lang):
     r = out["cases"][lang]
-    assert r["ok"] is True and all(r["ids"].values()), r["ids"]
+    # the fixture predates the savings sensor (#639); test_639_gain_card renders it from the prod-1 replay
+    assert r["ok"] is True and all(v for k, v in r["ids"].items() if k != "savings"), r["ids"]
     assert r["samples"] > 100
     assert r["live"]["lwt"] == 33.0 and r["live"]["out"] == 5.2 and r["live"]["room"] == 20.4
     for tab, html in r["html"].items():

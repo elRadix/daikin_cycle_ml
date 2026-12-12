@@ -58,6 +58,9 @@
   month (or else the season) is measured with medium or high confidence.
   Building 1.8.0, Daily summary 1.6.0, Efficiency 1.20.0, Performance
   1.8.0, Planner 1.1.0, Reports 1.7.0.
+- Efficiency card 1.20.0, Control tab: the gain of every blueprint since it
+  started controlling, in kWh and money with the days judged and the
+  confidence (control ledger, #639 PR3 / #652), after its first 48 h.
 - One write budget per backend for all blueprints (#646): writes are counted per
   backend over 24 h (Onecta 40, P1/P2 288, ESPAltherma 96), a reserve is kept for
   the fail-safe release, the rest is shared by priority. A fixed priority order

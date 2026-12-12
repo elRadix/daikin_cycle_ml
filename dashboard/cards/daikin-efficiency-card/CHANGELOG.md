@@ -10,6 +10,11 @@
   the season) is measured with medium or high confidence; orange when the
   heat pump used more. Tap it for the `savings` sensor; the Reports card's
   Savings tab has the details. EN / NL / FR / IT.
+- Control tab: under every blueprint what it gained since it started
+  controlling (#639 PR3), from the control ledger of the `savings` sensor:
+  *Since 28 Nov: 4.4 kWh saved (€1.32) over 7 days judged (low
+  confidence)*, or *more used* when it cost energy; in its first 48 h
+  *Gain: measured after the first 48 h of control*. EN / NL / FR / IT.
 
 ## [1.19.0] - 2026-12-12
 

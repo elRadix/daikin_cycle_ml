@@ -46,7 +46,7 @@
   }
 
   /* the control sensor + names and states of the blueprint automations (from buildModel) */
-  function model(hass, st) {
+  function model(hass, st, sv) {
     if (!st) return null;
     const a = st.attributes || {}, names = {};
     const autos = new Set(Object.keys(a.blueprints || {}).concat(Object.keys(a.controllers || {}), a.active || [],
@@ -60,7 +60,8 @@
       if (id.startsWith("script.")) edit[id] = "/config/script/edit/" + id.slice(7);
       else if (id.startsWith("automation.") && s && s.attributes && s.attributes.id) edit[id] = "/config/automation/edit/" + encodeURIComponent(String(s.attributes.id));
     }
-    return { state: st.state, a, names, edit, cur: (hass && hass.config && hass.config.currency) || "EUR" };
+    const gain = (sv && sv.attributes && sv.attributes.controllers) || {};   /* #639 / #652: the ledger per blueprint */
+    return { state: st.state, a, names, edit, gain, cur: (hass && hass.config && hass.config.currency) || "EUR" };
   }
 
   /* the tab's dot: act -> bad, watch or a change by hand on a controlled setting -> watch */
@@ -120,8 +121,24 @@
     }
     return `<li class="bp ${lvl}" data-bp-row="${esc(auto)}"><div class="bph">${ICON[lvl]} <b>${name}</b> <span class="muted">${esc(t.names[bp.blueprint] || bp.blueprint || "")}`
       + `${ctrl.version ? " · " + esc(ctrl.version) : ""}</span> <span class="bpv ${lvl}">${esc(t.vd[bp.verdict] || bp.verdict)}</span></div>`
-      + (why ? `<div class="bpw">${esc(why)}</div>` : "") + (lastTxt ? `<div class="muted">${esc(lastTxt)}</div>` : "")
+      + (why ? `<div class="bpw">${esc(why)}</div>` : "") + (lastTxt ? `<div class="muted">${esc(lastTxt)}</div>` : "") + gainLine(c, auto, bp, t, f)
       + `<div class="bpb">${btns}</div>` + (P.bpsync ? P.bpsync.badge(c, auto, ui) : "") + links(c, auto, bp.blueprint, t) + `</li>`;   /* #625 */
+  }
+
+  /* #639 PR3: what the blueprint gained since it started controlling (the
+     control ledger); nothing in its first 48 h, positive = saved */
+  function gainLine(c, auto, bp, t, f) {
+    const G = t.gain, g = (c.gain || {})[auto], tot = g && g.total;
+    let txt = null;
+    if (bp.reason_verdict === "first_48h") txt = G.wait;
+    else if (tot && tot.days_judged && typeof tot.kwh_delta === "number") {
+      const cur = new Intl.NumberFormat(c.lang, { style: "currency", currency: c.cur, maximumFractionDigits: 2 });
+      const [y, mo, dd] = String(g.first_day).split("-").map(Number);
+      const day = new Intl.DateTimeFormat(c.lang, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, mo - 1, dd, 12)));
+      txt = f.fill(tot.kwh_delta >= 0 ? G.saved : G.lost, { d: day, k: Math.abs(tot.kwh_delta), n: tot.days_judged,
+        c: typeof tot.cost_delta === "number" ? " (" + cur.format(Math.abs(tot.cost_delta)) + ")" : "", conf: G.cl[tot.confidence] || tot.confidence });
+    } else if (g) txt = G.none;
+    return txt ? `<div class="muted" data-gain="${P.data.esc(auto)}">${P.data.esc(txt)}</div>` : "";
   }
 
   /* #617: open the automation in Home Assistant to change its settings, and the blueprint's manual */

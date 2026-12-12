@@ -50,6 +50,7 @@
     heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
     /* #574: who controls the heat pump (blueprints) */
     control: ["control", "regeling", "pilotage", "controllo"],
+    savings: ["savings", "besparing", "economies", "risparmio"],   /* #639: gain per blueprint */
     /* #596: forecast trim advice (opt-in, shadow mode) */
     recommended_lwt_trim: ["recommended_lwt_trim", "aanbevolen_lwt_correctie", "correction_lwt_recommandee", "correzione_lwt_consigliata"],
   };
@@ -382,7 +383,7 @@
     const pts = bucketPoints(adv.buckets);
     return {
       ids, ok, lang, now, range, control, roomEntity: !!roomE,
-      ctl: P.control ? P.control.model(hass, st("control")) : null,
+      ctl: P.control ? P.control.model(hass, st("control"), st("savings")) : null,
       admin: !hass || !hass.user || hass.user.is_admin !== false,   /* #645 PR2: Dismiss only for an administrator */
       trim: st("recommended_lwt_trim") || null,
       model: specs.model ? String(specs.model).toUpperCase() : "",
