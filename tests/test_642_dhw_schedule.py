@@ -213,3 +213,29 @@ async def test_dhw_cycles_query(hass: HomeAssistant) -> None:
     # #651 ph3: end_ts (start + duration) for the tank temperature at the end of a run
     assert rows[0] == {"start_ts": 100.0, "end_ts": 3700.0, "kwh": 2.5, "cop": 2.4, "outdoor": 3.0}
     assert rows[1]["kwh"] is None and rows[1]["end_ts"] == 5100.0
+
+
+def test_legionella_status() -> None:
+    """#642 PR1: the last time the tank was at 60 °C or more, against the
+    disinfection setting the P1/P2 bridge reads ([2-00]..[2-04])."""
+    day = 86400.0
+    now = 100 * day
+    assert ds.legionella(now - 3 * day, now - 30 * day, now) == {
+        "last_hot_ts": now - 3 * day, "days_since": 3.0, "status": "ok", "scheduled": None}
+    assert ds.legionella(now - 12 * day, now - 30 * day, now)["status"] == "overdue"
+    assert ds.legionella(None, now - 30 * day, now)["status"] == "overdue"          # never hot in a month
+    assert ds.legionella(None, now - 3 * day, now)["status"] == "no_data"           # too short a series
+    assert ds.legionella(None, None, now)["status"] == "no_data"
+    fields = {"2-00": {"value": 5}, "2-01": {"value": 0}, "2-02": {"value": 23}, "2-03": {"value": 60}, "1-00": {"value": -7}}
+    off = ds.legionella(None, now - 30 * day, now, fields)
+    assert off["status"] == "off" and off["scheduled"] == {"interval": 5, "enabled": 0, "start_hour": 23, "target_c": 60}
+
+
+async def test_legionella_from_the_tank_series(hass: HomeAssistant) -> None:
+    entry = await _setup(hass)
+    usage = entry.runtime_data.dhw_tank
+    now = time.time()
+    await du.ds.insert(usage._conn(), [(now - 20 * 86400, 48.0, 0), (now - 2 * 86400, 61.0, 1), (now - 86400, 50.0, 0)])
+    assert await du.ds.last_at_or_above(usage._conn(), 60.0) == float(int(now - 2 * 86400))
+    leg = (await usage.async_judge_schedule(now))["legionella"]
+    assert leg["status"] == "ok" and leg["days_since"] == 2.0

@@ -130,6 +130,11 @@
   Attribute `schedule` on `dhw_usage` with the expected COP now and in the
   best slot (09:00-20:00), the kWh saved and an advice text (EN/NL/FR/IT).
   Nothing is written.
+- Disinfection check (#642): `schedule.legionella` gives when the tank was
+  last at 60 °C or more, the days since and `ok` / `overdue` (more than 8
+  days while the tank series covers more) / `no_data` / `off` (when the
+  P1/P2 bridge reads the disinfection disabled), plus the disinfection
+  field settings 2-00..2-04 when the bridge reads them.
 - Boiler gas measured (#644, part 1, hybrid and bivalent installs): each
   boiler run's heat (flow x ΔT) and gas (meter from the Energy dashboard or
   Configure → Energy, kWh from m³ with the new option

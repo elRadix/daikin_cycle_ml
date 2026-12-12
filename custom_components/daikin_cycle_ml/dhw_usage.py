@@ -312,7 +312,10 @@ class DhwUsage:
                "reason": None if judged else ("no_reheats" if not next_day else
                                               "few_runs" if model is None else "no_forecast"),
                "advice": next((r["advice"] for r in judged if r["advice"]), None),
-               "error": self.schedule_error, "ts": now}
+               "error": self.schedule_error, "ts": now,
+               "legionella": dsch.legionella(await ds.last_at_or_above(self._conn(), dsch.LEGIONELLA_C),
+                                             (await ds.stats(self._conn()))["first_ts"], now,
+                                             getattr(self.coordinator, "_p1p2_fields", None))}
         self.coordinator.dhw_schedule = out
         return out
 

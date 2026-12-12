@@ -232,3 +232,29 @@ def judge(items: Sequence[Mapping[str, Any]], *, day_start: float, t_at: Callabl
                 kwh=f"{save:.1f}", year=round(save * 365))
         out.append(row)
     return out
+
+
+LEGIONELLA_C = 60.0
+LEGIONELLA_DAYS = 8.0          # a weekly disinfection plus a day
+# Daikin field settings of the disinfection, as the P1/P2 bridge reads them
+LEGIONELLA_FIELDS = {"2-00": "interval", "2-01": "enabled", "2-02": "start_hour", "2-03": "target_c", "2-04": "duration_min"}
+
+
+def legionella(last_hot_ts: float | None, first_ts: float | None, now: float,
+               fields: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """#642: when the tank was last at 60 °C or more, against the disinfection
+    setting when the P1/P2 bridge reads it. ``overdue`` only when the series
+    covers more than ``LEGIONELLA_DAYS``."""
+    sched = {name: (fields or {}).get(code, {}).get("value") for code, name in LEGIONELLA_FIELDS.items()
+             if isinstance((fields or {}).get(code), Mapping)}
+    days = round((now - last_hot_ts) / 86400.0, 1) if last_hot_ts is not None else None
+    covered = first_ts is not None and (now - first_ts) / 86400.0 > LEGIONELLA_DAYS
+    if sched.get("enabled") in (0, False, "0", "off"):
+        status = "off"
+    elif days is not None and days <= LEGIONELLA_DAYS:
+        status = "ok"
+    elif covered:
+        status = "overdue"
+    else:
+        status = "no_data"
+    return {"last_hot_ts": last_hot_ts, "days_since": days, "status": status, "scheduled": sched or None}
