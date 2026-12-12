@@ -333,12 +333,13 @@
   }
 
   /* #574: the control sensor of the card's heat pump (same device as the card's entities) */
-  function ctlEntity(hass, ids) {
+  function entityOf(hass, ids, key) {
     const ents = (hass && hass.entities) || {}, states = (hass && hass.states) || {};
     const devs = Object.values(ids || {}).map((id) => id && ents[id] && ents[id].device_id).filter(Boolean);
-    const mine = Object.keys(ents).filter((id) => ents[id] && ents[id].platform === DOMAIN && ents[id].translation_key === "control" && states[id]);
+    const mine = Object.keys(ents).filter((id) => ents[id] && ents[id].platform === DOMAIN && ents[id].translation_key === key && states[id]);
     return mine.find((id) => devs.includes(ents[id].device_id)) || mine[0] || null;
   }
+  const ctlEntity = (hass, ids) => entityOf(hass, ids, "control");
 
   /* who controls the heat pump: state, number of active blueprints, the worst verdict */
   function ctlOf(hass, ids) {
@@ -353,11 +354,7 @@
   /* #639: the savings sensor of the card's heat pump; a badge only when the
      month (or else the season) is measured with medium or high confidence */
   function svOf(hass, ids) {
-    const ents = (hass && hass.entities) || {}, states = (hass && hass.states) || {};
-    const devs = Object.values(ids || {}).map((id) => id && ents[id] && ents[id].device_id).filter(Boolean);
-    const mine = Object.keys(ents).filter((id) => ents[id] && ents[id].platform === DOMAIN && ents[id].translation_key === "savings" && states[id]);
-    const id = mine.find((i) => devs.includes(ents[i].device_id)) || mine[0];
-    const per = (id && (states[id].attributes || {}).periods) || {};
+    const id = entityOf(hass, ids, "savings"), per = (id && (hass.states[id].attributes || {}).periods) || {};
     const k = ["month", "season"].find((x) => per[x] && per[x].shown && typeof per[x].saved_pct === "number");
     if (!k) return null;
     const g = per[k].cop_gain;
