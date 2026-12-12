@@ -383,6 +383,10 @@ high confidence. Blueprint, mixed and manual days are counted apart
 (`control_days`): a saving in a period with a blueprint is a difference in
 that period, not proof that the blueprint caused it.
 
+The Reports card's **Savings** tab shows the period's figures, a running
+total per day, the best and weakest day and the days not judged with the
+reason; the baseline and the total since it come from the `savings` sensor.
+
 ### 9.4 Limits
 
 - A baseline from the shoulder season judges no cold days until a reset in

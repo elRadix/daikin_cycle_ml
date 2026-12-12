@@ -46,6 +46,13 @@
   exactly that step. Option *Daily advice digest* (off by default): the
   open advice and the week's score once a day at 18:00. `advice_score`
   counts `approved`.
+- Reports card 1.7.0: **Savings** tab (#639 PR3, roadmap #653 M3). The
+  period against the frozen baseline of your own history at the same
+  weather: *Collecting*, *No measurable difference* or the saved kWh and
+  per cent with the confidence (a figure only at medium or high
+  confidence), COP now and of the baseline, starts and backup-heater
+  minutes avoided, blueprint / mixed / manual days, the saving per day with
+  its running total, the best and weakest day and the days not judged.
 - One write budget per backend for all blueprints (#646): writes are counted per
   backend over 24 h (Onecta 40, P1/P2 288, ESPAltherma 96), a reserve is kept for
   the fail-safe release, the rest is shared by priority. A fixed priority order

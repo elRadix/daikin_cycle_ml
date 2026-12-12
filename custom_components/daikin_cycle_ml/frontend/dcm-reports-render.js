@@ -302,7 +302,52 @@
     return h + wx;
   }
 
-  const PANELS = { overview, energy, temps, cycling, events, forecast, compare };
+  /* #639: savings against the frozen baseline of the user's own history;
+     a kWh figure only when measured with medium or high confidence */
+  function savings(m, f) {
+    const T = m.T, S = T.sv, E = P.model.esc, fill = P.model.fill, sv = m.sv, p = sv.period, b = sv.base;
+    const day = (k) => (k ? P.charts.dayLabel(k, "day", m.lang) : "");
+    let h = "";
+    if (b) h += `<div class="muted">${E(fill(S.base, { src: S.src[b.source] || b.source, first: day(b.first_day), last: day(b.last_day), n: b.days, freeze: day(b.freeze_day) }))}</div>`;
+    if (!p) return h + (b ? "" : `<div class="note" data-sv="none">${E(S.none)}</div>`) + `<div class="muted">${E(S.note)}</div>`;
+    const kwh = (v) => f(Math.abs(v), 1), pct = (v) => f(Math.abs(v), 1);
+    let head;
+    if (p.status === "collecting") head = fill(S.collecting, { n: p.days });
+    else if (p.status === "no_difference") head = fill(S.no_difference, { n: p.days });
+    else if (!p.shown) head = fill(S.low, { n: p.days });
+    else head = fill(p.saved_kwh >= 0 ? S.less : S.more, { kwh: kwh(p.saved_kwh), pct: pct(p.saved_pct || 0), conf: S.conf[p.confidence] });
+    h += `<div class="note" data-sv="${E(p.shown ? "shown" : p.status)}">${E(head)}</div>`;
+    const kv = (label, v, dec, u) => (v === null || v === undefined ? "" : `<div class="kv"><span>${E(label)}</span><b>${E(f(v, dec))}${u ? " " + E(u) : ""}</b></div>`);
+    h += `<div class="kvs">` + kv(S.expected, p.el_expected_kwh, 1, T.kwh) + kv(S.used, p.el_kwh, 1, T.kwh)
+      + (p.shown ? kv(S.saved, p.saved_kwh, 1, T.kwh) : "") + kv(S.cop, p.cop, 2, "") + kv(S.cop_base, p.cop_base, 2, "")
+      + kv(S.starts, p.starts_avoided, 0, "") + kv(S.buh, p.buh_avoided_min, 0, T.min) + kv(S.room, p.room_kwh, 1, T.kwh) + `</div>`;
+    const cd = p.control_days || {};
+    if (p.days) h += `<div class="muted">${E(fill(S.control, { b: cd.blueprint || 0, mx: cd.mixed || 0, mn: cd.manual || 0 }))}</div>`;
+    /* per day: the saving and its running total */
+    const judged = m.days.map((x, i) => ({ day: x.day, s: sv.days[i] })).filter((x) => x.s && x.s.reason === null && x.s.saved_kwh !== undefined);
+    if (m.ptype !== "day" && judged.length > 1) {
+      let run = null;   /* the running total: empty before the first judged day, flat over skipped days */
+      const per = sv.days.map((s) => (s && s.reason === null ? s.saved_kwh : null));
+      const cum = per.map((v) => (v === null ? run : (run = Math.round(((run || 0) + v) * 10) / 10)));
+      h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({ title: S.chart, labels: dayLabels(m), f, decL: 1, unitL: T.kwh,
+        bars: { values: per, name: S.day_saved, dec: 1, unit: T.kwh },
+        lines: [{ values: cum, name: S.cum, color: C().cop, dec: 1 }] });
+      const by = judged.filter((x) => x.s.saved_pct !== null && x.s.saved_pct !== undefined).sort((x, y) => y.s.saved_pct - x.s.saved_pct);
+      if (by.length > 1) {
+        const line = (lbl, x) => `<div class="kv"><span>${E(lbl)}</span><b>${E(day(x.day))}</b><small class="muted">${E((x.s.saved_pct >= 0 ? "−" : "+") + pct(x.s.saved_pct) + " % " + T.kwh)}</small></div>`;
+        h += `<div class="kvs">${line(S.best, by[0])}${line(S.worst, by[by.length - 1])}</div>`;
+      }
+    }
+    const reasons = {};
+    sv.days.forEach((s) => { if (s && s.reason) reasons[s.reason] = (reasons[s.reason] || 0) + 1; });
+    const why = Object.entries(reasons);
+    if (why.length) h += `<h4>${E(S.skipped)}</h4><ul class="chk">${why.map(([k, n]) => `<li>${E(S.reason[k] || k)}: ${E(fill(T.days, { n }))}</li>`).join("")}</ul>`;
+    const si = sv.since;
+    if (si && si.shown) h += `<div class="muted">${E(fill(S.since, { kwh: (si.saved_kwh >= 0 ? "−" : "+") + kwh(si.saved_kwh), pct: pct(si.saved_pct || 0), n: si.days }))}</div>`;
+    return h + `<div class="muted">${E(S.note)}</div>`;
+  }
+
+  const PANELS = { overview, energy, temps, cycling, events, forecast, savings, compare };
 
   function render(m, config) {
     const T = m.T, E = P.model.esc, f = fmt(m.lang);

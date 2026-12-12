@@ -171,7 +171,9 @@ eigen vastgelegde basislijn: wat de warmtepomp van toen bij hetzelfde weer
 voor dezelfde warmte en hetzelfde warm water zou hebben verbruikt. Een
 getal verschijnt pas na 7 beoordeelde dagen en een meetbaar verschil.
 Opnieuw beginnen kan met de actie `daikin_cycle_ml.reset_savings_baseline`
-([Reports §9](../REPORTS.md#9-savings), Engels).
+([Reports §9](../REPORTS.md#9-savings), Engels). Het tabblad **Besparing**
+van de Rapportenkaart toont het per dag, week, maand of seizoen, met het
+lopende totaal en de beste en zwakste dag.
 De totalen `savings_total`, `avoided_cost_total`, `heat_cost_total` en
 `green_energy_total` houdt Home Assistant jaren bij: zet ze in een
 statistiekgrafiek of het Energie-dashboard

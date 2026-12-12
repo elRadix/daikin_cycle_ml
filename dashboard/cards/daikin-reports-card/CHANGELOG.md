@@ -1,5 +1,19 @@
 # Changelog · Reports card (native)
 
+## [1.7.0] - 2026-12-12
+
+### Added
+
+- **Savings** tab (#639): the period's electricity against the frozen
+  baseline of your own history at the same weather. *Collecting*, *No
+  measurable difference* or the saved kWh and per cent with the
+  confidence (a figure only at medium or high confidence); expected and
+  used kWh, COP now and of the baseline, starts and backup-heater minutes
+  avoided, the extra for a warmer room, the days under a blueprint, mixed
+  or manual; per day the saving and the running total, the best and
+  weakest day, the days not judged with the reason, the total since the
+  baseline. Reads `get_report` and the `savings` sensor. EN / NL / FR / IT.
+
 ## [1.6.1] - 2026-12-05
 
 ### Fixed

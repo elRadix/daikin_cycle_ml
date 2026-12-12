@@ -176,7 +176,9 @@ propre référence figée : ce que la pompe à chaleur d'alors aurait consommé
 par le même temps pour la même chaleur et la même eau chaude. Un chiffre
 n'apparaît qu'après 7 jours jugés et une différence mesurable. Pour
 recommencer : l'action `daikin_cycle_ml.reset_savings_baseline`
-([Reports §9](../REPORTS.md#9-savings), en anglais).
+([Reports §9](../REPORTS.md#9-savings), en anglais). L'onglet **Économies**
+de la carte Rapports le montre par jour, semaine, mois ou saison, avec le
+total cumulé et le meilleur et le plus faible jour.
 Home Assistant conserve pendant des années les totaux `savings_total`,
 `avoided_cost_total`, `heat_cost_total` et `green_energy_total` : ajoutez-les
 à un graphique de statistiques ou au tableau de bord Énergie

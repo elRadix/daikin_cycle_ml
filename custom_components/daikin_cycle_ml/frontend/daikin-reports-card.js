@@ -16,7 +16,7 @@
  *   period_type: day | week | month | year | season | range (default month)
  *   mode:        all | heating | dhw | cooling (default all)
  *   compare:     previous | last_year | none (default previous)
- *   default_tab: overview | energy | temps | cycling | events | compare
+ *   default_tab: overview | energy | temps | cycling | events | forecast | savings | compare
  *   language:    '' (auto) | en | nl | fr
  */
 (function () {
@@ -136,7 +136,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.6.1";
+  const CARD_VERSION = "1.7.0";
   const TAG = "daikin-reports-card";
   const EDITOR_TAG = "daikin-reports-card-editor";
   const PARTS = ["model", "i18n", "render", "charts"];

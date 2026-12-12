@@ -18,7 +18,7 @@
   const TYPES = ["day", "week", "month", "year", "season", "range"];
   const MODES = ["all", "heating", "dhw", "cooling"];
   const AGAINST = ["previous", "last_year", "none"];
-  const TABS = ["overview", "energy", "temps", "cycling", "events", "forecast", "compare"];
+  const TABS = ["overview", "energy", "temps", "cycling", "events", "forecast", "savings", "compare"];
   const HISTORY = 12;
   const POINTS = ["quality_mean", "buh_share_pct"];
   const SUFFIX = {
@@ -26,6 +26,7 @@
     hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
     cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
     heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
+    savings: ["savings", "besparing", "economies", "risparmio"],
   };
   /* tiles of the overview: metric, unit, decimals */
   const TILES = [["cop", "", 2], ["el_kwh", "kwh", 0], ["th_kwh", "kwh", 0], ["runtime_h", "h", 0],
@@ -239,6 +240,13 @@
     const hf = st("heat_forecast"), fa = at("heat_forecast");
     m.wx = !hf ? null : !fa.weather_entity ? { k: "none" } : fa.weather_error ? { k: "err", e: String(fa.weather_entity) } : null;
     m.scheme = r.scheme || "";
+    /* #639: the period's savings (get_report), each day's block, and the
+       frozen baseline + the total since it from the savings sensor */
+    const sva = at("savings");
+    m.sv = { period: data.savings && typeof data.savings === "object" ? data.savings : null,
+      days: m.days.map((x) => (x.savings && typeof x.savings === "object" ? x.savings : null)),
+      base: sva.baseline && typeof sva.baseline === "object" ? sva.baseline : null,
+      since: (sva.periods && sva.periods.since_freeze) || null };
     m.alerts = Object.entries(data.alerts || {}).sort((a, b) => b[1] - a[1]);
     m.checks = Object.entries(data.checks || {}).sort((a, b) => b[1] - a[1]);
     m.temps = { mean: num(data.outdoor_mean), min: num(data.outdoor_min), max: num(data.outdoor_max),
