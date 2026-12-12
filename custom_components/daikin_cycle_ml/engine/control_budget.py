@@ -16,9 +16,12 @@ from typing import Any
 
 WINDOW_S = 86400.0
 MAX_LOG = 600
-# Writes per 24 h a blueprint may spend per backend. Onecta: the cloud allows
-# about 200 requests a day (TE VERIFIEREN), shared with the Onecta
-# integration's own polling, so the blueprints get a small part of it.
+# Writes per 24 h a blueprint may spend per backend. Onecta: Daikin allows
+# 200 calls a day per account; the Onecta integration's default polling uses
+# about 55 % of them and a write is followed by a refresh, so the blueprints
+# get 40 writes. When its diagnostic sensor "Rate limit remaining day" is
+# enabled, the account's live count caps that too (``live``): blueprints stop
+# while fewer than ACCOUNT_KEEP calls are left for the integration and the app.
 # P1/P2: the bridge has its own budget entity on top. ESPAltherma has no
 # budget: its firmware (beta, include/control.h) writes a target to the
 # unit's RAM at once and to its memory only after 30 s unchanged and at
@@ -27,6 +30,7 @@ MAX_LOG = 600
 LIMITS: dict[str, int] = {"onecta": 40, "p1p2": 288}
 BACKEND_NAMES = {"onecta": "Daikin Onecta", "p1p2": "P1/P2", "espaltherma_v2": "ESPAltherma"}
 RESERVE_MIN = 2            # writes always kept for the fail-safe release
+ACCOUNT_KEEP = 20          # Onecta calls left on the account for its own polling and the app
 
 # §3: lower = wins. Safety beats every saving.
 CLASSES = ("safety", "comfort", "peak", "solar", "price", "efficiency", "dhw")
@@ -107,9 +111,11 @@ def _writers(state: Mapping[str, Any], instances: Mapping[str, Mapping[str, Any]
 
 
 def usage(state: Mapping[str, Any], now: float, instances: Mapping[str, Mapping[str, Any]],
-          backends: Mapping[str, str]) -> dict[str, dict[str, Any]]:
+          backends: Mapping[str, str], live: Mapping[str, int] | None = None) -> dict[str, dict[str, Any]]:
     """Per backend: used / limit / reserve / left, and the share of every
-    enabled blueprint (weight 7 for safety down to 1 for hot water)."""
+    enabled blueprint (weight 7 for safety down to 1 for hot water).
+    ``live``: calls the account still has today (Onecta's own counter);
+    ``left`` is then at most that minus ACCOUNT_KEEP."""
     log = _log(state, now)
     writers = _writers(state, instances, backends)
     out: dict[str, dict[str, Any]] = {}
@@ -125,9 +131,13 @@ def usage(state: Mapping[str, Any], now: float, instances: Mapping[str, Mapping[
         weights = {a: len(CLASSES) - rank(instances[a].get("blueprint")) for a in users}
         pool = max(0, limit - res)
         total = sum(weights.values()) or 1
+        left = max(0, limit - len(rows))
+        account = (live or {}).get(backend)
+        if account is not None:
+            left = min(left, max(0, account - ACCOUNT_KEEP))
         out[backend] = {
             "used": len(rows), "limit": limit, "reserve": res,
-            "left": max(0, limit - len(rows)),
+            "left": left, "account_left": account,
             "by": by,
             "shares": {a: max(1, pool * w // total) for a, w in weights.items()},
             "next_free_ts": rows[0][0] + WINDOW_S if rows else None,
@@ -142,10 +152,11 @@ def _first_own(log: Iterable[list[Any]], backend: str, automation: str) -> float
 
 
 def held_back(state: Mapping[str, Any], now: float, instances: Mapping[str, Mapping[str, Any]],
-              backends: Mapping[str, str]) -> dict[str, dict[str, Any]]:
+              backends: Mapping[str, str], live: Mapping[str, int] | None = None) -> dict[str, dict[str, Any]]:
     """Enabled instances that may not write now, with who / what holds them
-    back and until when: {"reason": "priority" | "budget" | "reserve",
-    "by": [...], "until": ts | None}."""
+    back and until when: {"reason": "priority" | "budget" | "reserve" |
+    "account", "by": [...], "until": ts | None}. ``account``: the account
+    itself has too few calls left today (``live``)."""
     out: dict[str, dict[str, Any]] = {}
     ctrls = state.get("controllers") or {}
     held = state.get("held") or {}
@@ -168,11 +179,14 @@ def held_back(state: Mapping[str, Any], now: float, instances: Mapping[str, Mapp
             out[auto] = {"reason": "priority", "by": sorted(set(by)),
                          "until": min(until) if until else None}
     log = _log(state, now)
-    for backend, use in usage(state, now, instances, backends).items():
+    for backend, use in usage(state, now, instances, backends, live).items():
         for auto, share in use["shares"].items():
             if auto in out:
                 continue
-            if use["left"] <= use["reserve"]:
+            acc = use["account_left"]
+            if acc is not None and acc - ACCOUNT_KEEP <= use["reserve"]:
+                out[auto] = {"reason": "account", "by": [backend], "until": None}
+            elif use["left"] <= use["reserve"]:
                 out[auto] = {"reason": "reserve", "by": [backend], "until": use["next_free_ts"]}
             elif use["by"].get(auto, 0) >= share:
                 out[auto] = {"reason": "budget", "by": [backend],

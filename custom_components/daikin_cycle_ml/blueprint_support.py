@@ -125,11 +125,15 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
     cands: dict[str, list[er.RegistryEntry]] = {}
     p1p2: dict[str, dict[str, str]] = {}
     esp: dict[str, str] = {}
+    ratelimit: str | None = None
     for ent in er.async_get(hass).entities.values():
         if ent.disabled_by is not None:
             continue
         dom, obj = ent.entity_id.split(".", 1)
         if ent.platform == _ONECTA:
+            if dom == "sensor" and ent.translation_key == "ratelimitremainingday":
+                ratelimit = ent.entity_id    # #646 §2: the account's calls left today (diagnostic, opt-in)
+                continue
             role = _ONECTA_KEYS.get((dom, ent.translation_key or ""))
             if role is None and dom == "water_heater":
                 role = "dhw"
@@ -157,7 +161,7 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
                                           ("onecta", bool(onecta)),
                                           ("espaltherma_v2", "lwt_target" in esp)) if found]
     return {"backends": backends, "onecta": onecta, "p1p2": chosen, "espaltherma_v2": esp,
-            "offset_range_k": OFFSET_RANGE_K}
+            "onecta_ratelimit": ratelimit, "offset_range_k": OFFSET_RANGE_K}
 
 
 def _is_air_conditioner(ent: er.RegistryEntry) -> bool:

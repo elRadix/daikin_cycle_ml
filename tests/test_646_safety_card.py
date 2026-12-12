@@ -136,13 +136,16 @@ async def test_held_values_and_release_all(hass: HomeAssistant) -> None:
         assert br[name]["errors"] == [] and br[name]["tab"] == "control" and br[name]["width"], (name, br[name])
 
 
-async def _budget_state(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+async def _budget_state(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+                        account: str | None = None) -> dict[str, Any]:
     """#646 §2 + §3: the learning guard holds the offset the trim writes
     (priority); room start / stop spends the Onecta writes down to the reserve."""
     bs._cache.clear()
     monkeypatch.setattr(bs, "controls_cached", lambda hass, entry: {
         "p1p2": {"lwt_offset": "number.hp_offset"}, "onecta": {"room_climate": "climate.hp_room"},
-        "backends": ["p1p2", "onecta"]})
+        "backends": ["p1p2", "onecta"], "onecta_ratelimit": "sensor.altherma_ratelimit_remaining_day"})
+    if account is not None:      # Onecta's diagnostic sensor (translation key ratelimitremainingday)
+        hass.states.async_set("sensor.altherma_ratelimit_remaining_day", account)
     entry = await _setup(hass, {"compressor_rps_threshold": 3})
     autos = {"automation.comfort_trim": "damped_lwt_comfort_trim", "automation.learning_guard": "learning_phase_guard",
              "automation.room_start_stop": "room_temp_climate_start_stop"}
@@ -196,3 +199,24 @@ async def test_write_budget_and_held_back_by(hass: HomeAssistant, monkeypatch: p
                          "shots": str(SHOTS)})
     for name in ("en_control", "budget_fr_dark"):
         assert br[name]["errors"] == [] and br[name]["tab"] == "control" and br[name]["width"], (name, br[name])
+
+
+@pytest.mark.timeout(600)
+async def test_the_onecta_account_count_in_the_card(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The account's own counter (Onecta's "Rate limit remaining day")
+    holds start / stop back once only the calls kept for Onecta are left."""
+    ctl = await _budget_state(hass, monkeypatch, account=str(cb.ACCOUNT_KEEP + 1))
+    a = ctl["attributes"]
+    assert a["budget"]["onecta"]["account_left"] == cb.ACCOUNT_KEEP + 1
+    assert a["held_back"]["automation.room_start_stop"] == {"reason": "account", "by": ["onecta"], "until": None}
+    out = _run({lang: _case(lang, ctl) for lang in LANGS})
+    html = {k: v["html"]["control"] for k, v in out["cases"].items()}
+    en = _text(html["en"])
+    assert f"Held back: the Daikin Onecta account has too few calls left today; the last {cb.ACCOUNT_KEEP} stay for its own polling and the app." in en
+    assert f"Account: {cb.ACCOUNT_KEEP + 1} calls left today (Daikin allows 200 a day)." in en
+    assert "Onecta-account heeft vandaag te weinig" in _text(html["nl"]) and "nog 21 oproepen" in _text(html["nl"])
+    assert "appels restants" in _text(html["fr"]) and "chiamate rimaste" in _text(html["it"])
+    for lang in LANGS:
+        assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(html[lang])), lang
+    js = (FRONT / "dcm-efficiency-safety.js").read_text(encoding="utf-8")
+    assert f"const ACCOUNT_KEEP = {cb.ACCOUNT_KEEP};" in js           # the card and the engine agree

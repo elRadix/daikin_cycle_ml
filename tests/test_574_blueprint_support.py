@@ -83,8 +83,11 @@ async def test_detects_onecta_by_translation_key(hass: HomeAssistant) -> None:
     dhw = _reg(hass, "water_heater", "daikin_onecta", "altherma_tank")
     _reg(hass, "climate", "daikin_onecta", "altherma_room_2", "room_temperature")   # second zone: first kept
     _reg(hass, "sensor", "daikin_onecta", "altherma_power", "power")
+    assert bs.detect_controls(hass)["onecta_ratelimit"] is None
+    # #646 §2: the account's calls left today (a diagnostic sensor the user enables)
+    rate = _reg(hass, "sensor", "daikin_onecta", "altherma_ratelimit_remaining_day", "ratelimitremainingday")
     res = bs.detect_controls(hass)
-    assert res["backends"] == ["onecta"]
+    assert res["backends"] == ["onecta"] and res["onecta_ratelimit"] == rate
     assert res["onecta"] == {"room_climate": room, "lwt_offset_climate": off_c, "lwt_offset": off_n, "dhw": dhw}
 
 

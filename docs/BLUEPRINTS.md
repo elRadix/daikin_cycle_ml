@@ -759,7 +759,7 @@ last 24 hours.
 
 | Backend | Writes per 24 h for blueprints | Why |
 |---|---|---|
-| Daikin Onecta | 40 | the cloud allows about 200 requests a day (TE VERIFIEREN), shared with the Onecta integration's own polling |
+| Daikin Onecta | 40 | Daikin allows 200 calls a day per account (and 20 a minute); the Onecta integration's own polling uses about 55 % of them with its defaults, and a write is followed by a refresh |
 | P1/P2 | 288 | one write every 5 min at most; the bridge's own write budget is checked by the blueprint as before |
 
 ESPAltherma has no write budget: its firmware protects the unit itself. A
@@ -768,6 +768,12 @@ memory only after 30 s unchanged and at most every 5 minutes (never with
 *Keep the targets in the unit's working memory only*); the ESP keeps only
 the thermostat relay state in its own flash, once per switch.
 
+- **Onecta account.** Enable the Onecta diagnostic sensor *Rate limit
+  remaining day* (Settings → Devices & services → Daikin Onecta → the
+  account device → Sensors; it is disabled by default). Daikin Cycle ML
+  then reads the calls the account has left today and holds the
+  blueprints back while 20 or fewer are left (plus the reserve), so the
+  Onecta integration keeps polling and the Daikin app keeps working.
 - **Reserve.** Every backend keeps at least 2 writes, or one per value a
   blueprint holds, for the [fail-safe release](#fail-safe-release). A
   release by the fail-safe counts as a write of the reserve.

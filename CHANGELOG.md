@@ -211,6 +211,12 @@
 
 ### Changed
 
+- Write budget (#646 §2): Daikin Onecta reads the account's calls left
+  today from Onecta's diagnostic sensor *Rate limit remaining day* when it
+  is enabled; blueprints are held back (reason `account`) while 20 or fewer
+  plus the reserve are left, so Onecta's own polling and the app keep
+  working. Daikin's limit of 200 calls a day is now confirmed (Onecta
+  source and diagnostics), no longer "about".
 - Write budget (#646 §2): ESPAltherma no longer has one. Its firmware
   writes a target to the unit's working memory at once and to its
   permanent memory at most every 5 minutes (never in working-memory-only

@@ -16,9 +16,10 @@
   const T = {
     en: {
       back: { priority: "Held back: {by} comes first (higher priority).", budget: "Held back: it used its share of the {by} writes for today.",
-        reserve: "Held back: the {by} writes left today are kept for the fail-safe release." }, again: "Again from {t}.",
+        reserve: "Held back: the {by} writes left today are kept for the fail-safe release.",
+        account: "Held back: the {by} account has too few calls left today; the last {k} stay for its own polling and the app." }, again: "Again from {t}.",
       sec_bud: "Write budget", bud_line: "{name}: {used} of {limit} writes in 24 h · {left} left, {res} kept for the fail-safe release",
-      bud_next: "The oldest write leaves the 24 h window at {t}.", bud_share: "{name}: {n} of its {s}", bud_full: "full",
+      bud_next: "The oldest write leaves the 24 h window at {t}.", bud_share: "{name}: {n} of its {s}", bud_full: "full", bud_acc: "Account: {n} calls left today (Daikin allows 200 a day).",
       bud_help: "Each connection to the heat pump allows a number of writes per 24 h. A few are always kept to put held values back; the rest is shared by priority: safety first, hot water last. ESPAltherma has no budget: its firmware protects the unit's memory itself.",
       held: "{n} value(s) held away from their normal setting", held_v: "{v} (normal {n})", held_by: "by {name} · since {t} ({h} h)",
       held_max: "put back at {t} at the latest", rel_all: "Release all", busy: "Working…", admin: "Only an administrator can release values.",
@@ -30,9 +31,10 @@
     },
     nl: {
       back: { priority: "Tegengehouden: {by} gaat voor (hogere prioriteit).", budget: "Tegengehouden: het gebruikte zijn deel van de {by}-schrijfacties voor vandaag.",
-        reserve: "Tegengehouden: de {by}-schrijfacties die vandaag over zijn, blijven voor het terugzetten bij een storing." }, again: "Weer vanaf {t}.",
+        reserve: "Tegengehouden: de {by}-schrijfacties die vandaag over zijn, blijven voor het terugzetten bij een storing.",
+        account: "Tegengehouden: het {by}-account heeft vandaag te weinig oproepen over; de laatste {k} blijven voor zijn eigen polling en de app." }, again: "Weer vanaf {t}.",
       sec_bud: "Schrijfbudget", bud_line: "{name}: {used} van {limit} schrijfacties in 24 u · {left} over, {res} bewaard voor het terugzetten",
-      bud_next: "De oudste schrijfactie valt om {t} uit het venster van 24 u.", bud_share: "{name}: {n} van zijn {s}", bud_full: "op",
+      bud_next: "De oudste schrijfactie valt om {t} uit het venster van 24 u.", bud_share: "{name}: {n} van zijn {s}", bud_full: "op", bud_acc: "Account: nog {n} oproepen vandaag (Daikin staat er 200 per dag toe).",
       bud_help: "Elke verbinding met de warmtepomp staat een aantal schrijfacties per 24 u toe. Een paar blijven altijd bewaard om vastgehouden waarden terug te zetten; de rest wordt verdeeld op prioriteit: veiligheid eerst, warm water laatst. ESPAltherma heeft geen budget: de firmware beschermt het geheugen van de unit zelf.",
       held: "{n} waarde(n) vastgehouden buiten hun normale instelling", held_v: "{v} (normaal {n})", held_by: "door {name} · sinds {t} ({h} u)",
       held_max: "uiterlijk om {t} teruggezet", rel_all: "Alles vrijgeven", busy: "Bezig…", admin: "Alleen een beheerder kan waarden vrijgeven.",
@@ -44,9 +46,10 @@
     },
     fr: {
       back: { priority: "Retenu : {by} passe avant (priorité plus haute).", budget: "Retenu : il a utilisé sa part des écritures {by} pour aujourd'hui.",
-        reserve: "Retenu : les écritures {by} restantes aujourd'hui sont gardées pour la remise de sécurité." }, again: "De nouveau à partir de {t}.",
+        reserve: "Retenu : les écritures {by} restantes aujourd'hui sont gardées pour la remise de sécurité.",
+        account: "Retenu : le compte {by} a trop peu d'appels restants aujourd'hui ; les {k} derniers restent pour son propre relevé et l'app." }, again: "De nouveau à partir de {t}.",
       sec_bud: "Budget d'écriture", bud_line: "{name} : {used} sur {limit} écritures en 24 h · {left} restantes, {res} gardées pour la remise de sécurité",
-      bud_next: "L'écriture la plus ancienne sort de la fenêtre de 24 h à {t}.", bud_share: "{name} : {n} sur sa part de {s}", bud_full: "épuisée",
+      bud_next: "L'écriture la plus ancienne sort de la fenêtre de 24 h à {t}.", bud_share: "{name} : {n} sur sa part de {s}", bud_full: "épuisée", bud_acc: "Compte : {n} appels restants aujourd'hui (Daikin en permet 200 par jour).",
       bud_help: "Chaque connexion à la pompe à chaleur permet un nombre d'écritures par 24 h. Quelques-unes sont toujours gardées pour remettre les valeurs maintenues ; le reste est partagé par priorité : la sécurité d'abord, l'eau chaude en dernier. ESPAltherma n'a pas de budget : son firmware protège lui-même la mémoire de l'unité.",
       held: "{n} valeur(s) maintenue(s) hors de leur réglage normal", held_v: "{v} (normal {n})", held_by: "par {name} · depuis {t} ({h} h)",
       held_max: "remise au plus tard à {t}", rel_all: "Tout libérer", busy: "En cours…", admin: "Seul un administrateur peut libérer les valeurs.",
@@ -58,9 +61,10 @@
     },
     it: {
       back: { priority: "Trattenuto: {by} ha la precedenza (priorità più alta).", budget: "Trattenuto: ha usato la sua quota di scritture {by} per oggi.",
-        reserve: "Trattenuto: le scritture {by} rimaste oggi sono riservate al ripristino di sicurezza." }, again: "Di nuovo dalle {t}.",
+        reserve: "Trattenuto: le scritture {by} rimaste oggi sono riservate al ripristino di sicurezza.",
+        account: "Trattenuto: l'account {by} ha troppe poche chiamate rimaste oggi; le ultime {k} restano per il suo polling e l'app." }, again: "Di nuovo dalle {t}.",
       sec_bud: "Budget di scrittura", bud_line: "{name}: {used} di {limit} scritture in 24 h · {left} rimaste, {res} riservate al ripristino di sicurezza",
-      bud_next: "La scrittura più vecchia esce dalla finestra di 24 h alle {t}.", bud_share: "{name}: {n} della sua quota di {s}", bud_full: "esaurita",
+      bud_next: "La scrittura più vecchia esce dalla finestra di 24 h alle {t}.", bud_share: "{name}: {n} della sua quota di {s}", bud_full: "esaurita", bud_acc: "Account: {n} chiamate rimaste oggi (Daikin ne consente 200 al giorno).",
       bud_help: "Ogni collegamento alla pompa di calore consente un numero di scritture ogni 24 h. Alcune sono sempre riservate per ripristinare i valori mantenuti; il resto è diviso per priorità: prima la sicurezza, ultima l'acqua calda. ESPAltherma non ha budget: il suo firmware protegge da solo la memoria dell'unità.",
       held: "{n} valore/i mantenuto/i fuori dall'impostazione normale", held_v: "{v} (normale {n})", held_by: "da {name} · dalle {t} ({h} h)",
       held_max: "ripristinato entro le {t}", rel_all: "Rilascia tutto", busy: "In corso…", admin: "Solo un amministratore può rilasciare i valori.",
@@ -106,6 +110,7 @@
   }
 
   const BACKENDS = { onecta: "Daikin Onecta", p1p2: "P1/P2", espaltherma_v2: "ESPAltherma" };
+  const ACCOUNT_KEEP = 20;   /* engine/control_budget.py ACCOUNT_KEEP; a test keeps them equal */
   const who = (c, x) => BACKENDS[x] || c.names[x] || x;
 
   /* §3: why a blueprint is held back, and until when ("" when it is not) */
@@ -113,7 +118,7 @@
     const t = tx(c.lang);
     if (bp.verdict !== "blocked" || !t.back[bp.reason]) return "";
     const by = (bp.blocked_by || []).map((x) => who(c, x)).join(", ");
-    return f.fill(t.back[bp.reason], { by }) + (bp.until ? " " + f.fill(t.again, { t: when(c, f, bp.until) }) : "");
+    return f.fill(t.back[bp.reason], { by, k: ACCOUNT_KEEP }) + (bp.until ? " " + f.fill(t.again, { t: when(c, f, bp.until) }) : "");
   }
 
   /* §2: the write budget per connection and each blueprint's share */
@@ -131,6 +136,7 @@
       }).join("");
       return `<div class="bud${low ? " watch" : ""}" data-budget="${esc(k)}"><div>${esc(f.fill(t.bud_line, { name: who(c, k), used: b.used, limit: b.limit, left: b.left, res: b.reserve }))}</div>`
         + `<div class="budb"><i style="width:${pct}%"></i></div>` + (shares ? `<ul class="sfl">${shares}</ul>` : "")
+        + (b.account_left !== undefined && b.account_left !== null ? `<div class="muted" data-account="${esc(b.account_left)}">${esc(f.fill(t.bud_acc, { n: b.account_left }))}</div>` : "")
         + (b.next_free_ts ? `<div class="muted">${esc(f.fill(t.bud_next, { t: when(c, f, b.next_free_ts) }))}</div>` : "") + `</div>`;
     }).join("") + `<div class="muted sfh">${esc(t.bud_help)}</div>`;
     const sum = keys.map((k) => `${who(c, k)} ${B[k].used}/${B[k].limit}`).join(" · ");
@@ -167,6 +173,6 @@
     .dx .bpb .go { border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; } .sfh { font-size: .8em; margin-top: 4px; }
   `;
 
-  Object.assign(P, { safety: { T, held, backWhy, budget, click, STYLE } });
+  Object.assign(P, { safety: { T, ACCOUNT_KEEP, held, backWhy, budget, click, STYLE } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

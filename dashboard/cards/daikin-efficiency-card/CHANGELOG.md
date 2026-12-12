@@ -19,6 +19,9 @@
   blueprint that may not write says why in its row: *Held back: Learning
   guard comes first (higher priority)*, its share used, or the reserve,
   and from when it writes again (with the weekday when that is not today).
+  With Onecta's *Rate limit remaining day* sensor enabled, the budget
+  shows the account's calls left today, and a blueprint held back because
+  the account runs low says so.
 
 ## [1.20.0] - 2026-12-12
 

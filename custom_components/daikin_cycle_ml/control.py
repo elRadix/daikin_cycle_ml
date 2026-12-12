@@ -277,6 +277,18 @@ class ControlTracker:
         entry = getattr(self.coordinator, "entry", None)
         return cb.backend_map(controls_cached(self.hass, entry)) if entry is not None else {}
 
+    def _live(self) -> dict[str, int]:
+        """#646 §2: the Onecta account's calls left today, from its
+        diagnostic sensor "Rate limit remaining day" when it is enabled."""
+        from .blueprint_support import controls_cached
+        entry = getattr(self.coordinator, "entry", None)
+        ent = controls_cached(self.hass, entry).get("onecta_ratelimit") if entry is not None else None
+        st = self.hass.states.get(ent) if ent else None
+        try:
+            return {"onecta": int(float(st.state))} if st is not None else {}
+        except ValueError:          # unavailable / unknown
+            return {}
+
     # ---------- what is watched ----------
 
     def watched_entities(self) -> frozenset[str]:
@@ -491,7 +503,7 @@ class ControlTracker:
         opts = getattr(self.coordinator, "options", None) or {}
         now = time.time()
         inst = discover_instances(self.hass)
-        out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst, self._backends())
+        out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst, self._backends(), self._live())
         # #625: per automation the house settings (wider after hunting), whether
         # it reads them itself, and what differs; the blueprints this release ships
         versions = {a: c.get("version") for a, c in (self.state.get("controllers") or {}).items()}
@@ -563,7 +575,7 @@ class ControlTracker:
     def held_back(self, now: float) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
         """#646 §2 + §3: (instances, held back ones)."""
         inst = discover_instances(self.hass)
-        return inst, cb.held_back(self.state, now, inst, self._backends())
+        return inst, cb.held_back(self.state, now, inst, self._backends(), self._live())
 
     def _advise_held_back(self, now: float) -> None:
         """#646 §3: a held-back blueprint gets an advice line once per cause,
@@ -598,6 +610,7 @@ class ControlTracker:
         tail = f" until {dt_util.as_local(dt_util.utc_from_timestamp(until)).strftime('%H:%M')}" \
             if until is not None else ""
         lead = {"priority": "held back by", "budget": "write budget used on",
+                "account": "too few calls left today on the account of",
                 "reserve": "write budget reserved for the fail-safe release on"}[why["reason"]]
         return f"{lead} {', '.join(names)}{tail}"
 

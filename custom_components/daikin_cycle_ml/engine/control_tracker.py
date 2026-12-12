@@ -434,7 +434,8 @@ def verdict(ctrl: Mapping[str, Any], rooms: list[Any], now: float) -> dict[str, 
 def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None = None,
             turnover_c: Any = None,
             instances: Mapping[str, Mapping[str, Any]] | None = None,
-            backends: Mapping[str, str] | None = None) -> dict[str, Any]:
+            backends: Mapping[str, str] | None = None,
+            live: Mapping[str, int] | None = None) -> dict[str, Any]:
     """The control sensor: state + attributes.
 
     ``instances``: the automations / scripts that use an official blueprint
@@ -460,7 +461,7 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
             ctrls[auto]["response"] = _resp.response(ctrl, rooms, now, state.get("trim_pause"))
     inst = dict(instances or {})
     arb = arbitrate(inst, state.get("controllers") or {})
-    back = _budget.held_back(state, now, inst, backends or {})   # #646 §2 + §3
+    back = _budget.held_back(state, now, inst, backends or {}, live)   # #646 §2 + §3
     blueprints: dict[str, Any] = {}
     for auto, info in inst.items():
         row = {"blueprint": info.get("blueprint"), "enabled": bool(info.get("enabled")),
@@ -503,7 +504,7 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
         "suggestions": suggestions(options or {}, turnover_c),
         **_hold.view(state, now),     # #646 §1: held values, last releases
         **_advice.view(state, now),   # #645: open advice and its score
-        "budget": _budget.usage(state, now, inst, backends or {}),   # #646 §2
+        "budget": _budget.usage(state, now, inst, backends or {}, live),   # #646 §2
         "held_back": back,                                           # #646 §3
     }
 

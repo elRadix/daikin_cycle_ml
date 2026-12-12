@@ -146,6 +146,26 @@ def test_a_spent_share_and_the_reserve_hold_back() -> None:
     assert back["automation.trim"]["reason"] == "reserve"
 
 
+def test_the_onecta_account_count_caps_the_budget() -> None:
+    """Daikin allows 200 calls a day per account; Onecta's own counter
+    (``live``) caps what blueprints may still spend, keeping ACCOUNT_KEEP."""
+    st = ct.new_state()
+    inst = _inst(ss=SS)
+    _write(st, "automation.ss", SS, "climate.hp_room", kind="stop")
+    free = cb.usage(st, NOW, inst, BACKENDS)["onecta"]
+    assert free["account_left"] is None and free["left"] == cb.LIMITS["onecta"] - 1
+    plenty = cb.usage(st, NOW, inst, BACKENDS, {"onecta": 132})["onecta"]
+    assert plenty["account_left"] == 132 and plenty["left"] == cb.LIMITS["onecta"] - 1
+    assert cb.held_back(st, NOW, inst, BACKENDS, {"onecta": 132}) == {}
+    low = cb.usage(st, NOW, inst, BACKENDS, {"onecta": cb.ACCOUNT_KEEP + 5})["onecta"]
+    assert low["left"] == 5
+    back = cb.held_back(st, NOW, inst, BACKENDS, {"onecta": cb.ACCOUNT_KEEP + cb.RESERVE_MIN})
+    assert back == {"automation.ss": {"reason": "account", "by": ["onecta"], "until": None}}
+    assert cb.usage(st, NOW, inst, BACKENDS, {"onecta": 3})["onecta"]["left"] == 0
+    # a live count of another backend changes nothing here
+    assert cb.held_back(st, NOW, inst, BACKENDS, {"p1p2": 0}) == {}
+
+
 @pytest.fixture
 def _p1p2(monkeypatch: pytest.MonkeyPatch) -> None:
     bs._cache.clear()
@@ -193,12 +213,43 @@ async def test_held_back_line_texts(hass: HomeAssistant, _p1p2: None) -> None:
         == "write budget reserved for the fail-safe release on Daikin Onecta"
     assert tracker._held_back_line({"reason": "priority", "by": ["automation.x"], "until": None}) \
         == "held back by automation.x"
+    assert tracker._held_back_line({"reason": "account", "by": ["onecta"], "until": None}) \
+        == "too few calls left today on the account of Daikin Onecta"
     with pytest.MonkeyPatch.context() as mp:                   # not running: no advice yet
         mp.setattr(type(hass), "is_running", property(lambda self: False))
         await tracker._on_hold_check()
     assert tracker.state["held_back_seen"] == {}
     tracker.coordinator = None                                 # no entry: no backends
     assert tracker._backends() == {}
+
+
+async def test_the_account_sensor_on_a_real_setup(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    bs._cache.clear()
+    monkeypatch.setattr(bs, "controls_cached", lambda hass, entry: {
+        "onecta": {"room_climate": "climate.hp_room"}, "backends": ["onecta"],
+        "onecta_ratelimit": "sensor.altherma_ratelimit_remaining_day"})
+    entry = await _setup(hass)
+    tracker = control.tracker_of(entry.runtime_data)
+    _fake_component(hass, "automation", {"automation.ss": f"elRadix/{SS}.yaml"})
+    hass.states.async_set("automation.ss", "on", {"friendly_name": "Room start/stop"})
+    await hass.services.async_call(DOMAIN, "report_action", {
+        "automation": "automation.ss", "blueprint": SS, "kind": "stop", "entity": "climate.hp_room",
+        "old": "heat", "new": "off"}, blocking=True)
+    assert tracker._live() == {}                                   # sensor not there (yet)
+    hass.states.async_set("sensor.altherma_ratelimit_remaining_day", "unavailable")
+    assert tracker._live() == {}
+    hass.states.async_set("sensor.altherma_ratelimit_remaining_day", "132")
+    assert tracker._live() == {"onecta": 132}
+    await _refresh(hass, entry)
+    st = hass.states.get(_eid(hass, entry, "control"))
+    assert st.attributes["budget"]["onecta"]["account_left"] == 132 and st.attributes["held_back"] == {}
+    hass.states.async_set("sensor.altherma_ratelimit_remaining_day", "21")
+    await _refresh(hass, entry)
+    st = hass.states.get(_eid(hass, entry, "control"))
+    assert st.attributes["held_back"]["automation.ss"]["reason"] == "account"
+    assert st.attributes["budget"]["onecta"]["left"] == 1
+    tracker.coordinator = None
+    assert tracker._live() == {}
 
 
 async def test_diagnostics_section(hass: HomeAssistant, _p1p2: None) -> None:
