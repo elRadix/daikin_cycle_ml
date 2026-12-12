@@ -16,7 +16,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import Callable, Mapping
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import aiosqlite
@@ -25,6 +25,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, MODE_DHW, tolerant_on
+from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
 from .engine import dhw_tank as dt_
 from .engine import weather_forecast as wf
@@ -37,6 +38,7 @@ WEEK_S = 7 * 86400
 BACKFILL_DAYS = 10
 PRUNE_EVERY_S = 86400
 SCHEDULE_EVERY_S = 6 * 3600
+PROFILE_EVERY_S = 6 * 3600   # #651 ph2: relearn the weekly pattern
 RUNS_DAYS = 28
 ONECTA = "daikin_onecta"
 DB_ERRORS = (OSError, ValueError, sqlite3.Error)
@@ -138,6 +140,8 @@ class DhwUsage:
         self.schedule_ts = 0.0
         self.schedule_raw: Any = None
         self.schedule_error: str | None = None
+        self.profile: dict[str, Any] | None = None
+        self.profile_ts = 0.0
 
     def _conn(self) -> Any:
         return self.coordinator.db._require()
@@ -154,6 +158,7 @@ class DhwUsage:
             self.backfill = await self.async_backfill(now)
             await db.async_set_model_state(ds.BACKFILL_MARKER, {"completed": True, **self.backfill})
         self.cache = await ds.fetch(conn, now - WEEK_S)
+        await self.async_learn(now)
         self.refresh(now)
 
     async def async_backfill(self, now: float) -> dict[str, Any]:
@@ -195,13 +200,28 @@ class DhwUsage:
             self.coordinator.dhw_usage = {"state": None, "reason": "no_tank"}
             return
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
-        self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res}
+        self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile}
+
+    async def async_learn(self, now: float | None = None) -> dict[str, Any]:
+        """#651 phase 2: the weekly pattern from the last ``WEEKS`` weeks."""
+        now = time.time() if now is None else now
+        self.profile_ts = now
+        samples = await ds.fetch(self._conn(), now - dprof.WEEKS * WEEK_S)
+        today = _day_of(now)[0]
+        today_d = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
+        self.profile = dprof.profile(
+            dt_.draws(samples, litres_of(self.coordinator)), dprof.days_of(samples, _day_of, dt_.STEP_S),
+            _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S, today=today,
+            week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7)
+        return self.profile
 
     async def _on_interval(self, _now: Any = None) -> None:
         try:
             await self.async_sample()
             if time.time() - self.schedule_ts >= SCHEDULE_EVERY_S:
                 await self.async_judge_schedule()
+            if time.time() - self.profile_ts >= PROFILE_EVERY_S:
+                await self.async_learn()
         except DB_ERRORS as err:
             _LOGGER.warning("hot-water tank sample not stored: %s", err)
 
@@ -253,6 +273,11 @@ class DhwUsage:
         return out
 
 
+def _day_of(ts: float) -> tuple[str, int]:
+    loc = dt_util.as_local(dt_util.utc_from_timestamp(ts))
+    return loc.date().isoformat(), loc.weekday()
+
+
 def _sec_of_day(ts: float) -> int:
     loc = dt_util.as_local(dt_util.utc_from_timestamp(ts))
     return loc.hour * 3600 + loc.minute * 60
@@ -276,6 +301,9 @@ async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
         return None
     out = dict(getattr(coordinator, "dhw_usage", None) or {})
     out.pop("draws", None)
+    prof = out.pop("profile", None) or {}
+    out["profile"] = {k: prof.get(k) for k in ("days", "ready", "reason", "away_days")} | {
+        "kwh_day": {wd: v["kwh_day"] for wd, v in (prof.get("weekdays") or {}).items()}}
     return {"store": await ds.stats(usage._conn()), "backfill": usage.backfill,
             "migrated_v36": usage.migrated, "litres": litres_of(coordinator), "summary": out,
             "schedule": getattr(coordinator, "dhw_schedule", None),           # #642

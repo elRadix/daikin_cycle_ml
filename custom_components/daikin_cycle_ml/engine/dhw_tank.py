@@ -65,7 +65,7 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
         if cur is not None and cur["ref"] - cur["low"] >= MIN_DRAW_K:
             k = round(cur["ref"] - cur["low"], 1)
             e = kwh(k, litres)
-            out.append({"ts": cur["ts"], "end_ts": cur["low_ts"], "k": k,
+            out.append({"ts": cur["ts"], "onset_ts": cur["onset"], "end_ts": cur["low_ts"], "k": k,
                         "kwh": round(e, 2), "litres_40": round(litres_40(e))})
         cur = None
 
@@ -94,7 +94,7 @@ def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
         recent.append((ts, temp))
         if ref is not None and ref - temp >= ONSET_K:
             start = max(t for t, v in recent if v == ref)
-            cur = {"ts": start, "ref": ref, "low": temp, "low_ts": ts}
+            cur = {"ts": start, "ref": ref, "low": temp, "low_ts": ts, "onset": ts}
     close()
     return out
 

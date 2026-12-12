@@ -1,0 +1,95 @@
+"""#651 phase 2: the household's hot-water pattern, learned from the tank.
+
+Pure (no Home Assistant imports).
+
+Phase 2, learn the pattern:
+
+- Every draw found in the tank series (``dhw_tank.draws``) is put in a
+  30-min slot of its local weekday. A day counts only when the series
+  covers most of it (``MIN_COVER``); a covered day without a single draw
+  is an *away* day and is not learned from (holiday, weekend away).
+- Per weekday and slot: the weighted mean of the energy drawn (kWh), the
+  chance of a draw (``p``) and the energy of a draw when there is one.
+  Weeks weigh ``WEEK_DECAY`` per week of age over ``WEEKS`` weeks, so one
+  odd week does not dominate.
+- Confidence per slot from the days learned on that weekday; no profile
+  (and no advice) before ``MIN_DAYS`` learned days (#645 advice-first).
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
+SLOT_S = 1800
+SLOTS = 48
+WEEKS = 8
+WEEK_DECAY = 0.8
+MIN_COVER = 0.8          # share of a day's minutes the series must cover
+MIN_DAYS = 7
+CONF = ((6, "high"), (3, "medium"), (0, "low"))
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+Day = tuple[str, int]    # (local date, weekday 0 = Monday)
+
+
+def _conf(n: int) -> str:
+    return next(c for lim, c in CONF if n >= lim)
+
+
+def days_of(samples: Sequence[tuple[float, float, int]], day_of: Callable[[float], Day],
+            step_s: int = 60) -> dict[str, tuple[int, float]]:
+    """Local date -> (weekday, share of the day the series covers)."""
+    count: dict[str, list[Any]] = {}
+    for ts, _t, _f in samples:
+        d, wd = day_of(ts)
+        c = count.setdefault(d, [wd, 0])
+        c[1] += 1
+    per_day = 86400 / step_s
+    return {d: (int(wd), min(1.0, n / per_day)) for d, (wd, n) in count.items()}
+
+
+def profile(draws: Sequence[Mapping[str, Any]], covered: Mapping[str, tuple[int, float]],
+            day_of: Callable[[float], Day], slot_of: Callable[[float], int], *, today: str,
+            week_of: Callable[[str], int]) -> dict[str, Any]:
+    """The weekly profile from ``draws`` over the covered days.
+
+    ``week_of(date)`` is the age of a date in whole weeks (0 = this week);
+    ``today`` is excluded (still open)."""
+    by_day: dict[str, list[tuple[int, float]]] = {}
+    for d in draws:          # the onset: the reference of a 0.5 K series can be an hour older
+        at = float(d.get("onset_ts") or d["ts"])
+        by_day.setdefault(day_of(at)[0], []).append((slot_of(at), float(d["kwh"])))
+    learned: list[tuple[str, int, float]] = []          # (date, weekday, weight)
+    away: list[str] = []
+    for day, (wd, share) in sorted(covered.items()):
+        age = week_of(day)
+        if day >= today or share < MIN_COVER or age >= WEEKS:      # ISO dates: today and later are open
+            continue
+        if not by_day.get(day):
+            away.append(day)
+            continue
+        learned.append((day, wd, WEEK_DECAY ** age))
+    ready = len(learned) >= MIN_DAYS
+    out: dict[str, Any] = {"days": len(learned), "away_days": away[-14:], "ready": ready,
+                           "reason": None if ready else ("no_draws" if away and not learned else "few_days"),
+                           "weekdays": {}}
+    for wd in range(7):
+        days = [(day, w) for day, d_wd, w in learned if d_wd == wd]
+        if not days:
+            continue
+        wsum = sum(w for _, w in days)
+        slots: dict[int, list[float]] = {}               # slot -> [weighted kWh, weighted hits]
+        for day, w in days:
+            seen: dict[int, float] = {}
+            for s, k in by_day[day]:
+                seen[s] = seen.get(s, 0.0) + k
+            for s, k in seen.items():
+                acc = slots.setdefault(s, [0.0, 0.0])
+                acc[0] += w * k
+                acc[1] += w
+        rows: list[dict[str, Any]] = [{"slot": s, "time": f"{s // 2:02d}:{(s % 2) * 30:02d}", "kwh": round(k / wsum, 2),
+                 "p": round(h / wsum, 2), "kwh_draw": round(k / h, 2)}
+                for s, (k, h) in sorted(slots.items())]
+        out["weekdays"][WEEKDAYS[wd]] = {"days": len(days), "confidence": _conf(len(days)),
+                                         "kwh_day": round(sum(float(r["kwh"]) for r in rows), 2), "slots": rows}
+    return out

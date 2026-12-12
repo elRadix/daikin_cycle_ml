@@ -105,6 +105,13 @@
   (kWh, litres of 40 °C water, each draw), the tank's standing loss and the
   highest temperature the heat pump reaches without the electric heater.
   Off without a tank. Diagnostics section `dhw_tank`.
+- Hot water pattern (#651, phase 2): every 6 h the draws of the last eight
+  weeks give a weekly profile per weekday and 30-min slot (energy, chance
+  of a draw, energy per draw), recent weeks weighing more; away days (no
+  draw all day) and days with a short series are left out. Confidence per
+  weekday; no profile before 7 learned days. Attribute `profile` on
+  `dhw_usage` (not recorded). A draw now also carries its onset time
+  (`onset_ts`): with 0.5 K steps its start can be an hour early.
 - Hot-water schedule judged (#642, part 1, advice only): the reheats of the
   Daikin Onecta tank schedule (`daikin_onecta.get_schedule_data`), or the
   pattern learned from four weeks of hot-water runs, are judged every 6 h
