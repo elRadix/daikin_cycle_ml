@@ -58,6 +58,11 @@ CARD_FILES = (
     "dcm-building-render.js",
     "dcm-building-live.js",
     "daikin-building-card.js",
+    # planner card (#652): three parts + element
+    "dcm-planner-model.js",
+    "dcm-planner-i18n.js",
+    "dcm-planner-render.js",
+    "daikin-planner-card.js",
 )
 _REGISTERED = f"{DOMAIN}_frontend_registered"
 

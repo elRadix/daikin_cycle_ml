@@ -97,6 +97,10 @@ CARDS: dict[str, dict[str, list[str]]] = {
         "fields": ["indoor_temp_sensor", "outdoor_sensor_entity", "weather_entity"],
         "checks": ["source", "water", "flow", "outdoor", "room", "weather", "floor_area", "heat_loss_days"],
     },
+    "planner": {                                     # #652: today's timeline
+        "fields": ["weather_entity", "indoor_temp_sensor", "outdoor_sensor_entity"],
+        "checks": ["source", "outdoor", "room", "weather", "heat_loss_days"],
+    },
 }
 _ENTITY_RE = {"sensor": re.compile(r"^sensor\.[a-z0-9_]+\Z"), "weather": re.compile(r"^weather\.[a-z0-9_]+\Z")}
 
@@ -206,6 +210,11 @@ def rules(coord: Any, card: str, report_state: dict[str, Any] | None = None) -> 
         st = dict(report_state or {})
         return {"scheme": getattr(coord, "degree_day_scheme", None), "days": st.get("days"),
                 "first_day": st.get("first_day"), "last_final_day": st.get("last_final_day")}
+    if card == "planner":
+        plan = dict(getattr(coord, "day_plan", None) or {})
+        return {"price_kind": plan.get("price_kind"),
+                "price_hours": sum(1 for p in plan.get("price") or [] if p.get("v") is not None),
+                "house_plan": bool((plan.get("house") or {}).get("ok"))}
     hl = dict(getattr(coord, "heat_loss", None) or {})
     return {"heat_loss_days": [hl.get("valid_days"), _heat_loss.MIN_DAYS], "published": bool(hl.get("published")),
             "method": hl.get("method"),

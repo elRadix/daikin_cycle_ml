@@ -111,6 +111,15 @@
   heat-arrival delay, house zone from our measured UA and C). Not wired to
   an entity yet: the planner steps of the roadmap use it. Notice in
   LICENSES/EMHASS-MIT.txt, credit in README and docs/ML.md §12.
+- Native Planner card (#652, roadmap #653 M3): `custom:daikin-planner-card`
+  1.0.0 shows today on one time axis: price lane with cheap and dear hours,
+  solar forecast, outdoor and tank temperature (measured, then forecast and
+  plan, dashed), the heat pump's planned power, today's runs and the plan.
+  Tap an hour for its values. Tiles for the next action and its saving, the
+  price now and the cheapest hours; a Plan tab with every action, why and
+  its saving (modelled); a Savings tab per blueprint once one has acted;
+  Setup tab, EN / NL / FR / IT, dark mode, larger labels on a phone.
+  Advice only.
 - Today's plan (#652, roadmap #653 M3): new sensor `plan` with the day's
   timeline on hourly slots, every 15 min. Before now it holds what was
   measured (outdoor temperature, compressor runs, tank temperature), after
@@ -145,7 +154,7 @@
 - Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`, `test_660_curve_2pt.py`,
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
-  `test_652_plan_builder.py`.
+  `test_652_plan_builder.py`, `test_652_planner_card.py`.
 
 ## [1.40.2] - 2026-12-12
 

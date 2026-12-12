@@ -267,7 +267,8 @@ Reset the baseline with the service `daikin_cycle_ml.reset_savings_baseline`.
 #### Plan
 
 `plan` ([#652](https://github.com/elRadix/daikin_cycle_ml/issues/652),
-every 15 min): today's timeline for the Planner card. The state is the
+every 15 min): today's timeline for the
+[Planner card](../dashboard/cards/daikin-planner-card/README.md). The state is the
 next planned action (`dhw_reheat`, `preheat`, `coast`), unknown when
 nothing is planned. It only reads: nothing is switched. Every figure says
 its basis; the plan's savings are `modelled` (our measured heat loss, heat

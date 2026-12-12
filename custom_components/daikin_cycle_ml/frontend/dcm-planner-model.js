@@ -1,0 +1,226 @@
+/*
+ * Daikin Cycle ML — Planner card: entities and the view model. Part of
+ * custom:daikin-planner-card (see daikin-planner-card.js). Pure functions,
+ * no DOM: tested under Node.
+ *
+ * Everything comes from the integration's plan sensor (#652): today on
+ * hourly slots, measured before now and forecast / planned after it, with
+ * the plan's actions and their basis. The card only lays it out.
+ */
+(function () {
+  "use strict";
+
+  const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
+  const DOMAIN = "daikin_cycle_ml";
+  const LANGS = ["en", "nl", "fr", "it"];
+  const TABS = ["today", "actions", "savings"];
+  const PLANNED = ["dhw_reheat", "preheat", "coast"];
+  const BANDS = ["cheap", "expensive", "solar", "mild"];
+  const SUFFIX = {
+    plan: ["plan", "planning", "planification", "pianificazione"],
+    savings: ["savings", "besparing", "economies", "risparmio"],
+    cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
+  };
+
+  const esc = (s) => String(s === undefined || s === null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const num = (v) => {
+    if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
+    const x = typeof v === "number" ? v : parseFloat(String(v));
+    return isFinite(x) ? x : null;
+  };
+  const fill = (tpl, vars) => String(tpl).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? vars[k] : m));
+
+  function pickLang(hass, config) {
+    const ov = String((config && config.language) || "").toLowerCase();
+    if (LANGS.includes(ov)) return ov;
+    const ha = String((hass && ((hass.locale && hass.locale.language) || hass.language)) || "").toLowerCase().slice(0, 2);
+    return LANGS.includes(ha) ? ha : "en";
+  }
+
+  /* role -> entity_id: registry (translation_key, optional device) first,
+     then the object-id suffix in en / nl / fr / it; one device, never a mix. */
+  function resolveEntities(hass, config) {
+    const out = {};
+    const states = (hass && hass.states) || {};
+    const ents = (hass && hass.entities) || {};
+    let dev = config && config.device_id;
+    if (!dev) {
+      const first = Object.keys(ents).find((id) => ents[id] && ents[id].platform === DOMAIN && ents[id].device_id && states[id]);
+      dev = first ? ents[first].device_id : null;
+    }
+    let prefix = null;
+    for (const role of Object.keys(SUFFIX)) {
+      let found = Object.keys(ents).find((id) => {
+        const e = ents[id];
+        return e && e.platform === DOMAIN && e.translation_key === role && id.indexOf("sensor.") === 0 && states[id]
+          && (!dev || e.device_id === dev);
+      }) || null;
+      if (!found && !dev) {
+        const ids = Object.keys(states).filter((i) => i.indexOf("sensor.") === 0);
+        for (const sfx of SUFFIX[role]) {
+          found = (prefix ? ids.find((i) => i === "sensor." + prefix + "_" + sfx)
+            : ids.find((i) => i.indexOf(DOMAIN) !== -1 && i.endsWith("_" + sfx))) || null;
+          if (found) { if (!prefix) prefix = found.slice(7, found.length - sfx.length - 1); break; }
+        }
+      }
+      out[role] = found;
+    }
+    return out;
+  }
+
+  /* hh:mm in Home Assistant's time zone (the plan's day is that day) */
+  function clock(hass, lang) {
+    const tz = hass && hass.config && hass.config.time_zone;
+    let f;
+    try { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz || undefined }); }
+    catch (e) { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false }); }
+    return (ts) => f.format(new Date(ts * 1000)).replace(/^24/, "00");
+  }
+
+  function money(hass, lang) {
+    const cur = (hass && hass.config && hass.config.currency) || "EUR";
+    let f;
+    try { f = new Intl.NumberFormat(lang, { style: "currency", currency: cur, minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    catch (e) { f = new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    return (v) => f.format(v);
+  }
+
+  function fmt(v, d, lang) {
+    return v === null ? "—" : Number(v).toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  /* the plan sensor's rows on the day's axis: x from 0 (start) to 1 (end) */
+  function timeline(a) {
+    const start = num(a.start), end = num(a.end), now = num(a.now);
+    const span = end - start;
+    const x = (ts) => Math.max(0, Math.min(1, (ts - start) / span));
+    const idx = (rows) => (Array.isArray(rows) ? rows : []).map((r, i) => Object.assign({ i }, r));
+    const price = idx(a.price).map((r) => ({ i: r.i, ts: r.ts, v: num(r.v), level: r.level || null }));
+    const pv = price.map((r) => r.v).filter((v) => v !== null);
+    const solar = idx(a.solar).map((r) => ({ i: r.i, ts: r.ts, kw: num(r.kw) }));
+    const t_out = idx(a.t_out).map((r) => ({ i: r.i, ts: r.ts, v: num(r.v), src: r.src || null }));
+    const pts = (rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ ts: num(r.ts), x: x(num(r.ts)), v: num(r.v) }))
+      .filter((p) => p.ts !== null && p.v !== null);
+    const tank = pts(a.tank), tankPlan = pts(a.tank_plan), room = pts(a.room_plan);
+    const hp = (Array.isArray(a.hp_plan) ? a.hp_plan : []).map((r) => ({ ts: num(r.ts), x: x(num(r.ts)), kw: num(r.kw) }))
+      .filter((r) => r.ts !== null && r.kw !== null);
+    const runs = (Array.isArray(a.runs) ? a.runs : []).map((r) => ({ x0: x(num(r.start)), x1: x(num(r.end)), mode: r.mode,
+      defrost: !!r.defrost, start: num(r.start), end: num(r.end) }));
+    const plan = (Array.isArray(a.actions) ? a.actions : []).filter((ac) => PLANNED.includes(ac.kind))
+      .map((ac) => ({ kind: ac.kind, x0: x(num(ac.start)), x1: x(num(ac.end)), start: num(ac.start), end: num(ac.end) }));
+    const temps = t_out.map((r) => r.v).filter((v) => v !== null);
+    const tv = tank.concat(tankPlan).map((p) => p.v);
+    return {
+      start, end, now, nowX: now === null ? null : x(now), n: price.length || t_out.length, x,
+      price, priceMin: pv.length ? Math.min(...pv) : null, priceMax: pv.length ? Math.max(...pv) : null,
+      solar, solarMax: Math.max(0, ...solar.map((r) => r.kw || 0)),
+      t_out, tMin: temps.length ? Math.min(...temps) : null, tMax: temps.length ? Math.max(...temps) : null,
+      tank, tankPlan, tankMin: tv.length ? Math.min(...tv) : null, tankMax: tv.length ? Math.max(...tv) : null,
+      hp, hpMax: Math.max(0, ...hp.map((r) => r.kw)), room, runs, plan,
+    };
+  }
+
+  function actionView(ac, T, hhmm, cash, now) {
+    const vars = { from: hhmm(ac.start), to: hhmm(ac.end), time: hhmm(ac.start),
+      planned: ac.planned ? hhmm(ac.planned) : "", t: ac.turnover_c };
+    const key = ac.kind === "dhw_reheat" && ac.moved ? "dhw_reheat_moved" : ac.kind;
+    const cost = num(ac.saving_cost), kwh = num(ac.saving_kwh);
+    let saving = null;
+    if (cost !== null && Math.abs(cost) >= 0.005) {
+      saving = cost < 0 ? fill(T.loss, { cost: cash(-cost) })
+        : kwh !== null && Math.abs(kwh) >= 0.05 && kwh > 0 ? fill(T.saving, { cost: cash(cost), kwh: kwh.toFixed(1) })
+          : fill(T.saving_cost, { cost: cash(cost) });
+    }
+    return { kind: ac.kind, title: fill(T.act[key] || ac.kind, vars), why: fill(T.why[key] || "", vars), saving,
+      basis: ac.basis ? (T.basis[ac.basis] || ac.basis) : null, start: num(ac.start), end: num(ac.end),
+      past: num(ac.end) !== null && now !== null && num(ac.end) <= now, planned: PLANNED.includes(ac.kind) };
+  }
+
+  /* the selected hour's values (the tap row under the timeline) */
+  function hourView(tl, i, a, T, hhmm, cash, lang) {
+    const p = tl.price[i], s = tl.solar[i], t = tl.t_out[i];
+    const ts = (p && p.ts) || (t && t.ts);
+    if (ts === undefined || ts === null) return null;
+    const end = ts + 3600, rows = [];
+    if (p && p.v !== null) rows.push([T.hv.price, cash(p.v) + "/kWh" + (p.level ? " · " + T.levels[p.level] : "")]);
+    if (s && s.kw !== null) rows.push([T.hv.solar, fmt(s.kw, 1, lang) + " kW"]);
+    if (t && t.v !== null) rows.push([T.hv.t_out, fmt(t.v, 1, lang) + " °C" + (t.src ? " · " + T.src[t.src] : "")]);
+    const near = (list) => list.filter((q) => q.ts >= ts && q.ts < end);
+    const tk = near(tl.tank.concat(tl.tankPlan));
+    if (tk.length) rows.push([T.hv.tank, fmt(tk[tk.length - 1].v, 1, lang) + " °C"]);
+    const hp = tl.hp.find((r) => r.ts === ts);
+    if (hp) rows.push([T.hv.hp, fmt(hp.kw, 2, lang) + " kW"]);
+    const rm = tl.room.find((r) => r.ts === end);
+    if (rm) rows.push([T.hv.room, fmt(rm.v, 1, lang) + " °C"]);
+    const runs = tl.runs.filter((r) => r.start < end && r.end > ts);
+    if (runs.length) rows.push([T.hv.runs, runs.map((r) => (T.legend[r.mode] || r.mode) + " " + hhmm(r.start) + "–" + hhmm(r.end)).join(", ")]);
+    const acts = (a.actions || []).filter((ac) => PLANNED.includes(ac.kind) && ac.start < end && ac.end > ts);
+    if (acts.length) rows.push([T.hv.actions, acts.map((ac) => T.legend[ac.kind]).join(", ")]);
+    return { i, title: fill(T.hour_title, { from: hhmm(ts), to: hhmm(end) }), rows };
+  }
+
+  function savingsRows(attrs) {
+    const ctl = (attrs && attrs.controllers) || {};
+    const list = Array.isArray(ctl) ? ctl : Object.keys(ctl).map((k) => Object.assign({ id: k }, ctl[k]));
+    return list.map((c) => {
+      const per = (k) => { const b = c[k] || {}; return { cost: num(b.cost_delta), kwh: num(b.kwh_delta) }; };
+      return { name: c.blueprint || c.id || "?", role: c.role || null, week: per("week"), month: per("month"),
+        season: per("season"), total: per("total") };
+    });
+  }
+
+  function buildModel(hass, config, ui) {
+    const lang = pickLang(hass, config);
+    const T = P.i18n[lang] || P.i18n.en;
+    const ids = resolveEntities(hass, config);
+    const st = ids.plan && hass.states[ids.plan];
+    const m = { lang, T, ids, title: (config && config.title) || T.title, tabs: ["today", "actions"], notes: [] };
+    if (!st) return Object.assign(m, { status: "no_entity", tab: "today" });
+    const a = st.attributes || {};
+    if (num(a.start) === null || num(a.end) === null) return Object.assign(m, { status: "waiting", tab: "today" });
+    const hhmm = clock(hass, lang), cash = money(hass, lang);
+    const sv = ids.savings && hass.states[ids.savings];
+    const rows = savingsRows(sv && sv.attributes);
+    if (rows.length) m.tabs.push("savings");
+    const want = (ui && ui.tab) || (config && config.default_tab) || "today";
+    m.tab = m.tabs.includes(want) ? want : "today";
+    m.status = "ok";
+    const tl = timeline(a);
+    m.tl = tl;
+    m.hours = tl.price.map((r) => ({ i: r.i, ts: r.ts, label: hhmm(r.ts) }));
+    const now = num(a.now);
+    const acts = (Array.isArray(a.actions) ? a.actions : []).map((ac) => actionView(ac, T, hhmm, cash, now));
+    m.planned = acts.filter((ac) => ac.planned);
+    m.bands = acts.filter((ac) => BANDS.includes(ac.kind));
+    const next = a.next ? actionView(a.next, T, hhmm, cash, now) : null;
+    const cur = tl.price.find((r) => r.ts <= now && now < r.ts + 3600);
+    const cheap = m.bands.filter((b) => b.kind === "cheap" && !b.past).map((b) => hhmm(b.start) + "–" + hhmm(b.end));
+    const saved = num(a.saving_cost);
+    m.tiles = [
+      { k: T.next, v: next ? next.title : T.nothing_next, sub: next && next.saving ? next.saving : null, wide: true },
+      { k: T.saving_today, v: saved !== null && saved >= 0.005 ? cash(saved) : T.none,
+        sub: saved !== null && saved >= 0.005 ? T.basis.modelled : null },
+      { k: T.price_now, v: cur && cur.v !== null ? cash(cur.v) : T.none, sub: cur && cur.level ? T.levels[cur.level] : null, level: cur && cur.level },
+      { k: T.cheapest, v: cheap.length ? cheap.slice(0, 2).join(", ") : T.none, sub: null },
+    ];
+    if (tl.priceMin === null) m.notes.push({ cls: "warn", text: T.no_price });
+    const house = a.house || null;
+    if (!house) m.notes.push({ cls: "", text: T.no_house });
+    else if (house.ok === false) m.notes.push({ cls: "warn", text: T.infeasible });
+    else if (num(house.flat_cost) !== null && num(house.plan_cost) !== null && m.planned.some((p) => p.kind !== "dhw_reheat")) {
+      m.notes.push({ cls: "", text: fill(T.flat_vs_plan, { flat: cash(num(house.flat_cost)), plan: cash(num(house.plan_cost)) }) });
+    }
+    m.narrow = !!(ui && ui.narrow);
+    m.hour = ui && ui.hour !== undefined && ui.hour !== null ? hourView(tl, ui.hour, a, T, hhmm, cash, lang) : null;
+    m.savings = rows.map((r) => Object.assign(r, { fmt: (b) => (b.cost === null ? T.none : cash(b.cost)) }));
+    m.cash = cash;
+    m.day = a.day;
+    return m;
+  }
+
+  P.model = { DOMAIN, LANGS, TABS, SUFFIX, esc, num, fill, pickLang, resolveEntities, timeline, actionView, hourView,
+    savingsRows, buildModel, clock, money };
+  if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
+})();

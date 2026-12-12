@@ -1,0 +1,202 @@
+/*
+ * Daikin Cycle ML — Planner card: HTML and the day's timeline (SVG). Part
+ * of custom:daikin-planner-card (see daikin-planner-card.js). Pure string
+ * building, no DOM: tested under Node.
+ *
+ * The timeline stacks lanes on one time axis (price, sun, outside, tank,
+ * planned heat pump power, runs, plan). Before the now line everything is
+ * measured (solid, full colour); after it forecast and plan (dashed,
+ * lighter). Every hour is a tap target that opens its values below.
+ */
+(function () {
+  "use strict";
+
+  const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
+  /* drawing width: 640 units, 400 on a narrow card (a phone) so the
+     labels keep a readable size once the SVG is scaled to the card */
+  let W = 640, L = 78, PW = W - L - 10;
+  function geometry(narrow) { W = narrow ? 400 : 640; L = narrow ? 70 : 78; PW = W - L - 8; }
+  const C = { cheap: "#43A047", normal: "#90A4AE", expensive: "#E53935", solar: "#FFB300", t_out: "#0097E0", tank: "#8E24AA",
+    hp: "#26A69A", heating: "#FB8C00", dhw: "#8E24AA", cooling: "#29B6F6", other: "#8E8E93", defrost: "#4FC3F7",
+    preheat: "#F4511E", coast: "#5C6BC0", dhw_reheat: "#8E24AA", none: "#B0BEC5" };
+  const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+
+  function lanes(m) {
+    const tl = m.tl, out = [{ key: "price", h: 54 }];
+    if (tl.solarMax > 0) out.push({ key: "solar", h: 30 });
+    if (tl.tMin !== null) out.push({ key: "t_out", h: 44 });
+    if (tl.tank.length || tl.tankPlan.length) out.push({ key: "tank", h: 44 });
+    if (tl.hp.length) out.push({ key: "hp", h: 30 });
+    out.push({ key: "runs", h: 16 }, { key: "plan", h: 20 });
+    let y = 18;
+    for (const ln of out) { ln.y = y; y += ln.h + 8; }
+    return { list: out, height: y + 14 };
+  }
+
+  const X = (fx) => L + fx * PW;
+
+  /* a line in two parts: measured (solid) up to now, forecast (dashed) after */
+  function line(pts, y0, h, lo, hi, color, nowX, dashedOnly) {
+    if (!pts.length) return "";
+    const span = hi - lo || 1;
+    const Y = (v) => y0 + h - 3 - ((v - lo) / span) * (h - 6);
+    const path = (list) => list.map((p, i) => (i ? "L" : "M") + X(p.x).toFixed(1) + " " + Y(p.v).toFixed(1)).join("");
+    const past = dashedOnly ? [] : pts.filter((p) => nowX === null || p.x <= nowX + 1e-9);
+    const fut = dashedOnly ? pts : pts.filter((p) => nowX !== null && p.x >= nowX - 1e-9);
+    let s = "";
+    if (past.length > 1) s += `<path d="${path(past)}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+    if (past.length === 1) s += `<circle cx="${X(past[0].x).toFixed(1)}" cy="${Y(past[0].v).toFixed(1)}" r="2" fill="${color}"/>`;
+    if (fut.length > 1) s += `<path d="${path(fut)}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="5 3" opacity=".85"/>`;
+    return s;
+  }
+
+  function laneSvg(ln, m) {
+    const tl = m.tl, T = m.T, n = tl.price.length || tl.t_out.length || 24, bw = PW / n;
+    const y0 = ln.y, h = ln.h, now = tl.nowX;
+    const past = (i) => now !== null && (i + 1) / n <= now + 1e-9;
+    let s = `<text class="ln" x="4" y="${y0 + 11}">${P.model.esc(T.lanes[ln.key])}</text>`;
+    const scale = (txt) => `<text class="sc" x="4" y="${y0 + 23}">${P.model.esc(txt)}</text>`;
+    s += `<rect class="bg" x="${L}" y="${y0}" width="${PW}" height="${h}" rx="3"/>`;
+    if (ln.key === "price" && tl.priceMax !== null) {
+      const lo = Math.min(0, tl.priceMin), span = tl.priceMax - lo || 1;
+      for (const r of tl.price) {
+        if (r.v === null) continue;
+        const bh = Math.max(2, ((r.v - lo) / span) * (h - 4));
+        s += `<rect x="${(L + r.i * bw + 0.8).toFixed(1)}" y="${(y0 + h - bh).toFixed(1)}" width="${Math.max(1, bw - 1.6).toFixed(1)}" height="${bh.toFixed(1)}" `
+          + `rx="1.5" fill="${C[r.level || "none"]}" opacity="${past(r.i) ? 0.45 : 1}"/>`;
+      }
+      s += scale(m.cash(tl.priceMin) + "–" + m.cash(tl.priceMax));
+    } else if (ln.key === "price") {
+      s += `<text class="sc" x="${L + 6}" y="${y0 + h / 2 + 3}">${P.model.esc(T.none)}</text>`;
+    } else if (ln.key === "solar") {
+      for (const r of tl.solar) {
+        if (!r.kw) continue;
+        const bh = Math.max(1.5, (r.kw / tl.solarMax) * (h - 4));
+        s += `<rect x="${(L + r.i * bw + 0.8).toFixed(1)}" y="${(y0 + h - bh).toFixed(1)}" width="${Math.max(1, bw - 1.6).toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${C.solar}" opacity="${past(r.i) ? 0.45 : 0.9}"/>`;
+      }
+      s += scale(f1(tl.solarMax) + " kW");
+    } else if (ln.key === "t_out") {
+      const lo = Math.floor(tl.tMin - 0.5), hi = Math.ceil(tl.tMax + 0.5);
+      const pts = tl.t_out.filter((r) => r.v !== null).map((r) => ({ x: (r.i + 0.5) / n, v: r.v, src: r.src }));
+      const meas = pts.filter((p) => p.src === "measured"), fc = pts.filter((p) => p.src === "forecast");
+      /* one line through now, unless hours without data lie between */
+      if (meas.length && fc.length && fc[0].x - meas[meas.length - 1].x <= 1.5 / n) fc.unshift(meas[meas.length - 1]);
+      s += line(meas, y0, h, lo, hi, C.t_out, null, false) + line(fc, y0, h, lo, hi, C.t_out, null, true);
+      s += scale(lo + "…" + hi + " °C");
+    } else if (ln.key === "tank") {
+      const lo = Math.floor(tl.tankMin - 1), hi = Math.ceil(tl.tankMax + 1);
+      const plan = tl.tankPlan.slice();
+      if (tl.tank.length && plan.length) plan.unshift(tl.tank[tl.tank.length - 1]);
+      s += line(tl.tank, y0, h, lo, hi, C.tank, null, false) + line(plan, y0, h, lo, hi, C.tank, null, true);
+      s += scale(lo + "…" + hi + " °C");
+    } else if (ln.key === "hp") {
+      for (const r of tl.hp) {
+        const i = Math.round(r.x * n), bh = tl.hpMax > 0 ? Math.max(1, (r.kw / tl.hpMax) * (h - 4)) : 0;
+        if (bh) s += `<rect x="${(L + i * bw + 0.8).toFixed(1)}" y="${(y0 + h - bh).toFixed(1)}" width="${Math.max(1, bw - 1.6).toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${C.hp}" opacity=".75"/>`;
+      }
+      s += scale(f1(tl.hpMax) + " kW");
+    } else if (ln.key === "runs") {
+      for (const r of tl.runs) {
+        const x0 = X(r.x0), w = Math.max(1.5, X(r.x1) - x0);
+        s += `<rect x="${x0.toFixed(1)}" y="${y0 + 2}" width="${w.toFixed(1)}" height="${h - 4}" rx="2" fill="${C[r.mode] || C.other}"/>`;
+        if (r.defrost) s += `<rect x="${x0.toFixed(1)}" y="${y0}" width="${w.toFixed(1)}" height="3" fill="${C.defrost}"/>`;
+      }
+    } else {
+      for (const p of tl.plan) {
+        const x0 = X(p.x0), w = Math.max(3, X(p.x1) - x0);
+        const done = now !== null && p.x1 <= now + 1e-9;
+        s += `<rect x="${x0.toFixed(1)}" y="${y0 + 2}" width="${w.toFixed(1)}" height="${h - 4}" rx="3" fill="${C[p.kind]}" opacity="${done ? 0.4 : 0.9}"/>`;
+        if (w > 44) s += `<text class="pl" x="${(x0 + w / 2).toFixed(1)}" y="${y0 + h / 2 + 3.5}">${P.model.esc(T.legend[p.kind])}</text>`;
+      }
+    }
+    return s;
+  }
+
+  function timelineSvg(m) {
+    geometry(!!m.narrow);
+    const tl = m.tl, T = m.T, lay = lanes(m), H = lay.height, n = m.hours.length || 24, bw = PW / n;
+    const step = m.narrow ? 6 : 3;
+    let s = `<svg class="tl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${P.model.esc(T.today)}">`;
+    for (let i = 0; i <= n; i += step) {
+      const x = (L + i * bw).toFixed(1);
+      s += `<line class="gl" x1="${x}" y1="14" x2="${x}" y2="${H - 14}"/>`;
+      if (i < n && m.hours[i]) s += `<text class="ax" x="${x}" y="${H - 3}">${P.model.esc(m.hours[i].label)}</text>`;
+    }
+    for (const ln of lay.list) s += laneSvg(ln, m);
+    if (m.hour) s += `<rect class="sel" x="${(L + m.hour.i * bw).toFixed(1)}" y="14" width="${bw.toFixed(1)}" height="${H - 28}"/>`;
+    if (tl.nowX !== null && tl.nowX > 0 && tl.nowX < 1) {
+      const x = X(tl.nowX).toFixed(1);
+      s += `<line class="now" x1="${x}" y1="12" x2="${x}" y2="${H - 14}"/><text class="nowt" x="${x}" y="10">${P.model.esc(T.legend.now)}</text>`;
+    }
+    for (let i = 0; i < n; i++) s += `<rect class="hit" data-h="${i}" x="${(L + i * bw).toFixed(1)}" y="14" width="${bw.toFixed(1)}" height="${H - 28}"/>`;
+    return s + "</svg>";
+  }
+
+  function legend(m) {
+    const T = m.T.legend, tl = m.tl;
+    const it = (cls, color, txt) => `<span><i class="${cls}" style="${cls ? "border-color" : "background"}:${color}"></i>${P.model.esc(txt)}</span>`;
+    const parts = [it("line", "var(--primary-text-color)", T.measured), it("dash", "var(--primary-text-color)", T.forecast)];
+    if (tl.price.some((r) => r.level)) parts.push(it("", C.cheap, T.cheap), it("", C.expensive, T.expensive));
+    const modes = [...new Set(tl.runs.map((r) => r.mode))].filter((x) => C[x]);
+    for (const md of modes) parts.push(it("", C[md], T[md] || md));
+    if (tl.runs.some((r) => r.defrost)) parts.push(it("", C.defrost, T.defrost));
+    for (const k of [...new Set(tl.plan.map((p) => p.kind))]) parts.push(it("", C[k], T[k]));
+    return `<div class="lg">${[...new Set(parts)].join("")}</div>`;
+  }
+
+  function tiles(m) {
+    return `<div class="tiles">` + m.tiles.map((t) => `<div class="tile${t.wide ? " wide" : ""}${t.level ? " lv-" + t.level : ""}">`
+      + `<div class="tk">${P.model.esc(t.k)}</div><div class="tv">${P.model.esc(t.v)}</div>`
+      + (t.sub ? `<div class="ts">${P.model.esc(t.sub)}</div>` : "") + `</div>`).join("") + `</div>`;
+  }
+
+  function hourBox(m) {
+    if (!m.hour) return `<div class="muted hint">${P.model.esc(m.T.tap_hint)}</div>`;
+    return `<div class="hour"><div class="hh">${P.model.esc(m.hour.title)}<button class="x" data-act="close" aria-label="close">×</button></div>`
+      + `<div class="kvs">` + m.hour.rows.map((r) => `<div class="kv"><span>${P.model.esc(r[0])}</span><b>${P.model.esc(r[1])}</b></div>`).join("")
+      + `</div></div>`;
+  }
+
+  function notes(m) {
+    return m.notes.map((n) => `<div class="note ${n.cls}">${P.model.esc(n.text)}</div>`).join("");
+  }
+
+  function actionList(m) {
+    const items = m.planned.slice().sort((a, b) => (a.past - b.past) || (a.start - b.start));
+    const row = (a) => `<div class="act k-${a.kind}${a.past ? " past" : ""}"><div class="ah"><b>${P.model.esc(a.title)}</b>`
+      + (a.basis ? `<span class="bs">${P.model.esc(a.basis)}</span>` : "") + `</div>`
+      + (a.why ? `<div class="aw">${P.model.esc(a.why)}</div>` : "")
+      + (a.saving ? `<div class="sv">${P.model.esc(a.saving)}</div>` : "") + `</div>`;
+    const bands = m.bands.filter((b) => !b.past).map((b) => `<span class="chip k-${b.kind}" title="${P.model.esc(b.why)}">${P.model.esc(b.title)}</span>`);
+    return `<div class="acts">${items.length ? items.map(row).join("") : `<div class="note">${P.model.esc(m.T.nothing_next)}</div>`}</div>`
+      + (bands.length ? `<div class="chips">${bands.join("")}</div>` : "");
+  }
+
+  function savingsTable(m) {
+    const T = m.T;
+    if (!m.savings.length) return `<div class="note">${P.model.esc(T.sv_none)}</div>`;
+    const cols = ["week", "month", "season", "total"];
+    return `<h4>${P.model.esc(T.sv_head)}</h4><div class="tw"><table><tr><th>${P.model.esc(T.sv_cols.name)}</th>`
+      + cols.map((c) => `<th class="r">${P.model.esc(T.sv_cols[c])}</th>`).join("") + `</tr>`
+      + m.savings.map((r) => `<tr><td>${P.model.esc(r.name)}</td>` + cols.map((c) => `<td class="r${r[c].cost !== null && r[c].cost < 0 ? " neg" : ""}">`
+        + `${P.model.esc(r.fmt(r[c]))}${r[c].kwh !== null ? `<br><small>${P.model.esc(r[c].kwh.toFixed(1))} ${T.sv_kwh}</small>` : ""}</td>`).join("") + `</tr>`).join("")
+      + `</table></div><div class="muted">${P.model.esc(T.sv_basis)}</div>`;
+  }
+
+  function render(m) {
+    const T = m.T, esc = P.model.esc;
+    let h = `<div class="head"><div class="ic">🗓️</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
+      + `<div class="hs">${esc(m.day ? T.today + " · " + m.day : T.today)}</div></div></div><div class="body">`;
+    if (m.status === "no_entity") return h + `<div class="note warn">${esc(T.no_entity)}</div></div>`;
+    if (m.status === "waiting") return h + `<div class="note">${esc(T.waiting)}</div></div>`;
+    h += `<div class="tabs" role="tablist">` + m.tabs.map((t) => `<button class="tab${t === m.tab ? " on" : ""}" role="tab" `
+      + `aria-selected="${t === m.tab}" data-tab="${t}">${esc(T.tabs[t])}</button>`).join("") + `</div>`;
+    if (m.tab === "today") h += tiles(m) + `<div class="chart">${timelineSvg(m)}</div>` + legend(m) + hourBox(m) + notes(m);
+    else if (m.tab === "actions") h += actionList(m) + notes(m);
+    else h += savingsTable(m);
+    return h + `<div class="muted ro">${esc(T.read_only)}</div></div>`;
+  }
+
+  P.render = { render, timelineSvg, lanes, legend, actionList, savingsTable, COLORS: C };
+  if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
+})();

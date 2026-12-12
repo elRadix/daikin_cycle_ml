@@ -1247,7 +1247,8 @@
         "efficiency": "Efficiency",
         "performance": "HP Performance",
         "reports": "Reports",
-        "building": "Building"
+        "building": "Building",
+        "planner": "Planner"
       }
     },
     "lwt_trim_forecast": {

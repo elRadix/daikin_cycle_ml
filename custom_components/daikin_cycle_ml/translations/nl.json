@@ -1873,7 +1873,8 @@
         "efficiency": "Efficiëntie",
         "performance": "WP-prestaties",
         "reports": "Rapporten",
-        "building": "Gebouw"
+        "building": "Gebouw",
+        "planner": "Planner"
       }
     },
     "lwt_trim_forecast": {

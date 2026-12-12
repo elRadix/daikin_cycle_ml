@@ -81,7 +81,7 @@ async def test_plan_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest.M
     assert res["price"][13]["v"] == 0.17 and res["price"][13]["level"] == "cheap"
     assert res["solar"][13]["kw"] == 3.0                                    # both half hours in one hour
     assert [r["mode"] for r in res["runs"]] == ["heating", "dhw"] and res["runs"][0]["defrost"]
-    assert res["runs"][1]["end"] == hours[-1] + H                           # still running
+    assert res["runs"][1]["end"] == now                                     # still running: drawn up to now
     measured = [t for t in res["t_out"] if t["src"] == "measured"]
     assert measured and all(t["ts"] + H <= now for t in measured)           # prod-1's outdoor temperature
     shift = c._weather_aligned(now)["shift_k"]                              # #596: aligned to the outdoor sensor

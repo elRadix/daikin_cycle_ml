@@ -1,0 +1,111 @@
+# Planner — native card
+
+A native card of **Daikin Cycle ML**: `type: custom:daikin-planner-card`.
+**Today on one time axis**: what electricity costs each hour, when your
+panels give power, the outdoor and hot-water tank temperature, when the
+heat pump ran, and the plan for the rest of the day: hot water heated in a
+cheaper hour, the house pre-heated while power is cheap and left to coast
+through the dear hours. Every planned action says why and what it saves.
+Advice only: the integration does not switch anything. The integration
+serves the card itself: nothing to install, no YAML to paste.
+
+**[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
+
+The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
+
+[CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
+
+| Today (phone) | An hour tapped (dark, Dutch) | Plan |
+|---|---|---|
+| [<img src="preview.png" width="200" alt="Today tab">](preview.png) | [<img src="screenshot-dark.png" width="200" alt="An hour tapped, dark">](screenshot-dark.png) | [<img src="screenshot-plan.png" width="200" alt="Plan tab">](screenshot-plan.png) |
+
+---
+
+## Why
+
+A heat pump bill depends as much on *when* it runs as on how well. With a
+dynamic tariff or solar panels, the same heat costs very different amounts
+at different hours. The card shows the whole day at a glance so you see the
+cheap and dear hours, what the heat pump did, and what the plan would move.
+
+## Installation
+
+1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.
+2. Refresh the browser once.
+3. **Edit dashboard → + Add card**, search **Daikin Cycle ML · Planner**.
+
+Or in YAML:
+
+    type: custom:daikin-planner-card
+
+The plan is made within 15 minutes of the start and then every 15 minutes.
+
+## Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `default_tab` | `today` | `today`, `actions` (Plan) or `savings` |
+| `title` | Planner | Card title |
+| `device_id` | first heat pump | The heat pump device, when you have several |
+| `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
+
+## Reading the timeline
+
+All lanes share one time axis, midnight to midnight (23 or 25 hours on the
+day the clocks change). The dashed **now** line splits the day: before it
+everything is **measured** (solid lines, faded bars); after it the
+**forecast and the plan** (dashed lines, full colour). Lanes without data
+are left out.
+
+| Lane | Shows |
+|---|---|
+| Price | The import price per hour; green = the cheapest third of today's range, red = the dearest third, grey = in between. No colours when the day's prices hardly differ (a fixed tariff). |
+| Solar | The solar forecast of the Energy dashboard (kW per hour) |
+| Outside | Measured outdoor temperature, then the weather forecast (aligned to your own outdoor sensor) |
+| Tank | Measured hot-water tank temperature, then the planned curve: standing loss until the planned reheat, then its usual top temperature |
+| Heat pump | The heat planner's power per hour for the house |
+| Runs | Today's compressor runs: orange heating, purple hot water, a light-blue top edge for a defrost |
+| Plan | Hot water (purple), pre-heat (orange-red) and coast (indigo) |
+
+**Tap any hour** for its values: price and level, sun, outdoor temperature
+(measured or forecast), tank, planned heat pump power, planned room
+temperature, runs and plan. Tap again or × to close.
+
+## The tabs
+
+- **Today**: the next action with its saving, today's modelled saving, the
+  price now, the cheapest hours left, the timeline and what the house plan
+  costs against keeping the room flat.
+- **Plan**: every planned action with the reason and the saving, marked
+  *modelled*; below it the cheap, dear, sunny (1 kW and more) and mild
+  hours (above your turnover point: the heat pump will cycle more).
+- **Savings** (once a blueprint has acted): what each blueprint saved or
+  cost per week, month, season and in total, from the control ledger.
+- **Setup** (the gear at the bottom): the data the card uses, its settings
+  and links to the documentation.
+
+## Where the numbers come from
+
+- **Hot water**: each usual reheat (from your Onecta schedule or learned
+  from your hot-water runs) may move to the cheapest of the 6 hours before
+  it, never later. Cost = heat / COP at the outdoor temperature x price;
+  heating earlier adds the tank's measured standing loss; an hour where the
+  sun covers the heat pump counts at your export price.
+- **Pre-heat and coast**: the heat planner (ported from EMHASS, see
+  [ML](../../../docs/ML.md)) on your measured heat loss and the heat storage
+  learned from night cooling finds the cheapest way through the day with
+  the room between 0.5 °C below and 1 °C above your setpoint, against
+  holding it flat. Shown when it saves at least 2 %.
+- Every saving is **modelled**: worked out from your own measurements and
+  today's prices, not yet measured afterwards. The Savings tab shows what
+  blueprints really saved.
+
+## Troubleshooting
+
+| You see | Do this |
+|---|---|
+| "The plan sensor was not found" | Update the integration and restart Home Assistant. |
+| No colours in the price lane | Add your tariff or price sensor in Settings → Dashboards → Energy (electricity grid). A fixed tariff has no cheap or dear hours. |
+| No sun lane | Add a solar forecast (Forecast.Solar, Solcast) in the Energy dashboard. |
+| Only the hot-water action, no pre-heat | The house plan needs the measured heat loss (14 steady days) and the heat storage learned from 3 nights (a room sensor). |
+| No outdoor forecast | Set a weather entity in Configure → Home profile. |

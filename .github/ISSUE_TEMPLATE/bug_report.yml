@@ -41,6 +41,7 @@ body:
         - "Native card: Performance / model profile"
         - "Native card: Reports"
         - "Native card: Building"
+        - "Native card: Planner"
         - "YAML dashboard card"
         - "Heating-curve advice"
         - "Setup, options, model choice"

@@ -33,7 +33,8 @@ SETUP = str(FRONT / "dcm-setup.js")
 LANGS = ["en", "nl", "fr", "it"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-setup-shots"
 CARD_JS = {"daily_summary": "daikin-daily-summary-card.js", "efficiency": "daikin-efficiency-card.js",
-           "performance": "daikin-performance-card.js", "reports": "daikin-reports-card.js", "building": "daikin-building-card.js"}
+           "performance": "daikin-performance-card.js", "reports": "daikin-reports-card.js", "building": "daikin-building-card.js",
+           "planner": "daikin-planner-card.js"}
 
 pytestmark = pytest.mark.skipif(not _playwright(), reason="node / playwright not installed")
 

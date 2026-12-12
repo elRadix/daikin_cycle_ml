@@ -1873,7 +1873,8 @@
                 "efficiency": "Efficacité",
                 "performance": "Performances PAC",
                 "reports": "Rapports",
-                "building": "Bâtiment"
+                "building": "Bâtiment",
+                "planner": "Planificateur"
             }
         },
         "lwt_trim_forecast": {

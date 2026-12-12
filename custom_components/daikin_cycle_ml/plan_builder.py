@@ -89,12 +89,12 @@ async def _hourly_rows(conn: Any, start: float) -> list[tuple[float, str, float 
         return [(float(h) * 3600.0, str(m), _num(o), _num(lw)) for h, m, o, lw in await cur.fetchall()]
 
 
-async def _runs(conn: Any, start: float, end: float) -> list[dict[str, Any]]:
+async def _runs(conn: Any, start: float, end: float, now: float) -> list[dict[str, Any]]:
     async with conn.execute("SELECT start_ts, end_ts, mode, defrost_used, buh_used FROM cycles "
                             "WHERE start_ts < ? AND (end_ts IS NULL OR end_ts > ?) ORDER BY start_ts",
                             (end, start)) as cur:
         rows = await cur.fetchall()
-    return [{"start": float(s), "end": float(e) if e is not None else end, "mode": m or "unknown",
+    return [{"start": float(s), "end": float(e) if e is not None else max(float(s), min(now, end)), "mode": m or "unknown",
              "defrost": bool(d), "buh": bool(b)} for s, e, m, d, b in rows]
 
 
@@ -157,7 +157,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     inp = {"prices": pr, "price_kind": kind, "export_price": export_price(coordinator),
            "solar_wh": await solar(hass, coordinator), "measured_out": measured,
            "forecast_t": (lambda ts: wf.t_at(wrows, ts)) if wrows else None,
-           "runs": await _runs(conn, hours[0], hours[-1] + 3600.0),
+           "runs": await _runs(conn, hours[0], hours[-1] + 3600.0, now),
            "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
            "dhw": dhw_inputs(coordinator, hours[0]), "house": house}
     res = dp.build(day=day, tz=tz, now=now, inp=inp)

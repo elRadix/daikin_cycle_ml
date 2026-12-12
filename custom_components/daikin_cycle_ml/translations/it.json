@@ -1873,7 +1873,8 @@
         "efficiency": "Efficienza",
         "performance": "Prestazioni PdC",
         "reports": "Report",
-        "building": "Edificio"
+        "building": "Edificio",
+        "planner": "Pianificatore"
       }
     },
     "lwt_trim_forecast": {
