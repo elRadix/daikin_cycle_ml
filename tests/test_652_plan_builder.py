@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
+from custom_components.daikin_cycle_ml import energy_setup as es
 from custom_components.daikin_cycle_ml import plan_builder as pb
 from custom_components.daikin_cycle_ml.engine import day_plan as dp
 from custom_components.daikin_cycle_ml.storage import dhw_samples as ds
@@ -39,9 +40,17 @@ async def _wire(hass: HomeAssistant, c: Any, now: float, monkeypatch: pytest.Mon
     er.async_get(hass).async_get_or_create("sensor", "nordpool", "kwh_be", suggested_object_id="nordpool_kwh_be_eur")
     raw = [{"start": dt_util.utc_from_timestamp(h).isoformat(), "value": _price(i)} for i, h in enumerate(hours)]
     hass.states.async_set(PRICE, "0.24", {"raw_today": raw, "raw_tomorrow": []})
-    c.energy_setup = {"lines": {"import_price": {"entity": PRICE}, "export_price": {"number": 0.05},
-                                "solar": {"forecast_entries": ["fc1"]}}}
+    # the energy auto-detect from Energy dashboard preferences (production code, R397)
+    prefs = {"energy_sources": [
+        {"type": "grid", "stat_energy_from": "sensor.p1_import", "entity_energy_price": PRICE,
+         "stat_energy_to": "sensor.p1_export", "number_energy_price_export": 0.05},
+        {"type": "solar", "stat_energy_from": "sensor.pv_energy", "config_entry_solar_forecast": ["fc1"]}]}
+
+    async def preferences(hass: HomeAssistant) -> dict[str, Any]:
+        return prefs
+    monkeypatch.setattr(es, "async_preferences", preferences)
     MockConfigEntry(domain="forecast_solar", entry_id="fc1").add_to_hass(hass)
+    c.energy_setup = await es.async_detect(hass, c)
 
     async def fs(hass: HomeAssistant, eid: str) -> dict[str, Any]:
         return {"wh_hours": {dt_util.utc_from_timestamp(hours[13]).isoformat(): 2600.0,
@@ -128,7 +137,11 @@ async def test_price_sources(hass: HomeAssistant) -> None:
     assert kind == "entity" and pts[-1][1] == 0.21
     hass.states.async_set("sensor.my_price", "unknown")
     assert (await pb.prices(hass, c, now))[1] == "entity"
-    assert pb.export_price(c) is None and await pb.solar(hass, c) == {}
+    assert pb.export_price(hass, c) is None and await pb.solar(hass, c) == {}
+    c.energy_setup = {"lines": {"export_price": {"entity": "sensor.feed_in"}}}     # a sensor: its state now
+    assert pb.export_price(hass, c) is None
+    hass.states.async_set("sensor.feed_in", "0.04")
+    assert pb.export_price(hass, c) == 0.04
     c.indoor_temp_entity = None
     assert pb._room(hass, c) == (None, None)
 

@@ -222,3 +222,47 @@ async def test_unknown_check_and_closed_database(hass):
     assert cs.checks(hass, _coord(), ["nothing"], {}) == []
     assert await cs._report_state(_coord()) == {}
     assert await cs._report_state(SimpleNamespace(db=SimpleNamespace(is_open=False))) == {}
+
+
+# #652 / #658: the Planner's energy inputs come from the energy auto-detect
+_LINES = {
+    "import_price": {"status": "found", "from": "integration", "entity": "sensor.nordpool_kwh_be", "kind": "dynamic", "provider": "Nord Pool"},
+    "export_price": {"status": "found", "from": "energy_dashboard", "number": 0.05, "kind": "fixed"},
+    "solar": {"status": "found", "from": "energy_dashboard", "entities": ["sensor.pv_energy"], "forecast_entries": ["fc1"]},
+    "tank": {"status": "found", "from": "model_code", "litres": 180, "estimated": True},
+}
+
+
+@pytest.mark.parametrize("name, lines, expect", [
+    ("import_price", _LINES, ("ok", "sensor.nordpool_kwh_be (Nord Pool)", "integration")),
+    ("import_price", {"import_price": {"status": "found", "from": "integration", "provider": "Tibber"}}, ("ok", "Tibber", "integration")),
+    ("import_price", {"import_price": {"status": "override", "from": "user", "entity": "sensor.my_price"}}, ("ok", "sensor.my_price", "user")),
+    ("import_price", {"import_price": {"status": "missing"}}, ("missing", None, None)),
+    ("import_price", None, ("missing", None, None)),                                  # detection not run yet
+    ("export_price", _LINES, ("ok", 0.05, "energy_dashboard")),
+    ("export_price", {"export_price": {"status": "not_used"}}, ("optional", None, None)),
+    ("export_price", {"export_price": {"status": "missing"}}, ("optional", None, None)),
+    ("solar", _LINES, ("ok", "sensor.pv_energy", "energy_dashboard")),
+    ("solar", {"solar": {"status": "found", "from": "energy_dashboard", "entities": ["sensor.pv"]}}, ("warn", "sensor.pv", "energy_dashboard")),
+    ("solar", {"solar": {"status": "override", "from": "user", "entity": "sensor.pv"}}, ("ok", "sensor.pv", "user")),
+    ("solar", {"solar": {"status": "not_used", "from": "user"}}, ("optional", None, "user")),
+    ("tank", _LINES, ("ok", 180, "model_code")),
+    ("tank", {"tank": {"status": "missing"}}, ("warn", 180, None)),                    # dhw_usage assumes 180 L
+])
+def test_energy_checks(name, lines, expect):
+    c = _coord(energy_setup={"lines": lines} if lines is not None else None)
+    (out,) = cs.checks(SimpleNamespace(states=SimpleNamespace(get=lambda e: None)), c, [name], {})
+    assert (out["status"], out["value"], out["from"]) == expect
+    assert out.get("why") == ({"solar": "no_forecast", "tank": "assumed"}[name] if out["status"] == "warn" else None)
+
+
+def test_planner_rules_show_the_energy_inputs():
+    plan = {"price_kind": "dynamic", "price": [{"v": 0.2}, {"v": None}], "solar": [{"kw": 1.2}, {"kw": None}, {"kw": 0.0}],
+            "house": {"ok": True}}
+    c = _coord(energy_setup={"lines": _LINES}, day_plan=plan)
+    assert cs.rules(c, "planner") == {"price_kind": "dynamic", "price_hours": 1, "solar_hours": 2, "export_price": 0.05,
+                                      "tank_litres": 180, "house_plan": True}
+    c = _coord(energy_setup={"lines": {"export_price": {"status": "override", "entity": "sensor.feed_in"}}})
+    r = cs.rules(c, "planner")
+    assert r["export_price"] == "sensor.feed_in" and r["tank_litres"] == 180 and r["solar_hours"] == 0
+    assert cs.rules(_coord(), "planner")["export_price"] is None

@@ -82,7 +82,12 @@ temperature, runs and plan. Tap again or × to close.
 - **Savings** (once a blueprint has acted): what each blueprint saved or
   cost per week, month, season and in total, from the control ledger.
 - **Setup** (the gear at the bottom): the data the card uses, its settings
-  and links to the documentation.
+  and links to the documentation. The energy inputs come first: the import
+  price, the feed-in price, the solar forecast and the hot-water tank, each
+  with where it was found (the Energy dashboard, a price integration such
+  as Nord Pool, the model code or your own setting in Configure → Energy).
+  Change the price sensors and the tank litres right there, or open the
+  Energy dashboard settings and Configure → Energy from the two links.
 
 ## Where the numbers come from
 

@@ -40,6 +40,8 @@ from .const import (
     DOMAIN,
     VERSION,
 )
+from .dhw_usage import litres_of
+from .engine import dhw_tank as _dhw_tank
 from .engine import heat_loss as _heat_loss
 from .engine.period_reports import DD_SCHEMES
 
@@ -70,6 +72,10 @@ FIELDS: dict[str, dict[str, Any]] = {
     "weather_entity": {"entity": "weather", "default": None, "t": "home_profile"},
     # #596: opt-in forecast trim advice (shadow mode)
     "lwt_trim_forecast": {"opts": ["off", "advise", "follow"], "default": "off", "t": "home_profile", "sel": "lwt_trim_forecast"},
+    # #658: Configure -> Energy overrides (empty = found automatically)
+    "energy_import_price": {"entity": "sensor", "default": None, "t": "energy"},
+    "energy_export_price": {"entity": "sensor", "default": None, "t": "energy"},
+    "energy_tank": {"num": (0, 1000, 10), "unit": "L", "default": 0, "t": "energy"},
 }
 
 # card -> its settings, the inputs it needs and the rules it shows
@@ -98,8 +104,10 @@ CARDS: dict[str, dict[str, list[str]]] = {
         "checks": ["source", "water", "flow", "outdoor", "room", "weather", "floor_area", "heat_loss_days"],
     },
     "planner": {                                     # #652: today's timeline
-        "fields": ["weather_entity", "indoor_temp_sensor", "outdoor_sensor_entity"],
-        "checks": ["source", "outdoor", "room", "weather", "heat_loss_days"],
+        "fields": ["energy_import_price", "energy_export_price", "energy_tank", "weather_entity",
+                   "indoor_temp_sensor", "outdoor_sensor_entity"],
+        "checks": ["source", "import_price", "export_price", "solar", "tank", "outdoor", "room", "weather",
+                   "heat_loss_days"],
     },
 }
 _ENTITY_RE = {"sensor": re.compile(r"^sensor\.[a-z0-9_]+\Z"), "weather": re.compile(r"^weather\.[a-z0-9_]+\Z")}
@@ -131,6 +139,31 @@ def field_value(coord: Any, key: str) -> Any:
     return effective.get(key, FIELDS[key]["default"])
 
 
+# #658: the energy inputs, from the auto-detect (status, where found, what)
+ENERGY_CHECKS = ("import_price", "export_price", "solar", "tank")
+
+
+def energy_check(coord: Any, name: str) -> dict[str, Any]:
+    """One energy input: ``ok`` found (or set by the user), ``missing`` the
+    import price, ``optional`` not used, ``warn`` solar without a forecast or
+    a tank size assumed; ``from`` where it was found, ``value`` what."""
+    ln = dict((((getattr(coord, "energy_setup", None) or {}).get("lines") or {}).get(name)) or {})
+    status, src = str(ln.get("status") or "missing"), ln.get("from")
+    value = (ln.get("entity") or ln.get("number") or ln.get("litres")
+             or next(iter(ln.get("entities") or []), None))
+    if status in ("found", "override"):
+        if name == "solar" and not ln.get("forecast_entries") and status == "found":
+            return {"key": name, "status": "warn", "value": value, "from": src, "why": "no_forecast"}
+        if name == "import_price" and ln.get("provider"):
+            value = f"{value} ({ln['provider']})" if value else ln["provider"]
+        return {"key": name, "status": "ok", "value": value, "from": src}
+    if status == "not_used":
+        return {"key": name, "status": "optional", "value": None, "from": src}
+    if name == "tank":                       # dhw_usage.litres_of falls back to a default size
+        return {"key": name, "status": "warn", "value": int(_dhw_tank.DEFAULT_LITRES), "from": None, "why": "assumed"}
+    return {"key": name, "status": "missing" if name == "import_price" else "optional", "value": None, "from": None}
+
+
 def checks(hass: HomeAssistant, coord: Any, names: list[str],
            report_state: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Each input: ``ok`` (present), ``optional`` (not set, not needed),
@@ -144,7 +177,9 @@ def checks(hass: HomeAssistant, coord: Any, names: list[str],
         out.append({"key": key, "status": status, "value": value})
 
     for name in names:
-        if name == "source":
+        if name in ENERGY_CHECKS:
+            out.append(energy_check(coord, name))
+        elif name == "source":
             missing = list(getattr(snap, "missing_attrs", None) or [])
             fresh = float(getattr(snap, "last_success_ts", 0.0) or 0.0) > 0
             add(name, "warn" if missing or not fresh else "ok", missing or getattr(coord, "source_entity", None))
@@ -212,8 +247,12 @@ def rules(coord: Any, card: str, report_state: dict[str, Any] | None = None) -> 
                 "first_day": st.get("first_day"), "last_final_day": st.get("last_final_day")}
     if card == "planner":
         plan = dict(getattr(coord, "day_plan", None) or {})
+        lines = dict((getattr(coord, "energy_setup", None) or {}).get("lines") or {})
         return {"price_kind": plan.get("price_kind"),
                 "price_hours": sum(1 for p in plan.get("price") or [] if p.get("v") is not None),
+                "solar_hours": sum(1 for p in plan.get("solar") or [] if p.get("kw") is not None),
+                "export_price": (lines.get("export_price") or {}).get("number") or (lines.get("export_price") or {}).get("entity"),
+                "tank_litres": int(litres_of(coord)),
                 "house_plan": bool((plan.get("house") or {}).get("ok"))}
     hl = dict(getattr(coord, "heat_loss", None) or {})
     return {"heat_loss_days": [hl.get("valid_days"), _heat_loss.MIN_DAYS], "published": bool(hl.get("published")),

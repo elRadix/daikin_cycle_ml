@@ -255,6 +255,12 @@ dynamic-price integrations follow their documentation and still have to
 be confirmed on real installs (TE VERIFIEREN): send diagnostics if a price
 sensor you have is not found.
 
+The [Planner card](../dashboard/cards/daikin-planner-card/README.md)'s
+Setup tab shows the same inputs (import price, feed-in price, solar
+forecast, tank) with where each was found, lets an administrator change
+the price sensors and the tank litres, and links to the Energy dashboard
+settings and to this step.
+
 ## 5. Reconfigure
 
 **⋮ → Reconfigure** on the integration:

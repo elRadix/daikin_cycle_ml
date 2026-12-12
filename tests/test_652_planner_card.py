@@ -224,6 +224,15 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       return { text: R.querySelector('.dsp') && R.querySelector('.dsp').textContent, rootHidden: R.getElementById('root').hidden,
                diagShown: !!R.querySelector('[data-diag="save"]').offsetParent, fits: document.documentElement.scrollWidth <= window.innerWidth + 1 }; });
     await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-setup.png' });
+    /* #658: the Energy dashboard link opens Home Assistant's own page in place */
+    out[name].nav = await p.evaluate(async () => {
+      const seen = [], R = document.querySelector('daikin-planner-card').shadowRoot;
+      window.history.pushState = (s, t, url) => seen.push(url);
+      window.addEventListener('location-changed', () => seen.push('event'), { once: true });
+      const a = R.querySelectorAll('[data-ds="nav"]');
+      a[0].click();
+      return { seen, hrefs: Array.from(a).map((x) => x.getAttribute('href')) };
+    });
     out[name].errors = errors;
   }
   await b.close();
@@ -256,5 +265,8 @@ async def test_planner_card_in_chromium(hass: HomeAssistant, monkeypatch: pytest
         assert "⚙" in r["setup"]["button"] and r["setup"]["diagHidden"], (name, r["setup"])
         assert r["panel"]["rootHidden"] and r["panel"]["diagShown"] and r["panel"]["fits"], (name, r["panel"])
         assert r["calls"] and r["calls"][0]["service_data"]["card"] == "planner"
+        assert r["nav"] == {"seen": ["/config/energy", "event"],
+                            "hrefs": ["/config/energy", "/config/integrations/integration/daikin_cycle_ml"]}
+        assert ("Nord Pool" in r["panel"]["text"]) and ("180 L" in r["panel"]["text"])
         assert r["calls"][0]["service_data"]["entry_id"] == base["devices"][next(iter(base["devices"]))]["config_entry_id"]
     assert out["phone"]["svgW"] < out["desktop"]["svgW"]

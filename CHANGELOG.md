@@ -119,7 +119,13 @@
   price now and the cheapest hours; a Plan tab with every action, why and
   its saving (modelled); a Savings tab per blueprint once one has acted;
   Setup tab, EN / NL / FR / IT, dark mode, larger labels on a phone.
-  Advice only.
+  Advice only. Its Setup tab lists the energy inputs from the energy
+  auto-detect (#658): import price, feed-in price, solar forecast and
+  hot-water tank with where each was found (a tank size that is not found
+  shows the 180 L that is assumed), the price sensors and tank litres as
+  settings (`get_card_setup` / `set_card_settings`), and links to the Energy
+  dashboard settings and Configure → Energy. The plan now also reads a
+  feed-in price given as a sensor.
 - Today's plan (#652, roadmap #653 M3): new sensor `plan` with the day's
   timeline on hourly slots, every 15 min. Before now it holds what was
   measured (outdoor temperature, compressor runs, tank temperature), after

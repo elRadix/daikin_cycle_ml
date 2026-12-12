@@ -64,9 +64,14 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
     return sorted(past), "dynamic" if ahead else "entity"
 
 
-def export_price(coordinator: Any) -> float | None:
+def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
+    """The feed-in price: the Energy dashboard's number, or a sensor's state
+    now (an entity there, or set in Configure -> Energy)."""
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("export_price") or {})
-    return float(line["number"]) if isinstance(line.get("number"), (int, float)) else None
+    if isinstance(line.get("number"), (int, float)):
+        return float(line["number"])
+    st = hass.states.get(str(line["entity"])) if line.get("entity") else None
+    return _num(st.state) if st is not None else None
 
 
 async def solar(hass: HomeAssistant, coordinator: Any) -> dict[float, float]:
@@ -154,7 +159,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     house = {"fit": fit, "cooldown": getattr(coordinator, "house_cooldown", None) or {}, "room_c": room,
              "target_c": target, "supply_c": supply_fit(rows), "turnover_c": _num(fit.get("turnover_c")),
              "cop_at": None, "hp_max_kw": DEFAULT_HP_KW}
-    inp = {"prices": pr, "price_kind": kind, "export_price": export_price(coordinator),
+    inp = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
            "solar_wh": await solar(hass, coordinator), "measured_out": measured,
            "forecast_t": (lambda ts: wf.t_at(wrows, ts)) if wrows else None,
            "runs": await _runs(conn, hours[0], hours[-1] + 3600.0, now),

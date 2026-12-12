@@ -1,7 +1,7 @@
 /*
  * Daikin Cycle ML — the Setup tab of every native card (#588).
  *
- * One file for the five cards: a "Setup" button under the card opens a
+ * One file for the six cards: a "Setup" button under the card opens a
  * panel with the card and integration versions, the status of every input
  * the card needs (room sensor, weather forecast, power meter, ...), the
  * rules and numbers it judges by, the card's own Configure settings (same
@@ -20,12 +20,14 @@
     performance: { dir: "daikin-performance-card", area: "Native card: Performance / model profile", docs: ["models", "config"] },
     reports: { dir: "daikin-reports-card", area: "Native card: Reports", docs: ["reports", "config"] },
     building: { dir: "daikin-building-card", area: "Native card: Building", docs: ["building", "config"] },
-    planner: { dir: "daikin-planner-card", area: "Native card: Planner", docs: ["entities", "building"] },
+    planner: { dir: "daikin-planner-card", area: "Native card: Planner", docs: ["config", "entities", "building"], ha: ["energy", "configure"] },
   };
   const DOCS = { ml: "docs/ML.md", entities: "docs/ENTITIES.md", config: "docs/CONFIGURATION.md", models: "docs/MODEL_COMPATIBILITY.md",
     faq: "docs/FAQ.md", reports: "docs/REPORTS.md", building: "docs/BUILDING.md", trouble: "docs/TROUBLESHOOTING.md" };
   const UNITS = { short_run_min: "min", short_off_min: "min", good_run_min: "min", good_off_min: "min", good_dt_k: "K", comfort: "°C",
-    rps_threshold: "rps", rps_learned: "rps", buh_kw: "kW" };
+    rps_threshold: "rps", rps_learned: "rps", buh_kw: "kW", tank_litres: "L" };
+  /* #658: pages inside Home Assistant (navigated in place) */
+  const HA_PAGES = { energy: "/config/energy", configure: "/config/integrations/integration/" + DOMAIN };
 
   const I18N = {
     en: {
@@ -146,6 +148,63 @@
     },
   };
 
+  /* #652 / #658: the Planner's energy inputs (merged into I18N below) */
+  const ENERGY = {
+    en: {
+      ck: { import_price: "Import price", export_price: "Feed-in price", solar: "Solar forecast", tank: "Hot-water tank" },
+      hint: { import_price: "No price found: the plan cannot pick cheap hours. Add a price in the Energy dashboard or set one below.",
+        export_price: "Not found: sunny hours do not count as cheaper for hot water.",
+        solar: "No solar panels in the Energy dashboard: the plan uses prices only.",
+        solar_fc: "Solar production found, but no solar forecast in the Energy dashboard: the plan cannot see the sunny hours.",
+        tank: "Tank size not found: {v} L assumed. Set the litres below (0 = from the model code).", off: "Switched off in Configure → Energy." },
+      src: { energy_dashboard: "From the Energy dashboard: {v}", integration: "Found through the integration: {v}", user: "Set in Configure → Energy: {v}",
+        model_code: "From the model code: {v} L", home_assistant: "From Home Assistant: {v}" },
+      rl: { solar_hours: "Hours with a solar forecast", export_price: "Feed-in price", tank_litres: "Hot-water tank" },
+      ha: { energy: "Energy dashboard settings", configure: "Configure → Energy" },
+    },
+    nl: {
+      ck: { import_price: "Afnameprijs", export_price: "Terugleverprijs", solar: "Zonneprognose", tank: "Warmwaterboiler" },
+      hint: { import_price: "Geen prijs gevonden: het plan kan geen goedkope uren kiezen. Voeg een prijs toe in het Energiedashboard of stel er hieronder een in.",
+        export_price: "Niet gevonden: zonnige uren tellen niet als goedkoper voor warm water.",
+        solar: "Geen zonnepanelen in het Energiedashboard: het plan gebruikt alleen prijzen.",
+        solar_fc: "Zonneproductie gevonden, maar geen zonneprognose in het Energiedashboard: het plan ziet de zonnige uren niet.",
+        tank: "Boilerinhoud niet gevonden: {v} L aangenomen. Vul hieronder de liters in (0 = uit de modelcode).", off: "Uitgezet in Configureren → Energie." },
+      src: { energy_dashboard: "Uit het Energiedashboard: {v}", integration: "Gevonden via de integratie: {v}", user: "Ingesteld in Configureren → Energie: {v}",
+        model_code: "Uit de modelcode: {v} L", home_assistant: "Uit Home Assistant: {v}" },
+      rl: { solar_hours: "Uren met zonneprognose", export_price: "Terugleverprijs", tank_litres: "Warmwaterboiler" },
+      ha: { energy: "Instellingen Energiedashboard", configure: "Configureren → Energie" },
+    },
+    fr: {
+      ck: { import_price: "Prix d'achat", export_price: "Prix de réinjection", solar: "Prévision solaire", tank: "Ballon d'eau chaude" },
+      hint: { import_price: "Aucun prix trouvé : le plan ne peut pas choisir les heures bon marché. Ajoutez un prix dans le tableau de bord Énergie ou indiquez-en un ci-dessous.",
+        export_price: "Introuvable : les heures ensoleillées ne comptent pas comme moins chères pour l'eau chaude.",
+        solar: "Pas de panneaux solaires dans le tableau de bord Énergie : le plan utilise seulement les prix.",
+        solar_fc: "Production solaire trouvée, mais pas de prévision solaire dans le tableau de bord Énergie : le plan ne voit pas les heures ensoleillées.",
+        tank: "Volume du ballon introuvable : {v} L supposés. Indiquez les litres ci-dessous (0 = d'après le code du modèle).", off: "Désactivé dans Configurer → Énergie." },
+      src: { energy_dashboard: "Du tableau de bord Énergie : {v}", integration: "Trouvé via l'intégration : {v}", user: "Réglé dans Configurer → Énergie : {v}",
+        model_code: "D'après le code du modèle : {v} L", home_assistant: "De Home Assistant : {v}" },
+      rl: { solar_hours: "Heures avec prévision solaire", export_price: "Prix de réinjection", tank_litres: "Ballon d'eau chaude" },
+      ha: { energy: "Réglages du tableau de bord Énergie", configure: "Configurer → Énergie" },
+    },
+    it: {
+      ck: { import_price: "Prezzo di acquisto", export_price: "Prezzo di immissione", solar: "Previsione solare", tank: "Bollitore ACS" },
+      hint: { import_price: "Nessun prezzo trovato: il piano non può scegliere le ore economiche. Aggiungi un prezzo nella dashboard Energia o impostane uno qui sotto.",
+        export_price: "Non trovato: le ore di sole non contano come più economiche per l'acqua calda.",
+        solar: "Nessun impianto solare nella dashboard Energia: il piano usa solo i prezzi.",
+        solar_fc: "Produzione solare trovata, ma nessuna previsione solare nella dashboard Energia: il piano non vede le ore di sole.",
+        tank: "Capacità del bollitore non trovata: si assumono {v} L. Indica i litri qui sotto (0 = dal codice del modello).", off: "Disattivato in Configura → Energia." },
+      src: { energy_dashboard: "Dalla dashboard Energia: {v}", integration: "Trovato tramite l'integrazione: {v}", user: "Impostato in Configura → Energia: {v}",
+        model_code: "Dal codice del modello: {v} L", home_assistant: "Da Home Assistant: {v}" },
+      rl: { solar_hours: "Ore con previsione solare", export_price: "Prezzo di immissione", tank_litres: "Bollitore ACS" },
+      ha: { energy: "Impostazioni dashboard Energia", configure: "Configura → Energia" },
+    },
+  };
+  for (const [lang, e] of Object.entries(ENERGY)) {
+    const T = I18N[lang];
+    Object.assign(T.ck, e.ck); Object.assign(T.hint, e.hint); Object.assign(T.rl, e.rl);
+    T.src = e.src; T.ha = e.ha;
+  }
+
   const STYLE = `
     .dsb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 16px 12px; font-size: 12px; color: var(--secondary-text-color); }
     .dsb button { font: inherit; font-size: 12px; font-weight: 700; min-height: 32px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
@@ -200,7 +259,9 @@
   /* the text under a check that is not OK */
   function hint(c, T) {
     const H = T.hint, v = c.value;
-    if (c.status === "ok") return "";
+    if (c.status === "ok") return c.from && T.src[c.from] ? fill(T.src[c.from], { v: v == null ? "–" : v }) : "";   /* #658: where it was found */
+    if (c.why === "no_forecast") return H.solar_fc;
+    if (c.from === "user") return H.off;
     if (c.key === "heat_loss_days") return fill(H.heat_loss_days, { a: (v || [])[0] || 0, b: (v || [])[1] || 14 });
     if (c.key === "source") return fill(H.source, { v: Array.isArray(v) ? v.join(", ") : v });
     if (c.key === "power" && c.status === "optional") return H.power_opt;
@@ -257,11 +318,12 @@
       + (f.msg ? `<span class="${f.err ? "err" : "ok"}" role="status">${esc(f.msg)}</span>` : "")
       + `<span class="dsm">${esc(admin ? T.where : T.admin)}</span></div>`;
     const spec = CARDS[card];
+    const ha = spec.ha ? `<div class="dsl">` + spec.ha.map((k) => `<a href="${HA_PAGES[k]}" data-ds="nav">${esc(T.ha[k])} →</a>`).join("") + `</div>` : "";
     const docs = [[T.doc.guide, `dashboard/cards/${spec.dir}/README.md`]].concat(spec.docs.concat(["trouble"]).map((k) => [T.doc[k], DOCS[k]]))
       .map(([n, p]) => `<a href="${DOC + p}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join("");
     return `<div class="dsp">`
       + `<div class="dsh"><b>${esc(T.setup)} · ${esc(T.names[card])}</b>${chips}</div>`
-      + `<section class="dss"><h5>${esc(T.sec.data)}</h5><div class="dsk">${checks}</div></section>`
+      + `<section class="dss"><h5>${esc(T.sec.data)}</h5><div class="dsk">${checks}</div>${ha}</section>`
       + `<section class="dss"><h5>${esc(T.sec.rules)}</h5><div class="dsr">${rules}</div></section>`
       + `<section class="dss"><h5>${esc(T.sec.settings)}</h5>${form}</section>`
       + `<section class="dss"><h5>${esc(T.sec.docs)}</h5><div class="dsl">${docs}</div></section>`
@@ -370,6 +432,12 @@
       const act = b && b.getAttribute("data-ds");
       if (act === "toggle") { st.open = !st.open; st.form = null; draw(); if (st.open) load(); }
       else if (act === "save") save();
+      else if (act === "nav") {
+        /* #658: a page inside Home Assistant, opened in place as HA's own links do */
+        ev.preventDefault();
+        window.history.pushState(null, "", b.getAttribute("href"));
+        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      }
       else if (act === "ctl") {
         /* the efficiency card opens its Control tab; the other cards the control sensor */
         const c = ctlOf(el._hass, (opts.info() || {}).ids);
@@ -404,7 +472,7 @@
     })(root, tpl.content);
   };
 
-  window.DcmSetup = { I18N, CARDS, DOCS, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf };
+  window.DcmSetup = { I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf };
   /* cards loaded before this file mount it on their next redraw */
   window.dispatchEvent && window.dispatchEvent(new Event("dcm-setup-ready"));
 })();

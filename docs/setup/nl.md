@@ -184,7 +184,12 @@ uren, zonne-energie, de geplande boilercurve). Acties zijn een
 warmwateropwarming in het goedkoopste uur ervoor en uren om voor te
 stoken of uit te rollen, elk met de verwachte besparing (berekend, niet
 gemeten). Er wordt niets geschakeld
-([Entities](../ENTITIES.md#plan), Engels).
+([Entities](../ENTITIES.md#plan), Engels). In de Plannerkaart toont
+**⚙ Instellingen** de energiegegevens: afnameprijs, terugleverprijs,
+zonneprognose en boiler, elk met waar ze gevonden zijn (Energiedashboard,
+een prijsintegratie zoals Nord Pool, de modelcode of je eigen instelling),
+met links naar de instellingen van het Energiedashboard en naar
+Configureren → Energie.
 
 **Klaar en terugblik.** Voor je een blueprint aanzet toont de sensor
 `control` per blueprint wat klaar is (`readiness`, bijvoorbeeld 3 van 4)

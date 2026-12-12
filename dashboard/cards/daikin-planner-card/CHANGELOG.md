@@ -17,5 +17,9 @@
   cheap, dear, sunny and mild bands.
 - Savings tab per blueprint (week, month, season, total), shown once a
   blueprint has a ledger.
-- Setup tab, diagnostics export, EN / NL / FR / IT, dark mode, a narrower
+- Setup tab with the energy inputs from the energy auto-detect (#658):
+  import price, feed-in price, solar forecast and hot-water tank, where
+  each was found, their settings (price sensors, tank litres) and links to
+  the Energy dashboard settings and Configure → Energy.
+- Diagnostics export, EN / NL / FR / IT, dark mode, a narrower
   timeline with larger labels on a phone.

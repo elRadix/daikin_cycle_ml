@@ -189,7 +189,12 @@ l'électricité avec les heures bon marché et chères, production solaire,
 courbe prévue du ballon). Les actions sont un réchauffage de l'eau chaude
 avancé à l'heure la moins chère et des heures de préchauffe ou de roue
 libre, chacune avec l'économie attendue (calculée, pas mesurée). Rien
-n'est commuté ([Entities](../ENTITIES.md#plan), en anglais).
+n'est commuté ([Entities](../ENTITIES.md#plan), en anglais). Dans la
+carte Planificateur, **⚙ Réglages** montre les données d'énergie : prix
+d'achat, prix de réinjection, prévision solaire et ballon, chacun avec sa
+source (tableau de bord Énergie, une intégration de prix comme Nord Pool,
+le code du modèle ou votre propre réglage), avec des liens vers les
+réglages du tableau de bord Énergie et vers Configurer → Énergie.
 
 **Prêt et rétrospective.** Avant d'activer un blueprint, le capteur
 `control` montre pour chaque blueprint ce qui est prêt (`readiness`, par
