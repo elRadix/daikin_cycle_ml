@@ -206,7 +206,12 @@ tests under xdist (pass alone).
 | bd13040 | M3.15c (g) #660 two-point curve on the Curve tab + one notification per change |
 | 4ff1548 | docs(roadmap): 15c done, progress log |
 | f31ddd0 | test: pin OptionsFlow.config_entry in the #659 Configure note test (full-suite failure at the M3 gate) |
+| — | M3 gate: full suite on f31ddd0: coverage 100.00 %, ruff, mypy strict pass; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error |
 | 330a644 | M4.16 #651 ph2 learned weekly hot-water pattern |
 | f93ff1b | M4.16 #651 ph3 tank temperature advice from the pattern |
+| 1077b68 | docs(roadmap): M3 gate recorded; #651 ph2 + ph3 status and open points |
 | f9faadb | M1.6 #642 PR1 legionella check (missed item of the issue checklist) |
-| 69b068a | M4.17 #642 PR2 Smart hot water blueprint (boost-only) |
+| d7f096a | docs(roadmap): progress row for f9faadb |
+| 69b068a | M4.17 #642 PR2 Smart hot water blueprint (boost-only) (full suite 100.00 %, only the known `test_515`) |
+| a7ac137 | docs(roadmap): #642 PR2 done (row 16-18), progress row |
+| (next) | M4.18 #652 ph3 Hot water tab on the Planner card: in progress |
