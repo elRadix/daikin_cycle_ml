@@ -188,6 +188,9 @@
           "external": "mdi:cloud-outline",
           "mixed": "mdi:account-alert-outline"
         }
+      },
+      "dhw_usage": {
+        "default": "mdi:water-thermometer"
       }
     },
     "binary_sensor": {

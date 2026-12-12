@@ -1870,6 +1870,15 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "lwt_trim_advice", None) or {}).items() if k != "state"},
     },
     {
+        # #651: hot water drawn today from the tank temperature (draws, standing loss)
+        "key": "dhw_usage", "name": "DHW usage",
+        "state_class": SensorStateClass.TOTAL_INCREASING,
+        "device_class": SensorDeviceClass.ENERGY,
+        "unit": "kWh",
+        "value_fn": lambda s, c: (getattr(c, "dhw_usage", None) or {}).get("state"),
+        "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "dhw_usage", None) or {}).items() if k != "state"},
+    },
+    {
         # #495: heating kWh per degree day, last 7 complete days
         "key": "heat_per_degree_day", "name": "Heat per degree day",
         "state_class": SensorStateClass.MEASUREMENT,
@@ -2141,6 +2150,7 @@ LARGE_ATTR_SENSORS = frozenset({
     "control",                                       # #574: controllers, changes
     "building_heat_loss",                            # #495: points per day
     "heat_forecast",                                 # #547: hourly rows of today
+    "dhw_usage",                                     # #651: today's draws
 })
 
 
@@ -2157,6 +2167,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "entity_map", "controls",                    # cycle_state (#574)
         "controllers", "changes", "controlled_entities",  # control (#574)
         "tuned", "blueprint_catalog",                # control (#625)
+        "draws",                                     # dhw_usage (#651)
     })
 
 

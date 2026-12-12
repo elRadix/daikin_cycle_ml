@@ -165,6 +165,12 @@ pointe quart-horaire P1 et le volume du ballon d'après le code du modèle.
 Modifiez seulement ce qui est faux
 ([Configuration §4.9](../CONFIGURATION.md#49-energy), en anglais).
 
+**Consommation d'eau chaude.** Avec un ballon sur R5T, le capteur
+`dhw_usage` mesure chaque puisage (chute de la température du ballon), les
+pertes à l'arrêt et la température la plus haute que la pompe à chaleur
+atteint sans résistance. R5T est à mi-hauteur : ce sont des estimations
+([Entities](../ENTITIES.md#hot-water-usage), en anglais).
+
 ## 5. Les cartes
 
 Trois cartes fournies par l'intégration elle-même, sans cartes frontend

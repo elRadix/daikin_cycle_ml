@@ -573,6 +573,9 @@
           "external": "External",
           "mixed": "Blueprint + manual"
         }
+      },
+      "dhw_usage": {
+        "name": "DHW usage"
       }
     }
   },

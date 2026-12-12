@@ -80,7 +80,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 | # | Checklist item | Deliverable | Files | Tests | Docs | Commit | Note |
 |---|---|---|---|---|---|---|---|
 | 4 | #658 | Energy dashboard reader, price adapters, battery SOC, P1 peak, weather, tank volume from model code; Configure Energy step; diagnostics | `engine/energy_detect.py`, `energy_setup.py`, `config_flow` step, translations | fixture setups: none / solar / solar+battery+dynamic / hybrid gas | CONFIGURATION.md Energy | done (see log) | fixtures follow HA's Energy TypedDicts and the providers' documented price lists, not real installs: blocked-hw (real Energy prefs + price sensors from users to ingest; Nord Pool core integration has no price-list attribute, only a service: TE VERIFIEREN). Setup card section + re-scan button: with the M3 card step |
-| 5 | #651 ph1 | Tank sample series, draw detection, standby loss kW, HP max tank temp without BSH, recorder backfill, `dhw_usage` sensor | `engine/dhw_tank.py`, `storage/db.py` migration, `sensor.py` | migration on old DB; draw detection replay | ENTITIES.md, DATABASE.md | todo | R5T lag per tank type: blocked-hw for calibration |
+| 5 | #651 ph1 | Tank sample series, draw detection, standby loss kW, HP max tank temp without BSH, recorder backfill, `dhw_usage` sensor | `engine/dhw_tank.py`, `storage/dhw_samples.py` (v36), `dhw_usage.py`, `sensor.py` | migration on the prod-1 DB; draw detection replay | ENTITIES.md, DATABASE.md, DIAGNOSTICS.md | done | R5T lag per tank type: blocked-hw for calibration |
 | 6 | #642 PR1 | Onecta schedule reader, DHW pattern from own runs, slot scoring | `engine/dhw_schedule.py` | parser tests | | todo | real `get_schedule_data` responses needed: blocked-hw for format confirmation |
 | 7 | #644 PR1 | Gas meter detection, gas kWh per boiler run, learned boiler efficiency | `engine/boiler_gas.py` | engine tests | | todo | real hybrid gas data: blocked-hw |
 | 7a | #660 | Two-point curve advice `curve_2pt` | `engine/curve_2pt.py`, heating curve sensor | prod-1 replay -10 -> 38, +15 -> 26 | CONFIGURATION.md | todo | |
@@ -155,4 +155,5 @@ tests under xdist (pass alone).
 | 90e2c0a | M0.3 #646 §2 + §3 write budget and priority |
 | 5bdb9f0 | M0.3a #659 trim adaptive cooldown (blueprint 1.6.0) |
 | — | M0 gate: ci-local on 5bdb9f0: coverage 100.00 %, ruff, mypy strict, markdown pass; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` setup error (also on main) |
-| (this commit) | M1.4 #658 energy auto-detect |
+| 0b8a778 | M1.4 #658 energy auto-detect |
+| (this commit) | M1.5 #651 ph1 hot-water tank measurement |

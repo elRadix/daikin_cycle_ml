@@ -1,0 +1,68 @@
+"""#651 phase 1: tank temperature series (one row per minute while a tank
+is connected). Data migration v36 adds the table to existing databases;
+rows older than the cycle retention are pruned with the cycles."""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any
+
+MIGRATION_MARKER = "data_migration_v36_completed"
+BACKFILL_MARKER = "dhw_tank_backfill_completed"
+
+DDL = (
+    "CREATE TABLE IF NOT EXISTS dhw_tank_samples ("
+    "ts INTEGER PRIMARY KEY, temp REAL NOT NULL, flags INTEGER NOT NULL DEFAULT 0)"
+)
+
+
+async def migrate_v36(conn: Any) -> bool:
+    """Create the table on a database from before #651; True when it was
+    missing. Idempotent (CREATE ... IF NOT EXISTS)."""
+    async with conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='dhw_tank_samples'"
+    ) as cur:
+        had = await cur.fetchone() is not None
+    await conn.execute(DDL)
+    await conn.commit()
+    return not had
+
+
+async def insert(conn: Any, rows: Iterable[tuple[float, float, int]]) -> int:
+    data = [(int(ts), float(t), int(f)) for ts, t, f in rows]
+    if not data:
+        return 0
+    await conn.executemany(
+        "INSERT OR REPLACE INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?)", data)
+    await conn.commit()
+    return len(data)
+
+
+async def fetch(conn: Any, since: float) -> list[tuple[float, float, int]]:
+    async with conn.execute(
+        "SELECT ts, temp, flags FROM dhw_tank_samples WHERE ts >= ? ORDER BY ts", (int(since),)
+    ) as cur:
+        return [(float(r[0]), float(r[1]), int(r[2])) for r in await cur.fetchall()]
+
+
+async def prune(conn: Any, before: float) -> int:
+    cur = await conn.execute("DELETE FROM dhw_tank_samples WHERE ts < ?", (int(before),))
+    n = cur.rowcount or 0
+    await cur.close()
+    await conn.commit()
+    return int(n)
+
+
+async def stats(conn: Any) -> dict[str, Any]:
+    async with conn.execute("SELECT COUNT(*), MIN(ts), MAX(ts) FROM dhw_tank_samples") as cur:
+        n, first, last = await cur.fetchone()
+    return {"rows": int(n), "first_ts": first, "last_ts": last}
+
+
+async def dhw_runs(conn: Any, since: float) -> list[tuple[float, float, bool]]:
+    """Hot-water runs (start, end, electric heater) from the cycles table:
+    the reheats of the recorder backfill."""
+    async with conn.execute(
+        "SELECT start_ts, end_ts, buh_used FROM cycles WHERE mode = 'dhw' "
+        "AND end_ts IS NOT NULL AND end_ts >= ? ORDER BY start_ts", (since,)
+    ) as cur:
+        return [(float(r[0]), float(r[1]), bool(r[2])) for r in await cur.fetchall()]

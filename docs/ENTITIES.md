@@ -195,6 +195,27 @@ steps the way it points. How it is computed:
 | `room_error_k`, `comfort_override` | Target minus room; true when the room overruled the forecast |
 | `cloud_pct`, `heating_system`, `confidence`, `since` | Forecast clouds, emitters used, 0-1, time of the last change |
 
+#### Hot water usage
+
+`dhw_usage` (kWh, [#651](https://github.com/elRadix/daikin_cycle_ml/issues/651)):
+hot water drawn from the tank today, worked out from the tank temperature
+(R5T) every minute. A draw is a fall of at least 1 K outside a reheat; its
+energy uses the tank volume (Configure → Energy, else the model code, else
+180 L). Unknown without a tank (R5T about -40 °C, `reason` `no_tank`). R5T
+sits mid-height: a draw shows late and smaller than it was, so treat the
+values as estimates. The first start fills a week from the recorder
+history of the tank temperature.
+
+| Attribute | Meaning |
+|---|---|
+| `draws` | Today's draws: start, end, fall in K, kWh, litres of 40 °C water (not recorded) |
+| `draws_today`, `litres_40_today`, `reheats_today` | Counts of today |
+| `draws_week`, `kwh_drawn_week` | The last 7 days |
+| `standing_loss_k_per_h`, `standing_loss_kwh_day` | Fall of the tank without draws or reheats, and its energy per day |
+| `standing_loss_tank_c`, `standing_loss_hours` | Mean tank temperature and hours behind that figure |
+| `hp_max_tank_c` | Highest temperature a reheat reached without the electric heater (7 days) |
+| `tank_c`, `litres` | Last tank temperature and the volume used |
+
 ### 2.7 Hybrid (EVLQ only)
 
 | Key | Unit | Meaning |

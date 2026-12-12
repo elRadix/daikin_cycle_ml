@@ -365,6 +365,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
     except Exception:
         _LOGGER.exception('Failed to setup blueprint control tracking')
     await _async_setup_energy(hass, coordinator, entry)  # #658
+    await _async_setup_dhw_usage(hass, coordinator, entry)  # #651
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _LOGGER.info(
         "Daikin Cycle ML %s setup for entry %s", VERSION, entry.entry_id
@@ -380,6 +381,18 @@ async def _async_setup_energy(hass: HomeAssistant, coordinator: Any, entry: Any)
         entry.async_on_unload(await async_setup_energy(hass, coordinator))
     except (HomeAssistantError, OSError, ValueError) as err:
         _LOGGER.warning("energy auto-detect failed: %s", err)
+
+
+async def _async_setup_dhw_usage(hass: HomeAssistant, coordinator: Any, entry: Any) -> None:
+    """#651: the hot-water tank series; a database error leaves it off."""
+    from .dhw_usage import DB_ERRORS, async_setup_dhw_usage  # noqa: PLC0415
+    try:
+        stop = await async_setup_dhw_usage(hass, coordinator)
+    except DB_ERRORS as err:
+        _LOGGER.warning("hot-water tank measurement not started: %s", err)
+        return
+    if stop is not None:
+        entry.async_on_unload(stop)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry) -> bool:

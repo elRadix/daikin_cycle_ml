@@ -44,7 +44,13 @@
   dashboard, known integrations and Home Assistant itself. New Configure
   step **Energy** shows what was found and takes overrides; diagnostics
   section `energy_setup`. Re-scanned when the Energy dashboard changes.
-- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`,
+- Hot water usage (#651, phase 1): the tank temperature (R5T) is stored once
+  a minute (new table `dhw_tank_samples`, data migration v36, filled once
+  from the recorder history). New sensor `dhw_usage`: hot water drawn today
+  (kWh, litres of 40 °C water, each draw), the tank's standing loss and the
+  highest temperature the heat pump reaches without the electric heater.
+  Off without a tank. Diagnostics section `dhw_tank`.
+- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`,
   `test_645_advice.py`.
 
 ## [1.40.2] - 2026-12-12

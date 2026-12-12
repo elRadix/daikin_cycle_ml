@@ -1,0 +1,218 @@
+"""#651 phase 1: measure the hot-water tank (no control).
+
+Every minute the tank temperature (R5T) is stored with two flags (the heat
+pump heats the tank, the electric heater runs); the draws, the standing
+loss and the heat pump's own maximum tank temperature are worked out from
+the last week (``engine/dhw_tank.py``) into ``coordinator.dhw_usage``,
+read by the ``dhw_usage`` sensor. Off without a tank (R5T about -40 °C).
+
+On the first start the series is filled from the recorder history of the
+tank temperature (10 days by default), with the reheats taken from the
+hot-water runs in the cycles table.
+"""
+from __future__ import annotations
+
+import logging
+import sqlite3
+import time
+from collections.abc import Callable, Mapping
+from datetime import timedelta
+from typing import Any
+
+import aiosqlite
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.util import dt as dt_util
+
+from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, MODE_DHW, tolerant_on
+from .engine import dhw_tank as dt_
+from .engine.energy_detect import tank_litres
+from .engine.thermal import dhw_tank_temp_from_attrs
+from .storage import dhw_samples as ds
+
+_LOGGER = logging.getLogger(__name__)
+WEEK_S = 7 * 86400
+BACKFILL_DAYS = 10
+PRUNE_EVERY_S = 86400
+DB_ERRORS = (OSError, ValueError, sqlite3.Error)
+
+
+def sample_of(snap: Any) -> tuple[float, int] | None:
+    """(tank °C, flags) of a snapshot; None without a tank."""
+    attrs: Mapping[str, Any] = getattr(snap, "attrs", None) or {}
+    temp = dhw_tank_temp_from_attrs(dict(attrs))
+    if temp is None:
+        return None
+    heating = (getattr(snap, "state", "") == "running" and getattr(snap, "mode", "") == MODE_DHW) \
+        or (attrs.get(ATTR_3WAY_VALVE) is not None and tolerant_on(attrs.get(ATTR_3WAY_VALVE)))
+    heater = heating and (tolerant_on(attrs.get(ATTR_BUH_STEP1)) or tolerant_on(attrs.get(ATTR_BUH_STEP2)))
+    return float(temp), (dt_.HEATING if heating else 0) | (dt_.HEATER if heater else 0)
+
+
+def litres_of(coordinator: Any) -> float:
+    """Tank volume: the user's value or the model code (#658), else 180 L."""
+    line = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("tank") or {}
+    opts = getattr(coordinator, "options", None) or {}
+    for v in (line.get("litres"), opts.get("energy_tank"), tank_litres(opts.get("model"))):
+        if isinstance(v, (int, float)) and v > 0:
+            return float(v)
+    return float(dt_.DEFAULT_LITRES)
+
+
+def resample(points: list[tuple[float, float]], runs: list[tuple[float, float, bool]],
+             start: float, end: float) -> list[tuple[float, float, int]]:
+    """Recorder points (a value holds until the next one) on the minute
+    grid, flagged with the hot-water runs."""
+    out: list[tuple[float, float, int]] = []
+    pts = sorted(points)
+    i, val = 0, None
+    ts = float(int(start) // dt_.STEP_S * dt_.STEP_S)
+    while ts < end:
+        while i < len(pts) and pts[i][0] <= ts:
+            val = pts[i][1]
+            i += 1
+        if val is not None:
+            flags = 0
+            for a, b, heater in runs:
+                if a <= ts <= b:
+                    flags = dt_.HEATING | (dt_.HEATER if heater else 0)
+                    break
+            out.append((ts, val, flags))
+        ts += dt_.STEP_S
+    return out
+
+
+def history_entity(hass: HomeAssistant, coordinator: Any) -> tuple[str, bool] | None:
+    """The entity whose history holds the tank temperature: (entity, in an
+    attribute of the monolithic sensor) or None."""
+    src = getattr(coordinator, "source_entity", None)
+    st = hass.states.get(src) if src else None
+    if st is not None and dhw_tank_temp_from_attrs(dict(st.attributes)) is not None:
+        return str(src), True
+    for s in hass.states.async_all("sensor"):
+        eid = s.entity_id
+        if ("r5t" in eid or "dhw_tank_temp" in eid) and not eid.startswith("sensor.daikin_cycle_ml"):
+            return eid, False
+    return None
+
+
+async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: float) -> list[tuple[float, float]]:
+    if "recorder" not in hass.config.components:
+        return []
+    from homeassistant.components.recorder import history  # pylint: disable=import-outside-toplevel
+    from homeassistant.helpers.recorder import get_instance  # pylint: disable=import-outside-toplevel
+    res = await get_instance(hass).async_add_executor_job(
+        lambda: history.state_changes_during_period(
+            hass, dt_util.utc_from_timestamp(start), None, entity, not attr, False, None, True))
+    out: list[tuple[float, float]] = []
+    for st in res.get(entity, []):
+        if attr:
+            v = dhw_tank_temp_from_attrs(dict(st.attributes))
+        else:
+            try:
+                v = float(st.state)
+            except ValueError:
+                v = None
+            if v is not None and v < -20.0:
+                v = None
+        if v is not None:
+            out.append((st.last_updated.timestamp(), v))
+    return out
+
+
+class DhwUsage:
+    """One per config entry; set as coordinator.dhw_tank."""
+
+    def __init__(self, hass: HomeAssistant, coordinator: Any) -> None:
+        self.hass = hass
+        self.coordinator = coordinator
+        self.cache: list[tuple[float, float, int]] = []
+        self.last_prune = 0.0
+        self.backfill: dict[str, Any] | None = None
+        self.migrated = False
+
+    def _conn(self) -> Any:
+        return self.coordinator.db._require()
+
+    async def async_setup(self) -> None:
+        conn = self._conn()
+        self.migrated = await ds.migrate_v36(conn)
+        db = self.coordinator.db
+        if self.migrated or not await db.async_get_model_state(ds.MIGRATION_MARKER):
+            await db.async_set_model_state(ds.MIGRATION_MARKER, {"completed": True, "created": self.migrated})
+        now = time.time()
+        marker = await db.async_get_model_state(ds.BACKFILL_MARKER)
+        if not marker:
+            self.backfill = await self.async_backfill(now)
+            await db.async_set_model_state(ds.BACKFILL_MARKER, {"completed": True, **self.backfill})
+        self.cache = await ds.fetch(conn, now - WEEK_S)
+        self.refresh(now)
+
+    async def async_backfill(self, now: float) -> dict[str, Any]:
+        found = history_entity(self.hass, self.coordinator)
+        if found is None:
+            return {"rows": 0, "reason": "no_tank_entity"}
+        entity, attr = found
+        start = now - BACKFILL_DAYS * 86400
+        pts = await _recorder_points(self.hass, entity, attr, start)
+        if not pts:
+            return {"rows": 0, "entity": entity, "reason": "no_history"}
+        conn = self._conn()
+        runs = await ds.dhw_runs(conn, start)
+        rows = resample(pts, runs, max(start, pts[0][0]), now)
+        n = await ds.insert(conn, rows)
+        return {"rows": n, "entity": entity, "attribute": attr}
+
+    async def async_sample(self, now: float | None = None) -> bool:
+        now = time.time() if now is None else now
+        got = sample_of(getattr(self.coordinator, "data", None))
+        if got is None:
+            self.refresh(now)
+            return False
+        row = (float(int(now) // dt_.STEP_S * dt_.STEP_S), got[0], got[1])
+        conn = self._conn()
+        await ds.insert(conn, [row])
+        self.cache = [s for s in self.cache if s[0] >= now - WEEK_S and s[0] != row[0]] + [row]
+        if now - self.last_prune >= PRUNE_EVERY_S:
+            opts = getattr(self.coordinator, "options", None) or {}
+            days = int(opts.get("cycle_retention_days") or 90)
+            await ds.prune(conn, now - days * 86400)
+            self.last_prune = now
+        self.refresh(now)
+        return True
+
+    def refresh(self, now: float) -> None:
+        day_start = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now)).timestamp()
+        if not self.cache:
+            self.coordinator.dhw_usage = {"state": None, "reason": "no_tank"}
+            return
+        res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
+        self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res}
+
+    async def _on_interval(self, _now: Any = None) -> None:
+        try:
+            await self.async_sample()
+        except DB_ERRORS as err:
+            _LOGGER.warning("hot-water tank sample not stored: %s", err)
+
+
+async def async_setup_dhw_usage(hass: HomeAssistant, coordinator: Any) -> Callable[[], None] | None:
+    """Start the tank series; None without a (real) database."""
+    db = getattr(coordinator, "db", None)
+    if db is None or not isinstance(getattr(db, "_conn", None), aiosqlite.Connection):
+        return None
+    usage = DhwUsage(hass, coordinator)
+    await usage.async_setup()
+    coordinator.dhw_tank = usage
+    return async_track_time_interval(hass, usage._on_interval, timedelta(seconds=dt_.STEP_S),
+                                     cancel_on_shutdown=True)
+
+
+async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
+    usage = getattr(coordinator, "dhw_tank", None)
+    if not isinstance(usage, DhwUsage):
+        return None
+    out = dict(getattr(coordinator, "dhw_usage", None) or {})
+    out.pop("draws", None)
+    return {"store": await ds.stats(usage._conn()), "backfill": usage.backfill,
+            "migrated_v36": usage.migrated, "litres": litres_of(coordinator), "summary": out}

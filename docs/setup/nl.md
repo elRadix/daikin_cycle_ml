@@ -160,6 +160,12 @@ zonnepanelen, prijzen (ook dynamische, zoals Nord Pool), thuisbatterij,
 gas, de P1-kwartierpiek en de boilerinhoud uit de modelcode. Wijzig alleen
 wat niet klopt ([Configuration §4.9](../CONFIGURATION.md#49-energy), Engels).
 
+**Warmwaterverbruik.** Met een boiler op R5T meet de sensor
+`dhw_usage` elke tapbeurt (val van de boilertemperatuur), de stilstandsverliezen
+en de hoogste temperatuur die de warmtepomp zonder elektrisch element haalt.
+R5T zit halverwege de boiler: zie de waarden als schatting
+([Entities](../ENTITIES.md#hot-water-usage), Engels).
+
 ## 5. De kaarten
 
 Drie kaarten die de integratie zelf levert, zonder frontendkaarten uit de Marketplace:

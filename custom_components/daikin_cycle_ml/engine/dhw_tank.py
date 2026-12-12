@@ -1,0 +1,195 @@
+"""#651 phase 1: what the hot-water tank tells from its temperature alone.
+
+Pure functions over a series of tank samples ``(ts, temp_c, flags)`` at a
+fixed step (``STEP_S``). ``flags`` bit 0 = the heat pump heats the tank
+(3-way valve on hot water), bit 1 = an electric heater runs as well.
+
+- **Draws:** R5T sits mid-height in a stratified tank, so a shower shows
+  as a fall of a few kelvin that keeps going for a while after the tap
+  closes. A draw starts when the temperature falls ``ONSET_K`` below the
+  highest value of the last ``REF_WINDOW_S`` outside a reheat (standing
+  loss never falls that fast) and ends when no new low came for ``LAG_S``
+  or a reheat starts. Its size is the fall from that reference to the
+  lowest value.
+- **Standing loss:** the slope of quiet stretches (no reheat, no draw,
+  ``SETTLE_S`` after a reheat) of at least ``QUIET_MIN_S``, as K/h,
+  weighted by their length.
+- **Heat-pump maximum:** the highest temperature a reheat without the
+  electric heater reached.
+
+Energy uses the tank volume: 1 K in L litres = L x 4.186 / 3600 kWh.
+Litres at 40 °C are the shower water that energy makes from 10 °C mains.
+No Home Assistant import (engine rule).
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from typing import Any
+
+STEP_S = 60
+HEATING = 1
+HEATER = 2
+ONSET_K = 1.0           # fall below the recent maximum that starts a draw
+MIN_DRAW_K = 1.0        # smaller falls are noise or ESPAltherma's 0.5 K steps
+REF_WINDOW_S = 1800     # the reference: highest value of the last 30 min
+LAG_S = 1200            # a draw ends 20 min after its last new low
+SETTLE_S = 1800         # stratification settles after a reheat
+POST_HEAT_S = 600       # no draw starts in the first 10 min after a reheat
+QUIET_MIN_S = 3 * 3600  # shortest stretch used for the standing loss
+GAP_S = 900             # a hole in the series longer than this splits it
+KWH_PER_K_L = 4.186 / 3600.0
+SHOWER_C, MAINS_C = 40.0, 10.0
+DEFAULT_LITRES = 180
+
+Sample = tuple[float, float, int]
+
+
+def kwh(k: float, litres: float) -> float:
+    return k * litres * KWH_PER_K_L
+
+
+def litres_40(kwh_: float) -> float:
+    return kwh_ / (KWH_PER_K_L * (SHOWER_C - MAINS_C))
+
+
+def draws(samples: Sequence[Sample], litres: float) -> list[dict[str, Any]]:
+    """Every draw in ``samples`` (sorted by time)."""
+    out: list[dict[str, Any]] = []
+    recent: list[tuple[float, float]] = []      # (ts, temp) outside reheats
+    cur: dict[str, Any] | None = None
+    prev_ts: float | None = None
+    last_heat = float("-inf")
+
+    def close() -> None:
+        nonlocal cur
+        if cur is not None and cur["ref"] - cur["low"] >= MIN_DRAW_K:
+            k = round(cur["ref"] - cur["low"], 1)
+            e = kwh(k, litres)
+            out.append({"ts": cur["ts"], "end_ts": cur["low_ts"], "k": k,
+                        "kwh": round(e, 2), "litres_40": round(litres_40(e))})
+        cur = None
+
+    for ts, temp, flags in samples:
+        if prev_ts is not None and ts - prev_ts > GAP_S:
+            close()
+            recent = []
+        prev_ts = ts
+        if flags & HEATING:
+            close()
+            recent = []
+            last_heat = ts
+            continue
+        if cur is not None:
+            if temp < cur["low"]:
+                cur["low"], cur["low_ts"] = temp, ts
+            elif ts - cur["low_ts"] >= LAG_S:
+                close()
+                recent = [(ts, temp)]
+            continue
+        if ts - last_heat < POST_HEAT_S:     # the top of the tank still mixes
+            recent = [(ts, temp)]
+            continue
+        recent = [(t, v) for t, v in recent if ts - t <= REF_WINDOW_S]
+        ref = max((v for _, v in recent), default=None)
+        recent.append((ts, temp))
+        if ref is not None and ref - temp >= ONSET_K:
+            start = max(t for t, v in recent if v == ref)
+            cur = {"ts": start, "ref": ref, "low": temp, "low_ts": ts}
+    close()
+    return out
+
+
+def _slope_kph(pts: Sequence[tuple[float, float]]) -> float:
+    n = len(pts)
+    mt = sum(t for t, _ in pts) / n
+    mv = sum(v for _, v in pts) / n
+    den = sum((t - mt) ** 2 for t, _ in pts)
+    return sum((t - mt) * (v - mv) for t, v in pts) / den * 3600.0
+
+
+def quiet_stretches(samples: Sequence[Sample], found: Iterable[dict[str, Any]]) -> list[list[tuple[float, float]]]:
+    """Stretches without a reheat or a draw, after the tank settled."""
+    busy = [(d["ts"] - STEP_S, d["end_ts"] + LAG_S) for d in found]
+    out: list[list[tuple[float, float]]] = []
+    run: list[tuple[float, float]] = []
+    last_heat: float | None = None
+    prev_ts: float | None = None
+    for ts, temp, flags in samples:
+        split = prev_ts is not None and ts - prev_ts > GAP_S
+        prev_ts = ts
+        if flags & HEATING:
+            last_heat = ts
+        if split or flags & HEATING or any(a <= ts <= b for a, b in busy) \
+                or (last_heat is not None and ts - last_heat < SETTLE_S):
+            if run:
+                out.append(run)
+            run = []
+            continue
+        run.append((ts, temp))
+    if run:
+        out.append(run)
+    return [r for r in out if r[-1][0] - r[0][0] >= QUIET_MIN_S]
+
+
+def standing_loss(samples: Sequence[Sample], found: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
+    """Mean fall of the quiet stretches in K/h and the tank's mean
+    temperature over them; None without one stretch of ``QUIET_MIN_S``."""
+    runs = quiet_stretches(samples, found)
+    if not runs:
+        return None
+    w = [r[-1][0] - r[0][0] for r in runs]
+    k_h = sum(max(0.0, -_slope_kph(r)) * wi for r, wi in zip(runs, w, strict=True)) / sum(w)
+    mean_c = sum(sum(v for _, v in r) / len(r) * wi for r, wi in zip(runs, w, strict=True)) / sum(w)
+    return {"k_per_h": round(k_h, 3), "tank_mean_c": round(mean_c, 1), "hours": round(sum(w) / 3600.0, 1)}
+
+
+def hp_max(samples: Sequence[Sample]) -> float | None:
+    """Highest temperature a reheat reached without the electric heater."""
+    best: float | None = None
+    heater = False
+    top: float | None = None
+    for _ts, temp, flags in [*samples, (0.0, 0.0, 0)]:
+        if flags & HEATING:
+            heater = heater or bool(flags & HEATER)
+            top = temp if top is None else max(top, temp)
+            continue
+        if top is not None and not heater:
+            best = top if best is None else max(best, top)
+        top, heater = None, False
+    return best
+
+
+def reheats(samples: Sequence[Sample]) -> int:
+    n, on = 0, False
+    for _ts, _temp, flags in samples:
+        if flags & HEATING and not on:
+            n += 1
+        on = bool(flags & HEATING)
+    return n
+
+
+def usage(samples: Sequence[Sample], litres: float, day_start: float, *, week_start: float) -> dict[str, Any]:
+    """Today (from ``day_start``) and the standing loss over the week."""
+    week = [s for s in samples if s[0] >= week_start]
+    found = draws(week, litres)
+    today = [d for d in found if d["ts"] >= day_start]
+    today_s = [s for s in week if s[0] >= day_start]
+    loss = standing_loss(week, found)
+    loss_kw = kwh(loss["k_per_h"], litres) if loss else None
+    drawn = round(sum(d["kwh"] for d in today), 2)
+    return {
+        "kwh_drawn": drawn,
+        "draws_today": len(today),
+        "litres_40_today": sum(d["litres_40"] for d in today),
+        "draws": today,
+        "draws_week": len(found),
+        "kwh_drawn_week": round(sum(d["kwh"] for d in found), 2),
+        "reheats_today": reheats(today_s),
+        "standing_loss_k_per_h": loss["k_per_h"] if loss else None,
+        "standing_loss_kwh_day": round(loss_kw * 24.0, 2) if loss_kw is not None else None,
+        "standing_loss_tank_c": loss["tank_mean_c"] if loss else None,
+        "standing_loss_hours": loss["hours"] if loss else 0.0,
+        "hp_max_tank_c": hp_max(week),
+        "tank_c": week[-1][1] if week else None,
+        "litres": litres,
+    }

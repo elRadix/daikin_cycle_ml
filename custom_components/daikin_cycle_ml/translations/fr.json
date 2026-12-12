@@ -1015,6 +1015,9 @@
                     "external": "Externe",
                     "mixed": "Blueprint + manuel"
                 }
+            },
+            "dhw_usage": {
+                "name": "Consommation d'eau chaude"
             }
         },
         "binary_sensor": {

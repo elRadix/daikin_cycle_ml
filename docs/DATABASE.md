@@ -175,6 +175,15 @@ mean / min / max, degree-day sums, events, `n_days` / `n_days_recorded` /
 expected against actual electricity and the forecast's error, bias and hit
 rate (#547). **Kept forever.**
 
+### 2.10 `dhw_tank_samples`
+
+The hot-water tank temperature (R5T) once a minute while a tank is
+connected (#651): `ts` (primary key, whole minutes), `temp` and `flags`
+(1 = the heat pump heats the tank, 2 = the electric heater runs as well).
+Created by data migration `v36`; filled once from the recorder history
+(marker `dhw_tank_backfill_completed`). Pruned daily past
+`cycle_retention_days`.
+
 ## 3. model_state keys
 
 | Key | Contents |
@@ -232,6 +241,7 @@ and leaves the data untouched for the next attempt.
 | `v32` | Rebuilt runs lost on a restart from the COP samples |
 | `v33` | Filled `daily_summary.runs` |
 | `v34` | Back-filled heat, power and speed of older samples |
+| `v36` | Created `dhw_tank_samples` (#651) |
 | `quality_v2` | Rescored every cycle with the proportional penalties |
 | `off_s_relearn` | Relearned pauses from the cycle order |
 | `ml_v2` | Replayed every cycle into the ML v2 models |

@@ -1073,6 +1073,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     _degree_day_summary: dict[str, Any] | None = None  # #495
     _heat_loss: dict[str, Any] | None = None  # #495
     energy_setup: dict[str, Any] | None = None  # #658: energy auto-detect
+    dhw_usage: dict[str, Any] | None = None     # #651: hot-water tank draws / standing loss
+    dhw_tank: Any = None                        # #651: the tank sampler (dhw_usage.DhwUsage)
     _expect_models: dict[str, Any] | None = None  # #547
     _forecast_hours: dict[str, dict[str, float]] | None = None  # #547
     _weather: dict[str, Any] | None = None  # #547 A PR 4: last hourly weather forecast

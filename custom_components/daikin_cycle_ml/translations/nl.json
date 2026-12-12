@@ -1015,6 +1015,9 @@
           "external": "Extern",
           "mixed": "Blueprint + handmatig"
         }
+      },
+      "dhw_usage": {
+        "name": "Warmwaterverbruik"
       }
     },
     "binary_sensor": {

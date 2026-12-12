@@ -827,6 +827,11 @@ async def _enum_db_files(hass: HomeAssistant) -> dict[str, Any]:
 
 
 
+async def _dhw_diagnostics(coord: Any) -> dict[str, Any] | None:
+    from .dhw_usage import diagnostics as _dhw  # noqa: PLC0415
+    return await _dhw(coord)
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
 ) -> dict[str, Any]:
@@ -956,6 +961,7 @@ async def async_get_config_entry_diagnostics(
         "advice": _advice_snapshot(coord),
         "control_budget": _control_budget_snapshot(coord),
         "energy_setup": getattr(coord, "energy_setup", None),  # #658: found, from where, missing
+        "dhw_tank": await _dhw_diagnostics(coord),             # #651: tank series, backfill, summary
     }
     # #570: redact the keys everywhere, not only in the entry: the home
     # profile is repeated in entity attributes
