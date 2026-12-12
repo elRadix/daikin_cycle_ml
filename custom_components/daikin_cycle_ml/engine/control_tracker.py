@@ -25,6 +25,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from . import advice as _advice
+from . import control_budget as _budget
 from . import control_hold as _hold
 from .blueprint_tuning import normalize as _tuning
 
@@ -89,7 +90,8 @@ def _val(v: Any) -> Any:
 def new_state() -> dict[str, Any]:
     # entity_roles (#605): watched entity -> role, for the P1/P2 readback
     return {"version": 1, "controllers": {}, "changes": [], "rooms": [], "shadow": [],
-            "entity_roles": {}, "tuning": {}, "held": {}, "released": [], "advice": []}
+            "entity_roles": {}, "tuning": {}, "held": {}, "released": [], "advice": [], "writes": [],
+            "held_back_seen": {}}
 
 
 def normalize(data: Any) -> dict[str, Any]:
@@ -110,6 +112,10 @@ def normalize(data: Any) -> dict[str, Any]:
     out["tuning"] = _tuning(data.get("tuning"))   # #625
     out["held"] = _hold.normalize(data.get("held"))  # #646 §1
     out["advice"] = _advice.normalize(data.get("advice"))  # #645
+    out["writes"] = _budget.normalize(data.get("writes"))  # #646 §2
+    seen = data.get("held_back_seen")
+    if isinstance(seen, Mapping):
+        out["held_back_seen"] = {str(k): str(v) for k, v in seen.items()}
     return out
 
 
@@ -425,7 +431,8 @@ def verdict(ctrl: Mapping[str, Any], rooms: list[Any], now: float) -> dict[str, 
 
 def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None = None,
             turnover_c: Any = None,
-            instances: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
+            instances: Mapping[str, Mapping[str, Any]] | None = None,
+            backends: Mapping[str, str] | None = None) -> dict[str, Any]:
     """The control sensor: state + attributes.
 
     ``instances``: the automations / scripts that use an official blueprint
@@ -449,10 +456,14 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
         }
     inst = dict(instances or {})
     arb = arbitrate(inst, state.get("controllers") or {})
+    back = _budget.held_back(state, now, inst, backends or {})   # #646 §2 + §3
     blueprints: dict[str, Any] = {}
     for auto, info in inst.items():
         row = {"blueprint": info.get("blueprint"), "enabled": bool(info.get("enabled")),
                "since": info.get("since"), **arb[auto]}
+        if row["allowed"] and auto in back:
+            row.update(allowed=False, blocked_by=back[auto]["by"], reason=back[auto]["reason"],
+                       until=back[auto]["until"])
         c = ctrls.get(auto)
         row["verdict"] = ("off" if not row["enabled"] else "blocked" if not row["allowed"]
                           else (c or {}).get("verdict", "waiting"))
@@ -488,6 +499,8 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
         "suggestions": suggestions(options or {}, turnover_c),
         **_hold.view(state, now),     # #646 §1: held values, last releases
         **_advice.view(state, now),   # #645: open advice and its score
+        "budget": _budget.usage(state, now, inst, backends or {}),   # #646 §2
+        "held_back": back,                                           # #646 §3
     }
 
 

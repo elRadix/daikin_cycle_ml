@@ -34,6 +34,7 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 - [Risks](#risks)
 - [Fail-safe release](#fail-safe-release)
 - [Advice first](#advice-first)
+- [Write budget and priority](#write-budget-and-priority)
 - [Updating a blueprint](#updating-a-blueprint)
 - [Troubleshooting](#troubleshooting)
 
@@ -692,6 +693,47 @@ blueprint can report what it **would** do instead of writing it. It calls
 - The `control` sensor shows the open advice (`advice`) and the score over
   7 and 30 days (`advice_score`: advice, followed, scored, right, saved
   and missed kWh / cost).
+
+## Write budget and priority
+
+Since [#646](https://github.com/elRadix/daikin_cycle_ml/issues/646) the
+integration counts every write a blueprint reports, per backend, over the
+last 24 hours.
+
+| Backend | Writes per 24 h for blueprints | Why |
+|---|---|---|
+| Daikin Onecta | 40 | the cloud allows about 200 requests a day (TE VERIFIEREN), shared with the Onecta integration's own polling |
+| P1/P2 | 288 | one write every 5 min at most; the bridge's own write budget is checked by the blueprint as before |
+| ESPAltherma | 96 | protects the flash of the ESP and the unit |
+
+- **Reserve.** Every backend keeps at least 2 writes, or one per value a
+  blueprint holds, for the [fail-safe release](#fail-safe-release). A
+  release by the fail-safe counts as a write of the reserve.
+- **Shares.** What is left is shared between the enabled blueprints that
+  write to that backend, by priority (below). A blueprint that used its
+  share waits until its oldest write is 24 h old.
+- **Priority.** When blueprints disagree, a fixed order decides:
+
+| Order | Class | Blueprints |
+|---|---|---|
+| 1 | safety | learning phase guard, frost and dew point guards |
+| 2 | comfort | minimum / maximum room, hot water by a set time |
+| 3 | capacity peak | capacity-tariff peak (BE) |
+| 4 | solar | solar boost |
+| 5 | price | cheap hours, hybrid price |
+| 6 | efficiency | comfort trim, turnover guard, start / stop, curve sync |
+| 7 | hot water | hot water slot |
+
+  A blueprint that holds a value away from normal (see
+  [fail-safe release](#fail-safe-release)) holds back every blueprint of a
+  lower class that writes the same entity, until it releases it. Two
+  blueprints of the same class follow the rules in
+  [Who controls the heat pump](#who-controls-the-heat-pump).
+- **Never a silent skip.** A held-back blueprint is listed in `blocked`
+  (the blueprints read it and do not write) and gets one advice line per
+  cause, for example *held back by Learning guard until 15:30* or *write
+  budget used on Daikin Onecta*. The `control` sensor shows `budget` per
+  backend and `held_back` per automation.
 
 ## The house settings
 

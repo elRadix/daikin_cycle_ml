@@ -72,7 +72,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 |---|---|---|---|---|---|---|---|
 | 1 | #646 §1 | Held-values registry; restore on disable, uninstall, shutdown, `source_stale`, max boost time; `release_control` service; held values on the control sensor | `engine/control_tracker.py` (or `engine/control_hold.py`), `control.py`, `services.yaml`, `strings.json`, translations | engine unit tests; HA tests for each restore trigger; service test | BLUEPRINTS.md fail-safe section, CHANGELOG | done (see log) | real Onecta cloud write on release: blocked-hw (verify the restore call is accepted by Onecta). Control tab list + release-all button: with #645 PR2 (M3 card step, may trail one milestone) |
 | 2 | #645 PR1 | `report_action` kind `advice` (action, best_time, why, expected_saving / lost, confidence, comfort, expires); open advice + outcome + why-no-advice; generalised shadow scoring; `advice` + `advice_score` on the control sensor; diagnostics | `engine/advice.py`, `engine/control_tracker.py`, `control.py`, `services.yaml`, translations | engine tests; service schema test; sensor attribute test | BLUEPRINTS.md advice contract | done (see log) | energy outcome functions arrive with the planners (M4-M7); until then those roles are `unscored` |
-| 3 | #646 §2 + §3 | Write budget per backend (reserve, shares, budget-to-advice); global priority order; loser gets a "held back by" advice line | `engine/control_budget.py`, `engine/control_tracker.py`, `control.py` | engine tests with conflicting blueprints; budget exhaustion test | BLUEPRINTS.md | todo | Onecta daily limit 200 is TE VERIFIEREN (#646) |
+| 3 | #646 §2 + §3 | Write budget per backend (reserve, shares, budget-to-advice); global priority order; loser gets a "held back by" advice line | `engine/control_budget.py`, `engine/control_tracker.py`, `control.py` | engine tests with conflicting blueprints; budget exhaustion test | BLUEPRINTS.md | done (see log) | Onecta daily limit 200 is TE VERIFIEREN (#646): blueprints get 40 of it; blocked-hw: verify the real limit and the Onecta integration's own poll use |
 | 3a | #659 | Adaptive cooldown from house response, no early reversal, hold after DHW / defrost, reversal damping, `room_target_mismatch`; trim blueprint bump | `engine/trim_response.py`, `control.py`, trim blueprint YAML, `engine/blueprint_tuning.py` | replay test of the prod-1 step / room series (old >= 4 reversals, new <= 1) | BLUEPRINTS.md, blueprint README + CHANGELOG | todo | |
 
 ### M1 Measure: read-only inputs
@@ -151,3 +151,5 @@ tests under xdist (pass alone).
 |---|---|
 | c158986 | plan |
 | 571486f | M0.1 #646 §1 fail-safe release |
+| 8db97a6 | M0.2 #645 PR1 advice contract |
+| (this commit) | M0.3 #646 §2 + §3 write budget and priority |

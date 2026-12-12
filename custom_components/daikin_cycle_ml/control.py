@@ -43,6 +43,7 @@ from homeassistant.helpers.storage import Store
 from .const import DOMAIN, VERSION
 from .engine import blueprint_tuning as bt
 from .engine import advice as adv
+from .engine import control_budget as cb
 from .engine import control_hold as ch
 from .engine import control_tracker as ct
 
@@ -171,7 +172,7 @@ def _call_entities(data: Any) -> list[str]:
 
 
 async def async_restore(hass: HomeAssistant, state: dict[str, Any], entities: list[str],
-                        reason: str) -> list[dict[str, Any]]:
+                        reason: str, backends: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
     """#646 §1: put the held values of ``entities`` back. Each restore is
     logged as a release by the blueprint that held it, so its state change
     is not counted as a change from outside."""
@@ -198,6 +199,7 @@ async def async_restore(hass: HomeAssistant, state: dict[str, Any], entities: li
                                  blueprint=str(row.get("blueprint") or ""), kind="release",
                                  entity=ent, old=row.get("value"), new=row.get("normal"),
                                  reason=f"fail-safe: {reason}")
+                cb.note(state, now=now, backend=(backends or {}).get(ent), automation="fail-safe")
                 rec = ch.release(state, ent, now=now, reason=reason, ok=True)
         out += [rec] if rec is not None else []
     return out
@@ -252,6 +254,12 @@ class ControlTracker:
 
     def _save(self) -> None:
         self._store.async_delay_save(lambda: self.state, SAVE_DELAY_S)
+
+    def _backends(self) -> dict[str, str]:
+        """#646 §2: control entity -> backend (Onecta, P1/P2, ESPAltherma)."""
+        from .blueprint_support import controls_cached
+        entry = getattr(self.coordinator, "entry", None)
+        return cb.backend_map(controls_cached(self.hass, entry)) if entry is not None else {}
 
     # ---------- what is watched ----------
 
@@ -376,6 +384,8 @@ class ControlTracker:
                     max_hold_h=data.get("max_hold_h"))
         if action["kind"] in ct.WRITE_KINDS:
             adv.followed(self.state, data["automation"], now)      # #645
+            cb.note(self.state, now=now, backend=self._backends().get(str(data.get("entity"))),
+                    automation=data["automation"])                  # #646 §2
         if data["blueprint"] == "damped_lwt_comfort_trim" and action["kind"] == "step":
             self._shadow_step(now, data)
         self._save()
@@ -419,7 +429,7 @@ class ControlTracker:
         opts = getattr(self.coordinator, "options", None) or {}
         now = time.time()
         inst = discover_instances(self.hass)
-        out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst)
+        out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst, self._backends())
         # #625: per automation the house settings (wider after hunting), whether
         # it reads them itself, and what differs; the blueprints this release ships
         versions = {a: c.get("version") for a, c in (self.state.get("controllers") or {}).items()}
@@ -450,7 +460,7 @@ class ControlTracker:
     async def async_release(self, entities: list[str], reason: str) -> list[dict[str, Any]]:
         if not entities:
             return []
-        out = await async_restore(self.hass, self.state, entities, reason)
+        out = await async_restore(self.hass, self.state, entities, reason, self._backends())
         await self._store.async_save(self.state)
         return out
 
@@ -483,7 +493,50 @@ class ControlTracker:
         snap = getattr(self.coordinator, "data", None)
         return snap is not None and bool(_is_source_stale(snap, self.coordinator))
 
+    def held_back(self, now: float) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+        """#646 §2 + §3: (instances, held back ones)."""
+        inst = discover_instances(self.hass)
+        return inst, cb.held_back(self.state, now, inst, self._backends())
+
+    def _advise_held_back(self, now: float) -> None:
+        """#646 §3: a held-back blueprint gets an advice line once per cause,
+        not a silent skip."""
+        inst, back = self.held_back(now)
+        seen: dict[str, str] = self.state.setdefault("held_back_seen", {})
+        changed = False
+        for auto, why in back.items():
+            key = f"{why['reason']}:{','.join(why['by'])}"
+            if seen.get(auto) == key:
+                continue
+            seen[auto] = key
+            bp = str(inst[auto].get("blueprint"))
+            adv.record(self.state, now=now, automation=auto, blueprint=bp,
+                       role=ct.BLUEPRINT_ROLES.get(bp, "other"),
+                       data={"action": "", "no_advice_reason": self._held_back_line(why)})
+            changed = True
+        for auto in [a for a in seen if a not in back]:
+            del seen[auto]
+            changed = True
+        if changed:
+            self._save()
+
+    def _held_back_line(self, why: Mapping[str, Any]) -> str:
+        """"held back by Solar boost until 15:30" / "write budget of P1/P2 used ..."."""
+        from homeassistant.util import dt as dt_util
+        names = []
+        for who in why["by"]:
+            st = self.hass.states.get(who)
+            names.append(st.name if st is not None else cb.BACKEND_NAMES.get(who, who))
+        until = why.get("until")
+        tail = f" until {dt_util.as_local(dt_util.utc_from_timestamp(until)).strftime('%H:%M')}" \
+            if until is not None else ""
+        lead = {"priority": "held back by", "budget": "write budget used on",
+                "reserve": "write budget reserved for the fail-safe release on"}[why["reason"]]
+        return f"{lead} {', '.join(names)}{tail}"
+
     async def _on_hold_check(self, _now: Any = None) -> None:
+        if self.hass.is_running:
+            self._advise_held_back(time.time())
         if not self.state.get("held"):
             self._stale_checks = 0
             return
@@ -504,8 +557,9 @@ class ControlTracker:
 
     def blocked(self) -> list[str]:
         """Blueprint instances that may not write now (another one has control)."""
-        arb = ct.arbitrate(discover_instances(self.hass), self.state.get("controllers") or {})
-        return sorted(a for a, r in arb.items() if r["reason"] in ("exclusive", "deferred"))
+        inst, back = self.held_back(time.time())
+        arb = ct.arbitrate(inst, self.state.get("controllers") or {})
+        return sorted({a for a, r in arb.items() if r["reason"] in ("exclusive", "deferred")} | set(back))
 
     async def async_set_active(self, automation: str, active: bool, turn_off_conflicting: bool) -> dict[str, Any]:
         """Turn a blueprint instance on or off; on: optionally turn off what conflicts."""

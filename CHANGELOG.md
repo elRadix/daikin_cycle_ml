@@ -21,7 +21,15 @@
   expires every advice is scored (room blueprints: was the advised
   direction what the room needed). The `control` sensor shows `advice` and
   `advice_score` (7 / 30 days); diagnostics section `advice`.
-- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`,
+- One write budget per backend for all blueprints (#646): writes are counted per
+  backend over 24 h (Onecta 40, P1/P2 288, ESPAltherma 96), a reserve is kept for
+  the fail-safe release, the rest is shared by priority. A fixed priority order
+  (safety, comfort, capacity peak, solar, price, efficiency, hot water) lets a
+  value held by a higher class hold back lower ones on the same entity. A
+  held-back blueprint is blocked and gets an advice line ("held back by ...
+  until ..."), never a silent skip. `control` sensor attributes `budget` and
+  `held_back`; diagnostics section `control_budget`.
+- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`,
   `test_645_advice.py`.
 
 ## [1.40.2] - 2026-12-12

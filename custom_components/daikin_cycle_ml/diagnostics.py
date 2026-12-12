@@ -568,6 +568,20 @@ def _control_hold_snapshot(coord: Any) -> dict[str, Any] | None:
     return _ch.view(tracker.state, time.time()) if tracker is not None else None
 
 
+def _control_budget_snapshot(coord: Any) -> dict[str, Any] | None:
+    """#646 §2 + §3: writes per backend in the last 24 h, the shares and who
+    is held back (priority, spent share, reserve)."""
+    from .control import tracker_of
+    from .engine import control_budget as _cb
+    tracker = tracker_of(coord)
+    if tracker is None:
+        return None
+    now = time.time()
+    inst, back = tracker.held_back(now)
+    return {"budget": _cb.usage(tracker.state, now, inst, tracker._backends()),
+            "held_back": back, "writes_24h": len(tracker.state.get("writes") or [])}
+
+
 def _advice_snapshot(coord: Any) -> dict[str, Any] | None:
     """#645: advice counts, the 30-day score and the last 20 advice records."""
     from .control import tracker_of
@@ -940,6 +954,7 @@ async def async_get_config_entry_diagnostics(
         "lwt_trim_forecast": _lwt_trim_snapshot(coord),
         "control_hold": _control_hold_snapshot(coord),
         "advice": _advice_snapshot(coord),
+        "control_budget": _control_budget_snapshot(coord),
     }
     # #570: redact the keys everywhere, not only in the entry: the home
     # profile is repeated in entity attributes
