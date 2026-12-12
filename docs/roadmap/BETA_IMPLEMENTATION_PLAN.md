@@ -168,4 +168,5 @@ tests under xdist (pass alone).
 | 1b6e846 | M2.11 #646 §4 + §5 backtest and readiness |
 | 8cfc58a | M2.11a #655 part 1 floor heating area |
 | d6f7d75 | M2.11a #655 part 2 whole-house heat storage from night cooling |
-| (this commit) | M2.11b #646 + #657 heat_dp / heat_model (EMHASS port) |
+| 9e4e3e9 | M2.11b #646 + #657 heat_dp / heat_model (EMHASS port) |
+| — | M2 gate: ci-local on 9e4e3e9: 9068 tests, 0 failures; coverage 100.00 %, ruff, mypy strict, markdown pass; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error (teardown, also on main). #655 heat-arrival delay left for the planner steps (inertia filter in `engine/heat_model.py`, not wired) |
