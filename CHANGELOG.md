@@ -50,7 +50,14 @@
   (kWh, litres of 40 °C water, each draw), the tank's standing loss and the
   highest temperature the heat pump reaches without the electric heater.
   Off without a tank. Diagnostics section `dhw_tank`.
-- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`,
+- Hot-water schedule judged (#642, part 1, advice only): the reheats of the
+  Daikin Onecta tank schedule (`daikin_onecta.get_schedule_data`), or the
+  pattern learned from four weeks of hot-water runs, are judged every 6 h
+  by the weather forecast and the hot-water COP per outdoor temperature.
+  Attribute `schedule` on `dhw_usage` with the expected COP now and in the
+  best slot (09:00-20:00), the kWh saved and an advice text (EN/NL/FR/IT).
+  Nothing is written.
+- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`,
   `test_645_advice.py`.
 
 ## [1.40.2] - 2026-12-12

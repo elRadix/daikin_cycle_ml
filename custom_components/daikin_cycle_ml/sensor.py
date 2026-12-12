@@ -1876,7 +1876,8 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "device_class": SensorDeviceClass.ENERGY,
         "unit": "kWh",
         "value_fn": lambda s, c: (getattr(c, "dhw_usage", None) or {}).get("state"),
-        "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "dhw_usage", None) or {}).items() if k != "state"},
+        "attr_fn": lambda s, c: {**{k: v for k, v in (getattr(c, "dhw_usage", None) or {}).items() if k != "state"},
+                                 "schedule": getattr(c, "dhw_schedule", None)},   # #642: reheats judged
     },
     {
         # #495: heating kWh per degree day, last 7 complete days
@@ -2167,7 +2168,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "entity_map", "controls",                    # cycle_state (#574)
         "controllers", "changes", "controlled_entities",  # control (#574)
         "tuned", "blueprint_catalog",                # control (#625)
-        "draws",                                     # dhw_usage (#651)
+        "draws", "schedule",                         # dhw_usage (#651, #642)
     })
 
 

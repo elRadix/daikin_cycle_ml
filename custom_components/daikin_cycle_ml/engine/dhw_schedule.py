@@ -1,0 +1,220 @@
+"""#642 PR 1: read and judge the hot-water schedule (no writes).
+
+- ``parse_onecta``: the response of ``daikin_onecta.get_schedule_data``,
+  grouped by operation mode: each schedule with its id, name, read-only
+  flag, allowed action types and the actions per weekday. Values may come
+  wrapped (``{"value": x}``) and times as ``HH:MM``, ``HH:MM:SS`` or
+  ``HHMM``. Schedules without a name or named ``undefined`` are listed by
+  id. The format follows the Onecta README and Daikin's cloud API; real
+  responses are still to be confirmed (blocked-hw).
+- ``reheats``: the reheat starts of the active hot-water schedule.
+- ``pattern``: without a schedule, the reheats learned from the runs (a
+  start slot seen on at least ``MIN_SEEN`` days).
+- ``cop_model``: hot-water COP against the outdoor temperature, from the
+  runs (kWh-weighted fit, never falling with a warmer outdoor).
+- ``judge``: per reheat, the expected COP now and in the best slot of the
+  comfort window by the weather forecast, and the electricity saved.
+
+No Home Assistant import (engine rule).
+"""
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+SLOT_S = 1800
+MIN_SEEN = 2
+MIN_RUNS = 5
+WINDOW = (9 * 3600, 20 * 3600)      # default comfort window for a moved reheat
+MIN_GAIN_KWH = 0.2
+MIN_GAIN_COP = 0.2
+HOT_WORDS = ("comfort", "on", "heating", "powerful", "boost")
+
+TEXTS = {
+    "en": "Your {time} hot-water reheat runs at a COP of about {cop}; {best} would give {best_cop} "
+          "(-{kwh} kWh per day, about {year} kWh a year).",
+    "nl": "Je warmwateropwarming om {time} draait met een COP van ongeveer {cop}; om {best} wordt dat "
+          "{best_cop} (-{kwh} kWh per dag, ongeveer {year} kWh per jaar).",
+    "fr": "Votre chauffe de l'eau chaude à {time} tourne avec un COP d'environ {cop} ; à {best} ce serait "
+          "{best_cop} (-{kwh} kWh par jour, environ {year} kWh par an).",
+    "it": "Il riscaldamento dell'acqua calda delle {time} ha un COP di circa {cop}; alle {best} sarebbe "
+          "{best_cop} (-{kwh} kWh al giorno, circa {year} kWh all'anno).",
+}
+
+
+def _val(v: Any) -> Any:
+    return v.get("value") if isinstance(v, Mapping) and set(v) <= {"value", "settable"} and "value" in v else v
+
+
+def time_s(key: Any) -> int | None:
+    m = re.fullmatch(r"(\d{1,2}):?(\d{2})(?::(\d{2}))?", str(key).strip())
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        return None
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60
+
+
+def hhmm(sec: float) -> str:
+    s = int(sec) % 86400
+    return f"{s // 3600:02d}:{s % 3600 // 60:02d}"
+
+
+def _find_modes(obj: Any, depth: int = 0) -> Mapping[str, Any] | None:
+    if not isinstance(obj, Mapping) or depth > 6:
+        return None
+    modes = _val(obj.get("modes"))
+    if isinstance(modes, Mapping):
+        return modes
+    for v in obj.values():
+        found = _find_modes(_val(v), depth + 1)
+        if found is not None:
+            return found
+    return None
+
+
+def _actions(raw: Any) -> dict[str, list[tuple[int, dict[str, Any]]]]:
+    days: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+    for day, acts in (_val(raw) or {}).items():
+        if str(day).lower() not in WEEKDAYS or not isinstance(acts, Mapping):
+            continue
+        rows = [(t, {k: _val(v) for k, v in a.items()} if isinstance(a, Mapping) else {"value": a})
+                for key, a in acts.items() if (t := time_s(key)) is not None]
+        days[str(day).lower()] = sorted(rows, key=lambda r: r[0])
+    return days
+
+
+def parse_onecta(response: Any) -> dict[str, Any] | None:
+    """Schedules per operation mode; None when the response has none."""
+    modes = _find_modes(response)
+    if modes is None:
+        return None
+    out: dict[str, Any] = {}
+    for mode, body in modes.items():
+        body = _val(body)
+        if not isinstance(body, Mapping):
+            continue
+        scheds, undefined = [], []
+        for sid, s in (_val(body.get("schedules")) or {}).items():
+            s = _val(s)
+            if not isinstance(s, Mapping):
+                continue
+            name = _val(s.get("name"))
+            if not name or str(name).lower() == "undefined":
+                undefined.append(str(sid))
+            meta = _val(s.get("meta")) or {}
+            scheds.append({"id": str(sid), "name": name, "read_only": bool(_val(meta.get("isReadOnly"))),
+                           "action_types": _val(meta.get("actionTypes")) or _val((_val(body.get("meta")) or {})
+                                                                                .get("actionTypes")),
+                           "days": _actions(s.get("actions"))})
+        out[str(mode)] = {"current": _val(body.get("currentSchedule")), "enabled": _val(body.get("enabled")),
+                          "schedules": scheds, "undefined": undefined}
+    return out
+
+
+def _hot(action: Mapping[str, Any], prev: float | None) -> bool:
+    for v in action.values():
+        if isinstance(v, str) and v.lower() in HOT_WORDS:
+            return True
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and (prev is None or v > prev):
+            return prev is not None or v >= 45
+    return False
+
+
+def _num_of(action: Mapping[str, Any]) -> float | None:
+    return next((float(v) for v in action.values() if isinstance(v, (int, float)) and not isinstance(v, bool)), None)
+
+
+def reheats(parsed: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """Reheat starts of the active schedule of the first mode with one."""
+    for body in (parsed or {}).values():
+        scheds = body.get("schedules") or []
+        cur = next((s for s in scheds if s["id"] == str(body.get("current"))), scheds[0] if scheds else None)
+        if cur is None:
+            continue
+        out = []
+        for day, acts in cur["days"].items():
+            prev: float | None = None
+            for t, a in acts:
+                if _hot(a, prev):
+                    out.append({"weekday": day, "time_s": t, "source": "schedule", "schedule": cur["id"]})
+                prev = _num_of(a) if _num_of(a) is not None else prev
+        if out:
+            return out
+    return []
+
+
+def pattern(runs: Sequence[Mapping[str, Any]], weekday_of: Callable[[float], int],
+            sec_of_day: Callable[[float], int]) -> list[dict[str, Any]]:
+    """Learned reheats: start slots (30 min) seen on ``MIN_SEEN`` days or more."""
+    seen: dict[tuple[str, int], list[float]] = defaultdict(list)
+    for r in runs:
+        slot = sec_of_day(r["start_ts"]) // SLOT_S * SLOT_S
+        seen[(WEEKDAYS[weekday_of(r["start_ts"])], slot)].append(float(r.get("kwh") or 0.0))
+    by_slot: dict[int, list[float]] = defaultdict(list)
+    for (_d, slot), kw in seen.items():
+        by_slot[slot] += kw
+    out = [{"weekday": d, "time_s": slot, "source": "runs", "n": len(kw), "kwh": round(sum(kw) / len(kw), 2)}
+           for (d, slot), kw in sorted(seen.items(), key=lambda x: (WEEKDAYS.index(x[0][0]), x[0][1]))
+           if len(kw) >= MIN_SEEN]
+    if out:
+        return out
+    # too few weeks for a weekday pattern: the same slot on MIN_SEEN days, any weekday
+    return [{"weekday": "daily", "time_s": slot, "source": "runs", "n": len(kw), "kwh": round(sum(kw) / len(kw), 2)}
+            for slot, kw in sorted(by_slot.items()) if len(kw) >= MIN_SEEN]
+
+
+def cop_model(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
+    pts = [(float(r["outdoor"]), float(r["cop"]), max(0.1, float(r.get("kwh") or 0.1))) for r in runs
+           if r.get("outdoor") is not None and r.get("cop") and 0.8 < float(r["cop"]) < 8.0]
+    if len(pts) < MIN_RUNS:
+        return None
+    w = sum(p[2] for p in pts)
+    mt = sum(p[0] * p[2] for p in pts) / w
+    mc = sum(p[1] * p[2] for p in pts) / w
+    den = sum(p[2] * (p[0] - mt) ** 2 for p in pts)
+    b = max(0.0, sum(p[2] * (p[0] - mt) * (p[1] - mc) for p in pts) / den) if den > 0 else 0.0
+    bands: dict[int, list[tuple[float, float]]] = defaultdict(list)
+    for t, c, k in pts:
+        bands[int(t // 2 * 2)].append((c, k))
+    return {"a": round(mc - b * mt, 3), "b": round(b, 4), "runs": len(pts),
+            "t_min": min(p[0] for p in pts), "t_max": max(p[0] for p in pts),
+            "bands": {str(k): round(sum(c * kk for c, kk in v) / sum(kk for _, kk in v), 2)
+                      for k, v in sorted(bands.items())}}
+
+
+def cop_at(model: Mapping[str, Any], t_out: float) -> float:
+    t = min(max(t_out, float(model["t_min"]) - 3.0), float(model["t_max"]) + 3.0)   # no far extrapolation
+    return float(model["a"]) + float(model["b"]) * t
+
+
+def judge(items: Sequence[Mapping[str, Any]], *, day_start: float, t_at: Callable[[float], float | None],
+          model: Mapping[str, Any] | None, kwh_heat: float, window: tuple[int, int] = WINDOW,
+          lang: str = "en") -> list[dict[str, Any]]:
+    """Per reheat of the next day: expected COP now and at the best slot."""
+    out: list[dict[str, Any]] = []
+    if model is None:
+        return out
+    for it in items:
+        now_ts = day_start + float(it["time_s"])
+        t_now = t_at(now_ts)
+        if t_now is None:
+            continue
+        cop_now = cop_at(model, t_now)
+        best = (it["time_s"], t_now, cop_now)
+        for slot in range(window[0], window[1] + 1, SLOT_S):
+            t = t_at(day_start + slot)
+            if t is not None and cop_at(model, t) > best[2]:
+                best = (slot, t, cop_at(model, t))
+        heat = float(it.get("kwh") or kwh_heat)
+        save = heat / cop_now - heat / best[2]
+        row = {**it, "time": hhmm(it["time_s"]), "t_out": round(t_now, 1), "cop": round(cop_now, 2),
+               "best_time": hhmm(best[0]), "best_t_out": round(best[1], 1), "best_cop": round(best[2], 2),
+               "saving_kwh": round(save, 2), "advice": None}
+        if save >= MIN_GAIN_KWH and best[2] - cop_now >= MIN_GAIN_COP:
+            row["advice"] = TEXTS.get(lang, TEXTS["en"]).format(
+                time=row["time"], cop=f"{cop_now:.1f}", best=row["best_time"], best_cop=f"{best[2]:.1f}",
+                kwh=f"{save:.1f}", year=round(save * 365))
+        out.append(row)
+    return out

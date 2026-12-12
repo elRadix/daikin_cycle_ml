@@ -215,6 +215,7 @@ history of the tank temperature.
 | `standing_loss_tank_c`, `standing_loss_hours` | Mean tank temperature and hours behind that figure |
 | `hp_max_tank_c` | Highest temperature a reheat reached without the electric heater (7 days) |
 | `tank_c`, `litres` | Last tank temperature and the volume used |
+| `schedule` | The reheats judged ([#642](https://github.com/elRadix/daikin_cycle_ml/issues/642), advice only, every 6 h): `source` (`schedule` = the Daikin Onecta schedule of the tank, `runs` = learned from the hot-water runs of 4 weeks), `reheats`, `next_day` (per reheat of tomorrow: outdoor temperature and expected COP now and in the best slot between 09:00 and 20:00, kWh saved, `advice`), `cop_model` (hot-water COP against the outdoor temperature), `reason` (`no_reheats`, `few_runs`: fewer than 5 runs with a COP, `no_forecast`) (not recorded) |
 
 ### 2.7 Hybrid (EVLQ only)
 

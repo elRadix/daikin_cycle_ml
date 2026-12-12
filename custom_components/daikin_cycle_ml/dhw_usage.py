@@ -25,7 +25,9 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, MODE_DHW, tolerant_on
+from .engine import dhw_schedule as dsch
 from .engine import dhw_tank as dt_
+from .engine import weather_forecast as wf
 from .engine.energy_detect import tank_litres
 from .engine.thermal import dhw_tank_temp_from_attrs
 from .storage import dhw_samples as ds
@@ -34,6 +36,9 @@ _LOGGER = logging.getLogger(__name__)
 WEEK_S = 7 * 86400
 BACKFILL_DAYS = 10
 PRUNE_EVERY_S = 86400
+SCHEDULE_EVERY_S = 6 * 3600
+RUNS_DAYS = 28
+ONECTA = "daikin_onecta"
 DB_ERRORS = (OSError, ValueError, sqlite3.Error)
 
 
@@ -130,6 +135,9 @@ class DhwUsage:
         self.last_prune = 0.0
         self.backfill: dict[str, Any] | None = None
         self.migrated = False
+        self.schedule_ts = 0.0
+        self.schedule_raw: Any = None
+        self.schedule_error: str | None = None
 
     def _conn(self) -> Any:
         return self.coordinator.db._require()
@@ -192,8 +200,62 @@ class DhwUsage:
     async def _on_interval(self, _now: Any = None) -> None:
         try:
             await self.async_sample()
+            if time.time() - self.schedule_ts >= SCHEDULE_EVERY_S:
+                await self.async_judge_schedule()
         except DB_ERRORS as err:
             _LOGGER.warning("hot-water tank sample not stored: %s", err)
+
+    async def _read_onecta(self) -> Any:
+        """#642: the Onecta schedules of the hot-water tank, or None."""
+        if not self.hass.services.has_service(ONECTA, "get_schedule_data"):
+            return None
+        from homeassistant.exceptions import HomeAssistantError  # pylint: disable=import-outside-toplevel
+        from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
+        ent = next((e.entity_id for e in er.async_get(self.hass).entities.values()
+                    if e.platform == ONECTA and e.domain == "water_heater"), None)
+        if ent is None:
+            return None
+        try:
+            return await self.hass.services.async_call(
+                ONECTA, "get_schedule_data", {"entity_id": ent}, blocking=True, return_response=True)
+        except (HomeAssistantError, ValueError) as err:
+            self.schedule_error = str(err)[:160] or type(err).__name__
+            return None
+
+    async def async_judge_schedule(self, now: float | None = None) -> dict[str, Any]:
+        """#642 PR 1: the reheats (Onecta schedule, else learned from the
+        runs) judged by the forecast and the hot-water COP; advice only."""
+        now = time.time() if now is None else now
+        self.schedule_ts = now
+        self.schedule_raw = await self._read_onecta()
+        parsed = dsch.parse_onecta(self.schedule_raw)
+        runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
+        items = dsch.reheats(parsed)
+        if not items:
+            items = dsch.pattern(runs, lambda ts: dt_util.as_local(dt_util.utc_from_timestamp(ts)).weekday(),
+                                 _sec_of_day)
+        tomorrow = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now) + timedelta(days=1))
+        wd = dsch.WEEKDAYS[tomorrow.weekday()]
+        next_day = list({it["time_s"]: it for it in items if it["weekday"] in (wd, "daily")}.values())
+        model = dsch.cop_model(runs)
+        heat = [float(r["kwh"]) for r in runs if r.get("kwh")]
+        rows = (getattr(self.coordinator, "_weather", None) or {}).get("rows") or []
+        judged = dsch.judge(next_day, day_start=tomorrow.timestamp(), t_at=lambda ts: wf.t_at(rows, ts),
+                            model=model, kwh_heat=sum(heat) / len(heat) if heat else 2.0,
+                            lang=str(self.hass.config.language or "en")[:2])
+        out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
+               "reheats": items, "next_day": judged, "cop_model": model,
+               "reason": None if judged else ("no_reheats" if not next_day else
+                                              "few_runs" if model is None else "no_forecast"),
+               "advice": next((r["advice"] for r in judged if r["advice"]), None),
+               "error": self.schedule_error, "ts": now}
+        self.coordinator.dhw_schedule = out
+        return out
+
+
+def _sec_of_day(ts: float) -> int:
+    loc = dt_util.as_local(dt_util.utc_from_timestamp(ts))
+    return loc.hour * 3600 + loc.minute * 60
 
 
 async def async_setup_dhw_usage(hass: HomeAssistant, coordinator: Any) -> Callable[[], None] | None:
@@ -215,4 +277,6 @@ async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     out = dict(getattr(coordinator, "dhw_usage", None) or {})
     out.pop("draws", None)
     return {"store": await ds.stats(usage._conn()), "backfill": usage.backfill,
-            "migrated_v36": usage.migrated, "litres": litres_of(coordinator), "summary": out}
+            "migrated_v36": usage.migrated, "litres": litres_of(coordinator), "summary": out,
+            "schedule": getattr(coordinator, "dhw_schedule", None),           # #642
+            "onecta_schedule_raw": usage.schedule_raw}
