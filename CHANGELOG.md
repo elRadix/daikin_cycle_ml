@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.40.2] - 2026-12-12
+
 ### Fixed
 
 - Efficiency card (1.17.0): **Change the heating curve** works with a
