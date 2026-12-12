@@ -1577,7 +1577,7 @@
         },
         "kind": {
           "name": "Soort",
-          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused of notify."
+          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify of user_off."
         },
         "entity": {
           "name": "Entiteit",

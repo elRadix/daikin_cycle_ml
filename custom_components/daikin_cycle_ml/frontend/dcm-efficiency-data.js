@@ -368,10 +368,16 @@
       if (th && num(ra.temperature) !== null) { live.roomSp = num(ra.temperature); live.roomSpSrc = "card"; }
     }
     const ca = (clE && clE.attributes) || {};
-    const control = clE ? {
+    /* #661: a number entity (Onecta v6.2+ leaving water offset) or an
+       input_number holds its value in the state and min / max / step */
+    const isNum = clE && /^(input_)?number\./.test(config.climate_entity);
+    const control = !clE ? null : isNum ? {
+      id: config.climate_entity, name: ca.friendly_name || config.climate_entity, value: num(clE.state),
+      min: num(ca.min), max: num(ca.max), step: num(ca.step) || 1, off: false, domain: config.climate_entity.split(".")[0],
+    } : {
       id: config.climate_entity, name: ca.friendly_name || config.climate_entity, value: num(ca.temperature),
-      min: num(ca.min_temp), max: num(ca.max_temp), step: num(ca.target_temp_step) || 1, off: clE.state === "off",
-    } : null;
+      min: num(ca.min_temp), max: num(ca.max_temp), step: num(ca.target_temp_step) || 1, off: clE.state === "off", domain: "climate",
+    };
     const elA = at("electrical_energy_total_today");
     const pts = bucketPoints(adv.buckets);
     return {

@@ -138,14 +138,17 @@ async def test_discovery_arbitration_and_set_active(hass: HomeAssistant) -> None
     entry = await _setup(hass)
     _fake_component(hass, "automation", {
         "automation.trim": "elRadix/damped_lwt_comfort_trim.yaml",
-        "automation.room": "daikin_cycle_ml/room_temp_climate_start_stop.yaml",
+        # #663: start / stop runs with the trim; a second copy of the trim conflicts
+        "automation.room": "daikin_cycle_ml/damped_lwt_comfort_trim.yaml",
+        "automation.ss": "daikin_cycle_ml/room_temp_climate_start_stop.yaml",
         "automation.mine": "someone/my_own.yaml"})
     _fake_component(hass, "script", {"script.sync": "elRadix/p1p2_curve_sync.yaml"})
     hass.states.async_set("automation.trim", "on")
     hass.states.async_set("automation.room", "on")
     hass.states.async_set("script.sync", "off")
     inst = control.discover_instances(hass)
-    assert set(inst) == {"automation.trim", "automation.room", "script.sync"}
+    assert set(inst) == {"automation.trim", "automation.room", "automation.ss", "script.sync"}
+    assert inst["automation.ss"]["enabled"] is False
     assert inst["script.sync"]["enabled"] is True and inst["automation.trim"]["since"] > 0
     tracker = control.tracker_of(entry.runtime_data)
     assert tracker.blocked() == ["automation.room"]           # trim was on first

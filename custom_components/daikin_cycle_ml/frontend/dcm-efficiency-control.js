@@ -25,8 +25,8 @@
   const importUrl = (id, kind) => "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
     + encodeURIComponent(`${BP_SRC}${kind}/daikin_cycle_ml/${id}.yaml`);
   /* the same table as engine/control_tracker.py (EXCLUSIVE / SINGLE); a test keeps them equal */
-  const EXCLUSIVE = [["room_temp_climate_start_stop", "mild_weather_turnover_guard"],
-    ["room_temp_climate_start_stop", "damped_lwt_comfort_trim"]];
+  /* #663: start / stop and the comfort trim work together (the trim waits while heating is stopped) */
+  const EXCLUSIVE = [["room_temp_climate_start_stop", "mild_weather_turnover_guard"]];
   const SINGLE = ["damped_lwt_comfort_trim", "room_temp_climate_start_stop", "mild_weather_turnover_guard"];
   const LVL = { act: "bad", watch: "watch", stabilizing: "info", good: "good", blocked: "info", off: "info", waiting: "info", idle: "info" };
   const ICON = { good: "✅", watch: "⚠️", bad: "⛔", info: "ℹ️" };
@@ -141,7 +141,8 @@
   /* #611: the blueprints to add, each with what it does, what it needs and
      Home Assistant's import link; new users see all of them first, the
      others only the ones no automation uses yet */
-  /* #629: room thermostat control / fixed setpoint -> the comfort trim cannot work here */
+  /* #629: room thermostat control / fixed setpoint -> the comfort trim cannot work (fixed) or
+     has less effect (#666: room thermostat, the offset is still written) */
   const unitBad = (uc) => (uc && ["room_thermostat", "fixed_setpoint"].includes(uc.trim) ? uc.trim : null);
   function catalog(bps, t, fresh, uc) {
     const esc = P.data.esc, x = t.add, bad = unitBad(uc);
@@ -151,7 +152,7 @@
     if (!todo.length) return "";
     const link = (href, txt, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener noreferrer">${esc(txt)}</a>`;
     const items = todo.map(([id, kind], i) => `<li class="add" data-add="${id}"><div class="bph"><b>${esc(t.names[id])}</b>`
-      + (bad && id === CATALOG[0][0] ? ` <span class="bpv watch">${esc(t.unit.unsuitable)}</span>` : fresh && i === 0 ? ` <span class="bpv good">${esc(x.rec)}</span>`
+      + (bad && id === CATALOG[0][0] ? ` <span class="bpv watch">${esc(bad === "fixed_setpoint" ? t.unit.unsuitable : t.unit.limited)}</span>` : fresh && i === 0 ? ` <span class="bpv good">${esc(x.rec)}</span>`
         : used.has(id) ? ` <span class="bpv">${esc(x.inuse)}</span>` : "") + `</div>`
       + `<div class="bpw">${esc(x.what[id])}</div><div class="muted">${esc(x.needs[id])}</div>`
       + `<div class="bpb">${link(importUrl(id, kind), "➕ " + x.btn, "imp")} ${link(manualUrl(id), "📘 " + t.manual, "go")}</div></li>`).join("");

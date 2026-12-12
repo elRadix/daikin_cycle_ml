@@ -148,7 +148,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.16.0";
+  const CARD_VERSION = "1.17.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
   const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync"];
@@ -405,9 +405,9 @@
           else if (act === "range") this._ui.range = el.getAttribute("data-range");
           else if (act === "set-lwt") {
             const v = Number(el.getAttribute("data-v"));
-            if (this._config.climate_entity && Number.isFinite(v)) {
-              this._hass.callService("climate", "set_temperature", { entity_id: this._config.climate_entity, temperature: v });
-            }
+            const id = this._config.climate_entity, dom = typeof id === "string" ? id.split(".")[0] : "";   /* #661: number / input_number: set_value */
+            if (id && Number.isFinite(v)) this._hass.callService(...(dom === "number" || dom === "input_number"
+              ? [dom, "set_value", { entity_id: id, value: v }] : ["climate", "set_temperature", { entity_id: id, temperature: v }]));
             return;
           } else if (act === "adv") this._ui.adv = !this._ui.adv;
           else if (act === "help") this._ui.help = !this._ui.help;
@@ -425,7 +425,7 @@
       range: "Live graphs: time range", tabs: "Tabs", language: "Language", show_help: "Show help",
       min_flow: "Minimum flow of your unit (l/min, from the installation manual)",
       target_dt: "Target ΔT of your installation (K; empty = the integration's good dT threshold)",
-      climate_entity: "Daikin climate entity of the leaving water (or its offset): change the curve from the card",
+      climate_entity: "Daikin climate or number entity of the leaving water (or its offset): change the curve from the card",
       room_entity: "Room sensor or room thermostat (sensor or climate entity)",
     };
 
@@ -447,7 +447,7 @@
           { name: "show_help", selector: { boolean: {} } },
           { name: "min_flow", selector: { number: { min: 0, max: 100, step: 0.5, mode: "box", unit_of_measurement: "l/min" } } },
           { name: "target_dt", selector: { number: { min: 2, max: 15, step: 0.5, mode: "box", unit_of_measurement: "K" } } },
-          { name: "climate_entity", selector: { entity: { domain: "climate" } } },
+          { name: "climate_entity", selector: { entity: { domain: ["climate", "number", "input_number"] } } },
           { name: "room_entity", selector: { entity: { domain: ["sensor", "climate"] } } },
         ];
       }

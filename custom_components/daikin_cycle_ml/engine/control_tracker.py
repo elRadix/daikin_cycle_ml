@@ -34,7 +34,7 @@ BLUEPRINT_ROLES: dict[str, str] = {
     "p1p2_curve_sync": "curve",
 }
 KINDS = ("step", "stop", "start", "hold", "release", "pause", "resume",
-         "sync", "refresh", "refused", "notify")
+         "sync", "refresh", "refused", "notify", "user_off")   # #662: user_off = not started, off by a person
 WRITE_KINDS = frozenset({"step", "stop", "start", "hold", "release", "sync"})
 STEP_SOURCES = ("advice", "room")       # #596 PR 2: what a comfort-trim step followed
 
@@ -540,17 +540,19 @@ def alert_states(state: dict[str, Any], now: float) -> tuple[dict[str, bool], di
 # ---------- #574: several blueprints on one heat pump ----------
 
 # Pairs that must not write at the same time: they steer the same thing
-# (the room by switching heating off, or the water temperature) and would
-# undo each other. The one that has been on longest keeps control.
+# (heating on / off) and would undo each other. The one that has been on
+# longest keeps control. #663: start / stop (heating on / off) and the
+# comfort trim (water temperature) steer different things and work together;
+# the trim waits while start / stop holds the heating off (DEFER below).
 EXCLUSIVE: frozenset[frozenset[str]] = frozenset({
     frozenset({"room_temp_climate_start_stop", "mild_weather_turnover_guard"}),
-    frozenset({"room_temp_climate_start_stop", "damped_lwt_comfort_trim"}),
 })
 # A blueprint of which only one copy may write (a second copy fights the first)
 SINGLE = frozenset({"damped_lwt_comfort_trim", "room_temp_climate_start_stop",
                     "mild_weather_turnover_guard"})
 # (waits, while) : the first does not write while the second holds back
-DEFER: tuple[tuple[str, str], ...] = (("damped_lwt_comfort_trim", "mild_weather_turnover_guard"),)
+DEFER: tuple[tuple[str, str], ...] = (("damped_lwt_comfort_trim", "mild_weather_turnover_guard"),
+                                      ("damped_lwt_comfort_trim", "room_temp_climate_start_stop"))
 
 
 def conflicts(a: str, b: str) -> bool:
@@ -561,9 +563,11 @@ def conflicts(a: str, b: str) -> bool:
 
 
 def holding(ctrl: Mapping[str, Any] | None) -> bool:
-    """A guard is holding the heat pump back (its last hold is newer than its release)."""
+    """A guard holds the heat pump back: its last hold is newer than its
+    release, or (#663, start / stop) its last stop is newer than its start."""
     last = (ctrl or {}).get("last") or {}
-    return float(last.get("hold", 0) or 0) > float(last.get("release", 0) or 0)
+    return any(float(last.get(on, 0) or 0) > float(last.get(off, 0) or 0)
+               for on, off in (("hold", "release"), ("stop", "start")))
 
 
 def arbitrate(instances: Mapping[str, Mapping[str, Any]],

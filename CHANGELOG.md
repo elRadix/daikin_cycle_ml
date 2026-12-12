@@ -2,6 +2,55 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Efficiency card (1.17.0): **Change the heating curve** works with a
+  `number` entity, such as the leaving water offset of Daikin Onecta 6.2+
+  (and an `input_number`). The card reads its state and min / max / step
+  and calls `number.set_value`. It read only a climate entity and showed
+  "—" (#661).
+- Blueprints with Daikin Onecta: when the Onecta account also holds a Daikin
+  air conditioner, the room thermostat of the heat pump zone is used, not
+  the air conditioner. Both have a room temperature climate entity and the
+  first one found was taken. Air conditioners (fan only / dry modes) come
+  last, and the heat pump's own device comes first (#661, the reporter's
+  Onecta 6.2.4 install as fixture).
+- Efficiency card: no low-ΔT or high-flow warning when the flow needed for
+  the target ΔT is at or below the unit's minimum flow (`min_flow`). At low
+  load the pump cannot go slower, so the unit cannot reach the target ΔT
+  (#665).
+- Datasheets: the unverified A12/W35 part-load COP points of EVLQ05CV3 /
+  EVLQ08CV3 are removed. They were the only points above A10 and raised the
+  expected COP in mild weather (#664).
+- Room start / stop and the comfort trim run together. They steer
+  different things (heating on / off, water temperature), so there is no
+  more conflict warning, and the trim waits while start / stop has switched
+  the heating off (#663).
+- Room temperature start / stop blueprint 1.2.1 (#662):
+  - Below the turnover point it starts only when it is 0.5 K under that
+    point and after the minimum off time. This stops it from starting and
+    stopping at the boundary.
+  - The log shows the state before the change.
+  - Heating that a person turned off stays off as before, and the Control
+    log now says so once (*kept off*, report kind `user_off`).
+- Damped LWT comfort trim blueprint 1.5.1: on room thermostat control
+  ([C-07]=2) the trim now writes the water offset, which the P1/P2 bridge
+  and Onecta accept, and warns once that the room thermostat decides when
+  the heat pump heats. A fixed water temperature still writes nothing
+  (#666).
+- `buh_excessive`: the backup heater of the weekly legionella cycle (hot
+  water with the tank at 60 °C or higher) is not counted as overuse when
+  *Waive the BUH penalty for legionella* is on (default). The quality score
+  already did this; the 7-day BUH ratio now does too (#667).
+
+### Tests
+
+- `test_661_number_offset.py`, `test_661_onecta_detection.py` (fixture
+  `onecta/room_thermostat_offset_with_ac.json`), diagnostics corpus file
+  `erra08eav3_1_40_1_…`, `test_662_room_start_stop.py`,
+  `test_667_legionella_buh.py`, `test_efficiency_min_flow_dt.py`,
+  `test_evlq_datasheet_cop.py`.
+
 ## [1.40.1] - 2026-12-07
 
 ### Fixed

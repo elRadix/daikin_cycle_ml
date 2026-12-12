@@ -681,11 +681,25 @@ def _buh_time_ratio(
         ev = events.get(d) or {}
         v = ev.get("buh_min")
         if isinstance(v, (int, float)) and not isinstance(v, bool):
-            # BUH during a defrost belongs to the defrost, not to this alert
-            bd = ev.get("buh_defrost_min")
-            dfr = float(bd) if isinstance(bd, (int, float)) and not isinstance(bd, bool) else 0.0
+            # BUH during a defrost belongs to the defrost, not to this alert;
+            # #667: nor does the legionella cycle's BUH (when waived)
+            dfr = 0.0
+            for key in ("buh_defrost_min", "buh_legionella_min"):
+                bd = ev.get(key)
+                dfr += float(bd) if isinstance(bd, (int, float)) and not isinstance(bd, bool) else 0.0
             buh_s += max(0.0, float(v) - dfr) * 60.0
     return round(buh_s / run_s, 3)
+
+
+def _add_legionella_buh(events: dict[str, dict[str, Any]], runs: list[tuple[float, float]]) -> None:
+    """#667: legionella BUH minutes per local day (start day of the run) into ``events``."""
+    per: dict[str, float] = {}
+    for start, buh_s in runs:
+        day = dt_util.as_local(dt_util.utc_from_timestamp(start)).date().isoformat()
+        per[day] = per.get(day, 0.0) + buh_s / 60.0
+    for day, mins in per.items():
+        if day in events:
+            events[day]["buh_legionella_min"] = round(mins, 1)
 
 
 # #189: a detection-critical label the detector can do without while its
@@ -6156,6 +6170,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             except Exception:
                 _LOGGER.debug("runtime events 7d failed", exc_info=True)
             await self._refresh_defrost_limit(_db, rows, _events)
+            # #667: the legionella cycle needs the BUH: not counted as overuse (option, on by default)
+            if (getattr(self, "options", None) or {}).get("buh_penalty_legionella_waived", True):
+                _leg = getattr(_db, "async_legionella_buh_since", None)
+                if _leg is not None:
+                    try:
+                        _add_legionella_buh(_events, await _leg(time.time() - 8 * 86400))
+                    except Exception:
+                        _LOGGER.debug("legionella BUH 7d failed", exc_info=True)
             try:
                 _dds = await _db.async_defrost_duration_since(
                     time.time() - (7 * 86400)

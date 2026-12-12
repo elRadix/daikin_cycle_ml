@@ -178,19 +178,23 @@ def _attrs(trim: str) -> dict[str, Any]:
 
 
 @HASS
-@pytest.mark.parametrize(("trim", "words"), [("room_thermostat", "[C-07]=0"), ("fixed_setpoint", "weather")])
-async def test_trim_writes_nothing_on_an_unsuitable_unit(hass: HomeAssistant, tmp_path: Path, freezer: Any,
-                                                         trim: str, words: str) -> None:
+@pytest.mark.parametrize(("trim", "words", "writes"), [("room_thermostat", "[C-07]=0", [1]), ("fixed_setpoint", "weather", [])])
+async def test_trim_on_room_thermostat_or_fixed_setpoint(hass: HomeAssistant, tmp_path: Path, freezer: Any,
+                                                         trim: str, words: str, writes: list[int]) -> None:
+    """#629: a fixed setpoint has no offset: nothing written. #666: room
+    thermostat control ([C-07]=2) accepts the offset: warned once, then written."""
     hass.states.async_set("number.hp_leaving_water_offset", "0")
     calls = await _setup(hass, tmp_path, TRIM, {"cooldown_hours": 0.5}, _attrs(trim))
     freezer.tick(3600)
-    await _run(hass)                       # first run: the message
-    assert not calls["number.set_value"]
+    await _run(hass)                       # first run: the message (and on room thermostat control the step)
+    assert [c.data["value"] for c in calls["number.set_value"]] == writes
     note = calls["persistent_notification.create"][0].data
     assert note["notification_id"] == "dcm_blueprint_trim_unit" and words in note["message"] and "Room start/stop" in note["message"]
+    assert ("Nothing was written" in note["message"]) is (not writes)
     freezer.tick(3600)
-    await _run(hass)                       # later runs: quiet, still nothing written
-    assert not calls["number.set_value"] and len(calls["persistent_notification.create"]) == 1
+    await _run(hass)                       # later runs: quiet (cooldown), nothing more written
+    assert [c.data["value"] for c in calls["number.set_value"]] == writes
+    assert len(calls["persistent_notification.create"]) == 1
     await _stop(hass)
 
 
@@ -277,6 +281,12 @@ process.stdout.write(JSON.stringify(out));
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 
 
+TEXT = {"en": {"limited": "Less effect here", "unsuitable": "Not for this unit"},
+        "nl": {"limited": "Minder effect hier", "unsuitable": "Niet voor deze unit"},
+        "fr": {"limited": "Moins d&#39;effet ici", "unsuitable": "Pas pour cette unité"},
+        "it": {"limited": "Meno effetto qui", "unsuitable": "Non per questa unità"}}
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_control_tab_warns_and_recommends_room_start_stop() -> None:
     files = [str(FRONT / n) for n in ("dcm-efficiency-data.js", "dcm-efficiency-ctltext.js", "dcm-efficiency-control.js")]
@@ -289,6 +299,8 @@ def test_control_tab_warns_and_recommends_room_start_stop() -> None:
         # Room start/stop first and recommended; the trim last and marked
         assert rt.index('data-add="room_temp_climate_start_stop"') < rt.index('data-add="damped_lwt_comfort_trim"')
         assert 'bpv watch' in rt and 'bpv watch' not in ok
+        # #666: room thermostat control: less effect (the offset is written); fixed: not for this unit
+        assert TEXT[lang]["limited"] in rt and TEXT[lang]["unsuitable"] in fx
         assert ok.index('data-add="damped_lwt_comfort_trim"') < ok.index('data-add="room_temp_climate_start_stop"')
 
 
