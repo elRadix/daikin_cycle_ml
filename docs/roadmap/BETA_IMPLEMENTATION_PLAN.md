@@ -208,4 +208,4 @@ tests under xdist (pass alone).
 | f31ddd0 | test: pin OptionsFlow.config_entry in the #659 Configure note test (full-suite failure at the M3 gate) |
 | 330a644 | M4.16 #651 ph2 learned weekly hot-water pattern |
 | f93ff1b | M4.16 #651 ph3 tank temperature advice from the pattern |
-| (next) | M1.6 #642 PR1 legionella check (missed item of the issue checklist) |
+| f9faadb | M1.6 #642 PR1 legionella check (missed item of the issue checklist) |
