@@ -47,7 +47,8 @@ async def test_configure_step_saves_the_profile(hass):
     profile = {"floor_area_m2": 210, "home_type": "detached", "build_period": "renovated",
                "heating_system": "underfloor", "screed_thickness_cm": 7, "design_temp_c": -8,
                "ref_indoor_c": 20, "calc_heat_loss_w": 8500, "outdoor_sensor_entity": "sensor.shade",
-               "room_source": "combined", "lwt_trim_forecast": "advise"}
+               "room_source": "combined", "lwt_trim_forecast": "advise",
+               "floor_heating_area_m2": 0}                                 # #655: 0 = not set
     r = await hass.config_entries.options.async_configure(r["flow_id"], user_input=profile)
     assert r["type"] == "create_entry"
     assert entry.options["floor_area_m2"] == 210 and entry.options["compressor_rps_threshold"] == 4

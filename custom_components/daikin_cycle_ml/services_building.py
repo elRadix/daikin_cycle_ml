@@ -30,6 +30,7 @@ from .const import (
     CONF_REF_INDOOR_C,
     CONF_ROOM_SOURCE,
     CONF_SCREED_CM,
+    CONF_FLOOR_HEATING_AREA_M2,
     DOMAIN,
     HEATING_SYSTEMS,
     HOME_PROFILE_KEYS,
@@ -53,6 +54,7 @@ SCHEMA_SET_HOME_PROFILE = vol.Schema({
     vol.Optional(CONF_BUILD_PERIOD): vol.Any(None, vol.In(BUILD_PERIODS)),
     vol.Optional(CONF_HEATING_SYSTEM): vol.Any(None, vol.In(HEATING_SYSTEMS)),
     vol.Optional(CONF_SCREED_CM): _range(0, 20),
+    vol.Optional(CONF_FLOOR_HEATING_AREA_M2): _range(0, 2000),     # #655
     vol.Optional(CONF_DESIGN_TEMP_C): _range(-25, 5),
     vol.Optional(CONF_REF_INDOOR_C): _range(15, 24),
     vol.Optional(CONF_CALC_HEAT_LOSS_W): _range(0, 40000),

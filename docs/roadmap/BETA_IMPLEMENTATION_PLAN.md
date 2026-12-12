@@ -165,4 +165,5 @@ tests under xdist (pass alone).
 | 8470747 | M2.8 #639 PR2 savings sensor, diagnostics, docs |
 | 08d5150 | M2.9 #652 ph1 control ledger (`control_savings`, migration v37) |
 | 4e72f7a | M2.10 #646 §9 statistics totals (4 sensors) |
-| (this commit) | M2.11 #646 §4 + §5 backtest and readiness |
+| 1b6e846 | M2.11 #646 §4 + §5 backtest and readiness |
+| (this commit) | M2.11a #655 part 1 floor heating area |

@@ -39,14 +39,15 @@
   const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active"];
   /* #571: the fields of Configure → Home profile, in its order, grouped */
   const PROFILE = ["floor_area_m2", "home_type", "build_period", "heating_system", "screed_thickness_cm",
-    "design_temp_c", "ref_indoor_c", "calc_heat_loss_w", "outdoor_sensor_entity", "room_source", "weather_entity"];
+    "floor_heating_area_m2", "design_temp_c", "ref_indoor_c", "calc_heat_loss_w", "outdoor_sensor_entity", "room_source", "weather_entity"];
   const GROUPS = [["house", ["floor_area_m2", "home_type", "build_period"]],
-    ["emitters", ["heating_system", "screed_thickness_cm"]],
+    ["emitters", ["heating_system", "screed_thickness_cm", "floor_heating_area_m2"]],   /* #655 */
     ["design", ["design_temp_c", "ref_indoor_c", "calc_heat_loss_w"]],
     ["sources", ["outdoor_sensor_entity", "room_source", "weather_entity"]]];
   /* the profile form on the card (#495): field -> kind, range or choices */
   const FORM = {
     floor_area_m2: { num: [0, 2000, 1] }, screed_thickness_cm: { num: [0, 20, 0.5] },
+    floor_heating_area_m2: { num: [0, 2000, 1] },
     /* dflt: what the integration uses when the field is empty (as Configure shows it) */
     design_temp_c: { num: [-25, 5, 0.5], dflt: -7, unit: "°C" }, ref_indoor_c: { num: [15, 24, 0.5], dflt: 20, unit: "°C" },
     calc_heat_loss_w: { num: [0, 40000, 100] },

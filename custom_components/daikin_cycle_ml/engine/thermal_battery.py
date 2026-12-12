@@ -45,29 +45,45 @@ def _num(v: Any) -> float | None:
     return x if math.isfinite(x) else None
 
 
-def capacity_kwh(heating_system: Any, floor_area_m2: Any, screed_cm: Any) -> dict[str, Any] | None:
-    """Usable heat in the screed (kWh), or None when the floor stores nothing
-    worth showing or the area is not set."""
+def heated_floor_m2(heating_system: Any, floor_area_m2: Any,
+                    floor_heating_m2: Any = None) -> tuple[float, str] | None:
+    """#655: the floor with heating pipes and where the figure comes from:
+    the *Floor heating area* when set (any emitter mix), else the heated
+    floor area x the share of the heating system."""
+    fh = _num(floor_heating_m2)
+    if fh is not None and fh > 0:
+        return fh, "floor_heating_area"
     share = STORING_SYSTEMS.get(str(heating_system or ""))
     area = _num(floor_area_m2)
     if share is None or area is None or area <= 0:
         return None
+    return area * share, "share"
+
+
+def capacity_kwh(heating_system: Any, floor_area_m2: Any, screed_cm: Any,
+                 floor_heating_m2: Any = None) -> dict[str, Any] | None:
+    """Usable heat in the screed (kWh), or None when the floor stores nothing
+    worth showing or the area is not set."""
+    fl = heated_floor_m2(heating_system, floor_area_m2, floor_heating_m2)
+    if fl is None:
+        return None
     cm = _num(screed_cm)
     assumed = cm is None or cm <= 0
     thick = DEFAULT_SCREED_CM if assumed else float(cm or 0.0)
-    kwh = area * share * thick / 100.0 * SCREED_KWH_PER_M3K * USABLE_K
-    return {"kwh": round(kwh, 1), "screed_cm": thick, "screed_assumed": assumed}
+    kwh = fl[0] * thick / 100.0 * SCREED_KWH_PER_M3K * USABLE_K
+    return {"kwh": round(kwh, 1), "screed_cm": thick, "screed_assumed": assumed,
+            "floor_m2": round(fl[0], 1), "floor_from": fl[1]}
 
 
-def capacity_kwh_per_k(heating_system: Any, floor_area_m2: Any, screed_cm: Any) -> float | None:
+def capacity_kwh_per_k(heating_system: Any, floor_area_m2: Any, screed_cm: Any,
+                       floor_heating_m2: Any = None) -> float | None:
     """#570: heat the screed takes per K the room warms (kWh/K), for the
     heat-loss points; None when the floor stores nothing or the area is unset."""
-    cap = capacity_kwh(heating_system, floor_area_m2, screed_cm)
-    if not cap:
+    fl = heated_floor_m2(heating_system, floor_area_m2, floor_heating_m2)
+    cap = capacity_kwh(heating_system, floor_area_m2, screed_cm, floor_heating_m2)
+    if fl is None or cap is None:
         return None
-    share = float(STORING_SYSTEMS[str(heating_system)])
-    thick = float(cap["screed_cm"])
-    return round(float(floor_area_m2) * share * thick / 100.0 * SCREED_KWH_PER_M3K, 2)
+    return round(fl[0] * float(cap["screed_cm"]) / 100.0 * SCREED_KWH_PER_M3K, 2)
 
 
 def house_loss_kw(fit: Mapping[str, Any], indoor: float | None, outdoor: float | None) -> float | None:

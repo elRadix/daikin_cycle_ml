@@ -589,6 +589,17 @@ set_home_profile:
           step: 0.5
           unit_of_measurement: cm
           mode: box
+    floor_heating_area_m2:
+      name: Floor heating area
+      description: Only the floor with heating pipes. Empty or 0 = the heated floor area x the share of the heat emitters.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 2000
+          step: 1
+          unit_of_measurement: m²
+          mode: box
     design_temp_c:
       name: Design outdoor temperature
       description: Coldest outdoor temperature the heating is sized for.

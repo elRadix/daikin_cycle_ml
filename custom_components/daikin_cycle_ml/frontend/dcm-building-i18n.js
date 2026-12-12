@@ -67,7 +67,7 @@
       profile_hint: "Edit in Settings → Devices & services → Daikin Cycle ML → Configure → Home profile.",
       profile_empty: "No home profile yet. Everything works without it; the floor area adds W/m² and the class, the installer's value a comparison.",
       p: { floor_area_m2: "Heated floor area", home_type: "Type of home", build_period: "Build period", heating_system: "Heat emitters",
-        screed_thickness_cm: "Screed thickness", design_temp_c: "Design outdoor temperature", ref_indoor_c: "Reference indoor temperature",
+        screed_thickness_cm: "Screed thickness", floor_heating_area_m2: "Floor heating area (pipes only)", design_temp_c: "Design outdoor temperature", ref_indoor_c: "Reference indoor temperature",
         calc_heat_loss_w: "Calculated heat loss (installer)" ,
         room_source: "Room temperature from", outdoor_sensor_entity: "Outdoor sensor", weather_entity: "Weather forecast" },
       choice: {
@@ -144,7 +144,7 @@
       profile_hint: "Aanpassen via Instellingen → Apparaten & diensten → Daikin Cycle ML → Configureren → Woningprofiel.",
       profile_empty: "Nog geen woningprofiel. Alles werkt zonder; de vloeroppervlakte voegt W/m² en de klasse toe, de waarde van de installateur een vergelijking.",
       p: { floor_area_m2: "Verwarmde vloeroppervlakte", home_type: "Type woning", build_period: "Bouwperiode", heating_system: "Afgifte",
-        screed_thickness_cm: "Dikte dekvloer", design_temp_c: "Ontwerp-buitentemperatuur", ref_indoor_c: "Referentie-binnentemperatuur",
+        screed_thickness_cm: "Dikte dekvloer", floor_heating_area_m2: "Oppervlak vloerverwarming (alleen leidingen)", design_temp_c: "Ontwerp-buitentemperatuur", ref_indoor_c: "Referentie-binnentemperatuur",
         calc_heat_loss_w: "Berekend warmteverlies (installateur)" ,
         room_source: "Kamertemperatuur van", outdoor_sensor_entity: "Buitensensor", weather_entity: "Weersverwachting" },
       choice: {
@@ -221,7 +221,7 @@
       profile_hint: "À modifier dans Paramètres → Appareils et services → Daikin Cycle ML → Configurer → Profil du logement.",
       profile_empty: "Pas encore de profil du logement. Tout fonctionne sans ; la surface ajoute les W/m² et la classe, la valeur de l'installateur une comparaison.",
       p: { floor_area_m2: "Surface chauffée", home_type: "Type de logement", build_period: "Période de construction", heating_system: "Émetteurs",
-        screed_thickness_cm: "Épaisseur de chape", design_temp_c: "Température extérieure de base", ref_indoor_c: "Température intérieure de référence",
+        screed_thickness_cm: "Épaisseur de chape", floor_heating_area_m2: "Surface du plancher chauffant (tuyaux seulement)", design_temp_c: "Température extérieure de base", ref_indoor_c: "Température intérieure de référence",
         calc_heat_loss_w: "Déperdition calculée (installateur)" ,
         room_source: "Température intérieure de", outdoor_sensor_entity: "Sonde extérieure", weather_entity: "Prévisions météo" },
       choice: {
@@ -298,7 +298,7 @@
       profile_hint: "Modifica in Impostazioni → Dispositivi e servizi → Daikin Cycle ML → Configura → Profilo abitazione.",
       profile_empty: "Nessun profilo abitazione ancora. Tutto funziona anche senza; la superficie aggiunge W/m² e classe, il valore dell'installatore un confronto.",
       p: { floor_area_m2: "Superficie riscaldata", home_type: "Tipo di abitazione", build_period: "Periodo di costruzione", heating_system: "Terminali",
-        screed_thickness_cm: "Spessore massetto", design_temp_c: "Temperatura esterna di progetto", ref_indoor_c: "Temperatura interna di riferimento",
+        screed_thickness_cm: "Spessore massetto", floor_heating_area_m2: "Superficie riscaldamento a pavimento (solo tubi)", design_temp_c: "Temperatura esterna di progetto", ref_indoor_c: "Temperatura interna di riferimento",
         calc_heat_loss_w: "Dispersione calcolata (installatore)" ,
         room_source: "Temperatura ambiente da", outdoor_sensor_entity: "Sensore esterno", weather_entity: "Previsioni meteo" },
       choice: {

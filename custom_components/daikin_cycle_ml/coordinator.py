@@ -110,6 +110,7 @@ from .const import (
     CONF_LWT_TRIM_FORECAST,
     CONF_ROOM_SOURCE,
     CONF_SCREED_CM,
+    CONF_FLOOR_HEATING_AREA_M2,
     REPORTS_BACKFILL_MARKER,
     COP_SAMPLE_INTERVAL_S,
     OFF_RELEARN_MARKER,
@@ -3661,7 +3662,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         fit = getattr(self, "_heat_loss", None) or {}
         opts = getattr(self, "options", None) or {}
         cap = _thermal_battery.capacity_kwh(opts.get(CONF_HEATING_SYSTEM), opts.get(CONF_FLOOR_AREA_M2),
-                                            opts.get(CONF_SCREED_CM))
+                                            opts.get(CONF_SCREED_CM), opts.get(CONF_FLOOR_HEATING_AREA_M2))
         loss = _thermal_battery.house_loss_kw(fit, indoor, outdoor)
         st = getattr(self, "_battery_state", None)
         if st is None:
@@ -3794,7 +3795,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         storage (written when it changed)."""
         opts = getattr(self, "options", None) or {}
         cap = _thermal_battery.capacity_kwh_per_k(opts.get(CONF_HEATING_SYSTEM), opts.get(CONF_FLOOR_AREA_M2),
-                                                  opts.get(CONF_SCREED_CM))
+                                                  opts.get(CONF_SCREED_CM), opts.get(CONF_FLOOR_HEATING_AREA_M2))
         if cap != getattr(self, "_capacity_stored", "unset"):
             await self.db.async_set_model_state(_report_builder.CAPACITY_KEY, cap)
             self._capacity_stored = cap

@@ -765,6 +765,7 @@
           "build_period": "Bouwperiode",
           "heating_system": "Afgifte",
           "screed_thickness_cm": "Dikte dekvloer (vloerverwarming)",
+          "floor_heating_area_m2": "Oppervlak vloerverwarming",
           "design_temp_c": "Ontwerp-buitentemperatuur",
           "ref_indoor_c": "Referentie-binnentemperatuur",
           "calc_heat_loss_w": "Berekend warmteverlies (installateur)",
@@ -779,6 +780,7 @@
           "build_period": "Getoond op de Gebouw-kaart; niet gebruikt in de berekening.",
           "heating_system": "Vloerverwarming slaat warmte op in de dekvloer (tab Vloerbatterij).",
           "screed_thickness_cm": "Dekvloer boven de leidingen, voor de schatting van de vloerbatterij. 0 = niet ingesteld.",
+          "floor_heating_area_m2": "Alleen de vloer met verwarmingsleidingen (het verwarmde vloeroppervlak is het hele huis). 0 = verwarmd vloeroppervlak x het aandeel van de afgiftesystemen.",
           "design_temp_c": "Koudste buitentemperatuur waarvoor de verwarming is ontworpen. België / Nederland: ongeveer -7 tot -10 °C. Standaard -7.",
           "ref_indoor_c": "Binnentemperatuur van de piekvraagberekening. Standaard 20.",
           "calc_heat_loss_w": "Warmteverlies bij de ontwerptemperatuur uit de berekening van de installateur (W), vergeleken met de gemeten waarde. 0 = niet ingesteld.",
@@ -1521,6 +1523,10 @@
         "screed_thickness_cm": {
           "name": "Dikte dekvloer (vloerverwarming)",
           "description": "Dekvloer boven de leidingen, voor de schatting van de vloerbatterij. 0 = niet ingesteld."
+        },
+        "floor_heating_area_m2": {
+          "name": "Oppervlak vloerverwarming",
+          "description": "Alleen de vloer met verwarmingsleidingen (het verwarmde vloeroppervlak is het hele huis). 0 = verwarmd vloeroppervlak x het aandeel van de afgiftesystemen."
         },
         "design_temp_c": {
           "name": "Ontwerp-buitentemperatuur",

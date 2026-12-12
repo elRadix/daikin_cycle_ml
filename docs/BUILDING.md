@@ -62,6 +62,7 @@ each run); those days are marked *rebuilt from history*.
 | Type of home, build period | Shown on the card; not used in the calculation |
 | Heat emitters | *Underfloor* or *Mixed* turn on the thermal battery |
 | Screed thickness (cm) | The battery's capacity (6 cm when not set) |
+| Floor heating area (m²) | Only the floor with heating pipes ([#655](https://github.com/elRadix/daikin_cycle_ml/issues/655)). Set it on a mixed house (radiators plus a heated kitchen floor) or wherever only part of the floor is heated; 0 = the heated floor area × the share of the heat emitters |
 | Design outdoor temperature (°C) | The peak load. Belgium and the Netherlands: about −7 to −10 °C. Default −7 |
 | Reference indoor temperature (°C) | The peak load. Default 20 |
 | Calculated heat loss (W) | The installer's or EPB value at the design temperature, compared with the measured peak |
@@ -191,7 +192,10 @@ or less heat than the house loses).
     capacity = floor area × screed thickness × 0.556 kWh/(m³ K) × 3 K
 
 (screed about 2000 kg/m³ and 1 kJ/(kg K); the floor may run about 3 K above
-the room before you feel it). Mixed systems count half the area. The stored
+the room before you feel it). Mixed systems count half the area, unless
+the *Floor heating area* is set: then that area counts, for any heat
+emitters (a mixed house of 130 m² with 9 m² of floor heating: 0.9 kWh
+instead of 6.5 kWh; `floor_from`: `floor_heating_area` or `share`). The stored
 heat is the running sum of the balance, kept between empty and full. It
 starts as an estimate (half full) and is exact once the floor has been full
 or empty once (`settled`). It survives a restart.
@@ -274,6 +278,7 @@ left out keep their value; `null` clears one.
       floor_area_m2: 185
       heating_system: underfloor
       screed_thickness_cm: 7
+      floor_heating_area_m2: 0
       design_temp_c: -8
       calc_heat_loss_w: 8500
       room_source: combined

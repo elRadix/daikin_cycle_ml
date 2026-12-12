@@ -105,6 +105,11 @@
   would have done over your last 30 days (kWh and % saved, writes, cold
   hours, how far one step moves the room), as a replay of your own
   history.
+- Floor heating area (#655, part 1): optional home-profile field (Configure,
+  `set_home_profile`) for the floor with heating pipes only. Set, it
+  replaces the heated floor area x the emitter share in the floor battery,
+  its "keeps warm" time and the heat-loss drift correction (a mixed house
+  with 9 m² of floor heating: 0.9 kWh instead of 6.5 kWh).
 - Long-term statistics (#646 §9): sensors `savings_total` (kWh, can go
   down), `avoided_cost_total` and `heat_cost_total` (your currency, from the
   import price) and `green_energy_total` (heat pump kWh covered by your own

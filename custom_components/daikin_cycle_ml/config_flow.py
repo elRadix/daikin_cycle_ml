@@ -62,6 +62,7 @@ from .const import (
     CONF_ROOM_SOURCE,
     CONF_REF_INDOOR_C,
     CONF_SCREED_CM,
+    CONF_FLOOR_HEATING_AREA_M2,
     HEATING_SYSTEMS,
     HOME_TYPES,
     ROOM_SOURCES,
@@ -2039,6 +2040,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             vol.Required(CONF_HEATING_SYSTEM, default=c.get(CONF_HEATING_SYSTEM, "unknown")):
                 _profile_select(HEATING_SYSTEMS, "heating_system"),
             vol.Required(CONF_SCREED_CM, default=c.get(CONF_SCREED_CM, 0)): _num(0, 20, 0.5, "cm"),
+            vol.Required(CONF_FLOOR_HEATING_AREA_M2, default=c.get(CONF_FLOOR_HEATING_AREA_M2, 0)):
+                _num(0, 2000, 1, "m²"),                                    # #655
             vol.Required(CONF_DESIGN_TEMP_C, default=c.get(CONF_DESIGN_TEMP_C, -7)): _num(-25, 5, 0.5, "°C"),
             vol.Required(CONF_REF_INDOOR_C, default=c.get(CONF_REF_INDOOR_C, 20)): _num(15, 24, 0.5, "°C"),
             vol.Required(CONF_CALC_HEAT_LOSS_W, default=c.get(CONF_CALC_HEAT_LOSS_W, 0)): _num(0, 40000, 100, "W"),

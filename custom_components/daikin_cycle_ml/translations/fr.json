@@ -765,6 +765,7 @@
                     "build_period": "Période de construction",
                     "heating_system": "Émetteurs",
                     "screed_thickness_cm": "Épaisseur de chape (plancher chauffant)",
+                    "floor_heating_area_m2": "Surface du plancher chauffant",
                     "design_temp_c": "Température extérieure de base",
                     "ref_indoor_c": "Température intérieure de référence",
                     "calc_heat_loss_w": "Déperdition calculée (installateur)",
@@ -779,6 +780,7 @@
                     "build_period": "Affiché sur la carte Bâtiment ; non utilisé dans le calcul.",
                     "heating_system": "Le plancher chauffant stocke la chaleur dans la chape (onglet Batterie du sol).",
                     "screed_thickness_cm": "Chape au-dessus des tubes, pour l'estimation de la batterie du sol. 0 = non défini.",
+                    "floor_heating_area_m2": "Uniquement le sol avec des tuyaux de chauffage (la surface chauffée est toute la maison). 0 = surface chauffée x la part des émetteurs.",
                     "design_temp_c": "Température extérieure la plus froide pour laquelle le chauffage est dimensionné. Belgique / Pays-Bas : environ -7 à -10 °C. Par défaut -7.",
                     "ref_indoor_c": "Température intérieure du calcul de puissance de pointe. Par défaut 20.",
                     "calc_heat_loss_w": "Déperdition à la température de base selon le calcul de l'installateur (W), comparée à la valeur mesurée. 0 = non défini.",
@@ -1521,6 +1523,10 @@
                 "screed_thickness_cm": {
                     "name": "Épaisseur de chape (plancher chauffant)",
                     "description": "Chape au-dessus des tubes, pour l'estimation de la batterie du sol. 0 = non défini."
+                },
+                "floor_heating_area_m2": {
+                    "name": "Surface du plancher chauffant",
+                    "description": "Uniquement le sol avec des tuyaux de chauffage (la surface chauffée est toute la maison). 0 = surface chauffée x la part des émetteurs."
                 },
                 "design_temp_c": {
                     "name": "Température extérieure de base",

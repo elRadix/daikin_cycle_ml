@@ -155,7 +155,9 @@ needs at today's outdoor temperature next to what the heat pump gives.
   heating at all (internal gains and sun cover the loss).
 - Needs the heat emitters (underfloor or mixed) and the floor area in
   Configure → Home profile; the screed thickness is assumed 6 cm when it
-  is not set.
+  is not set. Mixed systems count half the floor area; set **Floor heating
+  area** (Profile tab or Configure) when only part of the floor has pipes,
+  for example 9 m² in the kitchen of a radiator house (#655).
 
 ## Setup tab
 

@@ -765,6 +765,7 @@
           "build_period": "Periodo di costruzione",
           "heating_system": "Terminali di riscaldamento",
           "screed_thickness_cm": "Spessore massetto (a pavimento)",
+          "floor_heating_area_m2": "Superficie del riscaldamento a pavimento",
           "design_temp_c": "Temperatura esterna di progetto",
           "ref_indoor_c": "Temperatura interna di riferimento",
           "calc_heat_loss_w": "Dispersione calcolata (installatore)",
@@ -779,6 +780,7 @@
           "build_period": "Mostrato nella scheda Edificio; non usato nel calcolo.",
           "heating_system": "Il riscaldamento a pavimento accumula calore nel massetto (scheda Batteria termica).",
           "screed_thickness_cm": "Massetto sopra i tubi, per la stima della batteria termica. 0 = non impostato.",
+          "floor_heating_area_m2": "Solo il pavimento con i tubi di riscaldamento (la superficie riscaldata è tutta la casa). 0 = superficie riscaldata x la quota dei terminali.",
           "design_temp_c": "Temperatura esterna più fredda su cui è dimensionato l'impianto. Belgio / Paesi Bassi: circa da -7 a -10 °C. Predefinito -7.",
           "ref_indoor_c": "Temperatura interna del calcolo del carico di picco. Predefinito 20.",
           "calc_heat_loss_w": "Dispersione termica alla temperatura di progetto dal calcolo dell'installatore (W), confrontata con il valore misurato. 0 = non impostato.",
@@ -1521,6 +1523,10 @@
         "screed_thickness_cm": {
           "name": "Spessore massetto (a pavimento)",
           "description": "Massetto sopra i tubi, per la stima della batteria termica. 0 = non impostato."
+        },
+        "floor_heating_area_m2": {
+          "name": "Superficie del riscaldamento a pavimento",
+          "description": "Solo il pavimento con i tubi di riscaldamento (la superficie riscaldata è tutta la casa). 0 = superficie riscaldata x la quota dei terminali."
         },
         "design_temp_c": {
           "name": "Temperatura esterna di progetto",

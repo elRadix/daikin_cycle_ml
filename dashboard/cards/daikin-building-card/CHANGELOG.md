@@ -1,5 +1,14 @@
 # Changelog · Building card (native)
 
+## [1.7.1] - 2026-12-12
+
+### Added
+
+- **Floor heating area** in the Profile tab (#655): only the floor with
+  heating pipes, for a mixed house (radiators plus a heated kitchen floor)
+  or a partly heated floor. Set, it replaces the heated floor area x the
+  emitter share in the floor battery; 0 = not set.
+
 ## [1.7.0] - 2026-12-05
 
 ### Added

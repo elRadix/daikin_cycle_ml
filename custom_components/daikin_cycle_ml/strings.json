@@ -1101,6 +1101,7 @@
           "build_period": "Build period",
           "heating_system": "Heat emitters",
           "screed_thickness_cm": "Screed thickness (underfloor)",
+          "floor_heating_area_m2": "Floor heating area",
           "design_temp_c": "Design outdoor temperature",
           "ref_indoor_c": "Reference indoor temperature",
           "calc_heat_loss_w": "Calculated heat loss (installer)",
@@ -1115,6 +1116,7 @@
           "build_period": "Shown on the Building card; not used in the calculation.",
           "heating_system": "Underfloor heating stores heat in the screed (Floor battery tab).",
           "screed_thickness_cm": "Screed above the pipes, for the floor-battery estimate. 0 = not set.",
+          "floor_heating_area_m2": "Only the floor with heating pipes (the heated floor area is the whole house). 0 = heated floor area x the share of the heat emitters.",
           "design_temp_c": "Coldest outdoor temperature the heating is sized for. Belgium / Netherlands: about -7 to -10 °C. Default -7.",
           "ref_indoor_c": "Indoor temperature of the peak-load calculation. Default 20.",
           "calc_heat_loss_w": "Heat loss at the design temperature from the installer's calculation (W), compared with the measured value. 0 = not set.",
@@ -1629,6 +1631,10 @@
         "screed_thickness_cm": {
           "name": "Screed thickness (underfloor)",
           "description": "Screed above the pipes, for the floor-battery estimate. 0 = not set."
+        },
+        "floor_heating_area_m2": {
+          "name": "Floor heating area",
+          "description": "Only the floor with heating pipes (the heated floor area is the whole house). 0 = heated floor area x the share of the heat emitters."
         },
         "design_temp_c": {
           "name": "Design outdoor temperature",

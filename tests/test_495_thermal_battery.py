@@ -19,9 +19,11 @@ PROFILE = {"heating_system": "underfloor", "floor_area_m2": 120, "screed_thickne
 
 def test_capacity():
     # 120 m² x 7 cm x 0.556 kWh/(m³K) x 3 K = 14.0 kWh
-    assert tb.capacity_kwh("underfloor", 120, 7) == {"kwh": 14.0, "screed_cm": 7.0, "screed_assumed": False}
+    # #655: the result also says which floor counted and where that figure came from
+    assert tb.capacity_kwh("underfloor", 120, 7) == {"kwh": 14.0, "screed_cm": 7.0, "screed_assumed": False,
+                                                     "floor_m2": 120.0, "floor_from": "share"}
     mixed = tb.capacity_kwh("mixed", 120, 0)                      # half the area, 6 cm assumed
-    assert mixed == {"kwh": 6.0, "screed_cm": 6.0, "screed_assumed": True}
+    assert mixed == {"kwh": 6.0, "screed_cm": 6.0, "screed_assumed": True, "floor_m2": 60.0, "floor_from": "share"}
     for args in (("radiators", 120, 7), ("unknown", 120, 7), (None, 120, 7), ("underfloor", 0, 7),
                  ("underfloor", None, 7), ("underfloor", "x", 7)):
         assert tb.capacity_kwh(*args) is None
@@ -108,3 +110,18 @@ def test_coordinator_ticks_and_sensor():
     c3._tick_battery(view, 60, None)
     assert c3.thermal_battery["balance_kw"] is None
     assert defs["building_heat_balance"]["value_fn"](None, _coord()) is None
+
+
+def test_floor_heating_area_655():
+    """#655: a mixed house (radiators + 9 m² of floor heating in the kitchen):
+    the set floor heating area replaces 130 m² x 0.5."""
+    guess = tb.capacity_kwh("mixed", 130, 6)
+    real = tb.capacity_kwh("mixed", 130, 6, 9)
+    assert guess is not None and real is not None
+    assert guess["kwh"] == 6.5 and real["kwh"] == 0.9 and real["floor_from"] == "floor_heating_area"
+    assert tb.capacity_kwh_per_k("mixed", 130, 6, 9) == pytest.approx(0.3, abs=0.01)
+    assert tb.capacity_kwh_per_k("mixed", 130, 6) == pytest.approx(2.17, abs=0.01)
+    # set on a radiator house (a heated bathroom floor): it counts; 0 = not set
+    assert tb.capacity_kwh("radiators", 130, 5, 6)["floor_m2"] == 6.0
+    assert tb.capacity_kwh("radiators", 130, 5, 0) is None
+    assert tb.capacity_kwh_per_k("radiators", 130, 5) is None
