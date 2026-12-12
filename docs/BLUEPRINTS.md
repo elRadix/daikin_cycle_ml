@@ -843,9 +843,26 @@ The Efficiency card's Control tab shows both under every blueprint:
 *Ready 2 of 4. Missing: ...* with where to set it, and *Backtest, last 30
 days: would have saved ...* or why there is no figure.
 
-Once modes arrive (advise / act), a blueprint may act only when its
-checklist is complete, its backtest has been shown and it ran at least 14
-days in advise mode with a shadow score.
+**The act gate** ([#653](https://github.com/elRadix/daikin_cycle_ml/issues/653)).
+A blueprint that writes to the heat pump (comfort trim 1.9.0, mild-weather
+guard 1.7.0, room start / stop 1.5.0) acts, or asks, only when:
+
+1. its checklist is complete;
+2. its backtest has a figure;
+3. it ran at least 14 days in Advise (counted from its first advice);
+4. at least one of its advices has been scored.
+
+Until then **Act** and **Ask** run as **Advise**: it writes nothing and
+reports what it would do. The `control` sensor publishes the gate per
+automation (attribute `act_gate`, and `act` on its `blueprints` row):
+`allowed`, `reasons` (`readiness`, `backtest`, `advise_days`,
+`shadow_score`, in that order) and `advise_days` / `need_days`. Once the
+14 days and the score are done they stay done, because a blueprint that
+acts no longer reports advice; the checklist and the backtest are checked
+every time. An automation not heard from for 35 days starts over. The
+learning phase guard only switches other automations off and is not
+gated. An older Daikin Cycle ML without `act_gate` leaves the mode as
+chosen.
 
 ## The house settings
 

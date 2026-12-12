@@ -99,6 +99,62 @@ def all_checklists(f: Mapping[str, Any], blueprints: Any = None) -> dict[str, di
     return {b: c for b in names if (c := checklist(str(b), f)) is not None}
 
 
+# the blueprints that write to the heat pump; the learning phase guard only
+# switches other automations off, so it may act from the start
+GATED = frozenset({"damped_lwt_comfort_trim", "mild_weather_turnover_guard", "room_temp_climate_start_stop"})
+FORGET_S = 35 * 86400.0    # an automation not heard from in this long starts over
+
+
+def note_advise(state: dict[str, Any], automation: str, blueprint: str, now: float) -> None:
+    """A blueprint reported an advice: it runs in Advise (or Ask) mode."""
+    book: dict[str, dict[str, Any]] = state.setdefault("advise", {})
+    rec = book.get(automation)
+    if rec is None or now - float(rec.get("seen") or 0.0) > FORGET_S:
+        rec = book[automation] = {"blueprint": blueprint, "since": now}
+    rec["seen"] = now
+
+
+def advise_days(state: Mapping[str, Any], automation: str, now: float) -> int:
+    rec = (state.get("advise") or {}).get(automation) or {}
+    since = rec.get("since")
+    return int((now - float(since)) // 86400) if since is not None else 0
+
+
+def _scored(state: Mapping[str, Any], automation: str) -> bool:
+    return any(r.get("automation") == automation and (r.get("outcome") or {}).get("right") is not None
+               for r in state.get("advice") or ())
+
+
+def gates(state: dict[str, Any], instances: Mapping[str, Mapping[str, Any]],
+          checks: Mapping[str, Mapping[str, Any]], now: float) -> tuple[dict[str, dict[str, Any]], bool]:
+    """The #653 act gate of every official blueprint instance, and whether
+    the state changed. Once a blueprint has done its advise days with a
+    shadow score that part stays done (it stops reporting advice when it
+    acts); readiness and the backtest are checked every time."""
+    book: dict[str, dict[str, Any]] = state.get("advise") or {}
+    changed = False
+    out: dict[str, dict[str, Any]] = {}
+    for auto, info in instances.items():
+        bp = str(info.get("blueprint") or "")
+        if bp not in GATED:
+            out[auto] = {"allowed": True, "reasons": [], "gated": False}
+            continue
+        rec = book.get(auto) or {}
+        check = checks.get(bp)
+        done = rec.get("done") is not None
+        gate = act_allowed(check, bool((check or {}).get("backtest")),
+                           MIN_ADVISE_DAYS if done else advise_days(state, auto, now),
+                           done or _scored(state, auto))
+        if gate["allowed"] and not done and auto in book:
+            book[auto]["done"] = now
+            changed = True
+        out[auto] = {**gate, "gated": True}
+    for auto in [a for a, r in book.items() if a not in instances and now - float(r.get("seen") or 0.0) > FORGET_S]:
+        del book[auto]
+        changed = True
+    return out, changed
+
+
 def act_allowed(check: Mapping[str, Any] | None, backtest_shown: bool, advise_days: int,
                 shadow_scored: bool) -> dict[str, Any]:
     """The #653 gate before a blueprint may write: why not, in order."""

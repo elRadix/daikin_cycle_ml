@@ -66,7 +66,8 @@
   with their reason (#646 §1); the write budget per connection with each
   blueprint's share, and why a blueprint is held back and until when
   (#646 §2 + §3); under every blueprint its readiness checklist and its
-  backtest on the last 30 days (#646 §4 + §5).
+  backtest on the last 30 days (#646 §4 + §5), and whether it may act
+  yet (#653).
 - Daily summary card 1.6.0, Today tab: one line against the savings
   baseline, the last judged day and the month (#639 PR3).
 - One write budget per backend for all blueprints (#646): writes are counted per
@@ -226,6 +227,14 @@
   writes a target to the unit's working memory at once and to its
   permanent memory at most every 5 minutes (never in working-memory-only
   mode), so the 96 writes a day only held blueprints back for nothing.
+- Act gate (#653): the blueprints that write to the heat pump (comfort trim
+  1.9.0, mild-weather guard 1.7.0, room start / stop 1.5.0) act or ask
+  only when their readiness checklist is complete, their backtest has a
+  figure and they advised for 14 days with at least one scored advice;
+  until then Act and Ask run as Advise. New `control` attribute
+  `act_gate` (and `act` on each `blueprints` row); the advise days and
+  the score stay done once reached. The learning phase guard is not
+  gated. With an older Daikin Cycle ML the blueprints behave as before.
 
 ## [1.40.2] - 2026-12-12
 

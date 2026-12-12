@@ -18,6 +18,8 @@
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const T = {
     en: {
+      gate_ok: "Act and Ask: allowed.", gate: "Act and Ask run as Advise until {list}.",
+      gate_r: { readiness: "everything above is set", backtest: "the backtest has a figure", advise_days: "it has advised for {n} days ({d} so far)", shadow_score: "one of its advices is scored" },
       rd_ok: "Ready: all {n} things it needs are there.", rd_part: "Ready {r} of {n}. Missing: {list}.",
       rd_it: { heat_loss: "the measured heat loss (Building card, after 14 heating days)", room_sensor: "a room temperature sensor (Configure → Sensors)",
         control_entity: "a control entity (Onecta, P1/P2 or ESPAltherma)", pv_forecast: "a solar forecast (Energy dashboard)", prices: "an import price (Energy dashboard)",
@@ -41,6 +43,8 @@
         disabled: "automation turned off", max_time: "maximum hold time", silent: "automation silent" },
     },
     nl: {
+      gate_ok: "Handelen en Vragen: toegestaan.", gate: "Handelen en Vragen werken als Adviseren tot {list}.",
+      gate_r: { readiness: "alles hierboven is ingesteld", backtest: "de terugtest een cijfer heeft", advise_days: "hij {n} dagen adviseerde ({d} tot nu)", shadow_score: "een van zijn adviezen is beoordeeld" },
       rd_ok: "Klaar: alle {n} dingen die hij nodig heeft zijn er.", rd_part: "Klaar {r} van {n}. Ontbreekt: {list}.",
       rd_it: { heat_loss: "het gemeten warmteverlies (Gebouw-kaart, na 14 stookdagen)", room_sensor: "een kamertemperatuursensor (Configureren → Sensoren)",
         control_entity: "een stuurentiteit (Onecta, P1/P2 of ESPAltherma)", pv_forecast: "een zonneprognose (Energiedashboard)", prices: "een afnameprijs (Energiedashboard)",
@@ -64,6 +68,8 @@
         disabled: "automatisering uitgezet", max_time: "maximale vasthoudtijd", silent: "automatisering stil" },
     },
     fr: {
+      gate_ok: "Agir et Demander : autorisés.", gate: "Agir et Demander fonctionnent comme Conseiller jusqu'à ce que {list}.",
+      gate_r: { readiness: "tout ce qui précède soit réglé", backtest: "le test rétrospectif ait un chiffre", advise_days: "il ait conseillé pendant {n} jours ({d} jusqu'ici)", shadow_score: "un de ses conseils ait été évalué" },
       rd_ok: "Prêt : les {n} éléments nécessaires sont là.", rd_part: "Prêt {r} sur {n}. Manque : {list}.",
       rd_it: { heat_loss: "la déperdition mesurée (carte Bâtiment, après 14 jours de chauffe)", room_sensor: "un capteur de température de la pièce (Configurer → Capteurs)",
         control_entity: "une entité de commande (Onecta, P1/P2 ou ESPAltherma)", pv_forecast: "une prévision solaire (tableau Énergie)", prices: "un prix d'achat (tableau Énergie)",
@@ -87,6 +93,8 @@
         disabled: "automatisation désactivée", max_time: "durée maximale de maintien", silent: "automatisation muette" },
     },
     it: {
+      gate_ok: "Agisci e Chiedi: consentiti.", gate: "Agisci e Chiedi funzionano come Consiglia finché {list}.",
+      gate_r: { readiness: "tutto quanto sopra non è impostato", backtest: "il test sullo storico non ha un valore", advise_days: "non ha consigliato per {n} giorni ({d} finora)", shadow_score: "uno dei suoi consigli non è stato valutato" },
       rd_ok: "Pronto: ci sono tutte le {n} cose che gli servono.", rd_part: "Pronto {r} su {n}. Manca: {list}.",
       rd_it: { heat_loss: "la dispersione misurata (scheda Edificio, dopo 14 giorni di riscaldamento)", room_sensor: "un sensore di temperatura ambiente (Configura → Sensori)",
         control_entity: "un'entità di comando (Onecta, P1/P2 o ESPAltherma)", pv_forecast: "una previsione solare (dashboard Energia)", prices: "un prezzo di acquisto (dashboard Energia)",
@@ -194,6 +202,12 @@
         pct: bt.pct !== null && bt.pct !== undefined ? ` (${bt.pct} %)` : "", w: bt.writes_per_day !== null && bt.writes_per_day !== undefined ? bt.writes_per_day : 0,
         cold: bt.cold_hours ? f.fill(t.bt_cold, { n: bt.cold_hours }) : "" });
       if (txt) s += `<div class="muted" data-backtest="${esc(bt.reason || "ok")}">${esc(txt)}</div>`;
+    }
+    const g = bp.act;   /* #653: Act / Ask run as Advise until the gate opens */
+    if (g && g.gated) {
+      const why = (g.reasons || []).map((r) => f.fill(t.gate_r[r] || r, { n: g.need_days, d: g.advise_days }));
+      s += `<div class="sfr${g.allowed ? " ok" : ""}" data-gate="${esc(g.allowed ? "ok" : (g.reasons || []).join(","))}">${esc(g.allowed
+        ? t.gate_ok : f.fill(t.gate, { list: why.join(", ") }))}</div>`;
     }
     return s;
   }

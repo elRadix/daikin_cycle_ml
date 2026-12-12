@@ -17,7 +17,7 @@ blueprint:
     go to the notify target chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.6.0. Auto uses P1/P2 quiet mode only on units that accept it
+    Version 1.7.0. Auto uses P1/P2 quiet mode only on units that accept it
     (split hybrids, possibly the EJHA monobloc hybrids): full-electric units
     ignore a quiet mode change while Home Assistant shows it as done.
     Reports what it does to Daikin Cycle ML (who controls the
@@ -25,7 +25,7 @@ blueprint:
     blueprint has control. Optionally holds back early when the weather
     forecast stays above the turnover point (opt-in). 1.4.0 uses the house
     settings of Daikin Cycle ML (wider after it kept switching) unless you
-    turn that off. 1.5.0 has an Advise mode: it changes nothing and shows what it would do, when and the effect to expect. 1.6.0 adds Ask: the advice comes with Apply / Dismiss buttons and is done after a tap. Read the guide and the risks first:
+    turn that off. 1.5.0 has an Advise mode: it changes nothing and shows what it would do, when and the effect to expect. 1.6.0 adds Ask: the advice comes with Apply / Dismiss buttons and is done after a tap. 1.7.0 acts (or asks) only after Daikin Cycle ML allows it: everything it needs is set, its backtest is shown and it advised for 14 days with a score; until then it advises. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -207,7 +207,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.6.0"
+  bp_version: "1.7.0"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -285,11 +285,14 @@ variables:
 
   # #645: advise mode: what it would do (empty = nothing) and its open advice
   run_mode_in: !input run_mode
+  act_gate: "{{ state_attr(control_sensor, 'act_gate') if control_sensor else none }}"  # #653: Act / Ask only after readiness,
+  act_ok: "{{ act_gate is not mapping or (act_gate.get(me) or {}).get('allowed', false) }}"  # backtest, 14 days advise + score
+  run_mode: "{{ run_mode_in if run_mode_in == 'advise' or act_ok else 'advise' }}"
   me_adv: "{{ (state_attr(control_sensor, 'advice') or []) | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and me else {} }}"
   would: "{% if want_hold %}Hold the heat pump back ({{ method }}){% elif want_release %}Release the heat pump ({{ method }}){% endif %}"
   # #645 PR4: Ask mode: the user approved exactly this step (Apply)
-  approved: "{{ run_mode_in == 'ask' and would != '' and me_adv.get('status') == 'approved' and me_adv.get('action') == would }}"
-  adv_mode: "{{ run_mode_in in ['advise', 'ask'] and not approved }}"
+  approved: "{{ run_mode == 'ask' and would != '' and me_adv.get('status') == 'approved' and me_adv.get('action') == would }}"
+  adv_mode: "{{ run_mode in ['advise', 'ask'] and not approved }}"
 
 actions:
   - choose:
@@ -306,7 +309,7 @@ actions:
                   blueprint: mild_weather_turnover_guard
                   version: "{{ bp_version }}"
                   kind: advice
-                  ask: "{{ run_mode_in == 'ask' }}"
+                  ask: "{{ run_mode == 'ask' }}"
                   entity: "{{ entity }}"
                   action: "{{ would }}"
                   best_time: now

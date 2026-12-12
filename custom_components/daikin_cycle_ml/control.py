@@ -47,6 +47,7 @@ from .engine import advice as adv
 from .engine import control_budget as cb
 from .engine import control_hold as ch
 from .engine import control_tracker as ct
+from .engine import readiness as rd
 from .engine import trim_response as tr
 
 _LOGGER = logging.getLogger(__name__)
@@ -432,6 +433,7 @@ class ControlTracker:
         rec = adv.record(self.state, now=now, automation=str(data["automation"]), blueprint=bp,
                          role=ct.BLUEPRINT_ROLES.get(bp, "other"), data=data,
                          room_err_k=adv.room_error(self.state, now))
+        rd.note_advise(self.state, str(data["automation"]), bp, now)     # #653 act gate
         self._save()
         if rec.get("ask"):        # #645 PR4: one "Apply?" question per advice
             self.hass.async_create_task(advice_ask.async_ask(self.hass, self.coordinator, rec))
@@ -523,6 +525,14 @@ class ControlTracker:
             # #646 §4 + §5: what each blueprint still needs, and its backtest
             out["readiness"] = backtest_runner.readiness(self.hass, self.coordinator, controls)
             out["backtest"] = getattr(self.coordinator, "backtest", None)
+            # #653: Act / Ask only after readiness, backtest and 14 days in Advise with a score
+            gate, changed = rd.gates(self.state, inst, out["readiness"], now)
+            out["act_gate"] = gate
+            for auto, row in out["blueprints"].items():
+                if auto in gate:
+                    row["act"] = gate[auto]
+            if changed:
+                self._save()
         adv = self._advice()
         if adv:
             # #596: the trim controller shows the shadow advice and its drivers

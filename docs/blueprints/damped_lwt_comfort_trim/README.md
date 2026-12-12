@@ -68,7 +68,10 @@ expect; the Efficiency card shows it under **Control → Advice**, and after
 it expires Daikin Cycle ML scores whether it was right. With **Ask (apply on a tap)** the
 advice comes as a notification with **Apply** and **Dismiss** (and an
 Apply button in the card); after Apply it does exactly that step. Switch
-**Mode** to **Act** when you trust it. See
+**Mode** to **Act** when you trust it. Act and Ask take effect only once
+Daikin Cycle ML allows it: everything on its checklist is set, its
+backtest is shown and it advised for 14 days with a scored advice (the
+Control tab shows what is missing); until then it keeps advising. See
 [Advice first](../../BLUEPRINTS.md#advice-first).
 
 ## Is it working?

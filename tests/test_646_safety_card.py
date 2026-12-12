@@ -260,6 +260,18 @@ async def test_readiness_and_backtest_per_blueprint(hass: HomeAssistant, monkeyp
     assert "Backtest: this blueprint protects, it does not save energy." in en
     assert "Terugtest, laatste" in _text(html["nl"]) and "Klaar " in _text(html["nl"])
     assert "Test rétrospectif" in _text(html["fr"]) and "Test sullo storico" in _text(html["it"])
+    # #653: Act / Ask run as Advise until the gate opens; the learning guard is not gated
+    gate = a["act_gate"]["automation.comfort_trim"]
+    assert gate["reasons"] == ["readiness", "advise_days", "shadow_score"] and not gate["allowed"]
+    assert a["act_gate"]["automation.learning_guard"]["gated"] is False
+    assert a["blueprints"]["automation.comfort_trim"]["act"] == gate
+    for lang in LANGS:
+        assert 'data-gate="readiness,advise_days,shadow_score"' in html[lang], lang
+        assert html[lang].count("data-gate=") == 2, lang          # trim + mild guard, not the learning guard
+    assert ("Act and Ask run as Advise until everything above is set, it has advised for 14 days (0 so far), "
+            "one of its advices is scored.") in en
+    assert "Handelen en Vragen werken als Adviseren tot" in _text(html["nl"])
+    assert "jusqu&#39;à ce que" in html["fr"] and "finché" in _text(html["it"])
     if not _playwright():
         return
     SHOTS.mkdir(exist_ok=True)

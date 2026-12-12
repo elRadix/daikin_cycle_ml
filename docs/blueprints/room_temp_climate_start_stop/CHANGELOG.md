@@ -5,6 +5,19 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.5.0] - 2026-12-12
+
+### Changed
+
+- **Act and Ask wait for Daikin Cycle ML's go** (#653). The blueprint
+  writes (or asks) only when everything it needs is set (Efficiency card,
+  Control tab: *ready N of M*), its backtest on your last 30 days is
+  shown and it ran in Advise for 14 days with at least one scored advice.
+  Until then it advises, also when *Mode* is Act or Ask; the Control tab
+  says what is still missing. Once allowed it stays allowed while the
+  checklist and the backtest hold. With an older Daikin Cycle ML (no
+  gate published) it behaves as before.
+
 ## [1.4.0] - 2026-12-12
 
 ### Added

@@ -27,6 +27,10 @@
   (Configure → Sensors)*), and its backtest on your last 30 days: *would
   have saved 11.66 kWh (2.1 %), 3.4 writes a day, room below target for
   200 h (estimate)*, or why there is none.
+- Control tab (#653): under every blueprint that writes to the heat pump,
+  whether it may act: *Act and Ask run as Advise until everything above
+  is set, it has advised for 14 days (5 so far), one of its advices is
+  scored*, or *Act and Ask: allowed* (green).
 
 ## [1.20.0] - 2026-12-12
 

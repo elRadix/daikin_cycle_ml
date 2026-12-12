@@ -16,9 +16,9 @@ blueprint:
     chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.8.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.9.0. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
-    blueprint has control. 1.2.1 follows the forecast trim advice (a change from the water temperature now) when set to "follow" (Efficiency card, Control tab). 1.3.0 uses the house settings of Daikin Cycle ML (home profile, wider after it kept reversing itself) unless you turn that off. 1.4.0 writes nothing on a unit with room thermostat control or a fixed water temperature (no heating curve) and says what to change. 1.5.0 aims at the room setpoint Daikin Cycle ML knows unless you turn that off. 1.5.1 also writes on room thermostat control ([C-07]=2, the offset is accepted there) and warns once. 1.6.0 waits as long as your house takes to answer a step (measured by Daikin Cycle ML; the cooldown is the minimum), does not reverse a step before it has worked out, holds after hot water and defrost, and narrows its range after it reversed itself twice. 1.7.0 has an Advise mode: it writes nothing and shows what it would do, when and the effect to expect. 1.8.0 adds Ask: the advice comes with Apply / Dismiss buttons and is done after a tap. Read the guide and the risks first:
+    blueprint has control. 1.2.1 follows the forecast trim advice (a change from the water temperature now) when set to "follow" (Efficiency card, Control tab). 1.3.0 uses the house settings of Daikin Cycle ML (home profile, wider after it kept reversing itself) unless you turn that off. 1.4.0 writes nothing on a unit with room thermostat control or a fixed water temperature (no heating curve) and says what to change. 1.5.0 aims at the room setpoint Daikin Cycle ML knows unless you turn that off. 1.5.1 also writes on room thermostat control ([C-07]=2, the offset is accepted there) and warns once. 1.6.0 waits as long as your house takes to answer a step (measured by Daikin Cycle ML; the cooldown is the minimum), does not reverse a step before it has worked out, holds after hot water and defrost, and narrows its range after it reversed itself twice. 1.7.0 has an Advise mode: it writes nothing and shows what it would do, when and the effect to expect. 1.8.0 adds Ask: the advice comes with Apply / Dismiss buttons and is done after a tap. 1.9.0 acts (or asks) only after Daikin Cycle ML allows it: everything it needs is set, its backtest is shown and it advised for 14 days with a score; until then it advises. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -213,7 +213,7 @@ variables:
   emap: "{{ state_attr(dcm, 'entity_map') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.8.0"
+  bp_version: "1.9.0"
   run_mode_in: !input run_mode
   unit_trim: "{{ (ctl.get('unit_control') or {}).get('trim') or 'unknown' }}"
   unit_ok: "{{ backend == 'espaltherma_v2' or unit_trim != 'fixed_setpoint' }}"
@@ -223,8 +223,7 @@ variables:
   me_last: "{{ me_ctl.get('last') or {} }}"
   me_resp: "{{ me_ctl.get('response') or {} }}"  # #659: lag (cooldown floor = setting), no early reversal, damping, hold after DHW / defrost
   dhw_hold: "{{ me_resp.get('hold_until') is number and now().timestamp() < me_resp.get('hold_until') }}"
-  # another official blueprint has control (Daikin Cycle ML decides who may write)
-  blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"
+  blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"  # another official blueprint has control
   backend_in: !input backend
   backend: >-
     {% if backend_in != 'auto' %}{{ backend_in }}{% else %}{{ (ctl.get('backends') or ['none']) | first }}{% endif %}
@@ -285,8 +284,7 @@ variables:
     {% elif offset_entity.startswith('number.') %}{{ states(offset_entity) | float(none) }}
     {% elif offset_entity.startswith('climate.') %}{{ state_attr(offset_entity, 'temperature') | float(none) }}
     {% else %}{{ none }}{% endif %}
-  # an "offset" outside ±10 K is an absolute temperature: never write to it
-  offset_valid: "{{ offset_now is number and -10 <= offset_now <= 10 }}"
+  offset_valid: "{{ offset_now is number and -10 <= offset_now <= 10 }}"  # outside ±10 K = absolute: never write
   watched: "{{ esp_entity if backend == 'espaltherma_v2' else offset_entity }}"
   since_change: >-
     {% set s = states[watched] if watched else none %}
@@ -321,11 +319,14 @@ variables:
   esp_target: >-
     {% if base_lwt is number and desired is number %}{{ [[(base_lwt + desired) | round(0), min_lwt] | max, max_lwt] | min }}{% else %}{{ none }}{% endif %}
   # #645: advise mode: what it would write (empty = nothing) and its open advice
+  act_gate: "{{ state_attr(control_sensor, 'act_gate') if control_sensor else none }}"  # #653: Act / Ask only after readiness,
+  act_ok: "{{ act_gate is not mapping or (act_gate.get(me) or {}).get('allowed', false) }}"  # backtest, 14 days advise + score
+  run_mode: "{{ run_mode_in if run_mode_in == 'advise' or act_ok else 'advise' }}"
   me_adv: "{{ (state_attr(control_sensor, 'advice') or []) | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and me else {} }}"
   would: "{% if not blocked and (unit_ok or offset_in) and desired is number and desired != offset_now %}Water offset {{ offset_now | int }} → {{ desired }} K{% endif %}"
   # #645 PR4: Ask mode: the user approved exactly this step (Apply)
-  approved: "{{ run_mode_in == 'ask' and would != '' and me_adv.get('status') == 'approved' and me_adv.get('action') == would }}"
-  adv_mode: "{{ run_mode_in in ['advise', 'ask'] and not approved }}"
+  approved: "{{ run_mode == 'ask' and would != '' and me_adv.get('status') == 'approved' and me_adv.get('action') == would }}"
+  adv_mode: "{{ run_mode in ['advise', 'ask'] and not approved }}"
   label: "Room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C{{ ', forecast advice ' ~ advice | int ~ ' K' if advice is number else '' }}"
 
 actions:
@@ -383,7 +384,7 @@ actions:
               - action: daikin_cycle_ml.report_action
                 continue_on_error: true
                 data: {entry_id: "{{ entry_id }}", automation: "{{ me }}", blueprint: damped_lwt_comfort_trim, version: "{{ bp_version }}",
-                       kind: advice, ask: "{{ run_mode_in == 'ask' }}", entity: "{{ watched }}", action: "{{ would }}", best_time: now, why: "{{ label }}",
+                       kind: advice, ask: "{{ run_mode == 'ask' }}", entity: "{{ watched }}", action: "{{ would }}", best_time: now, why: "{{ label }}",
                        comfort: "{{ ('warmer' if desired > offset_now else 'cooler') ~ ' room within about ' ~ cooldown_h | round(1) ~ ' h' if would else '' }}",
                        comfort_k: "{{ desired - offset_now if would else none }}", expires_h: "{{ cooldown_h }}",
                        confidence: "{{ 'high' if (error | abs) > 2 * deadband else 'medium' }}",
