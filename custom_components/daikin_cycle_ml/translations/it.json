@@ -1786,6 +1786,20 @@
           "description": "ID della voce di configurazione. Facoltativo con una sola pompa di calore."
         }
       }
+    },
+    "dismiss_advice": {
+      "name": "Ignora un consiglio",
+      "description": "Ignora un consiglio aperto di un blueprint Daikin Cycle ML (modalità Consiglia). Non conta come seguito né come perso; viene comunque valutato dopo.",
+      "fields": {
+        "advice_id": {
+          "name": "Consiglio",
+          "description": "L'id del consiglio (sensore control, attributo advice)."
+        },
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una sola pompa di calore."
+        }
+      }
     }
   },
   "selector": {
@@ -1933,6 +1947,9 @@
     },
     "not_a_blueprint": {
       "message": "{entity} non usa un blueprint ufficiale di Daikin Cycle ML."
+    },
+    "advice_not_open": {
+      "message": "Il consiglio {id} non è aperto: è stato seguito, ignorato o è scaduto."
     }
   }
 }

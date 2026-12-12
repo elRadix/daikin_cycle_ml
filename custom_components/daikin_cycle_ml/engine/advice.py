@@ -8,7 +8,7 @@ instead of writing. One record per advice, kept in the control state
     {"id", "automation", "blueprint", "role", "ts", "expires_ts",
      "action", "best_time", "why", "expected": {kwh, cost}, "lost": {kwh, cost},
      "confidence", "confidence_reason", "comfort", "comfort_k",
-     "status": open / followed / expired / superseded / none,
+     "status": open / followed / dismissed / expired / superseded / none,
      "room_err_k": room error when advised, "outcome": {...}}
 
 - An empty ``action`` is stored as **no advice** with its reason
@@ -16,6 +16,8 @@ instead of writing. One record per advice, kept in the control state
 - A new advice of the same automation supersedes the open one.
 - A write by the same automation while its advice is open marks it
   ``followed`` (Act mode, or the user applied it).
+- The user can dismiss an open advice (``dismissed``, #645 PR2): it is
+  not followed and not counted as missed, but still scored.
 - After it expires an advice is scored by the outcome function of its
   role. Room roles (trim, start / stop, turnover guard): was the advised
   comfort direction what the room needed? Roles without an outcome
@@ -135,6 +137,17 @@ def followed(state: dict[str, Any], automation: str, now: float) -> bool:
     return False
 
 
+def dismiss(state: dict[str, Any], advice_id: str, now: float) -> dict[str, Any] | None:
+    """The user dismissed an open advice; None when it is not open."""
+    recs: list[dict[str, Any]] = state.get("advice") or []
+    for r in recs:
+        if r.get("id") == advice_id and r.get("status") == "open" and now <= float(r["expires_ts"]):
+            r["status"] = "dismissed"
+            r["closed_ts"] = now
+            return r
+    return None
+
+
 def _room_outcome(rec: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, Any] | None:
     """Was the advised comfort direction what the room needed?
 
@@ -212,7 +225,8 @@ def score(state: Mapping[str, Any], now: float, days: int) -> dict[str, Any]:
     missed = [r for r in given if r.get("status") in ("expired", "superseded")]
     return {
         "days": days, "advice": len(given), "no_advice": len(recs) - len(given),
-        "followed": len(fol), "scored": len(scored), "right": right,
+        "followed": len(fol), "dismissed": sum(1 for r in given if r.get("status") == "dismissed"),
+        "scored": len(scored), "right": right,
         "right_pct": round(100.0 * right / len(scored)) if scored else None,
         "saved_kwh": _sum(fol, "kwh"), "saved_cost": _sum(fol, "cost"),
         "missed_kwh": _sum(missed, "kwh"), "missed_cost": _sum(missed, "cost"),

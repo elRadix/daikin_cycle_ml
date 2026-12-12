@@ -1019,6 +1019,24 @@ set_blueprint_active:
       selector:
         boolean:
 
+dismiss_advice:
+  name: Dismiss an advice
+  description: Dismisses an open advice of a Daikin Cycle ML blueprint (Advise mode). It is not followed and not counted as missed; it is still scored afterwards.
+  fields:
+    entry_id:
+      name: Config entry
+      description: Config entry ID. Optional with one heat pump.
+      required: false
+      selector:
+        config_entry:
+          integration: daikin_cycle_ml
+    advice_id:
+      name: Advice
+      description: The advice's id (control sensor, attribute advice).
+      required: true
+      selector:
+        text:
+
 release_control:
   name: Release control
   description: Puts back every value a Daikin Cycle ML blueprint holds away from its normal setting (all, or those of one automation or entity).

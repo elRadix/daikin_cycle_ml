@@ -54,7 +54,7 @@ const out = { defined, tags: Object.keys(ctx.customElements._d), picker: win.cus
   version: win.DaikinEfficiencyCard.version, suffix: P.data.SUFFIX, binary: P.data.BINARY,
   i18n: P.i18n, verdicts: P.verdicts, limits: P.assess.LIMITS, tabs: P.render.TABS, cases: {}, unit: {} };
 for (const [name, c] of Object.entries(D.cases)) {
-  const hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang } };
+  const hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang }, user: c.user, config: c.hass_config };
   const ids = P.data.resolveEntities(hass, c.config || {});
   const buf = P.data.parseHistory(c.history || {}, ids, (c.config || {}).room_entity);
   const now = Date.parse(c.now) / 1000;

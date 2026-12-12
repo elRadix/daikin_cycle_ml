@@ -1,5 +1,18 @@
 # Changelog · Efficiency card (native)
 
+## [1.18.0] - 2026-12-12
+
+### Added
+
+- Control tab, **Advice** ([#645](https://github.com/elRadix/daikin_cycle_ml/issues/645)):
+  what each blueprint in Advise mode would do, with the best time, the
+  saving (kWh and money) or what is lost, the confidence and why, the
+  expected effect on the room and until when it applies; *no advice now*
+  with the reason for the others. A line with this week's score (advice,
+  followed, dismissed, right of scored, saved, missed). **Dismiss** (an
+  administrator, `daikin_cycle_ml.dismiss_advice`) and **Open the
+  automation**. EN / NL / FR / IT, dark mode.
+
 ## [1.17.0] - 2026-12-12
 
 ### Fixed

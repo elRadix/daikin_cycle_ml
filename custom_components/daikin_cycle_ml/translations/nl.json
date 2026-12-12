@@ -1786,6 +1786,20 @@
           "description": "Config-entry-ID. Optioneel met één warmtepomp."
         }
       }
+    },
+    "dismiss_advice": {
+      "name": "Advies negeren",
+      "description": "Negeert een open advies van een Daikin Cycle ML-blueprint (modus Adviseren). Het telt niet als opgevolgd en niet als gemist; het wordt achteraf wel beoordeeld.",
+      "fields": {
+        "advice_id": {
+          "name": "Advies",
+          "description": "De id van het advies (sensor control, attribuut advice)."
+        },
+        "entry_id": {
+          "name": "Config-entry",
+          "description": "Config-entry-ID. Optioneel met één warmtepomp."
+        }
+      }
     }
   },
   "selector": {
@@ -1933,6 +1947,9 @@
     },
     "not_a_blueprint": {
       "message": "{entity} gebruikt geen officiële Daikin Cycle ML-blueprint."
+    },
+    "advice_not_open": {
+      "message": "Advies {id} is niet open: het is opgevolgd, genegeerd of verlopen."
     }
   }
 }

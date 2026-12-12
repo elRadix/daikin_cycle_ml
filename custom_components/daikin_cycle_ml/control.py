@@ -54,6 +54,7 @@ _LOGGER = logging.getLogger(__name__)
 SERVICE_REPORT_ACTION = "report_action"
 SERVICE_SET_ACTIVE = "set_blueprint_active"
 SERVICE_RELEASE = "release_control"
+SERVICE_DISMISS_ADVICE = "dismiss_advice"
 HOLD_CHECK_S = 60          # #646 §1: how often held values are checked
 REMOVE_GRACE_S = 180.0     # an automation reload removes and re-adds it
 RESTORE_TIMEOUT_S = 10.0   # per restore call (Onecta is a cloud call)
@@ -106,6 +107,11 @@ SCHEMA_RELEASE = vol.Schema({
     vol.Optional("entry_id"): cv.string,
 })
 
+
+SCHEMA_DISMISS_ADVICE = vol.Schema({
+    vol.Required("advice_id"): cv.string,
+    vol.Optional("entry_id"): cv.string,
+})
 
 SCHEMA_SET_ACTIVE = vol.Schema({
     vol.Required("automation"): cv.entity_id,
@@ -409,6 +415,13 @@ class ControlTracker:
         self._save()
         return {"recorded": True, "kind": "advice", "advice_id": rec["id"], "status": rec["status"]}
 
+    def dismiss_advice(self, advice_id: str) -> dict[str, Any] | None:
+        """#645 PR2: the user dismissed an open advice (Control tab)."""
+        rec = adv.dismiss(self.state, advice_id, time.time())
+        if rec is not None:
+            self._save()
+        return rec
+
     def _room_target_mismatch(self) -> bool:
         """#659: the room input is an average of rooms (group / min_max)
         while the target is one room's setpoint (thermostat or entity)."""
@@ -674,6 +687,20 @@ async def _handle_release(hass: HomeAssistant, call: ServiceCall) -> dict[str, A
             "held": ch.select(tracker.state)}
 
 
+async def _handle_dismiss(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    from .services import _resolve_optional_coordinator
+    coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
+    tracker = tracker_of(coord)
+    if tracker is None:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_entry")
+    rec = tracker.dismiss_advice(str(call.data["advice_id"]))
+    if rec is None:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="advice_not_open",
+                                     translation_placeholders={"id": str(call.data["advice_id"])})
+    tracker.coordinator.async_update_listeners()
+    return {"dismissed": rec["id"], "automation": rec["automation"]}
+
+
 async def async_release_removed_entry(hass: HomeAssistant, entry_id: str) -> list[dict[str, Any]]:
     """#646 §1: the integration is removed: put back what its blueprints held."""
     store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.control_{entry_id}")
@@ -695,3 +722,5 @@ def async_register_control_service(hass: HomeAssistant) -> None:
                                  schema=SCHEMA_SET_ACTIVE, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, SERVICE_RELEASE, partial(_handle_release, hass),
                                  schema=SCHEMA_RELEASE, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, SERVICE_DISMISS_ADVICE, partial(_handle_dismiss, hass),
+                                 schema=SCHEMA_DISMISS_ADVICE, supports_response=SupportsResponse.OPTIONAL)

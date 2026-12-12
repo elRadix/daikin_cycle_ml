@@ -9,6 +9,10 @@
  * and the settings that suit this house. Data: the control sensor.
  * #596: the forecast trim advice (opt-in, shadow mode) with its on / off
  * button (set_card_settings). Data: the recommended_lwt_trim sensor.
+ * #645 PR2: the advice of blueprints in Advise mode (what, best time,
+ * saving or loss, confidence, why), this week's advice score and Dismiss
+ * (daikin_cycle_ml.dismiss_advice, an administrator). Data: the control
+ * sensor's advice / advice_score.
  */
 (function () {
   "use strict";
@@ -43,7 +47,8 @@
   function model(hass, st) {
     if (!st) return null;
     const a = st.attributes || {}, names = {};
-    const autos = new Set(Object.keys(a.blueprints || {}).concat(Object.keys(a.controllers || {}), a.active || []));
+    const autos = new Set(Object.keys(a.blueprints || {}).concat(Object.keys(a.controllers || {}), a.active || [],
+      (a.advice || []).map((r) => r && r.automation).filter(Boolean)));
     for (const c of (a.changes || []).concat(a.log || [])) if (c.entity) autos.add(c.entity);
     const edit = {};
     for (const id of autos) {
@@ -53,7 +58,7 @@
       if (id.startsWith("script.")) edit[id] = "/config/script/edit/" + id.slice(7);
       else if (id.startsWith("automation.") && s && s.attributes && s.attributes.id) edit[id] = "/config/automation/edit/" + encodeURIComponent(String(s.attributes.id));
     }
-    return { state: st.state, a, names, edit };
+    return { state: st.state, a, names, edit, cur: (hass && hass.config && hass.config.currency) || "EUR" };
   }
 
   /* the tab's dot: act -> bad, watch or a change by hand on a controlled setting -> watch */
@@ -123,6 +128,43 @@
     return `<div class="bpl">` + (path ? `<button class="go" data-act="bp-edit" data-bp="${esc(auto)}">✏️ ${esc(t.edit)}</button>`
       : auto && auto.startsWith("automation.") ? `<span class="muted">${esc(t.no_edit)}</span> ` : "")
       + (bpId ? `<a class="go" href="${manualUrl(bpId)}" target="_blank" rel="noopener noreferrer">📘 ${esc(t.manual)}</a>` : "") + `</div>`;
+  }
+
+  /* #645 PR2: the open advice (one per automation), the "no advice" lines and this week's score */
+  function advice(c, t, f, ui, admin) {
+    const esc = P.data.esc, T = t.adv, list = (c.a.advice || []).filter((r) => r && r.automation && r.id)
+      .sort((x, y) => (x.status === "open" ? 0 : 1) - (y.status === "open" ? 0 : 1));   /* open advice first, then "no advice" */
+    const sc = (c.a.advice_score || {})["7d"] || null;
+    if (!list.length && !(sc && sc.advice)) return "";
+    const cur = new Intl.NumberFormat(c.lang, { style: "currency", currency: c.cur, maximumFractionDigits: 2 });
+    const money = (m) => (!m ? "" : [m.kwh !== undefined && m.kwh !== null ? f.fill("{v} kWh", { v: m.kwh }) : "",
+      m.cost !== undefined && m.cost !== null ? cur.format(m.cost) : ""].filter(Boolean).join(" · "));
+    const items = list.map((r) => {
+      const name = esc(c.names[r.automation] || r.automation);
+      if (r.status !== "open") return `<li class="adv none" data-adv="${esc(r.id)}"><span class="muted">${name}: ${esc(f.fill(T.none, { why: r.reason_none || "" }))}</span></li>`;
+      const save = money(r.expected), lost = money(r.lost);
+      const facts = [r.best_time ? f.fill(T.when, { t: r.best_time }) : "", save ? f.fill(T.saves, { v: save }) : "", lost ? f.fill(T.lost, { v: lost }) : "",
+        f.fill(T.conf, { c: T.cl[r.confidence] || r.confidence }), r.expires_ts ? f.fill(T.until, { t: f.time(r.expires_ts * 1000) }) : ""].filter(Boolean);
+      const btn = ui.advBusy === r.id ? `<span class="muted">${esc(t.busy)}</span>`
+        : admin ? `<button class="go" data-act="bp-dismiss" data-adv="${esc(r.id)}">${esc(T.dismiss)}</button>` : "";
+      const edit = c.edit[r.automation] ? `<button class="go" data-act="bp-edit" data-bp="${esc(r.automation)}">✏️ ${esc(T.open)}</button>` : "";
+      return `<li class="adv ${esc(r.confidence || "low")}" data-adv="${esc(r.id)}"><div class="bph">💡 <b>${esc(r.action)}</b> <span class="muted">${name}</span></div>`
+        + `<div class="advf">${facts.map((x) => `<span>${esc(x)}</span>`).join("")}</div>`
+        + (r.why ? `<div class="bpw">${esc(r.why)}</div>` : "") + (r.comfort ? `<div class="muted">${esc(f.fill(T.comfort, { v: r.comfort }))}</div>` : "")
+        + (r.confidence_reason ? `<div class="muted">${esc(r.confidence_reason)}</div>` : "")
+        + (btn || edit ? `<div class="bpb">${btn} ${edit}</div>` : "") + `</li>`;
+    }).join("");
+    let line = "";
+    if (sc && sc.advice) {
+      const parts = [f.fill(T.s_n, { n: sc.advice, fol: sc.followed, dis: sc.dismissed || 0 })];
+      if (sc.scored) parts.push(f.fill(T.s_right, { r: sc.right, s: sc.scored, p: sc.right_pct }));
+      if (sc.saved_kwh || sc.saved_cost) parts.push(f.fill(T.s_saved, { v: money({ kwh: sc.saved_kwh || null, cost: sc.saved_cost || null }) }));
+      if (sc.missed_kwh || sc.missed_cost) parts.push(f.fill(T.s_missed, { v: money({ kwh: sc.missed_kwh || null, cost: sc.missed_cost || null }) }));
+      line = `<div class="advs" data-adv-score="1">${esc(T.week + ": " + parts.join(" · "))}</div>`;
+    }
+    const msg = ui.advMsg ? `<div class="note warn" role="status">${esc(ui.advMsg)}</div>` : "";
+    return `<div class="sect" data-adv-sect="1">${esc(T.title)}</div>${msg}` + (items ? `<ul class="bps advl">${items}</ul>` : "")
+      + `${line}<div class="muted advh">${esc(T.help)}</div>`;
   }
 
   function suggestions(sg, t, f) {
@@ -240,6 +282,7 @@
     s += active.length ? `<ul class="bps" data-active="1">${active.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`
       : `<div class="note" data-active="0">${esc(keys.length ? t.none_active : t.none_bp + " " + t.start_tip)}`
         + (keys.length ? "" : ` <button class="go" data-act="bp-add">${esc(t.goto_add)}</button>`) + `</div>`;
+    s += advice(c, t, f, ui, m.admin !== false);   /* #645 PR2 */
     s += forecast(m, t, f, ui);
     const log = (A.log || []).filter((x) => x && x.ts);
     s += U.sec(ui, "ctl-log", t.sec_log, log.length ? f.fill(t.log_sum, { t: f.time(Number(log[0].ts) * 1000) }) : "—", "", logList(c, t, f, lang));
@@ -282,6 +325,19 @@
       .then(() => { card._sig = null; card._draw(); });
   }
 
+  /* #645 PR2: dismiss an open advice (daikin_cycle_ml.dismiss_advice) */
+  function dismiss(card, id, t) {
+    const ui = card._ui;
+    ui.advBusy = id; ui.advMsg = null;
+    card._draw();
+    const data = { advice_id: id };
+    const entry = card._ctlEntry ? card._ctlEntry() : null;
+    if (entry) data.entry_id = entry;
+    return Promise.resolve(card._hass.callService(P.data.DOMAIN, "dismiss_advice", data))
+      .then(() => { ui.advBusy = null; }, (err) => { ui.advBusy = null; ui.advMsg = t.failed.replace("{msg}", errText(err)); })
+      .then(() => { card._sig = null; card._draw(); });
+  }
+
   /* #617: Home Assistant's own navigation (the frontend listens to location-changed) */
   function navigate(path) {
     if (!path) return;
@@ -294,6 +350,7 @@
     const ui = card._ui, auto = el.getAttribute("data-bp");
     const m = card._lastModel, c = m && m.ctl, t = tr(m && has(m.lang) ? m.lang : "en");
     if (act.startsWith("fc-")) return fcClick(card, act, t);
+    if (act === "bp-dismiss") return dismiss(card, el.getAttribute("data-adv"), t);
     if (act === "bp-edit") return navigate(c && c.edit && c.edit[auto]);
     if (act === "bp-add") {
       ui.open = Object.assign({}, ui.open, { "ctl-add": true }); P.ui.saveOpen(ui.open); card._draw();
@@ -341,10 +398,14 @@
     .log li { display: grid; grid-template-columns: auto auto minmax(0,1fr); gap: 2px 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--divider-color); }
     .log li.watch .lw { color: #E65100; } .log .lt { color: var(--secondary-text-color); white-space: nowrap; font-variant-numeric: tabular-nums; }
     .log .lb { font-size: .82em; font-weight: 700; border-radius: 8px; padding: 0 6px; background: var(--secondary-background-color); white-space: nowrap; }
+    .adv { border-left-color: #8E24AA; } .adv.none { background: none; border-left: 0; padding: 2px 0; margin: 2px 0; }
+    .advf { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 2px; }
+    .advf span { font-size: .8em; font-weight: 600; border-radius: 8px; padding: 1px 8px; background: var(--card-background-color); }
+    .advs { font-size: .86em; margin: 2px 0 4px; font-variant-numeric: tabular-nums; } .advh { font-size: .8em; margin-bottom: 8px; }
     .log .lb.blueprint { color: #1565C0; } .log .lb.user { color: #E65100; } .log .lb.external { color: #6A1B9A; }
   `;
 
-  Object.assign(P, { control: { EXCLUSIVE, SINGLE, GUIDE, CATALOG, importUrl, catalog, unitBad, STYLE, conflicts, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, manualUrl, navigate } });
+  Object.assign(P, { control: { EXCLUSIVE, SINGLE, GUIDE, CATALOG, importUrl, catalog, unitBad, STYLE, conflicts, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, manualUrl, navigate, advice } });
   Object.defineProperty(P.control, "T", { get: () => P.ctltext.T, enumerable: true });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

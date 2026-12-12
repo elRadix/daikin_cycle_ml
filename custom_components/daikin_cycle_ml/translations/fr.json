@@ -1786,6 +1786,20 @@
                     "description": "ID de l'entrée de configuration. Facultatif avec une seule pompe à chaleur."
                 }
             }
+        },
+        "dismiss_advice": {
+            "name": "Ignorer un conseil",
+            "description": "Ignore un conseil ouvert d'un blueprint Daikin Cycle ML (mode Conseiller). Il ne compte ni comme suivi ni comme manqué ; il est quand même évalué ensuite.",
+            "fields": {
+                "advice_id": {
+                    "name": "Conseil",
+                    "description": "L'identifiant du conseil (capteur control, attribut advice)."
+                },
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée de configuration. Facultatif avec une seule pompe à chaleur."
+                }
+            }
         }
     },
     "selector": {
@@ -1933,6 +1947,9 @@
         },
         "not_a_blueprint": {
             "message": "{entity} n'utilise pas de blueprint officiel Daikin Cycle ML."
+        },
+        "advice_not_open": {
+            "message": "Le conseil {id} n'est pas ouvert : il a été suivi, ignoré ou a expiré."
         }
     }
 }

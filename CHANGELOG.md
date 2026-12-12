@@ -21,6 +21,12 @@
   expires every advice is scored (room blueprints: was the advised
   direction what the room needed). The `control` sensor shows `advice` and
   `advice_score` (7 / 30 days); diagnostics section `advice`.
+- Advice in the Efficiency card (#645 PR2, roadmap #653 M3): the Control
+  tab lists what each blueprint in Advise mode would do, with the best
+  time, the saving or loss, the confidence and why, and this week's advice
+  score; card 1.18.0. New service `dismiss_advice` (an open advice is not
+  followed and not counted as missed, but still scored; `advice_score`
+  counts `dismissed`), used by the card's **Dismiss** button.
 - One write budget per backend for all blueprints (#646): writes are counted per
   backend over 24 h (Onecta 40, P1/P2 288, ESPAltherma 96), a reserve is kept for
   the fail-safe release, the rest is shared by priority. A fixed priority order

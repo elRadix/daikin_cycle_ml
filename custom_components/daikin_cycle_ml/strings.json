@@ -1895,6 +1895,20 @@
           "description": "Config entry ID. Optional with one heat pump."
         }
       }
+    },
+    "dismiss_advice": {
+      "name": "Dismiss an advice",
+      "description": "Dismisses an open advice of a Daikin Cycle ML blueprint (Advise mode). It is not followed and not counted as missed; it is still scored afterwards.",
+      "fields": {
+        "advice_id": {
+          "name": "Advice",
+          "description": "The advice's id (control sensor, attribute advice)."
+        },
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1933,6 +1947,9 @@
     },
     "not_a_blueprint": {
       "message": "{entity} does not use an official Daikin Cycle ML blueprint."
+    },
+    "advice_not_open": {
+      "message": "Advice {id} is not open: it was followed, dismissed or has expired."
     }
   }
 }

@@ -715,8 +715,14 @@ blueprint can report what it **would** do instead of writing it. It calls
   below target, cooler when above, nothing when on target. Advice of
   other kinds stays *unscored* until its measurement exists.
 - The `control` sensor shows the open advice (`advice`) and the score over
-  7 and 30 days (`advice_score`: advice, followed, scored, right, saved
-  and missed kWh / cost).
+  7 and 30 days (`advice_score`: advice, followed, dismissed, scored,
+  right, saved and missed kWh / cost).
+- **In the Efficiency card** the Control tab lists the open advice under
+  *Advice*: the action, the best time, the saving (or what is lost), the
+  confidence and why, with the automation it comes from, and a line with
+  this week's score. An administrator can **dismiss** an advice
+  (`daikin_cycle_ml.dismiss_advice`): it is not followed and not counted
+  as missed, but still scored afterwards.
 
 ## Write budget and priority
 

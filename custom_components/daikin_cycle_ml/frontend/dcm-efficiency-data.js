@@ -383,6 +383,7 @@
     return {
       ids, ok, lang, now, range, control, roomEntity: !!roomE,
       ctl: P.control ? P.control.model(hass, st("control")) : null,
+      admin: !hass || !hass.user || hass.user.is_admin !== false,   /* #645 PR2: Dismiss only for an administrator */
       trim: st("recommended_lwt_trim") || null,
       model: specs.model ? String(specs.model).toUpperCase() : "",
       meta: [specs.family, num(specs.kw) ? num(specs.kw) + " kW" : "", specs.refrigerant]

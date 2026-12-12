@@ -171,3 +171,37 @@ async def test_advice_diagnostics(hass: HomeAssistant) -> None:
     assert diag["advice"]["score_30d"]["advice"] == 1
     entry.runtime_data.control = None
     assert _advice_snapshot(entry.runtime_data) is None
+
+
+def test_dismiss_and_score() -> None:
+    s: dict[str, Any] = {}
+    rec = _rec(s, action="Raise water +1 K", expected_kwh=0.5)
+    assert adv.dismiss(s, "nope", T0) is None
+    assert adv.dismiss(s, rec["id"], T0 + rec["expires_ts"]) is None          # after it expired: not open
+    out = adv.dismiss(s, rec["id"], T0 + 60)
+    assert out is rec and rec["status"] == "dismissed" and rec["closed_ts"] == T0 + 60
+    assert adv.dismiss(s, rec["id"], T0 + 61) is None                         # once
+    assert adv.open_advice(s, T0 + 61) == []
+    sc = adv.score(s, T0 + 120, 7)
+    assert sc["dismissed"] == 1 and sc["followed"] == 0 and sc["missed_kwh"] == 0.0   # not counted as missed
+    adv.settle(s, rec["expires_ts"] + 1)
+    assert "outcome" in rec                                                       # still scored
+
+
+async def test_dismiss_advice_service(hass: HomeAssistant) -> None:
+    from homeassistant.exceptions import ServiceValidationError
+    entry = await _setup(hass)
+    res = await hass.services.async_call(DOMAIN, "report_action", {
+        "automation": "automation.trim", "blueprint": "damped_lwt_comfort_trim", "kind": "advice",
+        "action": "Raise water +1 K", "expected_kwh": 0.4}, blocking=True, return_response=True)
+    out = await hass.services.async_call(DOMAIN, "dismiss_advice", {"advice_id": res["advice_id"]},
+                                         blocking=True, return_response=True)
+    assert out == {"dismissed": res["advice_id"], "automation": "automation.trim"}
+    tracker = control.tracker_of(entry.runtime_data)
+    assert tracker.state["advice"][-1]["status"] == "dismissed"
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "dismiss_advice", {"advice_id": res["advice_id"]}, blocking=True)
+    assert err.value.translation_key == "advice_not_open"
+    entry.runtime_data.control = None
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "dismiss_advice", {"advice_id": "x"}, blocking=True)

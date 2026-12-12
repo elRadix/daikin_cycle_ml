@@ -273,6 +273,27 @@
   };
 
 
+  /* #645 PR2: the advice list of the Control tab */
+  const ADV = {
+    en: { title: "Advice", none: "no advice now ({why})", when: "best time {t}", saves: "saves {v}", lost: "lost {v}", conf: "confidence {c}",
+      cl: { high: "high", medium: "medium", low: "low" }, until: "until {t}", comfort: "Comfort: {v}", dismiss: "Dismiss", open: "Open the automation",
+      week: "This week", s_n: "{n} advice, {fol} followed, {dis} dismissed", s_right: "right {r} of {s} ({p} %)", s_saved: "saved {v}", s_missed: "missed {v}",
+      help: "A blueprint in Advise mode writes nothing: it says what it would do and is scored afterwards. Dismissed advice is still scored." },
+    nl: { title: "Advies", none: "nu geen advies ({why})", when: "beste moment {t}", saves: "bespaart {v}", lost: "verloren {v}", conf: "zekerheid {c}",
+      cl: { high: "hoog", medium: "middel", low: "laag" }, until: "tot {t}", comfort: "Comfort: {v}", dismiss: "Negeren", open: "Automatisering openen",
+      week: "Deze week", s_n: "{n} adviezen, {fol} opgevolgd, {dis} genegeerd", s_right: "{r} van {s} juist ({p} %)", s_saved: "bespaard {v}", s_missed: "gemist {v}",
+      help: "Een blueprint in de modus Adviseren schrijft niets: hij zegt wat hij zou doen en wordt achteraf beoordeeld. Genegeerd advies wordt ook beoordeeld." },
+    fr: { title: "Conseils", none: "pas de conseil maintenant ({why})", when: "meilleur moment {t}", saves: "économise {v}", lost: "perdu {v}", conf: "confiance {c}",
+      cl: { high: "élevée", medium: "moyenne", low: "faible" }, until: "jusqu'à {t}", comfort: "Confort : {v}", dismiss: "Ignorer", open: "Ouvrir l'automatisation",
+      week: "Cette semaine", s_n: "{n} conseils, {fol} suivis, {dis} ignorés", s_right: "{r} sur {s} justes ({p} %)", s_saved: "économisé {v}", s_missed: "manqué {v}",
+      help: "Un blueprint en mode Conseiller n'écrit rien : il dit ce qu'il ferait et il est évalué ensuite. Un conseil ignoré est quand même évalué." },
+    it: { title: "Consigli", none: "nessun consiglio ora ({why})", when: "momento migliore {t}", saves: "risparmia {v}", lost: "perso {v}", conf: "affidabilità {c}",
+      cl: { high: "alta", medium: "media", low: "bassa" }, until: "fino alle {t}", comfort: "Comfort: {v}", dismiss: "Ignora", open: "Apri l'automazione",
+      week: "Questa settimana", s_n: "{n} consigli, {fol} seguiti, {dis} ignorati", s_right: "{r} su {s} giusti ({p} %)", s_saved: "risparmiato {v}", s_missed: "perso {v}",
+      help: "Un blueprint in modalità Consiglia non scrive nulla: dice cosa farebbe e viene valutato dopo. Anche un consiglio ignorato viene valutato." },
+  };
+  for (const [lang, a] of Object.entries(ADV)) T[lang].adv = a;
+
   Object.assign(P, { ctltext: { T } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

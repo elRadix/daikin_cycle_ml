@@ -331,6 +331,9 @@
     },
     "release_control": {
       "service": "mdi:hand-back-left-outline"
+    },
+    "dismiss_advice": {
+      "service": "mdi:close-circle-outline"
     }
   }
 }
