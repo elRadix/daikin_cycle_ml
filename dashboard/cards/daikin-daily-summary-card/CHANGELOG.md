@@ -1,5 +1,16 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.6.0] - 2026-12-12
+
+### Added
+
+- A savings badge next to *Controlled by* in the header bar (#639): for
+  example *📉 −8 % energy this month · COP +0.3*, against your own
+  frozen baseline at the same weather. Shown only when the month (or else
+  the season) is measured with medium or high confidence; orange when the
+  heat pump used more. Tap it for the `savings` sensor; the Reports card's
+  Savings tab has the details. EN / NL / FR / IT.
+
 ## [1.5.1] - 2026-12-07
 
 ### Fixed

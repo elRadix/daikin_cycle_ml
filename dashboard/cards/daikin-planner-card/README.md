@@ -88,6 +88,9 @@ temperature, runs and plan. Tap again or × to close.
   as Nord Pool, the model code or your own setting in Configure → Energy).
   Change the price sensors and the tank litres right there, or open the
   Energy dashboard settings and Configure → Energy from the two links.
+- **Badges** next to the gear: who controls the heat pump, and the
+  measured saving against your own baseline (*📉 −8 % energy this month*,
+  only at medium or high confidence; #639).
 
 ## Where the numbers come from
 

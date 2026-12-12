@@ -148,10 +148,15 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const el = document.createElement('daikin-reports-card'); el.setConfig({ language: A.lang, default_tab: 'savings' });
       document.getElementById('c').appendChild(el);
       el.hass = { states: c.states, entities: c.entities, devices: c.devices, language: A.lang, locale: { language: A.lang },
-        callWS: async () => ({ response: c.resp }), callService: async () => {} };
+        callWS: async (msg) => { if (msg.service !== 'get_report') throw new Error('no setup here'); return { response: c.resp }; }, callService: async () => {} };
       await wait(250);
       const R = el.shadowRoot;
-      return { on: R.querySelector('.tab.on').getAttribute('data-tab'), text: R.querySelector('.panel').textContent,
+      await wait(250);
+      const badge = R.querySelector('[data-ds="sv"]');
+      const more = [];
+      el.addEventListener('hass-more-info', (e) => more.push(e.detail.entityId));
+      if (badge) badge.click();
+      return { badge: badge ? badge.textContent : null, more, on: R.querySelector('.tab.on').getAttribute('data-tab'), text: R.querySelector('.panel').textContent,
         svg: !!R.querySelector('.panel svg'), fits: document.documentElement.scrollWidth <= window.innerWidth + 1 };
     }, { cases: D.cases, lang });
     out[name].errors = errors;
@@ -166,7 +171,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 
 def _chromium(r: dict[str, Any]) -> None:
     SHOTS.mkdir(exist_ok=True)
-    data = {"files": [str(FRONT / f) for f in FILES], "shots": str(SHOTS),
+    data = {"files": [str(FRONT / f) for f in [*FILES, "dcm-setup.js"]], "shots": str(SHOTS),
             "cases": {lang: _case(lang, r, r["month"]) for lang in ("en", "fr")}}
     proc = subprocess.run(["node", "-e", BROWSER], capture_output=True, text=True, timeout=180, check=False,
                           input=json.dumps(data))
@@ -175,5 +180,78 @@ def _chromium(r: dict[str, Any]) -> None:
     for name, res in out.items():
         assert res["errors"] == [] and res["on"] == "savings" and res["svg"] and res["fits"], (name, res)
     assert "less electricity than expected" in out["savings_en"]["text"]
+    assert out["savings_en"]["badge"].startswith("📉 −") and "energy this season" in out["savings_en"]["badge"]
+    assert "d'énergie cette saison" in out["savings_fr_dark"]["badge"]
+    assert out["savings_en"]["more"] == ["sensor.daikin_cycle_ml_savings"]
     assert "d'électricité en moins" in out["savings_fr_dark"]["text"]
     assert (SHOTS / "savings_en.png").exists() and (SHOTS / "savings_fr_dark.png").exists()
+
+
+BADGE = r"""
+const vm = require('vm'); const fs = require('fs');
+const D = JSON.parse(fs.readFileSync(0, 'utf8'));
+const win = {};
+const ctx = vm.createContext({ window: win, Intl, Date, Math, JSON, Object, Array, String, Number, Set, isFinite, parseFloat,
+  RegExp, Error, console: { info() {} }, HTMLElement: class {}, CustomEvent: class {}, document: {}, setTimeout: () => 0,
+  customElements: { get() {}, define() {} } });
+vm.runInContext(fs.readFileSync(D.file, 'utf8'), ctx, { filename: D.file });
+const S = win.DcmSetup, out = {};
+for (const [name, c] of Object.entries(D.cases)) {
+  const hass = { states: c.states, entities: c.entities };
+  const sv = S.svOf(hass, c.ids || {});
+  out[name] = { sv, bar: {} };
+  for (const lang of ['en', 'nl', 'fr', 'it']) out[name].bar[lang] = S.barHtml(lang, '1', false, {}, null, sv);
+  out[name].open = S.barHtml('en', '1', true, {}, null, sv);
+}
+out.none = [S.svOf(null, {}), S.svOf({ states: {}, entities: {} }, {})];
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+def _sv_hass(attrs: dict[str, Any], dev: str = "dev1") -> dict[str, Any]:
+    sid = "sensor.daikin_cycle_ml_savings"
+    return {"states": {sid: {"entity_id": sid, "state": "x", "attributes": attrs},
+                       "sensor.other_savings": {"entity_id": "sensor.other_savings", "state": "x", "attributes": {}}},
+            "entities": {sid: {"platform": "daikin_cycle_ml", "translation_key": "savings", "device_id": dev},
+                         "sensor.other_savings": {"platform": "daikin_cycle_ml", "translation_key": "savings", "device_id": "dev0"},
+                         "sensor.hp": {"platform": "daikin_cycle_ml", "translation_key": "hp_specs", "device_id": dev}},
+            "ids": {"hp": "sensor.hp"}}
+
+
+def _badge(cases: dict[str, Any]) -> dict[str, Any]:
+    proc = subprocess.run(["node", "-e", BADGE], capture_output=True, text=True, timeout=60, check=False,
+                          input=json.dumps({"file": str(FRONT / "dcm-setup.js"), "cases": cases}))
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+async def test_header_badge_only_when_measured(hass: HomeAssistant) -> None:
+    """#639 PR3: the Setup bar of every native card shows the month's saving
+    (or the season's) next to "Controlled by", hidden at low confidence."""
+    improved = await _responses(hass, 0.12)
+    attrs = {k: v for k, v in improved["savings"].items() if k != "state"}
+    season_only = json.loads(json.dumps(attrs))      # December has too few days: the season shows
+    attrs["periods"]["month"] = month = improved["month"]["data"]["savings"]   # November, same engine
+    worse = json.loads(json.dumps(attrs))
+    worse["periods"]["month"].update(saved_pct=-6.4, cop_gain=-0.31)
+    season = season_only
+    assert not season["periods"]["month"]["shown"] and season["periods"]["season"]["shown"]
+    flat = json.loads(json.dumps(attrs))
+    flat["periods"] = {"month": {**month, "shown": False}, "season": {**month, "shown": False}}
+    out = await asyncio.to_thread(_badge, {"measured": _sv_hass(attrs), "worse": _sv_hass(worse),
+                                          "season": _sv_hass(season), "flat": _sv_hass(flat),
+                                          "nodev": {**_sv_hass(attrs), "ids": {}}})
+    pct = f"−{abs(month['saved_pct']):.0f} %"
+    assert out["measured"]["sv"]["id"] == "sensor.daikin_cycle_ml_savings" and out["measured"]["sv"]["per"] == "month"
+    assert f"📉 {pct} energy this month" in out["measured"]["bar"]["en"] and 'class="sv"' in out["measured"]["bar"]["en"]
+    assert f"{pct} energie deze maand" in out["measured"]["bar"]["nl"]
+    assert f"{pct} d&#39;énergie ce mois-ci" in out["measured"]["bar"]["fr"]
+    assert f"{pct} di energia questo mese" in out["measured"]["bar"]["it"]
+    gain = month["cop_gain"]
+    assert (f" · COP +{gain:.1f}" in out["measured"]["bar"]["en"]) is (abs(gain) >= 0.05)
+    assert "+6 % energy this month · COP −0.3" in out["worse"]["bar"]["en"] and 'class="sv watch"' in out["worse"]["bar"]["en"]
+    assert "energy this season" in out["season"]["bar"]["en"]
+    assert out["flat"]["sv"] is None and 'data-ds="sv"' not in out["flat"]["bar"]["en"]   # low confidence: no badge
+    assert 'data-ds="sv"' not in out["measured"]["open"]                                  # hidden while Setup is open
+    assert out["nodev"]["sv"]["id"] in ("sensor.daikin_cycle_ml_savings", "sensor.other_savings")
+    assert out["none"] == [None, None]

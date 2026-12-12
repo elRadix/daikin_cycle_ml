@@ -192,6 +192,12 @@ blueprint(s)*, ✋ *Manual control*; orange when a blueprint needs a look).
 Tap it for the Control sensor; the Efficiency card's **Control** tab has the
 details and the on / off switches ([blueprint guide](../../../docs/BLUEPRINTS.md)).
 
+A second badge shows the saving once it is measured (#639): for example
+*📉 −8 % energy this month · COP +0.3*, against your own frozen baseline at
+the same weather; only at medium or high confidence, orange when the heat
+pump used more. Tap it for the `savings` sensor; the Reports card's
+**Savings** tab has the details ([Reports §9](../../../docs/REPORTS.md#9-savings)).
+
 ## Troubleshooting
 
 | Symptom | Check |

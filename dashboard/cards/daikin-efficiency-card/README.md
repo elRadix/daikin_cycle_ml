@@ -192,7 +192,13 @@ automation uses a Daikin Cycle ML blueprint, a badge says who controls the
 heat pump (🤖 *Controlled by 2 blueprint(s)*, ✋ *Manual control*, orange
 when a blueprint needs a look or a controlled setting was changed by hand).
 On this card it opens the Control tab; the other native cards show the same
-badge and open the Control sensor. The tab has:
+badge and open the Control sensor. A second badge shows the saving once it is measured (#639): for example
+*📉 −8 % energy this month · COP +0.3*, against your own frozen baseline at
+the same weather; only at medium or high confidence, orange when the heat
+pump used more. Tap it for the `savings` sensor; the Reports card's
+**Savings** tab has the details ([Reports §9](../../../docs/REPORTS.md#9-savings)).
+
+The Setup tab has:
 
 - **Versions**: this card, the integration and the heat pump model.
 - **Data the card uses**: source, water temperatures, flow, outdoor temperature, power meter, backup-heater meter, room temperature, weather forecast, model; each OK, optional, to check or

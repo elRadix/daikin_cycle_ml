@@ -53,6 +53,11 @@
   confidence), COP now and of the baseline, starts and backup-heater
   minutes avoided, blueprint / mixed / manual days, the saving per day with
   its running total, the best and weakest day and the days not judged.
+- Savings badge in the header bar of every native card (#639 PR3), next to
+  *Controlled by*: *−8 % energy this month · COP +0.3*, only when the
+  month (or else the season) is measured with medium or high confidence.
+  Building 1.8.0, Daily summary 1.6.0, Efficiency 1.20.0, Performance
+  1.8.0, Planner 1.1.0, Reports 1.7.0.
 - One write budget per backend for all blueprints (#646): writes are counted per
   backend over 24 h (Onecta 40, P1/P2 288, ESPAltherma 96), a reserve is kept for
   the fail-safe release, the rest is shared by priority. A fixed priority order
