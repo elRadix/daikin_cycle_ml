@@ -24,6 +24,7 @@ import pytest
 from custom_components.daikin_cycle_ml import control_ledger as cl
 from custom_components.daikin_cycle_ml import plan_builder as pb
 from custom_components.daikin_cycle_ml import savings_tracker as st
+from custom_components.daikin_cycle_ml.const import DOMAIN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from tests.test_639_savings import _now, _with_history
@@ -65,13 +66,14 @@ async def _states(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, savings:
     reg = er.async_get(hass)
     ents = {e.entity_id: {"platform": e.platform, "translation_key": e.translation_key, "device_id": e.device_id}
             for e in er.async_entries_for_config_entry(reg, c.config_entry.entry_id)}
+    devices = {d: {"config_entry_id": c.config_entry.entry_id} for d in {e["device_id"] for e in ents.values()} if d}
     states = {}
     for eid in ents:
         s = hass.states.get(eid)
         if s is not None:
             states[eid] = {"entity_id": eid, "state": s.state, "attributes": json.loads(json.dumps(dict(s.attributes), default=str)),
                            "last_updated": s.last_updated.isoformat()}
-    return {"states": states, "entities": ents, "config": {"time_zone": "Europe/Brussels", "currency": "EUR"}}
+    return {"states": states, "entities": ents, "devices": devices, "config": {"time_zone": "Europe/Brussels", "currency": "EUR"}}
 
 
 RUNNER = r"""
@@ -169,15 +171,20 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     await p.setContent(`<html><head><style>${css}</style></head><body style="margin:0;padding:8px;font-family:sans-serif"><div id="c"></div></body></html>`);
     await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement { connectedCallback(){ this.style.display='block'; this.style.background='var(--card-background-color)'; this.style.borderRadius='12px'; } });"
       + "customElements.define('ha-form', class extends HTMLElement {});" });
-    for (const f of D.files) await p.addScriptTag({ content: fs.readFileSync(f, 'utf8') });
+    /* as Home Assistant loads them: dcm-setup.js first (CARD_FILES[0]) */
+    for (const f of [D.setup].concat(D.files)) await p.addScriptTag({ content: fs.readFileSync(f, 'utf8') });
     out[name] = await p.evaluate(async (args) => {
-      const [D, lang] = args;
+      const [D, lang, resp] = args;
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const el = document.createElement('daikin-planner-card'); el.setConfig({});
       document.getElementById('c').appendChild(el);
-      el.hass = { states: D.states, entities: D.entities, config: D.config, language: lang, locale: { language: lang } };
+      const calls = [];
+      el.hass = { states: D.states, entities: D.entities, devices: D.devices, config: D.config, language: lang, locale: { language: lang },
+        user: { is_admin: true }, callWS: async (msg) => { calls.push(msg); return { response: resp }; } };
       await wait(50);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
+      const tog = q('[data-ds="toggle"]');
+      const setup = { button: tog && tog.textContent, diagHidden: !q('[data-diag="save"]').offsetParent };
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
       const res = { fits: {}, svgW: q('svg.tl').getBoundingClientRect().width };
       res.fits.today = fits();
@@ -198,8 +205,9 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       res.editor = ed.querySelector('ha-form').schema.map((s) => s.name);
       let bad = null; try { el.setConfig({ default_tab: 'nope' }); } catch (e) { bad = e.message; }
       res.bad = bad; el.setConfig({});
+      res.setup = setup; res.calls = calls;
       return res;
-    }, [D.base, lang]);
+    }, [D.base, lang, D.resp[lang]]);
     await p.waitForTimeout(50);
     await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-today.png' });
     await p.evaluate(() => { const el = document.querySelector('daikin-planner-card'); el.shadowRoot.querySelector('rect.hit[data-h="17"]')
@@ -209,6 +217,13 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     await p.evaluate(() => document.querySelector('daikin-planner-card').shadowRoot.querySelector('[data-tab="actions"]').click());
     await p.waitForTimeout(50);
     await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-plan.png' });
+    /* the Setup button under the card, as on the other native cards (#588) */
+    await p.evaluate(() => document.querySelector('daikin-planner-card').shadowRoot.querySelector('[data-ds="toggle"]').click());
+    await p.waitForTimeout(80);
+    out[name].panel = await p.evaluate(() => { const R = document.querySelector('daikin-planner-card').shadowRoot;
+      return { text: R.querySelector('.dsp') && R.querySelector('.dsp').textContent, rootHidden: R.getElementById('root').hidden,
+               diagShown: !!R.querySelector('[data-diag="save"]').offsetParent, fits: document.documentElement.scrollWidth <= window.innerWidth + 1 }; });
+    await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-setup.png' });
     out[name].errors = errors;
   }
   await b.close();
@@ -220,9 +235,13 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
 async def test_planner_card_in_chromium(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     base = await _states(hass, monkeypatch)
+    resp = {lang: await hass.services.async_call(DOMAIN, "get_card_setup", {"card": "planner", "language": lang},
+                                                 blocking=True, return_response=True) for lang in ("en", "nl")}
+    resp = json.loads(json.dumps(resp, default=str))
     SHOTS.mkdir(exist_ok=True)
     proc = subprocess.run(["node", "-e", BROWSER], capture_output=True, text=True, timeout=180, check=False,
-                          input=json.dumps({"files": [str(FRONT / f) for f in FILES], "base": base, "shots": str(SHOTS)}))
+                          input=json.dumps({"files": [str(FRONT / f) for f in FILES], "setup": str(FRONT / "dcm-setup.js"),
+                                            "base": base, "resp": resp, "shots": str(SHOTS)}))
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
     for name in ("phone", "desktop"):
@@ -233,4 +252,9 @@ async def test_planner_card_in_chromium(hass: HomeAssistant, monkeypatch: pytest
         assert r["acts"] >= 2 and r["table"]
         assert r["editor"] == ["device_id", "title", "default_tab", "language"]
         assert r["bad"] and "default_tab" in r["bad"]
+        # the Setup button replaces the diagnostics row, as on the other native cards (#588)
+        assert "⚙" in r["setup"]["button"] and r["setup"]["diagHidden"], (name, r["setup"])
+        assert r["panel"]["rootHidden"] and r["panel"]["diagShown"] and r["panel"]["fits"], (name, r["panel"])
+        assert r["calls"] and r["calls"][0]["service_data"]["card"] == "planner"
+        assert r["calls"][0]["service_data"]["entry_id"] == base["devices"][next(iter(base["devices"]))]["config_entry_id"]
     assert out["phone"]["svgW"] < out["desktop"]["svgW"]
