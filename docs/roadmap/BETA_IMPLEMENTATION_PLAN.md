@@ -1,0 +1,141 @@
+# Beta implementation plan: roadmap #653
+
+Branch `beta` (from `origin/main` at `e94de47`, v1.40.2). Nothing on this
+branch is released, tagged or merged into `main` until the maintainer asks.
+The roadmap issue [#653](https://github.com/elRadix/daikin_cycle_ml/issues/653)
+is authoritative; this file maps it onto commits and keeps the status.
+
+Status keys: **todo**, **wip**, **done** (commit SHA), **blocked-hw** (needs
+real hardware, a real unit or a real external system; what to verify is
+named).
+
+Notes found while reading:
+
+- `docs/CONTROL.md` does not exist. Control is documented in
+  `docs/BLUEPRINTS.md` (Control tab, report_action, arbitration). New
+  control sections go there.
+- #653 M1 also lists #642 PR1 (read schedules) and #644 PR1 (gas and
+  boiler measurement). They are in this plan, in M1, as the roadmap says.
+- #641 PR1 (energy setup) moved to #658.
+
+## 1. Issue inventory
+
+| Issue | Title (short) | Milestone | State |
+|---|---|---|---|
+| #653 | Roadmap: planning and control programme | epic | open |
+| #646 | Shared control foundations: fail-safe, budget, priority, backtest, readiness, heat model | M0 | open |
+| #645 | Advice first for every blueprint | M0 | open |
+| #659 | Damped LWT trim: adaptive cooldown, stop hunting | M0 | open |
+| #658 | Energy setup auto-detect | M1 | open |
+| #651 | Learned hot-water demand (tank) | M1 | open |
+| #642 | Smart hot water: best reheat slot from the user's schedule | M1 | open |
+| #644 | Hybrid price switch | M1 (PR1), M7 | open |
+| #641 | Solar boost | M1 (PR1 moved to #658), M5 | open |
+| #660 | Two-point heating curve advice | M1 | open |
+| #639 | Savings and performance report | M2 | open |
+| #652 | Planner card + savings ledger | M2 | open |
+| #655 | Thermal mass: floor area, whole house, delay | M2 | open |
+| #657 | Native calculations ported from EMHASS | M2 | open |
+| #643 | Cheap hours | M6 | open |
+| #656 | EMHASS bridge (optional) | M8 | open |
+| #631 | Turnover point: datasheet fallback | anytime | open |
+| #632 | Building card heat-loss help | anytime | open |
+
+## 2. Dependency graph
+
+Arrows point from a prerequisite to what needs it.
+
+    #646 §1 fail-safe ──> #645 PR1 advice ──> #646 §2 budget ──> #646 §3 priority
+          │                    │
+          │                    ├──> #645 PR2..PR4 (cards, modes, notifications)
+          │                    └──> #639 (missed gain, advice score)
+          ├──> #659 trim (uses held values, hunting state)
+          └──> every writing blueprint (#641 #642 #643 #644 #651 ph4)
+
+    #658 energy setup ──> #641 #643 #644 #652 (prices, PV, gas)
+    #651 ph1 tank ──> #651 ph2 profile ──> #651 ph3 advice ──> #642 PR2 blueprint
+    #655 thermal mass ──> #657 heat_model house zone ──> #657 heat_dp planner
+    #651 ph1 + #657 tank model ──> heat_dp on the tank (M4)
+    #639 PR1 frozen reference ──> #652 ph1 control_savings ──> #652 ph2 card
+    #657 planner ──> #641 PR3, #643 PR3, #644 PR2..4, #642 PR2
+    #651 ph2 + #655 ──> #656 EMHASS export
+
+Blocked-by links from #653: #645 <- #646; #639 <- #646;
+#652 <- #645 #639 #658; #642 <- #645 #651 #657; #641 <- #645 #646 #657 #658;
+#643 <- #641 #657 #658; #644 <- #641 #643 #657 #658; #656 <- #651 #655.
+
+## 3. Milestone table
+
+### M0 Foundations: safety and contract
+
+| # | Checklist item | Deliverable | Files | Tests | Docs | Commit | Note |
+|---|---|---|---|---|---|---|---|
+| 1 | #646 §1 | Held-values registry; restore on disable, uninstall, shutdown, `source_stale`, max boost time; `release_control` service; held values on the control sensor | `engine/control_tracker.py` (or `engine/control_hold.py`), `control.py`, `services.yaml`, `strings.json`, translations | engine unit tests; HA tests for each restore trigger; service test | BLUEPRINTS.md fail-safe section, CHANGELOG | todo | real Onecta cloud write on release: blocked-hw (verify the restore call is accepted by Onecta) |
+| 2 | #645 PR1 | `report_action` kind `advice` (action, best_time, why, expected_saving / lost, confidence, comfort, expires); open advice + outcome + why-no-advice; generalised shadow scoring; `advice` + `advice_score` on the control sensor; diagnostics | `engine/advice.py`, `engine/control_tracker.py`, `control.py`, `services.yaml`, translations | engine tests; service schema test; sensor attribute test | BLUEPRINTS.md advice contract | todo | |
+| 3 | #646 §2 + §3 | Write budget per backend (reserve, shares, budget-to-advice); global priority order; loser gets a "held back by" advice line | `engine/control_budget.py`, `engine/control_tracker.py`, `control.py` | engine tests with conflicting blueprints; budget exhaustion test | BLUEPRINTS.md | todo | Onecta daily limit 200 is TE VERIFIEREN (#646) |
+| 3a | #659 | Adaptive cooldown from house response, no early reversal, hold after DHW / defrost, reversal damping, `room_target_mismatch`; trim blueprint bump | `engine/trim_response.py`, `control.py`, trim blueprint YAML, `engine/blueprint_tuning.py` | replay test of the prod-1 step / room series (old >= 4 reversals, new <= 1) | BLUEPRINTS.md, blueprint README + CHANGELOG | todo | |
+
+### M1 Measure: read-only inputs
+
+| # | Checklist item | Deliverable | Files | Tests | Docs | Commit | Note |
+|---|---|---|---|---|---|---|---|
+| 4 | #658 | Energy dashboard reader, price adapters, battery SOC, P1 peak, weather, tank volume from model code; Configure Energy step; diagnostics | `engine/energy_detect.py`, `energy_setup.py`, `config_flow` step, translations | fixture setups: none / solar / solar+battery+dynamic / hybrid gas | CONFIGURATION.md Energy | todo | fixtures typed from HA schema shapes, not real installs: real Energy prefs from users still to ingest |
+| 5 | #651 ph1 | Tank sample series, draw detection, standby loss kW, HP max tank temp without BSH, recorder backfill, `dhw_usage` sensor | `engine/dhw_tank.py`, `storage/db.py` migration, `sensor.py` | migration on old DB; draw detection replay | ENTITIES.md, DATABASE.md | todo | R5T lag per tank type: blocked-hw for calibration |
+| 6 | #642 PR1 | Onecta schedule reader, DHW pattern from own runs, slot scoring | `engine/dhw_schedule.py` | parser tests | | todo | real `get_schedule_data` responses needed: blocked-hw for format confirmation |
+| 7 | #644 PR1 | Gas meter detection, gas kWh per boiler run, learned boiler efficiency | `engine/boiler_gas.py` | engine tests | | todo | real hybrid gas data: blocked-hw |
+| 7a | #660 | Two-point curve advice `curve_2pt` | `engine/curve_2pt.py`, heating curve sensor | prod-1 replay -10 -> 38, +15 -> 26 | CONFIGURATION.md | todo | |
+
+### M2 Ledger and heat model
+
+| # | Checklist item | Deliverable | Files | Tests | Docs | Commit | Note |
+|---|---|---|---|---|---|---|---|
+| 8 | #639 PR1 + PR2 | `engine/savings.py`, frozen baseline, `reset_savings_baseline`, savings sensor, diagnostics | engine, coordinator, sensor | engine + replay | REPORTS.md | todo | |
+| 9 | #652 ph1 | `control_savings` table, daily rollup, savings per controller | storage migration | old DB migration test | DATABASE.md | todo | |
+| 10 | #646 §9 | Long-term statistics sensors | sensor.py | | ENTITIES.md | todo | |
+| 11 | #646 §4 + §5 | Backtest (dry run), readiness checklist | `engine/backtest.py`, `engine/readiness.py` | engine tests | BLUEPRINTS.md | todo | |
+| 11a | #655 | Floor heating area, cool-down learner, heat-arrival delay | `engine/thermal_battery.py`, `engine/cooldown.py` | replay on room history | BUILDING.md | todo | |
+| 11b | #646 + #657 | `engine/heat_model.py`, `engine/heat_dp.py` (EMHASS port, MIT notice), `LICENSES/EMHASS-MIT.txt` | engine | EMHASS documented examples | ML.md credit | todo | |
+
+### M3 to M8
+
+| # | Items | Status | Note |
+|---|---|---|---|
+| 12-15 | #652 ph2 Planner card; #645 PR2 advice list; #639 PR3 Reports Savings tab; #645 PR3 + PR4 modes and notifications | todo | native card rules R402 |
+| 16-18 | #651 ph2 + ph3, #642 PR2, #652 ph3 Hot water tab | todo | |
+| 19-21 | #641 PR2..PR5, #652 ph4 | todo | PV forecast skill needs real days |
+| 22 | #643 PR1..PR4 | todo | |
+| 23 | #644 PR2..PR4 | todo | writable bivalent setting: blocked-hw |
+| 24-27 | #646 §7 §8, #642 PR3, #651 ph4, #652 ph5 ph6, #656 | todo | #656 field test needs a user running EMHASS: blocked-hw |
+| any | #631, #632 | todo | |
+
+## 4. Gate checklist
+
+- [ ] M0 fail-safe release (#646 §1) is the first feature commit on `beta`.
+- [ ] A milestone starts only when the previous milestone's integration
+  steps are committed and `scripts/ci-local.sh` passes. Card steps may
+  trail by one milestone.
+- [ ] A blueprint gets **Act** only after: readiness complete, backtest
+  shown, at least 14 days in Advise with a shadow score. Enforced in code
+  (the mode input is refused / downgraded to advise until then).
+- [ ] A forecast is published only with positive skill against a naive
+  baseline (#657 item 8).
+
+## 5. Verification matrix
+
+| Item | Proven without hardware by | Remains hardware-dependent |
+|---|---|---|
+| #646 §1 release | HA test harness: registry, restore calls on each trigger, service | that Onecta / P1/P2 accept the restore write in practice |
+| #646 §2 budget | engine tests with counted writes | the real Onecta daily limit (TE VERIFIEREN) |
+| #645 advice | service + sensor tests, shadow score on recorded series | none |
+| #659 trim | replay of the prod-1 series (R400) | behaviour on other emitter types over weeks |
+| #658 detect | registry / Energy preference fixtures | real users' Energy prefs (ingest when sent) |
+| #651 tank | synthetic + recorder-shaped series | R5T lag per tank model |
+| #642 schedules | parser on the documented Onecta shape | real `get_schedule_data` responses |
+| #644 gas | engine tests | real hybrid gas meter data, writable bivalent setting |
+| #660 curve | prod-1 numbers from the issue | none |
+| #657 planner | EMHASS documented examples | none |
+| #656 EMHASS | export sensor tests | a user running EMHASS |
+
+## Progress log
+
+Each commit on `beta` adds a line here (SHA, item).
