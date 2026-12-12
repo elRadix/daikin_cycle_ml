@@ -214,4 +214,5 @@ tests under xdist (pass alone).
 | d7f096a | docs(roadmap): progress row for f9faadb |
 | 69b068a | M4.17 #642 PR2 Smart hot water blueprint (boost-only) (full suite 100.00 %, only the known `test_515`) |
 | a7ac137 | docs(roadmap): #642 PR2 done (row 16-18), progress row |
-| (next) | M4.18 #652 ph3 Hot water tab on the Planner card: in progress |
+| 3f33f2a | docs(roadmap): progress log catches up (M3 gate, docs commits) |
+| 62f6040 | M4.18 #652 ph3 Hot water tab on the Planner card (1.2.0) + `boost_plan.next_reheat`; row 16-18 done |
