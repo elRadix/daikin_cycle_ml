@@ -36,6 +36,8 @@ NEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "room_temp_climate_start_stop": (("room_sensor", "control_entity", "history"),
                                      ("room_climate", "lwt_climate")),
     "learning_phase_guard": (("control_entity",), ("room_climate", "lwt_climate", "lwt_offset")),
+    # #642 PR 2: a hot-water boost (Onecta water heater, P1/P2 DHW boost, ESPAltherma hot-water target)
+    "smart_hot_water": (("control_entity", "history"), ("dhw", "dhw_boost", "dhw_target")),
     # #641 / #652 planners add their own entry (pv_forecast, prices) when they ship
 }
 
@@ -101,7 +103,8 @@ def all_checklists(f: Mapping[str, Any], blueprints: Any = None) -> dict[str, di
 
 # the blueprints that write to the heat pump; the learning phase guard only
 # switches other automations off, so it may act from the start
-GATED = frozenset({"damped_lwt_comfort_trim", "mild_weather_turnover_guard", "room_temp_climate_start_stop"})
+GATED = frozenset({"damped_lwt_comfort_trim", "mild_weather_turnover_guard", "room_temp_climate_start_stop",
+                   "smart_hot_water"})
 FORGET_S = 35 * 86400.0    # an automation not heard from in this long starts over
 
 

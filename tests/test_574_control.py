@@ -111,7 +111,8 @@ async def test_room_samples_store_and_reload(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.avg", "20.7")
     entry.runtime_data.indoor_temp_entity = "sensor.avg"
     await tracker._on_interval()
-    assert tracker.state["rooms"][-1][1:] == [20.7, 21.0]
+    # #642 PR 2: the outdoor temperature is the 4th value (scores the hot-water advice)
+    assert tracker.state["rooms"][-1][1:3] == [20.7, 21.0] and len(tracker.state["rooms"][-1]) == 4
     del tracker.state["controllers"]["automation.trim"]["target"]
     tracker.sample_room()                     # within 30 min: not stored again
     assert len(tracker.state["rooms"]) == 1

@@ -45,7 +45,7 @@ def _write(state: dict[str, Any], auto: str, bp: str, entity: str, now: float = 
 
 def test_rank_backends_and_normalize() -> None:
     assert cb.rank(GUARD) < cb.rank("comfort_limits") < cb.rank("capacity_peak_guard") \
-        < cb.rank("solar_boost") < cb.rank("cheap_hours_preheat") < cb.rank(TRIM) < cb.rank("dhw_slot")
+        < cb.rank("solar_boost") < cb.rank("cheap_hours_preheat") < cb.rank(TRIM) < cb.rank("smart_hot_water")
     assert cb.rank("unknown") == cb.rank(TRIM)
     ctl = {"p1p2": {"lwt_offset": OFFSET, "bad": 3, "x": "noentity"}, "onecta": {"room": "climate.hp_room"},
            "espaltherma_v2": None, "backends": ["p1p2"]}

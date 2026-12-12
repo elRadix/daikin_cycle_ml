@@ -36,6 +36,7 @@ BLUEPRINT_ROLES: dict[str, str] = {
     "mild_weather_turnover_guard": "turnover_guard",
     "learning_phase_guard": "learning_guard",
     "p1p2_curve_sync": "curve",
+    "smart_hot_water": "dhw",            # #642 PR 2 (boost-only)
 }
 KINDS = ("step", "stop", "start", "hold", "release", "pause", "resume",
          "sync", "refresh", "refused", "notify", "user_off",   # #662: user_off = not started, off by a person
@@ -252,15 +253,16 @@ def resolve_changes(state: dict[str, Any], now: float) -> None:
     state["changes"] = keep
 
 
-def record_room(state: dict[str, Any], now: float, room: Any, target: Any) -> bool:
-    """One room sample per ROOM_EVERY_S; keeps ROOM_KEEP_S."""
+def record_room(state: dict[str, Any], now: float, room: Any, target: Any, outdoor: Any = None) -> bool:
+    """One room sample per ROOM_EVERY_S; keeps ROOM_KEEP_S. The outdoor
+    temperature (4th value) scores the hot-water boost advice (#642 PR 2)."""
     r = _num(room)
     if r is None:
         return False
     rooms = state.setdefault("rooms", [])
     if rooms and now - float(rooms[-1][0]) < ROOM_EVERY_S - 60:
         return False
-    rooms.append([now, round(r, 2), _num(target)])
+    rooms.append([now, round(r, 2), _num(target), _num(outdoor)])
     while rooms and now - float(rooms[0][0]) > ROOM_KEEP_S:
         rooms.pop(0)
     return True

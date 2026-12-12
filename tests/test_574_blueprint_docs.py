@@ -12,7 +12,7 @@ DOCS = ROOT / "docs" / "blueprints"
 
 
 def test_every_blueprint_has_a_guide_and_a_changelog() -> None:
-    assert len(BP) == 5
+    assert len(BP) == 6                      # #642 PR 2: smart_hot_water
     for path in BP:
         d = DOCS / path.stem
         readme, log = (d / "README.md").read_text(encoding="utf-8"), (d / "CHANGELOG.md").read_text(encoding="utf-8")

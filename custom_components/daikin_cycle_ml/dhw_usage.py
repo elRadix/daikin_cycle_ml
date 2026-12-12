@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, MODE_DHW, tolerant_on
 from .engine import dhw_advice as dadv
+from .engine import dhw_boost as dboost
 from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
 from .engine import dhw_tank as dt_
@@ -237,6 +238,12 @@ class DhwUsage:
         v = _num((getattr(self.coordinator, "dhw_usage", None) or {}).get("hp_max_tank_c"))
         return (v, "observed") if v is not None else (None, None)
 
+    def boost_now(self, now: float, attrs: Mapping[str, Any], defrost: bool) -> dict[str, Any]:
+        """#642 PR 2: is the planned boost due now (live, for the blueprint)."""
+        sched = getattr(self.coordinator, "dhw_schedule", None) or {}
+        return dboost.decide(sched.get("boost_plan"), now=now, tank_c=dhw_tank_temp_from_attrs(dict(attrs)),
+                             setpoint_c=_num((self.advice or {}).get("setpoint_c")), defrost=defrost)
+
     async def async_advise(self, now: float, samples: list[tuple[float, float, int]]) -> dict[str, Any]:
         """#651 phase 3: the tank temperature the pattern needs (advice only)."""
         runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
@@ -304,15 +311,22 @@ class DhwUsage:
         model = dsch.cop_model(runs)
         heat = [float(r["kwh"]) for r in runs if r.get("kwh")]
         rows = (getattr(self.coordinator, "_weather", None) or {}).get("rows") or []
+        kwh_heat = sum(heat) / len(heat) if heat else 2.0
+        lang = str(self.hass.config.language or "en")[:2]
         judged = dsch.judge(next_day, day_start=tomorrow.timestamp(), t_at=lambda ts: wf.t_at(rows, ts),
-                            model=model, kwh_heat=sum(heat) / len(heat) if heat else 2.0,
-                            lang=str(self.hass.config.language or "en")[:2])
+                            model=model, kwh_heat=kwh_heat, lang=lang)
+        today = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now))
+        # #642 PR 2: the boost before the next reheats (boost-only blueprint)
+        boost = dboost.plan(items, days=[(today.timestamp(), dsch.WEEKDAYS[today.weekday()]),
+                                         (tomorrow.timestamp(), wd)],
+                            now=now, t_at=lambda ts: wf.t_at(rows, ts), model=model,
+                            kwh_heat=kwh_heat, lang=lang)
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
                "reheats": items, "next_day": judged, "cop_model": model,
                "reason": None if judged else ("no_reheats" if not next_day else
                                               "few_runs" if model is None else "no_forecast"),
                "advice": next((r["advice"] for r in judged if r["advice"]), None),
-               "error": self.schedule_error, "ts": now,
+               "error": self.schedule_error, "ts": now, "boost_plan": boost,
                "legionella": dsch.legionella(await ds.last_at_or_above(self._conn(), dsch.LEGIONELLA_C),
                                              (await ds.stats(self._conn()))["first_ts"], now,
                                              getattr(self.coordinator, "_p1p2_fields", None))}

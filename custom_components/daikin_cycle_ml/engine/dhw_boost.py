@@ -1,0 +1,120 @@
+"""#642 PR 2: Smart hot water, boost-only.
+
+Pure module (no Home Assistant imports). The Daikin schedule (or the
+pattern learned from the runs, #642 PR 1) stays as it is. Before a
+reheat that runs at a poor hot-water COP (night, cold), a boost
+("powerful" / DHW boost) in a warmer slot heats the tank, so the
+scheduled reheat finds it hot and does little or nothing.
+
+``plan`` picks, for the reheats of the next 24 h, the best slot inside the
+comfort window before each one (expected COP from the forecast and the
+hot-water COP per outdoor temperature). ``decide`` is the live check the
+blueprint reads every few minutes: is the boost due now, and do the
+guards allow it (tank already hot, defrost)? The capacity peak guard is
+in the blueprint (the P1 meter's quarter-hour demand).
+
+The weekly disinfection is never touched: a boost only adds heat.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
+from .dhw_schedule import MIN_GAIN_COP, MIN_GAIN_KWH, SLOT_S, WINDOW, cop_at, hhmm
+
+BOOST_MIN = 60              # default boost length
+HORIZON_S = 86400.0         # reheats of the next 24 h
+HOT_MARGIN_K = 3.0          # the tank counts as hot this close to the setpoint
+REASONS = ("few_runs", "no_reheats", "no_gain",                       # plan
+           "no_plan", "not_yet", "done", "tank_hot", "defrost")            # decide (the capacity peak: blueprint)
+TEXTS = {
+    "en": "Boost the hot water at {start} (outdoor {t_out} °C, COP {cop}) so the {reheat} reheat (COP {cop_r}) has little left to do: about {kwh} kWh less electricity.",
+    "nl": "Warm water boosten om {start} (buiten {t_out} °C, COP {cop}), dan heeft de opwarming van {reheat} (COP {cop_r}) weinig meer te doen: ongeveer {kwh} kWh minder stroom.",
+    "fr": "Booster l'eau chaude à {start} (extérieur {t_out} °C, COP {cop}) : la chauffe de {reheat} (COP {cop_r}) n'aura presque plus rien à faire, environ {kwh} kWh d'électricité en moins.",
+    "it": "Boost dell'acqua calda alle {start} (esterno {t_out} °C, COP {cop}): il riscaldamento delle {reheat} (COP {cop_r}) avrà poco da fare, circa {kwh} kWh di elettricità in meno.",
+}
+
+
+def _reheats_ahead(items: Sequence[Mapping[str, Any]], days: Sequence[tuple[float, str]],
+                   now: float) -> list[float]:
+    """Start times of the reheats in (now, now + 24 h]."""
+    out: set[float] = set()
+    for day_start, weekday in days:
+        for it in items:
+            if it.get("weekday") in (weekday, "daily"):
+                ts = day_start + float(it["time_s"])
+                if now < ts <= now + HORIZON_S:
+                    out.add(ts)
+    return sorted(out)
+
+
+def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]], now: float,
+         t_at: Callable[[float], float | None], model: Mapping[str, Any] | None,
+         kwh_heat: float, window: tuple[int, int] = WINDOW, boost_min: int = BOOST_MIN,
+         lang: str = "en") -> dict[str, Any]:
+    """The next boost worth doing, or a reason why none is."""
+    if model is None:
+        return {"boost": None, "reason": "few_runs"}
+    ahead = _reheats_ahead(items, days, now)
+    if not ahead:
+        return {"boost": None, "reason": "no_reheats"}
+    length = boost_min * 60.0
+    for i, reheat in enumerate(ahead):
+        t_r = t_at(reheat)
+        if t_r is None:
+            continue
+        cop_r = cop_at(model, t_r)
+        prev = ahead[i - 1] if i else now - SLOT_S
+        best: tuple[float, float, float] | None = None
+        for day_start, _ in days:
+            for slot in range(window[0], window[1] + 1, SLOT_S):
+                ts = day_start + slot
+                # in the future (or the slot running now), after the reheat before, done before this one
+                if ts <= prev or ts + length > reheat or ts + SLOT_S <= now:
+                    continue
+                t = t_at(ts)
+                if t is not None and (best is None or cop_at(model, t) > best[2]):
+                    best = (ts, t, cop_at(model, t))
+        if best is None:
+            continue
+        save = kwh_heat / cop_r - kwh_heat / best[2]
+        if save < MIN_GAIN_KWH or best[2] - cop_r < MIN_GAIN_COP:
+            continue
+        boost = {"start_ts": best[0], "end_ts": best[0] + length, "start": hhmm(_sod(best[0], days)),
+                 "reheat_ts": reheat, "reheat": hhmm(_sod(reheat, days)),
+                 "t_out": round(best[1], 1), "cop": round(best[2], 2),
+                 "reheat_t_out": round(t_r, 1), "reheat_cop": round(cop_r, 2),
+                 "saving_kwh": round(save, 2), "minutes": boost_min}
+        boost["text"] = TEXTS.get(lang, TEXTS["en"]).format(
+            start=boost["start"], t_out=boost["t_out"], cop=f"{best[2]:.1f}", reheat=boost["reheat"],
+            cop_r=f"{cop_r:.1f}", kwh=f"{save:.1f}")
+        return {"boost": boost, "reason": None}
+    return {"boost": None, "reason": "no_gain"}
+
+
+def _sod(ts: float, days: Sequence[tuple[float, str]]) -> float:
+    """Seconds of the local day of ``ts`` (the day starts passed in)."""
+    start = max((d for d, _ in days if d <= ts), default=days[0][0])
+    return ts - start
+
+
+def decide(planned: Mapping[str, Any] | None, *, now: float, tank_c: float | None,
+           setpoint_c: float | None, defrost: bool = False) -> dict[str, Any]:
+    """Whether the boost runs now. ``want`` is True only inside the planned
+    slot with every guard passing; ``reason`` names what stopped it."""
+    boost = (planned or {}).get("boost") if isinstance(planned, Mapping) else None
+    if not isinstance(boost, Mapping):
+        return {"want": False, "reason": "no_plan", "boost": None}
+    out: dict[str, Any] = {"want": False, "reason": None, "boost": dict(boost)}
+    if now < float(boost["start_ts"]):
+        out["reason"] = "not_yet"
+    elif now >= float(boost["end_ts"]):
+        out["reason"] = "done"
+    elif tank_c is not None and setpoint_c is not None and tank_c >= setpoint_c - HOT_MARGIN_K:
+        out["reason"] = "tank_hot"
+    elif defrost:
+        out["reason"] = "defrost"
+    else:
+        out["want"] = True
+    return out

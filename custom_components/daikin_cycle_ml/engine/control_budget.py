@@ -47,7 +47,7 @@ BLUEPRINT_CLASS: dict[str, str] = {
     "mild_weather_turnover_guard": "efficiency",
     "room_temp_climate_start_stop": "efficiency",
     "p1p2_curve_sync": "efficiency",
-    "dhw_slot": "dhw",
+    "smart_hot_water": "dhw",
 }
 
 

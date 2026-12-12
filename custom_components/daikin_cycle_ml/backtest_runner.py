@@ -92,4 +92,6 @@ def readiness(hass: HomeAssistant, coordinator: Any, controls: Mapping[str, Any]
     for name, check in out.items():
         b = (back.get("blueprints") or {}).get(name) or {}
         check["backtest"] = b.get("reason") is None and bool(b)
+    # #642 PR 2: the hot-water boost's check is the hot-water COP fitted on own runs
+    out["smart_hot_water"]["backtest"] = bool((getattr(coordinator, "dhw_schedule", None) or {}).get("cop_model"))
     return out

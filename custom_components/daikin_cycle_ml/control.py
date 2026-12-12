@@ -66,7 +66,8 @@ CONTROL_DOMAINS = frozenset({"number", "climate", "select", "switch", "input_boo
 # roles of blueprint_support.detect_controls whose writes are watched
 WATCHED_ROLES = ("lwt_offset", "lwt_offset_climate", "lwt_absolute", "room_climate", "quiet_mode",
                  "heat_pump_switch", "lwt_target", "power_limit",
-                 "curve_1_00", "curve_1_01", "curve_1_02", "curve_1_03")
+                 "curve_1_00", "curve_1_01", "curve_1_02", "curve_1_03",
+                 "dhw", "dhw_boost", "dhw_setpoint", "dhw_target")      # #642 PR 2
 _UNSET = ("unknown", "unavailable", "")
 
 SCHEMA_REPORT = vol.Schema({
@@ -100,6 +101,9 @@ SCHEMA_REPORT = vol.Schema({
     vol.Optional("comfort_k"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("expires_h"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0))),
     vol.Optional("no_advice_reason"): vol.Any(None, cv.string),
+    # #642 PR 2: the boost slot and the reheat it replaces (scores the advice)
+    vol.Optional("slot_ts"): vol.Any(None, vol.Coerce(float)),
+    vol.Optional("check_ts"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("ask"): cv.boolean,          # #645 PR4: Ask mode sends "Apply?"
     vol.Optional("entry_id"): cv.string,
 })
@@ -406,7 +410,7 @@ class ControlTracker:
             if ctrl.get("target") is not None:
                 target = ctrl["target"]
                 break
-        if ct.record_room(self.state, time.time(), live.get("room_c"), target):
+        if ct.record_room(self.state, time.time(), live.get("room_c"), target, live.get("outdoor_c")):
             self._save()
 
     # ---------- service + read side ----------

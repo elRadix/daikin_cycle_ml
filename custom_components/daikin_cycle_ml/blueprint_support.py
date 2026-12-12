@@ -85,12 +85,18 @@ _P1P2_ENDINGS: tuple[tuple[str, str, str], ...] = (
     ("switch", "mode_altherma_on", "heat_pump_switch"),
     ("select", "fieldsettings_rt_lwt", "control_mode"),
     ("select", "mode_program_wd_abs", "setpoint_mode"),
+    # #642 PR 2: hot water (EPRA12EAV3 bridge0 dump)
+    ("switch", "dhw_dhw_boost", "dhw_boost"),
+    ("climate", "dhw_dhw_setpoint", "dhw_setpoint"),
 )
 _P1P2_CURVE = re.compile(r"fieldsettings_1_0([0-3])_")
 
 # ESPAltherma v2 control (experimental): MQTT numbers, names vary per build
 _ESP_LWT = re.compile(r"espaltherma.*(leaving_water|lwt).*(target|setpoint)")
 _ESP_POWER = re.compile(r"espaltherma.*power_limit")
+# #642 PR 2: hot-water target (number.espaltherma_hot_water_target, 45-60 °C) and powerful
+_ESP_DHW = re.compile(r"espaltherma.*(hot_water|dhw).*(target|setpoint)")
+_ESP_POWERFUL = re.compile(r"espaltherma.*powerful")
 
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
@@ -152,6 +158,10 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
             esp.setdefault("lwt_target", ent.entity_id)
         if dom == "number" and _ESP_POWER.search(obj):
             esp.setdefault("power_limit", ent.entity_id)
+        if dom == "number" and _ESP_DHW.search(obj):
+            esp.setdefault("dhw_target", ent.entity_id)
+        if dom == "switch" and _ESP_POWERFUL.search(obj):
+            esp.setdefault("dhw_boost", ent.entity_id)
     onecta = _pick_onecta(cands)
     chosen: dict[str, str] = {}
     if p1p2:
@@ -320,6 +330,8 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     run_min = round((time.time() - start) / 60.0, 1) if running and start > 0 else 0.0
     defrost = _on(attrs.get(ATTR_DEFROST_OPERATION))
     curve = str((getattr(s, "stooklijn_advies", None) or {}).get("state", "unknown"))
+    tank = getattr(c, "dhw_tank", None)     # #642 PR 2: the planned hot-water boost, live
+    boost = tank.boost_now(time.time(), attrs, defrost) if tank is not None else None
     return {
         "outdoor_c": outdoor,
         "room_c": room,
@@ -339,6 +351,7 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         # "unknown" = not computed yet (just after a restart), not learning
         "curve_learning": curve == "no_data",
         "notify_configured": "." in str(opts.get("notify_service") or ""),
+        "dhw_boost": boost,
         # #596 PR 3: the forecast stays above the turnover over the floor's window
         # (aligned to the local outdoor sensor, like the turnover it is compared with)
         **_lwt_trim.mild_ahead(_aligned_weather(c), time.time(), turnover,

@@ -40,6 +40,7 @@ MAX_EXPIRES_H = 72.0
 CONFIDENCE = ("high", "medium", "low")
 GOOD_ERR_K = 0.5          # the room was on target
 ROOM_ROLES = frozenset({"lwt_offset", "start_stop", "turnover_guard"})
+DHW_GAIN_K = 1.0          # #642 PR 2: the boost slot was this much warmer than the reheat
 TEXT_MAX = 160
 LIVE = ("open", "approved")   # an advice that still applies
 
@@ -121,6 +122,10 @@ def record(state: dict[str, Any], *, now: float, automation: str, blueprint: str
     ck = _num(data.get("comfort_k"))
     if ck is not None:
         rec["comfort_k"] = round(ck, 2)
+    for key in ("slot_ts", "check_ts"):          # #642 PR 2
+        v = _num(data.get(key))
+        if v is not None:
+            rec[key] = v
     if room_err_k is not None:
         rec["room_err_k"] = room_err_k
     recs.append(rec)
@@ -193,8 +198,29 @@ def _room_outcome(rec: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str,
     return out
 
 
+def _outdoor_mean(state: Mapping[str, Any], t0: float, t1: float) -> float | None:
+    vals = [x for row in state.get("rooms") or ()
+            if isinstance(row, (list, tuple)) and len(row) >= 4 and t0 <= float(row[0]) <= t1
+            and (x := _num(row[3])) is not None]
+    return sum(vals) / len(vals) if vals else None
+
+
+def _dhw_outcome(rec: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, Any] | None:
+    """#642 PR 2: was the boost slot really warmer outside than the reheat
+    it replaces (the forecast the advice relied on)? Right at DHW_GAIN_K."""
+    slot, check = _num(rec.get("slot_ts")), _num(rec.get("check_ts"))
+    if slot is None or check is None:
+        return None
+    t_slot = _outdoor_mean(state, slot - 1800.0, slot + 3600.0)
+    t_check = _outdoor_mean(state, check - 1800.0, check + 3600.0)
+    if t_slot is None or t_check is None:
+        return None
+    gain = round(t_slot - t_check, 1)
+    return {"right": gain >= DHW_GAIN_K, "gain_k": gain}
+
+
 OUTCOMES: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any]], dict[str, Any] | None]] = {
-    role: _room_outcome for role in ROOM_ROLES}
+    **{role: _room_outcome for role in ROOM_ROLES}, "dhw": _dhw_outcome}
 
 
 def settle(state: dict[str, Any], now: float) -> int:

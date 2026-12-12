@@ -47,6 +47,7 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 | [Room temperature start / stop](#room-temperature-start--stop) | Stops heating when the room is warm (above the turnover point), starts it when the room cools down | Thermostat (climate) or heat pump / zone switch | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Froom_temp_climate_start_stop.yaml) | [Settings, changelog](blueprints/room_temp_climate_start_stop/README.md) |
 | [Mild-weather turnover guard](#mild-weather-turnover-guard) | Above the turnover point, holds the heat pump back while the room is too warm | P1/P2 quiet mode, thermostat, switch, ESPAltherma v2 power limit, or nothing (only a message) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fmild_weather_turnover_guard.yaml) | [Settings, changelog](blueprints/mild_weather_turnover_guard/README.md) |
 | [Learning phase guard](#learning-phase-guard) | Pauses your water-temperature automations while the heating-curve advice is still learning | Your automations (on / off) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Flearning_phase_guard.yaml) | [Settings, changelog](blueprints/learning_phase_guard/README.md) |
+| [Smart hot water (boost)](#smart-hot-water-boost) | Heats the tank in a warmer hour, so the scheduled reheat has little left to do; the schedule stays | Onecta water heater mode, P1/P2 DHW boost, ESPAltherma v2 hot-water target | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsmart_hot_water.yaml) | [Settings, changelog](blueprints/smart_hot_water/README.md) |
 | [P1/P2 heating curve sync](#p1p2-heating-curve-sync) | A script you run by hand: writes a new heating curve into field settings 1-00..1-03 | P1/P2 field settings (permanent memory) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml) | [Settings, changelog](blueprints/p1p2_curve_sync/README.md) |
 
 No button? **Settings → Automations & scenes → Blueprints → Import
@@ -418,6 +419,35 @@ select, switch and button entities) reaches the unit; changing a sensor
 in Home Assistant sends nothing. The blueprints read the result from the
 `controls.p1p2_writes` attribute (`kind`, `field_settings`, `quiet_mode`:
 `yes`, `maybe` or `no`).
+
+## Smart hot water (boost)
+
+Hot water is the worst COP of the day, and a Daikin schedule often reheats
+the tank at night or early morning, when it is coldest outside. This
+blueprint leaves the schedule alone and adds a boost in a warmer hour
+before such a reheat, so the reheat finds the tank hot and does little or
+nothing ([#642](https://github.com/elRadix/daikin_cycle_ml/issues/642)).
+
+- **When:** Daikin Cycle ML plans it every 6 hours from the reheats of
+  the next 24 hours (the Onecta schedule, else learned from four weeks of
+  hot-water runs), the weather forecast and the hot-water COP of your own
+  runs per outdoor temperature. A boost is planned only between 09:00 and
+  20:00, before the reheat (and after the one before it), when it saves at
+  least 0.2 kWh and raises the COP by 0.2 or more.
+- **How:** the Onecta water heater's *performance* mode, the P1/P2 DHW
+  boost switch, or the ESPAltherma v2 hot-water target raised by 5 K
+  (re-sent every 2 minutes, because ESPAltherma releases a held target
+  after the minutes set on its page). Everything is put back after the
+  slot (60 minutes), as soon as the tank is within 3 K of its setpoint,
+  and by the fail-safe release.
+- **Guards:** no boost during a defrost, none at or above your
+  quarter-hour demand limit (capacity tariff), none while the tank is
+  already hot. The weekly disinfection is never touched: a boost only
+  adds heat.
+- **Advice:** right when the boost slot was at least 1 K warmer outside
+  than the reheat it replaces.
+
+Details: [the blueprint's guide](blueprints/smart_hot_water/README.md).
 
 ## Which ones to combine
 

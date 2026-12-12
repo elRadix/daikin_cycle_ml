@@ -246,7 +246,25 @@
 - Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`, `test_660_curve_2pt.py`,
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
-  `test_652_plan_builder.py`, `test_652_planner_card.py`.
+  `test_652_plan_builder.py`, `test_652_planner_card.py`, `test_642_dhw_boost.py`,
+  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`.
+
+- Smart hot water blueprint (#642 part 2, boost-only): the Daikin
+  schedule stays as it is; before a reheat at a poor hot-water COP (night,
+  cold) a boost in a warmer slot between 09:00 and 20:00 heats the tank,
+  so the reheat has little left to do. Planned every 6 h from the reheats
+  of the next 24 h, the forecast and the hot-water COP of own runs
+  (`schedule.boost_plan` on `dhw_usage`), live on `automation.dhw_boost`.
+  Boosts with the Onecta water heater's *performance* mode, the P1/P2 DHW
+  boost switch, the ESPAltherma v2 hot-water target (+5 K, re-sent every
+  2 minutes because ESPAltherma releases a held target after its set
+  minutes) or a powerful switch, or only a message. Stops when the tank
+  is within 3 K of its setpoint, during a defrost and at a quarter-hour
+  demand limit; the fail-safe release puts every value back. Advise first,
+  Act / Ask after the act gate (control role `dhw`, priority class
+  hot water); its advice is right when the boost slot was 1 K or more
+  warmer outside than the reheat (room samples now keep the outdoor
+  temperature).
 
 ### Changed
 

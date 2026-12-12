@@ -1,0 +1,25 @@
+{
+ "note": "ESPAltherma v2 hot-water target number (state pasted 2026-12-12): writable 45-60 °C, firmware attributes effective / saved / ram_only / held",
+ "entity_id": "number.espaltherma_hot_water_target",
+ "platform": "mqtt",
+ "state": "51",
+ "attributes": {
+  "min": 45,
+  "max": 60,
+  "step": 1,
+  "mode": "box",
+  "effective": 53,
+  "ceiling": 61,
+  "curve_low": 60,
+  "saved": 51,
+  "curve_orig_hi": 58,
+  "curve_orig_lo": 60,
+  "restoring": false,
+  "ram_only": false,
+  "held": -1,
+  "unit_of_measurement": "°C",
+  "device_class": "temperature",
+  "icon": "mdi:water-boiler",
+  "friendly_name": "Daikin Altherma via ESPAltherma Hot water target"
+ }
+}
