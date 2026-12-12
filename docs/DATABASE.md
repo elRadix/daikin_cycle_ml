@@ -193,6 +193,19 @@ Created by data migration `v36`; filled once from the recorder history
 (marker `dhw_tank_backfill_completed`). Pruned daily past
 `cycle_retention_days`.
 
+### 2.11 `control_savings`
+
+The control ledger (#652): one row per blueprint (`controller`, the
+automation) and finalised day on which it controlled: `blueprint`, `role`,
+`kwh_delta` (+ saved, - lost), `cost_delta` (with an import price),
+`method` (`modelled`: the comfort trim's water temperature against the
+untrimmed one, Carnot ratio; `measured` / `shared`: the day's saving
+against the frozen baseline (#639) for its share of the day; `none`: the
+day was not judged), `confidence`, `actions`, `followed` (steps that
+followed the advice), `share` and `data_json` (offset, price, reason).
+The last 14 days are worked out again every 6 h; older days are only
+written when missing. Created by data migration `v37`. **Kept forever.**
+
 ## 3. model_state keys
 
 | Key | Contents |
@@ -252,6 +265,7 @@ and leaves the data untouched for the next attempt.
 | `v33` | Filled `daily_summary.runs` |
 | `v34` | Back-filled heat, power and speed of older samples |
 | `v36` | Created `dhw_tank_samples` (#651) |
+| `v37` | Created `control_savings` (#652, marker `data_migration_v37_completed`) |
 | `quality_v2` | Rescored every cycle with the proportional penalties |
 | `off_s_relearn` | Relearned pauses from the cycle order |
 | `ml_v2` | Replayed every cycle into the ML v2 models |

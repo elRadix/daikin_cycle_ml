@@ -90,8 +90,17 @@
   `baseline`, `periods` (week, month, season, since the freeze),
   `by_control` and the last 62 days (large attributes not recorded).
   Diagnostics section `savings`.
+- Control ledger (#652, phase 1): one row per blueprint and day in the new
+  table `control_savings` (data migration v37): the comfort trim modelled
+  from its water-temperature offset (Carnot ratio), the other blueprints
+  from the day's saving against the frozen baseline for the share of the
+  day they ran (split when several ran), the actions and the advice
+  followed; cost with the import price of the energy auto-detect (fixed
+  tariff, or the day's mean of a price entity). A loss is shown as a loss.
+  Attribute `controllers` on `savings` (week, month, season, total per
+  blueprint).
 - Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`, `test_660_curve_2pt.py`,
-  `test_639_savings.py`, `test_645_advice.py`.
+  `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`.
 
 ## [1.40.2] - 2026-12-12
 

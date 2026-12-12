@@ -1,0 +1,117 @@
+"""#652 phase 1: the control ledger in Home Assistant.
+
+Called by ``savings_tracker.async_refresh`` every 6 h: one row per
+controller and finalised day in ``control_savings`` (``engine/
+control_savings.py``), its period totals on the ``savings`` sensor
+(attribute ``controllers``). Days of the last ``RECOMPUTE_DAYS`` are worked
+out again (their actions are still in the control store, which keeps the
+last 60 per controller); older days are only written when missing.
+
+Price: the import price of the energy auto-detect (#658): a fixed tariff
+as is, a price entity as the time-weighted mean of its recorded states over
+the day. Without a price the ledger is in kWh only.
+"""
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from .engine import control_savings as cs
+from .engine import day_expect as de
+from .engine import period_reports as pr
+from .storage import control_savings_store as store
+
+RECOMPUTE_DAYS = 14
+PERIODS = ("week", "month", "season")
+
+
+def price_source(coordinator: Any) -> dict[str, Any] | None:
+    line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("import_price") or {})
+    if isinstance(line.get("number"), (int, float)):
+        return {"kind": "fixed", "number": float(line["number"])}
+    if isinstance(line.get("entity"), str):
+        return {"kind": "entity", "entity": line["entity"]}
+    return None
+
+
+def mean_over(points: Sequence[tuple[float, float]], start: float, end: float) -> float | None:
+    """Time-weighted mean of a step series over ``start``..``end`` (from its
+    first value inside the window when none came before it)."""
+    before = [v for t, v in points if t <= start]
+    inside = [(t, v) for t, v in points if start < t < end]
+    if not before and not inside:
+        return None
+    s0, cur = (start, before[-1]) if before else inside[0]
+    total, last = 0.0, s0
+    for t, v in inside:
+        total += cur * (t - last)
+        cur, last = v, t
+    total += cur * (end - last)
+    return total / (end - s0)
+
+
+async def _points(hass: HomeAssistant, entity: str, start: float) -> list[tuple[float, float]]:
+    if "recorder" not in hass.config.components:
+        return []
+    from homeassistant.components.recorder import history  # pylint: disable=import-outside-toplevel
+    from homeassistant.helpers.recorder import get_instance  # pylint: disable=import-outside-toplevel
+    res = await get_instance(hass).async_add_executor_job(
+        lambda: history.state_changes_during_period(
+            hass, dt_util.utc_from_timestamp(start), None, entity, True, False, None, True))
+    out: list[tuple[float, float]] = []
+    for st in res.get(entity, []):
+        try:
+            out.append((st.last_updated.timestamp(), float(st.state)))
+        except ValueError:
+            continue
+    return out
+
+
+def _bounds(day: str, tz: dt.tzinfo) -> tuple[float, float]:
+    d = dt.date.fromisoformat(day)
+    return (dt.datetime.combine(d, dt.time(), tzinfo=tz).timestamp(),
+            dt.datetime.combine(d + dt.timedelta(days=1), dt.time(), tzinfo=tz).timestamp())
+
+
+async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, final: Sequence[str],
+                       by_day: Mapping[str, Mapping[str, Mapping[str, Any]]],
+                       blocks: Mapping[str, Mapping[str, Any]], controllers: Mapping[str, Mapping[str, Any]],
+                       today: str, now: float, tz: dt.tzinfo, ssm: int) -> dict[str, Any]:
+    """Write the ledger rows and return the period totals per controller."""
+    if await store.migrate_v37(conn):                        # a database from before #652
+        await coordinator.db.async_set_model_state(store.MIGRATION_MARKER, {"completed": True})
+    have = await store.days(conn)
+    recent = (dt.date.fromisoformat(today) - dt.timedelta(days=RECOMPUTE_DAYS)).isoformat()
+    todo = [d for d in final if d >= recent or d not in have] if controllers else []
+    src = price_source(coordinator)
+    pts: list[tuple[float, float]] = []
+    if src and src["kind"] == "entity" and todo:
+        pts = await _points(hass, src["entity"], _bounds(todo[0], tz)[0])
+    rows: list[dict[str, Any]] = []
+    for day in todo:
+        modes = by_day[day]
+        price = (src["number"] if src and src["kind"] == "fixed"
+                 else mean_over(pts, *_bounds(day, tz)) if pts else None)
+        for r in cs.day_rows(day, controllers, block=blocks.get(day),
+                             heating=(modes.get("heating") or {}).get("data"),
+                             t_out=de.t_out_of((modes.get(pr.ALL) or {}).get("data") or {}),
+                             price=price, now=now, tz=tz):
+            rows.append({**r, "confidence": "low", "price": price})
+    await store.upsert(conn, rows)
+    ledger = await store.fetch(conn, "0000-00-00", today)
+    last = final[-1] if final else today
+    out: dict[str, Any] = {}
+    for name in sorted({r["controller"] for r in ledger}):
+        mine = [r for r in ledger if r["controller"] == name]
+        entry: dict[str, Any] = {"blueprint": mine[-1]["blueprint"], "role": mine[-1]["role"],
+                                 "first_day": mine[0]["day"], "last_day": mine[-1]["day"]}
+        for ptype in PERIODS:
+            lo, hi = pr.period_bounds(ptype, pr.period_key(ptype, last, ssm), ssm)
+            entry[ptype] = cs.aggregate([r for r in mine if lo <= r["day"] <= hi])
+        entry["total"] = cs.aggregate(mine)
+        out[name] = entry
+    return {"controllers": out, "price": src, "rows_written": len(rows)}

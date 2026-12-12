@@ -259,6 +259,8 @@ confidence: a number is only shown when it is measured.
 | `periods` | `week`, `month`, `season`, `since_freeze`: days judged, saved kWh and %, expected and used kWh, COP against the baseline COP, heat against the frozen house, room effect, starts and BUH minutes avoided, days per control state (not recorded) |
 | `by_control` | The same over blueprint, mixed and manual days apart (not recorded) |
 | `days` | The last 62 judged days: saved kWh and %, COP, baseline COP, control state, reason (not recorded) |
+| `controllers` | Per blueprint ([#652](https://github.com/elRadix/daikin_cycle_ml/issues/652)): `blueprint`, `role`, first and last day, and per `week` / `month` / `season` / `total`: days, kWh and cost saved (negative = lost), actions, advice followed, `methods` (`modelled`, `measured`, `shared`), confidence (not recorded) |
+| `ledger` | The import price used (`fixed` tariff or price `entity`, from the energy auto-detect) and the rows written in the last refresh |
 
 Reset the baseline with the service `daikin_cycle_ml.reset_savings_baseline`.
 

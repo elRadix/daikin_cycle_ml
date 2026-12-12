@@ -23,6 +23,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from . import control_ledger
 from .engine import period_reports as pr
 from .engine import savings as sv
 from .storage import report_builder as rb
@@ -128,6 +129,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         periods[ptype] = {"key": key, **sv.aggregate([b for d, b in blocks.items() if lo <= d <= hi])}
     periods["since_freeze"] = sv.aggregate(list(blocks.values()))
     by_control = {t: sv.aggregate([b for b in blocks.values() if b.get("control") == t]) for t in sv.CONTROL_TAGS}
+    ledger = await control_ledger.async_update(hass, coordinator, conn, final=final, by_day=by_day,
+                                                blocks=blocks, controllers=ctrls, today=today, now=now,
+                                                tz=tz, ssm=ssm)   # #652: savings per blueprint
     month = periods["month"]
     res = {
         "state": month["saved_kwh"] if month["shown"] else None,
@@ -135,6 +139,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         "baseline": meta(base), "periods": periods, "by_control": by_control,
         "days": [{"day": d, **{k: b.get(k) for k in ("saved_kwh", "saved_pct", "cop", "cop_base", "control", "reason")}}
                  for d, b in sorted(blocks.items())[-RECENT_DAYS:]],
+        "controllers": ledger.pop("controllers"), "ledger": ledger,
         "ts": round(now),
     }
     coordinator.savings = res
@@ -158,4 +163,6 @@ async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     if not isinstance(res, dict):
         return None
     base = await coordinator.db.async_get_model_state(BASELINE_KEY)
-    return {"summary": {k: v for k, v in res.items() if k != "days"}, "days": res.get("days"), "baseline": base}
+    from .storage import control_savings_store as cstore  # noqa: PLC0415
+    return {"summary": {k: v for k, v in res.items() if k != "days"}, "days": res.get("days"), "baseline": base,
+            "ledger": await cstore.stats(coordinator.db._require())}   # #652
