@@ -41,6 +41,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, MODE_DHW, VERSION
+from . import backtest_runner
 from .engine import blueprint_tuning as bt
 from .engine import advice as adv
 from .engine import control_budget as cb
@@ -463,7 +464,11 @@ class ControlTracker:
         if entry is not None:
             from .blueprint_support import controls_cached
             # #629 / #666: room thermostat control (trim has less effect) / fixed setpoint (cannot work)
-            out["unit_control"] = controls_cached(self.hass, entry).get("unit_control")
+            controls = controls_cached(self.hass, entry)
+            out["unit_control"] = controls.get("unit_control")
+            # #646 §4 + §5: what each blueprint still needs, and its backtest
+            out["readiness"] = backtest_runner.readiness(self.hass, self.coordinator, controls)
+            out["backtest"] = getattr(self.coordinator, "backtest", None)
         adv = self._advice()
         if adv:
             # #596: the trim controller shows the shadow advice and its drivers

@@ -182,6 +182,12 @@ Home Assistant conserve pendant des années les totaux `savings_total`,
 à un graphique de statistiques ou au tableau de bord Énergie
 ([Entities](../ENTITIES.md#totals-for-long-term-statistics), en anglais).
 
+**Prêt et rétrospective.** Avant d'activer un blueprint, le capteur
+`control` montre pour chaque blueprint ce qui est prêt (`readiness`, par
+exemple 3 sur 4) et ce qu'il aurait fait sur vos 30 derniers jours
+(`backtest` : kWh économisés, nombre de modifications, heures froides)
+([Blueprints](../BLUEPRINTS.md#ready-and-backtest), en anglais).
+
 ## 5. Les cartes
 
 Trois cartes fournies par l'intégration elle-même, sans cartes frontend

@@ -35,6 +35,7 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 - [Fail-safe release](#fail-safe-release)
 - [Advice first](#advice-first)
 - [Write budget and priority](#write-budget-and-priority)
+- [Ready and backtest](#ready-and-backtest)
 - [Updating a blueprint](#updating-a-blueprint)
 - [Troubleshooting](#troubleshooting)
 
@@ -757,6 +758,46 @@ last 24 hours.
   cause, for example *held back by Learning guard until 15:30* or *write
   budget used on Daikin Onecta*. The `control` sensor shows `budget` per
   backend and `held_back` per automation.
+
+## Ready and backtest
+
+Before you enable a blueprint, the `control` sensor shows two things for
+every blueprint ([#646](https://github.com/elRadix/daikin_cycle_ml/issues/646)).
+
+**Readiness** (attribute `readiness`): *ready 3 of 4*, with what is
+missing and where to set it.
+
+| Item | Needed by | Where |
+|---|---|---|
+| `room_sensor` | comfort trim, room start / stop | Configure -> Sensors |
+| `control_entity` | all | Daikin Onecta, P1/P2 or ESPAltherma v2 (found on its own) |
+| `heat_loss` | comfort trim, turnover guard | published after 14 heating days (Building card); until then the home profile or the datasheet stands in (`fallback`) |
+| `history` | comfort trim, turnover guard, room start / stop | 14 finalised days |
+
+**Backtest** (attribute `backtest`, every 6 h): what the blueprint would
+have done over your last 30 days, with the settings that suit your house.
+
+| Field | Meaning |
+|---|---|
+| `kwh_saved`, `pct` | Electricity saved against the heating electricity of those hours (negative = it would have cost more) |
+| `writes`, `writes_per_day` | Changes it would have sent |
+| `cold_hours` | Hours with the room more than 0.5 K under the target while it acted |
+| `room_effect_k` | Comfort trim only: the mean room change its offset would have caused (steady state) |
+| `room_per_k`, `reversals` | Comfort trim only: how far one 1 K step moves your room, and how often the trim would have turned back. A room that moves much more than the deadband per step makes any trim alternate: widen the deadband or lengthen the cooldown |
+| `reason` | Why there is no figure: `no_hours`, `no_room`, `no_target`, `no_heat_loss`, `no_saving_role` (Learning guard) |
+
+Your recorded room and outdoor series are played back. The comfort trim
+judges the room its own offset would have made (the steady-state shift,
+without the floor's delay), waits two cooldowns before it turns back and
+narrows its range after each reversal, like blueprint 1.6.0. The guards
+act on the series as they were. The comfort figures are estimates. The
+comfort trim saving uses the Carnot ratio (as the control ledger does),
+the turnover guard counts the heating it would have switched off, room
+start / stop only the overshoot heat (heat loss x overshoot / COP).
+
+Once modes arrive (advise / act), a blueprint may act only when its
+checklist is complete, its backtest has been shown and it ran at least 14
+days in advise mode with a shadow score.
 
 ## The house settings
 

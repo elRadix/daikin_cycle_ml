@@ -23,7 +23,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import control_ledger, energy_statistics
+from . import backtest_runner, control_ledger, energy_statistics
 from .engine import period_reports as pr
 from .engine import savings as sv
 from .storage import report_builder as rb
@@ -134,6 +134,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                                                 tz=tz, ssm=ssm)   # #652: savings per blueprint
     await energy_statistics.async_update(hass, coordinator, final=final, by_day=by_day,
                                          blocks=blocks, tz=tz)   # #646 §9: statistics totals
+    await backtest_runner.async_update(hass, coordinator, conn, final=final, by_day=by_day,
+                                       tz=tz, now=now)                # #646 §4: backtest
     month = periods["month"]
     res = {
         "state": month["saved_kwh"] if month["shown"] else None,

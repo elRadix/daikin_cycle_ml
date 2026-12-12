@@ -177,6 +177,12 @@ De totalen `savings_total`, `avoided_cost_total`, `heat_cost_total` en
 statistiekgrafiek of het Energie-dashboard
 ([Entities](../ENTITIES.md#totals-for-long-term-statistics), Engels).
 
+**Klaar en terugblik.** Voor je een blueprint aanzet toont de sensor
+`control` per blueprint wat klaar is (`readiness`, bijvoorbeeld 3 van 4)
+en wat hij over je laatste 30 dagen zou hebben gedaan (`backtest`: kWh
+bespaard, aantal wijzigingen, koude uren)
+([Blueprints](../BLUEPRINTS.md#ready-and-backtest), Engels).
+
 ## 5. De kaarten
 
 Drie kaarten die de integratie zelf levert, zonder frontendkaarten uit de Marketplace:

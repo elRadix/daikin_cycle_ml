@@ -92,7 +92,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 | 8 | #639 PR1 + PR2 | `engine/savings.py`, frozen baseline, `reset_savings_baseline`, savings sensor, diagnostics | engine, `savings_tracker.py`, sensor | engine + prod-1 replay (no measurable difference) | REPORTS.md §9, ENTITIES, DATABASE, DIAGNOSTICS | done | Headline = efficiency on delivered heat (the linear fit was 15 % off in-sample on prod-1); heat demand reported apart. Cards: M3 |
 | 9 | #652 ph1 | `control_savings` table, daily rollup, savings per controller | `engine/control_savings.py`, `storage/control_savings_store.py`, `control_ledger.py` | v37 on the prod-1 DB, modelled / measured / shared rows, price fixed + entity | DATABASE §2.11, ENTITIES | done | Trim saving modelled (Carnot ratio), not measured against an untrimmed day: TE VERIFIEREN on a home running the trim. Turnover guard / start-stop / curve sync share the day's #639 saving by time share |
 | 10 | #646 §9 | Long-term statistics sensors | `engine/energy_totals.py`, `energy_statistics.py`, sensor.py | savings / cost / green totals on the prod-1 replay, recorder statistics stub, add-once | ENTITIES, DATABASE, REPORTS §9.5 | done | Green kWh is an upper bound (heat pump gets first claim on self-used solar): TE VERIFIEREN against a home battery / other big loads |
-| 11 | #646 §4 + §5 | Backtest (dry run), readiness checklist | `engine/backtest.py`, `engine/readiness.py` | engine tests | BLUEPRINTS.md | todo | |
+| 11 | #646 §4 + §5 | Backtest (dry run), readiness checklist | `engine/backtest.py`, `engine/readiness.py`, `backtest_runner.py`, `control` attributes | engine tests + prod-1 replay (trim: 1 K step moves the room ~1.8 K, alternates; guard 0.6 %; start / stop 5.5 %) | BLUEPRINTS.md "Ready and backtest", ENTITIES | done | Room response is steady state (no floor delay): TE VERIFIEREN against a home running the trim. `act_allowed` gate is in the engine; enforced when the advise / act modes land (#645 PR3, M3). Card display: M3 |
 | 11a | #655 | Floor heating area, cool-down learner, heat-arrival delay | `engine/thermal_battery.py`, `engine/cooldown.py` | replay on room history | BUILDING.md | todo | |
 | 11b | #646 + #657 | `engine/heat_model.py`, `engine/heat_dp.py` (EMHASS port, MIT notice), `LICENSES/EMHASS-MIT.txt` | engine | EMHASS documented examples | ML.md credit | todo | |
 
@@ -164,4 +164,5 @@ tests under xdist (pass alone).
 | 4e95af1 | M2.8 #639 PR1 savings baseline + day blocks + period aggregates + reset service |
 | 8470747 | M2.8 #639 PR2 savings sensor, diagnostics, docs |
 | 08d5150 | M2.9 #652 ph1 control ledger (`control_savings`, migration v37) |
-| (this commit) | M2.10 #646 §9 statistics totals (4 sensors) |
+| 4e72f7a | M2.10 #646 §9 statistics totals (4 sensors) |
+| (this commit) | M2.11 #646 §4 + §5 backtest and readiness |

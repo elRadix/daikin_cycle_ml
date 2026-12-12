@@ -1082,6 +1082,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     curve_2pt_points: list[dict[str, Any]] | None = None
     savings: dict[str, Any] | None = None       # #639: savings against the frozen baseline
     energy_totals: dict[str, Any] | None = None  # #646 §9: statistics totals
+    backtest: dict[str, Any] | None = None       # #646 §4: blueprint backtest
     _expect_models: dict[str, Any] | None = None  # #547
     _forecast_hours: dict[str, dict[str, float]] | None = None  # #547
     _weather: dict[str, Any] | None = None  # #547 A PR 4: last hourly weather forecast

@@ -1,0 +1,114 @@
+"""#646 §5: readiness checklist per blueprint ("ready 4 of 6").
+
+Each blueprint lists what it needs; every item says whether it is there,
+where to set it, and when a default stands in for it (the datasheet or the
+home profile for a new install without history), marked ``fallback``.
+
+``act_allowed`` is the gate of the roadmap (#653): a blueprint may act
+only when its checklist is complete, its backtest has been shown and it
+ran at least ``MIN_ADVISE_DAYS`` in advise mode with a shadow score. Pure:
+no Home Assistant import.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+MIN_HISTORY_DAYS = 14
+MIN_ADVISE_DAYS = 14
+
+# item -> where the user sets it (a key the cards translate)
+WHERE = {
+    "heat_loss": "building_card",          # published after 14 heating days (#495)
+    "room_sensor": "configure_sensors",
+    "control_entity": "control_backend",   # Onecta / P1/P2 / ESPAltherma v2 (#629)
+    "pv_forecast": "energy_dashboard",     # a solar forecast on the Energy dashboard (#658)
+    "prices": "energy_dashboard",          # import price (#658)
+    "history": "wait",                     # finalised days
+}
+
+# blueprint -> (items, the control roles that count as its control entity)
+NEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "damped_lwt_comfort_trim": (("room_sensor", "control_entity", "heat_loss", "history"),
+                                ("lwt_offset", "lwt_offset_climate", "lwt_target", "lwt_absolute")),
+    "mild_weather_turnover_guard": (("control_entity", "heat_loss", "history"),
+                                    ("room_climate", "lwt_climate", "power_limit", "lwt_offset")),
+    "room_temp_climate_start_stop": (("room_sensor", "control_entity", "history"),
+                                     ("room_climate", "lwt_climate")),
+    "learning_phase_guard": (("control_entity",), ("room_climate", "lwt_climate", "lwt_offset")),
+    # #641 / #652 planners add their own entry (pv_forecast, prices) when they ship
+}
+
+
+def control_roles(controls: Mapping[str, Any] | None) -> set[str]:
+    """Every control role found by the detection (#574 / #629), any backend."""
+    out: set[str] = set()
+    for backend in ("onecta", "p1p2", "espaltherma_v2"):
+        found = (controls or {}).get(backend)
+        if isinstance(found, Mapping):
+            out |= {str(k) for k, v in found.items() if v}
+    return out
+
+
+def facts(*, heat_loss: Mapping[str, Any] | None, room_sensor: Any, controls: Mapping[str, Any] | None,
+          energy_lines: Mapping[str, Any] | None, history_days: int,
+          home_profile: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """The state of each item, from what the integration already knows."""
+    lines = energy_lines or {}
+    solar = lines.get("solar") or {}
+    price = lines.get("import_price") or {}
+    profile = home_profile or {}
+    return {
+        "heat_loss": bool((heat_loss or {}).get("published")),
+        "heat_loss_fallback": ("home_profile" if profile.get("floor_area_m2") or profile.get("home_type")
+                               else "datasheet"),
+        "room_sensor": bool(room_sensor),
+        "roles": control_roles(controls),
+        "pv_forecast": bool(solar.get("forecast_entries")),
+        "prices": price.get("status") == "found",
+        "history_days": int(history_days),
+    }
+
+
+def checklist(blueprint: str, f: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The checklist of one blueprint; None for an unknown blueprint."""
+    if blueprint not in NEEDS:
+        return None
+    needs, roles = NEEDS[blueprint]
+    items: list[dict[str, Any]] = []
+    for key in needs:
+        item: dict[str, Any] = {"key": key, "where": WHERE[key]}
+        if key == "control_entity":
+            item["ok"] = bool(f["roles"] & set(roles))
+            item["roles"] = sorted(f["roles"] & set(roles)) or list(roles)
+        elif key == "history":
+            item["ok"] = f["history_days"] >= MIN_HISTORY_DAYS
+            item["days"], item["need"] = f["history_days"], MIN_HISTORY_DAYS
+        else:
+            item["ok"] = bool(f[key])
+        if key == "heat_loss" and not item["ok"]:
+            item["fallback"] = f["heat_loss_fallback"]
+        items.append(item)
+    ready = sum(1 for i in items if i["ok"])
+    return {"ready": ready, "of": len(items), "complete": ready == len(items),
+            "missing": [i["key"] for i in items if not i["ok"]], "items": items}
+
+
+def all_checklists(f: Mapping[str, Any], blueprints: Any = None) -> dict[str, dict[str, Any]]:
+    names = list(blueprints) if blueprints else list(NEEDS)
+    return {b: c for b in names if (c := checklist(str(b), f)) is not None}
+
+
+def act_allowed(check: Mapping[str, Any] | None, backtest_shown: bool, advise_days: int,
+                shadow_scored: bool) -> dict[str, Any]:
+    """The #653 gate before a blueprint may write: why not, in order."""
+    reasons = []
+    if not (check or {}).get("complete"):
+        reasons.append("readiness")
+    if not backtest_shown:
+        reasons.append("backtest")
+    if advise_days < MIN_ADVISE_DAYS:
+        reasons.append("advise_days")
+    if not shadow_scored:
+        reasons.append("shadow_score")
+    return {"allowed": not reasons, "reasons": reasons, "advise_days": advise_days, "need_days": MIN_ADVISE_DAYS}
