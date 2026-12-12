@@ -23,6 +23,7 @@ EXPECTED_SERVICES = {
     "report_action", "set_blueprint_active",  # #574 control
     "release_control",  # #646 fail-safe release
     "dismiss_advice",  # #645 PR2
+    "approve_advice",  # #645 PR4
     "assign_legacy_db",
     "archive_legacy_db",
     "export_legacy_db",

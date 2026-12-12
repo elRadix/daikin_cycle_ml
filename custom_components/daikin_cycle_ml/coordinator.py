@@ -7610,7 +7610,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         }
 
     async def _dispatch_notify(
-        self, svc: str, message: str, context: str = "alert"
+        self, svc: str, message: str, context: str = "alert",
+        data: Mapping[str, Any] | None = None,
     ) -> bool:
         """Central notify dispatch. Returns True on success.
 
@@ -7622,6 +7623,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return False
         domain, name = svc.split(".", 1)
         payload: dict[str, Any] = {"message": message}
+        if data:
+            # #645 PR4: mobile app actions (legacy notify services only;
+            # notify entities take a plain message)
+            payload["data"] = dict(data)
         # HA 2025.11+: Telegram (and other integrations) expose notify
         # *entities* (notify.telegram_<chat>) sent to via notify.send_message;
         # the legacy notify.<name> service no longer exists for them.
@@ -7631,6 +7636,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             and self.hass.states.get(svc) is not None
         ):
             domain, name = "notify", "send_message"
+            payload.pop("data", None)
             payload["entity_id"] = svc
             payload["message"] = self._format_for_notify_entity(svc, message)
         try:

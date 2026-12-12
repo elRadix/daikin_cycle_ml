@@ -582,7 +582,8 @@
           "quiet_hours_end": "Einde stille uren",
           "alert_aggregation_minutes": "Alert-aggregatie (minuten)",
           "status_update_enabled": "Periodieke statusupdates",
-          "status_update_interval_hours": "Status-interval (uren)"
+          "status_update_interval_hours": "Status-interval (uren)",
+          "advice_digest_enabled": "Dagelijks adviesoverzicht"
         },
         "data_description": {
           "quiet_hours_enabled": "Onderdruk niet-kritieke meldingen gedurende het stille-uren venster.",
@@ -590,7 +591,8 @@
           "quiet_hours_end": "Einde stille uren, HH:MM (24u). Standaard 07:00.",
           "alert_aggregation_minutes": "Onderdruk dubbele meldingen binnen dit venster. Standaard 30.",
           "status_update_enabled": "Stuur een periodieke samenvatting van cyclusactiviteit.",
-          "status_update_interval_hours": "Hoe vaak de samenvatting wordt verstuurd (1-168 uur)."
+          "status_update_interval_hours": "Hoe vaak de samenvatting wordt verstuurd (1-168 uur).",
+          "advice_digest_enabled": "Eén keer per dag (18:00) het open advies van je blueprints en de score van deze week in één bericht. Rusttijden worden gerespecteerd."
         }
       },
       "notifications_content": {
@@ -1798,6 +1800,20 @@
         "entry_id": {
           "name": "Config-entry",
           "description": "Config-entry-ID. Optioneel met één warmtepomp."
+        }
+      }
+    },
+    "approve_advice": {
+      "name": "Advies toepassen",
+      "description": "Keurt een open advies goed van een Daikin Cycle ML-blueprint in de modus Vragen. De automatisering draait meteen en voert die stap uit.",
+      "fields": {
+        "advice_id": {
+          "name": "Advies",
+          "description": "Het id van het advies (sensor control, attribuut advice)."
+        },
+        "entry_id": {
+          "name": "Config-entry",
+          "description": "Config-entry-ID. Optioneel bij één warmtepomp."
         }
       }
     }

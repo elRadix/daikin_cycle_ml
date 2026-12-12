@@ -207,7 +207,10 @@ only*, il ne change rien à la pompe à chaleur : il indique ce qu'il
 ferait, quand, pourquoi et l'effet attendu, et la carte Efficiency
 l'affiche sous Control → Advice. La synchronisation de courbe peut, en
 *Propose only*, montrer d'abord les points qu'elle changerait (ancien →
-nouveau) ([Blueprints](../BLUEPRINTS.md#advice-first), en anglais).
+nouveau). En *Ask*, le conseil arrive en notification avec **Appliquer**
+et **Ignorer** ; après Appliquer, le blueprint fait exactement cette
+étape. Un résumé quotidien des conseils s'active dans Configurer →
+Notifications ([Blueprints](../BLUEPRINTS.md#advice-first), en anglais).
 
 ## 5. Les cartes
 

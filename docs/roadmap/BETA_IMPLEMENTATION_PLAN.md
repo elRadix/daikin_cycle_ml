@@ -104,7 +104,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 | 13 | #645 PR2 advice list | done | Control tab Advice list, Dismiss (`dismiss_advice`), week score; Efficiency card 1.18.0 |
 | 14 | #639 PR3 Reports Savings tab | todo | |
 | 15a | #645 PR3 modes | done | *Mode* input Act / Advise only on the four automation blueprints (trim 1.7.0, start / stop 1.3.0, turnover guard 1.5.0, learning guard 1.2.0); curve sync 1.3.0 *Propose only* (old → new points first). Default stays **Act**: a blueprint input default also applies to existing automations, so locked decision 4 (existing automations keep their behaviour) wins over decision 1 (new automations start in Advise); new users pick Advise when creating. The 14-day Advise / readiness gate before Act (gate checklist) is not enforced yet |
-| 15b | #645 PR4 notifications | in progress | Ask mode (advice with Apply / Dismiss mobile-app actions, Apply in the card, the blueprint applies that step after the tap) and an opt-in daily digest; quiet hours respected |
+| 15b | #645 PR4 notifications | done | Ask mode (trim 1.8.0, start / stop 1.4.0, guard 1.6.0, learning guard 1.3.0): one notification per advice with Apply / Dismiss mobile-app actions (notify entities get text, no target: persistent), Apply in the card (1.19.0, `approve_advice`), the automation runs at once and the blueprint applies exactly the approved step; opt-in daily digest at 18:00; quiet hours respected. blocked-hw: a real phone tap on the mobile-app action |
 | 16-18 | #651 ph2 + ph3, #642 PR2, #652 ph3 Hot water tab | todo | |
 | 19-21 | #641 PR2..PR5, #652 ph4 | todo | PV forecast skill needs real days |
 | 22 | #643 PR1..PR4 | todo | |

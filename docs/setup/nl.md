@@ -201,7 +201,10 @@ bespaard, aantal wijzigingen, koude uren)
 *Advise only* verandert hij niets aan de warmtepomp: hij meldt wat hij zou
 doen, wanneer, waarom en welk effect je mag verwachten, en de
 Efficiency-kaart toont dat onder Control → Advice. De curve-sync kan met
-*Propose only* eerst de punten tonen die hij zou wijzigen (oud → nieuw)
+*Propose only* eerst de punten tonen die hij zou wijzigen (oud → nieuw).
+Met *Ask* komt het advies als melding met **Toepassen** en **Negeren**;
+na Toepassen voert de blueprint precies die stap uit. Een dagelijks
+adviesoverzicht zet je aan bij Configureren → Meldingen
 ([Blueprints](../BLUEPRINTS.md#advice-first), Engels).
 
 ## 5. De kaarten

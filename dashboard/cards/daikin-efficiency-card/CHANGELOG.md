@@ -1,5 +1,15 @@
 # Changelog · Efficiency card (native)
 
+## [1.19.0] - 2026-12-12
+
+### Added
+
+- Control tab, Advice: **Apply** for a blueprint in Ask mode
+  ([#645](https://github.com/elRadix/daikin_cycle_ml/issues/645),
+  `daikin_cycle_ml.approve_advice`, an administrator); an approved advice
+  shows *Approved: the blueprint applies it on its next run* instead of
+  the buttons. *now* as the best time is shown in the card's language.
+
 ## [1.18.0] - 2026-12-12
 
 ### Added

@@ -1799,6 +1799,10 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 default=c.get("status_update_interval_hours",
                     DEFAULT_STATUS_UPDATE_INTERVAL_HOURS),
             ): _num(1, 168, 1, "h"),
+            # #645 PR4: the open advice of the blueprints once a day (opt-in)
+            vol.Required("advice_digest_enabled",
+                default=c.get("advice_digest_enabled", False)
+            ): bool,
         })
         return self.async_show_form(step_id="notifications_quiet_hours", data_schema=schema)
 

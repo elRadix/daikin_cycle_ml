@@ -39,8 +39,10 @@ Nothing else to set. It checks every 15 minutes and at start-up.
 Set **Mode** to **Advise only** to try the blueprint without letting it
 change anything. It reports what it would do, now, why and the effect to
 expect; the Efficiency card shows it under **Control → Advice**, and after
-it expires Daikin Cycle ML scores whether it was right. Switch **Mode** to
-**Act** when you trust it. See
+it expires Daikin Cycle ML scores whether it was right. With **Ask (apply on a tap)** the
+advice comes as a notification with **Apply** and **Dismiss** (and an
+Apply button in the card); after Apply it does exactly that step. Switch
+**Mode** to **Act** when you trust it. See
 [Advice first](../../BLUEPRINTS.md#advice-first).
 
 ## Is it working?

@@ -712,6 +712,20 @@ blueprint can report what it **would** do instead of writing it. It calls
   is gone it reports "no advice" with the reason. The curve sync's
   *Propose only* lists the field settings it would change (old → new) in a
   message and as advice, and says when it cannot write them now.
+- **Ask** (comfort trim 1.8.0, start / stop 1.4.0, turnover guard 1.6.0,
+  learning guard 1.3.0): like *Advise only*, and the advice
+  (`ask: true`) goes out as one notification with **Apply** and
+  **Dismiss** (mobile app actions `DCM_ADVICE_APPLY|<id>` /
+  `DCM_ADVICE_DISMISS|<id>`; a notify entity such as Telegram gets the
+  text, and with no target a persistent notification). Apply, or the
+  card's Apply button (`daikin_cycle_ml.approve_advice`), marks the
+  advice **approved** and runs the automation at once; the blueprint
+  applies exactly the approved step, which marks it followed. A different
+  step needs a new Apply. Quiet hours hold the question back (the advice
+  stays in the card).
+- **Daily digest** (opt-in, Configure → Notifications → Quiet hours and
+  status updates, *Daily advice digest*): at 18:00 the open advice and
+  this week's score in one message, quiet hours respected.
 - A new advice of the same automation replaces the open one.
 - A write reported by the same automation while its advice is open marks
   the advice **followed**.

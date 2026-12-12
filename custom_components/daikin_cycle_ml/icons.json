@@ -334,6 +334,9 @@
     },
     "dismiss_advice": {
       "service": "mdi:close-circle-outline"
+    },
+    "approve_advice": {
+      "service": "mdi:check-circle-outline"
     }
   }
 }

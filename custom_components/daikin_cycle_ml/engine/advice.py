@@ -8,7 +8,8 @@ instead of writing. One record per advice, kept in the control state
     {"id", "automation", "blueprint", "role", "ts", "expires_ts",
      "action", "best_time", "why", "expected": {kwh, cost}, "lost": {kwh, cost},
      "confidence", "confidence_reason", "comfort", "comfort_k",
-     "status": open / followed / dismissed / expired / superseded / none,
+     "status": open / approved / followed / dismissed / expired / superseded / none,
+     "ask": the blueprint is in Ask mode, "approved_ts",
      "room_err_k": room error when advised, "outcome": {...}}
 
 - An empty ``action`` is stored as **no advice** with its reason
@@ -18,6 +19,9 @@ instead of writing. One record per advice, kept in the control state
   ``followed`` (Act mode, or the user applied it).
 - The user can dismiss an open advice (``dismissed``, #645 PR2): it is
   not followed and not counted as missed, but still scored.
+- Ask mode (#645 PR4): an advice reported with ``ask`` waits for the
+  user's Apply (mobile app action or the card): ``approved``. The
+  blueprint then applies exactly that step, which marks it ``followed``.
 - After it expires an advice is scored by the outcome function of its
   role. Room roles (trim, start / stop, turnover guard): was the advised
   comfort direction what the room needed? Roles without an outcome
@@ -37,6 +41,7 @@ CONFIDENCE = ("high", "medium", "low")
 GOOD_ERR_K = 0.5          # the room was on target
 ROOM_ROLES = frozenset({"lwt_offset", "start_stop", "turnover_guard"})
 TEXT_MAX = 160
+LIVE = ("open", "approved")   # an advice that still applies
 
 
 def _num(v: Any) -> float | None:
@@ -88,7 +93,7 @@ def record(state: dict[str, Any], *, now: float, automation: str, blueprint: str
     """Store one advice (or one "no advice") and supersede the open one."""
     recs: list[dict[str, Any]] = state.setdefault("advice", [])
     for r in recs:
-        if r["automation"] == automation and r.get("status") == "open":
+        if r["automation"] == automation and r.get("status") in LIVE:
             r["status"] = "superseded"
             r["closed_ts"] = now
     action = _text(data.get("action"))
@@ -107,6 +112,8 @@ def record(state: dict[str, Any], *, now: float, automation: str, blueprint: str
         if _text(data.get(key)):
             rec[key] = _text(data.get(key))
     rec["confidence"] = conf if conf in CONFIDENCE else "low"
+    if action and data.get("ask"):
+        rec["ask"] = True
     for key in ("expected", "lost"):
         m = _money(data.get(f"{key}_kwh"), data.get(f"{key}_cost"))
         if m is not None:
@@ -130,7 +137,7 @@ def _trim(state: dict[str, Any], now: float) -> None:
 def followed(state: dict[str, Any], automation: str, now: float) -> bool:
     """The automation wrote while its advice was open: the advice was followed."""
     for r in state.get("advice") or ():
-        if r["automation"] == automation and r.get("status") == "open" and now <= float(r["expires_ts"]):
+        if r["automation"] == automation and r.get("status") in LIVE and now <= float(r["expires_ts"]):
             r["status"] = "followed"
             r["closed_ts"] = now
             return True
@@ -141,9 +148,20 @@ def dismiss(state: dict[str, Any], advice_id: str, now: float) -> dict[str, Any]
     """The user dismissed an open advice; None when it is not open."""
     recs: list[dict[str, Any]] = state.get("advice") or []
     for r in recs:
-        if r.get("id") == advice_id and r.get("status") == "open" and now <= float(r["expires_ts"]):
+        if r.get("id") == advice_id and r.get("status") in LIVE and now <= float(r["expires_ts"]):
             r["status"] = "dismissed"
             r["closed_ts"] = now
+            return r
+    return None
+
+
+def approve(state: dict[str, Any], advice_id: str, now: float) -> dict[str, Any] | None:
+    """Ask mode: the user tapped Apply; None when the advice is not open."""
+    recs: list[dict[str, Any]] = state.get("advice") or []
+    for r in recs:
+        if r.get("id") == advice_id and r.get("status") == "open" and now <= float(r["expires_ts"]):
+            r["status"] = "approved"
+            r["approved_ts"] = now
             return r
     return None
 
@@ -184,11 +202,11 @@ def settle(state: dict[str, Any], now: float) -> int:
     has ended and has no outcome yet. Returns how many changed."""
     n = 0
     for r in state.get("advice") or ():
-        if r.get("status") == "open" and now > float(r["expires_ts"]):
+        if r.get("status") in LIVE and now > float(r["expires_ts"]):
             r["status"] = "expired"
             r["closed_ts"] = r["expires_ts"]
             n += 1
-        if r.get("status") in ("open", "none") or "outcome" in r or now <= float(r["expires_ts"]):
+        if r.get("status") in (*LIVE, "none") or "outcome" in r or now <= float(r["expires_ts"]):
             continue
         fn = OUTCOMES.get(str(r.get("role")))
         res = fn(r, state) if fn is not None else None
@@ -204,7 +222,7 @@ def open_advice(state: Mapping[str, Any], now: float) -> list[dict[str, Any]]:
     for r in state.get("advice") or ():
         latest[r["automation"]] = r
     out = [dict(r) for r in latest.values()
-           if (r.get("status") == "open" and now <= float(r["expires_ts"])) or r.get("status") == "none"]
+           if (r.get("status") in LIVE and now <= float(r["expires_ts"])) or r.get("status") == "none"]
     out.sort(key=lambda r: float(r["ts"]), reverse=True)
     return out
 
@@ -226,6 +244,7 @@ def score(state: Mapping[str, Any], now: float, days: int) -> dict[str, Any]:
     return {
         "days": days, "advice": len(given), "no_advice": len(recs) - len(given),
         "followed": len(fol), "dismissed": sum(1 for r in given if r.get("status") == "dismissed"),
+        "approved": sum(1 for r in given if r.get("approved_ts")),
         "scored": len(scored), "right": right,
         "right_pct": round(100.0 * right / len(scored)) if scored else None,
         "saved_kwh": _sum(fol, "kwh"), "saved_cost": _sum(fol, "cost"),

@@ -36,6 +36,16 @@
   is no longer needed. The P1/P2 curve sync 1.3.0 can *Propose only*: it
   lists the field settings it would change (old → new) in a message and
   as advice before anything is written.
+- Ask mode and advice digest (#645 PR4, roadmap #653 M3): the four
+  automation blueprints get *Ask (apply on a tap)* (trim 1.8.0, start /
+  stop 1.4.0, turnover guard 1.6.0, learning guard 1.3.0). The
+  advice goes out as one notification with Apply / Dismiss (mobile app
+  actions; quiet hours respected); Apply, or the Efficiency card's Apply
+  button (card 1.19.0), approves it through the new service
+  `approve_advice`, runs the automation at once and the blueprint applies
+  exactly that step. Option *Daily advice digest* (off by default): the
+  open advice and the week's score once a day at 18:00. `advice_score`
+  counts `approved`.
 - One write budget per backend for all blueprints (#646): writes are counted per
   backend over 24 h (Onecta 40, P1/P2 288, ESPAltherma 96), a reserve is kept for
   the fail-safe release, the rest is shared by priority. A fixed priority order

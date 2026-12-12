@@ -934,6 +934,7 @@
       },
       "notifications_quiet_hours": {
         "data": {
+          "advice_digest_enabled": "Daily advice digest",
           "alert_aggregation_minutes": "Alert aggregation (minutes)",
           "quiet_hours_enabled": "Quiet hours",
           "quiet_hours_end": "Quiet hours end",
@@ -942,6 +943,7 @@
           "status_update_interval_hours": "Status interval (hours)"
         },
         "data_description": {
+          "advice_digest_enabled": "Once a day (18:00) the open advice of your blueprints and this week's score in one message. Quiet hours respected.",
           "alert_aggregation_minutes": "Suppress duplicate alerts within this window. Default 30.",
           "quiet_hours_enabled": "Suppress non-critical alerts during the quiet window.",
           "quiet_hours_end": "End of quiet hours, HH:MM (24h). Default 07:00.",
@@ -1899,6 +1901,20 @@
     "dismiss_advice": {
       "name": "Dismiss an advice",
       "description": "Dismisses an open advice of a Daikin Cycle ML blueprint (Advise mode). It is not followed and not counted as missed; it is still scored afterwards.",
+      "fields": {
+        "advice_id": {
+          "name": "Advice",
+          "description": "The advice's id (control sensor, attribute advice)."
+        },
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        }
+      }
+    },
+    "approve_advice": {
+      "name": "Apply an advice",
+      "description": "Approves an open advice of a Daikin Cycle ML blueprint in Ask mode. The automation runs at once and applies that step.",
       "fields": {
         "advice_id": {
           "name": "Advice",

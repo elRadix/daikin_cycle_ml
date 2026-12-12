@@ -41,7 +41,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, MODE_DHW, VERSION
-from . import backtest_runner
+from . import advice_ask, backtest_runner
 from .engine import blueprint_tuning as bt
 from .engine import advice as adv
 from .engine import control_budget as cb
@@ -55,6 +55,7 @@ SERVICE_REPORT_ACTION = "report_action"
 SERVICE_SET_ACTIVE = "set_blueprint_active"
 SERVICE_RELEASE = "release_control"
 SERVICE_DISMISS_ADVICE = "dismiss_advice"
+SERVICE_APPROVE_ADVICE = "approve_advice"   # #645 PR4: Ask mode, Apply
 HOLD_CHECK_S = 60          # #646 §1: how often held values are checked
 REMOVE_GRACE_S = 180.0     # an automation reload removes and re-adds it
 RESTORE_TIMEOUT_S = 10.0   # per restore call (Onecta is a cloud call)
@@ -98,6 +99,7 @@ SCHEMA_REPORT = vol.Schema({
     vol.Optional("comfort_k"): vol.Any(None, vol.Coerce(float)),
     vol.Optional("expires_h"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0))),
     vol.Optional("no_advice_reason"): vol.Any(None, cv.string),
+    vol.Optional("ask"): cv.boolean,          # #645 PR4: Ask mode sends "Apply?"
     vol.Optional("entry_id"): cv.string,
 })
 
@@ -108,7 +110,7 @@ SCHEMA_RELEASE = vol.Schema({
 })
 
 
-SCHEMA_DISMISS_ADVICE = vol.Schema({
+SCHEMA_APPROVE_ADVICE = SCHEMA_DISMISS_ADVICE = vol.Schema({
     vol.Required("advice_id"): cv.string,
     vol.Optional("entry_id"): cv.string,
 })
@@ -228,6 +230,7 @@ class ControlTracker:
         self._missing: dict[str, float] = {}   # #646 §1: owner automation -> first seen missing
         self._stale_checks = 0
         self._stop_unsub: Any = None
+        self._digest_day: str | None = None   # #645 PR4: the day the digest went out
 
     # ---------- lifecycle ----------
 
@@ -245,6 +248,11 @@ class ControlTracker:
         self._unsubs.append(async_track_time_interval(
             self.hass, self._on_hold_check, timedelta(seconds=HOLD_CHECK_S),
             cancel_on_shutdown=True))
+        # #645 PR4: Apply / Dismiss tapped in the mobile app; the daily advice digest
+        self._unsubs.append(self.hass.bus.async_listen(
+            advice_ask.EVENT_ACTION, partial(advice_ask.on_action, self)))
+        self._unsubs.append(async_track_time_interval(
+            self.hass, self._on_digest, timedelta(minutes=10), cancel_on_shutdown=True))
         self._stop_unsub = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._on_stop)
         self.refresh_watch()
 
@@ -413,7 +421,28 @@ class ControlTracker:
                          role=ct.BLUEPRINT_ROLES.get(bp, "other"), data=data,
                          room_err_k=adv.room_error(self.state, now))
         self._save()
+        if rec.get("ask"):        # #645 PR4: one "Apply?" question per advice
+            self.hass.async_create_task(advice_ask.async_ask(self.hass, self.coordinator, rec))
         return {"recorded": True, "kind": "advice", "advice_id": rec["id"], "status": rec["status"]}
+
+    def approve_advice(self, advice_id: str) -> dict[str, Any] | None:
+        """#645 PR4: Apply in Ask mode; the automation runs at once and
+        applies that step (its next write marks the advice followed)."""
+        rec = adv.approve(self.state, advice_id, time.time())
+        if rec is None:
+            return None
+        self._save()
+        auto = str(rec["automation"])
+        if auto.startswith("automation.") and self.hass.services.has_service("automation", "trigger"):
+            self.hass.async_create_task(self.hass.services.async_call(
+                "automation", "trigger", {"entity_id": auto}, blocking=False))
+        return rec
+
+    async def _on_digest(self, _now: Any) -> None:
+        day = advice_ask.digest_due(self._digest_day)
+        if day is not None:
+            self._digest_day = day
+            await advice_ask.async_digest(self.hass, self.coordinator, self.state)
 
     def dismiss_advice(self, advice_id: str) -> dict[str, Any] | None:
         """#645 PR2: the user dismissed an open advice (Control tab)."""
@@ -701,6 +730,20 @@ async def _handle_dismiss(hass: HomeAssistant, call: ServiceCall) -> dict[str, A
     return {"dismissed": rec["id"], "automation": rec["automation"]}
 
 
+async def _handle_approve(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    from .services import _resolve_optional_coordinator
+    coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
+    tracker = tracker_of(coord)
+    if tracker is None:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_entry")
+    rec = tracker.approve_advice(str(call.data["advice_id"]))
+    if rec is None:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="advice_not_open",
+                                     translation_placeholders={"id": str(call.data["advice_id"])})
+    tracker.coordinator.async_update_listeners()
+    return {"approved": rec["id"], "automation": rec["automation"]}
+
+
 async def async_release_removed_entry(hass: HomeAssistant, entry_id: str) -> list[dict[str, Any]]:
     """#646 §1: the integration is removed: put back what its blueprints held."""
     store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.control_{entry_id}")
@@ -724,3 +767,5 @@ def async_register_control_service(hass: HomeAssistant) -> None:
                                  schema=SCHEMA_RELEASE, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, SERVICE_DISMISS_ADVICE, partial(_handle_dismiss, hass),
                                  schema=SCHEMA_DISMISS_ADVICE, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, SERVICE_APPROVE_ADVICE, partial(_handle_approve, hass),
+                                 schema=SCHEMA_APPROVE_ADVICE, supports_response=SupportsResponse.OPTIONAL)

@@ -1037,6 +1037,24 @@ dismiss_advice:
       selector:
         text:
 
+approve_advice:
+  name: Apply an advice
+  description: Approves an open advice of a Daikin Cycle ML blueprint in Ask mode. The automation runs at once and applies that step.
+  fields:
+    entry_id:
+      name: Config entry
+      description: Config entry ID. Optional with one heat pump.
+      required: false
+      selector:
+        config_entry:
+          integration: daikin_cycle_ml
+    advice_id:
+      name: Advice
+      description: The advice's id (control sensor, attribute advice).
+      required: true
+      selector:
+        text:
+
 release_control:
   name: Release control
   description: Puts back every value a Daikin Cycle ML blueprint holds away from its normal setting (all, or those of one automation or entity).

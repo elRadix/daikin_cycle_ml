@@ -582,7 +582,8 @@
           "quiet_hours_end": "Fine ore silenziose",
           "alert_aggregation_minutes": "Aggregazione avvisi (minuti)",
           "status_update_enabled": "Aggiornamenti di stato periodici",
-          "status_update_interval_hours": "Intervallo stato (ore)"
+          "status_update_interval_hours": "Intervallo stato (ore)",
+          "advice_digest_enabled": "Riepilogo giornaliero dei consigli"
         },
         "data_description": {
           "quiet_hours_enabled": "Sospendi gli avvisi non critici durante la fascia silenziosa.",
@@ -590,7 +591,8 @@
           "quiet_hours_end": "Fine delle ore silenziose, HH:MM (24h). Predefinito 07:00.",
           "alert_aggregation_minutes": "Sopprime avvisi duplicati in questa finestra. Predefinito 30.",
           "status_update_enabled": "Invia un riepilogo periodico dell'attività dei cicli.",
-          "status_update_interval_hours": "Ogni quante ore inviare il riepilogo (1-168 ore)."
+          "status_update_interval_hours": "Ogni quante ore inviare il riepilogo (1-168 ore).",
+          "advice_digest_enabled": "Una volta al giorno (18:00) i consigli aperti dei tuoi blueprint e il punteggio della settimana in un messaggio. Le ore di silenzio sono rispettate."
         }
       },
       "notifications_content": {
@@ -1790,6 +1792,20 @@
     "dismiss_advice": {
       "name": "Ignora un consiglio",
       "description": "Ignora un consiglio aperto di un blueprint Daikin Cycle ML (modalità Consiglia). Non conta come seguito né come perso; viene comunque valutato dopo.",
+      "fields": {
+        "advice_id": {
+          "name": "Consiglio",
+          "description": "L'id del consiglio (sensore control, attributo advice)."
+        },
+        "entry_id": {
+          "name": "Voce di configurazione",
+          "description": "ID della voce di configurazione. Facoltativo con una sola pompa di calore."
+        }
+      }
+    },
+    "approve_advice": {
+      "name": "Applica un consiglio",
+      "description": "Approva un consiglio aperto di un blueprint Daikin Cycle ML in modalità Chiedi. L'automazione si avvia subito e applica quel passo.",
       "fields": {
         "advice_id": {
           "name": "Consiglio",

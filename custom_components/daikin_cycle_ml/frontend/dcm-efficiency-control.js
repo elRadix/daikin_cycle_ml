@@ -12,7 +12,9 @@
  * #645 PR2: the advice of blueprints in Advise mode (what, best time,
  * saving or loss, confidence, why), this week's advice score and Dismiss
  * (daikin_cycle_ml.dismiss_advice, an administrator). Data: the control
- * sensor's advice / advice_score.
+ * sensor's advice / advice_score. #645 PR4: Apply for a blueprint in Ask
+ * mode (daikin_cycle_ml.approve_advice); approved advice waits for the
+ * blueprint to apply it.
  */
 (function () {
   "use strict";
@@ -133,7 +135,7 @@
   /* #645 PR2: the open advice (one per automation), the "no advice" lines and this week's score */
   function advice(c, t, f, ui, admin) {
     const esc = P.data.esc, T = t.adv, list = (c.a.advice || []).filter((r) => r && r.automation && r.id)
-      .sort((x, y) => (x.status === "open" ? 0 : 1) - (y.status === "open" ? 0 : 1));   /* open advice first, then "no advice" */
+      .sort((x, y) => (live(x) ? 0 : 1) - (live(y) ? 0 : 1));   /* open / approved advice first, then "no advice" */
     const sc = (c.a.advice_score || {})["7d"] || null;
     if (!list.length && !(sc && sc.advice)) return "";
     const cur = new Intl.NumberFormat(c.lang, { style: "currency", currency: c.cur, maximumFractionDigits: 2 });
@@ -141,12 +143,14 @@
       m.cost !== undefined && m.cost !== null ? cur.format(m.cost) : ""].filter(Boolean).join(" · "));
     const items = list.map((r) => {
       const name = esc(c.names[r.automation] || r.automation);
-      if (r.status !== "open") return `<li class="adv none" data-adv="${esc(r.id)}"><span class="muted">${name}: ${esc(f.fill(T.none, { why: r.reason_none || "" }))}</span></li>`;
+      if (!live(r)) return `<li class="adv none" data-adv="${esc(r.id)}"><span class="muted">${name}: ${esc(f.fill(T.none, { why: r.reason_none || "" }))}</span></li>`;
       const save = money(r.expected), lost = money(r.lost);
-      const facts = [r.best_time ? f.fill(T.when, { t: r.best_time }) : "", save ? f.fill(T.saves, { v: save }) : "", lost ? f.fill(T.lost, { v: lost }) : "",
+      const facts = [r.best_time ? f.fill(T.when, { t: r.best_time === "now" ? T.now : r.best_time }) : "", save ? f.fill(T.saves, { v: save }) : "", lost ? f.fill(T.lost, { v: lost }) : "",
         f.fill(T.conf, { c: T.cl[r.confidence] || r.confidence }), r.expires_ts ? f.fill(T.until, { t: f.time(r.expires_ts * 1000) }) : ""].filter(Boolean);
+      const apply = r.ask && r.status === "open" ? `<button class="go" data-act="bp-approve" data-adv="${esc(r.id)}">✔ ${esc(T.apply)}</button> ` : "";
       const btn = ui.advBusy === r.id ? `<span class="muted">${esc(t.busy)}</span>`
-        : admin ? `<button class="go" data-act="bp-dismiss" data-adv="${esc(r.id)}">${esc(T.dismiss)}</button>` : "";
+        : r.status === "approved" ? `<span class="muted" data-adv-approved="1">${esc(T.approved)}</span>`
+        : admin ? `${apply}<button class="go" data-act="bp-dismiss" data-adv="${esc(r.id)}">${esc(T.dismiss)}</button>` : "";
       const edit = c.edit[r.automation] ? `<button class="go" data-act="bp-edit" data-bp="${esc(r.automation)}">✏️ ${esc(T.open)}</button>` : "";
       return `<li class="adv ${esc(r.confidence || "low")}" data-adv="${esc(r.id)}"><div class="bph">💡 <b>${esc(r.action)}</b> <span class="muted">${name}</span></div>`
         + `<div class="advf">${facts.map((x) => `<span>${esc(x)}</span>`).join("")}</div>`
@@ -325,15 +329,17 @@
       .then(() => { card._sig = null; card._draw(); });
   }
 
-  /* #645 PR2: dismiss an open advice (daikin_cycle_ml.dismiss_advice) */
-  function dismiss(card, id, t) {
+  const live = (r) => r.status === "open" || r.status === "approved";
+
+  /* #645 PR2: dismiss an open advice (daikin_cycle_ml.dismiss_advice); PR4: apply it (approve_advice) */
+  function dismiss(card, id, t, svc) {
     const ui = card._ui;
     ui.advBusy = id; ui.advMsg = null;
     card._draw();
     const data = { advice_id: id };
     const entry = card._ctlEntry ? card._ctlEntry() : null;
     if (entry) data.entry_id = entry;
-    return Promise.resolve(card._hass.callService(P.data.DOMAIN, "dismiss_advice", data))
+    return Promise.resolve(card._hass.callService(P.data.DOMAIN, svc || "dismiss_advice", data))
       .then(() => { ui.advBusy = null; }, (err) => { ui.advBusy = null; ui.advMsg = t.failed.replace("{msg}", errText(err)); })
       .then(() => { card._sig = null; card._draw(); });
   }
@@ -351,6 +357,7 @@
     const m = card._lastModel, c = m && m.ctl, t = tr(m && has(m.lang) ? m.lang : "en");
     if (act.startsWith("fc-")) return fcClick(card, act, t);
     if (act === "bp-dismiss") return dismiss(card, el.getAttribute("data-adv"), t);
+    if (act === "bp-approve") return dismiss(card, el.getAttribute("data-adv"), t, "approve_advice");
     if (act === "bp-edit") return navigate(c && c.edit && c.edit[auto]);
     if (act === "bp-add") {
       ui.open = Object.assign({}, ui.open, { "ctl-add": true }); P.ui.saveOpen(ui.open); card._draw();

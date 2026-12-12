@@ -582,7 +582,8 @@
                     "quiet_hours_end": "Fin des heures calmes",
                     "alert_aggregation_minutes": "Anti-répétition (minutes)",
                     "status_update_enabled": "Bilans périodiques",
-                    "status_update_interval_hours": "Intervalle des bilans (heures)"
+                    "status_update_interval_hours": "Intervalle des bilans (heures)",
+                    "advice_digest_enabled": "Résumé quotidien des conseils"
                 },
                 "data_description": {
                     "quiet_hours_enabled": "Pas d'alerte non critique pendant les heures calmes.",
@@ -590,7 +591,8 @@
                     "quiet_hours_end": "Fin des heures calmes, HH:MM (24 h). 07:00 par défaut.",
                     "alert_aggregation_minutes": "Ne pas répéter une même alerte dans cette fenêtre. 30 par défaut.",
                     "status_update_enabled": "Envoyer régulièrement un bilan de l'activité des cycles.",
-                    "status_update_interval_hours": "Fréquence du bilan (1-168 heures)."
+                    "status_update_interval_hours": "Fréquence du bilan (1-168 heures).",
+                    "advice_digest_enabled": "Une fois par jour (18:00), les conseils ouverts de vos blueprints et le score de la semaine en un message. Les heures calmes sont respectées."
                 }
             },
             "notifications_content": {
@@ -1790,6 +1792,20 @@
         "dismiss_advice": {
             "name": "Ignorer un conseil",
             "description": "Ignore un conseil ouvert d'un blueprint Daikin Cycle ML (mode Conseiller). Il ne compte ni comme suivi ni comme manqué ; il est quand même évalué ensuite.",
+            "fields": {
+                "advice_id": {
+                    "name": "Conseil",
+                    "description": "L'identifiant du conseil (capteur control, attribut advice)."
+                },
+                "entry_id": {
+                    "name": "Entrée de configuration",
+                    "description": "ID de l'entrée de configuration. Facultatif avec une seule pompe à chaleur."
+                }
+            }
+        },
+        "approve_advice": {
+            "name": "Appliquer un conseil",
+            "description": "Approuve un conseil ouvert d'un blueprint Daikin Cycle ML en mode Demander. L'automatisation s'exécute aussitôt et applique cette étape.",
             "fields": {
                 "advice_id": {
                     "name": "Conseil",

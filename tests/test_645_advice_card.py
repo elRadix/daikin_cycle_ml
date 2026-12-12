@@ -177,7 +177,7 @@ async def test_advice_list_in_the_control_tab(hass: HomeAssistant) -> None:
     assert "Open the automation" in en
     assert en.index("Raise water +1 K") < en.index("no advice now")              # the open advice first
     nl = _text(html["nl"])
-    assert "Advies" in nl and "beste moment now" in nl and "zekerheid middel" in nl and "Negeren" in nl
+    assert "Advies" in nl and "beste moment nu" in nl and "zekerheid middel" in nl and "Negeren" in nl
     assert "Deze week: 2 adviezen, 1 opgevolgd, 0 genegeerd" in nl
     assert "Ignorer" in _text(html["fr"]) and "Ignora" in _text(html["it"])
     assert 'data-act="bp-dismiss"' not in html["user"] and "Raise water +1 K" in _text(html["user"])

@@ -139,7 +139,7 @@ A sub-menu; see [Alerts](ALERTS.md) for every alert.
 | Screen | Options |
 |---|---|
 | Delivery | `persistent_enabled`, `notify_service` (notify entity or service), `notify_emoji_enabled`, `action_advice_enabled` |
-| Quiet hours and status | `quiet_hours_enabled`, `quiet_hours_start` / `_end` (22:00-07:00), `alert_aggregation_minutes` (30), `status_update_enabled`, `status_update_interval_hours` (24) |
+| Quiet hours and status | `quiet_hours_enabled`, `quiet_hours_start` / `_end` (22:00-07:00), `alert_aggregation_minutes` (30), `status_update_enabled`, `status_update_interval_hours` (24), `advice_digest_enabled` (off: the open advice of the blueprints once a day at 18:00, #645) |
 | Content and language | The seven alert groups, `notification_language` (`auto`, `en`, `nl`, `fr`) |
 | Per-alert enables | One switch per alert ([Alerts §5](ALERTS.md#5-switching-alerts-off)) |
 | Test notifications | Send one alert or all of them |

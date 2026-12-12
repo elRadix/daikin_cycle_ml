@@ -582,7 +582,8 @@
           "quiet_hours_end": "Quiet hours end",
           "alert_aggregation_minutes": "Alert aggregation (minutes)",
           "status_update_enabled": "Periodic status updates",
-          "status_update_interval_hours": "Status interval (hours)"
+          "status_update_interval_hours": "Status interval (hours)",
+          "advice_digest_enabled": "Daily advice digest"
         },
         "data_description": {
           "quiet_hours_enabled": "Suppress non-critical alerts during the quiet window.",
@@ -590,7 +591,8 @@
           "quiet_hours_end": "End of quiet hours, HH:MM (24h). Default 07:00.",
           "alert_aggregation_minutes": "Suppress duplicate alerts within this window. Default 30.",
           "status_update_enabled": "Send a periodic summary of cycle activity.",
-          "status_update_interval_hours": "How often the summary is sent (1-168 hours)."
+          "status_update_interval_hours": "How often the summary is sent (1-168 hours).",
+          "advice_digest_enabled": "Once a day (18:00) the open advice of your blueprints and this week's score in one message. Quiet hours respected."
         }
       },
       "notifications_content": {
@@ -1790,6 +1792,20 @@
     "dismiss_advice": {
       "name": "Dismiss an advice",
       "description": "Dismisses an open advice of a Daikin Cycle ML blueprint (Advise mode). It is not followed and not counted as missed; it is still scored afterwards.",
+      "fields": {
+        "advice_id": {
+          "name": "Advice",
+          "description": "The advice's id (control sensor, attribute advice)."
+        },
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Config entry ID. Optional with one heat pump."
+        }
+      }
+    },
+    "approve_advice": {
+      "name": "Apply an advice",
+      "description": "Approves an open advice of a Daikin Cycle ML blueprint in Ask mode. The automation runs at once and applies that step.",
       "fields": {
         "advice_id": {
           "name": "Advice",
