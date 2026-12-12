@@ -98,7 +98,7 @@
     const by = (bp.blocked_by || []).map((x) => c.names[x] || x).join(", ");
     const pausedBy = Object.keys(c.a.controllers || {}).filter((g) => ((c.a.controllers[g] || {}).paused || []).includes(auto));
     let why = "";
-    if (bp.verdict === "blocked") why = f.fill(t.why[bp.reason] || "", { by });
+    if (bp.verdict === "blocked") why = (P.safety && P.safety.backWhy(c, bp, f)) || f.fill(t.why[bp.reason] || "", { by });   /* #646 §3 */
     else if (bp.verdict === "off") why = pausedBy.length ? f.fill(t.paused_by, { by: pausedBy.map((g) => c.names[g] || g).join(", ") }) : t.why.off;
     else if (bp.reason_verdict) {
       const n = ctrl.reversals_48h !== undefined && bp.reason_verdict === "hunting" ? ctrl.reversals_48h : ctrl.switches_24h !== undefined && bp.reason_verdict === "flapping" ? ctrl.switches_24h : ctrl.refused_24h;
@@ -315,6 +315,7 @@
       s += U.sec(ui, "ctl-all", t.sec_all, f.fill(t.all_sum, { n: keys.length, on: keys.filter((k) => bps[k].enabled).length }), worst,
         `<ul class="bps">${rest.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`);
     }
+    if (P.safety) s += P.safety.budget(c, f, ui);   /* #646 §2 */
     if (A.suggestions) s += U.sec(ui, "ctl-sugg", t.sec_sugg, f.fill(t.sugg_sum, { n: SUGG.length }), "", suggestions(A.suggestions, t, f));
     const upd = P.bpsync && A.blueprint_catalog ? P.bpsync.updates(c, ui) : null;   /* #625 */
     if (upd) s += U.sec(ui, "ctl-upd", P.bpsync.T[lang].sec_upd, upd.sum, upd.worst, upd.body);

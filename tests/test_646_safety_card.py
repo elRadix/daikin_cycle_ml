@@ -16,7 +16,9 @@ from typing import Any
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
+from custom_components.daikin_cycle_ml import blueprint_support as bs
 from custom_components.daikin_cycle_ml.const import DOMAIN
+from custom_components.daikin_cycle_ml.engine import control_budget as cb
 from homeassistant.core import HomeAssistant
 from tests.test_574_blueprint_support import _setup
 from tests.test_574_control import _eid, _fake_component, _refresh
@@ -131,4 +133,66 @@ async def test_held_values_and_release_all(hass: HomeAssistant) -> None:
                          "cases": {"en_control": {**cases["en"], "tab": "control"}, "held_nl_dark": {**cases["nl"], "tab": "control", "dark": True}},
                          "shots": str(SHOTS)})
     for name in ("en_control", "held_nl_dark"):
+        assert br[name]["errors"] == [] and br[name]["tab"] == "control" and br[name]["width"], (name, br[name])
+
+
+async def _budget_state(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """#646 §2 + §3: the learning guard holds the offset the trim writes
+    (priority); room start / stop spends the Onecta writes down to the reserve."""
+    bs._cache.clear()
+    monkeypatch.setattr(bs, "controls_cached", lambda hass, entry: {
+        "p1p2": {"lwt_offset": "number.hp_offset"}, "onecta": {"room_climate": "climate.hp_room"},
+        "backends": ["p1p2", "onecta"]})
+    entry = await _setup(hass, {"compressor_rps_threshold": 3})
+    autos = {"automation.comfort_trim": "damped_lwt_comfort_trim", "automation.learning_guard": "learning_phase_guard",
+             "automation.room_start_stop": "room_temp_climate_start_stop"}
+    _fake_component(hass, "automation", {a: f"elRadix/{b}.yaml" for a, b in autos.items()})
+    for a in autos:
+        hass.states.async_set(a, "on", {"friendly_name": NAMES[a]})
+    for auto, kind in (("automation.comfort_trim", "step"), ("automation.learning_guard", "hold")):
+        await hass.services.async_call(DOMAIN, "report_action", {
+            "automation": auto, "blueprint": autos[auto], "kind": kind, "entity": "number.hp_offset",
+            "old": 0, "new": 1, "max_hold_h": 2}, blocking=True)
+    for i in range(cb.LIMITS["onecta"] - 2):          # ends on a start: the trim is not deferred
+        stop = i % 2 == 0
+        await hass.services.async_call(DOMAIN, "report_action", {
+            "automation": "automation.room_start_stop", "blueprint": autos["automation.room_start_stop"],
+            "kind": "stop" if stop else "start", "entity": "climate.hp_room",
+            "old": "heat" if stop else "off", "new": "off" if stop else "heat"}, blocking=True)
+    await _refresh(hass, entry)
+    return json.loads(json.dumps(hass.states.get(_eid(hass, entry, "control")).as_dict(), default=str))
+
+
+@pytest.mark.timeout(600)
+async def test_write_budget_and_held_back_by(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    ctl = await _budget_state(hass, monkeypatch)
+    a = ctl["attributes"]
+    assert a["held_back"]["automation.comfort_trim"]["reason"] == "priority"
+    assert a["held_back"]["automation.room_start_stop"]["reason"] == "reserve"
+    assert a["budget"]["onecta"]["left"] <= a["budget"]["onecta"]["reserve"] and a["budget"]["p1p2"]["used"] == 2
+    cases = {lang: _case(lang, ctl) for lang in LANGS}
+    out = _run(cases)
+    html = {k: v["html"]["control"] for k, v in out["cases"].items()}
+    for lang in LANGS:
+        assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(html[lang])), lang
+        assert 'data-budget="onecta"' in html[lang] and 'data-budget="p1p2"' in html[lang], lang
+    en = _text(html["en"])
+    lim = cb.LIMITS["onecta"]
+    assert f"Daikin Onecta {lim - 2}/{lim} · P1/P2 2/{cb.LIMITS['p1p2']}" in en, en
+    assert f"Daikin Onecta: {lim - 2} of {lim} writes in 24 h · 2 left, 2 kept for the fail-safe release" in en
+    assert f"Held back: {NAMES['automation.learning_guard']} comes first (higher priority). Again from " in en
+    # free again in 24 h: not today, so the time carries its weekday
+    assert re.search(r"kept for the fail-safe release\. Again from (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d", en), en
+    assert "ESPAltherma has no budget" in en and "The oldest write leaves the 24 h window at " in en
+    assert "Tegengehouden: " in _text(html["nl"]) and "Schrijfbudget" in _text(html["nl"])
+    assert "Retenu : " in _text(html["fr"]) and "Budget d&#39;écriture" in _text(html["fr"])
+    assert "Trattenuto: " in _text(html["it"]) and "Budget di scrittura" in _text(html["it"])
+    if not _playwright():
+        return
+    SHOTS.mkdir(exist_ok=True)
+    br = _node(BROWSER, {"files": [str(FRONT / f) for f in ["dcm-setup.js", *ORDER]], "setup": str(FRONT / "dcm-setup.js"),
+                         "cases": {"en_control": {**cases["en"], "tab": "control", "ui": {"tab": "control", "open": {"ctl-budget": True}}},
+                                   "budget_fr_dark": {**cases["fr"], "tab": "control", "dark": True}},
+                         "shots": str(SHOTS)})
+    for name in ("en_control", "budget_fr_dark"):
         assert br[name]["errors"] == [] and br[name]["tab"] == "control" and br[name]["width"], (name, br[name])

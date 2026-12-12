@@ -63,7 +63,9 @@
   confidence (control ledger, #639 PR3 / #652), after its first 48 h.
 - Efficiency card 1.21.0, Control tab: the values blueprints hold away
   from their normal setting, with **Release all** and the last releases
-  with their reason (#646 §1).
+  with their reason (#646 §1); the write budget per connection with each
+  blueprint's share, and why a blueprint is held back and until when
+  (#646 §2 + §3).
 - Daily summary card 1.6.0, Today tab: one line against the savings
   baseline, the last judged day and the month (#639 PR3).
 - One write budget per backend for all blueprints (#646): writes are counted per

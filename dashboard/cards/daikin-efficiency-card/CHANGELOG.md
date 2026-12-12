@@ -12,6 +12,13 @@
   restores with their reason (by hand, automation off or removed, maximum
   hold time, automation silent, data stale, Home Assistant stopped) and
   marks a failed one orange. EN / NL / FR / IT.
+- Control tab (#646 §2 + §3): **Write budget**, per connection to the heat
+  pump (Daikin Onecta, P1/P2) the writes used in 24 h, what is left, how
+  many are kept for the fail-safe release and each blueprint's share
+  (orange when spent), and when the oldest write leaves the window. A
+  blueprint that may not write says why in its row: *Held back: Learning
+  guard comes first (higher priority)*, its share used, or the reserve,
+  and from when it writes again (with the weekday when that is not today).
 
 ## [1.20.0] - 2026-12-12
 
