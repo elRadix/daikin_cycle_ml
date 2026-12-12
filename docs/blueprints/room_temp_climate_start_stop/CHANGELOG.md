@@ -5,6 +5,16 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.3.0] - 2026-12-12
+
+### Added
+
+- **Advise mode** (#645): set *Mode* to *Advise only* and the blueprint
+  switches nothing. It reports *Stop the heating* or *Start the heating*,
+  now, why and the effect to expect (Efficiency card, Control → Advice);
+  once per change, and "no advice" when the room is back between the
+  limits.
+
 ## [1.2.1] - 2026-12-12
 
 ### Fixed

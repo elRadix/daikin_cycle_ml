@@ -3,6 +3,14 @@
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
 
+## [1.2.0] - 2026-12-12
+
+### Added
+
+- **Advise mode** (#645): set *Mode* to *Advise only* and the guard pauses
+  nothing. It reports which automations it would pause while the
+  heating-curve advice learns, and "no advice" once the advice is ready.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added

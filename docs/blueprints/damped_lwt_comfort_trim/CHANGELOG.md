@@ -5,6 +5,18 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.7.0] - 2026-12-12
+
+### Added
+
+- **Advise mode** (#645): set *Mode* to *Advise only* and the trim writes
+  nothing. It tells Daikin Cycle ML the step it would take (for example
+  `Water offset 0 → 1 K`), now, why (room, target, outdoor), the effect
+  to expect (a warmer or cooler room within the time your house takes to
+  answer a step) and how sure it is. The Efficiency card shows it under
+  Control → Advice. The same advice is reported once; when the room is
+  back on target it is replaced by "no advice" with the reason.
+
 ## [1.6.0] - 2026-12-12
 
 ### Changed

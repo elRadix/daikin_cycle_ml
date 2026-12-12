@@ -45,6 +45,14 @@ offset into the curve with this script (offset back to 0).
 - **Stop:** it stops by itself after each run; delete the script to
   remove it.
 
+## Propose first
+
+Set **Mode** to **Propose only** and run the script: it writes nothing,
+sends a message with the points it would change (old → new) and shows
+them in the Efficiency card under **Control → Advice**. Check them, then
+run it again with **Mode** on **Act** to write them. See
+[Advice first](../../BLUEPRINTS.md#advice-first).
+
 ## Is it working?
 
 The Control tab (and the `control` sensor) gives this blueprint a verdict

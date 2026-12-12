@@ -197,6 +197,13 @@ en wat hij over je laatste 30 dagen zou hebben gedaan (`backtest`: kWh
 bespaard, aantal wijzigingen, koude uren)
 ([Blueprints](../BLUEPRINTS.md#ready-and-backtest), Engels).
 
+**Eerst advies.** Elke blueprint heeft een instelling *Mode*. Met
+*Advise only* verandert hij niets aan de warmtepomp: hij meldt wat hij zou
+doen, wanneer, waarom en welk effect je mag verwachten, en de
+Efficiency-kaart toont dat onder Control → Advice. De curve-sync kan met
+*Propose only* eerst de punten tonen die hij zou wijzigen (oud → nieuw)
+([Blueprints](../BLUEPRINTS.md#advice-first), Engels).
+
 ## 5. De kaarten
 
 Drie kaarten die de integratie zelf levert, zonder frontendkaarten uit de Marketplace:

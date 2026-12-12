@@ -202,6 +202,13 @@ exemple 3 sur 4) et ce qu'il aurait fait sur vos 30 derniers jours
 (`backtest` : kWh économisés, nombre de modifications, heures froides)
 ([Blueprints](../BLUEPRINTS.md#ready-and-backtest), en anglais).
 
+**Conseil d'abord.** Chaque blueprint a un réglage *Mode*. En *Advise
+only*, il ne change rien à la pompe à chaleur : il indique ce qu'il
+ferait, quand, pourquoi et l'effet attendu, et la carte Efficiency
+l'affiche sous Control → Advice. La synchronisation de courbe peut, en
+*Propose only*, montrer d'abord les points qu'elle changerait (ancien →
+nouveau) ([Blueprints](../BLUEPRINTS.md#advice-first), en anglais).
+
 ## 5. Les cartes
 
 Trois cartes fournies par l'intégration elle-même, sans cartes frontend

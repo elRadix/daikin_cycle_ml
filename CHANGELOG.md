@@ -27,6 +27,15 @@
   score; card 1.18.0. New service `dismiss_advice` (an open advice is not
   followed and not counted as missed, but still scored; `advice_score`
   counts `dismissed`), used by the card's **Dismiss** button.
+- Advise mode in every official blueprint (#645 PR3, roadmap #653 M3): a
+  *Mode* input (Act / Advise only) on the comfort trim 1.7.0, room start /
+  stop 1.3.0, turnover guard 1.5.0 and learning guard 1.2.0. In Advise
+  mode nothing is written: the blueprint reports what it would do with
+  `kind: advice` (action, best time, why, the effect on the room,
+  confidence), once per change, and "no advice" with the reason when it
+  is no longer needed. The P1/P2 curve sync 1.3.0 can *Propose only*: it
+  lists the field settings it would change (old → new) in a message and
+  as advice before anything is written.
 - One write budget per backend for all blueprints (#646): writes are counted per
   backend over 24 h (Onecta 40, P1/P2 288, ESPAltherma 96), a reserve is kept for
   the fail-safe release, the rest is shared by priority. A fixed priority order

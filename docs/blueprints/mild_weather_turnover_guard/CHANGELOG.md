@@ -5,6 +5,15 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.5.0] - 2026-12-12
+
+### Added
+
+- **Advise mode** (#645): set *Mode* to *Advise only* and the guard holds
+  nothing back. It reports *Hold the heat pump back* or *Release the heat
+  pump* with the method, why and the effect to expect (Efficiency card,
+  Control → Advice); once per change.
+
 ## [1.4.0] - 2026-12-06
 
 ### Added

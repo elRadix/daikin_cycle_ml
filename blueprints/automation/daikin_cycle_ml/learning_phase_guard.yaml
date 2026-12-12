@@ -13,9 +13,9 @@ blueprint:
     chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.1.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.2.0. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
-    blueprint has control. Read the guide and the risks first:
+    blueprint has control. 1.2.0 has an Advise mode: it changes nothing and shows what it would do, when and the effect to expect. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -37,6 +37,11 @@ blueprint:
               filter:
                 - integration: daikin_cycle_ml
                   domain: sensor
+        run_mode:
+          name: Mode
+          description: Act pauses the automations. Advise changes nothing; it shows in the Efficiency card (Control tab) what it would do, when, and the effect to expect.
+          default: act
+          selector: {select: {options: [{label: Act, value: act}, {label: Advise only, value: advise}]}}
     guarded:
       name: Automations to pause
       icon: mdi:robot-off-outline
@@ -86,7 +91,7 @@ variables:
   auto: "{{ state_attr(dcm, 'automation') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.1.0"
+  bp_version: "1.2.0"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -105,8 +110,34 @@ variables:
   paused_by_me: "{{ my_paused | count > 0 or (helper != '' and is_state(helper, 'on')) }}"
   to_resume: "{{ my_paused if my_paused | count > 0 else guarded }}"
 
+  # #645: advise mode: what it would do (empty = nothing) and its open advice
+  run_mode_in: !input run_mode
+  adv_mode: "{{ run_mode_in == 'advise' }}"
+  me_adv: "{{ (state_attr(control_sensor, 'advice') or []) | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and me else {} }}"
+  would: "{% if learning and running | count > 0 %}Pause {{ running | join(', ') }} while the heating-curve advice learns{% endif %}"
+
 actions:
   - choose:
+      # #645: advise mode changes nothing; it tells Daikin Cycle ML what it would do (once per change)
+      - conditions: "{{ adv_mode }}"
+        sequence:
+          - if: "{{ would != me_adv.get('action', '') and (would != '' or me_adv.get('status') == 'open') }}"
+            then:
+              - action: daikin_cycle_ml.report_action
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  blueprint: learning_phase_guard
+                  version: "{{ bp_version }}"
+                  kind: advice
+                  action: "{{ would }}"
+                  best_time: now
+                  why: heating-curve advice is learning
+                  comfort: "{{ 'the curve advice learns your house, not your automations' if would else '' }}"
+                  confidence: high
+                  expires_h: 24
+                  no_advice_reason: "{{ 'the heating-curve advice is ready' if known and not learning else 'nothing to pause' }}"
       - conditions: "{{ learning and running | count > 0 }}"
         sequence:
           - action: automation.turn_off

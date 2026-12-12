@@ -16,9 +16,9 @@ blueprint:
     chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.6.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.7.0. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
-    blueprint has control. 1.2.1 follows the forecast trim advice (a change from the water temperature now) when set to "follow" (Efficiency card, Control tab). 1.3.0 uses the house settings of Daikin Cycle ML (home profile, wider after it kept reversing itself) unless you turn that off. 1.4.0 writes nothing on a unit with room thermostat control or a fixed water temperature (no heating curve) and says what to change. 1.5.0 aims at the room setpoint Daikin Cycle ML knows unless you turn that off. 1.5.1 also writes on room thermostat control ([C-07]=2, the offset is accepted there) and warns once. 1.6.0 waits as long as your house takes to answer a step (measured by Daikin Cycle ML; the cooldown is the minimum), does not reverse a step before it has worked out, holds after hot water and defrost, and narrows its range after it reversed itself twice. Read the guide and the risks first:
+    blueprint has control. 1.2.1 follows the forecast trim advice (a change from the water temperature now) when set to "follow" (Efficiency card, Control tab). 1.3.0 uses the house settings of Daikin Cycle ML (home profile, wider after it kept reversing itself) unless you turn that off. 1.4.0 writes nothing on a unit with room thermostat control or a fixed water temperature (no heating curve) and says what to change. 1.5.0 aims at the room setpoint Daikin Cycle ML knows unless you turn that off. 1.5.1 also writes on room thermostat control ([C-07]=2, the offset is accepted there) and warns once. 1.6.0 waits as long as your house takes to answer a step (measured by Daikin Cycle ML; the cooldown is the minimum), does not reverse a step before it has worked out, holds after hot water and defrost, and narrows its range after it reversed itself twice. 1.7.0 has an Advise mode: it writes nothing and shows what it would do, when and the effect to expect. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
@@ -36,6 +36,11 @@ blueprint:
           description: Only needed with two or more heat pumps.
           default: ""
           selector: {entity: {filter: {integration: daikin_cycle_ml, domain: sensor}}}
+        run_mode:
+          name: Mode
+          description: Act writes the offset. Advise writes nothing; it shows in the Efficiency card (Control tab) what it would do, when, and the effect to expect.
+          default: act
+          selector: {select: {options: [{label: Act, value: act}, {label: Advise only, value: advise}]}}
     room:
       name: Room and comfort
       icon: mdi:home-thermometer-outline
@@ -43,16 +48,13 @@ blueprint:
         room_sensor:
           name: Room temperature sensor
           description: >-
-            Empty uses the indoor sensor set in Daikin Cycle ML, else the
-            controller's own room temperature. An average of several rooms
-            (for example sensor.avg_home) works best.
+            Empty uses the indoor sensor set in Daikin Cycle ML, else the controller's own room temperature. An average of several rooms (for example sensor.avg_home) works best.
           default: ""
           selector: {entity: {filter: {domain: sensor, device_class: temperature}}}
         target_temp:
           name: Target room temperature
           default: 21
-          selector:
-            number: {min: 15, max: 26, step: 0.5, unit_of_measurement: "°C"}
+          selector: {number: {min: 15, max: 26, step: 0.5, unit_of_measurement: "°C"}}
         follow_room_setpoint:
           name: Follow the room setpoint
           description: Without a target entity, aim at the room setpoint Daikin Cycle ML knows (its Room setpoint option or the Daikin thermostat) instead of the number above.
@@ -67,8 +69,7 @@ blueprint:
           name: Deadband
           description: No change while the room is within target ± this value.
           default: 0.3
-          selector:
-            number: {min: 0.1, max: 1.5, step: 0.1, unit_of_measurement: "K"}
+          selector: {number: {min: 0.1, max: 1.5, step: 0.1, unit_of_measurement: "K"}}
     backend_section:
       name: Control backend
       icon: mdi:tune-variant
@@ -91,9 +92,7 @@ blueprint:
         offset_entity:
           name: Offset entity (P1/P2 or Onecta)
           description: >-
-            Empty = auto. P1/P2: climate ..._lwt_deviation_heating (never
-            ..._lwt_abs_heating, that is the absolute temperature). Onecta:
-            number ..._leaving_water_offset.
+            Empty = auto. P1/P2: climate ..._lwt_deviation_heating (never ..._lwt_abs_heating, that is the absolute temperature). Onecta: number ..._leaving_water_offset.
           default: ""
           selector: {entity: {filter: {domain: [climate, number]}}}
         write_budget_entity:
@@ -104,8 +103,7 @@ blueprint:
         min_write_budget:
           name: Minimum P1/P2 write budget
           default: 20
-          selector:
-            number: {min: 5, max: 90, step: 5}
+          selector: {number: {min: 5, max: 90, step: 5}}
     limits:
       name: Limits and damping
       icon: mdi:shield-check-outline
@@ -113,57 +111,45 @@ blueprint:
         house_settings:
           name: Use the house settings
           description: >-
-            Takes the deadband, offset range, cooldown and water limits from
-            Daikin Cycle ML at every run (your home profile, wider after the
-            blueprint kept reversing itself). Off: the values set here.
+            Takes the deadband, offset range, cooldown and water limits from Daikin Cycle ML at every run (your home profile, wider after the blueprint kept reversing itself). Off: the values set here.
           default: true
-          selector:
-            boolean:
+          selector: {boolean: {}}
         min_offset:
           name: Lowest offset
           default: -3
-          selector:
-            number: {min: -10, max: 0, step: 1, unit_of_measurement: "K"}
+          selector: {number: {min: -10, max: 0, step: 1, unit_of_measurement: "K"}}
         max_offset:
           name: Highest offset
           default: 3
-          selector:
-            number: {min: 0, max: 10, step: 1, unit_of_measurement: "K"}
+          selector: {number: {min: 0, max: 10, step: 1, unit_of_measurement: "K"}}
         cooldown_hours:
           name: Cooldown between steps
           description: 3-4 h for underfloor heating, 1-2 h for radiators.
           default: 3
-          selector:
-            number: {min: 0.5, max: 12, step: 0.5, unit_of_measurement: "h"}
+          selector: {number: {min: 0.5, max: 12, step: 0.5, unit_of_measurement: "h"}}
         min_lwt:
           name: Minimum water temperature
           description: A step down that would take the water below this is skipped.
           default: 25
-          selector:
-            number: {min: 15, max: 45, step: 1, unit_of_measurement: "°C"}
+          selector: {number: {min: 15, max: 45, step: 1, unit_of_measurement: "°C"}}
         max_lwt:
           name: Maximum water temperature
           default: 50
-          selector:
-            number: {min: 25, max: 65, step: 1, unit_of_measurement: "°C"}
+          selector: {number: {min: 25, max: 65, step: 1, unit_of_measurement: "°C"}}
         follow_advice:
           name: Follow the forecast trim advice
           description: When it is set to "follow" in Daikin Cycle ML; the room rule while it is unknown.
           default: true
-          selector:
-            boolean:
+          selector: {boolean: {}}
         pause_while_learning:
           name: Pause while the heating-curve advice is still learning
           description: Keeps the first days of curve learning free of outside changes.
           default: false
-          selector:
-            boolean:
+          selector: {boolean: {}}
         last_step_helper:
           name: Last step helper (optional, not needed)
           description: >-
-            Daikin Cycle ML already remembers the last step, also across a
-            restart. Only for your own dashboards: an input_datetime (date
-            and time) that also gets the time of the last step.
+            Daikin Cycle ML already remembers the last step, also across a restart. Only for your own dashboards: an input_datetime (date and time) that also gets the time of the last step.
           default: ""
           selector: {entity: {filter: {domain: input_datetime}}}
     espaltherma:
@@ -179,28 +165,23 @@ blueprint:
           name: I set "keep targets in working memory only" and an auto-release timeout
           description: Without both, writes can wear the hydro board's flash. Nothing is written until this is on.
           default: false
-          selector:
-            boolean:
+          selector: {boolean: {}}
         curve_low_amb:
           name: Curve - cold outdoor point
           default: -10
-          selector:
-            number: {min: -25, max: 5, step: 1, unit_of_measurement: "°C"}
+          selector: {number: {min: -25, max: 5, step: 1, unit_of_measurement: "°C"}}
         curve_high_amb:
           name: Curve - mild outdoor point
           default: 15
-          selector:
-            number: {min: 5, max: 25, step: 1, unit_of_measurement: "°C"}
+          selector: {number: {min: 5, max: 25, step: 1, unit_of_measurement: "°C"}}
         curve_low_lwt:
           name: Curve - water at the cold point
           default: 35
-          selector:
-            number: {min: 20, max: 65, step: 1, unit_of_measurement: "°C"}
+          selector: {number: {min: 20, max: 65, step: 1, unit_of_measurement: "°C"}}
         curve_high_lwt:
           name: Curve - water at the mild point
           default: 25
-          selector:
-            number: {min: 15, max: 50, step: 1, unit_of_measurement: "°C"}
+          selector: {number: {min: 15, max: 50, step: 1, unit_of_measurement: "°C"}}
     notifications:
       name: Notifications
       icon: mdi:message-badge-outline
@@ -209,13 +190,11 @@ blueprint:
         notify_steps:
           name: Tell me about every step
           default: true
-          selector:
-            boolean:
+          selector: {boolean: {}}
         notify_problems:
           name: Tell me when a write is refused (wrong entity, low budget)
           default: true
-          selector:
-            boolean:
+          selector: {boolean: {}}
 
 mode: single
 max_exceeded: silent
@@ -234,7 +213,8 @@ variables:
   emap: "{{ state_attr(dcm, 'entity_map') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.6.0"
+  bp_version: "1.7.0"
+  run_mode_in: !input run_mode
   unit_trim: "{{ (ctl.get('unit_control') or {}).get('trim') or 'unknown' }}"
   unit_ok: "{{ backend == 'espaltherma_v2' or unit_trim != 'fixed_setpoint' }}"
   unit_rt: "{{ backend != 'espaltherma_v2' and unit_trim == 'room_thermostat' }}"
@@ -340,6 +320,10 @@ variables:
     {{ d | int }}{% endif %}
   esp_target: >-
     {% if base_lwt is number and desired is number %}{{ [[(base_lwt + desired) | round(0), min_lwt] | max, max_lwt] | min }}{% else %}{{ none }}{% endif %}
+  # #645: advise mode: what it would write (empty = nothing) and its open advice
+  adv_mode: "{{ run_mode_in == 'advise' }}"
+  me_adv: "{{ (state_attr(control_sensor, 'advice') or []) | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and me else {} }}"
+  would: "{% if not blocked and (unit_ok or offset_in) and desired is number and desired != offset_now %}Water offset {{ offset_now | int }} → {{ desired }} K{% endif %}"
   label: "Room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C{{ ', forecast advice ' ~ advice | int ~ ' K' if advice is number else '' }}"
 
 actions:
@@ -389,6 +373,19 @@ actions:
                 {{ offset_entity }} reads {{ offset_now }}: that is not an
                 offset (-10..+10 K). Nothing was written. Select the
                 deviation/offset entity, not the absolute water temperature.
+      # #645: advise mode writes nothing; it tells Daikin Cycle ML what it would do (once per change)
+      - conditions: "{{ adv_mode }}"
+        sequence:
+          - if: "{{ would != me_adv.get('action', '') and (would != '' or me_adv.get('status') == 'open') }}"
+            then:
+              - action: daikin_cycle_ml.report_action
+                continue_on_error: true
+                data: {entry_id: "{{ entry_id }}", automation: "{{ me }}", blueprint: damped_lwt_comfort_trim, version: "{{ bp_version }}",
+                       kind: advice, entity: "{{ watched }}", action: "{{ would }}", best_time: now, why: "{{ label }}",
+                       comfort: "{{ ('warmer' if desired > offset_now else 'cooler') ~ ' room within about ' ~ cooldown_h | round(1) ~ ' h' if would else '' }}",
+                       comfort_k: "{{ desired - offset_now if would else none }}", expires_h: "{{ cooldown_h }}",
+                       confidence: "{{ 'high' if (error | abs) > 2 * deadband else 'medium' }}",
+                       no_advice_reason: "{{ 'another blueprint has control' if blocked else ('room within target ± ' ~ deadband ~ ' K' if room_want | int == 0 else 'no safe moment (hot water, defrost, cooldown or limit)') }}"}
       # P1/P2 bridge budget too low
       - conditions: "{{ backend == 'p1p2' and step | int != 0 and offset_valid and not budget_ok and not blocked }}"
         sequence:

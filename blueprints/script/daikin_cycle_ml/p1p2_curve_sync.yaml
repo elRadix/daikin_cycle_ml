@@ -24,9 +24,9 @@ blueprint:
     take effect after the unit restarts).
 
 
-    Version 1.2.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.3.0. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
-    blueprint has control. Read the guide and the risks first:
+    blueprint has control. 1.3.0 can propose first: it lists the points it would change and writes nothing. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: script
   author: elRadix
@@ -48,6 +48,11 @@ blueprint:
               filter:
                 - integration: daikin_cycle_ml
                   domain: sensor
+        run_mode:
+          name: Mode
+          description: Act writes the changed points. Propose writes nothing; it lists the points it would change (old → new) in a message and in the Efficiency card (Control tab), so you can check them first.
+          default: act
+          selector: {select: {options: [{label: Act, value: act}, {label: Propose only, value: advise}]}}
     curve:
       name: New heating curve
       icon: mdi:chart-line
@@ -133,7 +138,8 @@ sequence:
       p1p2: "{{ ctl.get('p1p2') or {} }}"
       entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
       me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-      bp_version: "1.2.0"
+      bp_version: "1.3.0"
+      run_mode_in: !input run_mode
       control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
       me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
       me_last: "{{ me_ctl.get('last') or {} }}"
@@ -174,6 +180,40 @@ sequence:
         {% elif v_00 >= v_01 %}the cold point must be below the mild point
         {% elif v_02 < v_03 %}the water at the cold point must not be below the water at the mild point
         {% endif %}
+      # #645: the points that would change (old → new)
+      changes: >-
+        {% set ns = namespace(c=[]) %}{% for e, v in points %}{% set cur = states(e) | float(none) if e else none %}
+        {% if cur != v | float %}{% set ns.c = ns.c + ['1-0' ~ loop.index0 ~ ' ' ~ ('%g' | format(cur) if cur is not none else '?') ~ ' → ' ~ '%g' | format(v | float)] %}{% endif %}{% endfor %}{{ ns.c | join(', ') }}
+  # #645: propose mode writes nothing; it shows the changed points first
+  - if: "{{ run_mode_in == 'advise' }}"
+    then:
+      - action: daikin_cycle_ml.report_action
+        continue_on_error: true
+        data:
+          entry_id: "{{ entry_id }}"
+          automation: "{{ me }}"
+          blueprint: p1p2_curve_sync
+          version: "{{ bp_version }}"
+          kind: advice
+          entity: "{{ points[0][0] }}"
+          action: "{{ 'Write ' ~ changes if changes | trim else '' }}"
+          best_time: "{{ 'now' if problem | trim == '' else 'not now: ' ~ problem | trim }}"
+          why: "new curve: water {{ v_02 }} °C at {{ v_00 }} °C outdoor, {{ v_03 }} °C at {{ v_01 }} °C"
+          comfort: the water follows the new curve; the offset can go back to 0
+          confidence: medium
+          expires_h: 168
+          no_advice_reason: the curve on the unit already matches
+      - action: daikin_cycle_ml.notify
+        continue_on_error: true
+        data:
+          entry_id: "{{ entry_id }}"
+          respect_quiet_hours: false
+          title: Daikin Cycle ML - proposed heating curve
+          message: >-
+            {{ ('Would write ' ~ changes | trim) if changes | trim else 'The curve on the unit already matches' }}.
+            Nothing was written{{ ' (and it cannot be now: ' ~ problem | trim ~ ')' if problem | trim else '' }}.
+            Run the script in Act mode to write it.
+      - stop: proposed
   - if: "{{ problem | trim != '' }}"
     then:
       - action: daikin_cycle_ml.notify

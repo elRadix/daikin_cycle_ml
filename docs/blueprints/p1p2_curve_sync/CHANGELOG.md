@@ -3,6 +3,17 @@
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
 
+## [1.3.0] - 2026-12-12
+
+### Added
+
+- **Propose first** (#645): set *Mode* to *Propose only* and the script
+  writes nothing. It lists the points it would change, old → new (for
+  example `1-02 35 → 33`), in a message and in the Efficiency card
+  (Control → Advice), and says when it cannot write them now (write
+  budget, 7 days since the last sync). Run it again in *Act* mode to
+  write them.
+
 ## [1.2.0] - 2026-12-06
 
 ### Changed

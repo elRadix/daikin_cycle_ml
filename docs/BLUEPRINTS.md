@@ -703,6 +703,15 @@ blueprint can report what it **would** do instead of writing it. It calls
 - An advice writes nothing and does not make the blueprint a controller
   of the heat pump: the `control` sensor stays on *manual* while a
   blueprint only advises.
+- **Mode.** Every official blueprint has a *Mode* input (comfort trim
+  1.7.0, start / stop 1.3.0, turnover guard 1.5.0, learning guard 1.2.0,
+  curve sync 1.3.0). *Act* (the default) works as before. *Advise only*
+  changes nothing and reports what it would do, once per change: the
+  step or switch, `best_time` `now`, why (the measured values), the effect
+  on the room (`comfort`, `comfort_k`) and the confidence. When the reason
+  is gone it reports "no advice" with the reason. The curve sync's
+  *Propose only* lists the field settings it would change (old → new) in a
+  message and as advice, and says when it cannot write them now.
 - A new advice of the same automation replaces the open one.
 - A write reported by the same automation while its advice is open marks
   the advice **followed**.
