@@ -1,0 +1,280 @@
+"""#658: find solar, grid, prices, battery, gas and the P1 peak on their own.
+
+Pure: no Home Assistant import. The Home Assistant layer
+(``energy_setup.py``) hands over the Energy dashboard preferences, a light
+copy of the entity registry and the states; this module maps them to one
+line per input with where it came from. Nothing is typed by the user
+unless a line is missing or they override it (options ``energy_*``).
+
+Order of the sources (#658): the Energy dashboard, then known
+integrations by registry platform, then Home Assistant itself, then the
+heat pump's model code (tank volume).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from typing import Any
+
+# dynamic price integrations (registry platform -> provider name)
+PRICE_PLATFORMS: dict[str, str] = {
+    "nordpool": "Nord Pool", "tibber": "Tibber", "entsoe": "ENTSO-e",
+    "easyenergy": "EasyEnergy", "frank_energie": "Frank Energie",
+    "zonneplan_one": "Zonneplan", "energyzero": "EnergyZero",
+}
+# the price-list attribute of each provider: (attribute names, time key, value key, scale)
+# TE VERIFIEREN per provider against a real install (#658): shapes from their docs.
+PRICE_ADAPTERS: dict[str, tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...], float]] = {
+    "nordpool": (("raw_today", "raw_tomorrow"), ("start",), ("value",), 1.0),
+    "entsoe": (("prices_today", "prices_tomorrow", "prices"), ("time",), ("price",), 1.0),
+    "frank_energie": (("prices", "prices_today", "prices_tomorrow"), ("from", "start"), ("price", "total"), 1.0),
+    "zonneplan_one": (("forecast",), ("datetime",), ("electricity_price",), 1e-7),
+    "tibber": (("today", "tomorrow", "prices"), ("startsAt", "start"), ("total", "price"), 1.0),
+    "easyenergy": (("prices",), ("timestamp", "start"), ("price",), 1.0),
+    "energyzero": (("prices",), ("timestamp", "start"), ("price",), 1.0),
+}
+GENERIC_TIME = ("start", "from", "time", "datetime", "startsAt", "start_time", "timestamp")
+GENERIC_VALUE = ("value", "price", "total", "electricity_price")
+# P1 quarter-hour peak (Belgian capacity tariff), by platform and object id ending
+PEAK_KEYS: dict[str, tuple[str, ...]] = {
+    "dsmr": ("current_average_demand", "maximum_demand_current_month"),
+    "dsmr_reader": ("current_average_demand", "maximum_demand_current_month"),
+    "homewizard": ("active_power_average_w", "monthly_power_peak_w"),
+}
+CONF_NOT_USED = "energy_not_used"   # lines the user says are not used
+# user overrides: option "energy_<line>" (an entity; litres for the tank)
+OVERRIDABLE = ("solar", "import_price", "export_price", "battery", "gas", "p1_peak", "weather", "tank")
+LINES = ("solar", "grid", "import_price", "export_price", "battery", "gas", "p1_peak",
+         "weather", "tank", "heat_pump_meter")
+# Daikin tank codes: ETVX...S18 = 180 L, EKHWS200 = 200 L, EKHWP300 = 300 L
+_TANK_RES = (re.compile(r"S(1[5-9]|2[0-9]|3[0-9])(?=[A-Z]|$)"),
+             re.compile(r"EKHW[SPET]?[A-Z]?(\d{3})"))
+
+
+def _get(m: Any, key: str) -> Any:
+    return m.get(key) if isinstance(m, Mapping) else None
+
+
+def tank_litres(model: Any) -> int | None:
+    """The tank volume in a Daikin model / tank code, or None."""
+    code = str(model or "").upper().replace(" ", "")
+    m = _TANK_RES[1].search(code)
+    if m:
+        return int(m.group(1))
+    m = _TANK_RES[0].search(code)
+    return int(m.group(1)) * 10 if m else None
+
+
+def _grid(src: Mapping[str, Any]) -> dict[str, Any]:
+    """Import / export meters and prices of a grid source, legacy
+    (``flow_from`` / ``flow_to``) or flat (HA 2026.9+)."""
+    imp, exp, ip, ep = [], [], None, None
+    for f in src.get("flow_from") or []:
+        imp.append(f.get("stat_energy_from"))
+        ip = ip or _price(f.get("entity_energy_price"), f.get("number_energy_price"))
+    for f in src.get("flow_to") or []:
+        exp.append(f.get("stat_energy_to"))
+        ep = ep or _price(f.get("entity_energy_price"), f.get("number_energy_price"))
+    if src.get("stat_energy_from"):
+        imp.append(src["stat_energy_from"])
+        ip = ip or _price(src.get("entity_energy_price"), src.get("number_energy_price"))
+    if src.get("stat_energy_to"):
+        exp.append(src["stat_energy_to"])
+        ep = ep or _price(src.get("entity_energy_price_export"), src.get("number_energy_price_export"))
+    return {"import": [x for x in imp if x], "export": [x for x in exp if x],
+            "import_price": ip, "export_price": ep}
+
+
+def _price(entity: Any, number: Any) -> dict[str, Any] | None:
+    if isinstance(entity, str) and entity:
+        return {"entity": entity}
+    if isinstance(number, (int, float)):
+        return {"number": float(number)}
+    return None
+
+
+def from_preferences(prefs: Mapping[str, Any] | None) -> dict[str, Any]:
+    """What the Energy dashboard names (empty dict per missing source)."""
+    out: dict[str, Any] = {"solar": [], "forecast_entries": [], "battery": [], "gas": [],
+                           "grid": {"import": [], "export": [], "import_price": None,
+                                    "export_price": None}, "devices": []}
+    for src in (prefs or {}).get("energy_sources") or []:
+        kind = _get(src, "type")
+        if kind == "solar" and src.get("stat_energy_from"):
+            out["solar"].append(src["stat_energy_from"])
+            out["forecast_entries"] += [e for e in src.get("config_entry_solar_forecast") or [] if e]
+        elif kind == "grid":
+            g = _grid(src)
+            out["grid"]["import"] += g["import"]
+            out["grid"]["export"] += g["export"]
+            for k in ("import_price", "export_price"):
+                out["grid"][k] = out["grid"][k] or g[k]
+        elif kind == "battery":
+            out["battery"].append({"in": src.get("stat_energy_to"), "out": src.get("stat_energy_from"),
+                                   "soc": src.get("stat_soc"), "capacity_kwh": src.get("capacity")})
+        elif kind == "gas" and src.get("stat_energy_from"):
+            out["gas"].append({"meter": src["stat_energy_from"],
+                               "price": _price(src.get("entity_energy_price"), src.get("number_energy_price"))})
+    out["devices"] = [{"entity": d.get("stat_consumption"), "name": d.get("name")}
+                      for d in (prefs or {}).get("device_consumption") or [] if _get(d, "stat_consumption")]
+    return out
+
+
+def _by_platform(entities: Sequence[Mapping[str, Any]], platforms: Mapping[str, Any],
+                 domain: str = "sensor") -> list[Mapping[str, Any]]:
+    return [e for e in entities if e.get("platform") in platforms
+            and str(e.get("entity_id", "")).startswith(f"{domain}.")]
+
+
+def price_entity(entities: Sequence[Mapping[str, Any]],
+                 states: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
+    """The first dynamic price sensor of a known integration that carries a
+    price list (the current-price sensor of the provider)."""
+    for e in _by_platform(entities, PRICE_PLATFORMS):
+        attrs = (states.get(e["entity_id"]) or {}).get("attributes") or {}
+        if hourly_prices(str(e["platform"]), attrs):
+            return {"entity": e["entity_id"], "provider": PRICE_PLATFORMS[str(e["platform"])],
+                    "platform": e["platform"]}
+    return None
+
+
+def _ts(v: Any) -> float | None:
+    if isinstance(v, (int, float)):
+        return float(v) / 1000.0 if v > 1e11 else float(v)
+    if isinstance(v, str):
+        try:
+            return datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+    if isinstance(v, datetime):
+        return v.timestamp()
+    return None
+
+
+def _num(v: Any) -> float | None:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if x == x else None
+
+
+def hourly_prices(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, float]]:
+    """(start ts, price per kWh) from a provider's price-list attribute,
+    sorted, one row per start; [] when the shape is not known."""
+    keys, tkeys, vkeys, scale = PRICE_ADAPTERS.get(platform, ((), GENERIC_TIME, GENERIC_VALUE, 1.0))
+    keys = keys or tuple(k for k, v in attrs.items() if isinstance(v, list))
+    rows: dict[float, float] = {}
+    for key in keys:
+        for item in attrs.get(key) or []:
+            if not isinstance(item, Mapping):
+                continue
+            t = next((_ts(item[k]) for k in tkeys if k in item), None)
+            v = next((_num(item[k]) for k in vkeys if k in item), None)
+            if t is not None and v is not None:
+                rows[t] = round(v * scale, 6)
+    return sorted(rows.items())
+
+
+def battery_soc(entities: Sequence[Mapping[str, Any]], battery_meters: Sequence[str]) -> str | None:
+    """The battery-class sensor on the same device as a battery meter."""
+    devs = {e.get("device_id") for e in entities if e.get("entity_id") in battery_meters and e.get("device_id")}
+    for e in entities:
+        if e.get("device_id") in devs and e.get("device_class") == "battery" \
+                and str(e.get("entity_id", "")).startswith("sensor."):
+            return str(e["entity_id"])
+    return None
+
+
+def p1_peak(entities: Sequence[Mapping[str, Any]]) -> str | None:
+    """The P1 meter's quarter-hour average demand (DSMR, HomeWizard)."""
+    for e in _by_platform(entities, PEAK_KEYS):
+        eid = str(e["entity_id"])
+        if any(eid.endswith(k) or e.get("translation_key") == k for k in PEAK_KEYS[str(e["platform"])]):
+            return eid
+    return None
+
+
+def _line(status: str, source: str | None = None, **data: Any) -> dict[str, Any]:
+    return {"status": status, "from": source, **{k: v for k, v in data.items() if v not in (None, [], {})}}
+
+
+def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]],
+           states: Mapping[str, Mapping[str, Any]], *, model: Any = None,
+           overrides: Mapping[str, Any] | None = None,
+           heat_pump_entities: Sequence[str] = ()) -> dict[str, Any]:
+    """One line per input: status found / missing / not_used / override,
+    where it came from and the entities. ``overrides`` (the ``energy_*``
+    options) win; lines in ``energy_not_used`` are switched off by the user."""
+    ov = overrides or {}
+    p = from_preferences(prefs)
+    lines: dict[str, dict[str, Any]] = {}
+    ed = "energy_dashboard"
+    lines["solar"] = (_line("found", ed, entities=p["solar"], forecast_entries=p["forecast_entries"])
+                      if p["solar"] else _line("missing"))
+    g = p["grid"]
+    lines["grid"] = (_line("found", ed, imports=g["import"], exports=g["export"])
+                     if g["import"] or g["export"] else _line("missing"))
+    dyn = price_entity(entities, states)
+    ip = g["import_price"]
+    if ip and "entity" in ip:
+        prov = next((e["platform"] for e in entities if e.get("entity_id") == ip["entity"]
+                     and e.get("platform") in PRICE_PLATFORMS), None)
+        lines["import_price"] = _line("found", ed, entity=ip["entity"], kind="dynamic" if prov else "entity",
+                                      provider=PRICE_PLATFORMS.get(str(prov)) if prov else None)
+    elif dyn:
+        lines["import_price"] = _line("found", "integration", entity=dyn["entity"], kind="dynamic",
+                                      provider=dyn["provider"])
+    elif ip:
+        lines["import_price"] = _line("found", ed, number=ip["number"], kind="fixed")
+    else:
+        lines["import_price"] = _line("missing")
+    ep = g["export_price"]
+    lines["export_price"] = (_line("found", ed, kind="fixed" if "number" in ep else "entity", **ep)
+                             if ep else _line("missing" if g["export"] or p["solar"] else "not_used"))
+    if p["battery"]:
+        b = p["battery"][0]
+        meters = [m for x in p["battery"] for m in (x["in"], x["out"]) if m]
+        soc = b.get("soc") or battery_soc(entities, meters)
+        lines["battery"] = _line("found", ed, meters=meters, soc=soc, capacity_kwh=b.get("capacity_kwh"),
+                                 soc_from=("energy_dashboard" if b.get("soc") else "device") if soc else None)
+    else:
+        lines["battery"] = _line("not_used")
+    lines["gas"] = (_line("found", ed, meter=p["gas"][0]["meter"], price=p["gas"][0]["price"])
+                    if p["gas"] else _line("not_used"))
+    peak = p1_peak(entities)
+    lines["p1_peak"] = _line("found", "integration", entity=peak) if peak else _line("not_used")
+    weather = next((str(e["entity_id"]) for e in entities if str(e.get("entity_id", "")).startswith("weather.")),
+                   None)
+    lines["weather"] = _line("found", "home_assistant", entity=weather) if weather else _line("missing")
+    litres = tank_litres(model)
+    lines["tank"] = (_line("found", "model_code", litres=litres, estimated=True)
+                     if litres else _line("missing"))
+    hp = [d for d in p["devices"] if d["entity"] in heat_pump_entities]
+    lines["heat_pump_meter"] = _line("found", ed, entity=hp[0]["entity"]) if hp else _line("not_used")
+    off = set(ov.get(CONF_NOT_USED) or [])
+    for key in LINES:
+        val = ov.get(f"energy_{key}")
+        if key in off:
+            lines[key] = _line("not_used", "user")
+        elif val not in (None, "", 0):
+            lines[key] = _line("override", "user", **({"litres": val} if key == "tank" else {"entity": val}))
+    missing = [k for k in LINES if lines[k]["status"] == "missing"]
+    return {"lines": lines, "missing": missing,
+            "found": sum(1 for v in lines.values() if v["status"] in ("found", "override"))}
+
+
+MARKS = {"found": "✓", "override": "✓", "not_used": "–", "missing": "!"}
+
+
+def summary(res: Mapping[str, Any] | None) -> str:
+    """One line per input for the Configure step (language-neutral marks)."""
+    rows = []
+    for key, ln in ((res or {}).get("lines") or {}).items():
+        detail = (ln.get("entity") or (ln.get("entities") or [None])[0] or (ln.get("imports") or [None])[0]
+                  or ln.get("meter") or ln.get("provider") or ln.get("number") or ln.get("litres") or "")
+        extra = f" ({ln['provider']})" if ln.get("provider") and detail != ln.get("provider") else ""
+        rows.append(f"{MARKS.get(ln.get('status', ''), '?')} {key}: {detail}{extra}".rstrip(": "))
+    return "\n".join(rows) or "-"

@@ -159,6 +159,12 @@ thermique au-dessus de 0) ? La vitesse dépasse-t-elle le seuil
 Les identifiants d'entité suivent la langue de Home Assistant ; cherchez
 par la fin de l'identifiant si un exemple ne correspond pas.
 
+**Énergie.** Configurer → Énergie montre ce que Daikin Cycle ML a trouvé
+seul : solaire, prix (aussi dynamiques, comme Nord Pool), batterie, gaz, la
+pointe quart-horaire P1 et le volume du ballon d'après le code du modèle.
+Modifiez seulement ce qui est faux
+([Configuration §4.9](../CONFIGURATION.md#49-energy), en anglais).
+
 ## 5. Les cartes
 
 Trois cartes fournies par l'intégration elle-même, sans cartes frontend

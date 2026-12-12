@@ -330,7 +330,8 @@
           "test_notification": "Invia notifica di test ora",
           "test_all_notifications": "Invia TUTTE le notifiche di test",
           "model_profile": "Profilo modello",
-          "home_profile": "Profilo abitazione"
+          "home_profile": "Profilo abitazione",
+          "energy": "Energia"
         },
         "menu_option_descriptions": {
           "device": "Sensori e soglie di rilevamento cicli",
@@ -342,7 +343,8 @@
           "test_notification": "Invia un avviso di esempio al destinatario notifiche",
           "test_all_notifications": "Un clic — invia un avviso per ogni tipo (filtri ignorati)",
           "model_profile": "I tuoi valori di scheda tecnica e l'intervallo compressore appreso",
-          "home_profile": "Superficie, tipo di abitazione, terminali, temperatura di progetto"
+          "home_profile": "Superficie, tipo di abitazione, terminali, temperatura di progetto",
+          "energy": "Fotovoltaico, prezzi, batteria, gas e picco P1, trovati automaticamente"
         }
       },
       "device": {
@@ -784,6 +786,32 @@
           "room_source": "Quale lettura ambiente usano i valori dell'edificio. Automatico: il sensore ambiente scelto in configurazione (Configura → Dispositivo), altrimenti la lettura della pompa di calore o del termostato P1/P2. Media di entrambi: la media dei due quando distano meno di 3 K (due stanze dicono di più sull'intera casa).",
           "weather_entity": "Un'entità meteo con previsioni orarie (temperatura, nuvolosità). La previsione riscaldamento le usa per il resto di oggi e per domani al posto della temperatura esterna di oggi. Vuoto = nessuna previsione. Gratuito, senza account né chiave API: Open-Meteo Enhanced (open_meteo_local; nuvolosità oraria, giorni locali). Senza previsioni la previsione ripete il meteo di oggi.",
           "lwt_trim_forecast": "Spento: non viene calcolato nulla. Consiglia: Daikin Cycle ML guarda avanti sul tempo di reazione del pavimento (previsioni meteo, sole, dispersione misurata) e pubblica di quanti gradi l'acqua di mandata deve cambiare da adesso (sensore Correzione LWT consigliata, 0 = lasciarla); niente la segue, la scheda Controllo la confronta con i passi della regolazione comfort. Segui: il blueprint di regolazione comfort (1.2.1) fa un passo nella direzione del consiglio, 1 K per attesa entro i suoi limiti, mai contro una stanza troppo fredda o troppo calda, e usa la sua regola sulla stanza finché il consiglio è sconosciuto. Servono un'entità meteo e una dispersione appresa."
+        }
+      },
+      "energy": {
+        "title": "Energia",
+        "description": "Trovato automaticamente (dashboard Energia, integrazioni note, il codice del modello):\n\n{found}\n\nCambia solo ciò che è sbagliato. Vuoto = automatico.",
+        "data": {
+          "energy_solar": "Produzione fotovoltaica",
+          "energy_import_price": "Prezzo di prelievo",
+          "energy_export_price": "Prezzo di immissione",
+          "energy_battery": "Carica della batteria (%)",
+          "energy_gas": "Contatore del gas",
+          "energy_p1_peak": "Picco al quarto d'ora P1",
+          "energy_weather": "Previsioni meteo",
+          "energy_tank": "Accumulo acqua calda (litri)",
+          "energy_not_used": "Non usato"
+        },
+        "data_description": {
+          "energy_tank": "0 = dal codice del modello (per esempio ETVX…S18 = 180 L).",
+          "energy_not_used": "Ciò che non hai: le funzioni che ne hanno bisogno restano spente.",
+          "energy_import_price": "Un sensore di prezzo (per esempio Nord Pool). Vuoto = il prezzo della dashboard Energia o un'integrazione di prezzi dinamici.",
+          "energy_solar": "Un sensore di energia fotovoltaica. Vuoto = la produzione della dashboard Energia.",
+          "energy_export_price": "Un sensore del prezzo di immissione. Vuoto = il prezzo di immissione della dashboard Energia.",
+          "energy_battery": "Il sensore di carica della batteria (%). Vuoto = trovato sul dispositivo della batteria.",
+          "energy_gas": "Il contatore del gas (ibridi). Vuoto = il contatore del gas della dashboard Energia.",
+          "energy_p1_peak": "La media al quarto d'ora del contatore P1 (tariffa di capacità belga). Vuoto = trovata su un contatore DSMR o HomeWizard.",
+          "energy_weather": "Un'entità meteo con previsioni orarie. Vuoto = la prima entità meteo."
         }
       }
     },
@@ -1811,6 +1839,18 @@
         "off": "Spento",
         "advise": "Consiglia (ombra, niente lo segue)",
         "follow": "Segui (la regolazione comfort va nella sua direzione)"
+      }
+    },
+    "energy_line": {
+      "options": {
+        "solar": "Fotovoltaico",
+        "import_price": "Prezzo di prelievo",
+        "export_price": "Prezzo di immissione",
+        "battery": "Batteria domestica",
+        "gas": "Gas",
+        "p1_peak": "Picco P1",
+        "weather": "Previsioni meteo",
+        "tank": "Accumulo acqua calda"
       }
     }
   },

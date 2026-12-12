@@ -1406,6 +1406,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 "cop_calc",
                 "model_profile",
                 "home_profile",
+                "energy",
                 "test_notification",
                 "test_all_notifications",
             ],
@@ -2052,6 +2053,28 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 _profile_select(LWT_TRIM_FORECAST_MODES, "lwt_trim_forecast"),
         })
         return self.async_show_form(step_id="home_profile", data_schema=schema)
+
+    async def async_step_energy(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """#658: what was found for solar, prices, battery, gas and the P1
+        peak; the user only changes what is wrong (empty = automatic)."""
+        from .engine import energy_detect as _ed  # noqa: PLC0415
+        keys = [f"energy_{k}" for k in _ed.OVERRIDABLE]
+        if user_input is not None:
+            data: dict[str, Any] = {k: user_input.get(k) for k in keys}
+            data[_ed.CONF_NOT_USED] = list(user_input.get(_ed.CONF_NOT_USED) or [])
+            return self._save(data)
+        c: dict[str, Any] = dict(self.config_entry.options or {})
+        found = getattr(getattr(self.config_entry, "runtime_data", None), "energy_setup", None) or {}
+        schema: dict[Any, Any] = {}
+        for key in keys:
+            sel = (_num(0, 1000, 10, "L") if key == "energy_tank" else _WEATHER_SELECTOR
+                   if key == "energy_weather" else _ENTITY_SELECTOR)
+            schema[vol.Optional(key, description={"suggested_value": c.get(key)})] = sel
+        schema[vol.Optional(_ed.CONF_NOT_USED, default=list(c.get(_ed.CONF_NOT_USED) or []))] = \
+            selector.SelectSelector(selector.SelectSelectorConfig(
+                options=list(_ed.OVERRIDABLE), multiple=True, translation_key="energy_line"))
+        return self.async_show_form(step_id="energy", data_schema=vol.Schema(schema),
+                                    description_placeholders={"found": _ed.summary(found)})
 
     async def async_step_advanced(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:

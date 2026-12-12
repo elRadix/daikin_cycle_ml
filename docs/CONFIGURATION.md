@@ -218,6 +218,41 @@ says so. The same fields can be changed on the Building card (Profile tab)
 or with the service `set_home_profile`. How everything is measured:
 [Building](BUILDING.md).
 
+### 4.9 Energy
+
+Since [#658](https://github.com/elRadix/daikin_cycle_ml/issues/658)
+Daikin Cycle ML finds the energy inputs itself; this step shows what it
+found and lets you change only what is wrong (empty = automatic). It looks
+in this order:
+
+1. **The Energy dashboard** (Settings → Dashboards → Energy): grid import
+   and export meters and their price (an entity or a fixed number), solar
+   production and the solar forecast linked to it (Forecast.Solar,
+   Solcast, Open-Meteo Solar through Home Assistant's forecast platform),
+   the home battery (and its charge sensor), the gas meter and gas price,
+   and the heat pump's own meter when it is listed as a device.
+2. **Known integrations:** a dynamic-price sensor with a price list (Nord
+   Pool, Tibber, ENTSO-e, EasyEnergy, Frank Energie, Zonneplan,
+   EnergyZero), the battery-class sensor on the battery meter's device,
+   the P1 meter's quarter-hour average demand (DSMR, HomeWizard) for the
+   Belgian capacity tariff, the first `weather.*` entity.
+3. **Home Assistant itself:** location, time zone and currency.
+4. **The model code:** the tank volume (ETVX…S18 = 180 L, S23 = 230 L,
+   EKHWS200 = 200 L), marked *estimated*.
+
+| Field | Meaning |
+|---|---|
+| `energy_solar`, `energy_import_price`, `energy_export_price`, `energy_battery` (charge %), `energy_gas`, `energy_p1_peak`, `energy_weather` | An entity that replaces what was found |
+| `energy_tank` | The tank in litres; 0 = from the model code |
+| `energy_not_used` | Inputs you do not have: the features that need them stay off |
+
+The scan runs at start-up, whenever the Energy dashboard changes and after
+this step is saved. Diagnostics show it under `energy_setup` (what was
+found, from where, what is missing). The price-list shapes of the
+dynamic-price integrations follow their documentation and still have to
+be confirmed on real installs (TE VERIFIEREN): send diagnostics if a price
+sensor you have is not found.
+
 ## 5. Reconfigure
 
 **⋮ → Reconfigure** on the integration:

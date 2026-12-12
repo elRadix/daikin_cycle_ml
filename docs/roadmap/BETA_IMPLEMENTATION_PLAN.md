@@ -79,7 +79,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 
 | # | Checklist item | Deliverable | Files | Tests | Docs | Commit | Note |
 |---|---|---|---|---|---|---|---|
-| 4 | #658 | Energy dashboard reader, price adapters, battery SOC, P1 peak, weather, tank volume from model code; Configure Energy step; diagnostics | `engine/energy_detect.py`, `energy_setup.py`, `config_flow` step, translations | fixture setups: none / solar / solar+battery+dynamic / hybrid gas | CONFIGURATION.md Energy | todo | fixtures typed from HA schema shapes, not real installs: real Energy prefs from users still to ingest |
+| 4 | #658 | Energy dashboard reader, price adapters, battery SOC, P1 peak, weather, tank volume from model code; Configure Energy step; diagnostics | `engine/energy_detect.py`, `energy_setup.py`, `config_flow` step, translations | fixture setups: none / solar / solar+battery+dynamic / hybrid gas | CONFIGURATION.md Energy | done (see log) | fixtures follow HA's Energy TypedDicts and the providers' documented price lists, not real installs: blocked-hw (real Energy prefs + price sensors from users to ingest; Nord Pool core integration has no price-list attribute, only a service: TE VERIFIEREN). Setup card section + re-scan button: with the M3 card step |
 | 5 | #651 ph1 | Tank sample series, draw detection, standby loss kW, HP max tank temp without BSH, recorder backfill, `dhw_usage` sensor | `engine/dhw_tank.py`, `storage/db.py` migration, `sensor.py` | migration on old DB; draw detection replay | ENTITIES.md, DATABASE.md | todo | R5T lag per tank type: blocked-hw for calibration |
 | 6 | #642 PR1 | Onecta schedule reader, DHW pattern from own runs, slot scoring | `engine/dhw_schedule.py` | parser tests | | todo | real `get_schedule_data` responses needed: blocked-hw for format confirmation |
 | 7 | #644 PR1 | Gas meter detection, gas kWh per boiler run, learned boiler efficiency | `engine/boiler_gas.py` | engine tests | | todo | real hybrid gas data: blocked-hw |
@@ -153,4 +153,6 @@ tests under xdist (pass alone).
 | 571486f | M0.1 #646 §1 fail-safe release |
 | 8db97a6 | M0.2 #645 PR1 advice contract |
 | 90e2c0a | M0.3 #646 §2 + §3 write budget and priority |
-| (this commit) | M0.3a #659 trim adaptive cooldown (blueprint 1.6.0) |
+| 5bdb9f0 | M0.3a #659 trim adaptive cooldown (blueprint 1.6.0) |
+| — | M0 gate: ci-local on 5bdb9f0: coverage 100.00 %, ruff, mypy strict, markdown pass; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` setup error (also on main) |
+| (this commit) | M1.4 #658 energy auto-detect |

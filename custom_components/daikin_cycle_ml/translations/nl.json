@@ -330,7 +330,8 @@
           "test_notification": "Testmelding nu versturen",
           "test_all_notifications": "Verstuur ALLE testmeldingen",
           "model_profile": "Modelprofiel",
-          "home_profile": "Woningprofiel"
+          "home_profile": "Woningprofiel",
+          "energy": "Energie"
         },
         "menu_option_descriptions": {
           "device": "Sensoren en cyclusdetectie-drempels",
@@ -342,7 +343,8 @@
           "test_notification": "Stuur één voorbeeldmelding naar het melding-doel",
           "test_all_notifications": "Eén klik — stuurt elk alert-type in één keer (filters omzeild)",
           "model_profile": "Eigen datasheetwaarden en het geleerde compressorbereik",
-          "home_profile": "Vloeroppervlakte, type woning, afgifte, ontwerptemperatuur"
+          "home_profile": "Vloeroppervlakte, type woning, afgifte, ontwerptemperatuur",
+          "energy": "Zonnepanelen, prijzen, thuisbatterij, gas en P1-piek, automatisch gevonden"
         }
       },
       "device": {
@@ -784,6 +786,32 @@
           "room_source": "Welke kamermeting de gebouwwaarden gebruiken. Automatisch: de kamersensor uit de setup (Configureren → Toestel), anders de eigen meting van de warmtepomp of P1/P2-thermostaat. Gemiddelde van beide: het gemiddelde van de twee als ze binnen 3 K liggen (twee kamers zeggen meer over de hele woning).",
           "weather_entity": "Een weer-entiteit met een verwachting per uur (temperatuur, bewolking). De warmtevraag-prognose gebruikt die dan voor de rest van vandaag en morgen in plaats van de buitentemperatuur van vandaag. Leeg = geen verwachting. Gratis, zonder account of API-sleutel: Open-Meteo Enhanced (open_meteo_local; bewolking per uur, lokale dagen). Zonder verwachting herhaalt de prognose het weer van vandaag.",
           "lwt_trim_forecast": "Uit: er wordt niets berekend. Adviseren: Daikin Cycle ML kijkt vooruit over de reactietijd van de vloer (weersverwachting, zon, gemeten warmteverlies) en publiceert hoeveel graden het aanvoerwater vanaf nu moet veranderen (sensor Aanbevolen LWT-correctie, 0 = zo laten); niets volgt het, het tabblad Regeling vergelijkt het met de stappen van de comfortbijsturing. Volgen: de comfortbijsturing-blueprint (1.2.1) stapt de kant op die het advies aangeeft, 1 K per wachttijd binnen zijn grenzen, nooit tegen een te koude of te warme kamer in, en gebruikt zijn kamerregel zolang het advies onbekend is. Vereist een weerentiteit en een geleerd warmteverlies."
+        }
+      },
+      "energy": {
+        "title": "Energie",
+        "description": "Automatisch gevonden (Energie-dashboard, bekende integraties, de modelcode):\n\n{found}\n\nWijzig alleen wat niet klopt. Leeg = automatisch.",
+        "data": {
+          "energy_solar": "Zonneproductie",
+          "energy_import_price": "Afnameprijs",
+          "energy_export_price": "Terugleverprijs",
+          "energy_battery": "Lading thuisbatterij (%)",
+          "energy_gas": "Gasmeter",
+          "energy_p1_peak": "P1-kwartierpiek",
+          "energy_weather": "Weersverwachting",
+          "energy_tank": "Warmwaterboiler (liter)",
+          "energy_not_used": "Niet gebruikt"
+        },
+        "data_description": {
+          "energy_tank": "0 = uit de modelcode (bijvoorbeeld ETVX…S18 = 180 L).",
+          "energy_not_used": "Wat je niet hebt: de functies die het nodig hebben blijven uit.",
+          "energy_import_price": "Een prijssensor (bijvoorbeeld Nord Pool). Leeg = de prijs uit het Energie-dashboard of een integratie met dynamische prijzen.",
+          "energy_solar": "Een sensor voor zonne-energie. Leeg = de zonneproductie uit het Energie-dashboard.",
+          "energy_export_price": "Een sensor voor de terugleverprijs. Leeg = de terugleverprijs uit het Energie-dashboard.",
+          "energy_battery": "De laadsensor van de thuisbatterij (%). Leeg = gevonden op het apparaat van de batterij.",
+          "energy_gas": "De gasmeter (hybrides). Leeg = de gasmeter uit het Energie-dashboard.",
+          "energy_p1_peak": "Het kwartiergemiddelde van de P1-meter (Belgisch capaciteitstarief). Leeg = gevonden op een DSMR- of HomeWizard-meter.",
+          "energy_weather": "Een weerentiteit met een verwachting per uur. Leeg = de eerste weerentiteit."
         }
       }
     },
@@ -1811,6 +1839,18 @@
         "off": "Uit",
         "advise": "Adviseren (schaduw, niets volgt het)",
         "follow": "Volgen (de comfortbijsturing stapt de kant op die het aangeeft)"
+      }
+    },
+    "energy_line": {
+      "options": {
+        "solar": "Zonnepanelen",
+        "import_price": "Afnameprijs",
+        "export_price": "Terugleverprijs",
+        "battery": "Thuisbatterij",
+        "gas": "Gas",
+        "p1_peak": "P1-piek",
+        "weather": "Weersverwachting",
+        "tank": "Warmwaterboiler"
       }
     }
   },

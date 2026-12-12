@@ -155,6 +155,11 @@ bron vers en volledig (zie hierboven)? Meer:
 Entiteit-id's volgen de taal van Home Assistant; zoek op het einde van de
 id als een voorbeeld niet overeenkomt.
 
+**Energie.** Configureren → Energie toont wat Daikin Cycle ML zelf vond:
+zonnepanelen, prijzen (ook dynamische, zoals Nord Pool), thuisbatterij,
+gas, de P1-kwartierpiek en de boilerinhoud uit de modelcode. Wijzig alleen
+wat niet klopt ([Configuration §4.9](../CONFIGURATION.md#49-energy), Engels).
+
 ## 5. De kaarten
 
 Drie kaarten die de integratie zelf levert, zonder frontendkaarten uit de Marketplace:

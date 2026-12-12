@@ -955,6 +955,7 @@ async def async_get_config_entry_diagnostics(
         "control_hold": _control_hold_snapshot(coord),
         "advice": _advice_snapshot(coord),
         "control_budget": _control_budget_snapshot(coord),
+        "energy_setup": getattr(coord, "energy_setup", None),  # #658: found, from where, missing
     }
     # #570: redact the keys everywhere, not only in the entry: the home
     # profile is repeated in entity attributes

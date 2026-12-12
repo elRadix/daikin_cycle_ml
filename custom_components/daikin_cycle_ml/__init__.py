@@ -364,11 +364,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
         await async_setup_control(hass, coordinator, entry.entry_id)  # #574
     except Exception:
         _LOGGER.exception('Failed to setup blueprint control tracking')
+    await _async_setup_energy(hass, coordinator, entry)  # #658
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _LOGGER.info(
         "Daikin Cycle ML %s setup for entry %s", VERSION, entry.entry_id
     )
     return True
+
+
+async def _async_setup_energy(hass: HomeAssistant, coordinator: Any, entry: Any) -> None:
+    """#658: the energy auto-detect; a failure leaves it empty, setup goes on."""
+    from homeassistant.exceptions import HomeAssistantError  # noqa: PLC0415
+    from .energy_setup import async_setup_energy  # noqa: PLC0415
+    try:
+        entry.async_on_unload(await async_setup_energy(hass, coordinator))
+    except (HomeAssistantError, OSError, ValueError) as err:
+        _LOGGER.warning("energy auto-detect failed: %s", err)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry) -> bool:

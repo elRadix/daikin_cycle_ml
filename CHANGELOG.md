@@ -36,7 +36,15 @@
   (the setting is the minimum), does not reverse a step before it worked out,
   holds after hot water and defrost, and narrows its range after 2 reversals
   in 48 h. New `control` attribute `room_target_mismatch`.
-- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`,
+- Energy auto-detect (#658): solar and its forecast, grid meters and prices
+  (fixed or dynamic: Nord Pool, Tibber, ENTSO-e, EasyEnergy, Frank Energie,
+  Zonneplan, EnergyZero), home battery and its charge, gas, the P1
+  quarter-hour peak (DSMR, HomeWizard), weather, the tank volume from the
+  model code and the heat pump's own meter are found from the Energy
+  dashboard, known integrations and Home Assistant itself. New Configure
+  step **Energy** shows what was found and takes overrides; diagnostics
+  section `energy_setup`. Re-scanned when the Energy dashboard changes.
+- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`,
   `test_645_advice.py`.
 
 ## [1.40.2] - 2026-12-12

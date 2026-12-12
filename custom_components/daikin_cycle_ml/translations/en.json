@@ -330,7 +330,8 @@
           "test_notification": "Send test notification now",
           "test_all_notifications": "Send ALL test notifications",
           "model_profile": "Model profile",
-          "home_profile": "Home profile"
+          "home_profile": "Home profile",
+          "energy": "Energy"
         },
         "menu_option_descriptions": {
           "device": "Sensors and cycle-detection thresholds",
@@ -342,7 +343,8 @@
           "test_notification": "Send one sample alert to the notify target",
           "test_all_notifications": "One click — sends one of each alert type (filters bypassed)",
           "model_profile": "Your own datasheet values and the learned compressor range",
-          "home_profile": "Floor area, type of home, heat emitters, design temperature"
+          "home_profile": "Floor area, type of home, heat emitters, design temperature",
+          "energy": "Solar, prices, battery, gas and P1 peak, found automatically"
         }
       },
       "device": {
@@ -784,6 +786,32 @@
           "room_source": "Which room reading the building values use. Automatic: the room sensor chosen in the setup (Configure → Device), else the heat pump's or P1/P2 thermostat's own reading. Mean of both: the average of the two when they are within 3 K (two rooms say more about the whole house).",
           "weather_entity": "A weather entity with an hourly forecast (temperature, clouds). The heat forecast then uses it for the rest of today and tomorrow instead of today's outdoor temperature. Empty = no forecast. Free, no account or API key: Open-Meteo Enhanced (open_meteo_local; hourly clouds, local days). Without one the forecast repeats today's weather.",
           "lwt_trim_forecast": "Off: nothing is computed. Advise: Daikin Cycle ML looks ahead over the floor's response time (weather forecast, sun, measured heat loss) and publishes how many degrees the leaving water should change from now (sensor Recommended LWT trim, 0 = keep it); nothing follows it, the Control tab compares it with the comfort trim's steps. Follow: the comfort trim blueprint (1.2.1) steps the way the advice points, 1 K per cooldown within its limits, never against a room that is too cold or too warm, and uses its room rule while the advice is unknown. Needs a weather entity and a learned heat loss."
+        }
+      },
+      "energy": {
+        "title": "Energy",
+        "description": "Found automatically (Energy dashboard, known integrations, the model code):\n\n{found}\n\nChange only what is wrong. Empty = automatic.",
+        "data": {
+          "energy_solar": "Solar production",
+          "energy_import_price": "Import price",
+          "energy_export_price": "Feed-in price",
+          "energy_battery": "Home battery charge (%)",
+          "energy_gas": "Gas meter",
+          "energy_p1_peak": "P1 quarter-hour peak",
+          "energy_weather": "Weather forecast",
+          "energy_tank": "Hot-water tank (litres)",
+          "energy_not_used": "Not used"
+        },
+        "data_description": {
+          "energy_tank": "0 = from the model code (for example ETVX…S18 = 180 L).",
+          "energy_not_used": "Inputs you do not have: the features that need them stay off.",
+          "energy_import_price": "A price sensor (for example Nord Pool). Empty = the Energy dashboard's price or a dynamic-price integration.",
+          "energy_solar": "A solar energy sensor. Empty = the Energy dashboard's solar production.",
+          "energy_export_price": "A feed-in price sensor. Empty = the Energy dashboard's feed-in price.",
+          "energy_battery": "The home battery's charge sensor (%). Empty = found on the battery's device.",
+          "energy_gas": "The gas meter (hybrids). Empty = the Energy dashboard's gas meter.",
+          "energy_p1_peak": "The P1 meter's quarter-hour average demand (Belgian capacity tariff). Empty = found on a DSMR or HomeWizard meter.",
+          "energy_weather": "A weather entity with an hourly forecast. Empty = the first weather entity."
         }
       }
     },
@@ -1811,6 +1839,18 @@
         "off": "Off",
         "advise": "Advise (shadow, nothing follows it)",
         "follow": "Follow (the comfort trim steps the way it points)"
+      }
+    },
+    "energy_line": {
+      "options": {
+        "solar": "Solar",
+        "import_price": "Import price",
+        "export_price": "Feed-in price",
+        "battery": "Home battery",
+        "gas": "Gas",
+        "p1_peak": "P1 peak",
+        "weather": "Weather forecast",
+        "tank": "Hot-water tank"
       }
     }
   },
