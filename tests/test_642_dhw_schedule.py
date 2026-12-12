@@ -210,4 +210,6 @@ async def test_dhw_cycles_query(hass: HomeAssistant) -> None:
     await conn.execute("INSERT INTO cycles (start_ts, end_ts, duration_s, mode, thermal_kw_avg, cop_avg, outdoor_temp) "
                        "VALUES (100, 3700, 3600, 'dhw', 2.5, 2.4, 3.0), (5000, 5100, 100, 'dhw', NULL, NULL, NULL)")
     rows = await du.ds.dhw_cycles(conn, 0)
-    assert rows[0] == {"start_ts": 100.0, "kwh": 2.5, "cop": 2.4, "outdoor": 3.0} and rows[1]["kwh"] is None
+    # #651 ph3: end_ts (start + duration) for the tank temperature at the end of a run
+    assert rows[0] == {"start_ts": 100.0, "end_ts": 3700.0, "kwh": 2.5, "cop": 2.4, "outdoor": 3.0}
+    assert rows[1]["kwh"] is None and rows[1]["end_ts"] == 5100.0

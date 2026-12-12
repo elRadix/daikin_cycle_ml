@@ -76,6 +76,6 @@ async def dhw_cycles(conn: Any, since: float) -> list[dict[str, Any]]:
         "ORDER BY start_ts", (since,)
     ) as cur:
         rows = await cur.fetchall()
-    return [{"start_ts": float(r[0]),
+    return [{"start_ts": float(r[0]), "end_ts": float(r[0]) + float(r[1] or 0),
              "kwh": float(r[2]) * float(r[1] or 0) / 3600.0 if r[2] is not None else None,
              "cop": r[3], "outdoor": r[4]} for r in rows]

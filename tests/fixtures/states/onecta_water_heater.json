@@ -1,0 +1,81 @@
+{
+ "note": "Daikin Onecta 6.2.4 water_heater of an ETVH12S23EA6V (diagnostics 2026-12-12): setpoint not settable, heatupMode scheduleOnly, schedule comfort 12:00 / eco 18:30 every day",
+ "entity_id": "water_heater.altherma",
+ "platform": "daikin_onecta",
+ "state": "heat_pump",
+ "attributes": {
+  "min_temp": -127.0,
+  "max_temp": 127.0,
+  "temperature_unit": "°C",
+  "target_temp_step": 1.0,
+  "operation_list": [
+   "off",
+   "heat_pump",
+   "performance"
+  ],
+  "current_temperature": 19.0,
+  "temperature": 42.0,
+  "target_temp_high": null,
+  "target_temp_low": null,
+  "operation_mode": "heat_pump",
+  "supported_features": 10
+ },
+ "raw_schedule_actions": {
+  "monday": {
+   "12:00:00": {
+    "domesticHotWaterTemperature": "comfort"
+   },
+   "18:30:00": {
+    "domesticHotWaterTemperature": "eco"
+   }
+  },
+  "tuesday": {
+   "12:00:00": {
+    "domesticHotWaterTemperature": "comfort"
+   },
+   "18:30:00": {
+    "domesticHotWaterTemperature": "eco"
+   }
+  },
+  "wednesday": {
+   "12:00:00": {
+    "domesticHotWaterTemperature": "comfort"
+   },
+   "18:30:00": {
+    "domesticHotWaterTemperature": "eco"
+   }
+  },
+  "thursday": {
+   "12:00:00": {
+    "domesticHotWaterTemperature": "comfort"
+   },
+   "18:30:00": {
+    "domesticHotWaterTemperature": "eco"
+   }
+  },
+  "friday": {
+   "12:00:00": {
+    "domesticHotWaterTemperature": "comfort"
+   },
+   "18:30:00": {
+    "domesticHotWaterTemperature": "eco"
+   }
+  },
+  "saturday": {
+   "12:00:00": {
+    "domesticHotWaterTemperature": "comfort"
+   },
+   "18:30:00": {
+    "domesticHotWaterTemperature": "eco"
+   }
+  },
+  "sunday": {
+   "12:00:00": {
+    "domesticHotWaterTemperature": "comfort"
+   },
+   "18:30:00": {
+    "domesticHotWaterTemperature": "eco"
+   }
+  }
+ }
+}

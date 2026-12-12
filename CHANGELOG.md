@@ -112,6 +112,17 @@
   weekday; no profile before 7 learned days. Attribute `profile` on
   `dhw_usage` (not recorded). A draw now also carries its onset time
   (`onset_ts`): with 0.5 K steps its start can be an hour early.
+- Hot water advice (#651, phase 3, advice only): the tank temperature the
+  learned pattern needs before each expected draw (energy + 20 % reserve +
+  standing loss since the reheat before it, 45 °C at least, at most what
+  the heat pump reaches), against the setpoint: ESPAltherma `DHW setpoint`
+  (v1 and v2), else the Onecta water heater's target, else the highest
+  reheat. A lower setpoint comes with the kWh a week it saves (standing
+  loss and hot-water COP per kelvin, fitted on own runs when they spread)
+  and € a month at the import price; a scheduled reheat whose biggest draw
+  comes 12 h later is named. Attribute `setpoint_advice` on `dhw_usage`
+  (not recorded) with a text in EN / NL / FR / IT. Hot-water runs carry
+  their end time.
 - Hot-water schedule judged (#642, part 1, advice only): the reheats of the
   Daikin Onecta tank schedule (`daikin_onecta.get_schedule_data`), or the
   pattern learned from four weeks of hot-water runs, are judged every 6 h

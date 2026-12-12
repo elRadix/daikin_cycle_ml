@@ -2246,7 +2246,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "entity_map", "controls",                    # cycle_state (#574)
         "controllers", "changes", "controlled_entities",  # control (#574)
         "tuned", "blueprint_catalog",                # control (#625)
-        "draws", "schedule", "profile",              # dhw_usage (#651, #642)
+        "draws", "schedule", "profile", "setpoint_advice",   # dhw_usage (#651, #642)
         "last_runs",                                 # boiler_gas_efficiency (#644)
         "curve_2pt",                                 # heating_curve_advice (#660)
         "periods", "by_control",                     # savings (#639; "days" above)

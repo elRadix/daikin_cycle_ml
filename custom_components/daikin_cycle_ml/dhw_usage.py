@@ -25,6 +25,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, MODE_DHW, tolerant_on
+from .engine import dhw_advice as dadv
 from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
 from .engine import dhw_tank as dt_
@@ -42,6 +43,7 @@ PROFILE_EVERY_S = 6 * 3600   # #651 ph2: relearn the weekly pattern
 RUNS_DAYS = 28
 ONECTA = "daikin_onecta"
 DB_ERRORS = (OSError, ValueError, sqlite3.Error)
+ATTR_DHW_SETPOINT = "DHW setpoint"         # #651 ph3: ESPAltherma v1 and v2
 
 
 def sample_of(snap: Any) -> tuple[float, int] | None:
@@ -141,6 +143,7 @@ class DhwUsage:
         self.schedule_raw: Any = None
         self.schedule_error: str | None = None
         self.profile: dict[str, Any] | None = None
+        self.advice: dict[str, Any] | None = None
         self.profile_ts = 0.0
 
     def _conn(self) -> Any:
@@ -200,7 +203,8 @@ class DhwUsage:
             self.coordinator.dhw_usage = {"state": None, "reason": "no_tank"}
             return
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
-        self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile}
+        self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
+                                      "setpoint_advice": self.advice}
 
     async def async_learn(self, now: float | None = None) -> dict[str, Any]:
         """#651 phase 2: the weekly pattern from the last ``WEEKS`` weeks."""
@@ -213,7 +217,47 @@ class DhwUsage:
             dt_.draws(samples, litres_of(self.coordinator)), dprof.days_of(samples, _day_of, dt_.STEP_S),
             _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S, today=today,
             week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7)
+        self.advice = await self.async_advise(now, samples)
         return self.profile
+
+    def setpoint(self) -> tuple[float | None, str | None]:
+        """#651 ph3: the tank setpoint: ESPAltherma, else the Onecta water
+        heater, else the highest temperature a reheat reached."""
+        attrs = getattr(getattr(self.coordinator, "data", None), "attrs", None) or {}
+        v = _num(attrs.get(ATTR_DHW_SETPOINT))
+        if v is not None:
+            return v, "espaltherma"
+        from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
+        for e in er.async_get(self.hass).entities.values():
+            if e.platform == ONECTA and e.domain == "water_heater":
+                st = self.hass.states.get(e.entity_id)
+                v = _num(st.attributes.get("temperature")) if st is not None else None
+                if v is not None:
+                    return v, "onecta"
+        v = _num((getattr(self.coordinator, "dhw_usage", None) or {}).get("hp_max_tank_c"))
+        return (v, "observed") if v is not None else (None, None)
+
+    async def async_advise(self, now: float, samples: list[tuple[float, float, int]]) -> dict[str, Any]:
+        """#651 phase 3: the tank temperature the pattern needs (advice only)."""
+        runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
+        for r in runs:                                     # tank at the end of each run
+            r["tank_end_c"] = next((t for ts, t, _f in reversed(samples) if ts <= r["end_ts"]), None)
+        cops = [(float(r["cop"]), float(r.get("kwh") or 0.1)) for r in runs if r.get("cop") and 0.8 < r["cop"] < 8.0]
+        cop = sum(c * w for c, w in cops) / sum(w for _, w in cops) if cops else None
+        per_k, basis = dadv.cop_slope(runs)
+        sched = getattr(self.coordinator, "dhw_schedule", None) or {}
+        reheats: dict[str, list[int]] = {}
+        for it in sched.get("reheats") or []:
+            reheats.setdefault(str(it["weekday"]), []).append(int(it["time_s"]))
+        last = next((ts for ts, _t, f in reversed(samples) if f & dt_.HEATING), None)
+        sp, src = self.setpoint()
+        res = dadv.advise(self.profile or {}, litres=litres_of(self.coordinator), setpoint_c=sp,
+                          loss=getattr(self.coordinator, "dhw_usage", None) or {}, reheats=reheats,
+                          last_reheat_s=_sec_of_day(last) if last is not None else None, cop=cop,
+                          cop_per_k=per_k, price=_price(self.hass, self.coordinator))
+        res.update({"setpoint_source": src, "cop": round(cop, 2) if cop else None, "cop_per_k": per_k,
+                    "cop_basis": basis, "text": dadv.text(res, str(self.hass.config.language or "en")[:2])})
+        return res
 
     async def _on_interval(self, _now: Any = None) -> None:
         try:
@@ -273,6 +317,25 @@ class DhwUsage:
         return out
 
 
+def _num(v: Any) -> float | None:
+    if isinstance(v, bool):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _price(hass: HomeAssistant, coordinator: Any) -> float | None:
+    """Import price now: the fixed number or the price entity (#658)."""
+    from .control_ledger import price_source  # pylint: disable=import-outside-toplevel
+    src = price_source(coordinator) or {}
+    if src.get("kind") == "fixed":
+        return float(src["number"])
+    st = hass.states.get(str(src.get("entity") or ""))
+    return _num(st.state) if st is not None else None
+
+
 def _day_of(ts: float) -> tuple[str, int]:
     loc = dt_util.as_local(dt_util.utc_from_timestamp(ts))
     return loc.date().isoformat(), loc.weekday()
@@ -304,6 +367,9 @@ async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     prof = out.pop("profile", None) or {}
     out["profile"] = {k: prof.get(k) for k in ("days", "ready", "reason", "away_days")} | {
         "kwh_day": {wd: v["kwh_day"] for wd, v in (prof.get("weekdays") or {}).items()}}
+    adv = out.pop("setpoint_advice", None) or {}
+    out["setpoint_advice"] = {k: adv.get(k) for k in ("setpoint_c", "setpoint_source", "needed_c", "reason",
+                                                       "advice", "late_reheats", "cop", "cop_per_k", "cop_basis")}
     return {"store": await ds.stats(usage._conn()), "backfill": usage.backfill,
             "migrated_v36": usage.migrated, "litres": litres_of(coordinator), "summary": out,
             "schedule": getattr(coordinator, "dhw_schedule", None),           # #642
