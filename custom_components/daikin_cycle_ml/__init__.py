@@ -366,6 +366,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
         _LOGGER.exception('Failed to setup blueprint control tracking')
     await _async_setup_energy(hass, coordinator, entry)  # #658
     await _async_setup_dhw_usage(hass, coordinator, entry)  # #651
+    from .boiler_meter import async_setup_boiler_meter  # noqa: PLC0415
+    entry.async_on_unload(await async_setup_boiler_meter(hass, coordinator, entry.entry_id))  # #644
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _LOGGER.info(
         "Daikin Cycle ML %s setup for entry %s", VERSION, entry.entry_id

@@ -800,7 +800,8 @@
           "energy_p1_peak": "P1 quarter-hour peak",
           "energy_weather": "Weather forecast",
           "energy_tank": "Hot-water tank (litres)",
-          "energy_not_used": "Not used"
+          "energy_not_used": "Not used",
+          "gas_calorific_kwh_m3": "Gas calorific value"
         },
         "data_description": {
           "energy_tank": "0 = from the model code (for example ETVX…S18 = 180 L).",
@@ -811,7 +812,8 @@
           "energy_battery": "The home battery's charge sensor (%). Empty = found on the battery's device.",
           "energy_gas": "The gas meter (hybrids). Empty = the Energy dashboard's gas meter.",
           "energy_p1_peak": "The P1 meter's quarter-hour average demand (Belgian capacity tariff). Empty = found on a DSMR or HomeWizard meter.",
-          "energy_weather": "A weather entity with an hourly forecast. Empty = the first weather entity."
+          "energy_weather": "A weather entity with an hourly forecast. Empty = the first weather entity.",
+          "gas_calorific_kwh_m3": "kWh per m³ of your gas (on the bill; about 10.5-11.5 in Belgium and the Netherlands). Empty = 11.0. Used for the boiler's measured efficiency."
         }
       }
     },
@@ -1018,6 +1020,9 @@
       },
       "dhw_usage": {
         "name": "DHW usage"
+      },
+      "boiler_gas_efficiency": {
+        "name": "Boiler gas efficiency"
       }
     },
     "binary_sensor": {

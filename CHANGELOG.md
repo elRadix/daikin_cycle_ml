@@ -57,7 +57,14 @@
   Attribute `schedule` on `dhw_usage` with the expected COP now and in the
   best slot (09:00-20:00), the kWh saved and an advice text (EN/NL/FR/IT).
   Nothing is written.
-- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`,
+- Boiler gas measured (#644, part 1, hybrid and bivalent installs): each
+  boiler run's heat (flow x ΔT) and gas (meter from the Energy dashboard or
+  Configure → Energy, kWh from m³ with the new option
+  `gas_calorific_kwh_m3`), waiting one meter interval after the run for
+  late gas meters. New sensor `boiler_gas_efficiency` (heat per kWh of gas,
+  after 3 runs); store `daikin_cycle_ml.boiler_<entry>`; diagnostics
+  section `boiler_gas`.
+- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`,
   `test_645_advice.py`.
 
 ## [1.40.2] - 2026-12-12

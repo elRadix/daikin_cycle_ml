@@ -245,6 +245,7 @@ in this order:
 | `energy_solar`, `energy_import_price`, `energy_export_price`, `energy_battery` (charge %), `energy_gas`, `energy_p1_peak`, `energy_weather` | An entity that replaces what was found |
 | `energy_tank` | The tank in litres; 0 = from the model code |
 | `energy_not_used` | Inputs you do not have: the features that need them stay off |
+| `gas_calorific_kwh_m3` | kWh per m³ of your gas (on the bill; about 10.5-11.5 in Belgium and the Netherlands); empty = 11.0. Used for the boiler's measured efficiency (#644) |
 
 The scan runs at start-up, whenever the Energy dashboard changes and after
 this step is saved. Diagnostics show it under `energy_setup` (what was

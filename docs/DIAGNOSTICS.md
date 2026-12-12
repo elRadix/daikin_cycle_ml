@@ -71,6 +71,7 @@ the ESPAltherma values. Read it first if that matters to you.
 | `advice` | number of advice records, the 30-day advice score and the last 20 records (#645) | advice that is never scored or never followed |
 | `control_budget` | writes per backend in the last 24 h (used, limit, reserve, left, per automation, shares) and the blueprints held back with the reason (#646) | a blueprint that never writes, a cloud limit that runs out |
 | `dhw_tank` | the hot-water tank series: rows, first and last sample, the recorder backfill (entity, rows or why none), `migrated_v36`, the tank volume used and the `dhw_usage` summary without the list of draws (#651); `schedule` and the raw Onecta `get_schedule_data` response `onecta_schedule_raw` (#642) | `no_tank_entity` or `no_history` in the backfill; draws that do not match real use |
+| `boiler_gas` | hybrid and bivalent installs: runs stored, the open boiler run (heat so far, gas readings) and the efficiency summary (#644) | `implausible` efficiency: a wrong meter, unit or calorific value |
 | `energy_setup` | the energy auto-detect: one line per input (solar, grid, prices, battery, gas, P1 peak, weather, tank, heat pump meter) with its status, where it came from and the entities; whether the Energy dashboard is set up; location, time zone, currency (#658) | a price or solar sensor that is not found |
 | `defrost` | defrosts today, current defrost, 7-day limit | defrost alerts |
 | `buh` | the backup heater's current step (0 off, 1, 2) and today's seconds per step | backup-heater alerts and energy |

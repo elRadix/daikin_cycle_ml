@@ -191,6 +191,9 @@
       },
       "dhw_usage": {
         "default": "mdi:water-thermometer"
+      },
+      "boiler_gas_efficiency": {
+        "default": "mdi:fire-circle"
       }
     },
     "binary_sensor": {

@@ -800,7 +800,8 @@
                     "energy_p1_peak": "Pointe quart-horaire P1",
                     "energy_weather": "Prévisions météo",
                     "energy_tank": "Ballon d'eau chaude (litres)",
-                    "energy_not_used": "Non utilisé"
+                    "energy_not_used": "Non utilisé",
+                    "gas_calorific_kwh_m3": "Pouvoir calorifique du gaz"
                 },
                 "data_description": {
                     "energy_tank": "0 = d'après le code du modèle (par exemple ETVX…S18 = 180 L).",
@@ -811,7 +812,8 @@
                     "energy_battery": "Le capteur de charge de la batterie (%). Vide = trouvé sur l'appareil de la batterie.",
                     "energy_gas": "Le compteur de gaz (hybrides). Vide = le compteur de gaz du tableau de bord Énergie.",
                     "energy_p1_peak": "La moyenne quart-horaire du compteur P1 (tarif capacitaire belge). Vide = trouvée sur un compteur DSMR ou HomeWizard.",
-                    "energy_weather": "Une entité météo avec des prévisions horaires. Vide = la première entité météo."
+                    "energy_weather": "Une entité météo avec des prévisions horaires. Vide = la première entité météo.",
+                    "gas_calorific_kwh_m3": "kWh par m³ de votre gaz (sur la facture ; environ 10,5-11,5 en Belgique et aux Pays-Bas). Vide = 11,0. Sert au rendement mesuré de la chaudière."
                 }
             }
         },
@@ -1018,6 +1020,9 @@
             },
             "dhw_usage": {
                 "name": "Consommation d'eau chaude"
+            },
+            "boiler_gas_efficiency": {
+                "name": "Rendement gaz de la chaudière"
             }
         },
         "binary_sensor": {

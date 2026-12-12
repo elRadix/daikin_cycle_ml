@@ -16,7 +16,8 @@ from custom_components.daikin_cycle_ml import binary_sensor as binary_mod
 from custom_components.daikin_cycle_ml import sensor as sensor_mod
 
 _HYBRID_SENSOR_KEYS = frozenset(
-    {"hybrid_mode", "boiler_efficiency_cop", "boiler_contribution_today_pct"}
+    {"hybrid_mode", "boiler_efficiency_cop", "boiler_contribution_today_pct",
+     "boiler_gas_efficiency"}  # #644
 )
 _HYBRID_BINARY_KEYS = frozenset({"boiler_operation_demand", "boiler_dhw_demand"})
 
@@ -63,6 +64,7 @@ async def test_sensor_non_hybrid_skips_hybrid_entities():
         patch.object(sensor_mod, "_migrate_entity_ids"),
         patch.object(sensor_mod, "async_remove_stale_entities") as purge,
         patch.object(sensor_mod, "DaikinCycleMLSensor", side_effect=_fake_sensor_factory(created)),
+        patch.object(sensor_mod, "DaikinCycleMLLargeSensor", side_effect=_fake_sensor_factory(created)),
     ):
         await sensor_mod.async_setup_entry(MagicMock(), entry, lambda ents: None)
     keys = {e._key for e in created}
@@ -80,6 +82,7 @@ async def test_sensor_hybrid_creates_hybrid_entities():
         patch.object(sensor_mod, "_migrate_entity_ids"),
         patch.object(sensor_mod, "async_remove_stale_entities") as purge,
         patch.object(sensor_mod, "DaikinCycleMLSensor", side_effect=_fake_sensor_factory(created)),
+        patch.object(sensor_mod, "DaikinCycleMLLargeSensor", side_effect=_fake_sensor_factory(created)),
     ):
         await sensor_mod.async_setup_entry(MagicMock(), entry, lambda ents: None)
     keys = {e._key for e in created}

@@ -2017,6 +2017,16 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         ),
     },
     {
+        # #644: heat delivered / gas burnt over the measured boiler runs
+        "key": "boiler_gas_efficiency",
+        "requires_hybrid": True, "name": "Boiler gas efficiency",
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": "%",
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "value_fn": lambda s, c: (getattr(c, "boiler_gas", None) or {}).get("state"),
+        "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "boiler_gas", None) or {}).items() if k != "state"},
+    },
+    {
         "key": "boiler_contribution_today_pct",
         "requires_hybrid": True,
         "name": "Boiler contribution today pct",
@@ -2152,6 +2162,7 @@ LARGE_ATTR_SENSORS = frozenset({
     "building_heat_loss",                            # #495: points per day
     "heat_forecast",                                 # #547: hourly rows of today
     "dhw_usage",                                     # #651: today's draws
+    "boiler_gas_efficiency",                         # #644: last boiler runs
 })
 
 
@@ -2169,6 +2180,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "controllers", "changes", "controlled_entities",  # control (#574)
         "tuned", "blueprint_catalog",                # control (#625)
         "draws", "schedule",                         # dhw_usage (#651, #642)
+        "last_runs",                                 # boiler_gas_efficiency (#644)
     })
 
 

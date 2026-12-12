@@ -832,6 +832,11 @@ async def _dhw_diagnostics(coord: Any) -> dict[str, Any] | None:
     return await _dhw(coord)
 
 
+def _boiler_gas_diagnostics(coord: Any) -> dict[str, Any] | None:
+    from .boiler_meter import diagnostics as _bg  # noqa: PLC0415
+    return _bg(coord)
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
 ) -> dict[str, Any]:
@@ -962,6 +967,7 @@ async def async_get_config_entry_diagnostics(
         "control_budget": _control_budget_snapshot(coord),
         "energy_setup": getattr(coord, "energy_setup", None),  # #658: found, from where, missing
         "dhw_tank": await _dhw_diagnostics(coord),             # #651: tank series, backfill, summary
+        "boiler_gas": _boiler_gas_diagnostics(coord),          # #644: boiler runs, gas, efficiency
     }
     # #570: redact the keys everywhere, not only in the entry: the home
     # profile is repeated in entity attributes

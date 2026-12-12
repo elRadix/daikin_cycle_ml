@@ -2062,6 +2062,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         if user_input is not None:
             data: dict[str, Any] = {k: user_input.get(k) for k in keys}
             data[_ed.CONF_NOT_USED] = list(user_input.get(_ed.CONF_NOT_USED) or [])
+            data["gas_calorific_kwh_m3"] = user_input.get("gas_calorific_kwh_m3")
             return self._save(data)
         c: dict[str, Any] = dict(self.config_entry.options or {})
         found = getattr(getattr(self.config_entry, "runtime_data", None), "energy_setup", None) or {}
@@ -2070,6 +2071,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             sel = (_num(0, 1000, 10, "L") if key == "energy_tank" else _WEATHER_SELECTOR
                    if key == "energy_weather" else _ENTITY_SELECTOR)
             schema[vol.Optional(key, description={"suggested_value": c.get(key)})] = sel
+        schema[vol.Optional("gas_calorific_kwh_m3", description={"suggested_value": c.get("gas_calorific_kwh_m3")})] = \
+            _num(8, 13, 0.1, "kWh/m³")  # #644
         schema[vol.Optional(_ed.CONF_NOT_USED, default=list(c.get(_ed.CONF_NOT_USED) or []))] = \
             selector.SelectSelector(selector.SelectSelectorConfig(
                 options=list(_ed.OVERRIDABLE), multiple=True, translation_key="energy_line"))

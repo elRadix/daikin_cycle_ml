@@ -224,6 +224,7 @@ history of the tank temperature.
 | `hybrid_mode` | | `H/P only`, `Hybrid` or `Boiler only` |
 | `boiler_efficiency_cop` | COP | The controller's boiler efficiency (information only) |
 | `boiler_contribution_today_pct` | % | Share of today's samples with the boiler firing |
+| `boiler_gas_efficiency` | % | Heat the boiler delivered (flow × ΔT) per kWh of gas, over its measured runs ([#644](https://github.com/elRadix/daikin_cycle_ml/issues/644)). Needs a gas meter (Energy dashboard, Configure → Energy, or the only gas meter sensor) and 3 runs. Attributes: `runs`, `gas_kwh`, `heat_kwh`, `reason` (`few_runs`, `implausible` with `eta_raw`: check the meter and the calorific value), `today`, `meter`, `calorific_kwh_m3`, `last_runs` (not recorded) |
 
 Bivalent installs that publish `Bivalent Operation` get the boiler
 handling, not these sensors.

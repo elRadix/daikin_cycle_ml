@@ -800,7 +800,8 @@
           "energy_p1_peak": "Picco al quarto d'ora P1",
           "energy_weather": "Previsioni meteo",
           "energy_tank": "Accumulo acqua calda (litri)",
-          "energy_not_used": "Non usato"
+          "energy_not_used": "Non usato",
+          "gas_calorific_kwh_m3": "Potere calorifico del gas"
         },
         "data_description": {
           "energy_tank": "0 = dal codice del modello (per esempio ETVX…S18 = 180 L).",
@@ -811,7 +812,8 @@
           "energy_battery": "Il sensore di carica della batteria (%). Vuoto = trovato sul dispositivo della batteria.",
           "energy_gas": "Il contatore del gas (ibridi). Vuoto = il contatore del gas della dashboard Energia.",
           "energy_p1_peak": "La media al quarto d'ora del contatore P1 (tariffa di capacità belga). Vuoto = trovata su un contatore DSMR o HomeWizard.",
-          "energy_weather": "Un'entità meteo con previsioni orarie. Vuoto = la prima entità meteo."
+          "energy_weather": "Un'entità meteo con previsioni orarie. Vuoto = la prima entità meteo.",
+          "gas_calorific_kwh_m3": "kWh per m³ del tuo gas (in bolletta; circa 10,5-11,5 in Belgio e Paesi Bassi). Vuoto = 11,0. Serve per il rendimento misurato della caldaia."
         }
       }
     },
@@ -1018,6 +1020,9 @@
       },
       "dhw_usage": {
         "name": "Consumo di acqua calda"
+      },
+      "boiler_gas_efficiency": {
+        "name": "Rendimento gas caldaia"
       }
     },
     "binary_sensor": {
