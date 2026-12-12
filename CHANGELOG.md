@@ -13,7 +13,16 @@
   takes `restore` and `max_hold_h`; the `control` sensor shows `held` and
   `released`; diagnostics section `control_hold`. A value a person changes
   is theirs and is not put back; a curve sync is never held.
-- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`.
+- Advice contract (#645 PR1, roadmap #653 M0): `report_action` with
+  `kind: advice` records what a blueprint would do (action, best time, why,
+  expected saving or loss, confidence, comfort effect, expiry) without
+  writing and without taking control. "No advice" is stored with its
+  reason. A write while the advice is open marks it followed; after it
+  expires every advice is scored (room blueprints: was the advised
+  direction what the room needed). The `control` sensor shows `advice` and
+  `advice_score` (7 / 30 days); diagnostics section `advice`.
+- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`,
+  `test_645_advice.py`.
 
 ## [1.40.2] - 2026-12-12
 

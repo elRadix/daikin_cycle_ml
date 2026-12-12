@@ -1577,7 +1577,7 @@
         },
         "kind": {
           "name": "Tipo",
-          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify o user_off."
+          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify, user_off o advice."
         },
         "entity": {
           "name": "Entità",
@@ -1618,6 +1618,58 @@
         "max_hold_h": {
           "name": "Tempo massimo di mantenimento",
           "description": "Dopo queste ore il valore viene rimesso, anche se il blueprint resta attivo (per un boost). Vuoto: nessun limite."
+        },
+        "action": {
+          "name": "Consiglio: azione",
+          "description": "Cosa farebbe il blueprint, ad es. 'Acqua +1 K'. Vuoto con tipo consiglio: nessun consiglio ora (indica il motivo)."
+        },
+        "best_time": {
+          "name": "Consiglio: momento migliore",
+          "description": "Quando, ad es. '13:30-15:00' o 'ora'."
+        },
+        "why": {
+          "name": "Consiglio: perché",
+          "description": "Il motivo in poche parole, con i numeri."
+        },
+        "expected_kwh": {
+          "name": "Consiglio: risparmio atteso (kWh)",
+          "description": "Energia risparmiata seguendo il consiglio."
+        },
+        "expected_cost": {
+          "name": "Consiglio: risparmio atteso (denaro)",
+          "description": "Denaro risparmiato seguendo il consiglio (solo con un prezzo)."
+        },
+        "lost_kwh": {
+          "name": "Consiglio: perso (kWh)",
+          "description": "Energia persa perché il momento è passato."
+        },
+        "lost_cost": {
+          "name": "Consiglio: perso (denaro)",
+          "description": "Denaro perso perché il momento è passato."
+        },
+        "confidence": {
+          "name": "Consiglio: affidabilità",
+          "description": "alta (high), media (medium) o bassa (low)."
+        },
+        "confidence_reason": {
+          "name": "Consiglio: motivo dell'affidabilità",
+          "description": "Perché, ad es. giorni di dati o errore della previsione."
+        },
+        "comfort": {
+          "name": "Consiglio: effetto sul comfort",
+          "description": "L'effetto sulla stanza o sul serbatoio, ad es. '+0,4 K' o 'caldo alle 07:00'."
+        },
+        "comfort_k": {
+          "name": "Consiglio: effetto stanza (K)",
+          "description": "La variazione attesa della stanza in K (positivo = più caldo); valuta il consiglio dopo."
+        },
+        "expires_h": {
+          "name": "Consiglio: valido per",
+          "description": "Ore in cui vale il consiglio (predefinito 6)."
+        },
+        "no_advice_reason": {
+          "name": "Consiglio: perché nessun consiglio",
+          "description": "Con un'azione vuota: perché non c'è un consiglio (nessuna previsione, pochi dati, ...)."
         },
         "entry_id": {
           "name": "Voce di configurazione",

@@ -68,6 +68,7 @@ the ESPAltherma values. Read it first if that matters to you.
 | `alerts` | which alerts were sent and when | missing or repeated notifications |
 | `bivalent` | hybrid and bivalent detection, boiler signals | boiler time counted as heat-pump time |
 | `control_hold` | values blueprints hold away from their normal setting and the last fail-safe releases (#646) | a changed value that was not put back |
+| `advice` | number of advice records, the 30-day advice score and the last 20 records (#645) | advice that is never scored or never followed |
 | `defrost` | defrosts today, current defrost, 7-day limit | defrost alerts |
 | `buh` | the backup heater's current step (0 off, 1, 2) and today's seconds per step | backup-heater alerts and energy |
 | `model_profile` | your stored model profile, learned compressor range and learned maximum heat | Performance card limits |

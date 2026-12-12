@@ -1577,7 +1577,7 @@
                 },
                 "kind": {
                     "name": "Type",
-                    "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify ou user_off."
+                    "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify, user_off ou advice."
                 },
                 "entity": {
                     "name": "Entité",
@@ -1618,6 +1618,58 @@
                 "max_hold_h": {
                     "name": "Durée de maintien maximale",
                     "description": "Après ce nombre d'heures la valeur est remise, même si le blueprint reste actif (pour un boost). Vide : sans limite."
+                },
+                "action": {
+                    "name": "Conseil : action",
+                    "description": "Ce que le blueprint ferait, p. ex. « Eau +1 K ». Vide avec le type conseil : pas de conseil maintenant (donnez la raison)."
+                },
+                "best_time": {
+                    "name": "Conseil : meilleur moment",
+                    "description": "Quand, p. ex. « 13:30-15:00 » ou « maintenant »."
+                },
+                "why": {
+                    "name": "Conseil : pourquoi",
+                    "description": "La raison en quelques mots, avec les chiffres."
+                },
+                "expected_kwh": {
+                    "name": "Conseil : économie attendue (kWh)",
+                    "description": "Énergie économisée si le conseil est suivi."
+                },
+                "expected_cost": {
+                    "name": "Conseil : économie attendue (argent)",
+                    "description": "Argent économisé si le conseil est suivi (seulement avec un prix)."
+                },
+                "lost_kwh": {
+                    "name": "Conseil : perdu (kWh)",
+                    "description": "Énergie perdue parce que le moment est passé."
+                },
+                "lost_cost": {
+                    "name": "Conseil : perdu (argent)",
+                    "description": "Argent perdu parce que le moment est passé."
+                },
+                "confidence": {
+                    "name": "Conseil : confiance",
+                    "description": "élevée (high), moyenne (medium) ou faible (low)."
+                },
+                "confidence_reason": {
+                    "name": "Conseil : raison de la confiance",
+                    "description": "Pourquoi, p. ex. jours de données ou erreur de prévision."
+                },
+                "comfort": {
+                    "name": "Conseil : effet sur le confort",
+                    "description": "L'effet sur la pièce ou le ballon, p. ex. « +0,4 K » ou « chaud à 07:00 »."
+                },
+                "comfort_k": {
+                    "name": "Conseil : effet pièce (K)",
+                    "description": "Le changement attendu dans la pièce en K (positif = plus chaud) ; sert à noter le conseil."
+                },
+                "expires_h": {
+                    "name": "Conseil : valable",
+                    "description": "Heures pendant lesquelles le conseil s'applique (6 par défaut)."
+                },
+                "no_advice_reason": {
+                    "name": "Conseil : pourquoi pas de conseil",
+                    "description": "Avec une action vide : pourquoi il n'y a pas de conseil (pas de prévision, trop peu de données, ...)."
                 },
                 "entry_id": {
                     "name": "Entrée de configuration",

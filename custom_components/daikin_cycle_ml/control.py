@@ -42,6 +42,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, VERSION
 from .engine import blueprint_tuning as bt
+from .engine import advice as adv
 from .engine import control_hold as ch
 from .engine import control_tracker as ct
 
@@ -79,6 +80,20 @@ SCHEMA_REPORT = vol.Schema({
     # #646 §1: the value to put back (default: the old value of the first write)
     vol.Optional("restore"): vol.Any(None, vol.Coerce(float), cv.string),
     vol.Optional("max_hold_h"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0))),
+    # #645: kind advice (what the blueprint would do); an empty action = no advice
+    vol.Optional("action"): vol.Any(None, cv.string),
+    vol.Optional("best_time"): vol.Any(None, cv.string),
+    vol.Optional("why"): vol.Any(None, cv.string),
+    vol.Optional("expected_kwh"): vol.Any(None, vol.Coerce(float)),
+    vol.Optional("expected_cost"): vol.Any(None, vol.Coerce(float)),
+    vol.Optional("lost_kwh"): vol.Any(None, vol.Coerce(float)),
+    vol.Optional("lost_cost"): vol.Any(None, vol.Coerce(float)),
+    vol.Optional("confidence"): vol.Any(None, vol.In(adv.CONFIDENCE)),
+    vol.Optional("confidence_reason"): vol.Any(None, cv.string),
+    vol.Optional("comfort"): vol.Any(None, cv.string),
+    vol.Optional("comfort_k"): vol.Any(None, vol.Coerce(float)),
+    vol.Optional("expires_h"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0))),
+    vol.Optional("no_advice_reason"): vol.Any(None, cv.string),
     vol.Optional("entry_id"): cv.string,
 })
 
@@ -346,6 +361,8 @@ class ControlTracker:
 
     def report(self, data: dict[str, Any]) -> dict[str, Any]:
         now = time.time()
+        if data.get("kind") == "advice":
+            return self._report_advice(now, data)
         action = ct.record_action(
             self.state, now=now, automation=data["automation"], blueprint=data["blueprint"],
             version=data.get("version", ""), kind=data.get("kind", "step"),
@@ -357,6 +374,8 @@ class ControlTracker:
                     kind=action["kind"], entity=data.get("entity"), old=data.get("old"),
                     new=data.get("new"), restore=data.get("restore"),
                     max_hold_h=data.get("max_hold_h"))
+        if action["kind"] in ct.WRITE_KINDS:
+            adv.followed(self.state, data["automation"], now)      # #645
         if data["blueprint"] == "damped_lwt_comfort_trim" and action["kind"] == "step":
             self._shadow_step(now, data)
         self._save()
@@ -364,6 +383,16 @@ class ControlTracker:
         ctrl = self.state["controllers"][data["automation"]]
         return {"recorded": True, "kind": action["kind"],
                 **ct.verdict(ctrl, list(self.state.get("rooms") or []), now)}
+
+    def _report_advice(self, now: float, data: Mapping[str, Any]) -> dict[str, Any]:
+        """#645: an advice is stored on its own; it is not an action and does
+        not make the blueprint a controller of the heat pump."""
+        bp = str(data["blueprint"])
+        rec = adv.record(self.state, now=now, automation=str(data["automation"]), blueprint=bp,
+                         role=ct.BLUEPRINT_ROLES.get(bp, "other"), data=data,
+                         room_err_k=adv.room_error(self.state, now))
+        self._save()
+        return {"recorded": True, "kind": "advice", "advice_id": rec["id"], "status": rec["status"]}
 
     def _advice(self) -> dict[str, Any]:
         """#596: the forecast trim advice (empty when it is off)."""

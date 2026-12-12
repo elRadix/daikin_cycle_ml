@@ -24,6 +24,7 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
+from . import advice as _advice
 from . import control_hold as _hold
 from .blueprint_tuning import normalize as _tuning
 
@@ -35,7 +36,8 @@ BLUEPRINT_ROLES: dict[str, str] = {
     "p1p2_curve_sync": "curve",
 }
 KINDS = ("step", "stop", "start", "hold", "release", "pause", "resume",
-         "sync", "refresh", "refused", "notify", "user_off")   # #662: user_off = not started, off by a person
+         "sync", "refresh", "refused", "notify", "user_off",   # #662: user_off = not started, off by a person
+         "advice")                                             # #645: what it would do (writes nothing)
 WRITE_KINDS = frozenset({"step", "stop", "start", "hold", "release", "sync"})
 STEP_SOURCES = ("advice", "room")       # #596 PR 2: what a comfort-trim step followed
 
@@ -87,7 +89,7 @@ def _val(v: Any) -> Any:
 def new_state() -> dict[str, Any]:
     # entity_roles (#605): watched entity -> role, for the P1/P2 readback
     return {"version": 1, "controllers": {}, "changes": [], "rooms": [], "shadow": [],
-            "entity_roles": {}, "tuning": {}, "held": {}, "released": []}
+            "entity_roles": {}, "tuning": {}, "held": {}, "released": [], "advice": []}
 
 
 def normalize(data: Any) -> dict[str, Any]:
@@ -107,6 +109,7 @@ def normalize(data: Any) -> dict[str, Any]:
         out["entity_roles"] = {str(k): str(v) for k, v in roles.items()}
     out["tuning"] = _tuning(data.get("tuning"))   # #625
     out["held"] = _hold.normalize(data.get("held"))  # #646 §1
+    out["advice"] = _advice.normalize(data.get("advice"))  # #645
     return out
 
 
@@ -429,6 +432,7 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
     (enabled or not, reported or not), see ``arbitrate``.
     """
     resolve_changes(state, now)
+    _advice.settle(state, now)
     active = active_controllers(state, now)
     controlled = controlled_entities(state, now)
     rooms = list(state.get("rooms") or [])
@@ -483,6 +487,7 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
         "log": control_log(state),
         "suggestions": suggestions(options or {}, turnover_c),
         **_hold.view(state, now),     # #646 §1: held values, last releases
+        **_advice.view(state, now),   # #645: open advice and its score
     }
 
 

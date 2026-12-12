@@ -568,6 +568,18 @@ def _control_hold_snapshot(coord: Any) -> dict[str, Any] | None:
     return _ch.view(tracker.state, time.time()) if tracker is not None else None
 
 
+def _advice_snapshot(coord: Any) -> dict[str, Any] | None:
+    """#645: advice counts, the 30-day score and the last 20 advice records."""
+    from .control import tracker_of
+    from .engine import advice as _adv
+    tracker = tracker_of(coord)
+    if tracker is None:
+        return None
+    recs = list(tracker.state.get("advice") or [])
+    return {"records": len(recs), "score_30d": _adv.score(tracker.state, time.time(), 30),
+            "last": recs[-20:]}
+
+
 def _cop_cross_check(coord: Any, snap: Any) -> dict[str, Any]:
     """#408 D: COP used vs measured (flow x dT / power) vs ESPAltherma.
 
@@ -927,6 +939,7 @@ async def async_get_config_entry_diagnostics(
         "repairs": _repairs_snapshot(hass),
         "lwt_trim_forecast": _lwt_trim_snapshot(coord),
         "control_hold": _control_hold_snapshot(coord),
+        "advice": _advice_snapshot(coord),
     }
     # #570: redact the keys everywhere, not only in the entry: the home
     # profile is repeated in entity attributes

@@ -1577,7 +1577,7 @@
         },
         "kind": {
           "name": "Kind",
-          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify or user_off."
+          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify, user_off or advice."
         },
         "entity": {
           "name": "Entity",
@@ -1618,6 +1618,58 @@
         "max_hold_h": {
           "name": "Maximum hold time",
           "description": "After this many hours the value is put back, also when the blueprint stays on (for a boost). Empty: no limit."
+        },
+        "action": {
+          "name": "Advice: action",
+          "description": "What the blueprint would do, e.g. 'Raise water +1 K'. Empty with kind advice: no advice now (give the reason)."
+        },
+        "best_time": {
+          "name": "Advice: best time",
+          "description": "When to do it, e.g. '13:30-15:00' or 'now'."
+        },
+        "why": {
+          "name": "Advice: why",
+          "description": "The reason in a few words, with the numbers."
+        },
+        "expected_kwh": {
+          "name": "Advice: expected saving (kWh)",
+          "description": "Energy saved when the advice is followed."
+        },
+        "expected_cost": {
+          "name": "Advice: expected saving (money)",
+          "description": "Money saved when the advice is followed (only with a price)."
+        },
+        "lost_kwh": {
+          "name": "Advice: lost (kWh)",
+          "description": "Energy lost because the moment has passed."
+        },
+        "lost_cost": {
+          "name": "Advice: lost (money)",
+          "description": "Money lost because the moment has passed."
+        },
+        "confidence": {
+          "name": "Advice: confidence",
+          "description": "high, medium or low."
+        },
+        "confidence_reason": {
+          "name": "Advice: confidence reason",
+          "description": "Why, e.g. days of data or the forecast error."
+        },
+        "comfort": {
+          "name": "Advice: comfort effect",
+          "description": "The effect on the room or tank in words, e.g. '+0.4 K' or 'hot by 07:00'."
+        },
+        "comfort_k": {
+          "name": "Advice: room effect (K)",
+          "description": "The expected room change in K (positive = warmer); scores the advice afterwards."
+        },
+        "expires_h": {
+          "name": "Advice: valid for",
+          "description": "Hours the advice applies (default 6)."
+        },
+        "no_advice_reason": {
+          "name": "Advice: why no advice",
+          "description": "With an empty action: why there is no advice (no forecast, too little data, ...)."
         },
         "entry_id": {
           "name": "Config entry",

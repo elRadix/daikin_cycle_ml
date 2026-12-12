@@ -1577,7 +1577,7 @@
         },
         "kind": {
           "name": "Soort",
-          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify of user_off."
+          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify, user_off of advice."
         },
         "entity": {
           "name": "Entiteit",
@@ -1618,6 +1618,58 @@
         "max_hold_h": {
           "name": "Maximale houdtijd",
           "description": "Na zoveel uur wordt de waarde teruggezet, ook als de blueprint aan blijft (voor een boost). Leeg: geen limiet."
+        },
+        "action": {
+          "name": "Advies: actie",
+          "description": "Wat de blueprint zou doen, bv. 'Water +1 K'. Leeg bij soort advies: nu geen advies (geef de reden)."
+        },
+        "best_time": {
+          "name": "Advies: beste moment",
+          "description": "Wanneer, bv. '13:30-15:00' of 'nu'."
+        },
+        "why": {
+          "name": "Advies: waarom",
+          "description": "De reden in een paar woorden, met de cijfers."
+        },
+        "expected_kwh": {
+          "name": "Advies: verwachte besparing (kWh)",
+          "description": "Energie bespaard als het advies gevolgd wordt."
+        },
+        "expected_cost": {
+          "name": "Advies: verwachte besparing (geld)",
+          "description": "Geld bespaard als het advies gevolgd wordt (alleen met een prijs)."
+        },
+        "lost_kwh": {
+          "name": "Advies: verloren (kWh)",
+          "description": "Energie verloren omdat het moment voorbij is."
+        },
+        "lost_cost": {
+          "name": "Advies: verloren (geld)",
+          "description": "Geld verloren omdat het moment voorbij is."
+        },
+        "confidence": {
+          "name": "Advies: zekerheid",
+          "description": "hoog (high), gemiddeld (medium) of laag (low)."
+        },
+        "confidence_reason": {
+          "name": "Advies: reden zekerheid",
+          "description": "Waarom, bv. dagen met gegevens of de fout van de voorspelling."
+        },
+        "comfort": {
+          "name": "Advies: effect op comfort",
+          "description": "Het effect op de kamer of het vat, bv. '+0,4 K' of 'warm om 07:00'."
+        },
+        "comfort_k": {
+          "name": "Advies: effect kamer (K)",
+          "description": "De verwachte kamerverandering in K (positief = warmer); beoordeelt het advies achteraf."
+        },
+        "expires_h": {
+          "name": "Advies: geldig",
+          "description": "Uren dat het advies geldt (standaard 6)."
+        },
+        "no_advice_reason": {
+          "name": "Advies: waarom geen advies",
+          "description": "Bij een lege actie: waarom er geen advies is (geen voorspelling, te weinig gegevens, ...)."
         },
         "entry_id": {
           "name": "Config-entry",

@@ -33,6 +33,7 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 - [Best practice](#best-practice)
 - [Risks](#risks)
 - [Fail-safe release](#fail-safe-release)
+- [Advice first](#advice-first)
 - [Updating a blueprint](#updating-a-blueprint)
 - [Troubleshooting](#troubleshooting)
 
@@ -655,6 +656,42 @@ action: daikin_cycle_ml.release_control
 
 Add `automation:` or `entity:` to release only what one automation or
 entity holds.
+
+## Advice first
+
+Since [#645](https://github.com/elRadix/daikin_cycle_ml/issues/645) a
+blueprint can report what it **would** do instead of writing it. It calls
+`report_action` with `kind: advice`:
+
+| Field | Example |
+|---|---|
+| `action` | `Raise water +1 K`, `Heat the tank` (empty: no advice now) |
+| `best_time` | `13:30-15:00` or `now` |
+| `why` | `room 0.8 K below target, outdoor 2 °C` |
+| `expected_kwh`, `expected_cost` | the saving when it is followed |
+| `lost_kwh`, `lost_cost` | what was lost because the moment has passed |
+| `confidence`, `confidence_reason` | `high` / `medium` / `low` and why |
+| `comfort`, `comfort_k` | the effect on the room or tank in words, and in K for the room |
+| `expires_h` | how long it applies (default 6 h) |
+| `no_advice_reason` | with an empty `action`: why there is no advice |
+
+- An advice writes nothing and does not make the blueprint a controller
+  of the heat pump: the `control` sensor stays on *manual* while a
+  blueprint only advises.
+- A new advice of the same automation replaces the open one.
+- A write reported by the same automation while its advice is open marks
+  the advice **followed**.
+- **No advice** is recorded with its reason, so the score never counts
+  silence as agreement.
+- **Shadow score.** After it expires every advice is checked against
+  what happened. For the room blueprints (comfort trim, start / stop,
+  turnover guard) it is right when the advised direction (`comfort_k`)
+  was what the room needed: warmer when the room was more than 0.5 K
+  below target, cooler when above, nothing when on target. Advice of
+  other kinds stays *unscored* until its measurement exists.
+- The `control` sensor shows the open advice (`advice`) and the score over
+  7 and 30 days (`advice_score`: advice, followed, scored, right, saved
+  and missed kWh / cost).
 
 ## The house settings
 

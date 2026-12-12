@@ -781,12 +781,12 @@ report_action:
         text:
     kind:
       name: Kind
-      description: step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify or user_off.
+      description: step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify, user_off or advice.
       required: false
       default: step
       selector:
         select:
-          options: [step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify, user_off]
+          options: [step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify, user_off, advice]
     entity:
       name: Entity
       description: The entity that was written.
@@ -863,6 +863,103 @@ report_action:
           max: 168
           step: 0.5
           unit_of_measurement: h
+    action:
+      name: "Advice: action"
+      description: "What the blueprint would do, e.g. 'Raise water +1 K'. Empty with kind advice - no advice now (give the reason)."
+      required: false
+      selector:
+        text:
+    best_time:
+      name: "Advice: best time"
+      description: "When to do it, e.g. '13:30-15:00' or 'now'."
+      required: false
+      selector:
+        text:
+    why:
+      name: "Advice: why"
+      description: "The reason in a few words, with the numbers."
+      required: false
+      selector:
+        text:
+    expected_kwh:
+      name: "Advice: expected saving (kWh)"
+      description: "Energy saved when the advice is followed."
+      required: false
+      selector:
+        number:
+          step: 0.01
+          mode: box
+          unit_of_measurement: kWh
+    expected_cost:
+      name: "Advice: expected saving (money)"
+      description: "Money saved when the advice is followed (only with a price)."
+      required: false
+      selector:
+        number:
+          step: 0.01
+          mode: box
+    lost_kwh:
+      name: "Advice: lost (kWh)"
+      description: "Energy lost because the moment has passed."
+      required: false
+      selector:
+        number:
+          step: 0.01
+          mode: box
+          unit_of_measurement: kWh
+    lost_cost:
+      name: "Advice: lost (money)"
+      description: "Money lost because the moment has passed."
+      required: false
+      selector:
+        number:
+          step: 0.01
+          mode: box
+    confidence:
+      name: "Advice: confidence"
+      description: "high, medium or low."
+      required: false
+      selector:
+        select:
+          options: [high, medium, low]
+    confidence_reason:
+      name: "Advice: confidence reason"
+      description: "Why, e.g. days of data or the forecast error."
+      required: false
+      selector:
+        text:
+    comfort:
+      name: "Advice: comfort effect"
+      description: "The effect on the room or tank in words, e.g. '+0.4 K' or 'hot by 07:00'."
+      required: false
+      selector:
+        text:
+    comfort_k:
+      name: "Advice: room effect (K)"
+      description: "The expected room change in K (positive = warmer); scores the advice afterwards."
+      required: false
+      selector:
+        number:
+          min: -5
+          max: 5
+          step: 0.1
+          unit_of_measurement: K
+    expires_h:
+      name: "Advice: valid for"
+      description: "Hours the advice applies (default 6)."
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 72
+          step: 0.5
+          unit_of_measurement: h
+    no_advice_reason:
+      name: "Advice: why no advice"
+      description: "With an empty action - why there is no advice (no forecast, too little data, ...)."
+      required: false
+      selector:
+        text:
 
 set_blueprint_active:
   name: Activate or deactivate a blueprint
