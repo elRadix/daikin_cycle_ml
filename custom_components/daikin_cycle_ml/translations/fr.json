@@ -1026,6 +1026,18 @@
             },
             "boiler_gas_efficiency": {
                 "name": "Rendement gaz de la chaudière"
+            },
+            "savings_total": {
+                "name": "Économies totales"
+            },
+            "avoided_cost_total": {
+                "name": "Coûts évités totaux"
+            },
+            "heat_cost_total": {
+                "name": "Coût de la chaleur total"
+            },
+            "green_energy_total": {
+                "name": "Énergie verte totale"
             }
         },
         "binary_sensor": {

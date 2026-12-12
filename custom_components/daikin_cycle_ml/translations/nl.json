@@ -1026,6 +1026,18 @@
       },
       "boiler_gas_efficiency": {
         "name": "Rendement gasketel"
+      },
+      "savings_total": {
+        "name": "Besparing totaal"
+      },
+      "avoided_cost_total": {
+        "name": "Vermeden kosten totaal"
+      },
+      "heat_cost_total": {
+        "name": "Warmtekosten totaal"
+      },
+      "green_energy_total": {
+        "name": "Groene energie totaal"
       }
     },
     "binary_sensor": {

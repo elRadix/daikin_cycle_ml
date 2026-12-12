@@ -172,6 +172,10 @@ voor dezelfde warmte en hetzelfde warm water zou hebben verbruikt. Een
 getal verschijnt pas na 7 beoordeelde dagen en een meetbaar verschil.
 Opnieuw beginnen kan met de actie `daikin_cycle_ml.reset_savings_baseline`
 ([Reports §9](../REPORTS.md#9-savings), Engels).
+De totalen `savings_total`, `avoided_cost_total`, `heat_cost_total` en
+`green_energy_total` houdt Home Assistant jaren bij: zet ze in een
+statistiekgrafiek of het Energie-dashboard
+([Entities](../ENTITIES.md#totals-for-long-term-statistics), Engels).
 
 ## 5. De kaarten
 

@@ -339,6 +339,16 @@ async def test_model_step_custom_model_individual_goes_to_custom_info() -> None:
 
 # ---------- v1.20.0 #281 R693-compliant OptionsFlow helpers ----------
 
+@pytest.fixture(autouse=True)
+def _no_leaked_config_entry(monkeypatch):
+    """Other suites set ``config_entry`` on the OptionsFlow class and leave it
+    (test_46 / 47 / 49, cop_calc): under xdist that hides the entry mocked
+    here. Remove it for these tests (AGENTS.md v87.0 lesson)."""
+    from custom_components.daikin_cycle_ml import config_flow as cf
+    if "config_entry" in cf.DaikinCycleMLOptionsFlow.__dict__:
+        monkeypatch.delattr(cf.DaikinCycleMLOptionsFlow, "config_entry")
+
+
 def _fresh_options_flow(entry):
     """R693-compliant OptionsFlow construction.
 

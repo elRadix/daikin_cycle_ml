@@ -582,6 +582,18 @@
       },
       "boiler_gas_efficiency": {
         "name": "Boiler gas efficiency"
+      },
+      "savings_total": {
+        "name": "Savings total"
+      },
+      "avoided_cost_total": {
+        "name": "Avoided cost total"
+      },
+      "heat_cost_total": {
+        "name": "Heat cost total"
+      },
+      "green_energy_total": {
+        "name": "Green energy total"
       }
     }
   },

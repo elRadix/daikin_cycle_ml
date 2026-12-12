@@ -37,6 +37,7 @@ from .const import (
 from .const import buh_step_kw_for_model as _buh_step_kw_for_model
 from .control import control_summary
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot
+from .engine import energy_totals as et
 from .engine.alert_texts import resolve_language as _resolve_language
 from .engine.attribute_compat import build_compat_view as _build_compat_view
 from .engine.runtime_source import (
@@ -891,6 +892,20 @@ def _attrs_stooklijn(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, 
 
 ValueFn = Callable[[DataSnapshot, DaikinCycleMLCoordinator], Any]
 AttrFn = Callable[[DataSnapshot, DaikinCycleMLCoordinator], dict[str, Any]]
+
+
+# #646 §9: the unit of the cost totals is the home's currency
+CURRENCY_UNIT = "currency"
+
+
+def _total(c: Any, key: str) -> float | None:
+    return et.state(getattr(c, "energy_totals", None), key)
+
+
+def _total_attrs(c: Any, key: str) -> dict[str, Any]:
+    acc = getattr(c, "energy_totals", None) or {}
+    return {"days": acc.get(f"days_{key}", 0), "first_day": acc.get("first_day"),
+            "through": acc.get("through")}
 
 
 class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
@@ -1889,6 +1904,39 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "value_fn": lambda s, c: (getattr(c, "savings", None) or {}).get("state"),
         "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "savings", None) or {}).items() if k != "state"},
     },
+    # #646 §9: running totals for long-term statistics / the Energy dashboard
+    {
+        "key": "savings_total", "name": "Savings total",
+        "state_class": SensorStateClass.TOTAL,          # goes down on a day above the baseline
+        "device_class": SensorDeviceClass.ENERGY,
+        "unit": "kWh",
+        "value_fn": lambda s, c: _total(c, "savings_kwh"),
+        "attr_fn": lambda s, c: _total_attrs(c, "savings_kwh"),
+    },
+    {
+        "key": "avoided_cost_total", "name": "Avoided cost total",
+        "state_class": SensorStateClass.TOTAL,
+        "device_class": SensorDeviceClass.MONETARY,
+        "unit": CURRENCY_UNIT,
+        "value_fn": lambda s, c: _total(c, "avoided_cost"),
+        "attr_fn": lambda s, c: _total_attrs(c, "avoided_cost"),
+    },
+    {
+        "key": "heat_cost_total", "name": "Heat cost total",
+        "state_class": SensorStateClass.TOTAL,
+        "device_class": SensorDeviceClass.MONETARY,
+        "unit": CURRENCY_UNIT,
+        "value_fn": lambda s, c: _total(c, "heat_cost"),
+        "attr_fn": lambda s, c: _total_attrs(c, "heat_cost"),
+    },
+    {
+        "key": "green_energy_total", "name": "Green energy total",
+        "state_class": SensorStateClass.TOTAL_INCREASING,
+        "device_class": SensorDeviceClass.ENERGY,
+        "unit": "kWh",
+        "value_fn": lambda s, c: _total(c, "green_kwh"),
+        "attr_fn": lambda s, c: _total_attrs(c, "green_kwh"),
+    },
     {
         # #495: heating kWh per degree day, last 7 complete days
         "key": "heat_per_degree_day", "name": "Heat per degree day",
@@ -2151,7 +2199,7 @@ async def async_setup_entry(
             attr_fn=spec.get("attr_fn"),
             device_class=spec.get("device_class"),
             state_class=spec.get("state_class"),
-            unit=spec.get("unit"),
+            unit=hass.config.currency if spec.get("unit") == CURRENCY_UNIT else spec.get("unit"),
             entity_category=spec.get("entity_category"),
         )
         for spec in SENSOR_DEFS

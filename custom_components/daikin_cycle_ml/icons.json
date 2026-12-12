@@ -197,6 +197,18 @@
       },
       "boiler_gas_efficiency": {
         "default": "mdi:fire-circle"
+      },
+      "savings_total": {
+        "default": "mdi:piggy-bank"
+      },
+      "avoided_cost_total": {
+        "default": "mdi:cash-plus"
+      },
+      "heat_cost_total": {
+        "default": "mdi:cash-multiple"
+      },
+      "green_energy_total": {
+        "default": "mdi:solar-power-variant"
       }
     },
     "binary_sensor": {

@@ -390,3 +390,10 @@ that period, not proof that the blueprint caused it.
 - Changes outside the heat pump (insulation, a new occupant, the hot-water
   habits) move the figures as well.
 - Hybrid boiler gas is not part of the saving yet.
+
+### 9.5 Over years
+
+`savings_total` (and the cost totals) keep every day's saving in Home
+Assistant's long-term statistics
+([Entities](ENTITIES.md#totals-for-long-term-statistics)). A reset of the
+baseline changes no day already counted.

@@ -264,6 +264,29 @@ confidence: a number is only shown when it is measured.
 
 Reset the baseline with the service `daikin_cycle_ml.reset_savings_baseline`.
 
+#### Totals for long-term statistics
+
+Four running totals ([#646](https://github.com/elRadix/daikin_cycle_ml/issues/646),
+every 6 h) for Home Assistant's long-term statistics: a statistics graph
+over years, or the Energy dashboard (`green_energy_total` as a device).
+Every finalised day adds once and is never taken out again. Unknown until
+the total holds a day.
+
+| Key | Unit | State class | Adds per day |
+|---|---|---|---|
+| `savings_total` | kWh | `total` | The day's saving against the frozen baseline ([Reports §9](REPORTS.md#9-savings)); negative on a day above the baseline |
+| `avoided_cost_total` | your currency | `total` | That saving x the day's import price |
+| `heat_cost_total` | your currency | `total` | The heat pump's electricity x the day's import price |
+| `green_energy_total` | kWh | `total_increasing` | The heat pump's electricity covered by your own solar, hour by hour: `min(heat pump, solar - export)` (an upper bound when other loads ran in the same hour) |
+
+Attributes: `days` (the days the total holds), `first_day`, `through`
+(the last day added). The price is the import price of the energy
+auto-detect (a fixed tariff, or the day's mean of a price entity, whose
+history the recorder keeps about 10 days: older days add no cost). Green
+energy reads the recorder's hourly statistics of the heat pump meter (the
+Energy dashboard's device line, else `electrical_energy_total_today`), the
+solar and the grid export lines.
+
 ### 2.7 Hybrid (EVLQ only)
 
 | Key | Unit | Meaning |

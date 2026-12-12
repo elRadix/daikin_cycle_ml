@@ -77,6 +77,16 @@ def _bounds(day: str, tz: dt.tzinfo) -> tuple[float, float]:
             dt.datetime.combine(d + dt.timedelta(days=1), dt.time(), tzinfo=tz).timestamp())
 
 
+async def day_prices(hass: HomeAssistant, src: Mapping[str, Any] | None, days: Sequence[str],
+                     tz: dt.tzinfo) -> dict[str, float | None]:
+    """The import price of each of ``days`` (sorted): the fixed tariff, or
+    the day's mean of the price entity's recorded states."""
+    if src and src["kind"] == "fixed":
+        return {d: float(src["number"]) for d in days}
+    pts = await _points(hass, src["entity"], _bounds(days[0], tz)[0]) if src and days else []
+    return {d: mean_over(pts, *_bounds(d, tz)) if pts else None for d in days}
+
+
 async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, final: Sequence[str],
                        by_day: Mapping[str, Mapping[str, Mapping[str, Any]]],
                        blocks: Mapping[str, Mapping[str, Any]], controllers: Mapping[str, Mapping[str, Any]],
@@ -88,14 +98,11 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
     recent = (dt.date.fromisoformat(today) - dt.timedelta(days=RECOMPUTE_DAYS)).isoformat()
     todo = [d for d in final if d >= recent or d not in have] if controllers else []
     src = price_source(coordinator)
-    pts: list[tuple[float, float]] = []
-    if src and src["kind"] == "entity" and todo:
-        pts = await _points(hass, src["entity"], _bounds(todo[0], tz)[0])
+    prices = await day_prices(hass, src, todo, tz)
     rows: list[dict[str, Any]] = []
     for day in todo:
         modes = by_day[day]
-        price = (src["number"] if src and src["kind"] == "fixed"
-                 else mean_over(pts, *_bounds(day, tz)) if pts else None)
+        price = prices[day]
         for r in cs.day_rows(day, controllers, block=blocks.get(day),
                              heating=(modes.get("heating") or {}).get("data"),
                              t_out=de.t_out_of((modes.get(pr.ALL) or {}).get("data") or {}),

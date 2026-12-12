@@ -23,7 +23,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import control_ledger
+from . import control_ledger, energy_statistics
 from .engine import period_reports as pr
 from .engine import savings as sv
 from .storage import report_builder as rb
@@ -132,6 +132,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     ledger = await control_ledger.async_update(hass, coordinator, conn, final=final, by_day=by_day,
                                                 blocks=blocks, controllers=ctrls, today=today, now=now,
                                                 tz=tz, ssm=ssm)   # #652: savings per blueprint
+    await energy_statistics.async_update(hass, coordinator, final=final, by_day=by_day,
+                                         blocks=blocks, tz=tz)   # #646 §9: statistics totals
     month = periods["month"]
     res = {
         "state": month["saved_kwh"] if month["shown"] else None,
@@ -165,4 +167,5 @@ async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     base = await coordinator.db.async_get_model_state(BASELINE_KEY)
     from .storage import control_savings_store as cstore  # noqa: PLC0415
     return {"summary": {k: v for k, v in res.items() if k != "days"}, "days": res.get("days"), "baseline": base,
-            "ledger": await cstore.stats(coordinator.db._require())}   # #652
+            "ledger": await cstore.stats(coordinator.db._require()),   # #652
+            "energy_totals": getattr(coordinator, "energy_totals", None)}   # #646 §9

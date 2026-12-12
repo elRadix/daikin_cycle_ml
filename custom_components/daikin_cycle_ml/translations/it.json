@@ -1026,6 +1026,18 @@
       },
       "boiler_gas_efficiency": {
         "name": "Rendimento gas caldaia"
+      },
+      "savings_total": {
+        "name": "Risparmio totale"
+      },
+      "avoided_cost_total": {
+        "name": "Costi evitati totali"
+      },
+      "heat_cost_total": {
+        "name": "Costo del calore totale"
+      },
+      "green_energy_total": {
+        "name": "Energia verde totale"
       }
     },
     "binary_sensor": {

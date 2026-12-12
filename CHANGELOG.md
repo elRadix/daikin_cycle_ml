@@ -99,8 +99,14 @@
   tariff, or the day's mean of a price entity). A loss is shown as a loss.
   Attribute `controllers` on `savings` (week, month, season, total per
   blueprint).
+- Long-term statistics (#646 §9): sensors `savings_total` (kWh, can go
+  down), `avoided_cost_total` and `heat_cost_total` (your currency, from the
+  import price) and `green_energy_total` (heat pump kWh covered by your own
+  solar, hour by hour). Each finalised day adds once and is never taken out,
+  so Home Assistant keeps them for years and they can go on the Energy
+  dashboard or a statistics graph. Totals in diagnostics (`savings`).
 - Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`, `test_660_curve_2pt.py`,
-  `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`.
+  `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`.
 
 ## [1.40.2] - 2026-12-12
 
