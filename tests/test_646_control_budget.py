@@ -50,6 +50,11 @@ def test_rank_backends_and_normalize() -> None:
     ctl = {"p1p2": {"lwt_offset": OFFSET, "bad": 3, "x": "noentity"}, "onecta": {"room": "climate.hp_room"},
            "espaltherma_v2": None, "backends": ["p1p2"]}
     assert cb.backend_map(ctl) == BACKENDS
+    # ESPAltherma rate-limits its own memory writes: no budget, its writes are not counted
+    assert cb.backend_map({"espaltherma_v2": {"lwt_target": "number.esp_lwt"}}) == {}
+    st0: dict[str, Any] = {}
+    cb.note(st0, now=NOW, backend="espaltherma_v2", automation="automation.trim")
+    assert st0 == {} and "espaltherma_v2" not in cb.LIMITS
     assert cb.backend_map(None) == {}
     assert cb.normalize("x") == []
     assert cb.normalize([[1, "p1p2", "a"], ["x", "p1p2", "a"], [1, 2], "y"]) == [[1.0, "p1p2", "a"]]

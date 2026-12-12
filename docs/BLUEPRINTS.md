@@ -757,7 +757,12 @@ last 24 hours.
 |---|---|---|
 | Daikin Onecta | 40 | the cloud allows about 200 requests a day (TE VERIFIEREN), shared with the Onecta integration's own polling |
 | P1/P2 | 288 | one write every 5 min at most; the bridge's own write budget is checked by the blueprint as before |
-| ESPAltherma | 96 | protects the flash of the ESP and the unit |
+
+ESPAltherma has no write budget: its firmware protects the unit itself. A
+target goes into the unit's working memory at once and into its permanent
+memory only after 30 s unchanged and at most every 5 minutes (never with
+*Keep the targets in the unit's working memory only*); the ESP keeps only
+the thermostat relay state in its own flash, once per switch.
 
 - **Reserve.** Every backend keeps at least 2 writes, or one per value a
   blueprint holds, for the [fail-safe release](#fail-safe-release). A

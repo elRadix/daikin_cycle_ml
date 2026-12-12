@@ -19,8 +19,12 @@ MAX_LOG = 600
 # Writes per 24 h a blueprint may spend per backend. Onecta: the cloud allows
 # about 200 requests a day (TE VERIFIEREN), shared with the Onecta
 # integration's own polling, so the blueprints get a small part of it.
-# P1/P2: the bridge has its own budget entity on top. ESPAltherma: flash.
-LIMITS: dict[str, int] = {"onecta": 40, "p1p2": 288, "espaltherma_v2": 96}
+# P1/P2: the bridge has its own budget entity on top. ESPAltherma has no
+# budget: its firmware (beta, include/control.h) writes a target to the
+# unit's RAM at once and to its memory only after 30 s unchanged and at
+# most every 5 min (never in RAM-only mode); the ESP itself keeps only the
+# thermostat relay state in flash, once per switch.
+LIMITS: dict[str, int] = {"onecta": 40, "p1p2": 288}
 BACKEND_NAMES = {"onecta": "Daikin Onecta", "p1p2": "P1/P2", "espaltherma_v2": "ESPAltherma"}
 RESERVE_MIN = 2            # writes always kept for the fail-safe release
 

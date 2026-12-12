@@ -204,6 +204,13 @@
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
   `test_652_plan_builder.py`, `test_652_planner_card.py`.
 
+### Changed
+
+- Write budget (#646 §2): ESPAltherma no longer has one. Its firmware
+  writes a target to the unit's working memory at once and to its
+  permanent memory at most every 5 minutes (never in working-memory-only
+  mode), so the 96 writes a day only held blueprints back for nothing.
+
 ## [1.40.2] - 2026-12-12
 
 ### Fixed
