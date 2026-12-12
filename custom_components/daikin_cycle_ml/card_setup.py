@@ -376,6 +376,7 @@ SCHEMA_GET_CARD_SETUP = vol.Schema({
     vol.Optional("entry_id"): str,
     vol.Required("card"): vol.In(list(CARDS)),
     vol.Optional("language", default="en"): vol.All(str, vol.Length(min=2, max=10)),
+    vol.Optional("rescan", default=False): bool,     # #658: search the energy inputs again first
 })
 SCHEMA_SET_CARD_SETTINGS = vol.Schema({
     vol.Optional("entry_id"): str,
@@ -390,7 +391,11 @@ def _coordinator(hass: HomeAssistant, call: ServiceCall) -> Any:
 
 
 async def _handle_get(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    return await get_setup(hass, _coordinator(hass, call), str(call.data["card"]), str(call.data["language"]))
+    coord = _coordinator(hass, call)
+    if call.data["rescan"]:
+        from .energy_setup import async_refresh  # pylint: disable=import-outside-toplevel
+        await async_refresh(hass, coord)
+    return await get_setup(hass, coord, str(call.data["card"]), str(call.data["language"]))
 
 
 async def _handle_set(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:

@@ -69,6 +69,8 @@
   backtest on the last 30 days (#646 §4 + §5), and whether it may act
   yet (#653); a warning when an averaged room temperature meets one room's
   setpoint (#659).
+- Planner card 1.1.0, Setup tab: **Re-scan** searches the energy inputs
+  again (#658); service `get_card_setup` takes `rescan: true`.
 - Configure -> Device: the same note under the sensors when the indoor
   sensor averages several rooms and the room setpoint belongs to one
   (#659), in the language of Home Assistant.

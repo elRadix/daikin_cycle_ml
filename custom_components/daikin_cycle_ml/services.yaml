@@ -703,6 +703,13 @@ get_card_setup:
       default: en
       selector:
         text:
+    rescan:
+      name: Search the energy inputs again
+      description: Run the energy auto-detect again first (Energy dashboard, integrations, prices) and return the fresh result.
+      required: false
+      default: false
+      selector:
+        boolean:
 
 set_card_settings:
   name: Set card settings

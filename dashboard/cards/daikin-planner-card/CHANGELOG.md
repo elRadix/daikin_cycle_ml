@@ -10,6 +10,10 @@
   the season) is measured with medium or high confidence; orange when the
   heat pump used more. Tap it for the `savings` sensor; the Reports card's
   Savings tab has the details. EN / NL / FR / IT.
+- **Re-scan** in the Setup tab (#658, administrators): searches the
+  energy inputs again (Energy dashboard, price integrations, solar
+  forecast, tank) and shows what it finds, for example right after you
+  added a price to the Energy dashboard. EN / NL / FR / IT.
 
 ## [1.0.0] - 2026-12-12
 

@@ -1584,6 +1584,10 @@
         "language": {
           "name": "Taal",
           "description": "Taal van de labels (en, nl, fr, it)."
+        },
+        "rescan": {
+          "name": "Energie-invoer opnieuw zoeken",
+          "description": "Zoek eerst opnieuw naar de energie-invoer (Energiedashboard, integraties, prijzen) en geef het nieuwe resultaat."
         }
       }
     },

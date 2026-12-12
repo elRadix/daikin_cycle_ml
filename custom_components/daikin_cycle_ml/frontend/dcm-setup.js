@@ -160,7 +160,7 @@
       src: { energy_dashboard: "From the Energy dashboard: {v}", integration: "Found through the integration: {v}", user: "Set in Configure → Energy: {v}",
         model_code: "From the model code: {v} L", home_assistant: "From Home Assistant: {v}" },
       rl: { solar_hours: "Hours with a solar forecast", export_price: "Feed-in price", tank_litres: "Hot-water tank" },
-      ha: { energy: "Energy dashboard settings", configure: "Configure → Energy" },
+      ha: { energy: "Energy dashboard settings", configure: "Configure → Energy", rescan: "Re-scan", rescanning: "Searching…" },
     },
     nl: {
       ck: { import_price: "Afnameprijs", export_price: "Terugleverprijs", solar: "Zonneprognose", tank: "Warmwaterboiler" },
@@ -172,7 +172,7 @@
       src: { energy_dashboard: "Uit het Energiedashboard: {v}", integration: "Gevonden via de integratie: {v}", user: "Ingesteld in Configureren → Energie: {v}",
         model_code: "Uit de modelcode: {v} L", home_assistant: "Uit Home Assistant: {v}" },
       rl: { solar_hours: "Uren met zonneprognose", export_price: "Terugleverprijs", tank_litres: "Warmwaterboiler" },
-      ha: { energy: "Instellingen Energiedashboard", configure: "Configureren → Energie" },
+      ha: { energy: "Instellingen Energiedashboard", configure: "Configureren → Energie", rescan: "Opnieuw zoeken", rescanning: "Zoeken…" },
     },
     fr: {
       ck: { import_price: "Prix d'achat", export_price: "Prix de réinjection", solar: "Prévision solaire", tank: "Ballon d'eau chaude" },
@@ -184,7 +184,7 @@
       src: { energy_dashboard: "Du tableau de bord Énergie : {v}", integration: "Trouvé via l'intégration : {v}", user: "Réglé dans Configurer → Énergie : {v}",
         model_code: "D'après le code du modèle : {v} L", home_assistant: "De Home Assistant : {v}" },
       rl: { solar_hours: "Heures avec prévision solaire", export_price: "Prix de réinjection", tank_litres: "Ballon d'eau chaude" },
-      ha: { energy: "Réglages du tableau de bord Énergie", configure: "Configurer → Énergie" },
+      ha: { energy: "Réglages du tableau de bord Énergie", configure: "Configurer → Énergie", rescan: "Rechercher à nouveau", rescanning: "Recherche…" },
     },
     it: {
       ck: { import_price: "Prezzo di acquisto", export_price: "Prezzo di immissione", solar: "Previsione solare", tank: "Bollitore ACS" },
@@ -196,7 +196,7 @@
       src: { energy_dashboard: "Dalla dashboard Energia: {v}", integration: "Trovato tramite l'integrazione: {v}", user: "Impostato in Configura → Energia: {v}",
         model_code: "Dal codice del modello: {v} L", home_assistant: "Da Home Assistant: {v}" },
       rl: { solar_hours: "Ore con previsione solare", export_price: "Prezzo di immissione", tank_litres: "Bollitore ACS" },
-      ha: { energy: "Impostazioni dashboard Energia", configure: "Configura → Energia" },
+      ha: { energy: "Impostazioni dashboard Energia", configure: "Configura → Energia", rescan: "Cerca di nuovo", rescanning: "Ricerca…" },
     },
   };
   for (const [lang, e] of Object.entries(ENERGY)) {
@@ -318,7 +318,7 @@
       + (f.msg ? `<span class="${f.err ? "err" : "ok"}" role="status">${esc(f.msg)}</span>` : "")
       + `<span class="dsm">${esc(admin ? T.where : T.admin)}</span></div>`;
     const spec = CARDS[card];
-    const ha = spec.ha ? `<div class="dsl">` + spec.ha.map((k) => `<a href="${HA_PAGES[k]}" data-ds="nav">${esc(T.ha[k])} →</a>`).join("") + `</div>` : "";
+    const ha = spec.ha ? `<div class="dsl">` + spec.ha.map((k) => `<a href="${HA_PAGES[k]}" data-ds="nav">${esc(T.ha[k])} →</a>`).join("") + (admin && spec.ha.includes("energy") ? `<button type="button" class="dsbtn" data-ds="rescan"${st.scan ? " disabled" : ""}>${esc(st.scan ? T.ha.rescanning : T.ha.rescan)}</button>` : "") + `</div>` : "";   /* #658 */
     const docs = [[T.doc.guide, `dashboard/cards/${spec.dir}/README.md`]].concat(spec.docs.concat(["trouble"]).map((k) => [T.doc[k], DOCS[k]]))
       .map(([n, p]) => `<a href="${DOC + p}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join("");
     return `<div class="dsp">`
@@ -417,7 +417,7 @@
       if (opts.diagBox) opts.diagBox.hidden = !st.open;
       if (st.open) window.dcmPatchSetup(panel, render(opts.card, opts.version, lang(), st, el._hass));
     };
-    const load = async () => {
+    const load = async (rescan) => {
       const hass = el._hass, T = tr(lang());
       const entry = opts.entry(hass, (opts.info() || {}).ids);
       if (!hass || !hass.callWS) return;
@@ -425,10 +425,10 @@
       st.at = Date.now();
       try {
         const res = await hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
-          service_data: { card: opts.card, language: lang(), entry_id: entry }, return_response: true });
+          service_data: Object.assign({ card: opts.card, language: lang(), entry_id: entry }, rescan === true ? { rescan: true } : {}), return_response: true });
         st.data = res && res.response; st.error = null;
       } catch (err) { st.error = fill(T.err, { msg: errText(err) }); }
-      draw();
+      st.scan = false; draw();
     };
     const save = async () => {
       const T = tr(lang()), values = {};
@@ -449,7 +449,7 @@
       const b = path.find((n) => n && n.getAttribute && n.getAttribute("data-ds"));
       const act = b && b.getAttribute("data-ds");
       if (act === "toggle") { st.open = !st.open; st.form = null; draw(); if (st.open) load(); }
-      else if (act === "save") save();
+      else if (act === "save") save(); else if (act === "rescan") { st.scan = true; draw(); load(true); }   /* #658: search the energy inputs again */
       else if (act === "nav") {
         /* #658: a page inside Home Assistant, opened in place as HA's own links do */
         ev.preventDefault();

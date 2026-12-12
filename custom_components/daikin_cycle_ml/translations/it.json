@@ -1584,6 +1584,10 @@
         "language": {
           "name": "Lingua",
           "description": "Lingua delle etichette (en, nl, fr, it)."
+        },
+        "rescan": {
+          "name": "Cerca di nuovo gli ingressi energia",
+          "description": "Esegue prima di nuovo il rilevamento energia (dashboard Energia, integrazioni, prezzi) e restituisce il nuovo risultato."
         }
       }
     },

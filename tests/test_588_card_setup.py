@@ -101,6 +101,28 @@ async def test_get_card_setup_for_every_card(hass):
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_rescan_searches_the_energy_inputs_again(hass, monkeypatch):
+    """#658: Re-scan in the Setup tab runs the energy auto-detect first."""
+    from custom_components.daikin_cycle_ml import energy_setup
+    entry = await _setup(hass)
+    seen = []
+
+    async def _refresh(h, coord):
+        seen.append(coord)
+        coord.energy_setup = {"lines": {"import_price": {"status": "found", "entity": "sensor.new_price", "from": "energy_dashboard"}}}
+        return coord.energy_setup
+
+    monkeypatch.setattr(energy_setup, "async_refresh", _refresh)
+    await _get(hass, "planner")
+    assert not seen
+    out = await hass.services.async_call(DOMAIN, "get_card_setup", {"card": "planner", "rescan": True},
+                                         blocking=True, return_response=True)
+    assert seen == [entry.runtime_data]
+    price = next(c for c in out["checks"] if c["key"] == "import_price")
+    assert price == {"key": "import_price", "status": "ok", "value": "sensor.new_price", "from": "energy_dashboard"}
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_set_card_settings_writes_reloads_and_shows(hass, real_reload, hass_admin_user):
     hass.states.async_set("sensor.living_room", "21.4", {"unit_of_measurement": "°C"})
     entry = await _setup(hass)

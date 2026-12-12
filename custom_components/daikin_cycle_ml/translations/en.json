@@ -1584,6 +1584,10 @@
         "language": {
           "name": "Language",
           "description": "Language of the labels (en, nl, fr, it)."
+        },
+        "rescan": {
+          "name": "Search the energy inputs again",
+          "description": "Run the energy auto-detect again first (Energy dashboard, integrations, prices) and return the fresh result."
         }
       }
     },

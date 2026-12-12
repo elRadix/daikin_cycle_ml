@@ -181,6 +181,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const calls = [];
       el.hass = { states: D.states, entities: D.entities, devices: D.devices, config: D.config, language: lang, locale: { language: lang },
         user: { is_admin: true }, callWS: async (msg) => { calls.push(msg); return { response: resp }; } };
+      window.__calls = calls;
       await wait(50);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
       const tog = q('[data-ds="toggle"]');
@@ -233,6 +234,15 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       a[0].click();
       return { seen, hrefs: Array.from(a).map((x) => x.getAttribute('href')) };
     });
+    /* #658: Re-scan searches the energy inputs again (get_card_setup with rescan) */
+    out[name].rescan = await p.evaluate(async () => {
+      const R = document.querySelector('daikin-planner-card').shadowRoot, btn = () => R.querySelector('[data-ds="rescan"]');
+      const label = btn() && btn().textContent, n = window.__calls.length;
+      btn().click();
+      const busy = btn().disabled;
+      await new Promise((r) => setTimeout(r, 50));
+      return { label, busy, after: btn().textContent, enabled: !btn().disabled, sent: window.__calls.slice(n).map((c) => c.service_data.rescan) };
+    });
     out[name].errors = errors;
   }
   await b.close();
@@ -268,5 +278,8 @@ async def test_planner_card_in_chromium(hass: HomeAssistant, monkeypatch: pytest
         assert r["nav"] == {"seen": ["/config/energy", "event"],
                             "hrefs": ["/config/energy", "/config/integrations/integration/daikin_cycle_ml"]}
         assert ("Nord Pool" in r["panel"]["text"]) and ("180 L" in r["panel"]["text"])
+        assert "rescan" not in r["calls"][0]["service_data"]
+        assert r["rescan"] == {"label": {"phone": "Re-scan", "desktop": "Opnieuw zoeken"}[name], "busy": True,
+                               "after": r["rescan"]["label"], "enabled": True, "sent": [True]}, (name, r["rescan"])
         assert r["calls"][0]["service_data"]["entry_id"] == base["devices"][next(iter(base["devices"]))]["config_entry_id"]
     assert out["phone"]["svgW"] < out["desktop"]["svgW"]
