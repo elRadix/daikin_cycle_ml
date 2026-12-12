@@ -67,7 +67,11 @@
   blueprint's share, and why a blueprint is held back and until when
   (#646 §2 + §3); under every blueprint its readiness checklist and its
   backtest on the last 30 days (#646 §4 + §5), and whether it may act
-  yet (#653).
+  yet (#653); a warning when an averaged room temperature meets one room's
+  setpoint (#659).
+- Configure -> Device: the same note under the sensors when the indoor
+  sensor averages several rooms and the room setpoint belongs to one
+  (#659), in the language of Home Assistant.
 - Daily summary card 1.6.0, Today tab: one line against the savings
   baseline, the last judged day and the month (#639 PR3).
 - One write budget per backend for all blueprints (#646): writes are counted per

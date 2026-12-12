@@ -18,6 +18,7 @@
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const T = {
     en: {
+      room_mm: "The room temperature is an average of several rooms, but the target is one room's setpoint. The comfort trim compares the two: pick the room that setpoint belongs to (Configure → Sensors), or a room setpoint that suits the average.",
       gate_ok: "Act and Ask: allowed.", gate: "Act and Ask run as Advise until {list}.",
       gate_r: { readiness: "everything above is set", backtest: "the backtest has a figure", advise_days: "it has advised for {n} days ({d} so far)", shadow_score: "one of its advices is scored" },
       rd_ok: "Ready: all {n} things it needs are there.", rd_part: "Ready {r} of {n}. Missing: {list}.",
@@ -43,6 +44,7 @@
         disabled: "automation turned off", max_time: "maximum hold time", silent: "automation silent" },
     },
     nl: {
+      room_mm: "De kamertemperatuur is een gemiddelde van meerdere kamers, maar het doel is het setpoint van één kamer. De comfortbijsturing vergelijkt die twee: kies de kamer waar dat setpoint bij hoort (Configureren → Sensoren), of een kamersetpoint dat bij het gemiddelde past.",
       gate_ok: "Handelen en Vragen: toegestaan.", gate: "Handelen en Vragen werken als Adviseren tot {list}.",
       gate_r: { readiness: "alles hierboven is ingesteld", backtest: "de terugtest een cijfer heeft", advise_days: "hij {n} dagen adviseerde ({d} tot nu)", shadow_score: "een van zijn adviezen is beoordeeld" },
       rd_ok: "Klaar: alle {n} dingen die hij nodig heeft zijn er.", rd_part: "Klaar {r} van {n}. Ontbreekt: {list}.",
@@ -68,6 +70,7 @@
         disabled: "automatisering uitgezet", max_time: "maximale vasthoudtijd", silent: "automatisering stil" },
     },
     fr: {
+      room_mm: "La température de la pièce est une moyenne de plusieurs pièces, mais la consigne est celle d'une seule pièce. L'ajustement confort compare les deux : choisissez la pièce de cette consigne (Configurer → Capteurs), ou une consigne qui convient à la moyenne.",
       gate_ok: "Agir et Demander : autorisés.", gate: "Agir et Demander fonctionnent comme Conseiller jusqu'à ce que {list}.",
       gate_r: { readiness: "tout ce qui précède soit réglé", backtest: "le test rétrospectif ait un chiffre", advise_days: "il ait conseillé pendant {n} jours ({d} jusqu'ici)", shadow_score: "un de ses conseils ait été évalué" },
       rd_ok: "Prêt : les {n} éléments nécessaires sont là.", rd_part: "Prêt {r} sur {n}. Manque : {list}.",
@@ -93,6 +96,7 @@
         disabled: "automatisation désactivée", max_time: "durée maximale de maintien", silent: "automatisation muette" },
     },
     it: {
+      room_mm: "La temperatura ambiente è una media di più stanze, ma l'obiettivo è il setpoint di una sola stanza. La regolazione comfort confronta i due valori: scegli la stanza di quel setpoint (Configura → Sensori), oppure un setpoint ambiente adatto alla media.",
       gate_ok: "Agisci e Chiedi: consentiti.", gate: "Agisci e Chiedi funzionano come Consiglia finché {list}.",
       gate_r: { readiness: "tutto quanto sopra non è impostato", backtest: "il test sullo storico non ha un valore", advise_days: "non ha consigliato per {n} giorni ({d} finora)", shadow_score: "uno dei suoi consigli non è stato valutato" },
       rd_ok: "Pronto: ci sono tutte le {n} cose che gli servono.", rd_part: "Pronto {r} su {n}. Manca: {list}.",
@@ -212,6 +216,11 @@
     return s;
   }
 
+  /* #659: an averaged room temperature against one room's setpoint */
+  function roomNote(c) {
+    return c.a.room_target_mismatch ? `<div class="note warn" data-room-mismatch="1">⚠️ ${P.data.esc(tx(c.lang).room_mm)}</div>` : "";
+  }
+
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
 
   /* data-act sf-rel: Release all (daikin_cycle_ml.release_control, with its response) */
@@ -243,6 +252,6 @@
     .dx .bpb .go { border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; } .sfh { font-size: .8em; margin-top: 4px; }
   `;
 
-  Object.assign(P, { safety: { T, ACCOUNT_KEEP, held, backWhy, budget, ready, click, STYLE } });
+  Object.assign(P, { safety: { T, ACCOUNT_KEEP, held, backWhy, budget, ready, roomNote, click, STYLE } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

@@ -97,8 +97,17 @@ async def test_held_values_and_release_all(hass: HomeAssistant) -> None:
     nothing = json.loads(json.dumps(ctl))
     nothing["attributes"].update(held=[], released=[])
     cases["nothing"] = _case("en", nothing)
+    mixed = json.loads(json.dumps(ctl))          # #659: an averaged room against one room's setpoint
+    mixed["attributes"]["room_target_mismatch"] = True
+    cases.update({f"mm_{lang}": _case(lang, mixed) for lang in LANGS})
     out = _run(cases)
     html = {k: v["html"]["control"] for k, v in out["cases"].items()}
+    assert a["room_target_mismatch"] is False and "data-room-mismatch" not in html["en"]
+    mm = {lang: _text(html[f"mm_{lang}"]) for lang in LANGS}
+    assert 'data-room-mismatch="1"' in html["mm_en"]
+    assert "The room temperature is an average of several rooms, but the target is one room" in mm["en"]
+    assert "De kamertemperatuur is een gemiddelde" in mm["nl"] and "(Configureren → Sensoren)" in mm["nl"]
+    assert "La température de la pièce est une moyenne" in mm["fr"] and "La temperatura ambiente è una media" in mm["it"]
     for lang in LANGS:
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(html[lang])), lang
         assert 'data-held-n="2"' in html[lang] and 'data-sec="ctl-rel"' in html[lang], lang
@@ -130,7 +139,7 @@ async def test_held_values_and_release_all(hass: HomeAssistant) -> None:
         return
     SHOTS.mkdir(exist_ok=True)
     br = _node(BROWSER, {"files": [str(FRONT / f) for f in ["dcm-setup.js", *ORDER]], "setup": str(FRONT / "dcm-setup.js"),
-                         "cases": {"en_control": {**cases["en"], "tab": "control"}, "held_nl_dark": {**cases["nl"], "tab": "control", "dark": True}},
+                         "cases": {"en_control": {**cases["en"], "tab": "control"}, "held_nl_dark": {**cases["mm_nl"], "tab": "control", "dark": True}},
                          "shots": str(SHOTS)})
     for name in ("en_control", "held_nl_dark"):
         assert br[name]["errors"] == [] and br[name]["tab"] == "control" and br[name]["width"], (name, br[name])

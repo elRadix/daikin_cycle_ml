@@ -349,7 +349,7 @@
             },
             "device": {
                 "title": "Appareil",
-                "description": "Capteurs et seuils de détection.\n\nCapteur source : {source_sensor}\nModèle : {model}\n\nPour changer la source ou le modèle, utiliser Reconfigurer.",
+                "description": "Capteurs et seuils de détection.\n\nCapteur source : {source_sensor}\nModèle : {model}\n\nPour changer la source ou le modèle, utiliser Reconfigurer.\n\n{room_note}",
                 "sections": {
                     "sensors": {
                         "name": "Capteurs",

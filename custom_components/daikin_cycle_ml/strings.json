@@ -716,7 +716,7 @@
         "title": "COP calculation"
       },
       "device": {
-        "description": "Sensors and detection thresholds.\n\nSource sensor: {source_sensor}\nModel: {model}\n\nTo change source or model, use Reconfigure.",
+        "description": "Sensors and detection thresholds.\n\nSource sensor: {source_sensor}\nModel: {model}\n\nTo change source or model, use Reconfigure.\n\n{room_note}",
         "sections": {
           "comfort": {
             "data": {

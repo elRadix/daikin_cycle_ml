@@ -1616,6 +1616,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             description_placeholders={
                 "source_sensor": _p1.source_label(d),
                 "model": str(d.get("model", "?")),
+                "room_note": self._room_note(),     # #659
             },
         )
 
@@ -1898,6 +1899,12 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             step_id="notifications_test_menu",
             menu_options=["test_notification", "test_all_notifications"],
         )
+
+    def _room_note(self) -> str:
+        """#659: averaged room temperature against one room's setpoint."""
+        from .control import tracker_of
+        tracker = tracker_of(getattr(self.config_entry, "runtime_data", None))
+        return tracker.room_note(self.hass.config.language) if tracker is not None else ""
 
     def _get_coordinator_handle(self) -> Any:
         """Resolve coordinator across runtime_data and hass.data patterns."""

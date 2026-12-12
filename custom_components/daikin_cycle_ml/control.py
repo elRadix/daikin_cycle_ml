@@ -104,6 +104,18 @@ SCHEMA_REPORT = vol.Schema({
     vol.Optional("entry_id"): cv.string,
 })
 
+# #659: Configure -> Device, when the room input averages rooms and the target is one room's setpoint
+ROOM_NOTE = {
+    "en": "The indoor temperature sensor is an average of several rooms, but the room setpoint belongs to one room. "
+          "The comfort trim compares the two: pick that room's temperature here, or a room setpoint that suits the average.",
+    "nl": "De binnentemperatuursensor is een gemiddelde van meerdere kamers, maar het kamersetpoint hoort bij één kamer. "
+          "De comfortbijsturing vergelijkt die twee: kies hier de temperatuur van die kamer, of een kamersetpoint dat bij het gemiddelde past.",
+    "fr": "Le capteur de température intérieure est une moyenne de plusieurs pièces, mais la consigne est celle d'une seule pièce. "
+          "L'ajustement confort compare les deux : choisissez ici la température de cette pièce, ou une consigne qui convient à la moyenne.",
+    "it": "Il sensore di temperatura interna è una media di più stanze, ma il setpoint ambiente appartiene a una sola stanza. "
+          "La regolazione comfort confronta i due valori: scegli qui la temperatura di quella stanza, oppure un setpoint adatto alla media.",
+}
+
 SCHEMA_RELEASE = vol.Schema({
     vol.Optional("automation"): cv.entity_id,
     vol.Optional("entity"): cv.entity_id,
@@ -479,6 +491,13 @@ class ControlTracker:
         avg = isinstance(st.attributes.get("entity_id"), list) or (
             reg is not None and reg.platform in ("min_max", "group"))
         return avg and live_flags(snap, self.coordinator).get("room_setpoint_source") in ("entity", "controller")
+
+    def room_note(self, lang: str) -> str:
+        """#659: the note under Configure -> Device when the room input is
+        an average and the target one room's setpoint ("" otherwise)."""
+        if not self._room_target_mismatch():
+            return ""
+        return "\u26a0\ufe0f " + ROOM_NOTE.get((lang or "en")[:2], ROOM_NOTE["en"])
 
     def _advice(self) -> dict[str, Any]:
         """#596: the forecast trim advice (empty when it is off)."""

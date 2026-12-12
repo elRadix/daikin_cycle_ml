@@ -259,3 +259,24 @@ async def test_room_target_mismatch(hass: HomeAssistant, monkeypatch: pytest.Mon
     assert tracker._room_target_mismatch() is False
     coord.data = None
     assert tracker._room_target_mismatch() is False
+
+
+async def test_room_note_in_configure(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#659: Configure -> Device says so when an averaged room temperature
+    meets one room's setpoint, in the language of Home Assistant."""
+    entry = await _setup_entry(hass)
+    tracker = control.tracker_of(entry.runtime_data)
+    assert tracker.room_note("en") == ""
+    monkeypatch.setattr(tracker, "_room_target_mismatch", lambda: True)
+    assert tracker.room_note("nl").startswith("\u26a0\ufe0f De binnentemperatuursensor is een gemiddelde")
+    assert tracker.room_note("de-CH") == "\u26a0\ufe0f " + control.ROOM_NOTE["en"]
+    assert tracker.room_note("") == tracker.room_note("en")
+    hass.config.language = "fr"
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], user_input={"next_step_id": "device"})
+    assert r["step_id"] == "device"
+    assert r["description_placeholders"]["room_note"].startswith("\u26a0\ufe0f Le capteur de température intérieure")
+    monkeypatch.setattr(control, "tracker_of", lambda coord: None)
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], user_input={"next_step_id": "device"})
+    assert r["description_placeholders"]["room_note"] == ""

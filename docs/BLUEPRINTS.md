@@ -262,7 +262,8 @@ The `control` sensor also shows `room_target_mismatch` when the room
 input is an average of rooms (a group or min/max sensor) while the target
 is one room's setpoint (the Daikin thermostat or the *Room setpoint*
 option): the trim then compares two different things. Use the same room
-for both, or an average target.
+for both, or an average target. The Efficiency card's Control tab and
+Configure -> Device (under the sensors) say so too.
 
 Refusals you may get:
 

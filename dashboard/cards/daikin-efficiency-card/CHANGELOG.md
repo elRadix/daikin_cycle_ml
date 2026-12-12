@@ -31,6 +31,9 @@
   whether it may act: *Act and Ask run as Advise until everything above
   is set, it has advised for 14 days (5 so far), one of its advices is
   scored*, or *Act and Ask: allowed* (green).
+- Control tab (#659): a warning when the room temperature is an average of
+  several rooms while the target is one room's setpoint, with what to
+  change.
 
 ## [1.20.0] - 2026-12-12
 
