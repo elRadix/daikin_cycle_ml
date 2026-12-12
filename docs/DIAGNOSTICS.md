@@ -74,6 +74,7 @@ the ESPAltherma values. Read it first if that matters to you.
 | `boiler_gas` | hybrid and bivalent installs: runs stored, the open boiler run (heat so far, gas readings) and the efficiency summary (#644) | `implausible` efficiency: a wrong meter, unit or calorific value |
 | `curve_2pt` | the two-point curve advice and the daily points behind it (#660) | `few_days`; a curve far from what the house needs |
 | `savings` | the frozen savings baseline with its models, the period figures, the last judged days (#639) the control ledger's rows, days and controllers (#652) and the statistics totals (`energy_totals`, #646) | a baseline from the shoulder season (cold days `out_of_range`); a saving that moves with the house model |
+| `house_cooldown` | the whole house's time constant and heat storage learned from night cooling (#655): nights found, `tau_h` with p25 / p75, `capacity_kwh_k`, `cools_1k_h`, the last 12 windows | `room_sensor: false` (no room sensor); 0 nights (no off spans of 2 h at night); a wide p25-p75 spread (windows, a stove, sun) |
 | `energy_setup` | the energy auto-detect: one line per input (solar, grid, prices, battery, gas, P1 peak, weather, tank, heat pump meter) with its status, where it came from and the entities; whether the Energy dashboard is set up; location, time zone, currency (#658) | a price or solar sensor that is not found |
 | `defrost` | defrosts today, current defrost, 7-day limit | defrost alerts |
 | `buh` | the backup heater's current step (0 off, 1, 2) and today's seconds per step | backup-heater alerts and energy |

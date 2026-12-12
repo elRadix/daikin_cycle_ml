@@ -250,12 +250,13 @@
       + tile(B.turnover, b.turnover === null ? "—" : "≈ " + f(b.turnover, 0) + " °C", "", "") + `</div>`;
     let say;
     if (b.mode === "off") {
-      say = b.keeps !== null && b.keeps > 0 ? F(B.say.off, { t: f(b.indoor, 0), d: duration(B, b.keeps) })
+      say = b.keeps !== null && b.keeps > 0 ? F(b.keepsFrom === "house" ? B.say.off_house : B.say.off, { t: f(b.indoor, 0), d: duration(B, b.keeps) })
         : b.capacity !== null ? B.say.off_empty : F(B.say.off_none, { loss: f(b.loss, 1) });
     } else say = F(B.say[b.mode] || B.say.full, { b: f(Math.abs(b.balance), 1) });
     html += `<div class="say">${E(say)}</div>`;
     html += `<div class="muted">${E(b.turnover !== null ? F(B.turnover_how, { t: f(b.turnover, 0) }) : B.turnover_none)}`
       + (b.limit !== null ? ` ${E(F(B.limit_how, { t: f(b.limit, 0) }))}` : "") + `</div>`;
+    if (b.cools !== null) html += `<div class="muted">${E(F(B.cools, { h: f(b.cools, 1), n: b.nights }))}</div>`;  /* #655 */
     html += `<div class="seg3" role="list">` + ["charging", "full", "off"].map((k) =>
       `<span role="listitem" class="${b.mode === k || (k === "charging" && b.mode === "discharging") ? "on" : ""}">${E(B.modes[k])}</span>`).join("") + `</div>`;
     return html;

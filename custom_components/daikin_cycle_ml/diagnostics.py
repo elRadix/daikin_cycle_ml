@@ -980,6 +980,7 @@ async def async_get_config_entry_diagnostics(
         "boiler_gas": _boiler_gas_diagnostics(coord),          # #644: boiler runs, gas, efficiency
         "curve_2pt": _curve_2pt_diagnostics(coord),            # #660: daily points, fit, both points
         "savings": await _savings_diagnostics(coord),          # #639: frozen baseline, periods, days
+        "house_cooldown": getattr(coord, "house_cooldown", None),  # #655: night cooling, tau, C
     }
     # #570: redact the keys everywhere, not only in the entry: the home
     # profile is repeated in entity attributes

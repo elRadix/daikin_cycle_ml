@@ -158,6 +158,10 @@ needs at today's outdoor temperature next to what the heat pump gives.
   is not set. Mixed systems count half the floor area; set **Floor heating
   area** (Profile tab or Configure) when only part of the floor has pipes,
   for example 9 m² in the kitchen of a radiator house (#655).
+- **Your house cools 1 °C in ... h** (#655): learned from nights the
+  compressor is off (room sensor needed, from 3 nights). On radiator and
+  mixed homes **Keeps the room warm for** then uses the whole house's
+  stored heat.
 
 ## Setup tab
 

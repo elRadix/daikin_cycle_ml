@@ -105,7 +105,7 @@ The fit uses the last 120 days.
 | Check | Why |
 |---|---|
 | Heat measured for at least 90 % of the day (hot-water time and a stopped pump count as measured: the house gets no heat then; a day rebuilt from history counts when 90 % of its heating runtime was measured) | A partly measured day under-counts the heat |
-| Room drifted at most 0.5 K; with underfloor heating and a floor area in the home profile, at most 2 K, and the heat the screed stored or gave back (screed capacity × drift) is taken off the day's heat | A changing room temperature means heat went into or came out of the floor |
+| Room drifted at most 0.5 K; with underfloor heating and a floor area in the home profile, at most 2 K, and the heat the screed stored or gave back (screed capacity × drift) is taken off the day's heat | A changing room temperature means heat went into or came out of the floor. Once the whole house's heat storage is learned from night cooling (below), that capacity replaces the screed's |
 | Defrost at most 10 % of the day | Long defrosts disturb the measurement |
 | Room − outdoor at least 3 K, and heat > 0 | On mild days the gains dominate |
 
@@ -117,6 +117,27 @@ and few gains. A night counts when it is almost fully measured, the room
 drifted at most 0.2 K, defrost took at most 10 % and it was at least 10 K
 colder outside. The median over 5 or more such nights is shown next to the
 daily fit (`ua_night_w_k`). When the two agree, you can trust the value.
+
+**The whole house's heat storage, learned from cooling** (#655). Walls,
+floors and furniture store heat too, not only the screed. On nights when the
+compressor is off for at least 2 hours, the room falls towards the outdoor
+temperature as
+
+    T(t) = T_out + (T_0 − T_out) × e^(−t / tau)
+
+A night counts when the room sensor (hourly statistics of the recorder)
+falls steadily for at least 3 hours between 21:00 and 07:00 (skipping the
+first half hour after the stop, no rise above 0.1 K, at least 0.2 K in all)
+and stays at least 3 K above outside (the outdoor sensor of the home
+profile, else the day's mean). `tau` (hours) is the house's time constant;
+its median over the last 60 days is published from 3 nights (confidence
+low, medium from 6, high from 12). With the heat loss: whole-house
+capacity C = UA × tau (kWh/K), used by the drift correction above and by
+the "keeps warm" time of radiator and mixed homes (§7). Values: model_state
+`house_cooldown`, diagnostics section `house_cooldown`, attributes
+`house_tau_h`, `house_capacity_kwh_k`, `house_cools_1k_h` of the heat
+balance sensor. A room sensor is needed; a night with a window open, a
+stove or sun gives a tau outside 5 to 500 h and is left out.
 
 **Uncertainty.** `sigma_w_k` is the standard error of UA. It shrinks with
 more days and a wider outdoor range: a few frost days help a lot.
@@ -200,7 +221,12 @@ heat is the running sum of the balance, kept between empty and full. It
 starts as an estimate (half full) and is exact once the floor has been full
 or empty once (`settled`). It survives a restart.
 
-**Keeps the room warm for** = stored heat ÷ what the house loses now.
+**Keeps the room warm for** = stored heat ÷ what the house loses now
+(underfloor heating). On radiator and mixed homes, once the whole house's
+heat storage C is learned (§4), it is C ÷ what the house loses now: how long
+the room takes to fall about 1 °C (`keeps_from`: `floor` or `house`). The
+card also says how fast the house cools: 1 °C in `house_cools_1k_h` hours
+with the heating off, at 15 °C above outside.
 
 **States**: *Charging* (more heat in than out), *Full* (the floor is full,
 or in balance), *Compressor off* (the floor gives back its heat).

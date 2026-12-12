@@ -53,7 +53,12 @@ def _text(h: str) -> str:
     return _html.unescape(_raw_text(h))
 
 
-def _building_states(options: dict, days: int = 40, running: bool = False) -> dict:
+# #655: the whole house learned from night cooling (the learner's output shape)
+HOUSE = {"v": 1, "nights": 7, "published": True, "confidence": "medium", "tau_h": 46.0, "tau_p25_h": 41.0,
+         "tau_p75_h": 52.0, "capacity_kwh_k": 12.0, "cools_1k_h": 3.2}
+
+
+def _building_states(options: dict, days: int = 40, running: bool = False, house: dict | None = HOUSE) -> dict:
     """key -> (state, attributes) as the sensors publish them."""
     import datetime as dt
     c = _coord()
@@ -78,6 +83,7 @@ def _building_states(options: dict, days: int = 40, running: bool = False) -> di
     from custom_components.daikin_cycle_ml.const import ATTR_OUTDOOR_AIR_R1T
     from tests.test_495_building_day import HEAT
     view = {**HEAT, ATTR_OUTDOOR_AIR_R1T: 5.2}
+    c.house_cooldown = house
     c.detector = SimpleNamespace(state="running")
     c._tick_battery(view, 3600, 22.2)
     c.detector = SimpleNamespace(state="running" if running else "idle")
@@ -90,12 +96,12 @@ def _building_states(options: dict, days: int = 40, running: bool = False) -> di
     return out
 
 
-def _card_case(lang: str, options: dict | None = None, days: int = 40, running: bool = False) -> dict:
+def _card_case(lang: str, options: dict | None = None, days: int = 40, running: bool = False, house: dict | None = HOUSE) -> dict:
     c = _case(lang)
     hp = next(k for k, v in c["entities"].items() if v["translation_key"] == "hp_specs")
     prefix = re.sub(r"_(hp_specs|wp_specs|caracteristiques_de_la_pac)$", "", hp)
     c["entities"] = {k: dict(v, device_id="dev1") for k, v in c["entities"].items()}
-    for key, obj, (state, attrs) in zip(KEYS, OBJ[lang], _building_states(PROFILE if options is None else options, days, running).values(),
+    for key, obj, (state, attrs) in zip(KEYS, OBJ[lang], _building_states(PROFILE if options is None else options, days, running, house).values(),
                                         strict=True):
         eid = prefix + "_" + obj
         c["entities"][eid] = {"platform": "daikin_cycle_ml", "translation_key": key, "device_id": "dev1"}
@@ -164,6 +170,9 @@ def test_building_card_under_node():
             st["attributes"]["last_season"] = {"kwh": 2200, "dd": 430, "days": 58, "kwh_per_dd": 5.12, "dd_all": 430}
     cases["no_entity"] = {**_case("en"), "entities": {}, "states": {}}
     cases["title"] = {**_card_case("en"), "config": {"title": "My <b>", "default_tab": "profile"}}
+    for lang in ("en", "nl", "fr"):   # #655: radiators, the house holds the heat
+        cases["house_" + lang] = _card_case(lang, dict(PROFILE, heating_system="radiators"))
+    cases["no_house"] = _card_case("en", house=None)
     out = _run(cases)
 
     assert out["tags"] == ["daikin-building-card", "daikin-building-card-editor"]
@@ -236,6 +245,16 @@ def test_building_card_under_node():
     title = out["cases"]["title"]
     assert "My &lt;b&gt;" in title["overview"] and "&lt;script&gt;" in out["esc"]
     assert out["inst"] == ["close", "below", "above", None]
+    # #655: "keeps warm" from the whole house on radiators, the cooling line on every system
+    for lang in ("en", "nl", "fr"):
+        B = out["i18n"][lang]["battery"]
+        hb = _text(out["cases"]["house_" + lang]["battery"])
+        assert B["say"]["off_house"].split("{d}")[0] in hb and B["no_cap"] in hb
+        assert B["cools"].split("{h}")[0] in hb and ("3.2" in hb or "3,2" in hb) and "7" in hb
+        assert B["say"]["off"].split("{t}")[0] not in hb
+        assert B["cools"].split("{h}")[0] in _text(out["cases"][lang]["battery"])     # underfloor: line too
+    nh = _text(out["cases"]["no_house"]["battery"])
+    assert out["i18n"]["en"]["battery"]["cools"].split("{h}")[0] not in nh
 
 
 BROWSER = r"""

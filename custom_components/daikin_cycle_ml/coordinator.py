@@ -1084,6 +1084,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     savings: dict[str, Any] | None = None       # #639: savings against the frozen baseline
     energy_totals: dict[str, Any] | None = None  # #646 §9: statistics totals
     backtest: dict[str, Any] | None = None       # #646 §4: blueprint backtest
+    house_cooldown: dict[str, Any] | None = None  # #655: house tau and C from night cooling
     _expect_models: dict[str, Any] | None = None  # #547
     _forecast_hours: dict[str, dict[str, float]] | None = None  # #547
     _weather: dict[str, Any] | None = None  # #547 A PR 4: last hourly weather forecast
@@ -3671,7 +3672,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             _thermal_battery.step(st, heat_kw=heat or 0.0, loss_kw=loss,
                                   cap_kwh=cap["kwh"] if cap else None, dt_s=dt_s)
         self._battery_view = _thermal_battery.view(st, heat_kw=heat, loss_kw=loss, running=running, cap=cap,
-                                                   fit=fit, indoor=indoor, outdoor=outdoor)
+                                                   fit=fit, indoor=indoor, outdoor=outdoor,
+                                                   house=getattr(self, "house_cooldown", None),
+                                                   heating_system=opts.get(CONF_HEATING_SYSTEM))
 
     @property
     def thermal_battery(self) -> dict[str, Any] | None:
@@ -3792,10 +3795,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     async def _store_capacity(self) -> None:
         """#570: the floor's heat per K from the home profile, for the fits in
-        storage (written when it changed)."""
+        storage (written when it changed); #655: the whole house's heat per K
+        once it is learned from night cooling."""
         opts = getattr(self, "options", None) or {}
         cap = _thermal_battery.capacity_kwh_per_k(opts.get(CONF_HEATING_SYSTEM), opts.get(CONF_FLOOR_AREA_M2),
                                                   opts.get(CONF_SCREED_CM), opts.get(CONF_FLOOR_HEATING_AREA_M2))
+        house = getattr(self, "house_cooldown", None)
+        if isinstance(house, dict) and house.get("published") and isinstance(house.get("capacity_kwh_k"), (int, float)):
+            cap = float(house["capacity_kwh_k"])  # #655: the whole house, learned from night cooling
         if cap != getattr(self, "_capacity_stored", "unset"):
             await self.db.async_set_model_state(_report_builder.CAPACITY_KEY, cap)
             self._capacity_stored = cap

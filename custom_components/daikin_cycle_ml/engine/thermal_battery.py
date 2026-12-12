@@ -124,8 +124,14 @@ def restore(payload: Any) -> dict[str, Any]:
 
 def view(state: Mapping[str, Any], *, heat_kw: float | None, loss_kw: float | None,
          running: bool, cap: Mapping[str, Any] | None, fit: Mapping[str, Any],
-         indoor: float | None, outdoor: float | None) -> dict[str, Any]:
-    """Everything the sensor and the card show."""
+         indoor: float | None, outdoor: float | None, house: Mapping[str, Any] | None = None,
+         heating_system: Any = None) -> dict[str, Any]:
+    """Everything the sensor and the card show.
+
+    #655: ``house`` is the whole-house storage learned from night cooling
+    (``engine.cooldown``). Once published, radiator and mixed homes get
+    their "keeps warm" time from it (minutes until the room falls 1 K);
+    underfloor homes keep the screed battery."""
     heat = heat_kw if heat_kw is not None else 0.0
     balance = None if loss_kw is None else heat - loss_kw
     cap_kwh = _num((cap or {}).get("kwh"))
@@ -140,6 +146,12 @@ def view(state: Mapping[str, Any], *, heat_kw: float | None, loss_kw: float | No
     keeps = None
     if stored is not None and loss_kw and loss_kw > 0 and (balance is None or balance < 0):
         keeps = round(stored / loss_kw * 60.0)
+    hc = house if house and house.get("published") else {}
+    c_house = _num(hc.get("capacity_kwh_k"))
+    keeps_from = "floor" if keeps is not None else None
+    if (c_house and STORING_SYSTEMS.get(str(heating_system), 0.0) < 1.0 and loss_kw and loss_kw > 0
+            and (balance is None or balance < 0)):
+        keeps, keeps_from = round(c_house / loss_kw * 60.0), "house"
     return {
         "mode": mode,
         "flow": None if balance is None else ("charging" if balance > BALANCE_DEADBAND_KW
@@ -151,7 +163,10 @@ def view(state: Mapping[str, Any], *, heat_kw: float | None, loss_kw: float | No
         "capacity_kwh": cap_kwh,
         "level_pct": None if level is None else round(level * 100.0),
         "settled": bool(state.get("settled")) if stored is not None else False,
-        "keeps_warm_min": keeps,
+        "keeps_warm_min": keeps, "keeps_from": keeps_from,
+        # #655: the whole house, learned from night cooling
+        "house_capacity_kwh_k": c_house, "house_tau_h": _num(hc.get("tau_h")),
+        "house_cools_1k_h": _num(hc.get("cools_1k_h")), "house_nights": hc.get("nights"),
         # the turnover point (minimum compressor output > what the house needs)
         # and the heating limit (the house needs no heat at all)
         "turnover_c": _num(fit.get("turnover_c")) if fit.get("published") else None,

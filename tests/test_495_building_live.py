@@ -79,7 +79,12 @@ CASES = {
     "solar_partial_night": _live("nl", emitters="underfloor+fan_coils", pv=400, night=True),
     "off_profile": _live("en", running=False),
     "boiler_option": _live("en", emitters="radiators", boiler="on"),
+    "house_keeps": _live("nl", running=False, emitters="radiators"),
 }
+# #655: radiators, compressor off: the whole house holds the heat (learned from night cooling)
+_hk = CASES["house_keeps"]
+next(v for k, v in _hk["states"].items() if _hk["entities"].get(k, {}).get("translation_key") == "building_heat_balance")[
+    "attributes"].update(keeps_warm_min=180, keeps_from="house")
 
 
 @pytest.fixture(scope="module")
@@ -228,3 +233,12 @@ def test_every_button_is_clickable_in_chromium():
     assert set(r["opened"]) >= {"hp", "sup", "ret", "floor", "rad", "room", "walls", "out", "pv"}
     assert all(n > 20 for n in r["opened"].values()), r["opened"]       # each opens its explanation
     assert r["closed"] and r["key"]                                      # ✕ closes it; Enter opens it
+
+
+def test_house_keeps_the_room_warm_655(out):
+    t = out["T"]["nl"]
+    hp = out["cases"]["house_keeps"]["pops"]["hp"]
+    assert t["p_keeps_house"].split("{d}")[0].strip() in hp and "3,0" in hp
+    assert t["p_keeps"].split("{d}")[0].strip() not in hp
+    assert t["p_keeps_house"].split("{d}")[0].strip() not in out["cases"]["off_profile"]["pops"]["hp"]
+

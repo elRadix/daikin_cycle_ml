@@ -105,6 +105,14 @@
   would have done over your last 30 days (kWh and % saved, writes, cold
   hours, how far one step moves the room), as a replay of your own
   history.
+- Whole-house heat storage (#655, part 2): learned from nights the
+  compressor is off (room falling towards outside, T = T_out + dT x
+  e^(-t/tau)); C = UA x tau once 3 nights are found (room sensor needed).
+  Used for the heat-loss drift correction instead of the screed alone and,
+  on radiator and mixed homes, for the "keeps warm" time. Heat balance
+  attributes `keeps_from`, `house_tau_h`, `house_capacity_kwh_k`,
+  `house_cools_1k_h`, `house_nights`; diagnostics section `house_cooldown`.
+  Building card 1.7.2: "your house cools 1 °C in ... h".
 - Floor heating area (#655, part 1): optional home-profile field (Configure,
   `set_home_profile`) for the floor with heating pipes only. Set, it
   replaces the heated floor area x the emitter share in the floor battery,

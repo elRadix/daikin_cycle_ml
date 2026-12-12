@@ -1,5 +1,16 @@
 # Changelog · Building card (native)
 
+## [1.7.2] - 2026-12-12
+
+### Added
+
+- Thermal battery tab: **Your house cools 1 °C in about ... h** with the
+  heating off, learned from night cooling (#655, appears after 3 nights;
+  needs a room sensor).
+- Radiator and mixed homes: **Keeps the room warm for** now comes from the
+  whole house's stored heat (walls, floors, furniture) and the text says the
+  house gives back its heat, not the floor; the Live tab pop-up too.
+
 ## [1.7.1] - 2026-12-12
 
 ### Added

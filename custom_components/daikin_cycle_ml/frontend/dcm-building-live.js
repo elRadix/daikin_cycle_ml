@@ -24,7 +24,7 @@
       share: "{p} % of the heat pump from solar", tap: "Tap a part of the house for an explanation", close: "Close", h: "{h} h",
       to_floor: "the floor", to_rad: "the radiators", to_fc: "the fan coils", and: " and ",
       p_hp: "Delivers {heat} kW of heat now: water flow {flow} l/min × ΔT {dt} K.", p_buh: " The backup heater helps.",
-      p_off: "Compressor off.", p_keeps: " The floor keeps the room warm for about {d}.",
+      p_off: "Compressor off.", p_keeps: " The floor keeps the room warm for about {d}.", p_keeps_house: " The house keeps the room within 1 °C for about {d}.",
       p_defrost: "Defrost: the unit takes a little heat back from the water for a few minutes. The house hardly notices.",
       p_dhw: "Hot water: the heat goes to the tank now, not to the rooms. Heating resumes when the tank is warm.",
       p_sup: "{lwt} °C (target {sp} °C) goes to {to} at {flow} l/min. The faster the pulse, the higher the flow.",
@@ -60,7 +60,7 @@
       share: "{p} % van de warmtepomp uit zon", tap: "Tik op een deel van het huis voor uitleg", close: "Sluiten", h: "{h} u",
       to_floor: "de vloer", to_rad: "de radiatoren", to_fc: "de ventiloconvectoren", and: " en ",
       p_hp: "Levert nu {heat} kW warmte: debiet {flow} l/min × ΔT {dt} K.", p_buh: " De bijverwarming helpt mee.",
-      p_off: "Compressor uit.", p_keeps: " De vloer houdt de kamer nog ongeveer {d} warm.",
+      p_off: "Compressor uit.", p_keeps: " De vloer houdt de kamer nog ongeveer {d} warm.", p_keeps_house: " De woning houdt de kamer nog ongeveer {d} binnen 1 °C.",
       p_defrost: "Ontdooien: de unit haalt een paar minuten wat warmte terug uit het water. De woning merkt het nauwelijks.",
       p_dhw: "Warm water: de warmte gaat nu naar de boiler, niet naar de kamers. Daarna gaat de verwarming verder.",
       p_sup: "{lwt} °C (doel {sp} °C) stroomt met {flow} l/min naar {to}. Hoe sneller de puls, hoe hoger het debiet.",
@@ -96,7 +96,7 @@
       share: "{p} % de la pompe à chaleur par le soleil", tap: "Touchez une partie de la maison pour une explication", close: "Fermer", h: "{h} h",
       to_floor: "le sol", to_rad: "les radiateurs", to_fc: "les ventilo-convecteurs", and: " et ",
       p_hp: "Fournit {heat} kW de chaleur : débit {flow} l/min × ΔT {dt} K.", p_buh: " L'appoint électrique aide.",
-      p_off: "Compresseur à l'arrêt.", p_keeps: " Le sol garde la pièce au chaud encore environ {d}.",
+      p_off: "Compresseur à l'arrêt.", p_keeps: " Le sol garde la pièce au chaud encore environ {d}.", p_keeps_house: " Le logement garde la pièce à 1 °C près encore environ {d}.",
       p_defrost: "Dégivrage : l'unité reprend un peu de chaleur à l'eau pendant quelques minutes. Le logement le remarque à peine.",
       p_dhw: "Eau chaude : la chaleur va au ballon, pas aux pièces. Le chauffage reprend quand le ballon est chaud.",
       p_sup: "{lwt} °C (consigne {sp} °C) va vers {to} à {flow} l/min. Plus l'impulsion est rapide, plus le débit est élevé.",
@@ -132,7 +132,7 @@
       share: "{p} % della pompa di calore dal sole", tap: "Tocca una parte della casa per una spiegazione", close: "Chiudi", h: "{h} h",
       to_floor: "il pavimento", to_rad: "i radiatori", to_fc: "i ventilconvettori", and: " e ",
       p_hp: "Fornisce {heat} kW di calore: portata {flow} l/min × ΔT {dt} K.", p_buh: " La resistenza ausiliaria aiuta.",
-      p_off: "Compressore spento.", p_keeps: " Il pavimento mantiene la stanza calda ancora per circa {d}.",
+      p_off: "Compressore spento.", p_keeps: " Il pavimento mantiene la stanza calda ancora per circa {d}.", p_keeps_house: " La casa mantiene la stanza entro 1 °C ancora per circa {d}.",
       p_defrost: "Sbrinamento: l'unità riprende un po' di calore dall'acqua per qualche minuto. La casa quasi non se ne accorge.",
       p_dhw: "Acqua calda: il calore va al serbatoio, non alle stanze. Il riscaldamento riprende quando il serbatoio è caldo.",
       p_sup: "{lwt} °C (obiettivo {sp} °C) va verso {to} a {flow} l/min. Più veloce è l'impulso, più alta è la portata.",
@@ -370,7 +370,7 @@
       case "hp":
         if (L.defrost) return t.p_defrost;
         if (L.dhw) return t.p_dhw;
-        if (!L.run) return t.p_off + (b.keeps ? F(t.p_keeps, { d: hrs(b.keeps) }) : "");
+        if (!L.run) return t.p_off + (b.keeps ? F(b.keepsFrom === "house" ? t.p_keeps_house : t.p_keeps, { d: hrs(b.keeps) }) : "");
         return F(t.p_hp, { heat: f(L.heat, 1), flow: f(L.flow, 1), dt: f(L.dt, 1) }) + (L.buh ? t.p_buh : "");
       case "sup": return F(t.p_sup, { lwt: f(L.lwt, 1), sp: f(L.sp, 1), to, flow: f(L.flow, 1) });
       case "ret": return F(t.p_ret, { ret: f(L.ret, 1), dt: f(L.dt, 1) });
@@ -378,7 +378,7 @@
         if (!L.floor) return t.p_floor_none;
         if (b.level === null) return t.p_floor_set;
         return F(t.p_floor, { stored: f(b.stored, 1), cap: f(b.capacity, 1), lvl: f(b.level, 0) })
-          + (b.balance === null ? "" : b.balance > 0 ? t.p_floor_c : t.p_floor_d) + (b.keeps ? F(t.p_keeps, { d: hrs(b.keeps) }) : "");
+          + (b.balance === null ? "" : b.balance > 0 ? t.p_floor_c : t.p_floor_d) + (b.keeps ? F(b.keepsFrom === "house" ? t.p_keeps_house : t.p_keeps, { d: hrs(b.keeps) }) : "");
       case "rad": return F(t.p_rad, { lwt: f(L.lwt, 1), ret: f(L.ret, 1) });
       case "fc": return F(t.p_fc, { lwt: f(L.lwt, 1) });
       case "room": return F(t.p_room, { room: f(L.room, 1), sp: f(L.roomSp, 1), gains: f(m.fit.gains, 0), solar: f(m.fit.solar, 0) });
