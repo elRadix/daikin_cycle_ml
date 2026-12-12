@@ -244,6 +244,24 @@ history of the tank temperature.
 | `tank_c`, `litres` | Last tank temperature and the volume used |
 | `schedule` | The reheats judged ([#642](https://github.com/elRadix/daikin_cycle_ml/issues/642), advice only, every 6 h): `source` (`schedule` = the Daikin Onecta schedule of the tank, `runs` = learned from the hot-water runs of 4 weeks), `reheats`, `next_day` (per reheat of tomorrow: outdoor temperature and expected COP now and in the best slot between 09:00 and 20:00, kWh saved, `advice`), `cop_model` (hot-water COP against the outdoor temperature), `reason` (`no_reheats`, `few_runs`: fewer than 5 runs with a COP, `no_forecast`) (not recorded) |
 
+#### Savings
+
+`savings` (kWh, [#639](https://github.com/elRadix/daikin_cycle_ml/issues/639),
+every 6 h): electricity saved this month against your own frozen baseline,
+at the same weather ([Reports §9](REPORTS.md#9-savings)). Unknown while
+the figure is collecting data, shows no measurable difference or has low
+confidence: a number is only shown when it is measured.
+
+| Attribute | Meaning |
+|---|---|
+| `status`, `confidence` | This month: `collecting`, `no_difference` or `measured`; `low`, `medium`, `high` |
+| `baseline` | `source` (`blueprint`, `own_history`, `reset`), `freeze_day`, `first_day` / `last_day`, `days`, `ready`, `heat_scale`, `controlled_before` |
+| `periods` | `week`, `month`, `season`, `since_freeze`: days judged, saved kWh and %, expected and used kWh, COP against the baseline COP, heat against the frozen house, room effect, starts and BUH minutes avoided, days per control state (not recorded) |
+| `by_control` | The same over blueprint, mixed and manual days apart (not recorded) |
+| `days` | The last 62 judged days: saved kWh and %, COP, baseline COP, control state, reason (not recorded) |
+
+Reset the baseline with the service `daikin_cycle_ml.reset_savings_baseline`.
+
 ### 2.7 Hybrid (EVLQ only)
 
 | Key | Unit | Meaning |

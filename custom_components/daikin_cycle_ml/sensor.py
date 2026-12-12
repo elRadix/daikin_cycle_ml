@@ -1882,6 +1882,14 @@ SENSOR_DEFS: list[dict[str, Any]] = [
                                  "schedule": getattr(c, "dhw_schedule", None)},   # #642: reheats judged
     },
     {
+        # #639: kWh saved this month against the frozen baseline (only when measured)
+        "key": "savings", "name": "Savings",
+        "state_class": SensorStateClass.MEASUREMENT,   # can be negative; resets each month
+        "unit": "kWh",
+        "value_fn": lambda s, c: (getattr(c, "savings", None) or {}).get("state"),
+        "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "savings", None) or {}).items() if k != "state"},
+    },
+    {
         # #495: heating kWh per degree day, last 7 complete days
         "key": "heat_per_degree_day", "name": "Heat per degree day",
         "state_class": SensorStateClass.MEASUREMENT,
@@ -2165,6 +2173,7 @@ LARGE_ATTR_SENSORS = frozenset({
     "heat_forecast",                                 # #547: hourly rows of today
     "dhw_usage",                                     # #651: today's draws
     "boiler_gas_efficiency",                         # #644: last boiler runs
+    "savings",                                       # #639: days, periods
 })
 
 
@@ -2184,6 +2193,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "draws", "schedule",                         # dhw_usage (#651, #642)
         "last_runs",                                 # boiler_gas_efficiency (#644)
         "curve_2pt",                                 # heating_curve_advice (#660)
+        "periods", "by_control",                     # savings (#639; "days" above)
     })
 
 

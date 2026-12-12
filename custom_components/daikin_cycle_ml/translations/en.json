@@ -1021,6 +1021,9 @@
       "dhw_usage": {
         "name": "DHW usage"
       },
+      "savings": {
+        "name": "Savings"
+      },
       "boiler_gas_efficiency": {
         "name": "Boiler gas efficiency"
       }

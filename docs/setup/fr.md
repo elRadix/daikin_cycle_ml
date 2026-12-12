@@ -171,6 +171,13 @@ pertes à l'arrêt et la température la plus haute que la pompe à chaleur
 atteint sans résistance. R5T est à mi-hauteur : ce sont des estimations
 ([Entities](../ENTITIES.md#hot-water-usage), en anglais).
 
+**Économies.** Le capteur `savings` compare chaque jour clôturé à votre
+propre référence figée : ce que la pompe à chaleur d'alors aurait consommé
+par le même temps pour la même chaleur et la même eau chaude. Un chiffre
+n'apparaît qu'après 7 jours jugés et une différence mesurable. Pour
+recommencer : l'action `daikin_cycle_ml.reset_savings_baseline`
+([Reports §9](../REPORTS.md#9-savings), en anglais).
+
 ## 5. Les cartes
 
 Trois cartes fournies par l'intégration elle-même, sans cartes frontend

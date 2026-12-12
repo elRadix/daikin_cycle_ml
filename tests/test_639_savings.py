@@ -280,6 +280,28 @@ async def test_replay_in_home_assistant(hass: HomeAssistant) -> None:
     assert await st.diagnostics(SimpleNamespace()) is None
 
 
+async def test_sensor_and_diagnostics_section(hass: HomeAssistant) -> None:
+    """R401: the sensor shows a number only when measured; the per-day and
+    per-period attributes stay out of the recorder."""
+    from custom_components.daikin_cycle_ml import sensor as sensor_mod
+    from custom_components.daikin_cycle_ml.diagnostics import _savings_diagnostics
+    c = await _with_history(hass)
+    await st.async_refresh(hass, c, now=_now())
+    await c.async_refresh()
+    await hass.async_block_till_done()
+    ent = next(x for x in hass.states.async_all("sensor") if x.entity_id.endswith("_savings"))
+    assert ent.state == "unknown" and ent.attributes["status"] in ("collecting", "no_difference")
+    assert ent.attributes["baseline"]["source"] == "own_history" and ent.attributes["periods"]["since_freeze"]["days"] == 19
+    assert "savings" in sensor_mod.LARGE_ATTR_SENSORS
+    assert {"days", "periods", "by_control"} <= sensor_mod.DaikinCycleMLLargeSensor._unrecorded_attributes
+    c.savings = {**c.savings, "state": 42.0}
+    await c.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(ent.entity_id).state == "42.0"
+    diag = await _savings_diagnostics(c)
+    assert diag["baseline"]["cop"] and diag["summary"]["periods"]["month"]["key"] == "2026-12"
+
+
 async def test_six_hourly_refresh(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     ticks: list[Any] = []
     monkeypatch.setattr(st, "async_track_time_interval", lambda h, fn, every, **kw: ticks.append(fn) or (lambda: None))

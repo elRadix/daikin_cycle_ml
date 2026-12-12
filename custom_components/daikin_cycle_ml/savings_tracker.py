@@ -155,7 +155,7 @@ async def async_setup_savings(hass: HomeAssistant, coordinator: Any) -> Callable
 
 async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     res = getattr(coordinator, "savings", None)
-    if res is None:
+    if not isinstance(res, dict):
         return None
     base = await coordinator.db.async_get_model_state(BASELINE_KEY)
     return {"summary": {k: v for k, v in res.items() if k != "days"}, "days": res.get("days"), "baseline": base}

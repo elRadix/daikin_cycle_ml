@@ -89,7 +89,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 
 | # | Checklist item | Deliverable | Files | Tests | Docs | Commit | Note |
 |---|---|---|---|---|---|---|---|
-| 8 | #639 PR1 + PR2 | `engine/savings.py`, frozen baseline, `reset_savings_baseline`, savings sensor, diagnostics | engine, coordinator, sensor | engine + replay | REPORTS.md | todo | |
+| 8 | #639 PR1 + PR2 | `engine/savings.py`, frozen baseline, `reset_savings_baseline`, savings sensor, diagnostics | engine, `savings_tracker.py`, sensor | engine + prod-1 replay (no measurable difference) | REPORTS.md §9, ENTITIES, DATABASE, DIAGNOSTICS | done | Headline = efficiency on delivered heat (the linear fit was 15 % off in-sample on prod-1); heat demand reported apart. Cards: M3 |
 | 9 | #652 ph1 | `control_savings` table, daily rollup, savings per controller | storage migration | old DB migration test | DATABASE.md | todo | |
 | 10 | #646 §9 | Long-term statistics sensors | sensor.py | | ENTITIES.md | todo | |
 | 11 | #646 §4 + §5 | Backtest (dry run), readiness checklist | `engine/backtest.py`, `engine/readiness.py` | engine tests | BLUEPRINTS.md | todo | |
@@ -161,4 +161,5 @@ tests under xdist (pass alone).
 | c288d2c | M1.7 #644 PR1 boiler gas per run + measured efficiency |
 | 94c434b | M1.7a #660 two-point curve advice |
 | — | M1 gate: ci-local on 94c434b: 8994 tests, 0 failures; ruff, mypy strict (96 files), markdown pass; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error (teardown, also on main) |
-| (this commit) | M2.8 #639 PR1 savings baseline + day blocks + period aggregates + reset service |
+| 4e95af1 | M2.8 #639 PR1 savings baseline + day blocks + period aggregates + reset service |
+| (this commit) | M2.8 #639 PR2 savings sensor, diagnostics, docs |

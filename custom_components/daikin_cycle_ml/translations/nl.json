@@ -1021,6 +1021,9 @@
       "dhw_usage": {
         "name": "Warmwaterverbruik"
       },
+      "savings": {
+        "name": "Besparing"
+      },
       "boiler_gas_efficiency": {
         "name": "Rendement gasketel"
       }

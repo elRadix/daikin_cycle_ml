@@ -166,6 +166,13 @@ en de hoogste temperatuur die de warmtepomp zonder elektrisch element haalt.
 R5T zit halverwege de boiler: zie de waarden als schatting
 ([Entities](../ENTITIES.md#hot-water-usage), Engels).
 
+**Besparing.** De sensor `savings` vergelijkt elke afgesloten dag met je
+eigen vastgelegde basislijn: wat de warmtepomp van toen bij hetzelfde weer
+voor dezelfde warmte en hetzelfde warm water zou hebben verbruikt. Een
+getal verschijnt pas na 7 beoordeelde dagen en een meetbaar verschil.
+Opnieuw beginnen kan met de actie `daikin_cycle_ml.reset_savings_baseline`
+([Reports §9](../REPORTS.md#9-savings), Engels).
+
 ## 5. De kaarten
 
 Drie kaarten die de integratie zelf levert, zonder frontendkaarten uit de Marketplace:

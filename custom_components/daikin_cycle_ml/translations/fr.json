@@ -1021,6 +1021,9 @@
             "dhw_usage": {
                 "name": "Consommation d'eau chaude"
             },
+            "savings": {
+                "name": "Économies"
+            },
             "boiler_gas_efficiency": {
                 "name": "Rendement gaz de la chaudière"
             }

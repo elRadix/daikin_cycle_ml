@@ -192,6 +192,9 @@
       "dhw_usage": {
         "default": "mdi:water-thermometer"
       },
+      "savings": {
+        "default": "mdi:piggy-bank-outline"
+      },
       "boiler_gas_efficiency": {
         "default": "mdi:fire-circle"
       }

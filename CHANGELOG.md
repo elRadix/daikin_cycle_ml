@@ -85,6 +85,11 @@
   baseline days and 7 judged days; a day colder than the baseline ever saw
   is not judged. On prod-1 (no blueprint) it reads -3 % at an unchanged
   COP: no measurable difference.
+- Sensor `savings` (#639, part 2): kWh saved this month, only when measured
+  with medium or high confidence; attributes `status`, `confidence`,
+  `baseline`, `periods` (week, month, season, since the freeze),
+  `by_control` and the last 62 days (large attributes not recorded).
+  Diagnostics section `savings`.
 - Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`, `test_660_curve_2pt.py`,
   `test_639_savings.py`, `test_645_advice.py`.
 

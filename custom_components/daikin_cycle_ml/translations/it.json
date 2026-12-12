@@ -1021,6 +1021,9 @@
       "dhw_usage": {
         "name": "Consumo di acqua calda"
       },
+      "savings": {
+        "name": "Risparmio"
+      },
       "boiler_gas_efficiency": {
         "name": "Rendimento gas caldaia"
       }
