@@ -65,7 +65,8 @@
   from their normal setting, with **Release all** and the last releases
   with their reason (#646 §1); the write budget per connection with each
   blueprint's share, and why a blueprint is held back and until when
-  (#646 §2 + §3).
+  (#646 §2 + §3); under every blueprint its readiness checklist and its
+  backtest on the last 30 days (#646 §4 + §5).
 - Daily summary card 1.6.0, Today tab: one line against the savings
   baseline, the last judged day and the month (#639 PR3).
 - One write budget per backend for all blueprints (#646): writes are counted per

@@ -122,6 +122,7 @@
     return `<li class="bp ${lvl}" data-bp-row="${esc(auto)}"><div class="bph">${ICON[lvl]} <b>${name}</b> <span class="muted">${esc(t.names[bp.blueprint] || bp.blueprint || "")}`
       + `${ctrl.version ? " · " + esc(ctrl.version) : ""}</span> <span class="bpv ${lvl}">${esc(t.vd[bp.verdict] || bp.verdict)}</span></div>`
       + (why ? `<div class="bpw">${esc(why)}</div>` : "") + (lastTxt ? `<div class="muted">${esc(lastTxt)}</div>` : "") + gainLine(c, auto, bp, t, f)
+      + (P.safety ? P.safety.ready(c, bp, f) : "")   /* #646 §4 §5 */
       + `<div class="bpb">${btns}</div>` + (P.bpsync ? P.bpsync.badge(c, auto, ui) : "") + links(c, auto, bp.blueprint, t) + `</li>`;   /* #625 */
   }
 

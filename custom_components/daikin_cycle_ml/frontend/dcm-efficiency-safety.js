@@ -9,12 +9,23 @@
  * the fail-safe release, each blueprint's share) and, in a blueprint's
  * row, why it is held back (priority, its share used, the reserve) and
  * until when. Data: budget / held_back and blueprints.<automation>.
+ * §4 + §5: under every blueprint what it still needs (readiness, with
+ * where to set it) and its backtest on the last 30 days. Data: readiness /
+ * backtest.
  */
 (function () {
   "use strict";
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const T = {
     en: {
+      rd_ok: "Ready: all {n} things it needs are there.", rd_part: "Ready {r} of {n}. Missing: {list}.",
+      rd_it: { heat_loss: "the measured heat loss (Building card, after 14 heating days)", room_sensor: "a room temperature sensor (Configure → Sensors)",
+        control_entity: "a control entity (Onecta, P1/P2 or ESPAltherma)", pv_forecast: "a solar forecast (Energy dashboard)", prices: "an import price (Energy dashboard)",
+        history: "{need} days of history ({days} so far)" },
+      rd_fb: { home_profile: "the home profile stands in until then", datasheet: "the datasheet stands in until then" },
+      bt: "Backtest, last {d} days: would have saved {kwh} kWh{pct}, {w} writes a day{cold} (estimate).", bt_cold: ", room below target for {n} h",
+      bt_r: { no_hours: "Backtest: no recorded hours yet.", no_saving_role: "Backtest: this blueprint protects, it does not save energy.",
+        no_target: "Backtest: needs the room setpoint.", no_room: "Backtest: needs a room temperature.", no_heat_loss: "Backtest: needs the measured heat loss." },
       back: { priority: "Held back: {by} comes first (higher priority).", budget: "Held back: it used its share of the {by} writes for today.",
         reserve: "Held back: the {by} writes left today are kept for the fail-safe release.",
         account: "Held back: the {by} account has too few calls left today; the last {k} stay for its own polling and the app." }, again: "Again from {t}.",
@@ -30,6 +41,14 @@
         disabled: "automation turned off", max_time: "maximum hold time", silent: "automation silent" },
     },
     nl: {
+      rd_ok: "Klaar: alle {n} dingen die hij nodig heeft zijn er.", rd_part: "Klaar {r} van {n}. Ontbreekt: {list}.",
+      rd_it: { heat_loss: "het gemeten warmteverlies (Gebouw-kaart, na 14 stookdagen)", room_sensor: "een kamertemperatuursensor (Configureren → Sensoren)",
+        control_entity: "een stuurentiteit (Onecta, P1/P2 of ESPAltherma)", pv_forecast: "een zonneprognose (Energiedashboard)", prices: "een afnameprijs (Energiedashboard)",
+        history: "{need} dagen geschiedenis (nu {days})" },
+      rd_fb: { home_profile: "tot dan vult het woningprofiel het in", datasheet: "tot dan vult de datasheet het in" },
+      bt: "Terugtest, laatste {d} dagen: had {kwh} kWh bespaard{pct}, {w} schrijfacties per dag{cold} (schatting).", bt_cold: ", kamer {n} u onder het doel",
+      bt_r: { no_hours: "Terugtest: nog geen opgenomen uren.", no_saving_role: "Terugtest: deze blueprint beschermt, hij bespaart geen energie.",
+        no_target: "Terugtest: heeft het kamerdoel nodig.", no_room: "Terugtest: heeft een kamertemperatuur nodig.", no_heat_loss: "Terugtest: heeft het gemeten warmteverlies nodig." },
       back: { priority: "Tegengehouden: {by} gaat voor (hogere prioriteit).", budget: "Tegengehouden: het gebruikte zijn deel van de {by}-schrijfacties voor vandaag.",
         reserve: "Tegengehouden: de {by}-schrijfacties die vandaag over zijn, blijven voor het terugzetten bij een storing.",
         account: "Tegengehouden: het {by}-account heeft vandaag te weinig oproepen over; de laatste {k} blijven voor zijn eigen polling en de app." }, again: "Weer vanaf {t}.",
@@ -45,6 +64,14 @@
         disabled: "automatisering uitgezet", max_time: "maximale vasthoudtijd", silent: "automatisering stil" },
     },
     fr: {
+      rd_ok: "Prêt : les {n} éléments nécessaires sont là.", rd_part: "Prêt {r} sur {n}. Manque : {list}.",
+      rd_it: { heat_loss: "la déperdition mesurée (carte Bâtiment, après 14 jours de chauffe)", room_sensor: "un capteur de température de la pièce (Configurer → Capteurs)",
+        control_entity: "une entité de commande (Onecta, P1/P2 ou ESPAltherma)", pv_forecast: "une prévision solaire (tableau Énergie)", prices: "un prix d'achat (tableau Énergie)",
+        history: "{need} jours d'historique ({days} pour l'instant)" },
+      rd_fb: { home_profile: "le profil du logement la remplace d'ici là", datasheet: "la fiche technique la remplace d'ici là" },
+      bt: "Test rétrospectif, {d} derniers jours : aurait économisé {kwh} kWh{pct}, {w} écritures par jour{cold} (estimation).", bt_cold: ", pièce sous la consigne pendant {n} h",
+      bt_r: { no_hours: "Test rétrospectif : pas encore d'heures enregistrées.", no_saving_role: "Test rétrospectif : ce blueprint protège, il n'économise pas d'énergie.",
+        no_target: "Test rétrospectif : il faut la consigne de la pièce.", no_room: "Test rétrospectif : il faut une température de pièce.", no_heat_loss: "Test rétrospectif : il faut la déperdition mesurée." },
       back: { priority: "Retenu : {by} passe avant (priorité plus haute).", budget: "Retenu : il a utilisé sa part des écritures {by} pour aujourd'hui.",
         reserve: "Retenu : les écritures {by} restantes aujourd'hui sont gardées pour la remise de sécurité.",
         account: "Retenu : le compte {by} a trop peu d'appels restants aujourd'hui ; les {k} derniers restent pour son propre relevé et l'app." }, again: "De nouveau à partir de {t}.",
@@ -60,6 +87,14 @@
         disabled: "automatisation désactivée", max_time: "durée maximale de maintien", silent: "automatisation muette" },
     },
     it: {
+      rd_ok: "Pronto: ci sono tutte le {n} cose che gli servono.", rd_part: "Pronto {r} su {n}. Manca: {list}.",
+      rd_it: { heat_loss: "la dispersione misurata (scheda Edificio, dopo 14 giorni di riscaldamento)", room_sensor: "un sensore di temperatura ambiente (Configura → Sensori)",
+        control_entity: "un'entità di comando (Onecta, P1/P2 o ESPAltherma)", pv_forecast: "una previsione solare (dashboard Energia)", prices: "un prezzo di acquisto (dashboard Energia)",
+        history: "{need} giorni di storico ({days} finora)" },
+      rd_fb: { home_profile: "fino ad allora lo sostituisce il profilo dell'abitazione", datasheet: "fino ad allora lo sostituisce la scheda tecnica" },
+      bt: "Test sullo storico, ultimi {d} giorni: avrebbe risparmiato {kwh} kWh{pct}, {w} scritture al giorno{cold} (stima).", bt_cold: ", stanza sotto l'obiettivo per {n} h",
+      bt_r: { no_hours: "Test sullo storico: ancora nessuna ora registrata.", no_saving_role: "Test sullo storico: questo blueprint protegge, non risparmia energia.",
+        no_target: "Test sullo storico: serve la temperatura obiettivo della stanza.", no_room: "Test sullo storico: serve una temperatura ambiente.", no_heat_loss: "Test sullo storico: serve la dispersione misurata." },
       back: { priority: "Trattenuto: {by} ha la precedenza (priorità più alta).", budget: "Trattenuto: ha usato la sua quota di scritture {by} per oggi.",
         reserve: "Trattenuto: le scritture {by} rimaste oggi sono riservate al ripristino di sicurezza.",
         account: "Trattenuto: l'account {by} ha troppe poche chiamate rimaste oggi; le ultime {k} restano per il suo polling e l'app." }, again: "Di nuovo dalle {t}.",
@@ -143,6 +178,26 @@
     return P.ui.sec(ui, "ctl-budget", t.sec_bud, sum, worst, body);
   }
 
+  /* §4 + §5: what the blueprint still needs, and what it would have done on your history */
+  function ready(c, bp, f) {
+    const esc = P.data.esc, t = tx(c.lang), name = bp.blueprint;
+    const chk = (c.a.readiness || {})[name], B = c.a.backtest || {}, bt = (B.blueprints || {})[name];
+    let s = "";
+    if (chk && chk.of) {
+      const miss = (chk.items || []).filter((i) => !i.ok).map((i) => f.fill(t.rd_it[i.key] || i.key, { need: i.need, days: i.days })
+        + (i.fallback && t.rd_fb[i.fallback] ? ` (${t.rd_fb[i.fallback]})` : ""));
+      s += `<div class="sfr${chk.complete ? " ok" : ""}" data-ready="${chk.ready}/${chk.of}">${esc(chk.complete ? f.fill(t.rd_ok, { n: chk.of })
+        : f.fill(t.rd_part, { r: chk.ready, n: chk.of, list: miss.join("; ") }))}</div>`;
+    }
+    if (bt) {
+      const txt = bt.reason ? t.bt_r[bt.reason] || "" : f.fill(t.bt, { d: bt.days || B.window_days, kwh: bt.kwh_saved,
+        pct: bt.pct !== null && bt.pct !== undefined ? ` (${bt.pct} %)` : "", w: bt.writes_per_day !== null && bt.writes_per_day !== undefined ? bt.writes_per_day : 0,
+        cold: bt.cold_hours ? f.fill(t.bt_cold, { n: bt.cold_hours }) : "" });
+      if (txt) s += `<div class="muted" data-backtest="${esc(bt.reason || "ok")}">${esc(txt)}</div>`;
+    }
+    return s;
+  }
+
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
 
   /* data-act sf-rel: Release all (daikin_cycle_ml.release_control, with its response) */
@@ -167,12 +222,13 @@
 
   const STYLE = `
     .sfl { list-style: none; margin: 6px 0 0; padding: 0; } .sfl li { padding: 3px 0; line-height: 1.35; }
+    .sfr { margin-top: 4px; font-size: .9em; color: #E65100; } .sfr.ok { color: #43A047; }
     .bud { margin: 4px 0 10px; } .bud.watch > div:first-child { color: #E65100; } .sfl li.watch { color: #E65100; }
     .budb { height: 6px; border-radius: 3px; background: var(--card-background-color); margin: 4px 0; overflow: hidden; }
     .budb i { display: block; height: 100%; background: var(--dcm-accent, #0097E0); } .bud.watch .budb i { background: #FB8C00; }
     .dx .bpb .go { border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; } .sfh { font-size: .8em; margin-top: 4px; }
   `;
 
-  Object.assign(P, { safety: { T, ACCOUNT_KEEP, held, backWhy, budget, click, STYLE } });
+  Object.assign(P, { safety: { T, ACCOUNT_KEEP, held, backWhy, budget, ready, click, STYLE } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

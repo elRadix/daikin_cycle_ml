@@ -839,6 +839,10 @@ comfort trim saving uses the Carnot ratio (as the control ledger does),
 the turnover guard counts the heating it would have switched off, room
 start / stop only the overshoot heat (heat loss x overshoot / COP).
 
+The Efficiency card's Control tab shows both under every blueprint:
+*Ready 2 of 4. Missing: ...* with where to set it, and *Backtest, last 30
+days: would have saved ...* or why there is no figure.
+
 Once modes arrive (advise / act), a blueprint may act only when its
 checklist is complete, its backtest has been shown and it ran at least 14
 days in advise mode with a shadow score.

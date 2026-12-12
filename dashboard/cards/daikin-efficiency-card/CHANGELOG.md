@@ -22,6 +22,11 @@
   With Onecta's *Rate limit remaining day* sensor enabled, the budget
   shows the account's calls left today, and a blueprint held back because
   the account runs low says so.
+- Control tab (#646 §4 + §5): under every blueprint what it still needs,
+  with where to set it (*Ready 2 of 4. Missing: a room temperature sensor
+  (Configure → Sensors)*), and its backtest on your last 30 days: *would
+  have saved 11.66 kWh (2.1 %), 3.4 writes a day, room below target for
+  200 h (estimate)*, or why there is none.
 
 ## [1.20.0] - 2026-12-12
 

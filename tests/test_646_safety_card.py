@@ -220,3 +220,52 @@ async def test_the_onecta_account_count_in_the_card(hass: HomeAssistant, monkeyp
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(html[lang])), lang
     js = (FRONT / "dcm-efficiency-safety.js").read_text(encoding="utf-8")
     assert f"const ACCOUNT_KEEP = {cb.ACCOUNT_KEEP};" in js           # the card and the engine agree
+
+
+@pytest.mark.timeout(900)
+async def test_readiness_and_backtest_per_blueprint(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#646 §4 §5 on prod-1's replayed history (R397): the backtest of the
+    last 30 days and the readiness checklist under each blueprint row."""
+    from custom_components.daikin_cycle_ml import backtest_runner as br
+    from custom_components.daikin_cycle_ml import savings_tracker as svt
+    from tests.test_639_savings import _now, _with_history
+    c = await _with_history(hass)
+    entry = c.config_entry
+    autos = {"automation.comfort_trim": "damped_lwt_comfort_trim", "automation.learning_guard": "learning_phase_guard",
+             "automation.mild_guard": "mild_weather_turnover_guard"}
+    _fake_component(hass, "automation", {a: f"elRadix/{b}.yaml" for a, b in autos.items()})
+    for a in autos:
+        hass.states.async_set(a, "on", {"friendly_name": NAMES[a]})
+    c.options = {**c.options, "room_setpoint_c": 20.5}
+    monkeypatch.setattr(br, "target_of", lambda hass, coord: 20.5)
+    c._heat_loss = {"published": True, "ua_w_k": 180.0, "turnover_c": 12.0}
+    from tests.test_574_control_card import _report
+    await _report(hass, "automation.comfort_trim", "damped_lwt_comfort_trim", "step", "number.hp_offset", 0, -1)
+    await _report(hass, "automation.mild_guard", "mild_weather_turnover_guard", "hold", "select.hp_quiet", "Off", "On")
+    await svt.async_refresh(hass, c, now=_now())
+    await _refresh(hass, entry)
+    ctl = json.loads(json.dumps(hass.states.get(_eid(hass, entry, "control")).as_dict(), default=str))
+    a = ctl["attributes"]
+    trim, chk = a["backtest"]["blueprints"]["damped_lwt_comfort_trim"], a["readiness"]["damped_lwt_comfort_trim"]
+    assert trim["reason"] is None and not chk["complete"] and "room_sensor" in chk["missing"]
+    out = _run({lang: _case(lang, ctl) for lang in LANGS})
+    html = {k: v["html"]["control"] for k, v in out["cases"].items()}
+    for lang in LANGS:
+        assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(html[lang])), lang
+        assert f'data-ready="{chk["ready"]}/{chk["of"]}"' in html[lang] and 'data-backtest="no_saving_role"' in html[lang], lang
+    en = _text(html["en"])
+    assert f"Ready {chk['ready']} of {chk['of']}. Missing: " in en and "a room temperature sensor (Configure → Sensors)" in en
+    pct = f" ({trim['pct']} %)" if trim["pct"] is not None else ""
+    assert f"Backtest, last {trim['days']} days: would have saved {trim['kwh_saved']} kWh{pct}, {trim['writes_per_day']} writes a day" in en, en
+    assert "Backtest: this blueprint protects, it does not save energy." in en
+    assert "Terugtest, laatste" in _text(html["nl"]) and "Klaar " in _text(html["nl"])
+    assert "Test rétrospectif" in _text(html["fr"]) and "Test sullo storico" in _text(html["it"])
+    if not _playwright():
+        return
+    SHOTS.mkdir(exist_ok=True)
+    br_ = _node(BROWSER, {"files": [str(FRONT / f) for f in ["dcm-setup.js", *ORDER]], "setup": str(FRONT / "dcm-setup.js"),
+                          "cases": {"en_control": {**_case("en", ctl), "tab": "control"},
+                                    "ready_it_dark": {**_case("it", ctl), "tab": "control", "dark": True}},
+                          "shots": str(SHOTS)})
+    for name in ("en_control", "ready_it_dark"):
+        assert br_[name]["errors"] == [] and br_[name]["tab"] == "control" and br_[name]["width"], (name, br_[name])
