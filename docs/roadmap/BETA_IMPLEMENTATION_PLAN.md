@@ -190,3 +190,11 @@ tests under xdist (pass alone).
 | 90578f5 | M3.14 `entityOf` helper in dcm-setup.js |
 | 1e3843b | M3.14 #639 PR3 gain per blueprint in the Efficiency Control tab (1.20.0) |
 | cf0f712 | M3.14 #639 PR3 Daily summary Today line (item 14 done; 15c (h) done) |
+| 050e787 | docs(roadmap): progress log |
+| 063a4b5 | #646 no write budget for ESPAltherma (checked on beta f1fbfca: RAM write, memory after 30 s, at most every 5 min) |
+| 0ecfd36 | test: savings role exempt in the corpus card test |
+| 248ea6a | M3.15c (a) #646 §1 held values + Release all in the Control tab (Efficiency 1.21.0) |
+| 100e842 | M3.15c (b) #646 §2 §3 write budget + held back by in the Control tab |
+| 0bb41b2 | #646 §2 Onecta account calls left today cap the budget (`RatelimitRemainingDay`) |
+| 0d1d3fc | #642 DHW schedule parsed in the shape Onecta returns (real response replay) |
+| 5adf3b6 | M3.15c (c) #646 §4 §5 readiness + backtest per blueprint in the Control tab |
