@@ -5,6 +5,21 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.6.0] - 2026-12-12
+
+### Changed
+
+- **Waits for the house** (#659): the cooldown is the house's measured
+  response time (from the steps it reported and the room); the cooldown
+  setting is the minimum.
+- **No early reversal**: a step against the last one waits until the last
+  one has had that time and the room still moves its way, unless the room
+  is more than 2 × the deadband off.
+- **Holds after hot water and defrost** for the response time, so the
+  dip they cause is not read as a curve error.
+- **Damping**: after 2 reversals in 48 h the offset range shrinks by 1 K
+  (after 4 by 2 K) until a day without a reversal.
+
 ## [1.5.1] - 2026-12-12
 
 ### Changed

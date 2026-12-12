@@ -40,12 +40,13 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, VERSION
+from .const import DOMAIN, MODE_DHW, VERSION
 from .engine import blueprint_tuning as bt
 from .engine import advice as adv
 from .engine import control_budget as cb
 from .engine import control_hold as ch
 from .engine import control_tracker as ct
+from .engine import trim_response as tr
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -357,6 +358,9 @@ class ControlTracker:
         if snap is None:
             return
         live = live_flags(snap, self.coordinator)
+        # #659: hot water / defrost: the comfort trim holds until the house's lag has passed
+        if tr.note_pause(self.state, time.time(), bool(live.get("defrost")) or live.get("mode") == MODE_DHW):
+            self._save()
         target = live.get("room_setpoint_c")
         for ctrl in ct.active_controllers(self.state, time.time()).values():
             if ctrl.get("target") is not None:
@@ -404,6 +408,21 @@ class ControlTracker:
         self._save()
         return {"recorded": True, "kind": "advice", "advice_id": rec["id"], "status": rec["status"]}
 
+    def _room_target_mismatch(self) -> bool:
+        """#659: the room input is an average of rooms (group / min_max)
+        while the target is one room's setpoint (thermostat or entity)."""
+        from homeassistant.helpers import entity_registry as er
+        from .blueprint_support import live_flags
+        ent = getattr(self.coordinator, "indoor_temp_entity", None)
+        st = self.hass.states.get(ent) if ent else None
+        snap = getattr(self.coordinator, "data", None)
+        if st is None or snap is None:
+            return False
+        reg = er.async_get(self.hass).async_get(str(ent))
+        avg = isinstance(st.attributes.get("entity_id"), list) or (
+            reg is not None and reg.platform in ("min_max", "group"))
+        return avg and live_flags(snap, self.coordinator).get("room_setpoint_source") in ("entity", "controller")
+
     def _advice(self) -> dict[str, Any]:
         """#596: the forecast trim advice (empty when it is off)."""
         adv = getattr(self.coordinator, "lwt_trim_advice", None)
@@ -439,6 +458,7 @@ class ControlTracker:
             if auto in per:
                 row.update(house=per[auto]["house"], level=per[auto]["level"], sync=per[auto]["sync"])
         out["blueprint_catalog"] = bt.catalog(f"v{VERSION}")
+        out["room_target_mismatch"] = self._room_target_mismatch()     # #659
         entry = getattr(self.coordinator, "entry", None)
         if entry is not None:
             from .blueprint_support import controls_cached

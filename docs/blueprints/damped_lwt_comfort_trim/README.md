@@ -97,8 +97,10 @@ tab says *forecast* or *room*; **Advice only** goes back to shadow mode.
 
 ## Alerts
 
-- `blueprint_hunting`: the offset went up and down 3 times in 48 h. Raise
-  the cooldown (one step of the table above) or widen the deadband.
+- `blueprint_hunting`: the offset went up and down 3 times in 48 h. From
+  1.6.0 the trim waits for the house's measured response time and damps
+  itself after 2 reversals (#659); if it still hunts, raise the cooldown
+  (one step of the table above) or widen the deadband.
 - `blueprint_manual_change`: someone changed the offset by hand. The trim
   undoes it at its next step: change the target or the limits instead.
 - *Watch · at its limit*: the offset sat at its lowest or highest value

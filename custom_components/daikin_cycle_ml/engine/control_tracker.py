@@ -27,6 +27,7 @@ from typing import Any
 from . import advice as _advice
 from . import control_budget as _budget
 from . import control_hold as _hold
+from . import trim_response as _resp
 from .blueprint_tuning import normalize as _tuning
 
 BLUEPRINT_ROLES: dict[str, str] = {
@@ -91,7 +92,7 @@ def new_state() -> dict[str, Any]:
     # entity_roles (#605): watched entity -> role, for the P1/P2 readback
     return {"version": 1, "controllers": {}, "changes": [], "rooms": [], "shadow": [],
             "entity_roles": {}, "tuning": {}, "held": {}, "released": [], "advice": [], "writes": [],
-            "held_back_seen": {}}
+            "held_back_seen": {}, "trim_pause": {}}
 
 
 def normalize(data: Any) -> dict[str, Any]:
@@ -113,6 +114,7 @@ def normalize(data: Any) -> dict[str, Any]:
     out["held"] = _hold.normalize(data.get("held"))  # #646 §1
     out["advice"] = _advice.normalize(data.get("advice"))  # #645
     out["writes"] = _budget.normalize(data.get("writes"))  # #646 §2
+    out["trim_pause"] = _resp.normalize(data.get("trim_pause"))  # #659
     seen = data.get("held_back_seen")
     if isinstance(seen, Mapping):
         out["held_back_seen"] = {str(k): str(v) for k, v in seen.items()}
@@ -454,6 +456,8 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
             "recent": list(ctrl.get("actions") or [])[-5:],
             **verdict(ctrl, rooms, now),
         }
+        if ctrl.get("role") == "lwt_offset":   # #659: the house's response to a step
+            ctrls[auto]["response"] = _resp.response(ctrl, rooms, now, state.get("trim_pause"))
     inst = dict(instances or {})
     arb = arbitrate(inst, state.get("controllers") or {})
     back = _budget.held_back(state, now, inst, backends or {})   # #646 §2 + §3

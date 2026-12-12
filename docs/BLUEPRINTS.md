@@ -240,6 +240,29 @@ The cooldown is kept by Daikin Cycle ML: every step is reported to it
 restart, for every backend. The time the offset number last changed and
 the optional helper are still honoured.
 
+**The house's own pace (1.6.0, [#659](https://github.com/elRadix/daikin_cycle_ml/issues/659)).**
+A house with fan coils or underfloor heating can take 3-5 h before a step
+shows in the room. With a shorter cooldown the trim stepped again before
+the last step had worked, overshot and reversed (prod-1: +3 K, then back,
+4 reversals in 48 h). Daikin Cycle ML now measures the response from the
+steps the trim reported and the room samples (a fit of the room's slope
+on the offset some hours earlier: dead time plus time constant) and
+publishes it per automation on the `control` sensor
+(`controllers.<automation>.response`):
+
+| Field | What the trim does with it |
+|---|---|
+| `lag_h` | the cooldown is the measured response time; your cooldown setting is the minimum. Unknown until 2 steps and 6 h of room samples fit |
+| `reverse_ok` | a step against the last one waits until the last one had `lag_h` (3 h while unknown) and the room still moves its way. A room more than 2 × the deadband off may always reverse |
+| `damping_k` | after 2 reversals in 48 h the offset range shrinks by 1 K (±3 → ±2), after 4 by 2 K (±1), until a day without a reversal |
+| `hold_until` | no step during hot water or a defrost and for `lag_h` after it: the dip they cause is not a curve error |
+
+The `control` sensor also shows `room_target_mismatch` when the room
+input is an average of rooms (a group or min/max sensor) while the target
+is one room's setpoint (the Daikin thermostat or the *Room setpoint*
+option): the trim then compares two different things. Use the same room
+for both, or an average target.
+
 Refusals you may get:
 
 - *... reads 43: that is not an offset*: the selected or found entity

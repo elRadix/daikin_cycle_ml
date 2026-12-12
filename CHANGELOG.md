@@ -29,7 +29,14 @@
   held-back blueprint is blocked and gets an advice line ("held back by ...
   until ..."), never a silent skip. `control` sensor attributes `budget` and
   `held_back`; diagnostics section `control_budget`.
-- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`,
+- Damped LWT comfort trim 1.6.0 (#659): Daikin Cycle ML measures how long the
+  house takes to answer a step (room slope fitted on the offset some hours
+  earlier) and publishes it on the `control` sensor
+  (`controllers.<automation>.response`). The trim uses it as its cooldown
+  (the setting is the minimum), does not reverse a step before it worked out,
+  holds after hot water and defrost, and narrows its range after 2 reversals
+  in 48 h. New `control` attribute `room_target_mismatch`.
+- Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`,
   `test_645_advice.py`.
 
 ## [1.40.2] - 2026-12-12
