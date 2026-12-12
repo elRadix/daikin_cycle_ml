@@ -4,6 +4,14 @@
 
 ### Added
 
+- Curve tab (#660): the advised two-point heating curve (teal line, flat
+  outside its two points), the unit's own curve when the P1/P2 bridge
+  reads it (grey dashed) and one square per finalised day coloured by the
+  room (too cool, OK, too warm). Below the chart the two advised water
+  temperatures in large type with their field settings ([1-00]..[1-03])
+  and how sure each point is, and one line with both curves; until there
+  are 14 heating days in 3 outdoor bands it says how many days it has.
+  EN / NL / FR / IT.
 - Control tab (#646 §1): the values blueprints hold away from their normal
   setting, at the top: which setting, the value and its normal one, which
   automation, since when and when it is put back at the latest. **Release

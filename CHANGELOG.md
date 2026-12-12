@@ -126,6 +126,14 @@
   field settings [1-00]..[1-03]), with a confidence per point. Attribute
   `curve_2pt` on `heating_curve_advice`; diagnostics section `curve_2pt`.
   On prod-1's days (fan coils, flat LWT of about 30 °C) it advises 38 / 25.
+- Two-point curve, second part (#660): the unit's curve is read from the
+  P1/P2 field settings [1-00]..[1-03] (`current_curve`, `delta_at`) and
+  its outdoor points replace -10 / +15; daily points with the room
+  (`points`, `target_c`); one notification per change (first confident
+  advice, then a move of 1 °C or more at either point, at most once a
+  day). Efficiency card 1.21.0, Curve tab: advised curve, the unit's
+  curve, daily squares coloured by the room, the advised values in large
+  type with their field settings and confidence. EN / NL / FR / IT.
 - Savings against your own frozen baseline (#639, part 1): the #547 models
   (heat-loss fit, COP per outdoor band, hot water per weekday) are frozen
   once, at the first blueprint write, or after 30 qualifying days without a

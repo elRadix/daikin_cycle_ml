@@ -195,6 +195,17 @@ radiators 28 °C).
 | `basis` | `heat_model` (the heat-loss fit) or `measured` (the day's space heat) |
 | `fit` | `k_kw`, `n`, `residual`, the ΔT against the load |
 | `reason_unknown` | `few_days` (fewer than 14 days, 3 bands or 6 K), `no_heat` |
+| `current_curve` | The unit's curve, when the P1/P2 bridge reads [1-00]..[1-03]; its outdoor points then replace -10 / +15 |
+| `delta_at` | Advised minus current, per point (`low`, `high`) |
+| `target_c` | The room target the advice holds |
+| `points` | Daily points: `day`, `t_out`, `t_in`, `lwt` and `room` (`cool` below the target - 0.5 K, `warm` above + 0.5 K, else `ok`) |
+
+One notification per change (Configure → Notifications, like the
+alerts): when the advised curve first becomes confident (at least one
+point `measured`) and after that when either point moves 1 °C or more,
+at most once a day, with the four field-setting values. The Efficiency
+card's Curve tab draws the advised curve, the unit's curve and the daily
+points.
 
 #### Forecast trim advice
 

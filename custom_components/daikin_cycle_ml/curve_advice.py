@@ -2,24 +2,93 @@
 finalised days (``daily_stats``) with ``engine/curve_2pt.py``. Advice only:
 nothing is written to the unit. Read by the ``heating_curve_advice``
 sensor (attribute ``curve_2pt``) and the diagnostics section ``curve_2pt``.
+
+With P1/P2 the unit's own curve (field settings [1-00]..[1-03]) is the
+``current`` curve. One notification per change of the advised points, at
+most one a day (the last one sent is kept in ``model_state``).
 """
 from __future__ import annotations
 
+import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import timedelta
 from typing import Any
 
 import aiosqlite
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import CONF_HEATING_SYSTEM, DEFAULT_COMFORT_MIN_C
 from .engine import curve_2pt as c2
 from .storage import reports as rp
 
+_LOGGER = logging.getLogger(__name__)
+
 DAYS = 120
 EVERY = timedelta(hours=1)
+NOTIFIED_KEY = "curve_2pt_notified"
+NOTIFY_GAP_S = 86400.0
+MOVE_K = 1.0          # #660: notify when either point moves >= 1 °C
+ROOM_BAND_K = 0.5     # daily point colour: room within target ± 0.5 K = ok
+TEXT = {
+    "en": ("Heating curve advice", "Set the heating curve to {lo} °C at {la} °C outside and {hi} °C at {ha} °C outside "
+           "(field settings [1-00]..[1-03]){now}. Worked out from {d} days of your house. Advice only: nothing was changed.",
+           ", now {clo} / {chi} °C"),
+    "nl": ("Advies stooklijn", "Zet de stooklijn op {lo} °C bij {la} °C buiten en {hi} °C bij {ha} °C buiten "
+           "(veldinstellingen [1-00]..[1-03]){now}. Berekend uit {d} dagen van je huis. Alleen advies: er is niets veranderd.",
+           ", nu {clo} / {chi} °C"),
+    "fr": ("Conseil loi d'eau", "Réglez la loi d'eau sur {lo} °C à {la} °C dehors et {hi} °C à {ha} °C dehors "
+           "(réglages sur site [1-00]..[1-03]){now}. Calculé sur {d} jours de votre maison. Conseil seulement : rien n'a été modifié.",
+           ", actuellement {clo} / {chi} °C"),
+    "it": ("Consiglio curva climatica", "Imposta la curva climatica a {lo} °C con {la} °C esterni e {hi} °C con {ha} °C esterni "
+           "(impostazioni locali [1-00]..[1-03]){now}. Calcolato da {d} giorni della tua casa. Solo un consiglio: non è stato cambiato nulla.",
+           ", ora {clo} / {chi} °C"),
+}
+
+
+def current_curve(coordinator: Any) -> dict[str, float] | None:
+    """The unit's curve from the P1/P2 field settings, when all four are read."""
+    f = getattr(coordinator, "_p1p2_fields", None) or {}
+    vals: list[float] = []
+    for code in ("1-00", "1-02", "1-01", "1-03"):
+        v = (f.get(code) or {}).get("value")
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            return None
+        vals.append(float(v))
+    return {"low_ambient_c": vals[0], "low_lwt_c": vals[1], "high_ambient_c": vals[2], "high_lwt_c": vals[3]}
+
+
+def message(res: Mapping[str, Any], lang: str) -> tuple[str, str]:
+    title, body, now = TEXT.get(lang, TEXT["en"])
+    cur = res.get("current_curve") or {}
+    tail = now.format(clo=f"{cur['low_lwt_c']:g}", chi=f"{cur['high_lwt_c']:g}") if cur else ""
+    return title, body.format(lo=res["low_lwt_c"], la=f"{res['low_ambient_c']:g}", hi=res["high_lwt_c"],
+                              ha=f"{res['high_ambient_c']:g}", now=tail, d=res["days"])
+
+
+async def async_notify_change(hass: HomeAssistant, coordinator: Any, res: Mapping[str, Any], now: float) -> bool:
+    """One notification when the advised points change (at most one a day)."""
+    if res.get("low_lwt_c") is None:
+        return False
+    key = [res["low_ambient_c"], res["low_lwt_c"], res["high_ambient_c"], res["high_lwt_c"]]
+    if "measured" not in (res.get("confidence") or {}).values():   # not confident: no point measured
+        return False
+    last = await coordinator.db.async_get_model_state(NOTIFIED_KEY) or {}
+    old = last.get("points")
+    moved = not old or old[0] != key[0] or old[2] != key[2] or max(abs(key[1] - old[1]), abs(key[3] - old[3])) >= MOVE_K
+    if not moved or now - float(last.get("ts") or 0.0) < NOTIFY_GAP_S:
+        return False
+    from .blueprint_support import async_notify  # noqa: PLC0415
+    title, body = message(res, coordinator._notify_language())
+    try:
+        await async_notify(hass, coordinator, {"title": title, "message": body})
+    except HomeAssistantError as err:       # e.g. persistent_notification not loaded: try at the next refresh
+        _LOGGER.debug("curve advice notification failed: %s", err)
+        return False
+    await coordinator.db.async_set_model_state(NOTIFIED_KEY, {"points": key, "ts": now})
+    return True
 
 
 def points(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -56,11 +125,19 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, now: float | None
     house = hl if hl.get("published") and hl.get("ua_w_k") else None
     opts = getattr(coordinator, "options", None) or {}
     limit = hl.get("turnover_c")
-    res = c2.advise(pts, house=house, target_c=target_c(hass, coordinator),
+    cur = current_curve(coordinator)
+    tgt = target_c(hass, coordinator)
+    anchors = (cur["low_ambient_c"], cur["high_ambient_c"]) if cur and cur["low_ambient_c"] < cur["high_ambient_c"] else c2.ANCHORS
+    res = c2.advise(pts, house=house, target_c=tgt, anchors=anchors,
                     heating_system=str(opts.get(CONF_HEATING_SYSTEM) or "unknown"),
-                    limit_c=float(limit) if isinstance(limit, (int, float)) else None)
+                    limit_c=float(limit) if isinstance(limit, (int, float)) else None, current=cur)
+    res["target_c"] = round(tgt, 1)
+    res["points"] = [{"day": p["day"], "t_out": round(p["t_out"], 1), "t_in": round(p["t_in"], 1), "lwt": round(p["lwt"], 1),
+                      "room": "cool" if p["t_in"] < tgt - ROOM_BAND_K else "warm" if p["t_in"] > tgt + ROOM_BAND_K else "ok"}
+                     for p in pts]
     coordinator.curve_2pt = res
     coordinator.curve_2pt_points = pts
+    await async_notify_change(hass, coordinator, res, now)
     return res
 
 

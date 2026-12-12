@@ -307,7 +307,17 @@ ignored.
 result. The `dhw_missing_suspect` repair appears when no tank is detected
 but the history has hot-water cycles.
 
-### 6.5 Curve advice too eager
+### 6.5 Which heating curve to set
+
+The Efficiency card's Curve tab shows the advised two-point curve in
+large type with the field settings it goes in ([1-00]..[1-03]) and how
+sure each point is, the unit's own curve (read through the P1/P2 bridge)
+and one square per day coloured by the room (blue too cool, green OK,
+red too warm). It needs 14 heating days in 3 outdoor bands. Set the
+curve by hand at the unit or in the Onecta app: this advice writes
+nothing. See `curve_2pt` in [ENTITIES.md](ENTITIES.md).
+
+### 6.5a Curve advice too eager
 
 Raise `comfort_min_c` so it lowers less, or lower `comfort_max_c` so it
 raises less. Link the room thermostat or a room sensor

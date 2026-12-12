@@ -417,6 +417,7 @@
       curve: {
         pts, fit: fitCurve(pts), recentAll: at("cop_curve_recent").points || [],
         recent: (at("cop_curve_recent").points || []).filter((p) => p && p.mode === "heating"),
+        two: at("heating_curve_advice").curve_2pt || null,   /* #660: advised two-point curve, daily points */
       },
       today: {
         cop: val("cop_combined_today"), copHeating: val("cop_today"),
