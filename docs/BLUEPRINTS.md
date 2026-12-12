@@ -70,13 +70,15 @@ blueprint** and paste the link of the file under
   ([C-07]=0, or [C-07]=1 with an external on/off thermostat) and has a
   weather-dependent setpoint (a heating curve). Daikin only offers a water
   offset in that mode. On **room thermostat control** ([C-07]=2, for
-  example a Madoka used as room thermostat) the unit sets the water
-  temperature itself, and with a **fixed** water temperature there is no
-  offset at all. Daikin Cycle ML reads both from Onecta or the P1/P2 bridge
-  ([#629](https://github.com/elRadix/daikin_cycle_ml/issues/629)): the
-  Control tab says so, recommends **Room start/stop** and the trim writes
-  nothing. Both settings are changed at the unit (installer menu), not
-  from the cloud.
+  example a Madoka used as room thermostat) the unit accepts the offset,
+  but the room thermostat decides when it heats: the trim (1.5.1) writes
+  and warns once that it has less effect there
+  ([#666](https://github.com/elRadix/daikin_cycle_ml/issues/666)). With a
+  **fixed** water temperature there is no offset at all and the trim
+  writes nothing. Daikin Cycle ML reads both from Onecta or the P1/P2
+  bridge ([#629](https://github.com/elRadix/daikin_cycle_ml/issues/629)):
+  the Control tab says so and recommends **Room start/stop**. Both settings
+  are changed at the unit (installer menu), not from the cloud.
 - A notify target in **Configure → Notifications** if you want the
   messages on your phone (else they appear as persistent notifications in
   Home Assistant).
@@ -471,7 +473,7 @@ blueprint (imported from GitHub or copied) and decides who may write:
 |---|---|
 | Learning phase guard, curve sync + anything | Run together |
 | Comfort trim + turnover guard | Run together; the trim waits while the guard holds the heat pump back |
-| Room start / stop + comfort trim | Exclusive |
+| Room start / stop + comfort trim | Run together; the trim waits while start / stop holds the heating off ([#663](https://github.com/elRadix/daikin_cycle_ml/issues/663)) |
 | Room start / stop + turnover guard | Exclusive |
 | Two copies of the trim, the start / stop or the guard | Exclusive |
 
@@ -573,9 +575,11 @@ Notifications** and listed in [Alerts](ALERTS.md), link to the Control tab:
 - **Don't fight a blueprint by hand.** While one controls a setting,
   change the blueprint, not the setting. Turn it off first if you want to
   steer yourself.
-- **One blueprint per job.** Room start / stop and the comfort trim both
-  steer the room: use one of them. The tab keeps only one of two exclusive
-  blueprints writing anyway.
+- **One blueprint per job.** Room start / stop switches the heating on and
+  off, the comfort trim sets the water temperature: they work together
+  (the trim waits while heating is stopped). The start / stop and the
+  turnover guard both switch the heating: use one of them. The tab keeps
+  only one of two exclusive blueprints writing anyway.
 - **Keep the safeguards.** Frost guard 2 °C or higher, minimum on / off
   times 45-60 min or more, write budget minimums.
 - **Move a lasting offset into the curve.** When the trim sits at the same
@@ -657,7 +661,7 @@ new setting gets a safe default.
 | *No Daikin Cycle ML sensor found* | The integration is loaded and its **Cycle state** sensor exists and is enabled; with two heat pumps select it in the blueprint |
 | Nothing happens | The automation's **Traces** show each value (`room`, `backend`, `offset_entity`, `step`, `up_ok`, `down_ok`, `cooldown_ok`) and why a step was 0 |
 | The backend is `none` | `controls.backends` is empty: no Onecta, P1/P2 or ESPAltherma control entity was found; select the entity in the blueprint |
-| *LWT trim cannot work on this unit* / no offset entity (Madoka, room thermostat) | `controls.unit_control.trim` is `room_thermostat` (the unit steers on its own room sensor, [C-07]=2) or `fixed_setpoint` (no heating curve, so no offset). Set the control method to leaving water ([C-07]=0) and the setpoint mode to weather dependent at the unit, or use **Room start/stop**: it switches the Onecta room thermostat (the climate entity of the heating zone; leave *Thermostat* empty and it is found). Selecting an offset entity in the blueprint overrides the check |
+| *LWT trim cannot work on this unit* / no offset entity (Madoka, room thermostat) | `controls.unit_control.trim` is `room_thermostat` (the unit steers on its own room sensor, [C-07]=2: the trim still writes since 1.5.1 and warns once, #666) or `fixed_setpoint` (no heating curve, so no offset). Set the control method to leaving water ([C-07]=0) and the setpoint mode to weather dependent at the unit, or use **Room start/stop**: it switches the Onecta room thermostat (the climate entity of the heating zone; leave *Thermostat* empty and it is found). Selecting an offset entity in the blueprint overrides the check |
 | Steps never go up | `safe_to_adjust` is off: no heating run of 15 minutes yet, a defrost, or hot water |
 | No message on the phone | Configure's notify target, quiet hours; test with `daikin_cycle_ml.send_test_notification` |
 | Room start / stop does not start heating again | It was switched off by a person; switch it on yourself once |

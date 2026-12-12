@@ -103,11 +103,11 @@ const P = win.DaikinEfficiencyCardParts, S = win.DcmSetup, c = D.case;
   const card = { _ui: {}, _hass: hass, _sig: 1, _draw() { out.ui.push(JSON.stringify(this._ui)); },
     _lastModel: P.data.buildModel(hass, {}, { samples: [], spans: {} }, Date.parse(c.now) / 1000, '3h'), _ctlEntry: () => 'entry1' };
   const el = (a) => ({ getAttribute: () => a });
-  await P.control.click(card, el('automation.room_start_stop'), 'bp-on');      /* conflicts: asks first */
+  await P.control.click(card, el('automation.mild_guard'), 'bp-on');      /* conflicts: asks first */
   out.ask = card._ui.ctlAsk; out.callsAfterAsk = out.calls.length;
   await P.control.click(card, el(null), 'bp-no'); out.cancel = card._ui.ctlAsk;
-  await P.control.click(card, el('automation.room_start_stop'), 'bp-on');
-  await P.control.click(card, el('automation.room_start_stop'), 'bp-yes');
+  await P.control.click(card, el('automation.mild_guard'), 'bp-on');
+  await P.control.click(card, el('automation.mild_guard'), 'bp-yes');
   await P.control.click(card, el('automation.mild_guard'), 'bp-off');
   await P.control.click(card, el('automation.learning_guard'), 'bp-on');       /* no conflict: at once */
   card._ctlEntry = null;
@@ -117,7 +117,8 @@ const P = win.DaikinEfficiencyCardParts, S = win.DcmSetup, c = D.case;
   await P.control.click(card, el('automation.x'), 'bp-on');
   out.tables = { EXCLUSIVE: P.control.EXCLUSIVE, SINGLE: P.control.SINGLE };
   out.conf = [P.control.conflicts('damped_lwt_comfort_trim', 'damped_lwt_comfort_trim'), P.control.conflicts('learning_phase_guard', 'learning_phase_guard'),
-    P.control.conflicts('mild_weather_turnover_guard', 'room_temp_climate_start_stop'), P.control.conflicts('damped_lwt_comfort_trim', 'mild_weather_turnover_guard')];
+    P.control.conflicts('mild_weather_turnover_guard', 'room_temp_climate_start_stop'), P.control.conflicts('damped_lwt_comfort_trim', 'mild_weather_turnover_guard'),
+    P.control.conflicts('damped_lwt_comfort_trim', 'room_temp_climate_start_stop')];
   out.none = [P.control.level({}), P.control.curveOwner({}), P.control.model(hass, null), P.control.ownerNote({ lang: 'en' })];
   out.noCtl = P.control.render({ lang: 'xx' }, {}, P.render.makeFmt('en'), {});
   /* the badge of the shared Setup bar, every language */
@@ -163,8 +164,8 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       r.tab = q('.tab.on').dataset.tab;
       r.rows = el.shadowRoot.querySelectorAll('.bp').length;
       if (c.click) {
-        q('[data-bp-row="automation.room_start_stop"] [data-act="bp-on"]').click(); await wait();
-        r.ask = q('[data-bp-row="automation.room_start_stop"] .note') ? q('[data-bp-row="automation.room_start_stop"] .note').textContent : '';
+        q('[data-bp-row="automation.mild_guard"] [data-act="bp-on"]').click(); await wait();
+        r.ask = q('[data-bp-row="automation.mild_guard"] .note') ? q('[data-bp-row="automation.mild_guard"] .note').textContent : '';
         r.shotAsk = true;
       }
       r.width = el.shadowRoot.querySelector('ha-card').scrollWidth <= el.getBoundingClientRect().width + 1;
@@ -213,7 +214,9 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     first, second = await _control_states(hass)
     a = first["attributes"]
     assert first["state"] == "mixed" and a["verdict"] == "stabilizing"
-    assert a["blueprints"]["automation.room_start_stop"]["verdict"] == "blocked"
+    # #663: start / stop runs with the trim; the guard (same job as start / stop) is paused
+    assert a["blueprints"]["automation.room_start_stop"]["verdict"] == "waiting"
+    assert a["blueprints"]["automation.mild_guard"]["verdict"] == "blocked"
     assert a["blueprints"]["automation.learning_guard"]["verdict"] == "off"
     assert a["suggestions"]["cooldown_h"] == 4.5                    # underfloor 3.5 + thick screed 1
     assert second["attributes"]["verdict"] == "act"
@@ -221,7 +224,7 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     # ---------- Node: every tab in EN / NL / FR / IT ----------
     cases = {lang: _with_control(lang, first) for lang in LANGS}
     cases["hunting"] = _with_control("en", second)
-    cases["ask"] = _with_control("en", first, ui={"ctlAsk": "automation.room_start_stop"})
+    cases["ask"] = _with_control("en", first, ui={"ctlAsk": "automation.mild_guard"})
     cases["busy"] = _with_control("en", first, ui={"ctlBusy": "automation.mild_guard", "ctlMsg": "Not changed: boom"})
     base = _case("en")                                            # the generated fixture: no blueprint at all
     out = _run({**cases, "base": base})
@@ -233,7 +236,7 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     en = _text(html["en"]["control"])
     assert "Who controls the heat pump: Blueprints + changes by hand" in en
     assert "Still stabilizing" in en and "First 48 h after its first change" in en
-    assert "Paused: Comfort trim has control" in en and "Give it control" in en
+    assert "Paused: Room start/stop has control" in en and "Give it control" in en
     assert "Turned off." in en and "Turn on" in en and "Script: runs when you start it." in en
     # #617: the change by hand is in the log, marked on a setting a blueprint controls
     assert "By hand LWT offset · 1 → 2" in en and '<li data-log="user" class="watch">' in html["en"]["control"]
@@ -250,7 +253,7 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     assert "No automation uses a Daikin Cycle ML blueprint yet" in _text(html["base"]["control"])
     assert 'data-tab="control">Control</button>' in html["base"]["live"]
     # turning on asks first; busy and errors
-    assert "Turning on Room start/stop turns off Comfort trim" in _text(html["ask"]["control"])
+    assert "Turning on Mild guard turns off Room start/stop" in _text(html["ask"]["control"])
     assert 'data-act="bp-yes"' in html["ask"]["control"] and 'data-act="bp-no"' in html["ask"]["control"]
     assert "Working…" in _text(html["busy"]["control"]) and "Not changed: boom" in _text(html["busy"]["control"])
     # the other languages are written out, never English
@@ -262,16 +265,16 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     # ---------- Node: switches and the shared badge ----------
     files = [str(FRONT / f) for f in ["dcm-setup.js", *ORDER]]
     r = _node(CLICKS, {"files": files, "case": cases["en"]})
-    assert r["ask"] == "automation.room_start_stop" and r["callsAfterAsk"] == 0 and r["cancel"] is None
+    assert r["ask"] == "automation.mild_guard" and r["callsAfterAsk"] == 0 and r["cancel"] is None
     assert r["calls"][0] == ["daikin_cycle_ml", "set_blueprint_active", {
-        "automation": "automation.room_start_stop", "active": True, "turn_off_conflicting": True, "entry_id": "entry1"}]
+        "automation": "automation.mild_guard", "active": True, "turn_off_conflicting": True, "entry_id": "entry1"}]
     assert r["calls"][1][2]["automation"] == "automation.mild_guard" and r["calls"][1][2]["active"] is False
     assert r["calls"][2][2] == {"automation": "automation.learning_guard", "active": True, "turn_off_conflicting": True, "entry_id": "entry1"}
     assert "entry_id" not in r["calls"][3][2] and r["msg"] == "Not changed: boom" and r["busy"] is None
     assert r["calls"][4][2]["automation"] == "automation.x"
     # the card's conflict table is the integration's
     assert {frozenset(p) for p in r["tables"]["EXCLUSIVE"]} == set(ct.EXCLUSIVE) and set(r["tables"]["SINGLE"]) == ct.SINGLE
-    assert r["conf"] == [True, False, True, False]
+    assert r["conf"] == [True, False, True, False, False]
     assert r["none"] == [None, None, None, ""]
     assert "No automation uses" in r["noCtl"]
     assert "Blueprint + changes by hand" in r["badge"]["en"] and 'class="ctl watch"' in r["badge"]["en"]
@@ -295,9 +298,9 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
         if name != "other":
             assert res["errors"] == [] and res["tab"] == "control" and res["rows"] == 5 and res["width"], (name, res)
     assert "Blueprint + changes by hand" in br["en_control"]["badge"]
-    assert "Turning on Room start/stop turns off Comfort trim" in br["en_control"]["ask"]
+    assert "Turning on Mild guard turns off Room start/stop" in br["en_control"]["ask"]
     assert br["en_badge"]["tab"] == "control"
     assert br["en_control"]["calls"] == [["daikin_cycle_ml", "set_blueprint_active", {
-        "automation": "automation.room_start_stop", "active": True, "turn_off_conflicting": True}]]
+        "automation": "automation.mild_guard", "active": True, "turn_off_conflicting": True}]]
     assert "Blueprint + wijzigingen met de hand" in br["other"]["text"]
     assert br["other"]["more"] == ["sensor.daikin_cycle_ml_control"]

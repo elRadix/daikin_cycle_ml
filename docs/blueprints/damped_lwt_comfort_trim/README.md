@@ -108,8 +108,9 @@ tab says *forecast* or *room*; **Advice only** goes back to shadow mode.
 ## With other blueprints
 
 - **Runs together with:** the turnover guard (the trim waits while the
-  guard holds the heat pump back), the learning phase guard, the curve sync.
-- **Exclusive with:** room start / stop, and a second copy of the trim.
+  guard holds the heat pump back), room start / stop (the trim waits while
+  it holds the heating off, #663), the learning phase guard, the curve sync.
+- **Exclusive with:** a second copy of the trim.
 
 Daikin Cycle ML decides which of two exclusive blueprints may write (the
 one on longest); see [Several blueprints at once](../../BLUEPRINTS.md#several-blueprints-at-once).

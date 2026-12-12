@@ -122,7 +122,7 @@ def _p1p2_prefix(object_id: str, ending: str) -> str:
 
 def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict[str, Any]:
     """Control entities on this Home Assistant, per backend (pure registry scan)."""
-    onecta: dict[str, str] = {}
+    cands: dict[str, list[er.RegistryEntry]] = {}
     p1p2: dict[str, dict[str, str]] = {}
     esp: dict[str, str] = {}
     for ent in er.async_get(hass).entities.values():
@@ -133,8 +133,8 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
             role = _ONECTA_KEYS.get((dom, ent.translation_key or ""))
             if role is None and dom == "water_heater":
                 role = "dhw"
-            if role and role not in onecta:
-                onecta[role] = ent.entity_id
+            if role:
+                cands.setdefault(role, []).append(ent)
             continue
         if ent.platform != "mqtt":
             continue
@@ -148,6 +148,7 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
             esp.setdefault("lwt_target", ent.entity_id)
         if dom == "number" and _ESP_POWER.search(obj):
             esp.setdefault("power_limit", ent.entity_id)
+    onecta = _pick_onecta(cands)
     chosen: dict[str, str] = {}
     if p1p2:
         key = p1p2_prefix if p1p2_prefix in p1p2 else max(p1p2, key=lambda k: len(p1p2[k]))
@@ -157,6 +158,25 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
                                           ("espaltherma_v2", "lwt_target" in esp)) if found]
     return {"backends": backends, "onecta": onecta, "p1p2": chosen, "espaltherma_v2": esp,
             "offset_range_k": OFFSET_RANGE_K}
+
+
+def _is_air_conditioner(ent: er.RegistryEntry) -> bool:
+    """An Onecta air conditioner (dx models): fan_only / dry, which no Altherma zone has."""
+    modes = (ent.capabilities or {}).get("hvac_modes") or ()
+    return "fan_only" in modes or "dry" in modes
+
+
+def _pick_onecta(cands: Mapping[str, list[er.RegistryEntry]]) -> dict[str, str]:
+    """#661: one entity per role. An Onecta account can hold an air conditioner
+    next to the heat pump (both have a room_temperature climate): prefer the
+    device of the heat pump's own entities, never an air conditioner first."""
+    anchor = next((c[0].device_id for r in ("control_mode", "lwt_offset", "lwt_climate", "lwt_absolute", "lwt_offset_climate")
+                   for c in [cands.get(r) or []] if c and c[0].device_id), None)
+    out: dict[str, str] = {}
+    for role, ents in cands.items():
+        best = min(ents, key=lambda e: (_is_air_conditioner(e), anchor is not None and e.device_id != anchor))
+        out[role] = best.entity_id
+    return out
 
 
 def controls_cached(hass: HomeAssistant, entry: Any) -> dict[str, Any]:

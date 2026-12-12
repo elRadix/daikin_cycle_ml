@@ -1,5 +1,23 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.0] - 2026-12-12
+
+### Fixed
+
+- **Change the heating curve** works with a `number` entity, such as the
+  leaving water offset of Daikin Onecta 6.2+, and with an `input_number`.
+  It uses their state and min / max / step and calls `set_value`. The
+  editor offers climate, number and input_number entities (#661).
+- No low-ΔT or high-flow verdict when the flow for the target ΔT is at or
+  below `min_flow`: the pump cannot go slower, so the unit cannot reach the
+  target ΔT (#665).
+- Control tab: room start / stop and the comfort trim no longer conflict
+  (#663).
+- Control tab: on room thermostat control ([C-07]=2) the comfort trim is
+  marked *Less effect here* instead of *Not for this unit*, because the
+  trim writes the offset there (#666). The Control log shows *kept off*
+  when start / stop leaves heating off that a person turned off (#662).
+
 ## [1.16.0] - 2026-12-06
 
 ### Added

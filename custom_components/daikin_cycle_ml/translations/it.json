@@ -1577,7 +1577,7 @@
         },
         "kind": {
           "name": "Tipo",
-          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused o notify."
+          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify o user_off."
         },
         "entity": {
           "name": "Entità",

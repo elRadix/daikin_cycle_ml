@@ -5,6 +5,18 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.5.1] - 2026-12-12
+
+### Changed
+
+- **Room thermostat control** ([C-07]=2): the trim now writes the water
+  offset (the P1/P2 bridge and Onecta accept it on every unit) and warns
+  once that the room thermostat decides when the heat pump heats, so the
+  trim has less effect (#666). A fixed water temperature still writes
+  nothing.
+- Runs together with **Room start/stop**: it waits while start / stop has
+  switched the heating off (#663).
+
 ## [1.5.0] - 2026-12-07
 
 ### Changed

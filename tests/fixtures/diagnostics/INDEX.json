@@ -494,6 +494,25 @@
   "generated_at": "2026-11-28T10:09:41.508736+01:00"
  },
  {
+  "file": "erra08eav3_1_40_1_b63203fae1_202612101301.json",
+  "anon_id": "b63203fae1",
+  "origin": "user",
+  "note": "ERRA08EAV3 (ELVX12S23EJ6V) on ESPAltherma MQTT monolithic source, Onecta 6.2 offset as number entity, room thermostat control (#661)",
+  "model": "erra08eav3",
+  "unit_model": "ELVX12S23EJ6V",
+  "integration_version": "1.40.1",
+  "ha_version": "2026.12.1",
+  "source_type": "individual",
+  "source_chosen": null,
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 1049,
+  "cop_samples": 4072,
+  "generated_at": "2026-12-10T13:01:43.764848+01:00"
+ },
+ {
   "file": "edla04ev3_1_33_0_d5616d23b3_202611282326.json",
   "anon_id": "d5616d23b3",
   "origin": "user",

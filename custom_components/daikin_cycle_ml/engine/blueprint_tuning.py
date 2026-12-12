@@ -19,8 +19,8 @@ from typing import Any
 # The versions this release ships (blueprints/*/daikin_cycle_ml/*.yaml;
 # tests/test_625_blueprint_settings.py pins them to the files).
 BLUEPRINT_VERSIONS: dict[str, str] = {
-    "damped_lwt_comfort_trim": "1.5.0",
-    "room_temp_climate_start_stop": "1.2.0",
+    "damped_lwt_comfort_trim": "1.5.1",
+    "room_temp_climate_start_stop": "1.2.1",
     "mild_weather_turnover_guard": "1.4.0",
     "learning_phase_guard": "1.1.0",
     "p1p2_curve_sync": "1.2.0",

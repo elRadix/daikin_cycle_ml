@@ -340,7 +340,7 @@ class ControlTracker:
         entry = getattr(self.coordinator, "entry", None)
         if entry is not None:
             from .blueprint_support import controls_cached
-            # #629: room thermostat control / fixed setpoint: the comfort trim cannot work
+            # #629 / #666: room thermostat control (trim has less effect) / fixed setpoint (cannot work)
             out["unit_control"] = controls_cached(self.hass, entry).get("unit_control")
         adv = self._advice()
         if adv:

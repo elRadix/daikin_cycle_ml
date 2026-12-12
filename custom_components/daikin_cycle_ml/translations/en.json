@@ -1577,7 +1577,7 @@
         },
         "kind": {
           "name": "Kind",
-          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused or notify."
+          "description": "step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify or user_off."
         },
         "entity": {
           "name": "Entity",

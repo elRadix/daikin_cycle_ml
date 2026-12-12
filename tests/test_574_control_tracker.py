@@ -165,16 +165,18 @@ def test_summary_lists_blueprint_instances_and_blocked() -> None:
     inst = {
         TRIM: {"blueprint": "damped_lwt_comfort_trim", "enabled": True, "since": 1},
         "automation.room": {"blueprint": "room_temp_climate_start_stop", "enabled": True, "since": 2},
+        "automation.trim2": {"blueprint": "damped_lwt_comfort_trim", "enabled": True, "since": 2.5},
         "automation.off": {"blueprint": "learning_phase_guard", "enabled": False, "since": 3},
         "automation.lg": {"blueprint": "learning_phase_guard", "enabled": True, "since": 4},
     }
     out = ct.summary(st, T0 + 60, instances=inst)
     bps = out["blueprints"]
     assert bps[TRIM]["verdict"] == "stabilizing" and bps[TRIM]["reason_verdict"] == "first_48h"
-    assert bps["automation.room"]["verdict"] == "blocked" and bps["automation.room"]["blocked_by"] == [TRIM]
+    assert bps["automation.trim2"]["verdict"] == "blocked" and bps["automation.trim2"]["blocked_by"] == [TRIM]
+    assert bps["automation.room"]["verdict"] == "waiting"   # #663: runs together with the trim
     assert bps["automation.off"]["verdict"] == "off" and bps["automation.lg"]["verdict"] == "waiting"
     assert bps["automation.lg"]["reason_verdict"] is None
-    assert out["blocked"] == ["automation.room"]
+    assert out["blocked"] == ["automation.trim2"]
 
 
 def test_alert_states_manual_and_hunting() -> None:
@@ -201,6 +203,10 @@ def test_conflicts_and_holding() -> None:
     assert not ct.conflicts("damped_lwt_comfort_trim", "mild_weather_turnover_guard")
     assert not ct.holding(None) and ct.holding({"last": {"hold": 2, "release": 1}})
     assert not ct.holding({"last": {"hold": 1, "release": 2}})
+    # #663: start / stop and the trim run together; a stop newer than the start holds
+    assert not ct.conflicts("room_temp_climate_start_stop", "damped_lwt_comfort_trim")
+    assert ct.holding({"last": {"stop": 5, "start": 3}})
+    assert not ct.holding({"last": {"stop": 3, "start": 5}})
 
 
 def test_arbitrate_longest_on_keeps_control_and_trim_waits_for_guard() -> None:
@@ -212,13 +218,27 @@ def test_arbitrate_longest_on_keeps_control_and_trim_waits_for_guard() -> None:
         "automation.trim_off": {"blueprint": "damped_lwt_comfort_trim", "enabled": False},
     }
     arb = ct.arbitrate(inst, {"automation.guard": {"last": {"hold": 9, "release": 1}}})
-    assert arb["automation.room"] == {"allowed": False, "blocked_by": [TRIM], "reason": "exclusive"}
-    assert arb["automation.room2"]["blocked_by"] == [TRIM, "automation.guard"]
-    assert arb["automation.guard"]["allowed"] is True
-    assert arb[TRIM] == {"allowed": False, "blocked_by": ["automation.guard"], "reason": "deferred"}
+    # #663: the trim no longer blocks start / stop; the oldest start / stop wins the guard
+    assert arb["automation.room"] == {"allowed": True, "blocked_by": [], "reason": ""}
+    assert arb["automation.room2"]["blocked_by"] == ["automation.room"]
+    assert arb["automation.guard"]["blocked_by"] == ["automation.room"]
+
     assert arb["automation.trim_off"]["reason"] == "off"
-    arb = ct.arbitrate(inst, {})
-    assert arb[TRIM]["allowed"] is True
+    assert arb[TRIM]["allowed"] is True   # the guard is blocked, start / stop runs heating
+    arb = ct.arbitrate(inst, {"automation.room": {"last": {"stop": 9, "start": 1}}})
+    assert arb[TRIM] == {"allowed": False, "blocked_by": ["automation.room"], "reason": "deferred"}
+    arb = ct.arbitrate({k: v for k, v in inst.items() if "room" not in k},
+                       {"automation.guard": {"last": {"hold": 9, "release": 1}}})
+    assert arb[TRIM] == {"allowed": False, "blocked_by": ["automation.guard"], "reason": "deferred"}
+
+
+def test_663_reporter_setup_start_stop_and_trim_no_conflict() -> None:
+    """#663 replay: start / stop on first, then the comfort trim: both write."""
+    inst = {"automation.room": {"blueprint": "room_temp_climate_start_stop", "enabled": True, "since": 10},
+            TRIM: {"blueprint": "damped_lwt_comfort_trim", "enabled": True, "since": 20}}
+    arb = ct.arbitrate(inst, {"automation.room": {"last": {"start": 9, "stop": 1}}})
+    assert arb["automation.room"]["allowed"] and arb[TRIM]["allowed"]
+    assert ct.to_turn_off(inst, TRIM) == []
 
 
 def test_to_turn_off_lists_conflicting_enabled_instances() -> None:
@@ -228,6 +248,6 @@ def test_to_turn_off_lists_conflicting_enabled_instances() -> None:
         "automation.trim2": {"blueprint": "damped_lwt_comfort_trim", "enabled": True},
         "automation.guard": {"blueprint": "mild_weather_turnover_guard", "enabled": True},
     }
-    assert ct.to_turn_off(inst, "automation.room") == ["automation.guard", "automation.trim", "automation.trim2"]
+    assert ct.to_turn_off(inst, "automation.room") == ["automation.guard"]
     assert ct.to_turn_off(inst, "automation.guard") == []
     assert ct.to_turn_off(inst, "automation.unknown") == []

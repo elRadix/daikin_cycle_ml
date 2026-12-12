@@ -73,8 +73,9 @@ within a few minutes of its first change:
 
 ## With other blueprints
 
-- **Runs together with:** the learning phase guard, the curve sync.
-- **Exclusive with:** the comfort trim, the turnover guard and a second
+- **Runs together with:** the comfort trim (it waits while the heating is
+  stopped, #663), the learning phase guard, the curve sync.
+- **Exclusive with:** the turnover guard and a second
   copy of itself. A blocked start / stop still starts heating it stopped
   itself, and the frost guard always works.
 

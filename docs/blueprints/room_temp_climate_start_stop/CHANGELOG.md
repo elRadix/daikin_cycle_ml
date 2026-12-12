@@ -5,6 +5,20 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.2.1] - 2026-12-12
+
+### Fixed
+
+- Below the turnover point it starts only when the outdoor temperature is
+  0.5 K under it and after the minimum off time: no stop / start at the
+  boundary (#662).
+- The log shows the state **before** the change (it showed the new state
+  as old, #662).
+- Heating that a person turned off stays off as before, and the Control
+  log now says so once (*kept off*) instead of nothing (#662).
+- Runs together with the **comfort trim** (no more conflict warning, the
+  trim waits while heating is stopped, #663).
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

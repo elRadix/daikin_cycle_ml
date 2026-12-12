@@ -4013,6 +4013,18 @@ class CycleDB:
             return None
 
 
+    async def async_legionella_buh_since(self, since_ts: float) -> list[tuple[float, float]]:
+        """#667: (start_ts, buh_s) of DHW runs that heated the tank to 60 °C+
+        (the legionella cycle) with BUH, started at or after ``since_ts``."""
+        if self._conn is None:
+            return []
+        cur = await self._conn.execute(
+            "SELECT start_ts, buh_s FROM cycles WHERE mode = 'dhw' AND dhw_tank_temp >= 60 "
+            "AND buh_s > 0 AND start_ts >= ?", (float(since_ts),))
+        rows = await cur.fetchall()
+        await cur.close()
+        return [(float(a), float(b)) for a, b in rows]
+
     async def async_count_alerts_since(self, since_ts: float) -> int:
         """Count alerts with ts >= since_ts."""
         conn = self._require()

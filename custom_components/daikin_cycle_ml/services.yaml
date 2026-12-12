@@ -781,12 +781,12 @@ report_action:
         text:
     kind:
       name: Kind
-      description: step, stop, start, hold, release, pause, resume, sync, refresh, refused or notify.
+      description: step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify or user_off.
       required: false
       default: step
       selector:
         select:
-          options: [step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify]
+          options: [step, stop, start, hold, release, pause, resume, sync, refresh, refused, notify, user_off]
     entity:
       name: Entity
       description: The entity that was written.
