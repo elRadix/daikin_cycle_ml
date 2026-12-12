@@ -94,7 +94,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 | 10 | #646 §9 | Long-term statistics sensors | `engine/energy_totals.py`, `energy_statistics.py`, sensor.py | savings / cost / green totals on the prod-1 replay, recorder statistics stub, add-once | ENTITIES, DATABASE, REPORTS §9.5 | done | Green kWh is an upper bound (heat pump gets first claim on self-used solar): TE VERIFIEREN against a home battery / other big loads |
 | 11 | #646 §4 + §5 | Backtest (dry run), readiness checklist | `engine/backtest.py`, `engine/readiness.py`, `backtest_runner.py`, `control` attributes | engine tests + prod-1 replay (trim: 1 K step moves the room ~1.8 K, alternates; guard 0.6 %; start / stop 5.5 %) | BLUEPRINTS.md "Ready and backtest", ENTITIES | done | Room response is steady state (no floor delay): TE VERIFIEREN against a home running the trim. `act_allowed` gate is in the engine; enforced when the advise / act modes land (#645 PR3, M3). Card display: M3 |
 | 11a | #655 | Floor heating area, cool-down learner, heat-arrival delay | `engine/thermal_battery.py`, `engine/cooldown.py` | replay on room history | BUILDING.md | partial | floor area + cool-down learner done; heat-arrival delay open; replay on real room history TE VERIFIEREN (no room history in the corpus) |
-| 11b | #646 + #657 | `engine/heat_model.py`, `engine/heat_dp.py` (EMHASS port, MIT notice), `LICENSES/EMHASS-MIT.txt` | engine | EMHASS documented examples | ML.md credit | todo | |
+| 11b | #646 + #657 | `engine/heat_model.py`, `engine/heat_dp.py` (EMHASS port, MIT notice), `LICENSES/EMHASS-MIT.txt` | engine | EMHASS solver tests (one store) + both cookbook examples (pre-heat house, DHW + booster + legionella) | ML.md §12, README credit, LICENSES/EMHASS-MIT.txt | done | engine only; coupled store and cool mode not ported; one-cell rounding wart as in EMHASS |
 
 ### M3 to M8
 
@@ -167,4 +167,5 @@ tests under xdist (pass alone).
 | 4e72f7a | M2.10 #646 §9 statistics totals (4 sensors) |
 | 1b6e846 | M2.11 #646 §4 + §5 backtest and readiness |
 | 8cfc58a | M2.11a #655 part 1 floor heating area |
-| (this commit) | M2.11b #655 part 2 whole-house heat storage from night cooling |
+| d6f7d75 | M2.11a #655 part 2 whole-house heat storage from night cooling |
+| (this commit) | M2.11b #646 + #657 heat_dp / heat_model (EMHASS port) |

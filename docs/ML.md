@@ -16,6 +16,7 @@ how to read the results. Everything runs locally in Home Assistant.
 - [9. Limitations](#9-limitations)
 - [10. Files and constants](#10-files-and-constants)
 - [11. Forecast trim advice](#11-forecast-trim-advice)
+- [12. Heat planner (ported from EMHASS)](#12-heat-planner-ported-from-emhass)
 
 ## 1. Overview
 
@@ -261,3 +262,49 @@ mild hours and keeps holding until it turns false.
 |---|---|
 | `engine/lwt_trim_forecast.py` | Window, solar height, demand, gating, hysteresis (`EVAL_S` 300, `GRACE_S` 1800, `HOLD_S` 2700, `MIN_CHANGE_S` 1800, `VALUE_HYST_K` 0.75, `ROOM_GAIN` 2) |
 | `engine/control_tracker.py` | Shadow log (`record_shadow`, `shadow_summary`) |
+
+## 12. Heat planner (ported from EMHASS)
+
+[#646](https://github.com/elRadix/daikin_cycle_ml/issues/646),
+[#657](https://github.com/elRadix/daikin_cycle_ml/issues/657). The planner
+that later steps of the roadmap use for pre-heating the house and timing
+hot water is ported from **[EMHASS](https://github.com/davidusb-geek/emhass)**
+by David Hernandez Torres, MIT-licensed (commit `c884b7a`; the notice is in
+`LICENSES/EMHASS-MIT.txt` and in the header of each ported file). Pure
+Python, no new dependency.
+
+**`engine/heat_dp.py`**, from EMHASS `thermal_dp.py`: dynamic programming
+over the store temperature (a tank, or the house). Backward induction
+evaluates the real COP at every state, at the temperature the step heats
+to, and returns the cheapest trajectory and heat-pump / backup dispatch
+against a price per step. At most 200 states. Kept: the resistive floor
+(COP 1) for a vanishing lift, free gains as negative demand, the rated
+thermal ceiling, the soft comfort target, the heat pump's maximum supply
+temperature. Added: the COP at the heating-curve supply (house zone), our
+measured COP per band through `cop_fn` (Carnot when it has none), a priced
+minimum per step (legionella window, comfort floor) and a start below the
+minimum planned as a recovery (EMHASS's priced floors, penalty 1000 per K
+per step), a backup price per step. Not ported: the coupled second store,
+cool mode, the MILP optimizer.
+
+**`engine/heat_model.py`**: the Carnot COP and the COP of charging a tank
+(+5 K approach); the tank step `dT = (heat − draw − loss) / C` with
+`C = litres × 4.186 / 3600`; draws laid on the plan by local clock time
+(a DST day keeps the 07:00 shower at 07:00); the heat-arrival delay
+`Q[t+1] = Q[t] + dt/tau × (heat[t] − Q[t])`; the house zone with loss
+`UA × (T − T_out)`, sun `area × g × GHI` and heat capacity `UA × tau`.
+`house_params` builds the house from our measured heat loss (#495) and the
+whole-house storage learned from night cooling (#655); `tank_params` the
+tank from its volume, standing loss and the heat pump's learned maximum
+(#651).
+
+**Tests**: EMHASS's own solver tests for one store, and the two cookbook
+examples. Pre-heat the house (18 kWh/K, 0.25 kW/K, 2 °C, band 19.5 to
+21.5 °C): the house is lifted to 20.5 °C, held with about 1150 W, banked to
+21.5 °C on the cheap steps 8 to 15 and pre-heated before the price peak of
+steps 34 to 41, through which it coasts. Hot water with a booster and a
+legionella window: the heat pump lifts the tank to its 53 °C limit, the
+element covers 53 to 60 °C in two steps, the heat pump stays off above
+53 °C. Known limit (as in EMHASS): a coast that ends between two grid
+points is rounded up with paid heat of at most one grid cell per step.
+

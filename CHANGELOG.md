@@ -105,6 +105,12 @@
   would have done over your last 30 days (kWh and % saved, writes, cold
   hours, how far one step moves the room), as a replay of your own
   history.
+- Heat planner engine (#646, #657): `engine/heat_dp.py` (dynamic
+  programming over the store temperature, ported from EMHASS, MIT) and
+  `engine/heat_model.py` (COP, hot-water tank, draws by local clock time,
+  heat-arrival delay, house zone from our measured UA and C). Not wired to
+  an entity yet: the planner steps of the roadmap use it. Notice in
+  LICENSES/EMHASS-MIT.txt, credit in README and docs/ML.md §12.
 - Whole-house heat storage (#655, part 2): learned from nights the
   compressor is off (room falling towards outside, T = T_out + dT x
   e^(-t/tau)); C = UA x tau once 3 nights are found (room sensor needed).

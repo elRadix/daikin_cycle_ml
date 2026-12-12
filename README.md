@@ -303,3 +303,9 @@ v1.36.0 remain under MIT. Full text: [LICENSE](https://github.com/elRadix/daikin
 - **Daikin Altherma users** on Tweakers, GitHub and the Home Assistant
   forum, whose reports and diagnostics shaped every release.
 - **Home Assistant**: the platform.
+- **[EMHASS](https://github.com/davidusb-geek/emhass)** by David Hernandez
+  Torres (MIT): the heat-pump planner (dynamic programming over the store
+  temperature) and the tank, inertia and house-zone formulas are ported from
+  it, with our measured values in place of typed-in parameters
+  ([#657](https://github.com/elRadix/daikin_cycle_ml/issues/657); notice in
+  [LICENSES/EMHASS-MIT.txt](LICENSES/EMHASS-MIT.txt)).
