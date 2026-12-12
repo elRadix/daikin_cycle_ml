@@ -165,6 +165,7 @@
     alerts_today: ["alerts_today", "alerts_vandaag", "alertes_aujourd_hui", "avvisi_oggi"],
     runtime_buh_today: ["runtime_buh_today", "buh_bedrijfstijd_vandaag", "marche_appoint_aujourd_hui", "ore_buh_oggi"],
     defrost_count_today: ["defrost_count_today", "ontdooiingen_vandaag", "degivrages_aujourd_hui", "conteggio_sbrinamenti_oggi"],
+    savings: ["savings", "besparing", "economies", "risparmio"],
   };
   const REQUIRED_ROLES = ["daily_summary_recent"];
 
@@ -189,6 +190,7 @@
       buh_today: "Backup heater", defrost_today: "Defrosts",
       alerts_today: "Today's alerts", no_alerts: "No alerts today",
       first_run: "The first cycle is still running. Quality and per-cycle numbers appear when it ends.",
+      sv_line: "Against your baseline: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh less)", sv_more: "{p} % ({k} kWh more)", sv_month: "this month {p} %", sv_nodiff: "this month no measurable difference", sv_collect: "this month still collecting",
       no_data: "No daily data yet. Numbers appear after the first full day.",
       not_found: "Daikin Cycle ML entities not found. Is the integration set up?",
       quality: "Quality", avg_quality: "Avg quality", cycles: "Cycles", runtime: "Runtime",
@@ -221,6 +223,7 @@
       buh_today: "Backup heater", defrost_today: "Ontdooiingen",
       alerts_today: "Meldingen vandaag", no_alerts: "Geen meldingen vandaag",
       first_run: "De eerste cyclus loopt nog. Kwaliteit en cijfers per cyclus verschijnen zodra hij stopt.",
+      sv_line: "Tegen je basislijn: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh minder)", sv_more: "{p} % ({k} kWh meer)", sv_month: "deze maand {p} %", sv_nodiff: "deze maand geen meetbaar verschil", sv_collect: "deze maand nog in opbouw",
       no_data: "Nog geen dagdata. De cijfers verschijnen na de eerste volledige dag.",
       not_found: "Daikin Cycle ML-entiteiten niet gevonden. Is de integratie ingesteld?",
       quality: "Kwaliteit", avg_quality: "Gem. kwaliteit", cycles: "Cycli", runtime: "Bedrijfstijd",
@@ -253,6 +256,7 @@
       buh_today: "Appoint", defrost_today: "Dégivrages",
       alerts_today: "Alertes du jour", no_alerts: "Aucune alerte aujourd'hui",
       first_run: "Le premier cycle est toujours en cours. La qualité et les chiffres par cycle apparaissent à sa fin.",
+      sv_line: "Par rapport à votre référence : {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh de moins)", sv_more: "{p} % ({k} kWh de plus)", sv_month: "ce mois-ci {p} %", sv_nodiff: "ce mois-ci aucun écart mesurable", sv_collect: "ce mois-ci encore en collecte",
       no_data: "Pas encore de données journalières. Elles apparaissent après la première journée complète.",
       not_found: "Entités Daikin Cycle ML introuvables. L'intégration est-elle configurée ?",
       quality: "Qualité", avg_quality: "Qualité moy.", cycles: "Cycles", runtime: "Marche",
@@ -285,6 +289,7 @@
       buh_today: "Resistenza ausiliaria", defrost_today: "Sbrinamenti",
       alerts_today: "Avvisi di oggi", no_alerts: "Nessun avviso oggi",
       first_run: "Il primo ciclo è ancora in corso. La qualità e i valori per ciclo compaiono quando termina.",
+      sv_line: "Rispetto al riferimento: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh in meno)", sv_more: "{p} % ({k} kWh in più)", sv_month: "questo mese {p} %", sv_nodiff: "questo mese nessuna differenza misurabile", sv_collect: "questo mese ancora in raccolta",
       no_data: "Ancora nessun dato giornaliero. I valori compaiono dopo la prima giornata completa.",
       not_found: "Entità di Daikin Cycle ML non trovate. L'integrazione è configurata?",
       quality: "Qualità", avg_quality: "Qualità media", cycles: "Cicli", runtime: "Funzionamento",
@@ -644,8 +649,21 @@
         defrosts: num(st("defrost_count_today") && st("defrost_count_today").state),
         last_cycle_known: num(st("last_cycle") && st("last_cycle").state) !== null,
         alerts: Array.isArray(alertsA.alerts) ? alertsA.alerts : [],
+        sv: svToday(at("savings")),
       },
     };
+  }
+
+  /* #639 PR3: the last judged day against the frozen baseline (today is
+     judged once it is finalised) and the month when it is measured */
+  function svToday(a) {
+    if (!a || !a.baseline) return null;
+    const days = (Array.isArray(a.days) ? a.days : []).filter((d) => d && !d.reason && num(d.saved_pct) !== null && num(d.saved_kwh) !== null);
+    const month = (a.periods || {}).month || null;
+    const last = days.length ? days[days.length - 1] : null;
+    if (!last && !(month && month.days)) return null;
+    return { day: last ? last.day : null, pct: last ? num(last.saved_pct) : null, kwh: last ? num(last.saved_kwh) : null,
+      month: month && month.shown ? num(month.saved_pct) : null, status: month ? month.status : null };
   }
 
   /* title line of an alert message ("🧠 Daikin Cycle ML — ML anomaly detected") */
@@ -698,6 +716,22 @@
       + `</div>${modes ? `<div class="modes">${modes}</div>` : ""}</div>`;
   }
 
+  function svLine(sv, t, f, now, lang) {
+    const fill = (tpl, p) => String(tpl).replace(/\{(\w+)\}/g, (x, k) => (p[k] === undefined ? x : p[k]));
+    const signed = (v) => (v >= 0 ? "−" : "+") + f.n1(Math.abs(v));
+    const parts = [];
+    if (sv.day) {
+      const d = new Date(now - 86400000), y = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      const [yy, mo, dd] = sv.day.split("-").map(Number);
+      const day = sv.day === y ? t.yesterday : new Date(yy, mo - 1, dd).toLocaleDateString(lang, { day: "numeric", month: "short" });
+      parts.push(fill(t.sv_day, { day, v: fill(sv.pct >= 0 ? t.sv_less : t.sv_more, { p: signed(sv.pct), k: f.n1(Math.abs(sv.kwh)) }) }));
+    }
+    if (sv.month !== null) parts.push(fill(t.sv_month, { p: signed(sv.month) }));
+    else if (sv.status === "no_difference") parts.push(t.sv_nodiff);
+    else if (sv.status === "collecting") parts.push(t.sv_collect);
+    return `<div class="note" data-sv-today="1">📉 ${esc(fill(t.sv_line, { parts: parts.join(", ") }))}</div>`;
+  }
+
   function renderToday(m, t, f, ui) {
     const td = m.today;
     let s = "";
@@ -717,6 +751,7 @@
       + tile(t.buh_today, td.buh_s === null ? "—" : f.dur(td.buh_s / 60), td.buh_s ? C.buh : null)
       + tile(t.defrost_today, f.n0(td.defrosts), td.defrosts ? C.defrost : null)
       + `</div>`;
+    if (td.sv) s += svLine(td.sv, t, f, m.now, m.lang);
     s += `<div class="sect">${esc(t.alerts_today)}${td.alerts.length ? ` · ${td.alerts.length}` : ""}</div>`;
     if (!td.alerts.length) {
       s += `<div class="note ok">✅ ${esc(t.no_alerts)}</div>`;

@@ -10,6 +10,11 @@
   the season) is measured with medium or high confidence; orange when the
   heat pump used more. Tap it for the `savings` sensor; the Reports card's
   Savings tab has the details. EN / NL / FR / IT.
+- Today tab: one line against your savings baseline (#639): *Against your
+  baseline: yesterday −10.2 % (1.5 kWh less), this month −8.0 %*. Today
+  is judged once the day is finalised, so the line names the last judged
+  day; the month shows its figure at medium or high confidence, otherwise
+  *no measurable difference* or *still collecting*.
 
 ## [1.5.1] - 2026-12-07
 

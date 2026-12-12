@@ -15,6 +15,7 @@ light and dark at phone and desktop width (R402).
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import json
 import shutil
 import subprocess
@@ -255,3 +256,88 @@ async def test_header_badge_only_when_measured(hass: HomeAssistant) -> None:
     assert 'data-ds="sv"' not in out["measured"]["open"]                                  # hidden while Setup is open
     assert out["nodev"]["sv"]["id"] in ("sensor.daikin_cycle_ml_savings", "sensor.other_savings")
     assert out["none"] == [None, None]
+
+
+async def test_daily_summary_today_line(hass: HomeAssistant) -> None:
+    """#639 PR3: one line on the Daily summary's Today tab: the last judged
+    day against the baseline and the month (or its status)."""
+    from tests.test_daily_summary_native_card import _fixture
+    from tests.test_daily_summary_native_card import _run as _daily
+
+    r = await _responses(hass, 0.12)
+    attrs = {k: v for k, v in r["savings"].items() if k != "state"}
+    last = [d for d in attrs["days"] if d["reason"] is None][-1]
+    month = attrs["periods"]["month"]
+
+    def case(lang: str, a: dict[str, Any] | None, now: str | None = None) -> dict[str, Any]:
+        c = _fixture(lang)
+        if a is not None:
+            sid = "sensor.daikin_cycle_ml_" + SV_ID[lang]
+            dev = next(v.get("device_id") for v in c["entities"].values() if v.get("translation_key") == "hp_specs")
+            c["entities"][sid] = {"platform": "daikin_cycle_ml", "translation_key": "savings", "device_id": dev}
+            c["states"][sid] = {"entity_id": sid, "state": "unknown", "attributes": a}
+        if now:
+            c["now"] = now
+        return c
+
+    after = last["day"] + "T12:00:00"
+    next_day = (dt.date.fromisoformat(last["day"]) + dt.timedelta(days=1)).isoformat() + "T12:00:00"
+    out = await asyncio.to_thread(_daily, {lang: case(lang, attrs, next_day) for lang in SV_ID}
+                                  | {"dated": case("en", attrs, after + "+00:00"), "none": case("en", None),
+                                     "nobase": case("en", {**attrs, "baseline": None})})
+    html = {k: v["html"]["today"] for k, v in out["cases"].items()}
+    en = _text(html["en"])
+    word = "less" if last["saved_pct"] >= 0 else "more"
+    sign = "−" if last["saved_pct"] >= 0 else "+"
+    assert f"Against your baseline: yesterday {sign}{abs(last['saved_pct']):.1f} % ({abs(last['saved_kwh']):.1f} kWh {word})" in en, en
+    tail = (f"this month −{abs(month['saved_pct']):.1f} %" if month["shown"] else
+            {"no_difference": "this month no measurable difference", "collecting": "this month still collecting"}[month["status"]])
+    assert tail in en
+    assert "Tegen je basislijn: gisteren" in _text(html["nl"]) and "Par rapport à votre référence : hier" in _text(html["fr"])
+    assert "Rispetto al riferimento: ieri" in _text(html["it"])
+    assert "Against your baseline: yesterday" not in _text(html["dated"]) and "Against your baseline:" in _text(html["dated"])
+    assert "data-sv-today" not in html["none"] and "data-sv-today" not in html["nobase"]
+    if _playwright():
+        await asyncio.to_thread(_daily_chromium, case("en", attrs), case("nl", attrs))
+
+
+DAILY = r"""
+const { chromium } = require('playwright'); const fs = require('fs');
+const D = JSON.parse(fs.readFileSync(0, 'utf8'));
+(async () => {
+  const b = await chromium.launch(); const out = {};
+  for (const [name, c, dark] of [['daily_today_en', D.en, false], ['daily_today_nl_dark', D.nl, true]]) {
+    const p = await b.newPage({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light' });
+    const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+    const css = dark ? ':root{--card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--divider-color:#3a3a3a}body{background:#111}'
+      : ':root{--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#727272;--divider-color:#e0e0e0}body{background:#fafafa}';
+    await p.setContent(`<html><head><style>${css}</style></head><body style="margin:0;padding:8px"><div id="c"></div></body></html>`);
+    await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement { connectedCallback(){ this.style.display='block'; this.style.background='var(--card-background-color)'; this.style.borderRadius='12px'; } });" });
+    await p.addScriptTag({ content: fs.readFileSync(D.card, 'utf8') });
+    out[name] = await p.evaluate(async (c) => {
+      const el = document.createElement('daikin-daily-summary-card'); el.setConfig({ window: 7 });
+      document.getElementById('c').appendChild(el);
+      el.hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang } };
+      await new Promise((r) => setTimeout(r, 100));
+      const n = el.shadowRoot.querySelector('[data-sv-today]');
+      return { line: n ? n.textContent : null };
+    }, c);
+    out[name].errors = errors;
+    await p.screenshot({ path: `${D.shots}/${name}.png`, fullPage: true });
+    await p.close();
+  }
+  await b.close();
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+
+
+def _daily_chromium(en: dict[str, Any], nl: dict[str, Any]) -> None:
+    SHOTS.mkdir(exist_ok=True)
+    card = FRONT / "daikin-daily-summary-card.js"
+    proc = subprocess.run(["node", "-e", DAILY], capture_output=True, text=True, timeout=180, check=False,
+                          input=json.dumps({"card": str(card), "en": en, "nl": nl, "shots": str(SHOTS)}))
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    assert out["daily_today_en"]["errors"] == [] and "Against your baseline:" in out["daily_today_en"]["line"]
+    assert out["daily_today_nl_dark"]["errors"] == [] and "Tegen je basislijn:" in out["daily_today_nl_dark"]["line"]

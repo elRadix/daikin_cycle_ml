@@ -163,7 +163,8 @@ def test_registered_element_editor_and_picker(out):
 def test_entities_found_in_every_language(out, case):
     r = out["cases"][case]
     assert r["ok"] is True
-    assert all(r["ids"].values()), r["ids"]
+    # the fixture predates the savings sensor (#639); test_639_savings_card renders it from the prod-1 replay
+    assert all(v for k, v in r["ids"].items() if k != "savings"), r["ids"]
     assert r["days"] == 3
 
 
