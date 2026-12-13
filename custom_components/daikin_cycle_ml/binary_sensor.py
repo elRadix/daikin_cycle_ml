@@ -30,7 +30,7 @@ from .const import (
     tolerant_on,
 )
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot, short_off_pause_of
-from .engine.timer_health import is_stale
+from .engine.timer_health import is_stale, latest_source_report
 from .entity import DaikinCycleMLEntity, async_remove_stale_entities
 from .storage.store import _is_transient_int
 
@@ -155,32 +155,18 @@ def _is_source_stale(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:
     if _last_ok <= 0:
         return False
     thr = SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS
-    # v1.19.9: check the SOURCE entity last_updated, not our own tick.
-    # Pre-fix a slow tick (ML pipeline / rollup / datasheet refresh)
-    # made this fire critical alerts even though the source was
-    # updating every 22-33s. Real prod 2026-11-05: alerts at 09:15,
-    # 10:16, 11:18 (61-62 min apart) with healthy source throughout.
+    # Consult HA at decision time: a slow poll can finish after newer
+    # state reports have already arrived. Individual mode deliberately
+    # does not consult the separately configured monolithic sensor.
     hass = getattr(c, "hass", None)
-    src_entity = getattr(c, "source_entity", None)
-    if hass is not None and src_entity:
-        st = hass.states.get(src_entity)
-        if st is not None:
-            # v1.19.9: isinstance gate -- MagicMock/None/broken state
-            # falls through to tick-based fallback instead of raising
-            # TypeError on `MagicMock > float` comparisons.
-            from datetime import datetime as _dt
-            # v1.22.10: prefer last_reported (bumps on every publish)
-            # over last_updated (bumps only on value change). ESPAltherma
-            # publishes every 30s even when values are unchanged; at
-            # stable weather last_updated can be minutes old while the
-            # source is perfectly healthy. Fall back to last_updated
-            # for HA <2023.9 or mocked states without last_reported.
-            lu = getattr(st, "last_reported", None)
-            if not isinstance(lu, _dt):
-                lu = getattr(st, "last_updated", None)
-            if isinstance(lu, _dt):
-                return (_now() - lu.timestamp()) > thr
-    # Fallback: no hass handle (unit test) or source missing -> tick.
+    if hass is not None:
+        source_ids = getattr(s, "source_entity_ids", None)
+        if source_ids is None:  # snapshots without per-source metadata
+            source_entity = getattr(c, "source_entity", None)
+            source_ids = (source_entity,) if source_entity else ()
+        report = latest_source_report(hass.states, source_ids)
+        if report:
+            return is_stale(report, _now(), thr)
     return is_stale(_last_ok, _now(), thr)
 
 

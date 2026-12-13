@@ -11,7 +11,7 @@ import time
 import traceback
 from collections import deque
 from collections.abc import Callable, Coroutine, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import datetime
 from datetime import timedelta
 from typing import Any, Concatenate, ParamSpec, TypeVar, cast
@@ -194,11 +194,13 @@ from .engine.model_datasheets import (
 )
 from .engine.model_profiles import defaults_for
 from .engine.notification_engine import (
+    AlertSpec,
     build_status_message,
     evaluate_alerts,
     passes_filters,
 )
 from .engine.quality_scorer import rescore_history, score_breakdown, score_cycle
+from .engine.timer_health import latest_source_report
 from .engine.status_report import KMEANS_ADVICE_BY_REASON  # I2
 from .engine.thermal import (
     bivalent_present_from_attrs as _bivalent_present_from_attrs,
@@ -259,6 +261,28 @@ def _clip_message(msg: str, limit: int = _ALERT_MESSAGE_MAX) -> str:
 _KMEANS_BACKFILL_DELAY_S = 300
 
 
+_PERSISTENT_ALERT_CHANNEL = "persistent_notification"
+_ALERT_RETRY_DELAYS_S = (60.0, 120.0)
+_ALERT_RETRY_LIFETIME_S = 300.0
+_ALERT_RETRY_COOLDOWN_S = 900.0
+
+
+@dataclass(frozen=True)
+class _AlertDelivery:
+    succeeded: bool = False
+    failed: frozenset[str] = frozenset()
+
+
+@dataclass
+class _AlertRetry:
+    alert: AlertSpec
+    one_shot_key: float | None
+    occurred_at: float
+    due_at: float
+    delivery: _AlertDelivery
+    attempts: int = 0
+
+
 @dataclass
 class DataSnapshot:
     """Latest coordinator payload."""
@@ -312,6 +336,7 @@ class DataSnapshot:
     inv_freq_secondary: float | None = None
     quality_live: int | None = None
     quality_live_duration_s: float | None = None
+    source_entity_ids: tuple[str, ...] | None = None
 
 
 # --- FEAT-2: live thermal power helpers ---
@@ -902,7 +927,7 @@ class _AutoSourceChoice:
     mono_missing: list[str]
     ind_attrs: dict[str, Any]
     ind_missing: list[str]
-    ind_discovered: int
+    ind_entity_ids: tuple[str, ...]
     mono_cov: int
     ind_cov: int
     reason: str
@@ -1197,6 +1222,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._db_integrity_ok: bool = True
         self._migration_error: str | None = None
         self._last_alert_sent: dict[str, float] = {}
+        self._alert_retries: dict[str, _AlertRetry] = {}
         # PR E: 7d rollup cache (refreshed before each dispatch)
         self._defrost_7d_sum: int = 0
         # #463: weather-aware weekly defrost limit (engine/defrost_limit).
@@ -1357,8 +1383,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     async def async_setup_alert_persistence(self) -> None:
         """Hydrate _last_alert_sent from HA Store."""
         from homeassistant.helpers.storage import Store
+        # Legacy shared data stored no entry ID, so even a currently
+        # single-entry install cannot safely attribute it to this unit.
         self._alert_store = Store(
-            self.hass, ALERT_STORE_VERSION, ALERT_STORE_KEY,
+            self.hass, ALERT_STORE_VERSION, f"{ALERT_STORE_KEY}.{self.entry.entry_id}",
         )
         raw = await self._alert_store.async_load() or {}
         data = raw.get("data", {}) if isinstance(raw, dict) else {}
@@ -1379,7 +1407,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     def _schedule_alert_save(self) -> None:
         """Debounced save: coalesce writes over ALERT_STORE_SAVE_DELAY."""
-        if self._alert_store is None:
+        if getattr(self, "_alert_store", None) is None:
             return
         if self._alert_save_unsub is not None:
             self._alert_save_unsub()
@@ -2500,6 +2528,19 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         )
         return cop_r, _src
 
+    def _same_telemetry_device(self, individual_ids: tuple[str, ...]) -> bool:
+        """Only borrow data when HA links all contributing readings to one device."""
+        if not individual_ids:
+            return False
+        registry = er.async_get(self.hass)
+        mono = registry.async_get(self.source_entity)
+        if mono is None or mono.device_id is None:
+            return False
+        return all(
+            (entry := registry.async_get(entity_id)) is not None and entry.device_id == mono.device_id
+            for entity_id in individual_ids
+        )
+
     def _resolve_auto_source(self) -> _AutoSourceChoice:
         """Coverage-based AUTO source resolution (#281 T8b).
 
@@ -2529,6 +2570,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
         ind = resolve_attrs(self.hass, prefix=self.individual_prefix)
         ind_attrs = dict(ind.attrs)
+        ind_entity_ids = tuple(dict.fromkeys(getattr(ind, "entity_ids", {}).values()))
         ind_missing = list(ind.missing_required)
         ind_cov = len(REQUIRED_ATTRIBUTES) - len(ind_missing)
 
@@ -2552,13 +2594,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             )
 
         # v2 wins on tie (Q1) but only carries the required attributes.
-        # Fill the rest from the monolithic sensor when it exists
-        # (ESPAltherma "Stats: ..." native counters, raw labels), so the
-        # tie switch does not silently drop native runtime/defrost/BUH/
-        # starts and the outdoor fallback (prod-1 after 21:48 restart).
-        # Individual values keep precedence for every shared key.
+        # Preserve native counters when both sources are verified to
+        # be the same unit. An unregistered or separate device cannot
+        # supplement the individual source, even on a coverage tie.
         supplemented = 0
-        if chosen == "individual" and mono_attrs:
+        if chosen == "individual" and mono_attrs and self._same_telemetry_device(ind_entity_ids):
             extra = {k: v for k, v in mono_attrs.items() if k not in ind_attrs}
             supplemented = len(extra)
             ind_attrs = {**extra, **ind_attrs}
@@ -2586,7 +2626,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         return _AutoSourceChoice(
             chosen=chosen, mono_state=mono_state, mono_attrs=mono_attrs,
             mono_missing=mono_missing, ind_attrs=ind_attrs,
-            ind_missing=ind_missing, ind_discovered=ind.discovered_count,
+            ind_missing=ind_missing, ind_entity_ids=ind_entity_ids,
             mono_cov=mono_cov, ind_cov=ind_cov, reason=reason,
         )
 
@@ -2641,10 +2681,32 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             phases[phase] = phases.get(phase, 0.0) + (t - last) * 1000
         self._tick_mark_t = t
 
+    async def _frozen_source_snapshot(
+        self, snap: DataSnapshot, *, sample_present: bool = True,
+    ) -> DataSnapshot:
+        """Keep the live cycle and evaluate source health without a detector tick."""
+        frozen = self.detector.snapshot()
+        snap.state = self.detector.state
+        snap.mode = frozen.get("mode", "unknown")
+        snap.cycle_start_ts = float(frozen.get("start_ts") or 0.0)
+        # Partial readings can still supply BUH/defrost telemetry. With no
+        # source entity, advance only the clock so a recovered reading is
+        # not counted across the outage.
+        if sample_present:
+            self._tick_buh_and_defrost(snap.attrs, snap.last_sample_ts)
+        else:
+            self._last_runtime_tick_ts = snap.last_sample_ts
+        await self._async_dispatch_alerts(snap, source_only=True)
+        return snap
+
     @_instrument_tick
     async def _async_update_data(self) -> DataSnapshot:
         now = time.time()
-        snap = DataSnapshot(last_sample_ts=now)
+        previous = getattr(self, "data", None)
+        snap = DataSnapshot(
+            last_sample_ts=now,
+            last_success_ts=getattr(previous, "last_success_ts", 0.0),
+        )
         self.store.daily_reset_if_needed(now)
         # v1.6.0-C6a: persist OLD-day accumulators BEFORE reset
         _day_now = time.strftime("%Y-%m-%d", time.localtime(float(now)))
@@ -2675,16 +2737,19 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     attrs = choice.ind_attrs
                     snap.attrs = attrs
                     snap.missing_attrs = list(choice.ind_missing)
-                    if choice.ind_discovered > 0:
-                        snap.last_success_ts = now
+                    snap.source_entity_ids = choice.ind_entity_ids
+                    report = latest_source_report(self.hass.states, snap.source_entity_ids)
+                    if report:
+                        snap.last_success_ts = report
                     _should_freeze = len(attrs) == 0
                 else:
+                    snap.source_entity_ids = (self.source_entity,)
                     if choice.mono_state is None:
-                        return snap
+                        return await self._frozen_source_snapshot(snap, sample_present=False)
                     attrs = choice.mono_attrs
                     snap.attrs = attrs
                     snap.missing_attrs = list(choice.mono_missing)
-                    snap.last_success_ts = now
+                    snap.last_success_ts = latest_source_report(self.hass.states, snap.source_entity_ids) or now
                     _should_freeze = _detection_blocked(snap.missing_attrs, attrs)
             elif self.source_type == SOURCE_TYPE_INDIVIDUAL:
                 # v1.20.0 #281: ESPAltherma v2 individual entities.
@@ -2692,8 +2757,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 attrs = dict(result.attrs)
                 snap.attrs = attrs
                 snap.missing_attrs = list(result.missing_required)
-                if result.discovered_count > 0:
-                    snap.last_success_ts = now
+                snap.source_entity_ids = tuple(dict.fromkeys(getattr(result, "entity_ids", {}).values()))
+                report = latest_source_report(self.hass.states, snap.source_entity_ids)
+                if report:
+                    snap.last_success_ts = report
                 _should_freeze = len(attrs) == 0
                 # #339 A6: diagnostics show the source for every source type
                 self._source_resolution = {
@@ -2704,6 +2771,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             elif self.source_type == SOURCE_TYPE_P1P2:
                 # #512: P1/P2 MQTT bridge entities, translated per role
                 p1 = self._read_p1p2(now)
+                # Use this bridge's last successful read, never a separate
+                # monolithic sensor's report time.
+                snap.source_entity_ids = ()
                 attrs = dict(p1.attrs)
                 snap.attrs = attrs
                 snap.missing_attrs = list(p1.missing_required)
@@ -2711,9 +2781,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     snap.last_success_ts = now
                 _should_freeze = _detection_blocked(snap.missing_attrs, attrs)
             else:  # SOURCE_TYPE_MONOLITHIC
+                snap.source_entity_ids = (self.source_entity,)
                 state = self.hass.states.get(self.source_entity)
                 if state is None:
-                    return snap
+                    return await self._frozen_source_snapshot(snap, sample_present=False)
                 custom_map = (
                     self.options.get("custom_attribute_map")
                     or self.entry.data.get("custom_attribute_map")
@@ -2722,7 +2793,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 attrs = read(state, custom_map=custom_map)
                 snap.attrs = attrs
                 snap.missing_attrs = missing_required(attrs)
-                snap.last_success_ts = now
+                snap.last_success_ts = latest_source_report(self.hass.states, snap.source_entity_ids) or now
                 _should_freeze = _detection_blocked(snap.missing_attrs, attrs)
                 self._source_resolution = {
                     "mode": "monolithic", "entity": self.source_entity,
@@ -2738,15 +2809,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # ~60s off-gap -> short_off alert. last_success_ts is
                 # intentionally NOT frozen so source_stale still tracks
                 # real sensor liveness.
-                _frozen = self.detector.snapshot()
-                snap.state = self.detector.state
-                snap.mode = _frozen.get("mode", "unknown")
-                snap.cycle_start_ts = float(_frozen.get("start_ts") or 0.0)
-                # v1.20.0 #280: tick tolerates partial attrs. Runs during
-                # freeze so non-BUH models and partial v2 attrs keep
-                # incrementing defrost/BUH counters.
-                self._tick_buh_and_defrost(attrs, now)
-                return snap
+                return await self._frozen_source_snapshot(snap)
             await self._async_ensure_dhw_present(snap)
             self._track_setpoint(attrs)
             snap.power_w = self._read_power_w()
@@ -4835,6 +4898,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         return dict(self._model_profile)
 
     @property
+    def model_profile_speed_defaults(self) -> dict[str, float]:
+        """Compressor bounds before manual overrides, as used in snapshots."""
+        model = str(self.entry.data.get("model") or "")
+        datasheet = _get_datasheet(self._datasheet_merged, model)
+        return _model_profile.speed_defaults(datasheet, self.rps_learned)
+
+    @property
     def rps_learned(self) -> dict[str, Any]:
         """#467: compressor speed range learned from this installation."""
         return dict(self._rps_learned)
@@ -5398,7 +5468,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             emoji_enabled=bool(self.options.get('notify_emoji_enabled', True)),
          full_model=self._notify_full_model)
         alert = SimpleNamespace(
-            persistent=True,
+            persistent=bool(self.options.get("persistent_enabled", True)),
             message=msg,
             notif_id='daikin_cop_low',
             alert_type='cop_low',
@@ -5449,7 +5519,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             emoji_enabled=bool(self.options.get('notify_emoji_enabled', True)),
          full_model=self._notify_full_model)
         alert = SimpleNamespace(
-            persistent=True,
+            persistent=bool(self.options.get("persistent_enabled", True)),
             message=msg,
             notif_id='daikin_stooklijn',
             alert_type='stooklijn_advies',
@@ -7428,6 +7498,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
         now = _t.time()
         persistent = bool(opts.get("persistent_enabled", True))
+        filtered = (
+            "[filtered] No alert produced. Use the ignore-filters "
+            "toggle or check alert_group_* / quiet_hours / "
+            "aggregation options."
+        )
+
+        if alert_kind in {"cop_low", "stooklijn_advies"} and not passes_filters(
+            alert_kind, "warning", opts, now,
+        ):
+            return filtered
 
         if alert_kind == "cop_low":
             msg = build_cop_low_message(
@@ -7439,7 +7519,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 alert_type="cop_low",
                 severity="warning",
                 message=msg,
-                notif_id="daikin_cycle_ml_cop_low",
+                notif_id="daikin_cycle_ml_test_cop_low",
                 dedupe_key="cop_low",
                 persistent=persistent,
             )
@@ -7463,7 +7543,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 alert_type="stooklijn_advies",
                 severity="warning",
                 message=msg,
-                notif_id="daikin_cycle_ml_stooklijn_advies",
+                notif_id="daikin_cycle_ml_test_stooklijn",
                 dedupe_key="stooklijn_advies",
                 persistent=persistent,
             )
@@ -7490,14 +7570,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             **self._boiler_kwargs_for_alerts(),
          full_model=self._notify_full_model)
         if not alerts:
-            return (
-                "[filtered] No alert produced. Use the ignore-filters "
-                "toggle or check alert_group_* / quiet_hours / "
-                "aggregation options."
-            )
+            return filtered
         parts = []
         for a in alerts:
-            await self._emit_alert(a)
+            await self._emit_alert(replace(a, notif_id=f"daikin_cycle_ml_test_{a.alert_type}"))
             parts.append(a.message)
         return "\n---\n".join(parts)
 
@@ -7524,6 +7600,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         emoji = bool(opts.get("notify_emoji_enabled", True))
         lang = self._notify_language(opts)
         ctx_all = self._build_alert_context(self.data)
+        now = time.time()
 
         parts: list[str] = []
         seen: set[str] = set()
@@ -7532,6 +7609,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 continue
             seen.add(bkey)
             alert_type, severity, _ = spec_tuple
+            if not passes_filters(alert_type, severity, opts, now):
+                continue
             ctx = ctx_all.get(bkey) or ctx_all.get(alert_type) or {}
             msg = build_rich_alert(
                 bkey, severity, ctx,
@@ -7548,84 +7627,169 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self._emit_alert(spec)
             parts.append("=== " + bkey + " ===\n" + msg)
 
-        cop_msg = build_cop_low_report(
-            COP_LOW_THRESHOLD - TEST_ALERT_DELTA, 8,
-            language=lang, emoji_enabled=emoji,
-         full_model=self._notify_full_model)
-        await self._emit_alert(AlertSpec(
-            alert_type="cop_low", severity="warning",
-            message=cop_msg,
-            notif_id="daikin_cycle_ml_test_cop_low",
-            dedupe_key="test_cop_low", persistent=persistent,
-        ))
-        parts.append("=== cop_low ===\n" + cop_msg)
+        if passes_filters("cop_low", "warning", opts, now):
+            cop_msg = build_cop_low_report(
+                COP_LOW_THRESHOLD - TEST_ALERT_DELTA, 8,
+                language=lang, emoji_enabled=emoji,
+             full_model=self._notify_full_model)
+            await self._emit_alert(AlertSpec(
+                alert_type="cop_low", severity="warning",
+                message=cop_msg,
+                notif_id="daikin_cycle_ml_test_cop_low",
+                dedupe_key="test_cop_low", persistent=persistent,
+            ))
+            parts.append("=== cop_low ===\n" + cop_msg)
 
-        fake_stook = {
-            "state": "lower_lwt",
-            "step_c": 2,
-            "besparing_cop_pct": 12.0,
-            "comfort_impact": -0.3,
-            "betrouwbaarheid": 0.75,
-            "samples": 42,
-        }
-        stook_msg = build_stooklijn_report(fake_stook, language=lang, emoji_enabled=emoji, full_model=self._notify_full_model)
-        await self._emit_alert(AlertSpec(
-            alert_type="stooklijn_advies", severity="warning",
-            message=stook_msg,
-            notif_id="daikin_cycle_ml_test_stooklijn",
-            dedupe_key="test_stooklijn", persistent=persistent,
-        ))
-        parts.append("=== stooklijn_advies ===\n" + stook_msg)
+        if passes_filters("stooklijn_advies", "warning", opts, now):
+            fake_stook = {
+                "state": "lower_lwt",
+                "step_c": 2,
+                "besparing_cop_pct": 12.0,
+                "comfort_impact": -0.3,
+                "betrouwbaarheid": 0.75,
+                "samples": 42,
+            }
+            stook_msg = build_stooklijn_report(fake_stook, language=lang, emoji_enabled=emoji, full_model=self._notify_full_model)
+            await self._emit_alert(AlertSpec(
+                alert_type="stooklijn_advies", severity="warning",
+                message=stook_msg,
+                notif_id="daikin_cycle_ml_test_stooklijn",
+                dedupe_key="test_stooklijn", persistent=persistent,
+            ))
+            parts.append("=== stooklijn_advies ===\n" + stook_msg)
 
-        return "\n\n".join(parts)
+        return "\n\n".join(parts) or "[filtered] No alerts produced."
 
-    async def _async_dispatch_alerts(self, snap: DataSnapshot) -> None:
-
-
+    async def _async_dispatch_alerts(
+        self, snap: DataSnapshot, *, source_only: bool = False
+    ) -> None:
         """Evaluate + emit alerts. Never raises."""
         try:
             now = time.time()
-            # #605: 7-day aggregates read four DB queries; on every 30 s tick
-            # and without a budget they made the tick wait 26 s on prod-1
-            # behind a call that held the database. Every few minutes,
-            # bounded like the other DB views.
-            if now - float(getattr(self, "_rollups_7d_ts", 0.0) or 0.0) >= ROLLUPS_7D_EVERY_S:
-                self._rollups_7d_ts = now
-                await self._bounded_refresh("rollups_7d", self._refresh_7d_rollups())
-            states = self._alert_binary_states(snap)
+            if source_only:
+                from .binary_sensor import SOURCE_STALE_FACTOR, _is_source_stale
+                states = {"source_stale": _is_source_stale(snap, self)}
+                ctx = {"source_stale": {
+                    "age_s": round(now - snap.last_success_ts, 1),
+                    "threshold_s": SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS,
+                    "source_sensor": self.source_entity,
+                    "mode": snap.mode,
+                }}
+            else:
+                # #605: Keep the rollup refresh bounded and off unavailable ticks.
+                if now - float(getattr(self, "_rollups_7d_ts", 0.0) or 0.0) >= ROLLUPS_7D_EVERY_S:
+                    self._rollups_7d_ts = now
+                    await self._bounded_refresh("rollups_7d", self._refresh_7d_rollups())
+                states = self._alert_binary_states(snap)
+                ctx = self._build_alert_context(snap)
+            skip = await self._retry_alerts(states, now, source_only)
             alerts = evaluate_alerts(
                 states, self.options, now, self._last_alert_sent,
-                context=self._build_alert_context(snap),
+                context=ctx,
                 language=self._notify_language(),
-                **self._boiler_kwargs_for_alerts(),
+                **({} if source_only else self._boiler_kwargs_for_alerts()),
              full_model=self._notify_full_model)
             for alert in alerts:
-                await self._emit_alert(alert)
-                self._last_alert_sent[alert.alert_type] = now
-                # #605: one alert per pause / per short run
-                if alert.alert_type == "short_off":
-                    self._short_off_alerted_key = getattr(self, "_short_off_pending_key", None)
-                elif alert.alert_type == "short_run":
-                    self._short_run_alerted_key = getattr(self, "_short_run_pending_key", None)
-                self._schedule_alert_save()
-                self._alerts_today_dirty = True
-                # v1.19.7 fix #14: persist alert to DB (was dead code)
-                _db = getattr(self, "db", None)
-                if _db is not None:
-                    try:
-                        await _db.async_insert_alert(
-                            alert_type=alert.alert_type,
-                            severity=alert.severity,
-                            message=alert.message,
-                            ts=now,
-                        )
-                    except Exception:
-                        _LOGGER.debug(
-                            "alert DB persist failed: %s",
-                            alert.alert_type, exc_info=True,
-                        )
+                if alert.alert_type in skip:
+                    continue
+                await self._record_detected_alert(alert, now)
+                key = self._one_shot_alert_key(alert.alert_type)
+                delivery = await self._emit_alert(alert)
+                if delivery.succeeded:
+                    self._mark_alert_handoff(alert.alert_type, now, key)
+                if delivery.failed or not delivery.succeeded:
+                    # Even with no configured channel, keep one history row
+                    # for this occurrence instead of writing on every poll.
+                    delay = _ALERT_RETRY_DELAYS_S[0] if delivery.failed else _ALERT_RETRY_COOLDOWN_S
+                    self._alert_retries[alert.alert_type] = _AlertRetry(
+                        alert, key, now, now + delay, delivery,
+                    )
         except Exception:
             _LOGGER.exception("Alert dispatch failed")
+
+    def _one_shot_alert_key(self, alert_type: str) -> float | None:
+        if alert_type == "short_off":
+            return getattr(self, "_short_off_pending_key", None)
+        if alert_type == "short_run":
+            return getattr(self, "_short_run_pending_key", None)
+        return None
+
+    def _mark_alert_handoff(self, alert_type: str, now: float, key: float | None) -> None:
+        self._last_alert_sent[alert_type] = now
+        # Associate success with the original occurrence, not a newer run or
+        # pause that may have appeared while the first one awaited its retry.
+        if alert_type == "short_off":
+            self._short_off_alerted_key = key
+        elif alert_type == "short_run":
+            self._short_run_alerted_key = key
+        self._schedule_alert_save()
+
+    async def _record_detected_alert(self, alert: AlertSpec, now: float) -> None:
+        self._alerts_today_dirty = True
+        db = getattr(self, "db", None)
+        if db is not None:
+            try:
+                await db.async_insert_alert(
+                    alert_type=alert.alert_type, severity=alert.severity,
+                    message=alert.message, ts=now,
+                )
+            except Exception:
+                _LOGGER.debug("alert DB persist failed: %s", alert.alert_type, exc_info=True)
+
+    async def _retry_alerts(
+        self, states: Mapping[str, bool], now: float, source_only: bool,
+    ) -> set[str]:
+        retries = getattr(self, "_alert_retries", None)
+        if retries is None:
+            retries = self._alert_retries = {}
+        skip: set[str] = set()
+        for kind, pending in list(retries.items()):
+            if source_only and kind != "source_stale":
+                continue
+            if kind == "source_stale" and not states.get("source_stale", False):
+                # Don't report an outage after the source has recovered.
+                del retries[kind]
+                continue
+            if not pending.delivery.failed:
+                same_occurrence = (
+                    pending.one_shot_key is not None
+                    and pending.one_shot_key == self._one_shot_alert_key(kind)
+                )
+                if now >= pending.due_at and not same_occurrence:
+                    del retries[kind]
+                    continue
+                skip.add(kind)
+                continue
+            skip.add(kind)
+            if now - pending.occurred_at > _ALERT_RETRY_LIFETIME_S or not passes_filters(
+                kind, pending.alert.severity, self.options, now,
+            ):
+                self._finish_alert_retry(retries, kind, pending, now)
+                continue
+            if now < pending.due_at:
+                continue
+            result = await self._emit_alert(pending.alert, channels=pending.delivery.failed)
+            if result.succeeded and not pending.delivery.succeeded:
+                self._mark_alert_handoff(kind, now, pending.one_shot_key)
+            pending.delivery = _AlertDelivery(
+                result.succeeded or pending.delivery.succeeded, result.failed,
+            )
+            pending.attempts += 1
+            if result.failed and pending.attempts < len(_ALERT_RETRY_DELAYS_S):
+                pending.due_at = now + _ALERT_RETRY_DELAYS_S[pending.attempts]
+            else:
+                self._finish_alert_retry(retries, kind, pending, now)
+        return skip
+
+    @staticmethod
+    def _finish_alert_retry(
+        retries: dict[str, _AlertRetry], kind: str, pending: _AlertRetry, now: float,
+    ) -> None:
+        if pending.delivery.succeeded:
+            del retries[kind]
+            return
+        pending.delivery = _AlertDelivery()
+        pending.due_at = now + _ALERT_RETRY_COOLDOWN_S
 
     @property
     def _notify_full_model(self) -> str:
@@ -7728,26 +7892,53 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         mode = entry.options.get("parse_mode") if entry is not None else None
         return escape_for_parse_mode(message, mode if isinstance(mode, str) else None)
 
-    async def _emit_alert(self, alert: Any) -> None:
-        """Deliver a single alert via persistent + notify service."""
-        if alert.persistent:
+    async def _emit_alert(
+        self, alert: Any, *, channels: frozenset[str] | None = None,
+    ) -> _AlertDelivery:
+        """Report HA handoff independently for the enabled channels."""
+        succeeded = False
+        failed: set[str] = set()
+        if (
+            alert.persistent and self.options.get("persistent_enabled", True)
+            and (channels is None or _PERSISTENT_ALERT_CHANNEL in channels)
+        ):
+            entry = getattr(self, "entry", None)
+            entry_id = getattr(entry, "entry_id", None)
+            entry_title = getattr(entry, "title", None)
+            notif_id = (
+                f"{alert.notif_id}_{entry_id}" if isinstance(entry_id, str)
+                else alert.notif_id
+            )
+            title = (
+                f"Daikin Cycle ML ({entry_title})"
+                if isinstance(entry_title, str) and entry_title else "Daikin Cycle ML"
+            )
             try:
                 await self.hass.services.async_call(
                     "persistent_notification",
                     "create",
                     {
-                        "title": "Daikin Cycle ML",
+                        "title": title,
                         "message": alert.message,
-                        "notification_id": alert.notif_id,
+                        "notification_id": notif_id,
                     },
                     blocking=False,
                 )
             except Exception:
+                failed.add(_PERSISTENT_ALERT_CHANNEL)
                 _LOGGER.exception("persistent_notification failed")
+            else:
+                succeeded = True
         svc = self.options.get("notify_service")
-        if not (isinstance(svc, str) and "." in svc):
-            return
-        await self._dispatch_notify(str(svc), alert.message, context="alert")
+        if isinstance(svc, str) and "." in svc and (channels is None or svc in channels):
+            # Keep the dashboard token separate even if an unusual domain
+            # uses a service name resembling a persistent notification.
+            if await self._dispatch_notify(svc, alert.message, context="alert"):
+                succeeded = True
+            else:
+                failed.add(svc)
+        return _AlertDelivery(succeeded, frozenset(failed))
+
 
 # ---------------------------------------------------------------------
 # I2 (v1.9.0): kmeans_retrain_stale render helpers

@@ -14,6 +14,7 @@ R598: real _async_update_data ticks, real stale detection, real AUTO dispatch.
 from __future__ import annotations
 
 import time
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -147,33 +148,45 @@ def _full_attrs():
     }
 
 
+def _source_states(c):
+    if not hasattr(c, "_fixture_source_states"):
+        c._fixture_source_states = {}
+        c.hass.states.get = MagicMock(side_effect=c._fixture_source_states.get)
+    return c._fixture_source_states
+
+
 def _set_mono_available(c, available: bool):
+    states = _source_states(c)
     if available:
-        state = MagicMock()
-        state.attributes = _full_attrs()
-        c.hass.states.get = MagicMock(return_value=state)
+        states[c.source_entity] = SimpleNamespace(attributes=_full_attrs())
     else:
-        c.hass.states.get = MagicMock(return_value=None)
+        states.pop(c.source_entity, None)
 
 
 def _set_v2_available(c, available: bool, monkeypatch):
     import custom_components.daikin_cycle_ml.coordinator as coord_mod
     from custom_components.daikin_cycle_ml.const import REQUIRED_ATTRIBUTES
+
+    states = _source_states(c)
+    eid = c.individual_prefix + "flow_sensor_lmin"
     if available:
+        states[eid] = SimpleNamespace(last_reported=datetime.fromtimestamp(time.time(), UTC))
+
         def fake(h, prefix=None, custom_map=None):
             return SimpleNamespace(
                 attrs=_full_attrs(),
                 missing_required=[], collisions=[], discovered_count=12,
-                missing_consumed=[],
+                missing_consumed=[], entity_ids={ATTR_FLOW_SENSOR: eid},
             )
     else:
+        states.pop(eid, None)
         # v1.20.0 #281: "v2 empty" must return 0/12 coverage (all 12
         # required missing), NOT 11/12. Missing only 1 item would make
         # coverage=11, which AUTO considers "better than mono 0/12".
         def fake(h, prefix=None, custom_map=None):
             return SimpleNamespace(
                 attrs={}, missing_required=list(REQUIRED_ATTRIBUTES),
-                collisions=[], discovered_count=0, missing_consumed=[],
+                collisions=[], discovered_count=0, missing_consumed=[], entity_ids={},
             )
     monkeypatch.setattr(coord_mod, "resolve_attrs", fake)
 

@@ -397,6 +397,9 @@
   read `automation.season` (`engine/season.py`). Efficiency card 1.24.0:
   a ☀️ / ❄️ note in the Control tab, *Paused for the summer* as the
   blueprint's reason, release reason *summer or cooling started*.
+- Daikin Altherma 3 M **EBLA14D3W1** (three-phase, heating and cooling)
+  is selectable in setup and reconfiguration. It uses its own verified
+  performance data instead of the EDLA14D3V3 substitute (#670).
 
 ### Changed
 
@@ -448,6 +451,14 @@
   on Python 3.13+, next to the integration's own warning. The coordinator
   now waits with `asyncio.wait` (no shield, no cancel), so only the
   warning remains (M7.5, roadmap #653).
+- Sensor readings, freshness, and model diagnostics stay with the selected
+  heat pump. Saving profile settings preserves other overrides, and invalid
+  datasheets or inverted compressor limits are rejected (#678).
+- Failed alert deliveries can retry without consuming one-shot alerts or
+  repeating successful channels. Source outages still trigger data-quality
+  alerts, and each entry keeps separate alert state and notification IDs.
+  Test alerts and dashboard notifications honor their configured filters
+  and switches (#682).
 - Database maintenance preserves full daily totals across repeated cleanups,
   including runs that cross midnight. If a daily rollup fails, raw cycles are
   kept for retry (#675).
@@ -480,6 +491,11 @@
   verified hold; refusals and mismatched writes no longer hide external
   changes. Disabled or refusal-only blueprints remain in history without
   owning the card controls (#683).
+
+### Changed
+
+- Refresh the pinned ESPAltherma beta snapshots. Supported sensor labels and
+  model definitions are unchanged (#640).
 
 ### Security
 

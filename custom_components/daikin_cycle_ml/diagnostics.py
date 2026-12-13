@@ -940,7 +940,7 @@ async def async_get_config_entry_diagnostics(
         },
         "source_resolution": dict(getattr(coord, "_source_resolution", {}) or {}),
         # #522: the configured model against the unit code ESPAltherma reports
-        "model_check": model_check(hass, dict(entry.data or {}).get("model")),
+        "model_check": model_check(hass, dict(entry.data or {}).get("model"), coord=coord),
         "store": {
             "cycle_count": store.count(),
             "counters": counters,

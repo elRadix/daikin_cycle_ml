@@ -138,6 +138,7 @@ MODEL_EBLA04EV3 = "ebla04ev3"
 MODEL_EBLA06EV3 = "ebla06ev3"
 MODEL_EBLA08EV3 = "ebla08ev3"
 MODEL_EBLA09DA3W1 = "ebla09da3w1"
+MODEL_EBLA14D3W1 = "ebla14d3w1"
 MODEL_EDLQ05CV3 = "edlq05cv3"
 MODEL_EDLQ07CV3 = "edlq07cv3"
 MODEL_EDLQ11CV3 = "edlq11cv3"
@@ -213,6 +214,7 @@ MODEL_CHOICES = [
     MODEL_EBLA06EV3,
     MODEL_EBLA08EV3,
     MODEL_EBLA09DA3W1,
+    MODEL_EBLA14D3W1,
     MODEL_EDLQ05CV3,
     MODEL_EDLQ07CV3,
     MODEL_EDLQ11CV3,
@@ -283,6 +285,7 @@ MODEL_LABELS = {
     MODEL_EBLA06EV3: "Daikin Altherma 3 H - EBLA06EV3",
     MODEL_EBLA08EV3: "Daikin Altherma 3 H - EBLA08EV3",
     MODEL_EBLA09DA3W1: "Daikin Altherma 3 M - EBLA09DA3W1 (3-phase R32)",
+    MODEL_EBLA14D3W1: "Daikin Altherma 3 M - EBLA14D3W1 (3-phase R32)",
     MODEL_EDLQ05CV3: "Daikin Altherma Monobloc - EDLQ05CV3",
     MODEL_EDLQ07CV3: "Daikin Altherma Monobloc - EDLQ07CV3",
     MODEL_EDLQ11CV3: "Daikin Altherma Monobloc - EDLQ11CV3",
@@ -998,6 +1001,7 @@ MODEL_FAMILIES: dict[str, str] = {
 }
 
 MODEL_ALIASES: dict[str, str] = {
+    "ebla14da3w1": MODEL_EBLA14D3W1,  # Daikin EU product-table code (#670)
     MODEL_ERGA08EVH7: MODEL_ERGA08EAV3,
     "ehyhbh05av32": MODEL_EVLQ05CV3,
     "ehyhbh08av32": MODEL_EVLQ08CV3,

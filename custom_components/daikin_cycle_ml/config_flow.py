@@ -1427,15 +1427,17 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         errors: dict[str, str] = {}
         problem = ""
         if user_input is not None:
-            fields = {k: user_input.get(k) for k in ("kw", "rps_min", "rps_max")}
+            fields: dict[str, Any] = {k: user_input[k] for k in ("kw", "rps_min", "rps_max") if k in user_input}
             points = user_input.get("points") or []
-            found = mp.validate_edit(fields, points)
+            found = mp.validate_edit(
+                fields, points, current_fields=current["fields"],
+                speed_defaults=getattr(coord, "model_profile_speed_defaults", None),
+            )
             if found:
                 errors["base"] = "invalid_profile"
                 problem = "; ".join(found)
             else:
-                new = mp.edit({}, model, fields={k: v for k, v in fields.items() if v is not None},
-                              points=points)
+                new = mp.edit(current, model, fields=fields, points=points)
                 await mp.save(self.hass, entry.entry_id, new)
                 if coord is not None and hasattr(coord, "async_reload_model_profile"):
                     await coord.async_reload_model_profile()

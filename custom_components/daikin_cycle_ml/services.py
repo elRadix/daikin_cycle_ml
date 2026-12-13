@@ -447,14 +447,18 @@ async def _handle_set_model_profile(
     coord = _resolve_optional_coordinator(hass, call.data.get(ATTR_ENTRY_ID))
     fields = call.data.get("fields")
     points = call.data.get("points")
-    errors = mp.validate_edit(fields, points)
+    entry = coord.entry
+    model = str(entry.data.get("model") or "")
+    reset = bool(call.data.get("reset"))
+    profile = coord.model_profile
+    errors = mp.validate_edit(
+        fields, points, current_fields=profile["fields"] if not reset and profile["model"] == model else {},
+        speed_defaults=getattr(coord, "model_profile_speed_defaults", None),
+    )
     if errors:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="profile_not_saved",
                                      translation_placeholders={"errors": "; ".join(errors)})
-    entry = coord.entry
-    model = str(entry.data.get("model") or "")
-    new = mp.edit(coord.model_profile, model, fields=fields, points=points,
-                  reset=bool(call.data.get("reset")))
+    new = mp.edit(profile, model, fields=fields, points=points, reset=reset)
     saved = await mp.save(hass, entry.entry_id, new)
     await coord.async_reload_model_profile()
     await coord.async_request_refresh()

@@ -35,6 +35,7 @@ diagnostics, and via an INFO log on transition — never hidden.
 from __future__ import annotations
 
 import json
+import math
 import pathlib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -81,6 +82,7 @@ class ResolveResult:
     collisions: list[str] = field(default_factory=list)
     discovered_count: int = 0
     missing_consumed: list[str] = field(default_factory=list)
+    entity_ids: dict[str, str] = field(default_factory=dict)
 
 
 def _slug_variants(label: str) -> list[str]:
@@ -142,10 +144,11 @@ def to_label_unit(value: Any, unit: Any, label: str | None) -> Any:
         return value
     u = unit.strip()
     if u == "°F":
-        return round((value - 32.0) * 5.0 / 9.0, 3)
+        return round((value - 32.0) * (5.0 / 9.0), 3)
     want = "kWh" if (label or "").endswith("(kWh)") else "kW" if (label or "").endswith("(kW)") else None
     factor = _SCALE.get((want, u)) if want else None
-    return value * factor if factor else value
+    converted = value * factor if factor else value
+    return converted if math.isfinite(converted) else None
 
 
 def resolve_attrs(
@@ -191,6 +194,7 @@ def resolve_attrs(
             overrides[canonical] = make_json_key(actual)
 
     attrs: dict[str, Any] = {}
+    entity_ids: dict[str, str] = {}
     missing: list[str] = []
     missing_consumed: list[str] = []
     _required_set = frozenset(REQUIRED_ATTRIBUTES)
@@ -211,6 +215,7 @@ def resolve_attrs(
                 value = _read_entity_state(hass, entity_id, label)
                 if value is not None:
                     attrs[label] = value
+                    entity_ids[label] = entity_id
                     resolved = True
                     break
         if not resolved:
@@ -229,6 +234,7 @@ def resolve_attrs(
         collisions=collisions,
         discovered_count=len(index),
         missing_consumed=missing_consumed,
+        entity_ids=entity_ids,
     )
 
 

@@ -6,6 +6,8 @@
     "permission_grant": "ESPAltherma (raomin) granted use with attribution per issue #195.",
     "generated": "2026-10-30T00:00:00Z",
     "sources": [
+      "https://www.daikin.be/content/dam/Affiliates/DAB/DAB/document-library/catalogues/catalogues-dab/Catalogue%20chauffage%20Solutions%20residentielles.pdf#page=63",
+      "https://www.heatpumpkeymark.com/en/?cHash=c94ebfcb8344f941fff24ade2ce612d1&tx_pskeymark_frontend%5Baction%5D=downloadPdf&tx_pskeymark_frontend%5Bcontroller%5D=Frontend&tx_pskeymark_frontend%5Bsubtype%5D=2141&type=109126#page=5",
       "https://www.daikin.eu/en_us/products/product.table.html/EBLA09-14D3W1.html",
       "https://www.daikin.eu/en_us/products/product.table.html/ETBH16E9W7---EPRA14-18DW7.html",
       "https://www.heatpumpkeymark.com/en/?cHash=17c32cfa7a65284c633783773878cf0f",
@@ -1859,6 +1861,44 @@
       ],
       "hc_max_a7": 10.02,
       "ref": "Daikin Altherma hybrid R brochure, Specifications EHYHBH/EHYHBX + EVLQ (EN14511 Ta 7/6 C LWC 35 C dT5); EVLQ08 also Daikin Spain spec sheet EVLQ08CV3 + EHYHBX08AV3. A-10/A-7/A2 points unverified; unverified A12/W35 partial-load point removed.",
+      "verified": true
+    },
+    "ebla14d3w1": {
+      "family": "Altherma 3 M",
+      "kw": 12.0,
+      "lwt_min": 15,
+      "lwt_max": 60,
+      "nom_cop": 4.87,
+      "refrigerant": "R32",
+      "gwp": 675,
+      "charge_kg": 3.8,
+      "scop_w35": 4.7,
+      "scop_w55": 3.42,
+      "hc_max_a7": 13.69,
+      "points": [
+        {
+          "label": "A7/W35",
+          "t_out": 7,
+          "t_lwc": 35,
+          "cop": 4.87,
+          "hc": 12.0
+        },
+        {
+          "label": "A7/W45",
+          "t_out": 7,
+          "t_lwc": 45,
+          "cop": 3.64,
+          "hc": 12.5
+        },
+        {
+          "label": "A7/W55",
+          "t_out": 7,
+          "t_lwc": 55,
+          "cop": 2.89,
+          "hc": 11.87
+        }
+      ],
+      "ref": "Daikin EU EBLA09-14D3W1 product table (EBLA14DA3W1, EN14511 rated capacity and COP at A7/W35 and A7/W45); Daikin Belgium 2025 residential heating catalogue p. 63 (EBLA14D3W1, class-14 maximum capacity including defrost and EBLA average-climate SCOP); Heat Pump KEYMARK 011-1W0425 p. 5 (EBLA14D(3)W1, EN14511 low/medium at A7/W35 and A7/W55, and EN14825 average SCOP).",
       "verified": true
     },
     "ebla09da3w1": {

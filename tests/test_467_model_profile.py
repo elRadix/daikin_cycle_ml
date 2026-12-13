@@ -379,3 +379,72 @@ def test_every_bundled_model_has_a_maximum_heat():
         assert any(p.get("hmax") for p in out["points"]), key
     erla = mp.apply_profile(models["erla11dav3"], None, "erla11dav3")
     assert sum(1 for p in erla["points"] if p.get("hmax")) == 9           # the reported ERLA11: all 9 points
+
+
+async def test_options_kw_edit_preserves_hidden_profile_fields(hass, monkeypatch):
+    before = await mp.save(hass, "e1", mp.edit({}, "erla11dav3",
+                            fields={"nom_cop": 4.9, "scop_w35": 4.2, "lwt_max": 67, "rps_min": 15},
+                            points=[{"t_out": 7, "t_lwc": 35, "hmax": 10.1}]))
+    flow = _options_flow(monkeypatch, hass, None)
+    assert (await flow.async_step_model_profile({"kw": 11.2}))["type"] == "create_entry"
+    saved = await mp.load(hass, "e1")
+    assert saved["fields"] == {**before["fields"], "kw": 11.2}
+    assert saved["points"] == before["points"]
+    assert (await flow.async_step_model_profile({"kw": None}))["type"] == "create_entry"
+    assert await mp.load(hass, "e1") == before
+
+
+async def test_profile_partial_edit_cannot_invert_effective_speed_range(hass):
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.daikin_cycle_ml import services as S
+
+    c = _svc_coord()
+    c.model_profile = await mp.save(hass, "e1", mp.edit({}, "erla11dav3", fields={"rps_max": 50}))
+    saved = c.model_profile
+    with patch.object(S, "_resolve_optional_coordinator", return_value=c):
+        for fields in ({"rps_min": 90, "rps_max": 50}, {"rps_min": 90}):
+            with pytest.raises(HomeAssistantError) as err:
+                await S._handle_set_model_profile(hass, SimpleNamespace(data={"fields": fields}))
+            assert err.value.translation_key == "profile_not_saved"
+            assert "rps_min" in err.value.translation_placeholders["errors"]
+            assert await mp.load(hass, "e1") == saved
+        await S._handle_set_model_profile(hass, SimpleNamespace(data={"fields": {"rps_min": 35}}))
+        assert (await mp.load(hass, "e1"))["fields"] == {"rps_min": 35, "rps_max": 50}
+
+
+async def test_profile_speed_edit_uses_datasheet_before_learned_and_supports_reset(hass, monkeypatch):
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.daikin_cycle_ml import services as S
+
+    real = _coord()
+    real._datasheet_merged["erla11dav3"]["rps_max"] = 80
+    real._rps_learned = {"rps_min": 20, "rps_max": 50}
+    assert real.model_profile_speed_defaults["rps_max"] == 80
+    assert real.model_profile_speed_defaults["rps_min"] == 20
+    saved = await mp.save(hass, "e1", mp.edit({}, "erla11dav3", fields={"rps_min": 75, "kw": 11.5}))
+    fake = _svc_coord()
+    fake.model_profile = saved
+    fake.model_profile_speed_defaults = real.model_profile_speed_defaults
+    flow = _options_flow(monkeypatch, hass, fake)
+    res = await flow.async_step_model_profile({"rps_min": 90})
+    assert res["errors"] == {"base": "invalid_profile"}
+    assert await mp.load(hass, "e1") == saved
+    with patch.object(S, "_resolve_optional_coordinator", return_value=fake):
+        with pytest.raises(HomeAssistantError):
+            await S._handle_set_model_profile(hass, SimpleNamespace(data={"fields": {"rps_max": 60}}))
+        # Reset discards the old manual minimum, so 60 compares with learned min 20.
+        await S._handle_set_model_profile(hass, SimpleNamespace(data={"fields": {"rps_max": 60}, "reset": True}))
+    assert (await mp.load(hass, "e1"))["fields"] == {"rps_max": 60}
+
+
+def test_speed_defaults_include_learned_bounds_without_datasheet():
+    c = _coord()
+    c.entry.data["model"] = "custom"
+    c._rps_learned = {"rps_min": 15.26, "rps_max": 50}
+    defaults = c.model_profile_speed_defaults
+    assert defaults == {"rps_min": 15.3, "rps_max": 50.0}
+    assert mp.validate_edit({"rps_min": 90}, [], speed_defaults=defaults)
+    assert mp.validate_edit({"rps_min": 30}, [], speed_defaults=defaults) == []
+    assert mp.speed_defaults(None, {"rps_min": 0.1, "rps_max": "unavailable"}) == {}

@@ -129,3 +129,68 @@ class TestStoreLoadFailure:
         with patch.object(md, "_store", return_value=failing):
             with pytest.raises(md.UserDatasheetError, match="store load failed"):
                 await md.load_user(hass, "e")
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("kw", float("nan")), ("kw", 10 ** 400), ("nom_cop", "junk"),
+    ("nom_cop", float("inf")), ("lwt_min", []), ("lwt_max", "hot"),
+    ("refrigerant", {"type": "R32"}), ("refrigerant", ["R32"]),
+])
+def test_invalid_datasheet_returns_field_errors_without_saving(field, value):
+    clean, errors = md.validate_user_payload(_payload({"bad": {**_valid_model(), field: value},
+                                                       "control": _valid_model()}))
+    assert clean == {"control": _valid_model()}
+    assert len(errors) == 1
+    assert errors[0].startswith(f"bad: {field}")
+
+
+async def test_alias_datasheet_import_lookup_and_removal_share_key(hass):
+    from types import SimpleNamespace
+
+    from custom_components.daikin_cycle_ml import services as S
+
+    alias, canonical = "evlq08cav3", "evlq08cv3"
+    override = {**_valid_model(), "nom_cop": 5.0}
+    bundled = md.load_bundled()
+    call = SimpleNamespace(data={"entry_id": "e", "payload": _payload({alias: override})})
+    with patch.object(S, "_resolve_coordinator", return_value=SimpleNamespace()):
+        reply = await S._handle_import_datasheet(hass, call)
+    assert not reply["errors"]
+    stored = await md.load_user(hass, "e")
+    assert stored == {canonical: override}
+    for model_key in (alias, canonical):
+        assert md.get_datasheet(md.merge(bundled, stored), model_key)["nom_cop"] == 5.0
+    assert await md.remove_user_model(hass, "e", alias)
+    assert await md.load_user(hass, "e") == {}
+    assert md.get_datasheet(md.merge(bundled, {}), alias)["source"] == "bundled"
+
+    clean, errs = md.validate_user_payload(_payload({alias: override, canonical: _valid_model(),
+                                                    "control": _valid_model()}))
+    assert clean == {"control": _valid_model()}
+    assert any("duplicate" in err and canonical in err for err in errs)
+
+
+async def test_load_legacy_alias_preserves_existing_canonical_precedence(hass):
+    alias, canonical = "evlq08cav3", "evlq08cv3"
+    original = _valid_model()
+    override = {**original, "nom_cop": 5.0}
+    store = md._store(hass, "e")
+    await store.async_save({"version": 1, "models": {alias: override}})
+    assert await md.load_user(hass, "e") == {canonical: override}
+    await store.async_save({"version": 1, "models": {canonical: original, alias: override}})
+    assert await md.load_user(hass, "e") == {canonical: original}
+    assert await md.remove_user_model(hass, "e", alias)
+    assert await md.load_user(hass, "e") == {}
+
+
+def test_non_string_model_key_returns_error():
+    clean, errors = md.validate_user_payload(_payload({17: _valid_model()}))
+    assert clean == {}
+    assert errors == ["17: model key must be text"]
+
+
+def test_draft_datasheet_cannot_invert_water_temperature_bounds():
+    spec = {**_valid_model(), "lwt_min": 60, "lwt_max": 50}
+    clean, errors = md.validate_user_payload(_payload({"bad": spec}))
+    assert clean == {}
+    assert errors == ["bad: lwt_min=60 >= lwt_max=50"]
