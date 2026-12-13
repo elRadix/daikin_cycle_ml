@@ -9,6 +9,10 @@
   automations off and warns if it cannot verify which ones it paused.
   Re-import the updated blueprints to get these fixes (#702).
 
+- Native card Setup now keeps Control badges and settings on the selected
+  heat pump. Changing the selected device discards the old draft and
+  ignores late responses for it (#699).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

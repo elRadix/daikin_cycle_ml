@@ -195,7 +195,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const el = document.createElement('daikin-building-card'); el.setConfig({});
       document.getElementById('c').appendChild(el);
       const calls = [];
-      el.hass = { states: c.states, entities: c.entities, devices: c.devices, language: lang, locale: { language: lang },
+      el.hass = { states: c.states, entities: c.entities, devices: { dev1: { config_entry_id: resp.entry_id } }, language: lang, locale: { language: lang },
         user: { is_admin: true }, config: { version: '2026.12.1' }, callService: async () => {},
         callApi: async () => ({}),
         callWS: async (msg) => { calls.push(msg); if (msg.service === 'set_card_settings') return { response: { changed: ['x'] } };
@@ -247,7 +247,7 @@ async def test_setup_tab_in_chromium(hass):
         assert "ERGA08EVH7" in r["panel"]
         get, put = r["calls"][0], r["calls"][-1]
         assert get["service"] == "get_card_setup" and get["service_data"]["card"] == "building"
-        assert get["service_data"]["entry_id"] == "entry_9" and get["return_response"] is True
+        assert get["service_data"]["entry_id"] == entry.entry_id and get["return_response"] is True
         assert put["service"] == "set_card_settings" and put["service_data"] == {
             "card": "building", "settings": {"indoor_temp_sensor": "sensor.living_room"}, "entry_id": entry.entry_id}
         assert r["status"]
@@ -272,7 +272,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const el = document.createElement(c.tag); el.setConfig(c.config || {});
       document.getElementById('c').appendChild(el);
       const asked = [];
-      el.hass = { states: c.states, entities, devices: { dev1: { config_entries: ['entry_9'] } }, language: 'nl', locale: { language: 'nl' },
+      el.hass = { states: c.states, entities, devices: { dev1: { config_entries: [c.resp.entry_id] } }, language: 'nl', locale: { language: 'nl' },
         user: { is_admin: true }, config: { version: '2026.12.1' }, callService: async () => {}, callApi: async () => ({}),
         callWS: async (m) => { if (m.service === 'get_card_setup') { asked.push(m.service_data); return { response: c.resp }; } return c.history || {}; } };
       await wait(150);
@@ -321,6 +321,6 @@ async def test_daily_efficiency_and_performance_cards_open_their_setup_tab(hass)
     for card, r in json.loads(proc.stdout).items():
         assert r["errors"] == [], (card, r["errors"])
         assert "Instellingen" in r["bar"], (card, r["bar"])
-        assert r["asked"][-1] == {"card": card, "language": "nl", "entry_id": "entry_9"}, card
+        assert r["asked"][-1] == {"card": card, "language": "nl", "entry_id": entry.entry_id}, card
         assert r["rootHidden"] and r["diag"] and r["back"], (card, r)
         assert f"Instellingen · {names[card]}" in r["panel"] and "Kaart " in r["panel"], card
