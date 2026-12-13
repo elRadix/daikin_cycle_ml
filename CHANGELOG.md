@@ -4,6 +4,7 @@
 
 ### Added
 
+- Planner comfort band settings (#672): Configure -> Energy `plan_preheat_k` (default 1.0 K) and `plan_coast_k` (default 0.5 K) set how far the house plan may preheat above and coast below the room target; the defaults keep today's plan. The plan's `house` now carries `band_k` and `target_c`. Capability audit for Planner card v2.0 in `docs/roadmap/PLANNER_V2_CAPABILITIES.md`.
 - Fail-safe release (#646 §1, roadmap #653 M0): every value a blueprint
   writes away from its normal setting is held with the value to return to.
   Daikin Cycle ML puts it back when the automation is turned off or

@@ -11,7 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import timedelta
 from typing import Any
 
@@ -21,6 +21,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .const import CONF_PLAN_COAST_K, CONF_PLAN_PREHEAT_K
 from .control_ledger import _points, price_source, tariff
 from .engine import day_expect as de
 from .engine import day_plan as dp
@@ -127,6 +128,14 @@ def supply_fit(rows: list[tuple[float, str, float | None, float | None]]) -> Cal
     return lambda o: min(max(ml + b * (o - mo), lo), hi)
 
 
+def band_k(opts: Mapping[str, Any]) -> tuple[float, float]:
+    """#672: how far the house plan may let the room cool below the target
+    (``plan_coast_k``) and preheat above it (``plan_preheat_k``)."""
+    lo, hi = _num(opts.get(CONF_PLAN_COAST_K)), _num(opts.get(CONF_PLAN_PREHEAT_K))
+    return (dp.BAND_LO_K if lo is None else min(max(lo, 0.0), 2.0),
+            dp.BAND_HI_K if hi is None else min(max(hi, 0.0), 3.0))
+
+
 def _room(hass: HomeAssistant, coordinator: Any) -> tuple[float | None, float | None]:
     from .coordinator import resolve_room_setpoint  # pylint: disable=import-outside-toplevel
     ent = getattr(coordinator, "indoor_temp_entity", None)
@@ -191,7 +200,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     fit = getattr(coordinator, "_heat_loss", None) or {}
     house = {"fit": fit, "cooldown": getattr(coordinator, "house_cooldown", None) or {}, "room_c": room,
              "target_c": target, "supply_c": supply_fit(rows), "turnover_c": _num(fit.get("turnover_c")),
-             "cop_at": house_cop(coordinator), "hp_max_kw": DEFAULT_HP_KW, "cap": None}
+             "cop_at": house_cop(coordinator), "hp_max_kw": DEFAULT_HP_KW, "cap": None,
+             "band_k": band_k(getattr(coordinator, "options", None) or {})}
     cap = capacity(hass, coordinator)
     if cap:
         house["cap"] = cap

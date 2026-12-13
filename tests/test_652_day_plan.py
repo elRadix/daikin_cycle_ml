@@ -187,7 +187,8 @@ def test_house_plan_shown_in_build_only_when_it_saves() -> None:
     bad = dp.build(day=DAY, tz=TZ, now=HOURS[9], inp=_inp(house={**_inp()["house"], "hp_max_kw": 0.2}))
     assert bad["house"] == {"ok": False, "reason": "infeasible", "saving_cost": None, "saving_kwh": None,
                             "flat_cost": None, "plan_cost": None,
-                            "hp_max_kw": None, "solar_hours": None, "cop": "carnot", "cap": None}   # #643 PR 3 keys
+                            "hp_max_kw": None, "solar_hours": None, "band_k": None, "target_c": None,   # #672
+                            "cop": "carnot", "cap": None}   # #643 PR 3 keys
     assert bad["hp_plan"] == [] and not any(a["kind"] in ("preheat", "coast") for a in bad["actions"])
     defaults = dp.build(day=DAY, tz=TZ, now=HOURS[9], inp=_inp(
         house={"fit": FIT, "cooldown": COOL, "room_c": 20.3, "target_c": 20.5},

@@ -1127,3 +1127,7 @@ def tolerant_on(raw: Any) -> bool:
         return raw.strip().lower() in _ON_STRINGS
     return False
 
+
+# #672: the house plan's comfort band (Planner card v2.0 Settings tab)
+CONF_PLAN_PREHEAT_K = "plan_preheat_k"     # may preheat up to target + this (K); default day_plan.BAND_HI_K
+CONF_PLAN_COAST_K = "plan_coast_k"         # may let the room cool to target - this (K); default day_plan.BAND_LO_K
