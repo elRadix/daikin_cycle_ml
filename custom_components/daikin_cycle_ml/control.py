@@ -70,6 +70,7 @@ STORE_VERSION = 1
 SAVE_DELAY_S = 10
 CONTROL_DOMAINS = frozenset({"number", "climate", "select", "switch", "input_boolean", "water_heater"})
 # roles of blueprint_support.detect_controls whose writes are watched
+RESTART_GRACE_S = 300.0     # automations restored within this of our start came up with HA
 WATCHED_ROLES = ("lwt_offset", "lwt_offset_climate", "lwt_absolute", "room_climate", "quiet_mode",
                  "heat_pump_switch", "lwt_target", "power_limit",
                  "curve_1_00", "curve_1_01", "curve_1_02", "curve_1_03",
@@ -359,6 +360,7 @@ class ControlTracker:
         self._stale_checks = 0
         self._stop_unsub: Any = None
         self._digest_day: str | None = None   # #645 PR4: the day the digest went out
+        self._started = time.time()           # an automation that came up with HA is not "turned on" now
 
     # ---------- lifecycle ----------
 
@@ -650,11 +652,28 @@ class ControlTracker:
         ct.record_shadow(self.state, now=now, old=data.get("old"), new=data.get("new"),
                          advice=adv.get("state"), room_error_k=err, source=data.get("source"))
 
+    def _instances(self) -> dict[str, dict[str, Any]]:
+        """The blueprint instances, with ``owned_since`` = when the automation
+        was last turned on (``since`` stays for arbitration). A restart gives every automation a new
+        ``last_changed``: that is not a fresh start, so writes made before it
+        stay owned (prod-1 beta.1: no controlled entities after the update).
+        Ownership starts again only after the automation was seen off."""
+        inst = discover_instances(self.hass)
+        now = time.time()
+        off: dict[str, float] = self.state.setdefault("off_seen", {})
+        for auto, row in inst.items():
+            if not row.get("enabled"):
+                off[auto] = now
+            since = row.get("since")
+            row["owned_since"] = (off.get(auto) if since is not None
+                                  and float(since) <= self._started + RESTART_GRACE_S else since)
+        return inst
+
     def summary(self) -> dict[str, Any]:
         hl = getattr(self.coordinator, "_heat_loss", None) or {}
         opts = getattr(self.coordinator, "options", None) or {}
         now = time.time()
-        inst = discover_instances(self.hass)
+        inst = self._instances()
         out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst, self._backends(), self._live())
         out["season"] = self.state.get("season")      # #646 §8
         # #625: per automation the house settings (wider after hunting), whether
@@ -714,7 +733,7 @@ class ControlTracker:
         disabled: set[str] = set()
         removed: set[str] = set()
         if self.hass.is_running:
-            inst = discover_instances(self.hass)
+            inst = self._instances()
             for row in held.values():
                 auto = str(row.get("automation") or "")
                 info = inst.get(auto)
@@ -735,7 +754,7 @@ class ControlTracker:
 
     def held_back(self, now: float) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
         """#646 §2 + §3: (instances, held back ones)."""
-        inst = discover_instances(self.hass)
+        inst = self._instances()
         return inst, cb.held_back(self.state, now, inst, self._backends(), self._live())
 
     def _advise_held_back(self, now: float) -> None:
@@ -819,7 +838,7 @@ class ControlTracker:
     async def async_set_active(self, automation: str, active: bool, turn_off_conflicting: bool,
                                confirmed_conflicts: list[str] | None = None) -> dict[str, Any]:
         """Turn a blueprint instance on or off; on: optionally turn off what conflicts."""
-        inst = discover_instances(self.hass)
+        inst = self._instances()
         if automation not in inst:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_a_blueprint",
                                          translation_placeholders={"entity": automation})
@@ -837,7 +856,7 @@ class ControlTracker:
                 "blocked_by": [k for k in conflicts if k not in off]}
 
     def alerts(self) -> tuple[dict[str, bool], dict[str, dict[str, Any]]]:
-        states, ctx = ct.alert_states(self.state, time.time(), discover_instances(self.hass))
+        states, ctx = ct.alert_states(self.state, time.time(), self._instances())
         hunt = ctx.get("blueprint_hunting")
         if hunt:
             # #625: the settings it now gets (wider than before it hunted)

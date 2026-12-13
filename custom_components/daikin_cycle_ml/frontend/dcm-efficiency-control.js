@@ -45,7 +45,7 @@
     const a = st.attributes || {}, names = {};
     const autos = new Set(Object.keys(a.blueprints || {}).concat(Object.keys(a.controllers || {}), a.active || [],
       (a.advice || []).map((r) => r && r.automation).filter(Boolean)));
-    for (const c of (a.changes || []).concat(a.log || [], a.held || [], a.released || [])) if (c && c.entity) autos.add(c.entity);
+    for (const c of (a.changes || []).concat(a.log || [], a.held || [], a.released || [])) { if (c && c.entity) autos.add(c.entity); if (c && c.automation) autos.add(c.automation); }
     const edit = {};
     for (const id of autos) {
       const s = hass && hass.states && hass.states[id];
@@ -252,20 +252,42 @@
     return s + `</div>`;
   }
 
-  /* #617: the last 10 events, newest first: what a blueprint did, what a person or something outside changed */
+  /* #617: the last 10 events, newest first: what a blueprint did, what a person or something outside changed.
+     beta.2: the unit reporting a blueprint's write back (readback) is folded into that blueprint's row as
+     "confirmed"; names without the integration prefix or underscores; a climate's "heat/1.0" shown as 1. */
+  const CONFIRM_S = 900;
+  const short = (n) => String(n || "").replace(/^Daikin Cycle ML\s*[-–:]\s*/i, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  const num = (v) => (/^-?\d+(\.\d+)?$/.test(String(v)) ? String(Number(v)) : String(v));
+  function logChange(x) {
+    if (x.old === undefined && x.new === undefined) return "";
+    const sp = (v) => String(v === null || v === undefined || v === "" ? "—" : v).split("/");
+    const o = sp(x.old), n = sp(x.new);
+    if (o.length === 2 && n.length === 2) return o[0] === n[0] ? `${num(o[1])} → ${num(n[1])}` : `${o[0]} → ${n[0]}`;
+    return `${num(o.join("/"))} → ${num(n.join("/"))}`;
+  }
   function logList(c, t, f, lang) {
-    const esc = P.data.esc, log = (c.a.log || []).filter((x) => x && x.ts);
-    if (!log.length) return `<div class="note">${esc(t.nolog)}</div>`;
+    const esc = P.data.esc, all = (c.a.log || []).filter((x) => x && x.ts);
+    if (!all.length) return `<div class="note">${esc(t.nolog)}</div>`;
+    const bpTs = all.filter((x) => x.by === "blueprint").map((x) => Number(x.ts));
+    const confirmed = new Set(), log = [];
+    for (const x of all) {
+      const ts = Number(x.ts);
+      const owner = x.by === "readback" ? bpTs.filter((b) => ts >= b && ts - b <= CONFIRM_S).sort((a, b) => b - a)[0] : undefined;
+      if (owner !== undefined) confirmed.add(owner); else log.push(x);
+    }
     const day = new Intl.DateTimeFormat(lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const now = Date.now() / 1000;
     const when = (ts) => (now - ts < 20 * 3600 ? f.time(ts * 1000) : day.format(new Date(ts * 1000)));
-    return `<ul class="log">` + log.map((x) => {
-      const who = x.by === "blueprint" ? (c.names[x.automation] || t.names[x.blueprint] || x.automation) : t.log_by[x.by] || x.by;
-      const what = [x.by === "blueprint" ? t.kinds[x.kind] || x.kind : "", x.entity ? c.names[x.entity] || x.entity : "", chg(x)].filter(Boolean).join(" · ");
-      const why = x.source === "forecast" ? t.from_fc : x.source === "room" ? t.from_room : x.reason || "";
+    return `<ul class="log ctl">` + log.map((x) => {
+      const bp = x.by === "blueprint", ent = x.entity ? short(c.names[x.entity] || x.entity) : "";
+      const head = bp ? short(c.names[x.automation] || t.names[x.blueprint] || x.automation) + (t.kinds[x.kind] ? " · " + t.kinds[x.kind] : x.kind ? " · " + x.kind : "") : ent;
+      const what = [bp ? ent : "", logChange(x)].filter(Boolean).join(" · ");
+      const why = [x.reason || (x.source === "room" ? t.from_room : ""), x.source === "forecast" ? t.from_fc : ""].filter(Boolean).join(" · ");
+      const ok = bp && confirmed.has(Number(x.ts)) ? `<span class="lok">✓ ${esc(t.log_ok)}</span>` : "";
       return `<li data-log="${esc(x.by)}"${x.by === "user" && (c.a.controlled_entities || {})[x.entity] ? ' class="watch"' : ""}><span class="lt">${esc(when(Number(x.ts)))}</span>`
-        + `<span class="lb ${esc(x.by)}">${esc(t.log_by[x.by] || x.by)}</span><span class="lw"><b>${esc(who)}</b> ${esc(what)}`
-        + (why ? ` <span class="muted">${esc(why)}</span>` : "") + `</span></li>`;
+        + `<span class="lw"><span class="lh"><span class="lb ${esc(x.by)}">${esc(t.log_by[x.by] || x.by)}</span><b>${esc(head)}</b></span>`
+        + (what ? `<span class="lc">${esc(what)}</span>` : "") + (why || ok ? `<span class="lr">${why ? `<span class="muted">${esc(why)}</span>` : ""}${ok}</span>` : "")
+        + `</span></li>`;
     }).join("") + `</ul>`;
   }
 
@@ -423,8 +445,12 @@
     .drv b { text-align: right; font-variant-numeric: tabular-nums; }
     .log { list-style: none; margin: 0; padding: 0; font-size: .84em; }
     .log li { display: grid; grid-template-columns: auto auto minmax(0,1fr); gap: 2px 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--divider-color); }
+    .log.ctl li { grid-template-columns: minmax(3.2em, auto) minmax(0,1fr); gap: 2px 10px; padding: 6px 0; }
     .log li.watch .lw { color: #E65100; } .log .lt { color: var(--secondary-text-color); white-space: nowrap; font-variant-numeric: tabular-nums; }
     .log .lb { font-size: .82em; font-weight: 700; border-radius: 8px; padding: 0 6px; background: var(--secondary-background-color); white-space: nowrap; }
+    .log.ctl .lw { display: flex; flex-direction: column; gap: 1px; min-width: 0; } .log .lh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; } .log .lw b { font-weight: 600; }
+    .log .lc { font-variant-numeric: tabular-nums; } .log .lr { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: .9em; }
+    .log .lok { color: #2E7D32; font-weight: 600; white-space: nowrap; } .log .lb.readback { color: #2E7D32; }
     .adv { border-left-color: #8E24AA; } .adv.none { background: none; border-left: 0; padding: 2px 0; margin: 2px 0; }
     .advf { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 2px; }
     .advf span { font-size: .8em; font-weight: 600; border-radius: 8px; padding: 1px 8px; background: var(--card-background-color); }

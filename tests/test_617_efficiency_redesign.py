@@ -69,7 +69,7 @@ async def test_control_tab_log_links_and_order(hass: HomeAssistant) -> None:
         assert html.index('data-sec="ctl-sugg"') < html.index("BLUEPRINTS.md"), lang                # the guide below
 
     en = _text(out["en"]["html"]["control"])
-    assert "Active now" in en and "By hand LWT offset · 1 → 2" in en
+    assert "Active now" in en and "By hand LWT offset 1 → 2" in en
     yaml = out["yaml"]["html"]["control"]
     assert 'data-act="bp-edit" data-bp="automation.comfort_trim"' not in yaml and "Made in YAML" in _text(yaml)
     assert 'data-act="bp-edit" data-bp="automation.comfort_trim"' in out["en"]["html"]["control"]

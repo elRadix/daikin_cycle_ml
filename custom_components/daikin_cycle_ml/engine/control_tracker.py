@@ -96,7 +96,7 @@ def new_state() -> dict[str, Any]:
     # entity_roles (#605): watched entity -> role, for the P1/P2 readback
     return {"version": 1, "controllers": {}, "changes": [], "rooms": [], "shadow": [],
             "entity_roles": {}, "tuning": {}, "held": {}, "released": [], "advice": [], "writes": [],
-            "held_back_seen": {}, "trim_pause": {}}
+            "held_back_seen": {}, "trim_pause": {}, "off_seen": {}}
 
 
 def normalize(data: Any) -> dict[str, Any]:
@@ -119,6 +119,9 @@ def normalize(data: Any) -> dict[str, Any]:
     out["advice"] = _advice.normalize(data.get("advice"))  # #645
     out["writes"] = _budget.normalize(data.get("writes"))  # #646 §2
     out["trim_pause"] = _resp.normalize(data.get("trim_pause"))  # #659
+    off = data.get("off_seen")        # automation -> last seen turned off (ownership restarts there)
+    if isinstance(off, Mapping):
+        out["off_seen"] = {str(k): float(v) for k, v in off.items() if isinstance(v, (int, float))}
     seen = data.get("held_back_seen")
     if isinstance(seen, Mapping):
         out["held_back_seen"] = {str(k): str(v) for k, v in seen.items()}
@@ -247,6 +250,8 @@ def _readback(state: Mapping[str, Any], ch: Mapping[str, Any]) -> bool:
     roles: Mapping[str, Any] = state.get("entity_roles") or {}
     ent = str(ch.get("entity"))
     role = roles.get(ent)
+    if role == "heat_pump_switch" and ch.get("new") in ("on", "off"):
+        return _switch_follows(state, ch)
     val = _numval(ch.get("new"))
     if val is None:
         return False
@@ -261,6 +266,33 @@ def _readback(state: Mapping[str, Any], ch: Mapping[str, Any]) -> bool:
     writes += [c for c in state.get("changes") or () if c.get("by") == "user"]
     nearby = [w for w in writes if same(w.get("entity")) and 0 <= ts - float(w.get("ts", 0)) <= READBACK_S]
     return any(_matches_target(ch, w) for w in _prefer_context(ch, nearby))
+
+
+ON_MODES = frozenset({"on", "heat", "cool", "heat_cool", "auto", "turn_on"})
+
+
+def _on_off(write: Mapping[str, Any]) -> str | None:
+    """What a write asks of the unit: ``on``, ``off`` or nothing (a setpoint)."""
+    kind, new = write.get("kind"), str(write.get("new")).split("/", 1)[0]
+    if kind == "stop" or new in ("off", "turn_off"):
+        return "off"
+    if kind == "start" or (new in ON_MODES and str(write.get("entity", "")).split(".", 1)[0] in ("climate", "switch")):
+        return "on"
+    return None
+
+
+def _switch_follows(state: Mapping[str, Any], ch: Mapping[str, Any]) -> bool:
+    """The P1/P2 bridge's heat-pump switch following a start / stop written
+    on a climate (Onecta or the bridge): the latest on/off write before it,
+    by a blueprint or a person, asked for this state."""
+    ts = float(ch.get("ts", 0))
+    writes: list[Mapping[str, Any]] = [
+        a for ctrl in (state.get("controllers") or {}).values() for a in ctrl.get("actions") or ()
+        if a.get("kind") in WRITE_KINDS]
+    writes += [c for c in state.get("changes") or () if c.get("by") == "user"]
+    asked = [(float(w.get("ts", 0)), s) for w in writes
+             if (s := _on_off(w)) is not None and 0 <= ts - float(w.get("ts", 0)) <= READBACK_S]
+    return bool(asked) and max(asked)[1] == ch.get("new")
 
 
 def matches_sibling(roles: Mapping[str, Any], entity: str, new: Any,
@@ -387,7 +419,8 @@ def controlled_entities(state: Mapping[str, Any], now: float,
         inst = (instances or {}).get(auto) or {}
         if instances is not None and not (arb.get(auto) or {}).get("allowed"):
             continue
-        since = max(float(inst.get("since") or 0), now - ACTIVE_S)
+        own = inst.get("owned_since", inst.get("since"))   # beta.1: a restart is not a fresh start
+        since = max(float(own or 0), now - ACTIVE_S)
         targets = inst.get("targets") or ()
         for act in ctrl.get("actions") or ():
             ent = act.get("entity")

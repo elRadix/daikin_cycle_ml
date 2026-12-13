@@ -1,5 +1,17 @@
 # Changelog · Efficiency card (native)
 
+## [1.24.2] - 2026-12-13
+
+### Changed
+
+- Control tab, Log: the unit reporting a blueprint's write back (read
+  back within 15 min) is no longer a row of its own; the blueprint's row
+  says "confirmed by the unit". The label is no longer repeated in the
+  text, names lose the "Daikin Cycle ML -" prefix and underscores, a
+  climate's "heat/1.0" shows as 1 (or as the mode when only the mode
+  changed), the blueprint's reason replaces "room rule", and the label
+  sits on the title line so every row lines up.
+
 ## [1.24.1] - 2026-12-13
 
 ### Fixed

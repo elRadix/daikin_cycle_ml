@@ -9,7 +9,7 @@
     en: {
       sec_active: "Active now", none_active: "No blueprint steers the heat pump right now.", sec_all: "All blueprints", all_sum: "{n} · {on} on",
       sec_log: "Log", log_sum: "last {t}", nolog: "Nothing logged yet: blueprints, changes by hand and from outside show up here.",
-      log_by: { blueprint: "Blueprint", user: "By hand", external: "Outside", readback: "Read back" }, from_fc: "followed the forecast advice", from_room: "room rule",
+      log_by: { blueprint: "Blueprint", user: "By hand", external: "Outside", readback: "Read back" }, log_ok: "confirmed by the unit", from_fc: "followed the forecast advice", from_room: "on the room temperature",
       manual: "Manual", edit: "Change its settings", goto_add: "Add a blueprint ↓", start_tip: "A good first one is the comfort trim: it keeps the room on target by moving the water 1 K at a time.",
       sugg_sum: "{n} values", fc_next: "for the next {h} h", fc_mode: { off: "off", advise: "advice only", follow: "the trim follows it" }, fc_sum: "{v} K",
       no_edit: "Made in YAML: change it in your configuration.",
@@ -75,7 +75,7 @@
     nl: {
       sec_active: "Nu actief", none_active: "Geen blueprint stuurt de warmtepomp op dit moment.", sec_all: "Alle blueprints", all_sum: "{n} · {on} aan",
       sec_log: "Logboek", log_sum: "laatste {t}", nolog: "Nog niets gelogd: blueprints, wijzigingen met de hand en van buitenaf verschijnen hier.",
-      log_by: { blueprint: "Blueprint", user: "Met de hand", external: "Van buitenaf", readback: "Teruggelezen" }, from_fc: "volgde het voorspellende advies", from_room: "kamerregel",
+      log_by: { blueprint: "Blueprint", user: "Met de hand", external: "Van buitenaf", readback: "Teruggelezen" }, log_ok: "bevestigd door de warmtepomp", from_fc: "volgde het voorspellende advies", from_room: "op de kamertemperatuur",
       manual: "Handleiding", edit: "Instellingen wijzigen", goto_add: "Blueprint toevoegen ↓", start_tip: "Een goede eerste is de comfortbijsturing: die houdt de kamer op zijn doel door het water 1 K per keer te verschuiven.",
       sugg_sum: "{n} waarden", fc_next: "voor de komende {h} u", fc_mode: { off: "uit", advise: "alleen advies", follow: "de bijsturing volgt het" }, fc_sum: "{v} K",
       no_edit: "Gemaakt in YAML: wijzig hem in je configuratie.",
@@ -141,7 +141,7 @@
     fr: {
       sec_active: "Actif maintenant", none_active: "Aucun blueprint ne pilote la pompe à chaleur en ce moment.", sec_all: "Tous les blueprints", all_sum: "{n} · {on} actifs",
       sec_log: "Journal", log_sum: "dernier {t}", nolog: "Rien d'enregistré : les blueprints, les changements manuels et extérieurs apparaissent ici.",
-      log_by: { blueprint: "Blueprint", user: "À la main", external: "Extérieur", readback: "Relu" }, from_fc: "a suivi le conseil prévisionnel", from_room: "règle de pièce",
+      log_by: { blueprint: "Blueprint", user: "À la main", external: "Extérieur", readback: "Relu" }, log_ok: "confirmé par l'appareil", from_fc: "a suivi le conseil prévisionnel", from_room: "selon la température de la pièce",
       manual: "Manuel", edit: "Modifier ses réglages", goto_add: "Ajouter un blueprint ↓", start_tip: "Un bon premier choix est l'ajustement confort : il garde la pièce à sa consigne en déplaçant l'eau de 1 K à la fois.",
       sugg_sum: "{n} valeurs", fc_next: "pour les {h} h à venir", fc_mode: { off: "désactivé", advise: "conseil seulement", follow: "l'ajustement le suit" }, fc_sum: "{v} K",
       no_edit: "Créé en YAML : modifiez-le dans votre configuration.",
@@ -207,7 +207,7 @@
     it: {
       sec_active: "Attivo ora", none_active: "Nessun blueprint regola la pompa di calore in questo momento.", sec_all: "Tutti i blueprint", all_sum: "{n} · {on} accesi",
       sec_log: "Registro", log_sum: "ultimo {t}", nolog: "Ancora niente: qui compaiono i blueprint, le modifiche a mano e dall'esterno.",
-      log_by: { blueprint: "Blueprint", user: "A mano", external: "Dall'esterno", readback: "Riletto" }, from_fc: "ha seguito il consiglio previsionale", from_room: "regola della stanza",
+      log_by: { blueprint: "Blueprint", user: "A mano", external: "Dall'esterno", readback: "Riletto" }, log_ok: "confermato dall'unità", from_fc: "ha seguito il consiglio previsionale", from_room: "secondo la temperatura della stanza",
       manual: "Manuale", edit: "Modifica le impostazioni", goto_add: "Aggiungi un blueprint ↓", start_tip: "Un buon primo è la regolazione comfort: tiene la stanza sull'obiettivo spostando l'acqua di 1 K alla volta.",
       sugg_sum: "{n} valori", fc_next: "per le prossime {h} h", fc_mode: { off: "spento", advise: "solo consiglio", follow: "la regolazione lo segue" }, fc_sum: "{v} K",
       no_edit: "Creato in YAML: modificalo nella tua configurazione.",

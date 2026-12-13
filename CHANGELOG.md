@@ -2,14 +2,21 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Efficiency card 1.24.2: a cleaner Control log; a readback folds into the blueprint row it confirms, short names, climate values as numbers, the blueprint's reason shown.
+
 ### Fixed
 
 - Day plan: a fixed-contract price sensor that also publishes a price list with the same value in every hour is no longer called `dynamic` (`price_kind` and the Planner card's Setup line now say `entity`); a list is dynamic only when its prices differ. The plan's costs were already right (#643).
+- Control: the P1/P2 bridge's heat-pump switch turning off / on right after the room start / stop blueprint stopped or started the unit is a readback, not an outside change; the control sensor read `external` with six "external" changes nobody made (prod-1 on 2.0.0-beta.1, #636).
+- Control: a Home Assistant restart no longer drops which blueprint controls which setting (`controlled_entities` was empty until each blueprint wrote again); ownership starts over only after the automation was seen turned off (#683).
 - Energy auto-detect: the weather line in diagnostics and Configure -> Energy now shows the forecast chosen under Configure -> Home profile (`weather_entity`, the one every forecast reads), not the first `weather.*` entity in Home Assistant; Configure -> Energy still wins (#658).
 
 ### Tests
 
 - `tests/test_beta1_prod_fixes.py`: flat versus varying price lists, weather line follows the home-profile choice (replay of prod-1 2.0.0-beta.1 diagnostics).
+- `tests/test_beta1_switch_readback.py`: replay of the user's control log (switch readback, restart ownership); `tests/test_beta1_control_log.py`: the Control log in EN / NL / FR / IT from the same log.
 
 ## [2.0.0-beta.1] - 2026-12-13
 
