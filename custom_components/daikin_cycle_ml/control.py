@@ -529,6 +529,7 @@ class ControlTracker:
         now = time.time()
         inst = discover_instances(self.hass)
         out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst, self._backends(), self._live())
+        out["season"] = self.state.get("season")      # #646 §8
         # #625: per automation the house settings (wider after hunting), whether
         # it reads them itself, and what differs; the blueprints this release ships
         versions = {a: c.get("version") for a, c in (self.state.get("controllers") or {}).items()}
@@ -642,13 +643,27 @@ class ControlTracker:
         until = why.get("until")
         tail = f" until {dt_util.as_local(dt_util.utc_from_timestamp(until)).strftime('%H:%M')}" \
             if until is not None else ""
+        if why["reason"] == "season":
+            return {"summer": "paused for the summer: hot water only",
+                    "cooling": "paused while the heat pump cools"}.get(why["by"][0], "paused for the season")
         lead = {"priority": "held back by", "budget": "write budget used on",
                 "account": "too few calls left today on the account of",
                 "reserve": "write budget reserved for the fail-safe release on"}[why["reason"]]
         return f"{lead} {', '.join(names)}{tail}"
 
+    def _update_season(self) -> None:
+        """#646 §8: the season the budget and the release read (saved on a change)."""
+        from .blueprint_support import season_of
+        new = season_of(self.coordinator)
+        old = self.state.get("season") or {}
+        self.state["season"] = new
+        if old.get("season") != new["season"]:
+            _LOGGER.info("season: %s (%s)", new["season"], new["reason"])
+            self._save()
+
     async def _on_hold_check(self, _now: Any = None) -> None:
         if self.hass.is_running:
+            self._update_season()
             self._advise_held_back(time.time())
         if not self.state.get("held"):
             self._stale_checks = 0

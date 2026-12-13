@@ -46,6 +46,7 @@ from .const import (
 from .engine import lwt_trim_forecast as _lwt_trim
 from .engine import p1p2_writes as _p1p2_writes
 from .engine import price_shift as _price_shift
+from .engine import season as _season
 from .engine import solar_boost as _solar_boost
 
 _LOGGER = logging.getLogger(__name__)
@@ -373,6 +374,24 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     }
 
 
+def season_of(c: Any) -> dict[str, Any]:
+    """#646 §8: heating / summer / cooling, from the complete days' outdoor
+    means, the learned turnover, the live mode and the Onecta climates."""
+    dd = getattr(c, "_degree_day_summary", None)
+    prev = dd.get("prev_means") if isinstance(dd, Mapping) else None
+    n, total = _num(getattr(c, "_outdoor_s", None)), _num(getattr(c, "_outdoor_sum", None))
+    today = total / n if n and total is not None else None
+    hl = getattr(c, "_heat_loss", None)
+    hass, entry = getattr(c, "hass", None), getattr(c, "entry", None)
+    hvac: list[str] = []
+    if hass is not None and entry is not None:
+        ctl = controls_cached(hass, entry).get("onecta") or {}
+        hvac = [_state(hass, ctl.get(r)) for r in ("room_climate", "lwt_climate", "lwt_offset_climate")]
+    return _season.classify(prev if isinstance(prev, Mapping) else None, today,
+                            hl.get("turnover_c") if isinstance(hl, Mapping) else None,
+                            getattr(getattr(c, "data", None), "mode", None), hvac)
+
+
 def _aligned_weather(c: Any) -> dict[str, Any] | None:
     fn = getattr(c, "_weather_aligned", None)
     if callable(fn):
@@ -394,6 +413,7 @@ def automation_attrs(s: Any, c: Any) -> dict[str, Any]:
         live = live_flags(s, c)
         # #574: instances that may not write now (another blueprint has control)
         live["blocked"] = tracker.blocked() if tracker is not None else []
+        live["season"] = season_of(c)       # #646 §8
         return {"entity_map": entity_map(hass, entry.entry_id),
                 "controls": controls_cached(hass, entry),
                 "automation": live}

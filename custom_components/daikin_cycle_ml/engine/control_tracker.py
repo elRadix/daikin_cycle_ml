@@ -27,6 +27,7 @@ from typing import Any
 from . import advice as _advice
 from . import control_budget as _budget
 from . import control_hold as _hold
+from . import season as _season
 from . import trim_response as _resp
 from .blueprint_tuning import normalize as _tuning
 
@@ -121,6 +122,9 @@ def normalize(data: Any) -> dict[str, Any]:
     seen = data.get("held_back_seen")
     if isinstance(seen, Mapping):
         out["held_back_seen"] = {str(k): str(v) for k, v in seen.items()}
+    season = data.get("season")       # #646 §8: kept over a restart (no write before the first check)
+    if isinstance(season, Mapping) and season.get("season") in _season.SEASONS:
+        out["season"] = dict(season)
     return out
 
 

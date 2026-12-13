@@ -756,6 +756,7 @@ It puts the value back:
 | The automation has not reported for 7 days | `silent` |
 | You call `daikin_cycle_ml.release_control` | `service` |
 | You remove the integration | `uninstall` |
+| Summer or cooling starts and a space-heating blueprint holds the value ([season](#season-summer-and-cooling)) | `season` |
 
 - Held values are checked every minute.
 - A value a person changes in Home Assistant is theirs: it is no longer
@@ -900,6 +901,34 @@ the thermostat relay state in its own flash, once per switch.
   cause, for example *held back by Learning guard until 15:30* or *write
   budget used on Daikin Onecta*. The `control` sensor shows `budget` per
   backend and `held_back` per automation.
+
+### Season: summer and cooling
+
+The space-heating blueprints only work in the heating season
+([#646](https://github.com/elRadix/daikin_cycle_ml/issues/646) §8). The
+integration decides the season every minute:
+
+| Season | When | What happens |
+|---|---|---|
+| heating | the default | every blueprint may act |
+| summer | the last 2 complete days both had a mean outdoor temperature at or above the heating limit, and today is not more than 3 K colder | hot water only |
+| cooling | the unit cools: its mode is cooling, or an Onecta climate entity is set to *cool* | hot water only, and no blueprint sets *heat* |
+
+The heating limit is the house's learned turnover (the outdoor
+temperature where it stops needing heat, Building card) when it lies
+between 10 and 22 °C, else 16 °C. Only complete days decide summer, so the
+season changes at most once a day; one cold day brings heating back.
+
+In summer and while cooling, the comfort trim, turnover guard, start /
+stop, solar boost, cheap hours and hybrid price blueprints are held back
+(reason `season`, one advice line: *paused for the summer: hot water
+only*), and every value they still hold is put back by the
+[fail-safe release](#fail-safe-release) with reason `season`. The learning
+phase guard, smart hot water and the curve sync keep running. The
+`control` sensor shows `season` (`season`, `reason`: `warm_days`,
+`cold_day`, `too_few_days` or `unit_cooling`, `limit_c`, `limit_source`,
+`days`), and the blueprints read it under `automation.season` of the
+cycle state sensor.
 
 ## Ready and backtest
 

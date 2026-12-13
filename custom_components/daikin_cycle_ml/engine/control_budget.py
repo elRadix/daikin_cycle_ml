@@ -6,13 +6,17 @@ backend keeps a reserve for the fail-safe release (#646 §1); the rest is
 shared between the enabled blueprints that write to it, by priority. A
 blueprint that used its share, or a lower-priority blueprint whose entity
 is held by a higher-priority one, is "held back": it gets an advice line
-(#645), never a silent skip.
+(#645), never a silent skip. #646 §8: outside the heating season
+(``state["season"]``, set by the tracker) a space-heating blueprint is held
+back with reason ``season``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from typing import Any
+
+from . import season as _season
 
 WINDOW_S = 86400.0
 MAX_LOG = 600
@@ -154,14 +158,19 @@ def _first_own(log: Iterable[list[Any]], backend: str, automation: str) -> float
 def held_back(state: Mapping[str, Any], now: float, instances: Mapping[str, Mapping[str, Any]],
               backends: Mapping[str, str], live: Mapping[str, int] | None = None) -> dict[str, dict[str, Any]]:
     """Enabled instances that may not write now, with who / what holds them
-    back and until when: {"reason": "priority" | "budget" | "reserve" |
-    "account", "by": [...], "until": ts | None}. ``account``: the account
-    itself has too few calls left today (``live``)."""
+    back and until when: {"reason": "season" | "priority" | "budget" |
+    "reserve" | "account", "by": [...], "until": ts | None}. ``account``:
+    the account itself has too few calls left today (``live``); ``season``:
+    a space-heating blueprint in summer or while cooling (by = [season])."""
     out: dict[str, dict[str, Any]] = {}
     ctrls = state.get("controllers") or {}
     held = state.get("held") or {}
+    season = state.get("season")
     for auto, info in sorted(instances.items()):
         if not info.get("enabled"):
+            continue
+        if _season.paused(season, info.get("blueprint")):
+            out[auto] = {"reason": "season", "by": [str((season or {}).get("season"))], "until": None}
             continue
         mine = set((ctrls.get(auto) or {}).get("entities") or [])
         me = rank(info.get("blueprint"))

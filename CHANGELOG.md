@@ -386,6 +386,15 @@
   tank curve with the draws, today's draws, the weekly pattern as a heat
   map (weekday x half hour, kWh per day) and the disinfection (60 °C)
   check. Texts built in the card in EN / NL / FR / IT; `default_tab: water`.
+- Season for the blueprints (#646 §8, roadmap #653 M8): heating, summer
+  (the last 2 complete days at or above the heating limit: the learned
+  turnover, else 16 °C) or cooling (the unit cools, or an Onecta climate
+  is set to cool). In summer and while cooling the space-heating
+  blueprints (comfort trim, turnover guard, start / stop, solar boost,
+  cheap hours, hybrid price) are held back with reason `season` and what
+  they hold is put back (release reason `season`); hot water and the
+  safety guards keep running. `control` attribute `season`, blueprints
+  read `automation.season` (`engine/season.py`).
 
 ### Changed
 

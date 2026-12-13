@@ -23,12 +23,14 @@ import math
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from . import season as _season
+
 HOLD_KINDS = frozenset({"step", "stop", "start", "hold"})
 RELEASE_LOG = 20
 SILENT_S = 7 * 86400.0      # an owner without a report for 7 days is gone
 STALE_CHECKS = 2            # consecutive stale checks before a release
 REASONS = ("disabled", "removed", "shutdown", "source_stale", "max_time",
-           "silent", "service", "uninstall")
+           "silent", "service", "uninstall", "season")
 _HVAC = frozenset({"off", "heat", "cool", "auto", "heat_cool", "dry", "fan_only"})
 _ON = frozenset({"on", "true", "1"})
 _OFF = frozenset({"off", "false", "0"})
@@ -103,8 +105,10 @@ def due(state: Mapping[str, Any], now: float, *,
         disabled: Iterable[str] = (), removed: Iterable[str] = ()) -> list[tuple[str, str]]:
     """(entity, reason) for every held value that must be put back now:
     its automation is off or removed, its maximum hold time has passed, or
-    its automation has not reported for ``SILENT_S``."""
+    its automation has not reported for ``SILENT_S``, or (#646 §8) it heats
+    the house outside the heating season (``state["season"]``)."""
     off, gone = set(disabled), set(removed)
+    season = state.get("season")
     last = {a: float(c.get("last_ts") or 0) for a, c in (state.get("controllers") or {}).items()}
     out: list[tuple[str, str]] = []
     for ent, row in (state.get("held") or {}).items():
@@ -113,6 +117,8 @@ def due(state: Mapping[str, Any], now: float, *,
             out.append((ent, "removed"))
         elif auto in off:
             out.append((ent, "disabled"))
+        elif _season.paused(season, row.get("blueprint")):
+            out.append((ent, "season"))
         elif row.get("max_until") is not None and now >= float(row["max_until"]):
             out.append((ent, "max_time"))
         elif now - last.get(auto, float(row.get("ts") or row.get("since") or now)) > SILENT_S:
