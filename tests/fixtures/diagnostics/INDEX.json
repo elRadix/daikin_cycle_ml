@@ -285,6 +285,25 @@
   "generated_at": "2026-12-06T09:06:29.790792+01:00"
  },
  {
+  "file": "epra12eav3_2_0_0-beta_1_441e207ca5_202612132119.json",
+  "anon_id": "441e207ca5",
+  "origin": "maintainer",
+  "note": "EPRA12EAV3 on 2.0.0-beta.1, fixed-price contract sensor with a price list, solar + battery, home-profile weather differs from the first weather entity",
+  "model": "epra12eav3",
+  "unit_model": "ETVX12S23EJ6V",
+  "integration_version": "2.0.0-beta.1",
+  "ha_version": "2026.12.2",
+  "source_type": "auto",
+  "source_chosen": "individual",
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": true,
+  "power_meter": true,
+  "cycles": 388,
+  "cop_samples": 15047,
+  "generated_at": "2026-12-13T21:19:07.550008+01:00"
+ },
+ {
   "file": "erga08evh7_1_24_0_79d6c70b01_202611191934.json",
   "anon_id": "79d6c70b01",
   "origin": "user",

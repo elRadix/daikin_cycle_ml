@@ -44,6 +44,7 @@ PEAK_KEYS: dict[str, tuple[str, ...]] = {
     "homewizard": ("active_power_average_w", "monthly_power_peak_w"),
 }
 CONF_NOT_USED = "energy_not_used"   # lines the user says are not used
+CONF_WEATHER = "weather_entity"      # const.CONF_WEATHER_ENTITY (#547)
 # user overrides: option "energy_<line>" (an entity; litres for the tank)
 OVERRIDABLE = ("solar", "import_price", "export_price", "battery", "gas", "p1_peak", "weather", "tank")
 LINES = ("solar", "grid", "import_price", "export_price", "battery", "gas", "p1_peak",
@@ -248,9 +249,11 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
                     if p["gas"] else _line("not_used"))
     peak = p1_peak(entities)
     lines["p1_peak"] = _line("found", "integration", entity=peak) if peak else _line("not_used")
-    weather = next((str(e["entity_id"]) for e in entities if str(e.get("entity_id", "")).startswith("weather.")),
-                   None)
-    lines["weather"] = _line("found", "home_assistant", entity=weather) if weather else _line("missing")
+    chosen = str(ov.get(CONF_WEATHER) or "")   # the forecast every engine reads (Configure -> Home profile)
+    weather = chosen or next((str(e["entity_id"]) for e in entities
+                              if str(e.get("entity_id", "")).startswith("weather.")), None)
+    lines["weather"] = (_line("found", "home_profile" if chosen else "home_assistant", entity=weather)
+                        if weather else _line("missing"))
     litres = tank_litres(model)
     lines["tank"] = (_line("found", "model_code", litres=litres, estimated=True)
                      if litres else _line("missing"))

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Day plan: a fixed-contract price sensor that also publishes a price list with the same value in every hour is no longer called `dynamic` (`price_kind` and the Planner card's Setup line now say `entity`); a list is dynamic only when its prices differ. The plan's costs were already right (#643).
+- Energy auto-detect: the weather line in diagnostics and Configure -> Energy now shows the forecast chosen under Configure -> Home profile (`weather_entity`, the one every forecast reads), not the first `weather.*` entity in Home Assistant; Configure -> Energy still wins (#658).
+
+### Tests
+
+- `tests/test_beta1_prod_fixes.py`: flat versus varying price lists, weather line follows the home-profile choice (replay of prod-1 2.0.0-beta.1 diagnostics).
+
 ## [2.0.0-beta.1] - 2026-12-13
 
 ### Added

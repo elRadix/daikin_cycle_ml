@@ -72,7 +72,8 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
     if ahead:                                    # the provider's list wins where it has an hour
         past = [p for p in past if p[0] < ahead[0][0]] + ahead
     paid = [(t, x) for t, v in past if (x := tariff(src, v)) is not None]     # #643: as you pay it
-    return sorted(paid), "dynamic" if ahead else "entity"
+    varies = len({round(v, 6) for _t, v in ahead}) > 1      # a fixed contract can publish a flat list
+    return sorted(paid), "dynamic" if varies else "entity"
 
 
 def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
