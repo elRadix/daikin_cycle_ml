@@ -19,6 +19,7 @@ from ..engine import day_forecast as df
 from ..engine import heat_loss as hl
 from ..engine import period_reports as pr
 from . import building_history as bh
+from . import report_repairs as repairs
 from . import reports as store
 
 REPORTS_STATE_KEY = "reports_state"
@@ -64,13 +65,17 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     final_limit = _shift(today, -FINALISE_AFTER_DAYS)
     season_changed = not full and state.get("season_start_month") != season_start_month
     oldest = await store.first_source_day(conn)
+    repair_needed = not state.get(repairs.COOLING_FORECAST_REPAIR_KEY)
     if oldest is None:
-        if season_changed:
-            seasons = await _refresh_seasons(conn, today, final_limit, season_start_month)
+        seasons = await _refresh_seasons(conn, today, final_limit, season_start_month) if season_changed else set()
+        if repair_needed:
+            await repairs.repair_cooling_forecast_scores(conn, today)
+        if season_changed or repair_needed:
             await conn.commit()
-            await db.async_set_model_state(REPORTS_STATE_KEY, {**state, "season_start_month": season_start_month})
-            return {"days": 0, "periods": len(seasons)}
-        return {"days": 0, "periods": 0}
+            await db.async_set_model_state(REPORTS_STATE_KEY, {
+                **state, "season_start_month": season_start_month, repairs.COOLING_FORECAST_REPAIR_KEY: True,
+            })
+        return {"days": 0, "periods": len(seasons)}
     if full:
         await store.clear(conn)
     if full or not state.get("last_final_day"):
@@ -148,13 +153,16 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
         await _write_period(conn, ptype, key, today, final_limit, season_start_month, force=expect_backfill)
     if season_changed:
         periods.update(await _refresh_seasons(conn, today, final_limit, season_start_month))
+    if repair_needed and not full:
+        await repairs.repair_cooling_forecast_scores(conn, oldest)
     await conn.commit()
 
     # Every day up to final_limit has been looked at (a day without any
     # source has nothing to store); the next build starts after it.
     out = {"days": len(built), "periods": len(periods), "first_day": first, "last_day": today,
            "last_final_day": final_limit, "day_periods": True, "expect_v": de.EXPECT_VERSION,
-           "checks_v": pr.CHECKS_VERSION, "season_start_month": season_start_month}
+           "checks_v": pr.CHECKS_VERSION, "season_start_month": season_start_month,
+           repairs.COOLING_FORECAST_REPAIR_KEY: True}
     await db.async_set_model_state(REPORTS_STATE_KEY, out)
     return out
 

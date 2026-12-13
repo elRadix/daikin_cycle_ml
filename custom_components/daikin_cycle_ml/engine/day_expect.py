@@ -28,7 +28,7 @@ from typing import Any
 
 from . import heat_loss as hl
 
-EXPECT_VERSION = 3            # 3: UA eligibility and comparable heating / forecast electricity
+EXPECT_VERSION = 4            # 4: exclude cooling from logged forecasts even without a fit
 WINDOW_D = 120               # trailing days for the fit and the models
 BAND_K = 2.0                 # outdoor band of the COP model (same as the reports)
 COP_MIN_DAYS = 3             # days in a band before its COP is used
@@ -261,7 +261,7 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
     )
     basis = "total" if dhw_comparable and not dhw_unmodelled else "heating"
     reason = exp["reason"]
-    if reason is None and cooling >= MIN_COOLING_KWH:
+    if cooling >= MIN_COOLING_KWH:
         reason = "cooling"
     elif reason is None and not heating_ok:
         reason = "checks"
@@ -316,6 +316,21 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
                     "cop_bands": len(cop_m), "cop_hourly_bands": sum(1 for v in cop_m.values() if v.get("src") == "hourly"),
                     "dhw_days": dhw_m.get("days")}
     return out
+
+
+def exclude_archived_cooling_forecast(expect: Any, cooling: Mapping[str, Any], log: Mapping[str, Any]) -> bool:
+    """Clear a proven old cooling mis-score without judging the day again."""
+    if not isinstance(expect, dict):
+        return False
+    reason = expect.get("reason")
+    cooling_kwh, forecast_kwh = _num(cooling.get("el_kwh")), _num(log.get("el_kwh"))
+    if (not isinstance(reason, str) or reason not in NO_MODEL_REASONS
+            or expect.get("forecast_source") != "weather" or _num(expect.get("forecast_error_pct")) is None
+            or cooling_kwh is None or cooling_kwh < MIN_COOLING_KWH or forecast_kwh is None
+            or expect.get("forecast_judged_kwh") != round(forecast_kwh, 2)):
+        return False
+    expect.update(reason="cooling", forecast_el_kwh=None, forecast_judged_kwh=None, forecast_error_pct=None)
+    return True
 
 
 # ---------- a period ----------

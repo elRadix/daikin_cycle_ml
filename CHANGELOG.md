@@ -20,6 +20,12 @@
   Missing heat readings no longer drain the floor battery, and hot-water use
   is not scored against a missing hot-water baseline (#698).
 
+- Heating forecasts exclude cooling days from accuracy scores even without a
+  usable heat-loss model. Today's forecast still applies the compressor's
+  minimum output when outdoor readings are missing. Archived scores are
+  corrected when the daily cooling measurements and scored forecast still
+  exist, without changing historical energy totals (#700).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

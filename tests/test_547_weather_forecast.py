@@ -356,3 +356,65 @@ async def test_tomorrow_integrates_over_its_actual_local_day(brussels_clock, mon
         assert record["el_kwh"] == f["tomorrow_el_kwh"]
     else:
         c.db.async_set_model_state.assert_not_awaited()
+
+
+@pytest.mark.parametrize("published", [True, False])
+def test_logged_heat_forecast_excludes_cooling_without_a_fit(published: bool) -> None:
+    models = _models()
+    fit = {**models["fit"], "published": published}
+    data = {"outdoor_mean": 5.0, "indoor_mean": 20.0, "el_kwh": 22.0}
+    modes = {"all": {"data": data, "checks": []},
+             "heating": {"data": {"el_kwh": 12.0, "th_kwh": 36.0}, "checks": []},
+             "cooling": {"data": {"el_kwh": 10.0}, "checks": []}}
+    log = {"el_kwh": 12.0}
+    mixed = de.day_metrics("2026-03-11", modes, fit, models["cop"], {}, None, log)
+    assert mixed["reason"] == "cooling"
+    assert mixed["forecast_el_kwh"] is None and mixed["forecast_error_pct"] is None
+    assert de.aggregate([mixed])["forecast_days"] == 0
+
+    # Valid heating-only history remains scoreable even without a current fit.
+    del modes["cooling"]
+    data["el_kwh"] = 12.0
+    heating = de.day_metrics("2026-03-11", modes, fit, models["cop"], {}, None, log)
+    assert heating["forecast_error_pct"] == 0.0
+    assert de.aggregate([heating])["forecast_days"] == 1
+
+
+async def test_score_upgrade_repairs_finalised_cooling_day(tmp_path) -> None:
+    db = await _mk_db(tmp_path)
+    try:
+        today = "2026-03-16"
+        day = _day(5, today)
+        await _house(db, today, days=5)
+        key = f"energy_acc.{day}"
+        acc = await db.async_get_model_state(key)
+        await db.async_set_model_state(key, {**acc, "cooling_el_kwh": 10.0, "cooling_th_kwh": 30.0})
+        logged = acc["heating_el_kwh"] + acc["dhw_el_kwh"]
+        await db.async_set_model_state(f"forecast_log.{day}", {"el_kwh": logged})
+        state = await rb.build_reports(db, today=today, full=True)
+        conn = db._require()
+        row, = await store.fetch_days(conn, day, day, pr.ALL)
+        assert row["finalised"]
+        old_error = round(100.0 * 10.0 / logged, 1)
+        # Simulate the frozen day and its daily period from format version 2.
+        data = row["data"]
+        data["expect"].update(v=2, reason="no_fit", forecast_el_kwh=logged, forecast_judged_kwh=logged,
+                              forecast_error_pct=old_error)
+        await store.set_day_data(conn, [(day, pr.ALL, data)])
+        await conn.execute(
+            "UPDATE period_reports SET data_json = json_set(data_json, '$.expect.forecast_days', 1) "
+            "WHERE period_type = 'day' AND period_key = ? AND mode = ?",
+            (day, pr.ALL),
+        )
+        await conn.commit()
+        await db.async_set_model_state(rb.REPORTS_STATE_KEY, {**state, "expect_v": 2})
+
+        await rb.build_reports(db, today=today)
+        current, = await store.fetch_days(conn, day, day, pr.ALL)
+        assert current["data"]["expect"]["v"] == de.EXPECT_VERSION
+        assert current["data"]["expect"]["reason"] == "cooling"
+        assert current["data"]["expect"]["forecast_error_pct"] is None
+        report, = await store.fetch_periods(conn, "day", [day], pr.ALL)
+        assert report["data"]["expect"]["forecast_days"] == 0
+    finally:
+        await db.async_close()

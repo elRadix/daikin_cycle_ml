@@ -81,6 +81,24 @@ def test_sun_missing_seconds_and_the_room_from_the_fit():
     assert warm["expected_so_far_kwh"] == pytest.approx(1.0) and warm["tomorrow_cop"] == 3.0
 
 
+@pytest.mark.parametrize("continuous", [True, False])
+def test_imputed_elapsed_hours_keep_the_same_minimum_output(continuous: bool) -> None:
+    models = _models(dhw={}, continuous=continuous, pmin={"a_kw": 6.0})
+    partial = df.new_hours()
+    for hour in range(4):
+        df.tick_hours(partial, hour, dt_s=3600.0, t_out=None if hour in (1, 2) else 0.0,
+                      el_total=2.0 * (hour + 1), th_total=6.0 * (hour + 1))
+    args = {"elapsed_s": 4 * 3600.0, "weekday": 2, "t_in": 20.0, "sun_h": 0.0, "el_so_far": 8.0}
+    complete = df.forecast(models, _hours(4, el_per_h=2.0), **args)
+    missing = df.forecast(models, partial, **args)
+    assert complete["t_out_so_far"] == missing["t_out_so_far"] == 0.0
+    assert complete["expected_so_far_kwh"] == missing["expected_so_far_kwh"] == (8.0 if continuous else 6.4)
+    assert complete["today_el_kwh"] == missing["today_el_kwh"] == (48.0 if continuous else 38.4)
+    assert complete["today_heat_kwh"] == missing["today_heat_kwh"] == (144.0 if continuous else 115.2)
+    assert complete["min_output_floor"] == missing["min_output_floor"]
+    assert complete["delta_pct"] == missing["delta_pct"] == (0.0 if continuous else 25.0)
+
+
 @pytest.mark.parametrize(("recent", "conf"), [
     ({"forecast_wape_pct": 20.0, "forecast_days": 10}, "medium"),
     ({"forecast_wape_pct": 30.0, "forecast_days": 10}, "low"),

@@ -196,7 +196,14 @@ def forecast(models: Mapping[str, Any] | None, hours: Mapping[str, Mapping[str, 
         cum_el += row["el"]
         row.update(heat_exp=_r(heat_h), el_exp=_r(e + e_dhw), el=_r(row["el"]),
                    cum_exp=_r(cum_exp), cum_el=_r(cum_el))
-    el_heat_so_far += _el(models, missing_raw * scale, t_mean) or 0.0
+    # Missing outdoor readings still use the same minimum output as other
+    # elapsed intervals, evaluated at the mean used to fill the gap.
+    imputed_heat = missing_raw * scale
+    heat_missing, el_missing, floor_missing = _floored(
+        models, imputed_heat, _el(models, imputed_heat, t_mean), t_mean, missing)
+    heat_so_far += heat_missing - imputed_heat
+    el_heat_so_far += el_missing or 0.0
+    floored = floored or floor_missing
     # #605: hot water runs at its own hours, not spread over the day. What
     # it already used today (up to a normal day's) is expected so far, and
     # the rest of the day expects only what is left: prod-1 heated its tank
