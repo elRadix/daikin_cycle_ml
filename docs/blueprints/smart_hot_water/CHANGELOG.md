@@ -1,5 +1,32 @@
 # Changelog: Smart hot water (boost)
 
+## [1.1.0] - 2026-12-13
+
+- New default **Move the scheduled reheat** (input *How to use the better
+  hour*): the hot block of the Daikin Onecta hot-water schedule moves to
+  the better hour of that day (same length, so still one hot-water run)
+  with `daikin_onecta.set_schedule_data`, and your own schedule is written
+  back once the original block has ended. The next day it plans again;
+  when no hour is better the schedule runs as you set it. A later hour is
+  allowed too (a boost only looks before the reheat).
+- While the moved reheat (or a boost) runs, the hot-water target goes to
+  the plan's temperature: the setpoint plus the standing loss between the
+  new and the original time, never above 60 °C or the highest tank
+  temperature the heat pump reached. It is written to the Onecta water
+  heater when its setpoint can be set and it is online, else to the
+  ESPAltherma hot-water target (re-sent every 2 minutes), and put back
+  afterwards. New input *Hot-water target to raise*.
+- Safety: Daikin Cycle ML keeps the original schedule; it is written back
+  when the automation is turned off or deleted (fail-safe), after 30 hours
+  at most, and when the plan drops the move before it starts. Someone who
+  changes the moved day in the Onecta app keeps their change: nothing is
+  written back then. Onecta offline: nothing moves.
+- **Extra reheat (boost on top)** is the former behaviour, as an option.
+  The ESPAltherma target now goes to the plan's temperature when that is
+  above the current target, else up by 5 K as before; with the Onecta
+  *performance* mode or a boost switch the hot-water target goes to the
+  plan's temperature as well.
+
 ## [1.0.0] - 2026-12-12
 
 - First version (#642 PR 2): a boost in a warmer slot before the reheats

@@ -27,6 +27,8 @@ from . import season as _season
 
 HOLD_KINDS = frozenset({"step", "stop", "start", "hold"})
 RELEASE_LOG = 20
+SCHEDULE_SUFFIX = "#schedule"   # beta.2: held key of a moved Onecta schedule (engine.dhw_move.key)
+ONECTA = "daikin_onecta"
 SILENT_S = 7 * 86400.0      # an owner without a report for 7 days is gone
 STALE_CHECKS = 2            # consecutive stale checks before a release
 REASONS = ("disabled", "removed", "shutdown", "source_stale", "max_time",
@@ -137,6 +139,13 @@ def select(state: Mapping[str, Any], *, automation: str | None = None,
 def restore_call(entity: str, normal: Any) -> tuple[str, str, dict[str, Any]] | None:
     """The service call that puts ``normal`` back on ``entity``, or None
     when this kind of entity cannot be restored."""
+    if entity.endswith(SCHEDULE_SUFFIX):
+        # beta.2: a moved Onecta schedule; ``normal`` keeps the original
+        sched = normal.get("schedules") if isinstance(normal, Mapping) else None
+        if not isinstance(sched, Mapping) or not sched:
+            return None
+        return ONECTA, "set_schedule_data", {"entity_id": entity[: -len(SCHEDULE_SUFFIX)],
+                                             "schedules": dict(sched)}
     domain = entity.split(".", 1)[0]
     x = _num(normal)
     text = str(normal).strip()
@@ -191,6 +200,13 @@ def release(state: dict[str, Any], entity: str, *, now: float, reason: str,
     return rec
 
 
+def _shown(normal: Any) -> Any:
+    """A held schedule shows what moved, not the whole Daikin schedule."""
+    if isinstance(normal, Mapping):
+        return {k: normal.get(k) for k in ("weekday", "from", "to", "until_ts")}
+    return normal
+
+
 def view(state: Mapping[str, Any], now: float) -> dict[str, Any]:
     """What the control sensor shows: every held value and since when, and
     the last releases."""
@@ -199,7 +215,7 @@ def view(state: Mapping[str, Any], now: float) -> dict[str, Any]:
         since = float(row.get("since") or now)
         held.append({"entity": ent, "automation": row.get("automation"),
                      "blueprint": row.get("blueprint"), "value": row.get("value"),
-                     "normal": row.get("normal"), "since": since,
+                     "normal": _shown(row.get("normal")), "since": since,
                      "held_h": round((now - since) / 3600.0, 1),
                      "max_until": row.get("max_until")})
     released = list(state.get("released") or [])[-10:]

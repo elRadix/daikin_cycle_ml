@@ -1,5 +1,14 @@
 # Changelog · Planner card (native)
 
+## [2.0.2] - 2026-12-13
+
+### Changed
+
+- Hot water tab: with a planned move of the reheat (Smart hot water 1.1.0,
+  the default) the tab shows "Reheat moves 11:00 → 13:00 (one run) · heats
+  to 50 °C" and the next reheat at the new time and temperature; the extra
+  boost when there is no move. EN / NL / FR / IT.
+
 ## [2.0.1] - 2026-12-13
 
 ### Added

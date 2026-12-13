@@ -336,6 +336,9 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     curve = str((getattr(s, "stooklijn_advies", None) or {}).get("state", "unknown"))
     tank = getattr(c, "dhw_tank", None)     # #642 PR 2: the planned hot-water boost, live
     boost = tank.boost_now(time.time(), attrs, defrost) if tank is not None else None
+    # beta.2: move mode, the Onecta schedule's reheat moved (one run) and put back after
+    held = (getattr(getattr(c, "control", None), "state", None) or {}).get("held") or {}
+    move = tank.move_now(time.time(), attrs, defrost, held) if tank is not None else None
     solar = getattr(c, "solar_plan", None) or {}   # #641 PR 4: today's solar boost window, live
     lang = str(getattr(getattr(hass, "config", None), "language", None) or "en")[:2]
     sboost = _solar_boost.decide(solar.get("plan"), now=time.time(), defrost=defrost,
@@ -365,6 +368,7 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         "curve_learning": curve == "no_data",
         "notify_configured": "." in str(opts.get("notify_service") or ""),
         "dhw_boost": boost,
+        "dhw_move": move,
         "solar_boost": sboost,
         "price_shift": pshift,
         # #596 PR 3: the forecast stays above the turnover over the floor's window
@@ -372,6 +376,22 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         **_lwt_trim.mild_ahead(_aligned_weather(c), time.time(), turnover,
                                opts.get(CONF_HEATING_SYSTEM), opts.get(CONF_SCREED_CM)),
     }
+
+
+def split_schedule_write(live: dict[str, Any]) -> dict[str, Any] | None:
+    """beta.2: the Daikin schedules to write (moved, original) leave the
+    recorded ``automation`` attribute for the unrecorded
+    ``dhw_schedule_write``; ``automation.dhw_move`` keeps the summary."""
+    mv = live.get("dhw_move")
+    if not isinstance(mv, dict):
+        return None
+    full = mv.get("move") or None                       # with the original to keep for the restore
+    write = {"schedules": mv.get("schedules"), "restore": mv.get("restore"), "move": full}
+    move = {k: v for k, v in (full or {}).items() if k != "schedules"}
+    live["dhw_move"] = {**{k: v for k, v in mv.items() if k not in ("schedules", "restore")},
+                        "move": move or None, "has_schedules": mv.get("schedules") is not None,
+                        "has_restore": mv.get("restore") is not None}
+    return write
 
 
 def season_of(c: Any) -> dict[str, Any]:
@@ -414,9 +434,10 @@ def automation_attrs(s: Any, c: Any) -> dict[str, Any]:
         # #574: instances that may not write now (another blueprint has control)
         live["blocked"] = tracker.blocked() if tracker is not None else []
         live["season"] = season_of(c)       # #646 §8
+        write = split_schedule_write(live)
         return {"entity_map": entity_map(hass, entry.entry_id),
                 "controls": controls_cached(hass, entry),
-                "automation": live}
+                "automation": live, "dhw_schedule_write": write}
     except (AttributeError, KeyError, TypeError, ValueError):
         _LOGGER.debug("blueprint attributes unavailable", exc_info=True)
         return {}

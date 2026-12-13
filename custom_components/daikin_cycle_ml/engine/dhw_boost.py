@@ -19,11 +19,13 @@ The weekly disinfection is never touched: a boost only adds heat.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+import math
 from typing import Any
 
 from .dhw_schedule import MIN_GAIN_COP, MIN_GAIN_KWH, SLOT_S, WINDOW, cop_at, hhmm
 
 BOOST_MIN = 60              # default boost length
+MOVE_LEAD_S = 900.0         # a moved reheat is planned at least 15 min ahead (the schedule write)
 HORIZON_S = 86400.0         # reheats of the next 24 h
 HOT_MARGIN_K = 3.0          # the tank counts as hot this close to the setpoint
 REASONS = ("few_runs", "no_reheats", "no_gain",                       # plan
@@ -34,6 +36,14 @@ TEXTS = {
     "fr": "Booster l'eau chaude à {start} (extérieur {t_out} °C, COP {cop}) : la chauffe de {reheat} (COP {cop_r}) n'aura presque plus rien à faire, environ {kwh} kWh d'électricité en moins.",
     "it": "Boost dell'acqua calda alle {start} (esterno {t_out} °C, COP {cop}): il riscaldamento delle {reheat} (COP {cop_r}) avrà poco da fare, circa {kwh} kWh di elettricità in meno.",
 }
+
+MOVE_TEXTS = {
+    "en": "Move the {reheat} hot-water reheat (COP {cop_r}) to {start} (outdoor {t_out} °C, COP {cop}): about {kwh} kWh less electricity, still one run.",
+    "nl": "De warmwateropwarming van {reheat} (COP {cop_r}) verplaatsen naar {start} (buiten {t_out} °C, COP {cop}): ongeveer {kwh} kWh minder stroom, nog steeds één run.",
+    "fr": "Déplacer la chauffe de l'eau chaude de {reheat} (COP {cop_r}) à {start} (extérieur {t_out} °C, COP {cop}) : environ {kwh} kWh d'électricité en moins, toujours une seule chauffe.",
+    "it": "Spostare il riscaldamento dell'acqua calda delle {reheat} (COP {cop_r}) alle {start} (esterno {t_out} °C, COP {cop}): circa {kwh} kWh di elettricità in meno, sempre un solo ciclo.",
+}
+
 
 
 def _reheats_ahead(items: Sequence[Mapping[str, Any]], days: Sequence[tuple[float, str]],
@@ -52,9 +62,20 @@ def _reheats_ahead(items: Sequence[Mapping[str, Any]], days: Sequence[tuple[floa
 def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]], now: float,
          t_at: Callable[[float], float | None], model: Mapping[str, Any] | None,
          kwh_heat: float, window: tuple[int, int] = WINDOW, boost_min: int = BOOST_MIN,
-         lang: str = "en") -> dict[str, Any]:
+         lang: str = "en", setpoint_c: float | None = None, loss_k_per_h: float | None = None,
+         max_c: float | None = None, move: bool = False) -> dict[str, Any]:
     """The next boost worth doing, or a reason why none is; with the next
-    reheat in the coming 24 h (#652 Hot water tab)."""
+    reheat in the coming 24 h (#652 Hot water tab).
+
+    beta.2: ``target_c`` is the tank temperature the plan heats to: the
+    setpoint plus the standing loss between the boost and the reheat it
+    replaces, so the tank holds what the reheat would have given; capped at
+    ``max_c``. None without a setpoint.
+
+    ``move`` (beta.2, move mode): the slot replaces the reheat instead of
+    coming on top of it, so it may also be later the same day (before the
+    next reheat); the slot must be at least ``MOVE_LEAD_S`` ahead so the
+    moved schedule can be written first."""
     ahead = _reheats_ahead(items, days, now)
     nxt = {"ts": ahead[0], "time": hhmm(_sod(ahead[0], days))} if ahead else None
     if model is None:
@@ -68,12 +89,19 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
             continue
         cop_r = cop_at(model, t_r)
         prev = ahead[i - 1] if i else now - SLOT_S
+        nxt_r = ahead[i + 1] if i + 1 < len(ahead) else None
         best: tuple[float, float, float] | None = None
         for day_start, _ in days:
+            if move and not day_start <= reheat < day_start + 86400.0:
+                continue                      # a move stays on the reheat's own day
             for slot in range(window[0], window[1] + 1, SLOT_S):
                 ts = day_start + slot
+                if move:
+                    # ahead enough to write the schedule, between the reheats around it
+                    if ts == reheat or ts <= prev or ts < now + MOVE_LEAD_S or (nxt_r is not None and ts >= nxt_r):
+                        continue
                 # in the future (or the slot running now), after the reheat before, done before this one
-                if ts <= prev or ts + length > reheat or ts + SLOT_S <= now:
+                elif ts <= prev or ts + length > reheat or ts + SLOT_S <= now:
                     continue
                 t = t_at(ts)
                 if t is not None and (best is None or cop_at(model, t) > best[2]):
@@ -87,12 +115,31 @@ def plan(items: Sequence[Mapping[str, Any]], *, days: Sequence[tuple[float, str]
                  "reheat_ts": reheat, "reheat": hhmm(_sod(reheat, days)),
                  "t_out": round(best[1], 1), "cop": round(best[2], 2),
                  "reheat_t_out": round(t_r, 1), "reheat_cop": round(cop_r, 2),
-                 "saving_kwh": round(save, 2), "minutes": boost_min}
-        boost["text"] = TEXTS.get(lang, TEXTS["en"]).format(
+                 "saving_kwh": round(save, 2), "minutes": boost_min, "kind": "move" if move else "boost",
+                 "weekday": _weekday(reheat, days),
+                 "target_c": target_temp(setpoint_c, loss_k_per_h, (reheat - best[0]) / 3600.0, max_c)}
+        texts = MOVE_TEXTS if move else TEXTS
+        boost["text"] = texts.get(lang, texts["en"]).format(
             start=boost["start"], t_out=boost["t_out"], cop=f"{best[2]:.1f}", reheat=boost["reheat"],
             cop_r=f"{cop_r:.1f}", kwh=f"{save:.1f}")
         return {"boost": boost, "reason": None, "next_reheat": nxt}
     return {"boost": None, "reason": "no_gain", "next_reheat": nxt}
+
+
+def target_temp(setpoint_c: float | None, loss_k_per_h: float | None, lead_h: float,
+                max_c: float | None) -> float | None:
+    """The setpoint raised by the standing loss over ``lead_h`` hours (whole
+    degrees, up), never above ``max_c``; None without a setpoint."""
+    if setpoint_c is None:
+        return None
+    t = float(setpoint_c) + max(0.0, float(loss_k_per_h or 0.0)) * max(0.0, lead_h)
+    t = float(math.ceil(t - 1e-9))
+    return max(float(setpoint_c), min(t, float(max_c))) if max_c is not None else t
+
+
+def _weekday(ts: float, days: Sequence[tuple[float, str]]) -> str:
+    """The weekday of ``ts`` among the days passed in."""
+    return max(((d, w) for d, w in days if d <= ts), default=days[0])[1]
 
 
 def _sod(ts: float, days: Sequence[tuple[float, str]]) -> float:

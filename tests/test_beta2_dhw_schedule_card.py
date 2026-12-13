@@ -76,7 +76,19 @@ async def test_schedule_and_blueprint_changes_on_the_card(hass: HomeAssistant, m
     none["states"][hid]["attributes"]["schedule"]["current"] = None
     none["states"][hid]["attributes"]["schedule"]["source"] = "runs"
     none["states"][hid]["attributes"]["blueprint_changes"] = []
-    out = _node({**{lang: {**base, "lang": lang} for lang in LANGS}, "none": {**none, "lang": "en"}})
+    assert "move_plan" in a["schedule"]                                   # the integration's own plan
+    moved = json.loads(json.dumps(base))
+    moved["states"][hid]["attributes"]["schedule"]["move_plan"] = {"reason": None, "next_reheat": {"time": "11:00"}, "boost": {
+        "kind": "move", "start": "13:00", "reheat": "11:00", "target_c": 50.0, "t_out": 9.0, "cop": 3.1,
+        "reheat_t_out": 1.0, "reheat_cop": 2.5, "saving_kwh": 0.4}}
+    out = _node({**{lang: {**base, "lang": lang} for lang in LANGS}, "none": {**none, "lang": "en"},
+                 **{f"mv_{lang}": {**moved, "lang": lang} for lang in LANGS}})
+    for lang, title in (("en", "Reheat moves 11:00 → 13:00 (one run) · heats to 50 °C"),
+                        ("nl", "Opwarming verschuift 11:00 → 13:00 (één run) · warmt op tot 50 °C"),
+                        ("fr", "La chauffe passe de 11:00 à 13:00 (une seule chauffe) · chauffe jusqu'à 50 °C"),
+                        ("it", "Il riscaldamento passa dalle 11:00 alle 13:00 (un solo ciclo) · scalda fino a 50 °C")):
+        assert title in _text(out["cases"][f"mv_{lang}"]["html"]["water"]), lang
+    assert "Next reheat 13:00 · to 50 °C" in _text(out["cases"]["mv_en"]["html"]["water"])
     for k in LANGS:
         for sub in ("act", "bp_names", "bp_kind"):
             assert set(out["i18n"][k]["w"][sub]) == set(out["i18n"]["en"]["w"][sub]), (k, sub)

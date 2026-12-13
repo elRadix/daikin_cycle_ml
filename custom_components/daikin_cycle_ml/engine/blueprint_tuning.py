@@ -24,7 +24,7 @@ BLUEPRINT_VERSIONS: dict[str, str] = {
     "mild_weather_turnover_guard": "1.7.1",
     "learning_phase_guard": "1.3.0",
     "p1p2_curve_sync": "1.3.0",
-    "smart_hot_water": "1.0.0",          # #642 PR 2
+    "smart_hot_water": "1.1.0",          # #642 PR 2; beta.2 move mode
     "solar_boost": "1.0.0",              # #641 PR 4
     "cheap_hours_preheat": "1.0.0",      # #643 PR 4
 }

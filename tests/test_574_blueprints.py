@@ -98,7 +98,7 @@ async def _setup(hass: HomeAssistant, tmp_path: Path, name: str, inputs: dict[st
         "number.set_value", "climate.set_temperature", "climate.set_hvac_mode",
         "switch.turn_on", "switch.turn_off", "select.select_option",
         "daikin_cycle_ml.notify", "daikin_cycle_ml.report_action", "persistent_notification.create",
-        "input_datetime.set_datetime")}
+        "input_datetime.set_datetime", "water_heater.set_temperature", "daikin_onecta.set_schedule_data")}
     use = {"use_blueprint": {"path": f"daikin_cycle_ml/{name}", "input": inputs}}
     if domain == "script":
         assert await async_setup_component(hass, "script", {"script": {"bp": use}})

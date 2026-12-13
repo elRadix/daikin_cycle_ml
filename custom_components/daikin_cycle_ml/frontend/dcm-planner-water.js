@@ -123,13 +123,19 @@
       { k: T.needed, v: sa && num(sa.needed_c) !== null ? fmt(sa.needed_c, 0) + " °C" : T0.none,
         sub: sa && sa.advice ? T.kind[sa.advice.kind] : (sa && sa.reason === "setpoint_ok" ? T.kind.ok : null) },
     ];
-    const plan = sched.boost_plan || {}, b = plan.boost || null;
-    const next = b ? { title: f(T.boost, { start: b.start, reheat: b.reheat }),
+    /* beta.2: the move (default of Smart hot water) when there is one, else the extra boost */
+    const mp = sched.move_plan || {}, bp = sched.boost_plan || {};
+    const plan = mp.boost ? mp : bp, b = plan.boost || null;
+    const heatTo = b && num(b.target_c) !== null ? f(T.heat_to, { c: fmt(b.target_c, 0) }) : "";
+    const next = b ? { title: f(b.kind === "move" ? T.move : T.boost, { start: b.start, reheat: b.reheat }) + heatTo,
       why: f(T.boost_why, { t: fmt(b.t_out, 0), cop: fmt(b.cop, 1), rt: fmt(b.reheat_t_out, 0), rcop: fmt(b.reheat_cop, 1), kwh: fmt(b.saving_kwh, 1) }) }
       : { title: T.no_boost, why: T.boost_reason[plan.reason] || T.boost_reason.none };
     /* #652: the next reheat and its target (the setpoint) */
-    const nr = plan.next_reheat || null;
-    const reheat = nr && nr.time ? f(T.reheat_to, { time: nr.time, sp: sp === null ? T0.none : fmt(sp, 0) }) : null;
+    const nr = plan.next_reheat || bp.next_reheat || null;
+    /* a planned move: the next reheat is the moved one, to the plan's temperature */
+    const mvd = b && b.kind === "move" && nr && nr.time === b.reheat;
+    const rsp = mvd && num(b.target_c) !== null ? b.target_c : sp;
+    const reheat = nr && nr.time ? f(T.reheat_to, { time: mvd ? b.start : nr.time, sp: rsp === null ? T0.none : fmt(rsp, 0) }) : null;
     const leg = sched.legionella || null;
     const notes = [];
     if (leg && leg.status === "overdue") notes.push({ cls: "warn", text: num(leg.days_since) === null ? T.leg.never : f(T.leg.overdue, { d: fmt(leg.days_since, 0) }) });

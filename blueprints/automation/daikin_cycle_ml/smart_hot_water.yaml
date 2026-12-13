@@ -1,11 +1,21 @@
 blueprint:
-  name: Daikin Cycle ML - Smart hot water (boost)
+  name: Daikin Cycle ML - Smart hot water
   description: >-
-    Heats the hot-water tank in a warmer hour, so the reheat of your Daikin
-    schedule finds the tank hot and has little left to do. Your schedule
-    stays exactly as it is: this blueprint only adds a boost (Onecta
-    "performance", the P1/P2 DHW boost, or a higher ESPAltherma hot-water
-    target for the boost) and puts everything back afterwards.
+    Heats the hot-water tank in a warmer hour. By default it moves the
+    reheat of your Daikin Onecta hot-water schedule to that hour (same
+    length, still one hot-water run) and writes your own schedule back
+    once the original block has ended; the next day it plans again, and
+    when no hour is better your schedule simply runs as set. While the
+    moved reheat runs, the hot-water target goes up to the temperature of
+    the plan (the setpoint plus the standing loss until the original
+    time), on the Onecta water heater or else the ESPAltherma hot-water
+    target, and back afterwards.
+
+
+    Option "Extra reheat": your schedule stays as it is and a boost
+    (Onecta "performance", the P1/P2 DHW boost, or a higher ESPAltherma
+    hot-water target) heats the tank before the reheat; that can mean a
+    second hot-water run.
 
 
     Daikin Cycle ML picks the slot: the reheats of the next 24 hours (your
@@ -16,7 +26,7 @@ blueprint:
     above your capacity peak. The weekly disinfection is never touched.
 
 
-    Version 1.0.0. Starts in Advise: it shows in the Efficiency card
+    Version 1.1.0. Starts in Advise: it shows in the Efficiency card
     (Control tab) when it would boost and what it saves. Act and Ask open
     after the readiness checks and 14 days of advice with a score. Read the
     guide and the risks first:
@@ -41,6 +51,14 @@ blueprint:
               filter:
                 - integration: daikin_cycle_ml
                   domain: sensor
+        strategy:
+          name: How to use the better hour
+          description: >-
+            Move (default): the reheat of your Onecta schedule moves to the better hour and your
+            schedule is written back after it; one run, as set. Needs the Daikin Onecta integration.
+            Extra reheat: a boost on top of your schedule; that can be a second hot-water run.
+          default: move
+          selector: {select: {options: [{label: "Move the scheduled reheat (one run)", value: move}, {label: "Extra reheat (boost on top)", value: extra}]}}
         run_mode:
           name: Mode
           description: Act boosts the tank. Advise changes nothing; it shows in the Efficiency card (Control tab) when it would boost and the kWh it saves. Ask sends that advice with Apply / Dismiss buttons and boosts after a tap.
@@ -85,6 +103,17 @@ blueprint:
             brings the unit's own curve back by itself.
           default: 5
           selector: {number: {min: 2, max: 10, step: 1, unit_of_measurement: K}}
+        temp_entity:
+          name: Hot-water target to raise (optional)
+          description: >-
+            Raised to the plan's temperature while the moved reheat (or the boost) runs, then put
+            back. Empty = the Onecta water heater when its setpoint can be set and it is online,
+            else the ESPAltherma hot-water target.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [number, water_heater]
         min_write_budget:
           name: Minimum P1/P2 write budget
           default: 10
@@ -132,7 +161,8 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.0.0"
+  bp_version: "1.1.0"
+  strategy: !input strategy
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   # another official blueprint has control, or the write budget is used (Daikin Cycle ML decides)
   blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"
@@ -155,7 +185,8 @@ variables:
   mine: >-
     {{ (state_attr(control_sensor, 'held') or []) | selectattr('entity', 'eq', entity)
     | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and entity else {} }}
-  active: "{{ mine != {} }}"
+  # move mode does not boost: a held value on the same entity belongs to the temperature step
+  active: "{{ mine != {} and strategy == 'extra' }}"
   normal: >-
     {% if active %}{{ mine.get('normal') }}
     {% elif method == 'performance' %}{{ states(entity) }}
@@ -163,7 +194,9 @@ variables:
   boost_k: !input boost_k
   target_max: "{{ state_attr(entity, 'max') | float(60) if method == 'target' else 60 }}"
   boost_value: >-
+    {% set planned = (auto.get('dhw_boost') or {}).get('target_c') %}
     {% if method == 'switch' %}on{% elif method == 'performance' %}performance
+    {% elif normal is number and planned is number and planned > normal %}{{ [planned, target_max] | min }}
     {% elif normal is number %}{{ [normal + boost_k, target_max] | min }}{% endif %}
   budget_entity: "{{ p1p2.get('write_budget', '') if entity in p1p2.values() else '' }}"
   min_budget: !input min_write_budget
@@ -179,12 +212,49 @@ variables:
        and budget_ok and boost_value not in ['', none] }}
   dhw: "{{ auto.get('dhw_boost') or {} }}"
   plan: "{{ dhw.get('boost') or {} }}"
-  want_on: "{{ usable and not blocked and not active and dhw.get('want', false) and peak_ok }}"
+  want_on: "{{ strategy == 'extra' and usable and not blocked and not active and dhw.get('want', false) and peak_ok }}"
   # a person who changed the entity took it over (Daikin Cycle ML drops it from "held")
   want_off: "{{ active and (not dhw.get('want', false) or not peak_ok) }}"
   why: >-
     {{ plan.get('text', '') }}{{ ' Demand ' ~ peak_kw ~ ' kW at the limit.' if not peak_ok else '' }}
   notify_changes: !input notify_changes
+
+  # beta.2: move mode, the Onecta schedule's reheat moves; Daikin Cycle ML builds what to write
+  mv: "{{ auto.get('dhw_move') or {} }}"
+  mv_write: "{{ state_attr(dcm, 'dhw_schedule_write') or {} if dcm else {} }}"
+  mv_plan: "{{ mv.get('plan') or {} }}"
+  onecta_ok: "{{ mv.get('entity') and states(mv.get('entity')) not in ['unknown', 'unavailable'] }}"
+  want_move: "{{ strategy == 'move' and mv.get('want') == 'move' and onecta_ok and not blocked and mv_write.get('schedules') is mapping }}"
+  want_restore: "{{ mv.get('want') == 'restore' and mv_write.get('restore') is mapping }}"
+  want_drop: "{{ mv.get('want') == 'drop' }}"
+
+  # the hot-water target goes to the plan's temperature while the heat runs
+  temp_in: !input temp_entity
+  heater_temp_ok: >-
+    {{ heater != '' and states(heater) not in ['unknown', 'unavailable']
+       and ((state_attr(heater, 'supported_features') | int(0)) | bitwise_and(1)) > 0 }}
+  temp_entity: >-
+    {% if temp_in %}{{ temp_in }}{% elif heater_temp_ok %}{{ heater }}{% else %}{{ esp.get('dhw_target', '') }}{% endif %}
+  temp_is_number: "{{ temp_entity.split('.')[0] == 'number' }}"
+  mine_t: >-
+    {{ (state_attr(control_sensor, 'held') or []) | selectattr('entity', 'eq', temp_entity)
+    | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and temp_entity else {} }}
+  active_t: "{{ mine_t != {} }}"
+  normal_t: >-
+    {% if active_t %}{{ mine_t.get('normal') | float(none) }}
+    {% elif temp_is_number %}{{ states(temp_entity) | float(none) }}
+    {% else %}{{ state_attr(temp_entity, 'temperature') | float(none) }}{% endif %}
+  temp_max: >-
+    {{ (state_attr(temp_entity, 'max') if temp_is_number else state_attr(temp_entity, 'max_temp')) | float(60) }}
+  temp_plan: "{{ (mv.get('temp') or {}).get('target_c') if strategy == 'move' else dhw.get('target_c') }}"
+  temp_value: "{{ [temp_plan | float(0), temp_max] | min if temp_plan is number else none }}"
+  # in Extra reheat with the ESPAltherma target as the boost, the boost itself sets the plan's temperature
+  temp_used: "{{ temp_entity != '' and not (strategy == 'extra' and temp_entity == entity) }}"
+  temp_want: "{{ (mv.get('temp') or {}).get('want', false) if strategy == 'move' else dhw.get('want', false) }}"
+  want_t_on: >-
+    {{ temp_used and not active_t and not blocked and temp_want and temp_value is number and normal_t is number
+       and temp_value > normal_t and states(temp_entity) not in ['unknown', 'unavailable'] }}
+  want_t_off: "{{ temp_used and active_t and not temp_want }}"
 
   # #645 / #653: Advise first, Act / Ask only once the gate opens
   run_mode_in: !input run_mode
@@ -192,11 +262,116 @@ variables:
   act_ok: "{{ act_gate is not mapping or (act_gate.get(me) or {}).get('allowed', false) }}"
   run_mode: "{{ run_mode_in if run_mode_in == 'advise' or act_ok else 'advise' }}"
   me_adv: "{{ (state_attr(control_sensor, 'advice') or []) | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and me else {} }}"
-  would: "{{ 'Boost the hot water at ' ~ plan.get('start') ~ ' before the ' ~ plan.get('reheat') ~ ' reheat' if plan else '' }}"
+  would: >-
+    {% if strategy == 'move' %}{{ 'Move the ' ~ mv_plan.get('reheat') ~ ' hot-water reheat to ' ~ mv_plan.get('start') if mv_plan else '' }}
+    {% else %}{{ 'Boost the hot water at ' ~ plan.get('start') ~ ' before the ' ~ plan.get('reheat') ~ ' reheat' if plan else '' }}{% endif %}
+  adv_plan: "{{ mv_plan if strategy == 'move' else plan }}"
   approved: "{{ run_mode == 'ask' and would != '' and me_adv.get('status') in ['approved', 'followed'] and me_adv.get('action') == would }}"
   adv_mode: "{{ run_mode in ['advise', 'ask'] and not approved }}"
 
 actions:
+  # beta.2 move mode: putting the original schedule back is always allowed
+  - choose:
+      - conditions: "{{ want_restore }}"
+        sequence:
+          - action: daikin_onecta.set_schedule_data
+            target: {entity_id: "{{ mv.get('entity') }}"}
+            data: {schedules: "{{ mv_write.get('restore') }}"}
+          - action: daikin_cycle_ml.report_action
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              blueprint: smart_hot_water
+              version: "{{ bp_version }}"
+              kind: release
+              entity: "{{ mv.get('key') }}"
+              old: "{{ (mv.get('move') or {}).get('to') }}"
+              new: "{{ (mv.get('move') or {}).get('from') }}"
+              reason: "schedule back: {{ mv.get('reason') }}"
+      # someone changed the schedule while it was moved: it is theirs, nothing is written
+      - conditions: "{{ want_drop }}"
+        sequence:
+          - action: daikin_cycle_ml.report_action
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              blueprint: smart_hot_water
+              version: "{{ bp_version }}"
+              kind: release
+              entity: "{{ mv.get('key') }}"
+              reason: changed in the Onecta app; your schedule stays as you set it
+      - conditions: "{{ want_move and (run_mode == 'act' or approved) }}"
+        sequence:
+          - action: daikin_onecta.set_schedule_data
+            target: {entity_id: "{{ mv.get('entity') }}"}
+            data: {schedules: "{{ mv_write.get('schedules') }}"}
+          - action: daikin_cycle_ml.report_action
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              blueprint: smart_hot_water
+              version: "{{ bp_version }}"
+              kind: hold
+              entity: "{{ mv.get('key') }}"
+              old: "{{ mv.move.get('from') }}"
+              new: "{{ mv.move.get('to') }}"
+              restore: "{{ mv_write.get('move') }}"
+              max_hold_h: 30
+              reason: "{{ mv_plan.get('text', '') }}"
+          - if: "{{ notify_changes }}"
+            then:
+              - action: daikin_cycle_ml.notify
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  title: Daikin Cycle ML - hot-water reheat moved
+                  message: "{{ mv_plan.get('text', '') }} Your schedule is written back after {{ mv.move.get('end') }}."
+  # the hot-water target: the plan's temperature while the heat runs, then back
+  - choose:
+      - conditions: "{{ want_t_off }}"
+        sequence:
+          - action: "{{ 'number.set_value' if temp_is_number else 'water_heater.set_temperature' }}"
+            target: {entity_id: "{{ temp_entity }}"}
+            data: "{{ {('value' if temp_is_number else 'temperature'): normal_t} }}"
+          - action: daikin_cycle_ml.report_action
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              blueprint: smart_hot_water
+              version: "{{ bp_version }}"
+              kind: release
+              entity: "{{ temp_entity }}"
+              new: "{{ normal_t }}"
+              reason: "hot-water target back: {{ (mv.get('temp') or {}).get('reason') if strategy == 'move' else dhw.get('reason') }}"
+      - conditions: "{{ want_t_on and (run_mode == 'act' or approved) }}"
+        sequence:
+          - action: "{{ 'number.set_value' if temp_is_number else 'water_heater.set_temperature' }}"
+            target: {entity_id: "{{ temp_entity }}"}
+            data: "{{ {('value' if temp_is_number else 'temperature'): temp_value} }}"
+          - action: daikin_cycle_ml.report_action
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              blueprint: smart_hot_water
+              version: "{{ bp_version }}"
+              kind: hold
+              entity: "{{ temp_entity }}"
+              old: "{{ normal_t }}"
+              new: "{{ temp_value }}"
+              restore: "{{ normal_t }}"
+              max_hold_h: 3
+              reason: "heat to the plan's {{ temp_value }} °C while the hot water heats"
+      # ESPAltherma lets a held target go after N minutes without a new one: re-send it
+      - conditions: "{{ temp_used and active_t and temp_is_number and temp_want and temp_value is number }}"
+        sequence:
+          - action: number.set_value
+            target: {entity_id: "{{ temp_entity }}"}
+            data: {value: "{{ temp_value }}"}
   - choose:
       # putting the normal value back is always allowed
       - conditions: "{{ want_off }}"
@@ -250,15 +425,19 @@ actions:
                   ask: "{{ run_mode == 'ask' }}"
                   entity: "{{ entity }}"
                   action: "{{ would }}"
-                  best_time: "{{ plan.get('start', 'now') }}"
-                  why: "{{ why }}"
-                  expected_kwh: "{{ plan.get('saving_kwh') }}"
-                  comfort: "{{ 'the tank is hot earlier; your schedule and the disinfection stay as set' if would else '' }}"
+                  best_time: "{{ adv_plan.get('start', 'now') }}"
+                  why: "{{ adv_plan.get('text', '') if strategy == 'move' else why }}"
+                  expected_kwh: "{{ adv_plan.get('saving_kwh') }}"
+                  comfort: >-
+                    {% if not would %}{% elif strategy == 'move' %}the reheat moves, still one run; your schedule is written back after it and the disinfection stays as set
+                    {% else %}the tank is hot earlier; your schedule and the disinfection stay as set{% endif %}
                   confidence: "{{ 'medium' if would else 'low' }}"
-                  slot_ts: "{{ plan.get('start_ts') }}"
-                  check_ts: "{{ plan.get('reheat_ts') }}"
-                  expires_h: "{{ [((plan.get('reheat_ts', 0) | float(0)) - as_timestamp(now())) / 3600 + 1, 1] | max if would else 1 }}"
-                  no_advice_reason: "{{ dhw.get('reason') or (state_attr(dcm, 'automation') or {}).get('dhw_boost', {}).get('reason') or 'no boost worth it' }}"
+                  slot_ts: "{{ adv_plan.get('start_ts') }}"
+                  check_ts: "{{ adv_plan.get('reheat_ts') }}"
+                  expires_h: "{{ [((adv_plan.get('reheat_ts', 0) | float(0)) - as_timestamp(now())) / 3600 + 1, 1] | max if would else 1 }}"
+                  no_advice_reason: >-
+                    {% if strategy == 'move' %}{{ mv.get('reason') or mv.get('plan_reason') or 'no better hour' }}
+                    {% else %}{{ dhw.get('reason') or 'no boost worth it' }}{% endif %}
       - conditions: "{{ want_on }}"
         sequence:
           - choose:
@@ -298,13 +477,13 @@ actions:
                   title: Daikin Cycle ML - hot-water boost
                   message: "{{ why }}"
       # ESPAltherma releases a held target after N minutes without a new one: re-send it
-      - conditions: "{{ active and method == 'target' and usable and boost_value is number }}"
+      - conditions: "{{ active and method == 'target' and usable and boost_value is number and dhw.get('want', false) }}"
         sequence:
           - action: number.set_value
             target: {entity_id: "{{ entity }}"}
             data: {value: "{{ boost_value }}"}
       # notify only: a message at the start of the slot, nothing is switched
-      - conditions: "{{ method == 'notify' and notify_changes and dhw.get('want', false) and run_mode != 'advise' }}"
+      - conditions: "{{ strategy == 'extra' and method == 'notify' and notify_changes and dhw.get('want', false) and run_mode != 'advise' }}"
         sequence:
           - action: daikin_cycle_ml.notify
             continue_on_error: true

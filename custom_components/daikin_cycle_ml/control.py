@@ -92,7 +92,7 @@ SCHEMA_REPORT = vol.Schema({
     vol.Optional("paused"): vol.Any(None, cv.entity_ids),
     vol.Optional("source"): vol.Any(None, vol.In(ct.STEP_SOURCES)),
     # #646 §1: the value to put back (default: the old value of the first write)
-    vol.Optional("restore"): vol.Any(None, vol.Coerce(float), cv.string),
+    vol.Optional("restore"): vol.Any(None, vol.Coerce(float), cv.string, dict),   # dict: a moved schedule
     vol.Optional("max_hold_h"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0))),
     # #645: kind advice (what the blueprint would do); an empty action = no advice
     vol.Optional("action"): vol.Any(None, cv.string),

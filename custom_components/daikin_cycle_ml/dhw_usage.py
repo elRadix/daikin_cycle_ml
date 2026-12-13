@@ -27,6 +27,7 @@ from homeassistant.util import dt as dt_util
 from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, MODE_DHW, tolerant_on
 from .engine import dhw_advice as dadv
 from .engine import dhw_boost as dboost
+from .engine import dhw_move as dmove
 from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
 from .engine import dhw_tank as dt_
@@ -40,6 +41,7 @@ WEEK_S = 7 * 86400
 BACKFILL_DAYS = 10
 PRUNE_EVERY_S = 86400
 SCHEDULE_EVERY_S = 6 * 3600
+MAX_TANK_C = 60.0            # beta.2: the plan never heats the tank above this
 PROFILE_EVERY_S = 6 * 3600   # #651 ph2: relearn the weekly pattern
 RUNS_DAYS = 28
 ONECTA = "daikin_onecta"
@@ -241,8 +243,69 @@ class DhwUsage:
     def boost_now(self, now: float, attrs: Mapping[str, Any], defrost: bool) -> dict[str, Any]:
         """#642 PR 2: is the planned boost due now (live, for the blueprint)."""
         sched = getattr(self.coordinator, "dhw_schedule", None) or {}
-        return dboost.decide(sched.get("boost_plan"), now=now, tank_c=dhw_tank_temp_from_attrs(dict(attrs)),
-                             setpoint_c=_num((self.advice or {}).get("setpoint_c")), defrost=defrost)
+        planned = sched.get("boost_plan")
+        target = _num(((planned or {}).get("boost") or {}).get("target_c")) if isinstance(planned, Mapping) else None
+        out = dboost.decide(planned, now=now, tank_c=dhw_tank_temp_from_attrs(dict(attrs)),
+                            setpoint_c=target if target is not None else _num((self.advice or {}).get("setpoint_c")),
+                            defrost=defrost)
+        out["target_c"] = target                 # beta.2: heat to the plan's temperature
+        return out
+
+    def move_now(self, now: float, attrs: Mapping[str, Any], defrost: bool,
+                 held: Mapping[str, Any] | None) -> dict[str, Any]:
+        """beta.2: move the reheat in the Onecta schedule, or put it back
+        (live, for the blueprint), and the temperature to heat to while the
+        moved reheat runs. ``held`` is the control registry."""
+        sched = getattr(self.coordinator, "dhw_schedule", None) or {}
+        plan = sched.get("move_plan") or {}
+        boost = plan.get("boost") if isinstance(plan.get("boost"), Mapping) else None
+        cur = sched.get("current") or {}
+        es = dmove.entity_schedules(self.schedule_raw)
+        day_start = None
+        if boost:
+            local = dt_util.as_local(dt_util.utc_from_timestamp(float(boost["reheat_ts"])))
+            day_start = dt_util.start_of_local_day(local).timestamp()
+        row = (held or {}).get(dmove.key(es[0])) if es else None
+        out = dmove.decide(now=now, raw=self.schedule_raw, read_ts=self.schedule_ts or None,
+                           mode=cur.get("mode"), sched_id=cur.get("id"), boost=boost, day_start=day_start,
+                           held=row)
+        # while the moved reheat runs: heat to the temperature planned with it (slot, tank hot, defrost)
+        mv = out["move"] or {}
+        tb = None
+        if out["active"] and mv.get("start_ts") is not None:
+            start = float(mv["start_ts"])
+            tb = {"start_ts": start, "end_ts": start + float(mv.get("minutes") or dboost.BOOST_MIN) * 60.0,
+                  "target_c": mv.get("target_c")}
+        live = dboost.decide({"boost": tb} if tb else None, now=now,
+                             tank_c=dhw_tank_temp_from_attrs(dict(attrs)),
+                             setpoint_c=_num((tb or {}).get("target_c")), defrost=defrost)
+        out["temp"] = {"want": bool(live["want"] and out["active"]), "reason": live["reason"],
+                       "target_c": (tb or {}).get("target_c")}
+        out["plan"] = {k: boost.get(k) for k in ("start", "reheat", "weekday", "saving_kwh", "target_c", "text",
+                                                  "start_ts", "reheat_ts")} if boost else None
+        out["plan_reason"] = plan.get("reason")
+        return out
+
+    def _original_raw(self, raw: Any) -> Any:
+        """The schedule response with a moved mode replaced by the original
+        Daikin Cycle ML keeps for it, so a move is never planned on itself."""
+        es = dmove.entity_schedules(raw)
+        held = (getattr(getattr(self.coordinator, "control", None), "state", None) or {}).get("held") or {}
+        row = held.get(dmove.key(es[0])) if es else None
+        orig = (row or {}).get("normal")
+        sched = orig.get("schedules") if isinstance(orig, Mapping) else None
+        if es is None or not isinstance(sched, Mapping):
+            return raw
+        return {es[0]: {"schedules": {**es[1], **sched}}}
+
+    def move_due_soon(self, now: float) -> bool:
+        """A planned move starts within the next hour and the last schedule
+        read is too old to write from: read Onecta again first."""
+        b = ((getattr(self.coordinator, "dhw_schedule", None) or {}).get("move_plan") or {}).get("boost")
+        if not isinstance(b, Mapping):
+            return False
+        lead = float(b["start_ts"]) - now
+        return dmove.WRITE_BEFORE_S < lead <= 3600.0 and now - self.schedule_ts > dmove.FRESH_S / 2
 
     async def async_advise(self, now: float, samples: list[tuple[float, float, int]]) -> dict[str, Any]:
         """#651 phase 3: the tank temperature the pattern needs (advice only)."""
@@ -269,7 +332,7 @@ class DhwUsage:
     async def _on_interval(self, _now: Any = None) -> None:
         try:
             await self.async_sample()
-            if time.time() - self.schedule_ts >= SCHEDULE_EVERY_S:
+            if time.time() - self.schedule_ts >= SCHEDULE_EVERY_S or self.move_due_soon(time.time()):
                 await self.async_judge_schedule()
             if time.time() - self.profile_ts >= PROFILE_EVERY_S:
                 await self.async_learn()
@@ -299,7 +362,7 @@ class DhwUsage:
         now = time.time() if now is None else now
         self.schedule_ts = now
         self.schedule_raw = await self._read_onecta()
-        parsed = dsch.parse_onecta(self.schedule_raw)
+        parsed = dsch.parse_onecta(self._original_raw(self.schedule_raw))   # beta.2: plan from the original
         runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
         items = dsch.reheats(parsed)
         if not items:
@@ -317,17 +380,25 @@ class DhwUsage:
                             model=model, kwh_heat=kwh_heat, lang=lang)
         today = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now))
         # #642 PR 2: the boost before the next reheats (boost-only blueprint)
-        boost = dboost.plan(items, days=[(today.timestamp(), dsch.WEEKDAYS[today.weekday()]),
-                                         (tomorrow.timestamp(), wd)],
-                            now=now, t_at=lambda ts: wf.t_at(rows, ts), model=model,
-                            kwh_heat=kwh_heat, lang=lang)
+        days = [(today.timestamp(), dsch.WEEKDAYS[today.weekday()]), (tomorrow.timestamp(), wd)]
+        use = getattr(self.coordinator, "dhw_usage", None) or {}
+        hp_max = _num(use.get("hp_max_tank_c"))
+        sp_c, loss = self.setpoint()[0], _num(use.get("standing_loss_k_per_h"))
+        max_c = min(hp_max, MAX_TANK_C) if hp_max is not None else MAX_TANK_C
+        boost = dboost.plan(items, days=days, now=now, t_at=lambda ts: wf.t_at(rows, ts), model=model,
+                            kwh_heat=kwh_heat, lang=lang, setpoint_c=sp_c, loss_k_per_h=loss, max_c=max_c)
+        # beta.2: move mode, the reheat itself moves (one run); needs the Onecta schedule
+        move = (dboost.plan(items, days=days, now=now, t_at=lambda ts: wf.t_at(rows, ts), model=model,
+                            kwh_heat=kwh_heat, lang=lang, move=True, setpoint_c=sp_c, loss_k_per_h=loss,
+                            max_c=max_c)
+                if parsed and dsch.reheats(parsed) else {"boost": None, "reason": "no_onecta", "next_reheat": None})
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
                "reheats": items, "next_day": judged, "cop_model": model,
-               "current": dsch.current(parsed),             # beta.2: the Onecta schedule on the card
+               "current": dsch.current(dsch.parse_onecta(self.schedule_raw)),   # beta.2: as Onecta has it now
                "reason": None if judged else ("no_reheats" if not next_day else
                                               "few_runs" if model is None else "no_forecast"),
                "advice": next((r["advice"] for r in judged if r["advice"]), None),
-               "error": self.schedule_error, "ts": now, "boost_plan": boost,
+               "error": self.schedule_error, "ts": now, "boost_plan": boost, "move_plan": move,
                "legionella": dsch.legionella(await ds.last_at_or_above(self._conn(), dsch.LEGIONELLA_C),
                                              (await ds.stats(self._conn()))["first_ts"], now,
                                              getattr(self.coordinator, "_p1p2_fields", None))}

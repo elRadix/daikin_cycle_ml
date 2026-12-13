@@ -5,6 +5,7 @@
 ### Added
 
 - Planner card 2.0.1, Hot water tab: the current Daikin Onecta hot-water schedule (one bar per weekday, Comfort / Eco / Off) and the hot-water changes made by blueprints in the last 7 days, as markers on the schedule and as a list. The `dhw_usage` sensor carries the schedule as `schedule.current` (from `daikin_onecta.get_schedule_data`, the one the reheat advice already read) and the blueprint writes as `blueprint_changes` (not recorded) (#642, #652).
+- Smart hot water blueprint 1.1.0: by default it moves the reheat of the Daikin Onecta hot-water schedule to the better hour of that day (same length, one hot-water run) with `daikin_onecta.set_schedule_data` and writes the original back once the original block has ended; the next day it plans again, else the schedule runs as set. *Extra reheat* (the former boost on top) stays as an option. While the heat runs the hot-water target goes to the plan's temperature (setpoint plus the standing loss until the original time, at most 60 °C or the highest tank temperature seen) on the Onecta water heater, else the ESPAltherma hot-water target, and back afterwards. The original schedule is kept as the held value `<water heater>#schedule`, so the fail-safe writes it back too (turned off, deleted, 30 h); a change made in the Onecta app while it is moved is kept. New: `schedule.move_plan` on `dhw_usage`, `target_c` on the boost plan, `automation.dhw_move` and the unrecorded `dhw_schedule_write` on the cycle-state sensor; the schedule is read again within the hour before a move. Planner card 2.0.2 shows the move and its temperature (#642).
 
 ### Changed
 
@@ -21,6 +22,7 @@
 
 - `tests/test_beta1_prod_fixes.py`: flat versus varying price lists, weather line follows the home-profile choice (replay of prod-1 2.0.0-beta.1 diagnostics).
 - `tests/test_beta1_switch_readback.py`: replay of the user's control log (switch readback, restart ownership); `tests/test_beta1_control_log.py`: the Control log in EN / NL / FR / IT from the same log.
+- `tests/test_beta2_dhw_move.py`: the move on prod-1's Onecta schedule (later, earlier, refused), the live decision (move, held, restore, cancelled, changed in the app), the move plan and its temperature, the fail-safe write of the original, the integration planning from the original while moved, and the blueprint in Home Assistant (Onecta schedule write, ESPAltherma target as fallback for a schedule-only Onecta setpoint, restore, advise, Onecta offline).
 - `tests/test_beta2_dhw_schedule_card.py`: prod-1's Onecta schedule response through the integration to the Planner card in EN / NL / FR / IT, with a blueprint change; `schedule.current` and `dhw_log` units.
 
 ## [2.0.0-beta.1] - 2026-12-13

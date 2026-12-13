@@ -52,7 +52,7 @@ async def test_espaltherma_target_raised_kept_alive_and_put_back(hass: HomeAssis
     hass.states.async_set(ESP["entity_id"], ESP["state"], ESP["attributes"])
     await _ctrl(hass)
     attrs = _attrs({"espaltherma_v2": {"dhw_target": ESP["entity_id"]}}, _plan())
-    calls = await _setup(hass, tmp_path, BP, {"run_mode": "act"}, attrs)
+    calls = await _setup(hass, tmp_path, BP, {"strategy": "extra", "run_mode": "act"}, attrs)
     await _run(hass)
     assert [c.data["value"] for c in calls["number.set_value"]] == [56.0]          # 51 + 5 K
     rep = _reports(calls)[-1]
@@ -79,7 +79,7 @@ async def test_espaltherma_target_raised_kept_alive_and_put_back(hass: HomeAssis
 async def test_target_capped_at_the_number_maximum(hass: HomeAssistant, tmp_path: Path) -> None:
     hass.states.async_set(ESP["entity_id"], "58", ESP["attributes"])
     await _ctrl(hass)
-    calls = await _setup(hass, tmp_path, BP, {"run_mode": "act", "boost_k": 5},
+    calls = await _setup(hass, tmp_path, BP, {"strategy": "extra", "run_mode": "act", "boost_k": 5},
                          _attrs({"espaltherma_v2": {"dhw_target": ESP["entity_id"]}}, _plan()))
     await _run(hass)
     assert [c.data["value"] for c in calls["number.set_value"]] == [60.0]
@@ -91,7 +91,7 @@ async def test_onecta_performance_mode(hass: HomeAssistant, tmp_path: Path) -> N
     heater = ONECTA["entity_id"]
     hass.states.async_set(heater, ONECTA["state"], ONECTA["attributes"])
     await _ctrl(hass)
-    calls = await _setup(hass, tmp_path, BP, {"run_mode": "act"}, _attrs({"onecta": {"dhw": heater}}, _plan()))
+    calls = await _setup(hass, tmp_path, BP, {"strategy": "extra", "run_mode": "act"}, _attrs({"onecta": {"dhw": heater}}, _plan()))
     mode = async_mock_service(hass, "water_heater", "set_operation_mode")
     await _run(hass)
     assert [c.data["operation_mode"] for c in mode] == ["performance"]
@@ -112,7 +112,7 @@ async def test_p1p2_boost_switch_budget_and_peak(hass: HomeAssistant, tmp_path: 
     hass.states.async_set("sensor.p1_demand", "4500", {"unit_of_measurement": "W"})
     await _ctrl(hass)
     attrs = _attrs({"p1p2": {"dhw_boost": sw, "write_budget": budget}}, _plan())
-    calls = await _setup(hass, tmp_path, BP, {"run_mode": "act", "peak_sensor": "sensor.p1_demand",
+    calls = await _setup(hass, tmp_path, BP, {"strategy": "extra", "run_mode": "act", "peak_sensor": "sensor.p1_demand",
                                               "peak_limit_kw": 4.0}, attrs)
     await _run(hass)
     assert not calls["switch.turn_on"]                         # budget 5 < 10
@@ -135,7 +135,7 @@ async def test_p1p2_boost_switch_budget_and_peak(hass: HomeAssistant, tmp_path: 
 async def test_advise_until_the_gate_opens(hass: HomeAssistant, tmp_path: Path) -> None:
     hass.states.async_set(ESP["entity_id"], ESP["state"], ESP["attributes"])
     await _ctrl(hass, allowed=False)
-    calls = await _setup(hass, tmp_path, BP, {"run_mode": "act"},
+    calls = await _setup(hass, tmp_path, BP, {"strategy": "extra", "run_mode": "act"},
                          _attrs({"espaltherma_v2": {"dhw_target": ESP["entity_id"]}}, _plan()))
     await _run(hass)
     assert not calls["number.set_value"]
@@ -155,7 +155,7 @@ async def test_ask_boosts_after_apply(hass: HomeAssistant, tmp_path: Path) -> No
     hass.states.async_set(ESP["entity_id"], ESP["state"], ESP["attributes"])
     action = "Boost the hot water at 13:00 before the 05:00 reheat"
     await _ctrl(hass, advice=[{"automation": ME, "action": action, "status": "approved"}])
-    calls = await _setup(hass, tmp_path, BP, {"run_mode": "ask"},
+    calls = await _setup(hass, tmp_path, BP, {"strategy": "extra", "run_mode": "ask"},
                          _attrs({"espaltherma_v2": {"dhw_target": ESP["entity_id"]}}, _plan()))
     await _run(hass)
     assert [c.data["value"] for c in calls["number.set_value"]] == [56.0]
@@ -165,7 +165,7 @@ async def test_ask_boosts_after_apply(hass: HomeAssistant, tmp_path: Path) -> No
 @HASS
 async def test_no_plan_reports_why_and_notify_only(hass: HomeAssistant, tmp_path: Path) -> None:
     await _ctrl(hass)
-    calls = await _setup(hass, tmp_path, BP, {}, _attrs({}, {"want": False, "reason": "few_runs", "boost": None}))
+    calls = await _setup(hass, tmp_path, BP, {"strategy": "extra", }, _attrs({}, {"want": False, "reason": "few_runs", "boost": None}))
     await _run(hass)
     assert not calls["daikin_cycle_ml.report_action"]        # no advice and none open: nothing to say
     await _stop(hass)
@@ -174,7 +174,7 @@ async def test_no_plan_reports_why_and_notify_only(hass: HomeAssistant, tmp_path
 @HASS
 async def test_notify_only_sends_a_message_at_the_slot(hass: HomeAssistant, tmp_path: Path) -> None:
     await _ctrl(hass)
-    calls = await _setup(hass, tmp_path, BP, {"run_mode": "act", "method": "notify"}, _attrs({}, _plan()))
+    calls = await _setup(hass, tmp_path, BP, {"strategy": "extra", "run_mode": "act", "method": "notify"}, _attrs({}, _plan()))
     await _run(hass)
     assert not calls["number.set_value"] and not calls["switch.turn_on"]
     assert "boost" in calls["daikin_cycle_ml.notify"][-1].data["message"]

@@ -2,21 +2,40 @@
 
 [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsmart_hot_water.yaml)
 
-Heats the hot-water tank in a warmer hour, so the reheat of your Daikin
-schedule finds the tank hot and has little left to do. Your schedule stays
-as it is: the blueprint only adds a boost and puts everything back
-afterwards. Full description:
+Heats the hot-water tank in a warmer hour. By default it **moves the
+reheat of your Daikin Onecta schedule** to that hour (same length, still
+one hot-water run) and writes your own schedule back once the original
+block has ended; the next day it plans again, and when no hour is better
+your schedule runs as set. Option **Extra reheat**: your schedule stays
+and a boost comes on top (that can be a second run). Full description:
 [main guide](../../BLUEPRINTS.md#smart-hot-water-boost).
 
 **[Settings examples](#settings-examples)** · **[Start and stop](#start-and-stop)** · **[Is it working?](#is-it-working)** · **[Alerts](#alerts)** · **[With other blueprints](#with-other-blueprints)** · [CHANGELOG](CHANGELOG.md) · [All blueprints](../../BLUEPRINTS.md)
 
 ## Settings examples
 
+**Move (default)** needs the Daikin Onecta integration (it reads and writes
+the hot-water schedule):
+
+| Your setup | What it writes |
+|---|---|
+| Daikin Onecta | The hot-water schedule (`daikin_onecta.set_schedule_data`): only the day of the move changes, its hot block starts at the planned hour with the same length; the original is written back after the original block |
+| Onecta water heater whose setpoint can be set | During the moved reheat its temperature goes to the plan's temperature, then back |
+| Onecta setpoint not settable (*schedule only*), ESPAltherma v2 with *Hot water target from Home Assistant* | `number.espaltherma_hot_water_target` to the plan's temperature (at most its maximum), re-sent every 2 minutes, then back |
+| Onecta offline | Nothing moves; your schedule runs as set. A schedule that is moved is written back as soon as Onecta answers |
+
+The plan's temperature is your setpoint plus the standing loss of the
+tank between the new and the original time (heating at 09:00 for an 11:00
+reheat at 0.5 K/h: +1 K), never above 60 °C or the highest temperature the
+heat pump reached in the tank. A move to a later hour keeps the setpoint.
+
+**Extra reheat** (input *How to use the better hour*):
+
 | Your setup | Boost with | What it writes |
 |---|---|---|
 | Daikin Onecta (water heater with a *performance* mode) | Auto | The water heater's operation mode: *performance* during the boost, then the mode it had |
 | P1/P2 MQTT bridge | Auto | The DHW boost switch (`switch.*_dhw_dhw_boost`): on, then off; the P1/P2 write budget is checked |
-| ESPAltherma v2 with *Hot water target from Home Assistant* on (its web page, Experimental) | Auto | `number.espaltherma_hot_water_target`: raised by 5 K (at most its maximum), re-sent every 2 minutes, then back to the value it had |
+| ESPAltherma v2 with *Hot water target from Home Assistant* on (its web page, Experimental) | Auto | `number.espaltherma_hot_water_target`: to the plan's temperature, else raised by 5 K (at most its maximum), re-sent every 2 minutes, then back to the value it had |
 | ESPAltherma v2 with a *powerful* switch | Switch | The switch: on, then off |
 | None of these | Notify only | Nothing: a message at the right time |
 
@@ -41,6 +60,9 @@ in kW for a capacity tariff (0 = no limit).
   off**, or toggle the automation off. A running boost is put back (the
   fail-safe release).
 - **Stop for good:** delete the automation; a running boost is put back.
+- A moved schedule is written back the same way (turned off, deleted,
+  after 30 hours at most). If you change the moved day in the Onecta app
+  yourself, your change stays and nothing is written back.
 
 ## Advise first
 
