@@ -483,6 +483,11 @@
 
 ### Security
 
+- Release all (`release_control`), Apply (`approve_advice`) and Dismiss
+  (`dismiss_advice`) now need an active administrator when a person calls
+  them, as the Efficiency card already showed. Automations, the
+  fail-safe release and Apply / Dismiss from the mobile notification are
+  unchanged (M7.5).
 - Manual database management now requires an active Home Assistant
   administrator. Scheduled retention is unchanged.
 

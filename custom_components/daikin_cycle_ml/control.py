@@ -36,7 +36,7 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -879,7 +879,22 @@ async def _handle_set_active(hass: HomeAssistant, call: ServiceCall) -> dict[str
                                           call.data["turn_off_conflicting"], call.data.get("confirmed_conflicts"))
 
 
+async def _require_admin_if_user(hass: HomeAssistant, call: ServiceCall) -> None:
+    """M7.5: Release all, Apply and Dismiss act on the heat pump or the
+    advice of every user; the card shows them to administrators only, and
+    so does the service. A call without a user (an automation, the
+    fail-safe, a script run by Home Assistant) passes; the mobile
+    notification's Apply / Dismiss goes through advice_ask, not here."""
+    user_id = call.context.user_id
+    if user_id is None:
+        return
+    user = await hass.auth.async_get_user(user_id)
+    if user is None or not user.is_active or not user.is_admin:
+        raise Unauthorized(context=call.context)
+
+
 async def _handle_release(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    await _require_admin_if_user(hass, call)
     from .services import _resolve_optional_coordinator
     coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
     tracker = tracker_of(coord)
@@ -894,6 +909,7 @@ async def _handle_release(hass: HomeAssistant, call: ServiceCall) -> dict[str, A
 
 
 async def _handle_dismiss(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    await _require_admin_if_user(hass, call)
     from .services import _resolve_optional_coordinator
     coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
     tracker = tracker_of(coord)
@@ -908,6 +924,7 @@ async def _handle_dismiss(hass: HomeAssistant, call: ServiceCall) -> dict[str, A
 
 
 async def _handle_approve(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    await _require_admin_if_user(hass, call)
     from .services import _resolve_optional_coordinator
     coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
     tracker = tracker_of(coord)
