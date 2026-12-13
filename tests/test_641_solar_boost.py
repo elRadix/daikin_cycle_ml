@@ -86,16 +86,20 @@ def test_advice_outcome_and_export() -> None:
 
 def test_arbitration_readiness_and_roles() -> None:
     assert ct.BLUEPRINT_ROLES["solar_boost"] == "solar_boost" and ct.conflicts("solar_boost", "solar_boost")
-    inst = {"automation.trim": {"blueprint": "damped_lwt_comfort_trim", "enabled": True, "since": 1},
-            "automation.guard": {"blueprint": "mild_weather_turnover_guard", "enabled": True, "since": 2},
-            "automation.dhw": {"blueprint": "smart_hot_water", "enabled": True, "since": 3},
-            "automation.sb": {"blueprint": "solar_boost", "enabled": True, "since": 4}}
-    boosting = {"automation.sb": {"last": {"hold": 100.0, "release": 50.0}}}
+    # #683: arbitration on one heat pump (entry) and a hold Home Assistant confirmed on the boost's target
+    def one(bp: str, since: int, target: str) -> dict[str, Any]:
+        return {"blueprint": bp, "enabled": True, "since": since, "entry_id": "e1", "target": target,
+                "targets": {target}, "target_changed_ts": 100.0 if target == "switch.boost" else None}
+    inst = {"automation.trim": one("damped_lwt_comfort_trim", 1, "number.offset"),
+            "automation.guard": one("mild_weather_turnover_guard", 2, "select.quiet"),
+            "automation.dhw": one("smart_hot_water", 3, "switch.boost"),
+            "automation.sb": one("solar_boost", 4, "switch.boost")}
+    boosting = {"automation.sb": {"hold": {"entity": "switch.boost", "changed_ts": 100.0}}}
     arb = ct.arbitrate(inst, boosting)
     assert {a for a, r in arb.items() if r["reason"] == "deferred"} == {"automation.trim", "automation.guard",
                                                                         "automation.dhw"}
     assert arb["automation.sb"]["allowed"]
-    done = ct.arbitrate(inst, {"automation.sb": {"last": {"hold": 100.0, "release": 150.0}}})
+    done = ct.arbitrate(inst, {"automation.sb": {}})               # released: nothing held
     assert all(r["allowed"] for r in done.values())
     f = rd.facts(heat_loss=None, room_sensor=None, controls={"onecta": {"lwt_offset": "number.x"}},
                  energy_lines={"solar": {"forecast_entries": ["e"]}}, history_days=20)

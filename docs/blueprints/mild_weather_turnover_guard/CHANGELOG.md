@@ -5,6 +5,17 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.7.1] - 2026-12-13
+
+### Fixed
+
+- Releases only a hold that Home Assistant confirmed this automation
+  created on the same target. Another automation's stop is left alone,
+  including when this guard is blocked. Check the target after a restart
+  or a readback without verifiable origin; an unverified hold will not
+  be released automatically (#676).
+  Also in 1.4.1 for v1.40.x.
+
 ## [1.7.0] - 2026-12-12
 
 ### Changed

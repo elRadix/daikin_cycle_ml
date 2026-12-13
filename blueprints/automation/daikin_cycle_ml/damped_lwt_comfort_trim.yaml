@@ -16,7 +16,7 @@ blueprint:
     chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.9.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.9.1. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
     blueprint has control. 1.2.1 follows the forecast trim advice (a change from the water temperature now) when set to "follow" (Efficiency card, Control tab). 1.3.0 uses the house settings of Daikin Cycle ML (home profile, wider after it kept reversing itself) unless you turn that off. 1.4.0 writes nothing on a unit with room thermostat control or a fixed water temperature (no heating curve) and says what to change. 1.5.0 aims at the room setpoint Daikin Cycle ML knows unless you turn that off. 1.5.1 also writes on room thermostat control ([C-07]=2, the offset is accepted there) and warns once. 1.6.0 waits as long as your house takes to answer a step (measured by Daikin Cycle ML; the cooldown is the minimum), does not reverse a step before it has worked out, holds after hot water and defrost, and narrows its range after it reversed itself twice. 1.7.0 has an Advise mode: it writes nothing and shows what it would do, when and the effect to expect. 1.8.0 adds Ask: the advice comes with Apply / Dismiss buttons and is done after a tap. 1.9.0 acts (or asks) only after Daikin Cycle ML allows it: everything it needs is set, its backtest is shown and it advised for 14 days with a score; until then it advises. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
@@ -202,7 +202,6 @@ max_exceeded: silent
 triggers:
   - trigger: time_pattern
     minutes: "/10"
-
 variables:
   dcm_in: !input dcm_sensor
   dcm: >-
@@ -213,11 +212,9 @@ variables:
   emap: "{{ state_attr(dcm, 'entity_map') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.9.0"
+  bp_version: "1.9.1"
   run_mode_in: !input run_mode
   unit_trim: "{{ (ctl.get('unit_control') or {}).get('trim') or 'unknown' }}"
-  unit_ok: "{{ backend == 'espaltherma_v2' or unit_trim != 'fixed_setpoint' }}"
-  unit_rt: "{{ backend != 'espaltherma_v2' and unit_trim == 'room_thermostat' }}"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -227,6 +224,8 @@ variables:
   backend_in: !input backend
   backend: >-
     {% if backend_in != 'auto' %}{{ backend_in }}{% else %}{{ (ctl.get('backends') or ['none']) | first }}{% endif %}
+  unit_ok: "{{ backend == 'espaltherma_v2' or unit_trim != 'fixed_setpoint' }}"
+  unit_rt: "{{ backend != 'espaltherma_v2' and unit_trim == 'room_thermostat' }}"
   offset_in: !input offset_entity
   offset_entity: >-
     {% if offset_in %}{{ offset_in }}{% elif backend == 'p1p2' %}{{ (ctl.get('p1p2') or {}).get('lwt_offset', '') }}{% elif backend == 'onecta' %}{{ (ctl.get('onecta') or {}).get('lwt_offset', '') }}{% endif %}
@@ -278,9 +277,10 @@ variables:
     {% set t = [[outdoor, c_lo_amb] | max, c_hi_amb] | min %}
     {{ (c_lo_lwt + (c_hi_lwt - c_lo_lwt) * (t - c_lo_amb) / (c_hi_amb - c_lo_amb)) | round(1) }}
     {% else %}{{ none }}{% endif %}
+  esp_now: "{{ states(esp_entity) | float(none) if esp_entity else none }}"
   offset_now: >-
     {% if backend == 'espaltherma_v2' %}
-    {{ ((states(esp_entity) | float(0)) - base_lwt) | round(0) if esp_entity and base_lwt is number and states(esp_entity) | is_number else none }}
+    {{ (esp_now - base_lwt) | round(3) if esp_now is number and base_lwt is number else none }}
     {% elif offset_entity.startswith('number.') %}{{ states(offset_entity) | float(none) }}
     {% elif offset_entity.startswith('climate.') %}{{ state_attr(offset_entity, 'temperature') | float(none) }}
     {% else %}{{ none }}{% endif %}
@@ -309,26 +309,26 @@ variables:
     {% set want = advice | round(0) if source == 'advice' else room_want | int %}{% set s = 1 if want > 0 and up_ok else (-1 if want < 0 and down_ok else 0) %}
     {{ 0 if s * (me_resp.get('last_sign', 0) | int(0)) < 0 and not me_resp.get('reverse_ok', true) and (error | abs) <= 2 * deadband else s }}{% endif %}
   desired: >-
-    {% if not offset_valid %}{{ none }}{% else %}
+    {% if not offset_valid %}{{ none }}{% elif not cooldown_ok or room is not number %}{{ offset_now }}{% else %}
     {% set d = offset_now + ([[step | int, 1] | min, -1] | max) %}
     {% if offset_now > max_off and cooldown_ok and not dhw_hold %}{% set d = offset_now - 1 %}{% elif offset_now < min_off and cooldown_ok and not dhw_hold %}{% set d = offset_now + 1 %}{% endif %}
     {% set d = [[d, min_off] | max, max_off] | min if min_off <= offset_now <= max_off else d %}
     {% set lw = auto.get('lw_setpoint_c') %}{% if d < offset_now and lw is number and lw - (offset_now - d) < min_lwt %}{% set d = offset_now %}{% endif %}
     {% if d > offset_now and lw is number and lw + (d - offset_now) > max_lwt %}{% set d = offset_now %}{% endif %}
-    {{ d | int }}{% endif %}
+    {{ d }}{% endif %}
   esp_target: >-
-    {% if base_lwt is number and desired is number %}{{ [[(base_lwt + desired) | round(0), min_lwt] | max, max_lwt] | min }}{% else %}{{ none }}{% endif %}
+    {{ none if desired is not number or base_lwt is not number else esp_now if desired == offset_now
+       else [[(base_lwt + desired) | round(3), min_lwt] | max, max_lwt] | min }}
   # #645: advise mode: what it would write (empty = nothing) and its open advice
   act_gate: "{{ state_attr(control_sensor, 'act_gate') if control_sensor else none }}"  # #653: Act / Ask only after readiness,
   act_ok: "{{ act_gate is not mapping or (act_gate.get(me) or {}).get('allowed', false) }}"  # backtest, 14 days advise + score
   run_mode: "{{ run_mode_in if run_mode_in == 'advise' or act_ok else 'advise' }}"
   me_adv: "{{ (state_attr(control_sensor, 'advice') or []) | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and me else {} }}"
-  would: "{% if not blocked and (unit_ok or offset_in) and desired is number and desired != offset_now %}Water offset {{ offset_now | int }} → {{ desired }} K{% endif %}"
+  would: "{% if not blocked and (unit_ok or offset_in) and desired is number and desired != offset_now %}Water offset {{ '%g' | format(offset_now | float) }} → {{ '%g' | format(desired) }} K{% endif %}"  # #676: fractional offsets kept, 1.0 reads 1
   # #645 PR4: Ask mode: the user approved exactly this step (Apply)
   approved: "{{ run_mode == 'ask' and would != '' and me_adv.get('status') == 'approved' and me_adv.get('action') == would }}"
   adv_mode: "{{ run_mode in ['advise', 'ask'] and not approved }}"
   label: "Room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C{{ ', forecast advice ' ~ advice | int ~ ' K' if advice is number else '' }}"
-
 actions:
   # #666: room thermostat control ([C-07]=2): the offset is accepted, so the trim writes; say once what that means
   - if: "{{ dcm and unit_rt and not offset_in and not me_last.get('notify') }}"
@@ -413,7 +413,7 @@ actions:
       # Offset backends: one step, then hold for the cooldown
       - conditions: >-
           {{ backend in ['p1p2', 'onecta'] and offset_valid and budget_ok and not blocked
-             and (unit_ok or offset_in) and desired is number and desired != offset_now }}
+             and cooldown_ok and (unit_ok or offset_in) and desired is number and desired != offset_now }}
         sequence:
           - if: "{{ offset_entity.startswith('number.') }}"
             then:
@@ -437,12 +437,12 @@ actions:
               version: "{{ bp_version }}"
               kind: step
               entity: "{{ offset_entity }}"
-              old: "{{ offset_now | int }}"
+              old: "{{ offset_now }}"
               new: "{{ desired }}"
               reason: "{{ label }}"
               cooldown_h: "{{ cooldown_h }}"
               target: "{{ target }}"
-              at_limit: "{{ desired | int in [min_off | int, max_off | int] }}"
+              at_limit: "{{ desired in [min_off, max_off] }}"
               source: "{{ source }}"
           - if: "{{ helper != '' }}"
             then:
@@ -458,7 +458,7 @@ actions:
                 data:
                   entry_id: "{{ entry_id }}"
                   title: Daikin Cycle ML - LWT trim
-                  message: "Offset {{ offset_now | int }} → {{ desired }} K ({{ backend }}). {{ label }}."
+                  message: 'Offset {{ "%g" | format(offset_now) }} → {{ "%g" | format(desired) }} K ({{ backend }}). {{ label }}.'
           - delay:
               seconds: "{{ cooldown_s | int }}"
       # ESPAltherma v2: absolute target, refreshed every run (watchdog)
@@ -487,7 +487,7 @@ actions:
                   reason: "{{ label }}"
                   cooldown_h: "{{ cooldown_h }}"
                   target: "{{ target }}"
-                  at_limit: "{{ desired | int in [min_off | int, max_off | int] }}"
+                  at_limit: "{{ desired in [min_off, max_off] }}"
                   source: "{{ source }}"
           - if: "{{ notify_steps and desired != offset_now }}"
             then:

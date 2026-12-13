@@ -5,6 +5,16 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.9.1] - 2026-12-13
+
+### Fixed
+
+- During the cooldown, an out-of-range or fractional offset is left
+  unchanged. The ESPAltherma watchdog refreshes the existing target
+  without changing it. Fractional offsets are preserved after cooldown
+  when a step is permitted (#676).
+  Also in 1.5.2 for v1.40.x.
+
 ## [1.9.0] - 2026-12-12
 
 ### Changed

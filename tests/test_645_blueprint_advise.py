@@ -61,7 +61,7 @@ async def test_trim_advises_without_writing(hass: HomeAssistant, tmp_path: Path,
     assert not calls["number.set_value"] and not calls["daikin_cycle_ml.notify"]
     [adv] = _advice(calls)
     assert adv["action"] == "Water offset 0 → 1 K" and adv["best_time"] == "now"
-    assert adv["blueprint"] == "damped_lwt_comfort_trim" and adv["version"] == "1.9.0"   # #653
+    assert adv["blueprint"] == "damped_lwt_comfort_trim" and adv["version"] == "1.9.1"   # #653; #676 merge: 1.9.1
     assert adv["entity"] == "number.hp_leaving_water_offset" and adv["comfort_k"] == 1
     assert adv["comfort"] == "warmer room within about 2.0 h" and adv["expires_h"] == 2
     assert adv["confidence"] == "high" and "Room 20.0 °C" in adv["why"]
@@ -109,7 +109,7 @@ async def test_room_advises_stop_without_switching(hass: HomeAssistant, tmp_path
     await _run(hass)
     assert not calls["climate.set_hvac_mode"] and not calls["daikin_cycle_ml.notify"]
     [adv] = _advice(calls)
-    assert adv["action"] == "Stop the heating (climate.hp_room)" and adv["version"] == "1.5.0"   # #653
+    assert adv["action"] == "Stop the heating (climate.hp_room)" and adv["version"] == "1.5.1"   # #653; #676 merge: 1.5.1
     assert adv["comfort_k"] < 0 and adv["comfort"].startswith("no heat") and adv["confidence"] == "medium"
     assert adv["entity"] == "climate.hp_room" and "room 21.6" in adv["why"]
     # a person switched it off; a frosty night: start
@@ -141,16 +141,16 @@ async def test_guard_advises_hold_and_release(hass: HomeAssistant, tmp_path: Pat
     await _run(hass)
     assert not calls["select.select_option"]
     adv = _advice(calls)[-1]          # the time pattern may run it too: the same advice
-    assert adv["action"] == "Hold the heat pump back (quiet_mode)" and adv["version"] == "1.7.0"   # #653
+    assert adv["action"] == "Hold the heat pump back (quiet_mode)" and adv["version"] == "1.7.1"   # #653; #676 merge: 1.7.1
     assert adv["comfort_k"] < 0 and adv["confidence"] == "high"
     hass.states.async_set("select.hc_quiet_quiet_mode", "Always on")
     attrs["automation"]["outdoor_c"] = 6.5
     hass.states.async_set(DCM, "running", attrs)
     await _run(hass)
-    adv = _advice(calls)[-1]
-    assert adv["action"] == "Release the heat pump (quiet_mode)" and adv["comfort_k"] > 0
-    assert adv["comfort"] == "normal heating again" and adv["confidence"] == "medium"
-    _open(hass, "automation.bp", adv["action"])
+    # #676 (merged into beta): only a hold this automation confirmed creating is released;
+    # in Advise it never held, so a quiet mode set elsewhere gets no release advice
+    assert not any(a["action"].startswith("Release") for a in _advice(calls))
+    _open(hass, "automation.bp", "Hold the heat pump back (quiet_mode)")
     attrs["automation"]["blocked"] = ["automation.bp"]
     hass.states.async_set("select.hc_quiet_quiet_mode", "Always off")
     hass.states.async_set(DCM, "running", attrs)

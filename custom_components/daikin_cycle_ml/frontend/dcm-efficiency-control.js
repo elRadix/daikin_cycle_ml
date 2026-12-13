@@ -33,22 +33,12 @@
   const manualUrl = (id) => DOCS + encodeURIComponent(id) + "/README.md";
   const importUrl = (id, kind) => "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
     + encodeURIComponent(`${BP_SRC}${kind}/daikin_cycle_ml/${id}.yaml`);
-  /* the same table as engine/control_tracker.py (EXCLUSIVE / SINGLE); a test keeps them equal */
-  /* #663: start / stop and the comfort trim work together (the trim waits while heating is stopped) */
-  const EXCLUSIVE = [["room_temp_climate_start_stop", "mild_weather_turnover_guard"]];
-  const SINGLE = ["damped_lwt_comfort_trim", "room_temp_climate_start_stop", "mild_weather_turnover_guard", "solar_boost",
-    "cheap_hours_preheat"];
   const LVL = { act: "bad", watch: "watch", stabilizing: "info", good: "good", blocked: "info", off: "info", waiting: "info", idle: "info" };
   const ICON = { good: "✅", watch: "⚠️", bad: "⛔", info: "ℹ️" };
   const SUGG = ["cooldown_h", "deadband_k", "offset", "lwt", "hysteresis_k", "min_on_min", "min_off_min", "frost_guard_c", "turnover_c", "guard_hysteresis_k"];
 
   const tr = (lang) => P.ctltext.T[lang] || P.ctltext.T.en;
   const has = (lang) => !!P.ctltext.T[lang];
-  function conflicts(a, b) {
-    if (a === b) return SINGLE.includes(a);
-    return EXCLUSIVE.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
-  }
-
   /* the control sensor + names and states of the blueprint automations (from buildModel) */
   function model(hass, st, sv) {
     if (!st) return null;
@@ -76,21 +66,18 @@
     return c.a.verdict === "watch" || c.state === "mixed" ? "watch" : null;
   }
 
-  /* the active blueprint that steers the water temperature (trim or curve sync), else null */
+  /* The owner of this card's configured actuator, not a recently seen controller. */
   function curveOwner(m) {
     const c = m && m.ctl;
-    if (!c) return null;
-    for (const auto of c.a.active || []) {
-      const ctrl = (c.a.controllers || {})[auto] || {};
-      if (ctrl.role === "lwt_offset" || ctrl.role === "curve") return { id: auto, name: c.names[auto] || auto };
-    }
-    return null;
+    if (!c || !m.control) return null;
+    const auto = (c.a.controlled_entities || {})[m.control.id];
+    const ctrl = (c.a.controllers || {})[auto] || {};
+    return auto && (ctrl.role === "lwt_offset" || ctrl.role === "curve") ? { id: auto, name: c.names[auto] || auto } : null;
   }
 
-  /* enabled instances that turning `auto` on would turn off */
+  /* Only the backend resolves actuator aliases and scopes these conflicts. */
   function wouldTurnOff(bps, auto) {
-    const me = bps[auto] || {};
-    return Object.keys(bps).filter((k) => k !== auto && bps[k].enabled && conflicts(me.blueprint, bps[k].blueprint)).sort();
+    return ((bps || {})[auto] || {}).activation_conflicts || [];
   }
 
   const val = (v) => (v === null || v === undefined || v === "" ? "—" : String(v));
@@ -115,7 +102,7 @@
     if (isScript) btns = `<span class="muted">${esc(t.script)}</span>`;
     else if (ui.ctlBusy === auto) btns = `<span class="muted">${esc(t.busy)}</span>`;
     else if (ui.ctlAsk === auto) {
-      const list = wouldTurnOff(c.a.blueprints, auto).map((x) => c.names[x] || x).join(", ");
+      const list = (ui.ctlConflicts || []).map((x) => c.names[x] || x).join(", ");
       btns = `<div class="note warn">${esc(f.fill(t.ask, { name: c.names[auto] || auto, list }))}</div>`
         + `<button class="go" data-act="bp-yes" data-bp="${esc(auto)}">${esc(t.confirm)}</button> <button class="go" data-act="bp-no">${esc(t.cancel)}</button>`;
     } else if (!bp.enabled) btns = `<button class="go" data-act="bp-on" data-bp="${esc(auto)}">${esc(t.on)}</button>`;
@@ -392,12 +379,18 @@
       if (el2 && el2.scrollIntoView) el2.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    if (act === "bp-no") { ui.ctlAsk = null; return card._draw(); }
-    if (act === "bp-on" && c && ui.ctlAsk !== auto && wouldTurnOff(c.a.blueprints || {}, auto).length) { ui.ctlAsk = auto; ui.ctlMsg = null; return card._draw(); }
+    if (act === "bp-no") { ui.ctlAsk = null; ui.ctlConflicts = null; return card._draw(); }
+    const conflicts = c ? wouldTurnOff(c.a.blueprints, auto) : [];
+    if (act === "bp-on" && conflicts.length) {
+      ui.ctlAsk = auto; ui.ctlConflicts = conflicts.slice(); ui.ctlMsg = null;
+      return card._draw();
+    }
     const active = act !== "bp-off";
-    ui.ctlAsk = null; ui.ctlBusy = auto; ui.ctlMsg = null;
+    const confirmed = act === "bp-yes" && ui.ctlAsk === auto ? ui.ctlConflicts : null;
+    ui.ctlAsk = null; ui.ctlConflicts = null; ui.ctlBusy = auto; ui.ctlMsg = null;
     card._draw();
-    const data = { automation: auto, active, turn_off_conflicting: true };
+    const data = { automation: auto, active, turn_off_conflicting: !!confirmed };
+    if (confirmed) data.confirmed_conflicts = confirmed;
     const entry = card._ctlEntry ? card._ctlEntry() : null;
     if (entry) data.entry_id = entry;
     return Promise.resolve(card._hass.callService(P.data.DOMAIN, "set_blueprint_active", data))
@@ -439,7 +432,7 @@
     .log .lb.blueprint { color: #1565C0; } .log .lb.user { color: #E65100; } .log .lb.external { color: #6A1B9A; }
   `;
 
-  Object.assign(P, { control: { EXCLUSIVE, SINGLE, GUIDE, CATALOG, importUrl, catalog, unitBad, STYLE, conflicts, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, manualUrl, navigate, advice } });
+  Object.assign(P, { control: { GUIDE, CATALOG, importUrl, catalog, unitBad, STYLE, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, manualUrl, navigate, advice } });
   Object.defineProperty(P.control, "T", { get: () => P.ctltext.T, enumerable: true });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

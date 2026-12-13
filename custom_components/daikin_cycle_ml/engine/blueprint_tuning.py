@@ -19,16 +19,16 @@ from typing import Any
 # The versions this release ships (blueprints/*/daikin_cycle_ml/*.yaml;
 # tests/test_625_blueprint_settings.py pins them to the files).
 BLUEPRINT_VERSIONS: dict[str, str] = {
-    "damped_lwt_comfort_trim": "1.9.0",
-    "room_temp_climate_start_stop": "1.5.0",
-    "mild_weather_turnover_guard": "1.7.0",
+    "damped_lwt_comfort_trim": "1.9.1",
+    "room_temp_climate_start_stop": "1.5.1",
+    "mild_weather_turnover_guard": "1.7.1",
     "learning_phase_guard": "1.3.0",
     "p1p2_curve_sync": "1.3.0",
     "smart_hot_water": "1.0.0",          # #642 PR 2
     "solar_boost": "1.0.0",              # #641 PR 4
     "cheap_hours_preheat": "1.0.0",      # #643 PR 4
 }
-BLUEPRINT_DOMAIN: dict[str, str] = {bp: "automation" for bp in BLUEPRINT_VERSIONS}
+BLUEPRINT_DOMAIN: dict[str, str] = dict.fromkeys(BLUEPRINT_VERSIONS, "automation")
 BLUEPRINT_DOMAIN["p1p2_curve_sync"] = "script"
 RAW_URL = "https://raw.githubusercontent.com/elRadix/daikin_cycle_ml/{ref}/blueprints/{domain}/daikin_cycle_ml/{bp}.yaml"
 # Where the blueprints of this build come from. The beta branch serves its

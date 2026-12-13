@@ -12,6 +12,7 @@ from typing import Any
 
 from custom_components.daikin_cycle_ml import blueprint_support as bs
 from custom_components.daikin_cycle_ml.engine import lwt_trim_forecast as lt
+from custom_components.daikin_cycle_ml.engine.blueprint_tuning import BLUEPRINT_VERSIONS
 from homeassistant.core import HomeAssistant
 from tests.test_574_blueprint_support import _setup as _setup_entry
 from tests.test_574_blueprints import DCM, HASS, _automation_attrs, _ctl, _run, _setup, _stop, _vals
@@ -69,19 +70,26 @@ def _attrs(**auto: Any) -> dict[str, Any]:
 async def test_guard_holds_early_before_a_mild_afternoon(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
     hass.states.async_set(QUIET, "Always off")
     freezer.tick(7200)
-    calls = await _setup(hass, tmp_path, GUARD, {"forecast_hold": True}, _attrs())
+    attrs = _attrs()
+    sensor = attrs["entity_map"]["sensor"]["control"] = "sensor.dcm_control"
+    calls = await _setup(hass, tmp_path, GUARD, {"forecast_hold": True}, attrs)
     await _run(hass)
     assert _vals(calls["select.select_option"], "option") == ["Always on"]     # 6 °C now, mild ahead
     rep = calls["daikin_cycle_ml.report_action"][0].data
-    assert rep["kind"] == "hold" and rep["version"] == "1.7.0"   # #603: 1.3.0 (quiet mode only on hybrids); #625: 1.4.0; #645: 1.5.0, 1.6.0; #653: 1.7.0
+    assert rep["kind"] == "hold" and rep["version"] == BLUEPRINT_VERSIONS["mild_weather_turnover_guard"]
     assert "forecast stays above it for 6.0 h (min 10.0 °C)" in rep["reason"]
-    # still below turnover - 1 now, but the forecast stays mild: no release
-    hass.states.async_set(QUIET, "Always on")
+    # Replay the bridge acknowledgement and the integration's observation
+    # of this guard's own hold, rather than a foreign quiet-mode change.
+    hass.states.async_set(QUIET, "Always on", context=calls["select.select_option"][0].context)
+    stamp = hass.states.get(QUIET).last_changed.timestamp()
+    hass.states.async_set(sensor, "ok", {"controllers": {
+        "automation.bp": {"hold": {"entity": QUIET, "changed_ts": stamp}}}})
+    # Still below turnover - 1 now, but the forecast stays mild: no release.
     freezer.tick(7200)
     await _run(hass)
     assert len(calls["select.select_option"]) == 1
     # the forecast turns colder: released
-    attrs = _attrs(mild_ahead=False)
+    attrs["automation"]["mild_ahead"] = False
     hass.states.async_set(DCM, "running", attrs)
     await _run(hass)
     assert _vals(calls["select.select_option"], "option")[-1] == "Always off"

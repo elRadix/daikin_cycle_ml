@@ -340,7 +340,7 @@
     const a = st.attributes || {};
     if (st.state === "manual" && !Object.keys(a.blueprints || {}).length) return null;   /* no blueprint at all: nothing to tell */
     const lvl = a.verdict === "act" ? "bad" : a.verdict === "watch" || st.state === "mixed" ? "watch" : "";
-    return { id, state: st.state, n: (a.active || []).length, lvl };
+    return { id, state: st.state, n: new Set(Object.values(a.controlled_entities || {})).size, lvl };
   }
   /* #639: the savings sensor of the card's heat pump; a badge only when the
      month (or else the season) is measured with medium or high confidence */

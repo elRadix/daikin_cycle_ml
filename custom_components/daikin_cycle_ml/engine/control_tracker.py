@@ -135,7 +135,8 @@ def record_action(state: dict[str, Any], *, now: float, automation: str, bluepri
                   version: str = "", kind: str = "step", entity: str | None = None,
                   old: Any = None, new: Any = None, reason: str = "",
                   cooldown_h: Any = None, target: Any = None, at_limit: bool = False,
-                  paused: list[str] | None = None, source: str | None = None) -> dict[str, Any]:
+                  paused: list[str] | None = None, source: str | None = None,
+                  context_id: str | None = None) -> dict[str, Any]:
     """Store one reported action; returns it."""
     ctrls = state.setdefault("controllers", {})
     ctrl = ctrls.setdefault(automation, {"first_ts": now, "actions": [], "last": {}, "entities": []})
@@ -161,6 +162,8 @@ def record_action(state: dict[str, Any], *, now: float, automation: str, bluepri
         ctrl["paused"] = []
     action = {"ts": now, "kind": kind, "entity": entity or "", "old": _val(old),
               "new": _val(new), "reason": str(reason or "")[:200], "at_limit": bool(at_limit)}
+    if context_id:
+        action["context_id"] = context_id
     if source:
         action["source"] = source       # #596: the step followed the forecast advice or the room
     acts = ctrl.setdefault("actions", [])
@@ -170,24 +173,37 @@ def record_action(state: dict[str, Any], *, now: float, automation: str, bluepri
 
 
 def record_change(state: dict[str, Any], *, now: float, entity: str, old: Any, new: Any,
-                  by: str, user_id: str | None = None) -> dict[str, Any]:
+                  by: str, user_id: str | None = None,
+                  context_id: str | None = None, parent_id: str | None = None) -> dict[str, Any]:
     """A write that may not come from a blueprint: ``by`` is user or pending."""
     change = {"ts": now, "entity": entity, "old": _val(old), "new": _val(new), "by": by}
     if user_id:
         change["user_id"] = user_id
+    if context_id:
+        change["context_id"] = context_id
+    if parent_id:
+        change["parent_id"] = parent_id
     changes = state.setdefault("changes", [])
     changes.append(change)
     del changes[:-MAX_CHANGES]
     return change
 
 
-def _reported(state: Mapping[str, Any], entity: str, ts: float) -> bool:
-    for ctrl in (state.get("controllers") or {}).values():
-        for act in ctrl.get("actions") or ():
-            if act.get("entity") == entity and abs(float(act.get("ts", 0)) - ts) <= MATCH_S:
-                return True
-    return False
 
+
+def _prefer_context(change: Mapping[str, Any], writes: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    contexts = (change.get("context_id"), change.get("parent_id"))
+    matches = [w for w in writes if w.get("context_id") and w["context_id"] in contexts]
+    return matches or writes
+
+
+def _reported(state: Mapping[str, Any], change: Mapping[str, Any]) -> bool:
+    ts = float(change.get("ts", 0))
+    writes: list[Mapping[str, Any]] = [
+        a for ctrl in (state.get("controllers") or {}).values() for a in ctrl.get("actions") or ()
+        if a.get("kind") in WRITE_KINDS and a.get("entity") == change.get("entity")
+        and abs(float(a.get("ts", 0)) - ts) <= MATCH_S]
+    return any(_matches_target(change, a) for a in _prefer_context(change, writes))
 
 def _numval(v: Any) -> float | None:
     """A written value as a number: -3, "-3" or a climate's "heat/-3.0"."""
@@ -200,6 +216,30 @@ def _numval(v: Any) -> float | None:
     except (TypeError, ValueError):
         return None
 
+
+
+def _matches_target(change: Mapping[str, Any], write: Mapping[str, Any]) -> bool:
+    """Compare the changed setting to the reported value, not just its entity."""
+    expected, actual = write.get("new"), change.get("new")
+    if expected is None or actual is None:
+        return False
+    if expected == actual:
+        return True
+    if str(change.get("entity")).startswith("climate.") and "/" in str(actual):
+        mode, temperature = str(actual).split("/", 1)
+        if write.get("kind") == "start" and expected == "on":  # legacy room blueprint log
+            expected = "heat"
+        if expected == mode:
+            return True
+        old_mode, sep, _ = str(change.get("old")).partition("/")
+        if sep and old_mode != mode:
+            # A setpoint change alone does not explain an HVAC mode change.
+            return False
+        actual = temperature
+    if (expected, actual) in (("turn_off", "off"), ("turn_on", "on")):
+        return True
+    target = _numval(expected)
+    return target is not None and _numval(actual) == target
 
 def _readback(state: Mapping[str, Any], ch: Mapping[str, Any]) -> bool:
     """#605: the unit reporting a value a blueprint or a person wrote to
@@ -216,10 +256,11 @@ def _readback(state: Mapping[str, Any], ch: Mapping[str, Any]) -> bool:
         return e == ent or (role is not None and roles.get(e) == role)
 
     writes: list[Mapping[str, Any]] = [
-        a for ctrl in (state.get("controllers") or {}).values() for a in ctrl.get("actions") or ()]
+        a for ctrl in (state.get("controllers") or {}).values() for a in ctrl.get("actions") or ()
+        if a.get("kind") in WRITE_KINDS]
     writes += [c for c in state.get("changes") or () if c.get("by") == "user"]
-    return any(same(w.get("entity")) and 0 <= ts - float(w.get("ts", 0)) <= READBACK_S
-               and _numval(w.get("new")) == val for w in writes)
+    nearby = [w for w in writes if same(w.get("entity")) and 0 <= ts - float(w.get("ts", 0)) <= READBACK_S]
+    return any(_matches_target(ch, w) for w in _prefer_context(ch, nearby))
 
 
 def matches_sibling(roles: Mapping[str, Any], entity: str, new: Any,
@@ -247,14 +288,15 @@ def resolve_changes(state: dict[str, Any], now: float) -> None:
             keep.append(ch)
             continue
         ts = float(ch.get("ts", 0))
-        if _reported(state, str(ch.get("entity")), ts):
+        if _reported(state, ch):
             continue
         if _readback(state, ch):
             ch["by"] = "readback"
             keep.append(ch)
             continue
         if any(o.get("by") == "user" and o.get("entity") == ch.get("entity")
-               and 0 <= ts - float(o.get("ts", 0)) <= MATCH_S for o in changes):
+               and 0 <= ts - float(o.get("ts", 0)) <= MATCH_S and _matches_target(ch, o)
+               for o in changes):
             continue
         if now - ts >= MATCH_S:
             ch["by"] = "external"
@@ -334,14 +376,28 @@ def active_controllers(state: Mapping[str, Any], now: float) -> dict[str, dict[s
             if now - float(v.get("last_ts", 0)) <= ACTIVE_S}
 
 
-def controlled_entities(state: Mapping[str, Any], now: float) -> dict[str, str]:
-    """entity -> automation, for every entity an active blueprint writes."""
-    out: dict[str, str] = {}
-    for auto, ctrl in active_controllers(state, now).items():
-        for ent in ctrl.get("entities") or ():
-            out.setdefault(ent, auto)
-    return out
 
+def controlled_entities(state: Mapping[str, Any], now: float,
+                        instances: Mapping[str, Mapping[str, Any]] | None = None,
+                        arbitration: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, str]:
+    """Current write ownership, distinct from recently seen automation history."""
+    out: dict[str, str] = {}
+    arb = arbitration if arbitration is not None else arbitrate(instances or {}, state.get("controllers") or {})
+    for auto, ctrl in active_controllers(state, now).items():
+        inst = (instances or {}).get(auto) or {}
+        if instances is not None and not (arb.get(auto) or {}).get("allowed"):
+            continue
+        since = max(float(inst.get("since") or 0), now - ACTIVE_S)
+        targets = inst.get("targets") or ()
+        for act in ctrl.get("actions") or ():
+            ent = act.get("entity")
+            if (not ent or act.get("kind") not in WRITE_KINDS or act.get("new") is None
+                    or float(act.get("ts") or 0) < since or (targets and ent not in targets)):
+                continue
+            # A verified alias is the same setting, not a second owner.
+            for target in targets or (ent,):
+                out.setdefault(target, auto)
+    return out
 
 def suggestions(options: Mapping[str, Any], turnover_c: Any = None) -> dict[str, Any]:
     """Blueprint settings that suit this house (home profile + learned turnover)."""
@@ -455,7 +511,9 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
     resolve_changes(state, now)
     _advice.settle(state, now)
     active = active_controllers(state, now)
-    controlled = controlled_entities(state, now)
+    inst = dict(instances or {})
+    arb = arbitrate(inst, state.get("controllers") or {})
+    controlled = controlled_entities(state, now, instances, arb)
     rooms = list(state.get("rooms") or [])
     ctrls: dict[str, Any] = {}
     for auto, ctrl in (state.get("controllers") or {}).items():
@@ -465,18 +523,19 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
             "first_ts": ctrl.get("first_ts"), "last_ts": ctrl.get("last_ts"),
             "last": dict(ctrl.get("last") or {}), "paused": list(ctrl.get("paused") or []),
             "cooldown_h": ctrl.get("cooldown_h"), "target": ctrl.get("target"),
-            "recent": list(ctrl.get("actions") or [])[-5:],
+            "recent": [{k: v for k, v in a.items() if k != "context_id"} for a in (ctrl.get("actions") or [])[-5:]],
             **verdict(ctrl, rooms, now),
         }
         if ctrl.get("role") == "lwt_offset":   # #659: the house's response to a step
             ctrls[auto]["response"] = _resp.response(ctrl, rooms, now, state.get("trim_pause"))
-    inst = dict(instances or {})
-    arb = arbitrate(inst, state.get("controllers") or {})
+        hold = ctrl.get("hold") or {}
+        if hold.get("changed_ts") is not None and (instances is None or holding(inst.get(auto) or {}, ctrl)):
+            ctrls[auto]["hold"] = {"entity": hold["entity"], "changed_ts": hold["changed_ts"]}
     back = _budget.held_back(state, now, inst, backends or {}, live)   # #646 §2 + §3
     blueprints: dict[str, Any] = {}
     for auto, info in inst.items():
         row = {"blueprint": info.get("blueprint"), "enabled": bool(info.get("enabled")),
-               "since": info.get("since"), **arb[auto]}
+               "since": info.get("since"), "activation_conflicts": to_turn_off(inst, auto), **arb[auto]}
         if row["allowed"] and auto in back:
             row.update(allowed=False, blocked_by=back[auto]["by"], reason=back[auto]["reason"],
                        until=back[auto]["until"])
@@ -489,13 +548,14 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
     manual = [c for c in day_changes if c.get("by") == "user"]
     external = [c for c in day_changes if c.get("by") == "external"]
     on_controlled = [c for c in manual + external if c.get("entity") in controlled]
-    if not active:
+    if not controlled:
         who = "external" if external else "manual"
     else:
         who = "mixed" if on_controlled else "blueprint"
     worst = "none"
+    eligible = active if instances is None else {a for a in active if (arb.get(a) or {}).get("allowed")}
     for rank in ("act", "watch", "stabilizing", "good"):
-        if any(c["verdict"] == rank for a, c in ctrls.items() if a in active):
+        if any(c["verdict"] == rank for a, c in ctrls.items() if a in eligible):
             worst = rank
             break
     return {
@@ -510,7 +570,8 @@ def summary(state: dict[str, Any], now: float, options: Mapping[str, Any] | None
         "external_changes_24h": len(external),
         # #605: the unit reporting a recent write back (P1/P2), not counted above
         "readbacks_24h": sum(1 for c in day_changes if c.get("by") == "readback"),
-        "changes": [c for c in day_changes if c.get("by") != "pending"][-10:],
+        "changes": [{k: v for k, v in c.items() if k not in ("context_id", "parent_id")}
+                    for c in day_changes if c.get("by") != "pending"][-10:],
         "log": control_log(state),
         "suggestions": suggestions(options or {}, turnover_c),
         **_hold.view(state, now),     # #646 §1: held values, last releases
@@ -546,9 +607,10 @@ def control_log(state: Mapping[str, Any], size: int = LOG_SIZE) -> list[dict[str
     return events[:size]
 
 
-def alert_states(state: dict[str, Any], now: float) -> tuple[dict[str, bool], dict[str, dict[str, Any]]]:
+def alert_states(state: dict[str, Any], now: float, instances: Mapping[str, Mapping[str, Any]] | None = None
+                 ) -> tuple[dict[str, bool], dict[str, dict[str, Any]]]:
     """(binary states, alert context) of blueprint_manual_change and blueprint_hunting."""
-    controlled = controlled_entities(state, now)
+    controlled = controlled_entities(state, now, instances)
     ctrls = state.get("controllers") or {}
     manual = [c for c in state.get("changes") or [] if c.get("by") == "user"
               and c.get("entity") in controlled and now - float(c["ts"]) <= MANUAL_ALERT_S]
@@ -561,7 +623,7 @@ def alert_states(state: dict[str, Any], now: float) -> tuple[dict[str, bool], di
             "automation": auto, "blueprint": (ctrls.get(auto) or {}).get("blueprint", ""),
         }
     rooms = list(state.get("rooms") or [])
-    for auto in active_controllers(state, now):
+    for auto in dict.fromkeys(controlled.values()):
         v = verdict(ctrls[auto], rooms, now)
         if v["verdict"] == "act" and v["reason"] in ("hunting", "flapping"):
             ctx["blueprint_hunting"] = {
@@ -611,13 +673,29 @@ def conflicts(a: str, b: str) -> bool:
     return frozenset({a, b}) in EXCLUSIVE
 
 
-def holding(ctrl: Mapping[str, Any] | None) -> bool:
-    """A guard holds the heat pump back: its last hold is newer than its
-    release, or (#663, start / stop) its last stop is newer than its start."""
-    last = (ctrl or {}).get("last") or {}
-    return any(float(last.get(on, 0) or 0) > float(last.get(off, 0) or 0)
-               for on, off in (("hold", "release"), ("stop", "start")))
 
+def holding(instance: Mapping[str, Any], ctrl: Mapping[str, Any] | None) -> bool:
+    """True only for a currently observed hold from this enable session."""
+    hold = (ctrl or {}).get("hold") or {}
+    changed = hold.get("changed_ts")
+    return bool(instance.get("enabled") and changed is not None and hold.get("entity") == instance.get("target")
+                and changed == instance.get("target_changed_ts")
+                and changed >= float(instance.get("since") or 0))
+
+
+def _same_unit(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    return bool(a.get("target") and b.get("target") and a.get("entry_id") and a.get("entry_id") == b.get("entry_id"))
+
+
+def _same_actuator(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    return bool(set(a.get("targets") or ()).intersection(b.get("targets") or ()))
+
+
+def _shared_conflict(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    bp, other = str(a.get("blueprint")), str(b.get("blueprint"))
+    # Stop and turnover can each interrupt the same heat pump via different
+    # controls (thermostat, switch or power limit); otherwise compare actuators.
+    return conflicts(bp, other) and (_same_actuator(a, b) or (bp != other and _same_unit(a, b)))
 
 def arbitrate(instances: Mapping[str, Mapping[str, Any]],
               controllers: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -632,8 +710,7 @@ def arbitrate(instances: Mapping[str, Mapping[str, Any]],
     out: dict[str, dict[str, Any]] = {}
     winners: list[str] = []
     for _, auto in on:
-        bp = str(instances[auto].get("blueprint"))
-        by = [w for w in winners if conflicts(bp, str(instances[w].get("blueprint")))]
+        by = [w for w in winners if _shared_conflict(instances[auto], instances[w])]
         if by:
             out[auto] = {"allowed": False, "blocked_by": by, "reason": "exclusive"}
             continue
@@ -642,7 +719,8 @@ def arbitrate(instances: Mapping[str, Mapping[str, Any]],
     for auto in winners:
         bp = str(instances[auto].get("blueprint"))
         waits = [w for w in winners if w != auto and (bp, instances[w].get("blueprint")) in DEFER
-                 and holding(controllers.get(w))]
+                 and (_same_unit(instances[auto], instances[w]) or _same_actuator(instances[auto], instances[w]))
+                 and holding(instances[w], controllers.get(w))]
         if waits:
             out[auto] = {"allowed": False, "blocked_by": waits, "reason": "deferred"}
     for auto, v in instances.items():
@@ -654,6 +732,5 @@ def arbitrate(instances: Mapping[str, Mapping[str, Any]],
 def to_turn_off(instances: Mapping[str, Mapping[str, Any]], automation: str) -> list[str]:
     """Enabled instances that conflict with ``automation`` (turned off to activate it)."""
     me = instances.get(automation) or {}
-    bp = str(me.get("blueprint"))
     return sorted(k for k, v in instances.items()
-                  if k != automation and v.get("enabled") and conflicts(bp, str(v.get("blueprint"))))
+                  if k != automation and v.get("enabled") and _shared_conflict(me, v))

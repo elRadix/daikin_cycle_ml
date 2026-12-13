@@ -471,6 +471,15 @@
   Period scoring still works when the current fit is unavailable (#680).
 - The Efficiency card converts heating-curve advice into the target's
   temperature unit and sends a supported step within bounds (#675).
+- Heating-only room start/stop leaves other HVAC modes alone. Comfort trim
+  observes the cooldown even for fractional or out-of-range offsets. The
+  mild-weather guard only releases a verified hold it created. Re-import the
+  updated blueprints to get these changes (#676).
+- Blueprint arbitration and activation respect known shared actuators, rather
+  than disabling another heat pump’s controllers. Trim defers only for a current,
+  verified hold; refusals and mismatched writes no longer hide external
+  changes. Disabled or refusal-only blueprints remain in history without
+  owning the card controls (#683).
 
 ### Security
 
