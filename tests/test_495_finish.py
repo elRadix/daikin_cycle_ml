@@ -82,7 +82,7 @@ def test_building_day_night_and_outdoor_fields():
 
 def test_day_point_prefers_the_outdoor_sensor_and_points_carry_coverage():
     _, row = _house(260.0, 220.0, 0.0, n=1)[0]
-    p, _ = hl.day_point({**row, "outdoor_building_mean": row["outdoor_mean"] - 2.0})
+    p, _ = hl.day_point({**row, "outdoor_building_mean": row["outdoor_mean"] - 2.0, "outdoor_building_s": 86400})
     q, _ = hl.day_point(row)
     assert p["dt_k"] == pytest.approx(q["dt_k"] + 2.0) and q["cov"] == pytest.approx(86000 / 86400)
     days = [(a, {**d, "day": f"2026-11-{a + 1:02d}", "building_reconstructed": a == 0})

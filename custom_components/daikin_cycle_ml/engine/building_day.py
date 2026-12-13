@@ -44,7 +44,7 @@ INDOOR_RANGE = (0.0, 40.0)
 MAX_WATER_DT_K = 20.0     # a larger leaving - return difference is a bad reading
 MAX_FLOW_LMIN = 150.0
 
-_NUMERIC = ("indoor_sum", "indoor_s", "heat_sh_kwh", "heat_sh_s", "sun_h", "sun_s", "out_sum", "out_s",
+_NUMERIC = ("indoor_sum", "indoor_s", "heat_sh_kwh", "heat_sh_s", "sun_h", "sun_s", "sun_observed_s", "out_sum", "out_s",
             "night_s", "night_heat_kwh", "night_heat_s", "night_in_sum", "night_in_s",
             "night_out_sum", "night_out_s", "night_defrost_s", "heat_off_s")
 NIGHT_END_H = 7
@@ -156,9 +156,11 @@ def tick(acc: dict[str, Any], view: Mapping[str, Any], *, dt_s: float,
         acc["heat_sh_kwh"] += p * dt_s / 3600.0
         acc["heat_sh_s"] += dt_s
     elev = _num(sun_elevation)
-    if elev is not None and elev > 0:
-        acc["sun_h"] += math.sin(math.radians(min(elev, 90.0))) * dt_s / 3600.0
-        acc["sun_s"] += dt_s
+    if elev is not None:
+        acc["sun_observed_s"] = acc.get("sun_observed_s", 0.0) + dt_s
+        if elev > 0:
+            acc["sun_h"] += math.sin(math.radians(min(elev, 90.0))) * dt_s / 3600.0
+            acc["sun_s"] += dt_s
 
 
 def _rank(src: str | None) -> int:
@@ -228,8 +230,10 @@ def day_fields(payload: Mapping[str, Any]) -> dict[str, Any]:
         "heat_sh_signed_kwh": round(acc["heat_sh_kwh"], 3) if acc["heat_sh_s"] > acc["heat_off_s"] else None,
         "heat_sh_s": int(acc["heat_sh_s"]),
         "heat_off_s": int(acc["heat_off_s"]),
-        "sun_h": round(acc["sun_h"], 3),
+        "sun_h": round(acc["sun_h"], 3) if acc["sun_observed_s"] or acc["sun_s"] else None,
         "sun_s": int(acc["sun_s"]),
+        "sun_observed_s": int(acc["sun_observed_s"] or acc["sun_s"]),
+        "outdoor_building_s": int(acc["out_s"]),
         "outdoor_building_mean": round(acc["out_sum"] / acc["out_s"], 2) if acc["out_s"] else None,
         **_night_fields(acc),
     }

@@ -329,6 +329,7 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
         "outdoor_min": _r(_num(t.get("min")), 1),
         "outdoor_max": _r(_num(t.get("max")), 1),
         "outdoor_source": t.get("source"),
+        "outdoor_reference_s": _r(_num(rt.get("outdoor_s")), 0),
         "degree_days": degree_days(day, temps),
         "buh_min": _r((_num(rt.get("buh_total_s")) or 0.0) / 60.0, 1),
         "buh_defrost_min": _r(min(_num(rt.get("buh_defrost_s")) or 0.0,

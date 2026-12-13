@@ -25,8 +25,10 @@ from __future__ import annotations
 import json
 import time
 from collections import defaultdict
+from collections.abc import Iterator
 from typing import Any
 
+from ..const import BUILDING_MIDNIGHT_REPAIR_MARKER
 from ..engine.building_day import INDOOR_RANGE, MAX_FLOW_LMIN, MAX_WATER_DT_K
 from ..engine.thermal import _flow_dt_kw
 from ..ml.features import FEATURE_NAMES
@@ -37,12 +39,14 @@ ROOM_STATS_MIN_H = 18          # hours of statistics a day needs for a room mean
 _I_INDOOR = FEATURE_NAMES.index("indoor_temp_avg")
 
 
-async def _space_heat(conn: Any) -> dict[str, dict[str, float]]:
-    out: dict[str, dict[str, float]] = defaultdict(lambda: {"kwh": 0.0, "s": 0.0})
+async def _heat_samples(conn: Any) -> list[Any]:
     async with conn.execute(
         "SELECT ts, mode, boiler_active, flow_lmin, r1t, r4t FROM cop_samples ORDER BY ts"
     ) as cur:
-        rows = await cur.fetchall()
+        return list(await cur.fetchall())
+
+
+def _sample_heat(rows: list[Any]) -> Iterator[tuple[float, float, float, bool]]:
     for i, r in enumerate(rows):
         if r["mode"] != "heating" or r["boiler_active"]:
             continue
@@ -51,12 +55,122 @@ async def _space_heat(conn: Any) -> dict[str, dict[str, float]]:
             continue
         if abs(lwt - rwt) > MAX_WATER_DT_K:
             continue
-        nxt = rows[i + 1]["ts"] if i + 1 < len(rows) else r["ts"] + SAMPLE_CAP_S
-        dt_s = min(max(0.0, float(nxt) - float(r["ts"])), SAMPLE_CAP_S)
-        d = out[_local_day(float(r["ts"]))]
-        d["kwh"] += _flow_dt_kw(float(flow), float(lwt) - float(rwt)) * dt_s / 3600.0
-        d["s"] += dt_s
+        start = float(r["ts"])
+        has_next = i + 1 < len(rows)
+        gap = float(rows[i + 1]["ts"]) - start if has_next else SAMPLE_CAP_S
+        duration = min(max(0.0, gap), SAMPLE_CAP_S)
+        yield start, duration, _flow_dt_kw(float(flow), float(lwt) - float(rwt)), has_next and gap <= SAMPLE_CAP_S
+
+
+def _heat_totals(rows: list[Any], *, split: bool) -> dict[str, dict[str, float]]:
+    out: dict[str, dict[str, float]] = defaultdict(lambda: {"kwh": 0.0, "s": 0.0})
+    for start, duration, power, _ in _sample_heat(rows):
+        end = start + duration
+        if not split:
+            day = _local_day(start)
+            out[day]["kwh"] += power * duration / 3600.0
+            out[day]["s"] += duration
+            continue
+        while start < end:
+            day = _local_day(start)
+            boundary = min(end, day_start_ts(day) + day_length_s(day))
+            if boundary <= start:  # pragma: no cover - guard against a clock edge
+                break
+            seconds = boundary - start
+            out[day]["kwh"] += power * seconds / 3600.0
+            out[day]["s"] += seconds
+            start = boundary
     return out
+
+
+async def _space_heat(conn: Any) -> dict[str, dict[str, float]]:
+    return _heat_totals(await _heat_samples(conn), split=True)
+
+
+def _stored_heat(heat: dict[str, float] | None) -> tuple[float | None, int]:
+    return (round(heat["kwh"], 3), int(heat["s"])) if heat else (None, 0)
+
+
+async def repair_midnight_heat(conn: Any, reports_state_key: str) -> dict[str, int]:
+    """#698: transfer only verified midnight heat between reconstructed days.
+
+    Each transfer needs raw data bracketing both days, an observed next
+    sample across midnight, and an exact match to the original reconstructed
+    kWh and seconds on both sides. Unproven intervals stay as written.
+    """
+    async with conn.execute(
+        "SELECT 1 FROM model_state WHERE key = ?", (BUILDING_MIDNIGHT_REPAIR_MARKER,)
+    ) as cur:
+        if await cur.fetchone():
+            return {"repaired_days": 0}
+    raw = await _heat_samples(conn)
+    transfers: list[tuple[str, str, float, float]] = []
+    for start, duration, power, observed in _sample_heat(raw):
+        day = _local_day(start)
+        midnight = day_start_ts(day) + day_length_s(day)
+        after = start + duration - midnight
+        if not observed or after <= 0.0:
+            continue
+        following = _local_day(midnight)
+        if raw[0]["ts"] >= day_start_ts(day) or raw[-1]["ts"] <= midnight + day_length_s(following):
+            continue
+        transfers.append((day, following, after, power * after / 3600.0))
+
+    updates: list[tuple[str, float, str]] = []
+    if transfers:
+        old = _heat_totals(raw, split=False)
+        async with conn.execute(
+            "SELECT day, data_json FROM daily_stats WHERE mode = 'all' AND finalised = 1"
+        ) as cur:
+            stored = {r["day"]: json.loads(r["data_json"]) for r in await cur.fetchall()}
+        async with conn.execute("SELECT key, value_json FROM model_state WHERE key LIKE 'runtime_acc.%'") as cur:
+            runtime = {r["key"].split(".", 1)[1]: json.loads(r["value_json"]) for r in await cur.fetchall()}
+
+        def matched(day: str) -> bool:
+            data = stored.get(day) or {}
+            live = (runtime.get(day) or {}).get("building") or {}
+            return (bool(data.get("building_reconstructed")) and not live.get("heat_sh_s")
+                    and not data.get("heat_off_s")
+                    and (data.get("heat_sh_signed_kwh"), data.get("heat_sh_s", 0)) == _stored_heat(old.get(day)))
+
+        deltas: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
+        for day, following, seconds, kwh in transfers:
+            if matched(day) and matched(following):
+                deltas[day][0] -= kwh
+                deltas[day][1] -= seconds
+                deltas[following][0] += kwh
+                deltas[following][1] += seconds
+
+        for day, (kwh, seconds) in deltas.items():
+            original = old.get(day) or {"kwh": 0.0, "s": 0.0}
+            total_s = original["s"] + seconds
+            corrected = _stored_heat({"kwh": original["kwh"] + kwh, "s": total_s} if total_s > 0 else None)
+            if corrected != _stored_heat(old.get(day)):
+                data = {**stored[day], "heat_sh_signed_kwh": corrected[0], "heat_sh_s": corrected[1]}
+                updates.append((json.dumps(data, separators=(",", ":")), time.time(), day))
+
+    stats = {"repaired_days": len(updates)}
+    await conn.execute("SAVEPOINT building_midnight_heat")
+    try:
+        if updates:
+            await conn.executemany(
+                "UPDATE daily_stats SET data_json = ?, updated_ts = ? WHERE day = ? AND mode = 'all'", updates
+            )
+            # Preserve the invalidation if startup stops before rebuilding.
+            await conn.execute(
+                "UPDATE model_state SET value_json = json_set(value_json, '$.expect_v', NULL) WHERE key = ?",
+                (reports_state_key,),
+            )
+        await conn.execute(
+            "INSERT INTO model_state (key, value_json, updated_ts) VALUES (?, ?, ?)",
+            (BUILDING_MIDNIGHT_REPAIR_MARKER, json.dumps({"completed": True, **stats}), time.time()),
+        )
+    except BaseException:
+        await conn.execute("ROLLBACK TO building_midnight_heat")
+        raise
+    finally:
+        await conn.execute("RELEASE building_midnight_heat")
+    return stats
 
 
 async def _room(conn: Any) -> dict[str, dict[str, float]]:

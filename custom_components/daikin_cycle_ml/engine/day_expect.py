@@ -28,7 +28,7 @@ from typing import Any
 
 from . import heat_loss as hl
 
-EXPECT_VERSION = 2            # 2: hourly COP bands scaled to the meter; heating judged without DHW
+EXPECT_VERSION = 3            # 3: UA eligibility and comparable heating / forecast electricity
 WINDOW_D = 120               # trailing days for the fit and the models
 BAND_K = 2.0                 # outdoor band of the COP model (same as the reports)
 COP_MIN_DAYS = 3             # days in a band before its COP is used
@@ -253,7 +253,13 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
     # the day is judged on its heating energy; a hot-water day that failed a
     # check is judged on heating alone (prod-1: 13 of 14 days were skipped)
     heating_ok = valid_row(heat_row) if heat_row else valid_row(all_row)
-    basis = "total" if not dhw_row or valid_row(dhw_row) else "heating"
+    dhw_comparable = not dhw_row or valid_row(dhw_row)
+    dhw_data = (dhw_row or {}).get("data") or {}
+    # Do not silently use zero expected DHW for a day that used hot water.
+    dhw_unmodelled = exp["dhw"] is None and any(
+        (_num(dhw_data.get(key)) or 0.0) > 0 for key in ("el_kwh", "th_kwh", "runtime_s")
+    )
+    basis = "total" if dhw_comparable and not dhw_unmodelled else "heating"
     reason = exp["reason"]
     if reason is None and cooling >= MIN_COOLING_KWH:
         reason = "cooling"
@@ -267,7 +273,7 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
         heat_delta_pct=_pct(heat, exp["heat"]) if exp["heat"] is not None and reason != "checks" else None,
         cop_expected=_r(exp["cop"], 2),
         el_heat_expected_kwh=_r(exp["el_heat"], 2), el_dhw_expected_kwh=_r(exp["dhw"], 2),
-        el_expected_kwh=_r(exp["el"], 2) if reason != "cooling" else None, el_kwh=_r(el, 2),
+        el_expected_kwh=_r(exp["el"], 2) if reason != "cooling" and not dhw_unmodelled else None, el_kwh=_r(el, 2),
         el_basis=basis, el_judged_kwh=_r(el_j, 2) if judged else None,
         el_expected_judged_kwh=_r(exp_j, 2) if judged else None,
         el_delta_kwh=_r(el_j - exp_j, 2) if judged and el_j is not None and exp_j is not None else None,
@@ -293,7 +299,7 @@ def day_metrics(day: str, modes: Mapping[str, Mapping[str, Any]], fit: Mapping[s
     # #570: the logged forecast was made the night before; scoring it needs
     # valid energy, not this day's trailing fit (an unpublished fit left a
     # 13.0 against 15.35 kWh day unscored)
-    fc_judged = (judged or (reason in NO_MODEL_REASONS and heating_ok)) and basis == "total"
+    fc_judged = (judged or (reason in NO_MODEL_REASONS and heating_ok)) and dhw_comparable
     if log_el is not None:
         out.update(
             forecast_persistence_el_kwh=out["forecast_el_kwh"],
@@ -334,8 +340,10 @@ def aggregate(expects: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
         return float(e.get("forecast_judged_kwh", e.get("forecast_el_kwh")))
 
     def fa(e: Mapping[str, Any]) -> float:
-        # A logged whole-day forecast is scored on measured energy even when
-        # there is no current fit and therefore no model-judged actual.
+        # A logged whole-day forecast always compares against measured
+        # total energy, even if the current model only compares heating.
+        if e.get("forecast_source") == "weather":
+            return float(e["el_kwh"])
         judged = e.get("el_judged_kwh")
         return float(e["el_kwh"] if judged is None else judged)
 

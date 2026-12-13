@@ -13,6 +13,13 @@
   heat pump. Changing the selected device discards the old draft and
   ignores late responses for it (#699).
 
+- Building heat-loss fits constrain solar and internal gains, use sufficiently
+  observed temperatures, and keep missing sunlight distinct from zero.
+  Reconstructed heat is split at local midnight. On upgrade, older reconstructed
+  rows are corrected only when both days can be verified against retained samples.
+  Missing heat readings no longer drain the floor battery, and hot-water use
+  is not scored against a missing hot-water baseline (#698).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

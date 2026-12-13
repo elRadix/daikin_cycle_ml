@@ -1555,6 +1555,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self._restore_runtime_acc()
             await self._restore_energy_acc()
             await self._maybe_backfill_daily_summary()
+            await self._maybe_repair_midnight_heat()  # #698, before derived reports
             await self._maybe_backfill_reports()
             await self._maybe_rebuild_building()  # #495
             await self._maybe_fill_room_statistics()
@@ -3727,7 +3728,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                       outdoor: float | None = None) -> None:
         """#495 PR 7: live heat balance and the floor's stored heat."""
         running = getattr(getattr(self, "detector", None), "state", None) == "running"
-        heat = _building_day.space_heat_kw(view) if running else None
+        heat = _building_day.space_heat_kw(view) if running else 0.0
+        if heat is None and _building_day.heat_known_off(view):
+            heat = 0.0
         if outdoor is None:
             outdoor = _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
         fit = getattr(self, "_heat_loss", None) or {}
@@ -3738,8 +3741,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         st = getattr(self, "_battery_state", None)
         if st is None:
             st = self._battery_state = _thermal_battery.new_state()
-        if loss is not None:
-            _thermal_battery.step(st, heat_kw=heat or 0.0, loss_kw=loss,
+        if loss is not None and heat is not None:
+            _thermal_battery.step(st, heat_kw=heat, loss_kw=loss,
                                   cap_kwh=cap["kwh"] if cap else None, dt_s=dt_s)
         self._battery_view = _thermal_battery.view(st, heat_kw=heat, loss_kw=loss, running=running, cap=cap,
                                                    fit=fit, indoor=indoor, outdoor=outdoor)
@@ -3959,6 +3962,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         _LOGGER.info("Room temperature filled from statistics for %s days (#495)", days)
         return True
 
+    async def _maybe_repair_midnight_heat(self) -> None:
+        """#698: reallocate proven historical heat intervals before re-scoring."""
+        if self.db is None:
+            return
+        try:
+            rebuilt = await self.db.async_get_model_state(BUILDING_REBUILD_MARKER)
+            if not isinstance(rebuilt, dict) or not rebuilt.get("completed") or rebuilt.get("midnight_split"):
+                return  # the initial reconstruction already splits at midnight
+            stats = await _building_history.repair_midnight_heat(
+                self.db._require(), _report_builder.REPORTS_STATE_KEY)
+        except Exception:
+            _LOGGER.exception("historical midnight heat repair failed")
+            return
+        if stats["repaired_days"]:
+            _LOGGER.info("Historical midnight heat repair (#698): %s", stats)
+
     async def _maybe_rebuild_building(self) -> bool:
         """#495 PR 2: room and signed space heat for days before the live
         accumulator, rebuilt once from cop_samples and cycle features."""
@@ -3973,7 +3992,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 conn.close()
                 return False
             stats = await _building_history.rebuild(conn)
-            await self.db.async_set_model_state(BUILDING_REBUILD_MARKER, {"completed": True, **stats})
+            await self.db.async_set_model_state(
+                BUILDING_REBUILD_MARKER, {"completed": True, "midnight_split": True, **stats})
             if stats.get("days"):
                 await self._rejudge_days()
         except Exception:
