@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.0.0-beta.1] - 2026-12-13
+
 ### Added
 
 - Planner card 2.0.0 (#672): five tabs (Today, Plan, Hot water, Savings, Settings), a Today tab led by the next recommendation with room / saving / price / solar tiles, a compact price chart with the windows ahead, the upcoming actions, a foldable timeline and measured cost against the usual hours; redraws on `heat_cost_total`. The plan's `house` also carries `room_c`. Plan tab with one card per action (reason, saving, room effect, details), Hot water with the modelled tank line and a read-only Safety section, Savings with a week / month / year switch, measured cost against the usual hours and today's modelled chances kept apart. Settings tab: grouped planner settings from `get_card_setup`, comfort profiles that set only `plan_preheat_k` / `plan_coast_k` with a before / after room band, a draft with Save / Cancel / Reset to defaults, saved by administrators via `set_card_settings`, read-only for other users. After review: Save waits until the reloaded integration reports the saved values, changed fields are validated with the error at the field, pre-heat and coast are sliders, the Settings tab and the button under the card (now *Checks and diagnostics*, linking to the tab) share one `get_card_setup`.
