@@ -563,3 +563,103 @@ async def test_legacy_services_registered(hass):
         "export_legacy_db",
     ):
         assert hass.services.has_service("daikin_cycle_ml", name), name
+
+
+async def test_archive_rejects_missing_entry(svc_env):
+    hass, _ = svc_env
+    assert await _handle_archive_legacy_db(hass, _make_call("absent")) == {
+        "ok": False, "reason": "entry_not_found",
+    }
+
+
+async def test_assign_rejects_missing_source_entry(svc_env):
+    hass, _ = svc_env
+    _mock_entries(hass, "target")
+    assert await _handle_assign_legacy_db(hass, _make_call("absent", "target")) == {
+        "ok": False, "reason": "source_entry_not_found",
+    }
+
+
+@pytest.mark.parametrize(
+    ("action", "lost_entry", "reason"),
+    [
+        ("archive", "source", "entry_not_found"),
+        ("assign", "source", "source_entry_not_found"),
+        ("assign", "target", "target_entry_not_found"),
+    ],
+)
+async def test_db_move_aborts_when_entry_removed_before_lock(svc_env, action, lost_entry, reason):
+    from custom_components.daikin_cycle_ml import services
+
+    hass, tmp_path = svc_env
+    source = _mock_entries(hass, "source", "target")
+    target = hass.config_entries.async_get_entry("target")
+    live_db = _db(tmp_path, "source")
+    _create_full_db(live_db)
+
+    # Model removal after the handler has looked up the entries but while
+    # the worker is waiting for their setup locks.
+    remaining = {"source": source, "target": target}
+    del remaining[lost_entry]
+    hass.config_entries.async_get_entry.side_effect = remaining.get
+    result = (
+        await services._async_archive_entry(hass, source, live_db)
+        if action == "archive"
+        else await services._async_assign_legacy_db(hass, source, target)
+    )
+    assert result == {"ok": False, "reason": reason}
+    source.async_unload.assert_not_awaited()
+    target.async_unload.assert_not_awaited()
+    assert live_db.exists()
+    assert not _db(tmp_path, "target").exists()
+
+
+@pytest.mark.parametrize("fails_to_unload", ["source", "target"])
+async def test_assign_does_not_move_if_entry_unload_fails(svc_env, fails_to_unload):
+    hass, tmp_path = svc_env
+    _mock_entries(hass, "source", "target")
+    broken = hass.config_entries.async_get_entry(fails_to_unload)
+    broken.async_unload.return_value = False
+    live_db = _db(tmp_path, "source")
+    _create_full_db(live_db)
+
+    result = await _handle_assign_legacy_db(hass, _make_call("source", "target"))
+    assert result == {
+        "ok": False, "reason": "unload_failed", "entry_id": fails_to_unload,
+        "reload_required": ["target"] if fails_to_unload == "source" else [],
+    }
+    assert live_db.exists()
+    assert not _db(tmp_path, "target").exists()
+
+
+@pytest.mark.parametrize(
+    ("pragma", "result", "error"),
+    [
+        ("PRAGMA journal_mode=DELETE", ("wal",), "Could not close the live database journal"),
+        ("PRAGMA quick_check(1)", ("integrity check failed",), "SQLite snapshot integrity check failed"),
+    ],
+)
+async def test_archive_retains_source_if_sqlite_cannot_verify_move(svc_env, monkeypatch, pragma, result, error):
+    hass, tmp_path = svc_env
+    _mock_entries(hass, "source")
+    source = _db(tmp_path, "source")
+    _create_full_db(source)
+    connect = sqlite3.connect
+
+    class TestConnection(sqlite3.Connection):
+        def execute(self, sql, parameters=(), /):
+            if sql == pragma:
+                return SimpleNamespace(fetchone=lambda: result)
+            return super().execute(sql, parameters)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sqlite3, "connect", lambda *a, **kw: connect(*a, **kw, factory=TestConnection))
+        result_error = await _handle_archive_legacy_db(hass, _make_call("source"))
+    assert not result_error["ok"]
+    assert result_error["reason"] == "archive_failed"
+    assert result_error["error"] == error
+    assert result_error["reload_required"] == ["source"]
+    assert not list(source.parent.glob("*.legacy-*"))
+    assert not list(source.parent.glob(".dcm-archive-*"))
+    with closing(connect(source)) as db:
+        assert db.execute("SELECT COUNT(*) FROM cycles").fetchone() == (2,)

@@ -493,7 +493,7 @@ async def _async_assign_legacy_db(
             return {"ok": False, "reason": "source_entry_not_found"}
         if hass.config_entries.async_get_entry(target_id) is not target:
             return {"ok": False, "reason": "target_entry_not_found"}
-        reload_required = []
+        reload_required: list[str] = []
         try:
             if not await hass.async_add_executor_job(source_db.exists):
                 return {"ok": False, "reason": "no_source_db", "source_path": str(source_db)}

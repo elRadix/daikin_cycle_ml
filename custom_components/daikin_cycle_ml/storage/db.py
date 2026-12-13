@@ -3141,7 +3141,7 @@ class CycleDB:
             "SELECT id, start_ts, end_ts FROM cycles WHERE end_ts < ?",
             (cutoff,),
         ) as cur:
-            rows = await cur.fetchall()
+            rows = list(await cur.fetchall())
 
         # The end date alone misses part of any midnight-spanning run.
         affected_days: set[str] = set()

@@ -145,3 +145,17 @@ async def test_live_detector_cycle_delays_finalizing_an_overlapping_day(db, monk
     )
     assert result["cycles_deleted"] == 0
     assert await db.async_count("cycles") == 1
+
+
+async def test_zero_length_midnight_record_prunes_without_finalizing_day(db, monkeypatch):
+    midnight = _ts(27, 0)
+    await _cycle(db, midnight, midnight)
+    result = await _maintenance(db, monkeypatch, _ts(29, 13))
+    assert result["cycles_deleted"] == 1
+    assert result["days_rolled_up"] == 0
+    assert not await _totals(db, 27)
+
+    # This day wasn't finalized, so later valid historical data can be rolled up.
+    await _cycle(db, _ts(27, 8), _ts(27, 9))
+    assert await db.async_rollup_day("2026-03-27") == 1
+    assert await _totals(db, 27) == {"heating": (1, 3600, 1)}
