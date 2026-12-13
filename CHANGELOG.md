@@ -11,6 +11,12 @@
   so two archives in the same second cannot overwrite each other (#675).
 - The hourly COP endpoint selects the requested heat pump by `entry_id`.
   Single-entry setups can still omit it (#675).
+- Reports use the same weather weights when comparing COP, refresh seasonal
+  totals after the season start changes, and show correct local hourly labels
+  and temperature extrema (#677).
+- Forecasts keep the right provider and day, don't count gaps or duplicate
+  hours as coverage, and use the actual length of a daylight-saving day.
+  Period scoring still works when the current fit is unavailable (#680).
 - The Efficiency card converts heating-curve advice into the target's
   temperature unit and sends a supported step within bounds (#675).
 
