@@ -13,7 +13,7 @@ blueprint:
     chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.1.0. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.1.1. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
     blueprint has control. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
@@ -51,8 +51,8 @@ blueprint:
               filter:
                 - domain: automation
         paused_helper:
-          name: Helper that remembers the pause (optional, not needed)
-          description: Daikin Cycle ML already remembers what it paused. Only for your own dashboards (an input_boolean).
+          name: Helper that shows a pause (optional)
+          description: For dashboards only. Daikin Cycle ML records the individual automations it paused.
           default: ""
           selector:
             entity:
@@ -86,7 +86,7 @@ variables:
   auto: "{{ state_attr(dcm, 'automation') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.1.0"
+  bp_version: "1.1.1"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -102,8 +102,7 @@ variables:
   learning: "{{ known and auto.get('curve_learning') }}"
   running: "{{ guarded | select('is_state', 'on') | list }}"
   my_paused: "{{ me_ctl.get('paused') or [] }}"
-  paused_by_me: "{{ my_paused | count > 0 or (helper != '' and is_state(helper, 'on')) }}"
-  to_resume: "{{ my_paused if my_paused | count > 0 else guarded }}"
+  helper_on: "{{ helper != '' and is_state(helper, 'on') }}"
 
 actions:
   - choose:
@@ -136,10 +135,10 @@ actions:
                   message: >-
                     The heating-curve advice is still learning. Paused: {{ running | join(', ') }}.
                     They resume on their own when it is ready.
-      - conditions: "{{ known and not learning and paused_by_me }}"
+      - conditions: "{{ known and not learning and my_paused | count > 0 }}"
         sequence:
           - action: automation.turn_on
-            target: {entity_id: "{{ to_resume }}"}
+            target: {entity_id: "{{ my_paused }}"}
           - action: daikin_cycle_ml.report_action
             continue_on_error: true
             data:
@@ -160,4 +159,17 @@ actions:
                 data:
                   entry_id: "{{ entry_id }}"
                   title: Daikin Cycle ML - advice ready, automations resumed
-                  message: "Heating-curve advice: {{ auto.get('curve_advice') }}. Resumed: {{ to_resume | join(', ') }}."
+                  message: "Heating-curve advice: {{ auto.get('curve_advice') }}. Resumed: {{ my_paused | join(', ') }}."
+      # A Boolean shows that there was a pause, not which automations were paused.
+      - conditions: "{{ known and not learning and helper_on and my_paused | count == 0 }}"
+        sequence:
+          - action: persistent_notification.create
+            data:
+              notification_id: "dcm_learning_unverified_{{ me }}"
+              title: Daikin Cycle ML - automatic resume not verified
+              message: >-
+                Heating-curve advice is ready, but Daikin Cycle ML could not verify which
+                automations this guard paused. None were turned on. Review the selected
+                automations and turn on only the ones you want to run.
+          - action: input_boolean.turn_off
+            target: {entity_id: "{{ helper }}"}

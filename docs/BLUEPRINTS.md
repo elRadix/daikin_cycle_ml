@@ -201,8 +201,10 @@ When it steps:
   (-3..+3 K by default), never so that the water would go below the
   **minimum water temperature** or above the maximum.
 - When an offset was set outside your range by hand, it walks back 1 K
-  per cooldown. A fractional offset stays fractional; an ESPAltherma
-  watchdog refresh during the cooldown keeps the existing water target.
+  per cooldown, but only when a step in that direction is allowed.
+  Defrost, hot-water runs and the learning pause still prevent changes.
+  A fractional offset stays fractional; an ESPAltherma watchdog refresh
+  while trim is paused keeps the existing water target.
 - Daikin Cycle ML can publish a forecast-aware `recommended_lwt_trim`
   sensor (opt-in, [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)):
   the Efficiency card's Control tab, **Turn on (advice only)**. In shadow
@@ -333,8 +335,10 @@ they are turned back on. Checks every 15 minutes and at start-up.
 
 The guard only turns back on what it turned off itself: Daikin Cycle ML
 remembers that (since 1.1.0, also across a restart), so no helper is
-needed. While it pauses them, turning one on by hand lasts until the
-next check.
+needed. If the optional helper shows a pause but the record is missing,
+the guard leaves the automations off and asks you to review them in a
+Home Assistant notification. While it pauses them, turning one on by
+hand lasts until the next check.
 
 ## P1/P2 heating curve sync
 

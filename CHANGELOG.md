@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Comfort trim respects defrost, hot-water runs and the learning pause even
+  when correcting an out-of-range offset. The learning guard leaves
+  automations off and warns if it cannot verify which ones it paused.
+  Re-import the updated blueprints to get these fixes (#702).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

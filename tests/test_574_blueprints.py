@@ -350,6 +350,7 @@ async def test_learning_guard_pauses_and_resumes_only_its_own(hass: HomeAssistan
     hass.states.async_set("automation.trim", "on")
     hass.states.async_set("input_boolean.dcm_paused", "off")
     attrs = _automation_attrs(automation={"curve_learning": True, "curve_advice": "no_data"})
+    sensor = attrs["entity_map"]["sensor"]["control"] = "sensor.dcm_control"
     calls = await _setup(hass, tmp_path, "learning_phase_guard.yaml", {
         "automations": ["automation.trim"], "paused_helper": "input_boolean.dcm_paused"}, attrs)
     off = async_mock_service(hass, "automation", "turn_off")
@@ -360,6 +361,8 @@ async def test_learning_guard_pauses_and_resumes_only_its_own(hass: HomeAssistan
     assert off[0].data["entity_id"] == ["automation.trim"] and ib_on
     hass.states.async_set("automation.trim", "off")
     hass.states.async_set("input_boolean.dcm_paused", "on")
+    paused = calls["daikin_cycle_ml.report_action"][0].data["paused"]
+    hass.states.async_set(sensor, "ok", {"controllers": {"automation.bp": {"paused": paused}}})
     attrs["automation"].update(curve_learning=False, curve_advice="keep")
     hass.states.async_set(DCM, "running", attrs)
     await _run(hass)

@@ -5,6 +5,15 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.5.3] - 2026-12-13
+
+### Fixed
+
+- Out-of-range offsets move back toward the configured bounds only when
+  that direction is allowed. Defrost, domestic hot water and learning
+  pause prohibit changes even after the cooldown. The ESPAltherma
+  watchdog still refreshes the same target without changing it (#702).
+
 ## [1.5.2] - 2026-12-13
 
 ### Fixed

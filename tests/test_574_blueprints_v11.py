@@ -7,6 +7,7 @@ from typing import Any
 
 from pytest_homeassistant_custom_component.common import async_mock_service
 
+from custom_components.daikin_cycle_ml.engine.blueprint_tuning import BLUEPRINT_VERSIONS
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from tests.test_574_blueprints import (
@@ -46,7 +47,7 @@ async def test_trim_reports_its_step(hass: HomeAssistant, tmp_path: Path, freeze
     await _run(hass)
     rep = calls["daikin_cycle_ml.report_action"][0].data
     assert rep["automation"] == "automation.bp" and rep["blueprint"] == "damped_lwt_comfort_trim"
-    assert rep["version"] == "1.5.2" and rep["kind"] == "step"          # #596: 1.2.1 reads the advice as a change; #625: 1.3.0; #629: 1.4.0; #634: 1.5.0; #666: 1.5.1; #676: 1.5.2
+    assert rep["version"] == BLUEPRINT_VERSIONS["damped_lwt_comfort_trim"] and rep["kind"] == "step"
     assert rep["entity"] == "number.hp_leaving_water_offset"
     assert (rep["old"], rep["new"], rep["at_limit"]) == (2, 3, True)
     assert rep["cooldown_h"] == 0.5 and rep["target"] == 21

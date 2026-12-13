@@ -48,7 +48,9 @@ within a few minutes of its first change:
 
 ## Alerts
 
-- No alert of its own. The Control tab shows the automations it paused
+- If a pause helper is on but the individual pause record is missing, a Home
+  Assistant notification asks you to review which automations to turn on. The
+  guard leaves them unchanged. The Control tab shows the automations it paused
   (*Paused by Learning phase guard during the learning phase*).
 
 ## With other blueprints
