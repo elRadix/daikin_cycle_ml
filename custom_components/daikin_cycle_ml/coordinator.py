@@ -143,7 +143,7 @@ from .engine.attribute_compat import build_compat_view
 from .engine.attribute_reader import missing_required, read
 from .engine import defrost_limit
 from .engine.cycle_events import pause_for as _pause_for
-from .engine.cycle_events import short_run_key
+from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
 from .engine.lwt_tracking import LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
@@ -1011,6 +1011,13 @@ def local_day(ts: float, offset: int = 0) -> str:
     the day before a 23 h day (DST start)."""
     day = datetime.date.fromtimestamp(float(ts)) + datetime.timedelta(days=offset)
     return day.isoformat()
+
+
+def _forecast_midnights(lt: time.struct_time) -> tuple[float, float]:
+    """Local midnight at the start and end of tomorrow (23/24/25 hours)."""
+    midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1))
+    after = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 2, 0, 0, 0, 0, 0, -1))
+    return midnight, after
 
 
 DEFROST_GAP_S = 300.0  # #605: no sample this long: the defrost seen before has ended
@@ -1896,8 +1903,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         n: int | None = None,
         k: int | None = None,
         extra: dict[str, Any] | None = None,
-    ) -> None:
-        """I2: persist a kmeans attempt. Never raises.
+        assignments: list[tuple[int, int | None]] | None = None,
+    ) -> int | None:
+        """Persist a k-means attempt, returning assignments or None on failure.
 
         Merges into existing kmeans_state so legacy {centroids, labels, ts}
         payloads are preserved. On success also updates last_ok_ts and
@@ -1906,12 +1914,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         """
         _db = getattr(self, "db", None)
         if _db is None:
-            return
+            return None
         try:
             existing = await _db.async_get_model_state("kmeans_state", default={})
         except Exception:
             _LOGGER.exception("kmeans persist: read failed")
-            return
+            return None
         state: dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
         now = time.time()
         state["last_attempt_ts"] = now
@@ -1930,9 +1938,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             state["consecutive_failures"] = prev_i + 1
             state["last_failure_reason"] = reason
         try:
+            if assignments is not None:
+                return int(await _db.async_publish_kmeans(state, assignments))
             await _db.async_set_model_state("kmeans_state", state)
+            return 0
         except Exception:
             _LOGGER.exception("kmeans persist: write failed")
+            return None
 
     async def async_run_kmeans(self, days: int = 28) -> dict[str, Any]:
         """#443: retrain the per-mode k-means on the last N days.
@@ -1959,24 +1971,26 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 ok=False, reason="too_few", n=len(cycles),
             )
             return {"ok": False, "reason": "too_few", "n": len(cycles)}
-        self._apply_kmeans_state(state)
-        # every stored cycle, not only the training window: older rows
-        # would keep v1 ids that collide with the v2 ids (prod-1: DHW
-        # model sizes 33/1/2, stored counts 59/32/26)
+        # Fetch historical rows for reassignment, not training. Don't
+        # publish a generation if some persisted IDs can't be reconciled.
         try:
             stored = await self.db.async_fetch_cycles_for_relearn(days=36500)
         except Exception:
             _LOGGER.warning("kmeans reassign fetch failed", exc_info=True)
-            stored = cycles
-        assigned = await self._reassign_clusters(stored)
+            await self._persist_kmeans_attempt(ok=False, reason="reassign_fetch_failed")
+            return {"ok": False, "reason": "reassign_fetch_failed"}
+        pairs = self._cluster_pairs(stored, model=state)
         payload = dict(state)
-        payload["centroids"] = self._kmeans_centroids
+        payload["centroids"] = kmeans_v2.centroids(state)
         payload["ts"] = time.time()
-        # drop the v1 per-sample payload (labels list, sizes, inertia)
+        # Drop the v1 per-sample payload (labels list, sizes, inertia).
         payload.update(labels=None, cluster_sizes=None, inertia=None, iterations=None)
-        await self._persist_kmeans_attempt(
-            ok=True, n=state["n"], k=state["k"], extra=payload,
+        assigned = await self._persist_kmeans_attempt(
+            ok=True, n=state["n"], k=state["k"], extra=payload, assignments=pairs,
         )
+        if assigned is None:
+            return {"ok": False, "reason": "persist_failed"}
+        self._apply_kmeans_state(state)
         return {"ok": True, "n": state["n"], "k": state["k"], "assigned": assigned}
 
     def _short_run_min(self) -> float:
@@ -2000,6 +2014,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         """
         if self.db is None:
             return 0
+        return int(await self.db.async_set_cluster_ids(self._cluster_pairs(cycles)))
+
+    def _cluster_pairs(
+        self, cycles: list[dict[str, Any]], *, model: dict[str, Any] | None = None,
+    ) -> list[tuple[int, int | None]]:
         pairs: list[tuple[int, int | None]] = []
         for rec in cycles:
             cid = rec.get("id")
@@ -2008,11 +2027,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             want = self._assign_cluster(
                 rec.get("mode"),
                 behaviour_values(rec, lwt_avg=rec.get("lwt_avg")),
-                record=rec,
+                record=rec, model=model,
             )
             if rec.get("cluster_id") != want:
                 pairs.append((cid, want))
-        return int(await self.db.async_set_cluster_ids(pairs))
+        return pairs
 
     async def _heal_ml_state(self) -> dict[str, Any]:
         """#443: detect stale ML state at startup and repair it.
@@ -3456,7 +3475,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     @property
     def heat_forecast(self) -> dict[str, Any]:
         """#547 A PR 2: today's expected electricity, the progress so far and tomorrow."""
-        now = time.localtime(time.time())
+        now_ts = time.time()
+        now = time.localtime(now_ts)
+        midnight, after = _forecast_midnights(now)
         acc = getattr(self, "_building_acc", None) or {}
         indoor_s = float(acc.get("indoor_s") or 0.0)
         energy = getattr(self, "_energy_acc", None) or {}
@@ -3466,7 +3487,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             t_in=float(acc.get("indoor_sum") or 0.0) / indoor_s if indoor_s else None,
             sun_h=_safe_float_opt(acc.get("sun_h")),
             el_so_far=sum(float(m.get("el") or 0.0) for m in energy.values()),
-            weather=self._weather_windows(time.time()),
+            weather=self._weather_windows(now_ts), tomorrow_s=after - midnight,
             dhw_el_so_far=_safe_float_opt((energy.get("dhw") or {}).get("el")))
         w = getattr(self, "_weather", None) or {}
         res["weather_entity"] = w.get("entity")
@@ -3496,9 +3517,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         rows = w.get("rows") or []
         if not rows or now - float(w.get("ok_ts") or 0.0) > _weather_forecast.STALE_S:
             return {}
-        lt = time.localtime(now)
-        midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1))
-        after = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 2, 0, 0, 0, 0, 0, -1))
+        midnight, after = _forecast_midnights(time.localtime(now))
         return {"rest": _weather_forecast.window(rows, now, midnight),
                 "tomorrow": _weather_forecast.window(rows, midnight, after)}
 
@@ -3512,22 +3531,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._weather = None
             return
         w = getattr(self, "_weather", None) or {}
-        if w.get("entity") == ent and now - float(w.get("ts") or 0.0) < _weather_forecast.REFRESH_S:
+        cached = w if w.get("entity") == ent else {}
+        if cached and now - float(cached.get("ts") or 0.0) < _weather_forecast.REFRESH_S:
             return
         try:
             resp = await hass.services.async_call(
                 "weather", "get_forecasts", {"type": "hourly"}, target={"entity_id": ent},
                 blocking=True, return_response=True)
         except (HomeAssistantError, ValueError, KeyError) as err:
-            keep = w if w.get("entity") == ent else {}
-            self._weather = {**keep, "entity": ent, "ts": now, "error": str(err)[:120] or type(err).__name__}
+            self._weather = {**cached, "entity": ent, "ts": now, "error": str(err)[:120] or type(err).__name__}
             return
         rows = _weather_forecast.parse(resp, ent)
         # #596: the smoothed local shift carries over a new read
-        keep = {k: w[k] for k in ("bias_k", "bias_ts", "sensor_c", "forecast_now_c")
-                if k in w and w.get("entity") == ent}
-        self._weather = {**keep, "entity": ent, "ts": now, "ok_ts": now if rows else w.get("ok_ts"),
-                         "rows": rows or w.get("rows") or [], "error": None if rows else "empty_forecast"}
+        keep = {k: cached[k] for k in ("bias_k", "bias_ts", "sensor_c", "forecast_now_c") if k in cached}
+        self._weather = {**keep, "entity": ent, "ts": now, "ok_ts": now if rows else cached.get("ok_ts"),
+                         "rows": rows or cached.get("rows") or [], "error": None if rows else "empty_forecast"}
         await self._log_day_ahead(now)
 
     async def _log_day_ahead(self, now: float) -> None:
@@ -3535,7 +3553,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if self.db is None:
             return
         f = self.heat_forecast
-        if f.get("source") != "forecast" or f.get("tomorrow_el_kwh") is None:
+        if f.get("tomorrow_source") != "forecast" or f.get("tomorrow_el_kwh") is None:
             return
         tomorrow = local_day(now, 1)
         try:
@@ -3804,7 +3822,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 yesterday = local_day(time.time(), -1)
                 if (not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
                         or state.get("expect_v") != _day_expect.EXPECT_VERSION   # #547: backfill once
-                        or state.get("checks_v") != _period_reports.CHECKS_VERSION):  # #570: recheck once
+                        or state.get("checks_v") != _period_reports.CHECKS_VERSION  # #570: recheck once
+                        or state.get("season_start_month") != _period_reports.season_start_month(self.options)):
                     await self.async_build_reports()
                 else:
                     await self.async_refresh_report_summary()
@@ -4406,8 +4425,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         try:
             mode = record.get("mode") or snap.mode or "unknown"
             # #419: split / cap segments are not compressor runs
-            _seg = bool(record.get("continued")) or record.get(
-                "ended_by") in ("split", "cap")
+            _seg = is_run_segment(record)
             if not record.get("is_transient"):
                 try:
                     self.adaptive.observe_cycle(
@@ -5935,17 +5953,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 continue
             mode = rec.get("mode") or "unknown"
             dur = rec.get("duration_s")
-            if isinstance(dur, (int, float)) and dur > 0:
+            segment = is_run_segment(rec)
+            if not segment and isinstance(dur, (int, float)) and dur > 0:
                 runs.setdefault(mode, []).append(float(dur))
             self._ml_score_cycle(
                 rec, mode, cop_avg=rec.get("cop_avg"),
-                lwt_avg=rec.get("lwt_avg"), baseline=fresh,
+                lwt_avg=rec.get("lwt_avg"), baseline=fresh, segment=segment,
             )
+        if not fresh.total_samples():
+            return {"cycles": len(cycles), "samples": 0, "reason": "no_data"}
         self.baseline = fresh
         await self.async_save_baseline_state()
-        kept = self.adaptive.replace_run_samples(runs)
-        await self.async_save_adaptive_state()
-        km = await self.async_run_kmeans()
+        kept = 0
+        if runs:
+            kept = self.adaptive.replace_run_samples(runs)
+            await self.async_save_adaptive_state()
+        km = await self.async_run_kmeans(days=days)
         return {
             "cycles": len(cycles),
             "samples": fresh.total_samples(),
@@ -6721,6 +6744,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         values: dict[str, float | None],
         *,
         record: dict[str, Any] | None = None,
+        model: dict[str, Any] | None = None,
     ) -> int | None:
         """#443: cluster id from the mode's v2 model (None: no model)."""
         rec = record or {}
@@ -6728,7 +6752,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             rec.get("boiler_contribution_samples") or 0
         ) > 0:
             return None
-        return kmeans_v2.assign(self._kmeans_v2, mode, values)
+        return kmeans_v2.assign(self._kmeans_v2 if model is None else model, mode, values)
 
     def cluster_label(self, cluster_id: int | None) -> str | None:
         if cluster_id is None:

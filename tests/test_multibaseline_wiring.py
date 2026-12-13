@@ -270,30 +270,29 @@ async def test_run_kmeans_happy():
     recs = [_rec(100.0 + i * 5000) for i in range(12)]
     db = MagicMock()
     db.async_fetch_cycles_for_relearn = AsyncMock(return_value=recs)
-    db.async_set_cluster_ids = AsyncMock(return_value=0)
+    db.async_publish_kmeans = AsyncMock(return_value=0)
     # I2 C1: async_run_kmeans now reads existing kmeans_state before merging
     db.async_get_model_state = AsyncMock(return_value=None)
-    db.async_set_model_state = AsyncMock()
     c = _coord(db=db)
     out = await c.async_run_kmeans(days=7)
     assert out["ok"] is True
     assert out["k"] == 3
     assert out["n"] >= 3
-    assert db.async_set_model_state.await_count == 1
-    assert db.async_set_model_state.await_args[0][0] == "kmeans_state"
+    db.async_publish_kmeans.assert_awaited_once()
+    state, pairs = db.async_publish_kmeans.await_args.args
+    assert state["version"] == 2 and isinstance(pairs, list)
 
 
 async def test_run_kmeans_saves_ts():
     recs = [_rec(100.0 + i * 5000) for i in range(12)]
     db = MagicMock()
     db.async_fetch_cycles_for_relearn = AsyncMock(return_value=recs)
-    db.async_set_cluster_ids = AsyncMock(return_value=0)
+    db.async_publish_kmeans = AsyncMock(return_value=0)
     # I2 C1: async_run_kmeans now reads existing kmeans_state before merging
     db.async_get_model_state = AsyncMock(return_value=None)
-    db.async_set_model_state = AsyncMock()
     c = _coord(db=db)
     await c.async_run_kmeans()
-    payload = db.async_set_model_state.await_args[0][1]
+    payload, _pairs = db.async_publish_kmeans.await_args.args
     assert "ts" in payload
 
 
