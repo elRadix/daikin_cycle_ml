@@ -5,6 +5,14 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.2.2] - 2026-12-13
+
+### Fixed
+
+- The heating stop rule only turns off a climate target in `heat`
+  mode. Cooling, dry, fan-only and combined heat/cool modes are left
+  alone (#676).
+
 ## [1.2.1] - 2026-12-12
 
 ### Fixed

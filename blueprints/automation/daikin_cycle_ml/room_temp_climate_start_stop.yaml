@@ -18,7 +18,7 @@ blueprint:
     Daikin Cycle ML's Configure.
 
 
-    Version 1.2.1. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.2.2. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
     blueprint has control. 1.2.0 uses the house settings of Daikin Cycle ML
     (home profile, wider after it kept switching on and off) unless you
@@ -184,7 +184,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.2.1"
+  bp_version: "1.2.2"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -198,7 +198,8 @@ variables:
   target_entity: >-
     {% if mode_in == 'switch' %}{{ switch_in or (ctl.get('p1p2') or {}).get('heat_pump_switch', '') }}
     {% else %}{{ climate_in or (ctl.get('onecta') or {}).get('room_climate', '') or (ctl.get('p1p2') or {}).get('room_climate', '') }}{% endif %}
-  is_on: "{{ target_entity != '' and states(target_entity) not in ['off', 'unavailable', 'unknown'] }}"
+  is_on: >-
+    {{ states(target_entity) == ('heat' if target_entity.startswith('climate.') else 'on') if target_entity else false }}
   is_off: "{{ target_entity != '' and states(target_entity) == 'off' }}"
   minutes_in_state: >-
     {{ ((now() - states[target_entity].last_changed).total_seconds() / 60) | round(1) if target_entity and states[target_entity] is not none else 0 }}

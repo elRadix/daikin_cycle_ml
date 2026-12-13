@@ -21,6 +21,7 @@ from custom_components.daikin_cycle_ml import blueprint_support as bs
 from custom_components.daikin_cycle_ml import card_setup, control
 from custom_components.daikin_cycle_ml.engine import control_tracker as ct
 from custom_components.daikin_cycle_ml.engine import lwt_trim_forecast as lt
+from custom_components.daikin_cycle_ml.engine.blueprint_tuning import BLUEPRINT_VERSIONS
 from homeassistant.core import HomeAssistant
 from tests.test_574_blueprint_support import _setup as _setup_entry
 from tests.test_574_blueprints import HASS, TRIM, _automation_attrs, _run, _setup, _stop, _vals
@@ -108,7 +109,7 @@ async def test_trim_steps_the_way_the_advice_points(hass: HomeAssistant, tmp_pat
     await _run(hass)
     assert _vals(calls["number.set_value"], "value") == [1]           # one step down from 2
     rep = calls["daikin_cycle_ml.report_action"][0].data
-    assert rep["source"] == "advice" and rep["version"] == "1.5.1" and (rep["old"], rep["new"]) == (2, 1)   # #625: 1.3.0; #629: 1.4.0; #634: 1.5.0; #666: 1.5.1
+    assert rep["source"] == "advice" and rep["version"] == BLUEPRINT_VERSIONS["damped_lwt_comfort_trim"] and (rep["old"], rep["new"]) == (2, 1)
     assert "forecast advice -2 K" in rep["reason"]
     await _stop(hass)
 
