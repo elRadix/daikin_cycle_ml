@@ -235,3 +235,4 @@ tests under xdist (pass alone).
 | 7c6885e | M7.23 #644 PR2 part 1 cost of heat per source (heat pump vs boiler), judged per boiler run and heat pump hour, sensor `heat_source_cost`, option `gas_price_kwh` |
 | dd46cb7 | M7.23 #644 PR2 part 2 Reports card 1.9.0 *Heat pump or boiler* in the Savings tab (hybrids) |
 | 7d494d0 | M7.23 #644 PR3 best switch-over temperature for the paid prices, judged against field setting C-03, Reports advice line |
+| 1da21f7 | #672 Phase 0 Planner v2.0 capability audit; house plan comfort band as options `plan_preheat_k` / `plan_coast_k` (defaults unchanged) |
