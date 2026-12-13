@@ -12,6 +12,7 @@ from .const import DOMAIN, MODEL_CUSTOM, UPDATE_INTERVAL_SECONDS, model_display
 from .engine.attribute_compat import build_compat_view
 from .engine.model_catalog import model_check
 from .engine.thermal import flow_from_attrs
+from .engine.timer_health import latest_source_report
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -108,6 +109,9 @@ def _heat_measured_now(coord: Any) -> bool:
 def _check_stale(hass: HomeAssistant, entry_id: str, snap: Any) -> None:
     issue_id = f"{ISSUE_SOURCE_STALE}_{entry_id}"
     last = float(getattr(snap, "last_success_ts", 0.0) or 0.0)
+    source_ids = getattr(snap, "source_entity_ids", None)
+    if source_ids:
+        last = latest_source_report(hass.states, source_ids) or last
     now = time.time()
     stale = last > 0 and (now - last) > STALE_FACTOR * UPDATE_INTERVAL_SECONDS
     if stale:
@@ -335,7 +339,7 @@ def _check_model_mismatch(hass: HomeAssistant, entry_id: str, coord: Any) -> Non
     issue_id = f"{ISSUE_MODEL_MISMATCH}_{entry_id}"
     entry = getattr(coord, "entry", None)
     model = str((getattr(entry, "data", None) or {}).get("model") or "")
-    check = model_check(hass, model)
+    check = model_check(hass, model, coord=coord)
     if model == MODEL_CUSTOM or not check["unit_model"] or check["matches"]:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return

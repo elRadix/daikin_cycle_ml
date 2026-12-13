@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import MagicMock
 
+import pytest
+
 from custom_components.daikin_cycle_ml import config_flow as cf
 from custom_components.daikin_cycle_ml.engine import model_datasheets as md
 
@@ -75,8 +77,9 @@ def test_validate_spec_missing_required():
 
 
 def test_validate_spec_kw_zero_rejected():
-    _, errs = md.validate_spec(_spec(kw=0.0))
-    assert any("kw=" in e and "> 0" in e for e in errs)
+    clean, errs = md.validate_spec(_spec(kw=0.0))
+    assert clean == {}
+    assert len(errs) == 1 and errs[0].startswith("kw=")
 
 
 def test_validate_spec_kw_bool_rejected():
@@ -94,24 +97,16 @@ def test_validate_spec_lwt_min_ge_lwt_max_rejected():
     assert any("lwt_min" in e and "lwt_max" in e for e in errs)
 
 
-def test_validate_spec_lwt_min_string_skips_range():
-    _, errs = md.validate_spec(_spec(lwt_min="cold"))
-    assert not any("lwt_min" in e and ">=" in e for e in errs)
-
-
-def test_validate_spec_lwt_min_bool_skips_range():
-    _, errs = md.validate_spec(_spec(lwt_min=True))
-    assert not any(">=" in e for e in errs)
-
-
-def test_validate_spec_lwt_max_string_skips_range():
-    _, errs = md.validate_spec(_spec(lwt_max="hot"))
-    assert not any(">=" in e for e in errs)
-
-
-def test_validate_spec_lwt_max_bool_skips_range():
-    _, errs = md.validate_spec(_spec(lwt_max=False))
-    assert not any(">=" in e for e in errs)
+@pytest.mark.parametrize(("field", "raw"), [
+    ("lwt_min", "cold"),
+    ("lwt_min", True),
+    ("lwt_max", "hot"),
+    ("lwt_max", False),
+])
+def test_validate_spec_rejects_non_numeric_water_bound(field, raw):
+    clean, errs = md.validate_spec(_spec(**{field: raw}))
+    assert clean == {}
+    assert len(errs) == 1 and errs[0].startswith(f"{field}=")
 
 
 # ---------- validate_spec -- optional fields ----------

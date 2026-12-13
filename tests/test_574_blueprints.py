@@ -310,6 +310,12 @@ async def test_guard_auto_uses_p1p2_quiet_mode_and_releases(hass: HomeAssistant,
     await _run(hass)
     assert set(_vals(calls["select.select_option"], "option")) == {"Always on"}
     hass.states.async_set("select.hc_quiet_quiet_mode", "Always on")
+    # The integration observed the guard's own state transition and published its marker.
+    entity = "select.hc_quiet_quiet_mode"
+    stamp = hass.states.get(entity).last_changed.timestamp()
+    attrs["entity_map"]["sensor"]["control"] = "sensor.dcm_control"
+    hass.states.async_set("sensor.dcm_control", "ok", {"controllers": {
+        "automation.bp": {"hold": {"entity": entity, "changed_ts": stamp}}}})
     attrs["automation"]["outdoor_c"] = 6.5            # below turnover 8 - 1
     hass.states.async_set(DCM, "running", attrs)
     await _run(hass)

@@ -16,6 +16,7 @@ from typing import Any
 import aiosqlite
 
 from ..const import DAILY_SUMMARY_BACKFILL_KEY, MAX_COP, MAX_THERMAL_KW
+from ..engine.cycle_events import is_run_segment
 from ..engine.physics import COP_FLOOR
 from ..ml.features import VECTOR_LEN
 
@@ -304,6 +305,13 @@ class CycleDB:
             if col not in existing_cols:
                 await conn.execute(f"ALTER TABLE cycles ADD COLUMN {col} REAL")
 
+        # Older records did not carry continuation metadata. Preserve
+        # their historical treatment rather than guessing from duration.
+        if "is_run_segment" not in existing_cols:
+            await conn.execute(
+                "ALTER TABLE cycles ADD COLUMN is_run_segment INTEGER NOT NULL DEFAULT 0"
+            )
+
         # v1.12.4 (v18): DHW backfill columns + indices.
         # Idempotent via PRAGMA table_info guard; fresh installs
         # get these from schema.sql, so this returns 0 on new DBs.
@@ -434,8 +442,8 @@ class CycleDB:
                 cop_confidence, thermal_kw_avg, is_transient,
                 boiler_contribution_samples,
                 boiler_heat_samples, boiler_dhw_samples,
-                dhw_tank_temp, buh_s, defrost_s)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                dhw_tank_temp, buh_s, defrost_s, is_run_segment)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 record.get("start_ts"),
                 record.get("end_ts"),
@@ -462,6 +470,7 @@ class CycleDB:
                 record.get("dhw_tank_temp"),
                 record.get("buh_s"),
                 record.get("defrost_s"),
+                int(is_run_segment(record)),
             ),
         )
         try:
@@ -3454,6 +3463,39 @@ class CycleDB:
             [(cid, int(rid)) for rid, cid in pairs],
         )
         await conn.commit()
+        return len(pairs)
+
+    async def async_publish_kmeans(
+        self, state: dict[str, Any], pairs: list[tuple[int, int | None]],
+    ) -> int:
+        """Publish the model and its cluster IDs in one SQLite transaction."""
+        await self.async_ensure_cluster_column()
+        payload = json.dumps(state)
+
+        async def write(conn: aiosqlite.Connection) -> None:
+            await conn.execute("BEGIN IMMEDIATE")
+            try:
+                await conn.execute(
+                    "INSERT OR REPLACE INTO model_state(key, value_json, updated_ts) "
+                    "VALUES ('kmeans_state', ?, ?)",
+                    (payload, time.time()),
+                )
+                await conn.executemany(
+                    "UPDATE cycles SET cluster_id = ? WHERE id = ?",
+                    [(cluster_id, cycle_id) for cycle_id, cluster_id in pairs],
+                )
+                await conn.commit()
+            except (Exception, asyncio.CancelledError):
+                await conn.rollback()
+                raise
+
+        if self._path == ":memory:":
+            await write(self._require())
+        else:
+            # Use a private connection so another coordinator DB operation
+            # cannot commit a partial model/assignment transaction.
+            async with aiosqlite.connect(self._path) as conn:
+                await write(conn)
         return len(pairs)
 
     async def async_repair_co_fire_cop(self) -> dict[str, int]:

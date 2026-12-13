@@ -137,13 +137,16 @@ async def test_send_test_notification_via_real_entry(hass) -> None:
 
 
 @pytest.mark.asyncio
-async def test_run_maintenance_via_real_entry(hass) -> None:
-    """coord.async_run_maintenance called with force=True."""
+async def test_run_maintenance_via_real_entry(hass, hass_admin_user) -> None:
+    """An administrator can still explicitly run retention."""
+    from homeassistant.core import Context
+
     entry, coord = await _setup_entry_with_coord(hass)
     await hass.services.async_call(
         DOMAIN, "run_maintenance",
         {"entry_id": entry.entry_id},
         blocking=True,
+        context=Context(user_id=hass_admin_user.id),
     )
     coord.async_run_maintenance.assert_awaited_once()
     kw = coord.async_run_maintenance.call_args.kwargs

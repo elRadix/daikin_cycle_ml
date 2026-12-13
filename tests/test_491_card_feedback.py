@@ -232,6 +232,7 @@ ADVICE_TARGETS = [
     ("unavailable", None, None),
     ("unavailable_climate", None, None),
     ("owned", None, None),
+    ("historical_owner", 3.6, "Apply the advice (+3.6 °F)"),
     ("bad_unit", None, None),
     ("at_limit", None, None),
 ]
@@ -269,9 +270,13 @@ def _apply_case(scenario: str) -> dict:
         entity["state"] = {"upper": "2", "lower": "-1", "at_limit": "3.5"}.get(scenario, "0")
     elif scenario == "bad_unit":
         attrs["unit_of_measurement"] = "%"
-    elif scenario == "owned":
-        case = _set(case, "control", "active", active=["automation.trim"],
-                    controllers={"automation.trim": {"role": "lwt_offset", "target": entity["entity_id"]}})
+    elif scenario in ("owned", "historical_owner"):
+        owner = "automation.trim"
+        # Effective per-entity ownership, not the presence of a recent report,
+        # suppresses Apply. Historical reports remain visible (#683).
+        owners = {entity["entity_id"]: owner} if scenario == "owned" else {}
+        case = _set(case, "control", "blueprint" if owners else "manual", active=[owner],
+                    controllers={owner: {"role": "lwt_offset"}}, controlled_entities=owners)
     elif scenario == "unavailable":
         entity["state"] = "unavailable"
     return _with_entities(case, entity, room, climate_entity=entity["entity_id"], room_entity=room["entity_id"])

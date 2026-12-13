@@ -84,19 +84,19 @@ def test_short_off_alert_once_with_the_measured_pause(at) -> None:
     prev = {"start_ts": start - 900, "end_ts": start - 120, "duration_s": 780, "mode": "heating"}
     last = {"start_ts": start, "end_ts": start + 600, "duration_s": 600, "mode": "heating", "off_s": 120.0}
     c = _bare_coord(options=OPTS, store=_store(prev, last))
-    sent: list = []
-
-    async def _emit(alert):
-        sent.append(alert)
-    c._emit_alert = _emit
+    c.entry = SimpleNamespace(entry_id="prod1", title="Unit 1", data={})
     c._schedule_alert_save = lambda: None
     c._refresh_7d_rollups = _noop
     for ts in (start + 610, start + 610 + 35 * 60):          # close, then past the window
         at(ts)
         asyncio.run(c._async_dispatch_alerts(DataSnapshot(mode="heating")))
-    short_off = [a for a in sent if a.alert_type == "short_off"]
-    assert len(short_off) == 1                                # 1.37.0: 2
-    assert "after 2 min" in short_off[0].message              # 1.37.0: time since the close
+    short_off = [
+        call.args[2] for call in c.hass.services.async_call.await_args_list
+        if call.args[:2] == ("persistent_notification", "create")
+        and call.args[2]["notification_id"] == "daikin_cycle_ml_short_off_prod1"
+    ]
+    assert len(short_off) == 1                               # 1.37.0: 2
+    assert "after 2 min" in short_off[0]["message"]           # 1.37.0: time since the close
 
 
 def test_short_run_alert_once_per_run(at) -> None:

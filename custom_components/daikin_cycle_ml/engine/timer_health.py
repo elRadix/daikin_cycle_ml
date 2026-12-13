@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime
+from typing import Any
 
 from ..const import MAX_CYCLE_DURATION_S
 
@@ -61,3 +63,16 @@ def reconcile(
     if (now - last_ts) > expected_interval_s * gap_factor:
         return None
     return last_ts
+
+
+def latest_source_report(states: Any, entity_ids: tuple[str, ...]) -> float:
+    """Most recent HA report from the selected source, or 0 if none is known."""
+    latest = 0.0
+    for entity_id in entity_ids:
+        state = states.get(entity_id)
+        reported = getattr(state, "last_reported", None)
+        if not isinstance(reported, datetime):
+            reported = getattr(state, "last_updated", None)
+        if isinstance(reported, datetime):
+            latest = max(latest, reported.timestamp())
+    return latest

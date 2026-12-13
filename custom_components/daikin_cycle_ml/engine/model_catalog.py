@@ -25,13 +25,16 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..const import (
-    DEFAULT_INDIVIDUAL_PREFIX,
     MODEL_ALIASES,
     MODEL_BASISPROFIEL,
     MODEL_CHOICES,
     MODEL_CUSTOM,
     MODEL_EBLA14D3W1,
     SOURCE_SENSOR_ENTITY,
+    SOURCE_TYPE_AUTO,
+    SOURCE_TYPE_INDIVIDUAL,
+    SOURCE_TYPE_MONOLITHIC,
+    SOURCE_TYPE_P1P2,
 )
 
 # (indoor-code pattern, {size: candidate model keys}, series label)
@@ -259,26 +262,47 @@ def indoor_units_for(model_key: str) -> list[str]:
     return out
 
 
-def detected_unit_model(hass: Any) -> str:
-    """#522: the unit code ESPAltherma reports ("Unit model"), when the model
-    catalogue knows it: the v2 entity ``sensor.<prefix>unit_model`` or the
-    attribute of the monolithic sensor. Empty when there is none."""
-    codes: list[Any] = [
-        getattr(hass.states.get(f"{DEFAULT_INDIVIDUAL_PREFIX}unit_model"), "state", None),
-        (getattr(hass.states.get(SOURCE_SENSOR_ENTITY), "attributes", None) or {}).get("Unit model"),
-    ]
-    codes += [st.state for st in hass.states.async_all("sensor") if st.entity_id.endswith("_unit_model")]
+def detected_unit_model(
+    hass: Any, *, source_entity: str | None = None, individual_prefix: str | None = None,
+) -> str:
+    """Read unit model only from the selected source, or discover an unambiguous code."""
+    codes: list[Any] = []
+    if source_entity is None and individual_prefix is None:
+        source_entity = SOURCE_SENSOR_ENTITY
+        for state in hass.states.async_all("sensor"):
+            if state.entity_id.endswith("_unit_model"):
+                codes.append(state.state)
+            codes.append((getattr(state, "attributes", None) or {}).get("Unit model"))
+    if source_entity:
+        mono = hass.states.get(source_entity)
+        codes.append((getattr(mono, "attributes", None) or {}).get("Unit model"))
+    if individual_prefix:
+        codes.append(getattr(hass.states.get(f"{individual_prefix}unit_model"), "state", None))
+    found: dict[str, str] = {}
     for code in codes:
         if isinstance(code, str) and resolve_model_text(code).kind in (
             "exact", "alias", "indoor", "ambiguous",
         ):
-            return code.strip()[:64]
-    return ""
+            clean = code.strip()[:64]
+            found.setdefault(clean.upper(), clean)
+    return next(iter(found.values())) if len(found) == 1 else ""
 
 
-def model_check(hass: Any, model: str | None) -> dict[str, Any]:
-    """#522 diagnostics: does the configured model fit the reported unit code?"""
-    code = detected_unit_model(hass)
+def model_check(hass: Any, model: str | None, *, coord: Any = None) -> dict[str, Any]:
+    """#522 diagnostics: does the configured model fit the entry's reported unit?"""
+    mode = getattr(coord, "source_type", None)
+    if mode == SOURCE_TYPE_AUTO:
+        mode = (getattr(coord, "_source_resolution", None) or {}).get("chosen") or mode
+    if mode in (SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_AUTO, SOURCE_TYPE_P1P2):
+        # Empty strings deliberately disable unscoped discovery. A bridge
+        # without an ESPAltherma source cannot prove which unit reported a code.
+        code = detected_unit_model(
+            hass,
+            source_entity=getattr(coord, "source_entity", "") if mode in (SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_AUTO) else "",
+            individual_prefix=getattr(coord, "individual_prefix", "") if mode in (SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_AUTO) else "",
+        )
+    else:
+        code = detected_unit_model(hass)
     if not code:
         return {"unit_model": None}
     match = resolve_model_text(code)

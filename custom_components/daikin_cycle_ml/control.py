@@ -26,6 +26,7 @@ import voluptuous as vol
 
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import (
+    Context,
     Event,
     EventStateChangedData,
     HomeAssistant,
@@ -78,17 +79,68 @@ SCHEMA_SET_ACTIVE = vol.Schema({
     vol.Required("automation"): cv.entity_id,
     vol.Required("active"): cv.boolean,
     vol.Optional("turn_off_conflicting", default=True): cv.boolean,
+    vol.Optional("confirmed_conflicts"): cv.entity_ids,
     vol.Optional("entry_id"): cv.string,
 })
 
 
-def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
-    """Automations and scripts that use an official blueprint, on or off.
 
-    Matched on the file name: a blueprint imported from GitHub lands under
-    ``<github user>/<file>.yaml``, a copied one under ``daikin_cycle_ml/``.
-    """
+def _target(bp: str, inputs: Mapping[str, Any], controls: Mapping[str, Any]) -> Any:
+    """Resolve the same primary control target as the official writing blueprints."""
+    p1p2 = controls.get("p1p2") or {}
+    onecta = controls.get("onecta") or {}
+    room = onecta.get("room_climate") or p1p2.get("room_climate")
+    if bp == "damped_lwt_comfort_trim":
+        backend = inputs.get("backend", "auto")
+        if backend == "auto":
+            backend = (controls.get("backends") or ["none"])[0]
+        if backend == "espaltherma_v2":
+            return inputs.get("esp_target_entity") or None
+        return inputs.get("offset_entity") or (controls.get(backend) or {}).get("lwt_offset")
+    if bp == "room_temp_climate_start_stop":
+        if inputs.get("control_mode") == "switch":
+            return inputs.get("switch_entity") or p1p2.get("heat_pump_switch")
+        return inputs.get("climate_entity") or room
+    if bp == "mild_weather_turnover_guard":
+        method = inputs.get("method", "auto")
+        if method == "auto":
+            quiet_ok = ((controls.get("p1p2_writes") or {}).get("quiet_mode") or "yes") in ("yes", "maybe")
+            method = "quiet_mode" if p1p2.get("quiet_mode") and quiet_ok else "climate" if room else "notify"
+        if method == "notify":
+            return None
+        targets = {"quiet_mode": p1p2.get("quiet_mode"), "switch": p1p2.get("heat_pump_switch"),
+                   "climate": room, "power_limit": (controls.get("espaltherma_v2") or {}).get("power_limit")}
+        return inputs.get("control_entity") or targets.get(method)
+    return None
+
+
+def _offset_aliases(controls: Mapping[str, Any]) -> set[str]:
+    """The known bridge climate and number surfaces for one water offset (#605)."""
+    return {str(ent) for backend in ("p1p2", "onecta")
+            for role, ent in (controls.get(backend) or {}).items() if ent
+            and role in ("lwt_offset", "lwt_offset_climate")}
+
+
+def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
+    """Resolve official blueprint instances to their entry and known actuator aliases."""
     out: dict[str, dict[str, Any]] = {}
+    sensors: dict[str, Mapping[str, Any]] = {
+        st.entity_id: st.attributes for st in hass.states.async_all("sensor")
+        if "entity_map" in st.attributes and "automation" in st.attributes}
+    # These are the same selectors the YAML templates use, including the first
+    # matching sensor when no explicit input was supplied.
+    default_sensor = next(iter(sensors), "")
+    aliases: list[set[str]] = []
+    units: dict[str, set[str]] = {}
+    for attrs in sensors.values():
+        controls = attrs.get("controls") or {}
+        entry = attrs.get("configured_entry_id")
+        if entry:
+            aliases.append(_offset_aliases(controls))
+            for backend in ("p1p2", "onecta", "espaltherma_v2"):
+                for role, entity in (controls.get(backend) or {}).items():
+                    if role in WATCHED_ROLES and entity:
+                        units.setdefault(entity, set()).add(entry)
     for domain in ("automation", "script"):
         comp = hass.data.get(domain)
         for ent in list(getattr(comp, "entities", None) or ()):
@@ -98,15 +150,24 @@ def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
                 continue
             st = hass.states.get(ent.entity_id)
             enabled = st is not None and (domain == "script" or st.state == "on")
-            # #625: the inputs set in the automation (the blueprint defaults are left out)
             raw = getattr(ent, "raw_config", None)
             use = raw.get("use_blueprint") if isinstance(raw, Mapping) else None
-            inputs = use.get("input") if isinstance(use, Mapping) else None
+            raw_inputs = use.get("input") if isinstance(use, Mapping) else None
+            inputs = dict(raw_inputs) if isinstance(raw_inputs, Mapping) else {}
+            attrs = sensors.get(inputs.get("dcm_sensor") or default_sensor, {})
+            target = _target(name, inputs, attrs.get("controls") or {})
+            targets = {target}.union(*(a for a in aliases if target in a)) if target else set()
+            physical_units = units.get(target) or set()
+            entry_id = attrs.get("configured_entry_id")
+            unit_id = next(iter(physical_units)) if len(physical_units) == 1 else (
+                entry_id if entry_id in physical_units else None)
+            live = hass.states.get(target) if target else None
             out[ent.entity_id] = {"blueprint": name, "domain": domain, "enabled": enabled,
                                   "since": st.last_changed.timestamp() if st is not None else None,
-                                  "inputs": dict(inputs) if isinstance(inputs, Mapping) else {}}
+                                  "inputs": inputs, "entry_id": unit_id,
+                                  "target": target, "targets": targets,
+                                  "target_changed_ts": live.last_changed.timestamp() if live is not None and live.state not in _UNSET else None}
     return out
-
 
 def value_of(st: State | None) -> str | None:
     """The value a blueprint writes: state, plus the target of a climate."""
@@ -131,6 +192,19 @@ def old_value(st: State | None, key: str | None) -> Any:
     if st is not None and key is not None and key in st.attributes:
         return st.attributes.get(key)
     return value_of(st)
+
+
+
+def _confirm_hold(hold: dict[str, Any], st: State | None) -> None:
+    """Bind a hold to the state transition caused by the reporting automation."""
+    if st is None or hold["entity"] != st.entity_id or hold.get("changed_ts") is not None:
+        return
+    context_id = hold["context_id"]
+    if context_id not in (st.context.id, st.context.parent_id) or st.context.user_id is not None:
+        return
+    expected = hold["value"]
+    if st.state == str(expected) or (ct._num(expected) is not None and ct._num(st.state) == ct._num(expected)):
+        hold["changed_ts"] = st.last_changed.timestamp()
 
 
 def _call_entities(data: Any) -> list[str]:
@@ -184,7 +258,8 @@ class ControlTracker:
 
     def watched_entities(self) -> frozenset[str]:
         from .blueprint_support import controls_cached
-        ents = set(ct.controlled_entities(self.state, time.time()))
+        ents = {entity for ctrl in ct.active_controllers(self.state, time.time()).values()
+                for entity in ctrl.get("entities") or ()}
         entry = getattr(self.coordinator, "entry", None)
         roles: dict[str, str] = {}
         if entry is not None:
@@ -230,7 +305,8 @@ class ControlTracker:
                 key = next(iter(data), None)
                 new = data[key] if key is not None else event.data.get("service")
                 ct.record_change(self.state, now=time.time(), entity=ent,
-                                 old=old_value(st, key), new=new, by="user", user_id=user)
+                                 old=old_value(st, key), new=new, by="user", user_id=user,
+                                 context_id=event.context.id)
                 self._save()
 
     @callback
@@ -239,6 +315,9 @@ class ControlTracker:
         old, new = value_of(old_st), value_of(new_st)
         if old is None or new is None or old == new or target_appeared(old_st, new_st):
             return
+        for ctrl in self.state["controllers"].values():
+            if hold := ctrl.get("hold"):
+                _confirm_hold(hold, new_st)
         user = event.context.user_id
         if user:      # the call listener has it (and its value)
             return
@@ -248,7 +327,8 @@ class ControlTracker:
         # (Onecta's number after the P1/P2 bridge, however late) is a readback
         siblings = {e: value_of(self.hass.states.get(e)) for e in roles if e != ent}
         by = "readback" if ct.matches_sibling(roles, ent, new, siblings) else "pending"
-        ct.record_change(self.state, now=time.time(), entity=ent, old=old, new=new, by=by)
+        ct.record_change(self.state, now=time.time(), entity=ent, old=old, new=new, by=by,
+                         context_id=event.context.id, parent_id=event.context.parent_id)
         self._save()
 
     async def _on_interval(self, _now: Any = None) -> None:
@@ -285,7 +365,7 @@ class ControlTracker:
 
     # ---------- service + read side ----------
 
-    def report(self, data: dict[str, Any]) -> dict[str, Any]:
+    def report(self, data: dict[str, Any], context: Context | None = None) -> dict[str, Any]:
         now = time.time()
         action = ct.record_action(
             self.state, now=now, automation=data["automation"], blueprint=data["blueprint"],
@@ -293,12 +373,22 @@ class ControlTracker:
             entity=data.get("entity"), old=data.get("old"), new=data.get("new"),
             reason=data.get("reason") or "", cooldown_h=data.get("cooldown_h"),
             target=data.get("target"), at_limit=bool(data.get("at_limit")),
-            paused=data.get("paused"), source=data.get("source"))
+            paused=data.get("paused"), source=data.get("source"),
+            context_id=context.id if context is not None else None)
+        ctrl = self.state["controllers"][data["automation"]]
+        if action["kind"] in ("hold", "stop"):
+            ctrl.pop("hold", None)
+            if context is not None and action["entity"] and action["new"] is not None:
+                hold: dict[str, Any] = {"entity": action["entity"], "context_id": context.id,
+                                        "value": action["new"]}
+                _confirm_hold(hold, self.hass.states.get(action["entity"]))
+                ctrl["hold"] = hold
+        elif action["kind"] in ("release", "start"):
+            ctrl.pop("hold", None)
         if data["blueprint"] == "damped_lwt_comfort_trim" and action["kind"] == "step":
             self._shadow_step(now, data)
         self._save()
         self.refresh_watch()
-        ctrl = self.state["controllers"][data["automation"]]
         return {"recorded": True, "kind": action["kind"],
                 **ct.verdict(ctrl, list(self.state.get("rooms") or []), now)}
 
@@ -358,7 +448,8 @@ class ControlTracker:
         arb = ct.arbitrate(discover_instances(self.hass), self.state.get("controllers") or {})
         return sorted(a for a, r in arb.items() if r["reason"] in ("exclusive", "deferred"))
 
-    async def async_set_active(self, automation: str, active: bool, turn_off_conflicting: bool) -> dict[str, Any]:
+    async def async_set_active(self, automation: str, active: bool, turn_off_conflicting: bool,
+                               confirmed_conflicts: list[str] | None = None) -> dict[str, Any]:
         """Turn a blueprint instance on or off; on: optionally turn off what conflicts."""
         inst = discover_instances(self.hass)
         if automation not in inst:
@@ -366,17 +457,19 @@ class ControlTracker:
                                          translation_placeholders={"entity": automation})
         if inst[automation]["domain"] != "automation":
             return {"changed": [], "turned_off": [], "note": "scripts run on demand"}
-        off = ct.to_turn_off(inst, automation) if active and turn_off_conflicting else []
+        conflicts = ct.to_turn_off(inst, automation) if active else []
+        off = [k for k in conflicts if turn_off_conflicting
+               and (confirmed_conflicts is None or k in confirmed_conflicts)]
         if off:
             await self.hass.services.async_call("automation", "turn_off", {"entity_id": off},
                                                 blocking=True)
         await self.hass.services.async_call("automation", "turn_on" if active else "turn_off",
                                             {"entity_id": automation}, blocking=True)
         return {"changed": [automation], "turned_off": off,
-                "blocked_by": [] if off or not active else ct.to_turn_off(inst, automation)}
+                "blocked_by": [k for k in conflicts if k not in off]}
 
     def alerts(self) -> tuple[dict[str, bool], dict[str, dict[str, Any]]]:
-        states, ctx = ct.alert_states(self.state, time.time())
+        states, ctx = ct.alert_states(self.state, time.time(), discover_instances(self.hass))
         hunt = ctx.get("blueprint_hunting")
         if hunt:
             # #625: the settings it now gets (wider than before it hunted)
@@ -419,7 +512,7 @@ async def _handle_report(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
     tracker = tracker_of(coord)
     if tracker is None:
         return {"recorded": False}
-    return tracker.report(dict(call.data))
+    return tracker.report(dict(call.data), call.context)
 
 
 async def _handle_set_active(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
@@ -429,7 +522,7 @@ async def _handle_set_active(hass: HomeAssistant, call: ServiceCall) -> dict[str
     if tracker is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_entry")
     return await tracker.async_set_active(call.data["automation"], call.data["active"],
-                                          call.data["turn_off_conflicting"])
+                                          call.data["turn_off_conflicting"], call.data.get("confirmed_conflicts"))
 
 
 def async_register_control_service(hass: HomeAssistant) -> None:

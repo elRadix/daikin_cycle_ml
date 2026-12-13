@@ -457,6 +457,7 @@ async def test_registered_db_move_action_unloads_and_reloads(
 
 async def test_export_no_db_file(svc_env):
     hass, _ = svc_env
+    _mock_entries(hass, "a")
     call = _make_call("a")
     result = await _handle_export_legacy_db(hass, call)
     assert result["ok"] is False
@@ -466,6 +467,7 @@ async def test_export_no_db_file(svc_env):
 
 async def test_export_mkdir_failed(svc_env, monkeypatch):
     hass, tmp_path = svc_env
+    _mock_entries(hass, "a")
     _db(tmp_path, "a").write_bytes(b"db")
 
     async def boom(_fn, *_args, **_kwargs):
@@ -481,6 +483,7 @@ async def test_export_mkdir_failed(svc_env, monkeypatch):
 
 async def test_export_table_error_populates_errors(svc_env):
     hass, tmp_path = svc_env
+    _mock_entries(hass, "a")
     db_path = _db(tmp_path, "a")
     conn = sqlite3.connect(db_path)
     try:
@@ -499,6 +502,7 @@ async def test_export_table_error_populates_errors(svc_env):
 
 async def test_export_happy_path(svc_env):
     hass, tmp_path = svc_env
+    _mock_entries(hass, "a")
     db_path = _db(tmp_path, "a")
     _create_full_db(db_path)
     call = _make_call("a")
@@ -530,6 +534,7 @@ async def test_export_happy_path(svc_env):
 
 async def test_export_manifest_write_failed(svc_env, monkeypatch):
     hass, tmp_path = svc_env
+    _mock_entries(hass, "a")
     db_path = _db(tmp_path, "a")
     _create_full_db(db_path)
 

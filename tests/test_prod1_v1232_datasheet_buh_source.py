@@ -50,6 +50,9 @@ MONO_EXTRA = {
 
 def test_auto_tie_individual_supplemented_from_mono(monkeypatch):
     c = _bare()
+    # The native-counter fallback is only allowed after HA device association.
+    # Registry acceptance/rejection is exercised with actual entries in #678.
+    monkeypatch.setattr(c, "_same_telemetry_device", lambda _ids: True)
     _set_mono_state(c, present=True)
     ind = _full_attrs()
     ind[ATTR_OUTDOOR_AIR_R1T] = 10.0

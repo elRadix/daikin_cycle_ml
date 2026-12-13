@@ -12,18 +12,21 @@ import datetime as dt
 import sqlite3
 import time
 from unittest.mock import AsyncMock, MagicMock
+from zoneinfo import ZoneInfo
 
 import pytest
-from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.daikin_cycle_ml import coordinator as coord_mod
 from custom_components.daikin_cycle_ml.const import CONF_WEATHER_ENTITY, DOMAIN
 from custom_components.daikin_cycle_ml.engine import day_expect as de
 from custom_components.daikin_cycle_ml.engine import day_forecast as df
-from custom_components.daikin_cycle_ml.engine import weather_forecast as wf
+from custom_components.daikin_cycle_ml.engine import lwt_trim_forecast as lt
 from custom_components.daikin_cycle_ml.engine import period_reports as pr
+from custom_components.daikin_cycle_ml.engine import weather_forecast as wf
 from custom_components.daikin_cycle_ml.storage import report_builder as rb
 from custom_components.daikin_cycle_ml.storage import reports as store
+from homeassistant.exceptions import HomeAssistantError
 from tests.test_508_period_reports_coordinator import _coord, _mk_db
 from tests.test_547_day_expect import _day, _house
 from tests.test_547_heat_forecast import _hours, _models
@@ -235,3 +238,121 @@ def test_a_logged_forecast_is_scored_without_a_published_fit():
     modes["heating"]["checks"] = ["no_energy"]
     e = de.day_metrics("2026-12-03", modes, unpublished, m["cop"], m["dhw"], None, {"el_kwh": 13.0})
     assert e["forecast_error_pct"] is None
+
+
+# #680: use a local calendar that crosses both daylight-saving transitions.
+@pytest.fixture
+def brussels_clock(monkeypatch):
+    with monkeypatch.context() as mp:
+        mp.setenv("TZ", "Europe/Brussels")
+        time.tzset()
+        clock = MagicMock(wraps=time)
+        mp.setattr(coord_mod, "time", clock)
+        try:
+            yield clock
+        finally:
+            mp.undo()
+            time.tzset()
+
+
+def _local_ts(month, day, hour=0):
+    return dt.datetime(2026, month, day, hour, tzinfo=ZoneInfo("Europe/Brussels")).timestamp()
+
+
+def _forecast_coord(response):
+    c = _coord(MagicMock())
+    c.db.async_set_model_state = AsyncMock()
+    c.hass = MagicMock()
+    c.hass.services = _Services(result=response)
+    c.options = {CONF_WEATHER_ENTITY: ENT}
+    c._expect_models = _models(dhw={})
+    c._forecast_hours = _hours(12)
+    c._building_acc = {"indoor_sum": 3600.0 * 20.0, "indoor_s": 3600.0}
+    c._outdoor_now = lambda: None
+    return c
+
+
+def test_period_uses_measured_total_on_a_forecast_scored_without_a_fit():
+    m = _models()
+    modes = {"all": {"data": {"outdoor_mean": 8.6, "indoor_mean": 22.5, "el_kwh": 15.35}, "checks": []}}
+    e = de.day_metrics("2026-12-03", modes, {"published": False}, m["cop"], m["dhw"], None, {"el_kwh": 13.0})
+    assert e["forecast_error_pct"] == pytest.approx(18.1, abs=0.1)
+    report = de.aggregate([e])
+    assert report["el_days"] == 0 and report["forecast_days"] == 1
+    assert report["forecast_wape_pct"] == pytest.approx(18.1)
+    assert report["forecast_bias_pct"] == pytest.approx(18.1)
+
+
+async def test_weather_only_for_today_does_not_log_a_tomorrow_forecast(brussels_clock):
+    now = brussels_clock.time.return_value = _local_ts(3, 10, 12)
+    c = _forecast_coord(_resp([-5.0] * 12, start=now))
+    await c._maybe_refresh_weather(now)
+    assert c._weather_windows(now)["rest"] and c._weather_windows(now)["tomorrow"] is None
+    c.db.async_set_model_state.assert_not_awaited()
+    f = c.heat_forecast
+    assert f["source"] == f["today_source"] == "forecast" and f["tomorrow_source"] == "persistence"
+    assert f["tomorrow_t_out"] == 0.0
+
+
+async def test_empty_new_provider_cannot_relabel_previous_providers_data(brussels_clock):
+    now = brussels_clock.time.return_value = _local_ts(3, 10, 12)
+    c = _forecast_coord(_resp([-5.0] * 36, start=now))
+    await c._maybe_refresh_weather(now)
+    c.db.async_set_model_state.assert_awaited_once()
+    c.db.async_set_model_state.reset_mock()
+    now = brussels_clock.time.return_value = now + 60.0
+    c.options[CONF_WEATHER_ENTITY] = "weather.other"
+    c.hass.services.result = {"weather.other": {"forecast": []}}
+    await c._maybe_refresh_weather(now)
+    assert c._weather["rows"] == [] and c._weather["ok_ts"] is None
+    assert c.heat_forecast["weather_entity"] == "weather.other"
+    assert c.heat_forecast["weather_error"] == "empty_forecast"
+    assert c.heat_forecast["tomorrow_t_out"] == 0.0
+    c.db.async_set_model_state.assert_not_awaited()
+
+
+def test_mild_forecast_needs_complete_unique_coverage():
+    now = T0
+    rows = wf.parse(_resp([12.0] * 6), ENT)
+    gapped = [r for i, r in enumerate(rows) if i != 3]
+    assert wf.window(gapped, now, now + 6 * 3600)["covered_s"] == 5 * 3600  # energy estimate can fill one gap
+    assert lt.mild_ahead({"rows": gapped, "ok_ts": now}, now, 8.0, "underfloor", 6)["mild_ahead"] is None
+    assert lt.mild_ahead({"rows": rows, "ok_ts": now}, now, 8.0, "underfloor", 6)["mild_ahead"] is True
+
+
+def test_overlapping_weather_rows_do_not_double_count_coverage():
+    rows = wf.parse(_resp([12.0]), ENT)
+    assert wf.window(rows * 3, T0, T0 + 3 * 3600) is None
+    # Out-of-order overlapping intervals: 00:00–01:00 and 00:30–01:30.
+    mixed = wf.parse(_resp([12.0], start=T0 + 1800), ENT) + rows
+    w = wf.window(mixed, T0, T0 + 2 * 3600)
+    assert w["covered_s"] == 5400.0 and w["t_mean"] == 12.0
+    assert lt.mild_ahead({"rows": rows * 3, "ok_ts": T0}, T0, 8.0, "radiators")["mild_ahead"] is None
+
+
+@pytest.mark.parametrize(("month", "eve", "hours"), [(3, 28, 23), (10, 24, 25)])
+@pytest.mark.parametrize("weather_kind", ["full", "partial", "none", "floor"])
+async def test_tomorrow_integrates_over_its_actual_local_day(brussels_clock, month, eve, hours, weather_kind):
+    now = brussels_clock.time.return_value = _local_ts(month, eve, 12)
+    start, end = _local_ts(month, eve + 1), _local_ts(month, eve + 2)
+    assert end - start == hours * 3600
+    real_weather = weather_kind != "none"
+    count = hours - 3 if weather_kind == "partial" else hours
+    c = _forecast_coord(_resp([0.0] * count, start=start))
+    heat_per_h = 4.8  # (250 W/K × 20 K − 200 W) / 1000
+    if weather_kind == "floor":
+        heat_per_h = 6.0
+        c._expect_models.update(continuous=True, pmin={"a_kw": heat_per_h})
+    if real_weather:
+        await c._maybe_refresh_weather(now)
+        assert c._weather_windows(now)["tomorrow"]["covered_s"] == count * 3600
+    f = c.heat_forecast
+    assert f["tomorrow_heat_kwh"] == pytest.approx(heat_per_h * hours, abs=0.01)
+    assert f["tomorrow_el_kwh"] == pytest.approx(heat_per_h * hours / 3.0, abs=0.01)
+    if real_weather:
+        c.db.async_set_model_state.assert_awaited_once()
+        key, record = c.db.async_set_model_state.await_args.args
+        assert key == f"forecast_log.2026-{month:02d}-{eve + 1:02d}"
+        assert record["el_kwh"] == f["tomorrow_el_kwh"]
+    else:
+        c.db.async_set_model_state.assert_not_awaited()

@@ -10,6 +10,7 @@ import os
 import sqlite3
 import tempfile
 import time
+from collections.abc import Awaitable, Callable
 from contextlib import closing
 from functools import partial
 from pathlib import Path
@@ -24,7 +25,7 @@ from homeassistant.core import (
     ServiceCall,
     SupportsResponse,
 )
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 
 from .blueprint_support import async_register_blueprint_services
 from .card_setup import async_register_card_setup_services
@@ -165,9 +166,11 @@ SCHEMA_EXPORT_LEGACY_DB = vol.Schema({
 })
 
 
-def _resolve_coordinator(hass: HomeAssistant, entry_id: str) -> Any:
+def _resolve_coordinator(
+    hass: HomeAssistant, entry_id: str, *, require_daikin_entry: bool = False,
+) -> Any:
     entry: ConfigEntry | None = hass.config_entries.async_get_entry(entry_id)
-    if entry is None:
+    if entry is None or (require_daikin_entry and entry.domain != DOMAIN):
         raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_entry",
                                  translation_placeholders={"entry_id": str(entry_id)})
     coord = getattr(entry, "runtime_data", None)
@@ -280,7 +283,7 @@ async def _do_recompute_baseline(coordinator: Any, days: int) -> dict[str, Any]:
             "days": days,
             "error": str(err),
         }
-    if not stats.get("cycles"):
+    if stats.get("reason") == "no_data" or not stats.get("cycles"):
         return {"computed": False, "reason": "no_data", "days": days, "samples": 0}
     return {"computed": True, "days": days, **stats}
 
@@ -353,7 +356,7 @@ def _fire_kmeans_notification(
 
 
 async def _handle_run_maintenance(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID])
+    coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID], require_daikin_entry=True)
     runner = getattr(coord, "async_run_maintenance", None)
     if runner is None:
         return {"ok": False, "reason": "not_supported"}
@@ -444,14 +447,18 @@ async def _handle_set_model_profile(
     coord = _resolve_optional_coordinator(hass, call.data.get(ATTR_ENTRY_ID))
     fields = call.data.get("fields")
     points = call.data.get("points")
-    errors = mp.validate_edit(fields, points)
+    entry = coord.entry
+    model = str(entry.data.get("model") or "")
+    reset = bool(call.data.get("reset"))
+    profile = coord.model_profile
+    errors = mp.validate_edit(
+        fields, points, current_fields=profile["fields"] if not reset and profile["model"] == model else {},
+        speed_defaults=getattr(coord, "model_profile_speed_defaults", None),
+    )
     if errors:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="profile_not_saved",
                                      translation_placeholders={"errors": "; ".join(errors)})
-    entry = coord.entry
-    model = str(entry.data.get("model") or "")
-    new = mp.edit(coord.model_profile, model, fields=fields, points=points,
-                  reset=bool(call.data.get("reset")))
+    new = mp.edit(profile, model, fields=fields, points=points, reset=reset)
     saved = await mp.save(hass, entry.entry_id, new)
     await coord.async_reload_model_profile()
     await coord.async_request_refresh()
@@ -690,7 +697,10 @@ async def _handle_export_legacy_db(
     a separate CSV in /config/daikin_cycle_ml_export_<entry>_<ts>/,
     with manifest.json listing row counts and any per-table errors.
     """
-    entry_id = str(call.data[ATTR_ENTRY_ID])
+    entry = hass.config_entries.async_get_entry(str(call.data[ATTR_ENTRY_ID]))
+    if entry is None or entry.domain != DOMAIN:
+        return {"ok": False, "reason": "entry_not_found"}
+    entry_id = entry.entry_id
     storage = Path(hass.config.config_dir) / ".storage"
     live_db = storage / DB_FILENAME_TEMPLATE.format(entry_id=entry_id)
     if not live_db.exists():
@@ -768,6 +778,19 @@ async def _handle_export_legacy_db(
     }
 
 
+async def _async_manual_admin_action(
+    hass: HomeAssistant,
+    handler: Callable[[HomeAssistant, ServiceCall], Awaitable[dict[str, Any]]],
+    call: ServiceCall,
+) -> dict[str, Any]:
+    """Require a current administrator for explicit database service calls."""
+    user_id = call.context.user_id
+    user = await hass.auth.async_get_user(user_id) if user_id else None
+    if user is None or not user.is_active or not user.is_admin:
+        raise Unauthorized(context=call.context)
+    return await handler(hass, call)
+
+
 async def async_register_services(hass: HomeAssistant) -> None:
     """Idempotent registration at DOMAIN level."""
     if hass.services.has_service(DOMAIN, SERVICE_SEND_TEST_NOTIFICATION):
@@ -790,7 +813,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_RUN_MAINTENANCE,
-        partial(_handle_run_maintenance, hass), schema=SCHEMA_RUN_MAINTENANCE,
+        partial(_async_manual_admin_action, hass, _handle_run_maintenance), schema=SCHEMA_RUN_MAINTENANCE,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_SEND_TEST_NOTIFICATION,
@@ -828,19 +851,19 @@ async def async_register_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_ASSIGN_LEGACY_DB,
-        partial(_handle_assign_legacy_db, hass),
+        partial(_async_manual_admin_action, hass, _handle_assign_legacy_db),
         schema=SCHEMA_ASSIGN_LEGACY_DB,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_ARCHIVE_LEGACY_DB,
-        partial(_handle_archive_legacy_db, hass),
+        partial(_async_manual_admin_action, hass, _handle_archive_legacy_db),
         schema=SCHEMA_ARCHIVE_LEGACY_DB,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_EXPORT_LEGACY_DB,
-        partial(_handle_export_legacy_db, hass),
+        partial(_async_manual_admin_action, hass, _handle_export_legacy_db),
         schema=SCHEMA_EXPORT_LEGACY_DB,
         supports_response=SupportsResponse.ONLY,
     )

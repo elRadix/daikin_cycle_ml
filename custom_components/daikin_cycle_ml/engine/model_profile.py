@@ -133,7 +133,13 @@ def normalize(raw: Any) -> dict[str, Any]:
     return out
 
 
-def validate_edit(fields: Any, points: Any) -> list[str]:
+def validate_edit(
+    fields: Any,
+    points: Any,
+    *,
+    current_fields: Mapping[str, Any] | None = None,
+    speed_defaults: Mapping[str, Any] | None = None,
+) -> list[str]:
     """Errors for a service edit (None = clear that value)."""
     errs: list[str] = []
     if fields is not None and not isinstance(fields, Mapping):
@@ -161,6 +167,19 @@ def validate_edit(fields: Any, points: Any) -> list[str]:
                 errs.append(f"points[{i}]: unknown field {k!r} (allowed: hmax, cop)")
             elif p[k] is not None and ((n := _num(p[k])) is None or not _in(n, POINT_FIELDS[k])):
                 errs.append(f"points[{i}].{k}={p[k]!r} out of range {list(POINT_FIELDS[k])}")
+    # An explicit None clears a manual override; an omitted key retains it.
+    # Check after merging so one-sided edits cannot invert the saved range.
+    if not errs and fields and ("rps_min" in fields or "rps_max" in fields):
+        merged = {**(current_fields or {}), **fields}
+        defaults = speed_defaults or {}
+        lo = _num(merged.get("rps_min"))
+        hi = _num(merged.get("rps_max"))
+        if lo is None:
+            lo = _num(defaults.get("rps_min"))
+        if hi is None:
+            hi = _num(defaults.get("rps_max"))
+        if lo is not None and hi is not None and lo > hi:
+            errs.append(f"rps_min={lo:g} must not exceed rps_max={hi:g}")
     return errs
 
 
@@ -200,6 +219,25 @@ def edit(profile: Mapping[str, Any], model: str, *, fields: Mapping[str, Any] | 
     return normalize(cur)
 
 
+def _learned_speed(learned: Mapping[str, Any] | None, key: str) -> float | None:
+    value = _num((learned or {}).get(key))
+    return round(value, 1) if value is not None and _in(value, FIELDS[key]) else None
+
+
+def speed_defaults(
+    datasheet: Mapping[str, Any] | None, learned: Mapping[str, Any] | None,
+) -> dict[str, float]:
+    """The bounds a profile override falls back to, even without a datasheet."""
+    bounds: dict[str, float] = {}
+    for key in ("rps_min", "rps_max"):
+        value = _num((datasheet or {}).get(key))
+        if value is None:
+            value = _learned_speed(learned, key)
+        if value is not None:
+            bounds[key] = value
+    return bounds
+
+
 def apply_profile(entry: Mapping[str, Any] | None, profile: Mapping[str, Any] | None,
                   model: str, learned: Mapping[str, Any] | None = None,
                   hmax_learned: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
@@ -216,9 +254,9 @@ def apply_profile(entry: Mapping[str, Any] | None, profile: Mapping[str, Any] | 
         if _num(base.get(k)) is not None:
             sources[k] = SRC_DATASHEET
     for k in ("rps_min", "rps_max"):
-        v = _num((learned or {}).get(k))
-        if k not in sources and v is not None and _in(v, FIELDS[k]):
-            base[k] = round(v, 1)
+        v = _learned_speed(learned, k)
+        if k not in sources and v is not None:
+            base[k] = v
             sources[k] = SRC_LEARNED
     for k, v in manual["fields"].items():
         base[k] = v

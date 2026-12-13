@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml import async_remove_entry, async_setup_entry, async_unload_entry
+from custom_components.daikin_cycle_ml.binary_sensor import _is_source_stale
 from custom_components.daikin_cycle_ml.const import (
     CONF_P1P2_MAP,
     CONF_SOURCE_TYPE,
@@ -111,16 +112,23 @@ async def test_saved_map_and_bridge_offline(hass) -> None:
     try:
         await async_setup_entry(hass, entry)
         coord = entry.runtime_data
-        snap = await coord._async_update_data()
+        await coord.async_refresh()
+        snap = coord.data
         assert snap.attrs["Outdoor air temp.(R1T)"] == -3.176
         assert coord._source_resolution["saved_map"] is True
         # MQTT availability: every bridge entity becomes unavailable
         for eid in dump:
             hass.states.async_set(eid, "unavailable")
         before = snap.last_success_ts
-        snap = await coord._async_update_data()
+        assert before > 0
+        await coord.async_refresh()
+        snap = coord.data
         assert snap.attrs == {} and len(snap.missing_attrs) >= 10
-        assert snap.last_success_ts == before or snap.last_success_ts == 0.0
+        assert snap.last_success_ts == before
+        # An unrelated ESPAltherma entity cannot mask the bridge outage.
+        hass.states.async_set(coord.source_entity, "heating", timestamp=before + 121)
+        with patch("custom_components.daikin_cycle_ml.binary_sensor._now", return_value=before + 121):
+            assert _is_source_stale(snap, coord)
     finally:
         await _teardown(hass, entry)
 

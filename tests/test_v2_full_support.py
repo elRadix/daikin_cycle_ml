@@ -376,20 +376,24 @@ async def test_gap4_healthy_individual_bumps_last_success(monkeypatch) -> None:
     c._is_hybrid_install = MagicMock(return_value=False)
 
     from custom_components.daikin_cycle_ml.engine.attribute_reader import _normalize
+    from datetime import UTC, datetime
+    entity_id = DEFAULT_INDIVIDUAL_PREFIX + "flow_sensor_lmin"
+    reported = datetime.now(UTC)
+    c.hass.states.get.return_value = SimpleNamespace(last_reported=reported)
     good_result = SimpleNamespace(
         attrs={k: _normalize(v) for k, v in _full_attrs_str().items()},
         missing_required=[],
         collisions=[],
         discovered_count=12,
+        entity_ids={"Flow sensor (l/min)": entity_id},
     )
     monkeypatch.setattr(
         "custom_components.daikin_cycle_ml.coordinator.resolve_attrs",
         lambda h, prefix=None: good_result,
     )
-    import time as _time
-    before = _time.time()
     snap = await c._async_update_data()
-    assert snap.last_success_ts >= before
+    assert snap.last_success_ts == reported.timestamp()
+
 
 
 # ---------- GAP-5: title in individual mode ----------

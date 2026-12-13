@@ -334,7 +334,7 @@ async def test_retrain_reassigns_every_stored_cycle(db):
     assert ids[old_cool] is None
 
 
-async def test_retrain_reassign_fetch_failure_falls_back_to_window(db, monkeypatch):
+async def test_retrain_reassign_fetch_failure_preserves_generation(db, monkeypatch):
     await _seed(db)
     real = db.async_fetch_cycles_for_relearn
     calls = []
@@ -346,9 +346,14 @@ async def test_retrain_reassign_fetch_failure_falls_back_to_window(db, monkeypat
         return await real(days=days)
 
     monkeypatch.setattr(db, "async_fetch_cycles_for_relearn", flaky)
-    out = await _coord(db).async_run_kmeans(days=28)
-    assert out["ok"] is True and out["assigned"] > 0
+    c = _coord(db)
+    out = await c.async_run_kmeans(days=28)
+    assert out == {"ok": False, "reason": "reassign_fetch_failed"}
     assert calls == [28, 36500]
+    assert not c._kmeans_v2
+    state = await db.async_get_model_state("kmeans_state")
+    assert state["last_failure_reason"] == "reassign_fetch_failed"
+    assert "modes" not in state
 
 
 async def test_heal_detects_stale_ids_on_any_upgrade_path(db):
@@ -383,3 +388,114 @@ async def test_heal_noop_paths(db):
     broken = MagicMock()
     broken.async_fetch_cycles_for_relearn = AsyncMock(side_effect=RuntimeError("io"))
     assert await _coord(broken)._heal_ml_state() == {"action": "failed"}
+
+
+@pytest.mark.parametrize("excluded", [False, True])
+async def test_empty_recompute_preserves_all_learned_state(db, excluded):
+    now = time.time()
+    await db.async_insert_cycle(_rec(now - 3 * 86400))
+    c = _coord(db)
+    await c.async_relearn_models(days=7)
+    baseline = c.baseline.to_dict()
+    adaptive = c.adaptive.to_dict()
+    assert c.baseline.total_samples() > 0
+    before = [await db.async_get_model_state(k) for k in ("baseline_state", "adaptive_thresholds", "kmeans_state")]
+    if excluded:
+        await db.async_insert_cycle(_rec(now - 3600, is_transient=1))
+    c.async_run_kmeans = AsyncMock()
+    result = await _do_recompute_baseline(c, days=1)
+    assert result == {"computed": False, "reason": "no_data", "days": 1, "samples": 0}
+    assert c.baseline.to_dict() == baseline
+    assert c.adaptive.to_dict() == adaptive
+    c.async_run_kmeans.assert_not_awaited()
+    assert [await db.async_get_model_state(k) for k in ("baseline_state", "adaptive_thresholds", "kmeans_state")] == before
+
+
+@pytest.mark.parametrize("fault", ["state", "assignments"])
+async def test_kmeans_publish_failure_rolls_back_model_and_assignments(db, fault):
+    await _seed(db, n=14)
+    c = _coord(db)
+    assert (await c.async_run_kmeans())["ok"]
+    conn = db._require()
+    await conn.execute("UPDATE cycles SET cluster_id = 90 WHERE mode = 'heating'")
+    await conn.commit()
+    old_model = await db.async_get_model_state("kmeans_state")
+    old_centroids = c._kmeans_centroids
+    if fault == "state":
+        trigger = """
+            CREATE TRIGGER reject_publish BEFORE INSERT ON model_state
+            WHEN NEW.key = 'kmeans_state' BEGIN SELECT RAISE(FAIL, 'test persistence failure'); END
+        """
+    else:
+        trigger = """
+            CREATE TRIGGER reject_publish BEFORE UPDATE OF cluster_id ON cycles
+            WHEN OLD.cluster_id = 90 BEGIN SELECT RAISE(FAIL, 'test assignment failure'); END
+        """
+    await conn.execute(trigger)
+    await conn.commit()
+    result = await c.async_run_kmeans()
+    assert result == {"ok": False, "reason": "persist_failed"}
+    assert c._kmeans_centroids is old_centroids
+
+    # Restart, then verify both halves of the prior generation were retained.
+    await db.async_close()
+    await db.async_open()
+    assert (await db.async_get_model_state("kmeans_state")) == old_model
+    assert await _coord(db)._load_kmeans_state()
+    assert all(r["cluster_id"] == 90 for r in await db.async_fetch_cycles_for_relearn() if r["mode"] == "heating")
+
+
+async def test_relearn_excludes_the_same_segment_durations_as_live(db):
+    now = time.time()
+    c = _coord(db)
+    live = _coord()
+    for i, tags in enumerate(({}, {"continued": True}, {"ended_by": "split"}, {"ended_by": "cap"})):
+        rec = _rec(now - (10 - i) * 86400, 50.0 + i, **tags)
+        await db.async_insert_cycle(rec)
+        live._ml_score_cycle(rec, "heating", cop_avg=4.0, lwt_avg=None, segment=bool(tags))
+    result = await c.async_relearn_models(days=60)
+    assert result["cycles"] == 4 and result["samples"] == 4
+    expected = live.baseline._groups["heating"]
+    actual = c.baseline._groups["heating"]
+    assert actual["duration_s"].n == expected["duration_s"].n == 1
+    assert actual["cop_avg"].n == expected["cop_avg"].n == 4
+    assert c.adaptive.to_dict()["run_min"]["heating"] == [50.0]
+
+
+async def test_recompute_uses_requested_window_for_all_models(db):
+    now = time.time()
+    for i in range(12):
+        await db.async_insert_cycle(_rec(now - (40 + i) * 86400, 47.0 + i))
+    await db.async_insert_cycle(_rec(now - 80 * 86400))
+    c = _coord(db)
+    result = await _do_recompute_baseline(c, days=60)
+    assert result["computed"] is True
+    assert result["cycles"] == result["samples"] == result["adaptive_runs"] == 12
+    assert result["kmeans"]["ok"] is True
+    assert result["kmeans"]["n"] == 12
+    # The separately reassigned older row is labeled but didn't train.
+    rows = await db.async_fetch_cycles_for_relearn(days=90)
+    assert rows[0]["cluster_id"] is not None
+
+
+async def test_segment_only_relearn_keeps_adaptive_run_history(db):
+    c = _coord(db)
+    c.adaptive.observe_cycle("heating", 4500, 900)
+    runs = c.adaptive.to_dict()["run_min"]
+    await db.async_insert_cycle(_rec(time.time() - 7200, ended_by="split"))
+    result = await c.async_relearn_models(days=7)
+    assert result["samples"] == 1
+    assert result["adaptive_runs"] == 0
+    assert c.adaptive.to_dict()["run_min"] == runs
+
+
+async def test_publish_kmeans_supports_in_memory_database():
+    db = CycleDB(":memory:")
+    await db.async_initialize()
+    try:
+        cid = await db.async_insert_cycle(_rec(time.time() - 7200))
+        assert await db.async_publish_kmeans({"version": 2}, [(cid, 5)]) == 1
+        assert (await db.async_fetch_cycles_for_relearn())[0]["cluster_id"] == 5
+        assert await db.async_get_model_state("kmeans_state") == {"version": 2}
+    finally:
+        await db.async_close()
