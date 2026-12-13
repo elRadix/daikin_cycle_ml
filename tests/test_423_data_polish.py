@@ -47,7 +47,8 @@ R4T = "Inlet water temp.(R4T)"
     ("INV frequency (rps)", "1", 1.0),
     ("BUH Step1", "1", True),                 # on/off stays bool
     ("Defrost Operation", "0", False),
-    ("Stats: COP estimated", "ON", True),     # not a number: unchanged path
+    ("Stats: COP estimated", "1", 1.0),
+    ("Stats: COP estimated", "ON", None),     # boolean text is not a COP reading
     (None, "1", True),
 ])
 def test_normalize_numeric_first(key, raw, expected):

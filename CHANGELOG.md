@@ -4,6 +4,14 @@
 
 ### Fixed
 
+- Sensor readings, freshness, and model diagnostics stay with the selected
+  heat pump. Saving profile settings preserves other overrides, and invalid
+  datasheets or inverted compressor limits are rejected (#678).
+- Failed alert deliveries can retry without consuming one-shot alerts or
+  repeating successful channels. Source outages still trigger data-quality
+  alerts, and each entry keeps separate alert state and notification IDs.
+  Test alerts and dashboard notifications honor their configured filters
+  and switches (#682).
 - Database maintenance preserves full daily totals across repeated cleanups,
   including runs that cross midnight. If a daily rollup fails, raw cycles are
   kept for retry (#675).

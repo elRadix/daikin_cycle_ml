@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 from collections.abc import Mapping
 from typing import Any
@@ -85,9 +86,10 @@ def _to_float(value: Any) -> float | None:
     if isinstance(value, bool):
         return None
     try:
-        return float(value)
-    except (TypeError, ValueError):
+        number = float(value)
+    except (OverflowError, TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
 def _normalize(value: Any, key: str | None = None) -> float | bool | str | None:
@@ -98,19 +100,18 @@ def _normalize(value: Any, key: str | None = None) -> float | bool | str | None:
     placeholders are filtered to None. For a numeric ``key`` (#423) a
     number is read before ON/OFF, so "0" / "1" stay 0.0 / 1.0.
     """
+    numeric = is_numeric_key(key)
     if value is None or isinstance(value, bool):
-        return value
+        return None if numeric else value
     if isinstance(value, (int, float)):
-        return float(value)
+        return _to_float(value)
     if not isinstance(value, str):
         return None
     cleaned = _clean_raw(value)
     if cleaned is None:
         return None
-    if is_numeric_key(key):
-        num = _to_float(cleaned)
-        if num is not None:
-            return num
+    if numeric:
+        return _to_float(cleaned)
     b = _coerce_bool(cleaned)
     if b is not None:
         return b
@@ -136,14 +137,11 @@ def read(
     if not isinstance(raw, Mapping):
         return {}
     compat = build_compat_view(raw)
-    result = {key: _normalize(val, key) for key, val in compat.items()}
-
     if custom_map:
         for standard, actual in custom_map.items():
-            if isinstance(actual, str) and actual in result and actual != standard:
-                result[standard] = result.pop(actual)
-
-    return result
+            if isinstance(actual, str) and actual in compat and actual != standard:
+                compat[standard] = compat.pop(actual)
+    return {key: _normalize(val, key) for key, val in compat.items()}
 
 
 def missing_required(attrs: Mapping[str, Any]) -> list[str]:
@@ -158,5 +156,5 @@ def missing_required(attrs: Mapping[str, Any]) -> list[str]:
     compat = build_compat_view(attrs)
     return [
         key for key in REQUIRED_ATTRIBUTES
-        if _normalize(compat.get(key)) is None
+        if _normalize(compat.get(key), key) is None
     ]

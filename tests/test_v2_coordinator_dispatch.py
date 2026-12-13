@@ -314,10 +314,12 @@ async def test_monolithic_partial_missing_still_freezes(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_monolithic_missing_source_returns_early(monkeypatch) -> None:
-    """Regression: no monolithic entity -> early return, no tick, no detect."""
+async def test_monolithic_missing_source_returns_early() -> None:
+    """No detector or BUH tick, but keep the clock and source checks alive."""
     c = _bare(source_type=SOURCE_TYPE_MONOLITHIC)
     c.hass.states.get = MagicMock(return_value=None)
-    await c._async_update_data()
+    snap = await c._async_update_data()
     c.detector.update.assert_not_called()
     c._tick_buh_and_defrost.assert_not_called()
+    assert c._last_runtime_tick_ts == snap.last_sample_ts
+    c._async_dispatch_alerts.assert_awaited_once_with(snap, source_only=True)

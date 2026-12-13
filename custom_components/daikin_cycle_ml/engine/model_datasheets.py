@@ -11,11 +11,14 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 from pathlib import Path
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
+
+from ..const import MODEL_ALIASES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,7 +61,7 @@ def _validate_optional(entry: dict[str, Any]) -> list[str]:
         )
     if "refrigerant" in entry:
         r = entry["refrigerant"]
-        if r not in _REFRIGERANT_ENUM:
+        if not isinstance(r, str) or r not in _REFRIGERANT_ENUM:
             errs.append(f"refrigerant {r!r} not in {sorted(_REFRIGERANT_ENUM)}")
     for fname, lo, hi in (
         ("buh_kw", _BUH_KW_MIN, _BUH_KW_MAX),
@@ -79,25 +82,26 @@ def _validate_optional(entry: dict[str, Any]) -> list[str]:
 
 
 def _validate_required_ranges(entry: dict[str, Any]) -> list[str]:
-    """Numeric semantics on required fields: kw > 0, lwt_min < lwt_max."""
+    """Reject unusable top-level values rather than surfacing them at runtime."""
     errs: list[str] = []
-    kw = entry.get("kw")
-    if kw is not None and (
-        isinstance(kw, bool)
-        or not isinstance(kw, (int, float))
-        or kw <= 0
+    if "kw" in entry:
+        kw = entry["kw"]
+        if isinstance(kw, bool) or not isinstance(kw, (int, float)) or not (0 < kw <= sys.float_info.max):
+            errs.append(f"kw={kw!r} must be a finite positive number")
+    water_valid = True
+    for field, lo, hi in (
+        ("nom_cop", _COP_MIN, _COP_MAX),
+        ("lwt_min", _T_LWC_MIN, _T_LWC_MAX),
+        ("lwt_max", _T_LWC_MIN, _T_LWC_MAX),
     ):
-        errs.append(f"kw={kw!r} must be > 0")
-    lmin = entry.get("lwt_min")
-    lmax = entry.get("lwt_max")
-    if (
-        isinstance(lmin, (int, float))
-        and not isinstance(lmin, bool)
-        and isinstance(lmax, (int, float))
-        and not isinstance(lmax, bool)
-        and lmin >= lmax
-    ):
-        errs.append(f"lwt_min={lmin!r} >= lwt_max={lmax!r}")
+        value = entry.get(field)
+        valid = not isinstance(value, bool) and isinstance(value, (int, float)) and lo <= value <= hi
+        if not valid and field in entry:
+            errs.append(f"{field}={value!r} must be a number in [{lo},{hi}]")
+        if field != "nom_cop" and not valid:
+            water_valid = False
+    if water_valid and entry["lwt_min"] >= entry["lwt_max"]:
+        errs.append(f"lwt_min={entry['lwt_min']!r} >= lwt_max={entry['lwt_max']!r}")
     return errs
 
 
@@ -213,13 +217,24 @@ def validate_user_payload(raw: Any) -> tuple[dict[str, Any], list[str]]:
     models = raw.get("models", {})
     if not isinstance(models, dict):
         return {}, ["models: not a dict"]
+    # Do not silently choose between two definitions of the same model.
+    groups: dict[str, list[str]] = {}
+    for key in models:
+        if not isinstance(key, str):
+            errors.append(f"{key!r}: model key must be text")
+            continue
+        groups.setdefault(MODEL_ALIASES.get(key, key), []).append(key)
     clean: dict[str, Any] = {}
-    for k, v in models.items():
-        errs = _validate_model(k, v)
+    for canonical, keys in groups.items():
+        if len(keys) > 1:
+            errors.append(f"{canonical}: duplicate model keys {', '.join(sorted(keys))}")
+            continue
+        key = keys[0]
+        errs = _validate_model(key, models[key])
         if errs:
             errors.extend(errs)
             continue
-        clean[k] = v
+        clean[canonical] = models[key]
     return clean, errors
 
 
@@ -276,10 +291,14 @@ async def load_user(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
         raise UserDatasheetError(
             f"store version {data.get('version')!r} != {USER_STORE_VERSION}"
         )
-    models = data.get("models", {})
+    models: dict[str, Any] = data.get("models", {})
     if not isinstance(models, dict):
         raise UserDatasheetError("store models not dict")
-    return models
+    # Earlier releases persisted alias keys. Prefer an existing canonical
+    # entry if both were saved, otherwise activate the old alias override.
+    normalized = {MODEL_ALIASES.get(k, k): v for k, v in models.items()}
+    normalized.update({k: v for k, v in models.items() if k not in MODEL_ALIASES})
+    return normalized
 
 
 async def save_user(
@@ -295,6 +314,7 @@ async def remove_user_model(
 ) -> bool:
     """Remove one user model. True if removed, False if no-op."""
     current = await load_user(hass, entry_id)
+    model_key = MODEL_ALIASES.get(model_key, model_key)
     if model_key not in current:
         return False
     del current[model_key]
@@ -318,7 +338,6 @@ def get_datasheet(
     merged: dict[str, Any], model: str
 ) -> dict[str, Any] | None:
     """Return datasheet for model, or None when missing or points empty."""
-    from ..const import MODEL_ALIASES  # v1.13.2 alias resolution
     entry = merged.get(MODEL_ALIASES.get(model, model))
     if not isinstance(entry, dict):
         return None
