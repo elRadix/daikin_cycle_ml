@@ -505,6 +505,11 @@
   now waits with `asyncio.wait` (no shield, no cancel), so only the
   warning remains (M7.5, roadmap #653).
 
+- A failed fail-safe restore shows a readable reason on the card
+  ("Action climate.set_temperature not found", "TimeoutError") instead
+  of an empty text or the bare `service_not_found` key of older Home
+  Assistant versions (#646).
+
 - The manifest declares `energy` as an after-dependency: the energy
   auto-detect (#658) reads the Energy dashboard, and hassfest rejected the
   undeclared use.

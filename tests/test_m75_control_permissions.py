@@ -47,3 +47,15 @@ async def test_admins_and_calls_without_a_user_pass(hass: HomeAssistant, hass_ad
     res = await hass.services.async_call(DOMAIN, "release_control", {}, blocking=True, return_response=True,
                                          context=Context(user_id=hass_admin_user.id))
     assert res["failed"] == []
+
+
+def test_restore_error_text_is_readable() -> None:
+    """Older Home Assistant gives only 'service_not_found'; a timeout has no text."""
+    from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
+
+    from custom_components.daikin_cycle_ml.control import _error_text
+
+    assert _error_text(ServiceNotFound("climate", "set_temperature"), "climate", "set_temperature") == (
+        "Action climate.set_temperature not found")
+    assert _error_text(TimeoutError(), "number", "set_value") == "TimeoutError"
+    assert _error_text(HomeAssistantError("refused"), "number", "set_value") == "refused"

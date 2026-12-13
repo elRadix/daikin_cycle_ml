@@ -36,7 +36,12 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceNotFound,
+    ServiceValidationError,
+    Unauthorized,
+)
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -295,6 +300,14 @@ def _call_entities(data: Any) -> list[str]:
     return [str(i) for i in ids] if isinstance(ids, (list, tuple)) else []
 
 
+def _error_text(err: Exception, domain: str, service: str) -> str:
+    """A readable reason for a failed restore. Older Home Assistant gives
+    only the translation key for a missing action, and a timeout has no text."""
+    if isinstance(err, ServiceNotFound):
+        return f"Action {domain}.{service} not found"
+    return str(err) or type(err).__name__
+
+
 async def async_restore(hass: HomeAssistant, state: dict[str, Any], entities: list[str],
                         reason: str, backends: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
     """#646 §1: put the held values of ``entities`` back. Each restore is
@@ -317,7 +330,8 @@ async def async_restore(hass: HomeAssistant, state: dict[str, Any], entities: li
                     await hass.services.async_call(domain, service, data, blocking=True)
             except (HomeAssistantError, TimeoutError, ValueError, vol.Invalid) as err:
                 _LOGGER.warning("fail-safe release of %s (%s) failed: %s", ent, reason, err)
-                rec = ch.release(state, ent, now=now, reason=reason, ok=False, error=str(err))
+                rec = ch.release(state, ent, now=now, reason=reason, ok=False,
+                                 error=_error_text(err, domain, service))
             else:
                 ct.record_action(state, now=now, automation=str(row.get("automation") or ""),
                                  blueprint=str(row.get("blueprint") or ""), kind="release",
