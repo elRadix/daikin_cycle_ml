@@ -239,3 +239,4 @@ tests under xdist (pass alone).
 | 9402051 | #672 Phase 1 Planner card 2.0 shell + Today tab |
 | da4a09c | #672 Phase 2 Planner card Plan, Hot water and Savings tabs |
 | 9c4a0d4 | #672 Phase 3 Planner card Settings tab (profiles, draft, admin save, read-only) |
+| 3f61eff | #672 Phase 4 Planner card README, screenshots, docs; full suite 100.00 % coverage (only the known local test_515 late-failure error) |
