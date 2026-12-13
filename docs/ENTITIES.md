@@ -284,6 +284,9 @@ every hour): how much of the heat pump's electricity this month was your
 own solar, directly or through the home battery. Works without any
 blueprint whenever the Energy dashboard knows a solar meter (and the heat
 pump's meter, or this integration's own `electrical_energy_total_today`).
+The native cards show it as a *☀ 42 % green this month* badge in the
+header bar; the Reports card's **Solar** tab has the details per period
+and day, today's plan and the missed-solar advice.
 
 How it is counted, hour by hour from Home Assistant's hourly statistics:
 the house uses import + solar - export + battery out - battery in; the

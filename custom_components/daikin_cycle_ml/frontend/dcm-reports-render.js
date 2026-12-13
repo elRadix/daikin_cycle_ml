@@ -342,12 +342,68 @@
     sv.days.forEach((s) => { if (s && s.reason) reasons[s.reason] = (reasons[s.reason] || 0) + 1; });
     const why = Object.entries(reasons);
     if (why.length) h += `<h4>${E(S.skipped)}</h4><ul class="chk">${why.map(([k, n]) => `<li>${E(S.reason[k] || k)}: ${E(fill(T.days, { n }))}</li>`).join("")}</ul>`;
+    const g = m.so && m.so.period;           /* #641: the green part of the same days */
+    if (g && g.green_pct !== null && g.green_pct !== undefined) h += `<div class="muted" data-sv="green">${E(fill(T.so.sv_green, { p: f(g.green_pct, 0), kwh: f(g.green_kwh, 1) }))}</div>`;
     const si = sv.since;
     if (si && si.shown) h += `<div class="muted">${E(fill(S.since, { kwh: (si.saved_kwh >= 0 ? "−" : "+") + kwh(si.saved_kwh), pct: pct(si.saved_pct || 0), n: si.days }))}</div>`;
     return h + `<div class="muted">${E(S.note)}</div>`;
   }
 
-  const PANELS = { overview, energy, temps, cycling, events, forecast, savings, compare };
+  /* #641: the heat pump's green share in the period, per day and the best
+     days; today's solar plan and, without a Solar boost blueprint, the
+     solar a boost could have used yesterday */
+  function solar(m, f) {
+    const T = m.T, S = T.so, E = P.model.esc, fill = P.model.fill, so = m.so, p = so.period;
+    const day = (k) => (k ? P.charts.dayLabel(k, "day", m.lang) : "");
+    const kv = (label, v, txt) => (v === null || v === undefined ? "" : `<div class="kv"><span>${E(label)}</span><b>${E(txt)}</b></div>`);
+    const kwh = (v) => f(v, 1) + " " + T.kwh;
+    let h = "";
+    if (!p && (!so.sensor || so.reason)) h += `<div class="note" data-so="none">${E(S.why[so.reason] || S.why.no_solar)}</div>`;
+    if (p) {
+      h += `<div class="note" data-so="${p.green_pct === null ? "low" : "share"}">${E(p.green_pct === null ? S.low
+        : fill(S.head, { p: f(p.green_pct, 0), kwh: f(p.green_kwh, 1), hp: f(p.hp_kwh, 1) }))}</div>`;
+      const money = (v) => (m.currency ? new Intl.NumberFormat(m.lang, { style: "currency", currency: m.currency }).format(v) : f(v, 2));
+      h += `<div class="kvs">` + kv(S.direct, p.direct_kwh, kwh(p.direct_kwh)) + kv(S.battery, p.battery_kwh, kwh(p.battery_kwh))
+        + kv(S.grid_hp, p.hp_kwh, kwh(Math.max(0, p.hp_kwh - (p.green_kwh || 0)))) + kv(S.solar, p.solar_kwh, kwh(p.solar_kwh))
+        + kv(S.export, p.export_kwh, kwh(p.export_kwh)) + kv(S.import, p.import_kwh, kwh(p.import_kwh))
+        + kv(S.value, p.value, money(p.value)) + `</div>`;
+      const days = m.days.map((x, i) => ({ day: x.day, b: so.days[i] }));
+      if (m.ptype !== "day" && days.filter((x) => x.b).length > 1) {
+        const val = (k) => days.map((x) => (x.b && x.b[k] !== undefined ? x.b[k] : null));
+        h += `<h4>${E(T.per_day)}</h4>` + P.charts.chart({ title: S.chart, labels: dayLabels(m), f, decL: 1, unitL: T.kwh,
+          bars: { values: val("green_kwh"), name: S.day_green, color: "#F9A825", dec: 1, unit: T.kwh },
+          lines: [{ values: val("hp_kwh"), name: S.day_hp, color: C().hi, dec: 1 }] });
+        const best = days.filter((x) => x.b && x.b.green_kwh > 0).sort((a, b) => b.b.green_kwh - a.b.green_kwh).slice(0, 3);
+        if (best.length) h += `<h4>${E(S.best)}</h4><div class="kvs">` + best.map((x) => kv(day(x.day), 1,
+          fill(S.best_row, { kwh: f(x.b.green_kwh, 1), p: x.b.green_pct === null || x.b.green_pct === undefined ? "—" : f(x.b.green_pct, 0) }))).join("") + `</div>`;
+      }
+    }
+    if (so.missed) h += `<div class="note warn" data-so="missed">${E(fill(S.missed, { day: day(so.missed.day), exp: f(so.missed.export_kwh, 1),
+      grid: f(so.missed.grid_kwh, 1), kwh: f(so.missed.could_kwh, 1), cap: so.missed.capped ? S.missed_cap : "" }))}</div>`;
+    const pl = so.plan;
+    if (pl) {
+      h += `<h4>${E(S.today)}</h4>`;
+      const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString(m.lang, { hour: "2-digit", minute: "2-digit" });
+      h += `<div class="note" data-so="plan">${E(pl.ok ? fill(S.boost, { from: hhmm(pl.start), to: hhmm(pl.end), kwh: f(pl.boost_kwh, 1), k: f(pl.extra_k, 1) })
+        : S.reason[pl.reason] || S.reason.no_forecast)}</div>`;
+      const date = (ts) => new Date(ts * 1000).toDateString();   /* the plan's own day, not the hours after midnight */
+      const rows = (Array.isArray(pl.rows) ? pl.rows : []).filter((r, i, all) => date(r.ts) === date(all[0].ts));
+      if (rows.length > 1) {
+        const col = (fn) => rows.map((r) => Math.round(fn(r) * 100) / 100);
+        h += P.charts.chart({ title: S.plan_chart, labels: rows.map((r) => hhmm(r.ts)), f, decL: 1, unitL: T.kwh,
+          bars: { values: col((r) => r.pv || 0), name: S.pv, color: "#F9A825", dec: 1, unit: T.kwh },
+          lines: [{ values: col((r) => (r.base || 0) + (r.hp || 0)), name: S.used, color: C().hi, dec: 1 },
+            { values: col((r) => r.spare || 0), name: S.spare, color: C().cop, dec: 1, dash: true }] });
+      }
+      const ln = so.learning || {};
+      h += `<div class="muted">${E(ln.skill === null || ln.skill === undefined ? S.learn_none
+        : fill(ln.skill > 0 ? S.learn : S.learn_raw, { n: ln.slots || 0, s: f(Math.abs(ln.skill) * 100, 0) }))}</div>`;
+    }
+    if (so.mode && S.mode[so.mode]) h += `<div class="muted">${E(S.mode[so.mode])}</div>`;
+    return h + `<div class="muted">${E(S.note)}</div>`;
+  }
+
+  const PANELS = { overview, energy, temps, cycling, events, forecast, savings, solar, compare };
 
   function render(m, config) {
     const T = m.T, E = P.model.esc, f = fmt(m.lang);

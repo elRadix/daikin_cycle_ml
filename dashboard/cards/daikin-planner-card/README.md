@@ -60,12 +60,12 @@ are left out.
 | Lane | Shows |
 |---|---|
 | Price | The import price per hour; green = the cheapest third of today's range, red = the dearest third, grey = in between. No colours when the day's prices hardly differ (a fixed tariff). |
-| Solar | The solar forecast of the Energy dashboard (kW per hour) |
+| Solar | The solar forecast of the Energy dashboard (kW per hour); inside it, in green, the spare solar the house and the battery do not need ([#641](https://github.com/elRadix/daikin_cycle_ml/issues/641)) |
 | Outside | Measured outdoor temperature, then the weather forecast (aligned to your own outdoor sensor) |
 | Tank | Measured hot-water tank temperature, then the planned curve: standing loss until the planned reheat, then its usual top temperature |
 | Heat pump | The heat planner's power per hour for the house |
 | Runs | Today's compressor runs: orange heating, purple hot water, a light-blue top edge for a defrost |
-| Plan | Hot water (purple), pre-heat (orange-red) and coast (indigo) |
+| Plan | Hot water (purple), pre-heat (orange-red), coast (indigo) and the solar boost window (green, #641) |
 
 **Tap any hour** for its values: price and level, sun, outdoor temperature
 (measured or forecast), tank, planned heat pump power, planned room
@@ -107,6 +107,8 @@ temperature, runs and plan. Tap again or × to close.
 - **Badges** next to the gear: who controls the heat pump, and the
   measured saving against your own baseline (*📉 −8 % energy this month*,
   only at medium or high confidence; #639).
+  The third, *☀ 42 % green this month*, is the share of the heat pump's
+  electricity from your own solar (#641).
 
 ## Where the numbers come from
 

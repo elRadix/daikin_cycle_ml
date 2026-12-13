@@ -1,5 +1,15 @@
 # Changelog · Performance card (native)
 
+## [1.9.0] - 2026-12-13
+
+### Added
+
+- A green badge next to the savings badge in the header bar (#641): for
+  example *☀ 42 % green this month*, the heat pump's electricity that came
+  from your own solar (directly or through the battery). Shown when the
+  `solar` sensor has a value. Tap it for the sensor; the Reports card's
+  **Solar** tab has the details. EN / NL / FR / IT.
+
 ## [1.8.0] - 2026-12-12
 
 ### Added

@@ -23,7 +23,8 @@
   /* #611: the official blueprints, in the order a new user should try them,
      with Home Assistant's import link (the same URLs as docs/BLUEPRINTS.md) */
   const CATALOG = [["damped_lwt_comfort_trim", "automation"], ["room_temp_climate_start_stop", "automation"],
-    ["mild_weather_turnover_guard", "automation"], ["learning_phase_guard", "automation"], ["p1p2_curve_sync", "script"]];
+    ["mild_weather_turnover_guard", "automation"], ["learning_phase_guard", "automation"], ["p1p2_curve_sync", "script"],
+    ["smart_hot_water", "automation"], ["solar_boost", "automation"]];
   const BP_SRC = "https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/";
   const MY_BLUEPRINTS = "https://my.home-assistant.io/redirect/blueprints/";
   const DOCS = "https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/blueprints/";
@@ -208,7 +209,7 @@
   /* #629: room thermostat control / fixed setpoint -> the comfort trim cannot work (fixed) or
      has less effect (#666: room thermostat, the offset is still written) */
   const unitBad = (uc) => (uc && ["room_thermostat", "fixed_setpoint"].includes(uc.trim) ? uc.trim : null);
-  function catalog(bps, t, fresh, uc) {
+  function catalog(bps, t, fresh, uc, missed, f, lang) {
     const esc = P.data.esc, x = t.add, bad = unitBad(uc);
     const used = new Set(Object.values(bps || {}).map((b) => b.blueprint));
     const order = bad ? CATALOG.slice(1, 2).concat(CATALOG.slice(2), CATALOG.slice(0, 1)) : CATALOG;
@@ -219,6 +220,8 @@
       + (bad && id === CATALOG[0][0] ? ` <span class="bpv watch">${esc(bad === "fixed_setpoint" ? t.unit.unsuitable : t.unit.limited)}</span>` : fresh && i === 0 ? ` <span class="bpv good">${esc(x.rec)}</span>`
         : used.has(id) ? ` <span class="bpv">${esc(x.inuse)}</span>` : "") + `</div>`
       + `<div class="bpw">${esc(x.what[id])}</div><div class="muted">${esc(x.needs[id])}</div>`
+      + (id === "solar_boost" && missed ? `<div class="note" data-missed="1">☀ ${esc(f.fill(x.missed, { day: new Date(missed.day + "T12:00:00").toLocaleDateString(lang, { day: "numeric", month: "short" }),
+        exp: missed.export_kwh, grid: missed.grid_kwh, kwh: missed.could_kwh }))}</div>` : "")
       + `<div class="bpb">${link(importUrl(id, kind), "➕ " + x.btn, "imp")} ${link(manualUrl(id), "📘 " + t.manual, "go")}</div></li>`).join("");
     return (fresh ? `<div class="note">${esc(x.intro)}</div>` : "")
       + `<ul class="bps">${items}</ul><div class="note">${esc(x.steps)}</div>`
@@ -276,10 +279,10 @@
     }).join("") + `</ul>`;
   }
 
-  function addRow(bps, t, ui, fresh, uc) {
+  function addRow(bps, t, ui, fresh, uc, m, f) {
     const used = new Set(Object.values(bps || {}).map((b) => b.blueprint));
     const n = fresh ? CATALOG.length : CATALOG.filter(([id]) => !used.has(id)).length;
-    const body = catalog(bps, t, fresh, uc), first = unitBad(uc) ? CATALOG[1][0] : CATALOG[0][0];
+    const body = catalog(bps, t, fresh, uc, m && m.missed, f, m && m.lang), first = unitBad(uc) ? CATALOG[1][0] : CATALOG[0][0];
     if (!body) return `<div class="note">📘 <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${P.data.esc(t.guide)}</a></div>`;
     const ov = ui.open && typeof ui.open["ctl-add"] === "boolean" ? ui : Object.assign({}, ui, { open: Object.assign({}, ui.open, { "ctl-add": fresh }) });
     return P.ui.sec(ov, "ctl-add", fresh ? t.add.title : t.add.more, fresh ? t.add.rec + ": " + t.names[first] : String(n), "", body);
@@ -287,7 +290,7 @@
 
   function render(m, tt, f, ui) {
     const esc = P.data.esc, c = m.ctl, lang = has(m.lang) ? m.lang : "en", t = tr(lang), U = P.ui;
-    if (!c) return U.status("info", t.who_title + ": " + t.who.manual, t.none_bp) + forecast(m, t, f, ui) + addRow({}, t, ui, true);
+    if (!c) return U.status("info", t.who_title + ": " + t.who.manual, t.none_bp) + forecast(m, t, f, ui) + addRow({}, t, ui, true, null, m, f);
     c.lang = lang;
     const A = c.a, bps = A.blueprints || {}, who = c.state in t.who ? c.state : "manual";
     const n = (A.active || []).length;
@@ -321,7 +324,7 @@
     if (A.suggestions) s += U.sec(ui, "ctl-sugg", t.sec_sugg, f.fill(t.sugg_sum, { n: SUGG.length }), "", suggestions(A.suggestions, t, f));
     const upd = P.bpsync && A.blueprint_catalog ? P.bpsync.updates(c, ui) : null;   /* #625 */
     if (upd) s += U.sec(ui, "ctl-upd", P.bpsync.T[lang].sec_upd, upd.sum, upd.worst, upd.body);
-    return s + addRow(bps, t, ui, !keys.length, A.unit_control);
+    return s + addRow(bps, t, ui, !keys.length, A.unit_control, m, f);
   }
 
   /* the curve advice under a blueprint that steers the water: the note replaces the apply buttons */

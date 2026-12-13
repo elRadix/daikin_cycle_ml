@@ -18,7 +18,7 @@
   function geometry(narrow) { W = narrow ? 400 : 640; L = narrow ? 70 : 78; PW = W - L - 8; }
   const C = { cheap: "#43A047", normal: "#90A4AE", expensive: "#E53935", solar: "#FFB300", t_out: "#0097E0", tank: "#8E24AA",
     hp: "#26A69A", heating: "#FB8C00", dhw: "#8E24AA", cooling: "#29B6F6", other: "#8E8E93", defrost: "#4FC3F7",
-    preheat: "#F4511E", coast: "#5C6BC0", dhw_reheat: "#8E24AA", none: "#B0BEC5" };
+    preheat: "#F4511E", coast: "#5C6BC0", dhw_reheat: "#8E24AA", solar_boost: "#7CB342", spare: "#7CB342", none: "#B0BEC5" };
   const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
 
   function lanes(m) {
@@ -73,6 +73,11 @@
         if (!r.kw) continue;
         const bh = Math.max(1.5, (r.kw / tl.solarMax) * (h - 4));
         s += `<rect x="${(L + r.i * bw + 0.8).toFixed(1)}" y="${(y0 + h - bh).toFixed(1)}" width="${Math.max(1, bw - 1.6).toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${C.solar}" opacity="${past(r.i) ? 0.45 : 0.9}"/>`;
+        /* #641: the spare part (after the house, the heat pump and the battery) as an inner bar */
+        if (r.spare > 0) {
+          const sh = Math.max(1, (Math.min(r.spare, r.kw) / tl.solarMax) * (h - 4));
+          s += `<rect x="${(L + r.i * bw + bw * 0.3).toFixed(1)}" y="${(y0 + h - sh).toFixed(1)}" width="${Math.max(1, bw * 0.4).toFixed(1)}" height="${sh.toFixed(1)}" fill="${C.spare}"/>`;
+        }
       }
       s += scale(f1(tl.solarMax) + " kW");
     } else if (ln.key === "t_out") {
@@ -137,6 +142,7 @@
     const it = (cls, color, txt) => `<span><i class="${cls}" style="${cls ? "border-color" : "background"}:${color}"></i>${P.model.esc(txt)}</span>`;
     const parts = [it("line", "var(--primary-text-color)", T.measured), it("dash", "var(--primary-text-color)", T.forecast)];
     if (tl.price.some((r) => r.level)) parts.push(it("", C.cheap, T.cheap), it("", C.expensive, T.expensive));
+    if (tl.solar.some((r) => r.spare > 0)) parts.push(it("", C.spare, T.spare));
     const modes = [...new Set(tl.runs.map((r) => r.mode))].filter((x) => C[x]);
     for (const md of modes) parts.push(it("", C[md], T[md] || md));
     if (tl.runs.some((r) => r.defrost)) parts.push(it("", C.defrost, T.defrost));

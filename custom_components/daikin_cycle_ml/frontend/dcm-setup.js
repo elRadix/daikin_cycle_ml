@@ -32,7 +32,7 @@
   const I18N = {
     en: {
       setup: "Setup", back: "Back to the card", card: "Card", integration: "Integration", model: "Model", missing_n: "{n} to check",
-      ctl: { manual: "Manual control", blueprint: "Controlled by {n} blueprint(s)", external: "Changed from outside", mixed: "Blueprint + changes by hand" }, ctl_title: "Who controls the heat pump", sv: "{p} % energy {per}", sv_per: {"month": "this month", "season": "this season"}, sv_title: "Against your own baseline at the same weather (Reports card, Savings tab)",
+      ctl: { manual: "Manual control", blueprint: "Controlled by {n} blueprint(s)", external: "Changed from outside", mixed: "Blueprint + changes by hand" }, ctl_title: "Who controls the heat pump", sv: "{p} % energy {per}", sv_per: {"month": "this month", "season": "this season"}, sv_title: "Against your own baseline at the same weather (Reports card, Savings tab)", so: "{p} % green {per}", so_title: "The heat pump's electricity from your own solar, directly or through the battery (Reports card, Solar tab)",
       names: { daily_summary: "Daily summary", efficiency: "Efficiency", performance: "Performance", reports: "Reports", building: "Building", planner: "Planner" },
       sec: { data: "Data the card uses", rules: "Rules and numbers", settings: "Settings", docs: "Documentation", help: "Help and bug reports" },
       st: { ok: "OK", optional: "Optional", warn: "Check", missing: "Missing" },
@@ -61,7 +61,7 @@
     },
     nl: {
       setup: "Instellingen", back: "Terug naar de kaart", card: "Kaart", integration: "Integratie", model: "Model", missing_n: "{n} te controleren",
-      ctl: { manual: "Handmatige regeling", blueprint: "Geregeld door {n} blueprint(s)", external: "Van buitenaf gewijzigd", mixed: "Blueprint + wijzigingen met de hand" }, ctl_title: "Wie regelt de warmtepomp", sv: "{p} % energie {per}", sv_per: {"month": "deze maand", "season": "dit seizoen"}, sv_title: "Tegen je eigen basislijn bij hetzelfde weer (Rapportenkaart, tabblad Besparing)",
+      ctl: { manual: "Handmatige regeling", blueprint: "Geregeld door {n} blueprint(s)", external: "Van buitenaf gewijzigd", mixed: "Blueprint + wijzigingen met de hand" }, ctl_title: "Wie regelt de warmtepomp", sv: "{p} % energie {per}", sv_per: {"month": "deze maand", "season": "dit seizoen"}, sv_title: "Tegen je eigen basislijn bij hetzelfde weer (Rapportenkaart, tabblad Besparing)", so: "{p} % groen {per}", so_title: "Stroom van de warmtepomp uit je eigen zonnepanelen, direct of via de batterij (Rapportenkaart, tabblad Zon)",
       names: { daily_summary: "Dagoverzicht", efficiency: "Efficiëntie", performance: "Prestaties", reports: "Rapporten", building: "Gebouw", planner: "Planner" },
       sec: { data: "Gegevens die de kaart gebruikt", rules: "Regels en cijfers", settings: "Instellingen", docs: "Documentatie", help: "Hulp en foutmeldingen" },
       st: { ok: "OK", optional: "Optioneel", warn: "Controleren", missing: "Ontbreekt" },
@@ -90,7 +90,7 @@
     },
     fr: {
       setup: "Réglages", back: "Retour à la carte", card: "Carte", integration: "Intégration", model: "Modèle", missing_n: "{n} à vérifier",
-      ctl: { manual: "Pilotage manuel", blueprint: "Piloté par {n} blueprint(s)", external: "Modifié de l'extérieur", mixed: "Blueprint + changements manuels" }, ctl_title: "Qui pilote la pompe à chaleur", sv: "{p} % d'énergie {per}", sv_per: {"month": "ce mois-ci", "season": "cette saison"}, sv_title: "Par rapport à votre propre référence à météo égale (carte Rapports, onglet Économies)",
+      ctl: { manual: "Pilotage manuel", blueprint: "Piloté par {n} blueprint(s)", external: "Modifié de l'extérieur", mixed: "Blueprint + changements manuels" }, ctl_title: "Qui pilote la pompe à chaleur", sv: "{p} % d'énergie {per}", sv_per: {"month": "ce mois-ci", "season": "cette saison"}, sv_title: "Par rapport à votre propre référence à météo égale (carte Rapports, onglet Économies)", so: "{p} % vert {per}", so_title: "Électricité de la pompe à chaleur issue de vos panneaux, en direct ou via la batterie (carte Rapports, onglet Solaire)",
       names: { daily_summary: "Résumé du jour", efficiency: "Efficacité", performance: "Performances", reports: "Rapports", building: "Bâtiment", planner: "Planificateur" },
       sec: { data: "Données utilisées par la carte", rules: "Règles et chiffres", settings: "Réglages", docs: "Documentation", help: "Aide et rapports de bug" },
       st: { ok: "OK", optional: "Optionnel", warn: "À vérifier", missing: "Manquant" },
@@ -119,7 +119,7 @@
     },
     it: {
       setup: "Impostazioni", back: "Torna alla scheda", card: "Scheda", integration: "Integrazione", model: "Modello", missing_n: "{n} da controllare",
-      ctl: { manual: "Controllo manuale", blueprint: "Controllata da {n} blueprint", external: "Modificata dall'esterno", mixed: "Blueprint + modifiche manuali" }, ctl_title: "Chi controlla la pompa di calore", sv: "{p} % di energia {per}", sv_per: {"month": "questo mese", "season": "questa stagione"}, sv_title: "Rispetto al tuo riferimento con lo stesso meteo (scheda Report, scheda Risparmio)",
+      ctl: { manual: "Controllo manuale", blueprint: "Controllata da {n} blueprint", external: "Modificata dall'esterno", mixed: "Blueprint + modifiche manuali" }, ctl_title: "Chi controlla la pompa di calore", sv: "{p} % di energia {per}", sv_per: {"month": "questo mese", "season": "questa stagione"}, sv_title: "Rispetto al tuo riferimento con lo stesso meteo (scheda Report, scheda Risparmio)", so: "{p} % verde {per}", so_title: "Elettricità della pompa di calore dai tuoi pannelli, diretta o tramite la batteria (scheda Report, scheda Solare)",
       names: { daily_summary: "Riepilogo giornaliero", efficiency: "Efficienza", performance: "Prestazioni", reports: "Report", building: "Edificio", planner: "Pianificatore" },
       sec: { data: "Dati usati dalla scheda", rules: "Regole e numeri", settings: "Impostazioni", docs: "Documentazione", help: "Aiuto e segnalazioni" },
       st: { ok: "OK", optional: "Facoltativo", warn: "Da controllare", missing: "Mancante" },
@@ -211,7 +211,7 @@
       border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
     .dsb button[aria-expanded="true"] { background: var(--dcm-accent, #0097E0); border-color: var(--dcm-accent, #0097E0); color: #fff; }
     .dsb .sp { flex: 1; } .dsb .wn { color: #E65100; font-weight: 700; }
-    .dsb .ctl { font-weight: 600; } .dsb .ctl.watch { border-color: #FB8C00; color: #E65100; } .dsb .ctl.bad { border-color: #E53935; color: #C62828; } .dsb .sv { font-weight: 600; border-color: #43A047; color: #2E7D32; } .dsb .sv.watch { border-color: #FB8C00; color: #E65100; }
+    .dsb .ctl { font-weight: 600; } .dsb .ctl.watch { border-color: #FB8C00; color: #E65100; } .dsb .ctl.bad { border-color: #E53935; color: #C62828; } .dsb .sv { font-weight: 600; border-color: #43A047; color: #2E7D32; } .dsb .sv.watch { border-color: #FB8C00; color: #E65100; } .dsb .so { font-weight: 600; border-color: #F9A825; color: var(--primary-text-color); }
     .dsp { display: grid; gap: 12px; padding: 12px 14px 4px; color: var(--primary-text-color); font-size: 14px; }
     .dsh { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .dsh b { font-size: 1.1em; margin-right: 6px; }
@@ -243,19 +243,16 @@
     .dsm { color: var(--secondary-text-color); font-size: .84em; line-height: 1.35; }
     @container (max-width: 520px) { .dsf { grid-template-columns: minmax(0, 1fr); } }
   `;
-
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (_, k) => (o[k] == null ? "" : o[k]));
   const tr = (lang) => I18N[lang] || I18N.en;
   const ICON = { ok: "✓", optional: "○", warn: "!", missing: "✕" };
-
   function fmt(v, T, unit) {
     if (v === null || v === undefined || v === "") return "–";
     if (typeof v === "boolean") return v ? T.yes : T.no;
     if (Array.isArray(v)) return v.every((x) => x === null || x === undefined) ? "–" : v.map((x) => fmt(x, T, "")).join(" – ") + (unit ? " " + unit : "");
     return String(v) + (unit ? " " + unit : "");
   }
-
   /* the text under a check that is not OK */
   function hint(c, T) {
     const H = T.hint, v = c.value;
@@ -268,7 +265,6 @@
     if (c.status === "warn" && typeof v === "string" && /^(sensor|weather)\./.test(v)) return fill(T.noread, { v });
     return fill(H[c.key] || "", { v: v == null ? "–" : v });
   }
-
   /* what the issue form gets prefilled with */
   function issueUrl(card, data, hass) {
     const q = new URLSearchParams({ template: "bug_report.yml", area: CARDS[card].area,
@@ -276,7 +272,6 @@
       extra: `Card: ${card} ${data && data.card_version ? data.card_version : ""} · integration ${(data && data.version) || "?"}` });
     return REPO + "/issues/new?" + q.toString();
   }
-
   function fieldHtml(f, T, admin) {
     const dis = admin ? "" : " disabled";
     let input;
@@ -292,7 +287,6 @@
     const note = f.kind === "number" && f.set && String(f.value) !== String(f.default) ? `<small>${esc(fill(T.dflt, { v: f.default + (f.unit ? " " + f.unit : "") }))}</small>` : "";
     return `<label><span>${esc(f.label)}</span>${input}${f.help ? `<small>${esc(f.help)}</small>` : ""}${note}</label>`;
   }
-
   /* the panel; st = { data, error, form: { msg, err, busy } } */
   function render(card, version, lang, st, hass) {
     const T = tr(lang), d = st.data;
@@ -331,7 +325,6 @@
       + ` target="_blank" rel="noopener noreferrer">${esc(T.issue)}</a><span class="dsm">${esc(T.issue_hint)}</span></div></section>`
       + `</div>`;
   }
-
   /* #574: the control sensor of the card's heat pump (same device as the card's entities) */
   function entityOf(hass, ids, key) {
     const ents = (hass && hass.entities) || {}, states = (hass && hass.states) || {};
@@ -340,7 +333,6 @@
     return mine.find((id) => devs.includes(ents[id].device_id)) || mine[0] || null;
   }
   const ctlEntity = (hass, ids) => entityOf(hass, ids, "control");
-
   /* who controls the heat pump: state, number of active blueprints, the worst verdict */
   function ctlOf(hass, ids) {
     const id = ctlEntity(hass, ids), st = id && hass.states[id];
@@ -350,7 +342,6 @@
     const lvl = a.verdict === "act" ? "bad" : a.verdict === "watch" || st.state === "mixed" ? "watch" : "";
     return { id, state: st.state, n: (a.active || []).length, lvl };
   }
-
   /* #639: the savings sensor of the card's heat pump; a badge only when the
      month (or else the season) is measured with medium or high confidence */
   function svOf(hass, ids) {
@@ -360,20 +351,24 @@
     const g = per[k].cop_gain;
     return { id, per: k, pct: per[k].saved_pct, cop: typeof g === "number" && Math.abs(g) >= 0.05 ? g : null };
   }
-
   function svText(T, sv) {
     const n = (v, d) => Math.abs(v).toFixed(d);
     return fill(T.sv, { p: (sv.pct >= 0 ? "−" : "+") + n(sv.pct, 0), per: T.sv_per[sv.per] })
       + (sv.cop === null ? "" : " · COP " + (sv.cop >= 0 ? "+" : "−") + n(sv.cop, 1));
   }
-
-  function barHtml(lang, version, open, st, ctl, sv) {
+  /* #641: the heat pump's green share this month (the solar sensor's state) */
+  function soOf(hass, ids) {
+    const id = entityOf(hass, ids, "solar"), v = id ? parseFloat(hass.states[id].state) : NaN;
+    return isFinite(v) ? { id, pct: v, per: "month" } : null;
+  }
+  function barHtml(lang, version, open, st, ctl, sv, so) {
     const T = tr(lang), d = st.data;
     const n = d ? d.checks.filter((c) => c.status === "missing" || c.status === "warn").length : 0;
     const icon = ctl && (ctl.state === "manual" ? "✋ " : ctl.state === "external" ? "↔ " : "🤖 ");
     return `<div class="dsb"><button type="button" data-ds="toggle" aria-expanded="${open}">${esc(open ? "← " + T.back : "⚙ " + T.setup)}</button>`
       + (ctl && !open ? `<button type="button" class="ctl ${ctl.lvl}" data-ds="ctl" title="${esc(T.ctl_title)}">${esc(icon + fill(T.ctl[ctl.state], { n: ctl.n }))}</button>` : "")
       + (sv && !open ? `<button type="button" class="sv${sv.pct < 0 ? " watch" : ""}" data-ds="sv" title="${esc(T.sv_title)}">${esc("📉 " + svText(T, sv))}</button>` : "")
+      + (so && !open ? `<button type="button" class="so" data-ds="so" title="${esc(T.so_title)}">${esc("☀ " + fill(T.so, { p: Math.round(so.pct), per: T.sv_per[so.per] }))}</button>` : "")
       + (n && !open ? `<span class="wn">${esc(fill(T.missing_n, { n }))}</span>` : "") + `<span class="sp"></span><span>v${esc(version)}</span></div>`;
   }
 
@@ -411,7 +406,7 @@
     const st = { open: false, data: null, error: null, form: null, at: 0 };
     const lang = () => (opts.info() || {}).lang || "en";
     const draw = () => {
-      window.dcmPatchSetup(bar, barHtml(lang(), opts.version, st.open, st, ctlOf(el._hass, (opts.info() || {}).ids), svOf(el._hass, (opts.info() || {}).ids)));
+      window.dcmPatchSetup(bar, barHtml(lang(), opts.version, st.open, st, ctlOf(el._hass, (opts.info() || {}).ids), svOf(el._hass, (opts.info() || {}).ids), soOf(el._hass, (opts.info() || {}).ids)));
       panel.hidden = !st.open;
       opts.root.hidden = st.open;
       if (opts.diagBox) opts.diagBox.hidden = !st.open;
@@ -460,6 +455,10 @@
         const v = svOf(el._hass, (opts.info() || {}).ids);
         if (v) el.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: v.id } }));
       }
+      else if (act === "so") {        /* the reports card opens its Solar tab; the other cards the solar sensor */
+        const v = soOf(el._hass, (opts.info() || {}).ids);
+        if (opts.onSolar) opts.onSolar(); else if (v) el.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: v.id } }));
+      }
       else if (act === "ctl") {
         /* the efficiency card opens its Control tab; the other cards the control sensor */
         const c = ctlOf(el._hass, (opts.info() || {}).ids);
@@ -494,7 +493,7 @@
     })(root, tpl.content);
   };
 
-  window.DcmSetup = { I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf, svOf, svText };
+  window.DcmSetup = { I18N, CARDS, DOCS, HA_PAGES, render, barHtml, changes, hint, issueUrl, mount, ctlEntity, ctlOf, svOf, svText, soOf };
   /* cards loaded before this file mount it on their next redraw */
   window.dispatchEvent && window.dispatchEvent(new Event("dcm-setup-ready"));
 })();

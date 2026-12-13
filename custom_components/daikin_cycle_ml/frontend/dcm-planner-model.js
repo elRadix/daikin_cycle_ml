@@ -14,7 +14,7 @@
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr", "it"];
   const TABS = ["today", "actions", "water", "savings"];
-  const PLANNED = ["dhw_reheat", "preheat", "coast"];
+  const PLANNED = ["dhw_reheat", "preheat", "coast", "solar_boost"];
   const BANDS = ["cheap", "expensive", "solar", "mild"];
   const SUFFIX = {
     plan: ["plan", "planning", "planification", "pianificazione"],
@@ -100,7 +100,10 @@
     const idx = (rows) => (Array.isArray(rows) ? rows : []).map((r, i) => Object.assign({ i }, r));
     const price = idx(a.price).map((r) => ({ i: r.i, ts: r.ts, v: num(r.v), level: r.level || null }));
     const pv = price.map((r) => r.v).filter((v) => v !== null);
-    const solar = idx(a.solar).map((r) => ({ i: r.i, ts: r.ts, kw: num(r.kw) }));
+    /* #641: the spare solar of the solar plan, on the hours of the sun lane */
+    const spareAt = {};
+    for (const r of Array.isArray(a.spare) ? a.spare : []) if (num(r.kw) !== null) spareAt[r.ts] = num(r.kw);
+    const solar = idx(a.solar).map((r) => ({ i: r.i, ts: r.ts, kw: num(r.kw), spare: spareAt[r.ts] === undefined ? null : spareAt[r.ts] }));
     const t_out = idx(a.t_out).map((r) => ({ i: r.i, ts: r.ts, v: num(r.v), src: r.src || null }));
     const pts = (rows) => (Array.isArray(rows) ? rows : []).map((r) => ({ ts: num(r.ts), x: x(num(r.ts)), v: num(r.v) }))
       .filter((p) => p.ts !== null && p.v !== null);
@@ -123,9 +126,10 @@
     };
   }
 
-  function actionView(ac, T, hhmm, cash, now) {
+  function actionView(ac, T, hhmm, cash, now, lang) {
     const vars = { from: hhmm(ac.start), to: hhmm(ac.end), time: hhmm(ac.start),
-      planned: ac.planned ? hhmm(ac.planned) : "", t: ac.turnover_c };
+      planned: ac.planned ? hhmm(ac.planned) : "", t: ac.turnover_c,
+      kwh: num(ac.green_kwh) === null ? "" : fmt(num(ac.green_kwh), 1, lang), k: num(ac.extra_k) === null ? "" : fmt(num(ac.extra_k), 1, lang) };
     const key = ac.kind === "dhw_reheat" && ac.moved ? "dhw_reheat_moved" : ac.kind;
     const cost = num(ac.saving_cost), kwh = num(ac.saving_kwh);
     let saving = null;
@@ -147,6 +151,7 @@
     const end = ts + 3600, rows = [];
     if (p && p.v !== null) rows.push([T.hv.price, cash(p.v) + "/kWh" + (p.level ? " · " + T.levels[p.level] : "")]);
     if (s && s.kw !== null) rows.push([T.hv.solar, fmt(s.kw, 1, lang) + " kW"]);
+    if (s && s.spare) rows.push([T.hv.spare, fmt(s.spare, 1, lang) + " kW"]);
     if (t && t.v !== null) rows.push([T.hv.t_out, fmt(t.v, 1, lang) + " °C" + (t.src ? " · " + T.src[t.src] : "")]);
     const near = (list) => list.filter((q) => q.ts >= ts && q.ts < end);
     const tk = near(tl.tank.concat(tl.tankPlan));
@@ -195,10 +200,10 @@
     m.status = "ok";
     m.hours = tl.price.map((r) => ({ i: r.i, ts: r.ts, label: hhmm(r.ts) }));
     const now = num(a.now);
-    const acts = (Array.isArray(a.actions) ? a.actions : []).map((ac) => actionView(ac, T, hhmm, cash, now));
+    const acts = (Array.isArray(a.actions) ? a.actions : []).map((ac) => actionView(ac, T, hhmm, cash, now, lang));
     m.planned = acts.filter((ac) => ac.planned);
     m.bands = acts.filter((ac) => BANDS.includes(ac.kind));
-    const next = a.next ? actionView(a.next, T, hhmm, cash, now) : null;
+    const next = a.next ? actionView(a.next, T, hhmm, cash, now, lang) : null;
     const cur = tl.price.find((r) => r.ts <= now && now < r.ts + 3600);
     const cheap = m.bands.filter((b) => b.kind === "cheap" && !b.past).map((b) => hhmm(b.start) + "–" + hhmm(b.end));
     const saved = num(a.saving_cost);

@@ -51,6 +51,7 @@
     /* #574: who controls the heat pump (blueprints) */
     control: ["control", "regeling", "pilotage", "controllo"],
     savings: ["savings", "besparing", "economies", "risparmio"],   /* #639: gain per blueprint */
+    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],   /* #641: the missed-solar advice */
     /* #596: forecast trim advice (opt-in, shadow mode) */
     recommended_lwt_trim: ["recommended_lwt_trim", "aanbevolen_lwt_correctie", "correction_lwt_recommandee", "correzione_lwt_consigliata"],
   };
@@ -384,6 +385,7 @@
     return {
       ids, ok, lang, now, range, control, roomEntity: !!roomE,
       ctl: P.control ? P.control.model(hass, st("control"), st("savings")) : null,
+      missed: (st("solar") && (st("solar").attributes || {}).missed) || null,   /* #641: only without a Solar boost blueprint */
       admin: !hass || !hass.user || hass.user.is_admin !== false,   /* #645 PR2: Dismiss only for an administrator */
       trim: st("recommended_lwt_trim") || null,
       model: specs.model ? String(specs.model).toUpperCase() : "",

@@ -1,5 +1,24 @@
 # Changelog · Reports card (native)
 
+## [1.8.0] - 2026-12-13
+
+### Added
+
+- A green badge next to the savings badge in the header bar (#641): for
+  example *☀ 42 % green this month*, the heat pump's electricity that came
+  from your own solar (directly or through the battery). Shown when the
+  `solar` sensor has a value. Tap it for the sensor; the Reports card's
+  **Solar** tab has the details. EN / NL / FR / IT.
+- **Solar** tab (#641): the share of the heat pump's electricity that was
+  your own solar, straight from the panels, through the battery and from
+  the grid, what was fed in and its value; per day own solar against the
+  total, the best solar days, today's solar plan (forecast, used, spare
+  and the boost window), whether the forecast learning is ready, the
+  counting mode, and without a Solar boost blueprint what yesterday's
+  exported solar could have done. The badge opens this tab.
+- Savings tab: the green share of the same days (#639).
+- `default_tab: solar`.
+
 ## [1.7.0] - 2026-12-12
 
 ### Added

@@ -138,7 +138,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.8.0";
+  const CARD_VERSION = "1.9.0";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render", "live"];

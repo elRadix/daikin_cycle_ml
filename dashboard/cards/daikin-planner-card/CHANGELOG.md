@@ -1,5 +1,18 @@
 # Changelog · Planner card (native)
 
+## [1.3.0] - 2026-12-13
+
+### Added
+
+- A green badge next to the savings badge in the header bar (#641): for
+  example *☀ 42 % green this month*, the heat pump's electricity that came
+  from your own solar (directly or through the battery). Shown when the
+  `solar` sensor has a value. Tap it for the sensor; the Reports card's
+  **Solar** tab has the details. EN / NL / FR / IT.
+- Plan: the **Solar boost** window (#641) as an action (*Solar boost
+  12:40–16:00*, with the kWh and the 1 K it stores), and the spare solar
+  per hour inside the solar lane (green). It can be the next action.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added

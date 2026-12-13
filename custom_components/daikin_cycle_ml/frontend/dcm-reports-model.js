@@ -18,7 +18,7 @@
   const TYPES = ["day", "week", "month", "year", "season", "range"];
   const MODES = ["all", "heating", "dhw", "cooling"];
   const AGAINST = ["previous", "last_year", "none"];
-  const TABS = ["overview", "energy", "temps", "cycling", "events", "forecast", "savings", "compare"];
+  const TABS = ["overview", "energy", "temps", "cycling", "events", "forecast", "savings", "solar", "compare"];
   const HISTORY = 12;
   const POINTS = ["quality_mean", "buh_share_pct"];
   const SUFFIX = {
@@ -27,6 +27,7 @@
     cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
     heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
     savings: ["savings", "besparing", "economies", "risparmio"],
+    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],
   };
   /* tiles of the overview: metric, unit, decimals */
   const TILES = [["cop", "", 2], ["el_kwh", "kwh", 0], ["th_kwh", "kwh", 0], ["runtime_h", "h", 0],
@@ -247,6 +248,12 @@
       days: m.days.map((x) => (x.savings && typeof x.savings === "object" ? x.savings : null)),
       base: sva.baseline && typeof sva.baseline === "object" ? sva.baseline : null,
       since: (sva.periods && sva.periods.since_freeze) || null };
+    /* #641: the period's green share (get_report) and each day's block; today's
+       plan, the forecast learning and the missed-solar advice from the solar sensor */
+    const soa = at("solar"), obj = (v) => (v && typeof v === "object" ? v : null), spl = obj(soa.plan);
+    m.so = { period: obj(data.solar), days: m.days.map((x) => obj(x.solar)), sensor: !!st("solar"), reason: soa.reason || null,
+      mode: soa.mode || null, plan: spl && obj(spl.plan), learning: spl && obj(spl.learning), missed: obj(soa.missed) };
+    m.currency = (hass.config && hass.config.currency) || null;
     m.alerts = Object.entries(data.alerts || {}).sort((a, b) => b[1] - a[1]);
     m.checks = Object.entries(data.checks || {}).sort((a, b) => b[1] - a[1]);
     m.temps = { mean: num(data.outdoor_mean), min: num(data.outdoor_min), max: num(data.outdoor_max),

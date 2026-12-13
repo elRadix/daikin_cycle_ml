@@ -66,6 +66,7 @@ country of Home Assistant).
 | **Events & ML** | Backup heater minutes and share, defrosts, ML anomalies, alerts per type; defrosts and backup-heater minutes per day |
 | **Heat loss & forecast** | The house's heat loss (W/K) and the heat it needed against the heat delivered; the electricity expected for this weather against the electricity used, with a line on whether that is on, above or below expectation; the day-ahead forecast, its error and the days within 15 %. Per day: electricity used (bars), expected and forecast (lines), and the heat loss per day; days not judged with their reason ([Reports §1.1](../../../docs/REPORTS.md#11-expected-against-actual)). Without a weather forecast the tab asks for one (free: [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local), [Reports §1.3](../../../docs/REPORTS.md#13-with-a-weather-forecast)) |
 | **Savings** | The electricity used against what the heat pump of your frozen baseline would have used at the same weather for the same heat and hot water ([Reports §9](../../../docs/REPORTS.md#9-savings)): one line with the result, *Collecting* or *No measurable difference* (a kWh figure only with medium or high confidence), expected and used kWh, COP now and of the baseline, starts and backup-heater minutes avoided, the extra for a warmer room, the days under a blueprint, mixed or manual; per day the saving (bars) and the running total (line), the best and weakest day, the days not judged and why, and the total since the baseline |
+| **Solar** | The share of the heat pump's electricity that was your own solar ([sensor `solar`](../../../docs/ENTITIES.md)): straight from the panels, through the battery, from the grid, fed in and its value; per day own solar against the total, the best solar days, today's solar plan (forecast per hour, used, spare and the boost window), whether the forecast learning is ready and the counting mode. Without the [Solar boost](../../../docs/BLUEPRINTS.md#solar-boost) blueprint: what yesterday's exported solar could have done. Shown with a solar meter in the Energy dashboard |
 | **Compare** | Every metric side by side with the change (heat loss, electricity against expected and the forecast error included); kWh per degree day and COP over the last periods |
 
 **Why Good / Watch / Act.** The badge in the header is explained right under
@@ -142,6 +143,11 @@ A second badge shows the saving once it is measured (#639): for example
 the same weather; only at medium or high confidence, orange when the heat
 pump used more. Tap it for the `savings` sensor; the Reports card's
 **Savings** tab has the details ([Reports §9](../../../docs/REPORTS.md#9-savings)).
+
+A third badge shows the green share once there is solar (#641): for example
+*☀ 42 % green this month*, the heat pump's electricity from your own
+panels, directly or through the battery. Tap it for the `solar` sensor;
+the Reports card's **Solar** tab has the details.
 
 ## Troubleshooting
 

@@ -165,6 +165,11 @@ the same weather; only at medium or high confidence, orange when the heat
 pump used more. Tap it for the `savings` sensor; the Reports card's
 **Savings** tab has the details ([Reports §9](../../../docs/REPORTS.md#9-savings)).
 
+A third badge shows the green share once there is solar (#641): for example
+*☀ 42 % green this month*, the heat pump's electricity from your own
+panels, directly or through the battery. Tap it for the `solar` sensor;
+the Reports card's **Solar** tab has the details.
+
 ## Troubleshooting
 
 - **Compressor dial "—"**: the speed range is learned after 20 steady

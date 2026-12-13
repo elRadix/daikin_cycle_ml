@@ -16,7 +16,7 @@
  *   period_type: day | week | month | year | season | range (default month)
  *   mode:        all | heating | dhw | cooling (default all)
  *   compare:     previous | last_year | none (default previous)
- *   default_tab: overview | energy | temps | cycling | events | forecast | savings | compare
+ *   default_tab: overview | energy | temps | cycling | events | forecast | savings | solar | compare
  *   language:    '' (auto) | en | nl | fr
  */
 (function () {
@@ -136,7 +136,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.7.0";
+  const CARD_VERSION = "1.8.0";
   const TAG = "daikin-reports-card";
   const EDITOR_TAG = "daikin-reports-card-editor";
   const PARTS = ["model", "i18n", "render", "charts"];
@@ -190,7 +190,7 @@
     .pill { font-weight: 800; color: #10151a; border-radius: 999px; padding: 1px 8px; font-size: .82em; white-space: nowrap; }
     .vv { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .note { padding: 9px 12px; border-radius: 10px; background: var(--secondary-background-color); font-size: .86em; line-height: 1.35; }
-    .note.err { border-left: 4px solid #E53935; }
+    .note.err { border-left: 4px solid #E53935; } .note.warn { border-left: 4px solid #F9A825; }
     .muted { color: var(--secondary-text-color); font-size: .82em; }
     h4 { margin: 4px 0 0; font-size: .82em; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color); }
     .kvs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 12px; }
@@ -318,7 +318,7 @@
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
           this._setup = window.DcmSetup.mount(this, { card: "reports", version: CARD_VERSION, host: this.shadowRoot.querySelector("ha-card"),
-            root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry });
+            root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry, onSolar: () => this._set({ tab: "solar" }) });
         }
         if (this._setup) this._setup.draw();
       }

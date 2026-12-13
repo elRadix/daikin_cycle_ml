@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.2.0";
+  const CARD_VERSION = "1.3.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water"];
@@ -194,7 +194,7 @@
     .ro { font-style: italic; }
     .acts { display: grid; gap: 8px; }
     .act { background: var(--secondary-background-color); border-radius: 10px; padding: 8px 12px; border-left: 4px solid #8E8E93; }
-    .act.k-preheat { border-left-color: #F4511E; } .act.k-coast { border-left-color: #5C6BC0; } .act.k-dhw_reheat { border-left-color: #8E24AA; }
+    .act.k-preheat { border-left-color: #F4511E; } .act.k-coast { border-left-color: #5C6BC0; } .act.k-dhw_reheat { border-left-color: #8E24AA; } .act.k-solar_boost { border-left-color: #7CB342; }
     .act.past { opacity: .55; }
     .ah { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
     .bs { font-size: .72em; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color);

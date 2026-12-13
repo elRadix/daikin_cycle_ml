@@ -1,5 +1,21 @@
 # Changelog · Efficiency card (native)
 
+## [1.22.0] - 2026-12-13
+
+### Added
+
+- A green badge next to the savings badge in the header bar (#641): for
+  example *☀ 42 % green this month*, the heat pump's electricity that came
+  from your own solar (directly or through the battery). Shown when the
+  `solar` sensor has a value. Tap it for the sensor; the Reports card's
+  **Solar** tab has the details. EN / NL / FR / IT.
+- Control tab, *Add a blueprint*: **Smart hot water** (#642) and **Solar
+  boost** (#641) with what they do, what they need and the import link.
+  Without the Solar boost blueprint, a note under it says what yesterday's
+  spare solar could have done: *On 5 Dec 3 kWh of solar went to the grid
+  while the heat pump took 10.8 kWh from the grid: a solar boost could have
+  used 0.7 kWh of it* (capped at what the house or tank stores at 1 K).
+
 ## [1.21.1] - 2026-12-13
 
 ### Fixed
