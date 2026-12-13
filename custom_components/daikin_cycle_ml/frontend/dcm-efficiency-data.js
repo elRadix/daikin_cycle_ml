@@ -371,12 +371,17 @@
     /* #661: a number entity (Onecta v6.2+ leaving water offset) or an
        input_number holds its value in the state and min / max / step */
     const isNum = clE && /^(input_)?number\./.test(config.climate_entity);
-    const control = !clE ? null : isNum ? {
-      id: config.climate_entity, name: ca.friendly_name || config.climate_entity, value: num(clE.state),
-      min: num(ca.min), max: num(ca.max), step: num(ca.step) || 1, off: false, domain: config.climate_entity.split(".")[0],
-    } : {
-      id: config.climate_entity, name: ca.friendly_name || config.climate_entity, value: num(ca.temperature),
-      min: num(ca.min_temp), max: num(ca.max_temp), step: num(ca.target_temp_step) || 1, off: clE.state === "off", domain: "climate",
+    const units = hass.config && hass.config.unit_system;
+    // Number services use the entity's state unit; climate uses HA's displayed unit.
+    // Legacy offsets and unitless helpers use Celsius, regardless of the HA system unit.
+    const unit = isNum ? ca.unit_of_measurement || "°C" : ca.temperature_unit || (units && units.temperature) || "°C";
+    const step = num(isNum ? ca.step : ca.target_temp_step);
+    const control = !clE ? null : {
+      id: config.climate_entity, name: ca.friendly_name || config.climate_entity,
+      value: ["unknown", "unavailable"].includes(clE.state) ? null : num(isNum ? clE.state : ca.temperature),
+      min: num(isNum ? ca.min : ca.min_temp), max: num(isNum ? ca.max : ca.max_temp),
+      step: step > 0 ? step : 1, unit, off: !isNum && clE.state === "off",
+      domain: config.climate_entity.split(".")[0],
     };
     const elA = at("electrical_energy_total_today");
     const pts = bucketPoints(adv.buckets);

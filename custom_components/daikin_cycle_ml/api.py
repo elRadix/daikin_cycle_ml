@@ -58,9 +58,18 @@ class CopHourlyView(HomeAssistantView):
         else:
             mode = str(mode_raw)
         entries = self._hass.config_entries.async_entries(DOMAIN)
-        if not entries:
-            return self.json_message("no config entry", status_code=503)
-        coord: Any = getattr(entries[0], "runtime_data", None)
+        entry_id = request.query.get("entry_id")
+        if entry_id is not None:
+            entry = next((candidate for candidate in entries if candidate.entry_id == entry_id), None)
+            if entry is None:
+                return self.json_message("unknown entry_id", status_code=404)
+        else:
+            if not entries:
+                return self.json_message("no config entry", status_code=503)
+            if len(entries) > 1:
+                return self.json_message("multiple config entries; provide entry_id", status_code=400)
+            entry = entries[0]
+        coord: Any = getattr(entry, "runtime_data", None)
         if coord is None or getattr(coord, "db", None) is None:
             return self.json_message(
                 "coordinator unavailable", status_code=503

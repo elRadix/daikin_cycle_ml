@@ -939,12 +939,17 @@ safely under HA's 16 KB recorder attribute cap.
 
 ### REST endpoint
 
-GET /api/daikin_cycle_ml/cop_hourly?days=N&mode=X
+GET /api/daikin_cycle_ml/cop_hourly?days=N&mode=X&entry_id=CONFIG_ENTRY_ID
 
 - Auth required (requires_auth = True).
 - days 1..365, default 30; mode optional.
-- 200 -> {days, mode, count, rows}; 400 invalid days; 503 no
-  entry/db; 500 query failure.
+- `entry_id` is the Daikin Cycle ML config-entry ID, not an entity ID.
+  It can be omitted for a single integration entry. When there are multiple
+  entries, specify the unit even if only one entry is currently loaded.
+- 200 -> {days, mode, count, rows}; 400 invalid days or missing selector
+  with multiple entries; 404 unknown entry ID; 503 no entry or specified
+  unit unavailable; 500 query failure. An explicit selection never falls
+  back to another unit.
 - Registered once per HA lifecycle in async_setup via
   hass.data["daikin_cycle_ml_view_registered"] flag.
 - manifest.json declares dependencies ["http"].

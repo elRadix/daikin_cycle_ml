@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
+import subprocess
+import sys
+from contextlib import closing
 from pathlib import Path
-from unittest.mock import MagicMock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -74,7 +79,7 @@ async def test_assign_target_not_found(svc_env):
 
 async def test_assign_no_source_db(svc_env):
     hass, _ = svc_env
-    hass.config_entries.async_get_entry = MagicMock(return_value=MagicMock())
+    _mock_entries(hass, "a", "b")
     call = _make_call("a", target="b")
     result = await _handle_assign_legacy_db(hass, call)
     assert result["ok"] is False
@@ -84,7 +89,7 @@ async def test_assign_no_source_db(svc_env):
 
 async def test_assign_target_already_has_db(svc_env):
     hass, tmp_path = svc_env
-    hass.config_entries.async_get_entry = MagicMock(return_value=MagicMock())
+    _mock_entries(hass, "a", "b")
     _db(tmp_path, "a").write_bytes(b"source")
     _db(tmp_path, "b").write_bytes(b"target")
     call = _make_call("a", target="b")
@@ -98,13 +103,13 @@ async def test_assign_target_already_has_db(svc_env):
 
 async def test_assign_rename_failed(svc_env, monkeypatch):
     hass, tmp_path = svc_env
-    hass.config_entries.async_get_entry = MagicMock(return_value=MagicMock())
-    _db(tmp_path, "a").write_bytes(b"source")
+    _mock_entries(hass, "a", "b")
+    _create_full_db(_db(tmp_path, "a"))
 
-    async def boom(_fn, *_args, **_kwargs):
-        raise OSError("rename fail")
+    def boom(_path, _target):
+        raise OSError("publication failed")
 
-    monkeypatch.setattr(hass, "async_add_executor_job", boom)
+    monkeypatch.setattr(Path, "hardlink_to", boom)
     call = _make_call("a", target="b")
     result = await _handle_assign_legacy_db(hass, call)
     assert result["ok"] is False
@@ -116,8 +121,8 @@ async def test_assign_happy_path(svc_env, monkeypatch):
     from custom_components.daikin_cycle_ml import services
 
     hass, tmp_path = svc_env
-    hass.config_entries.async_get_entry = MagicMock(return_value=MagicMock())
-    _db(tmp_path, "a").write_bytes(b"db-content")
+    _mock_entries(hass, "a", "b")
+    _create_full_db(_db(tmp_path, "a"))
     clear_mock = MagicMock()
     monkeypatch.setattr(services, "clear_legacy_db_multi_entry", clear_mock)
     call = _make_call("a", target="b")
@@ -129,12 +134,75 @@ async def test_assign_happy_path(svc_env, monkeypatch):
     assert result["reload_required"] == ["a", "b"]
     assert not _db(tmp_path, "a").exists()
     assert _db(tmp_path, "b").exists()
-    assert _db(tmp_path, "b").read_bytes() == b"db-content"
+    with closing(sqlite3.connect(_db(tmp_path, "b"))) as db:
+        assert db.execute("SELECT COUNT(*) FROM cycles").fetchone() == (2,)
     assert clear_mock.call_count == 2
+
+
+async def test_assign_includes_committed_uncheckpointed_rows(svc_env, monkeypatch):
+    from custom_components.daikin_cycle_ml import services
+
+    hass, tmp_path = svc_env
+    _mock_entries(hass, "wal", "target")
+    monkeypatch.setattr(services, "clear_legacy_db_multi_entry", MagicMock())
+    path = _db(tmp_path, "wal")
+    _create_uncheckpointed_db(path)
+
+    result = await _handle_assign_legacy_db(hass, _make_call("wal", target="target"))
+    assert result["ok"] is True
+    target = Path(result["new_db_path"])
+    with closing(sqlite3.connect(f"{target.as_uri()}?mode=ro&immutable=1", uri=True)) as db:
+        assert db.execute("SELECT id FROM cycles ORDER BY id").fetchall() == [(10,), (20,)]
+    assert not path.exists()
+    assert not Path(f"{path}-wal").exists()
+    assert not Path(f"{path}-shm").exists()
+
+
+async def test_assign_keeps_source_when_target_appears_at_publish(svc_env, monkeypatch):
+    hass, tmp_path = svc_env
+    _mock_entries(hass, "a", "b")
+    source = _db(tmp_path, "a")
+    target = _db(tmp_path, "b")
+    _create_full_db(source)
+    link = Path.hardlink_to
+
+    def competing_publish(path, snapshot):
+        if path == target:
+            path.write_bytes(b"other database")
+        link(path, snapshot)
+
+    monkeypatch.setattr(Path, "hardlink_to", competing_publish)
+    result = await _handle_assign_legacy_db(hass, _make_call("a", target="b"))
+    assert not result["ok"]
+    assert result["reason"] == "target_already_has_db"
+    assert target.read_bytes() == b"other database"
+    with closing(sqlite3.connect(source)) as db:
+        assert db.execute("SELECT COUNT(*) FROM cycles").fetchone() == (2,)
+
+
+async def test_assign_rolls_back_publication_if_source_retirement_fails(svc_env, monkeypatch):
+    hass, tmp_path = svc_env
+    _mock_entries(hass, "a", "b")
+    source = _db(tmp_path, "a")
+    target = _db(tmp_path, "b")
+    _create_full_db(source)
+    unlink = Path.unlink
+
+    def fail_retirement(path, *args, **kwargs):
+        if path == source:
+            raise OSError("source retirement failed")
+        unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", fail_retirement)
+    result = await _handle_assign_legacy_db(hass, _make_call("a", target="b"))
+    assert not result["ok"]
+    assert source.exists()
+    assert not target.exists()
 
 
 async def test_archive_no_db_file(svc_env):
     hass, _ = svc_env
+    _mock_entries(hass, "a")
     call = _make_call("a")
     result = await _handle_archive_legacy_db(hass, call)
     assert result["ok"] is False
@@ -142,27 +210,43 @@ async def test_archive_no_db_file(svc_env):
     assert "live_path" in result
 
 
-async def test_archive_rename_failed(svc_env, monkeypatch):
+async def test_archive_failure_preserves_source_and_can_retry(svc_env, monkeypatch):
+    from custom_components.daikin_cycle_ml import services
+
     hass, tmp_path = svc_env
-    _db(tmp_path, "a").write_bytes(b"db-content")
+    _mock_entries(hass, "a")
+    path = _db(tmp_path, "a")
+    _create_full_db(path)
+    clear = MagicMock()
+    monkeypatch.setattr(services, "clear_legacy_db_multi_entry", clear)
 
-    async def boom(_fn, *_args, **_kwargs):
-        raise OSError("rename fail")
+    def boom(_path, _target):
+        raise OSError("archive publication failed")
 
-    monkeypatch.setattr(hass, "async_add_executor_job", boom)
-    call = _make_call("a")
-    result = await _handle_archive_legacy_db(hass, call)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "hardlink_to", boom)
+        result = await _handle_archive_legacy_db(hass, _make_call("a"))
     assert result["ok"] is False
-    assert result["reason"] == "rename_failed"
-    assert "error" in result
-    assert _db(tmp_path, "a").exists()
+    assert result["reason"] == "archive_failed"
+    assert result["reload_required"] == ["a"]
+    assert path.exists()
+    assert not list(path.parent.glob("*.legacy-*"))
+    assert not list(path.parent.glob(".dcm-archive-*"))
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT COUNT(*) FROM cycles").fetchone() == (2,)
+    clear.assert_not_called()
+
+    result = await _handle_archive_legacy_db(hass, _make_call("a"))
+    assert result["ok"] is True
+    assert not path.exists()
 
 
 async def test_archive_happy_path(svc_env, monkeypatch):
     from custom_components.daikin_cycle_ml import services
 
     hass, tmp_path = svc_env
-    _db(tmp_path, "a").write_bytes(b"db-content")
+    _mock_entries(hass, "a")
+    _create_full_db(_db(tmp_path, "a"))
     clear_mock = MagicMock()
     monkeypatch.setattr(services, "clear_legacy_db_multi_entry", clear_mock)
     call = _make_call("a")
@@ -173,10 +257,202 @@ async def test_archive_happy_path(svc_env, monkeypatch):
     assert result["reload_required"] == ["a"]
     archived = Path(result["archived_path"])
     assert archived.exists()
-    assert archived.read_bytes() == b"db-content"
+    with closing(sqlite3.connect(archived)) as db:
+        assert db.execute("SELECT COUNT(*) FROM cycles").fetchone() == (2,)
     assert archived.name.startswith(DB_FILENAME + ".legacy-")
     assert not _db(tmp_path, "a").exists()
     clear_mock.assert_called_once_with(hass, "a")
+
+
+def _mock_entries(hass, *entry_ids):
+    entries = {}
+    for entry_id in entry_ids:
+        entry = MagicMock(domain="daikin_cycle_ml", entry_id=entry_id, setup_lock=asyncio.Lock())
+        entry.async_unload = AsyncMock(return_value=True)
+        entries[entry_id] = entry
+    hass.config_entries.async_get_entry = MagicMock(side_effect=entries.get)
+    return entries[entry_ids[0]]
+
+
+def _create_uncheckpointed_db(path: Path) -> None:
+    # Simulate a leftover WAL after a process exit, without giving SQLite's
+    # last-connection cleanup a chance to checkpoint the new rows.
+    subprocess.run([sys.executable, "-c", """
+import os, sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute('PRAGMA journal_mode=WAL')
+db.execute('PRAGMA wal_autocheckpoint=0')
+db.execute('CREATE TABLE cycles (id INTEGER)')
+db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchall()
+db.executemany('INSERT INTO cycles VALUES (?)', [(10,), (20,)])
+db.commit()
+os._exit(0)
+""", str(path)], check=True)
+    assert Path(f"{path}-wal").stat().st_size > 0
+
+
+async def test_archive_includes_committed_uncheckpointed_rows(svc_env, monkeypatch):
+    from custom_components.daikin_cycle_ml import services
+
+    hass, tmp_path = svc_env
+    entry = _mock_entries(hass, "wal")
+    monkeypatch.setattr(services, "clear_legacy_db_multi_entry", MagicMock())
+    path = _db(tmp_path, "wal")
+    _create_uncheckpointed_db(path)
+
+    result = await _handle_archive_legacy_db(hass, _make_call("wal"))
+    assert result["ok"] is True
+    archive = Path(result["archived_path"])
+    # Immutable confirms the main file is usable without journal sidecars.
+    with closing(sqlite3.connect(f"{archive.as_uri()}?mode=ro&immutable=1", uri=True)) as db:
+        assert db.execute("SELECT id FROM cycles ORDER BY id").fetchall() == [(10,), (20,)]
+        assert db.execute("PRAGMA journal_mode").fetchone() == ("delete",)
+    assert not path.exists()
+    assert not Path(f"{path}-wal").exists()
+    assert not Path(f"{path}-shm").exists()
+    entry.async_unload.assert_awaited_once_with(hass)
+
+
+async def test_two_archives_in_same_second_do_not_overwrite(svc_env, monkeypatch):
+    from custom_components.daikin_cycle_ml import services
+
+    hass, tmp_path = svc_env
+    _mock_entries(hass, "a", "b")
+    monkeypatch.setattr(services, "clear_legacy_db_multi_entry", MagicMock())
+    monkeypatch.setattr(services.time, "strftime", lambda *_args: "20261213-120000")
+    for entry_id, expected in (("a", 1), ("b", 2)):
+        with closing(sqlite3.connect(_db(tmp_path, entry_id))) as db:
+            db.execute("CREATE TABLE evidence (marker INTEGER)")
+            db.execute("INSERT INTO evidence VALUES (?)", (expected,))
+            db.commit()
+
+    first, second = await asyncio.gather(
+        _handle_archive_legacy_db(hass, _make_call("a")),
+        _handle_archive_legacy_db(hass, _make_call("b")),
+    )
+    assert first["ok"] and second["ok"]
+    assert first["archived_path"] != second["archived_path"]
+    for result, expected in ((first, 1), (second, 2)):
+        with closing(sqlite3.connect(result["archived_path"])) as db:
+            assert db.execute("SELECT marker FROM evidence").fetchall() == [(expected,)]
+
+
+async def test_archive_collision_does_not_replace_existing_snapshot(svc_env, monkeypatch):
+    from custom_components.daikin_cycle_ml import services
+
+    hass, tmp_path = svc_env
+    _mock_entries(hass, "a")
+    path = _db(tmp_path, "a")
+    _create_full_db(path)
+    monkeypatch.setattr(services.time, "strftime", lambda *_args: "20261213-120000")
+    monkeypatch.setattr(services, "uuid4", lambda: SimpleNamespace(hex="same-id"))
+    earlier = path.with_name(f"{DB_FILENAME}.legacy-20261213-120000-a-same-id")
+    earlier.write_bytes(b"earlier snapshot")
+    result = await _handle_archive_legacy_db(hass, _make_call("a"))
+    assert not result["ok"]
+    assert earlier.read_bytes() == b"earlier snapshot"
+    assert path.exists()
+
+
+async def test_archive_unload_failure_keeps_live_db(svc_env):
+    hass, tmp_path = svc_env
+    entry = _mock_entries(hass, "a")
+    entry.async_unload.return_value = False
+    path = _db(tmp_path, "a")
+    _create_full_db(path)
+    result = await _handle_archive_legacy_db(hass, _make_call("a"))
+    assert result == {"ok": False, "reason": "unload_failed"}
+    assert path.exists()
+    assert not list(path.parent.glob("*.legacy-*"))
+
+
+async def test_archive_refuses_busy_sqlite_writer(svc_env, monkeypatch):
+    from custom_components.daikin_cycle_ml import services
+
+    hass, tmp_path = svc_env
+    _mock_entries(hass, "a")
+    path = _db(tmp_path, "a")
+    _create_full_db(path)
+    clear = MagicMock()
+    monkeypatch.setattr(services, "clear_legacy_db_multi_entry", clear)
+    with closing(sqlite3.connect(path)) as writer:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("INSERT INTO cycles (start_ts) VALUES (3.0)")
+        result = await _handle_archive_legacy_db(hass, _make_call("a"))
+        assert result["ok"] is False
+        assert result["reason"] == "archive_failed"
+        assert path.exists()
+        assert not list(path.parent.glob("*.legacy-*"))
+        writer.commit()
+    assert clear.call_count == 0
+    retry = await _handle_archive_legacy_db(hass, _make_call("a"))
+    with closing(sqlite3.connect(retry["archived_path"])) as archive:
+        assert archive.execute("SELECT COUNT(*) FROM cycles").fetchone() == (3,)
+
+
+@pytest.mark.parametrize("assign", [False, True])
+async def test_registered_db_move_action_unloads_and_reloads(
+    hass, hass_admin_user, tmp_path, enable_custom_integrations, assign
+):
+    """Use HA's registered action, config-entry lifecycle and SQLite connection."""
+    from homeassistant.config_entries import ConfigEntries, ConfigEntryDisabler, ConfigEntryState
+    from homeassistant.core import Context
+    from homeassistant.setup import async_setup_component
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    hass.config.config_dir = str(tmp_path)
+    (tmp_path / ".storage").mkdir(exist_ok=True)
+    entry = MockConfigEntry(
+        domain="daikin_cycle_ml",
+        entry_id="test_archive_reload",
+        data={"model": "epra12eav3", "source_sensor": "sensor.althermasensors"},
+    )
+    entry.add_to_hass(hass)
+    dest_entry = None
+    if assign:
+        dest_entry = MockConfigEntry(
+            domain="daikin_cycle_ml",
+            entry_id="test_assign_reload",
+            data=entry.data,
+            disabled_by=ConfigEntryDisabler.USER,
+        )
+        dest_entry.add_to_hass(hass)
+    hass.states.async_set("sensor.althermasensors", "heating")
+    assert await async_setup_component(hass, "daikin_cycle_ml", {})
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    old_db = entry.runtime_data.db
+    assert old_db.is_open
+    await old_db.async_set_model_state("archive_test_marker", {"saved": True})
+
+    data = {"entry_id": entry.entry_id}
+    action, path_key = "archive_legacy_db", "archived_path"
+    if dest_entry:
+        action, path_key = "assign_legacy_db", "new_db_path"
+        data["target_entry_id"] = dest_entry.entry_id
+    result = await hass.services.async_call(
+        "daikin_cycle_ml", action, data,
+        blocking=True, return_response=True, context=Context(user_id=hass_admin_user.id),
+    )
+    assert result["ok"] is True
+    assert not old_db.is_open
+    assert entry.state is ConfigEntryState.NOT_LOADED
+    with closing(sqlite3.connect(result[path_key])) as archive:
+        raw = archive.execute("SELECT value_json FROM model_state WHERE key='archive_test_marker'").fetchone()
+        assert json.loads(raw[0]) == {"saved": True}
+    if dest_entry:
+        assert await hass.config_entries.async_set_disabled_by(dest_entry.entry_id, None)
+        assert await ConfigEntries.async_reload(hass.config_entries, dest_entry.entry_id)
+        await hass.async_block_till_done()
+        assert await dest_entry.runtime_data.db.async_get_model_state("archive_test_marker") == {"saved": True}
+        assert await hass.config_entries.async_unload(dest_entry.entry_id)
+
+    assert await ConfigEntries.async_reload(hass.config_entries, entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.db.is_open
+    assert await entry.runtime_data.db.async_get_model_state("archive_test_marker") is None
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_export_no_db_file(svc_env):

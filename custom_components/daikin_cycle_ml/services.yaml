@@ -100,7 +100,7 @@ run_maintenance:
         text: null
     cycle_retention_days:
       name: Cycle retention (days)
-      description: Delete cycles older than N days.
+      description: Delete raw cycles from complete local days older than N days, preserving the daily totals.
       required: false
       selector:
         number:
@@ -265,7 +265,7 @@ remove_user_datasheet:
 
 assign_legacy_db:
   name: Assign legacy DB
-  description: Move the per-entry SQLite DB from one config entry to another. Both entries must be reloaded for the change to take effect.
+  description: Unload both entries and move a verified SQLite snapshot to the target. Reload both entries for the change to take effect.
   fields:
     entry_id:
       name: Source entry
@@ -283,7 +283,7 @@ assign_legacy_db:
           integration: daikin_cycle_ml
 archive_legacy_db:
   name: Archive legacy DB
-  description: Rename the current per-entry DB to .legacy-[timestamp] and start fresh on next reload. Preserved for audit.
+  description: Unload the selected entry and save a standalone SQLite archive. Reload the entry to start fresh.
   fields:
     entry_id:
       name: Config entry

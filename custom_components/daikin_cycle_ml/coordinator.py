@@ -1458,8 +1458,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if vacuum is not None
             else bool(opts.get('vacuum_enabled', True))
         )
+        open_cycle = _open_cycle_from_detector(getattr(self, "detector", None))
         try:
             result = await self.db.async_run_maintenance(
+                open_cycle_start=float(open_cycle["start_ts"]) if open_cycle else None,
                 cycle_retention_days=cdays,
                 alert_retention_days=adays,
                 model_state_retention_days=mdays,

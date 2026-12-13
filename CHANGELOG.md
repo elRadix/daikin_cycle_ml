@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Database maintenance preserves full daily totals across repeated cleanups,
+  including runs that cross midnight. If a daily rollup fails, raw cycles are
+  kept for retry (#675).
+- Database archives preserve committed SQLite history and use unique names,
+  so two archives in the same second cannot overwrite each other (#675).
+- The hourly COP endpoint selects the requested heat pump by `entry_id`.
+  Single-entry setups can still omit it (#675).
+- The Efficiency card converts heating-curve advice into the target's
+  temperature unit and sends a supported step within bounds (#675).
+
 ## [1.40.2] - 2026-12-12
 
 ### Fixed

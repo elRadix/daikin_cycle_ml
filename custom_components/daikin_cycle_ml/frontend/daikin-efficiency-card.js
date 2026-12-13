@@ -351,11 +351,11 @@
 
       _signature() {
         const ids = this._ids || D.resolveEntities(this._hass, this._config);
-        const parts = Object.values(ids).map((id) => {
+        const parts = [...Object.values(ids), this._config.climate_entity].map((id) => {
           const st = id && this._hass.states[id];
           return st ? id + "@" + (st.last_updated || st.state) : "-";
         });
-        return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + this._buf.samples.length
+        return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + this._buf.samples.length + "#" + (this._hass.config?.unit_system?.temperature || "")
           + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
       }
 

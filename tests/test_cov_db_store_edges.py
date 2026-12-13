@@ -146,7 +146,7 @@ async def test_migrate_v11_skips_malformed_json(db):
 async def test_maintenance_handles_non_numeric_fields(db):
     # branches 296->302, 306->308, 309->311 (isinstance checks)
     conn = db._require()
-    now = time.time()
+    now = time.time() - 3 * 86400
     await conn.execute(
         "INSERT INTO cycles (start_ts, end_ts, duration_s, mode, dT_max, dT_avg,"
         " rps_max, rps_avg, outdoor_temp, buh_used, defrost_used,"
@@ -154,7 +154,7 @@ async def test_maintenance_handles_non_numeric_fields(db):
         (now - 3600, now - 3000, "bad", "Heating", "bad", 4.0, 60, "bad", 8.0, 1, 1, "bad"),
     )
     await conn.commit()
-    result = await db.async_run_maintenance(cycle_retention_days=0, vacuum=False)
+    result = await db.async_run_maintenance(cycle_retention_days=1, vacuum=False)
     assert result["cycles_rolled_up"] >= 1
 
 

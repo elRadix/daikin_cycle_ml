@@ -1,15 +1,20 @@
 """Services for Daikin Cycle ML (Batch 6b-1)."""
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
 import logging
+import os
 import sqlite3
+import tempfile
 import time
+from contextlib import closing
 from functools import partial
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import voluptuous as vol
 
@@ -469,62 +474,53 @@ async def _handle_remove_user_datasheet(
 
 
 
-async def _handle_assign_legacy_db(
-    hass: HomeAssistant, call: ServiceCall
+def _database_destination_exists(path: Path) -> bool:
+    """Refuse a destination with a main file or leftover SQLite sidecars."""
+    return any(path.with_name(path.name + suffix).exists() for suffix in ("", "-wal", "-shm", "-journal"))
+
+
+async def _async_assign_legacy_db(
+    hass: HomeAssistant, source: ConfigEntry, target: ConfigEntry
 ) -> dict[str, Any]:
-    """Move the per-entry DB from one config entry to another.
-
-    Multi-entry correction: legacy data was auto-assigned to the oldest
-    entry during migration. This service moves that live per-entry DB to
-    a different config entry that does not yet have its own DB. Both
-    entries must be reloaded for the change to take effect.
-    """
-    source_id = str(call.data[ATTR_ENTRY_ID])
-    target_id = str(call.data[ATTR_TARGET_ENTRY_ID])
-
-    if source_id == target_id:
-        return {"ok": False, "reason": "source_equals_target"}
-
-    target_entry = hass.config_entries.async_get_entry(target_id)
-    if target_entry is None:
-        return {"ok": False, "reason": "target_entry_not_found"}
-
+    source_id, target_id = source.entry_id, target.entry_id
     storage = Path(hass.config.config_dir) / ".storage"
     source_db = storage / DB_FILENAME_TEMPLATE.format(entry_id=source_id)
     target_db = storage / DB_FILENAME_TEMPLATE.format(entry_id=target_id)
-
-    if not source_db.exists():
-        return {
-            "ok": False,
-            "reason": "no_source_db",
-            "source_path": str(source_db),
-        }
-    if target_db.exists():
-        return {
-            "ok": False,
-            "reason": "target_already_has_db",
-            "target_path": str(target_db),
-        }
-
-    try:
-        await hass.async_add_executor_job(source_db.replace, target_db)
-    except OSError as err:
-        _LOGGER.exception(
-            "assign_legacy_db: rename %s -> %s failed",
-            source_db,
-            target_db,
-        )
-        return {
-            "ok": False,
-            "reason": "rename_failed",
-            "error": str(err),
-        }
-
-    clear_legacy_db_multi_entry(hass, source_id)
-    clear_legacy_db_multi_entry(hass, target_id)
-    _LOGGER.info(
-        "assign_legacy_db: %s moved to entry %s", source_db, target_id
-    )
+    # Lock both entries in a stable order so cross-assignment cannot deadlock.
+    first, second = sorted((source, target), key=lambda entry: entry.entry_id)
+    async with first.setup_lock, second.setup_lock:
+        if hass.config_entries.async_get_entry(source_id) is not source:
+            return {"ok": False, "reason": "source_entry_not_found"}
+        if hass.config_entries.async_get_entry(target_id) is not target:
+            return {"ok": False, "reason": "target_entry_not_found"}
+        reload_required = []
+        try:
+            if not await hass.async_add_executor_job(source_db.exists):
+                return {"ok": False, "reason": "no_source_db", "source_path": str(source_db)}
+            if await hass.async_add_executor_job(_database_destination_exists, target_db):
+                return {"ok": False, "reason": "target_already_has_db", "target_path": str(target_db)}
+            for entry in (target, source):
+                if not await entry.async_unload(hass):
+                    return {
+                        "ok": False, "reason": "unload_failed",
+                        "entry_id": entry.entry_id, "reload_required": reload_required,
+                    }
+                reload_required.append(entry.entry_id)
+            await hass.async_add_executor_job(_move_sqlite_db, source_db, target_db)
+        except FileExistsError:
+            return {
+                "ok": False, "reason": "target_already_has_db",
+                "target_path": str(target_db), "reload_required": reload_required,
+            }
+        except (OSError, sqlite3.Error) as err:
+            _LOGGER.exception("assign_legacy_db: moving %s -> %s failed", source_db, target_db)
+            return {
+                "ok": False, "reason": "rename_failed", "error": str(err),
+                "reload_required": reload_required,
+            }
+        clear_legacy_db_multi_entry(hass, source_id)
+        clear_legacy_db_multi_entry(hass, target_id)
+    _LOGGER.info("assign_legacy_db: %s moved to entry %s", source_db, target_id)
     return {
         "ok": True,
         "source_entry_id": source_id,
@@ -533,6 +529,24 @@ async def _handle_assign_legacy_db(
         "reload_required": [source_id, target_id],
     }
 
+
+async def _handle_assign_legacy_db(
+    hass: HomeAssistant, call: ServiceCall
+) -> dict[str, Any]:
+    """Move an entry's SQLite database to another entry with no history."""
+    source_id = str(call.data[ATTR_ENTRY_ID])
+    target_id = str(call.data[ATTR_TARGET_ENTRY_ID])
+    if source_id == target_id:
+        return {"ok": False, "reason": "source_equals_target"}
+    target = hass.config_entries.async_get_entry(target_id)
+    if target is None or target.domain != DOMAIN:
+        return {"ok": False, "reason": "target_entry_not_found"}
+    source = hass.config_entries.async_get_entry(source_id)
+    if source is None or source.domain != DOMAIN:
+        return {"ok": False, "reason": "source_entry_not_found"}
+    # Keep both setup locks held until the executor finishes, even if the
+    # caller disconnects during the SQLite backup.
+    return await asyncio.shield(hass.async_create_task(_async_assign_legacy_db(hass, source, target)))
 
 
 EXPORT_TABLES = (
@@ -567,43 +581,79 @@ def _export_table_csv(
         conn.close()
 
 
-async def _handle_archive_legacy_db(
-    hass: HomeAssistant, call: ServiceCall
-) -> dict[str, Any]:
-    """Archive the current per-entry DB as `.legacy-<ts>`.
+def _move_sqlite_db(live_db: Path, destination: Path) -> None:
+    """Move a verified SQLite snapshot to an unused path in the same directory."""
+    with closing(sqlite3.connect(f"{live_db.as_uri()}?mode=rw", uri=True, timeout=1)) as source:
+        # The entry is unloaded. Hold SQLite's exclusive lock across the
+        # snapshot and retirement as well, so another SQLite writer can't
+        # commit between the backup and removal of the old database.
+        source.execute("PRAGMA locking_mode=EXCLUSIVE")
+        source.execute("BEGIN EXCLUSIVE")
+        source.commit()
+        # Checkpoint any recovered WAL and retire its sidecars before the
+        # pathname is reused. SQLite refuses the switch if it cannot do so.
+        if source.execute("PRAGMA journal_mode=DELETE").fetchone() != ("delete",):
+            raise sqlite3.OperationalError("Could not close the live database journal")
+        # An SHM file left behind by a crashed process is just an index for
+        # the now-removed WAL. Exclusive locking doesn't use or clean it up.
+        live_db.with_name(f"{live_db.name}-shm").unlink(missing_ok=True)
 
-    Multi-entry correction: user wants to discard the mixed historical
-    data that landed on one entry after migration, keeping a preserved
-    copy for audit. Entry reload is required to open a fresh DB. The
-    archived file is written to /config/.storage/daikin_cycle_ml.db
-    .legacy-<timestamp> - this is the only place `.legacy-*` files are
-    created by the integration.
-    """
-    entry_id = str(call.data[ATTR_ENTRY_ID])
-    storage = Path(hass.config.config_dir) / ".storage"
-    live_db = storage / DB_FILENAME_TEMPLATE.format(entry_id=entry_id)
-    if not live_db.exists():
-        return {
-            "ok": False,
-            "reason": "no_db_file",
-            "live_path": str(live_db),
-        }
+        # Prepare the backup in a private file and publish it only when
+        # complete. Hard-link creation fails rather than overwriting a file
+        # that appeared after the destination check.
+        with tempfile.NamedTemporaryFile(dir=live_db.parent, prefix=".dcm-archive-") as tmp:
+            snapshot = Path(tmp.name)
+            with closing(sqlite3.connect(snapshot)) as backup:
+                source.backup(backup)
+                if backup.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+                    raise sqlite3.DatabaseError("SQLite snapshot integrity check failed")
+            if _database_destination_exists(destination):
+                raise FileExistsError(destination)
+            destination.hardlink_to(snapshot)
+            try:
+                dir_fd = os.open(live_db.parent, os.O_RDONLY)
+                try:
+                    os.fsync(dir_fd)
+                finally:
+                    os.close(dir_fd)
+                live_db.unlink()
+            except OSError:
+                destination.unlink(missing_ok=True)
+                raise
+
+
+def _archive_sqlite_db(live_db: Path, entry_id: str) -> Path:
+    """Publish a verified, standalone SQLite archive before retiring the source."""
     ts = time.strftime("%Y%m%d-%H%M%S")
-    archived = storage / f"{DB_FILENAME}.legacy-{ts}"
-    try:
-        await hass.async_add_executor_job(live_db.replace, archived)
-    except OSError as err:
-        _LOGGER.exception(
-            "archive_legacy_db: rename %s -> %s failed",
-            live_db,
-            archived,
-        )
-        return {
-            "ok": False,
-            "reason": "rename_failed",
-            "error": str(err),
-        }
-    clear_legacy_db_multi_entry(hass, entry_id)
+    archived = live_db.with_name(f"{DB_FILENAME}.legacy-{ts}-{entry_id}-{uuid4().hex}")
+    _move_sqlite_db(live_db, archived)
+    return archived
+
+
+async def _async_archive_entry(
+    hass: HomeAssistant, entry: ConfigEntry, live_db: Path
+) -> dict[str, Any]:
+    # The setup lock prevents a concurrent reload or second archive of the
+    # same config entry from re-opening the live database during the snapshot.
+    entry_id = entry.entry_id
+    async with entry.setup_lock:
+        if hass.config_entries.async_get_entry(entry_id) is not entry:
+            return {"ok": False, "reason": "entry_not_found"}
+        unloaded = False
+        try:
+            if not await hass.async_add_executor_job(live_db.exists):
+                return {"ok": False, "reason": "no_db_file", "live_path": str(live_db)}
+            unloaded = await entry.async_unload(hass)
+            if not unloaded:
+                return {"ok": False, "reason": "unload_failed"}
+            archived = await hass.async_add_executor_job(_archive_sqlite_db, live_db, entry_id)
+        except (OSError, sqlite3.Error) as err:
+            _LOGGER.exception("archive_legacy_db: archiving %s failed", live_db)
+            return {
+                "ok": False, "reason": "archive_failed", "error": str(err),
+                "reload_required": [entry_id] if unloaded else [],
+            }
+        clear_legacy_db_multi_entry(hass, entry_id)
     _LOGGER.info("archive_legacy_db: %s -> %s", live_db, archived)
     return {
         "ok": True,
@@ -612,6 +662,22 @@ async def _handle_archive_legacy_db(
         "reload_required": [entry_id],
     }
 
+
+async def _handle_archive_legacy_db(
+    hass: HomeAssistant, call: ServiceCall
+) -> dict[str, Any]:
+    """Unload the entry, archive its database, and leave it ready for reload."""
+    entry_id = str(call.data[ATTR_ENTRY_ID])
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None or entry.domain != DOMAIN:
+        return {"ok": False, "reason": "entry_not_found"}
+    live_db = (
+        Path(hass.config.config_dir) / ".storage"
+        / DB_FILENAME_TEMPLATE.format(entry_id=entry.entry_id)
+    )
+    # A caller disconnect must not release the setup lock while the executor
+    # still has the source open in the middle of archiving.
+    return await asyncio.shield(hass.async_create_task(_async_archive_entry(hass, entry, live_db)))
 
 
 async def _handle_export_legacy_db(
