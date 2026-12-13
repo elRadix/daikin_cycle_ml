@@ -9,6 +9,10 @@
   kept for retry (#675).
 - Database archives preserve committed SQLite history and use unique names,
   so two archives in the same second cannot overwrite each other (#675).
+- Recomputing learned models preserves the current models when the requested
+  window has no usable data. Cluster models and their cycle assignments are
+  saved together, and relearning uses the requested window without treating
+  split segments as full runs (#684).
 - The hourly COP endpoint selects the requested heat pump by `entry_id`.
   Single-entry setups can still omit it (#675).
 - The Efficiency card converts heating-curve advice into the target's

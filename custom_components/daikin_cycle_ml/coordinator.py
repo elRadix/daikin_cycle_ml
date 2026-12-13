@@ -143,7 +143,7 @@ from .engine.attribute_compat import build_compat_view
 from .engine.attribute_reader import missing_required, read
 from .engine import defrost_limit
 from .engine.cycle_events import pause_for as _pause_for
-from .engine.cycle_events import short_run_key
+from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
 from .engine.lwt_tracking import LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
@@ -1896,8 +1896,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         n: int | None = None,
         k: int | None = None,
         extra: dict[str, Any] | None = None,
-    ) -> None:
-        """I2: persist a kmeans attempt. Never raises.
+        assignments: list[tuple[int, int | None]] | None = None,
+    ) -> int | None:
+        """Persist a k-means attempt, returning assignments or None on failure.
 
         Merges into existing kmeans_state so legacy {centroids, labels, ts}
         payloads are preserved. On success also updates last_ok_ts and
@@ -1906,12 +1907,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         """
         _db = getattr(self, "db", None)
         if _db is None:
-            return
+            return None
         try:
             existing = await _db.async_get_model_state("kmeans_state", default={})
         except Exception:
             _LOGGER.exception("kmeans persist: read failed")
-            return
+            return None
         state: dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
         now = time.time()
         state["last_attempt_ts"] = now
@@ -1930,9 +1931,13 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             state["consecutive_failures"] = prev_i + 1
             state["last_failure_reason"] = reason
         try:
+            if assignments is not None:
+                return int(await _db.async_publish_kmeans(state, assignments))
             await _db.async_set_model_state("kmeans_state", state)
+            return 0
         except Exception:
             _LOGGER.exception("kmeans persist: write failed")
+            return None
 
     async def async_run_kmeans(self, days: int = 28) -> dict[str, Any]:
         """#443: retrain the per-mode k-means on the last N days.
@@ -1959,24 +1964,26 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 ok=False, reason="too_few", n=len(cycles),
             )
             return {"ok": False, "reason": "too_few", "n": len(cycles)}
-        self._apply_kmeans_state(state)
-        # every stored cycle, not only the training window: older rows
-        # would keep v1 ids that collide with the v2 ids (prod-1: DHW
-        # model sizes 33/1/2, stored counts 59/32/26)
+        # Fetch historical rows for reassignment, not training. Don't
+        # publish a generation if some persisted IDs can't be reconciled.
         try:
             stored = await self.db.async_fetch_cycles_for_relearn(days=36500)
         except Exception:
             _LOGGER.warning("kmeans reassign fetch failed", exc_info=True)
-            stored = cycles
-        assigned = await self._reassign_clusters(stored)
+            await self._persist_kmeans_attempt(ok=False, reason="reassign_fetch_failed")
+            return {"ok": False, "reason": "reassign_fetch_failed"}
+        pairs = self._cluster_pairs(stored, model=state)
         payload = dict(state)
-        payload["centroids"] = self._kmeans_centroids
+        payload["centroids"] = kmeans_v2.centroids(state)
         payload["ts"] = time.time()
-        # drop the v1 per-sample payload (labels list, sizes, inertia)
+        # Drop the v1 per-sample payload (labels list, sizes, inertia).
         payload.update(labels=None, cluster_sizes=None, inertia=None, iterations=None)
-        await self._persist_kmeans_attempt(
-            ok=True, n=state["n"], k=state["k"], extra=payload,
+        assigned = await self._persist_kmeans_attempt(
+            ok=True, n=state["n"], k=state["k"], extra=payload, assignments=pairs,
         )
+        if assigned is None:
+            return {"ok": False, "reason": "persist_failed"}
+        self._apply_kmeans_state(state)
         return {"ok": True, "n": state["n"], "k": state["k"], "assigned": assigned}
 
     def _short_run_min(self) -> float:
@@ -2000,6 +2007,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         """
         if self.db is None:
             return 0
+        return int(await self.db.async_set_cluster_ids(self._cluster_pairs(cycles)))
+
+    def _cluster_pairs(
+        self, cycles: list[dict[str, Any]], *, model: dict[str, Any] | None = None,
+    ) -> list[tuple[int, int | None]]:
         pairs: list[tuple[int, int | None]] = []
         for rec in cycles:
             cid = rec.get("id")
@@ -2008,11 +2020,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             want = self._assign_cluster(
                 rec.get("mode"),
                 behaviour_values(rec, lwt_avg=rec.get("lwt_avg")),
-                record=rec,
+                record=rec, model=model,
             )
             if rec.get("cluster_id") != want:
                 pairs.append((cid, want))
-        return int(await self.db.async_set_cluster_ids(pairs))
+        return pairs
 
     async def _heal_ml_state(self) -> dict[str, Any]:
         """#443: detect stale ML state at startup and repair it.
@@ -4406,8 +4418,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         try:
             mode = record.get("mode") or snap.mode or "unknown"
             # #419: split / cap segments are not compressor runs
-            _seg = bool(record.get("continued")) or record.get(
-                "ended_by") in ("split", "cap")
+            _seg = is_run_segment(record)
             if not record.get("is_transient"):
                 try:
                     self.adaptive.observe_cycle(
@@ -5935,17 +5946,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 continue
             mode = rec.get("mode") or "unknown"
             dur = rec.get("duration_s")
-            if isinstance(dur, (int, float)) and dur > 0:
+            segment = is_run_segment(rec)
+            if not segment and isinstance(dur, (int, float)) and dur > 0:
                 runs.setdefault(mode, []).append(float(dur))
             self._ml_score_cycle(
                 rec, mode, cop_avg=rec.get("cop_avg"),
-                lwt_avg=rec.get("lwt_avg"), baseline=fresh,
+                lwt_avg=rec.get("lwt_avg"), baseline=fresh, segment=segment,
             )
+        if not fresh.total_samples():
+            return {"cycles": len(cycles), "samples": 0, "reason": "no_data"}
         self.baseline = fresh
         await self.async_save_baseline_state()
-        kept = self.adaptive.replace_run_samples(runs)
-        await self.async_save_adaptive_state()
-        km = await self.async_run_kmeans()
+        kept = 0
+        if runs:
+            kept = self.adaptive.replace_run_samples(runs)
+            await self.async_save_adaptive_state()
+        km = await self.async_run_kmeans(days=days)
         return {
             "cycles": len(cycles),
             "samples": fresh.total_samples(),
@@ -6721,6 +6737,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         values: dict[str, float | None],
         *,
         record: dict[str, Any] | None = None,
+        model: dict[str, Any] | None = None,
     ) -> int | None:
         """#443: cluster id from the mode's v2 model (None: no model)."""
         rec = record or {}
@@ -6728,7 +6745,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             rec.get("boiler_contribution_samples") or 0
         ) > 0:
             return None
-        return kmeans_v2.assign(self._kmeans_v2, mode, values)
+        return kmeans_v2.assign(self._kmeans_v2 if model is None else model, mode, values)
 
     def cluster_label(self, cluster_id: int | None) -> str | None:
         if cluster_id is None:

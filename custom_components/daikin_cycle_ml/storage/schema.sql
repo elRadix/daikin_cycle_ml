@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS cycles (
     dhw_tank_temp REAL,
     buh_s REAL,
     defrost_s REAL,
+    is_run_segment INTEGER NOT NULL DEFAULT 0,
     UNIQUE(start_ts)
 );
 
