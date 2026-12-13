@@ -93,7 +93,7 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     base = await _base(hass, monkeypatch)
     legacy = {**base, "lang": "en", "cfg": {"default_tab": "actions"}}          # 1.x YAML keeps working
     out = card._node({**{lang: {**base, "lang": lang} for lang in card.LANGS}, "legacy": legacy})
-    assert out["cases"]["legacy"]["model"]["tabs"] == ["today", "plan", "water", "savings"]
+    assert out["cases"]["legacy"]["model"]["tabs"] == ["today", "plan", "water", "savings", "settings"]   # #672: Settings always last
     p = card._text(out["cases"]["en"]["html"]["plan"])
     i1, i2, i3 = p.index("13:00–14:00 · Hot water"), p.index("15:00–16:00 · Pre-heat"), p.index("19:00–21:00 · Coast")
     assert i1 < i2 < i3                                                          # time order

@@ -136,7 +136,7 @@
   const CARD_VERSION = "2.0.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views"];
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
   const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
@@ -191,6 +191,10 @@
           /* #588: the Setup tab (dcm-setup.js) mounts on the next redraw once loaded */
           if (window.addEventListener) window.addEventListener("dcm-setup-ready", () => { this._sig = null; this._draw(); }, { once: true });
           this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
+          /* #672: the Settings draft follows typing; a change redraws (dirty mark, band preview) */
+          const typed = (ev, redraw) => { const t = ev.composedPath ? ev.composedPath()[0] : ev.target; if (t && t.getAttribute) P.settings.input(this, t, redraw); };
+          this.shadowRoot.addEventListener("input", (ev) => typed(ev, false));
+          this.shadowRoot.addEventListener("change", (ev) => typed(ev, true));
         }
         const ids = M.resolveEntities(this._hass, this._config);
         const st = ids.plan && this._hass.states[ids.plan];
@@ -203,11 +207,14 @@
         if (!force && sig === this._sig) return;
         this._sig = sig;
         this._m = M.buildModel(this._hass, this._config, this._ui);
+        if (!this._stg) this._stg = { draft: {} };                 /* #672: the Settings tab state survives redraws */
+        this._m.stg = this._stg;
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
         dcmPatch(root, R.render(this._m));
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
         this._diagDraw();
+        if (this._m.tab === "settings") P.settings.ensure(this, dcmDiagEntry(this._hass, this._m.ids));
         if (!this._setup && window.DcmSetup) {
           this._setup = window.DcmSetup.mount(this, { card: "planner", version: CARD_VERSION, host: this.shadowRoot.querySelector("ha-card"),
             root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry });
@@ -230,6 +237,7 @@
         const path = ev.composedPath ? ev.composedPath() : [ev.target];
         for (const el of path) {
           if (!el || !el.getAttribute) continue;
+          if ((el.getAttribute("data-st") !== null || el.getAttribute("data-stp") !== null) && P.settings.click(this, el)) return;
           const tab = el.getAttribute("data-tab");
           if (tab) {
             const kb = this.shadowRoot.activeElement === el;   /* keyboard (or a focused tab): keep the focus on it */

@@ -36,6 +36,17 @@
   (pre-heat and coast, hot water moves) kept apart from the measured
   cost; the per-blueprint ledger below.
 - New part `dcm-planner-views.js` (Plan and Savings).
+- Settings: the planner's own settings in groups (comfort or savings,
+  electricity price, solar and battery, grid peak, hot water, sensors) with
+  the labels, help and ranges of Configure in the card's language. Comfort
+  profiles (Maximum comfort, Balanced, Maximum savings, Custom) set only the
+  plan's pre-heat and coast limits and show the room band now and after
+  saving. Changes stay a draft until Save (one save at a time, a failed save
+  keeps the draft); Cancel drops it, Reset to defaults only fills the form.
+  Administrators save through `set_card_settings`; other users see the
+  values in use, read-only. The capacity limit is information only, the
+  hot-water setpoint and legionella stay read-only. New part
+  `dcm-planner-settings.js`.
 
 ## [1.4.0] - 2026-12-13
 

@@ -1,0 +1,316 @@
+/*
+ * Daikin Cycle ML — Planner card: the Settings tab (#672 Phase 3). Part of
+ * custom:daikin-planner-card (see daikin-planner-card.js).
+ *
+ * The planner's own settings, read from get_card_setup (labels, help, ranges
+ * and the values in use come from the integration, in the card's language)
+ * and saved with set_card_settings (administrators only; the integration
+ * reloads). Changes stay in a draft until Save: Cancel drops the draft,
+ * "Reset to defaults" only fills the draft with the defaults. A comfort
+ * profile sets the two safe band fields (plan_preheat_k / plan_coast_k) and
+ * shows the room band before and after. Nothing here writes to the heat
+ * pump: setpoints, hot water and legionella stay read-only.
+ */
+(function () {
+  "use strict";
+
+  const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
+  const DOMAIN = "daikin_cycle_ml";
+  /* profile -> [pre-heat K, coast K]; the planner's band around the room target */
+  const PROFILES = { comfort: [0.5, 0], balanced: [1, 0.5], savings: [2, 1] };
+  const PROFILE_ORDER = ["comfort", "balanced", "savings", "custom"];
+  const BAND = ["plan_preheat_k", "plan_coast_k"];
+  const GROUPS = [
+    ["prices", ["energy_import_price", "energy_export_price", "price_factor", "price_adder"]],
+    ["solar", ["solar_share", "battery_target_soc", "battery_target_hour"]],
+    ["grid", ["capacity_limit_kw"]],
+    ["water", ["energy_tank"]],
+    ["sensors", ["indoor_temp_sensor", "outdoor_sensor_entity", "weather_entity"]],
+  ];
+
+  const I18N = {
+    en: {
+      intro: "What the planner may assume when it plans your day. Saved in the integration (Configure → Energy); nothing here switches the heat pump.",
+      g: { band: "Comfort or savings", prices: "Electricity price", solar: "Solar and battery", grid: "Grid peak", water: "Hot water", sensors: "Sensors" },
+      prof: { comfort: ["Maximum comfort", "The room stays close to the target: a little pre-heat, no coasting."],
+        balanced: ["Balanced", "The default: pre-heat up to 1 K, coast down to 0.5 K."],
+        savings: ["Maximum savings", "Moves the most heat to cheap hours; the room varies more."],
+        custom: ["Custom", "Your own limits in the two fields below."] },
+      band: "Room band: {lo} – {hi}", band_k: "−{lo} K … +{hi} K around the room target", now: "Now", after: "After saving", target: "target {t}",
+      grid_note: "Information only: the planner points out hours that would raise your monthly peak. It never limits the heat pump.",
+      water_ro: "Read-only here: the hot-water setpoint, the reheat advice and the legionella cycle stay with the heat pump and the Smart hot water blueprint.",
+      auto: "found automatically", dflt: "default {v}", dirty: "Unsaved changes", save: "Save", saving: "Saving…", cancel: "Cancel", reset: "Reset to defaults",
+      reset_note: "Reset fills the form with the defaults; nothing is saved until you press Save.",
+      saved: "Saved: the integration reloads and the plan is rebuilt.", nochange: "Nothing changed.", failed: "Not saved: {msg}. Your changes are kept.",
+      admin: "Only an administrator can change these settings; you see the values in use.", loading: "Loading…",
+      noentry: "No Daikin Cycle ML entry found for this card.", err: "Not available: {msg}", retry: "Try again",
+      more: "Inputs the card uses, documentation and diagnostics: the Settings button under the card.",
+    },
+    nl: {
+      intro: "Wat de planner mag aannemen bij het plannen van je dag. Opgeslagen in de integratie (Configureren → Energie); hier wordt niets aan de warmtepomp geschakeld.",
+      g: { band: "Comfort of besparing", prices: "Stroomprijs", solar: "Zon en batterij", grid: "Netpiek", water: "Warm water", sensors: "Sensoren" },
+      prof: { comfort: ["Maximaal comfort", "De kamer blijft dicht bij het doel: weinig voorstoken, niet uitrollen."],
+        balanced: ["Gebalanceerd", "De standaard: voorstoken tot 1 K, uitrollen tot 0,5 K."],
+        savings: ["Maximale besparing", "Verschuift de meeste warmte naar goedkope uren; de kamer schommelt meer."],
+        custom: ["Eigen", "Je eigen grenzen in de twee velden hieronder."] },
+      band: "Kamerband: {lo} – {hi}", band_k: "−{lo} K … +{hi} K rond het kamerdoel", now: "Nu", after: "Na opslaan", target: "doel {t}",
+      grid_note: "Alleen informatie: de planner wijst uren aan die je maandpiek zouden verhogen. De warmtepomp wordt nooit begrensd.",
+      water_ro: "Hier alleen te lezen: het warmwater-setpoint, het opwarmadvies en de legionellacyclus blijven bij de warmtepomp en de Smart hot water-blueprint.",
+      auto: "automatisch gevonden", dflt: "standaard {v}", dirty: "Niet opgeslagen wijzigingen", save: "Opslaan", saving: "Opslaan…", cancel: "Annuleren", reset: "Standaardwaarden",
+      reset_note: "Standaardwaarden vult het formulier met de standaarden; er wordt pas iets opgeslagen als je op Opslaan drukt.",
+      saved: "Opgeslagen: de integratie herlaadt en het plan wordt opnieuw opgebouwd.", nochange: "Niets gewijzigd.", failed: "Niet opgeslagen: {msg}. Je wijzigingen blijven staan.",
+      admin: "Alleen een beheerder kan deze instellingen wijzigen; je ziet de waarden die in gebruik zijn.", loading: "Laden…",
+      noentry: "Geen Daikin Cycle ML-installatie gevonden voor deze kaart.", err: "Niet beschikbaar: {msg}", retry: "Opnieuw",
+      more: "Gegevens die de kaart gebruikt, documentatie en diagnose: de knop Instellingen onder de kaart.",
+    },
+    fr: {
+      intro: "Ce que le planificateur peut supposer pour planifier votre journée. Enregistré dans l'intégration (Configurer → Énergie) ; rien ici ne pilote la pompe à chaleur.",
+      g: { band: "Confort ou économies", prices: "Prix de l'électricité", solar: "Soleil et batterie", grid: "Pointe réseau", water: "Eau chaude", sensors: "Capteurs" },
+      prof: { comfort: ["Confort maximal", "La pièce reste proche de la consigne : un peu de préchauffe, pas de roue libre."],
+        balanced: ["Équilibré", "Par défaut : préchauffe jusqu'à 1 K, roue libre jusqu'à 0,5 K."],
+        savings: ["Économies maximales", "Déplace le plus de chaleur vers les heures bon marché ; la pièce varie davantage."],
+        custom: ["Personnalisé", "Vos propres limites dans les deux champs ci-dessous."] },
+      band: "Plage de la pièce : {lo} – {hi}", band_k: "−{lo} K … +{hi} K autour de la consigne", now: "Actuel", after: "Après enregistrement", target: "consigne {t}",
+      grid_note: "Information seulement : le planificateur signale les heures qui augmenteraient votre pointe mensuelle. Il ne limite jamais la pompe à chaleur.",
+      water_ro: "En lecture seule ici : la consigne d'eau chaude, le conseil de réchauffe et le cycle anti-légionelle restent à la pompe à chaleur et au blueprint Smart hot water.",
+      auto: "trouvé automatiquement", dflt: "par défaut {v}", dirty: "Modifications non enregistrées", save: "Enregistrer", saving: "Enregistrement…", cancel: "Annuler", reset: "Valeurs par défaut",
+      reset_note: "Les valeurs par défaut remplissent le formulaire ; rien n'est enregistré avant Enregistrer.",
+      saved: "Enregistré : l'intégration se recharge et le plan est recalculé.", nochange: "Rien n'a changé.", failed: "Non enregistré : {msg}. Vos modifications sont conservées.",
+      admin: "Seul un administrateur peut modifier ces réglages ; vous voyez les valeurs utilisées.", loading: "Chargement…",
+      noentry: "Aucune installation Daikin Cycle ML trouvée pour cette carte.", err: "Indisponible : {msg}", retry: "Réessayer",
+      more: "Données utilisées, documentation et diagnostic : le bouton Réglages sous la carte.",
+    },
+    it: {
+      intro: "Cosa può supporre il pianificatore quando pianifica la giornata. Salvato nell'integrazione (Configura → Energia); qui nulla comanda la pompa di calore.",
+      g: { band: "Comfort o risparmio", prices: "Prezzo dell'elettricità", solar: "Sole e batteria", grid: "Picco di rete", water: "Acqua calda", sensors: "Sensori" },
+      prof: { comfort: ["Massimo comfort", "La stanza resta vicina all'obiettivo: poco preriscaldamento, niente inerzia."],
+        balanced: ["Bilanciato", "Il predefinito: preriscalda fino a 1 K, inerzia fino a 0,5 K."],
+        savings: ["Massimo risparmio", "Sposta più calore nelle ore economiche; la stanza varia di più."],
+        custom: ["Personalizzato", "I tuoi limiti nei due campi qui sotto."] },
+      band: "Fascia della stanza: {lo} – {hi}", band_k: "−{lo} K … +{hi} K intorno all'obiettivo", now: "Ora", after: "Dopo il salvataggio", target: "obiettivo {t}",
+      grid_note: "Solo informazione: il pianificatore indica le ore che alzerebbero il picco mensile. Non limita mai la pompa di calore.",
+      water_ro: "Qui in sola lettura: il setpoint dell'acqua calda, il consiglio di riscaldo e il ciclo antilegionella restano alla pompa di calore e al blueprint Smart hot water.",
+      auto: "trovato automaticamente", dflt: "predefinito {v}", dirty: "Modifiche non salvate", save: "Salva", saving: "Salvataggio…", cancel: "Annulla", reset: "Valori predefiniti",
+      reset_note: "I valori predefiniti riempiono il modulo; nulla è salvato finché non premi Salva.",
+      saved: "Salvato: l'integrazione si ricarica e il piano viene ricostruito.", nochange: "Nulla è cambiato.", failed: "Non salvato: {msg}. Le modifiche restano.",
+      admin: "Solo un amministratore può modificare queste impostazioni; vedi i valori in uso.", loading: "Caricamento…",
+      noentry: "Nessuna installazione di Daikin Cycle ML trovata per questa scheda.", err: "Non disponibile: {msg}", retry: "Riprova",
+      more: "Dati usati dalla scheda, documentazione e diagnostica: il pulsante Impostazioni sotto la scheda.",
+    },
+  };
+
+  const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] === undefined || v[k] === null ? "" : v[k]));
+  const tr = (lang) => I18N[lang] || I18N.en;
+  const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
+  const isAdmin = (hass) => !hass || !hass.user || hass.user.is_admin !== false;
+
+  /* the raw text a field shows: the draft first, then the stored value */
+  function shown(f, draft) {
+    if (draft && f.key in draft) return String(draft[f.key] == null ? "" : draft[f.key]);
+    if (f.kind === "number") return f.set ? String(f.value) : "";
+    return f.value == null ? "" : String(f.value);
+  }
+  /* the value a field would have after Save (an emptied number = its default) */
+  function effective(f, draft) {
+    const raw = shown(f, draft).trim();
+    if (f.kind !== "number") return raw;
+    if (raw === "") return f.set && !(draft && f.key in draft) ? Number(f.value) : (f.default == null ? null : Number(f.default));
+    return Number(raw);
+  }
+  /* the settings to send: only what differs from the stored values */
+  function changes(fields, draft) {
+    const out = {};
+    for (const f of fields) {
+      if (!draft || !(f.key in draft)) continue;
+      const raw = String(draft[f.key] == null ? "" : draft[f.key]).trim();
+      if (f.kind === "number") {
+        if (raw === "") { if (f.set && Number(f.value) !== Number(f.default)) out[f.key] = null; continue; }   /* back to the default */
+        if (!Number.isFinite(Number(raw))) continue;
+        if (!f.set || Number(raw) !== Number(f.value)) out[f.key] = Number(raw);
+      } else if (f.kind === "entity") {
+        if (raw === "") { if (f.value) out[f.key] = null; continue; }
+        if (raw !== f.value) out[f.key] = raw;
+      } else if (raw !== String(f.value)) out[f.key] = raw;
+    }
+    return out;
+  }
+  function profileOf(pre, coast) {
+    for (const k of Object.keys(PROFILES)) if (PROFILES[k][0] === pre && PROFILES[k][1] === coast) return k;
+    return "custom";
+  }
+  /* the draft a profile makes: the two band fields only */
+  function profileDraft(fields, name) {
+    const v = PROFILES[name], out = {};
+    if (!v) return out;
+    BAND.forEach((k, i) => { if (fields.some((f) => f.key === k)) out[k] = String(v[i]); });
+    return out;
+  }
+  /* reset: every field back to its default, in the draft only */
+  function defaultsDraft(fields) {
+    const out = {};
+    for (const f of fields) out[f.key] = f.kind === "select" ? String(f.default) : "";
+    return out;
+  }
+
+  /* the view model of the tab: m.stg = { data, error, busy, msg, err, draft } kept by the card */
+  function model(m) {
+    const st = m.stg || {}, T = tr(m.lang), d = st.data;
+    const v = { T, admin: isAdmin(m.hass), st };
+    if (!d) return v;
+    const fields = Array.isArray(d.fields) ? d.fields : [];
+    const by = {};
+    fields.forEach((f) => { by[f.key] = f; });
+    const draft = st.draft || {};
+    const band = (k, dr) => (by[k] ? effective(by[k], dr) : null);
+    const before = [band("plan_preheat_k", null), band("plan_coast_k", null)];
+    const after = [band("plan_preheat_k", draft), band("plan_coast_k", draft)];
+    const house = (m.house || {});
+    v.fields = fields; v.by = by; v.draft = draft;
+    v.before = before; v.after = after;
+    v.profile = before[0] === null ? null : profileOf(after[0], after[1]);
+    v.target = P.model.num(house.target_c);
+    v.dirty = Object.keys(changes(fields, draft)).length > 0;
+    return v;
+  }
+
+  function fieldHtml(f, v, lang) {
+    const esc = P.model.esc, T = v.T, dis = v.admin ? "" : " disabled", val = shown(f, v.draft);
+    const id = "stf-" + f.key;
+    let input;
+    if (f.kind === "number") {
+      const ph = f.value == null ? "—" : String(f.value);            /* empty: the help says what happens */
+      input = `<span class="u"><input id="${id}" type="number" inputmode="decimal" data-sf="${esc(f.key)}" min="${f.min}" max="${f.max}" step="${f.step}"`
+        + ` value="${esc(val)}" placeholder="${esc(ph)}"${dis}>${f.unit ? `<em>${esc(f.unit)}</em>` : ""}</span>`;
+    } else if (f.kind === "select") {
+      const names = f.choices || {};
+      input = `<select id="${id}" data-sf="${esc(f.key)}"${dis}>` + (f.options || []).map((o) => `<option value="${esc(o)}"${val === String(o) ? " selected" : ""}>`
+        + `${esc(names[o] || o)}</option>`).join("") + `</select>`;
+    } else {
+      input = `<input id="${id}" type="text" list="stl-${esc(f.domain)}" data-sf="${esc(f.key)}" value="${esc(val)}" placeholder="${esc(T.auto)}" autocomplete="off"${dis}>`;
+    }
+    const dflt = f.kind === "number" && f.default != null && f.set ? `<small>${esc(fill(T.dflt, { v: Number(f.default).toLocaleString(lang) + (f.unit ? " " + f.unit : "") }))}</small>` : "";
+    return `<label class="sf${v.draft && f.key in v.draft ? " ch" : ""}" for="${id}"><span>${esc(f.label || f.key)}</span>${input}`
+      + `${f.help ? `<small>${esc(f.help)}</small>` : ""}${dflt}</label>`;
+  }
+
+  /* the band preview: a scale of ±3 K around the target with the band now and after */
+  function bandHtml(v, lang) {
+    const esc = P.model.esc, T = v.T, fmt = (x) => P.model.fmt(x, 1, lang);
+    if (v.before[0] === null || v.before[1] === null) return "";
+    const pos = (k) => Math.max(0, Math.min(100, ((k + 3) / 6) * 100));
+    const bar = (b, cls) => `<span class="bb ${cls}" style="left:${pos(-b[1]).toFixed(1)}%;width:${(pos(b[0]) - pos(-b[1])).toFixed(1)}%"></span>`;
+    const txt = (b) => (v.target === null ? fill(T.band_k, { lo: fmt(b[1]), hi: fmt(b[0]) })
+      : fill(T.band, { lo: fmt(v.target - b[1]) + " °C", hi: fmt(v.target + b[0]) + " °C" }));
+    const changed = v.after[0] !== v.before[0] || v.after[1] !== v.before[1];
+    const rows = [[T.now, v.before, "b0"]].concat(changed && v.after[0] !== null && v.after[1] !== null ? [[T.after, v.after, "b1"]] : []);
+    return `<div class="bandp" aria-live="polite">` + rows.map(([n, b, c]) => `<div class="br"><span class="bn">${esc(n)}</span>`
+      + `<span class="bs" aria-hidden="true">${bar(b, c)}<i class="bt"></i></span><span class="bx">${esc(txt(b))}</span></div>`).join("")
+      + (v.target !== null ? `<div class="muted">${esc(fill(T.target, { t: fmt(v.target) + " °C" }))}</div>` : "") + `</div>`;
+  }
+
+  function render(m) {
+    const esc = P.model.esc, v = model(m), T = v.T, st = v.st;
+    if (st.error) {
+      return `<div class="note warn" role="alert">${esc(st.error)}</div><button type="button" class="btn" data-st="retry">${esc(T.retry)}</button>`;
+    }
+    if (!st.data) return `<div class="muted" role="status">${esc(T.loading)}</div>`;
+    const dis = v.admin ? "" : " disabled";
+    const profiles = v.profile === null ? "" : `<div class="prof" role="radiogroup" aria-label="${esc(T.g.band)}">` + PROFILE_ORDER.map((k) => {
+      const on = v.profile === k, p = PROFILES[k];
+      const sub = p ? `+${p[0].toLocaleString(m.lang)} K / −${p[1].toLocaleString(m.lang)} K` : "";
+      return `<button type="button" class="pc2${on ? " on" : ""}" role="radio" aria-checked="${on}" data-stp="${k}"${dis}>`
+        + `<b>${esc(T.prof[k][0])}</b><span>${esc(T.prof[k][1])}</span>${sub ? `<em>${esc(sub)}</em>` : ""}</button>`;
+    }).join("") + `</div>`;
+    const bandFields = BAND.filter((k) => v.by[k]).map((k) => fieldHtml(v.by[k], v, m.lang)).join("");
+    const sect = (key, body) => `<section class="sg"><h4>${esc(T.g[key])}</h4>${body}</section>`;
+    let h = `<div class="muted">${esc(T.intro)}</div>`;
+    if (!v.admin) h += `<div class="note" role="note">${esc(T.admin)}</div>`;
+    h += sect("band", profiles + bandHtml(v, m.lang) + `<div class="sfs">${bandFields}</div>`);
+    for (const [key, keys] of GROUPS) {
+      const fs = keys.filter((k) => v.by[k]).map((k) => fieldHtml(v.by[k], v, m.lang)).join("");
+      const extra = key === "grid" ? `<div class="muted">${esc(T.grid_note)}</div>` : key === "water" ? `<div class="muted">${esc(T.water_ro)}</div>` : "";
+      if (fs || extra) h += sect(key, `<div class="sfs">${fs}</div>${extra}`);
+    }
+    const doms = Array.from(new Set(v.fields.filter((f) => f.kind === "entity").map((f) => f.domain)));
+    h += doms.map((dm) => `<datalist id="stl-${esc(dm)}">` + Object.keys((m.hass && m.hass.states) || {}).filter((e) => e.startsWith(dm + "."))
+      .sort().map((e) => `<option value="${esc(e)}"></option>`).join("") + `</datalist>`).join("");
+    if (v.admin) {
+      h += `<div class="sbar">` + (v.dirty ? `<span class="dirty">● ${esc(T.dirty)}</span>` : "")
+        + `<span class="sp"></span><button type="button" class="btn" data-st="reset"${st.busy ? " disabled" : ""}>${esc(T.reset)}</button>`
+        + `<button type="button" class="btn" data-st="cancel"${st.busy || !Object.keys(v.draft).length ? " disabled" : ""}>${esc(T.cancel)}</button>`
+        + `<button type="button" class="btn pri" data-st="save"${st.busy ? " disabled" : ""}>${esc(st.busy ? T.saving : T.save)}</button></div>`
+        + (st.msg ? `<div class="smsg ${st.err ? "err" : "ok"}" role="status">${esc(st.msg)}</div>` : "")
+        + `<div class="muted">${esc(T.reset_note)}</div>`;
+    }
+    return h + `<div class="muted">${esc(T.more)}</div>`;
+  }
+
+  /* the card's side: load once per language, save the draft, keep it on errors */
+  async function load(card, entry) {
+    const st = card._stg, hass = card._hass, lang = (card._m && card._m.lang) || "en", T = tr(lang);
+    if (!hass || !hass.callWS || st.loading) return;
+    st.lang = lang;
+    if (!entry) { st.error = T.noentry; card._draw(true); return; }
+    st.loading = true;
+    try {
+      const res = await hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
+        service_data: { card: "planner", language: lang, entry_id: entry }, return_response: true });
+      st.data = res && res.response; st.error = st.data ? null : fill(T.err, { msg: "-" });
+    } catch (err) { st.error = fill(T.err, { msg: errText(err) }); }
+    st.loading = false;
+    card._draw(true);
+  }
+
+  async function save(card) {
+    const st = card._stg, T = tr(st.lang);
+    if (st.busy || !st.data) return;                       /* one save at a time */
+    const settings = changes(st.data.fields || [], st.draft);
+    if (!Object.keys(settings).length) { st.msg = T.nochange; st.err = false; card._draw(true); return; }
+    st.busy = true; st.msg = null; card._draw(true);
+    try {
+      await card._hass.callWS({ type: "call_service", domain: DOMAIN, service: "set_card_settings",
+        service_data: { card: "planner", settings, entry_id: st.data.entry_id }, return_response: true });
+      st.draft = {}; st.msg = T.saved; st.err = false;
+      setTimeout(() => { st.data = null; load(card, st.entry); }, 4000);     /* the reloaded values */
+    } catch (err) { st.msg = fill(T.failed, { msg: errText(err) }); st.err = true; }
+    st.busy = false;
+    card._draw(true);
+  }
+
+  /* a click inside the tab; true when handled */
+  function click(card, el) {
+    const st = card._stg, act = el.getAttribute("data-st"), prof = el.getAttribute("data-stp");
+    if (prof !== null) {
+      if (!st.data || !isAdmin(card._hass)) return true;
+      if (prof !== "custom") Object.assign(st.draft, profileDraft(st.data.fields || [], prof));
+      st.msg = null; card._draw(true);
+      if (prof === "custom") { const i = card.shadowRoot.getElementById("stf-plan_preheat_k"); if (i && i.focus) i.focus(); }
+      return true;
+    }
+    if (!act) return false;
+    if (act === "save") save(card);
+    else if (act === "cancel") { st.draft = {}; st.msg = null; card._draw(true); }
+    else if (act === "reset") { st.draft = defaultsDraft((st.data && st.data.fields) || []); st.msg = null; card._draw(true); }
+    else if (act === "retry") { st.error = null; load(card, st.entry); }
+    return true;
+  }
+
+  /* typing: the draft follows every keystroke; the tab redraws on change (no lost caret) */
+  function input(card, el, redraw) {
+    const key = el.getAttribute("data-sf");
+    if (!key) return;
+    card._stg.draft[key] = el.value;
+    if (redraw) card._draw(true);
+  }
+
+  /* called on every redraw while the tab is open */
+  function ensure(card, entry) {
+    const st = card._stg, lang = (card._m && card._m.lang) || "en";
+    st.entry = entry;
+    if (st.loading || st.busy) return;
+    if ((!st.data && !st.error) || (st.data && st.lang !== lang)) load(card, entry);
+  }
+
+  P.settings = { render, model, changes, effective, shown, profileOf, profileDraft, defaultsDraft, load, save, click, input, ensure, PROFILES, I18N };
+  if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
+})();
