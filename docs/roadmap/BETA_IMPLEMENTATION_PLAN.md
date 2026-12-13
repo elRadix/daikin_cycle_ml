@@ -228,3 +228,4 @@ tests under xdist (pass alone).
 | c8817bb | M5 follow-up #641 battery target charge + full-by hour (Configure -> Energy, plan `battery_by` / `battery_short_kwh`) |
 | f507e01 | M6.22 #643 PR1 tariff formula (`price_factor` / `price_adder`) at every price reader; 15-min prices as the hour mean |
 | f45526c | M6.22 #643 PR2 hour-by-hour cost per finished day, saving vs the usual hourly shape, `heat_cost_total.tariff`, diagnostics `price_cost`, Planner card 1.4.0 cost lines |
+| 2c55662 | M6.22 #643 PR3 house plan on price / measured COP, spare solar at the export price, capacity cap (`capacity_limit_kw` / P1 month peak), replay on prod-1 days |
