@@ -240,3 +240,4 @@ tests under xdist (pass alone).
 | da4a09c | #672 Phase 2 Planner card Plan, Hot water and Savings tabs |
 | 9c4a0d4 | #672 Phase 3 Planner card Settings tab (profiles, draft, admin save, read-only) |
 | 3f61eff | #672 Phase 4 Planner card README, screenshots, docs; full suite 100.00 % coverage (only the known local test_515 late-failure error) |
+| d1cc0cb | #672 Phase 5 review follow-up: confirmed save, field validation, sliders, one shared get_card_setup, Checks and diagnostics link, tabs.gif; full suite 100.00 % (known local test_515 error only) |
