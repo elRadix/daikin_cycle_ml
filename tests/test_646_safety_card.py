@@ -117,7 +117,9 @@ async def test_held_values_and_release_all(hass: HomeAssistant) -> None:
     assert f"{NAMES['number.hp_offset']} : 2 (normal 0)" in en
     assert f"by {NAMES['automation.comfort_trim']} · since " in en and "put back at " in en
     assert 'data-act="sf-rel"' in html["en"] and "Release all" in en
-    assert "Last releases" in en and "released by hand Living room: failed: Action climate.set_temperature not found" in en
+    err = a["released"][0]["error"]  # Home Assistant's own text: differs between HA versions
+    assert "climate.set_temperature" in err
+    assert "Last releases" in en and f"released by hand Living room: failed: {err}" in en
     assert "released by hand number.hp_offset2: back to 0" in en
     assert "Alles vrijgeven" in _text(html["nl"]) and "2 waarde(n) vastgehouden" in _text(html["nl"])
     assert "Tout libérer" in _text(html["fr"]) and "Dernières libérations" in _text(html["fr"])
