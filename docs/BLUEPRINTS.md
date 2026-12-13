@@ -48,6 +48,7 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 | [Mild-weather turnover guard](#mild-weather-turnover-guard) | Above the turnover point, holds the heat pump back while the room is too warm | P1/P2 quiet mode, thermostat, switch, ESPAltherma v2 power limit, or nothing (only a message) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fmild_weather_turnover_guard.yaml) | [Settings, changelog](blueprints/mild_weather_turnover_guard/README.md) |
 | [Learning phase guard](#learning-phase-guard) | Pauses your water-temperature automations while the heating-curve advice is still learning | Your automations (on / off) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Flearning_phase_guard.yaml) | [Settings, changelog](blueprints/learning_phase_guard/README.md) |
 | [Smart hot water (boost)](#smart-hot-water-boost) | Heats the tank in a warmer hour, so the scheduled reheat has little left to do; the schedule stays | Onecta water heater mode, P1/P2 DHW boost, ESPAltherma v2 hot-water target | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsmart_hot_water.yaml) | [Settings, changelog](blueprints/smart_hot_water/README.md) |
+| [Solar boost](#solar-boost) | Uses your own spare solar: stores heat in the tank, the floor or the rooms while the panels make more than the house and the battery need | P1/P2 DHW boost, ESPAltherma v2 hot-water target, Onecta water heater, leaving water offset or room setpoint | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsolar_boost.yaml) | [Settings, changelog](blueprints/solar_boost/README.md) |
 | [P1/P2 heating curve sync](#p1p2-heating-curve-sync) | A script you run by hand: writes a new heating curve into field settings 1-00..1-03 | P1/P2 field settings (permanent memory) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml) | [Settings, changelog](blueprints/p1p2_curve_sync/README.md) |
 
 No button? **Settings → Automations & scenes → Blueprints → Import
@@ -448,6 +449,40 @@ nothing ([#642](https://github.com/elRadix/daikin_cycle_ml/issues/642)).
   than the reheat it replaces.
 
 Details: [the blueprint's guide](blueprints/smart_hot_water/README.md).
+
+## Solar boost
+
+Your own solar is the cheapest electricity there is. This blueprint lets
+the heat pump store heat while the panels make more than the house and
+the home battery need, so less of it goes to the grid and less heating is
+needed in the evening ([#641](https://github.com/elRadix/daikin_cycle_ml/issues/641)).
+
+- **When:** Daikin Cycle ML plans the window every hour: the solar
+  forecast of the Energy dashboard, corrected per hour by what it learned
+  against your solar meter (only while that beats the raw forecast), minus
+  the house's own use (learned per hour), the heat pump's normal use and
+  the battery's charge (the battery comes first). The window is the best
+  block of hours with at least 0.5 kW spare.
+- **How much:** the heat your house can store 1 °C above the setpoint
+  (learned from night cooling, else the floor from the home profile) at
+  this week's COP, and what the heat pump can still draw. It starts a
+  little early (the heat pump's learned ramp-up).
+- **How:** a hot-water boost (P1/P2, ESPAltherma, Onecta *performance*),
+  else the leaving water offset up, else the room setpoint up. Everything
+  is put back at the end of the window and by the fail-safe release.
+- **Guards:** comfort ceiling, minimum boost time and pause, the grid
+  delivering for longer than a window, the capacity tariff (a fixed limit
+  and the month's peak), battery first, defrost.
+- **Learning:** every boost is scored afterwards (green share during the
+  boost, use in the evening against normal); boosts that ran on the grid
+  make the next ones smaller.
+- **With others:** during a boost the turnover guard yields, the comfort
+  trim pauses, room start / stop leaves the heating as it is and Smart hot
+  water waits.
+- **Advice:** right when at least half of the advised solar was really
+  exported in the window.
+
+Details: [the blueprint's guide](blueprints/solar_boost/README.md).
 
 ## Which ones to combine
 

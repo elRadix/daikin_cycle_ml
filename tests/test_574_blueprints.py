@@ -38,6 +38,7 @@ def test_every_blueprint_is_listed_and_valid() -> None:
         "automation/daikin_cycle_ml/mild_weather_turnover_guard.yaml",
         "automation/daikin_cycle_ml/room_temp_climate_start_stop.yaml",
         "automation/daikin_cycle_ml/smart_hot_water.yaml",
+        "automation/daikin_cycle_ml/solar_boost.yaml",
         "script/daikin_cycle_ml/p1p2_curve_sync.yaml",
     ]
     for rel in FILES:

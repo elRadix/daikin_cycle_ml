@@ -33,6 +33,8 @@ import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from . import solar_boost as _solar_boost
+
 MAX_RECORDS = 200
 KEEP_S = 35 * 86400.0
 DEFAULT_EXPIRES_H = 6.0
@@ -220,7 +222,8 @@ def _dhw_outcome(rec: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, 
 
 
 OUTCOMES: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any]], dict[str, Any] | None]] = {
-    **{role: _room_outcome for role in ROOM_ROLES}, "dhw": _dhw_outcome}
+    **{role: _room_outcome for role in ROOM_ROLES}, "dhw": _dhw_outcome,
+    "solar_boost": _solar_boost.advice_outcome}           # #641 PR 4: was the spare solar there
 
 
 def settle(state: dict[str, Any], now: float) -> int:

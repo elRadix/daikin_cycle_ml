@@ -25,6 +25,7 @@ BLUEPRINT_VERSIONS: dict[str, str] = {
     "learning_phase_guard": "1.3.0",
     "p1p2_curve_sync": "1.3.0",
     "smart_hot_water": "1.0.0",          # #642 PR 2
+    "solar_boost": "1.0.0",              # #641 PR 4
 }
 BLUEPRINT_DOMAIN: dict[str, str] = {bp: "automation" for bp in BLUEPRINT_VERSIONS}
 BLUEPRINT_DOMAIN["p1p2_curve_sync"] = "script"

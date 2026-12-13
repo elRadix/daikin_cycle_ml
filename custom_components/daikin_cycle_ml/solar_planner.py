@@ -13,7 +13,10 @@ Runs with the ``solar`` sensor's hourly refresh (and on start):
 3. plans today's boost: spare solar after the house, the heat pump's
    normal use (today's house plan, or its learned use per hour) and the
    battery, sized by what the house can store (learned heat per K, #655,
-   else the floor from the home profile) and the heat pump's headroom.
+   else the floor from the home profile) and the heat pump's headroom;
+4. scores the Solar boost blueprint's finished boosts (#641 PR 4: green
+   share during the boost, evening payback) and shrinks the next boosts
+   when they ran on the grid (``size_factor``).
 
 The result is ``coordinator.solar_plan`` (the ``solar`` sensor's ``plan``
 attribute, the Planner timeline). Reads only: nothing is switched.
@@ -22,7 +25,7 @@ from __future__ import annotations
 
 import datetime as dt
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -31,6 +34,7 @@ from homeassistant.util import dt as dt_util
 from . import plan_builder, solar_tracker
 from .const import CONF_FLOOR_AREA_M2, CONF_FLOOR_HEATING_AREA_M2, CONF_HEATING_SYSTEM, CONF_SCREED_CM
 from .engine import day_plan as dp
+from .engine import solar_boost as sb
 from .engine import solar_plan as sp
 from .engine import solar_share as ss
 from .engine import thermal_battery as tb
@@ -105,18 +109,45 @@ def store_kwh_k(coordinator: Any) -> tuple[float | None, str | None]:
     return (cap, "floor") if cap else (None, None)
 
 
+def _hp_profile(series_hp: Mapping[float, float], now: float, tz: dt.tzinfo) -> Callable[[float], float]:
+    """The heat pump's mean use in a local hour over the last week."""
+    by_hour: dict[int, float] = {}
+    for ts, v in series_hp.items():
+        if now - HP_DAYS * 86400.0 <= ts < now:
+            hr = _local(ts, tz).hour
+            by_hour[hr] = by_hour.get(hr, 0.0) + v / HP_DAYS
+    return lambda h: by_hour.get(_local(h, tz).hour, 0.0)
+
+
 def _hp_normal(coordinator: Any, series_hp: Mapping[float, float], hours: list[float], now: float,
                tz: dt.tzinfo) -> dict[float, float]:
     """Today's house plan where it has an hour, else the heat pump's mean
     use in that local hour over the last week."""
     planned = {float(r["ts"]): float(r["kw"]) for r in ((getattr(coordinator, "day_plan", None) or {}).get("hp_plan")
                                                         or []) if isinstance(r.get("kw"), (int, float))}
-    by_hour: dict[int, list[float]] = {}
-    for ts, v in series_hp.items():
-        if now - HP_DAYS * 86400.0 <= ts < now:
-            by_hour.setdefault(_local(ts, tz).hour, []).append(v)
-    return {h: planned[h] if h in planned else
-            (sum(by_hour[hr]) / HP_DAYS if (hr := _local(h, tz).hour) in by_hour else 0.0) for h in hours}
+    prof = _hp_profile(series_hp, now, tz)
+    return {h: planned[h] if h in planned else prof(h) for h in hours}
+
+
+def score_boosts(coordinator: Any, state: dict[str, Any], rows: list[dict[str, float]],
+                 series: Mapping[str, Mapping[float, float]], now: float, tz: dt.tzinfo) -> float:
+    """#641 PR 4: score the Solar boost blueprint's finished boosts (its
+    hold / release reports) and keep the week's export for its advice
+    score; returns the size factor for the next boosts."""
+    from .control import tracker_of  # pylint: disable=import-outside-toplevel
+    boosts = state.setdefault("boosts", [])
+    tracker = tracker_of(coordinator)
+    if tracker is not None:
+        acts = [a for ctrl in (tracker.state.get("controllers") or {}).values()
+                if ctrl.get("role") == "solar_boost" for a in ctrl.get("actions") or []]
+        by_ts = {float(r["ts"]): r for r in rows}
+        prof = _hp_profile(series.get("hp") or {}, now, tz)
+        for s, e in sb.windows(acts, now):
+            if (res := sb.score(s, e, by_ts, prof)) is not None:
+                sb.remember(boosts, res)
+        tracker.state["solar_export"] = sb.keep_export(tracker.state.get("solar_export") or [],
+                                                       series.get("export") or {}, now)
+    return sb.size_factor(boosts)
 
 
 async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None) -> dict[str, Any]:
@@ -140,13 +171,17 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     if m["solar"]:
         series = await solar_tracker._series(hass, m, now - HISTORY_DAYS * 86400.0, now)  # pylint: disable=protected-access
         learned = sp.learn(state, series["solar"], now, slot_of)
-    await coordinator.db.async_set_model_state(STATE_KEY, state)
     out["learning"] = {"skill": sp.skill(state), "slots": sum(1 for s in state["slots"].values()
                                                               if s["n"] >= sp.MIN_SAMPLES),
                        "pending": len(state["pending"]), "learned": learned}
-    if out["reason"] is None:
+    rows: list[dict[str, float]] = []
+    if solar_tracker.reason(m) is None:
         hours = sorted({h for s in series.values() for h in s})
         rows, _ = ss.allocate(hours, series, mode="proportional")
+        out["size_factor"] = score_boosts(coordinator, state, rows, series, now, tz)
+        out["boosts"] = state.get("boosts", [])[-5:]
+    await coordinator.db.async_set_model_state(STATE_KEY, state)
+    if out["reason"] is None:
         base = sp.base_load(rows, key_of) if series.get("import") else None
         batt_line = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("battery") or {}
         batt = sp.battery_model(series["b_in"], series["b_out"], await _soc(hass, batt_line.get("soc")),
@@ -186,7 +221,8 @@ def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     if not isinstance(res, dict):
         return None
     p = res.get("plan") or {}
-    return {k: v for k, v in res.items() if k not in ("plan", "base_load")} | {
+    return {k: v for k, v in res.items() if k not in ("plan", "base_load", "boosts")} | {
+        "boosts": len(res.get("boosts") or []),
         "plan": {k: v for k, v in p.items() if k != "rows"} | {"hours": len(p.get("rows") or [])} if p else None,
         "base_hours": sum(1 for k in ("workday", "weekend") for v in (res.get("base_load") or {}).get(k) or []
                           if v is not None)}

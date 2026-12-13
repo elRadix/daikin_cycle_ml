@@ -30,6 +30,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
 from .const import (
     ATTR_DEFROST_OPERATION,
@@ -44,6 +45,7 @@ from .const import (
 )
 from .engine import lwt_trim_forecast as _lwt_trim
 from .engine import p1p2_writes as _p1p2_writes
+from .engine import solar_boost as _solar_boost
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -332,6 +334,12 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     curve = str((getattr(s, "stooklijn_advies", None) or {}).get("state", "unknown"))
     tank = getattr(c, "dhw_tank", None)     # #642 PR 2: the planned hot-water boost, live
     boost = tank.boost_now(time.time(), attrs, defrost) if tank is not None else None
+    solar = getattr(c, "solar_plan", None) or {}   # #641 PR 4: today's solar boost window, live
+    lang = str(getattr(getattr(hass, "config", None), "language", None) or "en")[:2]
+    sboost = _solar_boost.decide(solar.get("plan"), now=time.time(), defrost=defrost,
+                                 size_factor=float(solar.get("size_factor") or 1.0),
+                                 tz=dt_util.get_default_time_zone(), lang=lang)
+    sboost["soc"] = solar.get("soc")
     return {
         "outdoor_c": outdoor,
         "room_c": room,
@@ -352,6 +360,7 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         "curve_learning": curve == "no_data",
         "notify_configured": "." in str(opts.get("notify_service") or ""),
         "dhw_boost": boost,
+        "solar_boost": sboost,
         # #596 PR 3: the forecast stays above the turnover over the floor's window
         # (aligned to the local outdoor sensor, like the turnover it is compared with)
         **_lwt_trim.mild_ahead(_aligned_weather(c), time.time(), turnover,

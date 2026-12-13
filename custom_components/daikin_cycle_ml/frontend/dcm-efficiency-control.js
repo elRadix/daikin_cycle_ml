@@ -33,7 +33,7 @@
   /* the same table as engine/control_tracker.py (EXCLUSIVE / SINGLE); a test keeps them equal */
   /* #663: start / stop and the comfort trim work together (the trim waits while heating is stopped) */
   const EXCLUSIVE = [["room_temp_climate_start_stop", "mild_weather_turnover_guard"]];
-  const SINGLE = ["damped_lwt_comfort_trim", "room_temp_climate_start_stop", "mild_weather_turnover_guard"];
+  const SINGLE = ["damped_lwt_comfort_trim", "room_temp_climate_start_stop", "mild_weather_turnover_guard", "solar_boost"];
   const LVL = { act: "bad", watch: "watch", stabilizing: "info", good: "good", blocked: "info", off: "info", waiting: "info", idle: "info" };
   const ICON = { good: "✅", watch: "⚠️", bad: "⛔", info: "ℹ️" };
   const SUGG = ["cooldown_h", "deadband_k", "offset", "lwt", "hysteresis_k", "min_on_min", "min_off_min", "frost_guard_c", "turnover_c", "guard_hysteresis_k"];

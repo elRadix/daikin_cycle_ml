@@ -140,7 +140,9 @@ async def test_detects_the_hot_water_controls(hass: HomeAssistant) -> None:
     assert "lwt_target" not in found["espaltherma_v2"]       # a hot-water target is not a water target
 
 
-async def test_boost_plan_and_live_decision(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_boost_plan_and_live_decision(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, freezer: Any) -> None:
+    # local noon (US/Pacific in tests): in the evening no daytime slot is left before the 05:00 reheat
+    freezer.move_to("2026-12-10 20:00:00+00:00")
     entry = await _setup(hass)
     c = entry.runtime_data
     usage = c.dhw_tank

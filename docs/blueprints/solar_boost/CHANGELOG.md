@@ -1,0 +1,13 @@
+# Changelog: Solar boost
+
+## [1.0.0] - 2026-12-13
+
+- First version (#641 PR 4): boosts the heat pump in today's spare-solar
+  window (solar forecast learned against the solar meter, house, the heat
+  pump's normal use and the battery first). Hot-water boost (P1/P2 switch,
+  ESPAltherma hot-water target or powerful switch, Onecta *performance*),
+  leaving water offset or room setpoint, or only a message. Guards:
+  comfort ceiling, minimum boost time and pause, grid import for longer
+  than a window, capacity tariff (fixed limit and the month's peak),
+  battery first, defrost. Advise / Ask / Act with the #653 act gate; each
+  boost scored afterwards and the size adapted.

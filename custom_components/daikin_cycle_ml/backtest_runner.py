@@ -94,4 +94,7 @@ def readiness(hass: HomeAssistant, coordinator: Any, controls: Mapping[str, Any]
         check["backtest"] = b.get("reason") is None and bool(b)
     # #642 PR 2: the hot-water boost's check is the hot-water COP fitted on own runs
     out["smart_hot_water"]["backtest"] = bool((getattr(coordinator, "dhw_schedule", None) or {}).get("cop_model"))
+    # #641 PR 4: the solar boost's check is the forecast learning with a score (7 days of an hour slot)
+    learning = (getattr(coordinator, "solar_plan", None) or {}).get("learning") or {}
+    out["solar_boost"]["backtest"] = learning.get("skill") is not None
     return out

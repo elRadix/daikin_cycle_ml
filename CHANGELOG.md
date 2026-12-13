@@ -247,7 +247,7 @@
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
   `test_652_plan_builder.py`, `test_652_planner_card.py`, `test_642_dhw_boost.py`,
-  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`.
+  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`.
 
 - Smart hot water blueprint (#642 part 2, boost-only): the Daikin
   schedule stays as it is; before a reheat at a poor hot-water COP (night,
@@ -287,6 +287,19 @@
   power and capacity. The Planner timeline gets a `spare` row and a
   `solar_boost` action (#652 phase 4); diagnostics `solar_plan`. Reads
   only: the Solar boost blueprint follows in part 4.
+- **Solar boost** blueprint 1.0.0 (#641 part 4): boosts the heat pump in
+  today's spare-solar window: a hot-water boost (P1/P2, ESPAltherma,
+  Onecta *performance*), else the leaving water offset, else the room
+  setpoint, or only a message. Guards: comfort ceiling, minimum boost time
+  and pause, the grid delivering for longer than a window, the capacity
+  tariff (a fixed limit and the month's peak), battery first, defrost.
+  Starts in Advise; the advice is scored on the solar really exported in
+  the window. Every boost is scored afterwards (green share, evening
+  payback) and boosts that ran on the grid make the next ones smaller.
+  During a boost the turnover guard yields, the comfort trim pauses, room
+  start / stop leaves the heating as it is and Smart hot water waits
+  (control role `solar_boost`, readiness with the solar forecast).
+  Efficiency card 1.21.1: the conflict table knows it.
 - Planner card 1.2.0, **Hot water** tab (#652 phase 3, on #651 and #642;
   only when a tank reports): the tank now with its setpoint and where it
   comes from, hot water drawn today (draws, litres at 40 °C), standing

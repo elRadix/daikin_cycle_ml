@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.21.1] - 2026-12-13
+
+### Fixed
+
+- Control tab: a second Solar boost automation (#641) counts as a conflict
+  (only one copy may write), the same table as the integration.
+
 ## [1.21.0] - 2026-12-12
 
 ### Added
