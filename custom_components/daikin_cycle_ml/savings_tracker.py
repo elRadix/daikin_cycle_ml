@@ -14,7 +14,7 @@ from __future__ import annotations
 import datetime as dt
 import time
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import timedelta
 from typing import Any
 
@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 from . import backtest_runner, control_ledger, cooldown_learner, energy_statistics, solar_tracker
 from .engine import period_reports as pr
 from .engine import savings as sv
+from .engine import solar_share as ss
 from .storage import report_builder as rb
 from .storage import reports as rp
 
@@ -66,6 +67,15 @@ async def _periods(conn: Any, days: set[str], today: str, ssm: int) -> None:
         await rp.upsert_period(conn, ptype, key, pr.ALL, first, last,
                                pr.aggregate(rows, n_days_in_period=n_days), final, force=True)
     await conn.commit()
+
+
+def _green(by_day: Mapping[str, Mapping[str, Any]], fresh: Mapping[str, Any], days: list[str]) -> dict[str, Any] | None:
+    """#641 PR 5: the green share of the judged days (the heat pump's own
+    solar in the same days the savings count)."""
+    blk = [{**b, "day": d} for d in days
+           if isinstance(b := fresh.get(d) or ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("solar"), dict)]
+    agg = ss.aggregate(blk)
+    return None if agg is None else {k: agg.get(k) for k in ("green_kwh", "hp_kwh", "green_pct", "value", "days")}
 
 
 async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None,
@@ -129,8 +139,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     for ptype in PERIODS:
         key = pr.period_key(ptype, last, ssm)
         lo, hi = pr.period_bounds(ptype, key, ssm)
-        periods[ptype] = {"key": key, **sv.aggregate([b for d, b in blocks.items() if lo <= d <= hi])}
-    periods["since_freeze"] = sv.aggregate(list(blocks.values()))
+        periods[ptype] = {"key": key, **sv.aggregate([b for d, b in blocks.items() if lo <= d <= hi]),
+                          "green": _green(by_day, solar, [d for d in blocks if lo <= d <= hi])}
+    periods["since_freeze"] = {**sv.aggregate(list(blocks.values())), "green": _green(by_day, solar, list(blocks))}
     by_control = {t: sv.aggregate([b for b in blocks.values() if b.get("control") == t]) for t in sv.CONTROL_TAGS}
     ledger = await control_ledger.async_update(hass, coordinator, conn, final=final, by_day=by_day,
                                                 blocks=blocks, controllers=ctrls, today=today, now=now,

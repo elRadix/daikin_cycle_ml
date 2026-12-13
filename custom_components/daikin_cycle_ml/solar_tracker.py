@@ -128,6 +128,22 @@ async def day_blocks(hass: HomeAssistant, coordinator: Any, *, final: Sequence[s
     return {d: {**b, "mode": mode} for d, b in res.items() if b is not None}
 
 
+def _has_boost(coordinator: Any) -> bool:
+    """A Solar boost blueprint reports to the control tracker."""
+    from .control import tracker_of  # pylint: disable=import-outside-toplevel
+    tracker = tracker_of(coordinator)
+    ctrls = (tracker.state.get("controllers") or {}) if tracker is not None else {}
+    return any(c.get("role") == "solar_boost" for c in ctrls.values())
+
+
+def _cap_kwh(coordinator: Any) -> float | None:
+    """Electric kWh the house stores at 1 K (the solar plan's store / COP)."""
+    plan = getattr(coordinator, "solar_plan", None) or {}
+    vals = [v for v in (plan.get("store_kwh_k"), plan.get("cop"))
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0]
+    return float(vals[0]) / float(vals[1]) if len(vals) == 2 else None
+
+
 async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None) -> dict[str, Any]:
     """Today so far and the periods for the ``solar`` sensor."""
     now = time.time() if now is None else now
@@ -140,7 +156,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                            "meters": m, "ts": round(now)}
     if why is None:
         t = today.isoformat()
-        blk = (await blocks_for(hass, coordinator, [t], tz, end=now))[t]
+        y = (today - dt.timedelta(days=1)).isoformat()      # not stored before it is final (2 days)
+        live = await blocks_for(hass, coordinator, [y, t], tz, end=now)
+        blk = live[t]
         first = min(pr.period_bounds(p, pr.period_key(p, t, ssm), ssm)[0] for p in ("season", "year"))
         rows = await rp.fetch_days(coordinator.db._require(), first, t, pr.ALL)  # pylint: disable=protected-access
         stored = {r["day"]: b for r in rows if isinstance(b := (r.get("data") or {}).get("solar"), dict)}
@@ -153,6 +171,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         out["days"] = [{"day": d, **{k: v.get(k) for k in ("green_kwh", "hp_kwh", "green_pct", "value")}}
                        for d, v in sorted(stored.items())[-RECENT_DAYS:]]
         out["state"] = (out["month"] or {}).get("green_pct")
+        if not _has_boost(coordinator):        # #641 PR 5: advice without the blueprint
+            yb = stored.get(y) or live[y]
+            out["missed"] = ss.missed({**yb, "day": y} if yb else None, cap_kwh=_cap_kwh(coordinator))
         out["reason"] = None if stored else "no_days"
     coordinator.solar = out
     return out

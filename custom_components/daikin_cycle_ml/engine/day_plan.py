@@ -275,7 +275,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
         actions.append({"kind": "solar_boost", "start": spl["start"], "end": spl["end"],
                         "green_kwh": spl["boost_kwh"], "heat_kwh": spl["heat_kwh"], "extra_k": spl["extra_k"],
                         "basis": "modelled"})
-    planned = [a for a in actions if a["kind"] in ("dhw_reheat", "preheat", "coast")]
+    planned = [a for a in actions if a["kind"] in ("dhw_reheat", "preheat", "coast", "solar_boost")]
     ahead = sorted((a for a in planned if a["end"] > now), key=lambda a: a["start"])
     saving_cost = sum(a.get("saving_cost") or 0.0 for a in moves) + (hp["saving_cost"] if hp and hp.get("actions") else 0.0)
     saving_kwh = sum(a.get("saving_kwh") or 0.0 for a in moves) + (hp["saving_kwh"] if hp and hp.get("actions") else 0.0)

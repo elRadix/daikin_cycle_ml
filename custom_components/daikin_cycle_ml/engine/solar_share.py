@@ -114,3 +114,27 @@ def aggregate(blocks: Iterable[Mapping[str, Any]]) -> dict[str, Any] | None:
     best = max(blocks, key=lambda b: _num(b.get("green_kwh")) or 0.0)
     out["best_day"] = best.get("day") if (_num(best.get("green_kwh")) or 0.0) > 0 else None
     return out
+
+
+MISSED_MIN_KWH = 0.5        # below this the advice is not worth a line
+
+
+def missed(block: Mapping[str, Any] | None, *, cap_kwh: float | None = None) -> dict[str, Any] | None:
+    """#641 PR 5: the advice when no Solar boost blueprint runs. A day that
+    exported solar while the heat pump took grid power: the solar a boost
+    could have used is the smaller of the two, and no more than the heat
+    the house can store (``cap_kwh``, electric kWh at 1 K); None when it is
+    too small to mention."""
+    if not isinstance(block, Mapping) or block.get("v") != SOLAR_VERSION:
+        return None
+    export, hp, green = _num(block.get("export_kwh")), _num(block.get("hp_kwh")), _num(block.get("green_kwh"))
+    if export is None or hp is None:
+        return None
+    grid = max(0.0, hp - (green or 0.0))
+    could = min(export, grid)
+    if cap_kwh is not None and cap_kwh > 0:
+        could = min(could, cap_kwh)
+    if could < MISSED_MIN_KWH:
+        return None
+    return {"day": block.get("day"), "export_kwh": round(export, 1), "grid_kwh": round(grid, 1),
+            "could_kwh": round(could, 1), "capped": cap_kwh is not None and cap_kwh > 0 and could >= cap_kwh}

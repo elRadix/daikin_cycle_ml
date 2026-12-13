@@ -247,7 +247,7 @@
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
   `test_652_plan_builder.py`, `test_652_planner_card.py`, `test_642_dhw_boost.py`,
-  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`.
+  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`, `test_641_solar_report.py`.
 
 - Smart hot water blueprint (#642 part 2, boost-only): the Daikin
   schedule stays as it is; before a reheat at a poor hot-water COP (night,
@@ -300,6 +300,13 @@
   start / stop leaves the heating as it is and Smart hot water waits
   (control role `solar_boost`, readiness with the solar forecast).
   Efficiency card 1.21.1: the conflict table knows it.
+- Solar reporting (#641 part 5): without a Solar boost blueprint the
+  `solar` sensor says how much of yesterday's fed-in solar a boost could
+  have used (`missed`: the smaller of the export and the heat pump's grid
+  electricity, no more than the heat the house stores at 1 K). The savings
+  periods carry the green share of the same days (`green`, #639). The
+  solar boost is a planned action of the `plan` sensor now, so it can be
+  `next`.
 - Planner card 1.2.0, **Hot water** tab (#652 phase 3, on #651 and #642;
   only when a tank reports): the tank now with its setpoint and where it
   comes from, hot water drawn today (draws, litres at 40 °C), standing

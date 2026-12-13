@@ -269,7 +269,7 @@ confidence: a number is only shown when it is measured.
 |---|---|
 | `status`, `confidence` | This month: `collecting`, `no_difference` or `measured`; `low`, `medium`, `high` |
 | `baseline` | `source` (`blueprint`, `own_history`, `reset`), `freeze_day`, `first_day` / `last_day`, `days`, `ready`, `heat_scale`, `controlled_before` |
-| `periods` | `week`, `month`, `season`, `since_freeze`: days judged, saved kWh and %, expected and used kWh, COP against the baseline COP, heat against the frozen house, room effect, starts and BUH minutes avoided, days per control state (not recorded) |
+| `periods` | `week`, `month`, `season`, `since_freeze`: days judged, saved kWh and %, expected and used kWh, COP against the baseline COP, heat against the frozen house, room effect, starts and BUH minutes avoided, days per control state, and `green` (#641: the heat pump's own solar in the same days: `green_kwh`, `hp_kwh`, `green_pct`, `value`, `days`; empty without solar data) (not recorded) |
 | `by_control` | The same over blueprint, mixed and manual days apart (not recorded) |
 | `days` | The last 62 judged days: saved kWh and %, COP, baseline COP, control state, reason (not recorded) |
 | `controllers` | Per blueprint ([#652](https://github.com/elRadix/daikin_cycle_ml/issues/652)): `blueprint`, `role`, first and last day, and per `week` / `month` / `season` / `total`: days, kWh and cost saved (negative = lost), actions, advice followed, `methods` (`modelled`, `measured`, `shared`), confidence (not recorded) |
@@ -306,6 +306,7 @@ price.
 | `reason` | `no_solar` (no solar meter), `no_heat_pump_meter`, `no_days` (no hourly statistics yet), else empty |
 | `plan` | Today's solar plan (#641 part 3, every hour; not recorded), see below |
 | `next_boost` | The boost window if one is planned: `start`, `end`, `boost_kwh` (electric), `heat_kwh`, `extra_k` (the room's rise), `window_spare_kwh`; empty otherwise |
+| `missed` | Only without a Solar boost blueprint (#641 part 5): yesterday's solar that a boost could have used, when it is 0.5 kWh or more: `day`, `export_kwh` (fed in), `grid_kwh` (the heat pump's grid electricity), `could_kwh` (the smaller of the two, no more than the heat the house stores at 1 K), `capped` (the store was the limit); empty otherwise |
 
 Every finalised day also keeps its `solar` block in the day reports
 (#508), and the week, month, season and year reports sum it; days from
@@ -364,7 +365,7 @@ storage and hot-water COP against today's prices).
 | `tank`, `tank_plan` | Measured tank temperature today; the planned curve from now (standing loss, then the reheat's usual top) (not recorded) |
 | `hp_plan`, `room_plan`, `house` | The heat planner's power per hour and room temperature, its cost against holding the room flat; `house.ok` false with `reason` `infeasible` when the heat pump cannot keep the room (not recorded) |
 | `runs` | Today's compressor runs: `start`, `end`, `mode`, `defrost`, `buh` (not recorded) |
-| `actions` | `dhw_reheat` (`planned` and `moved`), `preheat`, `coast`, `solar_boost` (the solar plan's window with `green_kwh`, `heat_kwh`, `extra_k`; not yet in `next`), and the bands `cheap`, `expensive`, `solar` (1 kW and more) and `mild` (above the turnover point), each with `start` / `end`, `saving_kwh`, `saving_cost` and `basis` where it applies (not recorded) |
+| `actions` | `dhw_reheat` (`planned` and `moved`), `preheat`, `coast`, `solar_boost` (the solar plan's window with `green_kwh`, `heat_kwh`, `extra_k`; a planned action, so it can be `next`), and the bands `cheap`, `expensive`, `solar` (1 kW and more) and `mild` (above the turnover point), each with `start` / `end`, `saving_kwh`, `saving_cost` and `basis` where it applies (not recorded) |
 | `spare` | Spare solar per hour from the solar plan (#641): `kw`, `pv` (not recorded) |
 | `next`, `saving_cost`, `saving_kwh` | The next planned action and the day's modelled saving |
 

@@ -149,7 +149,8 @@ def test_timeline_carries_the_solar_plan() -> None:
     res = dp.build(day=day, tz=tz, now=hours[8] + 1800.0, inp={"solar_plan": p})
     boost = [a for a in res["actions"] if a["kind"] == "solar_boost"]
     assert len(boost) == 1 and boost[0]["green_kwh"] == p["boost_kwh"] and boost[0]["basis"] == "modelled"
-    assert len(res["spare"]) == 16 and res["spare"][3]["kw"] == 2.0 and res["next"] is None
+    # #641 PR 5: the boost is a planned action now, so it is the next one
+    assert len(res["spare"]) == 16 and res["spare"][3]["kw"] == 2.0 and res["next"]["kind"] == "solar_boost"
     none = dp.build(day=day, tz=tz, now=hours[8], inp={"solar_plan": {**p, "ok": False}})
     assert not [a for a in none["actions"] if a["kind"] == "solar_boost"] and none["spare"]
     assert dp.build(day=day, tz=tz, now=hours[8], inp={})["spare"] == []
