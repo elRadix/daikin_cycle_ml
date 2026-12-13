@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import loader as yaml_loader
+from custom_components.daikin_cycle_ml.engine.blueprint_tuning import BLUEPRINT_REF
 
 ROOT = Path(__file__).resolve().parent.parent
 BP_ROOT = ROOT / "blueprints"
@@ -48,7 +49,8 @@ def test_every_blueprint_is_listed_and_valid() -> None:
         bp = models.Blueprint(data, expected_domain=domain, path=rel, schema=schemas.BLUEPRINT_SCHEMA)
         meta = data["blueprint"]
         assert meta["domain"] == domain
-        assert meta["source_url"] == f"https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/{rel}"
+        # M7.5: source_url follows engine/blueprint_tuning.py BLUEPRINT_REF ("beta" on the beta branch)
+        assert meta["source_url"] == f"https://github.com/elRadix/daikin_cycle_ml/blob/{BLUEPRINT_REF}/blueprints/{rel}"
         assert meta["homeassistant"]["min_version"] == "2026.9.0" and meta["author"] == "elRadix"
         assert "docs/BLUEPRINTS.md" in meta["description"]
         # every input sits in a named section and is optional (has a default)
@@ -439,7 +441,7 @@ def test_import_badges_point_at_every_blueprint() -> None:
     for doc in (ROOT / "README.md", ROOT / "docs" / "BLUEPRINTS.md"):
         text = doc.read_text()
         for rel in FILES:
-            url = quote(f"https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/{rel}", safe="")
+            url = quote(f"https://github.com/elRadix/daikin_cycle_ml/blob/{BLUEPRINT_REF}/blueprints/{rel}", safe="")
             assert f"redirect/blueprint_import/?blueprint_url={url})" in text, (doc.name, rel)
     guide = (ROOT / "docs" / "BLUEPRINTS.md").read_text()
     assert "## Risks" in guide and "lwt_abs_heating" in guide and "working memory" in guide

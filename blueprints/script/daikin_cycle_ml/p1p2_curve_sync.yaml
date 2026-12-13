@@ -30,7 +30,7 @@ blueprint:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: script
   author: elRadix
-  source_url: https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/script/daikin_cycle_ml/p1p2_curve_sync.yaml
+  source_url: https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/script/daikin_cycle_ml/p1p2_curve_sync.yaml
   homeassistant:
     min_version: "2026.9.0"
   input:

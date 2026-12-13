@@ -214,6 +214,8 @@ async def test_fan_coil_trim_hunts_and_gets_wider_settings(hass: HomeAssistant) 
     assert {d["input"] for d in own["sync"]} == {"min_lwt"}           # fan coils: 30 °C, its default 25 °C
     assert a["blueprints"]["automation.yaml_only"]["house"] is False   # no version reported, no inputs
     assert a["blueprint_catalog"]["damped_lwt_comfort_trim"]["version"] == bt.BLUEPRINT_VERSIONS["damped_lwt_comfort_trim"]
+    # M7.5: the Update button imports from the branch this build belongs to, not the version tag
+    assert a["blueprint_catalog"] == bt.catalog(bt.BLUEPRINT_REF)
     # the alert text names the new values in every language
     words = {"en": "cooldown 1.5 h, deadband 0.4 K", "nl": "1,5 u", "fr": "1,5 h", "it": "1,5 h"}
     for lang, w in words.items():

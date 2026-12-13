@@ -425,6 +425,20 @@
 
 ### Fixed
 
+- Upgrade from v1.40.2: an automation that wrote to the heat pump before
+  it ever reported an advice is grandfathered by the act gate (#653,
+  M7.5): updating its blueprint no longer puts it in Advise for 14 days.
+  New automations still start in Advise. The season, budget, priority and
+  fail-safe checks still apply (`act_gate.<automation>.grandfathered`).
+- The act gate's days in Advise were lost at every Home Assistant restart
+  (the control store dropped them), so the 14 days never completed on an
+  install that restarts; they are kept now.
+- Beta blueprints come from the `beta` branch everywhere: the card's
+  Update button (it pointed at the version tag, which has no smart hot
+  water, solar boost or cheap-hours pre-heat), the card and docs import
+  links and each blueprint's `source_url` (Home Assistant's Re-import put
+  the stable blueprint back). Efficiency card 1.24.1.
+
 - A refresh step that outran its tick budget and then failed was also
   logged by asyncio as "Error doing job ... exception in shielded future"
   on Python 3.13+, next to the integration's own warning. The coordinator

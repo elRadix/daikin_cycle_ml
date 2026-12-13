@@ -19,15 +19,17 @@
 (function () {
   "use strict";
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
-  const GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md";
+  /* M7.5: the same ref as engine/blueprint_tuning.py BLUEPRINT_REF (beta serves its own blueprints) */
+  const REF = "beta";
+  const GUIDE = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/docs/BLUEPRINTS.md`;
   /* #611: the official blueprints, in the order a new user should try them,
      with Home Assistant's import link (the same URLs as docs/BLUEPRINTS.md) */
   const CATALOG = [["damped_lwt_comfort_trim", "automation"], ["room_temp_climate_start_stop", "automation"],
     ["mild_weather_turnover_guard", "automation"], ["learning_phase_guard", "automation"], ["p1p2_curve_sync", "script"],
     ["smart_hot_water", "automation"], ["solar_boost", "automation"], ["cheap_hours_preheat", "automation"]];
-  const BP_SRC = "https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/";
+  const BP_SRC = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/blueprints/`;
   const MY_BLUEPRINTS = "https://my.home-assistant.io/redirect/blueprints/";
-  const DOCS = "https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/blueprints/";
+  const DOCS = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/docs/blueprints/`;
   const manualUrl = (id) => DOCS + encodeURIComponent(id) + "/README.md";
   const importUrl = (id, kind) => "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
     + encodeURIComponent(`${BP_SRC}${kind}/daikin_cycle_ml/${id}.yaml`);

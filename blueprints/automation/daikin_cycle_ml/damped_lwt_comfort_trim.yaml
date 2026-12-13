@@ -22,7 +22,7 @@ blueprint:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
   domain: automation
   author: elRadix
-  source_url: https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/automation/daikin_cycle_ml/damped_lwt_comfort_trim.yaml
+  source_url: https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/automation/daikin_cycle_ml/damped_lwt_comfort_trim.yaml
   homeassistant:
     min_version: "2026.9.0"
   input:

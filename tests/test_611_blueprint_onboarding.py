@@ -25,6 +25,7 @@ from urllib.parse import quote
 import pytest
 
 from homeassistant.core import HomeAssistant
+from custom_components.daikin_cycle_ml.engine.blueprint_tuning import BLUEPRINT_REF
 from tests.test_574_control import _clear_cache, _eid, _fake_component, _refresh  # noqa: F401
 from tests.test_574_control_card import BROWSER, LANGS, SHOTS, _control_states, _node, _with_control
 from tests.test_efficiency_native_card import FRONT, ORDER, _case, _run, _set, _settled, _text
@@ -41,7 +42,7 @@ BLUEPRINTS = {"damped_lwt_comfort_trim": "automation", "room_temp_climate_start_
 
 
 def _import_url(bp: str) -> str:
-    src = f"https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/{BLUEPRINTS[bp]}/daikin_cycle_ml/{bp}.yaml"
+    src = f"https://github.com/elRadix/daikin_cycle_ml/blob/{BLUEPRINT_REF}/blueprints/{BLUEPRINTS[bp]}/daikin_cycle_ml/{bp}.yaml"
     return "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=" + quote(src, safe="")
 
 

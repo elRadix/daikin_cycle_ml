@@ -31,6 +31,12 @@ BLUEPRINT_VERSIONS: dict[str, str] = {
 BLUEPRINT_DOMAIN: dict[str, str] = {bp: "automation" for bp in BLUEPRINT_VERSIONS}
 BLUEPRINT_DOMAIN["p1p2_curve_sync"] = "script"
 RAW_URL = "https://raw.githubusercontent.com/elRadix/daikin_cycle_ml/{ref}/blueprints/{domain}/daikin_cycle_ml/{bp}.yaml"
+# Where the blueprints of this build come from. The beta branch serves its
+# own blueprints (they need act_ok and the season, which main does not have);
+# the blueprint files' source_url and the card's import links use the same ref
+# (tests/test_m75_blueprint_ref.py). Set to "main" when beta merges into main.
+BLUEPRINT_REF = "beta"
+SOURCE_URL = "https://github.com/elRadix/daikin_cycle_ml/blob/{ref}/blueprints/{domain}/daikin_cycle_ml/{bp}.yaml"
 
 # First version with the "Use the house settings" input
 HOUSE_SINCE: dict[str, str] = {
@@ -168,7 +174,7 @@ def describe(blueprint: str, values: Mapping[str, Any]) -> dict[str, Any]:
 
 def catalog(ref: str) -> dict[str, dict[str, str]]:
     """Every official blueprint: the version this release ships and where
-    to import it from (the release tag ``ref``)."""
+    to import it from (the branch or tag ``ref``, normally BLUEPRINT_REF)."""
     return {bp: {"version": ver, "domain": BLUEPRINT_DOMAIN[bp],
                  "url": RAW_URL.format(ref=ref, domain=BLUEPRINT_DOMAIN[bp], bp=bp)}
             for bp, ver in BLUEPRINT_VERSIONS.items()}

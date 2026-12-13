@@ -133,12 +133,26 @@ def _scored(state: Mapping[str, Any], automation: str) -> bool:
                for r in state.get("advice") or ())
 
 
+def _acted_first(state: Mapping[str, Any], automation: str) -> bool:
+    """M7.5: the automation wrote to the heat pump before it ever reported an
+    advice: an install that already acted (v1.40.2 blueprint) keeps acting
+    after the update. One that started in Advise is not grandfathered."""
+    ctrl = (state.get("controllers") or {}).get(automation) or {}
+    first = ctrl.get("first_ts")
+    if first is None or not ctrl.get("actions"):
+        return False
+    since = ((state.get("advise") or {}).get(automation) or {}).get("since")
+    return since is None or float(first) < float(since)
+
+
 def gates(state: dict[str, Any], instances: Mapping[str, Mapping[str, Any]],
           checks: Mapping[str, Mapping[str, Any]], now: float) -> tuple[dict[str, dict[str, Any]], bool]:
     """The #653 act gate of every official blueprint instance, and whether
     the state changed. Once a blueprint has done its advise days with a
     shadow score that part stays done (it stops reporting advice when it
-    acts); readiness and the backtest are checked every time."""
+    acts); readiness and the backtest are checked every time. An automation
+    that acted before the gate existed is grandfathered (M7.5): it keeps
+    acting; the season, budget, priority and fail-safe checks still apply."""
     book: dict[str, dict[str, Any]] = state.get("advise") or {}
     changed = False
     out: dict[str, dict[str, Any]] = {}
@@ -148,6 +162,15 @@ def gates(state: dict[str, Any], instances: Mapping[str, Mapping[str, Any]],
             out[auto] = {"allowed": True, "reasons": [], "gated": False}
             continue
         rec = book.get(auto) or {}
+        if rec.get("grandfathered") or (rec.get("done") is None and _acted_first(state, auto)):
+            if not rec.get("grandfathered"):
+                book[auto] = {**rec, "blueprint": bp, "since": rec.get("since", now), "seen": now,
+                              "done": now, "grandfathered": True}
+                state["advise"] = book
+                changed = True
+            out[auto] = {"allowed": True, "reasons": [], "gated": True, "grandfathered": True,
+                         "advise_days": MIN_ADVISE_DAYS, "need_days": MIN_ADVISE_DAYS}
+            continue
         check = checks.get(bp)
         done = rec.get("done") is not None
         gate = act_allowed(check, bool((check or {}).get("backtest")),

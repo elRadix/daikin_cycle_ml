@@ -249,6 +249,10 @@ async def test_readiness_and_backtest_per_blueprint(hass: HomeAssistant, monkeyp
     monkeypatch.setattr(br, "target_of", lambda hass, coord: 20.5)
     c._heat_loss = {"published": True, "ua_w_k": 180.0, "turnover_c": 12.0}
     from tests.test_574_control_card import _report
+    # M7.5: the trim started in Advise (a new automation): it is gated; one that acted first is grandfathered
+    await hass.services.async_call(DOMAIN, "report_action", {
+        "automation": "automation.comfort_trim", "blueprint": "damped_lwt_comfort_trim", "version": "1.9.0",
+        "kind": "advice", "action": "Water offset 0 → -1 K"}, blocking=True, return_response=True)
     await _report(hass, "automation.comfort_trim", "damped_lwt_comfort_trim", "step", "number.hp_offset", 0, -1)
     await _report(hass, "automation.mild_guard", "mild_weather_turnover_guard", "hold", "select.hp_quiet", "Off", "On")
     await svt.async_refresh(hass, c, now=_now())

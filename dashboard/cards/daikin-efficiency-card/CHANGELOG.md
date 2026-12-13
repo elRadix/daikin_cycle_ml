@@ -1,5 +1,14 @@
 # Changelog · Efficiency card (native)
 
+## [1.24.1] - 2026-12-13
+
+### Fixed
+
+- Control tab: the blueprint import, manual and guide links point at the
+  `beta` branch, the same place as the Update button and each
+  blueprint's `source_url` (they pointed at `main`, which has no beta
+  blueprints).
+
 ## [1.24.0] - 2026-12-13
 
 ### Added

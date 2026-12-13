@@ -122,6 +122,9 @@ def normalize(data: Any) -> dict[str, Any]:
     seen = data.get("held_back_seen")
     if isinstance(seen, Mapping):
         out["held_back_seen"] = {str(k): str(v) for k, v in seen.items()}
+    book = data.get("advise")         # #653 act gate: days in Advise and "done" survive a restart
+    if isinstance(book, Mapping):
+        out["advise"] = {str(k): dict(v) for k, v in book.items() if isinstance(v, Mapping)}
     season = data.get("season")       # #646 §8: kept over a restart (no write before the first check)
     if isinstance(season, Mapping) and season.get("season") in _season.SEASONS:
         out["season"] = dict(season)

@@ -40,7 +40,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, MODE_DHW, VERSION
+from .const import DOMAIN, MODE_DHW
 from . import advice_ask, backtest_runner
 from .engine import blueprint_tuning as bt
 from .engine import advice as adv
@@ -538,7 +538,7 @@ class ControlTracker:
         for auto, row in out["blueprints"].items():
             if auto in per:
                 row.update(house=per[auto]["house"], level=per[auto]["level"], sync=per[auto]["sync"])
-        out["blueprint_catalog"] = bt.catalog(f"v{VERSION}")
+        out["blueprint_catalog"] = bt.catalog(bt.BLUEPRINT_REF)
         out["room_target_mismatch"] = self._room_target_mismatch()     # #659
         entry = getattr(self.coordinator, "entry", None)
         if entry is not None:
