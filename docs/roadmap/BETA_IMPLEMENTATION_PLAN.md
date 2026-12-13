@@ -218,3 +218,4 @@ tests under xdist (pass alone).
 | 62f6040 | M4.18 #652 ph3 Hot water tab on the Planner card (1.2.0) + `boost_plan.next_reheat`; row 16-18 done |
 | c44f5c1 | docs(roadmap): progress row for the Hot water tab, row 16-18 done |
 | — | M4 gate: full suite on c44f5c1: coverage 100.00 % (branch), no failures; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error |
+| 3e83c45 | M5.19 #641 PR2 green share of the heat pump (sensor `solar`, `solar_share` option, day blocks + period rows) |
