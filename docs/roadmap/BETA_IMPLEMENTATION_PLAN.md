@@ -222,3 +222,4 @@ tests under xdist (pass alone).
 | d25a7ad | M5.19 #641 PR3 solar plan: forecast bias learning (skill-gated), base load, battery, ramp-up, boost plan; #652 ph4 `spare` row + `solar_boost` action |
 | 5908ee4 | M5.20 #641 PR4 Solar boost blueprint 1.0.0, `engine/solar_boost.py`, role `solar_boost` + arbitration, boost scoring + size factor; Efficiency card 1.21.1 |
 | f099bae | M5.21 #641 PR5 part 1: `missed` advice on the `solar` sensor, savings periods `green` (#639), `solar_boost` in plan `next` |
+| db140c8 | M5.21 #641 PR5 part 2: Reports Solar tab, green badge on all six native cards, Planner solar boost + spare, Efficiency catalog + missed note |
