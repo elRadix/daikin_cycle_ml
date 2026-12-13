@@ -22,6 +22,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .control_ledger import _points, price_source, tariff
+from .engine import day_expect as de
 from .engine import day_plan as dp
 from .engine import dhw_schedule as dsch
 from .engine import energy_detect as ed
@@ -35,6 +36,13 @@ SUPPLY_DAYS = 14
 MIN_SUPPLY_HOURS = 12
 DEFAULT_SUPPLY_C = 35.0
 DEFAULT_HP_KW = 3.0
+# #643: the capacity tariff is a hard limit. Option "capacity_limit_kw", else the month's peak
+# so far from a P1 monthly-peak entity (never raise it); the Belgian tariff bills at least 2.5 kW.
+CONF_CAPACITY_LIMIT_KW = "capacity_limit_kw"
+CAPACITY_FLOOR_KW = 2.5
+BASE_LOAD_KW = 0.5          # the rest of the house while the heat pump runs
+MIN_HP_KW = 0.5
+MONTH_PEAK_KEYS = ("maximum_demand_current_month", "monthly_power_peak_w")
 
 
 def _num(v: Any) -> float | None:
@@ -126,6 +134,29 @@ def _room(hass: HomeAssistant, coordinator: Any) -> tuple[float | None, float | 
     return (_num(st.state) if st is not None else None), target
 
 
+def capacity(hass: HomeAssistant, coordinator: Any) -> dict[str, Any] | None:
+    """#643: the quarter-hour demand the plan may not exceed (kW) and where it comes from."""
+    opt = _num((getattr(coordinator, "options", None) or {}).get(CONF_CAPACITY_LIMIT_KW))
+    if opt is not None and opt > 0:
+        return {"limit_kw": opt, "source": "option"}
+    line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("p1_peak") or {})
+    eid = str(line.get("entity") or "")
+    st = hass.states.get(eid) if eid.split(".")[-1].endswith(MONTH_PEAK_KEYS) else None
+    v = _num(st.state) if st is not None else None
+    if st is None or v is None:
+        return None
+    kw = v / 1000.0 if str(st.attributes.get("unit_of_measurement") or "W") == "W" else v
+    return {"limit_kw": max(kw, CAPACITY_FLOOR_KW), "source": "month_peak", "entity": eid}
+
+
+def house_cop(coordinator: Any) -> Callable[[float], float] | None:
+    """#643: the measured space-heating COP by outdoor temperature (the forecast's bands)."""
+    bands = (getattr(coordinator, "_expect_models", None) or {}).get("cop") or {}
+    if not bands:
+        return None
+    return lambda o: float(de.cop_at(bands, o) or 0.0)
+
+
 def dhw_inputs(coordinator: Any, day_start: float) -> dict[str, Any]:
     sch = getattr(coordinator, "dhw_schedule", None) or {}
     use = getattr(coordinator, "dhw_usage", None) or {}
@@ -159,7 +190,11 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     fit = getattr(coordinator, "_heat_loss", None) or {}
     house = {"fit": fit, "cooldown": getattr(coordinator, "house_cooldown", None) or {}, "room_c": room,
              "target_c": target, "supply_c": supply_fit(rows), "turnover_c": _num(fit.get("turnover_c")),
-             "cop_at": None, "hp_max_kw": DEFAULT_HP_KW}
+             "cop_at": house_cop(coordinator), "hp_max_kw": DEFAULT_HP_KW, "cap": None}
+    cap = capacity(hass, coordinator)
+    if cap:
+        house["cap"] = cap
+        house["hp_max_kw"] = min(DEFAULT_HP_KW, max(MIN_HP_KW, float(cap["limit_kw"]) - BASE_LOAD_KW))
     inp = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
            "solar_wh": await solar(hass, coordinator), "measured_out": measured,
            "forecast_t": (lambda ts: wf.t_at(wrows, ts)) if wrows else None,

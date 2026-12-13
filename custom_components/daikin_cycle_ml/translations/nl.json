@@ -809,6 +809,7 @@
           "solar_share": "Groen aandeel van de warmtepomp",
           "battery_target_soc": "Doellading batterij",
           "battery_target_hour": "Batterij vol om (uur)",
+          "capacity_limit_kw": "Capaciteitslimiet (kW)",
           "energy_not_used": "Niet gebruikt",
           "gas_calorific_kwh_m3": "Calorische waarde gas"
         },
@@ -819,6 +820,7 @@
           "solar_share": "Hoe de zelf gebruikte zonnestroom verdeeld wordt: Evenredig geeft de warmtepomp hetzelfde groene aandeel als de rest van het huis (eerlijke standaard); Warmtepomp eerst geeft haar het eerste recht op de zonnestroom en de zonnelading van de batterij (een bovengrens). Zonder afnamemeter wordt Warmtepomp eerst gebruikt.",
           "battery_target_soc": "De lading (%) die het zonneplan voor de thuisbatterij reserveert voordat zonnestroom als over telt voor een boost. 100 = vol.",
           "battery_target_hour": "Het lokale uur (0-23) waarop de batterij haar doellading moet hebben. Het plan laadt haar dan zo laat mogelijk voor dat uur, zodat de zon ervoor eerst naar een boost kan. Leeg: zo vroeg mogelijk.",
+          "capacity_limit_kw": "Het kwartiervermogen dat de plannen nooit mogen overschrijden (capaciteitstarief). De warmtepomp wordt gepland op hoogstens dit min 0,5 kW voor de rest van het huis. Leeg: de maandpiek tot nu van een P1-meter (DSMR, HomeWizard), minstens 2,5 kW; zonder meter geen limiet.",
           "energy_not_used": "Wat je niet hebt: de functies die het nodig hebben blijven uit.",
           "energy_import_price": "Een prijssensor (bijvoorbeeld Nord Pool). Leeg = de prijs uit het Energie-dashboard of een integratie met dynamische prijzen.",
           "energy_solar": "Een sensor voor zonne-energie. Leeg = de zonneproductie uit het Energie-dashboard.",

@@ -367,7 +367,7 @@ storage and hot-water COP against today's prices).
 | `solar` | Solar forecast per hour in kW (the Energy dashboard's forecast) (not recorded) |
 | `t_out` | Outdoor temperature per hour, `src` `measured` before now and `forecast` after it (not recorded) |
 | `tank`, `tank_plan` | Measured tank temperature today; the planned curve from now (standing loss, then the reheat's usual top) (not recorded) |
-| `hp_plan`, `room_plan`, `house` | The heat planner's power per hour and room temperature, its cost against holding the room flat; `house.ok` false with `reason` `infeasible` when the heat pump cannot keep the room (not recorded) |
+| `hp_plan`, `room_plan`, `house` | The heat planner's power per hour and room temperature, its cost against holding the room flat; `house.ok` false with `reason` `infeasible` when the heat pump cannot keep the room; `house.cop` (`measured`: the forecast's COP bands by outdoor temperature, else `carnot`), `house.hp_max_kw` (the heat pump's planned maximum, under the capacity limit), `house.cap` (`limit_kw`, `source` `option` or `month_peak`, `entity`), `house.solar_hours` (hours priced with spare solar at the export price) (#643; not recorded) |
 | `runs` | Today's compressor runs: `start`, `end`, `mode`, `defrost`, `buh` (not recorded) |
 | `actions` | `dhw_reheat` (`planned` and `moved`), `preheat`, `coast`, `solar_boost` (the solar plan's window with `green_kwh`, `heat_kwh`, `extra_k`; a planned action, so it can be `next`), and the bands `cheap`, `expensive`, `solar` (1 kW and more) and `mild` (above the turnover point), each with `start` / `end`, `saving_kwh`, `saving_cost` and `basis` where it applies (not recorded) |
 | `spare` | Spare solar per hour from the solar plan (#641): `kw`, `pv` (not recorded) |

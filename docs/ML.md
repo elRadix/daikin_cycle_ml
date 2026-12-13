@@ -287,6 +287,20 @@ minimum planned as a recovery (EMHASS's priced floors, penalty 1000 per K
 per step), a backup price per step. Not ported: the coupled second store,
 cool mode, the MILP optimizer.
 
+**Today's house plan** (`engine/day_plan.house_plan`, #652 / #643): the
+DP above over the hours left today, the room between 0.5 °C below and
+1 °C above the setpoint, against holding it flat. Each hour costs
+price / COP per kWh of heat, with the COP from the forecast's measured
+bands by outdoor temperature (#547; Carnot when there are none). An hour
+with spare solar (the solar plan, #641) is priced at the export price for
+the share it covers, so the sun beats a cheap grid hour. The heat pump is
+capped under the capacity limit (option, or the month's P1 peak; at least
+2.5 kW, minus 0.5 kW for the house). It re-plans every 15 minutes from the
+measured room temperature. Replayed on prod-1's real days (tests/
+test_643_planner.py): always feasible at 3 and 2 kW, inside the band,
+never dearer than flat, pre-heat hours lower in price / COP than coast
+hours.
+
 **`engine/heat_model.py`**: the Carnot COP and the COP of charging a tank
 (+5 K approach); the tank step `dT = (heat − draw − loss) / C` with
 `C = litres × 4.186 / 3600`; draws laid on the plan by local clock time

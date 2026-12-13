@@ -81,6 +81,7 @@ FIELDS: dict[str, dict[str, Any]] = {
     "price_adder": {"num": (-0.5, 1, 0.001), "unit": "/kWh", "default": 0.0, "t": "energy"},
     "battery_target_soc": {"num": (10, 100, 5), "unit": "%", "default": 100, "t": "energy"},   # #641 solar plan
     "battery_target_hour": {"num": (0, 23, 1), "unit": "h", "default": None, "t": "energy"},
+    "capacity_limit_kw": {"num": (1, 25, 0.1), "unit": "kW", "default": None, "t": "energy"},   # #643
 }
 
 # card -> its settings, the inputs it needs and the rules it shows
@@ -111,7 +112,7 @@ CARDS: dict[str, dict[str, list[str]]] = {
     "planner": {                                     # #652: today's timeline
         "fields": ["energy_import_price", "energy_export_price", "energy_tank", "price_factor", "price_adder", "solar_share",
                    "battery_target_soc",
-                   "battery_target_hour", "weather_entity",
+                   "battery_target_hour", "capacity_limit_kw", "weather_entity",
                    "indoor_temp_sensor", "outdoor_sensor_entity"],
         "checks": ["source", "import_price", "export_price", "solar", "tank", "outdoor", "room", "weather",
                    "heat_loss_days"],

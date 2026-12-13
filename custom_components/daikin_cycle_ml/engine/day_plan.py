@@ -187,17 +187,30 @@ def tank_plan(*, now: float, tank_c: float | None, loss_k_per_h: float | None, r
     return out
 
 
+def solar_price(p: float, spare_kw: float | None, export: float | None, hp_kw: float) -> float:
+    """#643: an hour's price for the heat pump when the sun has spare power:
+    the covered share at the export price (what the kWh would have earned),
+    the rest at the import price. Solar beats a cheap grid hour."""
+    cover = min(1.0, max(0.0, spare_kw or 0.0) / hp_kw) if hp_kw > 0 else 0.0
+    return (export or 0.0) * cover + p * (1.0 - cover)
+
+
 def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, Any]],
                t_out: Sequence[dict[str, Any]], fit: Mapping[str, Any], cooldown: Mapping[str, Any],
                room_c: float | None, target_c: float | None, supply_c: Callable[[float], float],
                cop_at: Callable[[float], float] | None, hp_max_kw: float,
-               max_heat_kw: float | None) -> dict[str, Any] | None:
-    """The cheapest way through the hours ahead against holding the target."""
+               max_heat_kw: float | None, spare: Mapping[float, float] | None = None,
+               export_price: float | None = None) -> dict[str, Any] | None:
+    """The cheapest way through the hours ahead against holding the target:
+    each hour costs price / COP(outdoor, supply) per kWh of heat (#643), an
+    hour with spare solar at the export price, the heat pump capped at
+    ``hp_max_kw`` (capacity tariff)."""
     ks = [k for k, h in enumerate(hours) if h + H > now and price[k]["v"] is not None and t_out[k]["v"] is not None]
     if len(ks) < 3 or room_c is None or target_c is None:
         return None
     ks = ks[:next((i for i in range(1, len(ks)) if ks[i] != ks[i - 1] + 1), len(ks))]   # contiguous
-    pr = [float(price[k]["v"]) for k in ks]
+    sp = spare or {}
+    pr = [solar_price(float(price[k]["v"]), sp.get(hours[k]), export_price, hp_max_kw) for k in ks]
     out = [float(t_out[k]["v"]) for k in ks]
     sup = [supply_c(o) for o in out]
     cfn = (lambda s, o: cop_at(o)) if cop_at is not None else None
@@ -222,7 +235,8 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
         "saving_kwh": round(sum(flat["hp_kw"]) - sum(plan["hp_kw"]), 2),
         "hp_plan": [{"ts": hours[k], "kw": round(v, 2)} for k, v in zip(ks, plan["hp_kw"], strict=True)],
         "room_plan": [{"ts": hours[k] + H, "v": round(v, 2)} for k, v in zip(ks, plan["trajectory"][1:], strict=True)],
-        "flat_cost": round(flat["cost"], 3), "plan_cost": round(plan["cost"], 3), "actions": []}
+        "flat_cost": round(flat["cost"], 3), "plan_cost": round(plan["cost"], 3), "actions": [],
+        "hp_max_kw": round(hp_max_kw, 2), "solar_hours": sum(1 for k in ks if (sp.get(hours[k]) or 0.0) > 0)}
     if flat["cost"] <= 0 or save < PREHEAT_MIN_SAVING * flat["cost"]:
         return res
     sel = [ks[0] + i for i in range(len(ks))]
@@ -265,18 +279,20 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
                           loss_kw=float(dhw.get("loss_kw") or 0.0), export_price=inp.get("export_price"))
         actions += moves
     hp = None
+    spl = inp.get("solar_plan") or {}
     if house.get("fit") and house.get("cooldown") and now < end:
         hp = house_plan(hours=hours, now=now, price=price, t_out=t_out, fit=house["fit"], cooldown=house["cooldown"],
                         room_c=house.get("room_c"), target_c=house.get("target_c"),
                         supply_c=house.get("supply_c") or (lambda o: 35.0), cop_at=house.get("cop_at"),
-                        hp_max_kw=float(house.get("hp_max_kw") or 3.0), max_heat_kw=house.get("max_heat_kw"))
+                        hp_max_kw=float(house.get("hp_max_kw") or 3.0), max_heat_kw=house.get("max_heat_kw"),
+                        spare={float(r["ts"]): float(r["spare"]) for r in spl.get("rows") or []},
+                        export_price=inp.get("export_price"))
         if hp and hp.get("ok"):
             actions += hp["actions"]
     tank = [{"ts": t, "v": round(v, 1)} for t, v in inp.get("tank_samples") or [] if hours[0] <= t < min(now, end)]
     plan_tank = (tank_plan(now=max(now, hours[0]), tank_c=dhw.get("tank_c"), loss_k_per_h=dhw.get("loss_k_per_h"),
                            reheats=[m for m in moves], top_c=dhw.get("top_c"), end=end)
                  if now < end and dhw.get("tank_c") is not None else [])
-    spl = inp.get("solar_plan") or {}
     spare = [{"ts": r["ts"], "kw": round(float(r["spare"]), 2), "pv": round(float(r["pv"]), 2)}
              for r in spl.get("rows") or [] if hours[0] <= r["ts"] < end]
     if spl.get("ok"):
@@ -293,7 +309,8 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
         "tank": tank, "tank_plan": plan_tank, "spare": spare,
         "hp_plan": (hp or {}).get("hp_plan") or [], "room_plan": (hp or {}).get("room_plan") or [],
         "house": None if hp is None else {k: hp.get(k) for k in ("ok", "reason", "saving_cost", "saving_kwh",
-                                                                  "flat_cost", "plan_cost")},
+                                                                  "flat_cost", "plan_cost", "hp_max_kw", "solar_hours")}
+        | {"cop": "measured" if house.get("cop_at") else "carnot", "cap": house.get("cap")},
         "runs": [r for r in inp.get("runs") or [] if r["end"] > hours[0] and r["start"] < end],
         "actions": sorted(actions, key=lambda a: (a["start"], a["kind"])),
         "next": ahead[0] if ahead else None,

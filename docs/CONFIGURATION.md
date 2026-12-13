@@ -249,6 +249,7 @@ in this order:
 | `solar_share` | How the solar the home used is split for the heat pump's green share ([#641](https://github.com/elRadix/daikin_cycle_ml/issues/641), sensor `solar`): **Proportional** (default) gives it the same green share as the rest of the house, **Heat pump first** the first claim (an upper bound) |
 | `battery_target_soc` | The charge (%) the solar plan leaves for the home battery before it counts solar as spare for a boost ([#641](https://github.com/elRadix/daikin_cycle_ml/issues/641)); default 100 (full). Set it to what your battery management actually keeps |
 | `battery_target_hour` | The local hour (0-23) by which the battery is to reach that charge. The plan then charges it as late as possible before that hour, so the morning sun can go to a boost first; after it the battery holds its target. Empty (default): as early as possible |
+| `capacity_limit_kw` | The quarter-hour demand (kW) the plans may never exceed (capacity tariff, #643). The house plan keeps the heat pump at this minus 0.5 kW for the rest of the house, at most 3 kW. Empty (default): the month's peak so far from a P1 monthly-peak entity (DSMR `maximum_demand_current_month`, HomeWizard `monthly_power_peak_w`), at least 2.5 kW; without one, no limit |
 | `energy_not_used` | Inputs you do not have: the features that need them stay off |
 | `gas_calorific_kwh_m3` | kWh per m³ of your gas (on the bill; about 10.5-11.5 in Belgium and the Netherlands); empty = 11.0. Used for the boiler's measured efficiency (#644) |
 
