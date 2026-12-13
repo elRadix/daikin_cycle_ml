@@ -13,7 +13,7 @@
  * Options (all optional):
  *   device_id:   heat pump device (when you have several)
  *   title:       card title
- *   default_tab: today | actions | water | savings
+ *   default_tab: today | plan | water | savings | settings (1.x "actions" = plan)
  *   language:    '' (auto) | en | nl | fr | it
  */
 (function () {
@@ -133,88 +133,13 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.4.0";
+  const CARD_VERSION = "2.0.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water"];
-  const NARROW_PX = 520;
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today"];
+  const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
-  const STYLE = `
-    :host { display: block; }
-    ha-card { overflow: hidden; container-type: inline-size; }
-    .head { display: flex; gap: 12px; align-items: center; padding: 14px 16px;
-      background: linear-gradient(135deg, rgba(0,151,224,0.16), rgba(0,151,224,0.04)); border-bottom: 3px solid var(--dcm-accent, #0097E0); }
-    .ic { width: 40px; height: 40px; border-radius: 10px; background: var(--dcm-accent, #0097E0); display: flex; align-items: center;
-      justify-content: center; font-size: 20px; flex-shrink: 0; }
-    .hm { min-width: 0; flex: 1; }
-    .ht { font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hs { font-size: .82em; font-weight: 600; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .body { padding: 10px 14px 14px; color: var(--primary-text-color); display: grid; gap: 10px; min-width: 0; }
-    .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--divider-color); }
-    .tabs::-webkit-scrollbar { display: none; }
-    .tab { border: 0; background: none; font: inherit; font-size: .86em; font-weight: 700; padding: 8px 10px; min-height: 36px; cursor: pointer;
-      color: var(--secondary-text-color); border-bottom: 3px solid transparent; white-space: nowrap; }
-    .tab.on { color: var(--primary-text-color); border-bottom-color: var(--dcm-accent, #0097E0); }
-    .tab:focus-visible, .x:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
-    .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .tile { background: var(--secondary-background-color); border-radius: 12px; padding: 8px 10px; min-width: 0; border-left: 4px solid transparent; }
-    .tiles.t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .note.adv { border-left: 4px solid #8E24AA; }
-    .tile.wide { grid-column: 1 / -1; border-left-color: var(--dcm-accent, #0097E0); }
-    .tile.lv-cheap { border-left-color: #43A047; } .tile.lv-expensive { border-left-color: #E53935; }
-    .tk { font-size: .72em; font-weight: 700; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tv { font-size: 1.15em; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-    .ts { font-size: .78em; font-weight: 600; color: var(--secondary-text-color); }
-    .chart { min-width: 0; }
-    .tl { width: 100%; height: auto; display: block; touch-action: manipulation; }
-    .tl .bg { fill: var(--secondary-background-color); }
-    .tl .ln { fill: var(--primary-text-color); font-size: 10.5px; font-weight: 700; }
-    .tl .sc { fill: var(--secondary-text-color); font-size: 8.5px; font-variant-numeric: tabular-nums; }
-    .tl .ax { fill: var(--secondary-text-color); font-size: 9px; text-anchor: middle; font-variant-numeric: tabular-nums; }
-    .tl .gl { stroke: var(--divider-color, #e0e0e0); stroke-width: 1; }
-    .tl .now { stroke: var(--primary-text-color); stroke-width: 1.5; stroke-dasharray: 3 2; }
-    .tl .nowt { fill: var(--primary-text-color); font-size: 9px; font-weight: 800; text-anchor: middle; }
-    .tl .pl { fill: #fff; font-size: 9px; font-weight: 700; text-anchor: middle; pointer-events: none; }
-    .tl .sel { fill: var(--dcm-accent, #0097E0); opacity: .14; }
-    .tl .hit { fill: transparent; cursor: pointer; }
-    .lg { display: flex; gap: 6px 12px; flex-wrap: wrap; justify-content: center; font-size: .76em; color: var(--secondary-text-color); }
-    .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
-    .lg i.line, .lg i.dash { height: 0; border-top: 2.5px solid; border-radius: 0; width: 14px; vertical-align: 3px; } .lg i.dash { border-top-style: dashed; }
-    .hint { text-align: center; }
-    .hour { background: var(--secondary-background-color); border-radius: 10px; padding: 8px 12px; }
-    .hh { display: flex; justify-content: space-between; align-items: center; font-weight: 800; margin-bottom: 4px; }
-    .x { border: 0; background: none; font: inherit; font-size: 1.2em; line-height: 1; cursor: pointer; color: var(--secondary-text-color); min-width: 32px; min-height: 32px; }
-    .kvs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 2px 12px; }
-    .kv { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--divider-color); padding: 3px 0; font-size: .88em; min-width: 0; }
-    .kv b { font-variant-numeric: tabular-nums; text-align: right; }
-    .note { padding: 9px 12px; border-radius: 10px; background: var(--secondary-background-color); font-size: .86em; line-height: 1.35; }
-    .note.warn { border-left: 4px solid #FB8C00; }
-    .muted { color: var(--secondary-text-color); font-size: .8em; }
-    .ro { font-style: italic; }
-    .acts { display: grid; gap: 8px; }
-    .act { background: var(--secondary-background-color); border-radius: 10px; padding: 8px 12px; border-left: 4px solid #8E8E93; }
-    .act.k-preheat { border-left-color: #F4511E; } .act.k-coast { border-left-color: #5C6BC0; } .act.k-dhw_reheat { border-left-color: #8E24AA; } .act.k-solar_boost { border-left-color: #7CB342; }
-    .act.past { opacity: .55; }
-    .ah { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-    .bs { font-size: .72em; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color);
-      border: 1px solid var(--divider-color); border-radius: 999px; padding: 0 7px; white-space: nowrap; }
-    .aw { font-size: .86em; line-height: 1.35; margin-top: 2px; }
-    .sv { font-size: .86em; font-weight: 800; color: #2E7D32; margin-top: 2px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip { font-size: .78em; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: var(--secondary-background-color); border: 1px solid var(--divider-color); }
-    .chip.k-cheap { border-color: #43A047; } .chip.k-expensive { border-color: #E53935; } .chip.k-solar { border-color: #FFB300; } .chip.k-mild { border-color: #0097E0; }
-    h4 { margin: 4px 0 0; font-size: .82em; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color); }
-    .tw { overflow-x: auto; }
-    table { border-collapse: collapse; width: 100%; font-size: .86em; color: inherit; }
-    th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--divider-color); }
-    th { font-size: .78em; color: var(--secondary-text-color); font-weight: 700; }
-    td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } td.neg { color: #C62828; }
-    @container (max-width: 520px) {
-      .tiles, .tiles.t4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .tl .ax { font-size: 11px; } .tl .ln { font-size: 11.5px; } .tl .sc { font-size: 10px; } .tl .nowt { font-size: 10.5px; }
-    }
-  `;
 
   function define() {
     if (!PARTS.every((k) => P[k]) || customElements.get(TAG)) return;
@@ -227,7 +152,7 @@
 
       setConfig(config) {
         if (!config || typeof config !== "object") throw new Error("Invalid configuration");
-        if (config.default_tab && !M.TABS.includes(config.default_tab)) throw new Error("default_tab must be one of: " + M.TABS.join(", "));
+        if (config.default_tab && !M.TABS.includes(M.tabOf(config.default_tab))) throw new Error("default_tab must be one of: " + M.TABS.join(", "));
         this._config = Object.assign({}, config);
         this._ui = { narrow: this.clientWidth > 0 && this.clientWidth < NARROW_PX };
         this._sig = null;
@@ -258,7 +183,7 @@
         if (!this._config || !this._hass) return;
         if (!this.shadowRoot) {
           this.attachShadow({ mode: "open" });
-          this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card><div id="root"></div></ha-card>`;
+          this.shadowRoot.innerHTML = `<style>${P.styles}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });
@@ -271,9 +196,10 @@
         const st = ids.plan && this._hass.states[ids.plan];
         const sv = ids.savings && this._hass.states[ids.savings];
         const hw = ids.dhw_usage && this._hass.states[ids.dhw_usage];
+        const hc = ids.heat_cost_total && this._hass.states[ids.heat_cost_total];      /* #672: the cost lines refresh too */
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
         const sig = JSON.stringify(this._ui) + "#" + lang + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
-          + "#" + (hw ? hw.last_updated : "-");
+          + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
         this._m = M.buildModel(this._hass, this._config, this._ui);
@@ -289,6 +215,12 @@
         if (this._setup) this._setup.draw();
       }
 
+      /* keyboard: the selected tab keeps the focus after the redraw */
+      _focusTab(tab) {
+        const b = this.shadowRoot && this.shadowRoot.querySelector(`.tab[data-tab="${tab}"]`);
+        if (b && b.focus) b.focus({ preventScroll: true });
+      }
+
       _set(patch) {
         Object.assign(this._ui, patch);
         this._draw(true);
@@ -299,7 +231,17 @@
         for (const el of path) {
           if (!el || !el.getAttribute) continue;
           const tab = el.getAttribute("data-tab");
-          if (tab) { this._set({ tab, hour: null }); return; }
+          if (tab) {
+            const kb = this.shadowRoot.activeElement === el;   /* keyboard (or a focused tab): keep the focus on it */
+            this._set({ tab, hour: null });
+            if (kb) this._focusTab(tab);
+            return;
+          }
+          if (el.getAttribute("data-act") === "tl") {            /* the timeline folds; the state survives redraws */
+            ev.preventDefault();
+            this._set({ tl: !(this._m && this._m.today && this._m.today.tlOpen) });
+            return;
+          }
           const h = el.getAttribute("data-h");
           if (h !== null) {
             const i = parseInt(h, 10);

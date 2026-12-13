@@ -291,7 +291,7 @@ async def test_planner_shows_the_solar_boost(hass: HomeAssistant, monkeypatch: p
     out = await asyncio.to_thread(planner_node, {lang: {**base, "lang": lang} for lang in ("en", "nl", "fr", "it")})
     en = out["cases"]["en"]
     assert any(p["kind"] == "solar_boost" for p in en["model"]["planned"])
-    acts = _text(en["html"]["actions"])
+    acts = _text(en["html"]["plan"])
     assert "Solar boost 12:40–16:00" in acts
     def js1(v: float) -> str:                                           # toFixed(1) rounds half up
         return str(Decimal(str(v)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
@@ -300,7 +300,7 @@ async def test_planner_shows_the_solar_boost(hass: HomeAssistant, monkeypatch: p
     today = en["html"]["today"]
     assert "spare solar" in _text(today) and "#7CB342" in today
     for lang, word in (("nl", "Zonneboost 12:40–16:00"), ("fr", "Boost solaire 12:40–16:00"), ("it", "Boost solare 12:40–16:00")):
-        assert word in _text(out["cases"][lang]["html"]["actions"]), lang
+        assert word in _text(out["cases"][lang]["html"]["plan"]), lang
     if _playwright():
         await asyncio.to_thread(_planner_chromium, base)
 

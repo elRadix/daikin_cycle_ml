@@ -45,7 +45,7 @@ def test_build_passes_the_band() -> None:
     from tests.test_652_day_plan import DAY, TZ, _inp
     inp = _inp()
     r = dp.build(day=DAY, tz=TZ, now=HOURS[9], inp={**inp, "house": {**inp["house"], "band_k": (0.0, 2.0)}})
-    assert r["house"]["band_k"] == [0.0, 2.0] and r["house"]["target_c"] == 20.5
+    assert r["house"]["band_k"] == [0.0, 2.0] and r["house"]["target_c"] == 20.5 and r["house"]["room_c"] == 20.3
 
 
 def test_band_from_options() -> None:

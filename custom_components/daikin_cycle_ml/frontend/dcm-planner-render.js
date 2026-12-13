@@ -195,21 +195,38 @@
       + `</table></div><div class="muted">${P.model.esc(T.sv_basis)}</div>`;
   }
 
+  const ICONS = { today: "☀", plan: "🗓", water: "💧", savings: "€", settings: "⚙" };
+
+  function header(m) {
+    const T = m.T, esc = P.model.esc, td = m.today;
+    const sub = [m.day ? T.today + " · " + m.day : T.today];
+    if (td && td.updated) sub.push(td.updated);
+    return `<div class="head"><div class="ic" aria-hidden="true">🗓️</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
+      + `<div class="hs">${esc(sub.join(" · "))}${td && td.stale ? ` · <span class="stale">${esc(T.td.stale)}</span>` : ""}</div></div>`
+      + `<span class="advo" title="${esc(T.read_only)}">${esc(T.td.advice)}</span></div>`;
+  }
+
+  function tabBar(m) {
+    const T = m.T, esc = P.model.esc;
+    return `<div class="tabs" role="tablist" style="--n:${m.tabs.length}">` + m.tabs.map((t) => `<button class="tab${t === m.tab ? " on" : ""}" role="tab" `
+      + `aria-selected="${t === m.tab}" aria-label="${esc(T.tabs[t])}" data-tab="${t}"><span class="ti" aria-hidden="true">${ICONS[t]}</span>`
+      + `<span class="tn">${esc(T.tabs[t])}</span></button>`).join("") + `</div>`;
+  }
+
   function render(m) {
     const T = m.T, esc = P.model.esc;
-    let h = `<div class="head"><div class="ic">🗓️</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
-      + `<div class="hs">${esc(m.day ? T.today + " · " + m.day : T.today)}</div></div></div><div class="body">`;
-    if (m.status === "no_entity") return h + `<div class="note warn">${esc(T.no_entity)}</div></div>`;
-    if (m.status === "waiting") return h + `<div class="note">${esc(T.waiting)}</div></div>`;
-    h += `<div class="tabs" role="tablist">` + m.tabs.map((t) => `<button class="tab${t === m.tab ? " on" : ""}" role="tab" `
-      + `aria-selected="${t === m.tab}" data-tab="${t}">${esc(T.tabs[t])}</button>`).join("") + `</div>`;
-    if (m.tab === "today") h += tiles(m) + `<div class="chart">${timelineSvg(m)}</div>` + legend(m) + hourBox(m) + cost(m) + notes(m);
-    else if (m.tab === "actions") h += actionList(m) + notes(m);
+    let h = header(m);
+    if (m.status === "no_entity") return h + `<div class="body"><div class="note warn">${esc(T.no_entity)}</div></div>`;
+    if (m.status === "waiting") return h + `<div class="body"><div class="note">${esc(T.waiting)}</div></div>`;
+    h += tabBar(m) + `<div class="body" role="tabpanel" aria-label="${esc(T.tabs[m.tab])}">`;
+    if (m.tab === "today") h += m.today ? P.today.render(m) : tiles(m);
+    else if (m.tab === "plan") h += actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);
-    else h += savingsTable(m);
+    else if (m.tab === "savings") h += savingsTable(m);
+    else h += P.settings.render(m);
     return h + `<div class="muted ro">${esc(T.read_only)}</div></div>`;
   }
 
-  P.render = { render, timelineSvg, lanes, legend, actionList, savingsTable, COLORS: C };
+  P.render = { render, header, tabBar, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

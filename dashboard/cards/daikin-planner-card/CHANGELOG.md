@@ -1,5 +1,28 @@
 # Changelog · Planner card (native)
 
+## [2.0.0] - Unreleased
+
+### Changed (#672, in progress on `beta`)
+
+- New layout: a compact header (title, plan time, a warning when the plan
+  is more than an hour old, an *Advice only* badge) and five icon tabs:
+  Today, Plan, Hot water, Savings (Settings follows). `default_tab:
+  actions` from 1.x still opens the Plan tab.
+- Today: the next recommendation first (time, why, modelled saving, what
+  it does to the room from the plan's own comfort band), four tiles (room
+  with target and plan band, today's modelled saving, the price now, solar
+  now with today's peak), a compact price chart with the now line, the
+  cheapest and dearest windows still ahead and negative prices below the
+  zero line, the upcoming actions, the detailed timeline (folded on a
+  phone, open on a wide card; keyboard-operable) and yesterday's measured
+  cost against the usual hours as two bars on one scale.
+- The card redraws when `heat_cost_total` changes (the cost lines could
+  stay a day behind).
+- Reasons for pre-heat and coast quote the plan's band (`plan_preheat_k`,
+  `plan_coast_k`, Configure → Energy) instead of fixed 1 °C / 0.5 °C.
+- Stylesheet in its own part (`dcm-planner-styles.js`); layout by the
+  card's own width, from 320 px; 44 px touch targets.
+
 ## [1.4.0] - 2026-12-13
 
 ### Added

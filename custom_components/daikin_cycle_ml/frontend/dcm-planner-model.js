@@ -13,7 +13,9 @@
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr", "it"];
-  const TABS = ["today", "actions", "water", "savings"];
+  const TABS = ["today", "plan", "water", "savings", "settings"];     // #672 v2.0
+  const LEGACY = { actions: "plan" };                                  // YAML from 1.x keeps working
+  const tabOf = (t) => LEGACY[t] || t;
   const PLANNED = ["dhw_reheat", "preheat", "coast", "solar_boost"];
   const BANDS = ["cheap", "expensive", "solar", "mild"];
   const SUFFIX = {
@@ -116,7 +118,7 @@
       lines.push(fill(ms === null ? T.cost.month : ms >= 0 ? T.cost.month_saved : T.cost.month_lost,
         { cost: cash(num(mo.cost)), n: mo.days, v: ms === null ? "" : cash(Math.abs(ms)), d: mo.days_saved || 0 }));
     }
-    return { lines, saved: sv };
+    return { lines, saved: sv, actual: num(y.cost), normal: num(y.normal_cost) };
   }
 
   /* the plan sensor's rows on the day's axis: x from 0 (start) to 1 (end) */
@@ -153,8 +155,9 @@
     };
   }
 
-  function actionView(ac, T, hhmm, cash, now, lang) {
-    const vars = { from: hhmm(ac.start), to: hhmm(ac.end), time: hhmm(ac.start),
+  function actionView(ac, T, hhmm, cash, now, lang, band) {
+    const bk = Array.isArray(band) && band.length === 2 ? band.map(num) : [0.5, 1.0];   /* #672: the plan's own band */
+    const vars = { from: hhmm(ac.start), to: hhmm(ac.end), time: hhmm(ac.start), lo: fmt(bk[0], 1, lang), hi: fmt(bk[1], 1, lang),
       planned: ac.planned ? hhmm(ac.planned) : "", t: ac.turnover_c,
       kwh: num(ac.green_kwh) === null ? "" : fmt(num(ac.green_kwh), 1, lang), k: num(ac.extra_k) === null ? "" : fmt(num(ac.extra_k), 1, lang) };
     const key = ac.kind === "dhw_reheat" && ac.moved ? "dhw_reheat_moved" : ac.kind;
@@ -166,7 +169,7 @@
           : fill(T.saving_cost, { cost: cash(cost) });
     }
     return { kind: ac.kind, title: fill(T.act[key] || ac.kind, vars), why: fill(T.why[key] || "", vars), saving,
-      basis: ac.basis ? (T.basis[ac.basis] || ac.basis) : null, start: num(ac.start), end: num(ac.end),
+      basis: ac.basis ? (T.basis[ac.basis] || ac.basis) : null, start: num(ac.start), end: num(ac.end), cost,
       past: num(ac.end) !== null && now !== null && num(ac.end) <= now, planned: PLANNED.includes(ac.kind) };
   }
 
@@ -209,7 +212,7 @@
     const T = P.i18n[lang] || P.i18n.en;
     const ids = resolveEntities(hass, config);
     const st = ids.plan && hass.states[ids.plan];
-    const m = { lang, T, ids, title: (config && config.title) || T.title, tabs: ["today", "actions"], notes: [] };
+    const m = { lang, T, ids, title: (config && config.title) || T.title, tabs: ["today", "plan"], notes: [] };
     if (!st) return Object.assign(m, { status: "no_entity", tab: "today" });
     const a = st.attributes || {};
     if (num(a.start) === null || num(a.end) === null) return Object.assign(m, { status: "waiting", tab: "today" });
@@ -221,16 +224,20 @@
     /* #652 ph3: the Hot water tab, only while a tank reports */
     m.water = P.water ? P.water.model(hass, ids, T, lang, hhmm, tl) : null;
     if (m.water) m.tabs.push("water");
-    if (rows.length) m.tabs.push("savings");
-    const want = (ui && ui.tab) || (config && config.default_tab) || "today";
+    m.cost = costView(hass, ids, T, cash, lang);
+    if (rows.length || m.cost) m.tabs.push("savings");
+    if (P.settings) m.tabs.push("settings");                  /* #672 Phase 3 */
+    const want = tabOf((ui && ui.tab) || (config && config.default_tab) || "today");
     m.tab = m.tabs.includes(want) ? want : "today";
     m.status = "ok";
     m.hours = tl.price.map((r) => ({ i: r.i, ts: r.ts, label: hhmm(r.ts) }));
     const now = num(a.now);
-    const acts = (Array.isArray(a.actions) ? a.actions : []).map((ac) => actionView(ac, T, hhmm, cash, now, lang));
+    const band = (a.house || {}).band_k;
+    const acts = (Array.isArray(a.actions) ? a.actions : []).map((ac) => actionView(ac, T, hhmm, cash, now, lang, band));
     m.planned = acts.filter((ac) => ac.planned);
     m.bands = acts.filter((ac) => BANDS.includes(ac.kind));
-    const next = a.next ? actionView(a.next, T, hhmm, cash, now, lang) : null;
+    const next = a.next ? actionView(a.next, T, hhmm, cash, now, lang, band) : null;
+    m.next = next;
     const cur = tl.price.find((r) => r.ts <= now && now < r.ts + 3600);
     const cheap = m.bands.filter((b) => b.kind === "cheap" && !b.past).map((b) => hhmm(b.start) + "–" + hhmm(b.end));
     const saved = num(a.saving_cost);
@@ -251,13 +258,14 @@
     m.narrow = !!(ui && ui.narrow);
     m.hour = ui && ui.hour !== undefined && ui.hour !== null ? hourView(tl, ui.hour, a, T, hhmm, cash, lang) : null;
     m.savings = rows.map((r) => Object.assign(r, { fmt: (b) => (b.cost === null ? T.none : cash(b.cost)) }));
-    m.cost = costView(hass, ids, T, cash, lang);
     m.cash = cash;
     m.day = a.day;
+    m.hhmm = hhmm;
+    m.today = P.today ? P.today.model(m, a, { hhmm, cash, ui }) : null;
     return m;
   }
 
-  P.model = { DOMAIN, LANGS, TABS, SUFFIX, esc, num, fill, pickLang, resolveEntities, timeline, actionView, hourView,
+  P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, timeline, actionView, hourView,
     savingsRows, buildModel, clock, money, costView };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

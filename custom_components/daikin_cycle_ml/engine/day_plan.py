@@ -314,7 +314,8 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
         "house": None if hp is None else {k: hp.get(k) for k in ("ok", "reason", "saving_cost", "saving_kwh",
                                                                   "flat_cost", "plan_cost", "hp_max_kw", "solar_hours",
                                                                   "band_k", "target_c")}
-        | {"cop": "measured" if house.get("cop_at") else "carnot", "cap": house.get("cap")},
+        | {"cop": "measured" if house.get("cop_at") else "carnot", "cap": house.get("cap"),
+           "room_c": house.get("room_c")},                     # #672: the room when the plan was made
         "runs": [r for r in inp.get("runs") or [] if r["end"] > hours[0] and r["start"] < end],
         "actions": sorted(actions, key=lambda a: (a["start"], a["kind"])),
         "next": ahead[0] if ahead else None,

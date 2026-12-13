@@ -36,10 +36,11 @@ from tests.test_native_cards_responsive import _playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
-FILES = ["dcm-planner-model.js", "dcm-planner-i18n.js", "dcm-planner-render.js", "dcm-planner-water.js", "daikin-planner-card.js"]
+FILES = ["dcm-planner-model.js", "dcm-planner-i18n.js", "dcm-planner-render.js", "dcm-planner-water.js", "dcm-planner-styles.js",
+         "dcm-planner-today.js", "daikin-planner-card.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-planner-shots"
 LANGS = ("en", "nl", "fr", "it")
-TABS = ["today", "actions", "water", "savings"]
+TABS = ["today", "plan", "water", "savings"]   # #672: "actions" is now "plan" (legacy YAML still maps)
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 
@@ -84,6 +85,13 @@ async def _states(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, savings:
     return {"states": states, "entities": ents, "devices": devices, "config": {"time_zone": "Europe/Brussels", "currency": "EUR"}}
 
 
+def _clock(base: dict[str, Any]) -> float | None:
+    """#672: a minute after the plan was made, so the card does not call it stale."""
+    pid = next(k for k, v in base["entities"].items() if v["translation_key"] == "plan")
+    ts = base["states"][pid]["attributes"].get("ts")
+    return ts + 60 if isinstance(ts, (int, float)) else None
+
+
 RUNNER = r"""
 const vm = require('vm'); const fs = require('fs');
 const D = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -97,8 +105,11 @@ const out = { tags: Object.keys(ctx.customElements._d), picker: win.customCards,
 for (const [name, c] of Object.entries(D.cases)) {
   const hass = { states: c.states, entities: c.entities, config: c.config, language: c.lang, locale: { language: c.lang } };
   const res = { html: {} };
-  for (const tab of D.tabs) res.html[tab] = P.render.render(M.buildModel(hass, c.cfg || {}, { tab }));
-  const m = M.buildModel(hass, c.cfg || {}, { tab: 'today', hour: 13 });
+  /* #672: the card's clock a minute after the plan was made (a stale plan only when a case asks for it) */
+  const pid = Object.keys(c.entities || {}).find((k) => c.entities[k].translation_key === 'plan'), plan = pid && c.states[pid];
+  const clock = c.clock !== undefined ? c.clock : plan ? plan.attributes.ts + 60 : undefined;
+  for (const tab of D.tabs) res.html[tab] = P.render.render(M.buildModel(hass, c.cfg || {}, { tab, clock }));
+  const m = M.buildModel(hass, c.cfg || {}, { tab: 'today', hour: 13, clock });
   res.hourHtml = P.render.render(m);
   res.model = { tabs: m.tabs, status: m.status, ids: m.ids, hour: m.hour, tiles: m.tiles, notes: m.notes, planned: m.planned,
     bands: m.bands.length, n: m.hours ? m.hours.length : 0, lanes: m.tl ? P.render.lanes(m).list.map((l) => l.key) : [] };
@@ -129,25 +140,27 @@ async def test_planner_card_under_node(hass: HomeAssistant, monkeypatch: pytest.
             assert set(out["i18n"][k][sub]) == set(out["i18n"]["en"][sub]), (k, sub)
     en = out["cases"]["en"]
     m = en["model"]
-    assert m["status"] == "ok" and m["tabs"] == ["today", "actions", "water", "savings"] and m["n"] == 24
+    assert m["status"] == "ok" and m["tabs"] == ["today", "plan", "water", "savings"] and m["n"] == 24
     assert m["lanes"] == ["price", "solar", "t_out", "tank", "hp", "runs", "plan"]
     assert m["ids"]["plan"].startswith("sensor.") and m["ids"]["savings"]
     today = _text(en["html"]["today"])
-    assert "Next" in today and "Price now" in today and "€0.17" in today and "13:00–14:00" not in today
+    assert "Next recommendation" in today and "Price now" in today and "€0.17" in today
+    assert 'class="hour"' not in en["html"]["today"]                        # no hour tapped yet (#672: the hero shows its own time)
     assert "measured" in today and "forecast / plan" in today and "cheap" in today and "now" in today
     assert "Tap an hour" in today and "Advice only" in today
     hour = _text(en["hourHtml"])
     assert "13:00–14:00" in hour and "€0.17/kWh · cheap" in hour and "3.0 kW" in hour         # the sunny hour
     assert any(p["kind"] == "dhw_reheat" and "13:00" in p["title"] and "19:00" in p["title"] for p in m["planned"])
-    plan = _text(en["html"]["actions"])
+    plan = _text(en["html"]["plan"])
     assert "Hot water at 13:00 instead of 19:00" in plan and "modelled" in plan and "saves €" in plan
     assert "Coast" in plan and "Expensive 17:00–21:00" in plan
     sv = _text(en["html"]["savings"])
     assert "damped_lwt_comfort_trim" in sv and "kWh" in sv and "Season" in sv
     for lang, word in (("nl", "Warm water om 13:00 in plaats van 19:00"), ("fr", "Eau chaude à 13:00 au lieu de 19:00"),
                        ("it", "Acqua calda alle 13:00 invece delle 19:00")):
-        assert word in _text(out["cases"][lang]["html"]["actions"]), lang
-    assert "Volgende" in _text(out["cases"]["nl"]["html"]["today"]) and "Suivant" in _text(out["cases"]["fr"]["html"]["today"])
+        assert word in _text(out["cases"][lang]["html"]["plan"]), lang
+    assert "Volgend advies" in _text(out["cases"]["nl"]["html"]["today"])
+    assert "Prochaine recommandation" in _text(out["cases"]["fr"]["html"]["today"])
     assert "&lt;b&gt;x&lt;/b&gt;" in out["empty"] and "plan sensor" in out["empty"]
     assert "15 minutes" in out["waiting"]
 
@@ -160,7 +173,7 @@ async def test_planner_card_without_savings_or_price(hass: HomeAssistant, monkey
     a["house"] = None
     out = _node({"bare": {**base, "lang": "en", "cfg": {"default_tab": "savings"}}})
     m = out["cases"]["bare"]["model"]
-    assert m["tabs"] == ["today", "actions", "water"]                      # no blueprint ledger: tab hidden
+    assert m["tabs"] == ["today", "plan", "water"]                      # no blueprint ledger: tab hidden
     notes = " ".join(n["text"] for n in m["notes"])
     assert "No import price" in notes and "heat storage" in notes
     assert m["tiles"][2]["v"] == "—"
@@ -217,7 +230,7 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
         for sub in ("src", "kind", "boost_reason", "leg", "col"):
             assert set(out["i18n"][k]["w"][sub]) == set(out["i18n"]["en"]["w"][sub]), (k, sub)
     en = out["cases"]["en"]
-    assert en["model"]["tabs"] == ["today", "actions", "water"] and en["model"]["ids"]["dhw_usage"] == hid
+    assert en["model"]["tabs"] == ["today", "plan", "water"] and en["model"]["ids"]["dhw_usage"] == hid
     w = _text(en["html"]["water"])
     assert "Tank now 41.0 °C setpoint 43 °C · ESPAltherma" in w and "1 draw · 36 L at 40 °C" in w
     assert "Standing loss 0.16 K/h 0.82 kWh/day" in w and "Needed 49 °C too low" in w
@@ -236,7 +249,7 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     assert "No boost planned" in e and "Too few hot-water runs" in e and "No draws yet today." in e
     assert "Learning your weekly pattern: 3 of 7 days." in e and "60 °C reached 2.4 days ago" in e and "Weekly pattern" in e
     assert "Darker" not in e and "Needed —" in e and "Next reheat" not in e
-    assert out["cases"]["gone"]["model"]["tabs"] == ["today", "actions"]   # no tank: no tab
+    assert out["cases"]["gone"]["model"]["tabs"] == ["today", "plan"]   # no tank: no tab
 
 
 BROWSER = r"""
@@ -247,6 +260,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
   for (const [name, w, dark, lang] of [['phone', 390, false, 'en'], ['desktop', 900, true, 'nl']]) {
     const p = await b.newPage({ viewport: { width: w, height: 1300 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light' });
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+    if (D.clock) await p.clock.setFixedTime(new Date(D.clock * 1000));   /* #672: the plan is fresh */
     const css = dark ? ':root{--card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--secondary-background-color:#282828;--divider-color:#3a3a3a}body{background:#111}'
       : ':root{--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#727272;--secondary-background-color:#f3f3f3;--divider-color:#e0e0e0}body{background:#fafafa}';
     await p.setContent(`<html><head><style>${css}</style></head><body style="margin:0;padding:8px;font-family:sans-serif"><div id="c"></div></body></html>`);
@@ -278,7 +292,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       res.kept = R.getElementById('root').firstChild === before && !!q('.hour');
       q('[data-act="close"]').click(); await wait(30);
       res.closed = !q('.hour');
-      q('[data-tab="actions"]').click(); await wait(30);
+      q('[data-tab="plan"]').click(); await wait(30);
       res.acts = R.querySelectorAll('.act').length; res.fits.actions = fits();
       q('[data-tab="savings"]').click(); await wait(30);
       res.table = !!q('table'); res.fits.savings = fits();
@@ -296,7 +310,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); });
     await p.waitForTimeout(50);
     await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-hour.png' });
-    await p.evaluate(() => document.querySelector('daikin-planner-card').shadowRoot.querySelector('[data-tab="actions"]').click());
+    await p.evaluate(() => document.querySelector('daikin-planner-card').shadowRoot.querySelector('[data-tab="plan"]').click());
     await p.waitForTimeout(50);
     await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-plan.png' });
     /* the Setup button under the card, as on the other native cards (#588) */
@@ -341,7 +355,7 @@ async def test_planner_card_in_chromium(hass: HomeAssistant, monkeypatch: pytest
     SHOTS.mkdir(exist_ok=True)
     proc = subprocess.run(["node", "-e", BROWSER], capture_output=True, text=True, timeout=180, check=False,
                           input=json.dumps({"files": [str(FRONT / f) for f in FILES], "setup": str(FRONT / "dcm-setup.js"),
-                                            "base": base, "resp": resp, "shots": str(SHOTS)}))
+                                            "base": base, "resp": resp, "shots": str(SHOTS), "clock": _clock(base)}))
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
     for name in ("phone", "desktop"):
@@ -374,6 +388,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
   for (const [name, w, dark, lang] of [['phone', 390, false, 'en'], ['desktop', 900, true, 'nl']]) {
     const p = await b.newPage({ viewport: { width: w, height: 1400 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light' });
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+    if (D.clock) await p.clock.setFixedTime(new Date(D.clock * 1000));   /* #672: the plan is fresh */
     const css = dark ? ':root{--card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--secondary-background-color:#282828;--divider-color:#3a3a3a}body{background:#111}'
       : ':root{--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#727272;--secondary-background-color:#f3f3f3;--divider-color:#e0e0e0}body{background:#fafafa}';
     await p.setContent(`<html><head><style>${css}</style></head><body style="margin:0;padding:8px;font-family:sans-serif"><div id="c"></div></body></html>`);
@@ -414,7 +429,7 @@ async def test_hot_water_tab_in_chromium(hass: HomeAssistant, monkeypatch: pytes
     SHOTS.mkdir(exist_ok=True)
     proc = subprocess.run(["node", "-e", WATER_BROWSER], capture_output=True, text=True, timeout=180, check=False,
                           input=json.dumps({"files": [str(FRONT / f) for f in FILES], "setup": str(FRONT / "dcm-setup.js"),
-                                            "base": base, "resp": resp, "shots": str(SHOTS)}))
+                                            "base": base, "resp": resp, "shots": str(SHOTS), "clock": _clock(base)}))
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
     for name in ("phone", "desktop"):

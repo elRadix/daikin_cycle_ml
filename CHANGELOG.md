@@ -4,6 +4,7 @@
 
 ### Added
 
+- Planner card 2.0.0 (#672, in progress): five tabs (Today, Plan, Hot water, Savings; Settings to follow), a Today tab led by the next recommendation with room / saving / price / solar tiles, a compact price chart with the windows ahead, the upcoming actions, a foldable timeline and measured cost against the usual hours; redraws on `heat_cost_total`. The plan's `house` also carries `room_c`.
 - Planner comfort band settings (#672): Configure -> Energy `plan_preheat_k` (default 1.0 K) and `plan_coast_k` (default 0.5 K) set how far the house plan may preheat above and coast below the room target; the defaults keep today's plan. The plan's `house` now carries `band_k` and `target_c`. Capability audit for Planner card v2.0 in `docs/roadmap/PLANNER_V2_CAPABILITIES.md`.
 - Fail-safe release (#646 §1, roadmap #653 M0): every value a blueprint
   writes away from its normal setting is held with the value to return to.
