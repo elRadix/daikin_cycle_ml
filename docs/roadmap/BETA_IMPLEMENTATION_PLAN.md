@@ -229,3 +229,4 @@ tests under xdist (pass alone).
 | f507e01 | M6.22 #643 PR1 tariff formula (`price_factor` / `price_adder`) at every price reader; 15-min prices as the hour mean |
 | f45526c | M6.22 #643 PR2 hour-by-hour cost per finished day, saving vs the usual hourly shape, `heat_cost_total.tariff`, diagnostics `price_cost`, Planner card 1.4.0 cost lines |
 | 2c55662 | M6.22 #643 PR3 house plan on price / measured COP, spare solar at the export price, capacity cap (`capacity_limit_kw` / P1 month peak), replay on prod-1 days |
+| 656c086 | M6.22 #643 PR4 Cheap hours pre-heat blueprint 1.0.0, `automation.price_shift`, role `price_shift`, advice scored on paid prices, Efficiency card 1.23.0; row 22 done |
