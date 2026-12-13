@@ -51,6 +51,11 @@
   changes. Disabled or refusal-only blueprints remain in history without
   owning the card controls (#683).
 
+### Changed
+
+- Refresh the pinned ESPAltherma beta snapshots. Supported sensor labels and
+  model definitions are unchanged (#640).
+
 ### Security
 
 - Manual database management now requires an active Home Assistant
