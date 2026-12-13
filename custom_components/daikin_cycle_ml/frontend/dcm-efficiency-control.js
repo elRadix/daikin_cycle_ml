@@ -302,7 +302,7 @@
     if (ui.ctlMsg) s += `<div class="note warn" role="status">${esc(ui.ctlMsg)}</div>`;
     const bad = unitBad(A.unit_control);
     if (bad) s += `<div class="note warn" data-unit="${bad}">⚠️ ${esc(t.unit[bad])}</div>`;
-    if (P.safety) s += P.safety.roomNote(c);   /* #659 */
+    if (P.safety) s += P.safety.roomNote(c) + P.safety.seasonNote(c);   /* #659, #646 §8 */
     if (P.safety) s += P.safety.held(c, f, ui, m.admin !== false);   /* #646 §1: held values, Release all */
     const keys = Object.keys(bps).sort((x, y) => (bps[y].enabled - bps[x].enabled) || x.localeCompare(y));
     const active = keys.filter((k) => (A.active || []).includes(k));

@@ -394,7 +394,9 @@
   cheap hours, hybrid price) are held back with reason `season` and what
   they hold is put back (release reason `season`); hot water and the
   safety guards keep running. `control` attribute `season`, blueprints
-  read `automation.season` (`engine/season.py`).
+  read `automation.season` (`engine/season.py`). Efficiency card 1.24.0:
+  a ☀️ / ❄️ note in the Control tab, *Paused for the summer* as the
+  blueprint's reason, release reason *summer or cooling started*.
 
 ### Changed
 

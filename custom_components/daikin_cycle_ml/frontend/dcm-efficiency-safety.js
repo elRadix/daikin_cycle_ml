@@ -12,6 +12,8 @@
  * §4 + §5: under every blueprint what it still needs (readiness, with
  * where to set it) and its backtest on the last 30 days. Data: readiness /
  * backtest.
+ * §8: in summer and while cooling a note on top, and "paused" as the reason
+ * of a space-heating blueprint. Data: season.
  */
 (function () {
   "use strict";
@@ -29,6 +31,8 @@
       bt: "Backtest, last {d} days: would have saved {kwh} kWh{pct}, {w} writes a day{cold} (estimate).", bt_cold: ", room below target for {n} h",
       bt_r: { no_hours: "Backtest: no recorded hours yet.", no_saving_role: "Backtest: this blueprint protects, it does not save energy.",
         no_target: "Backtest: needs the room setpoint.", no_room: "Backtest: needs a room temperature.", no_heat_loss: "Backtest: needs the measured heat loss." },
+      back_season: { summer: "Paused for the summer: hot water only.", cooling: "Paused while the heat pump cools." },
+      ssn: { summer: "Summer: hot water only. The space-heating blueprints are paused until a day is colder than {t} °C.", cooling: "The heat pump cools: the space-heating blueprints are paused." },
       back: { priority: "Held back: {by} comes first (higher priority).", budget: "Held back: it used its share of the {by} writes for today.",
         reserve: "Held back: the {by} writes left today are kept for the fail-safe release.",
         account: "Held back: the {by} account has too few calls left today; the last {k} stay for its own polling and the app." }, again: "Again from {t}.",
@@ -40,7 +44,7 @@
       rel_done: "Put back: {list}.", rel_fail: "Not put back: {list}.", failed: "Not released: {msg}",
       rel_help: "Release all puts every held value back to its normal setting now. The blueprints keep running and may hold a value again later; turn a blueprint off to stop it.",
       sec_rel: "Last releases", rel_sum: "last {t}", ok: "back to {n}", ko: "failed: {e}",
-      why: { service: "released by hand", source_stale: "heat pump data stale", shutdown: "Home Assistant stopped", removed: "automation removed",
+      why: { season: "summer or cooling started", service: "released by hand", source_stale: "heat pump data stale", shutdown: "Home Assistant stopped", removed: "automation removed",
         disabled: "automation turned off", max_time: "maximum hold time", silent: "automation silent" },
     },
     nl: {
@@ -55,6 +59,8 @@
       bt: "Terugtest, laatste {d} dagen: had {kwh} kWh bespaard{pct}, {w} schrijfacties per dag{cold} (schatting).", bt_cold: ", kamer {n} u onder het doel",
       bt_r: { no_hours: "Terugtest: nog geen opgenomen uren.", no_saving_role: "Terugtest: deze blueprint beschermt, hij bespaart geen energie.",
         no_target: "Terugtest: heeft het kamerdoel nodig.", no_room: "Terugtest: heeft een kamertemperatuur nodig.", no_heat_loss: "Terugtest: heeft het gemeten warmteverlies nodig." },
+      back_season: { summer: "Gepauzeerd voor de zomer: alleen warm water.", cooling: "Gepauzeerd zolang de warmtepomp koelt." },
+      ssn: { summer: "Zomer: alleen warm water. De blueprints voor ruimteverwarming pauzeren tot een dag kouder is dan {t} °C.", cooling: "De warmtepomp koelt: de blueprints voor ruimteverwarming pauzeren." },
       back: { priority: "Tegengehouden: {by} gaat voor (hogere prioriteit).", budget: "Tegengehouden: het gebruikte zijn deel van de {by}-schrijfacties voor vandaag.",
         reserve: "Tegengehouden: de {by}-schrijfacties die vandaag over zijn, blijven voor het terugzetten bij een storing.",
         account: "Tegengehouden: het {by}-account heeft vandaag te weinig oproepen over; de laatste {k} blijven voor zijn eigen polling en de app." }, again: "Weer vanaf {t}.",
@@ -66,7 +72,7 @@
       rel_done: "Teruggezet: {list}.", rel_fail: "Niet teruggezet: {list}.", failed: "Niet vrijgegeven: {msg}",
       rel_help: "Alles vrijgeven zet elke vastgehouden waarde nu terug op haar normale instelling. De blueprints blijven draaien en kunnen later weer een waarde vasthouden; zet een blueprint uit om dat te stoppen.",
       sec_rel: "Laatste vrijgaven", rel_sum: "laatste {t}", ok: "terug naar {n}", ko: "mislukt: {e}",
-      why: { service: "met de hand vrijgegeven", source_stale: "gegevens warmtepomp verouderd", shutdown: "Home Assistant gestopt", removed: "automatisering verwijderd",
+      why: { season: "zomer of koelen gestart", service: "met de hand vrijgegeven", source_stale: "gegevens warmtepomp verouderd", shutdown: "Home Assistant gestopt", removed: "automatisering verwijderd",
         disabled: "automatisering uitgezet", max_time: "maximale vasthoudtijd", silent: "automatisering stil" },
     },
     fr: {
@@ -81,6 +87,8 @@
       bt: "Test rétrospectif, {d} derniers jours : aurait économisé {kwh} kWh{pct}, {w} écritures par jour{cold} (estimation).", bt_cold: ", pièce sous la consigne pendant {n} h",
       bt_r: { no_hours: "Test rétrospectif : pas encore d'heures enregistrées.", no_saving_role: "Test rétrospectif : ce blueprint protège, il n'économise pas d'énergie.",
         no_target: "Test rétrospectif : il faut la consigne de la pièce.", no_room: "Test rétrospectif : il faut une température de pièce.", no_heat_loss: "Test rétrospectif : il faut la déperdition mesurée." },
+      back_season: { summer: "En pause pour l'été : eau chaude seulement.", cooling: "En pause tant que la pompe à chaleur rafraîchit." },
+      ssn: { summer: "Été : eau chaude seulement. Les blueprints de chauffage sont en pause jusqu'à un jour plus froid que {t} °C.", cooling: "La pompe à chaleur rafraîchit : les blueprints de chauffage sont en pause." },
       back: { priority: "Retenu : {by} passe avant (priorité plus haute).", budget: "Retenu : il a utilisé sa part des écritures {by} pour aujourd'hui.",
         reserve: "Retenu : les écritures {by} restantes aujourd'hui sont gardées pour la remise de sécurité.",
         account: "Retenu : le compte {by} a trop peu d'appels restants aujourd'hui ; les {k} derniers restent pour son propre relevé et l'app." }, again: "De nouveau à partir de {t}.",
@@ -92,7 +100,7 @@
       rel_done: "Remis : {list}.", rel_fail: "Non remis : {list}.", failed: "Non libéré : {msg}",
       rel_help: "Tout libérer remet tout de suite chaque valeur maintenue à son réglage normal. Les blueprints continuent et peuvent maintenir une valeur plus tard ; désactivez un blueprint pour l'arrêter.",
       sec_rel: "Dernières libérations", rel_sum: "dernière {t}", ok: "remis à {n}", ko: "échec : {e}",
-      why: { service: "libéré à la main", source_stale: "données de la pompe à chaleur périmées", shutdown: "Home Assistant arrêté", removed: "automatisation supprimée",
+      why: { season: "été ou rafraîchissement commencé", service: "libéré à la main", source_stale: "données de la pompe à chaleur périmées", shutdown: "Home Assistant arrêté", removed: "automatisation supprimée",
         disabled: "automatisation désactivée", max_time: "durée maximale de maintien", silent: "automatisation muette" },
     },
     it: {
@@ -107,6 +115,8 @@
       bt: "Test sullo storico, ultimi {d} giorni: avrebbe risparmiato {kwh} kWh{pct}, {w} scritture al giorno{cold} (stima).", bt_cold: ", stanza sotto l'obiettivo per {n} h",
       bt_r: { no_hours: "Test sullo storico: ancora nessuna ora registrata.", no_saving_role: "Test sullo storico: questo blueprint protegge, non risparmia energia.",
         no_target: "Test sullo storico: serve la temperatura obiettivo della stanza.", no_room: "Test sullo storico: serve una temperatura ambiente.", no_heat_loss: "Test sullo storico: serve la dispersione misurata." },
+      back_season: { summer: "In pausa per l'estate: solo acqua calda.", cooling: "In pausa mentre la pompa di calore raffresca." },
+      ssn: { summer: "Estate: solo acqua calda. I blueprint del riscaldamento sono in pausa finché un giorno non è più freddo di {t} °C.", cooling: "La pompa di calore raffresca: i blueprint del riscaldamento sono in pausa." },
       back: { priority: "Trattenuto: {by} ha la precedenza (priorità più alta).", budget: "Trattenuto: ha usato la sua quota di scritture {by} per oggi.",
         reserve: "Trattenuto: le scritture {by} rimaste oggi sono riservate al ripristino di sicurezza.",
         account: "Trattenuto: l'account {by} ha troppe poche chiamate rimaste oggi; le ultime {k} restano per il suo polling e l'app." }, again: "Di nuovo dalle {t}.",
@@ -118,7 +128,7 @@
       rel_done: "Ripristinati: {list}.", rel_fail: "Non ripristinati: {list}.", failed: "Non rilasciato: {msg}",
       rel_help: "Rilascia tutto riporta subito ogni valore mantenuto alla sua impostazione normale. I blueprint continuano e possono mantenere di nuovo un valore più tardi; disattiva un blueprint per fermarlo.",
       sec_rel: "Ultimi rilasci", rel_sum: "ultimo {t}", ok: "riportato a {n}", ko: "non riuscito: {e}",
-      why: { service: "rilasciato a mano", source_stale: "dati della pompa di calore non aggiornati", shutdown: "Home Assistant arrestato", removed: "automazione rimossa",
+      why: { season: "iniziata l'estate o il raffrescamento", service: "rilasciato a mano", source_stale: "dati della pompa di calore non aggiornati", shutdown: "Home Assistant arrestato", removed: "automazione rimossa",
         disabled: "automazione disattivata", max_time: "tempo massimo di mantenimento", silent: "automazione silenziosa" },
     },
   };
@@ -163,6 +173,7 @@
   /* §3: why a blueprint is held back, and until when ("" when it is not) */
   function backWhy(c, bp, f) {
     const t = tx(c.lang);
+    if (bp.verdict === "blocked" && bp.reason === "season") return t.back_season[(bp.blocked_by || [])[0]] || t.back_season.summer;   /* #646 §8 */
     if (bp.verdict !== "blocked" || !t.back[bp.reason]) return "";
     const by = (bp.blocked_by || []).map((x) => who(c, x)).join(", ");
     return f.fill(t.back[bp.reason], { by, k: ACCOUNT_KEEP }) + (bp.until ? " " + f.fill(t.again, { t: when(c, f, bp.until) }) : "");
@@ -221,6 +232,14 @@
     return c.a.room_target_mismatch ? `<div class="note warn" data-room-mismatch="1">⚠️ ${P.data.esc(tx(c.lang).room_mm)}</div>` : "";
   }
 
+  /* #646 §8: summer (hot water only) or cooling: the space-heating blueprints pause */
+  function seasonNote(c) {
+    const S = c.a.season || {}, t = tx(c.lang);
+    if (!t.ssn[S.season]) return "";
+    const lim = S.limit_c === null || S.limit_c === undefined || S.limit_c === "" ? NaN : Number(S.limit_c), tt = Number.isFinite(lim) ? lim.toLocaleString(c.lang) : "16";
+    return `<div class="note" data-season="${P.data.esc(S.season)}">${S.season === "cooling" ? "❄️" : "☀️"} ${P.data.esc(t.ssn[S.season].replace("{t}", tt))}</div>`;
+  }
+
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
 
   /* data-act sf-rel: Release all (daikin_cycle_ml.release_control, with its response) */
@@ -252,6 +271,6 @@
     .dx .bpb .go { border: 1px solid var(--dcm-accent, #0097E0); border-radius: 8px; padding: 4px 10px; } .sfh { font-size: .8em; margin-top: 4px; }
   `;
 
-  Object.assign(P, { safety: { T, ACCOUNT_KEEP, held, backWhy, budget, ready, roomNote, click, STYLE } });
+  Object.assign(P, { safety: { T, ACCOUNT_KEEP, held, backWhy, budget, ready, roomNote, seasonNote, click, STYLE } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

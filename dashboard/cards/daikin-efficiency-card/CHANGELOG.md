@@ -1,5 +1,16 @@
 # Changelog · Efficiency card (native)
 
+## [1.24.0] - 2026-12-13
+
+### Added
+
+- Control tab: the season (#646 §8). In summer (hot water only, until a
+  day is colder than the heating limit) or while the heat pump cools, a
+  ☀️ / ❄️ note on top; the space-heating blueprints read *Paused for the
+  summer: hot water only* or *Paused while the heat pump cools*; values
+  they held are put back and listed under **Last releases** as *summer or
+  cooling started*. EN / NL / FR / IT.
+
 ## [1.23.0] - 2026-12-13
 
 ### Added
