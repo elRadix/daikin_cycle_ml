@@ -90,7 +90,7 @@ def _samples(n_hist, lwt_hist, lwt_recent, outdoor=7.0, cop=3.0):
 
 
 def test_legacy_lower_fills_offset_slope():
-    a = analyze_stooklijn(_samples(5, 32.0, 36.0, outdoor=7.0))
+    a = analyze_stooklijn(_samples(5, 32.0, 36.0, outdoor=7.0), indoor_avg=22.0)
     assert a.state == "lower_lwt"
     assert a.delta_c == -2.0
     assert a.offset_delta_c == -2.0
@@ -98,7 +98,7 @@ def test_legacy_lower_fills_offset_slope():
 
 
 def test_legacy_raise_fills_offset_slope():
-    a = analyze_stooklijn(_samples(5, 36.0, 32.0, outdoor=7.0))
+    a = analyze_stooklijn(_samples(5, 36.0, 32.0, outdoor=7.0), indoor_avg=22.0)
     assert a.state == "raise_lwt"
     assert a.delta_c == 2.0
     assert a.offset_delta_c == 2.0
@@ -116,12 +116,12 @@ def test_legacy_comfort_floor_early_return():
     a = analyze_stooklijn(
         _samples(5, 30.0, 40.0, outdoor=7.0),
         comfort_min=20.0,
-        indoor_avg=20.5,
+        indoor_avg=20.1,
     )
     assert a.state == "keep"
     assert a.reason == "comfort_floor_reached"
     assert a.offset_delta_c == 0.0
-    assert a.slope_delta is None
+    assert a.slope_delta == 0.0
 
 
 # B13 branch (setpoint_lwt + indoor_avg given)

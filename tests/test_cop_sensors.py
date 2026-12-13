@@ -142,7 +142,7 @@ async def test_maybe_refresh_stooklijn_cache_hit():
     db = MagicMock()
     db.async_fetch_cop_samples = AsyncMock(return_value=[])
     c = _bare(db=db)
-    c._stooklijn_cache = {"state": "keep"}
+    c._stooklijn_cache = {"state": "keep", "bucket": "unknown"}
     c._stooklijn_cache_ts = 1000.0
     await c._maybe_refresh_stooklijn(1100.0)
     db.async_fetch_cop_samples.assert_not_awaited()
@@ -162,6 +162,6 @@ async def test_maybe_refresh_stooklijn_valid():
     db.async_fetch_cop_samples = AsyncMock(return_value=rows)
     c = _bare(db=db, options={"comfort_min_c": 20.0})
     await c._maybe_refresh_stooklijn(5000.0)
-    assert c._stooklijn_cache["state"] == "unknown"
+    assert c._stooklijn_cache["state"] == "no_data"
     assert c._stooklijn_cache_ts == 5000.0
     assert "buckets" in c._stooklijn_cache

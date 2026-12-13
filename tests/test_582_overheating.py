@@ -105,7 +105,9 @@ def test_advice_lowers_the_curve_for_a_warm_room():
               comfort_max=22.0, now=dt.datetime(2026, 12, 5, 9, 0).timestamp(), tracking_lwt=None)
     before = analyze_stooklijn(_samples(), **kw)
     assert before.state == "keep" and before.reason == "room_warm_enough"   # the report's advice
-    after = analyze_stooklijn(_samples(), overheat_k=0.51, **kw)
+    limited = analyze_stooklijn(_samples(), overheat_k=0.51, **kw)
+    assert limited.state == "keep" and limited.reason == "comfort_floor_reached"
+    after = analyze_stooklijn(_samples(), overheat_k=0.51, **{**kw, "indoor_avg": 21.7})
     # 0.51 K / K_EMIT 0.20 = 2.55 -> 3 K cooler flow
     assert after.state == "lower_lwt" and after.reason == "room_too_warm"
     assert after.step_c == 3 and after.delta_c == -3.0 and after.doel_setpoint == 26.0

@@ -78,7 +78,7 @@ def test_analyze_recent_lwt_none_returns():
 def test_analyze_all_lwt_none_returns():
     samples = [_valid(lwt=None) for _ in range(18)]
     a = analyze_stooklijn(samples)
-    assert a.samples == 18
+    assert a.samples == 0
 
 
 def test_analyze_comfort_impact_set():

@@ -2887,7 +2887,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._tick_mark("persist_acc")
             await self._maybe_collect_cop_sample(now, snap)
             self._tick_mark("cop_sample")
-            await self._refresh_db_views(now)
+            await self._refresh_db_views(now, snap)
             await self._maybe_refresh_quality_live(now, snap)
             self._tick_mark("quality_live")
             await self._maybe_rollup_today_live(time.time())
@@ -3353,7 +3353,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             _LOGGER.exception("energy_acc restore failed")
             return False
 
-    async def _refresh_db_views(self, now: float) -> None:
+    async def _refresh_db_views(self, now: float, snap: DataSnapshot | None = None) -> None:
         """#515: the database reads of a tick (COP today, heating curve,
         hourly COP, degradation, SPF). Skipped while the accumulator write
         still holds the database; each may hold the tick REFRESH_TICK_BUDGET_S,
@@ -3363,7 +3363,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         for phase, fn in (
             ("cop_today", self._refresh_cop_today),
-            ("stooklijn", self._maybe_refresh_stooklijn),
+            ("stooklijn", self._maybe_refresh_stooklijn if snap is None else
+             lambda ts: self._maybe_refresh_stooklijn(ts, snapshot=snap)),
             ("cop_hourly", self._maybe_refresh_cop_hourly),
             ("cop_degradation", self._maybe_refresh_cop_degradation),
             ("spf", self._maybe_refresh_spf),
@@ -4871,18 +4872,20 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         fetch = getattr(db, "async_hmax_samples", None)
         if fetch is None:
             return
-        self._hmax_learned_ts = now
-        prof = getattr(self, "_model_profile", None) or {}
+        rows = await fetch(now - _hmax_learning.LEARN_DAYS * 86400.0)
+        if rows is None:
+            return  # the previous result is still authoritative; retry next rollup
         entry = getattr(self, "entry", None)
         model = str(entry.data.get("model") or "") if entry is not None else ""
-        manual_top = (prof.get("fields") or {}).get("rps_max") if prof.get("model") == model else None
-        top = manual_top or (getattr(self, "_rps_learned", None) or {}).get("rps_max")
-        res = _hmax_learning.learn_hmax(
-            await fetch(now - _hmax_learning.LEARN_DAYS * 86400.0), top)
-        self._hmax_learned = res
+        ds = _get_datasheet(getattr(self, "_datasheet_merged", {}), model)
+        top, source = _model_profile.max_speed_reference(
+            ds, getattr(self, "_model_profile", None), model, getattr(self, "_rps_learned", None))
+        res = {**_hmax_learning.learn_hmax(rows, top), "rps_max_source": source}
         setter = getattr(db, "async_set_model_state", None)
         if setter is not None:
             await setter("hmax_learned", {**res, "updated_ts": now})
+        self._hmax_learned = res
+        self._hmax_learned_ts = now
 
     @property
     def hmax_learned(self) -> dict[str, Any]:
@@ -4934,7 +4937,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             )
         return t_out
 
-    def _steady_heating_view(self, now: float) -> dict[str, Any] | None:
+    def _steady_heating_view(self, now: float, attrs: dict[str, Any] | None = None) -> dict[str, Any] | None:
         """#415: compat view of the live attrs while heating runs steadily.
 
         Steady = detector running in heating for >= STEADY_RUN_S and no
@@ -4948,7 +4951,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             or now - float(start) < STEADY_RUN_S
         ):
             return None
-        attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
+        if attrs is None:
+            attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
         view = build_compat_view(attrs)
         if tolerant_on(view.get(ATTR_DEFROST_OPERATION)):
             return None
@@ -4957,7 +4961,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return None
         return view
 
-    def _steady_live_lwt(self, now: float) -> float | None:
+    def _steady_live_lwt(self, now: float, attrs: dict[str, Any] | None = None) -> float | None:
         """#415 / #623: the leaving water to judge the tracking with, or None.
 
         #415: the setpoint and the LWT must come from the same moment (the
@@ -4970,10 +4974,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         never reads as a shortfall. ``_tracking_hold`` says why not.
         """
         self._tracking_hold = None
-        attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
+        if attrs is None:
+            attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
         sp = _safe_float_opt(attrs.get(ATTR_LW_SETPOINT))
         try:
-            view = self._steady_heating_view(now)
+            view = self._steady_heating_view(now, attrs)
         except Exception:
             _LOGGER.debug("steady live LWT unavailable", exc_info=True)
             return None
@@ -5224,15 +5229,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._datasheet_cache = out
 
     async def _maybe_refresh_stooklijn(
-        self, now: float, *, force: bool = False
+        self, now: float, *, force: bool = False, snapshot: DataSnapshot | None = None
     ) -> None:
         if self.db is None:
             return
+        from .engine.cop_analyzer import bucket_for_outdoor
+
         # A2 (v1.22.8): BUH-skip -- onderdruk heating-curve advies zolang
         # backup-heater het werk doet. Voorkomt vals lower_lwt advies
         # (issue #353). Bewust NIET gated op `if not force` -- setup-pad
         # (line ~3380) moet ook geen vals advies schrijven.
-        _attrs = getattr(getattr(self, 'data', None), 'attrs', None) or {}
+        observation = snapshot if snapshot is not None else getattr(self, 'data', None)
+        _attrs = getattr(observation, 'attrs', None) or {}
+        view = build_compat_view(_attrs) if isinstance(_attrs, dict) else {}
+        outdoor_raw = view.get(ATTR_OUTDOOR_AIR_R1T)
+        live_outdoor = None if isinstance(outdoor_raw, bool) else _safe_float_opt(outdoor_raw)
+        live_bucket = bucket_for_outdoor(live_outdoor)
         _buh_on = False
         if isinstance(_attrs, dict):
             _buh_on = (
@@ -5261,8 +5273,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # 52b3: DHW-check FIRST -- must run before cache-check,
         # otherwise the 1-hour cache short-circuits the DHW skip.
         if not force:
-            _data = getattr(self, 'data', None)
-            _mode = getattr(_data, 'mode', None) if _data is not None else None
+            _mode = getattr(observation, 'mode', None)
             if _mode == 'dhw':
                 cache = getattr(self, '_stooklijn_cache', {})
                 if cache.get('reason') != 'dhw_active':
@@ -5290,8 +5301,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 return
         cache_ts = getattr(self, '_stooklijn_cache_ts', 0.0)
         cache = getattr(self, '_stooklijn_cache', {})
-        if not force and (now - cache_ts) < 3600.0 and cache:
+        if (not force and 0.0 < cache_ts and (now - cache_ts) < 3600.0
+                and cache.get('bucket') == live_bucket and cache.get('reason') != 'dhw_active'):
             return
+        if cache and cache.get('bucket') != live_bucket:
+            # Do not keep surfacing the previous band's action if SQLite is
+            # slow or unavailable during the weather transition.
+            self._stooklijn_cache = {
+                'state': 'no_data', 'reason': 'insufficient_samples', 'bucket': live_bucket,
+                'buckets': cache.get('buckets', {}), 'samples': 0, 'step_c': 0,
+            }
+            self._stooklijn_cache_ts = 0.0
         try:
             # #239: strict heat-pump COP, no samples with the BUH running
             rows = await self.db.async_fetch_cop_samples(
@@ -5335,13 +5355,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             comfort_max = float(
                 self.options.get('comfort_max_c', DEFAULT_COMFORT_MAX_C)
             )
-            setpoint_lwt = None
-            _snap = getattr(self, 'data', None)
-            _attrs = getattr(_snap, 'attrs', None) if _snap is not None else None
-            if isinstance(_attrs, dict):
-                _sp = _attrs.get(ATTR_LW_SETPOINT)
-                if isinstance(_sp, (int, float)):
-                    setpoint_lwt = float(_sp)
+            _sp = view.get(ATTR_LW_SETPOINT)
+            setpoint_lwt = _safe_float_opt(_sp) if not isinstance(_sp, bool) else None
+            if setpoint_lwt is not None and not math.isfinite(setpoint_lwt):
+                setpoint_lwt = None
             # Tweakers feedback: the controller's own room temperature and
             # room setpoint feed the advice too (the card already shows them),
             # so "raise the curve" is only advised when the room is cold.
@@ -5353,7 +5370,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # #623: the room over the last hour; one reading (a door, the
             # sun on the sensor) only guards, it never moves the curve alone
             _rm = self._room_mean().mean(now)
-            indoor_avg = round(_rm[0], 2) if _rm else self._room_now(_attrs if isinstance(_attrs, dict) else {})
+            indoor_avg = _rm[0] if _rm else self._room_now(_attrs if isinstance(_attrs, dict) else {})
             self._room_window = {"room_c": indoor_avg, "collected_min": _rm[1] if _rm else None}
             advies = analyze_stooklijn(
                 samples,
@@ -5362,9 +5379,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 rt_setpoint=rt_setpoint,
                 setpoint_lwt=setpoint_lwt,
                 comfort_max=comfort_max,
-                tracking_lwt=self._steady_live_lwt(now),
+                tracking_lwt=self._steady_live_lwt(now, view),
                 overheat_k=_recent_overheat_k(getattr(self, '_heat_loss', None), now),
                 room_settled=_rm is not None,
+                live_outdoor=live_outdoor,
+                now=now,
             )
             buckets = bucket_summary(samples)
             self._stooklijn_cache = {
@@ -5375,7 +5394,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 'besparing_cop_pct': advies.besparing_cop_pct,
                 'comfort_impact': advies.comfort_impact,
                 'betrouwbaarheid': advies.betrouwbaarheid,
-                'bucket': advies.bucket,
+                'bucket': live_bucket,
                 'samples': advies.samples,
                 'buckets': buckets,
                 'setpoint_lwt': advies.setpoint_lwt,

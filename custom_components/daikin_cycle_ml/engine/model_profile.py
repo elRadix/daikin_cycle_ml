@@ -224,15 +224,37 @@ def _learned_speed(learned: Mapping[str, Any] | None, key: str) -> float | None:
     return round(value, 1) if value is not None and _in(value, FIELDS[key]) else None
 
 
+def _speed_reference(
+    datasheet: Mapping[str, Any] | None, manual_fields: Mapping[str, Any],
+    learned: Mapping[str, Any] | None, key: str,
+) -> tuple[float | None, str | None]:
+    value = _num(manual_fields.get(key))
+    if value is not None:
+        return value, SRC_MANUAL
+    value = _num((datasheet or {}).get(key))
+    if value is not None:
+        return value, SRC_DATASHEET
+    value = _learned_speed(learned, key)
+    return (value, SRC_LEARNED) if value is not None else (None, None)
+
+
+def max_speed_reference(
+    datasheet: Mapping[str, Any] | None, profile: Mapping[str, Any] | None,
+    model: str, learned: Mapping[str, Any] | None,
+) -> tuple[float | None, str | None]:
+    """The maximum speed and its origin, identical to the profile's choice."""
+    prof = normalize(profile)
+    return _speed_reference(datasheet, prof["fields"] if prof["model"] == model else {},
+                            learned, "rps_max")
+
+
 def speed_defaults(
     datasheet: Mapping[str, Any] | None, learned: Mapping[str, Any] | None,
 ) -> dict[str, float]:
     """The bounds a profile override falls back to, even without a datasheet."""
     bounds: dict[str, float] = {}
     for key in ("rps_min", "rps_max"):
-        value = _num((datasheet or {}).get(key))
-        if value is None:
-            value = _learned_speed(learned, key)
+        value, _ = _speed_reference(datasheet, {}, learned, key)
         if value is not None:
             bounds[key] = value
     return bounds
@@ -254,10 +276,10 @@ def apply_profile(entry: Mapping[str, Any] | None, profile: Mapping[str, Any] | 
         if _num(base.get(k)) is not None:
             sources[k] = SRC_DATASHEET
     for k in ("rps_min", "rps_max"):
-        v = _learned_speed(learned, k)
-        if k not in sources and v is not None:
+        v, source = _speed_reference(entry, manual["fields"], learned, k)
+        if v is not None and source is not None:
             base[k] = v
-            sources[k] = SRC_LEARNED
+            sources[k] = source
     for k, v in manual["fields"].items():
         base[k] = v
         sources[k] = SRC_MANUAL

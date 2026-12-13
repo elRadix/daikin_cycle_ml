@@ -337,10 +337,18 @@
      point below the curve is the same moment, not a curve too low */
   const WAITING = ["trk_rising", "trk_recover", "trk_raised", "trk_held", "trk_buh_help", "trk_collecting"];
 
+  function curveEvidence(fit, out) {
+    if (!fit || fit.spread < LIMITS.curve_spread_k) return "learning";
+    return out < fit.lo || out > fit.hi ? "extrapolated" : "supported";
+  }
+
   function curveLive(m, trk) {
     const L = m.live, f = m.curve.fit;
     if (!f || !heatingSteady(L, m.now) || L.lwt === null || L.out === null) return v("info", "cl_none");
+    const evidence = curveEvidence(f, L.out);
+    if (evidence === "learning") return v("info", "cl_learning", { span: LIMITS.curve_spread_k });
     const exp = f.a + f.b * L.out, d = L.lwt - exp;
+    if (evidence === "extrapolated") return v("info", "cl_extrapolated", { exp: r1(exp), out: r1(L.out), lo: r1(f.lo), hi: r1(f.hi) });
     const p = { d: r1(d), abs: r1(Math.abs(d)), exp: r1(exp), lwt: r1(L.lwt), out: r1(L.out) };
     if (Math.abs(d) <= LIMITS.curve_dev_k) return v("good", "cl_ok", p);
     if (d < 0 && trk && WAITING.includes(trk.k)) return v("info", "cl_below_wait", p);
@@ -438,6 +446,6 @@
     return a;
   }
 
-  Object.assign(P, { assess: { LIMITS, RANK, assess, worst, heatingSteady, dtLimits, settledWindow } });
+  Object.assign(P, { assess: { LIMITS, RANK, assess, worst, heatingSteady, dtLimits, settledWindow, curveEvidence } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

@@ -49,7 +49,8 @@
      dashed line for lines, a square for an area (Tweakers: the curve tab
      had dot colours that the legend did not show) */
   const legend = (items) => `<div class="legend">${items.map((i) => {
-    const st = i.s === "dash" ? `border-top:2px dashed ${i.c};background:none;height:0` : `background:${i.c}${i.dash || i.s === "line" ? ";height:2px" : ""}`;
+    const st = i.s === "dash" || i.s === "dotted" ? `border-top:2px ${i.s === "dash" ? "dashed" : "dotted"} ${i.c};background:none;height:0`
+      : `background:${i.c}${i.dash || i.s === "line" ? ";height:2px" : ""}`;
     return `<span><i class="${i.s || "box"}" style="${st}"></i>${P.data.esc(i.l)}</span>`;
   }).join("")}</div>`;
 
@@ -193,8 +194,11 @@
     if (b) txt = f.fill(t.pt_band, { key: b.key, lwt: num(b.y), cop: num(b.cop), n: b.n });
     else if (key === "now" && L.out !== null && L.lwt !== null) {
       const fit = Cv.fit ? num(Cv.fit.a + Cv.fit.b * L.out) : null;
+      const evidence = P.assess.curveEvidence(Cv.fit, L.out);
+      const note = fit === null || evidence === "learning" ? "" : evidence === "extrapolated"
+        ? " " + t.fit_extrap + ": " + f.n1(fit) + " °." : " " + f.fill(t.pt_fit, { fit, dev: num(L.lwt - fit) }, true);
       txt = f.fill(t.pt_now, { out: num(L.out), lwt: num(L.lwt), kw: num(L.kw), cop: num(L.cop10 !== null ? L.cop10 : L.cop) })
-        + (fit !== null ? " " + f.fill(t.pt_fit, { fit, dev: num(L.lwt - fit) }, true) : "") + " " + t.pt_close;
+        + note + " " + t.pt_close;
     }
     else if (/^r\d+$/.test(key)) {
       const p = Cv.recent[Number(key.slice(1))];
@@ -211,6 +215,7 @@
     let s = sect(t.curve_title) + P.charts.curveChart(m, ui.bucket, t, f, pointDetail(m, ui.bucket, t, f))
       + legend([{ c: PT.hi, l: t.pt_cop_hi, s: "dot" }, { c: PT.mid, l: t.pt_cop_mid, s: "dot" }, { c: PT.lo, l: t.pt_cop_lo, s: "dot" },
         { c: PT.none, l: t.pt_cop_none, s: "dot" }, { c: C.cop, l: t.measured, s: "line" }, { c: C.buh, l: t.fitted, s: "dash" },
+        ...(Cv.fit ? [{ c: C.buh, l: t.fit_extrap, s: "dotted" }] : []),
         { c: C.out, l: t.now, s: "dot" }, { c: P.charts.RING, l: t.recent_pts, s: "ring" }, { c: C.defrost, l: t.defrost_zone }])
       + `<div class="note-k">${esc(t.pt_key)} ${esc(t.pt_tap)}</div>`;
     s += verdict(a, "curveFit", V, t, f) + verdict(a, "curveLive", V, t, f) + renderLwt(a, t, f, m.lang in P.i18n ? m.lang : "en");

@@ -161,6 +161,7 @@ def evaluate_behaviour(
         details={
             "ml_version": 2,
             "group": sc.group,
+            "groups_by_dim": sc.groups_by_dim,
             "top_dim_name": top_name,
             "z": {k: round(v, 2) for k, v in sc.z.items()},
             "n": baseline.sample_count(mode),

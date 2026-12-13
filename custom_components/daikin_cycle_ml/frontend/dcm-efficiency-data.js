@@ -235,7 +235,8 @@
     const den = sw * sxx - sx * sx;
     if (pts.length < 2 || !(sw > 0) || Math.abs(den) < 1e-9) return null;
     const b = (sw * sxy - sx * sy) / den;
-    return { a: (sy - b * sx) / sw, b, spread: Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x)) };
+    const xs = pts.map((p) => p.x), lo = Math.min(...xs), hi = Math.max(...xs);
+    return { a: (sy - b * sx) / sw, b, lo, hi, spread: hi - lo };
   }
 
   /* heating-curve advice buckets {"0-2": {lwt, cop, n}} -> sorted points */
@@ -246,9 +247,9 @@
       const m = /^(-?\d+)-(-?\d+)$/.exec(k);
       const b = buckets[k] || {};
       const x = m ? (parseFloat(m[1]) + parseFloat(m[2])) / 2 : k === "-10-" ? -11 : k === "20+" ? 21 : null;
-      const lwt = num(b.lwt), cop = num(b.cop), n = num(b.n);
-      if (x === null || lwt === null) continue;
-      out.push({ key: k, x, y: lwt, cop, n: n || 0 });
+      const lwt = num(b.lwt), cop = num(b.cop), paired = num(b.n_paired);
+      if (x === null || lwt === null || (paired !== null && paired <= 0)) continue;
+      out.push({ key: k, x, y: lwt, cop, n: paired ?? (num(b.n) || 0) });
     }
     return out.sort((a, b) => a.x - b.x);
   }

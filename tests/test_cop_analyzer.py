@@ -139,7 +139,7 @@ def test_analyze_behoud():
 def test_analyze_verlaag():
     samples = [_mk_sample(3.0, 32.0, 7.0) for _ in range(18)]
     samples.append(_mk_sample(2.5, 36.0, 7.0))
-    a = analyze_stooklijn(samples)
+    a = analyze_stooklijn(samples, indoor_avg=22.0)
     assert a.state == "lower_lwt"
     assert a.besparing_cop_pct > 0
 
@@ -147,7 +147,7 @@ def test_analyze_verlaag():
 def test_analyze_verhoog():
     samples = [_mk_sample(3.0, 36.0, 7.0) for _ in range(18)]
     samples.append(_mk_sample(3.5, 32.0, 7.0))
-    a = analyze_stooklijn(samples)
+    a = analyze_stooklijn(samples, indoor_avg=22.0)
     assert a.state == "raise_lwt"
 
 
@@ -156,13 +156,13 @@ def test_analyze_comfort_guard():
     samples.append(_mk_sample(2.5, 40.0, 7.0))
     a = analyze_stooklijn(samples, comfort_min=22.0, indoor_avg=22.0)
     assert a.state == "keep"
-    assert a.comfort_impact < 0
+    assert a.comfort_impact == 0 and a.reason == "comfort_floor_reached"
 
 
 def test_analyze_besparing_cop_pct():
     samples = [_mk_sample(3.0, 32.0, 7.0) for _ in range(18)]
     samples.append(_mk_sample(2.5, 36.0, 7.0))
-    a = analyze_stooklijn(samples)
+    a = analyze_stooklijn(samples, indoor_avg=22.0)
     assert a.besparing_cop_pct > 0
     assert a.besparing_cop_pct <= 15.0
 

@@ -62,7 +62,7 @@ def test_legacy_no_setpoint_keep():
 
 
 def test_legacy_no_setpoint_lower():
-    a = analyze_stooklijn(_mk_settled(12, 35.0, 37.0))
+    a = analyze_stooklijn(_mk_settled(12, 35.0, 37.0), indoor_avg=22.0)
     assert a.state == "lower_lwt"
     assert a.step_c == 2
     assert a.delta_c == -2.0
@@ -83,7 +83,7 @@ def test_scenario_B_lower_2C():
 
 
 def test_scenario_C_capped_3():
-    a = _call(_mk_settled(11, 30.0, 39.0), setpoint_lwt=40.0, indoor=20.5)
+    a = _call(_mk_settled(11, 30.0, 39.0), setpoint_lwt=40.0, indoor=20.61)
     assert a.state == "lower_lwt"
     assert a.step_c == 3
     assert a.delta_c == -3.0
@@ -393,7 +393,7 @@ def _mk_coord_b13(attrs=None, indoor_entity=None, indoor_state=None, cop_rows=No
 
 
 def test_coord_setpoint_and_indoor_extracted():
-    from custom_components.daikin_cycle_ml.const import ATTR_LW_SETPOINT
+    from custom_components.daikin_cycle_ml.const import ATTR_LW_SETPOINT, ATTR_OUTDOOR_AIR_R1T
 
     now = time.time()
     rows = [
@@ -409,7 +409,7 @@ def test_coord_setpoint_and_indoor_extracted():
         for i in range(12)
     ]
     c = _mk_coord_b13(
-        attrs={ATTR_LW_SETPOINT: 35.0},
+        attrs={ATTR_OUTDOOR_AIR_R1T: 8.0, ATTR_LW_SETPOINT: 35.0},
         indoor_entity="sensor.indoor",
         indoor_state="20.5",
         cop_rows=rows,
@@ -419,7 +419,7 @@ def test_coord_setpoint_and_indoor_extracted():
 
 
 def test_coord_indoor_exception_branch():
-    from custom_components.daikin_cycle_ml.const import ATTR_LW_SETPOINT
+    from custom_components.daikin_cycle_ml.const import ATTR_LW_SETPOINT, ATTR_OUTDOOR_AIR_R1T
 
     now = time.time()
     rows = [
@@ -435,7 +435,7 @@ def test_coord_indoor_exception_branch():
         for i in range(12)
     ]
     c = _mk_coord_b13(
-        attrs={ATTR_LW_SETPOINT: 35.0},
+        attrs={ATTR_OUTDOOR_AIR_R1T: 8.0, ATTR_LW_SETPOINT: 35.0},
         indoor_entity="sensor.indoor",
         indoor_state="not_a_number",
         cop_rows=rows,
@@ -464,7 +464,7 @@ def test_coord_no_attrs_no_indoor():
 
 
 def test_coord_setpoint_bad_type():
-    from custom_components.daikin_cycle_ml.const import ATTR_LW_SETPOINT
+    from custom_components.daikin_cycle_ml.const import ATTR_LW_SETPOINT, ATTR_OUTDOOR_AIR_R1T
 
     now = time.time()
     rows = [
@@ -480,7 +480,7 @@ def test_coord_setpoint_bad_type():
         for i in range(12)
     ]
     c = _mk_coord_b13(
-        attrs={ATTR_LW_SETPOINT: "not_numeric"},
+        attrs={ATTR_OUTDOOR_AIR_R1T: 8.0, ATTR_LW_SETPOINT: "not_numeric"},
         cop_rows=rows,
     )
     asyncio.run(c._maybe_refresh_stooklijn(now, force=True))
@@ -488,7 +488,7 @@ def test_coord_setpoint_bad_type():
 
 
 def test_coord_indoor_state_unavailable():
-    from custom_components.daikin_cycle_ml.const import ATTR_LW_SETPOINT
+    from custom_components.daikin_cycle_ml.const import ATTR_LW_SETPOINT, ATTR_OUTDOOR_AIR_R1T
 
     now = time.time()
     rows = [
@@ -504,7 +504,7 @@ def test_coord_indoor_state_unavailable():
         for i in range(12)
     ]
     c = _mk_coord_b13(
-        attrs={ATTR_LW_SETPOINT: 35.0},
+        attrs={ATTR_OUTDOOR_AIR_R1T: 8.0, ATTR_LW_SETPOINT: 35.0},
         indoor_entity="sensor.indoor",
         indoor_state="unavailable",
         cop_rows=rows,
@@ -514,7 +514,7 @@ def test_coord_indoor_state_unavailable():
 
 
 def test_coord_indoor_states_get_none():
-    from custom_components.daikin_cycle_ml.const import ATTR_LW_SETPOINT
+    from custom_components.daikin_cycle_ml.const import ATTR_LW_SETPOINT, ATTR_OUTDOOR_AIR_R1T
 
     now = time.time()
     rows = [
@@ -530,7 +530,7 @@ def test_coord_indoor_states_get_none():
         for i in range(12)
     ]
     c = _mk_coord_b13(
-        attrs={ATTR_LW_SETPOINT: 35.0},
+        attrs={ATTR_OUTDOOR_AIR_R1T: 8.0, ATTR_LW_SETPOINT: 35.0},
         indoor_entity="sensor.indoor",
         indoor_state=None,
         cop_rows=rows,

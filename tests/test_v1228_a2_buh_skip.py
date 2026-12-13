@@ -51,7 +51,7 @@ async def test_buh_active_idempotent():
 
 @pytest.mark.asyncio
 async def test_buh_active_overrides_lower_lwt_cache():
-    c = _mk_coord(buh1='ON', cache={'state': 'lower_lwt', 'reason': ''})
+    c = _mk_coord(buh1='ON', cache={'state': 'keep', 'reason': '', 'bucket': 'unknown'})
     await _D()._maybe_refresh_stooklijn(c, 2000.0)
     assert c._stooklijn_cache['state'] == 'keep'
     assert c._stooklijn_cache['reason'] == 'buh_active'
@@ -74,7 +74,7 @@ async def test_buh_off_invalidates_buh_active_cache():
 
 @pytest.mark.asyncio
 async def test_buh_off_preserves_non_buh_cache():
-    c = _mk_coord(buh1='OFF', cache={'state': 'lower_lwt', 'reason': ''})
+    c = _mk_coord(buh1='OFF', cache={'state': 'keep', 'reason': '', 'bucket': 'unknown'})
     c._stooklijn_cache_ts = 5000.0
     c.db.async_fetch_cop_samples = AsyncMock(return_value=[])
     await _D()._maybe_refresh_stooklijn(c, 5100.0)

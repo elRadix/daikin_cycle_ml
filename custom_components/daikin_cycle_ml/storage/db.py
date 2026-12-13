@@ -2829,11 +2829,14 @@ class CycleDB:
         _LOGGER.info("v34 migration (sample heat / power / speed): %s", stats)
         return stats
 
-    async def async_hmax_samples(self, since_ts: float) -> list[tuple[Any, ...]]:
+    async def async_hmax_samples(self, since_ts: float) -> list[tuple[Any, ...]] | None:
         """#473: (ts, outdoor, water, thermal_kw, rps, is_reconstructed) of
-        heating samples with heat and speed, for learning the maximum heat."""
+        heating samples with heat and speed, for learning the maximum heat.
+
+        None means the read failed or the database is closed; an empty
+        list means the query succeeded and no eligible rows exist."""
         if self._conn is None:
-            return []
+            return None
         try:
             cur = await self._conn.execute(
                 "SELECT ts, outdoor, COALESCE(lwt, r1t), thermal_kw, rps, "
@@ -2842,10 +2845,13 @@ class CycleDB:
                 "AND COALESCE(is_transition_artifact, 0) = 0 AND COALESCE(boiler_active, 0) = 0",
                 (float(since_ts),),
             )
-            rows = await cur.fetchall()
-            await cur.close()
+            try:
+                rows = await cur.fetchall()
+            finally:
+                await cur.close()
         except sqlite3.Error:
-            return []
+            _LOGGER.warning("Hmax sample read failed; retaining previous learned capacity", exc_info=True)
+            return None
         return [tuple(r) for r in rows]
 
     async def _rebuild_all_daily_summary(self) -> int:

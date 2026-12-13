@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Heating-curve advice uses paired water and outdoor readings from the
+  current weather band. Recommended steps respect comfort limits after
+  rounding, and the modeled COP gain reflects the proposed step (#695).
+
 - Comfort trim respects defrost, hot-water runs and the learning pause even
   when correcting an out-of-range offset. The learning guard leaves
   automations off and warns if it cannot verify which ones it paused.
@@ -41,6 +45,15 @@
 - Diagnostics describe the active telemetry source, use Home Assistant's local
   day for runtime, select the most recently closed cycle, and cap oversized
   source attributes (#703).
+
+- The Efficiency card waits for enough measured weather before judging live
+  water against the fitted curve and labels estimates outside its range
+  as extrapolated (#695).
+
+- Learned heating capacity uses the selected compressor-speed reference and
+  survives failed sample reads. Weekly COP alerts use matched weather evidence
+  for readiness and water-temperature context, and anomaly details identify
+  the winning dimension's actual baseline (#695).
 
 ## [1.40.3] - 2026-12-13
 

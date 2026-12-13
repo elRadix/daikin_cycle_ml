@@ -126,7 +126,8 @@ class CopSample:
     @property
     def valid(self) -> bool:
         return (
-            self.cop > 0.0
+            math.isfinite(self.cop)
+            and self.cop > 0.0
             and not self.defrost
             and self.data_quality == 'Good'
         )
@@ -189,7 +190,14 @@ def parse_global_cop_attrs(attrs: dict[str, Any] | None) -> CopSample | None:
     )
 
 
+def _temperature(value: float | None) -> float | None:
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
+        return None
+    return value
+
+
 def bucket_for_outdoor(temp: float | None) -> str:
+    temp = _temperature(temp)
     if temp is None:
         return 'unknown'
     lo = int(temp // 2) * 2
@@ -211,9 +219,7 @@ def _group_by_bucket(samples: list[CopSample]) -> dict[str, list[CopSample]]:
 
 
 def _avg(xs: list[float]) -> float | None:
-    if not xs:
-        return None
-    return sum(xs) / len(xs)
+    return sum(xs) / len(xs) if xs else None
 
 
 # #415: sentinel, tracking_lwt not given -> last heating sample (legacy)
@@ -237,18 +243,25 @@ def analyze_stooklijn(
     tracking_lwt: Any = _LEGACY,
     overheat_k: float | None = None,
     room_settled: bool = True,
+    live_outdoor: Any = _LEGACY,
 ) -> StooklijnAdvies:
     """Heating-curve advice. ``overheat_k`` (#582): how far the room's day
     mean stayed above ``comfort_max`` on the last days while the unit heated.
     ``room_settled`` (#623): ``indoor_avg`` is a mean over a time frame; only
-    then may the room alone move the curve (see ``_room_override``)."""
+    then may the room alone move the curve (see ``_room_override``).
+    The coordinator always supplies ``live_outdoor``, including None when
+    unavailable. Omitting it retains the historical-only analyzer interface.
+    """
+    indoor_avg = _temperature(indoor_avg)
     advies = _analyze_stooklijn(
         samples, comfort_min, indoor_avg, now=now, setpoint_lwt=setpoint_lwt,
         comfort_max=comfort_max, rt_setpoint=rt_setpoint, tracking_lwt=tracking_lwt,
+        live_outdoor=live_outdoor,
     )
     advies = _overheat_override(advies, overheat_k, indoor_avg, comfort_min, setpoint_lwt)
     if room_settled:
         _room_override(advies, indoor_avg, comfort_min, comfort_max, setpoint_lwt)
+    _guard_step(advies, indoor_avg, comfort_min, comfort_max, setpoint_lwt)
     return advies
 
 
@@ -259,15 +272,36 @@ ROOM_OVERRIDE_FROM = ('keep', 'raise_lwt')
 
 
 def _set_step(advies: StooklijnAdvies, step: int, setpoint_lwt: float | None, reason: str) -> None:
-    advies.state = 'lower_lwt' if step < 0 else 'raise_lwt'
+    advies.state = 'lower_lwt' if step < 0 else 'raise_lwt' if step else 'keep'
     advies.reason = reason
     advies.step_c = abs(step)
     advies.delta_c = float(step)
-    advies.doel_setpoint = round(setpoint_lwt + step, 1) if setpoint_lwt is not None else None
+    advies.doel_setpoint = round(setpoint_lwt + step, 1) if step and setpoint_lwt is not None else None
     advies.besparing_cop_pct = min(abs(step) * 2.0, 15.0) if step < 0 else 0.0
     advies.comfort_impact = round(step * K_EMIT_DEFAULT, 2)
     advies.offset_delta_c = advies.delta_c
     advies.slope_delta = _slope_delta(advies.delta_c, advies.outdoor)
+
+
+def _guard_step(advies: StooklijnAdvies, indoor_avg: float | None, comfort_min: float,
+                comfort_max: float, setpoint_lwt: float | None) -> None:
+    """Directional guard on the actual whole-degree action, after overrides."""
+    if not advies.step_c:
+        return
+    if indoor_avg is None:
+        _set_step(advies, 0, setpoint_lwt, 'no_indoor_sensor')
+        return
+    lower = advies.delta_c < 0
+    headroom = indoor_avg - comfort_min if lower else comfort_max - indoor_avg
+    cap = max(0.0, headroom / K_EMIT_DEFAULT)
+    advies.comfort_cap = round(cap, 2)
+    # Absorb floating-point error at an exact whole-degree boundary.
+    supported = min(advies.step_c, math.floor(cap + 1e-9))
+    if supported < advies.step_c:
+        reason = advies.reason if supported else (
+            'comfort_floor_reached' if lower else 'comfort_ceiling_reached'
+        )
+        _set_step(advies, -supported if lower else supported, setpoint_lwt, reason)
 
 
 def _room_override(advies: StooklijnAdvies, indoor_avg: float | None, comfort_min: float,
@@ -321,6 +355,7 @@ def _analyze_stooklijn(
     comfort_max: float = 24.0,
     rt_setpoint: float | None = None,
     tracking_lwt: Any = _LEGACY,
+    live_outdoor: Any = _LEGACY,
 ) -> StooklijnAdvies:
     """Heating-curve advice from the COP history of the outdoor band.
 
@@ -353,61 +388,50 @@ def _analyze_stooklijn(
         advies.state = 'no_data'
         advies.reason = 'no_recent_heating'
         return advies
-    current_bucket = bucket_for_outdoor(recent.outdoor)
+    outdoor = recent.outdoor if live_outdoor is _LEGACY else live_outdoor
+    current_bucket = bucket_for_outdoor(outdoor)
     advies.bucket = current_bucket
-    advies.huidige_lwt = recent.lwt
-    advies.outdoor = recent.outdoor
+    advies.outdoor = _temperature(outdoor)
     bucket_samples = grouped.get(current_bucket, [])
-    advies.samples = len(bucket_samples)
-    advies.betrouwbaarheid = min(len(bucket_samples) / 10.0, 1.0)
-    if len(bucket_samples) < 5:
-        return advies
-    if len(bucket_samples) < 18:
-        advies.reason = 'insufficient_samples'
-    cops = [s.cop for s in bucket_samples]
-    lwts = [s.lwt for s in bucket_samples if s.lwt is not None]
-    avg_cop = _avg(cops)
-    avg_lwt = _avg(lwts)
-    if avg_cop is None or avg_lwt is None:
-        return advies
-    advies.optimale_lwt = round(avg_lwt, 1)
-    # Heuristiek: bij gelijke buitentemp verwacht je hogere COP bij lagere LWT
-    # Als huidige LWT > optimale_lwt + 1 -> verlaag, vice versa
-    if recent.lwt is None:
-        return advies
+    # COP-only rows are still useful in the diagnostic summary but a
+    # temperature fit must be based on paired observations in this band.
+    lwts = [lwt for sample in bucket_samples
+            if (lwt := _temperature(sample.lwt)) is not None and current_bucket != 'unknown']
+    if live_outdoor is _LEGACY:
+        reference_lwt = _temperature(recent.lwt)
+    else:
+        reference_lwt = lwts[-1] if lwts else None
+    advies.huidige_lwt = reference_lwt
     advies.setpoint_lwt = setpoint_lwt
+    advies.samples = len(lwts)
+    advies.betrouwbaarheid = min(len(lwts) / 10.0, 1.0)
+    avg_lwt = _avg(lwts)
+    if current_bucket == 'unknown' or not bucket_samples:
+        advies.state = 'no_data'
+        advies.reason = 'insufficient_samples'
+        return advies
+    if avg_lwt is None or len(lwts) < 5:
+        advies.reason = 'insufficient_samples'
+        return advies
+    if len(lwts) < 18:
+        advies.reason = 'insufficient_samples'
+    advies.optimale_lwt = round(avg_lwt, 1)
+    if reference_lwt is None:
+        return advies
     if setpoint_lwt is None:
-        # Legacy fallback (tests + no-setpoint installations)
-        diff = recent.lwt - avg_lwt
-        if indoor_avg is not None:
-            projected_indoor = indoor_avg - diff * 0.3
-            if projected_indoor < comfort_min:
-                advies.comfort_impact = round(-2.0 * K_EMIT_DEFAULT, 2)
-                advies.state = 'keep'
-                advies.step_c = 0
-                advies.reason = 'comfort_floor_reached'
-                return advies
-        if diff > 1.5:
-            advies.state = 'lower_lwt'
-            advies.step_c = 2
-            advies.delta_c = -2.0
-            advies.besparing_cop_pct = min(abs(diff) * 2.0, 15.0)
-            advies.comfort_impact = round(-2.0 * K_EMIT_DEFAULT, 2)
-        elif diff < -1.5:
-            advies.state = 'raise_lwt'
-            advies.step_c = 2
-            advies.delta_c = 2.0
-            advies.besparing_cop_pct = 0.0
-            advies.comfort_impact = round(2.0 * K_EMIT_DEFAULT, 2)
-        else:
+        # Without a live water target, compare the measured band, then let
+        # the same final comfort guard constrain the proposed action.
+        diff = reference_lwt - avg_lwt
+        if indoor_avg is not None and indoor_avg < comfort_min and diff >= -1.5:
             advies.state = 'keep'
-            advies.step_c = 0
-            advies.delta_c = 0.0
-        advies.offset_delta_c = advies.delta_c
-        advies.slope_delta = _slope_delta(advies.delta_c, recent.outdoor)
+            advies.reason = 'comfort_floor_reached'
+        elif abs(diff) > 1.5:
+            _set_step(advies, -2 if diff > 0 else 2, None, '')
+        else:
+            _set_step(advies, 0, None, advies.reason)
         return advies
     # B13: dynamic LWT step vs setpoint + comfort dual-loop
-    _track = recent.lwt if tracking_lwt is _LEGACY else tracking_lwt
+    _track = reference_lwt if tracking_lwt is _LEGACY else tracking_lwt
     advies.tracking_error = (
         round(setpoint_lwt - float(_track), 2)
         if isinstance(_track, (int, float)) and not isinstance(_track, bool)
@@ -436,7 +460,7 @@ def _analyze_stooklijn(
     )
     if _tracking_behind:
         target *= 0.5
-    if target < LWT_STEP_MIN:
+    if target + 1e-9 < LWT_STEP_MIN:
         advies.state = 'keep'
         advies.step_c = 0
         advies.delta_c = 0.0
@@ -469,19 +493,8 @@ def _analyze_stooklijn(
         advies.delta_c = 0.0
         advies.reason = 'comfort_floor_reached'
         return advies
-    step_c = min(int(target + 0.5), 3)
-    advies.step_c = step_c
-    advies.delta_c = float(-step_c if diff_cop > 0 else step_c)
-    advies.doel_setpoint = round(setpoint_lwt + advies.delta_c, 1)
-    advies.state = 'lower_lwt' if diff_cop > 0 else 'raise_lwt'
-    advies.reason = ''
-    if advies.state == 'lower_lwt':
-        advies.besparing_cop_pct = min(abs(diff_cop) * 2.0, 15.0)
-    else:
-        advies.besparing_cop_pct = 0.0
-    advies.comfort_impact = round(advies.delta_c * K_EMIT_DEFAULT, 2)
-    advies.offset_delta_c = advies.delta_c
-    advies.slope_delta = _slope_delta(advies.delta_c, recent.outdoor)
+    step_c = min(int(target + 0.5), int(LWT_STEP_MAX))
+    _set_step(advies, -step_c if diff_cop > 0 else step_c, setpoint_lwt, '')
     return advies
 
 
@@ -507,7 +520,7 @@ def curve_flatness(buckets: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
     curve) overheats the house on mild days."""
     pts = sorted((_bucket_sort_key(k), float(v['lwt'])) for k, v in buckets.items()
                  if isinstance(v, dict) and isinstance(v.get('lwt'), (int, float))
-                 and (v.get('n') or 0) >= FLAT_CURVE_MIN_N and k != 'unknown')
+                 and (v.get('n_paired', v.get('n')) or 0) >= FLAT_CURVE_MIN_N and k != 'unknown')
     if len(pts) < 3 or pts[-1][0] - pts[0][0] < FLAT_CURVE_MIN_SPAN_K:
         return None
     lwts = [lwt for _, lwt in pts]
@@ -533,11 +546,12 @@ def bucket_summary(
     items: list[tuple[int, str, dict[str, Any]]] = []
     for k, group in grouped.items():
         cops = [s.cop for s in group]
-        lwts = [s.lwt for s in group if s.lwt is not None]
+        lwts = [lwt for sample in group if (lwt := _temperature(sample.lwt)) is not None]
         items.append((
             _bucket_sort_key(k), k, {
                 'cop': round(sum(cops) / len(cops), 2),
                 'n': len(group),
+                'n_paired': len(lwts) if k != 'unknown' else 0,
                 'lwt': round(sum(lwts) / len(lwts), 1) if lwts else None,
             },
         ))
