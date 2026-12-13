@@ -88,7 +88,8 @@ def price_row(hours: Sequence[float], prices: Sequence[tuple[float, float]]) -> 
         mean = sum(known) / len(known)
         span = max(known) - min(known)
         lo, hi = min(known) + span / 3.0, max(known) - span / 3.0
-        if mean > 0 and span / mean >= MIN_SPREAD:
+        # M7.5: a day whose mean is zero or negative (spot prices) has cheap hours too
+        if span > 0 and (mean <= 0 or span / mean >= MIN_SPREAD):
             levels = [None if v is None else "cheap" if v < lo else "expensive" if v > hi else "normal"
                       for v in vals]
     return [{"ts": h, "v": None if v is None else round(v, 4), "level": lv}

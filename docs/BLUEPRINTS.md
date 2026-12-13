@@ -999,7 +999,8 @@ gate; the season, write budget, priority and fail-safe release still
 apply. A new automation, and every new solar boost, cheap-hours pre-heat
 or smart hot water, starts in Advise. Keep your blueprints and
 automations: **Update** on the Efficiency card replaces the blueprint and
-keeps your inputs. The days in Advise survive a restart.
+keeps your inputs. The days in Advise survive a restart. Beta testers:
+see [BETA.md](BETA.md).
 
 **Where the blueprints come from.** This beta serves its own blueprints
 from the `beta` branch: the card's **Update** and import links, the

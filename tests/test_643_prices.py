@@ -95,3 +95,16 @@ async def test_formula_where_prices_are_read(hass: HomeAssistant, monkeypatch: p
     tz = dt.UTC
     day = dt.datetime.fromtimestamp(now, tz).date().isoformat()
     assert (await cl.day_prices(hass, cl.price_source(c), [day], tz))[day] == pytest.approx(0.5)
+
+
+def test_negative_prices_still_mark_cheap_hours() -> None:
+    """M7.5: on a spot-price day whose mean is zero or negative the cheap
+    hours were not marked (span / mean needs a positive mean), so the
+    cheap-hours pre-heat saw nothing on the cheapest days."""
+    from custom_components.daikin_cycle_ml.engine import day_plan as dp
+    hours = [3600.0 * i for i in range(6)]
+    prices = [(h, v) for h, v in zip(hours, (0.05, -0.02, -0.10, -0.08, 0.01, 0.06), strict=True)]
+    levels = [r["level"] for r in dp.price_row(hours, prices)]
+    assert levels == ["expensive", "normal", "cheap", "cheap", "expensive", "expensive"]   # thirds of -0.10..0.06
+    flat = [(h, -0.01) for h in hours]                       # no spread: no levels
+    assert {r["level"] for r in dp.price_row(hours, flat)} == {None}

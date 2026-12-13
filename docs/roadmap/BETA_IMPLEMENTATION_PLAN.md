@@ -130,35 +130,35 @@ down as a known limitation with the feature turned off.
 
 | Area | Item | Prio | Status |
 |---|---|---|---|
-| Code quality | Full `scripts/ci-local.sh` on the final HEAD | P0 | partial: full pytest on `0d7ee62` (xdist 4): rc 0, 0 failed, 0 errors, coverage 100.00 %; rerun on the final HEAD |
+| Code quality | Full `scripts/ci-local.sh` on the final HEAD | P0 | done: full pytest on `db8be81` (xdist 4): rc 0, 0 failed, coverage 100.00 %; ci-fast (ruff, mypy strict, pylint, markdown) PASS |
 | Code quality | test_515 late-failure error: fix or isolate reproducibly | P0 | done: a real log issue, not a test flake. `asyncio.shield` + `wait_for` logged a late failure as an asyncio ERROR on Python 3.13+; `_bounded_refresh` now uses `asyncio.wait` |
 | Code quality | Flaky solar boost blueprint test (test_641_solar_boost_bp) | P0 | todo |
 | Code quality | Card-state fixture generator (test_427 dump) | P1 | todo |
-| Code quality | Strict mypy, Ruff, coverage 100 % | P0 | todo |
-| Code quality | Engine dependencies (no HA import) and module size (< 500 lines for new files) | P1 | todo |
-| Safety | Every blueprint's readiness / act gate, exemptions listed | P0 | todo |
-| Safety | Fail-safe restoration per backend (harness; hardware by testers) | P0 | todo |
-| Safety | Concurrent blueprints: arbitration, priority, season | P0 | todo |
-| Safety | Onecta write budget and account counter | P0 | todo |
+| Code quality | Strict mypy, Ruff, coverage 100 % | P0 | done: ci-fast + full suite on `db8be81` |
+| Code quality | Engine dependencies (no HA import) and module size (< 500 lines for new files) | P1 | done: only `engine/model_datasheets.py` imports Home Assistant (Store; on main since #310, not beta work); no new file >= 500 lines |
+| Safety | Every blueprint's readiness / act gate, exemptions listed | P0 | done: GATED = comfort trim, guard, start / stop, smart hot water, solar boost, cheap hours; learning phase guard exempt (only switches automations off); grandfathering for automations that acted first (`db8be81`, `tests/test_m75_grandfather.py`) |
+| Safety | Fail-safe restoration per backend (harness; hardware by testers) | P0 | done (harness): `test_646_failsafe_release`, `test_646_control_hold`; hardware by testers |
+| Safety | Concurrent blueprints: arbitration, priority, season | P0 | done (tests): `test_574_control_tracker` (exclusive / single), `test_646_control_budget` (priority, budget), `test_646_season` (season over every space-heating blueprint, also grandfathered ones) |
+| Safety | Onecta write budget and account counter | P0 | done (tests): `test_646_control_budget`, `test_646_safety_card` (account calls left); the real Onecta daily limit stays TE VERIFIEREN by testers |
 | Safety | New, unverified controls default to Advise | P0 | done (audit): smart hot water, solar boost, cheap hours default `advise` and read `act_ok`. Open decision: comfort trim, turnover guard and start / stop default `act` and are gated too; v1.40.2 had no gate, so a user who updates those blueprints drops to Advise for 14+ days (user decision pending) |
-| Safety | Disinfection (60 °C) never touched | P0 | todo |
-| Install | Clean Home Assistant install | P1 | todo |
-| Install | Upgrade from v1.40.2 without data loss | P0 | todo |
+| Safety | Disinfection (60 °C) never touched | P0 | done: `engine/dhw_boost.py` only adds heat, never writes the disinfection; covered by `test_642_dhw_schedule` |
+| Install | Clean Home Assistant install | P1 | done (tests): the config-flow suites set up a new entry from nothing on every run; a real clean install by testers |
+| Install | Upgrade from v1.40.2 without data loss | P0 | done: `tests/test_m75_upgrade_db.py` (prod-1 DB, setup twice, counts kept) |
 | Install | DB migrations v36 / v37 on a v1.40.2 database, history kept | P0 | done: `tests/test_m75_upgrade_db.py` sets up beta on the real prod-1 database (v1.40.x, 2026-12-06), restarts it: every row kept, `dhw_tank_samples` + `control_savings` and their markers added, the restart changes nothing. A database from v1.40.2 itself (not v1.40.x) TE VERIFIEREN by a tester |
-| Install | Existing blueprint configurations keep working | P0 | todo |
-| Install | Integration reload and restart | P1 | todo |
-| Install | Backup and rollback procedure documented | P1 | todo |
-| Energy | Unavailable and missing sensors | P1 | todo |
-| Energy | Negative prices and DST | P1 | todo |
-| Energy | Tariff calculations | P1 | todo |
-| Energy | Measured against modelled savings kept apart | P1 | todo |
+| Install | Existing blueprint configurations keep working | P0 | done: grandfathered by the act gate (`db8be81`); the act gate book now survives a restart (was dropped); blueprint source = `beta` branch for catalog, `source_url`, card and docs (`tests/test_m75_blueprint_ref.py`) |
+| Install | Integration reload and restart | P1 | done (tests): upgrade test sets up / unloads twice; act gate + season kept over a restart (`test_m75_grandfather`, `test_646_season`) |
+| Install | Backup and rollback procedure documented | P1 | done: `docs/BETA.md` (backup before, restore to go back) |
+| Energy | Unavailable and missing sensors | P1 | done (tests): `test_658_energy_detect` (missing states / entries), `test_646_failsafe_release` (unavailable entity releases); real installs by testers |
+| Energy | Negative prices and DST | P1 | done: bug fixed, a day with a zero or negative mean price marked no cheap hours (`engine/day_plan.price_row`, `test_643_prices::test_negative_prices_still_mark_cheap_hours`); DST: `test_652_day_plan::test_day_hours_on_dst_days`, `test_657_heat_model` (draws across DST) |
+| Energy | Tariff calculations | P1 | done (tests): `test_643_prices` (formula a x spot + b, fixed tariff, 15-min mean) |
+| Energy | Measured against modelled savings kept apart | P1 | done (tests): `test_639_savings_card` (measured badge only when measured), `test_643_planner::test_measured_cop_and_the_cap` |
 | Energy | Planner v2 in a real Home Assistant (user) | P1 | todo |
-| Energy | Forecast skill gating | P1 | todo |
+| Energy | Forecast skill gating | P1 | done (tests): `test_641_solar_plan::test_forecast_bias_is_learned_and_used_only_with_skill` |
 | Release | Manifest and release version (on the user's go) | P1 | todo |
-| Release | Changelog and known limitations | P1 | todo |
+| Release | Changelog and known limitations | P1 | done: CHANGELOG [Unreleased], known limitations in `docs/BETA.md` |
 | Release | README and screenshots | P1 | todo |
-| Release | New blueprint modes documented | P1 | todo |
-| Release | Beta tester instructions | P1 | todo |
+| Release | New blueprint modes documented | P1 | done: `docs/BETA.md` table + BLUEPRINTS.md act gate / upgrade |
+| Release | Beta tester instructions | P1 | done: `docs/BETA.md` |
 | Release | GitHub pre-release after approval (user) | P1 | todo |
 
 Pre-release scope: everything implemented; automatic control only where

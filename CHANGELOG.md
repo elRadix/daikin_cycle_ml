@@ -438,6 +438,10 @@
   water, solar boost or cheap-hours pre-heat), the card and docs import
   links and each blueprint's `source_url` (Home Assistant's Re-import put
   the stable blueprint back). Efficiency card 1.24.1.
+- Day plan: on a day whose mean price is zero or negative (spot prices)
+  no hour was marked cheap, so the cheap-hours pre-heat saw nothing on
+  the cheapest days. Beta tester guide: docs/BETA.md (upgrade, blueprint
+  modes, rollback, known limitations).
 
 - A refresh step that outran its tick budget and then failed was also
   logged by asyncio as "Error doing job ... exception in shielded future"
