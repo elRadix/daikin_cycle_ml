@@ -811,7 +811,8 @@
           "battery_target_hour": "Batteria piena entro (ora)",
           "capacity_limit_kw": "Limite di potenza (kW)",
           "energy_not_used": "Non usato",
-          "gas_calorific_kwh_m3": "Potere calorifico del gas"
+          "gas_calorific_kwh_m3": "Potere calorifico del gas",
+          "gas_price_kwh": "Prezzo del gas (per kWh)"
         },
         "data_description": {
           "energy_tank": "0 = dal codice del modello (per esempio ETVX…S18 = 180 L).",
@@ -829,7 +830,8 @@
           "energy_gas": "Il contatore del gas (ibridi). Vuoto = il contatore del gas della dashboard Energia.",
           "energy_p1_peak": "La media al quarto d'ora del contatore P1 (tariffa di capacità belga). Vuoto = trovata su un contatore DSMR o HomeWizard.",
           "energy_weather": "Un'entità meteo con previsioni orarie. Vuoto = la prima entità meteo.",
-          "gas_calorific_kwh_m3": "kWh per m³ del tuo gas (in bolletta; circa 10,5-11,5 in Belgio e Paesi Bassi). Vuoto = 11,0. Serve per il rendimento misurato della caldaia."
+          "gas_calorific_kwh_m3": "kWh per m³ del tuo gas (in bolletta; circa 10,5-11,5 in Belgio e Paesi Bassi). Vuoto = 11,0. Serve per il rendimento misurato della caldaia.",
+          "gas_price_kwh": "Quanto ti costa un kWh di gas, con trasporto e tasse (ibridi). Vuoto = il prezzo del gas della dashboard Energia."
         }
       }
     },
@@ -1060,6 +1062,9 @@
       },
       "green_energy_total": {
         "name": "Energia verde totale"
+      },
+      "heat_source_cost": {
+        "name": "Costo della fonte di calore"
       }
     },
     "binary_sensor": {

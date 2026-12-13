@@ -1079,6 +1079,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     dhw_schedule: dict[str, Any] | None = None  # #642: reheats judged by forecast + COP
     boiler_gas: dict[str, Any] | None = None    # #644: gas per boiler run, measured efficiency
     boiler_meter: Any = None                    # #644: boiler_meter.BoilerMeter
+    hybrid_cost: dict[str, Any] | None = None   # #644 PR 2: heat cost per source per day
+    hybrid_cost_now: dict[str, Any] | None = None   # #644 PR 2: the cheaper source now
     curve_2pt: dict[str, Any] | None = None     # #660: two-point heating curve advice
     curve_2pt_points: list[dict[str, Any]] | None = None
     savings: dict[str, Any] | None = None       # #639: savings against the frozen baseline

@@ -17,7 +17,7 @@ from custom_components.daikin_cycle_ml import sensor as sensor_mod
 
 _HYBRID_SENSOR_KEYS = frozenset(
     {"hybrid_mode", "boiler_efficiency_cop", "boiler_contribution_today_pct",
-     "boiler_gas_efficiency"}  # #644
+     "boiler_gas_efficiency", "heat_source_cost"}  # #644 PR 1, PR 2
 )
 _HYBRID_BINARY_KEYS = frozenset({"boiler_operation_demand", "boiler_dhw_demand"})
 

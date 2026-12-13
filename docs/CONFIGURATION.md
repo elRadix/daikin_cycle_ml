@@ -252,6 +252,7 @@ in this order:
 | `capacity_limit_kw` | The quarter-hour demand (kW) the plans may never exceed (capacity tariff, #643). The house plan keeps the heat pump at this minus 0.5 kW for the rest of the house, at most 3 kW. Empty (default): the month's peak so far from a P1 monthly-peak entity (DSMR `maximum_demand_current_month`, HomeWizard `monthly_power_peak_w`), at least 2.5 kW; without one, no limit |
 | `energy_not_used` | Inputs you do not have: the features that need them stay off |
 | `gas_calorific_kwh_m3` | kWh per m³ of your gas (on the bill; about 10.5-11.5 in Belgium and the Netherlands); empty = 11.0. Used for the boiler's measured efficiency (#644) |
+| `gas_price_kwh` | What a kWh of gas costs you, with transport and taxes (hybrids, #644). Empty: the Energy dashboard's gas price per meter unit, converted with the calorific value. Used by `heat_source_cost` |
 
 The scan runs at start-up, whenever the Energy dashboard changes and after
 this step is saved. Diagnostics show it under `energy_setup` (what was

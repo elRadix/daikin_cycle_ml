@@ -811,7 +811,8 @@
           "battery_target_hour": "Batterij vol om (uur)",
           "capacity_limit_kw": "Capaciteitslimiet (kW)",
           "energy_not_used": "Niet gebruikt",
-          "gas_calorific_kwh_m3": "Calorische waarde gas"
+          "gas_calorific_kwh_m3": "Calorische waarde gas",
+          "gas_price_kwh": "Gasprijs (per kWh)"
         },
         "data_description": {
           "energy_tank": "0 = uit de modelcode (bijvoorbeeld ETVX…S18 = 180 L).",
@@ -829,7 +830,8 @@
           "energy_gas": "De gasmeter (hybrides). Leeg = de gasmeter uit het Energie-dashboard.",
           "energy_p1_peak": "Het kwartiergemiddelde van de P1-meter (Belgisch capaciteitstarief). Leeg = gevonden op een DSMR- of HomeWizard-meter.",
           "energy_weather": "Een weerentiteit met een verwachting per uur. Leeg = de eerste weerentiteit.",
-          "gas_calorific_kwh_m3": "kWh per m³ van je gas (op de factuur; ongeveer 10,5-11,5 in België en Nederland). Leeg = 11,0. Gebruikt voor het gemeten rendement van de ketel."
+          "gas_calorific_kwh_m3": "kWh per m³ van je gas (op de factuur; ongeveer 10,5-11,5 in België en Nederland). Leeg = 11,0. Gebruikt voor het gemeten rendement van de ketel.",
+          "gas_price_kwh": "Wat een kWh gas je kost, met transport en taksen (hybrides). Leeg = de gasprijs van het Energie-dashboard."
         }
       }
     },
@@ -1060,6 +1062,9 @@
       },
       "green_energy_total": {
         "name": "Groene energie totaal"
+      },
+      "heat_source_cost": {
+        "name": "Kosten warmtebron"
       }
     },
     "binary_sensor": {

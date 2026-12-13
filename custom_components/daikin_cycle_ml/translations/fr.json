@@ -811,7 +811,8 @@
                     "battery_target_hour": "Batterie pleine à (heure)",
                     "capacity_limit_kw": "Limite de capacité (kW)",
                     "energy_not_used": "Non utilisé",
-                    "gas_calorific_kwh_m3": "Pouvoir calorifique du gaz"
+                    "gas_calorific_kwh_m3": "Pouvoir calorifique du gaz",
+                    "gas_price_kwh": "Prix du gaz (par kWh)"
                 },
                 "data_description": {
                     "energy_tank": "0 = d'après le code du modèle (par exemple ETVX…S18 = 180 L).",
@@ -829,7 +830,8 @@
                     "energy_gas": "Le compteur de gaz (hybrides). Vide = le compteur de gaz du tableau de bord Énergie.",
                     "energy_p1_peak": "La moyenne quart-horaire du compteur P1 (tarif capacitaire belge). Vide = trouvée sur un compteur DSMR ou HomeWizard.",
                     "energy_weather": "Une entité météo avec des prévisions horaires. Vide = la première entité météo.",
-                    "gas_calorific_kwh_m3": "kWh par m³ de votre gaz (sur la facture ; environ 10,5-11,5 en Belgique et aux Pays-Bas). Vide = 11,0. Sert au rendement mesuré de la chaudière."
+                    "gas_calorific_kwh_m3": "kWh par m³ de votre gaz (sur la facture ; environ 10,5-11,5 en Belgique et aux Pays-Bas). Vide = 11,0. Sert au rendement mesuré de la chaudière.",
+                    "gas_price_kwh": "Ce que vous coûte un kWh de gaz, transport et taxes compris (hybrides). Vide = le prix du gaz du tableau Énergie."
                 }
             }
         },
@@ -1060,6 +1062,9 @@
             },
             "green_energy_total": {
                 "name": "Énergie verte totale"
+            },
+            "heat_source_cost": {
+                "name": "Coût de la source de chaleur"
             }
         },
         "binary_sensor": {

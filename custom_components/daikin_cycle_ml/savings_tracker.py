@@ -23,7 +23,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import (backtest_runner, control_ledger, cooldown_learner, energy_statistics, price_cost_tracker,
+from . import (backtest_runner, control_ledger, cooldown_learner, energy_statistics, hybrid_cost_tracker,
+               price_cost_tracker,
                solar_tracker)
 from .engine import period_reports as pr
 from .engine import savings as sv
@@ -151,6 +152,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                                          blocks=blocks, tz=tz)   # #646 §9: statistics totals
     await price_cost_tracker.async_update(hass, coordinator, final=final, by_day=by_day, tz=tz,   # #643 PR 2
                                           exclude=price_cost_tracker.shifted_days(coordinator, tz))
+    await hybrid_cost_tracker.async_update(hass, coordinator, final=final, by_day=by_day, tz=tz)   # #644 PR 2
     await backtest_runner.async_update(hass, coordinator, conn, final=final, by_day=by_day,
                                        tz=tz, now=now)                # #646 §4: backtest
     await cooldown_learner.async_update(hass, coordinator, conn, by_day=by_day, tz=tz, now=now)  # #655

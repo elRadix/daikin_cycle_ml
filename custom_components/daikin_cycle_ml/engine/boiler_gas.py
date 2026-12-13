@@ -59,13 +59,15 @@ def _close(state: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
     gas = None if g0 is None or g1 is None else round(max(0.0, float(g1) - float(g0)), 4)
     done = {"start_ts": run["start_ts"], "end_ts": run["stop_ts"], "heat_kwh": round(run["heat"], 3),
             "gas": gas, "unit": run.get("unit")}
+    if run.get("t_n"):                                     # #644 PR 2: outdoor mean of the run
+        done["t_out"] = round(run["t_sum"] / run["t_n"], 1)
     state["runs"] = [*state["runs"], done][-MAX_RUNS:]
     state["open"] = None
     return done
 
 
 def step(state: dict[str, Any], *, now: float, boiler_on: bool, gas: float | None,
-         unit: str | None, heat_kw: float | None) -> dict[str, Any] | None:
+         unit: str | None, heat_kw: float | None, t_out: float | None = None) -> dict[str, Any] | None:
     """Follow the boiler; returns a run when it closes."""
     run = state.get("open")
     if boiler_on:
@@ -79,6 +81,9 @@ def step(state: dict[str, Any], *, now: float, boiler_on: bool, gas: float | Non
         dt = min(MAX_DT_S, max(0.0, now - run["last"]))
         run["heat"] += max(0.0, heat_kw or 0.0) * dt / 3600.0
         run["last"] = now
+        if t_out is not None:
+            run["t_sum"] = run.get("t_sum", 0.0) + t_out
+            run["t_n"] = run.get("t_n", 0) + 1
         _reading(run, now, gas)
         return None
     if run is None:

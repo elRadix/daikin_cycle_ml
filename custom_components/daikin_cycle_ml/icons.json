@@ -215,6 +215,9 @@
       },
       "green_energy_total": {
         "default": "mdi:solar-power-variant"
+      },
+      "heat_source_cost": {
+        "default": "mdi:scale-balance"
       }
     },
     "binary_sensor": {

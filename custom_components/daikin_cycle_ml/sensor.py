@@ -902,6 +902,12 @@ def _total(c: Any, key: str) -> float | None:
     return et.state(getattr(c, "energy_totals", None), key)
 
 
+def _right_pct(c: Any) -> float | None:
+    """#644 PR 2: the month's right-source share in %."""
+    share = (((getattr(c, "hybrid_cost", None) or {}).get("periods") or {}).get("month") or {}).get("right_share")
+    return round(float(share) * 100, 1) if isinstance(share, (int, float)) else None
+
+
 def _total_attrs(c: Any, key: str) -> dict[str, Any]:
     acc = getattr(c, "energy_totals", None) or {}
     return {"days": acc.get(f"days_{key}", 0), "first_day": acc.get("first_day"),
@@ -2110,6 +2116,16 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "boiler_gas", None) or {}).items() if k != "state"},
     },
     {
+        # #644 PR 2: share of this month's heat made by the cheaper source
+        "key": "heat_source_cost",
+        "requires_hybrid": True, "name": "Heat source cost",
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": "%",
+        "value_fn": lambda s, c: _right_pct(c),
+        "attr_fn": lambda s, c: {"now": getattr(c, "hybrid_cost_now", None),
+                                 **{k: v for k, v in (getattr(c, "hybrid_cost", None) or {}).items()}},
+    },
+    {
         "key": "boiler_contribution_today_pct",
         "requires_hybrid": True,
         "name": "Boiler contribution today pct",
@@ -2250,6 +2266,7 @@ LARGE_ATTR_SENSORS = frozenset({
     "plan",                                          # #652: today's hourly rows
     "solar",                                         # #641: days, periods
     "heat_cost_total",                               # #643: tariff (days, periods)
+    "heat_source_cost",                              # #644 PR 2: days, periods
 })
 
 
@@ -2276,6 +2293,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "today", "week", "month", "season", "year", "meters",   # solar (#641; "days" above)
         "plan", "next_boost",                        # solar (#641 PR 3)
         "tariff",                                    # heat_cost_total (#643 PR 2)
+        "periods",                                   # heat_source_cost (#644 PR 2; "days" above)
     })
 
 

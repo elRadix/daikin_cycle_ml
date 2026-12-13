@@ -49,6 +49,12 @@ def heat_kw(attrs: Any) -> float | None:
     return None if flow is None or dt is None else _flow_dt_kw(flow, abs(dt))
 
 
+def _outdoor(coordinator: Any) -> float | None:
+    fn = getattr(coordinator, "_outdoor_now", None)
+    v = fn() if callable(fn) else None
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
 class BoilerMeter:
     """One per config entry; set as coordinator.boiler_meter."""
 
@@ -88,7 +94,8 @@ class BoilerMeter:
         on = getattr(snap, "boiler_active", False) is True
         gas, unit = self._reading()
         done = bg.step(self.state, now=now, boiler_on=on, gas=gas, unit=unit,
-                       heat_kw=heat_kw(getattr(snap, "attrs", None)) if on else None)
+                       heat_kw=heat_kw(getattr(snap, "attrs", None)) if on else None,
+                       t_out=_outdoor(self.coordinator) if on else None)
         if on or done is not None or self.state["open"] is not None:
             self._store.async_delay_save(lambda: self.state, SAVE_DELAY_S)
         self.refresh(now)
@@ -103,6 +110,8 @@ class BoilerMeter:
             **eff, "today": bg.since(self.state["runs"], day, cv), "meter": self.meter,
             "calorific_kwh_m3": cv, "open": self.state["open"] is not None,
             "last_runs": self.state["runs"][-10:]}
+        from .hybrid_cost_tracker import live  # pylint: disable=import-outside-toplevel
+        self.coordinator.hybrid_cost_now = live(self.hass, self.coordinator)   # #644 PR 2
 
     async def _on_interval(self, _now: Any = None) -> None:
         self.sample()

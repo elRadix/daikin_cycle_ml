@@ -2077,6 +2077,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             data: dict[str, Any] = {k: user_input.get(k) for k in keys}
             data[_ed.CONF_NOT_USED] = list(user_input.get(_ed.CONF_NOT_USED) or [])
             data["gas_calorific_kwh_m3"] = user_input.get("gas_calorific_kwh_m3")
+            data["gas_price_kwh"] = user_input.get("gas_price_kwh")   # #644 PR 2: hybrids
             data["solar_share"] = user_input.get("solar_share", "proportional")   # #641
             data["battery_target_soc"] = user_input.get("battery_target_soc", 100)   # #641: solar plan
             data["battery_target_hour"] = user_input.get("battery_target_hour")
@@ -2093,6 +2094,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             schema[vol.Optional(key, description={"suggested_value": c.get(key)})] = sel
         schema[vol.Optional("gas_calorific_kwh_m3", description={"suggested_value": c.get("gas_calorific_kwh_m3")})] = \
             _num(8, 13, 0.1, "kWh/m³")  # #644
+        schema[vol.Optional("gas_price_kwh", description={"suggested_value": c.get("gas_price_kwh")})] = \
+            _num(0.01, 1, 0.001, "/kWh")  # #644 PR 2
         schema[vol.Required("price_factor", default=c.get("price_factor", 1.0))] = _num(0.5, 3, 0.001)   # #643
         schema[vol.Required("price_adder", default=c.get("price_adder", 0.0))] = _num(-0.5, 1, 0.001, "/kWh")
         schema[vol.Required("solar_share", default=c.get("solar_share", "proportional"))] = \
