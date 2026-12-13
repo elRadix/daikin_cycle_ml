@@ -125,6 +125,8 @@ def test_building_today_row_in_every_language():
     cases = {lang: _with_forecast(bl._live(lang, emitters="underfloor"), _forecast()) for lang in LANGS}
     cases["weather"] = _with_forecast(bl._live("en", emitters="underfloor"), _forecast(
         weather={"tomorrow": {"hours": [(3600.0, -5.0, 50.0)] * 24, "covered_s": 86400.0, "t_mean": -5.0, "cloud_pct": 50.0}}))
+    cases["today_weather_only"] = _with_forecast(bl._live("en", emitters="underfloor"), _forecast(
+        weather={"rest": {"hours": [(3600.0, -5.0, 50.0)] * 12, "covered_s": 43200.0, "t_mean": -5.0, "cloud_pct": 50.0}}))
     cases["none"] = _with_forecast(bl._live("en", emitters="underfloor"), None)
     cases["learning"] = bl._live("en", emitters="underfloor")       # the fixture's own state: still learning
     proc = subprocess.run(["node", "-e", bl.RUNNER], capture_output=True, text=True, timeout=120, check=False,
@@ -141,6 +143,7 @@ def test_building_today_row_in_every_language():
         pop = c["pops"]["today"]
         assert t["src_persistence"] in pop and t["conf_high"] in pop and "{" not in pop
     assert out["T"]["en"]["src_forecast"] in out["cases"]["weather"]["pops"]["today"]
+    assert out["T"]["en"]["src_persistence"] in out["cases"]["today_weather_only"]["pops"]["today"]
     for name in ("none", "learning"):
         assert 'data-pop="today"' not in out["cases"][name]["html"] and out["cases"][name]["pops"]["today"] == ""
 

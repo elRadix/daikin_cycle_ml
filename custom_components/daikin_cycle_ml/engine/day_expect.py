@@ -332,12 +332,19 @@ def aggregate(expects: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
 
     def jf(e: Mapping[str, Any]) -> float:
         return float(e.get("forecast_judged_kwh", e.get("forecast_el_kwh")))
+
+    def fa(e: Mapping[str, Any]) -> float:
+        # A logged whole-day forecast is scored on measured energy even when
+        # there is no current fit and therefore no model-judged actual.
+        judged = e.get("el_judged_kwh")
+        return float(e["el_kwh"] if judged is None else judged)
+
     el = [e for e in expects if e.get("el_delta_kwh") is not None]
     x_el, a_el = sum(jx(e) for e in el), sum(ja(e) for e in el)
     fc = [e for e in expects if e.get("forecast_error_pct") is not None]
     f_el = sum(jf(e) for e in fc)
-    f_act = sum(ja(e) for e in fc)
-    f_abs = sum(abs(ja(e) - jf(e)) for e in fc)
+    f_act = sum(fa(e) for e in fc)
+    f_abs = sum(abs(fa(e) - jf(e)) for e in fc)
     return {
         "ua_w_k": round(sum(u * w for u, w in ua) / ua_den, 1) if ua_den else None,
         "ua_days": len(ua),
