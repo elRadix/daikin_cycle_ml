@@ -21,6 +21,7 @@
     savings: ["savings", "besparing", "economies", "risparmio"],
     cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
     dhw_usage: ["dhw_usage", "warmwaterverbruik", "consommation_d_eau_chaude", "consumo_di_acqua_calda"],   // #652 ph3
+    heat_cost_total: ["heat_cost_total", "warmtekosten_totaal", "cout_de_la_chaleur_total", "costo_del_calore_totale"],   // #643
   };
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)
@@ -80,16 +81,42 @@
     return (ts) => f.format(new Date(ts * 1000)).replace(/^24/, "00");
   }
 
-  function money(hass, lang) {
+  function money(hass, lang, d) {
     const cur = (hass && hass.config && hass.config.currency) || "EUR";
+    const n = d === undefined ? 2 : d;
     let f;
-    try { f = new Intl.NumberFormat(lang, { style: "currency", currency: cur, minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-    catch (e) { f = new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    try { f = new Intl.NumberFormat(lang, { style: "currency", currency: cur, minimumFractionDigits: n, maximumFractionDigits: n }); }
+    catch (e) { f = new Intl.NumberFormat(lang, { minimumFractionDigits: n, maximumFractionDigits: n }); }
     return (v) => f.format(v);
   }
 
   function fmt(v, d, lang) {
     return v === null ? "—" : Number(v).toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  /* #643 PR 2: what the heat pump's electricity cost on the last finished day and this month, hour by hour,
+     against the same kWh at its usual hours (heat_cost_total, attribute tariff) */
+  function costView(hass, ids, T, cash, lang) {
+    const st = ids.heat_cost_total && hass.states[ids.heat_cost_total];
+    const t = st && st.attributes && st.attributes.tariff;
+    const y = t && t.yesterday;
+    if (!y || num(y.cost) === null) return null;
+    const f3 = money(hass, lang, 3);
+    const per = (v) => (num(v) === null ? null : f3(num(v)));
+    const d = new Date(String(y.day) + "T12:00:00");
+    const day = isNaN(d) ? String(y.day) : d.toLocaleDateString(lang, { day: "numeric", month: "long" });
+    const lines = [fill(T.cost.y, { day, cost: cash(num(y.cost)), kwh: fmt(num(y.kwh), 1, lang), paid: per(y.price_paid) || "—" })];
+    if (per(y.eur_per_kwh_heat)) lines[0] += " " + fill(T.cost.heat, { v: per(y.eur_per_kwh_heat) });
+    const sv = num(y.saved);
+    if (sv !== null) lines.push(fill(sv >= 0 ? T.cost.saved : T.cost.lost, { normal: cash(num(y.normal_cost)), v: cash(Math.abs(sv)) }));
+    if (num(y.cheap_share) !== null) lines.push(fill(T.cost.cheap, { p: Math.round(num(y.cheap_share) * 100) }));
+    const mo = ((t.periods || {}).month) || {};
+    if (num(mo.cost) !== null && mo.days) {
+      const ms = num(mo.saved);
+      lines.push(fill(ms === null ? T.cost.month : ms >= 0 ? T.cost.month_saved : T.cost.month_lost,
+        { cost: cash(num(mo.cost)), n: mo.days, v: ms === null ? "" : cash(Math.abs(ms)), d: mo.days_saved || 0 }));
+    }
+    return { lines, saved: sv };
   }
 
   /* the plan sensor's rows on the day's axis: x from 0 (start) to 1 (end) */
@@ -224,12 +251,13 @@
     m.narrow = !!(ui && ui.narrow);
     m.hour = ui && ui.hour !== undefined && ui.hour !== null ? hourView(tl, ui.hour, a, T, hhmm, cash, lang) : null;
     m.savings = rows.map((r) => Object.assign(r, { fmt: (b) => (b.cost === null ? T.none : cash(b.cost)) }));
+    m.cost = costView(hass, ids, T, cash, lang);
     m.cash = cash;
     m.day = a.day;
     return m;
   }
 
   P.model = { DOMAIN, LANGS, TABS, SUFFIX, esc, num, fill, pickLang, resolveEntities, timeline, actionView, hourView,
-    savingsRows, buildModel, clock, money };
+    savingsRows, buildModel, clock, money, costView };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

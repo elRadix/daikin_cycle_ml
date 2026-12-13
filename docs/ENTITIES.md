@@ -396,6 +396,18 @@ energy reads the recorder's hourly statistics of the heat pump meter (the
 Energy dashboard's device line, else `electrical_energy_total_today`), the
 solar and the grid export lines.
 
+`heat_cost_total` also has `tariff` (#643, not recorded): the hour-by-hour
+cost of the finished days. `reason` (`no_price`, `no_meter` or null),
+`price` (the source and its `formula`), `yesterday` (the last finished
+day: `kwh`, `cost`, `price_paid`, `price_mean`, `heat_kwh`,
+`eur_per_kwh_heat`, `normal_cost` = the same kWh at the usual hourly
+shape of the 28 days before, `saved` = normal minus paid, `cheap_share` =
+the kWh bought in the cheapest quarter of the hours, `reason`: `idle`,
+`flat_price` or `no_profile` when there is no comparison), `periods`
+(`week`, `month`, `year`: `cost`, `kwh`, `saved`, `days`, `days_saved`)
+and `days` (the last 14). The saving needs a price that changes during
+the day; with a fixed tariff only the cost is shown.
+
 ### 2.7 Hybrid (EVLQ only)
 
 | Key | Unit | Meaning |

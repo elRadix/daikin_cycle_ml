@@ -1,5 +1,16 @@
 # Changelog · Planner card (native)
 
+## [1.4.0] - 2026-12-13
+
+### Added
+
+- Today: what the heat pump's electricity cost on the last finished day
+  (#643), hour by hour at the price you pay: kWh, cost, price per kWh and
+  per kWh of heat, what the same kWh would have cost at its usual hours
+  (saved or more than usual), the share bought in the cheapest quarter of
+  the hours, and this month's total. From `heat_cost_total` (attribute
+  `tariff`). EN / NL / FR / IT.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added

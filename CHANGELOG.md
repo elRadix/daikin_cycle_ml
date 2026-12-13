@@ -247,7 +247,7 @@
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
   `test_652_plan_builder.py`, `test_652_planner_card.py`, `test_642_dhw_boost.py`,
-  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`, `test_641_solar_report.py`, `test_641_solar_card.py`, `test_643_prices.py`.
+  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`, `test_641_solar_report.py`, `test_641_solar_card.py`, `test_643_prices.py`, `test_643_cost.py`.
 
 - Smart hot water blueprint (#642 part 2, boost-only): the Daikin
   schedule stays as it is; before a reheat at a poor hot-water COP (night,
@@ -323,6 +323,15 @@
   savings, green share, Planner, hot-water advice); a fixed tariff stays
   as is. 15-minute prices (EU day-ahead since 2025-10) are averaged per
   hour instead of taking the hour's first quarter.
+- What the heat pump's electricity really cost (#643 part 2): every
+  finished day priced hour by hour (the heat pump meter's hourly
+  statistics x that hour's price, through the price formula), the price
+  paid per kWh, the cost per kWh of heat, the share bought in the cheapest
+  quarter of the hours and what the same kWh would have cost at the usual
+  hours (the hourly shape of the 28 days before). Kept in the database
+  for 400 days with week / month / year totals; `heat_cost_total` carries
+  it as the `tariff` attribute (not recorded), diagnostics as
+  `price_cost`. Planner card 1.4.0 shows it under the timeline.
 - Battery target for the solar plan (#641): Configure -> Energy *Battery
   target charge* (%, default 100) and *Battery full by* (hour, empty = as
   early as possible). With an hour the plan charges the battery as late as

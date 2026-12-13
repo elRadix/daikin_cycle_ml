@@ -167,6 +167,12 @@
     return m.notes.map((n) => `<div class="note ${n.cls}">${P.model.esc(n.text)}</div>`).join("");
   }
 
+  function cost(m) {                     /* #643: yesterday's cost against its usual hours */
+    if (!m.cost) return "";
+    return `<div class="note cost" data-cost="${m.cost.saved === null ? "none" : m.cost.saved >= 0 ? "saved" : "lost"}">`
+      + m.cost.lines.map((l) => `<div>${P.model.esc(l)}</div>`).join("") + `</div>`;
+  }
+
   function actionList(m) {
     const items = m.planned.slice().sort((a, b) => (a.past - b.past) || (a.start - b.start));
     const row = (a) => `<div class="act k-${a.kind}${a.past ? " past" : ""}"><div class="ah"><b>${P.model.esc(a.title)}</b>`
@@ -197,7 +203,7 @@
     if (m.status === "waiting") return h + `<div class="note">${esc(T.waiting)}</div></div>`;
     h += `<div class="tabs" role="tablist">` + m.tabs.map((t) => `<button class="tab${t === m.tab ? " on" : ""}" role="tab" `
       + `aria-selected="${t === m.tab}" data-tab="${t}">${esc(T.tabs[t])}</button>`).join("") + `</div>`;
-    if (m.tab === "today") h += tiles(m) + `<div class="chart">${timelineSvg(m)}</div>` + legend(m) + hourBox(m) + notes(m);
+    if (m.tab === "today") h += tiles(m) + `<div class="chart">${timelineSvg(m)}</div>` + legend(m) + hourBox(m) + cost(m) + notes(m);
     else if (m.tab === "actions") h += actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);
     else h += savingsTable(m);

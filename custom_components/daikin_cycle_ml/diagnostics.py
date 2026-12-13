@@ -852,6 +852,11 @@ def _solar_plan_diagnostics(coord: Any) -> dict[str, Any] | None:
     return _sp(coord)
 
 
+def _price_cost_diagnostics(coord: Any) -> dict[str, Any] | None:
+    from .price_cost_tracker import diagnostics as _pc  # noqa: PLC0415
+    return _pc(coord)
+
+
 def _plan_diagnostics(coord: Any) -> dict[str, Any] | None:
     from .plan_builder import diagnostics as _pl  # noqa: PLC0415
     return _pl(coord)
@@ -997,6 +1002,7 @@ async def async_get_config_entry_diagnostics(
         "savings": await _savings_diagnostics(coord),          # #639: frozen baseline, periods, days
         "solar": await _solar_diagnostics(coord),              # #641: green share, meters, periods
         "solar_plan": _solar_plan_diagnostics(coord),          # #641 PR 3: forecast learning, boost plan
+        "price_cost": _price_cost_diagnostics(coord),          # #643 PR 2: cost per hour, at the usual times
         "house_cooldown": getattr(coord, "house_cooldown", None),  # #655: night cooling, tau, C
         "day_plan": _plan_diagnostics(coord),                  # #652: today's timeline inputs + actions
     }

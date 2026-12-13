@@ -99,7 +99,8 @@ async def test_totals_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest
     before = dict(tot)
     c.energy_setup["lines"]["import_price"] = {"status": "found", "number": 9.0}
     await st.async_refresh(hass, c, now=_now())
-    assert c.energy_totals["heat_cost"] == before["heat_cost"] and len(calls) == 2   # solar blocks kept too
+    # 3 reads in all: solar blocks, totals and (#643) the hourly cost, each only once: a second refresh reads nothing
+    assert c.energy_totals["heat_cost"] == before["heat_cost"] and len(calls) == 3
 
 
 async def test_meters_and_green_without_solar(hass: HomeAssistant) -> None:

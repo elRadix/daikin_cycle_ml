@@ -49,7 +49,7 @@ def _text(h: str) -> str:
 
 
 async def _states(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, savings: bool = True,
-                  hook: Any = None) -> dict[str, Any]:
+                  hook: Any = None, before: Any = None) -> dict[str, Any]:
     """The card's hass from the real integration: plan + savings sensors."""
     await hass.config.async_set_time_zone("Europe/Brussels")
     c = await _with_history(hass)
@@ -62,6 +62,8 @@ async def _states(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, savings:
         async def points(hass: HomeAssistant, entity: str, start: float) -> list[tuple[float, float]]:
             return [(start, 0.30)]
         monkeypatch.setattr(cl, "_points", points)
+        if before is not None:                          # #643: the cost test wires its own prices and meter
+            before(c)
         await st.async_refresh(hass, c, now=_now())     # learns the house cool-down too: wire the plan after it
     await _wire(hass, c, NOON, monkeypatch)
     if hook is not None:

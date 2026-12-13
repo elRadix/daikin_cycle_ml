@@ -1952,7 +1952,7 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "device_class": SensorDeviceClass.MONETARY,
         "unit": CURRENCY_UNIT,
         "value_fn": lambda s, c: _total(c, "heat_cost"),
-        "attr_fn": lambda s, c: _total_attrs(c, "heat_cost"),
+        "attr_fn": lambda s, c: _total_attrs(c, "heat_cost") | {"tariff": getattr(c, "price_cost", None)},   # #643
     },
     {
         "key": "green_energy_total", "name": "Green energy total",
@@ -2249,6 +2249,7 @@ LARGE_ATTR_SENSORS = frozenset({
     "savings",                                       # #639: days, periods
     "plan",                                          # #652: today's hourly rows
     "solar",                                         # #641: days, periods
+    "heat_cost_total",                               # #643: tariff (days, periods)
 })
 
 
@@ -2274,6 +2275,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "hp_plan", "room_plan", "runs", "actions", "spare",
         "today", "week", "month", "season", "year", "meters",   # solar (#641; "days" above)
         "plan", "next_boost",                        # solar (#641 PR 3)
+        "tariff",                                    # heat_cost_total (#643 PR 2)
     })
 
 

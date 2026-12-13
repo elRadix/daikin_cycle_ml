@@ -74,8 +74,10 @@ temperature, runs and plan. Tap again or × to close.
 ## The tabs
 
 - **Today**: the next action with its saving, today's modelled saving, the
-  price now, the cheapest hours left, the timeline and what the house plan
-  costs against keeping the room flat.
+  price now, the cheapest hours left, the timeline, what the heat pump's
+  electricity cost on the last finished day (and this month) against the
+  same kWh at its usual hours, and what the house plan costs against
+  keeping the room flat.
 - **Plan**: every planned action with the reason and the saving, marked
   *modelled*; below it the cheap, dear, sunny (1 kW and more) and mild
   hours (above your turnover point: the heat pump will cycle more).
@@ -122,6 +124,10 @@ temperature, runs and plan. Tap again or × to close.
   learned from night cooling finds the cheapest way through the day with
   the room between 0.5 °C below and 1 °C above your setpoint, against
   holding it flat. Shown when it saves at least 2 %.
+- **Cost of the last finished day**: the heat pump meter's hourly
+  statistics x each hour's price (with your price formula). *Usual hours*
+  = the hourly shape of the 28 days before; the saving is shown only when
+  the price changes during the day. From `heat_cost_total` (`tariff`).
 - Every saving is **modelled**: worked out from your own measurements and
   today's prices, not yet measured afterwards. The Savings tab shows what
   blueprints really saved.
