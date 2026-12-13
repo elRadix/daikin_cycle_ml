@@ -64,6 +64,45 @@
     return s;
   }
 
+  /* beta.2: the active Onecta hot-water schedule (7 rows, one bar per day) and the
+     hot-water writes of blueprints in the last 7 days, placed on their weekday and time */
+  const ACT_CLS = (a) => (typeof a === "number" ? "num" : ["comfort", "on", "heating", "powerful", "boost"].includes(a) ? "comfort"
+    : a === "eco" ? "eco" : "off");
+  function weekdayOf(hass, ts) {
+    const tz = hass && hass.config && hass.config.time_zone;
+    let f;
+    try { f = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: tz || undefined }); }
+    catch (e) { f = new Intl.DateTimeFormat("en-US", { weekday: "long" }); }
+    return f.format(new Date(ts * 1000)).toLowerCase();
+  }
+  const secOf = (hm) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(hm || "")); return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 : null; };
+  function scheduleModel(hass, a, T, lang, hhmm) {
+    const cur = (a.schedule || {}).current || null;
+    const changes = (Array.isArray(a.blueprint_changes) ? a.blueprint_changes : []).filter((c) => c && P.model.num(c.ts) !== null);
+    const today = weekdayOf(hass, Date.now() / 1000);
+    let rows = null;
+    if (cur && cur.days) {
+      /* the action in force at 00:00 is the last one of the day before */
+      const last = (d) => { const xs = cur.days[d] || []; return xs.length ? xs[xs.length - 1].action : null; };
+      rows = DAYS.map((d, i) => {
+        const xs = (cur.days[d] || []).map((x) => ({ s: secOf(x.time), a: x.action, time: x.time })).filter((x) => x.s !== null);
+        const segs = [];
+        let from = 0, act = last(DAYS[(i + 6) % 7]);
+        for (const x of xs) { if (x.s > from && act !== null) segs.push({ s: from, e: x.s, a: act }); from = x.s; act = x.a; }
+        if (act !== null && from < 86400) segs.push({ s: from, e: 86400, a: act });
+        return { day: d, segs, today: d === today };
+      });
+    }
+    const label = (v) => (typeof v === "number" ? v + " °C" : (T.act[v] || v || "—"));
+    const bp = changes.map((c) => {
+      const ts = Number(c.ts), wd = weekdayOf(hass, ts);
+      return { ts, day: wd, s: secOf(hhmm(ts)), time: hhmm(ts), name: (T.bp_names || {})[c.blueprint] || c.blueprint || c.automation || "",
+        kind: (T.bp_kind || {})[c.kind] || c.kind || "", chg: c.old === undefined && c.new === undefined ? "" : `${label(c.old)} → ${label(c.new)}`,
+        held: !!c.held, reason: c.reason || "" };
+    });
+    return { cur, rows, bp, label, src: (a.schedule || {}).source || null, err: (a.schedule || {}).error || null };
+  }
+
   /* the Hot water tab's model, or null when no tank reports */
   function model(hass, ids, T0, lang, hhmm, tl) {
     const st = ids.dhw_usage && hass.states[ids.dhw_usage];
@@ -104,6 +143,7 @@
       advice: adviceText(sa, T, lang, days),
       draws: draws.map((d) => Object.assign(d, { time: hhmm(d.ts), x: tl && tl.start !== null ? tl.x(d.ts) : null })),
       tank: tl ? tl.tank : [], tankPlan: tl ? tl.tankPlan : [], nowX: tl ? tl.nowX : null, fmt, reheat, leg: !!leg,
+      sch: scheduleModel(hass, a, T, lang, hhmm),
     };
   }
 
@@ -157,6 +197,45 @@
     return s + "</svg>";
   }
 
+  function schedSvg(w) {
+    const esc = P.model.esc, sc = w.sch, W = 640, L = 40, PW = W - L - 8, ch = 17, H = 7 * ch + 20;
+    const X = (sec) => L + (sec / 86400) * PW;
+    let s = `<svg class="tl ws" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(w.T.sched)}">`;
+    sc.rows.forEach((r, j) => {
+      const y = 2 + j * ch;
+      s += `<text class="ln${r.today ? " td" : ""}" x="2" y="${y + 12}">${esc(w.days[j])}</text>`
+        + `<rect class="bg${r.today ? " td" : ""}" x="${L}" y="${y}" width="${PW}" height="${ch - 3}" rx="2"/>`;
+      for (const g of r.segs) {
+        const cls = ACT_CLS(g.a);
+        if (cls === "off") continue;
+        s += `<rect class="sa ${cls}" x="${X(g.s).toFixed(1)}" y="${y}" width="${Math.max(1, X(g.e) - X(g.s)).toFixed(1)}" height="${ch - 3}" rx="2">`
+          + `<title>${esc(w.days[j] + " " + P.water.hm(g.s) + "–" + P.water.hm(g.e) + " · " + sc.label(g.a))}</title></rect>`;
+      }
+      for (const b of sc.bp.filter((x) => x.day === r.day && x.s !== null)) {
+        const x = X(b.s), cy = y + (ch - 3) / 2;
+        s += `<path class="bpm" d="M${x.toFixed(1)} ${(cy - 6).toFixed(1)}l5 6l-5 6l-5 -6z"><title>${esc(b.time + " · " + b.name + " · " + b.kind + (b.chg ? " · " + b.chg : ""))}</title></path>`;
+      }
+    });
+    for (let hh = 0; hh <= 24; hh += 6) s += `<text class="ax" x="${X(hh * 3600).toFixed(1)}" y="${H - 3}"${hh === 24 ? ' text-anchor="end"' : ""}>${String(hh).padStart(2, "0")}:00</text>`;
+    return s + "</svg>";
+  }
+
+  function schedHtml(w) {
+    const esc = P.model.esc, T = w.T, sc = w.sch;
+    let s = `<h4>${esc(T.sched)}</h4>`;
+    if (sc.rows) {
+      s += `<div class="muted">${esc(P.model.fill(T.sched_from, { name: sc.cur.name }))}${sc.cur.read_only ? " · " + esc(T.sched_ro) : ""}</div>`
+        + `<div class="chart">${schedSvg(w)}</div>`
+        + `<div class="lgd"><span><i class="sw comfort"></i>${esc(T.act.comfort)}</span><span><i class="sw eco"></i>${esc(T.act.eco)}</span>`
+        + `<span><i class="sw off"></i>${esc(T.act.turn_off)}</span><span><i class="sw bpm"></i>${esc(T.bp_marker)}</span></div>`;
+    } else s += `<div class="note">${esc(sc.src === "runs" ? T.sched_learned : T.sched_none)}</div>`;
+    s += `<h4>${esc(T.bp_head)}</h4>`;
+    if (!sc.bp.length) return s + `<div class="muted">${esc(T.bp_none)}</div>`;
+    return s + `<ul class="bpl">` + sc.bp.map((b) => `<li><span class="lt">${esc(w.days[DAYS.indexOf(b.day)] || "")} ${esc(b.time)}</span>`
+      + `<span><b>${esc(b.name)}</b> · ${esc(b.kind)}${b.chg ? " · " + esc(b.chg) : ""}${b.held ? ` <span class="hb">${esc(T.bp_held)}</span>` : ""}`
+      + (b.reason ? `<span class="muted"> ${esc(b.reason)}</span>` : "") + `</span></li>`).join("") + `</ul>`;
+  }
+
   function render(m) {
     const w = m.water, esc = P.model.esc, T = w.T;
 
@@ -176,6 +255,7 @@
     return tiles
       + (w.advice ? `<div class="note adv">${esc(w.advice)}</div>` : "")
       + next
+      + schedHtml(w)
       + (curve ? `<h4>${esc(T.curve)}</h4><div class="chart">${curve}</div>` : "")
       + `<h4>${esc(T.today_draws)}</h4>` + draws
       + `<h4>${esc(T.week)}</h4>` + (w.ready ? `<div class="chart">${heatSvg(w)}</div><div class="muted">${esc(T.week_hint)}</div>` : "")
@@ -185,6 +265,7 @@
       + `<div class="muted">${esc(T.safety_ro)}</div><div class="note">${esc(T.exec)}</div>`;
   }
 
-  P.water = { model, render, heatmap, adviceText, weekdayNames };
+  const hm = (sec) => String(Math.floor(sec / 3600) % 24 === 0 && sec >= 86400 ? 24 : Math.floor(sec / 3600)).padStart(2, "0") + ":" + String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+  P.water = { model, render, heatmap, adviceText, weekdayNames, scheduleModel, hm };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

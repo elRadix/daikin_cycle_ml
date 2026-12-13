@@ -1,5 +1,17 @@
 # Changelog · Planner card (native)
 
+## [2.0.1] - 2026-12-13
+
+### Added
+
+- Hot water tab: the **hot-water schedule** read from Daikin Onecta (the
+  active schedule, its name; one bar per weekday with Comfort / Eco / Off,
+  today outlined) and **changes by blueprints** in the last 7 days: a blue
+  marker on the weekday and time in the schedule and a list (blueprint,
+  what it did, old -> new, the reason, "still held" while the value is
+  held). Without an Onecta schedule the card says the reheat times are
+  learned from the runs.
+
 ## [2.0.0] - Unreleased
 
 ### Changed (#672, in progress on `beta`)

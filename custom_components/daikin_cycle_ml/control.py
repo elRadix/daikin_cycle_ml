@@ -874,6 +874,12 @@ def tracker_of(coordinator: Any) -> ControlTracker | None:
     return t if isinstance(t, ControlTracker) else None
 
 
+def dhw_changes(coordinator: Any) -> list[dict[str, Any]]:
+    """beta.2: the hot-water writes of blueprints (7 days) for the Planner card."""
+    tracker = tracker_of(coordinator)
+    return ct.dhw_log(tracker.state, time.time()) if tracker is not None else []
+
+
 def control_summary(coordinator: Any) -> dict[str, Any]:
     t = tracker_of(coordinator)
     return t.summary() if t is not None else {}

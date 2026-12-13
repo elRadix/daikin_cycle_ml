@@ -159,6 +159,34 @@ def reheats(parsed: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     return []
 
 
+def _label(action: Mapping[str, Any]) -> Any:
+    """One schedule action as shown: ``comfort`` / ``eco`` / ``turn_off`` or a temperature."""
+    for v in action.values():
+        if isinstance(v, bool):
+            continue
+        if isinstance(v, (int, float)):
+            return float(v)
+        if isinstance(v, str) and v:
+            return v.lower()
+    return None
+
+
+def current(parsed: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """beta.2: the active hot-water schedule as the card shows it (the same
+    one ``reheats`` reads): its mode, id, name and per weekday the actions
+    ``{"time": "HH:MM", "action": ...}`` in time order."""
+    for mode, body in (parsed or {}).items():
+        scheds = body.get("schedules") or []
+        cur = next((s for s in scheds if s["id"] == str(body.get("current"))), scheds[0] if scheds else None)
+        if cur is None or not cur["days"]:
+            continue
+        days = {d: [{"time": hhmm(t), "action": _label(a)} for t, a in cur["days"][d]]
+                for d in WEEKDAYS if d in cur["days"]}
+        return {"mode": str(mode), "id": cur["id"], "name": cur["name"] or cur["id"],
+                "read_only": cur["read_only"], "enabled": body.get("enabled"), "days": days}
+    return None
+
+
 def pattern(runs: Sequence[Mapping[str, Any]], weekday_of: Callable[[float], int],
             sec_of_day: Callable[[float], int]) -> list[dict[str, Any]]:
     """Learned reheats: start slots (30 min) seen on ``MIN_SEEN`` days or more."""

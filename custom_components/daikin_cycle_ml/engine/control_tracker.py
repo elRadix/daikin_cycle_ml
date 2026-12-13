@@ -640,6 +640,33 @@ def control_log(state: Mapping[str, Any], size: int = LOG_SIZE) -> list[dict[str
     return events[:size]
 
 
+DHW_ROLES = frozenset({"dhw", "dhw_boost", "dhw_setpoint", "dhw_target"})
+DHW_BLUEPRINTS = frozenset({"smart_hot_water"})
+DHW_LOG_S = 7 * 86400.0
+
+
+def dhw_log(state: Mapping[str, Any], now: float, size: int = LOG_SIZE) -> list[dict[str, Any]]:
+    """beta.2: what blueprints did to the hot water in the last 7 days,
+    newest first (writes on an entity of a hot-water role, or anything the
+    hot-water blueprint reported); ``held`` while the value is still held."""
+    roles: Mapping[str, Any] = state.get("entity_roles") or {}
+    held = state.get("held") or {}
+    out: list[dict[str, Any]] = []
+    for auto, ctrl in (state.get("controllers") or {}).items():
+        for act in ctrl.get("actions") or ():
+            ent = str(act.get("entity") or "")
+            ts = float(act.get("ts") or 0)
+            if act.get("kind") not in WRITE_KINDS or now - ts > DHW_LOG_S:
+                continue
+            if roles.get(ent) not in DHW_ROLES and ctrl.get("blueprint") not in DHW_BLUEPRINTS:
+                continue
+            out.append({"ts": ts, "automation": auto, "blueprint": ctrl.get("blueprint"),
+                        "kind": act.get("kind"), "entity": ent, "old": act.get("old"), "new": act.get("new"),
+                        "reason": act.get("reason") or "", "held": ent in held})
+    out.sort(key=lambda e: e["ts"], reverse=True)
+    return out[:size]
+
+
 def alert_states(state: dict[str, Any], now: float, instances: Mapping[str, Mapping[str, Any]] | None = None
                  ) -> tuple[dict[str, bool], dict[str, dict[str, Any]]]:
     """(binary states, alert context) of blueprint_manual_change and blueprint_hunting."""

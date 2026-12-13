@@ -1,0 +1,110 @@
+{
+ "_source": "prod-1 diagnostics 2026-12-13 (2.0.0-beta.1), dhw_tank.onecta_schedule_raw: the response of daikin_onecta.get_schedule_data",
+ "response": {
+  "water_heater.water_heater": {
+   "schedules": {
+    "heating": {
+     "scheduleHeatingMode1": {
+      "settable": true,
+      "name": {
+       "settable": false,
+       "requiresReboot": false,
+       "value": "User defined"
+      },
+      "meta": {
+       "isReadOnly": false,
+       "actionPeriods": [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday"
+       ]
+      },
+      "actions": {
+       "monday": {
+        "00:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        },
+        "11:00:00": {
+         "domesticHotWaterTemperature": "comfort"
+        },
+        "15:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        }
+       },
+       "tuesday": {
+        "00:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        },
+        "11:00:00": {
+         "domesticHotWaterTemperature": "comfort"
+        },
+        "15:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        }
+       },
+       "wednesday": {
+        "00:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        },
+        "11:00:00": {
+         "domesticHotWaterTemperature": "comfort"
+        },
+        "15:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        }
+       },
+       "thursday": {
+        "00:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        },
+        "11:00:00": {
+         "domesticHotWaterTemperature": "comfort"
+        },
+        "15:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        }
+       },
+       "friday": {
+        "00:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        },
+        "11:00:00": {
+         "domesticHotWaterTemperature": "comfort"
+        },
+        "15:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        }
+       },
+       "saturday": {
+        "00:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        },
+        "11:00:00": {
+         "domesticHotWaterTemperature": "comfort"
+        },
+        "15:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        }
+       },
+       "sunday": {
+        "00:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        },
+        "11:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        },
+        "15:00:00": {
+         "domesticHotWaterTemperature": "turn_off"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

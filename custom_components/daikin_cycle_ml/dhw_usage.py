@@ -323,6 +323,7 @@ class DhwUsage:
                             kwh_heat=kwh_heat, lang=lang)
         out = {"source": "schedule" if parsed and dsch.reheats(parsed) else ("runs" if items else None),
                "reheats": items, "next_day": judged, "cop_model": model,
+               "current": dsch.current(parsed),             # beta.2: the Onecta schedule on the card
                "reason": None if judged else ("no_reheats" if not next_day else
                                               "few_runs" if model is None else "no_forecast"),
                "advice": next((r["advice"] for r in judged if r["advice"]), None),

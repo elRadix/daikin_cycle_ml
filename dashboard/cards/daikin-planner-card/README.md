@@ -102,7 +102,11 @@ temperature, runs and plan. Tap again or × to close.
   comes long after a big draw. The next **boost** of the Smart hot water
   blueprint (#642) shows its outdoor temperature and COP against the usual
   reheat, or why none is planned, and the next reheat with the temperature
-  it heats the tank to. Below: today's tank curve with the draws
+  it heats the tank to. Then the **hot-water schedule** as Daikin Onecta
+  has it (one bar per weekday: Comfort, Eco, Off; today outlined) with a
+  blue marker where a blueprint changed the hot water in the last 7 days,
+  and the list of those **changes by blueprints** (what, old -> new, why,
+  "still held"). Below: today's tank curve with the draws
   (blue marks) and the modelled tank after now (dashed), today's draws, the
   **weekly pattern** (each row a weekday, each cell half an hour, darker =
   hot water more often; kWh a day on the right; from the first week on), and

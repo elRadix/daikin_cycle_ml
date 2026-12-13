@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Planner card 2.0.1, Hot water tab: the current Daikin Onecta hot-water schedule (one bar per weekday, Comfort / Eco / Off) and the hot-water changes made by blueprints in the last 7 days, as markers on the schedule and as a list. The `dhw_usage` sensor carries the schedule as `schedule.current` (from `daikin_onecta.get_schedule_data`, the one the reheat advice already read) and the blueprint writes as `blueprint_changes` (not recorded) (#642, #652).
+
 ### Changed
 
 - Efficiency card 1.24.2: a cleaner Control log; a readback folds into the blueprint row it confirms, short names, climate values as numbers, the blueprint's reason shown.
@@ -17,6 +21,7 @@
 
 - `tests/test_beta1_prod_fixes.py`: flat versus varying price lists, weather line follows the home-profile choice (replay of prod-1 2.0.0-beta.1 diagnostics).
 - `tests/test_beta1_switch_readback.py`: replay of the user's control log (switch readback, restart ownership); `tests/test_beta1_control_log.py`: the Control log in EN / NL / FR / IT from the same log.
+- `tests/test_beta2_dhw_schedule_card.py`: prod-1's Onecta schedule response through the integration to the Planner card in EN / NL / FR / IT, with a blueprint change; `schedule.current` and `dhw_log` units.
 
 ## [2.0.0-beta.1] - 2026-12-13
 

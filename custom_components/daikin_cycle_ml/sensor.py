@@ -35,7 +35,7 @@ from .const import (
     UPDATE_INTERVAL_SECONDS,
 )
 from .const import buh_step_kw_for_model as _buh_step_kw_for_model
-from .control import control_summary
+from .control import control_summary, dhw_changes
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot
 from .engine import energy_totals as et
 from .engine.alert_texts import resolve_language as _resolve_language
@@ -1909,7 +1909,8 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "unit": "kWh",
         "value_fn": lambda s, c: (getattr(c, "dhw_usage", None) or {}).get("state"),
         "attr_fn": lambda s, c: {**{k: v for k, v in (getattr(c, "dhw_usage", None) or {}).items() if k != "state"},
-                                 "schedule": getattr(c, "dhw_schedule", None)},   # #642: reheats judged
+                                 "schedule": getattr(c, "dhw_schedule", None),    # #642: reheats judged
+                                 "blueprint_changes": dhw_changes(c)},            # beta.2: blueprint writes
     },
     {
         # #639: kWh saved this month against the frozen baseline (only when measured)
@@ -2284,6 +2285,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "controllers", "changes", "controlled_entities",  # control (#574)
         "tuned", "blueprint_catalog",                # control (#625)
         "draws", "schedule", "profile", "setpoint_advice",   # dhw_usage (#651, #642)
+        "blueprint_changes",                         # dhw_usage (beta.2)
         "last_runs",                                 # boiler_gas_efficiency (#644)
         "curve_2pt",                                 # heating_curve_advice (#660)
         "periods", "by_control",                     # savings (#639; "days" above)
