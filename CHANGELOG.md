@@ -317,6 +317,12 @@
   Planner: the solar boost window as an action and the spare solar per
   hour (#652); Efficiency, *Add a blueprint*: Smart hot water and Solar
   boost, with the missed-solar note under Solar boost.
+- Battery target for the solar plan (#641): Configure -> Energy *Battery
+  target charge* (%, default 100) and *Battery full by* (hour, empty = as
+  early as possible). With an hour the plan charges the battery as late as
+  possible before it, so the morning sun can go to a boost first; the
+  `solar` sensor's plan says `battery_by` and what the sun cannot give
+  (`battery_short_kwh`). Also in the Planner card's Setup tab.
 - The solar plan (#641) does no database work in a house without a solar
   meter and without a forecast (it wrote its learning state every hour for
   nothing).

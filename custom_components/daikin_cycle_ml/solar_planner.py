@@ -47,6 +47,8 @@ RAMP_MIN_RUN_S = 1800.0
 COP_DAYS = 7
 DEFAULT_COP = 3.0
 TARGET_SOC = 100.0
+CONF_BATTERY_TARGET_SOC = "battery_target_soc"     # Configure -> Energy: the charge the plan leaves for the battery
+CONF_BATTERY_TARGET_HOUR = "battery_target_hour"   # ... reached by this local hour (empty: as early as possible)
 
 
 def _num(v: Any) -> float | None:
@@ -96,6 +98,18 @@ async def _cop(conn: Any, now: float) -> float:
         row = await cur.fetchone()
     tot, n = (row or (None, None))
     return float(tot) / float(n) if tot is not None and n else DEFAULT_COP
+
+
+def battery_target(coordinator: Any, now: float, tz: dt.tzinfo) -> tuple[float, float | None]:
+    """The battery's target charge (%) and when it is to be reached today (None: as early as possible)."""
+    o = getattr(coordinator, "options", None) or {}
+    soc = _num(o.get(CONF_BATTERY_TARGET_SOC))
+    hour = _num(o.get(CONF_BATTERY_TARGET_HOUR))
+    target = min(100.0, max(0.0, soc)) if soc is not None else TARGET_SOC
+    if hour is None or not 0 <= hour <= 23:
+        return target, None
+    by = _local(now, tz).replace(hour=int(hour), minute=0, second=0, microsecond=0)
+    return target, by.timestamp()
 
 
 def store_kwh_k(coordinator: Any) -> tuple[float | None, str | None]:
@@ -192,7 +206,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                                 batt_line.get("capacity_kwh")) if m["b_in"] else None
         soc_st = hass.states.get(batt_line["soc"]) if isinstance(batt_line.get("soc"), str) else None
         soc_now = _num(soc_st.state) if soc_st is not None else None
-        need = (max(0.0, TARGET_SOC - soc_now) / 100.0 * batt["capacity_kwh"]
+        target, by = battery_target(coordinator, now, tz)
+        need = (max(0.0, target - soc_now) / 100.0 * batt["capacity_kwh"]
                 if batt and batt.get("capacity_kwh") and soc_now is not None else 0.0)
         conn = coordinator.db._require()                 # pylint: disable=protected-access
         ramp = await _ramp(conn, now)
@@ -204,9 +219,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                       base_kw=lambda h: sp.base_at(base, *key_of(h)), hp_kw=_hp_normal(coordinator, series["hp"],
                                                                                         day_h, now, tz),
                       battery_need_kwh=need, battery_max_kw=(batt or {}).get("max_charge_kw") or 0.0,
-                      store_kwh_k=cap, cop=cop, hp_max_kw=plan_builder.DEFAULT_HP_KW, ramp_min=ramp)
+                      store_kwh_k=cap, cop=cop, hp_max_kw=plan_builder.DEFAULT_HP_KW, ramp_min=ramp, battery_by=by)
         out.update({"plan": res, "reason": res["reason"], "bias_used": used, "battery": batt,
-                    "battery_need_kwh": round(need, 2), "soc": soc_now, "store_kwh_k": cap, "store_src": cap_src,
+                    "battery_need_kwh": round(need, 2), "battery_target_soc": target, "soc": soc_now, "store_kwh_k": cap, "store_src": cap_src,
                     "cop": round(cop, 2), "ramp_min": ramp,
                     "base_load": base, "forecast_kwh": round(sum(pv.values()), 2)})
     coordinator.solar_plan = out

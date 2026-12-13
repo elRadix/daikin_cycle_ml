@@ -11,6 +11,7 @@ statistics, learns between two refreshes and shows the plan on the
 from __future__ import annotations
 
 import datetime as dt
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -22,6 +23,7 @@ from custom_components.daikin_cycle_ml import solar_planner as spl
 from custom_components.daikin_cycle_ml.engine import day_plan as dp
 from custom_components.daikin_cycle_ml.engine import solar_plan as sp
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from tests.test_639_savings import _now, _with_history
 
 H = 3600.0
@@ -115,6 +117,17 @@ def test_plan_sizes_and_times_the_boost() -> None:
     # the house holds 5 kWh/K x 1 K = 5 kWh heat = 1.25 kWh electric at COP 4
     assert p["boost_kwh"] == 1.25 and p["heat_kwh"] == 5.0 and p["extra_k"] == 1.0 and p["window_spare_kwh"] == 7.0
     assert p["base_src"] == "learned" and p["ramp_min"] == 20.0
+    # #641: "full by 15:00": the battery fills as late as possible (14 h: 2, 13 h: 1), the boost gets the morning
+    by = _plan(battery_need_kwh=3.0, battery_max_kw=2.0, battery_by=15 * H)
+    assert by["battery_kwh"] == 3.0 and by["battery_by"] == 15 * H and by["battery_short_kwh"] == 0.0
+    assert [r["battery"] for r in by["rows"] if r["battery"]] == [1.0, 2.0] and by["start"] == 10 * H - 20 * 60.0
+    assert by["rows"][-1]["battery"] == 0.0                        # after the deadline it holds its target
+    # too little sun before the deadline: what is missing is said; a deadline already past: as early as possible
+    short = _plan(battery_need_kwh=3.0, battery_max_kw=2.0, battery_by=11 * H)
+    assert short["battery_kwh"] == 2.0 and short["battery_short_kwh"] == 1.0
+    past = _plan(battery_need_kwh=3.0, battery_max_kw=2.0, battery_by=8 * H)
+    assert past["battery_by"] is None and past["battery_kwh"] == 3.0 and past["start"] == p["start"]
+    assert p["battery_by"] is None and p["battery_short_kwh"] == 0.0
     # the start never lies before now
     early = _plan(now=9 * H + 3000.0, ramp_min=None)
     assert early["start"] == 10 * H
@@ -138,6 +151,19 @@ def test_plan_sizes_and_times_the_boost() -> None:
     assert two["start"] == 12 * H - 1200.0 and two["end"] == 14 * H
     first = _plan(pv_kwh={9 * H: 3.0, 10 * H: 3.0, 11 * H: 0.0, 13 * H: 2.0})
     assert first["start"] == 9 * H - 1200.0 and first["end"] == 11 * H                # the later, smaller block loses
+
+
+def test_battery_target_options() -> None:
+    tz = dt.timezone.utc
+    now = 1_800_000_000.0                                          # 2027-01-15 08:00 UTC
+    c = SimpleNamespace(options={})
+    assert spl.battery_target(c, now, tz) == (100.0, None)
+    c.options = {"battery_target_soc": 150, "battery_target_hour": 17}
+    soc, by = spl.battery_target(c, now, tz)
+    assert soc == 100.0 and dt.datetime.fromtimestamp(by, tz).hour == 17 and by - now < 86400.0
+    c.options = {"battery_target_soc": "70", "battery_target_hour": 30}     # an hour out of range: as early as possible
+    assert spl.battery_target(c, now, tz) == (70.0, None)
+    assert spl.battery_target(SimpleNamespace(), now, tz) == (100.0, None)
 
 
 def test_timeline_carries_the_solar_plan() -> None:
@@ -209,6 +235,15 @@ async def test_planner_in_home_assistant(hass: HomeAssistant, monkeypatch: pytes
     assert res["reason"] in (None, "no_spare", "too_small", "no_storage")
     assert res["ramp_min"] == 10.0 and res["battery"]["capacity_src"] == "learned"
     assert res["battery_need_kwh"] == pytest.approx(0.4 * res["battery"]["capacity_kwh"], abs=0.01)
+    assert res["battery_target_soc"] == 100.0 and res["plan"]["battery_by"] is None
+    # #641: Configure -> Energy: 80 % by 15:00 local: 20 % of the battery, charged as late as possible
+    c.options = {**c.options, "battery_target_soc": 80, "battery_target_hour": 15}
+    tgt = await spl.async_refresh(hass, c, now=now)
+    by = dt.datetime.fromtimestamp(now, dt_util.get_default_time_zone()).replace(hour=15).timestamp()
+    assert tgt["battery_target_soc"] == 80.0 and tgt["plan"]["battery_by"] == by
+    assert tgt["battery_need_kwh"] == pytest.approx(0.2 * tgt["battery"]["capacity_kwh"], abs=0.01)
+    assert all(r["battery"] == 0.0 for r in tgt["plan"]["rows"] if r["ts"] + H > by)
+    c.options = {k: v for k, v in c.options.items() if not k.startswith("battery_target")}
     assert res["base_load"]["workday"] or res["base_load"]["weekend"]
     assert res["learning"]["pending"] > 0 and res["learning"]["skill"] is None and res["bias_used"] is False
     assert res["plan"]["rows"] and res["cop"] > 0

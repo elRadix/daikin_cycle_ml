@@ -343,9 +343,10 @@ acts on it (#641 part 4).
 | `plan.rows` | Per hour ahead: `pv`, `base`, `hp`, `battery`, `spare` (kWh) |
 | `plan.start`, `plan.end`, `plan.boost_kwh`, `plan.heat_kwh`, `plan.extra_k` | The boost window and size |
 | `plan.pv_kwh`, `plan.spare_kwh`, `plan.battery_kwh`, `plan.base_src` | Totals for the rest of the day; `base_src` `learned` or `default` |
+| `plan.battery_by`, `plan.battery_short_kwh` | When the battery is to reach its target (Configure -> Energy *Battery full by*; empty: as early as possible) and what the sun before then cannot give |
 | `learning` | `skill` (1 - corrected error / raw error, empty until an hour slot has 7 days), `slots`, `pending` forecasts, `learned` this refresh |
 | `bias_used`, `forecast_kwh` | Whether the corrected forecast was used; its total for today |
-| `battery`, `battery_need_kwh`, `soc` | `max_charge_kw`, `capacity_kwh` with `capacity_src` (`configured` / `learned`), `capacity_learned_kwh`; the charge still needed |
+| `battery`, `battery_need_kwh`, `battery_target_soc`, `soc` | `max_charge_kw`, `capacity_kwh` with `capacity_src` (`configured` / `learned`), `capacity_learned_kwh`; the charge still needed up to the target (Configure -> Energy, default 100 %) |
 | `size_factor`, `boosts` | The Solar boost blueprint's last five boosts, scored (#641 part 4): `hp_kwh`, `green_kwh`, `green_pct` during the boost, `after_kwh` against `normal_after_kwh` in the 6 hours after (`payback_kwh`); the next boosts' size factor (1.0, smaller when boosts ran on the grid) |
 | `store_kwh_k`, `store_src`, `cop`, `ramp_min`, `base_load` | Heat per K (`learned` / `floor`), this week's heating COP, ramp-up minutes, base load per hour (`workday` / `weekend`) |
 

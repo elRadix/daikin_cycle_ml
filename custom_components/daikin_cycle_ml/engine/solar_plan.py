@@ -24,6 +24,11 @@ The plan for the hours left today, hour by hour:
     spare = PV (corrected) - base load - the heat pump's normal use
             - the battery's charge (the battery comes first)
 
+The battery fills to its target charge as early as possible; with a
+deadline (*full by* an hour) it fills as late as possible before that
+hour instead, so the solar before it can go to a boost first, and holds
+its target after the deadline.
+
 The boost is the best block of consecutive hours with spare solar. Its
 size is what the house can store within the comfort ceiling
 (``store kWh/K x max extra K``, electric at the COP) and what the heat
@@ -206,10 +211,15 @@ def _best_block(rows: Sequence[Mapping[str, Any]]) -> tuple[int, int] | None:
 def plan(*, hours: Sequence[float], now: float, pv_kwh: Mapping[float, float],
          base_kw: Callable[[float], float | None], hp_kw: Mapping[float, float],
          battery_need_kwh: float = 0.0, battery_max_kw: float = 0.0, store_kwh_k: float | None,
-         cop: float, hp_max_kw: float, ramp_min: float | None, max_extra_k: float = MAX_EXTRA_K) -> dict[str, Any]:
-    """The boost for the rest of the day (``hours`` are hour starts)."""
+         cop: float, hp_max_kw: float, ramp_min: float | None, max_extra_k: float = MAX_EXTRA_K,
+         battery_by: float | None = None) -> dict[str, Any]:
+    """The boost for the rest of the day (``hours`` are hour starts).
+
+    ``battery_by``: the battery is to reach its target by this time; it is
+    then charged as late as possible before it (a past deadline: as early
+    as possible).
+    """
     rows: list[dict[str, Any]] = []
-    need = max(0.0, battery_need_kwh)
     base_src = "learned"
     for h in hours:
         if h + H <= now or h not in pv_kwh:
@@ -220,12 +230,20 @@ def plan(*, hours: Sequence[float], now: float, pv_kwh: Mapping[float, float],
             b, base_src = BASE_DEFAULT_KW, "default"
         pv = max(0.0, float(pv_kwh[h])) * frac
         hp = max(0.0, float(hp_kw.get(h, 0.0))) * frac
-        raw = max(0.0, pv - b * frac - hp)
-        batt = min(raw, battery_max_kw * frac, need)
-        need -= batt
-        rows.append({"ts": h, "frac": frac, "pv": pv, "base": b * frac, "hp": hp, "battery": batt,
-                     "spare": raw - batt, "room": max(0.0, hp_max_kw * frac - hp)})
+        rows.append({"ts": h, "frac": frac, "pv": pv, "base": b * frac, "hp": hp,
+                     "raw": max(0.0, pv - b * frac - hp), "room": max(0.0, hp_max_kw * frac - hp)})
+    by = battery_by if battery_by is not None and battery_by > now else None
+    order = [r for r in rows if r["ts"] + H <= by][::-1] if by is not None else rows
+    need = max(0.0, battery_need_kwh)
+    for r in rows:
+        r["battery"] = 0.0
+    for r in order:
+        r["battery"] = min(r["raw"], battery_max_kw * r["frac"], need)
+        need -= r["battery"]
+    for r in rows:
+        r["spare"] = r.pop("raw") - r["battery"]
     out: dict[str, Any] = {"ok": False, "reason": None, "base_src": base_src,
+                           "battery_by": by, "battery_short_kwh": round(need, 2),
                            "pv_kwh": round(sum(r["pv"] for r in rows), 2),
                            "spare_kwh": round(sum(r["spare"] for r in rows), 2),
                            "battery_kwh": round(sum(r["battery"] for r in rows), 2),

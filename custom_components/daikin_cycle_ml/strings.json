@@ -1147,12 +1147,16 @@
           "energy_weather": "Weather forecast",
           "energy_tank": "Hot-water tank (litres)",
           "solar_share": "Green share of the heat pump",
+          "battery_target_soc": "Battery target charge",
+          "battery_target_hour": "Battery full by (hour)",
           "energy_not_used": "Not used",
           "gas_calorific_kwh_m3": "Gas calorific value"
         },
         "data_description": {
           "energy_tank": "0 = from the model code (for example ETVX…S18 = 180 L).",
           "solar_share": "How the solar the home used is split: Proportional gives the heat pump the same green share as the rest of the house (honest default); Heat pump first gives it the first claim on the solar and the battery's solar charge (an upper bound). Without a grid import meter Heat pump first is used.",
+          "battery_target_soc": "The charge (%) the solar plan leaves for the home battery before it counts solar as spare for a boost. 100 = full.",
+          "battery_target_hour": "The local hour (0-23) by which the battery is to reach its target charge. The plan then charges it as late as possible before that hour, so the solar before it can go to a boost first. Empty: as early as possible.",
           "energy_not_used": "Inputs you do not have: the features that need them stay off.",
           "energy_import_price": "A price sensor (for example Nord Pool). Empty = the Energy dashboard's price or a dynamic-price integration.",
           "energy_solar": "A solar energy sensor. Empty = the Energy dashboard's solar production.",
