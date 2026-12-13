@@ -1,66 +1,116 @@
 # Beta testing (2.0.0 beta)
 
-The 2.0.0 beta adds blueprint control with safety checks, savings
-accounting, the hot water model, solar boost, cheap-hours pre-heat and
-the season (summer and cooling pause). It is published as a pre-release
-from the `beta` branch. Stable releases stay on `main`.
+The 2.0.0 beta lets Daikin Cycle ML steer your heat pump through
+blueprints, with safety checks around every write. It adds savings
+accounting, a hot water model, solar boost, cheap-hours pre-heat, a
+planner card and the season (summer and cooling pause).
 
-## Install
+The beta is a **pre-release**. You only get it when you choose it; the
+stable version (v1.40.x) stays the default for everyone else.
 
-1. Settings -> Marketplace -> Daikin Cycle ML -> menu -> *Redownload*,
-   switch on *Show beta versions* and pick the 2.0.0 beta.
-   On Home Assistant before 2026.11 this is HACS.
-2. Restart Home Assistant.
-3. Open the Efficiency card once (reload the browser page) so the new
-   card version loads.
+## Before you start
 
-The database is migrated on the first start (v36 hot water samples, v37
-control savings). Your history is kept.
+- **Make a full backup** first: Settings -> System -> Backups ->
+  *Backup now*. You need it to go back to stable (see
+  [Going back to stable](#going-back-to-stable)).
+- Note your current version: Settings -> Marketplace -> Daikin Cycle ML.
+- **Keep your blueprints and automations.** Do not delete anything.
 
-## Upgrading from v1.40.2: your blueprints
+## Install the beta
 
-- **Do not delete** your blueprints or automations.
-- They keep running after the update. An automation that already wrote
-  to the heat pump on v1.40.2 (comfort trim, mild-weather guard, room
-  start / stop) is *grandfathered*: it keeps acting, also after you
-  update its blueprint.
-- Update each blueprint when you are ready with **Update** on the
-  Efficiency card, Control tab. It replaces the blueprint and keeps your
-  inputs.
-- The new safety checks apply to every automation, old or new: the summer
-  and cooling pause, the write budget, the priority between blueprints
-  and the fail-safe release.
+1. Open **Settings -> Marketplace -> Daikin Cycle ML** (HACS on Home
+   Assistant before 2026.11).
+2. Open the menu (three dots) and choose **Redownload**.
+3. Pick **v2.0.0-beta.1** in the version list. If only stable versions
+   are listed, switch on **Show beta versions** first.
+4. **Restart Home Assistant.**
+5. **Refresh the browser once** with `Ctrl` + `Shift` + `R` (Companion
+   App: Settings -> Companion App -> Troubleshooting -> Reset frontend
+   cache). All native cards then load their new version.
+
+On the first start the database is upgraded (two new tables: hot water
+samples and control savings). Your history is kept. The first start can
+take a little longer than usual.
+
+## Check that it works
+
+- Settings -> Devices & Services -> Daikin Cycle ML shows version
+  **2.0.0-beta.1**.
+- The Efficiency card has a **Control** tab with your automations and a
+  checklist per blueprint.
+- New card: **Planner** (`custom:daikin-planner-card`). Add it with
+  *Edit dashboard -> + Add card -> Daikin Cycle ML · Planner*. It only
+  advises: it switches nothing. See the
+  [Planner card guide](../dashboard/cards/daikin-planner-card/README.md).
+
+## Your blueprints after the update
+
+Your automations keep running. What changes:
 
 | Automation | After the update |
 | --- | --- |
-| Existing comfort trim | keeps acting |
-| Existing mild-weather guard | keeps acting |
-| Existing room start / stop | keeps acting |
-| Learning phase guard | acts (not gated) |
-| New comfort trim, guard or start / stop | starts in Advise |
-| Solar boost, cheap-hours pre-heat, smart hot water | start in Advise |
+| Comfort trim, mild-weather guard or room start / stop that already wrote to the heat pump | keeps acting (*grandfathered*) |
+| Learning phase guard | keeps acting (not gated) |
+| New comfort trim, mild-weather guard or room start / stop | starts in Advise |
+| Solar boost, cheap-hours pre-heat, smart hot water (new) | start in Advise |
 
-A blueprint in Advise writes nothing and reports what it would do. It may
-act once its checklist is complete, its backtest has a figure and it ran
-14 days in Advise with a scored advice (see
-[BLUEPRINTS.md](BLUEPRINTS.md), *The act gate*).
+**Update each blueprint** when you are ready: Efficiency card -> Control
+tab -> **Update** next to the blueprint. It replaces the blueprint file
+and keeps your inputs. A grandfathered automation stays grandfathered.
+
+The new safety checks apply to every automation, old or new: the summer
+and cooling pause, the daily write budget, the priority between
+blueprints and the fail-safe release (a held value is always written
+back).
+
+## From Advise to Act
+
+Each blueprint has a mode input: **Act**, **Advise only** or **Ask
+(apply on a tap)**.
+
+- **Advise only**: writes nothing; the Control tab shows what it would
+  do, when, and the effect to expect.
+- **Ask**: sends that advice as a notification with **Apply** and
+  **Dismiss**, and writes only after you tap Apply.
+- **Act**: writes by itself.
+
+A new automation set to Act or Ask runs as Advise until its gate is
+passed. You do not need to change anything: it starts acting, or
+asking, by itself once all four are done:
+
+1. its checklist on the Control tab is complete;
+2. its backtest has a figure;
+3. it ran 14 days in Advise;
+4. at least one of its advices was scored.
+
+The Control tab shows what is still missing and how many of the 14 days
+have passed. The count survives a restart. To keep an automation advising
+for good, set its mode to Advise only. Details:
+[BLUEPRINTS.md, Ready and backtest](BLUEPRINTS.md#ready-and-backtest).
 
 ## Where the beta blueprints come from
 
-Import beta blueprints from the card or from the import buttons in the
-docs on the `beta` branch. They all point at the `beta` branch, and so
-does each blueprint's `source_url`, so Home Assistant's *Re-import* keeps
-the beta version. The import buttons in the README on `main` give the
-stable blueprints.
+The beta uses its own blueprints from the `beta` branch: the card's
+**Update** button, the import buttons in the docs on that branch, and
+*Re-import* in Home Assistant all fetch the beta version. The import
+buttons in the README on `main` give the stable blueprints; do not use
+those while you run the beta.
+
+## Updates during the beta
+
+A new beta (beta.2 and so on) appears as an update in the Marketplace
+while beta versions are shown. Update the blueprints from the Control tab
+after each beta update. The final 2.0.0 comes the same way.
 
 ## Going back to stable
 
-1. Make a backup first (Settings -> System -> Backups) before installing
-   the beta.
-2. To go back, restore that backup. Reinstalling v1.40.2 over the beta
-   database is not supported: v1.40.2 does not know the v36 / v37 tables.
-3. Re-import the stable blueprints from the README on `main` if you
-   updated them.
+1. Restore the backup you made before the beta: Settings -> System ->
+   Backups -> your backup -> *Restore*. A full restore also undoes every
+   other change made in Home Assistant since that backup.
+2. Do not install v1.40.x over the beta: the stable version does not know
+   the new database tables. Restore the backup instead.
+3. If you updated blueprints to the beta version, re-import the stable
+   ones from the README on `main`.
 
 ## Known limitations
 
@@ -69,15 +119,20 @@ stable blueprints.
 - Pre-cooling and the dew-point guard for cooling are not in this beta;
   the space-heating blueprints pause while the heat pump cools.
 - Savings are estimated against a baseline of your own history; check
-  them against your energy meter. A solar forecast is used only once its
-  learned skill is positive.
+  them against your energy meter. A solar forecast is used only once it
+  has proven better than no forecast.
 - The Onecta daily write limit is estimated (200 calls a day); the card
   shows the calls left.
-- Hardware behaviour (restore writes accepted by Onecta / P1/P2, tank
-  sensor lag) is what testers confirm.
+- What testers confirm on real hardware: restore writes accepted by Onecta
+  and P1/P2, and how fast the tank sensor follows.
 
-## Reporting
+## Reporting a problem
 
-Open an issue with the diagnostics file (Settings -> Devices & Services
--> Daikin Cycle ML -> Download diagnostics) and say that you run the
-beta.
+Open an [issue](https://github.com/elRadix/daikin_cycle_ml/issues/new/choose)
+with:
+
+- the diagnostics file (Settings -> Devices & Services -> Daikin Cycle ML
+  -> menu -> *Download diagnostics*);
+- "beta" and the beta version in the title, for example
+  `[2.0.0-beta.1] Control tab shows ...`;
+- what you expected and what happened.

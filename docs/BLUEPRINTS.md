@@ -1004,9 +1004,9 @@ learning phase guard only switches other automations off and is not
 gated. An older Daikin Cycle ML without `act_gate` leaves the mode as
 chosen.
 
-**Upgrading from v1.40.2.** An automation that already wrote to the heat
+**Upgrading from v1.40.x.** An automation that already wrote to the heat
 pump before it ever reported an advice (a comfort trim, mild-weather guard
-or room start / stop that ran on v1.40.2) is *grandfathered*: after you
+or room start / stop that ran on v1.40.x) is *grandfathered*: after you
 update its blueprint it keeps acting, with `grandfathered: true` in its
 gate; the season, write budget, priority and fail-safe release still
 apply. A new automation, and every new solar boost, cheap-hours pre-heat
