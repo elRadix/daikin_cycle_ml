@@ -154,12 +154,12 @@ down as a known limitation with the feature turned off.
 | Energy | Measured against modelled savings kept apart | P1 | done (tests): `test_639_savings_card` (measured badge only when measured), `test_643_planner::test_measured_cop_and_the_cap` |
 | Energy | Planner v2 in a real Home Assistant (user) | P1 | todo |
 | Energy | Forecast skill gating | P1 | done (tests): `test_641_solar_plan::test_forecast_bias_is_learned_and_used_only_with_skill` |
-| Release | Manifest and release version (on the user's go) | P1 | todo |
+| Release | Manifest and release version (on the user's go) | P1 | done: 3b2beb6 `2.0.0-beta.1` (const, manifest, pyproject, README badges, issue template, CHANGELOG) |
 | Release | Changelog and known limitations | P1 | done: CHANGELOG [Unreleased], known limitations in `docs/BETA.md` |
 | Release | README and screenshots | P1 | partial: README import buttons on `beta`; Efficiency card 1.24.x screenshots checked in Chromium (season); full screenshot refresh with beta.2 |
 | Release | New blueprint modes documented | P1 | done: `docs/BETA.md` table + BLUEPRINTS.md act gate / upgrade |
 | Release | Beta tester instructions | P1 | done: `docs/BETA.md` |
-| Release | GitHub pre-release after approval (user) | P1 | todo |
+| Release | GitHub pre-release after approval (user) | P1 | done: v2.0.0-beta.1 published as pre-release on 3b2beb6 (2026-12-13); v1.40.3 stays latest |
 
 Pre-release scope: everything implemented; automatic control only where
 it existed in v1.40.2 (comfort trim etc.) or behind the act gate. Smart
@@ -299,3 +299,10 @@ tests under xdist (pass alone).
 | db8be81 | M7.5 grandfathering of automations that acted on v1.40.2; act gate book kept over a restart (was dropped); blueprints from the `beta` branch (catalog, source_url, card 1.24.1, docs); full suite rc 0, 100.00 % |
 | b174168 | M7.5 cheap hours on zero / negative price days; docs/BETA.md tester guide; M7.5 audit rows with evidence |
 | eda8871 | merge of main (#675 #677 #679 #680 #684 #691) into beta: 5 conflicts resolved, full suite rc 0, 100.00 % |
+| 2df1f71 | merge of main #689 (verified control ownership) into beta: 15 conflicts resolved, beta blueprints resolve their target |
+| ac29722 | M7.5 administrators only for Release all / Apply / Dismiss called by a person (automatic restores and mobile actions unchanged) |
+| 22479d2 | merge of main v1.40.3 (#690 #692 #693, release #694) into beta; CHANGELOG [1.40.3] as on main |
+| 96377c6 | docs/BETA.md rewritten: backup first, install steps, check, Advise to Act, updates, rollback |
+| 9a4b24b | first Actions run on beta: hassfest required `energy` in after_dependencies (#658), fixed |
+| c86a827 | CI on HA 2026.2.3: readable reason for a failed fail-safe restore (was `service_not_found`) |
+| 3b2beb6 | release v2.0.0-beta.1: CI, hassfest and Marketplace check green on this commit; tagged and published as pre-release |
