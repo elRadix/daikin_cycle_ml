@@ -94,6 +94,10 @@ async def test_cop_and_capacity_in_home_assistant(hass: HomeAssistant, monkeypat
     await _wire(hass, c, NOON, monkeypatch)
     res = await pb.async_refresh(hass, c, now=NOON)
     assert res["house"]["cop"] == "carnot" and res["house"]["cap"] is None and res["house"]["hp_max_kw"] == 3.0
+    assert len(c.control.state["price_hours"]) == 24                   # #643 PR 4: kept to score the pre-heat advice
+    keep, c.control = c.control, None
+    await pb.async_refresh(hass, c, now=NOON)                           # no control tracker: the plan alone
+    c.control = keep
     c._expect_models = await rb.expect_models(c.db._require(), "2026-12-06")            # the forecast's bands (#547)
     cop = pb.house_cop(c)
     assert cop is not None and cop(0.0) == pytest.approx(de.cop_at(c._expect_models["cop"], 0.0))

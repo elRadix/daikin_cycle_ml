@@ -27,6 +27,7 @@ from .engine import day_plan as dp
 from .engine import dhw_schedule as dsch
 from .engine import energy_detect as ed
 from .engine import heat_model as hm
+from .engine import price_shift as ps
 from .engine import weather_forecast as wf
 from .storage import dhw_samples as ds
 
@@ -205,6 +206,11 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
     res["ts"] = now
     coordinator.day_plan = res
+    from .control import tracker_of  # pylint: disable=import-outside-toplevel
+    tracker = tracker_of(coordinator)
+    if tracker is not None:          # #643 PR 4: the week's prices score the pre-heat advice
+        if kept := ps.keep_prices(tracker.state.get("price_hours") or [], res["price"], now):
+            tracker.state["price_hours"] = kept
     return res
 
 

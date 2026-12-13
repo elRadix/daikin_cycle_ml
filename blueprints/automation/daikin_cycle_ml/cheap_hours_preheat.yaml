@@ -1,0 +1,350 @@
+blueprint:
+  name: Daikin Cycle ML - Cheap hours pre-heat
+  description: >-
+    Moves the heating to the hours where heat is cheapest: a little warmer
+    before the price peak, a little cooler during it, the room always
+    inside your comfort band.
+
+
+    Daikin Cycle ML plans the day every 15 minutes from your own data: the
+    import price per hour (with your price formula), the heat pump's
+    measured COP at each hour's outdoor temperature (price ÷ COP decides,
+    never the price alone), the heat loss and heat storage of your house,
+    and your spare solar (the sun beats a cheap grid hour; while the Solar
+    boost runs this blueprint waits). The plan never exceeds your capacity
+    limit. Pre-heat raises the leaving water offset or the room setpoint,
+    coast lowers it, and everything goes back when the window ends.
+
+
+    Version 1.0.0. Starts in Advise: it shows in the Efficiency card
+    (Control tab) when it would pre-heat or coast, scored afterwards on the
+    prices you really paid. Act and Ask open after the readiness checks and
+    14 days of advice with a score. Read the guide and the risks first:
+    https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
+  domain: automation
+  author: elRadix
+  source_url: https://github.com/elRadix/daikin_cycle_ml/blob/main/blueprints/automation/daikin_cycle_ml/cheap_hours_preheat.yaml
+  homeassistant:
+    min_version: "2026.9.0"
+  input:
+    detection:
+      name: Daikin Cycle ML
+      icon: mdi:heat-pump-outline
+      description: Leave empty to use the only Daikin Cycle ML heat pump.
+      input:
+        dcm_sensor:
+          name: Daikin Cycle ML cycle state sensor
+          description: Only needed with two or more heat pumps.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - integration: daikin_cycle_ml
+                  domain: sensor
+        run_mode:
+          name: Mode
+          description: Act moves the heating. Advise changes nothing; it shows in the Efficiency card (Control tab) when it would pre-heat or coast. Ask sends that advice with Apply / Dismiss buttons and acts after a tap.
+          default: advise
+          selector: {select: {options: [{label: Act, value: act}, {label: Advise only, value: advise}, {label: Ask (apply on a tap), value: ask}]}}
+    control:
+      name: How to shift
+      icon: mdi:cash-clock
+      input:
+        method:
+          name: Shift with
+          description: >-
+            Auto takes the first one Daikin Cycle ML found: the leaving water
+            offset (P1/P2 or Onecta), else the room setpoint (Onecta room
+            thermostat). Notify only sends a message at the start of a window.
+          default: auto
+          selector:
+            select:
+              options:
+                - {label: Auto, value: auto}
+                - {label: Leaving water offset, value: offset}
+                - {label: Room setpoint, value: room}
+                - {label: Notify only, value: notify}
+        control_entity:
+          name: Entity (optional)
+          description: Empty = the one found by auto-detection.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: [number, climate]
+        offset_up_k:
+          name: Pre-heat - raise the leaving water offset by
+          default: 2
+          selector: {number: {min: 1, max: 5, step: 1, unit_of_measurement: K}}
+        offset_down_k:
+          name: Coast - lower the leaving water offset by
+          default: 2
+          selector: {number: {min: 0, max: 5, step: 1, unit_of_measurement: K}}
+        room_up_k:
+          name: Pre-heat - raise the room setpoint by
+          default: 1
+          selector: {number: {min: 0.5, max: 2, step: 0.5, unit_of_measurement: °C}}
+        room_down_k:
+          name: Coast - lower the room setpoint by
+          default: 0.5
+          selector: {number: {min: 0, max: 2, step: 0.5, unit_of_measurement: °C}}
+        min_write_budget:
+          name: Minimum P1/P2 write budget
+          default: 10
+          selector: {number: {min: 0, max: 100, step: 1}}
+    guards:
+      name: Guards
+      icon: mdi:shield-check-outline
+      collapsed: true
+      input:
+        max_room_c:
+          name: Comfort ceiling
+          description: No pre-heat starts, and a running one stops, at or above this room temperature.
+          default: 22.5
+          selector: {number: {min: 18, max: 26, step: 0.5, unit_of_measurement: °C}}
+        min_room_c:
+          name: Comfort floor
+          description: No coast starts, and a running one stops, at or below this room temperature.
+          default: 19.5
+          selector: {number: {min: 15, max: 23, step: 0.5, unit_of_measurement: °C}}
+        min_on_min:
+          name: Minimum shift time
+          default: 30
+          selector: {number: {min: 0, max: 120, step: 5, unit_of_measurement: min}}
+        min_off_min:
+          name: Minimum pause between shifts
+          default: 30
+          selector: {number: {min: 0, max: 240, step: 5, unit_of_measurement: min}}
+        peak_sensor:
+          name: Quarter-hour demand (capacity tariff, optional)
+          description: The P1 meter's current average demand. No pre-heat starts, and a running one stops, at or above the limit.
+          default: ""
+          selector: {entity: {filter: [{domain: sensor}]}}
+        peak_limit_kw:
+          name: Demand limit
+          description: 0 = no fixed limit (the plan already keeps to Configure -> Energy, Capacity limit).
+          default: 0
+          selector: {number: {min: 0, max: 20, step: 0.1, unit_of_measurement: kW}}
+    notifications:
+      name: Notifications
+      icon: mdi:message-badge-outline
+      collapsed: true
+      input:
+        notify_changes:
+          name: Tell me when a shift starts and ends
+          default: false
+          selector: {boolean: {}}
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: time_pattern
+    minutes: "/2"
+  - trigger: homeassistant
+    event: start
+
+variables:
+  dcm_in: !input dcm_sensor
+  dcm: >-
+    {% if dcm_in %}{{ dcm_in }}{% else %}{{ states.sensor | selectattr('attributes.entity_map', 'defined')
+    | selectattr('attributes.automation', 'defined') | map(attribute='entity_id') | first | default('') }}{% endif %}
+  auto: "{{ state_attr(dcm, 'automation') or {} if dcm else {} }}"
+  ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
+  entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
+  me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
+  bp_version: "1.0.0"
+  control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
+  blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"
+  p1p2: "{{ ctl.get('p1p2') or {} }}"
+  onecta: "{{ ctl.get('onecta') or {} }}"
+  offset_found: "{{ p1p2.get('lwt_offset') or onecta.get('lwt_offset', '') }}"
+  method_in: !input method
+  entity_in: !input control_entity
+  method: >-
+    {% if method_in != 'auto' %}{{ method_in }}
+    {% elif offset_found %}offset{% elif onecta.get('room_climate') %}room{% else %}notify{% endif %}
+  entity: >-
+    {% if entity_in %}{{ entity_in }}
+    {% elif method == 'offset' %}{{ offset_found }}
+    {% elif method == 'room' %}{{ onecta.get('room_climate', '') }}{% endif %}
+  mine: >-
+    {{ (state_attr(control_sensor, 'held') or []) | selectattr('entity', 'eq', entity)
+    | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and entity else {} }}
+  active: "{{ mine != {} }}"
+  held_kind: "{{ 'preheat' if active and (mine.get('new') | float(0)) > (mine.get('normal') | float(0)) else 'coast' if active else '' }}"
+  normal: >-
+    {% if active %}{{ mine.get('normal') }}
+    {% elif method == 'offset' %}{{ states(entity) | float(none) }}
+    {% elif method == 'room' %}{{ state_attr(entity, 'temperature') | float(none) }}{% endif %}
+  shift: "{{ auto.get('price_shift') or {} }}"
+  win: "{{ shift.get('window') or {} }}"
+  want: "{{ shift.get('want') }}"
+  offset_up: !input offset_up_k
+  offset_down: !input offset_down_k
+  room_up: !input room_up_k
+  room_down: !input room_down_k
+  max_room: !input max_room_c
+  min_room: !input min_room_c
+  shift_value: >-
+    {% if normal is not number %}{{ none }}
+    {% elif method == 'offset' and want == 'preheat' %}{{ [normal + offset_up, state_attr(entity, 'max') | float(10)] | min }}
+    {% elif method == 'offset' and want == 'coast' %}{{ [normal - offset_down, state_attr(entity, 'min') | float(-10)] | max }}
+    {% elif method == 'room' and want == 'preheat' %}{{ [normal + room_up, max_room] | min }}
+    {% elif method == 'room' and want == 'coast' %}{{ [normal - room_down, min_room] | max }}{% endif %}
+  budget_entity: "{{ p1p2.get('write_budget', '') if entity in p1p2.values() else '' }}"
+  min_budget: !input min_write_budget
+  budget_ok: "{{ not budget_entity or (states(budget_entity) | float(0)) > min_budget }}"
+  # guards
+  room: "{{ auto.get('room_c') }}"
+  warm_ok: "{{ room is not number or room < max_room }}"
+  cool_ok: "{{ room is not number or room > min_room }}"
+  comfort_ok: "{{ (want != 'preheat' or warm_ok) and (want != 'coast' or cool_ok) }}"
+  peak_in: !input peak_sensor
+  peak_limit: !input peak_limit_kw
+  peak_kw: >-
+    {% set v = states(peak_in) | float(none) if peak_in else none %}
+    {% if v is none %}{{ none }}{% elif state_attr(peak_in, 'unit_of_measurement') == 'W' %}{{ v / 1000 }}{% else %}{{ v }}{% endif %}
+  peak_ok: "{{ peak_kw is none or not peak_limit or peak_kw < peak_limit }}"
+  min_on: !input min_on_min
+  min_off: !input min_off_min
+  me_last: "{{ (((state_attr(control_sensor, 'controllers') or {}).get(me) or {}).get('last') or {}) if control_sensor and me else {} }}"
+  since_change_min: >-
+    {% set t = [me_last.get('hold', 0) | float(0), me_last.get('release', 0) | float(0)] | max %}
+    {{ ((as_timestamp(now()) - t) / 60) | round(1) if t > 0 else 9999 }}
+  usable: >-
+    {{ method != 'notify' and entity != '' and states(entity) not in ['unknown', 'unavailable']
+       and budget_ok and shift_value is number }}
+  want_on: >-
+    {{ usable and not blocked and not active and want in ['preheat', 'coast'] and comfort_ok
+       and (want != 'preheat' or peak_ok) and since_change_min >= min_off }}
+  # comfort and demand stop at once (solar, defrost too); the end of the window after the minimum time
+  stop_now: >-
+    {{ (held_kind == 'preheat' and (not warm_ok or not peak_ok)) or (held_kind == 'coast' and not cool_ok)
+       or shift.get('reason') in ['solar', 'defrost'] }}
+  want_off: "{{ active and (stop_now or (want != held_kind and since_change_min >= min_on)) }}"
+  stop_why: >-
+    {{ 'comfort ceiling' if held_kind == 'preheat' and not warm_ok else 'comfort floor'
+       if held_kind == 'coast' and not cool_ok else 'demand limit' if not peak_ok
+       else 'solar boost' if shift.get('reason') == 'solar' else shift.get('reason') or 'window over' }}
+  why: "{{ win.get('text', '') }}"
+  notify_changes: !input notify_changes
+
+  # #645 / #653: Advise first, Act / Ask only once the gate opens
+  run_mode_in: !input run_mode
+  act_gate: "{{ state_attr(control_sensor, 'act_gate') if control_sensor else none }}"
+  act_ok: "{{ act_gate is not mapping or (act_gate.get(me) or {}).get('allowed', false) }}"
+  run_mode: "{{ run_mode_in if run_mode_in == 'advise' or act_ok else 'advise' }}"
+  me_adv: "{{ (state_attr(control_sensor, 'advice') or []) | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and me else {} }}"
+  would: >-
+    {{ ('Pre-heat ' if win.get('kind') == 'preheat' else 'Coast ') ~ (win.get('start') | timestamp_custom('%H:%M'))
+       ~ '-' ~ (win.get('end') | timestamp_custom('%H:%M')) if win else '' }}
+  approved: "{{ run_mode == 'ask' and would != '' and me_adv.get('status') in ['approved', 'followed'] and me_adv.get('action') == would }}"
+  adv_mode: "{{ run_mode in ['advise', 'ask'] and not approved }}"
+
+actions:
+  - choose:
+      # putting the normal value back is always allowed
+      - conditions: "{{ want_off }}"
+        sequence:
+          - choose:
+              - conditions: "{{ method == 'room' }}"
+                sequence:
+                  - action: climate.set_temperature
+                    target: {entity_id: "{{ entity }}"}
+                    data: {temperature: "{{ normal }}"}
+            default:
+              - action: number.set_value
+                target: {entity_id: "{{ entity }}"}
+                data: {value: "{{ normal }}"}
+          - action: daikin_cycle_ml.report_action
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              blueprint: cheap_hours_preheat
+              version: "{{ bp_version }}"
+              kind: release
+              entity: "{{ entity }}"
+              new: "{{ normal }}"
+              reason: "{{ held_kind }} ended: {{ stop_why }}"
+          - if: "{{ notify_changes }}"
+            then:
+              - action: daikin_cycle_ml.notify
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  title: Daikin Cycle ML - price shift ended
+                  message: "{{ entity }} back to {{ normal }} ({{ stop_why }})."
+      # Advise / Ask: tell Daikin Cycle ML what it would do, once per window
+      - conditions: "{{ adv_mode }}"
+        sequence:
+          - if: "{{ would != me_adv.get('action', '') and (would != '' or me_adv.get('status') == 'open') }}"
+            then:
+              - action: daikin_cycle_ml.report_action
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  blueprint: cheap_hours_preheat
+                  version: "{{ bp_version }}"
+                  kind: advice
+                  ask: "{{ run_mode == 'ask' }}"
+                  entity: "{{ entity }}"
+                  action: "{{ would }}"
+                  best_time: "{{ win.get('start') | timestamp_custom('%H:%M') if win else 'now' }}"
+                  why: "{{ why }}"
+                  expected_cost: "{{ win.get('saving_cost') }}"
+                  comfort: >-
+                    {{ ('the room may rise up to 1 °C, never above ' ~ max_room ~ ' °C' if win.get('kind') == 'preheat'
+                        else 'the room may drop up to 0.5 °C, never below ' ~ min_room ~ ' °C') if would else '' }}
+                  comfort_k: "{{ (1.0 if win.get('kind') == 'preheat' else -0.5) if would else 0 }}"
+                  confidence: "{{ 'medium' if would else 'low' }}"
+                  slot_ts: "{{ win.get('start') }}"
+                  check_ts: "{{ win.get('end') }}"
+                  expires_h: "{{ [((win.get('end', 0) | float(0)) - as_timestamp(now())) / 3600, 1] | max if would else 1 }}"
+                  no_advice_reason: "{{ shift.get('reason') or 'no cheaper hours today' }}"
+      - conditions: "{{ want_on }}"
+        sequence:
+          - choose:
+              - conditions: "{{ method == 'room' }}"
+                sequence:
+                  - action: climate.set_temperature
+                    target: {entity_id: "{{ entity }}"}
+                    data: {temperature: "{{ shift_value }}"}
+            default:
+              - action: number.set_value
+                target: {entity_id: "{{ entity }}"}
+                data: {value: "{{ shift_value }}"}
+          - action: daikin_cycle_ml.report_action
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              blueprint: cheap_hours_preheat
+              version: "{{ bp_version }}"
+              kind: hold
+              entity: "{{ entity }}"
+              old: "{{ normal }}"
+              new: "{{ shift_value }}"
+              restore: "{{ normal }}"
+              max_hold_h: "{{ (win.get('minutes', 60) | float(60)) / 60 + 0.5 }}"
+              reason: "{{ why }}"
+          - if: "{{ notify_changes }}"
+            then:
+              - action: daikin_cycle_ml.notify
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  title: Daikin Cycle ML - price shift
+                  message: "{{ why }}"
+      # notify only: a message at the start of a pre-heat window, nothing is switched
+      - conditions: "{{ method == 'notify' and notify_changes and want == 'preheat' and run_mode != 'advise' }}"
+        sequence:
+          - action: daikin_cycle_ml.notify
+            continue_on_error: true
+            data:
+              entry_id: "{{ entry_id }}"
+              title: Daikin Cycle ML - cheap hours now
+              message: "{{ why }}"
+          - delay: {hours: 1}

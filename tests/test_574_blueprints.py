@@ -33,6 +33,7 @@ def _load(rel: str) -> dict[str, Any]:
 
 def test_every_blueprint_is_listed_and_valid() -> None:
     assert FILES == [
+        "automation/daikin_cycle_ml/cheap_hours_preheat.yaml",       # #643 PR 4
         "automation/daikin_cycle_ml/damped_lwt_comfort_trim.yaml",
         "automation/daikin_cycle_ml/learning_phase_guard.yaml",
         "automation/daikin_cycle_ml/mild_weather_turnover_guard.yaml",

@@ -33,6 +33,7 @@ import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from . import price_shift as _price_shift
 from . import solar_boost as _solar_boost
 
 MAX_RECORDS = 200
@@ -223,7 +224,8 @@ def _dhw_outcome(rec: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, 
 
 OUTCOMES: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any]], dict[str, Any] | None]] = {
     **{role: _room_outcome for role in ROOM_ROLES}, "dhw": _dhw_outcome,
-    "solar_boost": _solar_boost.advice_outcome}           # #641 PR 4: was the spare solar there
+    "solar_boost": _solar_boost.advice_outcome,           # #641 PR 4: was the spare solar there
+    "price_shift": _price_shift.advice_outcome}           # #643 PR 4: were the hours cheaper / dearer
 
 
 def settle(state: dict[str, Any], now: float) -> int:

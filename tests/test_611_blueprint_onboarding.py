@@ -111,19 +111,19 @@ async def test_new_user_catalog_and_coherent_advice(hass: HomeAssistant) -> None
              "it": ("Inizia da qui", "Aggiungi a Home Assistant")}
     for lang in LANGS:
         h = html[f"new_{lang}"]["control"]
-        # #641 PR5: the catalog grew by smart_hot_water and solar_boost, 5 + 2 = 7
-        assert h.count('class="imp"') == 7 and not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(h)), lang
+        # #641 PR5: the catalog grew by smart_hot_water and solar_boost, 5 + 2 = 7; #643 PR 4: cheap_hours_preheat = 8
+        assert h.count('class="imp"') == 8 and not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(h)), lang
         if lang in words:
             assert all(w in _text(h) for w in words[lang]) and "Add to Home Assistant" not in _text(h), lang
     # in use: the rest under "More blueprints", nothing when all five are used
     t = _text(html["trim_only"]["control"])
     assert "More blueprints" in t and "New here?" not in t
-    # #641 PR5: 7 in the catalog - the comfort trim in use = 6
-    assert html["trim_only"]["control"].count('class="imp"') == 6 and 'data-add="damped_lwt_comfort_trim"' not in html["trim_only"]["control"]
+    # #641 PR5: 7 in the catalog - the comfort trim in use = 6; #643 PR 4: 8 - 1 = 7
+    assert html["trim_only"]["control"].count('class="imp"') == 7 and 'data-add="damped_lwt_comfort_trim"' not in html["trim_only"]["control"]
     # #641 PR5: the five here in use, the two newer ones (smart hot water, solar boost) are still offered
     au = html["all_used"]["control"]
-    assert "More blueprints" in _text(au) and au.count('class="imp"') == 2
-    assert 'data-add="smart_hot_water"' in au and 'data-add="solar_boost"' in au and 'data-add="comfort_trim"' not in au
+    assert "More blueprints" in _text(au) and au.count('class="imp"') == 3          # #643 PR 4: + cheap_hours_preheat
+    assert 'data-add="smart_hot_water"' in au and 'data-add="solar_boost"' in au and 'data-add="cheap_hours_preheat"' in au and 'data-add="comfort_trim"' not in au
 
     # the reported contradiction: "keep" from the integration, a warm room: no 2 °C step
     h = html["keep_warm"]["advice"]

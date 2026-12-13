@@ -149,7 +149,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                                                 tz=tz, ssm=ssm)   # #652: savings per blueprint
     await energy_statistics.async_update(hass, coordinator, final=final, by_day=by_day,
                                          blocks=blocks, tz=tz)   # #646 §9: statistics totals
-    await price_cost_tracker.async_update(hass, coordinator, final=final, by_day=by_day, tz=tz)   # #643 PR 2
+    await price_cost_tracker.async_update(hass, coordinator, final=final, by_day=by_day, tz=tz,   # #643 PR 2
+                                          exclude=price_cost_tracker.shifted_days(coordinator, tz))
     await backtest_runner.async_update(hass, coordinator, conn, final=final, by_day=by_day,
                                        tz=tz, now=now)                # #646 §4: backtest
     await cooldown_learner.async_update(hass, coordinator, conn, by_day=by_day, tz=tz, now=now)  # #655

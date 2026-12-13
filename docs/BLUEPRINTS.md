@@ -49,6 +49,7 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 | [Learning phase guard](#learning-phase-guard) | Pauses your water-temperature automations while the heating-curve advice is still learning | Your automations (on / off) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Flearning_phase_guard.yaml) | [Settings, changelog](blueprints/learning_phase_guard/README.md) |
 | [Smart hot water (boost)](#smart-hot-water-boost) | Heats the tank in a warmer hour, so the scheduled reheat has little left to do; the schedule stays | Onecta water heater mode, P1/P2 DHW boost, ESPAltherma v2 hot-water target | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsmart_hot_water.yaml) | [Settings, changelog](blueprints/smart_hot_water/README.md) |
 | [Solar boost](#solar-boost) | Uses your own spare solar: stores heat in the tank, the floor or the rooms while the panels make more than the house and the battery need | P1/P2 DHW boost, ESPAltherma v2 hot-water target, Onecta water heater, leaving water offset or room setpoint | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsolar_boost.yaml) | [Settings, changelog](blueprints/solar_boost/README.md) |
+| [Cheap hours pre-heat](#cheap-hours-pre-heat) | Moves the heating to the hours where heat is cheapest (price ÷ COP): a little warmer before the price peak, a little cooler during it | Leaving water offset or room setpoint | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fcheap_hours_preheat.yaml) | [Settings, changelog](blueprints/cheap_hours_preheat/README.md) |
 | [P1/P2 heating curve sync](#p1p2-heating-curve-sync) | A script you run by hand: writes a new heating curve into field settings 1-00..1-03 | P1/P2 field settings (permanent memory) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml) | [Settings, changelog](blueprints/p1p2_curve_sync/README.md) |
 
 No button? **Settings → Automations & scenes → Blueprints → Import
@@ -483,6 +484,37 @@ needed in the evening ([#641](https://github.com/elRadix/daikin_cycle_ml/issues/
   exported in the window.
 
 Details: [the blueprint's guide](blueprints/solar_boost/README.md).
+
+## Cheap hours pre-heat
+
+With a dynamic tariff, heat is cheapest where the price is low **and** the
+heat pump is efficient. This blueprint shifts the heating there: a little
+warmer before the price peak, a little cooler during it, the room always
+in your comfort band ([#643](https://github.com/elRadix/daikin_cycle_ml/issues/643)).
+
+- **When:** today's house plan (every 15 minutes, on the Planner card):
+  each hour costs price ÷ COP per kWh of heat, with the price through your
+  price formula and the COP measured at that hour's outdoor temperature;
+  your house's heat loss and heat storage decide how far ahead it can
+  store. An hour with spare solar costs the export price for the share the
+  sun covers.
+- **How:** the leaving water offset up (pre-heat) or down (coast), else
+  the room setpoint up or down. Everything is put back at the end of the
+  window and by the fail-safe release.
+- **Guards:** comfort ceiling (pre-heat) and floor (coast), minimum shift
+  time and pause, the capacity tariff (the plan already stays under
+  Configure -> Energy *Capacity limit*; a live demand limit stops a
+  pre-heat), defrost. Solar wins: while the Solar boost window is open it
+  waits.
+- **With others:** while it holds, the comfort trim pauses, the turnover
+  guard yields and room start / stop leaves the heating as it is.
+- **Advice:** a pre-heat is right when its hours cost less than the day
+  around them at the prices you really paid, a coast when they cost more.
+- **Money:** the Planner card shows yesterday's cost against the same kWh
+  at your usual hours (#643 part 2); days with a shift are left out of
+  that usual shape.
+
+Details: [the blueprint's guide](blueprints/cheap_hours_preheat/README.md).
 
 ## Which ones to combine
 

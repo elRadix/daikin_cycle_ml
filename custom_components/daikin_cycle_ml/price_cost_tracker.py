@@ -61,6 +61,17 @@ def _shift(day: str, n: int) -> str:
     return (dt.date.fromisoformat(day) + dt.timedelta(days=n)).isoformat()
 
 
+def shifted_days(coordinator: Any, tz: dt.tzinfo) -> set[str]:
+    """#643 PR 4: the local days on which the Cheap hours pre-heat blueprint
+    wrote (hold / step): left out of the usual hourly shape."""
+    from .control import tracker_of  # pylint: disable=import-outside-toplevel
+    t = tracker_of(coordinator)
+    ctrls = (t.state.get("controllers") or {}) if t is not None else {}
+    return {dt.datetime.fromtimestamp(float(a["ts"]), tz).date().isoformat()
+            for c in ctrls.values() if c.get("role") == "price_shift"
+            for a in c.get("actions") or [] if a.get("kind") in ("hold", "step") and a.get("ts")}
+
+
 async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence[str],
                        by_day: Mapping[str, Mapping[str, Mapping[str, Any]]], tz: dt.tzinfo,
                        exclude: Collection[str] = ()) -> dict[str, Any]:

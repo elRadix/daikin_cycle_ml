@@ -97,4 +97,7 @@ def readiness(hass: HomeAssistant, coordinator: Any, controls: Mapping[str, Any]
     # #641 PR 4: the solar boost's check is the forecast learning with a score (7 days of an hour slot)
     learning = (getattr(coordinator, "solar_plan", None) or {}).get("learning") or {}
     out["solar_boost"]["backtest"] = learning.get("skill") is not None
+    # #643 PR 4: the pre-heat's check is a feasible house plan on measured COP (replayed in tests)
+    house = (getattr(coordinator, "day_plan", None) or {}).get("house") or {}
+    out["cheap_hours_preheat"]["backtest"] = bool(house.get("ok")) and house.get("cop") == "measured"
     return out

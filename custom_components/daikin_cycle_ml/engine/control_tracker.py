@@ -38,6 +38,7 @@ BLUEPRINT_ROLES: dict[str, str] = {
     "p1p2_curve_sync": "curve",
     "smart_hot_water": "dhw",            # #642 PR 2 (boost-only)
     "solar_boost": "solar_boost",        # #641 PR 4
+    "cheap_hours_preheat": "price_shift",   # #643 PR 4
 }
 KINDS = ("step", "stop", "start", "hold", "release", "pause", "resume",
          "sync", "refresh", "refused", "notify", "user_off",   # #662: user_off = not started, off by a person
@@ -578,7 +579,7 @@ EXCLUSIVE: frozenset[frozenset[str]] = frozenset({
 })
 # A blueprint of which only one copy may write (a second copy fights the first)
 SINGLE = frozenset({"damped_lwt_comfort_trim", "room_temp_climate_start_stop",
-                    "mild_weather_turnover_guard", "solar_boost"})
+                    "mild_weather_turnover_guard", "solar_boost", "cheap_hours_preheat"})
 # (waits, while) : the first does not write while the second holds back
 # #641 PR 4: during a solar boost (its hold) the turnover guard yields, the
 # comfort trim pauses, room start / stop leaves the heating as it is and the
@@ -588,7 +589,12 @@ DEFER: tuple[tuple[str, str], ...] = (("damped_lwt_comfort_trim", "mild_weather_
                                       ("mild_weather_turnover_guard", "solar_boost"),
                                       ("damped_lwt_comfort_trim", "solar_boost"),
                                       ("room_temp_climate_start_stop", "solar_boost"),
-                                      ("smart_hot_water", "solar_boost"))
+                                      ("smart_hot_water", "solar_boost"),
+                                      # #643 PR 4: solar beats price; the price plan beats the efficiency trims
+                                      ("cheap_hours_preheat", "solar_boost"),
+                                      ("damped_lwt_comfort_trim", "cheap_hours_preheat"),
+                                      ("mild_weather_turnover_guard", "cheap_hours_preheat"),
+                                      ("room_temp_climate_start_stop", "cheap_hours_preheat"))
 
 
 def conflicts(a: str, b: str) -> bool:

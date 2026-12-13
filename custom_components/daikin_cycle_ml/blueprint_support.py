@@ -45,6 +45,7 @@ from .const import (
 )
 from .engine import lwt_trim_forecast as _lwt_trim
 from .engine import p1p2_writes as _p1p2_writes
+from .engine import price_shift as _price_shift
 from .engine import solar_boost as _solar_boost
 
 _LOGGER = logging.getLogger(__name__)
@@ -340,6 +341,9 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
                                  size_factor=float(solar.get("size_factor") or 1.0),
                                  tz=dt_util.get_default_time_zone(), lang=lang)
     sboost["soc"] = solar.get("soc")
+    # #643 PR 4: today's pre-heat / coast window, live; solar wins
+    pshift = _price_shift.decide(getattr(c, "day_plan", None), now=time.time(), defrost=defrost,
+                                 solar_want=bool(sboost.get("want")), tz=dt_util.get_default_time_zone(), lang=lang)
     return {
         "outdoor_c": outdoor,
         "room_c": room,
@@ -361,6 +365,7 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         "notify_configured": "." in str(opts.get("notify_service") or ""),
         "dhw_boost": boost,
         "solar_boost": sboost,
+        "price_shift": pshift,
         # #596 PR 3: the forecast stays above the turnover over the floor's window
         # (aligned to the local outdoor sensor, like the turnover it is compared with)
         **_lwt_trim.mild_ahead(_aligned_weather(c), time.time(), turnover,

@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.23.0] - 2026-12-13
+
+### Added
+
+- Control tab, *Add a blueprint*: **Cheap hours pre-heat** (#643), with
+  what it does, what it needs and its import link. It may run only once
+  per heat pump (the conflict table knows it). EN / NL / FR / IT.
+
 ## [1.22.0] - 2026-12-13
 
 ### Added

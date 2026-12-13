@@ -247,7 +247,7 @@
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
   `test_652_plan_builder.py`, `test_652_planner_card.py`, `test_642_dhw_boost.py`,
-  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`, `test_641_solar_report.py`, `test_641_solar_card.py`, `test_643_prices.py`, `test_643_cost.py`, `test_643_planner.py`.
+  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`, `test_641_solar_report.py`, `test_641_solar_card.py`, `test_643_prices.py`, `test_643_cost.py`, `test_643_planner.py`, `test_643_price_shift.py`, `test_643_preheat_bp.py`.
 
 - Smart hot water blueprint (#642 part 2, boost-only): the Daikin
   schedule stays as it is; before a reheat at a poor hot-water COP (night,
@@ -339,6 +339,15 @@
   Configure -> Energy *Capacity limit (kW)* or the month's peak of a P1
   meter (at least 2.5 kW). The plan sensor's `house` says which COP, the
   cap and the solar hours. Replayed on real days of a production database.
+- Cheap hours pre-heat blueprint (#643 part 4): follows today's house
+  plan, raising the leaving water offset or the room setpoint before the
+  price peak and lowering it during it, inside a comfort floor and
+  ceiling, under the capacity limit, never during a defrost and never
+  while the Solar boost window is open (solar wins). Starts in Advise; the
+  advice is scored on the prices really paid. Control role `price_shift`
+  (the comfort trim, turnover guard and room start / stop wait while it
+  holds); days with a shift are left out of the usual hours of the cost
+  report. Efficiency card 1.23.0 offers it under *Add a blueprint*.
 - Battery target for the solar plan (#641): Configure -> Energy *Battery
   target charge* (%, default 100) and *Battery full by* (hour, empty = as
   early as possible). With an hour the plan charges the battery as late as
