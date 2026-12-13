@@ -12,6 +12,11 @@ import pytest
 pytestmark = pytest.mark.usefixtures("at_noon")
 
 
+def _past_hour_midpoint() -> float:
+    # Under the at_noon fixture, this completed hour is still today.
+    return (time.time() // 3600) * 3600 - 1800
+
+
 async def _mk_db(tmp_path, name="e2e.db"):
     db = CycleDB(str(tmp_path / name))
     await db.async_open()
@@ -39,7 +44,7 @@ def _sample(ts, mode="heating", cop=5.0):
 async def test_dhw_cycle_end_to_cop_hourly_queryable(tmp_path):
     db = await _mk_db(tmp_path)
     try:
-        now = (time.time() // 3600) * 3600 + 1800
+        now = _past_hour_midpoint()
         for i in range(17):
             await db.async_insert_cop_sample(_sample(now - (16 - i) * 300, "dhw", 3.0 + i * 0.05))
         for i in range(10):
@@ -60,7 +65,7 @@ async def test_dhw_cycle_end_to_cop_hourly_queryable(tmp_path):
 async def test_after_rollup_query_returns_data_immediately(tmp_path):
     db = await _mk_db(tmp_path)
     try:
-        now = (time.time() // 3600) * 3600 + 1800
+        now = _past_hour_midpoint()
         await db.async_insert_cop_sample(_sample(now - 60, "dhw", 4.5))
         n = await db.async_rollup_cop_hourly(window_hours=48)
         assert n >= 1
@@ -75,7 +80,7 @@ async def test_after_rollup_query_returns_data_immediately(tmp_path):
 async def test_two_rollups_same_window_idempotent(tmp_path):
     db = await _mk_db(tmp_path)
     try:
-        now = (time.time() // 3600) * 3600 + 1800
+        now = _past_hour_midpoint()
         for i in range(5):
             await db.async_insert_cop_sample(_sample(now - i * 60, "heating", 5.5))
         await db.async_rollup_cop_hourly(window_hours=48)
@@ -93,7 +98,7 @@ async def test_startup_rollup_fills_gap_from_previous_session(tmp_path):
     """Deterministic: pins samples to exact hour boundaries."""
     db = await _mk_db(tmp_path)
     try:
-        now = (time.time() // 3600) * 3600 + 1800
+        now = _past_hour_midpoint()
         current_hour = int(now // 3600) * 3600
         for hour_offset in range(1, 4):
             hour_ts = current_hour - hour_offset * 3600 + 60
@@ -114,7 +119,7 @@ async def test_startup_rollup_fills_gap_from_previous_session(tmp_path):
 async def test_rollup_30_days_within_720h_window(tmp_path):
     db = await _mk_db(tmp_path)
     try:
-        now = (time.time() // 3600) * 3600 + 1800
+        now = _past_hour_midpoint()
         current_hour = int(now // 3600) * 3600
         for day_offset in range(30):
             for i in range(4):
@@ -134,7 +139,7 @@ async def test_rollup_30_days_within_720h_window(tmp_path):
 async def test_rollup_outside_window_not_included(tmp_path):
     db = await _mk_db(tmp_path)
     try:
-        now = (time.time() // 3600) * 3600 + 1800
+        now = _past_hour_midpoint()
         await db.async_insert_cop_sample(_sample(now - 60, "heating", 5.0))
         await db.async_insert_cop_sample(_sample(now - 10 * 3600, "heating", 6.0))
         n = await db.async_rollup_cop_hourly(window_hours=6)

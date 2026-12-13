@@ -2756,14 +2756,18 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             elif self.source_type == SOURCE_TYPE_P1P2:
                 # #512: P1/P2 MQTT bridge entities, translated per role
                 p1 = self._read_p1p2(now)
-                # Use this bridge's last successful read, never a separate
-                # monolithic sensor's report time.
-                snap.source_entity_ids = ()
+                # Use actual reports from resolved bridge entities rather
+                # than restamping cached MQTT state whenever the poll runs.
+                mapping = self._source_resolution.get("mapping") or {}
+                snap.source_entity_ids = tuple(dict.fromkeys(
+                    entity_id for role, entity_id in mapping.items() if role in p1.values
+                ))
                 attrs = dict(p1.attrs)
                 snap.attrs = attrs
                 snap.missing_attrs = list(p1.missing_required)
-                if attrs:
-                    snap.last_success_ts = now
+                report = latest_source_report(self.hass.states, snap.source_entity_ids)
+                if report:
+                    snap.last_success_ts = report
                 _should_freeze = _detection_blocked(snap.missing_attrs, attrs)
             else:  # SOURCE_TYPE_MONOLITHIC
                 snap.source_entity_ids = (self.source_entity,)
@@ -2881,7 +2885,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             )
             await self._persist_accumulators_bounded(now)
             self._tick_mark("persist_acc")
-            await self._maybe_collect_cop_sample(now)
+            await self._maybe_collect_cop_sample(now, snap)
             self._tick_mark("cop_sample")
             await self._refresh_db_views(now)
             await self._maybe_refresh_quality_live(now, snap)
@@ -5524,7 +5528,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         except Exception:
             _LOGGER.exception('stooklijn notify failed')
 
-    def _resolve_cop_sample_mode(self) -> str:
+    def _resolve_cop_sample_mode(self, snap: DataSnapshot | None = None) -> str:
         """Return mode string for cop_samples row.
 
         Bug I (batch 52b7): snap.mode is 'unknown' during active DHW cycles.
@@ -5536,11 +5540,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         transition windows.
         """
         det = getattr(self, "detector", None)
-        if det is not None:
+        if snap is None and det is not None:
             det_state = getattr(det, "state", None)
             if isinstance(det_state, str) and det_state in ("heating", "dhw"):
                 return det_state
-        data = getattr(self, 'data', None)
+        data = snap if snap is not None else getattr(self, 'data', None)
         if data is not None:
             raw = getattr(data, 'mode', None)
             if raw is not None:
@@ -5646,14 +5650,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._last_mode_change_ts = now
             self._last_observed_mode = _new_mode
 
-    async def _maybe_collect_cop_sample(self, now: float) -> None:
+    async def _maybe_collect_cop_sample(
+        self, now: float, snap: DataSnapshot | None = None,
+    ) -> None:
         if self.db is None:
             return
+        # A backwards wall-clock adjustment can leave the interval marker
+        # and a persisted row in the future. Only seed from eligible history.
+        if self._last_cop_sample_ts > now:
+            self._last_cop_sample_ts = 0.0
+            self._cop_sample_seed_done = False
         if not getattr(self, "_cop_sample_seed_done", False):
             self._cop_sample_seed_done = True
             try:
-                last_ts = await self.db.async_get_max_cop_sample_ts()
-                if last_ts is not None:
+                last_ts = await self.db.async_get_max_cop_sample_ts(at_or_before=now)
+                if last_ts is not None and 0 <= last_ts <= now:
                     self._last_cop_sample_ts = float(last_ts)
                     _LOGGER.debug(
                         "cop_sample timer seeded from DB: last_ts=%.0f",
@@ -5687,44 +5698,46 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 _opts.get("cop_settle_time_s", 300.0) or 300.0
             )
             _age = now - _last_mc
-            if _age < _settle_s:
+            if 0.0 <= _age < _settle_s:
                 _LOGGER.debug(
                     "v1.19.9 #122: cop sample blocked by settle window "
                     "(age=%.0fs < %.0fs)",
                     _age, _settle_s,
                 )
                 return
-        # v1.13.2 #196: source-driven COP sampling.
-        # Old path read attrs from cop_sensor (a numeric template sensor
-        # with no synthetic keys). Result: data_quality always 'unknown',
-        # power_stable always False, so ALL samples rejected -- 0 rows on
-        # fresh installs despite valid cycles. See issue #196.
-        #
-        # New path: read source ESPAltherma attrs via build_compat_view,
-        # overlay COP value from cop_sensor (its only job), fall back to
-        # self.data.cop. Legacy fallback preserved for callers without
-        # source attrs (tests, edge cases).
-        raw = None
+        data_obj = snap if snap is not None else getattr(self, "data", None)
         cop_attrs: dict[str, Any] = {}
-        data_obj = getattr(self, 'data', None)
-        if self.cop_sensor_entity:
-            st = self.hass.states.get(self.cop_sensor_entity)
-            if st is not None:
-                sv = st.state
-                if sv not in (None, 'unknown', 'unavailable', '', '0.0', '0'):
-                    raw = sv
+        if snap is not None:
+            # DataUpdateCoordinator publishes self.data only after the tick
+            # returns. Use the same validated COP, source and observation as
+            # the live sensors, not a second read of an external COP sensor.
+            from .binary_sensor import SOURCE_STALE_FACTOR
+            last_report = snap.last_success_ts
+            if (not math.isfinite(last_report) or last_report <= 0
+                    or not 0 <= now - last_report <= SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS):
+                return
+            raw: Any = snap.cop
+            if raw is None or not math.isfinite(raw) or not 0 < raw <= MAX_COP:
+                return
+        else:
+            # Pre-tick compatibility: callers without a current snapshot may
+            # still supply the legacy global COP sensor payload.
+            raw = None
+            if self.cop_sensor_entity:
+                st = self.hass.states.get(self.cop_sensor_entity)
+                if st is not None and st.state not in (None, "unknown", "unavailable", "", "0.0", "0"):
+                    raw = st.state
                     cop_attrs = dict(st.attributes or {})
-        if raw is None:
-            dc = getattr(data_obj, 'cop', None) if data_obj is not None else None
-            if dc is not None:
-                try:
-                    _fv = float(dc)
-                    if _fv > 0.0:
-                        raw = str(_fv)
-                except (TypeError, ValueError):
-                    pass
-        if raw is None:
-            return
+            if raw is None:
+                dc = getattr(data_obj, "cop", None)
+                if dc is not None:
+                    try:
+                        if float(dc) > 0.0:
+                            raw = str(dc)
+                    except (TypeError, ValueError):
+                        pass
+            if raw is None:
+                return
 
         # Issue #218 (Block 3C.1): skip samples during boiler-only operation.
         # When the gas boiler is producing heat and the HP compressor is idle,
@@ -5748,7 +5761,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # a small dT over the standby draw read as COP 5-10 (flow 15 l/min,
         # dT 0.2 K, 25 W: 8.4); such rows also rebuild runs that never
         # happened (#419 lost-run rebuild reads cop_samples).
-        if isinstance(_st, str) and _st and not _hp_on:
+        if (snap is not None or (isinstance(_st, str) and _st)) and not _hp_on:
             return
         # M2 2b-2: derive granular mode from heat/dhw flags (isinstance-guarded).
         _bh = getattr(data_obj, 'boiler_heat_active', False)
@@ -5824,7 +5837,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         if not sample.power_stable:
             return
-        _mode = self._resolve_cop_sample_mode()
+        _mode = self._resolve_cop_sample_mode(snap) if snap is not None else self._resolve_cop_sample_mode()
+        sample_power = snap.power_w if snap is not None else _read_power_safe(self)
+        supply = sample.lwt if _mode == "cooling" else _r1t_before
         row = {
             'ts': now,
             'cop': sample.cop,
@@ -5836,15 +5851,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             'power_stable': True,
             'mode': str(_mode),
             'source': 'interval',
+            'cop_source': snap.cop_source if snap is not None else None,
             'boiler_active': 1 if _ba else 0,
             'boiler_mode': _boiler_mode,
             # #239: kept for system COP, left out of the curve advice
             'buh_active': 1 if _buh_running(source_attrs) else 0,
             # #473: heat, electrical input and compressor speed of the sample
             **_sample_heat_fields(
-                sample.flow_lmin, _r1t_before if source_attrs else None,
+                sample.flow_lmin, supply,
                 getattr(sample, 'inlet', None), sample.cop,
-                _read_power_safe(self), _rps_now,
+                sample_power, _rps_now, mode=_mode,
             ),
         }
         # v1.19.9 #123: 3-tier Carnot classifier (RFI #127 Q1, factor 0.65).
@@ -5887,8 +5903,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             str(_mode), _as_opt_float(row.get('cop'))
         ):
             row['is_transition_artifact'] = 1
-        ok = await self.db.async_insert_cop_sample(row)
-        if ok:
+        if snap is not None:
+            result = await self.db.async_store_cop_sample(row)
+            accepted = result in ("stored", "queued")
+        else:
+            accepted = await self.db.async_insert_cop_sample(row)
+        if accepted:
             self._last_cop_sample_ts = now
 
     # ---------- Batch 6b-3b alert dispatch ----------
@@ -7944,8 +7964,9 @@ def _read_power_safe(coord: Any) -> float | None:
 
 def _sample_heat_fields(
     flow_lmin: Any, r1t: Any, r4t: Any, cop: Any, power_w: Any, rps: Any,
+    *, mode: str = "heating",
 ) -> dict[str, float | None]:
-    """#473: thermal_kw = flow / 60 x (R1T - R4T) x 4.186; power_w from the
+    """#473: thermal magnitude from flow and mode-specific ΔT; power from the
     meter, else thermal / COP; rps as reported. None when not measurable."""
     def f(v: Any) -> float | None:
         try:
@@ -7955,7 +7976,8 @@ def _sample_heat_fields(
         return x if math.isfinite(x) else None
 
     fl, a, b, c = f(flow_lmin), f(r1t), f(r4t), f(cop)
-    thermal = fl / 60.0 * (a - b) * 4.186 if fl and fl > 0 and a is not None and b is not None and a > b else None
+    delta = (b - a if mode == "cooling" else a - b) if a is not None and b is not None else None
+    thermal = fl / 60.0 * delta * 4.186 if fl and fl > 0 and delta is not None and delta > 0 else None
     pw = f(power_w)
     if pw is None and thermal is not None and c and c > 0:
         pw = thermal / c * 1000.0

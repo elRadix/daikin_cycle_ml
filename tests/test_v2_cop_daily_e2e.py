@@ -232,7 +232,8 @@ async def test_v2_samples_roll_up_to_hourly(tmp_path) -> None:
     db = await _mk_fresh_db(tmp_path)
     try:
         now = time.time()
-        hour_floor = int(now) - (int(now) % 3600)
+        # Seed a completed hour, even when this test runs just after :00.
+        hour_floor = int(now) - (int(now) % 3600) - 3600
         cops = [4.0, 4.2, 4.4, 4.6, 4.8, 5.0]
         for i, c_val in enumerate(cops):
             await db.async_insert_cop_sample({
@@ -391,7 +392,8 @@ async def test_boiler_sample_excluded_from_rollup(tmp_path) -> None:
     db = await _mk_fresh_db(tmp_path)
     try:
         now = time.time()
-        hour_floor = int(now) - (int(now) % 3600)
+        # Seed a completed hour, even when this test runs just after :00.
+        hour_floor = int(now) - (int(now) % 3600) - 3600
         # Two pure HP + one boiler sample
         for cv, ba in [(4.0, 0), (4.5, 0), (8.0, 1)]:
             await db.async_insert_cop_sample({
@@ -431,7 +433,8 @@ async def test_artifact_sample_excluded_from_rollup(tmp_path) -> None:
     db = await _mk_fresh_db(tmp_path)
     try:
         now = time.time()
-        hour_floor = int(now) - (int(now) % 3600)
+        # Seed a completed hour, even when this test runs just after :00.
+        hour_floor = int(now) - (int(now) % 3600) - 3600
         for cv, art in [(4.0, 0), (10.0, 1)]:
             await db.async_insert_cop_sample({
                 "ts": hour_floor + 300,

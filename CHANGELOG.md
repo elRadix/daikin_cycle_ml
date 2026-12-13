@@ -26,6 +26,14 @@
   corrected when the daily cooling measurements and scored forecast still
   exist, without changing historical energy totals (#700).
 
+- COP history uses the current tick's validated reading and mode, skips
+  stale telemetry, and ignores future rows when reading or seeding recent
+  history. Cooling samples retain thermal and inferred electrical power.
+  Queued COP writes get a bounded retry before database close. On upgrades
+  that still run the v34 migration, reconstructing heat preserves existing
+  power and compressor-speed measurements, and the v35 repair preserves
+  hourly mode summaries when their raw samples are absent (#697).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS cop_samples (
     power_stable INTEGER DEFAULT 0,
     mode TEXT DEFAULT 'unknown',
     source TEXT DEFAULT 'interval',
+    cop_source TEXT,
     mode_original TEXT,
     is_transition_artifact INTEGER DEFAULT 0,
     boiler_active INTEGER DEFAULT 0,

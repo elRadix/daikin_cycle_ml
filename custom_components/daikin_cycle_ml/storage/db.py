@@ -11,7 +11,7 @@ import sqlite3
 import time
 from collections import deque
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import aiosqlite
 
@@ -211,6 +211,7 @@ class CycleDB:
             maxlen=PENDING_COP_SAMPLES_MAX
         )
         self._cop_locked_logged = False
+        self._cop_write_lock = asyncio.Lock()
         self.last_vacuum: dict[str, Any] = {}
 
     @property
@@ -339,6 +340,19 @@ class CycleDB:
     async def async_close(self) -> None:
         if self._conn is None:
             return
+        if self._pending_cop_samples:
+            # No new sample is guaranteed during shutdown. Cap the SQLite
+            # lock wait independently of the connection's ordinary timeout.
+            try:
+                await self._conn.execute("PRAGMA busy_timeout = 1000")
+                await self.async_flush_pending_cop_samples()
+            except Exception:
+                _LOGGER.exception("COP shutdown flush failed")
+            if self._pending_cop_samples:
+                _LOGGER.warning(
+                    "Closing database with %d unsaved queued COP sample(s)",
+                    len(self._pending_cop_samples),
+                )
         await self._conn.close()
         self._conn = None
 
@@ -2426,10 +2440,15 @@ class CycleDB:
 
         The roll-up window started mid-hour, so the hour turning 30 days
         old was re-rolled from its newest samples only. Same repair as
-        v31: every hour whose count or mean differs from its samples."""
-        return await self._repair_cop_hourly("data_migration_v35_completed", "v35")
+        v31 for mismatching hours, but preserve aggregates where raw
+        samples for that hour and mode are no longer available."""
+        return await self._repair_cop_hourly(
+            "data_migration_v35_completed", "v35", preserve_summary_only=True,
+        )
 
-    async def _repair_cop_hourly(self, marker_key: str, tag: str) -> dict[str, Any]:
+    async def _repair_cop_hourly(
+        self, marker_key: str, tag: str, *, preserve_summary_only: bool = False,
+    ) -> dict[str, Any]:
         """Rebuild cop_hourly rows that differ from their samples, once."""
         marker = await self.async_get_model_state(marker_key)
         if isinstance(marker, dict) and marker.get("completed"):
@@ -2451,12 +2470,22 @@ class CycleDB:
         ) as cur:
             stored = [(int(r[0]), r[1], int(r[2]), float(r[3]))
                       for r in await cur.fetchall()]
+        raw_keys: set[tuple[int, str]] = set()
+        if preserve_summary_only:
+            # Distinguish pruned/unavailable raw data from raw samples that
+            # are known to be present but all ineligible for aggregation.
+            async with conn.execute(
+                "SELECT DISTINCT CAST(ts / 3600 AS INTEGER), COALESCE(mode, 'unknown') "
+                "FROM cop_samples"
+            ) as cur:
+                raw_keys = {(int(r[0]), r[1]) for r in await cur.fetchall()}
         orphans: list[tuple[int, str]] = []
         rebuild: set[int] = set()
         for hour, mode, n, mean in stored:
             got = actual.get((hour, mode))
             if got is None:
-                orphans.append((hour, mode))
+                if not preserve_summary_only or (hour, mode) in raw_keys:
+                    orphans.append((hour, mode))
             elif got[0] != n or abs(got[1] - mean) > 1e-6:
                 rebuild.add(hour)
         for hour, mode in orphans:
@@ -2467,10 +2496,13 @@ class CycleDB:
         hours = sorted(rebuild)
         for i in range(0, len(hours), 500):
             chunk = hours[i:i + 500]
-            ph = ",".join("?" * len(chunk))
-            await conn.execute(
-                f"DELETE FROM cop_hourly WHERE ts_hour IN ({ph})", chunk
-            )
+            if not preserve_summary_only:
+                ph = ",".join("?" * len(chunk))
+                await conn.execute(
+                    f"DELETE FROM cop_hourly WHERE ts_hour IN ({ph})", chunk
+                )
+            # v35 upserts rebuilt modes without dropping a sibling mode
+            # whose aggregate has outlived its raw samples.
             await self._rebuild_cop_hourly_for_hours(chunk)
         await conn.commit()
         stats = {"hours_rebuilt": len(hours), "rows_deleted": len(orphans),
@@ -2665,8 +2697,10 @@ class CycleDB:
 
         thermal_kw = flow / 60 x (R1T - R4T) x 4.186, power_w = thermal_kw /
         COP x 1000, rps = rps_avg of the stored run that contains the sample
-        (approximate). is_reconstructed = 1. Skipped (left NULL): no flow,
-        R1T <= R4T, no COP, transition artefacts, boiler active. Marker
+        (approximate). Only fill missing power and speed; never replace
+        sample values when deriving heat. is_reconstructed = 1. Skipped
+        (left NULL): no flow, R1T <= R4T, no COP, transition artefacts,
+        boiler active. Marker
         ``data_migration_v34_completed``.
         """
         marker = await self.async_get_model_state("data_migration_v34_completed")
@@ -2677,10 +2711,10 @@ class CycleDB:
         cur = await conn.execute(
             "UPDATE cop_samples SET "
             "thermal_kw = flow_lmin / 60.0 * (r1t - r4t) * 4.186, "
-            "power_w = flow_lmin / 60.0 * (r1t - r4t) * 4.186 / cop * 1000.0, "
-            "rps = (SELECT c.rps_avg FROM cycles c WHERE c.start_ts <= cop_samples.ts "
+            "power_w = COALESCE(power_w, flow_lmin / 60.0 * (r1t - r4t) * 4.186 / cop * 1000.0), "
+            "rps = COALESCE(rps, (SELECT c.rps_avg FROM cycles c WHERE c.start_ts <= cop_samples.ts "
             "AND COALESCE(c.end_ts, c.start_ts) >= cop_samples.ts "
-            "ORDER BY c.start_ts DESC LIMIT 1), "
+            "ORDER BY c.start_ts DESC LIMIT 1)), "
             "is_reconstructed = 1 "
             "WHERE thermal_kw IS NULL AND flow_lmin > 0 AND r1t > r4t AND cop > 0 "
             "AND COALESCE(is_transition_artifact, 0) = 0 AND COALESCE(boiler_active, 0) = 0"
@@ -2759,11 +2793,16 @@ class CycleDB:
         )
         await conn.commit()
 
-    async def async_get_max_cop_sample_ts(self) -> float | None:
-        """Return MAX(ts) from cop_samples, or None if empty (issue #121)."""
+    async def async_get_max_cop_sample_ts(self, *, at_or_before: float | None = None) -> float | None:
+        """Return the newest eligible timestamp, or None if empty."""
         if self._conn is None:
             return None
-        cursor = await self._conn.execute("SELECT MAX(ts) FROM cop_samples")
+        sql = "SELECT MAX(ts) FROM cop_samples"
+        params: tuple[float, ...] = ()
+        if at_or_before is not None:
+            sql += " WHERE ts <= ?"
+            params = (at_or_before,)
+        cursor = await self._conn.execute(sql, params)
         row = await cursor.fetchone()
         if row is None or row[0] is None:
             return None
@@ -3127,6 +3166,7 @@ class CycleDB:
         #353 A3c: with ``vacuum_min_free_ratio`` > 0 the VACUUM runs only
         when that share of pages is free (nothing to reclaim -> no lock).
         """
+        await self.async_flush_pending_cop_samples()
         conn = self._require()
         now = time.time()
         eligible_day = _dt.date.fromtimestamp(now - max(0, cycle_retention_days) * 86400.0)
@@ -3621,6 +3661,7 @@ class CycleDB:
             "power_stable INTEGER DEFAULT 0,"
             "mode TEXT DEFAULT 'unknown',"
             "source TEXT DEFAULT 'interval',"
+            "cop_source TEXT,"
             "mode_original TEXT,"
             "is_transition_artifact INTEGER DEFAULT 0,"
             "boiler_active INTEGER DEFAULT 0,"
@@ -3649,7 +3690,7 @@ class CycleDB:
             )
         # #473: heat, power and compressor speed per sample (learned max heat)
         for _col, _typ in (("thermal_kw", "REAL"), ("power_w", "REAL"), ("rps", "REAL"),
-                           ("is_reconstructed", "INTEGER DEFAULT 0"),
+                           ("is_reconstructed", "INTEGER DEFAULT 0"), ("cop_source", "TEXT"),
                            # #239: backup heater on when the sample was taken
                            ("buh_active", "INTEGER DEFAULT 0")):
             if _col not in _cols:
@@ -3694,6 +3735,7 @@ class CycleDB:
 
     async def async_rollup_cop_hourly(self, window_hours: int = 6) -> int:
         """Roll up cop_samples into cop_hourly. Idempotent UPSERT."""
+        await self.async_flush_pending_cop_samples()
         await self.async_ensure_cop_samples_table()
         await self.async_create_cop_hourly_v14()
         conn = self._require()
@@ -3708,13 +3750,13 @@ class CycleDB:
         # of warmtepomp efficiency, not system (HP+boiler) efficiency.
         async with conn.execute(
             "SELECT ts, cop, lwt, outdoor, flow_lmin, mode, boiler_active "
-            "FROM cop_samples WHERE ts >= ? "
+            "FROM cop_samples WHERE ts >= ? AND ts <= ? "
             "AND (boiler_active IS NULL OR boiler_active = 0) "
             # #388: classifier-flagged samples (is_transition_artifact=1)
             # stay in the DB for audit but must not feed COP aggregates,
             # matching _rebuild_cop_hourly_for_hours.
             "AND COALESCE(is_transition_artifact, 0) = 0",
-            (cutoff,),
+            (cutoff, now),
         ) as cur:
             rows = await cur.fetchall()
 
@@ -3783,48 +3825,78 @@ class CycleDB:
         await conn.commit()
         return upserted
 
-    async def async_insert_cop_sample(
-        self, sample: dict[str, Any]
-    ) -> bool:
-        """Insert one cop sample; on a lock, queue it for a retry (#353).
-
-        Returns True when the sample is stored or queued.
-        """
-        try:
-            await self.async_ensure_cop_samples_table()
-            conn = self._require()
-            while self._pending_cop_samples:
-                try:
-                    await self._exec_cop_insert(
-                        conn, self._pending_cop_samples[0]
-                    )
-                    await conn.commit()
-                except Exception as err:
-                    if _is_locked(err):
-                        raise
-                    _LOGGER.warning("dropping queued cop sample: %s", err)
-                self._pending_cop_samples.popleft()
-            await self._exec_cop_insert(conn, sample)
-            await conn.commit()
-            if self._cop_locked_logged:
-                _LOGGER.info("cop_samples writable again; queue flushed")
+    async def _drain_pending_cop_samples(self, conn: Any) -> None:
+        """Flush a bounded batch while the COP writer lock is held."""
+        deadline = time.monotonic() + 1.0
+        while self._pending_cop_samples and time.monotonic() < deadline:
+            try:
+                await self._exec_cop_insert(conn, self._pending_cop_samples[0])
+                await conn.commit()
+            except Exception as err:
+                if _is_locked(err):
+                    raise
+                _LOGGER.warning("dropping queued cop sample: %s", err)
+            self._pending_cop_samples.popleft()
+        if self._cop_locked_logged and not self._pending_cop_samples:
+            _LOGGER.info("cop_samples writable again; queue flushed")
             self._cop_locked_logged = False
-            return True
-        except sqlite3.OperationalError as err:
-            if not _is_locked(err):
+
+    async def async_flush_pending_cop_samples(self) -> int:
+        """Best-effort retry without waiting for another compressor sample.
+
+        Return the number still queued; a single SQLite lock failure ends
+        this attempt, and each successful iteration checks the time budget.
+        """
+        if not self._pending_cop_samples:
+            return 0
+        async with self._cop_write_lock:
+            try:
+                await self.async_ensure_cop_samples_table()
+                await self._drain_pending_cop_samples(self._require())
+            except Exception as err:
+                if not _is_locked(err):
+                    _LOGGER.exception("Pending COP flush failed")
+            return len(self._pending_cop_samples)
+
+    def _queue_pending_cop_sample(self, sample: dict[str, Any]) -> None:
+        if len(self._pending_cop_samples) == self._pending_cop_samples.maxlen:
+            _LOGGER.warning("COP sample retry queue full; dropping the oldest unsaved sample")
+        self._pending_cop_samples.append(dict(sample))
+        if not self._cop_locked_logged:
+            self._cop_locked_logged = True
+            _LOGGER.warning(
+                "cop_samples locked by another connection; %d sample(s) queued for retry",
+                len(self._pending_cop_samples),
+            )
+
+    async def async_store_cop_sample(
+        self, sample: dict[str, Any],
+    ) -> Literal["stored", "queued", "failed"]:
+        """Store or queue one sample, distinguishing durable writes from retries."""
+        async with self._cop_write_lock:
+            try:
+                await self.async_ensure_cop_samples_table()
+                conn = self._require()
+                await self._drain_pending_cop_samples(conn)
+                if self._pending_cop_samples:
+                    self._queue_pending_cop_sample(sample)
+                    return "queued"
+                await self._exec_cop_insert(conn, sample)
+                await conn.commit()
+                return "stored"
+            except sqlite3.OperationalError as err:
+                if not _is_locked(err):
+                    _LOGGER.exception("cop_sample insert failed")
+                    return "failed"
+                self._queue_pending_cop_sample(sample)
+                return "queued"
+            except Exception:
                 _LOGGER.exception("cop_sample insert failed")
-                return False
-            self._pending_cop_samples.append(dict(sample))
-            if not self._cop_locked_logged:
-                self._cop_locked_logged = True
-                _LOGGER.warning(
-                    "cop_samples locked by another connection; %d sample(s) "
-                    "queued for retry", len(self._pending_cop_samples),
-                )
-            return True
-        except Exception:
-            _LOGGER.exception("cop_sample insert failed")
-            return False
+                return "failed"
+
+    async def async_insert_cop_sample(self, sample: dict[str, Any]) -> bool:
+        """Compatibility API: True means accepted (stored or queued)."""
+        return await self.async_store_cop_sample(sample) != "failed"
 
     async def _exec_cop_insert(self, conn: Any, sample: dict[str, Any]) -> None:
         # v1.19.9 #123: accept is_transition_artifact from caller
@@ -3833,9 +3905,9 @@ class CycleDB:
         await conn.execute(
             "INSERT INTO cop_samples "
             "(ts, cop, lwt, outdoor, r1t, r4t, flow_lmin, "
-            "power_stable, mode, source, boiler_active, boiler_mode, "
+            "power_stable, mode, source, cop_source, boiler_active, boiler_mode, "
             "is_transition_artifact, thermal_kw, power_w, rps, buh_active) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 float(sample["ts"]),
                 float(sample["cop"]),
@@ -3847,6 +3919,7 @@ class CycleDB:
                 _safe_bool_int(sample.get("power_stable")),
                 sample.get("mode") or "unknown",
                 sample.get("source", "interval"),
+                sample.get("cop_source"),
                 _safe_bool_int(sample.get("boiler_active")),
                 _safe_boiler_mode(sample.get("boiler_mode")),
                 int(sample.get("is_transition_artifact", 0) or 0),
@@ -3872,9 +3945,10 @@ class CycleDB:
         """
         await self.async_ensure_cop_samples_table()
         conn = self._require()
-        cutoff = time.time() - float(days) * 86400.0
-        where = "ts >= ?"
-        params: list[Any] = [cutoff]
+        now = time.time()
+        cutoff = now - float(days) * 86400.0
+        where = "ts >= ? AND ts <= ?"
+        params: list[Any] = [cutoff, now]
         if not include_boiler:
             where += " AND (boiler_active IS NULL OR boiler_active = 0)"
         if not include_artifacts:
@@ -3883,7 +3957,7 @@ class CycleDB:
             where += " AND COALESCE(buh_active, 0) = 0"
         async with conn.execute(
             "SELECT ts, cop, lwt, outdoor, flow_lmin, power_stable, mode, "
-            "boiler_active FROM cop_samples WHERE " + where + " ORDER BY ts ASC",
+            "boiler_active, cop_source FROM cop_samples WHERE " + where + " ORDER BY ts ASC",
             tuple(params),
         ) as cur:
             rows = await cur.fetchall()
@@ -3903,7 +3977,7 @@ class CycleDB:
         await self.async_ensure_cop_samples_table()
         conn = self._require()
         where = "ts >= ? AND ts <= ?"
-        params: list[Any] = [float(start_ts), float(end_ts)]
+        params: list[Any] = [float(start_ts), min(float(end_ts), time.time())]
         if not include_boiler:
             where += " AND (boiler_active IS NULL OR boiler_active = 0)"
         if not include_artifacts:
@@ -3950,9 +4024,9 @@ class CycleDB:
         params: list[Any] = [
             int(since_ts) // 3600, float(MAX_COP), float(COP_FLOOR),
         ]
-        if until_ts is not None:
-            sql += " AND ts_hour <= ?"
-            params.append(int(until_ts) // 3600)
+        sql += " AND ts_hour <= ?"
+        upper = time.time() if until_ts is None else min(until_ts, time.time())
+        params.append(int(upper) // 3600)
         if mode is not None:
             sql += " AND mode = ?"
             params.append(mode)

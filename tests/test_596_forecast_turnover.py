@@ -68,6 +68,8 @@ def _attrs(**auto: Any) -> dict[str, Any]:
 
 @HASS
 async def test_guard_holds_early_before_a_mild_afternoon(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    # This test calls _run explicitly; avoid the real five-minute trigger.
+    freezer.move_to("2026-03-15 08:02:17")
     hass.states.async_set(QUIET, "Always off")
     freezer.tick(7200)
     attrs = _attrs()
