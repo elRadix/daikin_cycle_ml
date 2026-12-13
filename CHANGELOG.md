@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.40.3] - 2026-12-13
+
 ### Added
 
 - Daikin Altherma 3 M **EBLA14D3W1** (three-phase, heating and cooling)
