@@ -195,11 +195,13 @@ const c = JSON.parse(fs.readFileSync(0, 'utf8'));
     const N = Date.parse(c.now); Date.now = () => N; const calls = [];
     const el = document.createElement('daikin-efficiency-card'); el.setConfig(Object.assign({ default_tab: 'advice' }, c.config));
     document.getElementById('c').appendChild(el);
-    el.hass = { states: c.states, entities: c.entities, language: 'en', locale: { language: 'en' }, callWS: async () => ({}),
+    el.hass = { states: c.states, entities: c.entities, language: 'en', locale: { language: 'en' }, config: c.hass_config, callWS: async () => c.history || ({}),
       callService: async (d, s, data) => calls.push([d, s, data]) };
     await new Promise((r) => setTimeout(r, 100));
-    el.shadowRoot.querySelector('.ctl.apply').click();
-    return calls;
+    const apply = el.shadowRoot.querySelector('.ctl.apply');
+    if (apply) apply.click();
+    return c.inspect ? { calls, label: apply && apply.textContent, disabled: apply && apply.disabled,
+      note: el.shadowRoot.querySelector('#root').textContent } : calls;
   }, c);
   process.stdout.write(JSON.stringify(r)); await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
@@ -214,6 +216,98 @@ def test_apply_button_calls_climate_set_temperature():
                           input=json.dumps({**case, "files": [str(FRONT / f) for f in ORDER]}))
     assert proc.returncode == 0, proc.stderr
     assert json.loads(proc.stdout) == [["climate", "set_temperature", {"entity_id": CLIMATE["entity_id"], "temperature": 2}]]
+
+
+# unit metadata, the device's grid/range, and the same Apply UI under a hold
+ADVICE_TARGETS = [
+    ("number_f", 3.6, "Apply the advice (+3.6 °F)"),
+    ("number_f_lower", -3.6, "Apply the advice (-3.6 °F)"),
+    ("climate_f", 71.5, "Apply the advice (+3.5 °F)"),
+    ("climate_f_entity", 71.5, "Apply the advice (+3.5 °F)"),
+    ("fractional", 1.5, "Apply the advice (+1.5 °C)"),
+    ("upper", 3.5, "Apply the advice (+1.5 °C)"),
+    ("lower", -2.5, "Apply the advice (-1.5 °C)"),
+    ("helper", 2, "Apply the advice (+2 °C)"),
+    ("helper_f", 3.6, "Apply the advice (+3.6 °F)"),
+    ("unavailable", None, None),
+    ("unavailable_climate", None, None),
+    ("owned", None, None),
+    ("bad_unit", None, None),
+    ("at_limit", None, None),
+]
+
+
+def _apply_case(scenario: str) -> dict:
+    attrs = {"min": -9, "max": 9, "step": 0.1, "unit_of_measurement": "°F",
+             "device_class": "temperature_delta"}
+    entity = {"entity_id": "number.lwt_offset", "state": "0", "attributes": attrs}
+    lower = scenario in ("lower", "number_f_lower")
+    room = {**THERMOSTAT, "attributes": {**THERMOSTAT["attributes"], "current_temperature": 22.4}} if lower else THERMOSTAT
+    case = _raise(_case("en"), 20.8)
+    if lower:
+        case = _settled(case, room_c=22.4, room_setpoint_c=22.0)
+        case = _set(case, "heating_curve_advice", "lower_lwt", delta_c=-2, doel_setpoint=24.0, besparing_cop_pct=4.0)
+    else:
+        case = _set(case, "heating_curve_advice", delta_c=2)
+    if scenario in ("climate_f", "climate_f_entity", "unavailable_climate"):
+        entity = {**CLIMATE, "attributes": {**CLIMATE["attributes"], "temperature": 68, "min_temp": 59,
+                                           "max_temp": 86, "target_temp_step": 0.5}}
+        if scenario == "climate_f_entity":
+            entity["attributes"]["temperature_unit"] = "°F"
+        else:
+            case["hass_config"] = {"unit_system": {"temperature": "°F"}}
+        if scenario == "unavailable_climate":
+            entity["state"] = "unavailable"  # stale climate entity still has a setpoint
+    elif scenario in ("helper", "helper_f"):
+        entity = {**entity, "entity_id": "input_number.lwt_offset",
+                  "attributes": {"min": -9, "max": 9, "step": 1}}
+        if scenario == "helper_f":
+            entity["attributes"].update(step=0.1, unit_of_measurement="°F")
+        case["hass_config"] = {"unit_system": {"temperature": "°F"}}
+    elif scenario in ("fractional", "upper", "lower", "at_limit"):
+        attrs.update(min=-2.5 if scenario != "fractional" else -9, max=4, step=1.5, unit_of_measurement="°C")
+        entity["state"] = {"upper": "2", "lower": "-1", "at_limit": "3.5"}.get(scenario, "0")
+    elif scenario == "bad_unit":
+        attrs["unit_of_measurement"] = "%"
+    elif scenario == "owned":
+        case = _set(case, "control", "active", active=["automation.trim"],
+                    controllers={"automation.trim": {"role": "lwt_offset", "target": entity["entity_id"]}})
+    elif scenario == "unavailable":
+        entity["state"] = "unavailable"
+    return _with_entities(case, entity, room, climate_entity=entity["entity_id"], room_entity=room["entity_id"])
+
+
+@node
+def test_apply_button_renders_target_and_effective_delta():
+    cases = eff_run({k: _apply_case(k) for k, _, _ in ADVICE_TARGETS})["cases"]
+    for k, target, label in ADVICE_TARGETS:
+        html = cases[k]["html"]["advice"]
+        value = re.search(r'class="ctl apply" data-act="set-lwt" data-v="([^"]+)"', html)
+        if target is None:
+            assert value is None, k
+        else:
+            assert value and float(value.group(1)) == target, k
+            assert label in _text(html).replace("\N{MINUS SIGN}", "-"), k
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+@pytest.mark.parametrize(("scenario", "expected", "label"), ADVICE_TARGETS)
+def test_apply_advice_converts_delta_and_snaps_to_native_step(scenario, expected, label):
+    case = _apply_case(scenario)
+    entity_id = case["config"]["climate_entity"]
+    proc = subprocess.run(["node", "-e", CLICK], capture_output=True, text=True, timeout=120, check=False,
+                          input=json.dumps({**case, "inspect": True, "files": [str(FRONT / f) for f in ORDER]}))
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout)
+    if expected is None:
+        assert result["calls"] == [] and (result["label"] is None or result["disabled"])
+        if scenario == "bad_unit":
+            assert "temperature unit" in result["note"]
+        return
+    domain = entity_id.split(".")[0]
+    service, field = ("set_temperature", "temperature") if domain == "climate" else ("set_value", "value")
+    assert result["calls"] == [[domain, service, {"entity_id": entity_id, field: expected}]]
+    assert result["label"].replace("\N{MINUS SIGN}", "-") == label
 
 
 @pytest.fixture(scope="module")

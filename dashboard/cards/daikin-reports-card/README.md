@@ -76,7 +76,10 @@ badge) for the verdict of every metric on Overview.
 
 **Charts** have gridlines with values, units, a second axis for COP on the
 right, the average as a dashed line and the period shown highlighted.
-Labels are weekdays in a week, day numbers in a month and hours in a day.
+Labels are weekdays in a week, day numbers in a month and local clock times
+in a day. Repeated times show their UTC offsets. Each hourly bucket belongs
+to the local day when it starts, including buckets that span midnight in
+time zones with a fractional UTC offset.
 
 ## Choosing a date or a range
 
@@ -94,8 +97,10 @@ The same is available as an action: `daikin_cycle_ml.get_report` with
 - **Change**: green when it is better for the heat pump (higher COP,
   longer runs, fewer starts per hour, less backup heater), red when worse,
   grey when it only describes the period (kWh, outdoor temperature).
-- **COP, same weather**: the COP of both periods over the outdoor
-  temperature bands (2 K) they share.
+- **COP, same weather**: COP is calculated in each shared 2 K outdoor
+  band, then both periods are averaged with the same weights (pooled
+  electricity per band). A change in the weather mix alone does not count
+  as a change in efficiency.
 - **kWh per degree day**: electricity divided by the degree days of the
   period, so a colder period is not "worse".
 - **Verdict**: *Good*, *Watch* or *Act* per metric (for example COP at the

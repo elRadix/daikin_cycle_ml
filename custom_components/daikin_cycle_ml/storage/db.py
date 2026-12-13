@@ -16,6 +16,7 @@ from typing import Any
 import aiosqlite
 
 from ..const import DAILY_SUMMARY_BACKFILL_KEY, MAX_COP, MAX_THERMAL_KW
+from ..engine.cycle_events import is_run_segment
 from ..engine.physics import COP_FLOOR
 from ..ml.features import VECTOR_LEN
 
@@ -35,6 +36,13 @@ _R446B_MERGE_GAP_S = 120.0
 PENDING_COP_SAMPLES_MAX = 240
 # #353 A3c: nightly VACUUM only when at least this share of pages is free.
 VACUUM_MIN_FREE_RATIO = 0.20
+
+# Archived totals cannot be rebuilt after their source cycles are pruned.
+_FINALIZED_DAY_PREFIX = "retention.finalized_day."
+_UNFINALIZED_DAY = (
+    "NOT EXISTS (SELECT 1 FROM model_state "
+    f"WHERE key = '{_FINALIZED_DAY_PREFIX}' || daily_summary.day)"
+)
 
 
 def _next_day_start(day_start: float) -> float:
@@ -297,6 +305,13 @@ class CycleDB:
             if col not in existing_cols:
                 await conn.execute(f"ALTER TABLE cycles ADD COLUMN {col} REAL")
 
+        # Older records did not carry continuation metadata. Preserve
+        # their historical treatment rather than guessing from duration.
+        if "is_run_segment" not in existing_cols:
+            await conn.execute(
+                "ALTER TABLE cycles ADD COLUMN is_run_segment INTEGER NOT NULL DEFAULT 0"
+            )
+
         # v1.12.4 (v18): DHW backfill columns + indices.
         # Idempotent via PRAGMA table_info guard; fresh installs
         # get these from schema.sql, so this returns 0 on new DBs.
@@ -427,8 +442,8 @@ class CycleDB:
                 cop_confidence, thermal_kw_avg, is_transient,
                 boiler_contribution_samples,
                 boiler_heat_samples, boiler_dhw_samples,
-                dhw_tank_temp, buh_s, defrost_s)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                dhw_tank_temp, buh_s, defrost_s, is_run_segment)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 record.get("start_ts"),
                 record.get("end_ts"),
@@ -455,6 +470,7 @@ class CycleDB:
                 record.get("dhw_tank_temp"),
                 record.get("buh_s"),
                 record.get("defrost_s"),
+                int(is_run_segment(record)),
             ),
         )
         try:
@@ -676,7 +692,7 @@ class CycleDB:
             try:
                 await conn.execute(
                     "DELETE FROM daily_summary "
-                    "WHERE day=? AND mode='unknown'",
+                    f"WHERE day=? AND mode='unknown' AND {_UNFINALIZED_DAY}",
                     (day,),
                 )
             except Exception:
@@ -1691,7 +1707,7 @@ class CycleDB:
         if touched_days:
             for day in touched_days:
                 await conn.execute(
-                    "DELETE FROM daily_summary WHERE day = ?", (day,)
+                    f"DELETE FROM daily_summary WHERE day = ? AND {_UNFINALIZED_DAY}", (day,)
                 )
             await conn.commit()
             for day in touched_days:
@@ -2171,7 +2187,7 @@ class CycleDB:
             return 0
         for day in days:
             await conn.execute(
-                "DELETE FROM daily_summary WHERE day = ?", (day,)
+                f"DELETE FROM daily_summary WHERE day = ? AND {_UNFINALIZED_DAY}", (day,)
             )
         await conn.commit()
         for day in days:
@@ -2363,7 +2379,7 @@ class CycleDB:
             return {"skipped": 1}
 
         conn = self._require()
-        await conn.execute("DELETE FROM daily_summary")
+        await conn.execute(f"DELETE FROM daily_summary WHERE {_UNFINALIZED_DAY}")
         await conn.commit()
 
         cur = await conn.execute(
@@ -2699,7 +2715,7 @@ class CycleDB:
     async def _rebuild_all_daily_summary(self) -> int:
         """DELETE + re-roll daily_summary for every day with cycles."""
         conn = self._require()
-        await conn.execute("DELETE FROM daily_summary")
+        await conn.execute(f"DELETE FROM daily_summary WHERE {_UNFINALIZED_DAY}")
         await conn.commit()
         async with conn.execute(
             "SELECT DISTINCT date(start_ts,'unixepoch','localtime') "
@@ -2871,6 +2887,11 @@ class CycleDB:
             start_ts = time.mktime(time.strptime(day, "%Y-%m-%d"))
         except (ValueError, TypeError):
             return 0
+        async with conn.execute(
+            "SELECT 1 FROM model_state WHERE key = ?", (_FINALIZED_DAY_PREFIX + day,),
+        ) as cur:
+            if await cur.fetchone() is not None:
+                return 0
         end_ts = _next_day_start(start_ts)   # #570: a DST day is 23 or 25 h
         # v1.19.7 #260: overlap query — include cycles whose active
         # window intersects [start_ts, end_ts). Pre-fix used `end_ts
@@ -3099,57 +3120,85 @@ class CycleDB:
         model_state_retention_days: int = 400,
         vacuum: bool = True,
         vacuum_min_free_ratio: float = 0.0,
+        open_cycle_start: float | None = None,
     ) -> dict[str, int]:
-        """Aggregate old cycles, prune, optionally vacuum. Atomic rollup+prune.
+        """Finalize complete local days, prune, optionally vacuum.
 
         #353 A3c: with ``vacuum_min_free_ratio`` > 0 the VACUUM runs only
         when that share of pages is free (nothing to reclaim -> no lock).
         """
         conn = self._require()
-        cutoff = time.time() - float(cycle_retention_days) * 86400.0
-        alert_cutoff = time.time() - float(alert_retention_days) * 86400.0
+        now = time.time()
+        eligible_day = _dt.date.fromtimestamp(now - max(0, cycle_retention_days) * 86400.0)
+        if open_cycle_start is not None:
+            # The live detector may not have written a cycle row yet.
+            eligible_day = min(eligible_day, _dt.date.fromtimestamp(open_cycle_start))
+        cutoff = time.mktime(eligible_day.timetuple())
+        alert_cutoff = now - float(alert_retention_days) * 86400.0
 
-        # 1. Roll up each affected day (idempotent replace)
+        # Do not finalize a day while a stored open cycle can still grow on it.
         async with conn.execute(
-            "SELECT end_ts FROM cycles "
-            "WHERE end_ts IS NOT NULL AND end_ts < ?",
+            "SELECT MIN(start_ts) FROM cycles WHERE end_ts IS NULL AND start_ts < ?",
             (cutoff,),
         ) as cur:
-            rows = await cur.fetchall()
+            open_row = await cur.fetchone()
+        open_start = open_row[0] if open_row is not None else None
+        if open_start is not None:
+            cutoff = time.mktime(_dt.date.fromtimestamp(open_start).timetuple())
 
-        per_day: dict[str, int] = {}
-        for r in rows:
-            day = time.strftime(
-                "%Y-%m-%d", time.localtime(float(r["end_ts"]))
-            )
-            per_day[day] = per_day.get(day, 0) + 1
-
-        days_rolled_up = 0
-        for day in sorted(per_day):
-            try:
-                n_modes = await self.async_rollup_day(day)
-                days_rolled_up += n_modes
-            except Exception:
-                _LOGGER.exception("rollup failed for day=%s", day)
-
-        cycles_rolled_up = sum(per_day.values())
-
-        # 4. Prune (features first: FK from features.cycle_id to cycles.id)
-        cur = await conn.execute(
-            "DELETE FROM features WHERE cycle_id IN "
-            "(SELECT id FROM cycles WHERE end_ts IS NOT NULL "
-            "AND end_ts < ?)",
+        async with conn.execute(
+            "SELECT id, start_ts, end_ts FROM cycles WHERE end_ts < ?",
             (cutoff,),
-        )
-        features_deleted = cur.rowcount or 0
-        await cur.close()
+        ) as cur:
+            rows = list(await cur.fetchall())
 
-        cur = await conn.execute(
-            "DELETE FROM cycles WHERE end_ts IS NOT NULL AND end_ts < ?",
-            (cutoff,),
-        )
-        cycles_deleted = cur.rowcount or 0
-        await cur.close()
+        # The end date alone misses part of any midnight-spanning run.
+        affected_days: set[str] = set()
+        for row in rows:
+            day = _dt.date.fromtimestamp(row["start_ts"])
+            # end_ts is exclusive, so a run ending exactly at midnight
+            # doesn't contribute to the next day.
+            end_ts = row["end_ts"]
+            while time.mktime(day.timetuple()) < end_ts:
+                affected_days.add(day.isoformat())
+                day += _dt.timedelta(days=1)
+
+        days_rolled_up = cycles_rolled_up = features_deleted = cycles_deleted = 0
+        if rows:
+            for day_str in sorted(affected_days):
+                try:
+                    days_rolled_up += await self.async_rollup_day(day_str)
+                except Exception:
+                    _LOGGER.exception("rollup failed for day=%s; retaining raw cycles", day_str)
+                    break
+            else:
+                # The rollups commit internally. Make the finalization markers
+                # durable before any deletion; an interrupted prune can then
+                # retry without replacing complete totals from partial rows.
+                if affected_days:
+                    await conn.executemany(
+                        "INSERT OR IGNORE INTO model_state(key, value_json, updated_ts) "
+                        "VALUES (?, 'true', ?)",
+                        [(_FINALIZED_DAY_PREFIX + day, now) for day in sorted(affected_days)],
+                    )
+                    await conn.commit()
+
+                # Exclude records inserted after taking the rollup snapshot.
+                params = (cutoff, max(row["id"] for row in rows))
+                cur = await conn.execute(
+                    "DELETE FROM features WHERE cycle_id IN "
+                    "(SELECT id FROM cycles WHERE end_ts < ? AND id <= ?)",
+                    params,
+                )
+                features_deleted = cur.rowcount or 0
+                await cur.close()
+
+                cur = await conn.execute(
+                    "DELETE FROM cycles WHERE end_ts < ? AND id <= ?", params,
+                )
+                cycles_deleted = cur.rowcount or 0
+                await cur.close()
+                cycles_rolled_up = len(rows)
 
         # Defensive: catch manually-removed cycle rows
         cur = await conn.execute(
@@ -3414,6 +3463,39 @@ class CycleDB:
             [(cid, int(rid)) for rid, cid in pairs],
         )
         await conn.commit()
+        return len(pairs)
+
+    async def async_publish_kmeans(
+        self, state: dict[str, Any], pairs: list[tuple[int, int | None]],
+    ) -> int:
+        """Publish the model and its cluster IDs in one SQLite transaction."""
+        await self.async_ensure_cluster_column()
+        payload = json.dumps(state)
+
+        async def write(conn: aiosqlite.Connection) -> None:
+            await conn.execute("BEGIN IMMEDIATE")
+            try:
+                await conn.execute(
+                    "INSERT OR REPLACE INTO model_state(key, value_json, updated_ts) "
+                    "VALUES ('kmeans_state', ?, ?)",
+                    (payload, time.time()),
+                )
+                await conn.executemany(
+                    "UPDATE cycles SET cluster_id = ? WHERE id = ?",
+                    [(cluster_id, cycle_id) for cycle_id, cluster_id in pairs],
+                )
+                await conn.commit()
+            except (Exception, asyncio.CancelledError):
+                await conn.rollback()
+                raise
+
+        if self._path == ":memory:":
+            await write(self._require())
+        else:
+            # Use a private connection so another coordinator DB operation
+            # cannot commit a partial model/assignment transaction.
+            async with aiosqlite.connect(self._path) as conn:
+                await write(conn)
         return len(pairs)
 
     async def async_repair_co_fire_cop(self) -> dict[str, int]:

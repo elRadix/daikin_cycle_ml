@@ -363,7 +363,8 @@ def mild_ahead(weather: Mapping[str, Any] | None, now: float, turnover_c: Any,
     w = weather or {}
     if turnover is None or not w.get("rows") or now - float(w.get("ok_ts") or 0.0) > wf.STALE_S:
         return out
-    win = wf.window(w["rows"], now, now + hours * 3600.0)
+    # A missing hour could be cold: only assert it stays mild with complete coverage.
+    win = wf.window(w["rows"], now, now + hours * 3600.0, min_share=1.0)
     if win is None:
         return out
     t_min = min(t for _, t, _ in win["hours"])

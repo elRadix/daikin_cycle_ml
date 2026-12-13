@@ -228,8 +228,10 @@ when last year had none).
 
 - **Change** of every value, in % or, for quality and the backup-heater
   share, in points.
-- **COP, same weather**: both COPs over the outdoor bands both periods
-  have (at least two), so a colder month is not a worse heat pump.
+- **COP, same weather**: COP is calculated in each shared outdoor band
+  with usable data (at least two). Both periods use the same weights, the
+  electricity used by the two periods combined in each band, so different
+  mixes of outdoor temperatures cannot by themselves change the result.
 - **kWh per degree day**: electricity ÷ degree days (from 10 degree days
   up), the weather-normalised energy use. Only days with a valid COP
   count, on both sides of the division.
@@ -280,6 +282,8 @@ the hours the compressor ran.
 - **Every night** after the 03:00 maintenance: the days since the last
   build and their periods. The current week / month / year grows until it
   ends.
+- **On heating-season start change**: only the season ranges and their
+  totals are rebuilt from saved daily reports when the entry reloads.
 - **On request**: `daikin_cycle_ml.rebuild_reports` (now), with `full: true`
   to clear and rebuild everything (days older than the kept history are then
   lost).

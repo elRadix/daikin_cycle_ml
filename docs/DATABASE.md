@@ -224,6 +224,7 @@ written when missing. Created by data migration `v37`. **Kept forever.**
 | `spf_state` | Season / year SPF cache |
 | `rps_learned`, `hmax_learned` | Learned compressor range and maximum heat |
 | `last_maintenance_ts` | Last maintenance run |
+| `retention.finalized_day.<day>` | Daily totals preserved after their raw cycles were pruned |
 | `reports_state` | Last period-reports build (days, periods, last final day) |
 | `data_migration_*` | One marker per data migration ([§5](#5-migrations)) |
 
@@ -231,8 +232,12 @@ written when missing. Created by data migration `v37`. **Kept forever.**
 
 Daily at 03:00 (when `retention_enabled` is on, Configure → Advanced):
 
-1. cycles older than `cycle_retention_days` (90) are rolled up into
-   `daily_summary` and removed, with their features;
+1. raw cycles are eligible for removal only when they end before the
+   local midnight at the start of the `cycle_retention_days` (90) cutoff
+   day. Every day those cycles overlap is rolled up into `daily_summary`
+   before the cycles and their features are removed. A failed daily rollup
+   leaves the raw cycles available for retry; finalized totals are not
+   overwritten by later rebuilds from partial data;
 2. alerts older than `alert_retention_days` (90) are removed;
 3. old `runtime_acc` / `energy_acc` days are pruned;
 4. VACUUM when `vacuum_enabled` is on;
@@ -279,9 +284,13 @@ from before that had one shared `daikin_cycle_ml.db`:
 - one heat pump: the file was renamed to its per-entry name (a backup is
   in `/config/.daikin_backups/`);
 - several: the file went to the oldest entry and the
-  `legacy_db_multi_entry` repair says so. `assign_legacy_db` moves it,
-  `archive_legacy_db` starts fresh (the old file is kept as
-  `.legacy-<time>`), `export_legacy_db` writes every table to CSV.
+  `legacy_db_multi_entry` repair says so. `assign_legacy_db` unloads both
+  entries and moves a verified snapshot to the empty target. Reload both
+  entries after assigning.
+  `archive_legacy_db` unloads the entry and saves a standalone SQLite
+  snapshot named `.legacy-<time>-<entry>-<unique-id>`. Reload the entry
+  afterward to start fresh, or to resume using the original if archiving
+  failed. `export_legacy_db` writes every table to CSV.
 
 ## 7. Backup, recovery and reset
 

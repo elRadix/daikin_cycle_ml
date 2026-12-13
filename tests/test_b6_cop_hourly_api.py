@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.api import (
     CopHourlyView,
@@ -14,6 +19,7 @@ from custom_components.daikin_cycle_ml.const import (
     COP_CURVE_RECENT_MAX_POINTS,
     COP_HOURLY_API_DEFAULT_DAYS,
     COP_HOURLY_API_MAX_DAYS,
+    DOMAIN,
 )
 from custom_components.daikin_cycle_ml.coordinator import (
     DaikinCycleMLCoordinator,
@@ -58,12 +64,14 @@ def _mk_view(entries=None):
     return CopHourlyView(hass), hass
 
 
-def _mk_request(days=None, mode=None):
+def _mk_request(days=None, mode=None, entry_id=None):
     q: dict[str, str] = {}
     if days is not None:
         q["days"] = days
     if mode is not None:
         q["mode"] = mode
+    if entry_id is not None:
+        q["entry_id"] = entry_id
     req = MagicMock()
     req.query = q
     return req
@@ -140,6 +148,80 @@ async def test_b6_view_mode_blank_becomes_none():
     await view.get(_mk_request(days="7", mode="   "))
     call_kwargs = db.async_query_cop_hourly.call_args.kwargs
     assert call_kwargs["mode"] is None
+
+
+def _make_entry(entry_id, cop):
+    db = SimpleNamespace(async_query_cop_hourly=AsyncMock(return_value=[{"cop_mean": cop}]))
+    return SimpleNamespace(entry_id=entry_id, runtime_data=SimpleNamespace(db=db))
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_b6_view_selects_requested_entry_regardless_of_order(reverse):
+    a, b = _make_entry("A", 3), _make_entry("B", 5)
+    view, _hass = _mk_view(entries=[b, a] if reverse else [a, b])
+
+    for entry_id, expected in [("A", 3), ("B", 5)]:
+        resp = await view.get(_mk_request(days="7", mode="heating", entry_id=entry_id))
+        assert resp.status == 200
+        assert json.loads(resp.body) == {
+            "days": 7, "mode": "heating", "count": 1, "rows": [{"cop_mean": expected}],
+        }
+    for entry in (a, b):
+        query = entry.runtime_data.db.async_query_cop_hourly
+        query.assert_awaited_once()
+        assert query.call_args.kwargs["mode"] == "heating"
+
+
+async def test_b6_view_routes_around_unloaded_entry_only_when_explicit():
+    inactive = SimpleNamespace(entry_id="A", runtime_data=None)
+    healthy = _make_entry("B", 5)
+    view, _hass = _mk_view(entries=[inactive, healthy])
+
+    resp = await view.get(_mk_request(entry_id="B"))
+    assert resp.status == 200
+    assert json.loads(resp.body)["rows"] == [{"cop_mean": 5}]
+    assert (await view.get(_mk_request(entry_id="A"))).status == 503
+    healthy.runtime_data.db.async_query_cop_hourly.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("entry_id", "status", "message"),
+    [
+        (None, 400, "multiple config entries; provide entry_id"),
+        ("missing", 404, "unknown entry_id"),
+        ("", 404, "unknown entry_id"),
+    ],
+)
+async def test_b6_view_rejects_ambiguous_or_unknown_entry(entry_id, status, message):
+    a, b = _make_entry("A", 3), _make_entry("B", 5)
+    view, _hass = _mk_view(entries=[a, b])
+
+    resp = await view.get(_mk_request(entry_id=entry_id))
+    assert resp.status == status
+    assert json.loads(resp.body)["message"] == message
+    for entry in (a, b):
+        entry.runtime_data.db.async_query_cop_hourly.assert_not_awaited()
+
+
+async def test_b6_http_routes_to_second_entry(hass, hass_client, unused_tcp_port):
+    assert await async_setup_component(
+        hass, "http", {"http": {"server_host": "127.0.0.1", "server_port": unused_tcp_port}}
+    )
+    first = MockConfigEntry(domain=DOMAIN, entry_id="inactive")
+    first.add_to_hass(hass)
+    second = MockConfigEntry(domain=DOMAIN, entry_id="active")
+    second.add_to_hass(hass)
+    second.runtime_data = _make_entry("active", 5).runtime_data
+    hass.http.register_view(CopHourlyView(hass))
+    client = await hass_client()
+
+    async with client.get(
+        CopHourlyView.url, params={"entry_id": second.entry_id, "days": "7", "mode": "heating"}
+    ) as resp:
+        assert resp.status == 200
+        assert await resp.json() == {
+            "days": 7, "mode": "heating", "count": 1, "rows": [{"cop_mean": 5}],
+        }
 
 
 # ---------- Coordinator curve_recent ----------

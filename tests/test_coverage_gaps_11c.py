@@ -219,7 +219,7 @@ async def test_db_insert_cycles_and_daily_summary(tmp_path):
     db = CycleDB(tmp_path / "s.db")
     await db.async_open()
     await db.async_initialize()
-    now = _t.time()
+    now = _t.time() - 3 * 86400
     for i in range(3):
         await db.async_insert_cycle(
             {
@@ -236,7 +236,7 @@ async def test_db_insert_cycles_and_daily_summary(tmp_path):
                 "defrost_used": 1 if i == 1 else 0,
             }
         )
-    await db.async_run_maintenance(cycle_retention_days=-1, alert_retention_days=-1, vacuum=False)
+    await db.async_run_maintenance(cycle_retention_days=1, alert_retention_days=1, vacuum=False)
     rows = await db.async_daily_summary(days=9999)
     assert len(rows) >= 1
     await db.async_close()

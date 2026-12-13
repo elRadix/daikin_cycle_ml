@@ -152,6 +152,17 @@ progress is restored as well, so a restart does not lose it. After the
 ML v2 update the integration replayed every stored cycle once (marker
 `data_migration_ml_v2_completed`).
 
+An explicit `recompute_baseline` window is used for baseline, adaptive run
+samples, and cluster training. If the window has no usable data, current
+models stay in place. Historical cluster IDs can be updated outside that
+window without using those older cycles for training. A failed cluster
+update leaves the saved model and IDs together at their prior generation.
+
+Cycle records now retain whether their duration came from a split, cap, or
+continuation. Relearning skips those durations while still using eligible
+measurements from the same cycle. Older records lack that information and
+keep their previous treatment.
+
 ## 8. Reading the results
 
 **`ml_anomaly`:** read `top_dim_name` and the group in the alert. A low

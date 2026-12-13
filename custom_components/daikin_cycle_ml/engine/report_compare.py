@@ -71,19 +71,30 @@ def derived(data: Mapping[str, Any], scheme: str) -> dict[str, Any]:
     return out
 
 
+def _band_cop(values: Sequence[float]) -> tuple[float, float] | None:
+    heat, electricity = _num(values[0]), _num(values[1])
+    if heat is None or electricity is None or electricity <= 0:
+        return None
+    return heat / electricity, electricity
+
+
 def matched_cop(cur_bands: Mapping[str, Sequence[float]],
                 ref_bands: Mapping[str, Sequence[float]]) -> dict[str, Any] | None:
-    """COP of both periods over the outdoor bands they share."""
-    shared = sorted(set(cur_bands) & set(ref_bands), key=float)
-    if len(shared) < MIN_MATCHED_BANDS:
+    """Compare within-band COP under the same pooled electricity weights."""
+    bands = []
+    cur_total = ref_total = total_weight = 0.0
+    for band in sorted(set(cur_bands) & set(ref_bands), key=float):
+        cur, ref = _band_cop(cur_bands[band]), _band_cop(ref_bands[band])
+        if cur is None or ref is None:
+            continue
+        weight = cur[1] + ref[1]
+        cur_total += cur[0] * weight
+        ref_total += ref[0] * weight
+        total_weight += weight
+        bands.append(band)
+    if len(bands) < MIN_MATCHED_BANDS:
         return None
-    c_th = sum(float(cur_bands[b][0]) for b in shared)
-    c_el = sum(float(cur_bands[b][1]) for b in shared)
-    r_th = sum(float(ref_bands[b][0]) for b in shared)
-    r_el = sum(float(ref_bands[b][1]) for b in shared)
-    if c_el <= 0 or r_el <= 0:
-        return None
-    return {"cur": round(c_th / c_el, 2), "ref": round(r_th / r_el, 2), "bands": shared}
+    return {"cur": round(cur_total / total_weight, 2), "ref": round(ref_total / total_weight, 2), "bands": bands}
 
 
 def is_partial(data: Mapping[str, Any] | None) -> bool:

@@ -304,17 +304,37 @@
     }).join("");
   }
 
-  /* the Daikin climate entity (card option climate_entity): − / + one step
-     and, when the advice says so, apply its step; asks for it when absent */
+  /* Snap the target (not the delta) to the grid anchored at the minimum.
+     Limit the step index, rather than clamping to a possibly off-grid maximum. */
+  function adviceTarget(c, d) {
+    if (c.value === null || c.off) return null;
+    const origin = c.min === null ? c.value : c.min;
+    const lo = c.min === null ? -Infinity : 0;
+    const hi = c.max === null ? Infinity : Math.floor((c.max - origin) / c.step + 1e-9);
+    if (hi < lo) return null;
+    const n = Math.round((c.value + d - origin) / c.step);
+    const v = Number((origin + Math.min(hi, Math.max(lo, n)) * c.step).toFixed(12));
+    // No no-op or movement against the advice at a limit or off-grid readback.
+    return (c.min === null || v >= c.min) && (c.max === null || v <= c.max)
+      && (v - c.value) * d > 0 ? v : null;
+  }
+
+  /* the configured control: − / + one step and, when possible, apply advice */
   function control(m, x, t, f) {
     const esc = P.data.esc, c = m.control;
     if (!c) return `<div class="note">🎛️ ${esc(t.ctl_need)}</div>`;
     const clamp = (v) => Math.min(c.max !== null ? c.max : v, Math.max(c.min !== null ? c.min : v, v));
-    const btn = (v, label, cls) => `<button type="button" class="ctl ${cls || ""}" data-act="set-lwt" data-v="${clamp(v)}"${c.value === null || c.off ? " disabled" : ""}>${esc(label)}</button>`;
+    const btn = (v, label, cls) => `<button type="button" class="ctl ${cls || ""}" data-act="set-lwt" data-v="${v}"${c.value === null || c.off ? " disabled" : ""}>${esc(label)}</button>`;
     const A = m.advice, d = !/^ad_(lower|raise)/.test(x.k) ? null : A.delta ? A.delta : (x.k === "ad_lower" ? -A.step : A.step) || null;
-    return sect(t.ctl_title, c.name) + `<div class="ctlrow">${btn(c.value - c.step, "− " + f.n1(c.step))}`
-      + `<b class="ctlv">${esc(c.value === null ? "—" : f.n1(c.value) + " °")}</b>${btn(c.value + c.step, "+ " + f.n1(c.step))}`
-      + (d ? btn(c.value + d, fill(t.ctl_apply, { d: (d > 0 ? "+" : "") + f.n0(d) }), "apply") : "") + `</div>`
+    const knownUnit = ["°C", "°F", "K"].includes(c.unit);
+    // Advice is a temperature difference, so Fahrenheit needs no +32 offset.
+    const target = d && knownUnit ? adviceTarget(c, c.unit === "°F" ? d * 9 / 5 : d) : null;
+    const applied = target === null ? null : Number((target - c.value).toFixed(12));
+    const change = applied === null ? "" : (applied > 0 ? "+" : "") + f.fill("{d}", { d: applied });
+    return sect(t.ctl_title, c.name) + `<div class="ctlrow">${btn(clamp(c.value - c.step), "− " + f.n1(c.step))}`
+      + `<b class="ctlv">${esc(c.value === null ? "—" : f.n1(c.value) + " " + c.unit)}</b>${btn(clamp(c.value + c.step), "+ " + f.n1(c.step))}`
+      + (applied === null ? "" : btn(target, f.fill(t.ctl_apply, { d: change, unit: c.unit }), "apply")) + `</div>`
+      + (d && !knownUnit ? `<div class="note">${esc(t.ctl_unit_unknown)}</div>` : "")
       + (c.off ? `<div class="note">${esc(t.ctl_off)}</div>` : "");
   }
 

@@ -448,6 +448,34 @@
   on Python 3.13+, next to the integration's own warning. The coordinator
   now waits with `asyncio.wait` (no shield, no cancel), so only the
   warning remains (M7.5, roadmap #653).
+- Database maintenance preserves full daily totals across repeated cleanups,
+  including runs that cross midnight. If a daily rollup fails, raw cycles are
+  kept for retry (#675).
+- Cycle tracking keeps a running cycle open through bounded defrost pauses,
+  even with the pump off. Sustained heating/cooling transitions split cleanly,
+  no-tank units ignore false hot-water readings, and repeated restarts retain
+  the last sample without counting downtime (#679).
+- Database archives preserve committed SQLite history and use unique names,
+  so two archives in the same second cannot overwrite each other (#675).
+- Recomputing learned models preserves the current models when the requested
+  window has no usable data. Cluster models and their cycle assignments are
+  saved together, and relearning uses the requested window without treating
+  split segments as full runs (#684).
+- The hourly COP endpoint selects the requested heat pump by `entry_id`.
+  Single-entry setups can still omit it (#675).
+- Reports use the same weather weights when comparing COP, refresh seasonal
+  totals after the season start changes, and show correct local hourly labels
+  and temperature extrema (#677).
+- Forecasts keep the right provider and day, don't count gaps or duplicate
+  hours as coverage, and use the actual length of a daylight-saving day.
+  Period scoring still works when the current fit is unavailable (#680).
+- The Efficiency card converts heating-curve advice into the target's
+  temperature unit and sends a supported step within bounds (#675).
+
+### Security
+
+- Manual database management now requires an active Home Assistant
+  administrator. Scheduled retention is unchanged.
 
 ## [1.40.2] - 2026-12-12
 

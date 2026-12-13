@@ -482,7 +482,7 @@ the UI).
 | `import_datasheet` | `payload`, `source_url` | Imports a datasheet for a model (required: `family`, `kw`, `lwt_min`, `lwt_max`, `nom_cop`; optional `points` and more) |
 | `remove_user_datasheet` | `model_key` | Removes an imported datasheet |
 | `assign_legacy_db` | `target_entry_id` | Moves a database to another heat pump (several heat pumps from before v1.10) |
-| `archive_legacy_db` | | Renames the database to `.legacy-<time>` and starts a new one |
+| `archive_legacy_db` | | Unloads the entry and saves a standalone SQLite archive; reload the entry to start fresh |
 | `export_legacy_db` | | Exports every table to CSV in `/config/daikin_cycle_ml_export_<entry>_<time>/` |
 | `get_report` | `period_type` (`month`), `period`, `mode` (`all`), `compare` (`previous` / `last_year` / `none`), `history` (12), `include_days` | Returns one day / week / month / year / season with its comparison, trend and history (the Reports card uses it; [Reports](REPORTS.md)) |
 | `export_reports` | `table` (`periods` / `days`), `period_type`, `mode`, `first_day`, `last_day`, `format` | Returns the stored reports as JSON or CSV |

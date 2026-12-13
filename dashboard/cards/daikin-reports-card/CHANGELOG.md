@@ -1,5 +1,15 @@
 # Changelog · Reports card (native)
 
+## [1.9.1] - 2026-12-13
+
+### Fixed
+
+- Day charts show the heat pump's local clock time, distinguish repeated
+  autumn hours by UTC offset, and include late buckets in fractional-offset
+  time zones (#677).
+- Outdoor temperature extrema remain the coldest and warmest values when
+  modes are combined (#677). Both from Reports card 1.6.2 on main.
+
 ## [1.9.0] - 2026-12-13
 
 ### Added

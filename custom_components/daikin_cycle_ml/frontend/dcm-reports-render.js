@@ -89,7 +89,16 @@
   function hist(m, key) { return m.history.map((x) => x[key]); }
   function histLabels(m) { return m.history.map((x) => shortLabel(m, x.key)); }
   function dayLabels(m) { return m.days.map((d) => P.charts.dayLabel(d.day, m.ptype, m.lang)); }
-  function hourLabels(m) { return m.hours.map((h) => String(h.hour).padStart(2, "0") + "h"); }
+  function hourLabels(m) {
+    const labels = m.hours.map((h) => {
+      if (!h.local_time) return String(h.hour).padStart(2, "0") + "h"; // Older report response.
+      return h.local_time.endsWith(":00") ? h.local_time.slice(0, 2) + "h" : h.local_time;
+    });
+    const counts = new Map();
+    for (const label of labels) counts.set(label, (counts.get(label) || 0) + 1);
+    return labels.map((label, i) => counts.get(label) > 1 && m.hours[i].utc_offset
+      ? `${label} (${m.hours[i].utc_offset})` : label);
+  }
   const runMin = (d) => (d.runs ? (d.runtime_s || 0) / 60 / d.runs : null);
 
   /* last periods: electricity bars (shown period highlighted, average) + COP */
