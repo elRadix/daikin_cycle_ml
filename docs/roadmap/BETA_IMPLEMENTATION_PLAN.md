@@ -227,3 +227,4 @@ tests under xdist (pass alone).
 | — | M5 gate: full suite on 381e652: coverage 100.00 % (branch), no failures; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error. First run on 998a1c6 failed (4 tests, fixed in 381e652) |
 | c8817bb | M5 follow-up #641 battery target charge + full-by hour (Configure -> Energy, plan `battery_by` / `battery_short_kwh`) |
 | f507e01 | M6.22 #643 PR1 tariff formula (`price_factor` / `price_adder`) at every price reader; 15-min prices as the hour mean |
+| f45526c | M6.22 #643 PR2 hour-by-hour cost per finished day, saving vs the usual hourly shape, `heat_cost_total.tariff`, diagnostics `price_cost`, Planner card 1.4.0 cost lines |
