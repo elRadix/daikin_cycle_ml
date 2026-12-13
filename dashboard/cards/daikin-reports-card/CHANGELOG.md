@@ -11,6 +11,9 @@
   cheaper source and what running the dearer one cost, the heat and cost
   per source. Shown when the `heat_source_cost` sensor exists; a hint
   when the gas or electricity price is missing. EN / NL / FR / IT.
+- The best switch-over temperature for your prices (#644 PR 3) and, when
+  a P1/P2 bridge reads it, whether to lower or raise the unit's own
+  switch-over (field setting C-03).
 
 ## [1.8.0] - 2026-12-13
 

@@ -152,6 +152,13 @@
   gas price), boiler runs keep their outdoor mean (`t_out`), diagnostics
   section `hybrid_cost`. Reports card 1.9.0: **Heat pump or boiler** in
   the Savings tab (hybrids).
+- Best switch-over temperature (#644, part 3, advice only): from the
+  measured COP per outdoor band and what you pay (this month's price paid
+  by the heat pump, the gas price, the boiler's efficiency), the outdoor
+  temperature above which the heat pump makes heat for less, judged against
+  the unit's bivalent switch-over (field setting C-03, read through a P1/P2
+  bridge): lower, raise or keep. `heat_source_cost.now.advice`; a line in
+  the Reports card's Heat pump or boiler section.
 - Two-point heating curve advice (#660, advice only): from the finalised
   days (outdoor, indoor, mean water temperature), the house's heat-loss fit
   and an emitter law per heating system, the curve that holds the room

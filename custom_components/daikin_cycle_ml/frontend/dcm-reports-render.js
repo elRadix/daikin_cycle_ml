@@ -361,6 +361,13 @@
     if (hs.reason) return h + `<div class="note" data-hs="none">${E(S.why[hs.reason] || S.why.no_gas_price)}</div>`;
     if (n && n.cheaper) h += `<div class="note" data-hs="now">${E(fill(S.now, { hp: money(n.hp, 3), boiler: money(n.boiler, 3),
       src: S.src[n.cheaper], cop: f(n.cop, 1), be: f(n.break_even_cop, 1) }))}</div>`;
+    const a = n && n.advice;                 /* #644 PR 3: the best switch-over temperature */
+    if (a && a.reason === null) {
+      const A = S.adv, v = { el: money(a.el, 3), gas: money(a.gas, 3), t: f(a.t_switch, 1), be: f(a.break_even_cop, 1), s: f(a.setting, 1) };
+      let t = a.always ? fill(A[a.always], v) : fill(A.above, v);
+      if (a.action) t += " " + fill(A[a.action], v);
+      h += `<div class="note${a.action === "lower" || a.action === "raise" ? " warn" : ""}" data-hs="advice">${E(t)}</div>`;
+    }
     if (!p || !p.days) return h + `<div class="muted" data-hs="wait">${E(S.wait)}</div>`;
     const kv = (label, a, b) => `<div class="kv"><span>${E(label)}</span><b>${E(a)}</b><small class="muted">${E(b)}</small></div>`;
     h += `<div class="note${p.lost > 0.5 ? " warn" : ""}" data-hs="period">${E(fill(S.head, { per: S.per[hs.ptype],

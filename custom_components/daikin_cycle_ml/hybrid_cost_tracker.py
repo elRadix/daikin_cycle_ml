@@ -107,9 +107,28 @@ def live(hass: HomeAssistant, coordinator: Any) -> dict[str, Any] | None:
     eta, eta_src = eta_of(coordinator)
     fn = getattr(coordinator, "_outdoor_now", None)
     t_out = _num(fn()) if callable(fn) else None
-    out = hc.compare(_now_price(hass, cl.price_source(coordinator)), _now_price(hass, gas_source(hass, coordinator)),
-                     eta, de.cop_at(_bands(coordinator), t_out))
-    return {**out, "eta": eta, "eta_source": eta_src, "t_out": t_out}
+    el_now, gas_now = _now_price(hass, cl.price_source(coordinator)), _now_price(hass, gas_source(hass, coordinator))
+    bands = _bands(coordinator)
+    out = hc.compare(el_now, gas_now, eta, de.cop_at(bands, t_out))
+    paid = _paid(coordinator)
+    adv = hc.switch_over(lambda t: de.cop_at(bands, t), el=paid if paid is not None else el_now, gas=gas_now, eta=eta,
+                         setting=_setting(coordinator))
+    adv["el_from"] = "month_paid" if paid is not None else "now"
+    return {**out, "eta": eta, "eta_source": eta_src, "t_out": t_out, "advice": adv}
+
+
+def _paid(coordinator: Any) -> float | None:
+    """#644 PR 3: what the heat pump paid per kWh this month (#643 PR 2)."""
+    month = (((getattr(coordinator, "price_cost", None) or {}).get("periods") or {}).get("month") or {})
+    return _num(month.get("price_paid"))
+
+
+def _setting(coordinator: Any) -> float | None:
+    """The unit's bivalent switch-over temperature (field setting C-03,
+    read through a P1/P2 bridge)."""
+    fields = getattr(coordinator, "_p1p2_fields", None)
+    c03 = fields.get("C-03") if isinstance(fields, Mapping) else None
+    return _num(c03.get("value")) if isinstance(c03, Mapping) else None
 
 
 async def _cop_hours(coordinator: Any, lo: float, hi: float) -> dict[float, float]:

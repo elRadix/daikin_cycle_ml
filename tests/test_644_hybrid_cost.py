@@ -209,3 +209,38 @@ async def test_sensor_state(hass: HomeAssistant) -> None:
     d = next(x for x in s.SENSOR_DEFS if x["key"] == "heat_source_cost")
     assert d["value_fn"](None, c) == 81.2 and d["attr_fn"](None, c)["now"] == {"cheaper": "boiler"}
     assert d["value_fn"](None, SimpleNamespace()) is None
+
+
+def test_switch_over() -> None:
+    def lin(t: float) -> float:                       # COP 2.0 at -10 °C to 4.0 at +10 °C
+        return 3.0 + 0.1 * t
+    adv = hc.switch_over(lin, el=0.30, gas=0.10, eta=0.9)          # break-even COP 2.7 -> -3 °C
+    assert adv["break_even_cop"] == 2.7 and adv["t_switch"] == -3.0 and adv["action"] is None
+    assert hc.switch_over(lin, el=0.30, gas=0.10, eta=0.9, setting=3.0)["action"] == "lower"
+    assert hc.switch_over(lin, el=0.30, gas=0.10, eta=0.9, setting=-8.0)["action"] == "raise"
+    assert hc.switch_over(lin, el=0.30, gas=0.10, eta=0.9, setting=-2.0)["action"] == "keep"
+    cheap = hc.switch_over(lambda t: 4.0, el=0.20, gas=0.10, eta=0.9, setting=2.0)
+    assert cheap["always"] == "heat_pump" and cheap["action"] == "lowest"
+    assert hc.switch_over(lambda t: 4.0, el=0.20, gas=0.10, eta=0.9, setting=-25.0)["action"] == "keep"
+    dear = hc.switch_over(lambda t: 2.0, el=0.40, gas=0.08, eta=0.95, setting=2.0)
+    assert dear["always"] == "boiler" and dear["t_switch"] is None and dear["action"] is None
+    assert hc.switch_over(lin, el=None, gas=0.1, eta=0.9)["reason"] == "no_price"
+    assert hc.switch_over(lambda t: None, el=0.3, gas=0.1, eta=0.9)["reason"] == "no_cop"
+
+
+async def test_switch_over_live(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    entry = await _setup(hass)
+    c = entry.runtime_data
+    _hybrid(c)
+    c.energy_setup = {"lines": {"import_price": {"number": 0.40}}}
+    c.options = {**c.options, "gas_price_kwh": 0.10}
+    c._expect_models = {"cop": {"-10": {"cop": 2.0}, "10": {"cop": 4.5}}}
+    adv = ht.live(hass, c)["advice"]
+    assert adv["el_from"] == "now" and adv["el"] == 0.4 and adv["t_switch"] is not None and adv["setting"] is None
+    c.price_cost = {"periods": {"month": {"price_paid": 0.30}}}
+    c._p1p2_fields = {"C-03": {"name": "bivalent_activation_temp", "value": 5.0}}
+    adv = ht.live(hass, c)["advice"]
+    assert adv["el_from"] == "month_paid" and adv["el"] == 0.3 and adv["setting"] == 5.0 and adv["action"] == "lower"
+    c._p1p2_fields = {"C-03": "x"}
+    assert ht._setting(c) is None
+    assert ht._now_price(hass, None) is None

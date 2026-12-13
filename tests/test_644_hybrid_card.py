@@ -74,6 +74,9 @@ async def _state(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> dict[s
     hass.states.async_set("sensor.spot", "0.25")
     c._expect_models = {"cop": {"0": {"cop": 3.0}, "10": {"cop": 4.0}}}
     monkeypatch.setattr(type(c), "_outdoor_now", lambda self: 10.0)
+    c.price_cost = {"periods": {"month": {"price_paid": 0.32}}}        # #643 PR 2: what the heat pump paid
+    c._p1p2_fields = {"C-03": {"name": "bivalent_activation_temp", "value": 7.0}}   # read through a P1/P2 bridge
+    c._expect_models = {"cop": {"-10": {"cop": 2.2}, "0": {"cop": 3.0}, "10": {"cop": 4.0}}}
     c.hybrid_cost_now = ht.live(hass, c)
     spec = {d["key"]: d for d in sensor.SENSOR_DEFS}["heat_source_cost"]
     return json.loads(json.dumps({"state": spec["value_fn"](None, c), "attributes": spec["attr_fn"](None, c)},
@@ -107,12 +110,18 @@ async def test_heat_source_section(hass: HomeAssistant, monkeypatch: pytest.Monk
     assert "Heat pump or boiler" in en and f"This month: {share}" in en
     assert 'data-hs="now"' in html and "the heat pump is cheaper" in en and "Break-even COP" in en
     assert 'data-hs="period" class' not in html and 'note warn" data-hs="period"' in html
+    adv = hs["attributes"]["now"]["advice"]
+    assert adv["action"] == "lower" and adv["t_switch"] is not None and 'note warn" data-hs="advice"' in html
+    assert f"the heat pump makes heat for less above {adv['t_switch']:.1f} °C outside" in en
+    assert "Your unit switches to the boiler below 7.0 °C (field setting C-03): lowering it to about" in en
     assert "more than the other" in en and 'data-hs="eta"' in html and "assumed at 90 %" in en
     for lang, title, word in (("nl", "Warmtepomp of ketel", "goedkoopste bron"),
                               ("fr", "Pompe à chaleur ou chaudière", "la moins chère"),
                               ("it", "Pompa di calore o caldaia", "più economica")):
         t = _text(out["cases"][lang]["savings"])
         assert title in t and word in t and not re.search(r"undefined|NaN|\{\w+\}", t), lang
+    for lang, word in (("nl", "veldinstelling C-03"), ("fr", "réglage C-03"), ("it", "impostazione C-03")):
+        assert word in _text(out["cases"][lang]["savings"]), lang
     assert "Heat pump or boiler" not in _text(out["cases"]["none"]["savings"])
     assert "Set a gas price" in _text(out["cases"]["no_gas"]["savings"])
     assert "Set a gas price" in _text(out["cases"]["bogus"]["savings"])

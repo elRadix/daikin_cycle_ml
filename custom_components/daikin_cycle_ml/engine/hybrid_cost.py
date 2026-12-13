@@ -133,3 +133,57 @@ def aggregate(items: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     return {"days": len(days), "heat_kwh": _r(heat), "cost": _r(sum(float(i["cost"]) for i in days), 2),
             "lost": _r(sum(float(i["lost"]) for i in days), 2),
             "right_share": _r(right / heat) if heat > 0 else None, **per}
+
+
+# ---------- #644 PR 3: the best switch-over temperature ----------
+
+T_SCAN = (-25.0, 20.0)
+T_STEP = 0.5
+SETTING_TOLERANCE_K = 1.5     # a setting this close to the best switch-over is fine
+
+
+def switch_over(cop_at: Callable[[float], float | None], *, el: float | None, gas: float | None, eta: float,
+                setting: float | None = None) -> dict[str, Any]:
+    """The outdoor temperature above which the heat pump makes heat for
+    less than the boiler, at these prices (``el`` EUR/kWh paid, ``gas``
+    EUR per kWh of gas): the lowest temperature where COP >= the
+    break-even COP. ``always``: one source wins over the whole range.
+    ``setting``: the unit's bivalent switch-over (field setting C-03),
+    judged against it (``lower`` / ``raise`` / ``keep``; ``lowest`` when the
+    heat pump is cheaper over the whole measured range)."""
+    out: dict[str, Any] = {"t_switch": None, "break_even_cop": None, "always": None, "action": None,
+                           "setting": setting, "el": _r(el, 4), "gas": _r(gas, 4), "eta": _r(eta)}
+    if el is None or gas is None or gas <= 0 or el <= 0 or eta <= 0:
+        out["reason"] = "no_price"
+        return out
+    be = el * eta / gas
+    out["break_even_cop"] = _r(be, 2)
+    pts = []
+    t = T_SCAN[0]
+    while t <= T_SCAN[1] + 1e-9:
+        c = _cop(cop_at(t))
+        if c is not None:
+            pts.append((t, c))
+        t += T_STEP
+    if not pts:
+        out["reason"] = "no_cop"
+        return out
+    out["reason"] = None
+    cheaper = [t for t, c in pts if c >= be]
+    if len(cheaper) == len(pts):
+        out["always"] = "heat_pump"
+    elif not cheaper:
+        out["always"] = "boiler"
+    else:
+        out["t_switch"] = min(cheaper)
+    best = out["t_switch"] if out["t_switch"] is not None else (pts[0][0] if out["always"] == "heat_pump" else None)
+    if setting is not None and best is not None:
+        if out["always"] == "heat_pump":     # cheaper at every measured temperature
+            out["action"] = "lowest" if setting > best + SETTING_TOLERANCE_K else "keep"
+        elif setting > best + SETTING_TOLERANCE_K:
+            out["action"] = "lower"
+        elif setting < best - SETTING_TOLERANCE_K:
+            out["action"] = "raise"
+        else:
+            out["action"] = "keep"
+    return out
