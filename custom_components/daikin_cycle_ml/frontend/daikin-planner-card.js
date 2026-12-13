@@ -136,7 +136,7 @@
   const CARD_VERSION = "2.0.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water", "styles", "today"];
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views"];
   const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
@@ -237,6 +237,8 @@
             if (kb) this._focusTab(tab);
             return;
           }
+          const sp = el.getAttribute("data-sp");                 /* #672: the Savings period */
+          if (sp) { this._set({ sp }); return; }
           if (el.getAttribute("data-act") === "tl") {            /* the timeline folds; the state survives redraws */
             ev.preventDefault();
             this._set({ tl: !(this._m && this._m.today && this._m.today.tlOpen) });

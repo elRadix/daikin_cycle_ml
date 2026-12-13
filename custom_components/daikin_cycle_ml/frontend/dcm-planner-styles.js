@@ -65,6 +65,9 @@
     .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 999px; overflow: hidden; }
     .seg button { border: 0; background: none; font: inherit; font-size: .8em; font-weight: 700; padding: 0 12px; min-height: 36px; cursor: pointer; color: var(--secondary-text-color); }
     .seg button.on { background: var(--dcm-accent, #0097E0); color: #fff; }
+    .sv.neg, .hm2 .sv.neg { color: #C62828; }
+    .act details > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+    .act details .kvs { margin-top: 4px; }
     .grid2 { display: grid; gap: 10px; min-width: 0; }
     @media (prefers-reduced-motion: reduce) { details.tlx > summary::before { transition: none; } }
     @container (min-width: 760px) {

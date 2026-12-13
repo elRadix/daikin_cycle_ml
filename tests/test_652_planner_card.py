@@ -37,7 +37,7 @@ from tests.test_native_cards_responsive import _playwright
 ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 FILES = ["dcm-planner-model.js", "dcm-planner-i18n.js", "dcm-planner-render.js", "dcm-planner-water.js", "dcm-planner-styles.js",
-         "dcm-planner-today.js", "daikin-planner-card.js"]
+         "dcm-planner-today.js", "dcm-planner-views.js", "daikin-planner-card.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-planner-shots"
 LANGS = ("en", "nl", "fr", "it")
 TABS = ["today", "plan", "water", "savings"]   # #672: "actions" is now "plan" (legacy YAML still maps)

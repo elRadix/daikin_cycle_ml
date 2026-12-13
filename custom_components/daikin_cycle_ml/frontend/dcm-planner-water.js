@@ -103,7 +103,7 @@
       T, tiles, next, notes, days, hm: heatmap(prof), ready: !!(prof && prof.ready),
       advice: adviceText(sa, T, lang, days),
       draws: draws.map((d) => Object.assign(d, { time: hhmm(d.ts), x: tl && tl.start !== null ? tl.x(d.ts) : null })),
-      tank: tl ? tl.tank : [], nowX: tl ? tl.nowX : null, fmt, reheat,
+      tank: tl ? tl.tank : [], tankPlan: tl ? tl.tankPlan : [], nowX: tl ? tl.nowX : null, fmt, reheat, leg: !!leg,
     };
   }
 
@@ -112,7 +112,7 @@
   function tankSvg(w, labels) {
     const esc = P.model.esc, W = 640, L = 34, PW = W - L - 8, H = 96, y0 = 8, h = 60;
     if (w.tank.length < 2) return "";
-    const v = w.tank.map((p) => p.v), lo = Math.floor(Math.min(...v) - 1), hi = Math.ceil(Math.max(...v) + 1), span = hi - lo || 1;
+    const v = w.tank.concat(w.tankPlan || []).map((p) => p.v), lo = Math.floor(Math.min(...v) - 1), hi = Math.ceil(Math.max(...v) + 1), span = hi - lo || 1;
     const X = (fx) => L + fx * PW, Y = (t) => y0 + h - ((t - lo) / span) * h;
     let s = `<svg class="tl wt" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(w.T.curve)}">`
       + `<rect class="bg" x="${L}" y="${y0}" width="${PW}" height="${h}" rx="3"/>`
@@ -122,6 +122,10 @@
       s += `<line class="gl" x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + h}"/>` + (i < 24 && labels[i] ? `<text class="ax" x="${x}" y="${H - 4}">${esc(labels[i])}</text>` : "");
     }
     s += `<path d="${w.tank.map((p, i) => (i ? "L" : "M") + X(p.x).toFixed(1) + " " + Y(p.v).toFixed(1)).join("")}" fill="none" stroke="${PURPLE}" stroke-width="2" stroke-linejoin="round"/>`;
+    /* #672: the modelled tank after now, dashed (measured before it is solid) */
+    const fut = (w.tankPlan || []).slice();
+    if (fut.length) fut.unshift(w.tank[w.tank.length - 1]);
+    if (fut.length > 1) s += `<path d="${fut.map((p, i) => (i ? "L" : "M") + X(p.x).toFixed(1) + " " + Y(p.v).toFixed(1)).join("")}" fill="none" stroke="${PURPLE}" stroke-width="2" stroke-dasharray="5 3" opacity=".85"/>`;
     for (const d of w.draws) {
       if (d.x === null) continue;
       const x = X(d.x);
@@ -175,7 +179,9 @@
       + (curve ? `<h4>${esc(T.curve)}</h4><div class="chart">${curve}</div>` : "")
       + `<h4>${esc(T.today_draws)}</h4>` + draws
       + `<h4>${esc(T.week)}</h4>` + (w.ready ? `<div class="chart">${heatSvg(w)}</div><div class="muted">${esc(T.week_hint)}</div>` : "")
-      + w.notes.map((n) => `<div class="note ${n.cls}">${esc(n.text)}</div>`).join("");
+      + `<h4>${esc(T.safety)}</h4>`
+      + w.notes.map((n) => `<div class="note ${n.cls}">${esc(n.text)}</div>`).join("")
+      + `<div class="muted">${esc(T.safety_ro)}</div><div class="note">${esc(T.exec)}</div>`;
   }
 
   P.water = { model, render, heatmap, adviceText, weekdayNames };

@@ -220,9 +220,9 @@
     if (m.status === "waiting") return h + `<div class="body"><div class="note">${esc(T.waiting)}</div></div>`;
     h += tabBar(m) + `<div class="body" role="tabpanel" aria-label="${esc(T.tabs[m.tab])}">`;
     if (m.tab === "today") h += m.today ? P.today.render(m) : tiles(m);
-    else if (m.tab === "plan") h += actionList(m) + notes(m);
+    else if (m.tab === "plan") h += m.plan ? P.views.renderPlan(m) : actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);
-    else if (m.tab === "savings") h += savingsTable(m);
+    else if (m.tab === "savings") h += m.sv ? P.views.renderSavings(m) : savingsTable(m);
     else h += P.settings.render(m);
     return h + `<div class="muted ro">${esc(T.read_only)}</div></div>`;
   }

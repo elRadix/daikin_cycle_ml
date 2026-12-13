@@ -22,6 +22,20 @@
   `plan_coast_k`, Configure → Energy) instead of fixed 1 °C / 0.5 °C.
 - Stylesheet in its own part (`dcm-planner-styles.js`); layout by the
   card's own width, from 320 px; 44 px touch targets.
+- Plan: every action as a card in time order with its kind and time, a
+  *modelled* or *past* badge, the reason, the modelled saving (red when it
+  costs money), the effect on the room, and a fold-out with price, outside
+  temperature, sun, the usual time and the basis; the cheap / dear windows
+  and the plan's notes above the list.
+- Hot water: the modelled tank temperature after now as a dashed line next
+  to the measured one; a *Safety* section with the legionella and comfort
+  notes, read-only (the card never writes a setpoint).
+- Savings: week / month / year switch over the measured cost (cost, kWh,
+  price paid), measured against the usual hours as two bars with the
+  difference, how many days were compared; today's modelled chances
+  (pre-heat and coast, hot water moves) kept apart from the measured
+  cost; the per-blueprint ledger below.
+- New part `dcm-planner-views.js` (Plan and Savings).
 
 ## [1.4.0] - 2026-12-13
 

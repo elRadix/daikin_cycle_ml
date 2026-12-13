@@ -261,7 +261,10 @@
     m.cash = cash;
     m.day = a.day;
     m.hhmm = hhmm;
+    m.hass = hass;
     m.today = P.today ? P.today.model(m, a, { hhmm, cash, ui }) : null;
+    m.plan = P.views ? P.views.planModel(m, a) : null;                  /* #672 Phase 2 */
+    m.sv = P.views ? P.views.savingsModel(m, a, ui) : null;
     return m;
   }
 
