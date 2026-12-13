@@ -219,3 +219,4 @@ tests under xdist (pass alone).
 | c44f5c1 | docs(roadmap): progress row for the Hot water tab, row 16-18 done |
 | — | M4 gate: full suite on c44f5c1: coverage 100.00 % (branch), no failures; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error |
 | 3e83c45 | M5.19 #641 PR2 green share of the heat pump (sensor `solar`, `solar_share` option, day blocks + period rows) |
+| d25a7ad | M5.19 #641 PR3 solar plan: forecast bias learning (skill-gated), base load, battery, ramp-up, boost plan; #652 ph4 `spare` row + `solar_boost` action |
