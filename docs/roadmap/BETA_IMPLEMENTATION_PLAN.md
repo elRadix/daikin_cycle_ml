@@ -223,3 +223,5 @@ tests under xdist (pass alone).
 | 5908ee4 | M5.20 #641 PR4 Solar boost blueprint 1.0.0, `engine/solar_boost.py`, role `solar_boost` + arbitration, boost scoring + size factor; Efficiency card 1.21.1 |
 | f099bae | M5.21 #641 PR5 part 1: `missed` advice on the `solar` sensor, savings periods `green` (#639), `solar_boost` in plan `next` |
 | db140c8 | M5.21 #641 PR5 part 2: Reports Solar tab, green badge on all six native cards, Planner solar boost + spare, Efficiency catalog + missed note |
+| 381e652 | fix(solar): no planner database work without a solar meter and forecast (found by the M5 gate: setup tests with a mock database); test_648 Daily summary pin 1.7.0 |
+| — | M5 gate: full suite on 381e652: coverage 100.00 % (branch), no failures; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error. First run on 998a1c6 failed (4 tests, fixed in 381e652) |
