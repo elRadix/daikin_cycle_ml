@@ -3686,7 +3686,9 @@ class CycleDB:
         """#339 A2: feature vector of the most recent closed cycle."""
         conn = self._require()
         cur = await conn.execute(
-            "SELECT cycle_id, vector_json FROM features ORDER BY cycle_id DESC LIMIT 1"
+            "SELECT c.id, f.vector_json FROM cycles AS c "
+            "LEFT JOIN features AS f ON f.cycle_id = c.id "
+            "WHERE c.end_ts IS NOT NULL ORDER BY c.end_ts DESC, c.id DESC LIMIT 1"
         )
         row = await cur.fetchone()
         if row is None:

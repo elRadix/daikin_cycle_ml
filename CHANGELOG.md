@@ -38,6 +38,10 @@
   and excludes unrelated, flagged, and co-fire samples. Defrost alerts no longer
   report whole heating runs as defrost time (#701).
 
+- Diagnostics describe the active telemetry source, use Home Assistant's local
+  day for runtime, select the most recently closed cycle, and cap oversized
+  source attributes (#703).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

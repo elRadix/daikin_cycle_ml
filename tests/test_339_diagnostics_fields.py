@@ -80,15 +80,22 @@ async def db(tmp_path):
 
 async def test_latest_feature_vector_from_the_database(db):
     assert await db.async_get_latest_feature_vector() is None
-    ids = [await db.async_insert_cycle(_rec(1000.0 + i * 3600)) for i in range(3)]
-    await db.async_insert_features(ids[0], [1.0] * len(FEATURE_NAMES))
-    await db.async_insert_features(ids[1], [2.0] * len(FEATURE_NAMES))
+    newest = await db.async_insert_cycle(_rec(8200.0))
+    older = await db.async_insert_cycle(_rec(1000.0))
+    await db.async_insert_features(newest, [2.0] * len(FEATURE_NAMES))
+    await db.async_insert_features(older, [1.0] * len(FEATURE_NAMES))
     row = await db.async_get_latest_feature_vector()
-    assert row == {"cycle_id": ids[1], "vector": [2.0] * len(FEATURE_NAMES)}
+    assert row == {"cycle_id": newest, "vector": [2.0] * len(FEATURE_NAMES)}
     out = await _features_db(MagicMock(db=db))
-    assert out["last_cycle_id"] == ids[1] and out["names"] == list(FEATURE_NAMES)
+    assert out["last_cycle_id"] == newest and out["names"] == list(FEATURE_NAMES)
+    no_features = await db.async_insert_cycle(_rec(15400.0))
+    store = MagicMock()
+    store.last_cycle.return_value = {"id": older, "feature_vector": [1.0]}
+    assert await _features_db(MagicMock(db=db, store=store)) == {
+        "missing": True, "reason": "latest_cycle_features_unavailable",
+    }
     conn = db._require()
-    await conn.execute("INSERT OR REPLACE INTO features (cycle_id, vector_json) VALUES (?, 'not json')", (ids[2],))
+    await conn.execute("INSERT OR REPLACE INTO features (cycle_id, vector_json) VALUES (?, 'not json')", (no_features,))
     await conn.commit()
     assert await db.async_get_latest_feature_vector() is None
 
