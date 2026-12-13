@@ -30,6 +30,7 @@ from ..const import (
     MODEL_BASISPROFIEL,
     MODEL_CHOICES,
     MODEL_CUSTOM,
+    MODEL_EBLA14D3W1,
     SOURCE_SENSOR_ENTITY,
 )
 
@@ -127,6 +128,12 @@ FLAGGED_NON_CATALOGUE: frozenset[str] = frozenset({
 })
 
 
+# These datasheets apply to the exact variant and explicit aliases only.
+# Do not choose the EBLA14 W1 profile for a different phase/variant just
+# because it shares a family and size prefix (#670).
+_EXACT_VARIANTS = frozenset({MODEL_EBLA14D3W1})
+
+
 def _tokens(text: str) -> list[str]:
     """Upper-case alphanumeric tokens, longest first within the input order."""
     return [t for t in re.split(r"[^A-Z0-9]+", text.upper()) if len(t) >= 4]
@@ -140,14 +147,16 @@ def _outdoor_key(token: str) -> tuple[str, str] | None:
         return low, "exact"
     if low in MODEL_ALIASES:
         return MODEL_ALIASES[low], "alias"
+    loose_keys = [key for key in choices + list(MODEL_ALIASES)
+                  if MODEL_ALIASES.get(key, key) not in _EXACT_VARIANTS]
     # longest known key the code starts with (ERGA06EAV3H7 -> erga06eav3)
-    for key in sorted(choices + list(MODEL_ALIASES), key=len, reverse=True):
+    for key in sorted(loose_keys, key=len, reverse=True):
         if low.startswith(key):
             return MODEL_ALIASES.get(key, key), "alias"
     # #615: a code without its suffix (EHYHBH08AA from the label, without
     # V3) resolves when every known code it starts matches one model
     if len(low) >= 8:
-        hits = {MODEL_ALIASES.get(key, key) for key in choices + list(MODEL_ALIASES) if key.startswith(low)}
+        hits = {MODEL_ALIASES.get(key, key) for key in loose_keys if key.startswith(low)}
         if len(hits) == 1:
             return hits.pop(), "alias"
     for pat, tmpl in _MONOBLOC_RULES:
@@ -172,7 +181,7 @@ def _family_size_keys(token: str) -> list[str]:
     stem, series = (m.group(1) + m.group(2)).lower(), (m.group(3) or "").lower()
     keys = [
         k for k in MODEL_CHOICES
-        if k.startswith(stem) and k not in FLAGGED_NON_CATALOGUE
+        if k.startswith(stem) and k not in FLAGGED_NON_CATALOGUE and k not in _EXACT_VARIANTS
         and (not series or k[6:7] == series)
     ]
     if "W1" in token[6:]:

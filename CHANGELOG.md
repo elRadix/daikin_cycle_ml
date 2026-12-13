@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- Daikin Altherma 3 M **EBLA14D3W1** (three-phase, heating and cooling)
+  is selectable in setup and reconfiguration. It uses its own verified
+  performance data instead of the EDLA14D3V3 substitute (#670).
+
 ### Fixed
 
 - Database maintenance preserves full daily totals across repeated cleanups,
