@@ -1559,6 +1559,15 @@ def _attrs_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, An
     return out
 
 
+
+def _solar_plan_attrs(c: Any) -> dict[str, Any]:
+    """#641 PR 3: today's solar plan and the next boost window."""
+    from .solar_planner import next_boost  # pylint: disable=import-outside-toplevel
+    res = getattr(c, "solar_plan", None)
+    if not isinstance(res, dict):
+        return {}
+    return {"plan": res, "next_boost": next_boost(res)}
+
 SENSOR_DEFS: list[dict[str, Any]] = [
     {
         "key": "control", "name": "Control",
@@ -1910,7 +1919,8 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "state_class": SensorStateClass.MEASUREMENT,
         "unit": "%",
         "value_fn": lambda s, c: (getattr(c, "solar", None) or {}).get("state"),
-        "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "solar", None) or {}).items() if k != "state"},
+        "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "solar", None) or {}).items() if k != "state"}
+        | _solar_plan_attrs(c),
     },
     {
         # #652: today's timeline (prices, solar, outdoor, tank, runs) and the plan's actions
@@ -2261,8 +2271,9 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "periods", "by_control",                     # savings (#639; "days" above)
         "readiness", "backtest", "act_gate",         # control (#646, #653)
         "price", "solar", "t_out", "tank", "tank_plan",  # plan (#652)
-        "hp_plan", "room_plan", "runs", "actions",
+        "hp_plan", "room_plan", "runs", "actions", "spare",
         "today", "week", "month", "season", "year", "meters",   # solar (#641; "days" above)
+        "plan", "next_boost",                        # solar (#641 PR 3)
     })
 
 

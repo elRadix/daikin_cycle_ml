@@ -159,8 +159,11 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
 
 
 async def async_setup_solar(hass: HomeAssistant, coordinator: Any) -> Callable[[], None]:
+    from . import solar_planner  # pylint: disable=import-outside-toplevel
+
     async def _tick(_now: Any = None) -> None:
         await async_refresh(hass, coordinator)
+        await solar_planner.async_refresh(hass, coordinator)        # #641 PR 3
         coordinator.async_update_listeners()
     await _tick()
     return async_track_time_interval(hass, _tick, EVERY, cancel_on_shutdown=True)

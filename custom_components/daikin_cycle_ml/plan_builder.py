@@ -164,7 +164,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
            "forecast_t": (lambda ts: wf.t_at(wrows, ts)) if wrows else None,
            "runs": await _runs(conn, hours[0], hours[-1] + 3600.0, now),
            "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
-           "dhw": dhw_inputs(coordinator, hours[0]), "house": house}
+           "dhw": dhw_inputs(coordinator, hours[0]), "house": house,
+           "solar_plan": (getattr(coordinator, "solar_plan", None) or {}).get("plan")}   # #641 PR 3
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
     res["ts"] = now
     coordinator.day_plan = res
@@ -193,4 +194,5 @@ def diagnostics(coordinator: Any) -> dict[str, Any] | None:
         "solar_hours": sum(1 for s in res.get("solar") or [] if s.get("kw") is not None),
         "forecast_hours": sum(1 for t in res.get("t_out") or [] if t.get("src") == "forecast"),
         "runs": len(res.get("runs") or []), "tank_samples": len(res.get("tank") or []),
+        "spare_hours": len(res.get("spare") or []),
         "actions": [{"kind": a["kind"], "start": a["start"], "end": a["end"]} for a in res.get("actions") or []]}

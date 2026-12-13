@@ -1,0 +1,193 @@
+"""#641 PR 3: the solar plan for the rest of today, and its learning.
+
+Runs with the ``solar`` sensor's hourly refresh (and on start):
+
+1. remembers the solar forecast (Energy dashboard forecast entries, read
+   by ``plan_builder.solar``) of the hours still ahead, and teaches the
+   forecast bias per local hour from the solar meter's hours that are
+   over (``engine/solar_plan.py``; model state ``solar_learning``);
+2. learns the base load per hour and weekday kind from the recent weeks
+   of the meters (house without the heat pump), the battery's charge
+   power and capacity (SOC statistics), and the heat pump's ramp-up from
+   the compressor runs' power samples;
+3. plans today's boost: spare solar after the house, the heat pump's
+   normal use (today's house plan, or its learned use per hour) and the
+   battery, sized by what the house can store (learned heat per K, #655,
+   else the floor from the home profile) and the heat pump's headroom.
+
+The result is ``coordinator.solar_plan`` (the ``solar`` sensor's ``plan``
+attribute, the Planner timeline). Reads only: nothing is switched.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import time
+from collections.abc import Mapping
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from . import plan_builder, solar_tracker
+from .const import CONF_FLOOR_AREA_M2, CONF_FLOOR_HEATING_AREA_M2, CONF_HEATING_SYSTEM, CONF_SCREED_CM
+from .engine import day_plan as dp
+from .engine import solar_plan as sp
+from .engine import solar_share as ss
+from .engine import thermal_battery as tb
+
+STATE_KEY = "solar_learning"
+HISTORY_DAYS = 28
+HP_DAYS = 7
+RAMP_DAYS = 14
+RAMP_MIN_RUN_S = 1800.0
+COP_DAYS = 7
+DEFAULT_COP = 3.0
+TARGET_SOC = 100.0
+
+
+def _num(v: Any) -> float | None:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if x == x else None
+
+
+def _local(ts: float, tz: dt.tzinfo) -> dt.datetime:
+    return dt.datetime.fromtimestamp(ts, tz)
+
+
+async def _state(coordinator: Any) -> dict[str, Any]:
+    st = getattr(coordinator, "_solar_learning", None)
+    if st is None:
+        st = sp.restore(await coordinator.db.async_get_model_state(STATE_KEY))
+        coordinator._solar_learning = st                 # pylint: disable=protected-access
+    return st
+
+
+async def _soc(hass: HomeAssistant, entity: Any) -> dict[float, float]:
+    if not isinstance(entity, str):
+        return {}
+    from .coordinator import _room_statistics  # pylint: disable=import-outside-toplevel
+    return {float(r["start"]): float(r["mean"]) for r in await _room_statistics(hass, entity, HISTORY_DAYS)
+            if isinstance(r.get("mean"), (int, float))}
+
+
+async def _ramp(conn: Any, now: float) -> float | None:
+    async with conn.execute("SELECT start_ts, end_ts FROM cycles WHERE end_ts IS NOT NULL AND start_ts >= ? "
+                            "AND end_ts - start_ts >= ? ORDER BY start_ts",
+                            (now - RAMP_DAYS * 86400.0, RAMP_MIN_RUN_S)) as cur:
+        runs = await cur.fetchall()
+    out = []
+    for s, e in runs:
+        async with conn.execute("SELECT ts, power_w FROM cop_samples WHERE ts >= ? AND ts <= ? "
+                                "AND power_w IS NOT NULL ORDER BY ts", (s, e)) as cur:
+            out.append([(float(t) - float(s), float(p)) for t, p in await cur.fetchall()])
+    return sp.ramp_minutes(out)
+
+
+async def _cop(conn: Any, now: float) -> float:
+    async with conn.execute("SELECT SUM(cop_mean * n_samples), SUM(n_samples) FROM cop_hourly WHERE mode = 'heating' "
+                            "AND ts_hour >= ? AND cop_mean IS NOT NULL", (int((now - COP_DAYS * 86400.0) // 3600),)) as cur:
+        row = await cur.fetchone()
+    tot, n = (row or (None, None))
+    return float(tot) / float(n) if tot is not None and n else DEFAULT_COP
+
+
+def store_kwh_k(coordinator: Any) -> tuple[float | None, str | None]:
+    """The house's heat per K: learned (#655), else the floor (#570)."""
+    house = getattr(coordinator, "house_cooldown", None) or {}
+    if house.get("published") and isinstance(house.get("capacity_kwh_k"), (int, float)):
+        return float(house["capacity_kwh_k"]), "learned"
+    o = getattr(coordinator, "options", None) or {}
+    cap = tb.capacity_kwh_per_k(o.get(CONF_HEATING_SYSTEM), o.get(CONF_FLOOR_AREA_M2), o.get(CONF_SCREED_CM),
+                                o.get(CONF_FLOOR_HEATING_AREA_M2))
+    return (cap, "floor") if cap else (None, None)
+
+
+def _hp_normal(coordinator: Any, series_hp: Mapping[float, float], hours: list[float], now: float,
+               tz: dt.tzinfo) -> dict[float, float]:
+    """Today's house plan where it has an hour, else the heat pump's mean
+    use in that local hour over the last week."""
+    planned = {float(r["ts"]): float(r["kw"]) for r in ((getattr(coordinator, "day_plan", None) or {}).get("hp_plan")
+                                                        or []) if isinstance(r.get("kw"), (int, float))}
+    by_hour: dict[int, list[float]] = {}
+    for ts, v in series_hp.items():
+        if now - HP_DAYS * 86400.0 <= ts < now:
+            by_hour.setdefault(_local(ts, tz).hour, []).append(v)
+    return {h: planned[h] if h in planned else
+            (sum(by_hour[hr]) / HP_DAYS if (hr := _local(h, tz).hour) in by_hour else 0.0) for h in hours}
+
+
+async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None) -> dict[str, Any]:
+    now = time.time() if now is None else now
+    tz = dt_util.get_default_time_zone()
+
+    def slot_of(ts: float) -> int:
+        return _local(ts, tz).hour
+
+    def key_of(ts: float) -> tuple[str, int]:
+        loc = _local(ts, tz)
+        return ("weekend" if loc.weekday() >= 5 else "workday", loc.hour)
+
+    state = await _state(coordinator)
+    forecast = {ts: wh / 1000.0 for ts, wh in (await plan_builder.solar(hass, coordinator)).items()}
+    sp.remember(state, forecast, now)
+    m = solar_tracker.meters(hass, coordinator)
+    out: dict[str, Any] = {"ts": round(now), "reason": solar_tracker.reason(m) or (None if forecast else "no_forecast")}
+    learned = 0
+    series: dict[str, dict[float, float]] = {}
+    if m["solar"]:
+        series = await solar_tracker._series(hass, m, now - HISTORY_DAYS * 86400.0, now)  # pylint: disable=protected-access
+        learned = sp.learn(state, series["solar"], now, slot_of)
+    await coordinator.db.async_set_model_state(STATE_KEY, state)
+    out["learning"] = {"skill": sp.skill(state), "slots": sum(1 for s in state["slots"].values()
+                                                              if s["n"] >= sp.MIN_SAMPLES),
+                       "pending": len(state["pending"]), "learned": learned}
+    if out["reason"] is None:
+        hours = sorted({h for s in series.values() for h in s})
+        rows, _ = ss.allocate(hours, series, mode="proportional")
+        base = sp.base_load(rows, key_of) if series.get("import") else None
+        batt_line = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("battery") or {}
+        batt = sp.battery_model(series["b_in"], series["b_out"], await _soc(hass, batt_line.get("soc")),
+                                batt_line.get("capacity_kwh")) if m["b_in"] else None
+        soc_st = hass.states.get(batt_line["soc"]) if isinstance(batt_line.get("soc"), str) else None
+        soc_now = _num(soc_st.state) if soc_st is not None else None
+        need = (max(0.0, TARGET_SOC - soc_now) / 100.0 * batt["capacity_kwh"]
+                if batt and batt.get("capacity_kwh") and soc_now is not None else 0.0)
+        conn = coordinator.db._require()                 # pylint: disable=protected-access
+        ramp = await _ramp(conn, now)
+        cop = await _cop(conn, now)
+        cap, cap_src = store_kwh_k(coordinator)
+        day_h = dp.day_hours(_local(now, tz).date(), tz)
+        pv, used = sp.corrected({h: forecast[h] for h in day_h if h in forecast}, state, slot_of)
+        res = sp.plan(hours=day_h, now=now, pv_kwh=pv,
+                      base_kw=lambda h: sp.base_at(base, *key_of(h)), hp_kw=_hp_normal(coordinator, series["hp"],
+                                                                                        day_h, now, tz),
+                      battery_need_kwh=need, battery_max_kw=(batt or {}).get("max_charge_kw") or 0.0,
+                      store_kwh_k=cap, cop=cop, hp_max_kw=plan_builder.DEFAULT_HP_KW, ramp_min=ramp)
+        out.update({"plan": res, "reason": res["reason"], "bias_used": used, "battery": batt,
+                    "battery_need_kwh": round(need, 2), "soc": soc_now, "store_kwh_k": cap, "store_src": cap_src,
+                    "cop": round(cop, 2), "ramp_min": ramp,
+                    "base_load": base, "forecast_kwh": round(sum(pv.values()), 2)})
+    coordinator.solar_plan = out
+    return out
+
+
+def next_boost(res: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    p = (res or {}).get("plan") or {}
+    if not p.get("ok"):
+        return None
+    return {k: p.get(k) for k in ("start", "end", "boost_kwh", "heat_kwh", "extra_k", "window_spare_kwh")}
+
+
+def diagnostics(coordinator: Any) -> dict[str, Any] | None:
+    res = getattr(coordinator, "solar_plan", None)
+    if not isinstance(res, dict):
+        return None
+    p = res.get("plan") or {}
+    return {k: v for k, v in res.items() if k not in ("plan", "base_load")} | {
+        "plan": {k: v for k, v in p.items() if k != "rows"} | {"hours": len(p.get("rows") or [])} if p else None,
+        "base_hours": sum(1 for k in ("workday", "weekend") for v in (res.get("base_load") or {}).get(k) or []
+                          if v is not None)}
+

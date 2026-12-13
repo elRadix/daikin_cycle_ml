@@ -27,6 +27,11 @@ and its basis, always ``modelled`` here):
 - ``cheap``, ``expensive``, ``solar``, ``mild``: information bands
   (``mild``: forecast above the turnover point, the unit will cycle).
 
+#641 PR 3 adds the solar plan when it is known: the ``spare`` row (spare
+solar per hour after the house, the heat pump's normal use and the
+battery) and a ``solar_boost`` action (the window, electric kWh, heat and
+the room's rise; ``green_kwh`` is the solar it would use).
+
 No Home Assistant import (engine rule). Pure, no I/O.
 """
 from __future__ import annotations
@@ -263,6 +268,13 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
     plan_tank = (tank_plan(now=max(now, hours[0]), tank_c=dhw.get("tank_c"), loss_k_per_h=dhw.get("loss_k_per_h"),
                            reheats=[m for m in moves], top_c=dhw.get("top_c"), end=end)
                  if now < end and dhw.get("tank_c") is not None else [])
+    spl = inp.get("solar_plan") or {}
+    spare = [{"ts": r["ts"], "kw": round(float(r["spare"]), 2), "pv": round(float(r["pv"]), 2)}
+             for r in spl.get("rows") or [] if hours[0] <= r["ts"] < end]
+    if spl.get("ok"):
+        actions.append({"kind": "solar_boost", "start": spl["start"], "end": spl["end"],
+                        "green_kwh": spl["boost_kwh"], "heat_kwh": spl["heat_kwh"], "extra_k": spl["extra_k"],
+                        "basis": "modelled"})
     planned = [a for a in actions if a["kind"] in ("dhw_reheat", "preheat", "coast")]
     ahead = sorted((a for a in planned if a["end"] > now), key=lambda a: a["start"])
     saving_cost = sum(a.get("saving_cost") or 0.0 for a in moves) + (hp["saving_cost"] if hp and hp.get("actions") else 0.0)
@@ -270,7 +282,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
     return {
         "day": day.isoformat(), "start": hours[0], "end": end, "now": now, "hours": len(hours),
         "price": price, "price_kind": inp.get("price_kind"), "solar": solar, "t_out": t_out,
-        "tank": tank, "tank_plan": plan_tank,
+        "tank": tank, "tank_plan": plan_tank, "spare": spare,
         "hp_plan": (hp or {}).get("hp_plan") or [], "room_plan": (hp or {}).get("room_plan") or [],
         "house": None if hp is None else {k: hp.get(k) for k in ("ok", "reason", "saving_cost", "saving_kwh",
                                                                   "flat_cost", "plan_cost")},

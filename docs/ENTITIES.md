@@ -304,10 +304,45 @@ price.
 | `days` | The last 31 days: green kWh, heat pump kWh, green %, value (not recorded) |
 | `mode`, `meters` | The allocation (`proportional`, `hp_first`) and the statistic ids read per series (`meters` not recorded) |
 | `reason` | `no_solar` (no solar meter), `no_heat_pump_meter`, `no_days` (no hourly statistics yet), else empty |
+| `plan` | Today's solar plan (#641 part 3, every hour; not recorded), see below |
+| `next_boost` | The boost window if one is planned: `start`, `end`, `boost_kwh` (electric), `heat_kwh`, `extra_k` (the room's rise), `window_spare_kwh`; empty otherwise |
 
 Every finalised day also keeps its `solar` block in the day reports
 (#508), and the week, month, season and year reports sum it; days from
 before the update are filled in from the recorder's long-term statistics.
+
+**Solar plan** (`plan` attribute): the spare solar for the rest of today
+and the boost it could carry. It only reads; the Solar boost blueprint
+acts on it (#641 part 4).
+
+- Spare solar per hour = the solar forecast (the Energy dashboard's
+  forecast) - the house without the heat pump - the heat pump's normal
+  use (today's house plan, else its use in that hour over the last week)
+  - the battery's charge (the battery comes first, up to 100 % at its
+  highest charge power seen).
+- The boost is the best block of hours with at least 0.5 kW spare. Its
+  size is the heat the house can store 1 K above the setpoint (the heat
+  per K learned from night cooling, #655, else the floor from the home
+  profile), electric at this week's heating COP, and what the heat pump
+  can still draw on top of its normal use. It starts the heat pump's
+  learned ramp-up earlier (minutes until a run reaches 80 % of its power).
+- Learned and kept in the model state: the forecast's bias per local
+  hour (the last forecast of each hour against the solar meter), used
+  only while it beats the raw forecast (`learning.skill` above 0); the
+  base load per hour on workdays and weekends (needs a grid import
+  meter, else 0.4 kW); the battery's charge power and capacity (from SOC
+  changes; a capacity from the Energy dashboard wins).
+
+| Key in `plan` | Meaning |
+|---|---|
+| `plan.ok`, `plan.reason` | A boost is planned; else `no_forecast`, `no_spare`, `no_storage` (no heat storage known), `too_small` (under 0.5 kWh) |
+| `plan.rows` | Per hour ahead: `pv`, `base`, `hp`, `battery`, `spare` (kWh) |
+| `plan.start`, `plan.end`, `plan.boost_kwh`, `plan.heat_kwh`, `plan.extra_k` | The boost window and size |
+| `plan.pv_kwh`, `plan.spare_kwh`, `plan.battery_kwh`, `plan.base_src` | Totals for the rest of the day; `base_src` `learned` or `default` |
+| `learning` | `skill` (1 - corrected error / raw error, empty until an hour slot has 7 days), `slots`, `pending` forecasts, `learned` this refresh |
+| `bias_used`, `forecast_kwh` | Whether the corrected forecast was used; its total for today |
+| `battery`, `battery_need_kwh`, `soc` | `max_charge_kw`, `capacity_kwh` with `capacity_src` (`configured` / `learned`), `capacity_learned_kwh`; the charge still needed |
+| `store_kwh_k`, `store_src`, `cop`, `ramp_min`, `base_load` | Heat per K (`learned` / `floor`), this week's heating COP, ramp-up minutes, base load per hour (`workday` / `weekend`) |
 
 #### Plan
 
@@ -328,7 +363,8 @@ storage and hot-water COP against today's prices).
 | `tank`, `tank_plan` | Measured tank temperature today; the planned curve from now (standing loss, then the reheat's usual top) (not recorded) |
 | `hp_plan`, `room_plan`, `house` | The heat planner's power per hour and room temperature, its cost against holding the room flat; `house.ok` false with `reason` `infeasible` when the heat pump cannot keep the room (not recorded) |
 | `runs` | Today's compressor runs: `start`, `end`, `mode`, `defrost`, `buh` (not recorded) |
-| `actions` | `dhw_reheat` (`planned` and `moved`), `preheat`, `coast`, and the bands `cheap`, `expensive`, `solar` (1 kW and more) and `mild` (above the turnover point), each with `start` / `end`, `saving_kwh`, `saving_cost` and `basis` where it applies (not recorded) |
+| `actions` | `dhw_reheat` (`planned` and `moved`), `preheat`, `coast`, `solar_boost` (the solar plan's window with `green_kwh`, `heat_kwh`, `extra_k`; not yet in `next`), and the bands `cheap`, `expensive`, `solar` (1 kW and more) and `mild` (above the turnover point), each with `start` / `end`, `saving_kwh`, `saving_cost` and `basis` where it applies (not recorded) |
+| `spare` | Spare solar per hour from the solar plan (#641): `kw`, `pv` (not recorded) |
 | `next`, `saving_cost`, `saving_kwh` | The next planned action and the day's modelled saving |
 
 #### Totals for long-term statistics

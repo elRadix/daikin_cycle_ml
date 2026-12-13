@@ -247,7 +247,7 @@
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
   `test_652_plan_builder.py`, `test_652_planner_card.py`, `test_642_dhw_boost.py`,
-  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`.
+  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`.
 
 - Smart hot water blueprint (#642 part 2, boost-only): the Daikin
   schedule stays as it is; before a reheat at a poor hot-water COP (night,
@@ -277,6 +277,16 @@
   the period reports sum it; older days are filled in from the recorder's
   long-term statistics. The battery's charge and discharge meters are now
   kept apart in the energy setup (`ins` / `outs`).
+- Solar plan (#641 part 3): every hour the `solar` sensor's `plan` and
+  `next_boost` attributes show the spare solar for the rest of today
+  (forecast - house - the heat pump's normal use - the battery, which
+  comes first) and the boost it could carry, sized by the heat the house
+  can store 1 K above the setpoint and timed with the heat pump's learned
+  ramp-up. It learns the forecast's bias per hour (used only while it
+  beats the raw forecast), the base load per hour, the battery's charge
+  power and capacity. The Planner timeline gets a `spare` row and a
+  `solar_boost` action (#652 phase 4); diagnostics `solar_plan`. Reads
+  only: the Solar boost blueprint follows in part 4.
 - Planner card 1.2.0, **Hot water** tab (#652 phase 3, on #651 and #642;
   only when a tank reports): the tank now with its setpoint and where it
   comes from, hot water drawn today (draws, litres at 40 °C), standing
