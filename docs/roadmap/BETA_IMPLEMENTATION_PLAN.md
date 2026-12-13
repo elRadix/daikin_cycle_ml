@@ -114,6 +114,58 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 | 24-27 | #646 §7 §8, #642 PR3, #651 ph4, #652 ph5 ph6, #656 | in progress | #646 §8 part 1 done: `engine/season.py` heating / summer (2 complete days at or above the heating limit = learned turnover, else 16 °C) / cooling (unit mode or an Onecta climate on cool); space-heating blueprints held back with reason `season` and their held values released (reason `season`); `control.season`, `automation.season`; season kept over a restart. Part 2: Efficiency card 1.24.0 Control tab season note, *Paused* reason, release reason (EN / NL / FR / IT, Chromium light / dark looked at). Rest of §8 (solar / cheap-hours pre-cool, dew-point guard) and §7 frozen by M7.5. #656 field test needs a user running EMHASS: blocked-hw |
 | any | #631, #632 | todo | |
 
+### M7.5 Beta stabilization and public pre-release (feature freeze)
+
+Added 2026-12-13 after the beta review at `6fd57f5`. **No new features**
+until the first public pre-release: rows 24-27 (#646 §7, the rest of §8,
+#642 PR3, #651 ph4, #652 ph5 ph6, #656) and #631 / #632 wait. #646 §8
+part 1 + 2 (season: space heating paused in summer and while cooling)
+landed before the freeze because the review makes it the condition for
+cooling to wait. Proposed version `2.0.0-beta.1` (GitHub pre-release from
+`beta`, no merge to `main`); version bump, tag and publication only on
+the user's go.
+
+P0 items block the pre-release; a failing P1 item is fixed or written
+down as a known limitation with the feature turned off.
+
+| Area | Item | Prio | Status |
+|---|---|---|---|
+| Code quality | Full `scripts/ci-local.sh` on the final HEAD | P0 | todo |
+| Code quality | test_515 late-failure error: fix or isolate reproducibly | P0 | todo |
+| Code quality | Flaky solar boost blueprint test (test_641_solar_boost_bp) | P0 | todo |
+| Code quality | Card-state fixture generator (test_427 dump) | P1 | todo |
+| Code quality | Strict mypy, Ruff, coverage 100 % | P0 | todo |
+| Code quality | Engine dependencies (no HA import) and module size (< 500 lines for new files) | P1 | todo |
+| Safety | Every blueprint's readiness / act gate, exemptions listed | P0 | todo |
+| Safety | Fail-safe restoration per backend (harness; hardware by testers) | P0 | todo |
+| Safety | Concurrent blueprints: arbitration, priority, season | P0 | todo |
+| Safety | Onecta write budget and account counter | P0 | todo |
+| Safety | New, unverified controls default to Advise | P0 | todo |
+| Safety | Disinfection (60 °C) never touched | P0 | todo |
+| Install | Clean Home Assistant install | P1 | todo |
+| Install | Upgrade from v1.40.2 without data loss | P0 | todo |
+| Install | DB migrations v36 / v37 on a v1.40.2 database, history kept | P0 | todo |
+| Install | Existing blueprint configurations keep working | P0 | todo |
+| Install | Integration reload and restart | P1 | todo |
+| Install | Backup and rollback procedure documented | P1 | todo |
+| Energy | Unavailable and missing sensors | P1 | todo |
+| Energy | Negative prices and DST | P1 | todo |
+| Energy | Tariff calculations | P1 | todo |
+| Energy | Measured against modelled savings kept apart | P1 | todo |
+| Energy | Planner v2 in a real Home Assistant (user) | P1 | todo |
+| Energy | Forecast skill gating | P1 | todo |
+| Release | Manifest and release version (on the user's go) | P1 | todo |
+| Release | Changelog and known limitations | P1 | todo |
+| Release | README and screenshots | P1 | todo |
+| Release | New blueprint modes documented | P1 | todo |
+| Release | Beta tester instructions | P1 | todo |
+| Release | GitHub pre-release after approval (user) | P1 | todo |
+
+Pre-release scope: everything implemented; automatic control only where
+it existed in v1.40.2 (comfort trim etc.) or behind the act gate. Smart
+hot water, solar boost and cheap hours default to Advise; hybrid switching,
+schedule writing and the EMHASS bridge are not available.
+
 ## 4. Gate checklist
 
 - [x] M0 fail-safe release (#646 §1) is the first feature commit on `beta`.
@@ -242,3 +294,4 @@ tests under xdist (pass alone).
 | 3f61eff | #672 Phase 4 Planner card README, screenshots, docs; full suite 100.00 % coverage (only the known local test_515 late-failure error) |
 | d1cc0cb | #672 Phase 5 review follow-up: confirmed save, field validation, sliders, one shared get_card_setup, Checks and diagnostics link, tabs.gif; full suite 100.00 % (known local test_515 error only) |
 | 23049fc | M8.24 #646 §8 part 1 season (heating / summer / cooling): space-heating blueprints held back and released in summer and while cooling |
+| a6fde53 | M8.24 #646 §8 part 2 Efficiency card 1.24.0 season note and Paused reason; then feature freeze: M7.5 stabilization added |
