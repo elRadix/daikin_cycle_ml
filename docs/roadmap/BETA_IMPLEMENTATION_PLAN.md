@@ -230,3 +230,4 @@ tests under xdist (pass alone).
 | f45526c | M6.22 #643 PR2 hour-by-hour cost per finished day, saving vs the usual hourly shape, `heat_cost_total.tariff`, diagnostics `price_cost`, Planner card 1.4.0 cost lines |
 | 2c55662 | M6.22 #643 PR3 house plan on price / measured COP, spare solar at the export price, capacity cap (`capacity_limit_kw` / P1 month peak), replay on prod-1 days |
 | 656c086 | M6.22 #643 PR4 Cheap hours pre-heat blueprint 1.0.0, `automation.price_shift`, role `price_shift`, advice scored on paid prices, Efficiency card 1.23.0; row 22 done |
+| — | M6 gate: full suite on cbadb85: coverage 100.00 % (branch), no failures; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error |
