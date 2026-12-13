@@ -309,7 +309,7 @@
     const day = (k) => (k ? P.charts.dayLabel(k, "day", m.lang) : "");
     let h = "";
     if (b) h += `<div class="muted">${E(fill(S.base, { src: S.src[b.source] || b.source, first: day(b.first_day), last: day(b.last_day), n: b.days, freeze: day(b.freeze_day) }))}</div>`;
-    if (!p) return h + (b ? "" : `<div class="note" data-sv="none">${E(S.none)}</div>`) + `<div class="muted">${E(S.note)}</div>`;
+    if (!p) return h + (b ? "" : `<div class="note" data-sv="none">${E(S.none)}</div>`) + heatSource(m, f) + `<div class="muted">${E(S.note)}</div>`;
     const kwh = (v) => f(Math.abs(v), 1), pct = (v) => f(Math.abs(v), 1);
     let head;
     if (p.status === "collecting") head = fill(S.collecting, { n: p.days });
@@ -346,7 +346,29 @@
     if (g && g.green_pct !== null && g.green_pct !== undefined) h += `<div class="muted" data-sv="green">${E(fill(T.so.sv_green, { p: f(g.green_pct, 0), kwh: f(g.green_kwh, 1) }))}</div>`;
     const si = sv.since;
     if (si && si.shown) h += `<div class="muted">${E(fill(S.since, { kwh: (si.saved_kwh >= 0 ? "−" : "+") + kwh(si.saved_kwh), pct: pct(si.saved_pct || 0), n: si.days }))}</div>`;
-    return h + `<div class="muted">${E(S.note)}</div>`;
+    return h + heatSource(m, f) + `<div class="muted">${E(S.note)}</div>`;
+  }
+
+  /* #644 PR 2 (hybrids): which source made the heat, at what it cost;
+     the sensor's week / month / year (month for a day period) */
+  function heatSource(m, f) {
+    const hs = m.hs;
+    if (!hs) return "";
+    const T = m.T, S = T.hs, E = P.model.esc, fill = P.model.fill, p = hs.period, n = hs.now;
+    const money = (v, d) => (m.currency ? new Intl.NumberFormat(m.lang, { style: "currency", currency: m.currency,
+      minimumFractionDigits: d, maximumFractionDigits: d }).format(v) : f(v, d));
+    let h = `<h4>${E(S.title)}</h4>`;
+    if (hs.reason) return h + `<div class="note" data-hs="none">${E(S.why[hs.reason] || S.why.no_gas_price)}</div>`;
+    if (n && n.cheaper) h += `<div class="note" data-hs="now">${E(fill(S.now, { hp: money(n.hp, 3), boiler: money(n.boiler, 3),
+      src: S.src[n.cheaper], cop: f(n.cop, 1), be: f(n.break_even_cop, 1) }))}</div>`;
+    if (!p || !p.days) return h + `<div class="muted" data-hs="wait">${E(S.wait)}</div>`;
+    const kv = (label, a, b) => `<div class="kv"><span>${E(label)}</span><b>${E(a)}</b><small class="muted">${E(b)}</small></div>`;
+    h += `<div class="note${p.lost > 0.5 ? " warn" : ""}" data-hs="period">${E(fill(S.head, { per: S.per[hs.ptype],
+      p: p.right_share === null ? "—" : f(p.right_share * 100, 0), lost: money(p.lost, 2) }))}</div>`;
+    const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    h += `<div class="kvs">` + ["heat_pump", "boiler"].map((k) => kv(cap(S.src[k]), f(p[k].heat_kwh, 0) + " " + T.kwh,
+      money(p[k].cost, 2) + (p[k].lost > 0 ? " · " + fill(S.lost, { v: money(p[k].lost, 2) }) : ""))).join("") + `</div>`;
+    return h + (hs.eta === "assumed" ? `<div class="muted" data-hs="eta">${E(S.eta)}</div>` : "");
   }
 
   /* #641: the heat pump's green share in the period, per day and the best

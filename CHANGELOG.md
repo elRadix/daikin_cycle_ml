@@ -150,7 +150,8 @@
   hybrid sensor `heat_source_cost` (the month's share of heat made by the
   cheaper source), new option `gas_price_kwh` (else the Energy dashboard's
   gas price), boiler runs keep their outdoor mean (`t_out`), diagnostics
-  section `hybrid_cost`.
+  section `hybrid_cost`. Reports card 1.9.0: **Heat pump or boiler** in
+  the Savings tab (hybrids).
 - Two-point heating curve advice (#660, advice only): from the finalised
   days (outdoor, indoor, mean water temperature), the house's heat-loss fit
   and an emitter law per heating system, the curve that holds the room
@@ -256,7 +257,7 @@
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
   `test_652_plan_builder.py`, `test_652_planner_card.py`, `test_642_dhw_boost.py`,
-  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`, `test_641_solar_report.py`, `test_641_solar_card.py`, `test_643_prices.py`, `test_643_cost.py`, `test_643_planner.py`, `test_643_price_shift.py`, `test_643_preheat_bp.py`, `test_644_hybrid_cost.py`.
+  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`, `test_641_solar_report.py`, `test_641_solar_card.py`, `test_643_prices.py`, `test_643_cost.py`, `test_643_planner.py`, `test_643_price_shift.py`, `test_643_preheat_bp.py`, `test_644_hybrid_cost.py`, `test_644_hybrid_card.py`.
 
 - Smart hot water blueprint (#642 part 2, boost-only): the Daikin
   schedule stays as it is; before a reheat at a poor hot-water COP (night,

@@ -28,6 +28,7 @@
     heat_forecast: ["heat_forecast", "warmtevraag_prognose", "prevision_de_chauffage", "previsione_riscaldamento"],
     savings: ["savings", "besparing", "economies", "risparmio"],
     solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],
+    heat_source_cost: ["heat_source_cost", "kosten_warmtebron", "cout_de_la_source_de_chaleur", "costo_della_fonte_di_calore"],
   };
   /* tiles of the overview: metric, unit, decimals */
   const TILES = [["cop", "", 2], ["el_kwh", "kwh", 0], ["th_kwh", "kwh", 0], ["runtime_h", "h", 0],
@@ -253,6 +254,10 @@
     const soa = at("solar"), obj = (v) => (v && typeof v === "object" ? v : null), spl = obj(soa.plan);
     m.so = { period: obj(data.solar), days: m.days.map((x) => obj(x.solar)), sensor: !!st("solar"), reason: soa.reason || null,
       mode: soa.mode || null, plan: spl && obj(spl.plan), learning: spl && obj(spl.learning), missed: obj(soa.missed) };
+    /* #644 PR 2 (hybrids): heat pump or boiler, by the cost of heat */
+    const hsa = at("heat_source_cost"), hper = obj(hsa.periods) || {};
+    m.hs = !st("heat_source_cost") ? null : { reason: hsa.reason || null, now: obj(hsa.now), eta: hsa.eta_source || null,
+      period: obj(hper[s.type]) || obj(hper.month), ptype: obj(hper[s.type]) ? s.type : "month" };
     m.currency = (hass.config && hass.config.currency) || null;
     m.alerts = Object.entries(data.alerts || {}).sort((a, b) => b[1] - a[1]);
     m.checks = Object.entries(data.checks || {}).sort((a, b) => b[1] - a[1]);

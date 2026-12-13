@@ -1,5 +1,17 @@
 # Changelog · Reports card (native)
 
+## [1.9.0] - 2026-12-13
+
+### Added
+
+- Savings tab, hybrids only (#644): **Heat pump or boiler**. What a kWh of
+  heat costs now from the heat pump and from the boiler, which one is
+  cheaper and the break-even COP; for this week, month or year (the
+  month for a day or a range) the share of the heat that came from the
+  cheaper source and what running the dearer one cost, the heat and cost
+  per source. Shown when the `heat_source_cost` sensor exists; a hint
+  when the gas or electricity price is missing. EN / NL / FR / IT.
+
 ## [1.8.0] - 2026-12-13
 
 ### Added
