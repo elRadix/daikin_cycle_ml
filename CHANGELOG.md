@@ -423,6 +423,14 @@
   the score stay done once reached. The learning phase guard is not
   gated. With an older Daikin Cycle ML the blueprints behave as before.
 
+### Fixed
+
+- A refresh step that outran its tick budget and then failed was also
+  logged by asyncio as "Error doing job ... exception in shielded future"
+  on Python 3.13+, next to the integration's own warning. The coordinator
+  now waits with `asyncio.wait` (no shield, no cancel), so only the
+  warning remains (M7.5, roadmap #653).
+
 ## [1.40.2] - 2026-12-12
 
 ### Fixed

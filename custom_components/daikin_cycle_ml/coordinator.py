@@ -3312,12 +3312,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         task = asyncio.ensure_future(coro)
         tasks[name] = task
         t0 = time.monotonic()
-        try:
-            await asyncio.wait_for(asyncio.shield(task), REFRESH_TICK_BUDGET_S)
-        except TimeoutError:
-            task.add_done_callback(_log_late_refresh)
-            task.add_done_callback(self._late_task_timer(name, t0))
-            _LOGGER.debug("%s slower than %.0fs; tick continues", name, REFRESH_TICK_BUDGET_S)
+        # M7.5: asyncio.wait, not wait_for(shield()): on Python 3.13+ a shielded
+        # task that fails after the timeout is also logged by asyncio as
+        # "Error doing job ... exception in shielded future" (an ERROR next to
+        # our warning). asyncio.wait never cancels nor wraps the task.
+        done, _ = await asyncio.wait({task}, timeout=REFRESH_TICK_BUDGET_S)
+        if done:
+            task.result()           # a failure inside the budget raises here, as before
+            return
+        task.add_done_callback(_log_late_refresh)
+        task.add_done_callback(self._late_task_timer(name, t0))
+        _LOGGER.debug("%s slower than %.0fs; tick continues", name, REFRESH_TICK_BUDGET_S)
 
     def _late_task_timer(self, name: str, t0: float) -> Callable[[asyncio.Future[None]], None]:
         """#570: record how long a step that outran its tick budget took in

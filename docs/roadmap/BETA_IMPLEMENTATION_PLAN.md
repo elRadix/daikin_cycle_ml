@@ -131,7 +131,7 @@ down as a known limitation with the feature turned off.
 | Area | Item | Prio | Status |
 |---|---|---|---|
 | Code quality | Full `scripts/ci-local.sh` on the final HEAD | P0 | todo |
-| Code quality | test_515 late-failure error: fix or isolate reproducibly | P0 | todo |
+| Code quality | test_515 late-failure error: fix or isolate reproducibly | P0 | done: a real log issue, not a test flake. `asyncio.shield` + `wait_for` logged a late failure as an asyncio ERROR on Python 3.13+; `_bounded_refresh` now uses `asyncio.wait` |
 | Code quality | Flaky solar boost blueprint test (test_641_solar_boost_bp) | P0 | todo |
 | Code quality | Card-state fixture generator (test_427 dump) | P1 | todo |
 | Code quality | Strict mypy, Ruff, coverage 100 % | P0 | todo |
@@ -144,7 +144,7 @@ down as a known limitation with the feature turned off.
 | Safety | Disinfection (60 °C) never touched | P0 | todo |
 | Install | Clean Home Assistant install | P1 | todo |
 | Install | Upgrade from v1.40.2 without data loss | P0 | todo |
-| Install | DB migrations v36 / v37 on a v1.40.2 database, history kept | P0 | todo |
+| Install | DB migrations v36 / v37 on a v1.40.2 database, history kept | P0 | done: `tests/test_m75_upgrade_db.py` sets up beta on the real prod-1 database (v1.40.x, 2026-12-06), restarts it: every row kept, `dhw_tank_samples` + `control_savings` and their markers added, the restart changes nothing. A database from v1.40.2 itself (not v1.40.x) TE VERIFIEREN by a tester |
 | Install | Existing blueprint configurations keep working | P0 | todo |
 | Install | Integration reload and restart | P1 | todo |
 | Install | Backup and rollback procedure documented | P1 | todo |
