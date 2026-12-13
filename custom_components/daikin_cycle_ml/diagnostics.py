@@ -842,6 +842,11 @@ async def _savings_diagnostics(coord: Any) -> dict[str, Any] | None:
     return await _sv(coord)
 
 
+async def _solar_diagnostics(coord: Any) -> dict[str, Any] | None:
+    from .solar_tracker import diagnostics as _so  # noqa: PLC0415
+    return await _so(coord)
+
+
 def _plan_diagnostics(coord: Any) -> dict[str, Any] | None:
     from .plan_builder import diagnostics as _pl  # noqa: PLC0415
     return _pl(coord)
@@ -985,6 +990,7 @@ async def async_get_config_entry_diagnostics(
         "boiler_gas": _boiler_gas_diagnostics(coord),          # #644: boiler runs, gas, efficiency
         "curve_2pt": _curve_2pt_diagnostics(coord),            # #660: daily points, fit, both points
         "savings": await _savings_diagnostics(coord),          # #639: frozen baseline, periods, days
+        "solar": await _solar_diagnostics(coord),              # #641: green share, meters, periods
         "house_cooldown": getattr(coord, "house_cooldown", None),  # #655: night cooling, tau, C
         "day_plan": _plan_diagnostics(coord),                  # #652: today's timeline inputs + actions
     }

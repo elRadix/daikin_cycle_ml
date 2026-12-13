@@ -1,0 +1,116 @@
+"""#641 PR 2: the home's energy balance and the heat pump's green share.
+
+Hour by hour, from the energy meters the Energy dashboard knows (kWh per
+hour, Home Assistant's long-term statistics):
+
+- house consumption = import + solar - export + battery out - battery in
+  (never below the heat pump's own use);
+- own solar used directly = solar - export - the part of it that charged
+  the battery;
+- the battery is tracked as a store with a green part: charging takes
+  solar first (only the solar the house did not export), the rest is grid;
+  discharging gives the store's green fraction at that moment;
+- green available = direct solar + the battery's green discharge.
+
+The heat pump's green kWh:
+
+- ``proportional`` (default, #641 locked decision 4): the heat pump gets
+  the house's green fraction, ``hp x min(1, green / house)``;
+- ``hp_first``: the heat pump has the first claim, ``min(hp, green)``.
+
+Without an import meter the house load is unknown: ``hp_first`` is used
+and the block says so (``method``). Money only with a tariff: avoided
+import at the import price minus the injection the heat pump took away
+(its direct solar) at the export price. Pure: no Home Assistant import.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
+
+SOLAR_VERSION = 1
+MODES = ("proportional", "hp_first")
+MIN_HP_KWH = 0.1            # below this a day's green % is not shown
+SERIES = ("hp", "solar", "import", "export", "b_in", "b_out")
+SUMS = ("hp_kwh", "green_kwh", "direct_kwh", "battery_kwh", "solar_kwh", "export_kwh", "import_kwh",
+        "house_kwh", "value")
+
+
+def _num(x: Any) -> float | None:
+    return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else None
+
+
+def store_empty() -> dict[str, float]:
+    return {"kwh": 0.0, "green_kwh": 0.0}
+
+
+def hour(row: Mapping[str, float], store: dict[str, float], mode: str, has_import: bool) -> dict[str, float]:
+    """One hour: the heat pump's green kWh (``store`` is updated)."""
+    def g(k: str) -> float:
+        return max(0.0, float(row.get(k) or 0.0))
+    hp, solar, imp, exp, b_in, b_out = (g(k) for k in SERIES)
+    surplus = max(0.0, solar - exp)
+    pv_charge = min(b_in, surplus)
+    direct = surplus - pv_charge
+    frac = store["green_kwh"] / store["kwh"] if store["kwh"] > 0 else 0.0
+    out = min(b_out, store["kwh"]) if store["kwh"] > 0 else 0.0
+    batt_green = out * frac
+    store["kwh"] = max(0.0, store["kwh"] - out) + b_in
+    store["green_kwh"] = min(store["kwh"], max(0.0, store["green_kwh"] - batt_green) + pv_charge)
+    green = direct + batt_green
+    house = max(hp, imp + solar - exp + b_out - b_in)
+    if mode == "proportional" and has_import:
+        hp_green = hp * min(1.0, green / house) if house > 0 else 0.0
+    else:
+        hp_green = min(hp, green)
+    hp_direct = hp_green * direct / green if green > 0 else 0.0
+    return {"hp": hp, "hp_green": hp_green, "hp_direct": hp_direct, "hp_battery": hp_green - hp_direct,
+            "solar": solar, "export": exp, "import": imp, "house": house}
+
+
+def allocate(hours: Sequence[float], series: Mapping[str, Mapping[float, float]], *, mode: str = "proportional",
+             store: dict[str, float] | None = None) -> tuple[list[dict[str, float]], dict[str, float]]:
+    """Every hour of ``hours`` in order; returns the rows and the store after."""
+    st = dict(store) if store else store_empty()
+    has_import = bool(series.get("import"))
+    rows = []
+    for h in hours:
+        r = hour({k: (series.get(k) or {}).get(h, 0.0) for k in SERIES}, st, mode, has_import)
+        rows.append({"ts": h, **r})
+    return rows, st
+
+
+def day_block(rows: Iterable[Mapping[str, float]], *, mode: str, has_import: bool,
+              import_price: Any = None, export_price: Any = None) -> dict[str, Any]:
+    """One day from its hour rows (the heat pump's hours must be known)."""
+    rows = list(rows)
+
+    def s(k: str) -> float:
+        return sum(float(r.get(k) or 0.0) for r in rows)
+    hp, green, direct = s("hp"), s("hp_green"), s("hp_direct")
+    ip, ep = _num(import_price), _num(export_price)
+    value = green * ip - direct * (ep or 0.0) if ip is not None else None
+    return {"v": SOLAR_VERSION, "method": mode if has_import else "hp_first",
+            "hp_kwh": round(hp, 3), "green_kwh": round(green, 3), "direct_kwh": round(direct, 3),
+            "battery_kwh": round(green - direct, 3), "solar_kwh": round(s("solar"), 3),
+            "export_kwh": round(s("export"), 3), "import_kwh": round(s("import"), 3) if has_import else None,
+            "house_kwh": round(s("house"), 3) if has_import else None,
+            "green_pct": round(100.0 * green / hp, 1) if hp >= MIN_HP_KWH else None,
+            "value": round(value, 2) if value is not None else None, "hours": len(rows)}
+
+
+def aggregate(blocks: Iterable[Mapping[str, Any]]) -> dict[str, Any] | None:
+    """A period from its day blocks; None without any."""
+    blocks = [b for b in blocks if isinstance(b, Mapping) and b.get("v") == SOLAR_VERSION]
+    if not blocks:
+        return None
+    out: dict[str, Any] = {}
+    for k in SUMS:
+        vals = [v for b in blocks if (v := _num(b.get(k))) is not None]
+        out[k] = round(sum(vals), 2 if k == "value" else 3) if vals else None
+    hp, green = out["hp_kwh"] or 0.0, out["green_kwh"] or 0.0
+    out["green_pct"] = round(100.0 * green / hp, 1) if hp >= MIN_HP_KWH else None
+    out["days"] = len(blocks)
+    best = max(blocks, key=lambda b: _num(b.get("green_kwh")) or 0.0)
+    out["best_day"] = best.get("day") if (_num(best.get("green_kwh")) or 0.0) > 0 else None
+    return out

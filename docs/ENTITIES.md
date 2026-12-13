@@ -277,6 +277,38 @@ confidence: a number is only shown when it is measured.
 
 Reset the baseline with the service `daikin_cycle_ml.reset_savings_baseline`.
 
+#### Solar share
+
+`solar` (%, [#641](https://github.com/elRadix/daikin_cycle_ml/issues/641),
+every hour): how much of the heat pump's electricity this month was your
+own solar, directly or through the home battery. Works without any
+blueprint whenever the Energy dashboard knows a solar meter (and the heat
+pump's meter, or this integration's own `electrical_energy_total_today`).
+
+How it is counted, hour by hour from Home Assistant's hourly statistics:
+the house uses import + solar - export + battery out - battery in; the
+solar the house used directly is solar - export - the solar that charged
+the battery; the battery keeps track of how much of its charge was solar
+and gives that share back when it discharges. The heat pump gets the
+house's green fraction (**Proportional**, the default) or the first claim
+on it (**Heat pump first**, an upper bound), set in Configure → Energy.
+Without a grid import meter the house load is unknown and Heat pump first
+is used (`method`). Money only with a tariff: avoided import at the
+import price minus the feed-in the heat pump took away at the feed-in
+price.
+
+| Attribute | Meaning |
+|---|---|
+| `today` | So far today: `hp_kwh`, `green_kwh` (of which `direct_kwh` from the panels and `battery_kwh` through the battery), `green_pct`, `solar_kwh`, `export_kwh`, `import_kwh`, `house_kwh`, `value` (money), `method`, `hours` (not recorded) |
+| `week`, `month`, `season`, `year` | The same summed, with `days` and `best_day` (the day with the most green kWh) (not recorded) |
+| `days` | The last 31 days: green kWh, heat pump kWh, green %, value (not recorded) |
+| `mode`, `meters` | The allocation (`proportional`, `hp_first`) and the statistic ids read per series (`meters` not recorded) |
+| `reason` | `no_solar` (no solar meter), `no_heat_pump_meter`, `no_days` (no hourly statistics yet), else empty |
+
+Every finalised day also keeps its `solar` block in the day reports
+(#508), and the week, month, season and year reports sum it; days from
+before the update are filled in from the recorder's long-term statistics.
+
 #### Plan
 
 `plan` ([#652](https://github.com/elRadix/daikin_cycle_ml/issues/652),

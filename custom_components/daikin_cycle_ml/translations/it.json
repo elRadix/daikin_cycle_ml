@@ -804,11 +804,13 @@
           "energy_p1_peak": "Picco al quarto d'ora P1",
           "energy_weather": "Previsioni meteo",
           "energy_tank": "Accumulo acqua calda (litri)",
+          "solar_share": "Quota verde della pompa di calore",
           "energy_not_used": "Non usato",
           "gas_calorific_kwh_m3": "Potere calorifico del gas"
         },
         "data_description": {
           "energy_tank": "0 = dal codice del modello (per esempio ETVX…S18 = 180 L).",
+          "solar_share": "Come si divide l'energia solare autoconsumata: Proporzionale dà alla pompa di calore la stessa quota verde del resto della casa (scelta onesta predefinita); Prima la pompa di calore le dà la precedenza sul solare e sulla carica solare della batteria (un limite superiore). Senza contatore di prelievo si usa Prima la pompa di calore.",
           "energy_not_used": "Ciò che non hai: le funzioni che ne hanno bisogno restano spente.",
           "energy_import_price": "Un sensore di prezzo (per esempio Nord Pool). Vuoto = il prezzo della dashboard Energia o un'integrazione di prezzi dinamici.",
           "energy_solar": "Un sensore di energia fotovoltaica. Vuoto = la produzione della dashboard Energia.",
@@ -1027,6 +1029,9 @@
       },
       "savings": {
         "name": "Risparmio"
+      },
+      "solar": {
+        "name": "Quota solare"
       },
       "plan": {
         "name": "Pianificazione"
@@ -1928,6 +1933,12 @@
         "p1_peak": "Picco P1",
         "weather": "Previsioni meteo",
         "tank": "Accumulo acqua calda"
+      }
+    },
+    "solar_share": {
+      "options": {
+        "proportional": "Proporzionale",
+        "hp_first": "Prima la pompa di calore"
       }
     }
   },

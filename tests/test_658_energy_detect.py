@@ -102,7 +102,8 @@ def test_solar_battery_dynamic_prices() -> None:
     assert ln["import_price"] == {"status": "found", "from": "energy_dashboard",
                                   "entity": "sensor.nordpool_kwh_be", "kind": "dynamic", "provider": "Nord Pool"}
     assert ln["battery"] == {"status": "found", "from": "energy_dashboard", "meters": ["sensor.bat_in", "sensor.bat_out"],
-                             "soc": "sensor.bat_soc", "capacity_kwh": 10.0, "soc_from": "device"}
+                             "soc": "sensor.bat_soc", "capacity_kwh": 10.0, "soc_from": "device",
+                             "ins": ["sensor.bat_in"], "outs": ["sensor.bat_out"]}       # #641: kept apart
     assert ln["export_price"]["status"] == "missing"             # exports, no price: ask
     assert "forecast_entries" not in ln["solar"]
     # the dynamic price found by its integration when the dashboard has none
@@ -219,6 +220,7 @@ async def test_configure_energy_step(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert res["type"] == "create_entry"
     opts = entry.options
     assert opts["energy_tank"] == 180 and opts["energy_not_used"] == ["gas"] and opts["energy_solar"] is None
+    assert opts["solar_share"] == "proportional"                     # #641: the honest default
     await es.async_refresh(hass, entry.runtime_data)      # the reload after saving (mocked in tests) scans again
     assert entry.runtime_data.energy_setup["lines"]["tank"]["status"] == "override"
 

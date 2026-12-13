@@ -239,6 +239,8 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
         meters = [m for x in p["battery"] for m in (x["in"], x["out"]) if m]
         soc = b.get("soc") or battery_soc(entities, meters)
         lines["battery"] = _line("found", ed, meters=meters, soc=soc, capacity_kwh=b.get("capacity_kwh"),
+                                 ins=[x["in"] for x in p["battery"] if x["in"]],      # #641: charge meters
+                                 outs=[x["out"] for x in p["battery"] if x["out"]],   # #641: discharge meters
                                  soc_from=("energy_dashboard" if b.get("soc") else "device") if soc else None)
     else:
         lines["battery"] = _line("not_used")

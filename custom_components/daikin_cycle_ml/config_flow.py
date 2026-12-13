@@ -2077,6 +2077,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             data: dict[str, Any] = {k: user_input.get(k) for k in keys}
             data[_ed.CONF_NOT_USED] = list(user_input.get(_ed.CONF_NOT_USED) or [])
             data["gas_calorific_kwh_m3"] = user_input.get("gas_calorific_kwh_m3")
+            data["solar_share"] = user_input.get("solar_share", "proportional")   # #641
             return self._save(data)
         c: dict[str, Any] = dict(self.config_entry.options or {})
         found = getattr(getattr(self.config_entry, "runtime_data", None), "energy_setup", None) or {}
@@ -2087,6 +2088,9 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             schema[vol.Optional(key, description={"suggested_value": c.get(key)})] = sel
         schema[vol.Optional("gas_calorific_kwh_m3", description={"suggested_value": c.get("gas_calorific_kwh_m3")})] = \
             _num(8, 13, 0.1, "kWh/m³")  # #644
+        schema[vol.Required("solar_share", default=c.get("solar_share", "proportional"))] = \
+            selector.SelectSelector(selector.SelectSelectorConfig(
+                options=["proportional", "hp_first"], translation_key="solar_share"))   # #641
         schema[vol.Optional(_ed.CONF_NOT_USED, default=list(c.get(_ed.CONF_NOT_USED) or []))] = \
             selector.SelectSelector(selector.SelectSelectorConfig(
                 options=list(_ed.OVERRIDABLE), multiple=True, translation_key="energy_line"))

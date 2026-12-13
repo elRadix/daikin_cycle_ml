@@ -245,6 +245,7 @@ in this order:
 |---|---|
 | `energy_solar`, `energy_import_price`, `energy_export_price`, `energy_battery` (charge %), `energy_gas`, `energy_p1_peak`, `energy_weather` | An entity that replaces what was found |
 | `energy_tank` | The tank in litres; 0 = from the model code |
+| `solar_share` | How the solar the home used is split for the heat pump's green share ([#641](https://github.com/elRadix/daikin_cycle_ml/issues/641), sensor `solar`): **Proportional** (default) gives it the same green share as the rest of the house, **Heat pump first** the first claim (an upper bound) |
 | `energy_not_used` | Inputs you do not have: the features that need them stay off |
 | `gas_calorific_kwh_m3` | kWh per m³ of your gas (on the bill; about 10.5-11.5 in Belgium and the Netherlands); empty = 11.0. Used for the boiler's measured efficiency (#644) |
 

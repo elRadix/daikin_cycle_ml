@@ -804,11 +804,13 @@
           "energy_p1_peak": "P1-kwartierpiek",
           "energy_weather": "Weersverwachting",
           "energy_tank": "Warmwaterboiler (liter)",
+          "solar_share": "Groen aandeel van de warmtepomp",
           "energy_not_used": "Niet gebruikt",
           "gas_calorific_kwh_m3": "Calorische waarde gas"
         },
         "data_description": {
           "energy_tank": "0 = uit de modelcode (bijvoorbeeld ETVX…S18 = 180 L).",
+          "solar_share": "Hoe de zelf gebruikte zonnestroom verdeeld wordt: Evenredig geeft de warmtepomp hetzelfde groene aandeel als de rest van het huis (eerlijke standaard); Warmtepomp eerst geeft haar het eerste recht op de zonnestroom en de zonnelading van de batterij (een bovengrens). Zonder afnamemeter wordt Warmtepomp eerst gebruikt.",
           "energy_not_used": "Wat je niet hebt: de functies die het nodig hebben blijven uit.",
           "energy_import_price": "Een prijssensor (bijvoorbeeld Nord Pool). Leeg = de prijs uit het Energie-dashboard of een integratie met dynamische prijzen.",
           "energy_solar": "Een sensor voor zonne-energie. Leeg = de zonneproductie uit het Energie-dashboard.",
@@ -1027,6 +1029,9 @@
       },
       "savings": {
         "name": "Besparing"
+      },
+      "solar": {
+        "name": "Zonne-aandeel"
       },
       "plan": {
         "name": "Planning"
@@ -1928,6 +1933,12 @@
         "p1_peak": "P1-piek",
         "weather": "Weersverwachting",
         "tank": "Warmwaterboiler"
+      }
+    },
+    "solar_share": {
+      "options": {
+        "proportional": "Evenredig",
+        "hp_first": "Warmtepomp eerst"
       }
     }
   },

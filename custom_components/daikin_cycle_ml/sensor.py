@@ -1905,6 +1905,14 @@ SENSOR_DEFS: list[dict[str, Any]] = [
         "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "savings", None) or {}).items() if k != "state"},
     },
     {
+        # #641: the heat pump's green share (solar, directly or through the battery)
+        "key": "solar", "name": "Solar",
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": "%",
+        "value_fn": lambda s, c: (getattr(c, "solar", None) or {}).get("state"),
+        "attr_fn": lambda s, c: {k: v for k, v in (getattr(c, "solar", None) or {}).items() if k != "state"},
+    },
+    {
         # #652: today's timeline (prices, solar, outdoor, tank, runs) and the plan's actions
         "key": "plan", "name": "Plan",
         "value_fn": lambda s, c: ((getattr(c, "day_plan", None) or {}).get("next") or {}).get("kind")
@@ -2230,6 +2238,7 @@ LARGE_ATTR_SENSORS = frozenset({
     "boiler_gas_efficiency",                         # #644: last boiler runs
     "savings",                                       # #639: days, periods
     "plan",                                          # #652: today's hourly rows
+    "solar",                                         # #641: days, periods
 })
 
 
@@ -2253,6 +2262,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "readiness", "backtest", "act_gate",         # control (#646, #653)
         "price", "solar", "t_out", "tank", "tank_plan",  # plan (#652)
         "hp_plan", "room_plan", "runs", "actions",
+        "today", "week", "month", "season", "year", "meters",   # solar (#641; "days" above)
     })
 
 

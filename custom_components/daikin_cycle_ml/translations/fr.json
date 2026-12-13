@@ -804,11 +804,13 @@
                     "energy_p1_peak": "Pointe quart-horaire P1",
                     "energy_weather": "Prévisions météo",
                     "energy_tank": "Ballon d'eau chaude (litres)",
+                    "solar_share": "Part verte de la pompe à chaleur",
                     "energy_not_used": "Non utilisé",
                     "gas_calorific_kwh_m3": "Pouvoir calorifique du gaz"
                 },
                 "data_description": {
                     "energy_tank": "0 = d'après le code du modèle (par exemple ETVX…S18 = 180 L).",
+                    "solar_share": "Comment l'énergie solaire consommée sur place est répartie : Proportionnelle donne à la pompe à chaleur la même part verte qu'au reste de la maison (choix honnête par défaut) ; Pompe à chaleur d'abord lui donne la priorité sur le solaire et la charge solaire de la batterie (une borne haute). Sans compteur de prélèvement, Pompe à chaleur d'abord est utilisée.",
                     "energy_not_used": "Ce que vous n'avez pas : les fonctions qui en ont besoin restent désactivées.",
                     "energy_import_price": "Un capteur de prix (par exemple Nord Pool). Vide = le prix du tableau de bord Énergie ou une intégration de prix dynamiques.",
                     "energy_solar": "Un capteur d'énergie solaire. Vide = la production solaire du tableau de bord Énergie.",
@@ -1027,6 +1029,9 @@
             },
             "savings": {
                 "name": "Économies"
+            },
+            "solar": {
+                "name": "Part solaire"
             },
             "plan": {
                 "name": "Planification"
@@ -1928,6 +1933,12 @@
                 "p1_peak": "Pointe P1",
                 "weather": "Prévisions météo",
                 "tank": "Ballon d'eau chaude"
+            }
+        },
+        "solar_share": {
+            "options": {
+                "proportional": "Proportionnelle",
+                "hp_first": "Pompe à chaleur d'abord"
             }
         }
     },

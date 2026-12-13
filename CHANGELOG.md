@@ -247,7 +247,7 @@
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
   `test_652_plan_builder.py`, `test_652_planner_card.py`, `test_642_dhw_boost.py`,
-  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`.
+  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`.
 
 - Smart hot water blueprint (#642 part 2, boost-only): the Daikin
   schedule stays as it is; before a reheat at a poor hot-water COP (night,
@@ -265,6 +265,18 @@
   hot water); its advice is right when the boost slot was 1 K or more
   warmer outside than the reheat (room samples now keep the outdoor
   temperature).
+- Green share of the heat pump (#641 part 2, works without a blueprint):
+  new sensor `solar` (Solar share, %): how much of the heat pump's
+  electricity this month came from your own panels, directly or through
+  the home battery, with today, week, month, season and year (green kWh,
+  direct and battery part, solar, import, export, house use, money with a
+  tariff, the best day). Hour by hour from the Energy dashboard's meters;
+  the battery keeps track of how much of its charge was solar.
+  Proportional by default, *Heat pump first* in Configure → Energy.
+  Every finalised day keeps a `solar` block in the day reports (#508) and
+  the period reports sum it; older days are filled in from the recorder's
+  long-term statistics. The battery's charge and discharge meters are now
+  kept apart in the energy setup (`ins` / `outs`).
 - Planner card 1.2.0, **Hot water** tab (#652 phase 3, on #651 and #642;
   only when a tank reports): the tank now with its setpoint and where it
   comes from, hot water drawn today (draws, litres at 40 °C), standing

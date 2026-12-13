@@ -62,7 +62,8 @@ async def test_totals_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest
     async def hourly(hass: HomeAssistant, ids: list[str], start: dt.datetime,
                      end: dt.datetime) -> dict[str, dict[float, float]]:
         calls.append((list(ids), start, end))
-        hours = [start.timestamp() + i * H for i in range(int((end - start).total_seconds() // H))]
+        # real elapsed hours (aware datetimes with one tzinfo subtract as wall-clock time across DST)
+        hours = [start.timestamp() + i * H for i in range(int((end.timestamp() - start.timestamp()) // H))]
         return {ids[0]: {h: 1.0 for h in hours}, "sensor.pv": {h: 0.5 for h in hours},
                 "sensor.exp": {h: 0.25 for h in hours}}
     monkeypatch.setattr(es, "_hourly", hourly)
@@ -71,7 +72,8 @@ async def test_totals_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest
     hp_entity = er.async_get(hass).async_get_entity_id(
         "sensor", "daikin_cycle_ml", f"daikin_cycle_ml_{c.entry.entry_id}_electrical_energy_total_today")
     assert tot["meters"] == {"heat_pump": hp_entity, "solar": ["sensor.pv"], "export": ["sensor.exp"]}
-    assert calls[0][0] == [hp_entity, "sensor.pv", "sensor.exp"]
+    assert [hp_entity, "sensor.pv", "sensor.exp"] in [c[0] for c in calls]
+    assert calls[0][0] == [hp_entity, "sensor.pv", "sensor.imp", "sensor.exp"]   # #641: the solar blocks first
     rows = {r["day"]: r["data"] for r in await rp.fetch_days(c.db._require(), "2026-01-01", "2026-12-31", "all")}
     final = sorted(d for d in rows if d <= tot["through"])
     saved = [rows[d]["savings"]["saved_kwh"] for d in final
@@ -81,6 +83,10 @@ async def test_totals_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest
     el = [rows[d]["el_kwh"] for d in final if isinstance(rows[d].get("el_kwh"), (int, float))]
     assert tot["heat_cost"] == pytest.approx(sum(el) * 0.25, abs=0.01)
     assert tot["green_kwh"] == pytest.approx(0.25 * 24 * tot["days_green_kwh"], abs=0.5)   # DST: 23/25 h days
+    # #641: the same meters give the same green kWh in the day blocks (no import meter: heat pump first)
+    blocks = [rows[d]["solar"] for d in final if "solar" in rows[d]]
+    assert blocks and all(b["method"] == "hp_first" and b["mode"] == "proportional" for b in blocks)
+    assert sum(b["green_kwh"] for b in blocks) == pytest.approx(tot["green_kwh"], abs=0.01)
     # the sensors, the currency and the diagnostics
     specs = {d["key"]: d for d in sensor.SENSOR_DEFS}
     assert specs["heat_cost_total"]["value_fn"](None, c) == round(tot["heat_cost"], 3)
@@ -93,7 +99,7 @@ async def test_totals_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest
     before = dict(tot)
     c.energy_setup["lines"]["import_price"] = {"status": "found", "number": 9.0}
     await st.async_refresh(hass, c, now=_now())
-    assert c.energy_totals["heat_cost"] == before["heat_cost"] and len(calls) == 1
+    assert c.energy_totals["heat_cost"] == before["heat_cost"] and len(calls) == 2   # solar blocks kept too
 
 
 async def test_meters_and_green_without_solar(hass: HomeAssistant) -> None:

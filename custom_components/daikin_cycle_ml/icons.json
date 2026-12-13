@@ -195,6 +195,9 @@
       "savings": {
         "default": "mdi:piggy-bank-outline"
       },
+      "solar": {
+        "default": "mdi:solar-power-variant-outline"
+      },
       "plan": {
         "default": "mdi:timeline-clock-outline"
       },

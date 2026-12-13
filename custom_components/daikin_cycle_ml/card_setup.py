@@ -76,6 +76,7 @@ FIELDS: dict[str, dict[str, Any]] = {
     "energy_import_price": {"entity": "sensor", "default": None, "t": "energy"},
     "energy_export_price": {"entity": "sensor", "default": None, "t": "energy"},
     "energy_tank": {"num": (0, 1000, 10), "unit": "L", "default": 0, "t": "energy"},
+    "solar_share": {"opts": ["proportional", "hp_first"], "default": "proportional", "t": "energy", "sel": "solar_share"},
 }
 
 # card -> its settings, the inputs it needs and the rules it shows
@@ -104,7 +105,7 @@ CARDS: dict[str, dict[str, list[str]]] = {
         "checks": ["source", "water", "flow", "outdoor", "room", "weather", "floor_area", "heat_loss_days"],
     },
     "planner": {                                     # #652: today's timeline
-        "fields": ["energy_import_price", "energy_export_price", "energy_tank", "weather_entity",
+        "fields": ["energy_import_price", "energy_export_price", "energy_tank", "solar_share", "weather_entity",
                    "indoor_temp_sensor", "outdoor_sensor_entity"],
         "checks": ["source", "import_price", "export_price", "solar", "tank", "outdoor", "room", "weather",
                    "heat_loss_days"],

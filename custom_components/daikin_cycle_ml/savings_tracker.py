@@ -23,7 +23,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import backtest_runner, control_ledger, cooldown_learner, energy_statistics
+from . import backtest_runner, control_ledger, cooldown_learner, energy_statistics, solar_tracker
 from .engine import period_reports as pr
 from .engine import savings as sv
 from .storage import report_builder as rb
@@ -101,6 +101,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         await db.async_set_model_state(BASELINE_KEY, base)
 
     spans = sv.spans_of(ctrls, now)
+    solar = await solar_tracker.day_blocks(hass, coordinator, final=final, by_day=by_day, tz=tz)   # #641
     blocks: dict[str, dict[str, Any]] = {}
     updates: list[tuple[str, str, dict[str, Any]]] = []
     for day in final:
@@ -111,10 +112,12 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                     else {"v": sv.SAVINGS_VERSION, "freeze_day": base["freeze_day"], "reason": why})
             blocks[day] = want
         data = by_day[day][pr.ALL]["data"]
-        if data.get("savings") != want:
+        if data.get("savings") != want or day in solar:
             new = {k: val for k, val in data.items() if k != "savings"}
             if want is not None:
                 new["savings"] = want
+            if day in solar:
+                new["solar"] = solar[day]
             updates.append((day, pr.ALL, new))
     if updates:
         await rp.set_day_data(conn, updates)
