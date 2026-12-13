@@ -14,6 +14,11 @@
 - The Efficiency card converts heating-curve advice into the target's
   temperature unit and sends a supported step within bounds (#675).
 
+### Security
+
+- Manual database management now requires an active Home Assistant
+  administrator. Scheduled retention is unchanged.
+
 ## [1.40.2] - 2026-12-12
 
 ### Fixed
