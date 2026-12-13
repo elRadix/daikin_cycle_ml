@@ -226,3 +226,4 @@ tests under xdist (pass alone).
 | 381e652 | fix(solar): no planner database work without a solar meter and forecast (found by the M5 gate: setup tests with a mock database); test_648 Daily summary pin 1.7.0 |
 | — | M5 gate: full suite on 381e652: coverage 100.00 % (branch), no failures; only the known local `test_515_prod1_audit::test_late_failure_is_logged_not_raised` error. First run on 998a1c6 failed (4 tests, fixed in 381e652) |
 | c8817bb | M5 follow-up #641 battery target charge + full-by hour (Configure -> Energy, plan `battery_by` / `battery_short_kwh`) |
+| f507e01 | M6.22 #643 PR1 tariff formula (`price_factor` / `price_adder`) at every price reader; 15-min prices as the hour mean |
