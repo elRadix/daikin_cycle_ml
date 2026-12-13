@@ -298,3 +298,4 @@ tests under xdist (pass alone).
 | 0d7ee62 | M7.5 late refresh failure no longer logged as an asyncio ERROR (the test_515 error); upgrade test on the real prod-1 DB; full suite rc 0, 100.00 % |
 | db8be81 | M7.5 grandfathering of automations that acted on v1.40.2; act gate book kept over a restart (was dropped); blueprints from the `beta` branch (catalog, source_url, card 1.24.1, docs); full suite rc 0, 100.00 % |
 | b174168 | M7.5 cheap hours on zero / negative price days; docs/BETA.md tester guide; M7.5 audit rows with evidence |
+| eda8871 | merge of main (#675 #677 #679 #680 #684 #691) into beta: 5 conflicts resolved, full suite rc 0, 100.00 % |
