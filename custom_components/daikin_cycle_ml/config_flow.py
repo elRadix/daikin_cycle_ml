@@ -2080,6 +2080,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             data["solar_share"] = user_input.get("solar_share", "proportional")   # #641
             data["battery_target_soc"] = user_input.get("battery_target_soc", 100)   # #641: solar plan
             data["battery_target_hour"] = user_input.get("battery_target_hour")
+            data["price_factor"] = user_input.get("price_factor", 1.0)   # #643: tariff formula
+            data["price_adder"] = user_input.get("price_adder", 0.0)
             return self._save(data)
         c: dict[str, Any] = dict(self.config_entry.options or {})
         found = getattr(getattr(self.config_entry, "runtime_data", None), "energy_setup", None) or {}
@@ -2090,6 +2092,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             schema[vol.Optional(key, description={"suggested_value": c.get(key)})] = sel
         schema[vol.Optional("gas_calorific_kwh_m3", description={"suggested_value": c.get("gas_calorific_kwh_m3")})] = \
             _num(8, 13, 0.1, "kWh/m³")  # #644
+        schema[vol.Required("price_factor", default=c.get("price_factor", 1.0))] = _num(0.5, 3, 0.001)   # #643
+        schema[vol.Required("price_adder", default=c.get("price_adder", 0.0))] = _num(-0.5, 1, 0.001, "/kWh")
         schema[vol.Required("solar_share", default=c.get("solar_share", "proportional"))] = \
             selector.SelectSelector(selector.SelectSelectorConfig(
                 options=["proportional", "hp_first"], translation_key="solar_share"))   # #641

@@ -62,18 +62,26 @@ def day_hours(day: dt.date, tz: dt.tzinfo) -> list[float]:
     return [start + k * H for k in range(int(round((end - start) / H)))]
 
 
-def _at(points: Sequence[tuple[float, float]], ts: float) -> float | None:
-    """The value of a step series at ``ts`` (the last point at or before it)."""
-    val = None
-    for t, v in points:
-        if t > ts:
-            break
-        val = v
-    return val
+def step_mean(points: Sequence[tuple[float, float]], start: float, end: float) -> float | None:
+    """Time-weighted mean of a step series over ``start``..``end`` (from its
+    first value inside the window when none came before it)."""
+    before = [v for t, v in points if t <= start]
+    inside = [(t, v) for t, v in points if start < t < end]
+    if not before and not inside:
+        return None
+    s0, cur = (start, before[-1]) if before else inside[0]
+    total, last = 0.0, s0
+    for t, v in inside:
+        total += cur * (t - last)
+        cur, last = v, t
+    total += cur * (end - last)
+    return total / (end - s0)
 
 
 def price_row(hours: Sequence[float], prices: Sequence[tuple[float, float]]) -> list[dict[str, Any]]:
-    vals = [_at(prices, h + 1.0) for h in hours]
+    """The hour's price: the time-weighted mean of its quarters (#643: 15-min
+    prices) or the hour price itself."""
+    vals = [None if (m := step_mean(prices, h, h + H)) is None else round(m, 6) for h in hours]
     known = [v for v in vals if v is not None]
     levels: list[str | None] = [None] * len(vals)
     if len(known) >= 3:

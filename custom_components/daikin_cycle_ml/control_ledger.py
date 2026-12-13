@@ -21,6 +21,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .engine import control_savings as cs
+from .engine import day_plan as dp
 from .engine import day_expect as de
 from .engine import period_reports as pr
 from .storage import control_savings_store as store
@@ -29,29 +30,39 @@ RECOMPUTE_DAYS = 14
 PERIODS = ("week", "month", "season")
 
 
+CONF_PRICE_FACTOR = "price_factor"   # #643: import price = factor x the price sensor + adder (Configure -> Energy)
+CONF_PRICE_ADDER = "price_adder"
+
+
+def _opt(coordinator: Any, key: str) -> float | None:
+    v = (getattr(coordinator, "options", None) or {}).get(key)
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
 def price_source(coordinator: Any) -> dict[str, Any] | None:
+    """The import price: a fixed tariff, or a price entity with the
+    tariff formula (#643; only when it is not 1 x price + 0)."""
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("import_price") or {})
     if isinstance(line.get("number"), (int, float)):
         return {"kind": "fixed", "number": float(line["number"])}
     if isinstance(line.get("entity"), str):
-        return {"kind": "entity", "entity": line["entity"]}
+        src: dict[str, Any] = {"kind": "entity", "entity": line["entity"]}
+        a, b = _opt(coordinator, CONF_PRICE_FACTOR), _opt(coordinator, CONF_PRICE_ADDER)
+        if (a is not None and a != 1.0) or b:
+            src["formula"] = {"a": 1.0 if a is None else a, "b": b or 0.0}
+        return src
     return None
 
 
-def mean_over(points: Sequence[tuple[float, float]], start: float, end: float) -> float | None:
-    """Time-weighted mean of a step series over ``start``..``end`` (from its
-    first value inside the window when none came before it)."""
-    before = [v for t, v in points if t <= start]
-    inside = [(t, v) for t, v in points if start < t < end]
-    if not before and not inside:
-        return None
-    s0, cur = (start, before[-1]) if before else inside[0]
-    total, last = 0.0, s0
-    for t, v in inside:
-        total += cur * (t - last)
-        cur, last = v, t
-    total += cur * (end - last)
-    return total / (end - s0)
+def tariff(src: Mapping[str, Any] | None, v: float | None) -> float | None:
+    """A price sensor's value as the price you pay (the formula of ``src``)."""
+    f = (src or {}).get("formula")
+    if v is None or not f:
+        return v
+    return round(float(v) * float(f["a"]) + float(f["b"]), 6)
+
+
+mean_over = dp.step_mean           # time-weighted mean of a step series (the engine's)
 
 
 async def _points(hass: HomeAssistant, entity: str, start: float) -> list[tuple[float, float]]:
@@ -84,7 +95,7 @@ async def day_prices(hass: HomeAssistant, src: Mapping[str, Any] | None, days: S
     if src and src["kind"] == "fixed":
         return {d: float(src["number"]) for d in days}
     pts = await _points(hass, src["entity"], _bounds(days[0], tz)[0]) if src and days else []
-    return {d: mean_over(pts, *_bounds(d, tz)) if pts else None for d in days}
+    return {d: tariff(src, mean_over(pts, *_bounds(d, tz))) if pts else None for d in days}
 
 
 async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, final: Sequence[str],

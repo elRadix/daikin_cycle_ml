@@ -222,6 +222,7 @@ async def test_configure_energy_step(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert opts["energy_tank"] == 180 and opts["energy_not_used"] == ["gas"] and opts["energy_solar"] is None
     assert opts["solar_share"] == "proportional"                     # #641: the honest default
     assert opts["battery_target_soc"] == 100 and opts["battery_target_hour"] is None   # #641: full, as early as possible
+    assert opts["price_factor"] == 1.0 and opts["price_adder"] == 0.0     # #643: the sensor is the price you pay
     await es.async_refresh(hass, entry.runtime_data)      # the reload after saving (mocked in tests) scans again
     assert entry.runtime_data.energy_setup["lines"]["tank"]["status"] == "override"
 

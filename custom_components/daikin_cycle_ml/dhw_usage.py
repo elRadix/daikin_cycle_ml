@@ -345,12 +345,12 @@ def _num(v: Any) -> float | None:
 
 def _price(hass: HomeAssistant, coordinator: Any) -> float | None:
     """Import price now: the fixed number or the price entity (#658)."""
-    from .control_ledger import price_source  # pylint: disable=import-outside-toplevel
+    from .control_ledger import price_source, tariff  # pylint: disable=import-outside-toplevel
     src = price_source(coordinator) or {}
     if src.get("kind") == "fixed":
         return float(src["number"])
     st = hass.states.get(str(src.get("entity") or ""))
-    return _num(st.state) if st is not None else None
+    return tariff(src, _num(st.state)) if st is not None else None
 
 
 def _day_of(ts: float) -> tuple[str, int]:

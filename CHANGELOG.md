@@ -247,7 +247,7 @@
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
   `test_652_plan_builder.py`, `test_652_planner_card.py`, `test_642_dhw_boost.py`,
-  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`, `test_641_solar_report.py`, `test_641_solar_card.py`.
+  `test_642_smart_hot_water_bp.py`, `test_651_dhw_profile.py`, `test_651_dhw_advice.py`, `test_641_solar_share.py`, `test_641_solar_plan.py`, `test_641_solar_boost.py`, `test_641_solar_boost_bp.py`, `test_641_solar_report.py`, `test_641_solar_card.py`, `test_643_prices.py`.
 
 - Smart hot water blueprint (#642 part 2, boost-only): the Daikin
   schedule stays as it is; before a reheat at a poor hot-water COP (night,
@@ -317,6 +317,12 @@
   Planner: the solar boost window as an action and the spare solar per
   hour (#652); Efficiency, *Add a blueprint*: Smart hot water and Solar
   boost, with the missed-solar note under Solar boost.
+- Prices as you pay them (#643 part 1): Configure -> Energy *Price formula*
+  (factor x the price sensor + adder) for a spot price sensor without taxes
+  or mark-up, used wherever the integration prices electricity (ledger,
+  savings, green share, Planner, hot-water advice); a fixed tariff stays
+  as is. 15-minute prices (EU day-ahead since 2025-10) are averaged per
+  hour instead of taking the hour's first quarter.
 - Battery target for the solar plan (#641): Configure -> Energy *Battery
   target charge* (%, default 100) and *Battery full by* (hour, empty = as
   early as possible). With an hour the plan charges the battery as late as

@@ -804,6 +804,8 @@
           "energy_p1_peak": "Picco al quarto d'ora P1",
           "energy_weather": "Previsioni meteo",
           "energy_tank": "Accumulo acqua calda (litri)",
+          "price_factor": "Formula del prezzo: fattore",
+          "price_adder": "Formula del prezzo: maggiorazione",
           "solar_share": "Quota verde della pompa di calore",
           "battery_target_soc": "Carica obiettivo della batteria",
           "battery_target_hour": "Batteria piena entro (ora)",
@@ -812,6 +814,8 @@
         },
         "data_description": {
           "energy_tank": "0 = dal codice del modello (per esempio ETVX…S18 = 180 L).",
+          "price_factor": "Il tuo prezzo di prelievo = fattore x il sensore di prezzo + maggiorazione, per un sensore di prezzo spot senza tasse né ricarico del fornitore (per esempio 1,10 per il 10 % di IVA). 1 = il sensore è già il prezzo che paghi. Non usato con una tariffa fissa.",
+          "price_adder": "Aggiunta per kWh dopo il fattore: oneri di rete, tasse, ricarico del fornitore, nella valuta del sensore. 0 = niente da aggiungere.",
           "solar_share": "Come si divide l'energia solare autoconsumata: Proporzionale dà alla pompa di calore la stessa quota verde del resto della casa (scelta onesta predefinita); Prima la pompa di calore le dà la precedenza sul solare e sulla carica solare della batteria (un limite superiore). Senza contatore di prelievo si usa Prima la pompa di calore.",
           "battery_target_soc": "La carica (%) che il piano solare lascia alla batteria di casa prima di contare il solare come surplus per un boost. 100 = piena.",
           "battery_target_hour": "L'ora locale (0-23) entro cui la batteria deve raggiungere la carica obiettivo. Il piano la carica allora il più tardi possibile prima di quell'ora, così il sole precedente va prima a un boost. Vuoto: il prima possibile.",

@@ -21,7 +21,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .control_ledger import _points, price_source
+from .control_ledger import _points, price_source, tariff
 from .engine import day_plan as dp
 from .engine import dhw_schedule as dsch
 from .engine import energy_detect as ed
@@ -61,7 +61,8 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
         past.append((time.time(), v))
     if ahead:                                    # the provider's list wins where it has an hour
         past = [p for p in past if p[0] < ahead[0][0]] + ahead
-    return sorted(past), "dynamic" if ahead else "entity"
+    paid = [(t, x) for t, v in past if (x := tariff(src, v)) is not None]     # #643: as you pay it
+    return sorted(paid), "dynamic" if ahead else "entity"
 
 
 def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
