@@ -18,7 +18,7 @@ import aiosqlite
 from ..const import DAILY_SUMMARY_BACKFILL_KEY, MAX_COP, MAX_THERMAL_KW
 from ..engine.cycle_events import is_run_segment
 from ..engine.physics import COP_FLOOR
-from ..ml.features import VECTOR_LEN
+from ..ml.features import VECTOR_LEN, extract_feature_vector
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1314,6 +1314,66 @@ class CycleDB:
         await conn.commit()
         return merged_count
 
+    async def _merged_cop(
+        self,
+        conn: Any,
+        rows: list[aiosqlite.Row],
+        ids: list[int],
+        start: float,
+        end: float,
+        mode: str,
+    ) -> tuple[float | None, int, float | None, str, float | None] | None:
+        """Same-mode raw statistics, or an estimate from stored segment means.
+
+        Raw samples and stored means may describe the same observations, so
+        never add their counts together. The stored fallback weights the
+        segment means by their known sample counts; those means can be
+        power-weighted originally, so do not mark the result as high
+        confidence. Without a usable count we cannot safely merge that
+        stored measurement at all.
+        """
+        measured = [row for row in rows if row["cop_avg"] is not None]
+        if any((row["cop_sample_count"] or 0) <= 0 for row in measured):
+            return None
+        stored_n = sum(int(row["cop_sample_count"]) for row in measured)
+        ph = ",".join("?" * len(ids))
+        # Count original-mode rows before discarding outliers and transition
+        # artifacts. Removing a known bad sample doesn't mean history was
+        # lost, and must not send us back to a possibly contaminated mean.
+        async with conn.execute(
+            "WITH matched AS (SELECT s.cop, s.lwt, "
+            "s.cop > 0 AND s.cop <= ? AND COALESCE(s.is_transition_artifact, 0) = 0 AS valid "
+            "FROM cop_samples AS s WHERE s.ts BETWEEN ? AND ? "
+            "AND COALESCE(s.mode, 'unknown') = ? AND COALESCE(s.boiler_active, 0) = 0 "
+            f"AND EXISTS (SELECT 1 FROM cycles c WHERE c.id IN ({ph}) "
+            "AND COALESCE(c.mode, 'unknown') = ? AND s.ts BETWEEN c.start_ts AND c.end_ts)) "
+            "SELECT COUNT(*), COUNT(CASE WHEN valid THEN cop END), "
+            "AVG(CASE WHEN valid THEN cop END), AVG(CASE WHEN valid THEN cop * cop END), "
+            "AVG(CASE WHEN valid THEN lwt END) FROM matched",
+            (MAX_COP, start, end, mode, *ids, mode),
+        ) as cur:
+            available_n, n, mean, mean_sq, lwt = await cur.fetchone()
+        if available_n < stored_n:
+            mean = sum(row["cop_avg"] * row["cop_sample_count"] for row in measured) / stored_n
+            # Pool within- and between-segment variance only when each
+            # segment has a measured spread; otherwise the spread is unknown.
+            if all(row["cop_sample_stdev"] is not None for row in measured):
+                var = sum(
+                    row["cop_sample_count"] * (
+                        row["cop_sample_stdev"] ** 2 + (row["cop_avg"] - mean) ** 2
+                    ) for row in measured
+                ) / stored_n
+                stdev = var ** 0.5
+            else:
+                stdev = None
+            return mean, stored_n, stdev, "low" if stored_n >= 3 else "none", None
+
+        if n == 0:
+            return None, 0, None, "none", None
+        stdev = max(0.0, mean_sq - mean * mean) ** 0.5
+        confidence = "high" if n >= 12 else "medium" if n >= 6 else "low" if n >= 3 else "none"
+        return mean, n, stdev, confidence, lwt
+
     async def _apply_merge(
         self,
         keeper_id: int,
@@ -1328,21 +1388,48 @@ class CycleDB:
         forward path (async_merge_cycle_forward). Caller owns commit
         when conn is passed in.
         """
-        cop_avg, cop_count = await self._sample_aggregates(
-            keeper_start, keeper_end
-        )
+        ids = [keeper_id, *delete_ids]
+        ph = ",".join("?" * len(ids))
+        async with conn.execute(
+            f"SELECT * FROM cycles WHERE id IN ({ph}) ORDER BY id = ? DESC",
+            (*ids, keeper_id),
+        ) as cur:
+            rows: list[aiosqlite.Row] = list(await cur.fetchall())
+        mode = rows[0]["mode"] or "unknown"
+        matching = [r for r in rows if (r["mode"] or "unknown") == mode]
+        cop = await self._merged_cop(conn, matching, ids, keeper_start, keeper_end, mode)
+        if cop is None:
+            return 0
+        cop_avg, cop_count, cop_stdev, cop_confidence, lwt_avg = cop
+
+        def _weighted(key: str) -> float | None:
+            observed = [
+                (float(r[key]), float(r["duration_s"])) for r in matching
+                if r[key] is not None and (r["duration_s"] or 0) > 0
+            ]
+            if not observed:
+                return None
+            return sum(value * duration for value, duration in observed) / sum(
+                duration for _, duration in observed
+            )
+
+        duration = int(keeper_end - keeper_start)
+        rps_max = max((r["rps_max"] for r in matching if r["rps_max"] is not None), default=None)
+        rps_avg = _weighted("rps_avg")
+        dt_avg = _weighted("dT_avg")
+        outdoor = _weighted("outdoor_temp")
+        thermal = _weighted("thermal_kw_avg")
         await conn.execute(
             "UPDATE cycles SET end_ts = ?, duration_s = ?, "
-            "cop_avg = ?, cop_sample_count = ?, "
-            "is_reconstructed = 1 WHERE id = ?",
-            (keeper_end, int(keeper_end - keeper_start),
-             cop_avg, cop_count, keeper_id),
+            "cop_avg = ?, cop_sample_count = ?, cop_sample_stdev = ?, cop_confidence = ?, "
+            "rps_max = ?, rps_avg = ?, dT_avg = ?, outdoor_temp = ?, thermal_kw_avg = ?, "
+            "cluster_id = NULL, is_reconstructed = 1 WHERE id = ?",
+            (keeper_end, duration, cop_avg, cop_count, cop_stdev, cop_confidence,
+             rps_max, rps_avg, dt_avg, outdoor, thermal, keeper_id),
         )
         # #400: carry BUH/defrost flags and the peak dT of absorbed
         # runs into the keeper; a defrost in the absorbed half was
         # silently dropped before.
-        ids = [keeper_id, *delete_ids]
-        ph = ",".join("?" * len(ids))
         await conn.execute(
             "UPDATE cycles SET "
             f"buh_used = (SELECT MAX(COALESCE(buh_used, 0)) FROM cycles WHERE id IN ({ph})), "
@@ -1350,10 +1437,25 @@ class CycleDB:
             # #571: and their BUH / defrost seconds (#421), else the run said
             # "BUH used, 0 min" (SUM stays NULL when no half was timed)
             f"buh_s = (SELECT SUM(buh_s) FROM cycles WHERE id IN ({ph})), "
-            f"defrost_s = (SELECT SUM(defrost_s) FROM cycles WHERE id IN ({ph})), "
+            # A zero from a different segment is not a measurement of a
+            # legacy defrost. Keep an unknown total unless some defrost
+            # time was actually measured; positive measured time still adds up.
+            "defrost_s = (SELECT CASE WHEN SUM(defrost_s) = 0 "
+            "AND MAX(defrost_used = 1 AND defrost_s IS NULL) THEN NULL "
+            f"ELSE SUM(defrost_s) END FROM cycles WHERE id IN ({ph})), "
             f"dT_max = COALESCE((SELECT MAX(dT_max) FROM cycles WHERE id IN ({ph})), dT_max) "
             "WHERE id = ?",
             (*ids, *ids, *ids, *ids, *ids, keeper_id),
+        )
+        # Do not keep the feature vector or cluster of only the first
+        # segment. Rebuild any existing keeper vector from the merged record;
+        # unavailable indoor/LWT measurements use the standard null encoding.
+        async with conn.execute("SELECT * FROM cycles WHERE id = ?", (keeper_id,)) as cur:
+            merged = await cur.fetchone()
+        vector = extract_feature_vector(dict(merged), lwt_avg=lwt_avg, thermal_kw_avg=thermal or 0.0)
+        await conn.execute(
+            "UPDATE features SET vector_json = ? WHERE cycle_id = ?",
+            (json.dumps(vector), keeper_id),
         )
         deleted = 0
         for did in delete_ids:
@@ -4151,13 +4253,19 @@ class CycleDB:
     async def async_defrost_duration_since(
         self, since_ts: float
     ) -> float | None:
-        """Sum duration_s of defrost cycles with end_ts >= since_ts, or None."""
+        """Sum measured defrost seconds from closed runs inside the window.
+
+        Legacy flags do not tell us how long defrost lasted. For a run
+        crossing the cutoff, a run-level total cannot tell us how much of
+        that defrost occurred in the window, so do not attribute it here.
+        """
         if self._conn is None:
             return None
         try:
             cur = await self._conn.execute(
-                "SELECT SUM(duration_s) FROM cycles "
-                "WHERE defrost_used = 1 AND end_ts >= ?",
+                "SELECT SUM(defrost_s) FROM cycles "
+                "WHERE defrost_used = 1 AND start_ts >= ? "
+                "AND end_ts IS NOT NULL AND defrost_s >= 0",
                 (float(since_ts),),
             )
             row = await cur.fetchone()

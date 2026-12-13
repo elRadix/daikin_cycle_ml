@@ -1211,7 +1211,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._defrost_7d_sum: int = 0
         # #463: weather-aware weekly defrost limit (engine/defrost_limit).
         self._defrost_7d: dict[str, Any] = {}
-        self._defrost_7d_duration_s: float = 0.0
+        self._defrost_7d_duration_s: float | None = None
         self._buh_7d_count: int = 0
         self._buh_7d_ratio: float = 0.0
         # I1: db_retention_warning cache (refreshed in _refresh_7d_rollups)
@@ -6317,7 +6317,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 _dds = await _db.async_defrost_duration_since(
                     time.time() - (7 * 86400)
                 )
-                self._defrost_7d_duration_s = float(_dds or 0.0)
+                self._defrost_7d_duration_s = _dds
             except Exception:
                 _LOGGER.debug("defrost 7d duration failed", exc_info=True)
             _buh = sum(int(r.get("buh_count", 0) or 0) for r in rows)
@@ -7236,7 +7236,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         _ks = getattr(self, "_kmeans_stale", {}) or {}
         _ea = getattr(self, "_energy_daily_anomaly", {}) or {}
         _ad = getattr(self, "_avg_duration_7d_min", None)
-        _d7d = int(round(float(getattr(self, "_defrost_7d_duration_s", 0.0) or 0.0) / 60.0))
+        _defrost_seconds = getattr(self, "_defrost_7d_duration_s", None)
+        _d7d = int(round(_defrost_seconds / 60.0)) if _defrost_seconds is not None else None
         ctx = {
             "pendulum": {
                 "target_cph": opts.get("pendulum_cycles_per_hour", 4),

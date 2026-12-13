@@ -34,6 +34,10 @@
   power and compressor-speed measurements, and the v35 repair preserves
   hourly mode summaries when their raw samples are absent (#697).
 
+- Merging cycle records preserves valid COP measurements and compressor peaks,
+  and excludes unrelated, flagged, and co-fire samples. Defrost alerts no longer
+  report whole heating runs as defrost time (#701).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added
