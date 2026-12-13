@@ -132,8 +132,8 @@ down as a known limitation with the feature turned off.
 |---|---|---|---|
 | Code quality | Full `scripts/ci-local.sh` on the final HEAD | P0 | done: full pytest on `db8be81` (xdist 4): rc 0, 0 failed, coverage 100.00 %; ci-fast (ruff, mypy strict, pylint, markdown) PASS |
 | Code quality | test_515 late-failure error: fix or isolate reproducibly | P0 | done: a real log issue, not a test flake. `asyncio.shield` + `wait_for` logged a late failure as an asyncio ERROR on Python 3.13+; `_bounded_refresh` now uses `asyncio.wait` |
-| Code quality | Flaky solar boost blueprint test (test_641_solar_boost_bp) | P0 | todo |
-| Code quality | Card-state fixture generator (test_427 dump) | P1 | todo |
+| Code quality | Flaky solar boost blueprint test (test_641_solar_boost_bp) | P0 | not reproduced: 5 isolated runs + full suites on `0d7ee62` and `db8be81` green; watch in CI |
+| Code quality | Card-state fixture generator (test_427 dump) | P1 | deferred to beta.2: fixtures still come from production code (R397); regenerate when a card state changes |
 | Code quality | Strict mypy, Ruff, coverage 100 % | P0 | done: ci-fast + full suite on `db8be81` |
 | Code quality | Engine dependencies (no HA import) and module size (< 500 lines for new files) | P1 | done: only `engine/model_datasheets.py` imports Home Assistant (Store; on main since #310, not beta work); no new file >= 500 lines |
 | Safety | Every blueprint's readiness / act gate, exemptions listed | P0 | done: GATED = comfort trim, guard, start / stop, smart hot water, solar boost, cheap hours; learning phase guard exempt (only switches automations off); grandfathering for automations that acted first (`db8be81`, `tests/test_m75_grandfather.py`) |
@@ -156,7 +156,7 @@ down as a known limitation with the feature turned off.
 | Energy | Forecast skill gating | P1 | done (tests): `test_641_solar_plan::test_forecast_bias_is_learned_and_used_only_with_skill` |
 | Release | Manifest and release version (on the user's go) | P1 | todo |
 | Release | Changelog and known limitations | P1 | done: CHANGELOG [Unreleased], known limitations in `docs/BETA.md` |
-| Release | README and screenshots | P1 | todo |
+| Release | README and screenshots | P1 | partial: README import buttons on `beta`; Efficiency card 1.24.x screenshots checked in Chromium (season); full screenshot refresh with beta.2 |
 | Release | New blueprint modes documented | P1 | done: `docs/BETA.md` table + BLUEPRINTS.md act gate / upgrade |
 | Release | Beta tester instructions | P1 | done: `docs/BETA.md` |
 | Release | GitHub pre-release after approval (user) | P1 | todo |
@@ -296,3 +296,5 @@ tests under xdist (pass alone).
 | 23049fc | M8.24 #646 §8 part 1 season (heating / summer / cooling): space-heating blueprints held back and released in summer and while cooling |
 | a6fde53 | M8.24 #646 §8 part 2 Efficiency card 1.24.0 season note and Paused reason; then feature freeze: M7.5 stabilization added |
 | 0d7ee62 | M7.5 late refresh failure no longer logged as an asyncio ERROR (the test_515 error); upgrade test on the real prod-1 DB; full suite rc 0, 100.00 % |
+| db8be81 | M7.5 grandfathering of automations that acted on v1.40.2; act gate book kept over a restart (was dropped); blueprints from the `beta` branch (catalog, source_url, card 1.24.1, docs); full suite rc 0, 100.00 % |
+| b174168 | M7.5 cheap hours on zero / negative price days; docs/BETA.md tester guide; M7.5 audit rows with evidence |
