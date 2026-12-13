@@ -221,3 +221,4 @@ tests under xdist (pass alone).
 | 3e83c45 | M5.19 #641 PR2 green share of the heat pump (sensor `solar`, `solar_share` option, day blocks + period rows) |
 | d25a7ad | M5.19 #641 PR3 solar plan: forecast bias learning (skill-gated), base load, battery, ramp-up, boost plan; #652 ph4 `spare` row + `solar_boost` action |
 | 5908ee4 | M5.20 #641 PR4 Solar boost blueprint 1.0.0, `engine/solar_boost.py`, role `solar_boost` + arbitration, boost scoring + size factor; Efficiency card 1.21.1 |
+| f099bae | M5.21 #641 PR5 part 1: `missed` advice on the `solar` sensor, savings periods `green` (#639), `solar_boost` in plan `next` |
