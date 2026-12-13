@@ -505,6 +505,10 @@
   now waits with `asyncio.wait` (no shield, no cancel), so only the
   warning remains (M7.5, roadmap #653).
 
+- The manifest declares `energy` as an after-dependency: the energy
+  auto-detect (#658) reads the Energy dashboard, and hassfest rejected the
+  undeclared use.
+
 ### Security
 
 - Release all (`release_control`), Apply (`approve_advice`) and Dismiss

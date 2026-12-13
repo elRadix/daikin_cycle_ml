@@ -2,6 +2,7 @@
   "domain": "daikin_cycle_ml",
   "name": "Daikin Cycle ML",
   "after_dependencies": [
+    "energy",
     "recorder"
   ],
   "categories": [
