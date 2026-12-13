@@ -5,7 +5,9 @@
 ### Added
 
 - Planner card 2.0.0 (#672, in progress): five tabs (Today, Plan, Hot water, Savings; Settings to follow), a Today tab led by the next recommendation with room / saving / price / solar tiles, a compact price chart with the windows ahead, the upcoming actions, a foldable timeline and measured cost against the usual hours; redraws on `heat_cost_total`. The plan's `house` also carries `room_c`. Plan tab with one card per action (reason, saving, room effect, details), Hot water with the modelled tank line and a read-only Safety section, Savings with a week / month / year switch, measured cost against the usual hours and today's modelled chances kept apart. Settings tab: grouped planner settings from `get_card_setup`, comfort profiles that set only `plan_preheat_k` / `plan_coast_k` with a before / after room band, a draft with Save / Cancel / Reset to defaults, saved by administrators via `set_card_settings`, read-only for other users. After review: Save waits until the reloaded integration reports the saved values, changed fields are validated with the error at the field, pre-heat and coast are sliders, the Settings tab and the button under the card (now *Checks and diagnostics*, linking to the tab) share one `get_card_setup`.
+
 - Planner comfort band settings (#672): Configure -> Energy `plan_preheat_k` (default 1.0 K) and `plan_coast_k` (default 0.5 K) set how far the house plan may preheat above and coast below the room target; the defaults keep today's plan. The plan's `house` now carries `band_k` and `target_c`. Capability audit for Planner card v2.0 in `docs/roadmap/PLANNER_V2_CAPABILITIES.md`.
+
 - Fail-safe release (#646 §1, roadmap #653 M0): every value a blueprint
   writes away from its normal setting is held with the value to return to.
   Daikin Cycle ML puts it back when the automation is turned off or
@@ -15,6 +17,7 @@
   takes `restore` and `max_hold_h`; the `control` sensor shows `held` and
   `released`; diagnostics section `control_hold`. A value a person changes
   is theirs and is not put back; a curve sync is never held.
+
 - Advice contract (#645 PR1, roadmap #653 M0): `report_action` with
   `kind: advice` records what a blueprint would do (action, best time, why,
   expected saving or loss, confidence, comfort effect, expiry) without
@@ -23,12 +26,14 @@
   expires every advice is scored (room blueprints: was the advised
   direction what the room needed). The `control` sensor shows `advice` and
   `advice_score` (7 / 30 days); diagnostics section `advice`.
+
 - Advice in the Efficiency card (#645 PR2, roadmap #653 M3): the Control
   tab lists what each blueprint in Advise mode would do, with the best
   time, the saving or loss, the confidence and why, and this week's advice
   score; card 1.18.0. New service `dismiss_advice` (an open advice is not
   followed and not counted as missed, but still scored; `advice_score`
   counts `dismissed`), used by the card's **Dismiss** button.
+
 - Advise mode in every official blueprint (#645 PR3, roadmap #653 M3): a
   *Mode* input (Act / Advise only) on the comfort trim 1.7.0, room start /
   stop 1.3.0, turnover guard 1.5.0 and learning guard 1.2.0. In Advise
@@ -38,6 +43,7 @@
   is no longer needed. The P1/P2 curve sync 1.3.0 can *Propose only*: it
   lists the field settings it would change (old → new) in a message and
   as advice before anything is written.
+
 - Ask mode and advice digest (#645 PR4, roadmap #653 M3): the four
   automation blueprints get *Ask (apply on a tap)* (trim 1.8.0, start /
   stop 1.4.0, turnover guard 1.6.0, learning guard 1.3.0). The
@@ -48,6 +54,7 @@
   exactly that step. Option *Daily advice digest* (off by default): the
   open advice and the week's score once a day at 18:00. `advice_score`
   counts `approved`.
+
 - Reports card 1.7.0: **Savings** tab (#639 PR3, roadmap #653 M3). The
   period against the frozen baseline of your own history at the same
   weather: *Collecting*, *No measurable difference* or the saved kWh and
@@ -55,14 +62,17 @@
   confidence), COP now and of the baseline, starts and backup-heater
   minutes avoided, blueprint / mixed / manual days, the saving per day with
   its running total, the best and weakest day and the days not judged.
+
 - Savings badge in the header bar of every native card (#639 PR3), next to
   *Controlled by*: *−8 % energy this month · COP +0.3*, only when the
   month (or else the season) is measured with medium or high confidence.
   Building 1.8.0, Daily summary 1.6.0, Efficiency 1.20.0, Performance
   1.8.0, Planner 1.1.0, Reports 1.7.0.
+
 - Efficiency card 1.20.0, Control tab: the gain of every blueprint since it
   started controlling, in kWh and money with the days judged and the
   confidence (control ledger, #639 PR3 / #652), after its first 48 h.
+
 - Efficiency card 1.21.0, Control tab: the values blueprints hold away
   from their normal setting, with **Release all** and the last releases
   with their reason (#646 §1); the write budget per connection with each
@@ -71,13 +81,17 @@
   backtest on the last 30 days (#646 §4 + §5), and whether it may act
   yet (#653); a warning when an averaged room temperature meets one room's
   setpoint (#659).
+
 - Planner card 1.1.0, Setup tab: **Re-scan** searches the energy inputs
   again (#658); service `get_card_setup` takes `rescan: true`.
+
 - Configure -> Device: the same note under the sensors when the indoor
   sensor averages several rooms and the room setpoint belongs to one
   (#659), in the language of Home Assistant.
+
 - Daily summary card 1.6.0, Today tab: one line against the savings
   baseline, the last judged day and the month (#639 PR3).
+
 - One write budget per backend for all blueprints (#646): writes are counted per
   backend over 24 h (Onecta 40, P1/P2 288, ESPAltherma 96), a reserve is kept for
   the fail-safe release, the rest is shared by priority. A fixed priority order
@@ -86,6 +100,7 @@
   held-back blueprint is blocked and gets an advice line ("held back by ...
   until ..."), never a silent skip. `control` sensor attributes `budget` and
   `held_back`; diagnostics section `control_budget`.
+
 - Damped LWT comfort trim 1.6.0 (#659): Daikin Cycle ML measures how long the
   house takes to answer a step (room slope fitted on the offset some hours
   earlier) and publishes it on the `control` sensor
@@ -93,6 +108,7 @@
   (the setting is the minimum), does not reverse a step before it worked out,
   holds after hot water and defrost, and narrows its range after 2 reversals
   in 48 h. New `control` attribute `room_target_mismatch`.
+
 - Energy auto-detect (#658): solar and its forecast, grid meters and prices
   (fixed or dynamic: Nord Pool, Tibber, ENTSO-e, EasyEnergy, Frank Energie,
   Zonneplan, EnergyZero), home battery and its charge, gas, the P1
@@ -101,12 +117,14 @@
   dashboard, known integrations and Home Assistant itself. New Configure
   step **Energy** shows what was found and takes overrides; diagnostics
   section `energy_setup`. Re-scanned when the Energy dashboard changes.
+
 - Hot water usage (#651, phase 1): the tank temperature (R5T) is stored once
   a minute (new table `dhw_tank_samples`, data migration v36, filled once
   from the recorder history). New sensor `dhw_usage`: hot water drawn today
   (kWh, litres of 40 °C water, each draw), the tank's standing loss and the
   highest temperature the heat pump reaches without the electric heater.
   Off without a tank. Diagnostics section `dhw_tank`.
+
 - Hot water pattern (#651, phase 2): every 6 h the draws of the last eight
   weeks give a weekly profile per weekday and 30-min slot (energy, chance
   of a draw, energy per draw), recent weeks weighing more; away days (no
@@ -114,6 +132,7 @@
   weekday; no profile before 7 learned days. Attribute `profile` on
   `dhw_usage` (not recorded). A draw now also carries its onset time
   (`onset_ts`): with 0.5 K steps its start can be an hour early.
+
 - Hot water advice (#651, phase 3, advice only): the tank temperature the
   learned pattern needs before each expected draw (energy + 20 % reserve +
   standing loss since the reheat before it, 45 °C at least, at most what
@@ -125,6 +144,7 @@
   comes 12 h later is named. Attribute `setpoint_advice` on `dhw_usage`
   (not recorded) with a text in EN / NL / FR / IT. Hot-water runs carry
   their end time.
+
 - Hot-water schedule judged (#642, part 1, advice only): the reheats of the
   Daikin Onecta tank schedule (`daikin_onecta.get_schedule_data`), or the
   pattern learned from four weeks of hot-water runs, are judged every 6 h
@@ -132,11 +152,13 @@
   Attribute `schedule` on `dhw_usage` with the expected COP now and in the
   best slot (09:00-20:00), the kWh saved and an advice text (EN/NL/FR/IT).
   Nothing is written.
+
 - Disinfection check (#642): `schedule.legionella` gives when the tank was
   last at 60 °C or more, the days since and `ok` / `overdue` (more than 8
   days while the tank series covers more) / `no_data` / `off` (when the
   P1/P2 bridge reads the disinfection disabled), plus the disinfection
   field settings 2-00..2-04 when the bridge reads them.
+
 - Boiler gas measured (#644, part 1, hybrid and bivalent installs): each
   boiler run's heat (flow x ΔT) and gas (meter from the Energy dashboard or
   Configure → Energy, kWh from m³ with the new option
@@ -144,6 +166,7 @@
   late gas meters. New sensor `boiler_gas_efficiency` (heat per kWh of gas,
   after 3 runs); store `daikin_cycle_ml.boiler_<entry>`; diagnostics
   section `boiler_gas`.
+
 - Heat source cost (#644, part 2, hybrids): what a kWh of heat costs from
   the heat pump (electricity price ÷ COP) and from the boiler (gas price ÷
   the measured efficiency, 0.90 until measured), the break-even COP and the
@@ -154,6 +177,7 @@
   gas price), boiler runs keep their outdoor mean (`t_out`), diagnostics
   section `hybrid_cost`. Reports card 1.9.0: **Heat pump or boiler** in
   the Savings tab (hybrids).
+
 - Best switch-over temperature (#644, part 3, advice only): from the
   measured COP per outdoor band and what you pay (this month's price paid
   by the heat pump, the gas price, the boiler's efficiency), the outdoor
@@ -161,6 +185,7 @@
   the unit's bivalent switch-over (field setting C-03, read through a P1/P2
   bridge): lower, raise or keep. `heat_source_cost.now.advice`; a line in
   the Reports card's Heat pump or boiler section.
+
 - Two-point heating curve advice (#660, advice only): from the finalised
   days (outdoor, indoor, mean water temperature), the house's heat-loss fit
   and an emitter law per heating system, the curve that holds the room
@@ -168,6 +193,7 @@
   field settings [1-00]..[1-03]), with a confidence per point. Attribute
   `curve_2pt` on `heating_curve_advice`; diagnostics section `curve_2pt`.
   On prod-1's days (fan coils, flat LWT of about 30 °C) it advises 38 / 25.
+
 - Two-point curve, second part (#660): the unit's curve is read from the
   P1/P2 field settings [1-00]..[1-03] (`current_curve`, `delta_at`) and
   its outdoor points replace -10 / +15; daily points with the room
@@ -176,6 +202,7 @@
   day). Efficiency card 1.21.0, Curve tab: advised curve, the unit's
   curve, daily squares coloured by the room, the advised values in large
   type with their field settings and confidence. EN / NL / FR / IT.
+
 - Savings against your own frozen baseline (#639, part 1): the #547 models
   (heat-loss fit, COP per outdoor band, hot water per weekday) are frozen
   once, at the first blueprint write, or after 30 qualifying days without a
@@ -190,11 +217,13 @@
   baseline days and 7 judged days; a day colder than the baseline ever saw
   is not judged. On prod-1 (no blueprint) it reads -3 % at an unchanged
   COP: no measurable difference.
+
 - Sensor `savings` (#639, part 2): kWh saved this month, only when measured
   with medium or high confidence; attributes `status`, `confidence`,
   `baseline`, `periods` (week, month, season, since the freeze),
   `by_control` and the last 62 days (large attributes not recorded).
   Diagnostics section `savings`.
+
 - Control ledger (#652, phase 1): one row per blueprint and day in the new
   table `control_savings` (data migration v37): the comfort trim modelled
   from its water-temperature offset (Carnot ratio), the other blueprints
@@ -204,18 +233,21 @@
   tariff, or the day's mean of a price entity). A loss is shown as a loss.
   Attribute `controllers` on `savings` (week, month, season, total per
   blueprint).
+
 - Readiness and backtest (#646 §4 + §5): the `control` sensor lists per
   blueprint what is ready (room sensor, control entity, heat loss,
   14 days of history; home profile or datasheet as fallback) and what it
   would have done over your last 30 days (kWh and % saved, writes, cold
   hours, how far one step moves the room), as a replay of your own
   history.
+
 - Heat planner engine (#646, #657): `engine/heat_dp.py` (dynamic
   programming over the store temperature, ported from EMHASS, MIT) and
   `engine/heat_model.py` (COP, hot-water tank, draws by local clock time,
   heat-arrival delay, house zone from our measured UA and C). Not wired to
   an entity yet: the planner steps of the roadmap use it. Notice in
   LICENSES/EMHASS-MIT.txt, credit in README and docs/ML.md §12.
+
 - Native Planner card (#652, roadmap #653 M3): `custom:daikin-planner-card`
   1.0.0 shows today on one time axis: price lane with cheap and dear hours,
   solar forecast, outdoor and tank temperature (measured, then forecast and
@@ -231,6 +263,7 @@
   settings (`get_card_setup` / `set_card_settings`), and links to the Energy
   dashboard settings and Configure → Energy. The plan now also reads a
   feed-in price given as a sensor.
+
 - Today's plan (#652, roadmap #653 M3): new sensor `plan` with the day's
   timeline on hourly slots, every 15 min. Before now it holds what was
   measured (outdoor temperature, compressor runs, tank temperature), after
@@ -243,6 +276,7 @@
   and learned heat storage, against holding the room flat. State = the next
   action. Reads only: nothing is switched. Attributes not recorded;
   diagnostics section `day_plan`.
+
 - Whole-house heat storage (#655, part 2): learned from nights the
   compressor is off (room falling towards outside, T = T_out + dT x
   e^(-t/tau)); C = UA x tau once 3 nights are found (room sensor needed).
@@ -251,17 +285,20 @@
   attributes `keeps_from`, `house_tau_h`, `house_capacity_kwh_k`,
   `house_cools_1k_h`, `house_nights`; diagnostics section `house_cooldown`.
   Building card 1.7.2: "your house cools 1 °C in ... h".
+
 - Floor heating area (#655, part 1): optional home-profile field (Configure,
   `set_home_profile`) for the floor with heating pipes only. Set, it
   replaces the heated floor area x the emitter share in the floor battery,
   its "keeps warm" time and the heat-loss drift correction (a mixed house
   with 9 m² of floor heating: 0.9 kWh instead of 6.5 kWh).
+
 - Long-term statistics (#646 §9): sensors `savings_total` (kWh, can go
   down), `avoided_cost_total` and `heat_cost_total` (your currency, from the
   import price) and `green_energy_total` (heat pump kWh covered by your own
   solar, hour by hour). Each finalised day adds once and is never taken out,
   so Home Assistant keeps them for years and they can go on the Energy
   dashboard or a statistics graph. Totals in diagnostics (`savings`).
+
 - Tests: `test_646_control_hold.py`, `test_646_failsafe_release.py`, `test_646_control_budget.py`, `test_659_trim_response.py`, `test_658_energy_detect.py`, `test_651_dhw_tank.py`, `test_642_dhw_schedule.py`, `test_644_boiler_gas.py`, `test_660_curve_2pt.py`,
   `test_639_savings.py`, `test_652_control_ledger.py`, `test_645_advice.py`, `test_646_energy_totals.py`, `test_646_backtest.py`,
   `test_655_cooldown.py`, `test_657_heat_dp.py`, `test_657_heat_model.py`, `test_652_day_plan.py`,
@@ -284,6 +321,7 @@
   hot water); its advice is right when the boost slot was 1 K or more
   warmer outside than the reheat (room samples now keep the outdoor
   temperature).
+
 - Green share of the heat pump (#641 part 2, works without a blueprint):
   new sensor `solar` (Solar share, %): how much of the heat pump's
   electricity this month came from your own panels, directly or through
@@ -296,6 +334,7 @@
   the period reports sum it; older days are filled in from the recorder's
   long-term statistics. The battery's charge and discharge meters are now
   kept apart in the energy setup (`ins` / `outs`).
+
 - Solar plan (#641 part 3): every hour the `solar` sensor's `plan` and
   `next_boost` attributes show the spare solar for the rest of today
   (forecast - house - the heat pump's normal use - the battery, which
@@ -306,6 +345,7 @@
   power and capacity. The Planner timeline gets a `spare` row and a
   `solar_boost` action (#652 phase 4); diagnostics `solar_plan`. Reads
   only: the Solar boost blueprint follows in part 4.
+
 - **Solar boost** blueprint 1.0.0 (#641 part 4): boosts the heat pump in
   today's spare-solar window: a hot-water boost (P1/P2, ESPAltherma,
   Onecta *performance*), else the leaving water offset, else the room
@@ -319,6 +359,7 @@
   start / stop leaves the heating as it is and Smart hot water waits
   (control role `solar_boost`, readiness with the solar forecast).
   Efficiency card 1.21.1: the conflict table knows it.
+
 - Solar reporting (#641 part 5): without a Solar boost blueprint the
   `solar` sensor says how much of yesterday's fed-in solar a boost could
   have used (`missed`: the smaller of the export and the heat pump's grid
@@ -326,6 +367,7 @@
   periods carry the green share of the same days (`green`, #639). The
   solar boost is a planned action of the `plan` sensor now, so it can be
   `next`.
+
 - Solar on the cards (#641 part 5): Reports card 1.8.0 **Solar** tab (the
   green share straight, through the battery and from the grid, fed in and
   its value, per day, best days, today's solar plan with the boost window,
@@ -336,12 +378,14 @@
   Planner: the solar boost window as an action and the spare solar per
   hour (#652); Efficiency, *Add a blueprint*: Smart hot water and Solar
   boost, with the missed-solar note under Solar boost.
+
 - Prices as you pay them (#643 part 1): Configure -> Energy *Price formula*
   (factor x the price sensor + adder) for a spot price sensor without taxes
   or mark-up, used wherever the integration prices electricity (ledger,
   savings, green share, Planner, hot-water advice); a fixed tariff stays
   as is. 15-minute prices (EU day-ahead since 2025-10) are averaged per
   hour instead of taking the hour's first quarter.
+
 - What the heat pump's electricity really cost (#643 part 2): every
   finished day priced hour by hour (the heat pump meter's hourly
   statistics x that hour's price, through the price formula), the price
@@ -351,6 +395,7 @@
   for 400 days with week / month / year totals; `heat_cost_total` carries
   it as the `tariff` attribute (not recorded), diagnostics as
   `price_cost`. Planner card 1.4.0 shows it under the timeline.
+
 - The house plan decides on price / COP (#643 part 3): the measured
   space-heating COP by outdoor temperature (the forecast's bands) instead
   of Carnot; an hour with spare solar costs the export price for the share
@@ -358,6 +403,7 @@
   Configure -> Energy *Capacity limit (kW)* or the month's peak of a P1
   meter (at least 2.5 kW). The plan sensor's `house` says which COP, the
   cap and the solar hours. Replayed on real days of a production database.
+
 - Cheap hours pre-heat blueprint (#643 part 4): follows today's house
   plan, raising the leaving water offset or the room setpoint before the
   price peak and lowering it during it, inside a comfort floor and
@@ -367,15 +413,18 @@
   (the comfort trim, turnover guard and room start / stop wait while it
   holds); days with a shift are left out of the usual hours of the cost
   report. Efficiency card 1.23.0 offers it under *Add a blueprint*.
+
 - Battery target for the solar plan (#641): Configure -> Energy *Battery
   target charge* (%, default 100) and *Battery full by* (hour, empty = as
   early as possible). With an hour the plan charges the battery as late as
   possible before it, so the morning sun can go to a boost first; the
   `solar` sensor's plan says `battery_by` and what the sun cannot give
   (`battery_short_kwh`). Also in the Planner card's Setup tab.
+
 - The solar plan (#641) does no database work in a house without a solar
   meter and without a forecast (it wrote its learning state every hour for
   nothing).
+
 - Planner card 1.2.0, **Hot water** tab (#652 phase 3, on #651 and #642;
   only when a tank reports): the tank now with its setpoint and where it
   comes from, hot water drawn today (draws, litres at 40 °C), standing
@@ -386,6 +435,7 @@
   tank curve with the draws, today's draws, the weekly pattern as a heat
   map (weekday x half hour, kWh per day) and the disinfection (60 °C)
   check. Texts built in the card in EN / NL / FR / IT; `default_tab: water`.
+
 - Season for the blueprints (#646 §8, roadmap #653 M8): heating, summer
   (the last 2 complete days at or above the heating limit: the learned
   turnover, else 16 °C) or cooling (the unit cools, or an Onecta climate
@@ -397,9 +447,6 @@
   read `automation.season` (`engine/season.py`). Efficiency card 1.24.0:
   a ☀️ / ❄️ note in the Control tab, *Paused for the summer* as the
   blueprint's reason, release reason *summer or cooling started*.
-- Daikin Altherma 3 M **EBLA14D3W1** (three-phase, heating and cooling)
-  is selectable in setup and reconfiguration. It uses its own verified
-  performance data instead of the EDLA14D3V3 substitute (#670).
 
 ### Changed
 
@@ -409,14 +456,17 @@
   plus the reserve are left, so Onecta's own polling and the app keep
   working. Daikin's limit of 200 calls a day is now confirmed (Onecta
   source and diagnostics), no longer "about".
+
 - Hot-water schedule (#642): the Onecta schedule is read in the shape
   Onecta really returns (`schedules` -> mode -> schedule, values wrapped
   with `requiresReboot`); before, a real schedule was not found and the
   reheats came only from the runs. Confirmed on a real install.
+
 - Write budget (#646 §2): ESPAltherma no longer has one. Its firmware
   writes a target to the unit's working memory at once and to its
   permanent memory at most every 5 minutes (never in working-memory-only
   mode), so the 96 writes a day only held blueprints back for nothing.
+
 - Act gate (#653): the blueprints that write to the heat pump (comfort trim
   1.9.0, mild-weather guard 1.7.0, room start / stop 1.5.0) act or ask
   only when their readiness checklist is complete, their backtest has a
@@ -433,14 +483,17 @@
   M7.5): updating its blueprint no longer puts it in Advise for 14 days.
   New automations still start in Advise. The season, budget, priority and
   fail-safe checks still apply (`act_gate.<automation>.grandfathered`).
+
 - The act gate's days in Advise were lost at every Home Assistant restart
   (the control store dropped them), so the 14 days never completed on an
   install that restarts; they are kept now.
+
 - Beta blueprints come from the `beta` branch everywhere: the card's
   Update button (it pointed at the version tag, which has no smart hot
   water, solar boost or cheap-hours pre-heat), the card and docs import
   links and each blueprint's `source_url` (Home Assistant's Re-import put
   the stable blueprint back). Efficiency card 1.24.1.
+
 - Day plan: on a day whose mean price is zero or negative (spot prices)
   no hour was marked cheap, so the cheap-hours pre-heat saw nothing on
   the cheapest days. Beta tester guide: docs/BETA.md (upgrade, blueprint
@@ -451,6 +504,25 @@
   on Python 3.13+, next to the integration's own warning. The coordinator
   now waits with `asyncio.wait` (no shield, no cancel), so only the
   warning remains (M7.5, roadmap #653).
+
+### Security
+
+- Release all (`release_control`), Apply (`approve_advice`) and Dismiss
+  (`dismiss_advice`) now need an active administrator when a person calls
+  them, as the Efficiency card already showed. Automations, the
+  fail-safe release and Apply / Dismiss from the mobile notification are
+  unchanged (M7.5).
+
+## [1.40.3] - 2026-12-13
+
+### Added
+
+- Daikin Altherma 3 M **EBLA14D3W1** (three-phase, heating and cooling)
+  is selectable in setup and reconfiguration. It uses its own verified
+  performance data instead of the EDLA14D3V3 substitute (#670).
+
+### Fixed
+
 - Sensor readings, freshness, and model diagnostics stay with the selected
   heat pump. Saving profile settings preserves other overrides, and invalid
   datasheets or inverted compressor limits are rejected (#678).
@@ -499,11 +571,6 @@
 
 ### Security
 
-- Release all (`release_control`), Apply (`approve_advice`) and Dismiss
-  (`dismiss_advice`) now need an active administrator when a person calls
-  them, as the Efficiency card already showed. Automations, the
-  fail-safe release and Apply / Dismiss from the mobile notification are
-  unchanged (M7.5).
 - Manual database management now requires an active Home Assistant
   administrator. Scheduled retention is unchanged.
 
