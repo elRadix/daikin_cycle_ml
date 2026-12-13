@@ -237,3 +237,4 @@ tests under xdist (pass alone).
 | 7d494d0 | M7.23 #644 PR3 best switch-over temperature for the paid prices, judged against field setting C-03, Reports advice line |
 | 1da21f7 | #672 Phase 0 Planner v2.0 capability audit; house plan comfort band as options `plan_preheat_k` / `plan_coast_k` (defaults unchanged) |
 | 9402051 | #672 Phase 1 Planner card 2.0 shell + Today tab |
+| da4a09c | #672 Phase 2 Planner card Plan, Hot water and Savings tabs |
