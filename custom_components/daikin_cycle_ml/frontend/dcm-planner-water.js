@@ -96,11 +96,11 @@
     if (leg && leg.status === "overdue") notes.push({ cls: "warn", text: num(leg.days_since) === null ? T.leg.never : f(T.leg.overdue, { d: fmt(leg.days_since, 0) }) });
     else if (leg && leg.status === "ok") notes.push({ cls: "", text: f(T.leg.ok, { d: fmt(leg.days_since, 1) }) });
     else if (leg && leg.status === "off") notes.push({ cls: "warn", text: T.leg.off });
-    if (!prof || !prof.ready) notes.push({ cls: "", text: f(T.learning, { n: prof ? prof.days || 0 : 0, need: 7 }) });
+    const learning = !prof || !prof.ready ? f(T.learning, { n: prof ? prof.days || 0 : 0, need: 7 }) : null;   /* #672: under Weekly pattern */
     const draws = (Array.isArray(a.draws) ? a.draws : []).map((d) => ({ ts: num(d.onset_ts) || num(d.ts), k: num(d.k),
       kwh: num(d.kwh), l: num(d.litres_40) })).filter((d) => d.ts !== null);
     return {
-      T, tiles, next, notes, days, hm: heatmap(prof), ready: !!(prof && prof.ready),
+      T, tiles, next, notes, learning, days, hm: heatmap(prof), ready: !!(prof && prof.ready),
       advice: adviceText(sa, T, lang, days),
       draws: draws.map((d) => Object.assign(d, { time: hhmm(d.ts), x: tl && tl.start !== null ? tl.x(d.ts) : null })),
       tank: tl ? tl.tank : [], tankPlan: tl ? tl.tankPlan : [], nowX: tl ? tl.nowX : null, fmt, reheat, leg: !!leg,
@@ -179,6 +179,7 @@
       + (curve ? `<h4>${esc(T.curve)}</h4><div class="chart">${curve}</div>` : "")
       + `<h4>${esc(T.today_draws)}</h4>` + draws
       + `<h4>${esc(T.week)}</h4>` + (w.ready ? `<div class="chart">${heatSvg(w)}</div><div class="muted">${esc(T.week_hint)}</div>` : "")
+      + (w.learning ? `<div class="note">${esc(w.learning)}</div>` : "")
       + `<h4>${esc(T.safety)}</h4>`
       + w.notes.map((n) => `<div class="note ${n.cls}">${esc(n.text)}</div>`).join("")
       + `<div class="muted">${esc(T.safety_ro)}</div><div class="note">${esc(T.exec)}</div>`;

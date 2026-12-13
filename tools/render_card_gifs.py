@@ -9,8 +9,15 @@ tabs and keeps its screenshot. Run from the repository root:
     python tools/render_card_gifs.py          # English
     python tools/render_card_gifs.py it       # Italian Efficiency card
 
+The Planner card joins when its states were dumped from the integration
+fixture first (#672):
+
+    DCML_DUMP_PLANNER=/tmp/planner.json pytest tests/test_672_planner_settings_tab.py -k node
+    DCML_PLANNER_STATES=/tmp/planner.json python tools/render_card_gifs.py
+
 Needs node + playwright and Pillow; nothing is committed automatically.
 """
+import os
 import asyncio
 import json
 import pathlib
@@ -42,6 +49,11 @@ cards = [
   {"tag": "daikin-reports-card", "files": [str(FRONT / f) for f in RP.FILES], "case": RP._card_case(lang, reps["summary"]),
    "responses": {"month:newest": month, f"month:{month['key']}": month}},
 ])
+if os.environ.get("DCML_PLANNER_STATES") and lang != "it":     # #672: all five tabs of the Planner card
+    pl = json.loads(pathlib.Path(os.environ["DCML_PLANNER_STATES"]).read_text(encoding="utf-8"))
+    from tests.test_652_planner_card import FILES as PLAN
+    cards.append({"tag": "daikin-planner-card", "files": [str(FRONT / f) for f in PLAN], "setup": pl["setup"].get(lang),
+                  "case": {**pl, "now": pl["now_ts"] * 1000}})
 JS = r"""
 const { chromium } = require('playwright'); const fs = require('fs');
 const D = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -54,12 +66,13 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement { connectedCallback(){ this.style.display='block'; this.style.background='#fff'; this.style.borderRadius='12px'; this.style.boxShadow='0 1px 4px rgba(0,0,0,.15)'; } });customElements.define('ha-form', class extends HTMLElement {});" });
     for (const f of card.files) await p.addScriptTag({ content: fs.readFileSync(f, 'utf8') });
     const tabs = await p.evaluate(async (c) => {
-      const N = Date.parse(c.case.now || '2026-11-19T14:00:00+01:00'); Date.now = () => N;
+      const N = typeof c.case.now === 'number' ? c.case.now : Date.parse(c.case.now || '2026-11-19T14:00:00+01:00'); Date.now = () => N;
       const el = document.createElement(c.tag); el.style.display = 'block'; el.setConfig({});
       document.getElementById('c').appendChild(el);
       el.hass = { states: c.case.states, entities: c.case.entities, devices: c.case.devices || { dev1: { config_entries: ['entry_9'] } },
-        language: c.lang, locale: { language: c.lang },
+        language: c.lang, locale: { language: c.lang }, config: c.case.config || {},
         callWS: async (msg) => { if (msg.type === 'call_service') { const sd = msg.service_data;
+          if (sd.card && c.setup) return { response: c.setup };                   /* the Planner's get_card_setup */
           const r = (c.responses || {})[sd.period_type + ':' + (sd.period || 'newest')] || (c.responses || {})[sd.period_type + ':newest'] || {};
           return { response: Object.assign({}, r, { mode: sd.mode }) }; } return c.case.history || {}; },
         callService: async () => {} };

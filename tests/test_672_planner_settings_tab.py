@@ -10,6 +10,7 @@ cancel, typing, and screenshots at 336 / 390 / 1100 px (R402).
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from typing import Any
 
@@ -72,6 +73,13 @@ out.error = draw('fr', { draft: {}, error: 'Indisponible : boom' }).html;
 out.failed = draw('en', { draft: S.profileDraft(f, 'comfort'), data: en, msg: 'Not saved: x. Your changes are kept.', err: true }).html;
 out.busy = draw('en', { draft: {}, data: en, busy: true }).html;
 out.tabs = sav.tabs;
+const bad = { price_factor: 'x', battery_target_hour: '7.5', capacity_limit_kw: '99', weather_entity: 'weather.nope',
+  energy_import_price: 'nope', solar_share: 'other', plan_coast_k: '' };
+const inv = draw('en', { draft: bad, data: en });
+out.invalid = { errs: inv.v.errs, html: inv.html, nl: draw('nl', { draft: bad, data: D.setup.nl }).v.errs };
+const set = { plan_preheat_k: 2, plan_coast_k: null };
+const after = JSON.parse(JSON.stringify(f)).map((x) => (x.key === 'plan_preheat_k' ? Object.assign(x, { value: 2, set: true }) : x));
+out.applied = [S.applied(f, set), S.applied(after, set), S.applied(after, { nope: 1 })];
 out.profiles = [S.profileOf(0.5, 0), S.profileOf(1, 0.5), S.profileOf(2, 1), S.profileOf(1.5, 0.5)];
 process.stdout.write(JSON.stringify(out));
 """
@@ -87,6 +95,9 @@ def _node(base: dict[str, Any], setup: dict[str, Any]) -> dict[str, Any]:
 
 async def test_settings_tab_under_node(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     base, setup = await _base(hass, monkeypatch)
+    if os.environ.get("DCML_DUMP_PLANNER"):                    # opt-in: the states for tools/render_card_gifs.py
+        with open(os.environ["DCML_DUMP_PLANNER"], "w", encoding="utf-8") as fh:
+            json.dump({**base, "now_ts": card._clock(base), "setup": setup}, fh)
     keys = {f["key"] for f in setup["en"]["fields"]}
     assert {"plan_preheat_k", "plan_coast_k", "energy_import_price", "capacity_limit_kw", "weather_entity"} <= keys
     out = _node(base, setup)
@@ -126,6 +137,16 @@ async def test_settings_tab_under_node(hass: HomeAssistant, monkeypatch: pytest.
     assert 'role="alert">Indisponible : boom' in out["error"] and 'data-st="retry"' in out["error"]
     assert 'class="smsg err"' in out["failed"] and "Your changes are kept" in out["failed"]
     assert 'aria-checked="true" data-stp="comfort"' in out["failed"]                    # the draft survives the error
+    e = out["invalid"]["errs"]                                   # every wrong value named at its field
+    assert e == {"price_factor": "Enter a number.", "battery_target_hour": "In steps of 1.", "capacity_limit_kw": "Between 1 and 25.",
+                 "weather_entity": "weather.nope is not in Home Assistant.", "energy_import_price": "A sensor.… entity id.",
+                 "solar_share": "Pick one of the options."}, e
+    assert out["invalid"]["nl"]["capacity_limit_kw"] == "Tussen 1 en 25." and out["invalid"]["nl"]["battery_target_hour"] == "In stappen van 1."
+    assert out["invalid"]["html"].count('aria-invalid="true"') == 6 and 'id="stf-capacity_limit_kw-e" role="alert">Between 1 and 25.' in out["invalid"]["html"]
+    assert out["applied"] == [False, True, False]                   # the reload confirms the saved values
+    h = out["html"]["en"]                                         # the band as sliders with their value
+    assert 'type="range" data-sf="plan_preheat_k" min="0" max="3" step="0.5" value="1" aria-valuetext="1 K"' in h
+    assert '<output for="stf-plan_coast_k">0.5 K</output>' in h
     assert "Saving…" in out["busy"] and 'data-st="save" disabled' in out["busy"]
 
 
@@ -149,26 +170,43 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const [B, S, lang, admin] = args;
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const calls = []; let fail = true;
+      /* like the integration: a saved setting shows up in the next get_card_setup */
+      const resp = JSON.parse(JSON.stringify(S[lang]));
+      const apply = (set) => resp.fields.forEach((f) => { if (f.key in set) { f.set = set[f.key] !== null; f.value = set[f.key] === null ? f.default : set[f.key]; } });
+      window.DaikinPlannerCardParts.settings.RELOAD_MS.splice(0, 99, 150, 30, 30);
       const el = document.createElement('daikin-planner-card'); el.setConfig({ language: lang, default_tab: 'settings' });
       document.getElementById('c').appendChild(el);
       el.hass = { states: B.states, entities: B.entities, devices: B.devices, config: B.config, language: lang, locale: { language: lang },
         user: { is_admin: admin }, callWS: async (m) => {
-          if (m.service === 'get_card_setup') { calls.push(['get', m.service_data]); return { response: S[lang] }; }
+          if (m.service === 'get_card_setup') { calls.push(['get', m.service_data]); await new Promise((r) => setTimeout(r, 20)); return { response: JSON.parse(JSON.stringify(resp)) }; }
           if (m.service === 'set_card_settings') {
             calls.push(['set', m.service_data]); await new Promise((r) => setTimeout(r, 40));
             if (fail) { fail = false; throw { message: 'boom' }; }
+            apply(m.service_data.settings);
             return { response: { changed: Object.keys(m.service_data.settings) } };
           }
           return { response: null };
         } };
-      await wait(80);
+      await wait(400);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
       const res = { fits: fits(), calls, tab: q('.tab.on') && q('.tab.on').getAttribute('data-tab') };
+      res.gets0 = calls.filter((c) => c[0] === 'get').length;     /* the tab and the Setup bar share one request */
+      res.bar = R.querySelector('.dsb [data-ds="toggle"]').textContent;
       res.inputs = R.querySelectorAll('[data-sf]').length;
+      res.ranges = R.querySelectorAll('input[type=range][data-sf]').length;
       res.disabled = R.querySelectorAll('[data-sf]:disabled').length;
       res.minH = Math.min(...Array.from(R.querySelectorAll('.pc2, .btn')).map((x) => x.getBoundingClientRect().height));
       if (!admin) { res.save = !!q('[data-st="save"]'); return res; }
+      /* a value out of range: marked at the field, Save sends nothing and moves the focus there */
+      const cap = q('[data-sf="capacity_limit_kw"]'); cap.value = '99';
+      cap.dispatchEvent(new Event('change', { bubbles: true, composed: true })); await wait(30);
+      res.invalid = { aria: q('[data-sf="capacity_limit_kw"]').getAttribute('aria-invalid'), text: q('.sf.bad .fe') && q('.sf.bad .fe').textContent };
+      q('[data-st="save"]').click(); await wait(30);
+      res.invalid.msg = q('.smsg.err') && q('.smsg.err').textContent;
+      res.invalid.focus = R.activeElement && R.activeElement.getAttribute('data-sf');
+      res.invalid.sets = calls.filter((c) => c[0] === 'set').length;
+      q('[data-st="cancel"]').click(); await wait(30);
       q('[data-stp="savings"]').click(); await wait(30);
       res.after = !!q('.bb.b1'); res.dirty = !!q('.dirty');
       q('[data-st="save"]').click(); q('[data-st="save"]').click(); await wait(10);
@@ -176,19 +214,30 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       await wait(80);
       res.failed = q('.smsg.err') ? q('.smsg.err').textContent : null;
       res.kept = q('[data-stp="savings"]').getAttribute('aria-checked');
-      q('[data-st="save"]').click(); await wait(80);
+      q('[data-st="save"]').click(); await wait(90);                /* sent; now waiting for the reload */
+      res.held = { text: q('.smsg.ok') && q('.smsg.ok').textContent, save: q('[data-st="save"]').disabled,
+        fields: R.querySelectorAll('[data-sf]:disabled').length, prof: q('[data-stp="comfort"]').disabled };
+      q('[data-st="save"]').click(); q('[data-stp="comfort"]').click(); await wait(400);
       res.ok = q('.smsg.ok') ? q('.smsg.ok').textContent : null;
       res.clean = !q('.dirty');
+      res.now = q('[aria-checked="true"]').getAttribute('data-stp');   /* the reloaded values */
       const inp = q('[data-sf="plan_coast_k"]'); inp.focus(); inp.value = '1.5';
-      inp.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      inp.dispatchEvent(new Event('input', { bubbles: true, composed: true })); await wait(30);
       res.typedKeep = inp.value === '1.5' && R.activeElement === inp;
+      res.live = q('.sf.ch output') && q('.sf.ch output').textContent;
       inp.dispatchEvent(new Event('change', { bubbles: true, composed: true })); await wait(30);
       res.typed = { dirty: !!q('.dirty'), profile: q('[aria-checked="true"]').getAttribute('data-stp'), value: q('[data-sf="plan_coast_k"]').value };
       q('[data-st="cancel"]').click(); await wait(30);
       res.cancelled = !q('.dirty') && q('[aria-checked="true"]').getAttribute('data-stp');
       q('[data-st="reset"]').click(); await wait(30);
-      res.reset = !q('.dirty');
+      res.reset = !!q('.dirty') && q('[aria-checked="true"]').getAttribute('data-stp');
       q('[data-st="cancel"]').click(); await wait(30);
+      /* the Setup panel links to this tab instead of a second form */
+      q('[data-tab="today"]').click(); await wait(30);
+      R.querySelector('.dsb [data-ds="toggle"]').click(); await wait(30);
+      res.panelForm = R.querySelectorAll('.dsp [data-sf]').length;
+      R.querySelector('.dsp [data-ds="tab"]').click(); await wait(60);
+      res.linked = q('.tab.on') && q('.tab.on').getAttribute('data-tab');
       res.fits2 = fits();
       return res;
     }, [D.base, D.resp, lang, admin]);
@@ -227,11 +276,19 @@ async def test_settings_tab_in_chromium(hass: HomeAssistant, monkeypatch: pytest
         if name == "user":                                       # read-only: every field disabled, no save
             assert r["disabled"] == r["inputs"] and r["save"] is False and all(c[0] == "get" for c in r["calls"]), r   # the Setup bar asks too
             continue
+        assert r["gets0"] == 1 and r["ranges"] == 2, (name, r)
         assert r["disabled"] == 0 and r["after"] and r["dirty"] and r["busy"], (name, r)
+        assert r["invalid"]["aria"] == "true" and r["invalid"]["text"] and r["invalid"]["msg"], (name, r)
+        assert r["invalid"]["focus"] == "capacity_limit_kw" and r["invalid"]["sets"] == 0, (name, r)   # nothing sent
         sets = [c for c in r["calls"] if c[0] == "set"]
-        assert len(sets) == 2, (name, r)                         # the double click saved once; the retry once more
+        assert len(sets) == 2, (name, r)               # the double click saved once; clicks while reloading send nothing
         assert sets[0][1] == {"card": "planner", "settings": {"plan_preheat_k": 2, "plan_coast_k": 1}, "entry_id": entry}
         assert "boom" in r["failed"] and r["kept"] == "true", (name, r)       # a failed save keeps the draft
-        assert r["ok"] and r["clean"], (name, r)
-        assert r["typedKeep"] and r["typed"]["dirty"] and r["typed"]["value"] == "1.5", (name, r)
-        assert r["typed"]["profile"] == "custom" and r["cancelled"] == "balanced" and r["reset"] and r["fits2"], (name, r)
+        held = r["held"]                                # the form is held until the reload confirms the values
+        assert held["text"] and held["save"] and held["prof"] and held["fields"] == r["inputs"], (name, r)
+        assert r["ok"] and r["clean"] and r["now"] == "savings", (name, r)
+        assert r["typedKeep"] and r["live"] == {"phone320": "1,5 K", "desktop": "1,5 K"}.get(name, "1.5 K"), (name, r)
+        assert r["typed"]["dirty"] and r["typed"]["value"] == "1.5" and r["typed"]["profile"] == "custom", (name, r)
+        assert r["cancelled"] == "savings" and r["reset"] == "balanced" and r["fits2"], (name, r)
+        assert r["panelForm"] == 0 and r["linked"] == "settings", (name, r)
+    assert out["phone"]["bar"] == "⚙ Checks and diagnostics" and out["desktop"]["bar"] == "⚙ Controle en diagnose"

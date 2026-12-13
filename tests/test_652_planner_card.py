@@ -248,6 +248,7 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     e = _text(out["cases"]["early"]["html"]["water"])
     assert "No boost planned" in e and "Too few hot-water runs" in e and "No draws yet today." in e
     assert "Learning your weekly pattern: 3 of 7 days." in e and "60 °C reached 2.4 days ago" in e and "Weekly pattern" in e
+    assert e.index("Weekly pattern") < e.index("Learning your weekly pattern") < e.index("Safety") < e.index("60 °C reached")   # #672: in its section
     assert "Darker" not in e and "Needed —" in e and "Next reheat" not in e
     assert out["cases"]["gone"]["model"]["tabs"] == ["today", "plan", "settings"]   # no tank: no tab   # #672: Settings always last
 

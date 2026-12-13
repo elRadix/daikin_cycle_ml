@@ -214,12 +214,14 @@
         dcmPatch(root, R.render(this._m));
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
         this._diagDraw();
-        if (this._m.tab === "settings") P.settings.ensure(this, dcmDiagEntry(this._hass, this._m.ids));
         if (!this._setup && window.DcmSetup) {
           this._setup = window.DcmSetup.mount(this, { card: "planner", version: CARD_VERSION, host: this.shadowRoot.querySelector("ha-card"),
-            root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry });
+            root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry,
+            onSettings: () => this._set({ tab: "settings" }) });      /* #672: the panel links to the Settings tab */
         }
         if (this._setup) this._setup.draw();
+        /* after the Setup panel: the tab reuses its get_card_setup response */
+        if (this._m.tab === "settings") P.settings.ensure(this, dcmDiagEntry(this._hass, this._m.ids));
       }
 
       /* keyboard: the selected tab keeps the focus after the redraw */

@@ -50,6 +50,20 @@
 - README: the five tabs, the comfort profiles, the band in "Where the
   numbers come from"; new screenshots under the same filenames (Today on a
   phone, Today wide and dark in Dutch, Plan).
+- Settings, after review: Save holds the form until the reloaded
+  integration reports the saved values (no fixed 4 s wait, no second save
+  in between); every changed field is checked (number, range, step, an
+  existing entity of the right kind) and a wrong value is named under its
+  field instead of being skipped; pre-heat and coast are sliders that move
+  the band preview live; the empty weather and room fields show "—" (only
+  the energy inputs are found automatically).
+- One `get_card_setup` request for the Settings tab and the button under
+  the card, which is now **⚙ Checks and diagnostics** and links to the
+  Settings tab instead of a second settings form.
+- Hot water: the "learning your weekly pattern" note sits under Weekly
+  pattern again, not under Safety.
+- `tabs.gif`: all five tabs (`tools/render_card_gifs.py`, states from the
+  integration fixture).
 
 ## [1.4.0] - 2026-12-13
 

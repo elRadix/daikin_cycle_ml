@@ -92,6 +92,9 @@
     .sf input, .sf select { font: inherit; min-height: 40px; box-sizing: border-box; width: 100%; min-width: 0; padding: 4px 8px; border-radius: 8px;
       border: 1px solid var(--divider-color); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
     .sf input:disabled, .sf select:disabled { opacity: .8; }
+    .sf .rg input[type=range] { min-height: 44px; padding: 0; border: 0; background: none; accent-color: var(--dcm-accent, #0097E0); flex: 1; }
+    .sf .rg output { min-width: 3.5em; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .sf.bad input, .sf.bad select { border-color: #C62828; } .sf .fe { color: #C62828; font-weight: 700; }
     .sbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .sbar .sp { flex: 1; }
     .sbar .dirty { font-size: .84em; font-weight: 700; color: #E65100; }
     .btn { font: inherit; font-size: .86em; font-weight: 700; min-height: 44px; padding: 0 14px; border-radius: 999px; cursor: pointer;

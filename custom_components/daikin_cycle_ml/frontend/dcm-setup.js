@@ -20,7 +20,7 @@
     performance: { dir: "daikin-performance-card", area: "Native card: Performance / model profile", docs: ["models", "config"] },
     reports: { dir: "daikin-reports-card", area: "Native card: Reports", docs: ["reports", "config"] },
     building: { dir: "daikin-building-card", area: "Native card: Building", docs: ["building", "config"] },
-    planner: { dir: "daikin-planner-card", area: "Native card: Planner", docs: ["config", "entities", "building"], ha: ["energy", "configure"] },
+    planner: { dir: "daikin-planner-card", area: "Native card: Planner", docs: ["config", "entities", "building"], ha: ["energy", "configure"], tab: true },   /* #672: settings in its own Settings tab */
   };
   const DOCS = { ml: "docs/ML.md", entities: "docs/ENTITIES.md", config: "docs/CONFIGURATION.md", models: "docs/MODEL_COMPATIBILITY.md",
     faq: "docs/FAQ.md", reports: "docs/REPORTS.md", building: "docs/BUILDING.md", trouble: "docs/TROUBLESHOOTING.md" };
@@ -160,7 +160,7 @@
       src: { energy_dashboard: "From the Energy dashboard: {v}", integration: "Found through the integration: {v}", user: "Set in Configure → Energy: {v}",
         model_code: "From the model code: {v} L", home_assistant: "From Home Assistant: {v}" },
       rl: { solar_hours: "Hours with a solar forecast", export_price: "Feed-in price", tank_litres: "Hot-water tank" },
-      ha: { energy: "Energy dashboard settings", configure: "Configure → Energy", rescan: "Re-scan", rescanning: "Searching…" },
+      ha: { energy: "Energy dashboard settings", configure: "Configure → Energy", rescan: "Re-scan", rescanning: "Searching…" }, diag: "Checks and diagnostics", tab: "The planner's settings are in its Settings tab.", tab_btn: "Open the Settings tab",
     },
     nl: {
       ck: { import_price: "Afnameprijs", export_price: "Terugleverprijs", solar: "Zonneprognose", tank: "Warmwaterboiler" },
@@ -172,7 +172,7 @@
       src: { energy_dashboard: "Uit het Energiedashboard: {v}", integration: "Gevonden via de integratie: {v}", user: "Ingesteld in Configureren → Energie: {v}",
         model_code: "Uit de modelcode: {v} L", home_assistant: "Uit Home Assistant: {v}" },
       rl: { solar_hours: "Uren met zonneprognose", export_price: "Terugleverprijs", tank_litres: "Warmwaterboiler" },
-      ha: { energy: "Instellingen Energiedashboard", configure: "Configureren → Energie", rescan: "Opnieuw zoeken", rescanning: "Zoeken…" },
+      ha: { energy: "Instellingen Energiedashboard", configure: "Configureren → Energie", rescan: "Opnieuw zoeken", rescanning: "Zoeken…" }, diag: "Controle en diagnose", tab: "De instellingen van de planner staan in het tabblad Instellingen.", tab_btn: "Open het tabblad Instellingen",
     },
     fr: {
       ck: { import_price: "Prix d'achat", export_price: "Prix de réinjection", solar: "Prévision solaire", tank: "Ballon d'eau chaude" },
@@ -184,7 +184,7 @@
       src: { energy_dashboard: "Du tableau de bord Énergie : {v}", integration: "Trouvé via l'intégration : {v}", user: "Réglé dans Configurer → Énergie : {v}",
         model_code: "D'après le code du modèle : {v} L", home_assistant: "De Home Assistant : {v}" },
       rl: { solar_hours: "Heures avec prévision solaire", export_price: "Prix de réinjection", tank_litres: "Ballon d'eau chaude" },
-      ha: { energy: "Réglages du tableau de bord Énergie", configure: "Configurer → Énergie", rescan: "Rechercher à nouveau", rescanning: "Recherche…" },
+      ha: { energy: "Réglages du tableau de bord Énergie", configure: "Configurer → Énergie", rescan: "Rechercher à nouveau", rescanning: "Recherche…" }, diag: "Vérifications et diagnostic", tab: "Les réglages du planificateur sont dans son onglet Réglages.", tab_btn: "Ouvrir l'onglet Réglages",
     },
     it: {
       ck: { import_price: "Prezzo di acquisto", export_price: "Prezzo di immissione", solar: "Previsione solare", tank: "Bollitore ACS" },
@@ -196,13 +196,13 @@
       src: { energy_dashboard: "Dalla dashboard Energia: {v}", integration: "Trovato tramite l'integrazione: {v}", user: "Impostato in Configura → Energia: {v}",
         model_code: "Dal codice del modello: {v} L", home_assistant: "Da Home Assistant: {v}" },
       rl: { solar_hours: "Ore con previsione solare", export_price: "Prezzo di immissione", tank_litres: "Bollitore ACS" },
-      ha: { energy: "Impostazioni dashboard Energia", configure: "Configura → Energia", rescan: "Cerca di nuovo", rescanning: "Ricerca…" },
+      ha: { energy: "Impostazioni dashboard Energia", configure: "Configura → Energia", rescan: "Cerca di nuovo", rescanning: "Ricerca…" }, diag: "Controlli e diagnostica", tab: "Le impostazioni del pianificatore sono nella sua scheda Impostazioni.", tab_btn: "Apri la scheda Impostazioni",
     },
   };
   for (const [lang, e] of Object.entries(ENERGY)) {
     const T = I18N[lang];
     Object.assign(T.ck, e.ck); Object.assign(T.hint, e.hint); Object.assign(T.rl, e.rl);
-    T.src = e.src; T.ha = e.ha;
+    T.src = e.src; T.ha = e.ha; T.diag = e.diag; T.tab = e.tab; T.tab_btn = e.tab_btn;   /* #672 */
   }
 
   const STYLE = `
@@ -319,7 +319,7 @@
       + `<div class="dsh"><b>${esc(T.setup)} · ${esc(T.names[card])}</b>${chips}</div>`
       + `<section class="dss"><h5>${esc(T.sec.data)}</h5><div class="dsk">${checks}</div>${ha}</section>`
       + `<section class="dss"><h5>${esc(T.sec.rules)}</h5><div class="dsr">${rules}</div></section>`
-      + `<section class="dss"><h5>${esc(T.sec.settings)}</h5>${form}</section>`
+      + `<section class="dss"><h5>${esc(T.sec.settings)}</h5>${spec.tab ? `<div class="dsa"><button type="button" class="dsbtn" data-ds="tab">${esc(T.tab_btn)}</button><span class="dsm">${esc(T.tab)}</span></div>` : form}</section>`
       + `<section class="dss"><h5>${esc(T.sec.docs)}</h5><div class="dsl">${docs}</div></section>`
       + `<section class="dss"><h5>${esc(T.sec.help)}</h5><div class="dsa"><a class="dsbtn" data-ds="issue" href="${esc(issueUrl(card, Object.assign({ card_version: version }, d), hass))}"`
       + ` target="_blank" rel="noopener noreferrer">${esc(T.issue)}</a><span class="dsm">${esc(T.issue_hint)}</span></div></section>`
@@ -361,11 +361,11 @@
     const id = entityOf(hass, ids, "solar"), v = id ? parseFloat(hass.states[id].state) : NaN;
     return isFinite(v) ? { id, pct: v, per: "month" } : null;
   }
-  function barHtml(lang, version, open, st, ctl, sv, so) {
+  function barHtml(lang, version, open, st, ctl, sv, so, card) {
     const T = tr(lang), d = st.data;
     const n = d ? d.checks.filter((c) => c.status === "missing" || c.status === "warn").length : 0;
     const icon = ctl && (ctl.state === "manual" ? "✋ " : ctl.state === "external" ? "↔ " : "🤖 ");
-    return `<div class="dsb"><button type="button" data-ds="toggle" aria-expanded="${open}">${esc(open ? "← " + T.back : "⚙ " + T.setup)}</button>`
+    return `<div class="dsb"><button type="button" data-ds="toggle" aria-expanded="${open}">${esc(open ? "← " + T.back : "⚙ " + (CARDS[card] && CARDS[card].tab ? T.diag : T.setup))}</button>`
       + (ctl && !open ? `<button type="button" class="ctl ${ctl.lvl}" data-ds="ctl" title="${esc(T.ctl_title)}">${esc(icon + fill(T.ctl[ctl.state], { n: ctl.n }))}</button>` : "")
       + (sv && !open ? `<button type="button" class="sv${sv.pct < 0 ? " watch" : ""}" data-ds="sv" title="${esc(T.sv_title)}">${esc("📉 " + svText(T, sv))}</button>` : "")
       + (so && !open ? `<button type="button" class="so" data-ds="so" title="${esc(T.so_title)}">${esc("☀ " + fill(T.so, { p: Math.round(so.pct), per: T.sv_per[so.per] }))}</button>` : "")
@@ -406,7 +406,7 @@
     const st = { open: false, data: null, error: null, form: null, at: 0 };
     const lang = () => (opts.info() || {}).lang || "en";
     const draw = () => {
-      window.dcmPatchSetup(bar, barHtml(lang(), opts.version, st.open, st, ctlOf(el._hass, (opts.info() || {}).ids), svOf(el._hass, (opts.info() || {}).ids), soOf(el._hass, (opts.info() || {}).ids)));
+      window.dcmPatchSetup(bar, barHtml(lang(), opts.version, st.open, st, ctlOf(el._hass, (opts.info() || {}).ids), svOf(el._hass, (opts.info() || {}).ids), soOf(el._hass, (opts.info() || {}).ids), opts.card));
       panel.hidden = !st.open;
       opts.root.hidden = st.open;
       if (opts.diagBox) opts.diagBox.hidden = !st.open;
@@ -444,7 +444,7 @@
       const b = path.find((n) => n && n.getAttribute && n.getAttribute("data-ds"));
       const act = b && b.getAttribute("data-ds");
       if (act === "toggle") { st.open = !st.open; st.form = null; draw(); if (st.open) load(); }
-      else if (act === "save") save(); else if (act === "rescan") { st.scan = true; draw(); load(true); }   /* #658: search the energy inputs again */
+      else if (act === "save") save(); else if (act === "tab") { st.open = false; draw(); if (opts.onSettings) opts.onSettings(); } else if (act === "rescan") { st.scan = true; draw(); load(true); }   /* #658: search the energy inputs again */
       else if (act === "nav") {
         /* #658: a page inside Home Assistant, opened in place as HA's own links do */
         ev.preventDefault();

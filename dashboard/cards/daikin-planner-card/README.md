@@ -17,6 +17,8 @@ The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
+![Tab tour](tabs.gif)
+
 | Today (phone) | Today on a wide card (dark, Dutch) | Plan |
 |---|---|---|
 | [<img src="preview.png" width="200" alt="Today tab">](preview.png) | [<img src="screenshot-dark.png" width="200" alt="Today, wide, dark">](screenshot-dark.png) | [<img src="screenshot-plan.png" width="200" alt="Plan tab">](screenshot-plan.png) |
@@ -125,20 +127,26 @@ temperature, runs and plan. Tap again or × to close.
   | Maximum savings | 2 K | 1 K |
   | Custom | your values | your values |
 
-  The room band now and after saving is shown before you save. Changes stay
-  a draft until **Save**; **Cancel** drops them; **Reset to defaults** only
-  fills the form. Only an administrator can save (the integration reloads
-  and the plan is rebuilt); other users see the values in use. The capacity
+  Pre-heat and coast are sliders; the room band now and after saving is
+  shown while you move them. Every other field is checked as you leave it
+  (number, range, step; an entity of the right kind that exists), and a
+  wrong value is named under its field: Save then sends nothing. Changes
+  stay a draft until **Save**; **Cancel** drops them; **Reset to defaults**
+  only fills the form. After Save the form is held until the reloaded
+  integration reports the saved values (*Saved* or, after about 15 s, a
+  note to check again later). Only an administrator can save; other users
+  see the values in use. The capacity
   limit is information only, and the hot-water setpoint and the legionella
   cycle stay with the heat pump.
-- **Setup** (the ⚙ button at the bottom, shared by every native card; not
-  the Settings tab): the data the card uses, its settings
-  and links to the documentation. The energy inputs come first: the import
-  price, the feed-in price, the solar forecast and the hot-water tank, each
-  with where it was found (the Energy dashboard, a price integration such
-  as Nord Pool, the model code or your own setting in Configure → Energy).
-  Change the price sensors and the tank litres right there, or open the
-  Energy dashboard settings and Configure → Energy from the two links.
+- **⚙ Checks and diagnostics** (the button at the bottom; the other native
+  cards call it Setup): the data the card uses, the rules it judges by and
+  links to the documentation and the diagnostics. The energy inputs come
+  first: the import price, the feed-in price, the solar forecast and the
+  hot-water tank, each with where it was found (the Energy dashboard, a
+  price integration such as Nord Pool, the model code or your own setting
+  in Configure → Energy). Its settings section opens the **Settings** tab
+  (one place to change them), or open the Energy dashboard settings and
+  Configure → Energy from the two links.
   **Re-scan** (an administrator) searches the energy inputs again, for
   example after you added a price to the Energy dashboard.
 - **Badges** next to the gear: who controls the heat pump, and the

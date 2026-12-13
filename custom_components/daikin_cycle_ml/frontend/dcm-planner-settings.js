@@ -20,6 +20,8 @@
   const PROFILES = { comfort: [0.5, 0], balanced: [1, 0.5], savings: [2, 1] };
   const PROFILE_ORDER = ["comfort", "balanced", "savings", "custom"];
   const BAND = ["plan_preheat_k", "plan_coast_k"];
+  /* after a save: read the settings back at these delays (ms) until they hold the saved values */
+  const RELOAD_MS = [700, 1000, 1500, 2000, 3000, 4000, 5000];
   const GROUPS = [
     ["prices", ["energy_import_price", "energy_export_price", "price_factor", "price_adder"]],
     ["solar", ["solar_share", "battery_target_soc", "battery_target_hour"]],
@@ -43,8 +45,9 @@
       reset_note: "Reset fills the form with the defaults; nothing is saved until you press Save.",
       saved: "Saved: the integration reloads and the plan is rebuilt.", nochange: "Nothing changed.", failed: "Not saved: {msg}. Your changes are kept.",
       admin: "Only an administrator can change these settings; you see the values in use.", loading: "Loading…",
-      noentry: "No Daikin Cycle ML entry found for this card.", err: "Not available: {msg}", retry: "Try again",
-      more: "Inputs the card uses, documentation and diagnostics: the ⚙ button under the card.",
+      noentry: "No Daikin Cycle ML entry found for this card.", err: "Not available: {msg}", retry: "Try again", e: { num: "Enter a number.", range: "Between {min} and {max}.", step: "In steps of {step}.", entity: "A {d}.… entity id.", unknown: "{v} is not in Home Assistant.", choice: "Pick one of the options." },
+      fix: "Not saved: correct the marked fields first.", reloading: "Saved; waiting for the integration to reload…", unconfirmed: "Saved, but the reloaded values could not be read yet. Open this tab again in a minute to check.",
+      more: "Inputs the card uses, documentation and diagnostics: the ⚙ Checks and diagnostics button under the card.",
     },
     nl: {
       intro: "Wat de planner mag aannemen bij het plannen van je dag. Opgeslagen in de integratie (Configureren → Energie); hier wordt niets aan de warmtepomp geschakeld.",
@@ -60,8 +63,9 @@
       reset_note: "Standaardwaarden vult het formulier met de standaarden; er wordt pas iets opgeslagen als je op Opslaan drukt.",
       saved: "Opgeslagen: de integratie herlaadt en het plan wordt opnieuw opgebouwd.", nochange: "Niets gewijzigd.", failed: "Niet opgeslagen: {msg}. Je wijzigingen blijven staan.",
       admin: "Alleen een beheerder kan deze instellingen wijzigen; je ziet de waarden die in gebruik zijn.", loading: "Laden…",
-      noentry: "Geen Daikin Cycle ML-installatie gevonden voor deze kaart.", err: "Niet beschikbaar: {msg}", retry: "Opnieuw",
-      more: "Gegevens die de kaart gebruikt, documentatie en diagnose: de ⚙-knop onder de kaart.",
+      noentry: "Geen Daikin Cycle ML-installatie gevonden voor deze kaart.", err: "Niet beschikbaar: {msg}", retry: "Opnieuw", e: { num: "Vul een getal in.", range: "Tussen {min} en {max}.", step: "In stappen van {step}.", entity: "Een {d}.…-entiteit.", unknown: "{v} bestaat niet in Home Assistant.", choice: "Kies een van de opties." },
+      fix: "Niet opgeslagen: verbeter eerst de gemarkeerde velden.", reloading: "Opgeslagen; wachten tot de integratie herladen is…", unconfirmed: "Opgeslagen, maar de herladen waarden zijn nog niet gelezen. Open dit tabblad over een minuut opnieuw om te controleren.",
+      more: "Gegevens die de kaart gebruikt, documentatie en diagnose: de knop ⚙ Controle en diagnose onder de kaart.",
     },
     fr: {
       intro: "Ce que le planificateur peut supposer pour planifier votre journée. Enregistré dans l'intégration (Configurer → Énergie) ; rien ici ne pilote la pompe à chaleur.",
@@ -77,8 +81,9 @@
       reset_note: "Les valeurs par défaut remplissent le formulaire ; rien n'est enregistré avant Enregistrer.",
       saved: "Enregistré : l'intégration se recharge et le plan est recalculé.", nochange: "Rien n'a changé.", failed: "Non enregistré : {msg}. Vos modifications sont conservées.",
       admin: "Seul un administrateur peut modifier ces réglages ; vous voyez les valeurs utilisées.", loading: "Chargement…",
-      noentry: "Aucune installation Daikin Cycle ML trouvée pour cette carte.", err: "Indisponible : {msg}", retry: "Réessayer",
-      more: "Données utilisées, documentation et diagnostic : le bouton ⚙ sous la carte.",
+      noentry: "Aucune installation Daikin Cycle ML trouvée pour cette carte.", err: "Indisponible : {msg}", retry: "Réessayer", e: { num: "Saisissez un nombre.", range: "Entre {min} et {max}.", step: "Par pas de {step}.", entity: "Une entité {d}.…", unknown: "{v} n'existe pas dans Home Assistant.", choice: "Choisissez une des options." },
+      fix: "Non enregistré : corrigez d'abord les champs signalés.", reloading: "Enregistré ; en attente du rechargement de l'intégration…", unconfirmed: "Enregistré, mais les valeurs rechargées ne sont pas encore lisibles. Rouvrez cet onglet dans une minute pour vérifier.",
+      more: "Données utilisées, documentation et diagnostic : le bouton ⚙ Vérifications et diagnostic sous la carte.",
     },
     it: {
       intro: "Cosa può supporre il pianificatore quando pianifica la giornata. Salvato nell'integrazione (Configura → Energia); qui nulla comanda la pompa di calore.",
@@ -94,8 +99,9 @@
       reset_note: "I valori predefiniti riempiono il modulo; nulla è salvato finché non premi Salva.",
       saved: "Salvato: l'integrazione si ricarica e il piano viene ricostruito.", nochange: "Nulla è cambiato.", failed: "Non salvato: {msg}. Le modifiche restano.",
       admin: "Solo un amministratore può modificare queste impostazioni; vedi i valori in uso.", loading: "Caricamento…",
-      noentry: "Nessuna installazione di Daikin Cycle ML trovata per questa scheda.", err: "Non disponibile: {msg}", retry: "Riprova",
-      more: "Dati usati dalla scheda, documentazione e diagnostica: il pulsante ⚙ sotto la scheda.",
+      noentry: "Nessuna installazione di Daikin Cycle ML trovata per questa scheda.", err: "Non disponibile: {msg}", retry: "Riprova", e: { num: "Inserisci un numero.", range: "Tra {min} e {max}.", step: "A passi di {step}.", entity: "Un'entità {d}.…", unknown: "{v} non esiste in Home Assistant.", choice: "Scegli una delle opzioni." },
+      fix: "Non salvato: correggi prima i campi segnalati.", reloading: "Salvato; in attesa che l'integrazione si ricarichi…", unconfirmed: "Salvato, ma i valori ricaricati non sono ancora leggibili. Riapri questa scheda tra un minuto per controllare.",
+      more: "Dati usati dalla scheda, documentazione e diagnostica: il pulsante ⚙ Controlli e diagnostica sotto la scheda.",
     },
   };
 
@@ -134,6 +140,44 @@
     }
     return out;
   }
+  /* #672: what is wrong with a typed value (null = fine or empty) */
+  const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
+  function invalid(f, raw, hass, T, lang) {
+    const r = String(raw == null ? "" : raw).trim();
+    if (r === "") return null;
+    if (f.kind === "number") {
+      const x = Number(r), loc = (n) => Number(n).toLocaleString(lang);
+      if (!Number.isFinite(x)) return T.e.num;
+      if (x < f.min || x > f.max) return fill(T.e.range, { min: loc(f.min), max: loc(f.max) });
+      const k = (x - f.min) / f.step;
+      if (f.step && Math.abs(k - Math.round(k)) > 1e-6) return fill(T.e.step, { step: loc(f.step) });
+      return null;
+    }
+    if (f.kind === "entity") {
+      if (!ENTITY_RE.test(r) || r.split(".")[0] !== f.domain) return fill(T.e.entity, { d: f.domain });
+      return hass && hass.states && !hass.states[r] ? fill(T.e.unknown, { v: r }) : null;
+    }
+    return (f.options || []).map(String).includes(r) ? null : T.e.choice;
+  }
+  /* every field changed in the draft that cannot be saved: { key: text } */
+  function errors(fields, draft, hass, T, lang) {
+    const out = {};
+    for (const f of fields) {
+      if (!draft || !(f.key in draft)) continue;
+      const e = invalid(f, draft[f.key], hass, T, lang);
+      if (e) out[f.key] = e;
+    }
+    return out;
+  }
+  /* the reloaded fields hold what was saved (null = back to the default) */
+  function applied(fields, settings) {
+    return Object.keys(settings).every((k) => {
+      const f = fields.find((x) => x.key === k), want = settings[k];
+      if (!f) return false;
+      if (want === null) return !f.set || String(f.value) === String(f.default);
+      return f.kind === "number" ? Number(f.value) === Number(want) : String(f.value) === String(want);
+    });
+  }
   function profileOf(pre, coast) {
     for (const k of Object.keys(PROFILES)) if (PROFILES[k][0] === pre && PROFILES[k][1] === coast) return k;
     return "custom";
@@ -170,14 +214,19 @@
     v.profile = before[0] === null ? null : profileOf(after[0], after[1]);
     v.target = P.model.num(house.target_c);
     v.dirty = Object.keys(changes(fields, draft)).length > 0;
+    v.errs = errors(fields, draft, m.hass, T, m.lang);
     return v;
   }
 
   function fieldHtml(f, v, lang) {
-    const esc = P.model.esc, T = v.T, dis = v.admin ? "" : " disabled", val = shown(f, v.draft);
-    const id = "stf-" + f.key;
+    const esc = P.model.esc, T = v.T, val = shown(f, v.draft), err = (v.errs || {})[f.key];
+    const id = "stf-" + f.key, dis = (v.admin && !v.st.busy ? "" : " disabled") + (err ? ` aria-invalid="true" aria-describedby="${id}-e"` : "");
     let input;
-    if (f.kind === "number") {
+    if (BAND.includes(f.key) && f.kind === "number") {          /* #672: the band as a slider with its value */
+      const x = effective(f, v.draft), txt = (x === null ? "—" : x.toLocaleString(lang)) + " " + (f.unit || "");
+      input = `<span class="u rg"><input id="${id}" type="range" data-sf="${esc(f.key)}" min="${f.min}" max="${f.max}" step="${f.step}"`
+        + ` value="${esc(x === null ? "" : x)}" aria-valuetext="${esc(txt)}"${dis}><output for="${id}">${esc(txt)}</output></span>`;
+    } else if (f.kind === "number") {
       const ph = f.value == null ? "—" : String(f.value);            /* empty: the help says what happens */
       input = `<span class="u"><input id="${id}" type="number" inputmode="decimal" data-sf="${esc(f.key)}" min="${f.min}" max="${f.max}" step="${f.step}"`
         + ` value="${esc(val)}" placeholder="${esc(ph)}"${dis}>${f.unit ? `<em>${esc(f.unit)}</em>` : ""}</span>`;
@@ -186,11 +235,11 @@
       input = `<select id="${id}" data-sf="${esc(f.key)}"${dis}>` + (f.options || []).map((o) => `<option value="${esc(o)}"${val === String(o) ? " selected" : ""}>`
         + `${esc(names[o] || o)}</option>`).join("") + `</select>`;
     } else {
-      input = `<input id="${id}" type="text" list="stl-${esc(f.domain)}" data-sf="${esc(f.key)}" value="${esc(val)}" placeholder="${esc(T.auto)}" autocomplete="off"${dis}>`;
+      input = `<input id="${id}" type="text" list="stl-${esc(f.domain)}" data-sf="${esc(f.key)}" value="${esc(val)}" placeholder="${esc(f.key.startsWith("energy_") ? T.auto : "—")}" autocomplete="off"${dis}>`;
     }
     const dflt = f.kind === "number" && f.default != null && f.set ? `<small>${esc(fill(T.dflt, { v: Number(f.default).toLocaleString(lang) + (f.unit ? " " + f.unit : "") }))}</small>` : "";
-    return `<label class="sf${v.draft && f.key in v.draft ? " ch" : ""}" for="${id}"><span>${esc(f.label || f.key)}</span>${input}`
-      + `${f.help ? `<small>${esc(f.help)}</small>` : ""}${dflt}</label>`;
+    return `<label class="sf${v.draft && f.key in v.draft ? " ch" : ""}${err ? " bad" : ""}" for="${id}"><span>${esc(f.label || f.key)}</span>${input}`
+      + `${err ? `<small class="fe" id="${id}-e" role="alert">${esc(err)}</small>` : ""}${f.help ? `<small>${esc(f.help)}</small>` : ""}${dflt}</label>`;
   }
 
   /* the band preview: a scale of ±3 K around the target with the band now and after */
@@ -214,7 +263,7 @@
       return `<div class="note warn" role="alert">${esc(st.error)}</div><button type="button" class="btn" data-st="retry">${esc(T.retry)}</button>`;
     }
     if (!st.data) return `<div class="muted" role="status">${esc(T.loading)}</div>`;
-    const dis = v.admin ? "" : " disabled";
+    const dis = v.admin && !st.busy ? "" : " disabled";
     const profiles = v.profile === null ? "" : `<div class="prof" role="radiogroup" aria-label="${esc(T.g.band)}">` + PROFILE_ORDER.map((k) => {
       const on = v.profile === k, p = PROFILES[k];
       const sub = p ? `+${p[0].toLocaleString(m.lang)} K / −${p[1].toLocaleString(m.lang)} K` : "";
@@ -239,6 +288,7 @@
         + `<span class="sp"></span><button type="button" class="btn" data-st="reset"${st.busy ? " disabled" : ""}>${esc(T.reset)}</button>`
         + `<button type="button" class="btn" data-st="cancel"${st.busy || !Object.keys(v.draft).length ? " disabled" : ""}>${esc(T.cancel)}</button>`
         + `<button type="button" class="btn pri" data-st="save"${st.busy ? " disabled" : ""}>${esc(st.busy ? T.saving : T.save)}</button></div>`
+        + (st.phase === "reloading" ? `<div class="smsg ok" role="status">${esc(T.reloading)}</div>` : "")
         + (st.msg ? `<div class="smsg ${st.err ? "err" : "ok"}" role="status">${esc(st.msg)}</div>` : "")
         + `<div class="muted">${esc(T.reset_note)}</div>`;
     }
@@ -256,32 +306,71 @@
       const res = await hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
         service_data: { card: "planner", language: lang, entry_id: entry }, return_response: true });
       st.data = res && res.response; st.error = st.data ? null : fill(T.err, { msg: "-" });
+      share(card, st.data);
     } catch (err) { st.error = fill(T.err, { msg: errText(err) }); }
     st.loading = false;
     card._draw(true);
   }
 
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  /* the planner's settings once more; null while the integration reloads */
+  async function fetchSetup(card, entry, lang) {
+    try {
+      const res = await card._hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
+        service_data: { card: "planner", language: lang, entry_id: entry }, return_response: true });
+      return (res && res.response) || null;
+    } catch (err) { return null; }                            /* the entry is reloading: try again */
+  }
+  /* the Setup panel shows the same response (one request for both) */
+  function share(card, data) {
+    const su = card._setup && card._setup.state;
+    if (su && data) { su.data = data; su.error = null; su.at = Date.now(); }
+  }
+
+  /* Save: validate, send the changes, then hold the form until the reloaded
+     integration reports the saved values (no fixed delay, no second save) */
   async function save(card) {
-    const st = card._stg, T = tr(st.lang);
+    const st = card._stg, T = tr(st.lang), fields = (st.data && st.data.fields) || [];
     if (st.busy || !st.data) return;                       /* one save at a time */
-    const settings = changes(st.data.fields || [], st.draft);
+    const bad = Object.keys(errors(fields, st.draft, card._hass, T, st.lang));
+    if (bad.length) {
+      st.msg = T.fix; st.err = true; card._draw(true);
+      const i = card.shadowRoot && card.shadowRoot.getElementById("stf-" + bad[0]);
+      if (i && i.focus) i.focus();
+      return;
+    }
+    const settings = changes(fields, st.draft);
     if (!Object.keys(settings).length) { st.msg = T.nochange; st.err = false; card._draw(true); return; }
-    st.busy = true; st.msg = null; card._draw(true);
+    st.busy = true; st.phase = "saving"; st.msg = null; card._draw(true);
     try {
       await card._hass.callWS({ type: "call_service", domain: DOMAIN, service: "set_card_settings",
         service_data: { card: "planner", settings, entry_id: st.data.entry_id }, return_response: true });
-      st.draft = {}; st.msg = T.saved; st.err = false;
-      setTimeout(() => { st.data = null; load(card, st.entry); }, 4000);     /* the reloaded values */
-    } catch (err) { st.msg = fill(T.failed, { msg: errText(err) }); st.err = true; }
-    st.busy = false;
+    } catch (err) {
+      st.busy = false; st.phase = null; st.msg = fill(T.failed, { msg: errText(err) }); st.err = true;
+      card._draw(true);
+      return;
+    }
+    st.phase = "reloading"; card._draw(true);
+    let ok = false;
+    for (const ms of RELOAD_MS) {
+      await wait(ms);
+      const data = await fetchSetup(card, st.data.entry_id, st.lang);
+      if (!data) continue;
+      st.data = data; share(card, data);
+      if (applied(data.fields || [], settings)) { ok = true; break; }
+    }
+    st.busy = false; st.phase = null; st.err = false;
+    st.draft = {};
+    st.msg = ok ? T.saved : T.unconfirmed;
     card._draw(true);
   }
 
   /* a click inside the tab; true when handled */
   function click(card, el) {
     const st = card._stg, act = el.getAttribute("data-st"), prof = el.getAttribute("data-stp");
+    if (st.busy && act !== null) return true;               /* the form is held while saving */
     if (prof !== null) {
-      if (!st.data || !isAdmin(card._hass)) return true;
+      if (!st.data || st.busy || !isAdmin(card._hass)) return true;
       if (prof !== "custom") Object.assign(st.draft, profileDraft(st.data.fields || [], prof));
       st.msg = null; card._draw(true);
       if (prof === "custom") { const i = card.shadowRoot.getElementById("stf-plan_preheat_k"); if (i && i.focus) i.focus(); }
@@ -298,9 +387,9 @@
   /* typing: the draft follows every keystroke; the tab redraws on change (no lost caret) */
   function input(card, el, redraw) {
     const key = el.getAttribute("data-sf");
-    if (!key) return;
+    if (!key || card._stg.busy) return;
     card._stg.draft[key] = el.value;
-    if (redraw) card._draw(true);
+    if (redraw || el.type === "range") card._draw(true);       /* a slider moves the band preview live */
   }
 
   /* called on every redraw while the tab is open */
@@ -308,9 +397,18 @@
     const st = card._stg, lang = (card._m && card._m.lang) || "en";
     st.entry = entry;
     if (st.loading || st.busy) return;
+    if (st.data && st.lang === lang) return;
+    if (!st.error || st.data) {
+      const su = card._setup && card._setup.state;           /* one get_card_setup for the tab and the Setup panel */
+      if (su && su.data && su.data.fields && st.lang !== lang && !st.data) { st.data = su.data; st.lang = lang; card._draw(true); return; }
+      if (su && !su.data && !su.error && su.at && Date.now() - su.at < 15000) {
+        if (!st.wait) st.wait = setTimeout(() => { st.wait = null; card._draw(true); }, 250);
+        return;
+      }
+    }
     if ((!st.data && !st.error) || (st.data && st.lang !== lang)) load(card, entry);
   }
 
-  P.settings = { render, model, changes, effective, shown, profileOf, profileDraft, defaultsDraft, load, save, click, input, ensure, PROFILES, I18N };
+  P.settings = { render, model, changes, errors, invalid, applied, RELOAD_MS, effective, shown, profileOf, profileDraft, defaultsDraft, load, save, click, input, ensure, PROFILES, I18N };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

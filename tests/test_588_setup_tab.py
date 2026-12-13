@@ -130,10 +130,12 @@ async def test_setup_panel_from_the_integration(hass):
         for k in d["rules"]:
             assert k in t["rl"], k
             assert t["rl"][k] in tx.replace("&#39;", "'"), (name, k)
-        # the settings with Configure's labels; an input per field
-        assert re.findall(r'data-sf="(\w+)"', h) == [f["key"] for f in d["fields"]], name
-        for f in d["fields"]:
-            assert f["label"] in tx, (name, f["key"])
+        if c["card"] == "planner":                    # #672: the planner's settings live in its Settings tab
+            assert 'data-sf=' not in h and 'data-ds="tab"' in h and t["tab"] in tx.replace("&#39;", "'"), name
+        else:                                          # the settings with Configure's labels; an input per field
+            assert re.findall(r'data-sf="(\w+)"', h) == [f["key"] for f in d["fields"]], name
+            for f in d["fields"]:
+                assert f["label"] in tx, (name, f["key"])
         # docs: the card's guide first, then related docs; a prefilled bug report
         links = re.findall(r'href="(https://github.com/[^"]+)"', h)
         assert links[0].endswith(f"dashboard/cards/{out['CARDS'][c['card']]['dir']}/README.md"), name
