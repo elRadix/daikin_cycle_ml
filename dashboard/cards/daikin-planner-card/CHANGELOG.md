@@ -47,6 +47,9 @@
   values in use, read-only. The capacity limit is information only, the
   hot-water setpoint and legionella stay read-only. New part
   `dcm-planner-settings.js`.
+- README: the five tabs, the comfort profiles, the band in "Where the
+  numbers come from"; new screenshots under the same filenames (Today on a
+  phone, Today wide and dark in Dutch, Plan).
 
 ## [1.4.0] - 2026-12-13
 

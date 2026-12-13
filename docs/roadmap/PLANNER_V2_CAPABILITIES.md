@@ -77,3 +77,13 @@ next plan (every 15 min after the reload); the card says so.
 | Settings | `get_card_setup(card="planner")`: fields with value, default, range, labels; checks; rules |
 
 Legacy `default_tab` values: `actions` opens Plan, `water` opens Hot Water.
+
+## 5. Status
+
+| Phase | Result |
+|---|---|
+| 0 | This audit; the band as two options (`1da21f7`) |
+| 1 | Card shell and Today (`9402051`) |
+| 2 | Plan, Hot Water, Savings (`da4a09c`) |
+| 3 | Settings (`9c4a0d4`): fields of section 1 in six groups, profiles of section 1 on the two band fields only, draft / Save / Cancel / Reset, admin save, read-only for other users |
+| 4 | Card README, screenshots, docs |

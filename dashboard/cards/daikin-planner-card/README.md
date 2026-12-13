@@ -5,8 +5,10 @@ A native card of **Daikin Cycle ML**: `type: custom:daikin-planner-card`.
 panels give power, the outdoor and hot-water tank temperature, when the
 heat pump ran, and the plan for the rest of the day: hot water heated in a
 cheaper hour, the house pre-heated while power is cheap and left to coast
-through the dear hours. Every planned action says why and what it saves.
-Advice only: the integration does not switch anything. The integration
+through the dear hours. Every planned action says why, what it saves and
+what it does to the room. Five tabs: **Today**, **Plan**, **Hot water**,
+**Savings** and **Settings**. Advice only: the integration does not switch
+anything (the *Advice only* badge in the header). The integration
 serves the card itself: nothing to install, no YAML to paste.
 
 **[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
@@ -15,9 +17,9 @@ The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
-| Today (phone) | An hour tapped (dark, Dutch) | Plan |
+| Today (phone) | Today on a wide card (dark, Dutch) | Plan |
 |---|---|---|
-| [<img src="preview.png" width="200" alt="Today tab">](preview.png) | [<img src="screenshot-dark.png" width="200" alt="An hour tapped, dark">](screenshot-dark.png) | [<img src="screenshot-plan.png" width="200" alt="Plan tab">](screenshot-plan.png) |
+| [<img src="preview.png" width="200" alt="Today tab">](preview.png) | [<img src="screenshot-dark.png" width="200" alt="Today, wide, dark">](screenshot-dark.png) | [<img src="screenshot-plan.png" width="200" alt="Plan tab">](screenshot-plan.png) |
 
 ---
 
@@ -44,7 +46,7 @@ The plan is made within 15 minutes of the start and then every 15 minutes.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `default_tab` | `today` | `today`, `actions` (Plan), `water` (Hot water) or `savings` |
+| `default_tab` | `today` | `today`, `plan`, `water` (Hot water), `savings` or `settings`; `actions` from 1.x opens Plan |
 | `title` | Planner | Card title |
 | `device_id` | first heat pump | The heat pump device, when you have several |
 | `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
@@ -73,14 +75,22 @@ temperature, runs and plan. Tap again or × to close.
 
 ## The tabs
 
-- **Today**: the next action with its saving, today's modelled saving, the
-  price now, the cheapest hours left, the timeline, what the heat pump's
-  electricity cost on the last finished day (and this month) against the
-  same kWh at its usual hours, and what the house plan costs against
-  keeping the room flat.
-- **Plan**: every planned action with the reason and the saving, marked
-  *modelled*; below it the cheap, dear, sunny (1 kW and more) and mild
-  hours (above your turnover point: the heat pump will cycle more).
+- **Today**: the **next recommendation** first (time, what to do, why, the
+  modelled saving and what it does to the room), four tiles (the room with
+  its target and the plan's band, today's modelled saving, the price now
+  and its level, solar now with today's peak), a compact **price chart**
+  with the now line and the cheapest and dearest windows still ahead
+  (negative prices below the zero line), the **upcoming actions** (four,
+  then *+n more* opens Plan), the **detailed timeline** (folded on a phone,
+  open on a wide card), what the heat pump's electricity cost on the last
+  finished day against the same kWh at its usual hours, and what the house
+  plan costs against keeping the room flat. The header warns when the plan
+  is more than an hour old.
+- **Plan**: one card per action in time order: kind and time, *modelled*
+  or *past*, the reason, the saving (red when it costs money), the effect
+  on the room and, folded out, the price, outside temperature, sun, the
+  usual time and the basis. Above it the cheap, dear, sunny (1 kW and more)
+  and mild hours (above your turnover point: the heat pump will cycle more).
 - **Hot water** (when a tank reports, #651): the tank now and its setpoint
   (from ESPAltherma, the Onecta water heater or the highest temperature a
   reheat reached), hot water drawn today in kWh and litres at 40 °C, the
@@ -91,13 +101,38 @@ temperature, runs and plan. Tap again or × to close.
   blueprint (#642) shows its outdoor temperature and COP against the usual
   reheat, or why none is planned, and the next reheat with the temperature
   it heats the tank to. Below: today's tank curve with the draws
-  (blue marks), today's draws, the **weekly pattern** (each row a weekday,
-  each cell half an hour, darker = hot water more often; kWh a day on the
-  right; from the first week on) and the disinfection check: when the tank
-  was last at 60 °C or more.
-- **Savings** (once a blueprint has acted): what each blueprint saved or
-  cost per week, month, season and in total, from the control ledger.
-- **Setup** (the gear at the bottom): the data the card uses, its settings
+  (blue marks) and the modelled tank after now (dashed), today's draws, the
+  **weekly pattern** (each row a weekday, each cell half an hour, darker =
+  hot water more often; kWh a day on the right; from the first week on), and
+  a read-only **Safety** section with the disinfection check (when the tank
+  was last at 60 °C or more). The card never changes a setpoint.
+- **Savings**: a week / month / year switch over the **measured** cost of
+  the heat pump's electricity (cost, kWh, the price paid) against the same
+  kWh at its usual hours, with the difference and how many days were
+  compared; today's **modelled** chances (pre-heat and coast, hot water
+  moves), kept apart from the measured cost; and what each blueprint saved
+  or cost per week, month, season and in total, from the control ledger.
+- **Settings**: the planner's own settings, grouped: comfort or savings,
+  electricity price (sensors and the price formula), solar and battery,
+  grid peak, hot water and sensors, with the same labels, help and ranges
+  as Configure → Energy. A **comfort profile** sets how far the plan may
+  pre-heat above and coast below the room target:
+
+  | Profile | Pre-heat | Coast |
+  |---|---|---|
+  | Maximum comfort | 0.5 K | 0 K |
+  | Balanced (default) | 1 K | 0.5 K |
+  | Maximum savings | 2 K | 1 K |
+  | Custom | your values | your values |
+
+  The room band now and after saving is shown before you save. Changes stay
+  a draft until **Save**; **Cancel** drops them; **Reset to defaults** only
+  fills the form. Only an administrator can save (the integration reloads
+  and the plan is rebuilt); other users see the values in use. The capacity
+  limit is information only, and the hot-water setpoint and the legionella
+  cycle stay with the heat pump.
+- **Setup** (the ⚙ button at the bottom, shared by every native card; not
+  the Settings tab): the data the card uses, its settings
   and links to the documentation. The energy inputs come first: the import
   price, the feed-in price, the solar forecast and the hot-water tank, each
   with where it was found (the Energy dashboard, a price integration such
@@ -122,7 +157,8 @@ temperature, runs and plan. Tap again or × to close.
 - **Pre-heat and coast**: the heat planner (ported from EMHASS, see
   [ML](../../../docs/ML.md)) on your measured heat loss and the heat storage
   learned from night cooling finds the cheapest way through the day with
-  the room between 0.5 °C below and 1 °C above your setpoint, against
+  the room within the band of the Settings tab (default 0.5 °C below
+  and 1 °C above your setpoint; `plan_preheat_k` / `plan_coast_k`), against
   holding it flat. Shown when it saves at least 2 %.
 - **Cost of the last finished day**: the heat pump meter's hourly
   statistics x each hour's price (with your price formula). *Usual hours*

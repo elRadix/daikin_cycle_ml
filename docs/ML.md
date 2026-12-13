@@ -288,8 +288,10 @@ per step), a backup price per step. Not ported: the coupled second store,
 cool mode, the MILP optimizer.
 
 **Today's house plan** (`engine/day_plan.house_plan`, #652 / #643): the
-DP above over the hours left today, the room between 0.5 °C below and
-1 °C above the setpoint, against holding it flat. Each hour costs
+DP above over the hours left today, the room between `plan_coast_k`
+below and `plan_preheat_k` above the setpoint (defaults 0.5 °C and 1 °C;
+Configure → Energy or the Planner card's Settings tab, #672), against
+holding it flat. Each hour costs
 price / COP per kWh of heat, with the COP from the forecast's measured
 bands by outdoor temperature (#547; Carnot when there are none). An hour
 with spare solar (the solar plan, #641) is priced at the export price for

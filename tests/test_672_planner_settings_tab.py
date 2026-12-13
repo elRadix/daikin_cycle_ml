@@ -193,6 +193,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       return res;
     }, [D.base, D.resp, lang, admin]);
     out[name].errors = errors;
+    await p.evaluate(() => { const R = document.querySelector('daikin-planner-card').shadowRoot; if (R.activeElement) R.activeElement.blur(); });
     await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-settings.png' });
     if (name === 'phone') {
       await p.evaluate(() => document.querySelector('daikin-planner-card').shadowRoot.querySelector('[data-stp="savings"]').click());

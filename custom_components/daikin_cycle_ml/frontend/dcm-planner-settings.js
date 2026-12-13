@@ -44,7 +44,7 @@
       saved: "Saved: the integration reloads and the plan is rebuilt.", nochange: "Nothing changed.", failed: "Not saved: {msg}. Your changes are kept.",
       admin: "Only an administrator can change these settings; you see the values in use.", loading: "Loading…",
       noentry: "No Daikin Cycle ML entry found for this card.", err: "Not available: {msg}", retry: "Try again",
-      more: "Inputs the card uses, documentation and diagnostics: the Settings button under the card.",
+      more: "Inputs the card uses, documentation and diagnostics: the ⚙ button under the card.",
     },
     nl: {
       intro: "Wat de planner mag aannemen bij het plannen van je dag. Opgeslagen in de integratie (Configureren → Energie); hier wordt niets aan de warmtepomp geschakeld.",
@@ -61,7 +61,7 @@
       saved: "Opgeslagen: de integratie herlaadt en het plan wordt opnieuw opgebouwd.", nochange: "Niets gewijzigd.", failed: "Niet opgeslagen: {msg}. Je wijzigingen blijven staan.",
       admin: "Alleen een beheerder kan deze instellingen wijzigen; je ziet de waarden die in gebruik zijn.", loading: "Laden…",
       noentry: "Geen Daikin Cycle ML-installatie gevonden voor deze kaart.", err: "Niet beschikbaar: {msg}", retry: "Opnieuw",
-      more: "Gegevens die de kaart gebruikt, documentatie en diagnose: de knop Instellingen onder de kaart.",
+      more: "Gegevens die de kaart gebruikt, documentatie en diagnose: de ⚙-knop onder de kaart.",
     },
     fr: {
       intro: "Ce que le planificateur peut supposer pour planifier votre journée. Enregistré dans l'intégration (Configurer → Énergie) ; rien ici ne pilote la pompe à chaleur.",
@@ -78,7 +78,7 @@
       saved: "Enregistré : l'intégration se recharge et le plan est recalculé.", nochange: "Rien n'a changé.", failed: "Non enregistré : {msg}. Vos modifications sont conservées.",
       admin: "Seul un administrateur peut modifier ces réglages ; vous voyez les valeurs utilisées.", loading: "Chargement…",
       noentry: "Aucune installation Daikin Cycle ML trouvée pour cette carte.", err: "Indisponible : {msg}", retry: "Réessayer",
-      more: "Données utilisées, documentation et diagnostic : le bouton Réglages sous la carte.",
+      more: "Données utilisées, documentation et diagnostic : le bouton ⚙ sous la carte.",
     },
     it: {
       intro: "Cosa può supporre il pianificatore quando pianifica la giornata. Salvato nell'integrazione (Configura → Energia); qui nulla comanda la pompa di calore.",
@@ -95,7 +95,7 @@
       saved: "Salvato: l'integrazione si ricarica e il piano viene ricostruito.", nochange: "Nulla è cambiato.", failed: "Non salvato: {msg}. Le modifiche restano.",
       admin: "Solo un amministratore può modificare queste impostazioni; vedi i valori in uso.", loading: "Caricamento…",
       noentry: "Nessuna installazione di Daikin Cycle ML trovata per questa scheda.", err: "Non disponibile: {msg}", retry: "Riprova",
-      more: "Dati usati dalla scheda, documentazione e diagnostica: il pulsante Impostazioni sotto la scheda.",
+      more: "Dati usati dalla scheda, documentazione e diagnostica: il pulsante ⚙ sotto la scheda.",
     },
   };
 

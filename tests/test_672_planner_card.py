@@ -158,10 +158,15 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     }, [D.base, lang]);
     out[name].errors = errors;
     const shot = async (tab, file) => {
-      await p.evaluate((t) => document.querySelector('daikin-planner-card').shadowRoot.querySelector(`[data-tab="${t}"]`).click(), tab);
+      await p.evaluate((t) => { const R = document.querySelector('daikin-planner-card').shadowRoot; R.querySelector(`[data-tab="${t}"]`).click();
+        if (R.activeElement) R.activeElement.blur(); }, tab);                     /* no focus ring left by the test */
       await p.waitForTimeout(40);
       await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-' + file + '.png' });
     };
+    await p.evaluate((o) => { const R = document.querySelector('daikin-planner-card').shadowRoot; R.querySelector('[data-tab="today"]').click();
+      const d = R.querySelector('details.tlx');
+      if (d && d.open !== o) R.querySelector('summary[data-act="tl"]').click(); }, out[name].open);   /* back to the first view */
+    await p.waitForTimeout(30);
     await shot('today', 'today'); await shot('plan', 'plan'); await shot('savings', 'savings');
     await p.close();
   }
