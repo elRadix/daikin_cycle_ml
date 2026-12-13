@@ -245,7 +245,16 @@ async def test_planner_without_meters_or_storage(hass: HomeAssistant, monkeypatc
     c = await _with_history(hass)
     c.energy_setup = {"lines": {}}
     res = await spl.async_refresh(hass, c, now=_now())
+    # no solar and no forecast: nothing to learn, no database work (the M5 gate found setup tests with a
+    # mock database failing on the learning-state write)
+    assert res == {"ts": round(_now()), "reason": "no_solar"} and c.solar_plan is res
+    assert getattr(c, "_solar_learning", None) is None
+    # a forecast without a solar meter: remembered for later, nothing learned, no plan
+    monkeypatch.setattr(pb, "solar", lambda hass, coordinator: _async({_now() + H: 3000.0}))
+    res = await spl.async_refresh(hass, c, now=_now())
     assert res["reason"] == "no_solar" and "plan" not in res and res["learning"]["learned"] == 0
+    assert res["learning"]["pending"] >= 1
+    monkeypatch.setattr(pb, "solar", lambda hass, coordinator: _async({}))
     # a solar meter, no forecast, no import / battery meter, no home profile, no COP hours
     c.energy_setup = {"lines": {"solar": {"entities": ["sensor.pv"]}}}
     monkeypatch.setattr(es, "_hourly", _hourly_fake(1.0))

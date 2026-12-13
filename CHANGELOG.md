@@ -317,6 +317,9 @@
   Planner: the solar boost window as an action and the spare solar per
   hour (#652); Efficiency, *Add a blueprint*: Smart hot water and Solar
   boost, with the missed-solar note under Solar boost.
+- The solar plan (#641) does no database work in a house without a solar
+  meter and without a forecast (it wrote its learning state every hour for
+  nothing).
 - Planner card 1.2.0, **Hot water** tab (#652 phase 3, on #651 and #642;
   only when a tank reports): the tank now with its setpoint and where it
   comes from, hot water drawn today (draws, litres at 40 °C), standing

@@ -161,11 +161,15 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         loc = _local(ts, tz)
         return ("weekend" if loc.weekday() >= 5 else "workday", loc.hour)
 
-    state = await _state(coordinator)
     forecast = {ts: wh / 1000.0 for ts, wh in (await plan_builder.solar(hass, coordinator)).items()}
-    sp.remember(state, forecast, now)
     m = solar_tracker.meters(hass, coordinator)
     out: dict[str, Any] = {"ts": round(now), "reason": solar_tracker.reason(m) or (None if forecast else "no_forecast")}
+    if not forecast and not m["solar"]:
+        # nothing to remember or learn: no database work (a house without solar)
+        coordinator.solar_plan = out
+        return out
+    state = await _state(coordinator)
+    sp.remember(state, forecast, now)
     learned = 0
     series: dict[str, dict[float, float]] = {}
     if m["solar"]:
