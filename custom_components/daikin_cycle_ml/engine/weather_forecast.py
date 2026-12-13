@@ -54,19 +54,23 @@ def parse(response: Any, entity_id: str) -> list[dict[str, float | None]]:
     return rows
 
 
-def window(rows: Sequence[Mapping[str, Any]], start_ts: float, end_ts: float) -> dict[str, Any] | None:
-    """The hours from ``start_ts`` to ``end_ts`` (each hour weighted by its
-    overlap), or None when the forecast covers less than ``MIN_SHARE``."""
+def window(rows: Sequence[Mapping[str, Any]], start_ts: float, end_ts: float,
+           *, min_share: float = MIN_SHARE) -> dict[str, Any] | None:
+    """The unique covered intervals in the window, or None below ``min_share``.
+    The earliest row supplies an overlap, so a duplicate cannot add coverage."""
     span = end_ts - start_ts
     if span <= 0:
         return None
     hours: list[tuple[float, float, float | None]] = []
-    for r in rows:
-        a, b = max(start_ts, float(r["ts"])), min(end_ts, float(r["ts"]) + 3600.0)
+    covered_until = start_ts
+    for r in sorted(rows, key=lambda row: float(row["ts"])):
+        ts = float(r["ts"])
+        a, b = max(covered_until, ts), min(end_ts, ts + 3600.0)
         if b > a:
             hours.append((b - a, float(r["t"]), _num(r.get("cloud"))))
+            covered_until = b
     covered = sum(s for s, _, _ in hours)
-    if covered < MIN_SHARE * min(span, 86400.0):
+    if not hours or covered < min_share * span:
         return None
     clouds = [(s, c) for s, _, c in hours if c is not None]
     cs = sum(s for s, _ in clouds)

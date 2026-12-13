@@ -6,6 +6,7 @@ from __future__ import annotations
 import csv
 import io
 import datetime as dt
+import time
 from typing import Any
 
 from ..engine import period_reports as pr
@@ -151,21 +152,17 @@ async def get_report(conn: Any, *, period_type: str, key: str | None = None, mod
     return out
 
 
-HOUR_FIELDS = ("cop_mean", "lwt_mean", "outdoor_mean", "outdoor_min", "outdoor_max", "flow_mean")
+HOUR_MEANS = ("cop_mean", "lwt_mean", "outdoor_mean", "flow_mean")
 
 
 async def day_hours(conn: Any, day: str, mode: str = pr.ALL,
                     sample_interval_s: float = 300.0) -> list[dict[str, Any]]:
-    """#542: the hours of one local day from cop_hourly, for the day report:
-    COP, water and outdoor temperature and the running minutes per hour
-    (samples x interval). With mode "all" the modes of an hour are merged,
-    weighted by their samples."""
+    """Read UTC rollup buckets starting on this local date, without splitting
+    those spanning midnight. Weight means by samples and take true extrema."""
     start = store.day_start_ts(day)
-    end = start + store.day_length_s(day)
     sql = ("SELECT ts_hour, mode, n_samples, cop_mean, lwt_mean, outdoor_mean, outdoor_min, outdoor_max, flow_mean "
            "FROM cop_hourly WHERE ts_hour >= ? AND ts_hour < ?")
-    # #570: ts_hour holds epoch hours (seconds // 3600), not seconds
-    args: list[Any] = [int(start // 3600), int(end // 3600)]
+    args: list[Any] = list(store.hour_start_bounds(day, day))
     if mode != pr.ALL:
         sql += " AND mode = ?"
         args.append(mode)
@@ -176,22 +173,33 @@ async def day_hours(conn: Any, day: str, mode: str = pr.ALL,
         rows = await cur.fetchall()
     hours: dict[int, dict[str, Any]] = {}
     for r in rows:
-        h = int((int(r["ts_hour"]) * 3600 - start) // 3600)
+        ts = int(r["ts_hour"]) * 3600
         n = int(r["n_samples"] or 0)
-        acc = hours.setdefault(h, {"hour": h, "n": 0, "modes": [], **{f: [0.0, 0] for f in HOUR_FIELDS}})
+        acc = hours.setdefault(ts, {"n": 0, "modes": [], "outdoor_min": None, "outdoor_max": None,
+                                    **{f: [0.0, 0] for f in HOUR_MEANS}})
         acc["n"] += n
         acc["modes"].append(r["mode"])
-        for f in HOUR_FIELDS:
+        for f in HOUR_MEANS:
             v = r[f]
             if v is not None and n:
                 acc[f][0] += float(v) * n
                 acc[f][1] += n
+        for f, reduce in (("outdoor_min", min), ("outdoor_max", max)):
+            v = r[f]
+            if v is not None and n:
+                old = acc[f]
+                acc[f] = float(v) if old is None else reduce(old, float(v))
     out = []
-    for h in sorted(hours):
-        a = hours[h]
-        row = {"hour": h, "modes": sorted(set(a["modes"])), "samples": a["n"],
+    for ts in sorted(hours):
+        a = hours[ts]
+        local = time.localtime(ts)
+        utc_offset = time.strftime("%z", local)
+        row = {"hour": int((ts - start) // 3600), "ts": ts, "local_time": time.strftime("%H:%M", local),
+               "utc_offset": f"{utc_offset[:3]}:{utc_offset[3:]}",
+               "modes": sorted(set(a["modes"])), "samples": a["n"],
+               "outdoor_min": a["outdoor_min"], "outdoor_max": a["outdoor_max"],
                "run_min": round(min(60.0, a["n"] * sample_interval_s / 60.0), 1)}
-        for f in HOUR_FIELDS:
+        for f in HOUR_MEANS:
             s, w = a[f]
             row[f] = round(s / w, 2) if w else None
         out.append(row)

@@ -185,7 +185,7 @@
     const today = hf && num(fa.expected_so_far_kwh) !== null ? {
       exp: num(fa.expected_so_far_kwh), act: num(fa.actual_so_far_kwh), pct: num(fa.delta_pct), dk: num(fa.delta_kwh),
       day: num(hf.state), tm: num(fa.tomorrow_el_kwh), cop: num(fa.tomorrow_cop), tmOut: num(fa.tomorrow_t_out),
-      src: fa.source || "persistence", conf: fa.confidence || "low", err: num(fa.forecast_error_pct),
+      src: fa.tomorrow_source || fa.source || "persistence", conf: fa.confidence || "low", err: num(fa.forecast_error_pct),
     } : null;
     /* no weather entity, or one that could not be read: the card asks for one */
     const wx = !hf ? null : !fa.weather_entity ? { k: "none" } : fa.weather_error ? { k: "err", e: String(fa.weather_entity) } : null;

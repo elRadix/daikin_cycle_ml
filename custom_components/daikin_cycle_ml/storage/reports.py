@@ -8,6 +8,7 @@ Assistant time zone through ``time.localtime``.
 from __future__ import annotations
 
 import json
+import math
 import time
 from collections import defaultdict
 from typing import Any
@@ -30,6 +31,13 @@ def day_length_s(day: str) -> float:
     y, m, d = (int(x) for x in day.split("-"))
     nxt = time.strftime(_DAY, time.localtime(time.mktime((y, m, d, 12, 0, 0, 0, 0, -1)) + 86400))
     return day_start_ts(nxt) - day_start_ts(day)
+
+
+def hour_start_bounds(first_day: str, last_day: str) -> tuple[int, int]:
+    """UTC hour keys whose bucket starts belong to these local days."""
+    start = day_start_ts(first_day)
+    end = day_start_ts(last_day) + day_length_s(last_day)
+    return math.ceil(start / 3600), math.ceil(end / 3600)
 
 
 async def fetch_sources(conn: Any, first_day: str, last_day: str,
@@ -222,7 +230,8 @@ async def upsert_period(conn: Any, period_type: str, key: str, mode: str, first_
     await conn.execute(
         "INSERT INTO period_reports (period_type, period_key, mode, first_day, last_day, data_json, "
         "finalised, updated_ts) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(period_type, period_key, mode) "
-        "DO UPDATE SET data_json=excluded.data_json, finalised=excluded.finalised, "
+        "DO UPDATE SET first_day=excluded.first_day, last_day=excluded.last_day, data_json=excluded.data_json, "
+        "finalised=excluded.finalised, "
         "updated_ts=excluded.updated_ts" + ("" if force else " WHERE period_reports.finalised = 0"),
         (period_type, key, mode, first_day, last_day, json.dumps(data, separators=(",", ":")),
          int(finalised), time.time()),
@@ -245,6 +254,21 @@ async def fetch_periods(conn: Any, period_type: str, keys: list[str] | None = No
     return [{"period_type": r["period_type"], "period_key": r["period_key"], "mode": r["mode"],
              "first_day": r["first_day"], "last_day": r["last_day"],
              "data": json.loads(r["data_json"]), "finalised": bool(r["finalised"])} for r in rows]
+
+
+async def report_days_through(conn: Any, today: str) -> list[str]:
+    """Dates of saved daily reports, including days whose raw data was pruned."""
+    async with conn.execute("SELECT DISTINCT day FROM daily_stats WHERE day <= ?", (today,)) as cur:
+        return [r[0] for r in await cur.fetchall()]
+
+
+async def prune_seasons(conn: Any, current_keys: list[str]) -> None:
+    """Drop season keys that do not belong to the new season calendar."""
+    params = ",".join("?" for _ in current_keys)
+    await conn.execute(
+        f"DELETE FROM period_reports WHERE period_type = 'season' AND period_key NOT IN ({params})",
+        current_keys,
+    )
 
 
 async def clear(conn: Any) -> None:

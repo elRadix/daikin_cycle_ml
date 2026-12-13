@@ -1013,6 +1013,13 @@ def local_day(ts: float, offset: int = 0) -> str:
     return day.isoformat()
 
 
+def _forecast_midnights(lt: time.struct_time) -> tuple[float, float]:
+    """Local midnight at the start and end of tomorrow (23/24/25 hours)."""
+    midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1))
+    after = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 2, 0, 0, 0, 0, 0, -1))
+    return midnight, after
+
+
 DEFROST_GAP_S = 300.0  # #605: no sample this long: the defrost seen before has ended
 ROLLUPS_7D_EVERY_S = 300.0  # #605: 7-day alert aggregates, refreshed every 5 min
 
@@ -3468,7 +3475,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     @property
     def heat_forecast(self) -> dict[str, Any]:
         """#547 A PR 2: today's expected electricity, the progress so far and tomorrow."""
-        now = time.localtime(time.time())
+        now_ts = time.time()
+        now = time.localtime(now_ts)
+        midnight, after = _forecast_midnights(now)
         acc = getattr(self, "_building_acc", None) or {}
         indoor_s = float(acc.get("indoor_s") or 0.0)
         energy = getattr(self, "_energy_acc", None) or {}
@@ -3478,7 +3487,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             t_in=float(acc.get("indoor_sum") or 0.0) / indoor_s if indoor_s else None,
             sun_h=_safe_float_opt(acc.get("sun_h")),
             el_so_far=sum(float(m.get("el") or 0.0) for m in energy.values()),
-            weather=self._weather_windows(time.time()),
+            weather=self._weather_windows(now_ts), tomorrow_s=after - midnight,
             dhw_el_so_far=_safe_float_opt((energy.get("dhw") or {}).get("el")))
         w = getattr(self, "_weather", None) or {}
         res["weather_entity"] = w.get("entity")
@@ -3508,9 +3517,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         rows = w.get("rows") or []
         if not rows or now - float(w.get("ok_ts") or 0.0) > _weather_forecast.STALE_S:
             return {}
-        lt = time.localtime(now)
-        midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1))
-        after = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 2, 0, 0, 0, 0, 0, -1))
+        midnight, after = _forecast_midnights(time.localtime(now))
         return {"rest": _weather_forecast.window(rows, now, midnight),
                 "tomorrow": _weather_forecast.window(rows, midnight, after)}
 
@@ -3524,22 +3531,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._weather = None
             return
         w = getattr(self, "_weather", None) or {}
-        if w.get("entity") == ent and now - float(w.get("ts") or 0.0) < _weather_forecast.REFRESH_S:
+        cached = w if w.get("entity") == ent else {}
+        if cached and now - float(cached.get("ts") or 0.0) < _weather_forecast.REFRESH_S:
             return
         try:
             resp = await hass.services.async_call(
                 "weather", "get_forecasts", {"type": "hourly"}, target={"entity_id": ent},
                 blocking=True, return_response=True)
         except (HomeAssistantError, ValueError, KeyError) as err:
-            keep = w if w.get("entity") == ent else {}
-            self._weather = {**keep, "entity": ent, "ts": now, "error": str(err)[:120] or type(err).__name__}
+            self._weather = {**cached, "entity": ent, "ts": now, "error": str(err)[:120] or type(err).__name__}
             return
         rows = _weather_forecast.parse(resp, ent)
         # #596: the smoothed local shift carries over a new read
-        keep = {k: w[k] for k in ("bias_k", "bias_ts", "sensor_c", "forecast_now_c")
-                if k in w and w.get("entity") == ent}
-        self._weather = {**keep, "entity": ent, "ts": now, "ok_ts": now if rows else w.get("ok_ts"),
-                         "rows": rows or w.get("rows") or [], "error": None if rows else "empty_forecast"}
+        keep = {k: cached[k] for k in ("bias_k", "bias_ts", "sensor_c", "forecast_now_c") if k in cached}
+        self._weather = {**keep, "entity": ent, "ts": now, "ok_ts": now if rows else cached.get("ok_ts"),
+                         "rows": rows or cached.get("rows") or [], "error": None if rows else "empty_forecast"}
         await self._log_day_ahead(now)
 
     async def _log_day_ahead(self, now: float) -> None:
@@ -3547,7 +3553,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if self.db is None:
             return
         f = self.heat_forecast
-        if f.get("source") != "forecast" or f.get("tomorrow_el_kwh") is None:
+        if f.get("tomorrow_source") != "forecast" or f.get("tomorrow_el_kwh") is None:
             return
         tomorrow = local_day(now, 1)
         try:
@@ -3816,7 +3822,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 yesterday = local_day(time.time(), -1)
                 if (not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
                         or state.get("expect_v") != _day_expect.EXPECT_VERSION   # #547: backfill once
-                        or state.get("checks_v") != _period_reports.CHECKS_VERSION):  # #570: recheck once
+                        or state.get("checks_v") != _period_reports.CHECKS_VERSION  # #570: recheck once
+                        or state.get("season_start_month") != _period_reports.season_start_month(self.options)):
                     await self.async_build_reports()
                 else:
                     await self.async_refresh_report_summary()
