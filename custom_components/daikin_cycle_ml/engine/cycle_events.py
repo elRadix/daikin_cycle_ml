@@ -33,6 +33,15 @@ def _flag(v: Any) -> bool:
         return False
 
 
+def is_run_segment(record: Mapping[str, Any]) -> bool:
+    """A continuation or forced split/cap does not measure a full run."""
+    return (
+        _flag(record.get("is_run_segment"))
+        or _flag(record.get("continued"))
+        or record.get("ended_by") in ("split", "cap")
+    )
+
+
 def _short(rec: Mapping[str, Any] | None, short_run_s: float) -> bool:
     if not isinstance(rec, Mapping) or _flag(rec.get("is_transient")):
         return False

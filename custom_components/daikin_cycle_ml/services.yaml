@@ -850,7 +850,7 @@ report_action:
 
 set_blueprint_active:
   name: Activate or deactivate a blueprint
-  description: Turns an automation that uses an official Daikin Cycle ML blueprint on or off. When it is turned on, the blueprints that would fight it are turned off (unless you choose otherwise).
+  description: Turns an automation that uses an official Daikin Cycle ML blueprint on or off. When turned on, conflicting blueprints on shared controls are turned off unless you choose otherwise.
   fields:
     entry_id:
       name: Config entry
@@ -875,8 +875,17 @@ set_blueprint_active:
         boolean:
     turn_off_conflicting:
       name: Turn off conflicting blueprints
-      description: Turn off the blueprints that may not run together with this one.
+      description: Turn off conflicting blueprints on the same control.
       required: false
       default: true
       selector:
         boolean:
+    confirmed_conflicts:
+      name: Confirmed conflicts
+      description: Optional list of conflicting automations that may be turned off. Other conflicts stay on.
+      required: false
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: automation

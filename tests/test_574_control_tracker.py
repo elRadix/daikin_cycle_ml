@@ -163,9 +163,11 @@ def test_summary_lists_blueprint_instances_and_blocked() -> None:
     st = ct.new_state()
     _act(st, T0)
     inst = {
-        TRIM: {"blueprint": "damped_lwt_comfort_trim", "enabled": True, "since": 1},
+        TRIM: {"blueprint": "damped_lwt_comfort_trim", "enabled": True, "since": 1,
+               "targets": {"number.off"}},
         "automation.room": {"blueprint": "room_temp_climate_start_stop", "enabled": True, "since": 2},
-        "automation.trim2": {"blueprint": "damped_lwt_comfort_trim", "enabled": True, "since": 2.5},
+        "automation.trim2": {"blueprint": "damped_lwt_comfort_trim", "enabled": True, "since": 2.5,
+                             "targets": {"number.off"}},
         "automation.off": {"blueprint": "learning_phase_guard", "enabled": False, "since": 3},
         "automation.lg": {"blueprint": "learning_phase_guard", "enabled": True, "since": 4},
     }
@@ -196,46 +198,55 @@ def test_alert_states_manual_and_hunting() -> None:
     assert states["blueprint_hunting"] and ctx["blueprint_hunting"]["count"] == 3
 
 
+
+def _inst(bp, enabled=True, since=1, target="climate.hp"):
+    return {"blueprint": bp, "enabled": enabled, "since": since, "entry_id": "hp",
+            "target": target, "targets": {target}, "target_changed_ts": 100}
+
+
+def _hold(target="climate.hp"):
+    return {"hold": {"entity": target, "changed_ts": 100}}
+
+
 def test_conflicts_and_holding() -> None:
     assert ct.conflicts("damped_lwt_comfort_trim", "damped_lwt_comfort_trim")
     assert not ct.conflicts("learning_phase_guard", "learning_phase_guard")
     assert ct.conflicts("room_temp_climate_start_stop", "mild_weather_turnover_guard")
     assert not ct.conflicts("damped_lwt_comfort_trim", "mild_weather_turnover_guard")
-    assert not ct.holding(None) and ct.holding({"last": {"hold": 2, "release": 1}})
-    assert not ct.holding({"last": {"hold": 1, "release": 2}})
-    # #663: start / stop and the trim run together; a stop newer than the start holds
     assert not ct.conflicts("room_temp_climate_start_stop", "damped_lwt_comfort_trim")
-    assert ct.holding({"last": {"stop": 5, "start": 3}})
-    assert not ct.holding({"last": {"stop": 3, "start": 5}})
+    inst = _inst("mild_weather_turnover_guard")
+    assert not ct.holding(inst, None) and not ct.holding(inst, {"last": {"hold": 5, "release": 3}})
+    assert ct.holding(inst, _hold())
+    assert not ct.holding(inst, _hold("climate.other"))
+    assert not ct.holding({**inst, "since": 101}, _hold())
 
 
 def test_arbitrate_longest_on_keeps_control_and_trim_waits_for_guard() -> None:
     inst = {
-        "automation.room2": {"blueprint": "room_temp_climate_start_stop", "enabled": True, "since": 50},
-        "automation.room": {"blueprint": "room_temp_climate_start_stop", "enabled": True, "since": 10},
-        "automation.guard": {"blueprint": "mild_weather_turnover_guard", "enabled": True, "since": 20},
-        TRIM: {"blueprint": "damped_lwt_comfort_trim", "enabled": True, "since": 5},
-        "automation.trim_off": {"blueprint": "damped_lwt_comfort_trim", "enabled": False},
+        "automation.room2": _inst("room_temp_climate_start_stop", since=50),
+        "automation.room": _inst("room_temp_climate_start_stop", since=10),
+        "automation.guard": _inst("mild_weather_turnover_guard", since=20, target="switch.hp"),
+        TRIM: _inst("damped_lwt_comfort_trim", since=5, target="number.off"),
+        "automation.trim_off": _inst("damped_lwt_comfort_trim", enabled=False),
     }
-    arb = ct.arbitrate(inst, {"automation.guard": {"last": {"hold": 9, "release": 1}}})
-    # #663: the trim no longer blocks start / stop; the oldest start / stop wins the guard
+    arb = ct.arbitrate(inst, {"automation.guard": _hold("switch.hp")})
+    # #663: the trim no longer blocks start / stop; the oldest start / stop wins the guard.
     assert arb["automation.room"] == {"allowed": True, "blocked_by": [], "reason": ""}
     assert arb["automation.room2"]["blocked_by"] == ["automation.room"]
     assert arb["automation.guard"]["blocked_by"] == ["automation.room"]
-
     assert arb["automation.trim_off"]["reason"] == "off"
     assert arb[TRIM]["allowed"] is True   # the guard is blocked, start / stop runs heating
-    arb = ct.arbitrate(inst, {"automation.room": {"last": {"stop": 9, "start": 1}}})
+    arb = ct.arbitrate(inst, {"automation.room": _hold()})
     assert arb[TRIM] == {"allowed": False, "blocked_by": ["automation.room"], "reason": "deferred"}
     arb = ct.arbitrate({k: v for k, v in inst.items() if "room" not in k},
-                       {"automation.guard": {"last": {"hold": 9, "release": 1}}})
+                       {"automation.guard": _hold("switch.hp")})
     assert arb[TRIM] == {"allowed": False, "blocked_by": ["automation.guard"], "reason": "deferred"}
 
 
 def test_663_reporter_setup_start_stop_and_trim_no_conflict() -> None:
     """#663 replay: start / stop on first, then the comfort trim: both write."""
-    inst = {"automation.room": {"blueprint": "room_temp_climate_start_stop", "enabled": True, "since": 10},
-            TRIM: {"blueprint": "damped_lwt_comfort_trim", "enabled": True, "since": 20}}
+    inst = {"automation.room": _inst("room_temp_climate_start_stop", since=10),
+            TRIM: _inst("damped_lwt_comfort_trim", since=20, target="number.off")}
     arb = ct.arbitrate(inst, {"automation.room": {"last": {"start": 9, "stop": 1}}})
     assert arb["automation.room"]["allowed"] and arb[TRIM]["allowed"]
     assert ct.to_turn_off(inst, TRIM) == []
@@ -243,10 +254,10 @@ def test_663_reporter_setup_start_stop_and_trim_no_conflict() -> None:
 
 def test_to_turn_off_lists_conflicting_enabled_instances() -> None:
     inst = {
-        TRIM: {"blueprint": "damped_lwt_comfort_trim", "enabled": True},
-        "automation.room": {"blueprint": "room_temp_climate_start_stop", "enabled": False},
-        "automation.trim2": {"blueprint": "damped_lwt_comfort_trim", "enabled": True},
-        "automation.guard": {"blueprint": "mild_weather_turnover_guard", "enabled": True},
+        TRIM: _inst("damped_lwt_comfort_trim", target="number.off"),
+        "automation.room": _inst("room_temp_climate_start_stop", enabled=False),
+        "automation.trim2": _inst("damped_lwt_comfort_trim", target="number.off"),
+        "automation.guard": _inst("mild_weather_turnover_guard"),
     }
     assert ct.to_turn_off(inst, "automation.room") == ["automation.guard"]
     assert ct.to_turn_off(inst, "automation.guard") == []

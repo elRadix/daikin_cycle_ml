@@ -50,7 +50,10 @@ async def _control_states(hass: HomeAssistant) -> tuple[dict[str, Any], dict[str
         "automation.comfort_trim": "elRadix/damped_lwt_comfort_trim.yaml",
         "automation.room_start_stop": "elRadix/room_temp_climate_start_stop.yaml",
         "automation.mild_guard": "elRadix/mild_weather_turnover_guard.yaml",
-        "automation.learning_guard": "elRadix/learning_phase_guard.yaml"})
+        "automation.learning_guard": "elRadix/learning_phase_guard.yaml"},
+        {"automation.comfort_trim": {"offset_entity": "number.hp_offset"},
+         "automation.room_start_stop": {"climate_entity": "climate.hp_room"},
+         "automation.mild_guard": {"method": "climate", "control_entity": "climate.hp_room"}})
     _fake_component(hass, "script", {"script.curve_sync": "elRadix/p1p2_curve_sync.yaml"})
     for eid, st in (("automation.comfort_trim", "on"), ("automation.room_start_stop", "on"),
                     ("automation.mild_guard", "on"), ("automation.learning_guard", "off"), ("script.curve_sync", "off")):
@@ -72,7 +75,7 @@ async def _control_states(hass: HomeAssistant) -> tuple[dict[str, Any], dict[str
 
 def _with_control(lang: str, ctl: dict[str, Any], **extra: Any) -> dict[str, Any]:
     """The localized card fixture with the integration's control sensor and the automations."""
-    case = _case(lang, **extra)
+    case = _case(lang, config={"climate_entity": "number.hp_offset"}, **extra)
     eid = next(k for k, v in case["entities"].items() if v["translation_key"] == "control")
     case["states"][eid] = {"entity_id": eid, "state": ctl["state"], "attributes": ctl["attributes"],
                            "last_updated": ctl["last_updated"], "last_changed": ctl["last_changed"]}
@@ -115,10 +118,8 @@ const P = win.DaikinEfficiencyCardParts, S = win.DcmSetup, c = D.case;
   out.msg = card._ui.ctlMsg; out.busy = card._ui.ctlBusy;
   card._lastModel = null;
   await P.control.click(card, el('automation.x'), 'bp-on');
-  out.tables = { EXCLUSIVE: P.control.EXCLUSIVE, SINGLE: P.control.SINGLE };
-  out.conf = [P.control.conflicts('damped_lwt_comfort_trim', 'damped_lwt_comfort_trim'), P.control.conflicts('learning_phase_guard', 'learning_phase_guard'),
-    P.control.conflicts('mild_weather_turnover_guard', 'room_temp_climate_start_stop'), P.control.conflicts('damped_lwt_comfort_trim', 'mild_weather_turnover_guard'),
-    P.control.conflicts('damped_lwt_comfort_trim', 'room_temp_climate_start_stop')];
+  const bp = card._lastModel?.ctl?.a?.blueprints || Object.values(c.states).find(x => x.attributes?.blueprints)?.attributes.blueprints || {};
+  out.preview = ['automation.mild_guard', 'automation.learning_guard'].map(id => P.control.wouldTurnOff(bp, id));
   out.none = [P.control.level({}), P.control.curveOwner({}), P.control.model(hass, null), P.control.ownerNote({ lang: 'en' })];
   out.noCtl = P.control.render({ lang: 'xx' }, {}, P.render.makeFmt('en'), {});
   /* the badge of the shared Setup bar, every language */
@@ -224,7 +225,9 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     # ---------- Node: every tab in EN / NL / FR / IT ----------
     cases = {lang: _with_control(lang, first) for lang in LANGS}
     cases["hunting"] = _with_control("en", second)
-    cases["ask"] = _with_control("en", first, ui={"ctlAsk": "automation.mild_guard"})
+    cases["historical_owner"] = _with_control("en", {**first, "attributes": {
+        **first["attributes"], "controlled_entities": {}}})
+    cases["ask"] = _with_control("en", first, ui={"ctlAsk": "automation.mild_guard", "ctlConflicts": ["automation.room_start_stop"]})
     cases["busy"] = _with_control("en", first, ui={"ctlBusy": "automation.mild_guard", "ctlMsg": "Not changed: boom"})
     base = _case("en")                                            # the generated fixture: no blueprint at all
     out = _run({**cases, "base": base})
@@ -249,6 +252,8 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     # the advice: no − / + while the trim steers the water
     assert 'data-ctl-owner="1"' in html["en"]["advice"] and "Comfort trim steers the water temperature" in _text(html["en"]["advice"])
     assert "data-ctl-owner" not in html["base"]["advice"]
+    assert "data-ctl-owner" not in html["historical_owner"]["advice"]
+    assert 'data-act="set-lwt"' in html["historical_owner"]["advice"]
     # the base fixture: the control sensor of an install without blueprints
     assert "No automation uses a Daikin Cycle ML blueprint yet" in _text(html["base"]["control"])
     assert 'data-tab="control">Control</button>' in html["base"]["live"]
@@ -267,21 +272,21 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     r = _node(CLICKS, {"files": files, "case": cases["en"]})
     assert r["ask"] == "automation.mild_guard" and r["callsAfterAsk"] == 0 and r["cancel"] is None
     assert r["calls"][0] == ["daikin_cycle_ml", "set_blueprint_active", {
-        "automation": "automation.mild_guard", "active": True, "turn_off_conflicting": True, "entry_id": "entry1"}]
+        "automation": "automation.mild_guard", "active": True, "turn_off_conflicting": True, "entry_id": "entry1",
+        "confirmed_conflicts": ["automation.room_start_stop"]}]
     assert r["calls"][1][2]["automation"] == "automation.mild_guard" and r["calls"][1][2]["active"] is False
-    assert r["calls"][2][2] == {"automation": "automation.learning_guard", "active": True, "turn_off_conflicting": True, "entry_id": "entry1"}
+    assert r["calls"][2][2] == {"automation": "automation.learning_guard", "active": True, "turn_off_conflicting": False, "entry_id": "entry1"}
     assert "entry_id" not in r["calls"][3][2] and r["msg"] == "Not changed: boom" and r["busy"] is None
     assert r["calls"][4][2]["automation"] == "automation.x"
-    # the card's conflict table is the integration's
-    assert {frozenset(p) for p in r["tables"]["EXCLUSIVE"]} == set(ct.EXCLUSIVE) and set(r["tables"]["SINGLE"]) == ct.SINGLE
-    assert r["conf"] == [True, False, True, False, False]
+    # The card uses the backend's scoped conflict list, never a global type table.
+    assert r["preview"] == [["automation.room_start_stop"], []]
     assert r["none"] == [None, None, None, ""]
     assert "No automation uses" in r["noCtl"]
     assert "Blueprint + changes by hand" in r["badge"]["en"] and 'class="ctl watch"' in r["badge"]["en"]
     assert "Blueprint + wijzigingen met de hand" in r["badge"]["nl"] and "Blueprint + changements manuels" in r["badge"]["fr"]
     assert "Blueprint + modifiche manuali" in r["badge"]["it"] and 'data-ds="ctl"' not in r["badgeOpen"]
     assert r["ctlEntity"] == r["ctlNoIds"] == "sensor.daikin_cycle_ml_control"
-    assert r["ctl"] == {"id": "sensor.daikin_cycle_ml_control", "state": "mixed", "n": 2, "lvl": "watch"}
+    assert r["ctl"] == {"id": "sensor.daikin_cycle_ml_control", "state": "mixed", "n": 1, "lvl": "watch"}
     assert r["noHass"] == [None, None]
     rb = _node(CLICKS, {"files": files, "case": base})
     assert rb["ctl"] is None and 'data-ds="ctl"' not in rb["badge"]["en"]
@@ -301,6 +306,7 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     assert "Turning on Mild guard turns off Room start/stop" in br["en_control"]["ask"]
     assert br["en_badge"]["tab"] == "control"
     assert br["en_control"]["calls"] == [["daikin_cycle_ml", "set_blueprint_active", {
-        "automation": "automation.mild_guard", "active": True, "turn_off_conflicting": True}]]
+        "automation": "automation.mild_guard", "active": True, "turn_off_conflicting": True,
+        "confirmed_conflicts": ["automation.room_start_stop"]}]]
     assert "Blueprint + wijzigingen met de hand" in br["other"]["text"]
     assert br["other"]["more"] == ["sensor.daikin_cycle_ml_control"]

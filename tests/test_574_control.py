@@ -35,9 +35,12 @@ async def _refresh(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.async_block_till_done()
 
 
-def _fake_component(hass: HomeAssistant, domain: str, rows: dict[str, str]) -> None:
+def _fake_component(hass: HomeAssistant, domain: str, rows: dict[str, str],
+                    inputs: dict[str, dict[str, Any]] | None = None) -> None:
     hass.data[domain] = SimpleNamespace(entities=[
-        SimpleNamespace(entity_id=eid, referenced_blueprint=path) for eid, path in rows.items()])
+        SimpleNamespace(entity_id=eid, referenced_blueprint=path,
+                        raw_config={"use_blueprint": {"input": (inputs or {}).get(eid, {})}})
+        for eid, path in rows.items()])
 
 
 async def test_report_action_and_the_control_sensor(hass: HomeAssistant) -> None:
@@ -45,6 +48,8 @@ async def test_report_action_and_the_control_sensor(hass: HomeAssistant) -> None
     sensor = _eid(hass, entry, "control")
     st = hass.states.get(sensor)
     assert st.state == "manual" and st.attributes["suggestions"]["cooldown_h"] == 1.5
+    _fake_component(hass, "automation", {"automation.trim": "elRadix/damped_lwt_comfort_trim.yaml"})
+    hass.states.async_set("automation.trim", "on")
     res = await hass.services.async_call(DOMAIN, "report_action", {
         "automation": "automation.trim", "blueprint": "damped_lwt_comfort_trim", "version": "1.1.0",
         "kind": "step", "entity": "number.hp_offset", "old": "0", "new": 1, "cooldown_h": 2,
@@ -66,6 +71,8 @@ async def test_report_action_and_the_control_sensor(hass: HomeAssistant) -> None
 async def test_manual_and_external_changes(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     entry = await _setup(hass)
     tracker = control.tracker_of(entry.runtime_data)
+    _fake_component(hass, "automation", {"automation.trim": "elRadix/damped_lwt_comfort_trim.yaml"})
+    hass.states.async_set("automation.trim", "on")
     hass.states.async_set("number.hp_offset", "1")
     hass.states.async_set("climate.hp_room", "heat", {"temperature": 21})
     tracker.report({"automation": "automation.trim", "blueprint": "damped_lwt_comfort_trim",
@@ -141,7 +148,9 @@ async def test_discovery_arbitration_and_set_active(hass: HomeAssistant) -> None
         # #663: start / stop runs with the trim; a second copy of the trim conflicts
         "automation.room": "daikin_cycle_ml/damped_lwt_comfort_trim.yaml",
         "automation.ss": "daikin_cycle_ml/room_temp_climate_start_stop.yaml",
-        "automation.mine": "someone/my_own.yaml"})
+        "automation.mine": "someone/my_own.yaml"},
+        {"automation.trim": {"offset_entity": "number.hp_offset"},
+         "automation.room": {"offset_entity": "number.hp_offset"}})
     _fake_component(hass, "script", {"script.sync": "elRadix/p1p2_curve_sync.yaml"})
     hass.states.async_set("automation.trim", "on")
     hass.states.async_set("automation.room", "on")
@@ -224,3 +233,58 @@ async def test_watch_refresh_and_filter(hass: HomeAssistant) -> None:
     tracker.refresh_watch()                                       # nothing left: unsubscribed
     assert tracker._state_unsub is None and tracker._watched == frozenset()
     assert tracker._call_filter({"domain": "number"}) and not tracker._call_filter({"domain": "light"})
+
+
+async def test_proven_hold_transition_is_exposed_and_release_clears_it(hass: HomeAssistant) -> None:
+    entry = await _setup(hass)
+    tracker = control.tracker_of(entry.runtime_data)
+    entity = "climate.hp_room"
+    _fake_component(hass, "automation", {"automation.guard": "official/mild_weather_turnover_guard.yaml"},
+                    {"automation.guard": {"method": "climate", "control_entity": entity}})
+    hass.states.async_set("automation.guard", "on")
+    hass.states.async_set(entity, "off", context=Context(parent_id="guard-hold"))
+    await hass.services.async_call(DOMAIN, "report_action", {
+        "automation": "automation.guard", "blueprint": "mild_weather_turnover_guard",
+        "kind": "hold", "entity": entity, "new": "off",
+    }, blocking=True, context=Context(id="guard-hold"))
+    marker = tracker.summary()["controllers"]["automation.guard"]["hold"]
+    assert marker == {"entity": entity, "changed_ts": hass.states.get(entity).last_changed.timestamp()}
+    # A lingering matching state cannot (re-)establish ownership after release.
+    tracker.report({"automation": "automation.guard", "blueprint": "mild_weather_turnover_guard",
+                    "kind": "release", "entity": entity, "new": "heat"})
+    assert "hold" not in tracker.summary()["controllers"]["automation.guard"]
+
+
+async def test_only_matching_attributed_readback_confirms_hold(hass: HomeAssistant) -> None:
+    entry = await _setup(hass)
+    tracker = control.tracker_of(entry.runtime_data)
+    entity = "number.hp_limit"
+    _fake_component(hass, "automation", {"automation.guard": "official/mild_weather_turnover_guard.yaml"},
+                    {"automation.guard": {"method": "power_limit", "control_entity": entity}})
+    hass.states.async_set("automation.guard", "on")
+    ctx = Context()
+    report = {"automation": "automation.guard", "blueprint": "mild_weather_turnover_guard",
+              "kind": "hold", "entity": entity, "new": 2}
+    for empty in ({}, {"entity": None}, {"new": None}):
+        tracker.report({**report, **empty}, ctx if empty else None)
+        assert "hold" not in tracker.summary()["controllers"]["automation.guard"]
+    # Reporting the command alone, before the state appears, is not confirmation.
+    tracker.report(report, ctx)
+    assert "hold" not in tracker.summary()["controllers"]["automation.guard"]
+    hass.states.async_set(entity, "3", context=ctx)
+    hass.states.async_set(entity, "4", context=ctx)
+    hass.states.async_set(entity, "2", context=Context())
+    hass.states.async_set(entity, "3", context=ctx)
+    hass.states.async_set(entity, "2", context=Context(parent_id=ctx.id, user_id="manual"))
+    await hass.async_block_till_done()
+    assert "hold" not in tracker.summary()["controllers"]["automation.guard"]
+    hass.states.async_set(entity, "3.0", context=ctx)
+    hass.states.async_set(entity, "2.0", context=ctx)
+    await hass.async_block_till_done()
+    marker = tracker.summary()["controllers"]["automation.guard"]["hold"]
+    assert marker["changed_ts"] == hass.states.get(entity).last_changed.timestamp()
+    hass.states.async_set(entity, "0", context=ctx)
+    await hass.async_block_till_done()
+    # The confirmed transition remains in history, but is no longer live.
+    assert "hold" not in tracker.summary()["controllers"]["automation.guard"]
+    assert tracker.state["controllers"]["automation.guard"]["hold"]["changed_ts"] == marker["changed_ts"]

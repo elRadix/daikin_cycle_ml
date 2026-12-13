@@ -30,6 +30,30 @@ def _shift(day: str, days: int) -> str:
     return (dt.date.fromisoformat(day) + dt.timedelta(days=days)).isoformat()
 
 
+async def _write_period(conn: Any, ptype: str, key: str, today: str, final_limit: str,
+                        season_start_month: int, *, force: bool = False) -> None:
+    p_first, p_last = pr.period_bounds(ptype, key, season_start_month)
+    n_days = len(pr.day_range(p_first, min(p_last, today)))
+    by_mode: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in await store.fetch_days(conn, p_first, p_last):
+        by_mode[row["mode"]].append(row)
+    final = p_last <= final_limit and all(r["finalised"] for r in by_mode.get(pr.ALL, []))
+    for mode, mrows in by_mode.items():
+        data = pr.aggregate(mrows, n_days_in_period=n_days)
+        await store.upsert_period(conn, ptype, key, mode, p_first, p_last, data, final, force=force)
+
+
+async def _refresh_seasons(conn: Any, today: str, final_limit: str, season_start_month: int) -> set[tuple[str, str]]:
+    """Replace even frozen seasons, using saved days (not pruned raw data)."""
+    day_keys = await store.report_days_through(conn, today)
+    keys = sorted({pr.period_key("season", day, season_start_month) for day in day_keys})
+    for key in keys:
+        await _write_period(conn, "season", key, today, final_limit, season_start_month, force=True)
+    # Don't remove any old keys until their replacements have been written.
+    await store.prune_seasons(conn, keys)
+    return {("season", key) for key in keys}
+
+
 async def build_reports(db: Any, *, today: str, full: bool = False, season_start_month: int = 10,
                         sample_interval_s: float = 300.0) -> dict[str, Any]:
     """Build or refresh the reports; returns what was built."""
@@ -37,8 +61,15 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     await db.async_create_cop_hourly_v14()
     conn = db._require()
     state = await db.async_get_model_state(REPORTS_STATE_KEY) or {}
+    final_limit = _shift(today, -FINALISE_AFTER_DAYS)
+    season_changed = not full and state.get("season_start_month") != season_start_month
     oldest = await store.first_source_day(conn)
     if oldest is None:
+        if season_changed:
+            seasons = await _refresh_seasons(conn, today, final_limit, season_start_month)
+            await conn.commit()
+            await db.async_set_model_state(REPORTS_STATE_KEY, {**state, "season_start_month": season_start_month})
+            return {"days": 0, "periods": len(seasons)}
         return {"days": 0, "periods": 0}
     if full:
         await store.clear(conn)
@@ -60,7 +91,6 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
             if data.get("cop") is not None and data.get("outdoor_run_mean") is not None:
                 history[row["mode"]].append((float(data["cop"]), float(data["outdoor_run_mean"])))
 
-    final_limit = _shift(today, -FINALISE_AFTER_DAYS)
     # #583: values rebuilt from history survive a day built again
     stored = {} if full else {r["day"]: r["data"] for r in await store.fetch_days(conn, first, today, pr.ALL)}
     rows: list[tuple[str, str, dict[str, Any], list[str], bool]] = []
@@ -112,23 +142,19 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
         # day reports (#542) for the days built before the "day" period type
         for row in await store.fetch_days(conn, oldest, today, pr.ALL):
             periods.add(("day", row["day"]))
+    if season_changed:
+        periods = {p for p in periods if p[0] != "season"}
     for ptype, key in sorted(periods):
-        p_first, p_last = pr.period_bounds(ptype, key, season_start_month)
-        n_days = len(pr.day_range(p_first, min(p_last, today)))
-        by_mode: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for row in await store.fetch_days(conn, p_first, p_last):
-            by_mode[row["mode"]].append(row)
-        final = p_last <= final_limit and all(r["finalised"] for r in by_mode.get(pr.ALL, []))
-        for mode, mrows in by_mode.items():
-            data = pr.aggregate(mrows, n_days_in_period=n_days)
-            await store.upsert_period(conn, ptype, key, mode, p_first, p_last, data, final, force=expect_backfill)
+        await _write_period(conn, ptype, key, today, final_limit, season_start_month, force=expect_backfill)
+    if season_changed:
+        periods.update(await _refresh_seasons(conn, today, final_limit, season_start_month))
     await conn.commit()
 
     # Every day up to final_limit has been looked at (a day without any
     # source has nothing to store); the next build starts after it.
     out = {"days": len(built), "periods": len(periods), "first_day": first, "last_day": today,
            "last_final_day": final_limit, "day_periods": True, "expect_v": de.EXPECT_VERSION,
-           "checks_v": pr.CHECKS_VERSION}
+           "checks_v": pr.CHECKS_VERSION, "season_start_month": season_start_month}
     await db.async_set_model_state(REPORTS_STATE_KEY, out)
     return out
 
@@ -138,14 +164,13 @@ HourRows = dict[str, list[tuple[float | None, float | None, float | None]]]
 
 async def hourly_cop_by_day(conn: Any, first: str, last: str) -> HourRows:
     """#547: heating hours of cop_hourly (outdoor, COP, samples) per local day."""
-    start = store.day_start_ts(first) // 3600
-    end = (store.day_start_ts(last) + store.day_length_s(last)) // 3600   # #570: DST days
+    start, end = store.hour_start_bounds(first, last)
     out: HourRows = defaultdict(list)
     async with conn.execute(
         "SELECT ts_hour, outdoor_mean, cop_mean, n_samples FROM cop_hourly "
         "WHERE mode = 'heating' AND ts_hour >= ? AND ts_hour < ? "
         "AND cop_mean IS NOT NULL AND outdoor_mean IS NOT NULL",
-        (int(start), int(end)),
+        (start, end),
     ) as cur:
         for ts_hour, t, cop, n in await cur.fetchall():
             out[time.strftime("%Y-%m-%d", time.localtime(int(ts_hour) * 3600))].append((t, cop, n))

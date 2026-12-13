@@ -183,6 +183,8 @@ async def test_trim_on_room_thermostat_or_fixed_setpoint(hass: HomeAssistant, tm
                                                          trim: str, words: str, writes: list[int]) -> None:
     """#629: a fixed setpoint has no offset: nothing written. #666: room
     thermostat control ([C-07]=2) accepts the offset: warned once, then written."""
+    # Keep both runs away from the intentional daily reminder at local noon.
+    freezer.move_to("2026-03-15 08:00:00")
     hass.states.async_set("number.hp_leaving_water_offset", "0")
     calls = await _setup(hass, tmp_path, TRIM, {"cooldown_hours": 0.5}, _attrs(trim))
     freezer.tick(3600)

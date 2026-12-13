@@ -107,12 +107,12 @@ async def test_kmeans_save_state_failure():
     db = MagicMock()
     # #443: per-mode model needs >= 12 cycles of the mode
     db.async_fetch_cycles_for_relearn = AsyncMock(return_value=[_rec(i) for i in range(12)])
-    db.async_set_model_state = AsyncMock(side_effect=RuntimeError("boom"))
+    db.async_publish_kmeans = AsyncMock(side_effect=RuntimeError("boom"))
     db.async_get_model_state = AsyncMock(return_value=None)
-    db.async_set_cluster_ids = AsyncMock(return_value=0)
     c = _bare(db=db)
     out = await c.async_run_kmeans(days=7)
-    assert out["ok"] is True
+    assert out == {"ok": False, "reason": "persist_failed"}
+    assert not c._kmeans_v2
 
 
 async def test_update_data_outer_exception():

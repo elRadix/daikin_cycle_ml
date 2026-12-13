@@ -201,7 +201,8 @@ When it steps:
   (-3..+3 K by default), never so that the water would go below the
   **minimum water temperature** or above the maximum.
 - When an offset was set outside your range by hand, it walks back 1 K
-  per cooldown.
+  per cooldown. A fractional offset stays fractional; an ESPAltherma
+  watchdog refresh during the cooldown keeps the existing water target.
 - Daikin Cycle ML can publish a forecast-aware `recommended_lwt_trim`
   sensor (opt-in, [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)):
   the Efficiency card's Control tab, **Turn on (advice only)**. In shadow
@@ -270,6 +271,8 @@ Guards:
 - **Frost guard** (2 °C): never stops at or below it, and starts at once
   when it gets that cold, even when you switched heating off yourself.
 - Never stops during a defrost.
+- **Only heating is stopped**: a climate target must be in `heat` mode.
+  Cooling, dry, fan-only and combined heat/cool modes are left alone.
 - **Heating a person switched off stays off** (only the frost guard
   overrides it). Home Assistant knows who changed a state: a change from
   the dashboard or app carries your user, a change from an automation or
@@ -308,10 +311,13 @@ The ESPAltherma power limit is never chosen by Auto and writes nothing
 until you confirm *working memory only* + auto-release (ESPAltherma
 Settings → Experimental: *Keep the targets in the unit's working memory
 only* and *Release a held target after*, for example 30 minutes; ESPAltherma
-beta of 2026-12-02 or later). A state that a
-person set by hand (quiet mode on, thermostat off) is never released by
-the guard. P1/P2 writes wait while the write budget is at or below the
-minimum.
+beta of 2026-12-02 or later). The guard releases only a hold that Home
+Assistant confirmed came from that automation on the same target, and
+only while the original state transition is still current. A hold
+set by a person or another automation, or a readback without verifiable
+origin, is not released automatically. Check the target after a restart
+or after switching to this blueprint if a previous hold is still set.
+P1/P2 writes wait while the write budget is at or below the minimum.
 
 ## Learning phase guard
 
@@ -467,7 +473,11 @@ house (Configure → Home profile: heating system and screed):
 ### Several blueprints at once
 
 Daikin Cycle ML finds every automation and script that uses an official
-blueprint (imported from GitHub or copied) and decides who may write:
+blueprint (imported from GitHub or copied) and decides who may write.
+Independent heat pumps do not block each other. The rules below apply
+to the same heat pump or a shared actuator, including known aliases.
+The Control tab previews only the conflicts it can resolve; a target it
+cannot identify will not cause another automation to be turned off.
 
 | Combination | Rule |
 |---|---|
@@ -475,11 +485,14 @@ blueprint (imported from GitHub or copied) and decides who may write:
 | Comfort trim + turnover guard | Run together; the trim waits while the guard holds the heat pump back |
 | Room start / stop + comfort trim | Run together; the trim waits while start / stop holds the heating off ([#663](https://github.com/elRadix/daikin_cycle_ml/issues/663)) |
 | Room start / stop + turnover guard | Exclusive |
-| Two copies of the trim, the start / stop or the guard | Exclusive |
+| Two copies of the trim, the start / stop or the guard | Exclusive when both use the same actuator |
 
 Of two exclusive blueprints the one that has been **on longest** keeps
 control; the other is `blocked` and writes nothing until the first is
-turned off. A blocked start / stop still starts heating it stopped
+turned off. A hold defers trim only if Home Assistant confirmed the
+held state and the controller still owns that transition in its current
+enable session. History does not hide manual card controls or trigger
+manual-change alerts on its own. A blocked start / stop still starts heating it stopped
 itself, a blocked guard still releases its own hold, and the frost guard
 always works. The blueprints read the list in `cycle_state` →
 `automation.blocked`.
