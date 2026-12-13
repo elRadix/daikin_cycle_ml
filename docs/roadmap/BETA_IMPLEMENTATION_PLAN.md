@@ -130,7 +130,7 @@ down as a known limitation with the feature turned off.
 
 | Area | Item | Prio | Status |
 |---|---|---|---|
-| Code quality | Full `scripts/ci-local.sh` on the final HEAD | P0 | todo |
+| Code quality | Full `scripts/ci-local.sh` on the final HEAD | P0 | partial: full pytest on `0d7ee62` (xdist 4): rc 0, 0 failed, 0 errors, coverage 100.00 %; rerun on the final HEAD |
 | Code quality | test_515 late-failure error: fix or isolate reproducibly | P0 | done: a real log issue, not a test flake. `asyncio.shield` + `wait_for` logged a late failure as an asyncio ERROR on Python 3.13+; `_bounded_refresh` now uses `asyncio.wait` |
 | Code quality | Flaky solar boost blueprint test (test_641_solar_boost_bp) | P0 | todo |
 | Code quality | Card-state fixture generator (test_427 dump) | P1 | todo |
@@ -140,7 +140,7 @@ down as a known limitation with the feature turned off.
 | Safety | Fail-safe restoration per backend (harness; hardware by testers) | P0 | todo |
 | Safety | Concurrent blueprints: arbitration, priority, season | P0 | todo |
 | Safety | Onecta write budget and account counter | P0 | todo |
-| Safety | New, unverified controls default to Advise | P0 | todo |
+| Safety | New, unverified controls default to Advise | P0 | done (audit): smart hot water, solar boost, cheap hours default `advise` and read `act_ok`. Open decision: comfort trim, turnover guard and start / stop default `act` and are gated too; v1.40.2 had no gate, so a user who updates those blueprints drops to Advise for 14+ days (user decision pending) |
 | Safety | Disinfection (60 °C) never touched | P0 | todo |
 | Install | Clean Home Assistant install | P1 | todo |
 | Install | Upgrade from v1.40.2 without data loss | P0 | todo |
@@ -295,3 +295,4 @@ tests under xdist (pass alone).
 | d1cc0cb | #672 Phase 5 review follow-up: confirmed save, field validation, sliders, one shared get_card_setup, Checks and diagnostics link, tabs.gif; full suite 100.00 % (known local test_515 error only) |
 | 23049fc | M8.24 #646 §8 part 1 season (heating / summer / cooling): space-heating blueprints held back and released in summer and while cooling |
 | a6fde53 | M8.24 #646 §8 part 2 Efficiency card 1.24.0 season note and Paused reason; then feature freeze: M7.5 stabilization added |
+| 0d7ee62 | M7.5 late refresh failure no longer logged as an asyncio ERROR (the test_515 error); upgrade test on the real prod-1 DB; full suite rc 0, 100.00 % |
