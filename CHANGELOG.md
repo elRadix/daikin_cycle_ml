@@ -7,6 +7,10 @@
 - Database maintenance preserves full daily totals across repeated cleanups,
   including runs that cross midnight. If a daily rollup fails, raw cycles are
   kept for retry (#675).
+- Cycle tracking keeps a running cycle open through bounded defrost pauses,
+  even with the pump off. Sustained heating/cooling transitions split cleanly,
+  no-tank units ignore false hot-water readings, and repeated restarts retain
+  the last sample without counting downtime (#679).
 - Database archives preserve committed SQLite history and use unique names,
   so two archives in the same second cannot overwrite each other (#675).
 - The hourly COP endpoint selects the requested heat pump by `entry_id`.
@@ -19,6 +23,11 @@
   Period scoring still works when the current fit is unavailable (#680).
 - The Efficiency card converts heating-curve advice into the target's
   temperature unit and sends a supported step within bounds (#675).
+
+### Security
+
+- Manual database management now requires an active Home Assistant
+  administrator. Scheduled retention is unchanged.
 
 ## [1.40.2] - 2026-12-12
 

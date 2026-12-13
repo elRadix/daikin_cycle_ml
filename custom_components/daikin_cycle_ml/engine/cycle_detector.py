@@ -266,8 +266,9 @@ class CycleDetector:
         self._start_ts: float | None = None
         self._mode: str = "unknown"
         self._last_seen_ts: float | None = None
+        self._previous_tick_ts: float | None = None
         # #419: the compressor did not stop between the previous cycle and
-        # this one (heating <-> DHW split or the 48 h cap): no pause, and
+        # this one (mode split or the 48 h cap): no pause, and
         # its length is a segment of a longer run, not a run of its own.
         self._continued: bool = False
         self._continue_next: bool = False
@@ -407,6 +408,10 @@ class CycleDetector:
             return
         self._state = STATE_RUNNING
         self._start_ts = float(start_ts)
+        # Keep the observation for a subsequent save, without attributing
+        # the interval across restart to the first new sample.
+        self._last_seen_ts = ref
+        self._previous_tick_ts = None
         self._mode = str(payload.get("mode") or "unknown")
         self._continued = payload.get("continued") is True
         self._rps_samples = _float_list(payload.get("rps_samples"))
@@ -543,7 +548,7 @@ class CycleDetector:
         return record
 
     def _split_mode(self, attrs: Mapping[str, Any]) -> str:
-        """Mode that decides a heating <-> DHW split of a running cycle.
+        """Mode evidence for a split of a running cycle.
 
         The indoor mode (I/U operation mode) when the source has it. #487:
         an EDLA ESPAltherma v1 definition has no I/U operation mode, and its
@@ -553,48 +558,40 @@ class CycleDetector:
         rests ON after a power loss, with the compressor off).
         """
         mode = classify_mode(attrs)
-        if not self._dhw_present or isinstance(attrs.get(ATTR_IU_OPERATION_MODE), str):
+        if not self._dhw_present:
+            # Opening has a heating fallback; an ignored DHW reading is
+            # not evidence that an already running cooling cycle switched.
+            return "unknown" if mode == "dhw" else mode
+        if isinstance(attrs.get(ATTR_IU_OPERATION_MODE), str):
             return mode
         if _parse_valve(attrs) == "ON" and mode in ("heating", "unknown"):
             return "dhw"
         return mode
 
     def _should_split(self, attrs: Mapping[str, Any], now: float) -> bool:
-        """Return True if RUNNING cycle should split to DHW here.
+        """Debounce a change in the operating mode without a compressor stop.
 
-        Splits on an I/U mode token transition to DHW. Valve ON
-        corroborates and shortens debounce (30s vs 60s). With an indoor
-        mode the valve alone never splits -- Daikin 3-way valve rests ON on
-        power-loss fail-safe (tests/test_52a_dhw_dtk.py,
-        test_31cd_coverage.py). Without one (#487) the valve decides, with
-        the slower 60 s debounce (_split_mode).
+        Require recognizable mode evidence. Valve ON corroborates a DHW
+        mode reported by the indoor unit and shortens the usual debounce
+        from 60 s to 30 s; a valve-only indication uses 60 s (#487).
         """
-        valve_only = not isinstance(attrs.get(ATTR_IU_OPERATION_MODE), str)
-        # R466 (v1.12.5 #144): reverse split -- DHW cycle but source
-        # reports heating/cooling. Handles stuck-mode-on-restore (#144)
-        # and legit DHW->heat transitions. Bounded by MAX_CYCLE_DURATION_S
-        # hard-cap which fires earlier in update().
         current = self._split_mode(attrs)
-        if self._mode == "dhw" and current in ("heating", "cooling"):
-            if self._pending_mode != current:
-                self._pending_mode = current
-                self._pending_mode_since = now
-                return False
-            return (now - self._pending_mode_since) >= MODE_DEBOUNCE_S
-        if self._mode == "dhw":
+        if current == self._mode or current == "unknown" or (
+            self._mode == "unknown" and current != "dhw"
+        ):
             self._pending_mode = None
             self._pending_mode_since = 0.0
             return False
-        if current != "dhw":
-            self._pending_mode = None
-            self._pending_mode_since = 0.0
-            return False
-        debounce = (
-            VALVE_DEBOUNCE_S if _parse_valve(attrs) == "ON" and not valve_only
-            else MODE_DEBOUNCE_S
-        )
-        if self._pending_mode != "dhw":
-            self._pending_mode = "dhw"
+
+        debounce = MODE_DEBOUNCE_S
+        if (
+            current == "dhw"
+            and isinstance(attrs.get(ATTR_IU_OPERATION_MODE), str)
+            and _parse_valve(attrs) == "ON"
+        ):
+            debounce = VALVE_DEBOUNCE_S
+        if self._pending_mode != current:
+            self._pending_mode = current
             self._pending_mode_since = now
             return False
         return (now - self._pending_mode_since) >= debounce
@@ -624,7 +621,8 @@ class CycleDetector:
         boiler_dhw_active: bool = False,
     ) -> dict[str, Any] | None:
         attrs = build_compat_view(attrs)
-        prev_seen = self._last_seen_ts
+        prev_seen = self._previous_tick_ts
+        self._previous_tick_ts = now
         self._last_seen_ts = now  # #417: resume gap = downtime, not run age
         # #421: time this sample stands for (a gap > 5 min counts nothing)
         gap = now - prev_seen if prev_seen is not None else 0.0
@@ -659,6 +657,14 @@ class CycleDetector:
             return None
 
         on = detect_compressor_on(attrs, self._options, power_w)
+        in_defrost = _is_on(attrs, ATTR_DEFROST_OPERATION)
+        if in_defrost:
+            # Reversing the refrigerant flow during defrost is not a
+            # heating/cooling transition. Require new evidence afterward.
+            self._pending_mode = None
+            self._pending_mode_since = 0.0
+        if on:
+            self._defrost_hold_s = 0.0
 
         # R307 + R772 (#285): IDLE + pump=OFF is only a skip when the
         # compressor is not running. Two cases legitimately report
@@ -689,17 +695,15 @@ class CycleDetector:
                 return record
             return None
 
-        # R307: RUNNING + pump=OFF -> tolerate pump-off while compressor runs.
-        if _pump_is_off(pump) and self._state == STATE_RUNNING:
-            if on:
-                self._accumulate(attrs)
-                self._pump_off_count += 1
-                if self._pump_off_count >= PUMP_OFF_MAX_SAMPLES:
-                    return self._close(now)
-                return None
-            return self._close(now)
+        # R307: tolerate pump-off while the compressor runs. When the
+        # compressor is off, use the same defrost hold for either pump state.
+        if on and _pump_is_off(pump) and self._state == STATE_RUNNING:
+            self._accumulate(attrs)
+            self._pump_off_count += 1
+            if self._pump_off_count >= PUMP_OFF_MAX_SAMPLES:
+                return self._close(now)
+            return None
 
-        # Any sample with pump != OFF resets the tolerance counter.
         self._pump_off_count = 0
 
         if self._state == STATE_IDLE:
@@ -718,19 +722,19 @@ class CycleDetector:
             return None
 
         if on:
-            self._defrost_hold_s = 0.0
             self._record_boiler_sample(
                 active=boiler_active,
                 heat=boiler_heat_active,
                 dhw=boiler_dhw_active,
             )
-            if self._should_split(attrs, now):
+            if not in_defrost and self._should_split(attrs, now):
+                mode = self._split_mode(attrs)
                 record = self._close(now)
                 record["ended_by"] = "split"
                 self._state = STATE_RUNNING
                 self._start_ts = now
                 self._continued = True
-                self._mode = self._classify_mode(attrs)
+                self._mode = mode
                 self._accumulate(attrs)
                 return record
             self._accumulate(attrs)
