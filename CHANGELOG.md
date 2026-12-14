@@ -19,6 +19,9 @@
 - Explain in diagnostics why an independent healthy COP reference is withheld,
   without exporting raw readings or changing alerts and controls (#831).
 
+- Track observed, estimated, and unverified heating-energy source duration
+  separately on beta. This does not change totals, alerts, or controls (#831).
+
 - Add a maintainer-only chronological ML v2 replay baseline with fixed
   synthetic fault cases and explicit recorded-fixture limits. No training
   or control behavior changes (#673, #820).
