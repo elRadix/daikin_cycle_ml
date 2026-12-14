@@ -40,9 +40,10 @@
 
   function statusNote(m) {
     const T = m.T, F = P.model.fill;
-    if (m.published) return "";
+    if (m.published) return m.scatter ? note(T.fit_scatter, COL.watch) : "";
     const why = (T.reason && T.reason[m.reason]) || T.reason.too_few_days;
-    return note(F(T.learning, { n: m.validDays, min: m.minDays }) + ". " + why, COL.watch);
+    return note(F(T.learning, { n: m.validDays, min: m.minDays }) + ". " + why
+      + (m.learning !== null ? " " + T.provisional_gains : ""), COL.watch);
   }
 
   function overview(m) {
@@ -51,17 +52,25 @@
     const uaSub = m.published ? (m.fit.sigma !== null ? "± " + f(m.fit.sigma, 0) + " W/K" : "")
       : (m.learning !== null ? E(F(T.learning_value, { v: f(m.learning, 0) })) : E(F(T.learning, { n: m.validDays, min: m.minDays })));
     const pk = m.peak;
-    const pkSub = pk.kw !== null ? E(F(T.at_design, { t: f(pk.design, 0), r: f(pk.ref, 0) })) : "";
-    const cls = m.specific.cls;
+    const sp = m.specific;
+    const area = sp.area ?? m.areaSet;
+    const suspect = area !== null && (area < 30 || (sp.w_m2 !== null && sp.w_m2 > 250));
+    const perArea = sp.w_m2 !== null && sp.area !== null
+      ? E(F(T.peak_area, { w: f(sp.w_m2, 0), a: f(sp.area, 0) })) : "";
+    const atDesign = pk.kw !== null ? E(F(T.at_design, { t: f(pk.design, 0), r: f(pk.ref, 0) })) : "";
+    const pkSub = [atDesign, perArea].filter(Boolean).join(" · ");
+    const cls = m.published && !suspect ? sp.cls : null;
     const spSub = m.specific.w_m2 === null ? E(m.areaSet !== null ? F(T.area_wait, { a: f(m.areaSet, 0) }) : T.no_area)
-      : cls ? `<span class="pill" style="background:${CLS_COL[cls]}">${E(T.cls[cls])}</span>` : E(T.cls_unsure);
+      : cls ? `<span class="pill" style="background:${CLS_COL[cls]}">${E(T.cls[cls])}</span>` : suspect ? "" : E(T.cls_unsure);
     let html = `<div class="tiles">`
-      + tile(T.t_ua, ua, "W/K", uaSub)
+      + tile(T.t_ua, ua, "W/K", m.published ? [uaSub, E(T.ua_lower)].filter(Boolean).join(" · ") : uaSub)
       + tile(T.t_peak, f(pk.kw, 1), "kW", pkSub)
       + tile(T.t_spec, f(m.specific.w_m2, 0), "W/m²", spSub)
       + tile(T.t_per_dd, f(m.dd.perDd, 1), T.c_per, E(T.win.week))
       + tile(T.t_dd_today, f(m.dd.today, 1), "", m.dd.scheme ? E(T.scheme + " " + m.dd.scheme) : "")
       + `</div>`;
+    if (suspect) html += note(F(T.area_check, { a: f(area, 0) }), COL.watch)
+      + `<button type="button" class="tab profile-check" data-tab="profile">${E(T.tabs.profile)}</button>`;
     html += statusNote(m);
     if (pk.comfort !== null && pk.kw !== null) html += `<div class="muted">${E(F(T.at_comfort, { v: f(pk.comfort, 1) }))}</div>`;
     const rows = [];
@@ -129,7 +138,8 @@
       html += `<h4>${E(T.rejected)}</h4><div class="kvs">` + fit.rejected.map(([k, n]) => kv((T.rej && T.rej[k]) || k, String(n))).join("") + `</div>`;
     }
     if (m.night.ua !== null) html += note(P.model.fill(T.night, { v: f(m.night.ua, 0), n: m.night.n }));
-    return html + `<div class="muted">${E(T.how)}</div>`;
+    return html + `<div class="muted">${E(T.how)} ${E(T.emitters_help)}</div>`
+      + `<details><summary>${E(T.class_scale)}</summary><div class="muted">${E(P.model.fill(T.scale_bands, T.cls))}</div></details>`;
   }
 
   function degreeDays(m) {

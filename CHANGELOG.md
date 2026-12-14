@@ -49,6 +49,9 @@
 
 ### Changed
 
+- Building card 1.10.0 shows the heated floor area used for W/m², hides
+  misleading insulation classes for implausible inputs, and explains
+  provisional and noisy UA estimates without changing the estimator (#632).
 - Record the published beta.2 snapshot and its remaining field-validation gates in the beta roadmap.
 - Record the verified Room Start/Stop shutdown fix in the beta roadmap (#802).
 - Record the #397 model backport in the beta progress log and identify the Building card heat-loss follow-up (#632).

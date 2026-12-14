@@ -352,6 +352,36 @@ It disappears by itself once a day is measured.
 
 ## 15. FAQ
 
+**My house is well insulated but the card says poor.** Check the area shown
+under *Peak load*: use all heated rooms, not only the floor with heating
+pipes. Below 30 m² or above 250 W/m² the card hides the insulation class and
+links to *Profile*. These are sanity checks, not a judgment about small homes.
+Radiators and underfloor heating both use the same delivered-heat calculation;
+the floor area with pipes is a separate input for floor heat storage.
+
+**Heat loss went up during the first week.** An early estimate is provisional.
+Sun and internal gains may not be separated yet, so the first estimate can be
+low. A published estimate with a scatter warning is useful as a broad guide,
+but should not be used by itself for equipment sizing. At a 28 K indoor-to-
+outdoor design difference, 50 W/m² corresponds to about 179 W/K for 100 m²
+or 268 W/K for 150 m².
+
+**NL. Waarom staat er ‘slecht geïsoleerd’ of stijgt het warmteverlies?**
+Vul de totale verwarmde oppervlakte in, niet alleen de vloer met buizen.
+Een eerste schatting kan laag zijn zolang de zonnewarmte en interne
+warmtewinsten nog niet apart zijn bepaald.
+
+**FR. Pourquoi la classe est-elle mauvaise ou les déperditions augmentent-elles ?**
+Indiquez toute la surface chauffée, pas seulement la surface avec des tuyaux.
+La première estimation peut être basse tant que les apports solaires et
+internes ne sont pas séparés.
+
+**IT. Perché la classe è bassa o le dispersioni aumentano?**
+Inserisci la superficie di tutte le stanze riscaldate, non solo il pavimento
+con tubazioni. La prima stima può essere bassa prima che il modello separi
+gli apporti solari da quelli interni.
+
+
 **Does it change anything on my heat pump?** No. It only reads.
 
 **Why not use the electricity and COP?** The COP from electricity has its own
