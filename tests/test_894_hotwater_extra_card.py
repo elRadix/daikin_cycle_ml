@@ -29,6 +29,22 @@ for (const lang of ["en","nl","fr","it"]) {
   const T=P.i18n[lang], labels=T.waterComfort.extraBoost;
   const draw = (b, entry="entry-A") => P.water.render({T, waterComfort:null, waterClock:now,
       extraBoost:b, extraBoostEntry:entry});
+  const probePlan = {mode:"advice", estimated:true, status:"enough", as_of:now, tank_sample_ts:now, tank_c:24.2,
+      reserve_level:"low", second_probe_display:{temp_c:47.6, reported_ts:now-600}};
+  const two = P.water.comfortAdvice({state:"ok",attributes:{comfort_plan:probePlan}},T.waterComfort,hass,lang,now);
+  const twoHtml = P.water.render({T, waterComfort:two, waterClock:now});
+  assert.ok(twoHtml.includes(T.waterComfort.secondProbe));
+  assert.ok(twoHtml.includes(new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(117.7) + " °F"));
+  assert.equal(two.reserveLevel, "low");
+  const unavailable = P.water.comfortAdvice({state:"ok",attributes:{
+      comfort_plan:{...probePlan,second_probe_display:{temp_c:47.6,reported_ts:now+60}}}},T.waterComfort,hass,lang,now);
+  assert.match(P.water.render({T, waterComfort:unavailable, waterClock:now}), /class="hw-probes hw-measure"/);
+  assert.equal(unavailable.secondProbe.temperature, null);
+  const single = P.water.comfortAdvice({state:"ok",attributes:{
+      comfort_plan:{...probePlan,second_probe_display:null}}},T.waterComfort,hass,lang,now);
+  assert.equal(single.secondProbe, null);
+  assert.equal(single.tankTemperature, two.tankTemperature);
+  assert.doesNotMatch(P.water.render({T, waterComfort:single, waterClock:now}), /hw-probes/);
   const idle=P.water.extraBoost(live,labels,hass,lang,now);
   assert.match(draw(idle), /data-hw-boost="preview"/);
   assert.match(draw(idle,null), /data-hw-boost="preview" disabled/);
@@ -168,7 +184,9 @@ const D = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
       card.setConfig({default_tab:"water"});
       const states = {
         [plan]:{state:"ok",last_updated:"plan",attributes:{day:"2026-12-14",ts:now,now,start:now-43200,end:now+43200}},
-        [water]:{state:"ok",last_updated:"0",attributes:{tank_c:42.5,extra_boost:cap}},
+        [water]:{state:"ok",last_updated:"0",attributes:{tank_c:40.2,extra_boost:cap,
+          comfort_plan:{mode:"advice",estimated:true,status:"enough",as_of:now,tank_sample_ts:now,tank_c:40.2,
+            reserve_level:"medium",second_probe_display:{temp_c:47.6,reported_ts:now-420}}}},
       };
       const entities = {
         [plan]:{platform:"daikin_cycle_ml",device_id:"A",config_entry_id:"entry-a",translation_key:"plan"},
@@ -192,6 +210,16 @@ const D = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
     });
     const extra=p.locator(".hw-extra"), button=action=>extra.locator(`[data-hw-boost="${action}"]`);
     await extra.waitFor();
+    const probes=p.locator(".hw-probes");
+    assert.match(await probes.innerText(), /Primary tank probe[\s\S]*40[.,]2 °C[\s\S]*Second tank probe[\s\S]*47[.,]6 °C/);
+    assert(await probes.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
+    if (process.env.DCM_TANK_PROBES_SCREENSHOT) {
+      await p.locator(".hw-summary").screenshot({path:process.env.DCM_TANK_PROBES_SCREENSHOT, animations:"disabled"});
+    }
+    await p.setViewportSize({width:980,height:1024});
+    await probes.waitFor();
+    assert(await probes.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await p.setViewportSize({width:390,height:980});
     await button("request").focus();
     await p.keyboard.press("Enter");
     await button("cancel").waitFor();

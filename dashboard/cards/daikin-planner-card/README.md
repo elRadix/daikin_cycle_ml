@@ -113,6 +113,12 @@ in **Settings** or **Configure → Energy**.
   relevant blueprint. Older recommendations are listed separately.
 - **Hot water** shows the measured temperature inside the tank drawing and
   estimates usable reserve separately. The fill is not a water-level sensor.
+  With a matching ESPAltherma pair, the card also shows **Primary tank probe**
+  and **Second tank probe**. A last-report time is an observation from Home
+  Assistant, not proof of when the probes sampled. The second reading never
+  changes reserve, advice or equipment control; the card does not assume
+  that it is the upper probe.
+  [See both probe readings in the Hot Water card](screenshot-tank-probes.png).
   If the current reading is unavailable, the card can show the **Last tank
   reading**, with its time and the reserve estimate at that reading if known.
   A **Scheduled reheat** can still appear when there is no reliable advice.

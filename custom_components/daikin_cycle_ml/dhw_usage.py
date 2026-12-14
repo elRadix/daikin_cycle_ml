@@ -37,6 +37,7 @@ from .const import (
     tolerant_on,
 )
 from .dhw_one_off import DhwOneOff
+from .dhw_probe_display import companion
 from .engine import dhw_advice as dadv
 from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
@@ -353,7 +354,7 @@ class DhwUsage:
         c = self.coordinator
         snap = getattr(c, "data", None)
         attrs = getattr(snap, "attrs", None) or {}
-        temp, latest = self._tank_measurement()
+        temp, latest, tank_entity = self._tank_observation()
         litres = known_tank_litres(c)
         w = getattr(c, "_weather", None) or {}
         weather_ts = _num(w.get("ok_ts"))
@@ -380,6 +381,9 @@ class DhwUsage:
                    and live_ts is not None and 0 <= now - live_ts <= comfort.FRESH_S
                    and advice["status"] != "unavailable")
         advice["heating"] = running_dhw if trusted else None
+        # The companion is display-only, never an input to comfort.plan or Act.
+        if (reading := companion(self.hass, tank_entity)) is not None:
+            advice["second_probe_display"] = reading
         return advice
 
     def extra_boost_preview(self, now: float, *, deadline: float | None = None) -> dict[str, Any]:

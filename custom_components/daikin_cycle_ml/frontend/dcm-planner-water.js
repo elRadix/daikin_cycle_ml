@@ -163,6 +163,13 @@
     }).format(fahrenheit ? v * 1.8 + 32 : v) + (fahrenheit ? " °F" : " °C");
     const tankC = !stale && fresh(sample) ? temp(plan.tank_c) : null;
     const tankTemperature = temperature(tankC);
+    const companion = plan.second_probe_display;
+    const secondAt = timestamp(companion && companion.reported_ts);
+    const secondProbe = companion && typeof companion === "object" ? {
+      temperature: st.state !== "unavailable" && secondAt !== null && secondAt <= now
+        ? temperature(temp(companion.temp_c)) : null,
+      time: secondAt !== null && secondAt <= now ? when(secondAt) : null,
+    } : null;
     const reserveLevel = tankC !== null && RESERVE_LEVELS.has(plan.reserve_level) ? plan.reserve_level : null;
     // History is displayed separately; never make it actionable or mark it live.
     const observed = plan.last_observation || {ts: sample, temp_c: plan.tank_c, reserve_level: plan.reserve_level};
@@ -181,7 +188,7 @@
     return {
       status, mode: "advice", estimated: true, reason: words(labels.reason, reason),
       heating: tankC !== null && plan.heating === true,
-      tankTemperature, reserveLevel, thermalColor: tankColor(tankC), history, normal, expires,
+      tankTemperature, secondProbe, reserveLevel, thermalColor: tankColor(tankC), history, normal, expires,
       title: history ? labels.lastReadingTitle : labels.status[status], badge: labels.advice, explanation: labels.explanation,
       until: status === "enough" && until !== null && until >= now
         ? { ts: until, text: P.model.fill(labels.until, { time: when(until) }) } : null,
@@ -472,7 +479,14 @@
       + `<rect class="readout-bg" x="21" y="98" width="84" height="30" rx="8"/>`
       + `<text class="readout" x="63" y="118" text-anchor="middle" aria-hidden="true">${E(c.tankTemperature || (c.history && c.history.temperature) || "—")}</text></svg>`;
     const available = c.status !== "unavailable";
-    const measured = `<div class="hw-measure">${E(c.tankTemperature ? L.measuredTank : lastText || L.noTankTemperature)}</div>`;
+    const measured = c.secondProbe
+      ? `<dl class="hw-probes hw-measure"><div><dt>${E(L.primaryProbe)}</dt><dd>${E(c.tankTemperature || (c.history && c.history.temperature) || m.T.none)}</dd></div>`
+        + `<div><dt>${E(L.secondProbe)}</dt><dd>${E(c.secondProbe.temperature || m.T.none)}</dd></div></dl>`
+        + (lastText ? `<div class="hw-measure">${E(lastText)}</div>` : "")
+        + (c.secondProbe.temperature && c.secondProbe.time
+          ? `<div class="hw-measure">${E(P.model.fill(L.secondReport, { time: c.secondProbe.time }))}</div>`
+          : `<div class="hw-measure">${E(L.secondUnavailable)}</div>`)
+      : `<div class="hw-measure">${E(c.tankTemperature ? L.measuredTank : lastText || L.noTankTemperature)}</div>`;
     const status = `<section class="hw-summary" aria-label="${E(L.reserve)}">` + tank
       + `<div class="hw-status"><div class="hw-kicker">${E(c.badge)}</div>`
       + `<h3>${E(c.title)}</h3>${c.heating ? `<div class="hw-active">${E(L.heating)}</div>` : ""}`
