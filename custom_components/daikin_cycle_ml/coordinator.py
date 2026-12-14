@@ -17,6 +17,7 @@ from datetime import timedelta
 from typing import Any, Concatenate, ParamSpec, TypeVar, cast
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
 from homeassistant.helpers import entity_registry as er
@@ -241,6 +242,7 @@ from .ml.features import extract_feature_vector
 from .repairs import async_check_repairs
 from .storage.db import VACUUM_MIN_FREE_RATIO
 from .storage.store import CycleStore, _is_transient_int
+from .temperature_sensor import read_configured_temperature_c, temperature_to_celsius
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -341,21 +343,20 @@ class DataSnapshot:
 
 # --- FEAT-2: live thermal power helpers ---
 
-def room_setpoint_from_entity(hass: Any, entity_id: Any) -> float | None:
-    """The room temperature wanted from the optional setpoint entity: a
-    climate's target (``temperature``), else the state of an input_number,
-    number or sensor. None when unset, unavailable or outside 5-35 °C."""
+def room_setpoint_from_entity(hass: HomeAssistant | None, entity_id: Any) -> float | None:
+    """Read the selected room target in Celsius, not the current room value."""
     if not isinstance(entity_id, str) or not entity_id or hass is None:
         return None
-    st = hass.states.get(entity_id)
-    if st is None:
-        return None
-    raw = st.attributes.get("temperature") if entity_id.startswith("climate.") else st.state
-    try:
-        val = float(raw)
-    except (TypeError, ValueError):
-        return None
-    return val if math.isfinite(val) and 5.0 <= val <= 35.0 else None
+    if entity_id.startswith("climate."):
+        st = hass.states.get(entity_id)
+        if st is None or st.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return None
+        # ClimateEntity publishes its target in HA's display unit, not the
+        # device's native unit; the state has no unit on the target attribute.
+        val = temperature_to_celsius(st.attributes.get("temperature"), hass.config.units.temperature_unit)
+    else:
+        val = read_configured_temperature_c(hass, entity_id)
+    return val if val is not None and 5.0 <= val <= 35.0 else None
 
 
 def resolve_room_setpoint(hass: Any, options: Any, controller_sp: Any) -> tuple[float | None, str | None]:
@@ -3697,11 +3698,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         from what the integration already reads: the configured room sensor
         (else the indoor unit's own reading), the source values and ``sun.sun``."""
         hass = getattr(self, "hass", None)
-        indoor: float | None = None
-        src: str | None = None
-        ent = getattr(self, "indoor_temp_entity", None)
-        sensor = (_safe_float_opt(getattr(hass.states.get(ent), "state", None))
-                  if ent and hass is not None else None)
+        sensor = read_configured_temperature_c(hass, getattr(self, "indoor_temp_entity", None))
         # the unit's (or P1/P2 thermostat's) own room reading
         unit = _safe_float_opt(view.get(ATTR_INDOOR_AMBIENT_R1T))
         choice = (getattr(self, "options", None) or {}).get(CONF_ROOM_SOURCE) or "auto"
@@ -3724,10 +3721,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         bias), else the unit's own R1T."""
         ent = (getattr(self, "options", None) or {}).get(CONF_OUTDOOR_SENSOR)
         hass = getattr(self, "hass", None)
-        if ent and hass is not None:
-            val = _safe_float_opt(getattr(hass.states.get(ent), "state", None))
-            if val is not None:
-                return val
+        val = read_configured_temperature_c(hass, ent)
+        if val is not None:
+            return val
         return _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
 
     def _tick_battery(self, view: Mapping[str, Any], dt_s: float, indoor: float | None,
@@ -4273,15 +4269,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if lwt is not None:
             self._cycle_lwt_sum += lwt
             self._cycle_lwt_count += 1
-        if self.indoor_temp_entity:
-            st = self.hass.states.get(self.indoor_temp_entity)
-            if st is not None:
-                try:
-                    v = float(st.state)
-                    self._cycle_indoor_sum += v
-                    self._cycle_indoor_count += 1
-                except (TypeError, ValueError):
-                    _LOGGER.debug("indoor cast failed", exc_info=True)
+        indoor = read_configured_temperature_c(getattr(self, "hass", None), self.indoor_temp_entity)
+        if indoor is not None:
+            self._cycle_indoor_sum += indoor
+            self._cycle_indoor_count += 1
 
 
         if boiler_on:
@@ -5044,14 +5035,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     def _room_now(self, attrs: dict[str, Any]) -> float | None:
         """The room temperature the curve advice reads: the indoor sensor
         of the options, else the controller's own room temperature."""
-        room = _safe_float_opt(_stooklijn_room(attrs).get('room_c'))
-        ient = getattr(self, 'indoor_temp_entity', None)
-        hass = getattr(self, 'hass', None)
-        if ient and hass is not None:
-            st = hass.states.get(ient)
-            if st is not None and st.state not in ('unknown', 'unavailable', ''):
-                room = _safe_float_opt(st.state)
-        return room
+        room = read_configured_temperature_c(getattr(self, "hass", None), getattr(self, "indoor_temp_entity", None))
+        return room if room is not None else _safe_float_opt(_stooklijn_room(attrs).get("room_c"))
 
     def _rps_top(self) -> float | None:
         """#623: top compressor speed: the model profile's, else learned."""

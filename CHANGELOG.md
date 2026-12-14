@@ -77,6 +77,12 @@
 - Changing the minimum adaptive-learning sample count takes effect after
   reload or restart without discarding existing observations (#720).
 
+- Configured room and outdoor sensor readings use their reported temperature
+  units. Room targets use Home Assistant's display unit for thermostats or
+  the entity's own unit for other sources. Advice, the Efficiency card,
+  building models, and blueprint guards keep their existing fallback policy
+  for invalid or unavailable values (#713, #727).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

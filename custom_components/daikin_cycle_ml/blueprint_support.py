@@ -44,6 +44,7 @@ from .const import (
 )
 from .engine import lwt_trim_forecast as _lwt_trim
 from .engine import p1p2_writes as _p1p2_writes
+from .temperature_sensor import read_configured_temperature_c
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -309,12 +310,8 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     from .coordinator import _stooklijn_room
     attrs = getattr(s, "attrs", None) or {}
     temps = _stooklijn_room(attrs)
-    room: float | None = None
-    ent = getattr(c, "indoor_temp_entity", None)
     hass = getattr(c, "hass", None)
-    if ent and hass is not None:
-        st = hass.states.get(ent)
-        room = _num(st.state) if st is not None else None
+    room = read_configured_temperature_c(hass, getattr(c, "indoor_temp_entity", None))
     if room is None:
         room = temps.get("room_c")
     opts = getattr(c, "options", None) or {}
