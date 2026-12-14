@@ -78,3 +78,22 @@ async def test_combined_v2_reports_persist_and_only_export_counts(hass, monkeypa
     hass.states.async_set(other, "online", {**model, label: 45})
     monkeypatch.setattr(tracker, "_tank_observation", lambda: (40.0, 0.0, other))
     assert (await tracker.validation_summary())["paired_probe"]["training_pairs"] == 0
+
+
+def test_forecast_window_starts_at_probe_observation_not_sampler_tick():
+    state = p.advance({}, now=60.0, source="tank-a", primary=40, secondary=50, observed_at=0.0)
+    # The next minute tick sees the reading taken exactly 30 minutes later.
+    state = p.advance(state, now=1860.0, source="tank-a", primary=35, secondary=None, observed_at=1800.0)
+    assert p.summarize(state)["training_pairs"] == 1
+    assert state["rows"][0]["delta"] == -5
+
+
+def test_followup_uses_measurement_time_even_when_processed_after_window():
+    state = p.advance({}, now=0.0, source="tank-a", primary=40, secondary=50, observed_at=0.0)
+    # The outcome was taken before the deadline and is still fresh at processing.
+    matched = p.advance(state, now=1940.0, source="tank-a", primary=35, secondary=None, observed_at=1910.0)
+    assert p.summarize(matched)["training_pairs"] == 1
+    # A fresh reading taken after the deadline must not become an outcome.
+    expired = p.advance(state, now=1940.0, source="tank-a", primary=35, secondary=None, observed_at=1921.0)
+    assert p.summarize(expired)["training_pairs"] == 0
+    assert "pending" not in expired
