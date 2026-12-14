@@ -120,6 +120,10 @@
 - A backup-heater meter must report instantaneous power. Energy counters
   are no longer added to compressor watts or integrated as heater power (#735).
 
+- Warm-weather defrost alerts use the measured temperature before display
+  rounding, so a daily mean below 10 °C doesn't trigger the warm-day rule
+  just because it displays as 10.0 °C (#740).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added
