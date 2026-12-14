@@ -157,6 +157,9 @@ MODEL_EBLQ07CV3 = "eblq07cv3"
 MODEL_EBLQ11CV3 = "eblq11cv3"
 MODEL_EBLQ14CV3 = "eblq14cv3"
 MODEL_EBLQ16CV3 = "eblq16cv3"
+MODEL_EBLQ11CW1 = "eblq11cw1"
+MODEL_EBLQ14CW1 = "eblq14cw1"
+MODEL_EBLQ16CW1 = "eblq16cw1"
 
 # HT split EKHBRD + ERRQ (R-410A, up to 80 C LWT)
 MODEL_EKHBRD011 = "ekhbrd011"
@@ -231,6 +234,9 @@ MODEL_CHOICES = [
     MODEL_EBLQ11CV3,
     MODEL_EBLQ14CV3,
     MODEL_EBLQ16CV3,
+    MODEL_EBLQ11CW1,
+    MODEL_EBLQ14CW1,
+    MODEL_EBLQ16CW1,
     MODEL_EKHBRD011,
     MODEL_EKHBRD014,
     MODEL_EKHBRD016,
@@ -304,6 +310,9 @@ MODEL_LABELS = {
     MODEL_EBLQ11CV3: "Daikin Altherma Monobloc - EBLQ11CV3",
     MODEL_EBLQ14CV3: "Daikin Altherma Monobloc - EBLQ14CV3",
     MODEL_EBLQ16CV3: "Daikin Altherma Monobloc - EBLQ16CV3",
+    MODEL_EBLQ11CW1: "Daikin Altherma Monobloc - EBLQ011CAW1 (3-phase)",
+    MODEL_EBLQ14CW1: "Daikin Altherma Monobloc - EBLQ014CAW1 (3-phase)",
+    MODEL_EBLQ16CW1: "Daikin Altherma Monobloc - EBLQ016CAW1 (3-phase)",
     MODEL_EKHBRD011: "Daikin Altherma HT - EKHBRD011 + ERRQ011",
     MODEL_EKHBRD014: "Daikin Altherma HT - EKHBRD014 + ERRQ014",
     MODEL_EKHBRD016: "Daikin Altherma HT - EKHBRD016 + ERRQ016",
@@ -1001,6 +1010,25 @@ MODEL_FAMILIES: dict[str, str] = {
 }
 
 MODEL_ALIASES: dict[str, str] = {
+    # #397: exact catalogue codes, keeping phase variants distinct.
+    "eblq05cav3": MODEL_EBLQ05CV3,
+    "edlq05cav3": MODEL_EDLQ05CV3,
+    "eblq07cav3": MODEL_EBLQ07CV3,
+    "edlq07cav3": MODEL_EDLQ07CV3,
+    "eblq011cav3": MODEL_EBLQ11CV3,
+    "edlq011cav3": MODEL_EDLQ11CV3,
+    "eblq011caw1": MODEL_EBLQ11CW1,
+    "eblq011cw1": MODEL_EBLQ11CW1,
+    "eblq014cav3": MODEL_EBLQ14CV3,
+    "edlq014cav3": MODEL_EDLQ14CV3,
+    "eblq014caw1": MODEL_EBLQ14CW1,
+    "eblq014cw1": MODEL_EBLQ14CW1,
+    "eblq016cav3": MODEL_EBLQ16CV3,
+    "edlq016cav3": MODEL_EDLQ16CV3,
+    "eblq016caw1": MODEL_EBLQ16CW1,
+    "eblq016cw1": MODEL_EBLQ16CW1,
+    "epsk08arw1": MODEL_EPSK08AW1,
+    "epsk10arw1": MODEL_EPSK10AW1,
     "ebla14da3w1": MODEL_EBLA14D3W1,  # Daikin EU product-table code (#670)
     MODEL_ERGA08EVH7: MODEL_ERGA08EAV3,
     "ehyhbh05av32": MODEL_EVLQ05CV3,
