@@ -9,6 +9,7 @@ have; every page has its own table of contents.
 |---|---|
 | Install and set up, with screenshots | [Getting started](GETTING_STARTED.md) · [Nederlands](setup/nl.md) · [Français](setup/fr.md) |
 | Use the P1/P2 MQTT bridge instead of ESPAltherma | [P1/P2 MQTT bridge](P1P2.md) |
+| Reuse learned values in EMHASS 0.20.0 | [Optional EMHASS bridge (beta)](EMHASS_BRIDGE.md) |
 | A quick answer | [FAQ](FAQ.md) |
 | Fix something that does not work | [Troubleshooting](TROUBLESHOOTING.md) |
 | Change an option | [Configuration](CONFIGURATION.md) |

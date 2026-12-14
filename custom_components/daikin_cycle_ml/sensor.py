@@ -2241,7 +2241,7 @@ async def async_setup_entry(
     if not is_hybrid:
         hk = frozenset(d["key"] for d in SENSOR_DEFS if d.get("requires_hybrid"))
         async_remove_stale_entities(hass, entry.entry_id, hk)
-    entities = [
+    entities: list[SensorEntity] = [
         (DaikinCycleMLLargeSensor if spec["key"] in LARGE_ATTR_SENSORS else DaikinCycleMLSensor)(
             coord,
             key=spec["key"],
@@ -2256,6 +2256,9 @@ async def async_setup_entry(
         for spec in SENSOR_DEFS
         if not (spec.get("requires_hybrid") and not is_hybrid)
     ]
+    from .emhass_export import EMHASSExportSensor
+
+    entities.append(EMHASSExportSensor(coord))
     async_add_entities(entities)
 
 

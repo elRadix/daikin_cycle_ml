@@ -1050,6 +1050,9 @@
       "solar": {
         "name": "Zonne-aandeel"
       },
+      "emhass": {
+        "name": "EMHASS-export"
+      },
       "plan": {
         "name": "Planning"
       },

@@ -1050,6 +1050,9 @@
       "solar": {
         "name": "Quota solare"
       },
+      "emhass": {
+        "name": "Esportazione EMHASS"
+      },
       "plan": {
         "name": "Pianificazione"
       },

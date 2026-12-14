@@ -1050,6 +1050,9 @@
             "solar": {
                 "name": "Part solaire"
             },
+            "emhass": {
+              "name": "Export EMHASS"
+            },
             "plan": {
                 "name": "Planification"
             },

@@ -1050,6 +1050,9 @@
       "solar": {
         "name": "Solar"
       },
+      "emhass": {
+        "name": "EMHASS"
+      },
       "plan": {
         "name": "Plan"
       },
