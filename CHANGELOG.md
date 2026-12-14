@@ -2,18 +2,42 @@
 
 ## [Unreleased]
 
-- Extend model recognition with 214 monitoring-only identifiers and 15 aliases; keep manufacturer ratings separate. Infer outdoor supply phases from exact model suffixes unless explicitly configured.
-
 ### Added
 
-- Add verified EBLQ011/014/016 CAW1 three-phase models, setup choices,
-  profiles and exact catalogue aliases for EBLQ, EDLQ and EPSK (#397).
+- **Expanded Daikin Altherma model support (#397): 217 additional model
+  identifiers and 33 additional aliases.** Three EBLQ011/014/016 CAW1
+  three-phase models have verified Daikin ratings; 214 other identifiers
+  use basic monitoring profiles without borrowed performance datasheets.
+  New family/variant coverage (counts are identifiers, including indoor
+  units and electrical variants, not independently tested heat pumps):
+  - Altherma 4 H EPSK single-phase (3) and EPSKS compact (3).
+  - Altherma 3 H MT/HT EPRA (8), R MT ERRA (3), R ERLA (8)
+    and R split ERGA (6).
+  - Monobloc EBLA (20), EDLA (16), EBLQ (9, including the three
+    verified CW1 models) and EDLQ (9).
+  - Legacy LT/Bizone indoor units (81), ERLQ (12) and ERHQ (6).
+  - Ground-source GEO2/GEO3 (22) and water-source WS (8).
+  - Multi Hybrid (2) and EJHA Hybrid (1).
+  Model selection and aliases cover ESPAltherma v1/v2 definition families;
+  actual telemetry depends on available registers, and hardware validation
+  and model-specific manufacturer ratings are still required where absent.
+- Default the electrical supply to one or three phases from recognised
+  outdoor model suffixes for the inverter-current power estimate, COP
+  settings and Performance card; explicit installation settings win.
+  Indoor auxiliary-heater suffixes do not establish compressor supply.
 
 ### Fixed
 
 - Keep CW1 and CV3 model resolution distinct; correct EPSK10AW1 factory
   charge to 1.00 kg and cite exact ARW1 ratings. Unverified operating
   limits and conflicting seasonal ratings remain unchanged (#397).
+- Document the EPSK06AW1 catalogue uncertainty and retain its existing
+  compatibility identifier; update exact EPSK08/10AW1 source references.
+  The earlier EPGA, EDLQ/EBLQ CV3 and ERRQ datasheet corrections are recorded
+  in the historical release entries and are not counted as new additions.
+- Update the README, model compatibility/coverage and configuration docs,
+  and regression tests for expanded setup choices, phase defaults and
+  cylinder metadata (#397).
 
 ## [1.40.4] - 2026-12-14
 
