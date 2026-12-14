@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Heating-curve advice counts only measured room-temperature coverage toward
+  its 30-minute threshold. Missing readings and long polling gaps no longer
+  make a spot reading look settled (#746).
+
 - Failed or cancelled entry setup closes its SQLite database before retry.
   Cleanup no longer mistakes a configured entry's empty database for an
   abandoned one while it is opening or unloaded (#711, #721).
