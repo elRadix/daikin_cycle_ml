@@ -4,6 +4,9 @@
 
 ### Added
 
+- Compare learned hot-water demand using Daikin's documented tank capacity on
+  supported ESPAltherma v2 units, without replacing the active profile (#919).
+
 - Explain the documented tank probe layout for ETVX12S23EJ6V when the
   selected ESPAltherma v2 source reports that indoor model. No reserve or
   control changes (#917).
