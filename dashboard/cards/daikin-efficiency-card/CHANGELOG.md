@@ -10,6 +10,8 @@
 - Verdict, advice, to-do and help texts format their numbers again (signed
   values such as +0.3 K); since 1.21.0 they used the plain fill of the
   two-point curve line.
+- Curve tab: the advised two-point curve says how many days it was fitted
+  from; days without usable heat output no longer count (#696).
 
 Merged from main (1.17.1) into the beta card.
 

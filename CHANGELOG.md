@@ -165,10 +165,12 @@
   from the normal house settings and can tune independently (#744).
 - Merged from main into beta: Efficiency card 1.24.3 and Reports card 1.9.2 carry the card fixes above (#695, #699, #725); damped LWT comfort trim 1.9.2 and learning phase guard 1.3.1 carry the blueprint fixes (#702, #704).
 - Heating fit (#698, beta): an outdoor mean taken only while the compressor ran counts when the compressor ran at least 18 of 24 h (the same coverage as an all-day mean). Part-time shoulder days stay out, so the savings baseline, planner and solar figures keep a heat-loss fit in the heating season. On prod-1's 6 December data the own-history baseline now freezes on 22 November instead of 13 November.
+- Two-point heating curve (#696): anchor confidence and the weather-span gates count only the days that enter the fit. Days without usable heat output can no longer turn an extrapolated anchor into `measured` or widen the span; `curve_2pt` reports `days` (observed) and `fit_days` (fitted), and the Efficiency card's curve line names the fitted days.
 - Efficiency card 1.24.3: verdict, advice and help texts format numbers again (signed values such as +0.3 K). Since card 1.21.0 they used the plain-text fill of the two-point curve line.
 
 ### Tests
 
+- `tests/test_696_curve_2pt_fit_days.py`: zero-output days near the warm anchor, eligible near-anchor days, excluded extremes (prod-1 heating days plus the issue's synthetic days).
 - `tests/test_beta2_running_hours_outdoor.py`: running-hours outdoor means with and without full-day runtime, and prod-1's heating days against its shoulder days. `tests/test_639_savings.py`, `tests/test_639_savings_card.py`: prod-1 replay pins after the #698 merge (arithmetic in the comments).
 - `tests/test_beta1_prod_fixes.py`: flat versus varying price lists, weather line follows the home-profile choice (replay of prod-1 2.0.0-beta.1 diagnostics).
 - `tests/test_beta1_switch_readback.py`: replay of the user's control log (switch readback, restart ownership); `tests/test_beta1_control_log.py`: the Control log in EN / NL / FR / IT from the same log.

@@ -21,7 +21,9 @@
 5. **Confidence** per point: ``measured`` (3 days within 3 K),
    ``interpolated`` (inside the days' outdoor range) or ``extrapolated``.
    No advice before ``MIN_DAYS`` days in ``MIN_BANDS`` bands of 2 K that
-   span ``MIN_SPAN`` K.
+   span ``MIN_SPAN`` K. Confidence and every weather-span gate count only
+   the days that enter the fit (#696): a day without usable heat output
+   is observed (``days``) but not fitted (``fit_days``).
 
 No Home Assistant import (engine rule).
 """
@@ -112,11 +114,17 @@ def advise(points: Sequence[Mapping[str, float]], *, house: Mapping[str, Any] | 
         return out
     pairs = [(q, p["lwt"] - p["dt"] / 2 - p["t_in"], p) for p in points
              if (q := _q(p, house)) is not None and q > 0.3 and p["lwt"] - p["dt"] / 2 - p["t_in"] > 0.5]
+    out["fit_days"] = len(pairs)
     if len(pairs) < MIN_DAYS // 2:
         out["reason_unknown"] = "no_heat"
         return out
+    # #696: the weather the fit saw, not every observed day
+    fit_temps = [p["t_out"] for _, _, p in pairs]
+    if len({int(t // BAND_K) for t in fit_temps}) < MIN_BANDS or max(fit_temps) - min(fit_temps) < MIN_SPAN:
+        out["reason_unknown"] = "few_days"
+        return out
     n = EXPONENT.get(heating_system, DEFAULT_EXPONENT)
-    if len(pairs) >= FIT_N_DAYS and max(temps) - min(temps) >= FIT_N_SPREAD:
+    if len(pairs) >= FIT_N_DAYS and max(fit_temps) - min(fit_temps) >= FIT_N_SPREAD:
         n = min((round(n - N_FIT_K + i * 0.05, 2) for i in range(int(2 * N_FIT_K / 0.05) + 1)),
                 key=lambda e: (_fit_k([(q, x) for q, x, _ in pairs], e) or (0.0, float("inf")))[1])
     k, res = _fit_k([(q, x) for q, x, _ in pairs], n) or (0.0, 0.0)
@@ -140,8 +148,8 @@ def advise(points: Sequence[Mapping[str, float]], *, house: Mapping[str, Any] | 
     lo = round(min(lwt_range[1], max(floor, a + b * anchors[0])))
     hi = round(min(lwt_range[1], max(floor, a + b * anchors[1])))
     out.update({"low_ambient_c": anchors[0], "low_lwt_c": lo, "high_ambient_c": anchors[1], "high_lwt_c": hi,
-                "table": table, "confidence": {"low": _confidence(anchors[0], temps),
-                                               "high": _confidence(anchors[1], temps)},
+                "table": table, "confidence": {"low": _confidence(anchors[0], fit_temps),
+                                               "high": _confidence(anchors[1], fit_temps)},
                 "delta_per_5k": round(b * 5, 1)})
     if current and current.get("low_lwt_c") is not None and current.get("high_lwt_c") is not None:
         out["current_curve"] = dict(current)

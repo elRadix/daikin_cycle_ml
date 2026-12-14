@@ -218,7 +218,7 @@
     if (!two) return "";
     const cur = two.current_curve;
     const txt = two.low_lwt_c === undefined || two.low_lwt_c === null ? c2Fill(t.c2_wait, { d: two.days || 0 })
-      : c2Fill(t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c, d: two.days,
+      : c2Fill(t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c, d: two.fit_days !== undefined && two.fit_days !== null ? two.fit_days : two.days,
         now: cur ? c2Fill(t.c2_now, { clo: cur.low_lwt_c, chi: cur.high_lwt_c }) : "" });
     const big = two.low_lwt_c === undefined || two.low_lwt_c === null ? "" : `<div data-c2-big="1" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0">`
       + [["1-00", "1-02", two.low_ambient_c, two.low_lwt_c, "low"], ["1-01", "1-03", two.high_ambient_c, two.high_lwt_c, "high"]].map(([a, b, o, l, k]) =>

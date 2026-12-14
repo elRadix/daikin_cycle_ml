@@ -191,7 +191,8 @@ radiators 28 °C).
 | `confidence` | Per point: `measured` (3 days within 3 K), `interpolated`, `extrapolated` |
 | `table` | Required water temperature per °C of outdoor temperature |
 | `delta_per_5k` | The curve's slope per 5 K |
-| `days`, `days_by_band` | Days used, per 2 K band |
+| `days`, `days_by_band` | Days observed, per 2 K band |
+| `fit_days` | Days that enter the fit (with usable heat output); confidence and the span gates count only these (#696) |
 | `basis` | `heat_model` (the heat-loss fit) or `measured` (the day's space heat) |
 | `fit` | `k_kw`, `n`, `residual`, the ΔT against the load |
 | `reason_unknown` | `few_days` (fewer than 14 days, 3 bands or 6 K), `no_heat` |
