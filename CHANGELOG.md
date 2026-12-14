@@ -163,6 +163,9 @@
 
 ### Changed
 
+- Record beta Planner 2.4.0 mobile improvements and the remaining real
+  Home Assistant validation (#880, #672).
+
 - Planner card 2.4.0 leads with the current recommendation, distinguishes missing
   or stale advice from no action, summarizes fixed tariffs without a chart, and
   makes the detailed timeline keyboard-accessible (#880).
