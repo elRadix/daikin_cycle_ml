@@ -419,6 +419,8 @@ space heating, not the separate domestic-hot-water range.
 | 014 | 4.30 | 3.32 | 14.5 | 25–55 °C | 3.40 kg |
 | 016 | 4.26 | 3.26 | 16.0 | 25–55 °C | 3.40 kg |
 
+The three EBLQ CAW1 variants (011/014/016) share the corresponding ratings and charge above, per the [CW1 product table](https://www.daikin-ce.com/en_us/products/product.table.html/eblq011-016cw1.html) and ECPEN18-723B p. 7. Their separate model keys are `eblq11cw1`, `eblq14cw1`, and `eblq16cw1`; full CAW1 codes resolve as aliases. SCOP is omitted pending revision reconciliation.
+
 ### HT split — EKHBRD ADV17/ADY17 + ERRQ (R-410A)
 
 These figures are for the specific indoor/outdoor pairing in
@@ -449,9 +451,9 @@ The generic entries retain those shared values without a nominal A7/W35 COP.
 
 | Model | COP A7/W35 | SCOP | Max LWT |
 |---|---|---|---|
-| EPSK06AW1 | 5.19 | — | 70 °C |
-| EPSK08AW1 | 5.01 | — | 70 °C |
-| EPSK10AW1 | 4.94 | — | 70 °C |
+| EPSK06AW1 | 5.19 (unverified) | — | Unverified |
+| EPSK08AW1 | 5.01 | — | Unverified |
+| EPSK10AW1 | 4.94 | — | Unverified |
 | EPSK12AW1 | 5.50 | 5.14 | 70 °C |
 | EPSK14AW1 | 5.50 | 4.96 | 70 °C |
 
@@ -532,7 +534,7 @@ configurations that already use it; it has no verified rating.
 
 ### Excluded families — reference only
 
-GEO2 and GEO3 are ground-source (brine) and remain outside `MODEL_CHOICES` per project scope (`test_no_model_expects_brine`).
+GEO2/GEO3 and water-source identifiers are selectable for basic monitoring only. Brine-specific performance models and verified B0/W35 comparisons remain outside scope.
 
 | Model | COP B0/W35 | COP B0/W55 |
 |---|---|---|
@@ -542,6 +544,22 @@ GEO2 and GEO3 are ground-source (brine) and remain outside `MODEL_CHOICES` per p
 
 Chillers (EWAA/EWYA/EWAQ/EWYQ), Hybrid, Multi, DHW tanks and PROTOCOL_S templates are not single-model heat pumps and are not listed here.
 
+## Extended model identification and installation metadata
+
+The [model inventory](../custom_components/daikin_cycle_ml/model_inventory.py) lists 214 additional exact monitoring-only codes and 15 aliases. These supplement the three verified EBLQ CW1 additions and 18 catalogue aliases. Source: [ESPAltherma board catalogue, pinned f1fbfca4](https://github.com/raomin/ESPAltherma/blob/f1fbfca4b4c870b9424f0894e5c9cae8fc1babb9/data/as_numbers.json). Outdoor variants not explicitly listed in that board catalogue require separate manufacturer confirmation. No COP, SCOP, refrigerant or capacity ratings are inferred from shared firmware.
+
+| Code convention | Installation metadata |
+|---|---|
+| Outdoor V3 / V37 | Single-phase default |
+| Outdoor W1 / W17 / W18 | Three-phase default |
+| Indoor 3V / 6V / 9W | Auxiliary heater designation; not outdoor phase |
+| Indoor S18 / SU18 | 180 L conventional cylinder |
+| Indoor S23 / SU23 | 230 L conventional cylinder |
+| Indoor S26 / SU26 | 260 L conventional cylinder |
+| ECH2O P30 / P50 | Thermal store, not potable cylinder volume |
+
+Explicit installation settings take precedence. External cylinders need their nameplate volume; ambiguous or truncated codes do not establish tank size. Beta's Hot Water usage and comfort calculations use the original indoor code and manual energy_tank override. Unknown sizes do not establish a comfort reserve; legacy usage estimates retain their fallback.
+
 ## Runtime COP curve coverage
 
 The `data/datasheets.json` file drives the `cop_vs_datasheet_low` alert and the `cop_vs_datasheet_pct` sensor. Coverage per model:
@@ -549,12 +567,12 @@ The `data/datasheets.json` file drives the `cop_vs_datasheet_low` alert and the 
 | Curve status | Models | Reference for `cop_vs_datasheet_pct` |
 |---|---|---|
 | **3 or more points** | `ebla09da3w1`, `ebla14d3w1`, `ekhbrd011`, `ekhbrd014`, `ekhbrd016`, `epga11dav3`, `epga14dav3`, `epga16dav3`, `epra08eav3`, `epra10eav3`, `epra12eav3`, `erga04eav3`, `erga06eav3`, `erga08eav3`, `erga08evh7`, `erla11dav3`, `erla14dav3`, `erla16dav3`, `erra08eav3`, `erra10eav3`, `erra12eav3`, `evlq05cv3`, `evlq08cv3` | The nearest datasheet points at the live outdoor and water temperature, bridged with the Carnot ratio (#175) |
-| **two points** | `ebla04ev3`, `ebla06ev3`, `ebla08ev3`, `eblq05cv3`, `eblq07cv3`, `eblq11cv3`, `eblq14cv3`, `eblq16cv3`, `edla09d3v3`, `edla11d3v3`, `edla14d3v3`, `edla16d3v3`, `edlq05cv3`, `edlq07cv3`, `edlq11cv3`, `edlq14cv3`, `edlq16cv3` | The same, from two points |
+| **two points** | `ebla04ev3`, `ebla06ev3`, `ebla08ev3`, `eblq05cv3`, `eblq07cv3`, `eblq11cv3`, `eblq14cv3`, `eblq16cv3`, `eblq11cw1`, `eblq14cw1`, `eblq16cw1`, `edla09d3v3`, `edla11d3v3`, `edla14d3v3`, `edla16d3v3`, `edlq05cv3`, `edlq07cv3`, `edlq11cv3`, `edlq14cv3`, `edlq16cv3` | The same, from two points |
 | **A7/W35 only** | `epra14dav3`, `epra14daw17`, `epra16dav3`, `epra18dav3`, `epsk06aw1`, `epsk08aw1`, `epsk10aw1`, `epsk12aw1`, `epsk14aw1` | A7/W35 carried to the live point with the Carnot ratio (less accurate far from A7/W35) |
 | **A7/W80 only** | `errq011`, `errq014`, `errq016` | Rated point retained; no A7/W35-based datasheet comparison without the matching indoor unit |
 | **not in Daikin's catalogue** (`verified: false`) | `epga10dav3`, `epra04eav3`, `epra06eav3`, `epra11eav3`, `epra14eav3`, `epra16eav3`, `epra18eav3`, `erla04dav3`, `erla06dav3`, `erla08dav3`, `erla12dav3` | Kept so existing setups load; values unverified |
 
-**Verification (#392, #397).** Models with `verified: true` carry Daikin product-table or certification-sheet values (EN14511 nominal and EN14825 SCOP average climate where published) and a source in `ref`: `ebla04ev3`, `ebla06ev3`, `ebla08ev3`, `ebla14d3w1`, `eblq05cv3`, `eblq07cv3`, `eblq11cv3`, `eblq14cv3`, `eblq16cv3`, `edla09d3v3`, `edla11d3v3`, `edla14d3v3`, `edla16d3v3`, `edlq05cv3`, `edlq07cv3`, `edlq11cv3`, `edlq14cv3`, `edlq16cv3`, `ekhbrd011`, `ekhbrd014`, `ekhbrd016`, `epga11dav3`, `epga14dav3`, `epga16dav3`, `epra08eav3`, `epra10eav3`, `epra12eav3`, `epra14dav3`, `epra16dav3`, `epra18dav3`, `epsk12aw1`, `epsk14aw1`, `erga04eav3`, `erga06eav3`, `erga08eav3`, `erga08evh7`, `erla11dav3`, `erla14dav3`, `erla16dav3`, `erra08eav3`, `erra10eav3`, `erra12eav3`, `evlq05cv3`, `evlq08cv3`. Values without a source are left unchanged and are not marked verified. Each `hc` in a point is a published Daikin heating capacity at that condition: a rating point, used as a lower bound of the maximum heat; the maximum itself is estimated from `hc_max_a7` (Daikin product-table maximum at A7/W35, where published) or the nominal kW (#478, see CONFIGURATION). EPRA08/10/12 EAV3 points follow Daikin certification sheet 4D133543C. ERRA08/10/12 EAV3 (Altherma 3 R MT, #522): all points from the Daikin Europe databook ERRA08-12EV3 (section 4-1, EN 14511 certification data); SCOP for the X indoor units (ELBX / ELVX; ELBH / ELVH read 4.69-4.71 / 3.34-3.44). Capacities that could not be confirmed for the exact model are still used and named in the entry's `note`: `epsk06aw1`, `epsk08aw1`, `epsk10aw1` (single-phase ARV3 table).
+**Verification (#392, #397).** Models with `verified: true` carry Daikin product-table or certification-sheet values (EN14511 nominal and EN14825 SCOP average climate where published) and a source in `ref`: `ebla04ev3`, `ebla06ev3`, `ebla08ev3`, `ebla14d3w1`, `eblq05cv3`, `eblq07cv3`, `eblq11cv3`, `eblq14cv3`, `eblq16cv3`, `eblq11cw1`, `eblq14cw1`, `eblq16cw1`, `edla09d3v3`, `edla11d3v3`, `edla14d3v3`, `edla16d3v3`, `edlq05cv3`, `edlq07cv3`, `edlq11cv3`, `edlq14cv3`, `edlq16cv3`, `ekhbrd011`, `ekhbrd014`, `ekhbrd016`, `epga11dav3`, `epga14dav3`, `epga16dav3`, `epra08eav3`, `epra10eav3`, `epra12eav3`, `epra14dav3`, `epra16dav3`, `epra18dav3`, `epsk12aw1`, `epsk14aw1`, `erga04eav3`, `erga06eav3`, `erga08eav3`, `erga08evh7`, `erla11dav3`, `erla14dav3`, `erla16dav3`, `erra08eav3`, `erra10eav3`, `erra12eav3`, `evlq05cv3`, `evlq08cv3`. Values without a source are left unchanged and are not marked verified. Each `hc` in a point is a published Daikin heating capacity at that condition: a rating point, used as a lower bound of the maximum heat; the maximum itself is estimated from `hc_max_a7` (Daikin product-table maximum at A7/W35, where published) or the nominal kW (#478, see CONFIGURATION). EPRA08/10/12 EAV3 points follow Daikin certification sheet 4D133543C. ERRA08/10/12 EAV3 (Altherma 3 R MT, #522): all points from the Daikin Europe databook ERRA08-12EV3 (section 4-1, EN 14511 certification data); SCOP for the X indoor units (ELBX / ELVX; ELBH / ELVH read 4.69-4.71 / 3.34-3.44). Capacities that could not be confirmed for the exact model are still used and named in the entry's `note`: `epsk06aw1` (single-phase ARV3 table; exact AW1 code not established). EPSK08/10 AW1 nominal ratings and 1.00 kg charge are supported by the exact ARW1 outdoor and EPBX10A9W pairing tables; operating limits remain unverified.
 
 ### Supplying your own datasheet
 

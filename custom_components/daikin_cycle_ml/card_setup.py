@@ -10,6 +10,8 @@ reloads the integration, as saving Configure does (#571).
 """
 from __future__ import annotations
 
+from .model_metadata import effective_supply_phases
+
 import re
 from functools import partial
 from typing import Any
@@ -146,6 +148,8 @@ def field_value(coord: Any, key: str) -> Any:
     if key in explicit:
         return explicit[key]
     effective = getattr(coord, "options", None) or {}
+    if key == "supply_phases":
+        return str(effective_supply_phases(effective, (getattr(coord.entry, "data", None) or {}).get("model")))
     return effective.get(key, FIELDS[key]["default"])
 
 

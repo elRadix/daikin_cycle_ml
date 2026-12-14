@@ -34,7 +34,7 @@ from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
 from .engine import dhw_tank as dt_
 from .engine import weather_forecast as wf
-from .engine.energy_detect import tank_litres
+from .model_metadata import cylinder_litres
 from .engine.thermal import dhw_tank_temp_from_attrs
 from .engine.timer_health import latest_source_report
 from .storage import dhw_samples as ds
@@ -68,14 +68,31 @@ def sample_of(snap: Any) -> tuple[float, int] | None:
     return float(temp), (dt_.HEATING if heating else 0) | (dt_.HEATER if heater else 0)
 
 
-def litres_of(coordinator: Any) -> float:
-    """Tank volume: the user's value or the model code (#658), else 180 L."""
+def known_tank_litres(coordinator: Any) -> float | None:
+    """Explicit override wins; then detected volume, then entry model codes."""
     line = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("tank") or {}
     opts = getattr(coordinator, "options", None) or {}
-    for v in (line.get("litres"), opts.get("energy_tank"), tank_litres(opts.get("model"))):
-        if isinstance(v, (int, float)) and v > 0:
-            return float(v)
-    return float(dt_.DEFAULT_LITRES)
+    entry = getattr(coordinator, "entry", None)
+    data = getattr(entry, "data", None) or {}
+    explicit = getattr(entry, "options", None) or {}
+    if "tank" in (explicit.get("energy_not_used", opts.get("energy_not_used")) or []):
+        return None
+    inferred = cylinder_litres(data.get("model_code"), data.get("model"), opts.get("model"))
+    for value in (explicit.get("energy_tank"), opts.get("energy_tank"), line.get("litres"), inferred):
+        if value is None or isinstance(value, bool):
+            continue
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            continue
+        if 30 <= v <= 1000:
+            return v
+    return None
+
+
+def litres_of(coordinator: Any) -> float:
+    """Tank volume for legacy usage estimates, else the documented fallback."""
+    return known_tank_litres(coordinator) or float(dt_.DEFAULT_LITRES)
 
 
 def resample(points: Sequence[tuple[float, float | None]], runs: list[tuple[float, float, bool]],
@@ -283,11 +300,7 @@ class DhwUsage:
         snap = getattr(c, "data", None)
         attrs = getattr(snap, "attrs", None) or {}
         temp, latest = self._tank_measurement()
-        opts = getattr(c, "options", None) or {}
-        line = ((getattr(c, "energy_setup", None) or {}).get("lines") or {}).get("tank") or {}
-        model = opts.get("model") or (getattr(getattr(c, "entry", None), "data", None) or {}).get("model")
-        litres = next((v for k in (line.get("litres"), opts.get("energy_tank"), tank_litres(model))
-                       if (v := _num(k)) is not None and 30 <= v <= 1000), None)
+        litres = known_tank_litres(c)
         w = getattr(c, "_weather", None) or {}
         weather_ts = _num(w.get("ok_ts"))
         day = getattr(c, "day_plan", None) or {}

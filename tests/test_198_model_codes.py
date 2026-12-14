@@ -30,8 +30,8 @@ from tests.test_435_model_catalog import _source
         ("EPRA12EVH7", "alias", "epra12eav3", ["epra12eav3"]),
         # three-phase: a three-phase datasheet first, else the same unit's
         ("EPRA14DAW1", "alias", "epra14daw17", ["epra14daw17"]),
-        ("EPRA12EAW1", "alias", "epra12eav3", ["epra12eav3"]),
-        ("ERLA16DAW1", "alias", "erla16dav3", ["erla16dav3"]),
+        ("EPRA12EAW1", "exact", "epra12eaw1", ["epra12eaw1"]),
+        ("ERLA16DAW1", "exact", "erla16daw1", ["erla16daw1"]),
         ("EPRA14", "ambiguous", None, ["epra14dav3", "epra14daw17"]),
         # a given series letter must match: EBLA08 D is not our EBLA08 E
         ("EBLA08", "alias", "ebla08ev3", ["ebla08ev3"]),

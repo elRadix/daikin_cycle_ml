@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..model_inventory import MONITORING_MODELS
 from ..const import (
     MODEL_ALIASES,
     MODEL_BASISPROFIEL,
@@ -91,8 +92,9 @@ _MONOBLOC_RULES: list[tuple[re.Pattern[str], str]] = [
     # EBLA09 D: one datasheet (3-phase W1); the V3 variants share it
     (re.compile(r"^EBLA0?(09)DA3?(?:V3|W1)"), "ebla{0}da3w1"),
     (re.compile(r"^EDLA0?(09|11|14|16)DA?3?(?:V3|W1)"), "edla{0}d3v3"),
-    (re.compile(r"^[ER]BLQ0?(05|07|11|14|16)C"), "eblq{0}cv3"),
-    (re.compile(r"^[ER]DLQ0?(05|07|11|14|16)C"), "edlq{0}cv3"),
+    (re.compile(r"^EBLQ0?(11|14|16)CA?W1$"), "eblq{0}cw1"),
+    (re.compile(r"^[ER]BLQ0?(05|07|11|14|16)CA?V3$"), "eblq{0}cv3"),
+    (re.compile(r"^[ER]DLQ0?(05|07|11|14|16)CA?V3$"), "edlq{0}cv3"),
 ]
 
 # Indoor families ESPAltherma knows but we hold no datasheet for: the user
@@ -181,7 +183,8 @@ def _outdoor_key(token: str) -> tuple[str, str] | None:
     if low in MODEL_ALIASES:
         return MODEL_ALIASES[low], "alias"
     loose_keys = [key for key in choices + list(MODEL_ALIASES)
-                  if MODEL_ALIASES.get(key, key) not in _EXACT_VARIANTS]
+                  if MODEL_ALIASES.get(key, key) not in _EXACT_VARIANTS
+                  and MODEL_ALIASES.get(key, key) not in MONITORING_MODELS]
     # longest known key the code starts with (ERGA06EAV3H7 -> erga06eav3)
     for key in sorted(loose_keys, key=len, reverse=True):
         if low.startswith(key):
@@ -215,6 +218,7 @@ def _family_size_keys(token: str) -> list[str]:
     keys = [
         k for k in MODEL_CHOICES
         if k.startswith(stem) and setup_model_key(k) is not None and k not in _EXACT_VARIANTS
+        and k not in MONITORING_MODELS
         and (not series or k[6:7] == series)
     ]
     if "W1" in token[6:]:
@@ -226,6 +230,10 @@ def resolve_model_text(text: str) -> ModelMatch:
     """Resolve what the user typed (indoor, outdoor or both) to a model."""
     tokens = _tokens(text or "")
     # An outdoor code anywhere in the text wins ("EHBX08EF6V + ERGA06EAV3").
+    for tok in tokens:
+        hit = _outdoor_key(tok)
+        if hit is not None and MONITORING_MODELS.get(hit[0]) != "lt":
+            return ModelMatch(kind=hit[1], key=hit[0], candidates=[hit[0]], code=tok)
     for tok in tokens:
         hit = _outdoor_key(tok)
         if hit is not None:

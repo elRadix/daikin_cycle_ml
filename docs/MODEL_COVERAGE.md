@@ -3,6 +3,10 @@
 Daikin Cycle ML supports **ESPAltherma 2.0 beta** for the 34 real Altherma
 models tracked in `docs/MODEL_ATTRIBUTES.json` (SHA 714ad016).
 
+## Expanded catalogue (Unreleased)
+
+The 214 monitoring-only model identifiers in [model_inventory.py](../custom_components/daikin_cycle_ml/model_inventory.py) extend setup recognition, not register-level or physical hardware certification. The tables below remain measurements of the pinned ESPAltherma definition templates; an exact code can share a template without sharing performance data. GEO/WS brine-specific calculations, Multi Hybrid, and other special equipment require field validation.
+
 ## How coverage is measured
 
 The integration consumes **25 attributes** for full functionality. Four of

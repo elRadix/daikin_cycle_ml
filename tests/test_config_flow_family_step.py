@@ -75,7 +75,7 @@ def test_build_model_selector_family():
     sel = _build_model_selector("erga")
     vals = [o["value"] for o in sel.config["options"]]
     assert MODEL_ERGA08EAV3 in vals
-    assert len(vals) == 4
+    assert len(vals) == 10
 
 
 def test_build_model_selector_unknown():

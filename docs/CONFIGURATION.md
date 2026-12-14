@@ -171,6 +171,8 @@ Electrical input, highest priority first:
 estimate. `sensor.daikin_cycle_ml_electrical_power_estimated` shows the
 value and, in `source`, which path was used.
 
+Outdoor model codes with V3 or W1 supply suffixes now suggest one or three phases respectively when no explicit setting exists. Confirm the actual outdoor supply; indoor 9W auxiliary heater codes do not establish compressor phases. Existing manual selections are retained. For Hot Water, enter the actual cylinder litres under Energy when the detected indoor model size is missing or incorrect. S18/S23/S26 identify conventional 180/230/260 L cylinders; ECH2O stores are not inferred as potable capacity.
+
 ### 4.7 Model profile
 
 Your own values for the model chosen in setup. They win over the

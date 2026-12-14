@@ -54,7 +54,7 @@ async def async_detect(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
     ents = _entities(hass)
     own = [v for k, v in opts.items() if isinstance(v, str) and v.startswith("sensor.")
            and ("power" in k or "energy" in k)]
-    res = ed.detect(prefs, ents, _states(hass, ents), model=opts.get("model"), overrides=opts,
+    res = ed.detect(prefs, ents, _states(hass, ents), model=" ".join(str(opts.get(k) or "") for k in ("model_code", "model")), overrides=opts,
                     heat_pump_entities=own)
     solar = res["lines"]["solar"]
     doms = []

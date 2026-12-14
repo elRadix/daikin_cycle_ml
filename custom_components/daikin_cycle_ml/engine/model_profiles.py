@@ -4,6 +4,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from ..model_inventory import MONITORING_MODELS
+from ..model_metadata import model_supply_phases
 from ..const import (
     CORE_ATTRIBUTES,
     DEFAULT_COMPRESSOR_RPS_THRESHOLD,
@@ -34,6 +36,9 @@ from ..const import (
     MODEL_EBLQ11CV3,
     MODEL_EBLQ14CV3,
     MODEL_EBLQ16CV3,
+    MODEL_EBLQ11CW1,
+    MODEL_EBLQ14CW1,
+    MODEL_EBLQ16CW1,
     MODEL_EDLA04EV3,
     MODEL_EDLA06EV3,
     MODEL_EDLA08EV3,
@@ -188,6 +193,9 @@ MODEL_PROFILES: dict[str, dict[str, Any]] = {
     MODEL_EBLQ11CV3: {**_BASE},
     MODEL_EBLQ14CV3: {**_BASE},
     MODEL_EBLQ16CV3: {**_BASE},
+    MODEL_EBLQ11CW1: {**_BASE},
+    MODEL_EBLQ14CW1: {**_BASE},
+    MODEL_EBLQ16CW1: {**_BASE},
     MODEL_EKHBRD011: {**_HT_PROFILE},
     MODEL_EKHBRD014: {**_HT_PROFILE},
     MODEL_EKHBRD016: {**_HT_PROFILE},
@@ -197,6 +205,7 @@ MODEL_PROFILES: dict[str, dict[str, Any]] = {
     MODEL_EVLQ05CV3: {**_BASE},
     MODEL_EVLQ08CV3: {**_BASE},
     MODEL_CUSTOM: {**_BASE},
+    **{key: {**_BASE} for key in MONITORING_MODELS},
 }
 
 
@@ -221,4 +230,7 @@ def defaults_for(model: str) -> dict[str, Any]:
     """Return option defaults dict (without the expects_brine flag)."""
     profile = get_profile(model)
     profile.pop("expects_brine", None)
+    phases = model_supply_phases(model)
+    if phases is not None:
+        profile["supply_phases"] = str(phases)
     return profile
