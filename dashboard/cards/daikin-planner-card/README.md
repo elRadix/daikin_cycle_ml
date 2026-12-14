@@ -93,7 +93,11 @@ temperature, runs and plan. Tap again or × to close.
   on the room and, folded out, the price, outside temperature, sun, the
   usual time and the basis. Above it the cheap, dear, sunny (1 kW and more)
   and mild hours (above your turnover point: the heat pump will cycle more).
-- **Hot water** (when a tank reports, #651): the tank now and its setpoint
+- **Hot water** (when a tank reports, #651): the beta [comfort preview](../../../docs/design/hot-water-comfort-beta.md)
+  shows the estimated tank reserve, the next reheat and a timeline with observed
+  draws and planned events. Today's draws and standing loss sit below it. The
+  temperature chart is in Details with the usual schedule and weekly pattern.
+  The preview is Advice only. The detailed view keeps the tank reading and its setpoint
   (from ESPAltherma, the Onecta water heater or the highest temperature a
   reheat reached), hot water drawn today in kWh and litres at 40 °C, the
   standing loss, and the temperature your largest draw of the week needs.

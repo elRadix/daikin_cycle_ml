@@ -1,0 +1,354 @@
+"""Shared Planner Hot Water advice projection, independently of final layout."""
+import json
+import shutil
+import subprocess
+
+import pytest
+
+from tests.test_652_planner_card import FRONT
+
+FILES = [str(FRONT / f"dcm-planner-{name}.js") for name in ("model", "i18n", "water")]
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+
+CHECK = r"""
+() => {
+  const P = window.DaikinPlannerCardParts;
+  const now = Date.parse("2026-10-25T00:00:00Z") / 1000;
+  const before = Date.now; Date.now = () => now * 1000;
+  const model = (lang, plan, options = {}) => {
+    const usage = "sensor.test_hotwater", other = "sensor.other_hotwater";
+    const st = {state: options.state || "0", attributes: {
+      ...(options.withTank ? {tank_c: 45, schedule: {reason: "no_schedule"}} : {}),
+      ...(plan ? {comfort_plan: plan} : {})
+    }};
+    const hass = {
+      language: lang, config: {time_zone: "Europe/Brussels", unit_system: {temperature: options.unit || "°C"}},
+      states: { [usage]: st, [other]: {state: "1", attributes: {comfort_plan: {
+        status: "low", mode: "advice", estimated: true, as_of: now
+      }}} },
+      entities: {
+        [usage]: {platform: "daikin_cycle_ml", translation_key: "dhw_usage", device_id: "right"},
+        [other]: {platform: "daikin_cycle_ml", translation_key: "dhw_usage", device_id: "wrong"}
+      }
+    };
+    return P.model.buildModel(hass, {device_id: "right"}, {}).waterComfort;
+  };
+  const mk = (changes = {}) => ({
+    mode: "advice", estimated: true, status: "enough", as_of: now - 20,
+    until_ts: now + 5400, reason: "reserve_sufficient", tank_sample_ts: now-20, tank_c: 47.3, reserve_level: "high",
+    next: {start_ts: now + 1800, target_c: 48.5, reason: "solar"},
+    ...changes
+  });
+  const result = {};
+  for (const lang of ["en", "nl", "fr", "it"]) {
+    result[lang] = {
+      normal: model(lang, mk()),
+      laterFold: model(lang, mk({next:{start_ts:now+5400,target_c:null,reason:"price"}})),
+      learning: model(lang, mk({status:"learning", reason:"learning_pattern"})),
+      fallback: model(lang, mk({status:"learning", next:{start_ts:now+1800,target_c:null,reason:"fallback"}})),
+      stale: model(lang, mk({tank_sample_ts:now-301})),
+      offline: model(lang, mk(), {state:"unavailable"}),
+      old: model(lang, null, {withTank:true}),
+      command: model(lang, mk({mode:"act"})),
+      incomplete: model(lang, mk({reason:"<malicious>",until_ts:"invalid",
+        next:{start_ts:now+5400,target_c:null,reason:"__proto__"}})),
+      expired: model(lang, mk({until_ts:now-1,next:{start_ts:now-1,reason:"solar"}})),
+      oldAdvice: model(lang, mk({as_of:now-301})),
+      unknownLevel: model(lang,mk({reserve_level:"42%"})),
+      badTemperature: model(lang,mk({tank_c:"47.3"})),
+      missingSample: model(lang,mk({tank_sample_ts:null})),
+      shorterFreshness: model(lang,mk({freshness_s:10})),
+      fahrenheit: model(lang,mk(),{unit:"°F"}),
+      cold: model(lang,mk({tank_c:10})),
+      colder: model(lang,mk({tank_c:4})),
+      warm: model(lang,mk({tank_c:35})),
+      hot: model(lang,mk({tank_c:60})),
+      hotter: model(lang,mk({tank_c:80})),
+    };
+  }
+  Date.now = before;
+  return result;
+}
+"""
+
+NODE_LOADER = """
+const fs = require("node:fs"), vm = require("node:vm");
+const cfg = JSON.parse(fs.readFileSync(0, "utf8"));
+global.window = global;
+for (const f of cfg.files) vm.runInThisContext(fs.readFileSync(f,"utf8"), {filename:f});
+process.stdout.write(JSON.stringify(vm.runInThisContext("(" + cfg.check + ")")()));
+"""
+
+BROWSER_LOADER = """
+const fs = require("node:fs");
+const { chromium } = require("playwright");
+const cfg = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const browser = await chromium.launch({args:["--no-sandbox"]});
+  try {
+    const page = await browser.newPage({viewport:{width:320,height:640}});
+    for (const path of cfg.files) await page.addScriptTag({path});
+    process.stdout.write(JSON.stringify(await page.evaluate("(" + cfg.check + ")()")));
+  } finally { await browser.close(); }
+})().catch(err => { console.error(err); process.exitCode = 1; });
+"""
+
+
+def _run(script):
+    proc = subprocess.run(["node", "-e", script], input=json.dumps({"files": FILES, "check": CHECK}),
+                          capture_output=True, text=True, timeout=60, check=False)
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+def _assert_output(result):
+    assert len({v["normal"]["title"] for v in result.values()}) == 4
+    for lang, v in result.items():
+        normal = v["normal"]
+        assert normal["status"] == "enough" and normal["mode"] == "advice" and normal["estimated"]
+        assert normal["until"] is not None
+        assert normal["reserveLevel"] == "high"
+        assert normal["tankTemperature"] == ("47.3 °C" if lang == "en" else "47,3 °C")
+        assert v["fahrenheit"]["tankTemperature"] == ("117.1 °F" if lang == "en" else "117,1 °F")
+        assert v["unknownLevel"]["reserveLevel"] is None
+        assert v["fahrenheit"]["thermalColor"] == normal["thermalColor"]
+        assert v["cold"]["thermalColor"] == v["colder"]["thermalColor"] == "rgb(38, 117, 246)"
+        assert v["hot"]["thermalColor"] == v["hotter"]["thermalColor"] == "rgb(224, 56, 70)"
+        assert v["warm"]["thermalColor"] == "rgb(139, 156, 95)"
+        for unverified in ("badTemperature", "missingSample", "shorterFreshness", "stale", "offline"):
+            assert v[unverified]["tankTemperature"] is None and v[unverified]["reserveLevel"] is None
+            assert v[unverified]["thermalColor"] is None
+        assert normal["next"]["target"] == 48.5
+        assert ("48.5" if lang == "en" else "48,5") in normal["next"]["targetText"]
+        assert "02:30" in normal["next"]["time"] and "02:30" in v["laterFold"]["next"]["time"]
+        assert normal["next"]["time"] != v["laterFold"]["next"]["time"]
+        assert v["learning"]["next"] is None
+        assert v["fallback"]["next"]["fallback"] and v["fallback"]["next"]["target"] is None
+        for stale in ("stale", "offline", "oldAdvice"):
+            assert v[stale]["status"] == "unavailable"
+            assert v[stale]["next"] is None and v[stale]["until"] is None
+        assert v["expired"]["next"] is None and v["expired"]["until"] is None
+        assert v["old"] is None and v["command"] is None
+        assert v["incomplete"]["reason"] is None and v["incomplete"]["next"] is None
+
+
+def test_hot_water_advice_projection():
+    _assert_output(_run(NODE_LOADER))
+
+
+def test_hot_water_advice_in_chromium():
+    probe = subprocess.run(
+        ["node", "-e", "const fs=require('node:fs'); process.exit(fs.existsSync(require('playwright').chromium.executablePath().replace('chromium-', 'chromium_headless_shell-').replace('chrome-linux64/chrome','chrome-headless-shell-linux64/chrome-headless-shell')) ? 0 : 1)"],
+        capture_output=True, timeout=20, check=False,
+    )
+    if probe.returncode:
+        pytest.skip("Playwright Chromium not provisioned")
+    _assert_output(_run(BROWSER_LOADER))
+
+
+CARD_BROWSER = r"""
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+const cfg = JSON.parse(fs.readFileSync(0, "utf8"));
+const assert = require("node:assert/strict");
+(async () => {
+  const b = await chromium.launch({args:["--no-sandbox"]});
+  try {
+    const mobile = cfg.mobile;
+    const width = mobile ? 320 : 1000;
+    const page = await b.newPage({
+      viewport:{width,height:900}, hasTouch:mobile, isMobile:mobile,
+      reducedMotion:mobile ? "no-preference" : "reduce", colorScheme:mobile ? "light" : "dark"
+    });
+    const NOW = "2026-12-14T11:00:00Z";
+    await page.clock.install({time: new Date(NOW)});
+    await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>body{margin:0;padding:8px;font:14px/1.35 system-ui;color:var(--primary-text-color);
+      background:var(--primary-background-color);--primary-text-color:${mobile ? "#17242d" : "#f1f5f8"};
+      --secondary-text-color:${mobile ? "#44535e" : "#bdcbd5"};
+      --primary-background-color:${mobile ? "#f8fafc" : "#172027"};
+      --secondary-background-color:${mobile ? "#edf4f9" : "#24343f"};
+      --divider-color:${mobile ? "#aabfcf" : "#526775"};--dcm-accent:#0097e0}
+      daikin-planner-card,ha-card{display:block;max-width:100%}</style>`);
+    for (const f of cfg.files) await page.addScriptTag({path:f});
+    await page.evaluate(({mobile, NOW}) => {
+      const now = new Date(NOW).getTime() / 1000;
+      const planId = "sensor.test_plan", waterId = "sensor.test_water";
+      const flags = {status:"enough", estimated:true, mode:"advice", reason:"reserve_sufficient",
+        as_of:now-10, tank_sample_ts:now-20, until_ts:now+3600, heating:false,
+        tank_c:47.3, reserve_level:mobile ? "high" : "medium",
+        next:{start_ts:now+3600,target_c:49.5,reason:"warmer"}};
+      const hass = {
+        language: mobile ? "en" : "fr", config:{time_zone:"Europe/Brussels"},
+        states:{
+          [planId]:{state:"ok",last_updated:NOW,attributes:{now:now-20,start:now-39600,end:now+46800,
+            tank:[{ts:now-4*3600,v:52},{ts:now-3*3600,v:49},{ts:now-3600,v:45},{ts:now-20,v:47}],
+            actions:[{kind:"dhw_reheat",start:now+3600,end:now+5400}],
+            tank_plan:[{ts:now,v:47},{ts:now+1800,v:45},{ts:now+3600,v:51}]}},
+          [waterId]:{state:"2.4",last_updated:NOW,attributes:{tank_c:47, draws_today:2,standing_loss_kwh_day:1.1,
+            draws:[{onset_ts:now-10800,kwh:.8},{onset_ts:now-3600,kwh:1.6}],comfort_plan:flags}}
+        },
+        entities:{[planId]:{platform:"daikin_cycle_ml",translation_key:"plan",device_id:"hp"},
+          [waterId]:{platform:"daikin_cycle_ml",translation_key:"dhw_usage",device_id:"hp"}},
+        callService() { throw new Error("Advice view must not call services"); }
+      };
+      const card = document.createElement("daikin-planner-card");
+      card.setConfig({device_id:"hp", default_tab:"water"}); card.hass=hass;
+      document.body.append(card);
+      window.shiftLegacyPlan = (seconds) => {
+        hass.states[planId].attributes.actions[0].start = now + 3600 + seconds;
+        hass.states[planId].last_updated = "legacy shift " + seconds;
+        card.hass = hass;
+      };
+      window.setReserve = (level, temp, status = "enough") => {
+        flags.reserve_level = level;
+        flags.tank_c = temp;
+        flags.status = status;
+        flags.reason = status === "low" ? "reserve_low" : "reserve_sufficient";
+        hass.states[waterId].last_updated = "reserve " + level + " " + temp;
+        card.hass = hass;
+      };
+      window.setVerifiedHeat = () => {
+        flags.heating = true;
+        hass.states[waterId].last_updated = "source change";
+        card.hass = hass;
+      };
+    }, {mobile, NOW});
+    const card = page.locator("daikin-planner-card");
+    await card.locator(".hw-layout").waitFor();
+    assert.equal(await card.locator(".hw-tank.heating").count(),0);
+    const geometry = await card.locator(".hw-layout").evaluate(el=>({
+      display:getComputedStyle(el).gridTemplateColumns.split(" ").length,
+      scroll:el.scrollWidth, client:el.clientWidth
+    }));
+    assert.equal(geometry.display, mobile ? 1 : 2);
+    assert.ok(geometry.scroll <= geometry.client + 1);
+    assert.equal(await card.locator(".hw-stats dd").count(),3);
+    assert.equal(await card.locator(".hw-timeline time").count(),3);
+    const setupLink = card.locator(".hw-blueprint a");
+    const importer = new URL(await setupLink.getAttribute("href"));
+    assert.equal(importer.origin, "https://my.home-assistant.io");
+    assert.equal(importer.pathname, "/redirect/blueprint_import/");
+    assert.equal(importer.searchParams.get("blueprint_url"), "https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/automation/daikin_cycle_ml/smart_hot_water.yaml");
+    assert.match(await setupLink.innerText(), mobile ? /Open Smart Hot Water blueprint/ : /Ouvrir.*blueprint/);
+    assert.match(await card.locator(".hw-blueprint p").innerText(), mobile ? /enable its automation/ : /activez son automatisation/);
+    assert.ok((await setupLink.boundingBox()).height >= 44);
+    const readout = card.locator(".hw-tank .readout");
+    const tank = card.locator(".hw-tank");
+    assert.equal(await readout.textContent(), mobile ? "47.3 °C" : "47,3 °C");
+    assert.match(await tank.getAttribute("aria-label"), mobile ? /Measured.*47\.3 °C/ : /mesurée.*47,3 °C/);
+    const initialReserve = mobile ? "high" : "medium";
+    assert.match(await tank.getAttribute("class"), new RegExp("reserve-" + initialReserve));
+    const visibleFill = await tank.locator(".band.base").getAttribute("d");
+    const color = () => tank.evaluate(el=>getComputedStyle(el).color);
+    const stops = () => tank.locator(".water-light,.water-deep").evaluateAll(els=>els.map(el=>getComputedStyle(el).stopColor));
+    let coldStops;
+    for (const [t, expected] of [[4,"rgb(38, 117, 246)"],[10,"rgb(38, 117, 246)"],
+             [35,"rgb(139, 156, 95)"],[60,"rgb(224, 56, 70)"],[80,"rgb(224, 56, 70)"]]) {
+      await page.evaluate(({level,t}) => window.setReserve(level,t), {level:initialReserve,t});
+      assert.equal(await color(),expected);
+      assert.equal(await tank.locator(".band.base").getAttribute("d"),visibleFill);
+      if (t===10) coldStops=await stops();
+      if (t===60) assert.notDeepEqual(await stops(),coldStops);
+    }
+    await page.evaluate(() => window.setReserve("low", 36.2));
+    assert.match(await tank.getAttribute("class"), /reserve-low/);
+    assert.equal(await readout.textContent(), mobile ? "36.2 °C" : "36,2 °C");
+    assert.notEqual(await tank.locator(".band.base").getAttribute("d"),visibleFill);
+    assert.match(await card.locator(".hw-reserve-label").innerText(), mobile ? /Estimated reserve.*low/ : /Réserve estimée.*basse/);
+    await page.evaluate(() => window.setReserve(null, 47.3));
+    assert.match(await tank.getAttribute("class"), /reserve-unknown/);
+    assert.equal(await tank.locator(".band").count(),0);
+    assert.match(await tank.getAttribute("class"), /thermal/);
+    assert.equal(await readout.textContent(), mobile ? "47.3 °C" : "47,3 °C");
+    await page.evaluate((level) => window.setReserve(level, 47.3), initialReserve);
+    assert.equal(await card.locator(".hw-timeline svg").count(),0);
+    assert.deepEqual(await card.locator(".hw-stop-time").allTextContents(), ["11:00","12:00","13:00"]);
+    for (const stop of await card.locator(".hw-stop").all()) {
+      assert.ok(await stop.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
+    }
+    const artwork = await tank.evaluate(el=>{
+      const body=el.querySelector(".shell").getBoundingClientRect();
+      const svg=el.getBoundingClientRect();
+      const text=el.querySelector(".readout");
+      const plate=el.querySelector(".readout-bg");
+      const t=text.getBoundingClientRect(), p=plate.getBoundingClientRect();
+      const lum = element => getComputedStyle(element).fill.match(/[\d.]+/g).slice(0,3)
+        .map(val=>Number(val)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+        .reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*v,0);
+      const l1=lum(text), l2=lum(plate);
+      return { w:body.width, h:body.height, svgW:svg.width, font:parseFloat(getComputedStyle(text).fontSize),
+        inside:t.left>=p.left&&t.right<=p.right&&t.top>=p.top&&t.bottom<=p.bottom,
+        contrast:(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05) };
+    });
+    assert.ok(artwork.w >= (mobile ? 110 : 130) && artwork.h >= (mobile ? 145 : 170));
+    assert.ok(artwork.w / artwork.svgW > .9, "actual tank body should use the viewBox");
+    assert.ok(artwork.inside && artwork.font >= 18 && artwork.contrast >= 4.5);
+    const more = card.locator(".hw-details summary").first();
+    if (mobile) await more.tap();
+    else { await more.focus(); await page.keyboard.press("Space"); }
+    assert.ok(await card.locator(".hw-details").evaluate(el=>el.open));
+    assert.match(await card.locator(".hw-details").innerText(), mobile ? /weekly pattern/i : /profil|hebdomadaire/i);
+    const forecast = card.locator('.hw-temperature svg path[stroke-dasharray]');
+    const measured = card.locator('.hw-temperature .tank-recorded');
+    assert.equal(await forecast.count(),1);
+    assert.match(await measured.getAttribute("d"),/M.*M/);
+    await page.evaluate(() => window.shiftLegacyPlan(900));
+    assert.equal(await forecast.count(),0);
+    assert.equal(await measured.count(),1);
+    assert.equal(await card.locator(".hw-timeline time").count(),3);
+    assert.doesNotMatch(await card.locator(".hw-legend").innerText(),/Dashed|Pointillés/);
+    await page.evaluate(() => window.shiftLegacyPlan(0));
+    assert.equal(await forecast.count(),1);
+    const event = card.locator(".hw-event-details summary").first();
+    if (mobile) await event.tap();
+    else { await event.focus(); await page.keyboard.press("Enter"); }
+    assert.equal(await card.locator(".hw-event-details details[open]").count(),1);
+    await page.evaluate(() => window.setVerifiedHeat());
+    assert.equal(await card.locator(".hw-tank.heating").count(),1);
+    const animation = await card.locator(".hw-tank .steam").evaluate(el=>getComputedStyle(el).animationName);
+    assert.equal(animation,mobile ? "hw-steam" : "none");
+    assert.ok(await card.locator(".hw-details").evaluate(el=>el.open));
+    // Capture the closed, uncluttered first screen for review.
+    await card.locator(".hw-details summary").first().click();
+    if (cfg.shots) {
+      fs.mkdirSync(cfg.shots,{recursive:true});
+      const shape = mobile ? "mobile-light" : "desktop-dark";
+      await page.evaluate(() => window.setReserve("low",10,"low"));
+      assert.match(await readout.textContent(), /10[.,]0 °C/);
+      await card.screenshot({path:path.join(cfg.shots,"hot-water-cold-" + shape + ".png")});
+      await page.evaluate(() => window.setReserve("high",60));
+      assert.match(await readout.textContent(), /60[.,]0 °C/);
+      await card.screenshot({path:path.join(cfg.shots,"hot-water-hot-" + shape + ".png")});
+    }
+    await page.clock.fastForward(302000);
+    assert.equal(await card.locator(".hw-tank.heating").count(),0);
+    assert.equal(await readout.textContent(), "—");
+    assert.match(await tank.getAttribute("class"), /reserve-unknown/);
+    assert.doesNotMatch(await tank.getAttribute("class"), /thermal/);
+    assert.equal(await tank.getAttribute("style"),null);
+    assert.equal(await tank.locator(".band").count(),0);
+    assert.match(await tank.getAttribute("aria-label"),mobile ? /unavailable/ : /indisponible/);
+    assert.doesNotMatch(await card.locator(".hw-summary").innerText(), /47[.,]3/);
+    assert.equal(await card.locator(".hw-timeline time").count(),2);
+    assert.equal(await card.locator("button[data-action='boost']").count(),0);
+  } finally { await b.close(); }
+})().catch(err => { console.error(err); process.exitCode = 1; });
+"""
+
+
+@pytest.mark.parametrize("mobile", [True, False])
+def test_deployed_hot_water_card_responsive(mobile):
+    import os
+
+    from tests.test_652_planner_card import FILES as CARD_FILES
+
+    probe = subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, timeout=20, check=False)
+    if probe.returncode:
+        pytest.skip("Playwright not installed")
+    cfg = {"files": [str(FRONT / f) for f in CARD_FILES], "mobile": mobile,
+           "shots": os.environ.get("DCM_HOTWATER_SCREENSHOTS")}
+    proc = subprocess.run(["node", "-e", CARD_BROWSER], input=json.dumps(cfg), capture_output=True,
+                          text=True, timeout=90, check=False)
+    assert proc.returncode == 0, proc.stderr

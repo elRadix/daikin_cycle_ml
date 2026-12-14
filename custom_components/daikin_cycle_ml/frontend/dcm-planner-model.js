@@ -215,6 +215,9 @@
     const ids = resolveEntities(hass, config);
     const st = ids.plan && hass.states[ids.plan];
     const m = { lang, T, ids, title: (config && config.title) || T.title, tabs: ["today", "plan"], notes: [] };
+    m.waterClock = num(ui && ui.clock) ?? Date.now() / 1000;
+    m.waterComfort = P.water ? P.water.comfortAdvice(
+      ids.dhw_usage && hass.states[ids.dhw_usage], T.waterComfort, hass, lang, m.waterClock) : null;
     if (!st) return Object.assign(m, { status: "no_entity", tab: "today" });
     const a = st.attributes || {};
     if (num(a.start) === null || num(a.end) === null) return Object.assign(m, { status: "waiting", tab: "today" });
@@ -225,7 +228,8 @@
     m.tl = tl;
     /* #652 ph3: the Hot water tab, only while a tank reports */
     m.water = P.water ? P.water.model(hass, ids, T, lang, hhmm, tl) : null;
-    if (m.water) m.tabs.push("water");
+    const hw = ids.dhw_usage && hass.states[ids.dhw_usage];
+    if (m.water || (m.waterComfort && hw.attributes && hw.attributes.reason !== "no_tank")) m.tabs.push("water");
     m.cost = costView(hass, ids, T, cash, lang);
     if (rows.length || m.cost) m.tabs.push("savings");
     if (P.settings) m.tabs.push("settings");                  /* #672 Phase 3 */

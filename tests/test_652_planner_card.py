@@ -220,6 +220,7 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
         await _hot_water(hass, c, monkeypatch)
     base = await _states(hass, monkeypatch, savings=False, hook=hook)
     hid = next(k for k, v in base["entities"].items() if v["translation_key"] == "dhw_usage")
+    base["states"][hid]["attributes"].pop("comfort_plan", None)  # exercise the legacy sensor/card contract
     early = json.loads(json.dumps(base))                     # the first week: still learning, no boost yet
     a = early["states"][hid]["attributes"]
     a["profile"]["ready"], a["profile"]["days"] = False, 3
@@ -429,6 +430,8 @@ async def test_hot_water_tab_in_chromium(hass: HomeAssistant, monkeypatch: pytes
     async def hook(c: Any) -> None:
         await _hot_water(hass, c, monkeypatch)
     base = await _states(hass, monkeypatch, savings=False, hook=hook)
+    hid = next(k for k, v in base["entities"].items() if v["translation_key"] == "dhw_usage")
+    base["states"][hid]["attributes"].pop("comfort_plan", None)  # legacy renderer; new card covered separately
     resp = {lang: await hass.services.async_call(DOMAIN, "get_card_setup", {"card": "planner", "language": lang},
                                                  blocking=True, return_response=True) for lang in ("en", "nl")}
     resp = json.loads(json.dumps(resp, default=str))
@@ -442,3 +445,43 @@ async def test_hot_water_tab_in_chromium(hass: HomeAssistant, monkeypatch: pytes
         r = out[name]
         assert r["errors"] == [] and r["fits"] and r["tiles"] == 4, (name, r)
         assert "on" in r["active"] and r["curve"] > 300 and r["heat"] > 300, (name, r)
+
+
+async def test_real_hot_water_advice_reaches_the_card(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The real monitor, HA water sensor, and card agree on the advisory boundary."""
+    from custom_components.daikin_cycle_ml.const import ATTR_DHW_TANK_TEMP, MODE_DHW
+
+    async def hook(c: Any) -> None:
+        source = c.source_entity
+        old = hass.states.get(source)
+        assert old is not None
+        attrs = {**old.attributes, ATTR_DHW_TANK_TEMP: 58.0}
+        hass.states.async_set(source, old.state, attrs, timestamp=NOON)
+        c.dhw_present = True
+        c.data.attrs = attrs
+        c.data.source_entity_ids = (source,)
+        c.data.last_sample_ts = c.data.last_success_ts = NOON
+        c.data.state, c.data.mode = "running", MODE_DHW
+        c.energy_setup = {"lines": {"tank": {"litres": 200}}}
+        c.dhw_schedule = {"ts": NOON, "source": "schedule",
+                          "reheats": [{"weekday": "daily", "time_s": 18 * 3600}]}
+        u = c.dhw_tank
+        u.cache = [(NOON, 58.0, 0)]
+        u.profile = {"ready": True, "weekdays": {"sunday": {"days": 4, "slots": [
+            {"slot": 30, "p": .8, "kwh_draw": 1.0}, {"slot": 34, "p": .8, "kwh_draw": .8},
+        ]}}}
+        monkeypatch.setattr(du.dt_, "usage", lambda *_a, **_kw: {
+            "kwh_drawn": 0.0, "tank_c": 58.0, "draws_today": 0,
+            "standing_loss_k_per_h": .1, "standing_loss_kwh_day": .7,
+        })
+        u.refresh(NOON)
+
+    base = await _states(hass, monkeypatch, savings=False, hook=hook)
+    did = next(k for k, v in base["entities"].items() if v["translation_key"] == "dhw_usage")
+    p = base["states"][did]["attributes"]["comfort_plan"]
+    assert p["status"] == "enough" and p["heating"] is True and p["estimated"] is True
+    assert p["coverage"]["draw_count"] == 2 and p["next"]["reason"] == "schedule"
+    result = _node({"real": {**base, "lang": "en", "clock": NOON + 60}})["cases"]["real"]
+    rendered = _text(result["html"]["water"])
+    assert "Enough hot water" in rendered and "Heating hot water now" in rendered
+    assert "Advice only" in rendered and "The card does not start a reheat or change your schedule." in rendered
