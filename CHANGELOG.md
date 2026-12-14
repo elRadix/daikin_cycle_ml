@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.40.4] - 2026-12-14
+
 ### Fixed
 
 - When the gas boiler takes over, a held COP reading no longer overrides
@@ -160,6 +162,30 @@
 - Heat-loss fitting can use the running-hours outdoor mean when runtime
   covers at least 75% of the local day and available temperature coverage
   does not indicate a sparse day.
+
+### Tests
+
+- `test_397_datasheet_ratings.py`, `test_695_curve_fit_readiness.py`,
+  `test_695_learned_models.py`, `test_695_stooklijn_regressions.py`,
+  `test_697_cop_sample_regressions.py`, `test_698_forecast_rollup.py`,
+  `test_698_historical_midnight_repair.py`,
+  `test_698_ua_and_battery.py`, `test_699_setup_device_scope.py`,
+  `test_700_archived_forecasts.py`,
+  `test_701_merge_and_defrost_measurements.py`,
+  `test_702_blueprint_guard_safety.py`,
+  `test_703_diagnostics_regressions.py`,
+  `test_711_721_sqlite_lifecycle.py`, `test_712_716_forecast.py`,
+  `test_713_external_temperature_units.py`,
+  `test_714_control_discovery.py`, `test_717_718_report_regressions.py`,
+  `test_720_adaptive_reload.py`, `test_722_merge_cofire.py`,
+  `test_723_upgrade_preservation.py`,
+  `test_724_725_dashboard_safety.py`, `test_727_room_target_units.py`,
+  `test_728_model_eligibility.py`, `test_730_p1p2_telemetry_binding.py`,
+  `test_735_buh_meter_validation.py`,
+  `test_744_blueprint_tuning_identity.py`, `test_746_room_coverage.py`,
+  `test_748_runtime_only_reports.py`, `test_750_hmax_speed_gate.py`,
+  `test_752_quiet_ha_clock.py`, `test_756_segment_alerts.py`,
+  `test_758_hybrid_detector.py`, `test_759_hybrid_energy_reports.py`.
 
 ## [1.40.3] - 2026-12-13
 
