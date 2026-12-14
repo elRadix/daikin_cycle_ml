@@ -36,7 +36,7 @@ def effective_supply_phases(options: Mapping[str, Any], model: Any = None) -> in
     """Explicit installation setting wins, otherwise use exact model or legacy default."""
     explicit = options.get("supply_phases")
     if str(explicit) in ("1", "3"):
-        return int(explicit)
+        return int(str(explicit))
     return model_supply_phases(model or options.get("model")) or 1
 
 
