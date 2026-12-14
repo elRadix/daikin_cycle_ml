@@ -28,6 +28,7 @@ from homeassistant.util import dt as dt_util
 from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, DOMAIN, MODE_DHW, tolerant_on
 from .engine import dhw_advice as dadv
 from .engine import dhw_boost as dboost
+from .engine import dhw_comfort as comfort
 from .engine import dhw_move as dmove
 from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
@@ -35,6 +36,7 @@ from .engine import dhw_tank as dt_
 from .engine import weather_forecast as wf
 from .engine.energy_detect import tank_litres
 from .engine.thermal import dhw_tank_temp_from_attrs
+from .engine.timer_health import latest_source_report
 from .storage import dhw_samples as ds
 
 _LOGGER = logging.getLogger(__name__)
@@ -234,7 +236,11 @@ class DhwUsage:
         if got is None:
             self.refresh(now)
             return False
-        row = (float(int(now) // dt_.STEP_S * dt_.STEP_S), got[0], got[1])
+        flags = got[1]
+        temp, latest = self._tank_measurement()
+        if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
+            flags |= dt_.OBSERVED
+        row = (float(int(now) // dt_.STEP_S * dt_.STEP_S), got[0], flags)
         conn = self._conn()
         await ds.insert(conn, [row])
         self.cache = [s for s in self.cache if s[0] >= now - WEEK_S and s[0] != row[0]] + [row]
@@ -246,14 +252,73 @@ class DhwUsage:
         self.refresh(now)
         return True
 
+    def _tank_measurement(self) -> tuple[float | None, float | None]:
+        c = self.coordinator
+        snap = getattr(c, "data", None)
+        attrs = getattr(snap, "attrs", None) or {}
+        ids = getattr(snap, "source_entity_ids", ()) or ()
+        mapped = (getattr(c, "_source_resolution", None) or {}).get("mapping") or {}
+        source = getattr(c, "source_entity", None)
+        if mapped.get("dhw_tank") in ids:
+            tank_entity = mapped["dhw_tank"]
+        elif source in ids and (len(ids) == 1 or (getattr(c, "_source_resolution", None) or {}).get("chosen") == "monolithic"):
+            tank_entity = source
+        else:
+            candidates = [e for e in ids if "r5t" in e or "dhw_tank_temp" in e]
+            tank_entity = candidates[0] if len(candidates) == 1 else None
+        temp = dhw_tank_temp_from_attrs(dict(attrs))
+        state = self.hass.states.get(tank_entity) if tank_entity else None
+        report = (latest_source_report(self.hass.states, (tank_entity,))
+                  if state is not None and state.state not in ("unknown", "unavailable") else 0.0)
+        live_temp = (dhw_tank_temp_from_attrs(dict(state.attributes)) if tank_entity == source and state is not None
+                     else _num(getattr(state, "state", None)))
+        if live_temp != temp:
+            report = 0.0
+        # Both the value-producing snapshot and the tank entity itself must be current.
+        sampled = _num(getattr(snap, "last_sample_ts", None))
+        return temp, min(report, sampled) if report and sampled else None
+
+    def _comfort(self, now: float, usage: Mapping[str, Any]) -> dict[str, Any]:
+        c = self.coordinator
+        snap = getattr(c, "data", None)
+        attrs = getattr(snap, "attrs", None) or {}
+        temp, latest = self._tank_measurement()
+        opts = getattr(c, "options", None) or {}
+        line = ((getattr(c, "energy_setup", None) or {}).get("lines") or {}).get("tank") or {}
+        model = opts.get("model") or (getattr(getattr(c, "entry", None), "data", None) or {}).get("model")
+        litres = next((v for k in (line.get("litres"), opts.get("energy_tank"), tank_litres(model))
+                       if (v := _num(k)) is not None and 30 <= v <= 1000), None)
+        w = getattr(c, "_weather", None) or {}
+        weather_ts = _num(w.get("ok_ts"))
+        day = getattr(c, "day_plan", None) or {}
+        day_ts = _num(day.get("ts"))
+        prices = (day.get("price") or []) if day_ts is not None and 0 <= now - day_ts <= wf.STALE_S else []
+        running_dhw = getattr(snap, "state", None) == "running" and getattr(snap, "mode", None) == MODE_DHW
+        advice = comfort.plan(
+            now=now, tz=dt_util.get_default_time_zone(),
+            has_tank=getattr(c, "dhw_present", True) is not False,
+            tank_c=temp, tank_ts=latest, litres=litres, loss_kph=_num(usage.get("standing_loss_k_per_h")),
+            setpoint_c=(_num(attrs.get(ATTR_DHW_SETPOINT)) if latest and now - latest <= comfort.FRESH_S else None),
+            hp_max_c=_num(usage.get("hp_max_tank_c")), learned=self.profile or {},
+            schedule=getattr(c, "dhw_schedule", None) or {}, prices=prices,
+            weather_fresh=not running_dhw and weather_ts is not None and 0 <= now - weather_ts <= wf.STALE_S,
+        )
+        # Animation is an observation, never inferred from an advisory time.
+        live_ts = _num(getattr(snap, "last_success_ts", None))
+        trusted = (latest is not None and 0 <= now - latest <= comfort.FRESH_S
+                   and live_ts is not None and 0 <= now - live_ts <= comfort.FRESH_S
+                   and advice["status"] != "unavailable")
+        advice["heating"] = running_dhw if trusted else None
+        return advice
+
     def refresh(self, now: float) -> None:
         day_start = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now)).timestamp()
         if not self.cache:
-            self.coordinator.dhw_usage = {"state": None, "reason": "no_tank"}
+            self.coordinator.dhw_usage = {"state": None, "reason": "no_tank", "comfort_plan": self._comfort(now, {})}
             return
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
         self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
-                                      "setpoint_advice": self.advice}
+                                      "setpoint_advice": self.advice, "comfort_plan": self._comfort(now, res)}
 
     async def async_learn(self, now: float | None = None) -> dict[str, Any]:
         """#651 phase 2: the weekly pattern from the last ``WEEKS`` weeks."""
@@ -262,10 +327,12 @@ class DhwUsage:
         samples = await ds.fetch(self._conn(), now - dprof.WEEKS * WEEK_S)
         today = _day_of(now)[0]
         today_d = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
+        draws = dt_.draws(samples, litres_of(self.coordinator))
         self.profile = dprof.profile(
-            dt_.draws(samples, litres_of(self.coordinator)), dprof.days_of(samples, _day_of, dt_.STEP_S),
+            draws, dprof.days_of(samples, _day_of, dt_.STEP_S),
             _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S, today=today,
             week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7)
+        self.profile["quiet_weekdays"] = dprof.quiet_weekdays(samples, draws, today_d, dt_util.get_default_time_zone())
         self.advice = await self.async_advise(now, samples)
         return self.profile
 
@@ -460,6 +527,10 @@ class DhwUsage:
                                              (await ds.stats(self._conn()))["first_ts"], now,
                                              getattr(self.coordinator, "_p1p2_fields", None))}
         self.coordinator.dhw_schedule = out
+        # The schedule changed, not the sampled tank statistics. Refresh the
+        # preview without replacing the observations used by the setpoint model.
+        usage = self.coordinator.dhw_usage or {}
+        self.coordinator.dhw_usage = {**usage, "comfort_plan": self._comfort(now, usage)}
         return out
 
 

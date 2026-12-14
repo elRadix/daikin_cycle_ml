@@ -1,0 +1,212 @@
+"""Read-only, estimated DHW reserve and comfort-first planning."""
+from __future__ import annotations
+
+import datetime as dt
+import math
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from . import dhw_profile as profile
+from . import dhw_tank as tank
+
+FRESH_S = 300.0
+SCHEDULE_FRESH_S = 6 * 3600.0
+MIN_PATTERN_DAYS = 3
+ROUTINE_PROBABILITY = 0.5
+MIN_USE_C = 40.0
+HOUR_S = 3600.0
+MAX_LOOK_S = 24 * HOUR_S
+BUFFER_KWH = 1.0   # leave some margin for a draw outside the learnt routine
+MIN_LEVEL_SPAN_K = 5.0  # smaller ranges near shower temperature are not meaningful
+MAX_LEVEL_CAP_C = 60.0  # do not treat disinfection temperatures as a reserve ceiling
+USABLE_SHARE = 0.8  # single tank sensor cannot measure stratification
+
+
+def _num(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (float, int)):
+        return None
+    v = float(value)
+    return v if math.isfinite(v) else None
+
+
+def _civil(day: dt.date, seconds: int, zone: dt.tzinfo) -> float | None:
+    if not 0 <= seconds < 86400:
+        return None
+    # Match the timeline: first occurrence on fall-back; no fictional run
+    # when a wall-clock time does not exist on spring-forward.
+    wall = dt.datetime.combine(day, dt.time()) + dt.timedelta(seconds=seconds)
+    stamp = wall.replace(tzinfo=zone, fold=0).timestamp()
+    return stamp if dt.datetime.fromtimestamp(stamp, zone).replace(tzinfo=None) == wall else None
+
+
+def _date_range(now: float, end: float, tz: dt.tzinfo) -> list[dt.date]:
+    first = dt.datetime.fromtimestamp(now, tz).date()
+    last = dt.datetime.fromtimestamp(end, tz).date()
+    return [first + dt.timedelta(days=i) for i in range((last - first).days + 1)]
+
+
+def _schedule(now: float, tz: dt.tzinfo, schedule: Mapping[str, Any]) -> float | None:
+    made = _num(schedule.get("ts"))
+    if made is None or not 0 <= now - made <= SCHEDULE_FRESH_S:
+        return None
+    found: list[float] = []
+    for day in _date_range(now, now + MAX_LOOK_S, tz):
+        wd = profile.WEEKDAYS[day.weekday()]
+        for row in schedule.get("reheats") or ():
+            sec = _num(row.get("time_s"))
+            if sec is not None and row.get("weekday") in ("daily", wd):
+                ts = _civil(day, int(sec), tz)
+                if ts is not None and now <= ts <= now + MAX_LOOK_S:
+                    found.append(ts)
+    return min(found, default=None)
+
+
+def _draws(now: float, end: float, tz: dt.tzinfo, learned: Mapping[str, Any]) -> tuple[list[tuple[float, float]], int] | None:
+    out = []
+    quiet_days = 0
+    for day in _date_range(now, end, tz):
+        if _civil(day, 0, tz) == end:
+            continue
+        weekday = profile.WEEKDAYS[day.weekday()]
+        model = (learned.get("weekdays") or {}).get(weekday) or {}
+        quiet = (_num((learned.get("quiet_weekdays") or {}).get(weekday)) or 0) >= MIN_PATTERN_DAYS
+        if quiet and not model:
+            quiet_days += 1
+            continue
+        if not learned.get("ready") or (_num(model.get("days")) or 0) < MIN_PATTERN_DAYS or not model.get("slots"):
+            return None
+        for row in model["slots"]:
+            slot, amount = _num(row.get("slot")), _num(row.get("kwh_draw"))
+            probability = _num(row.get("p"))
+            if slot is None or amount is None or amount <= 0 or probability is None:
+                return None
+            # Use full event energy for recurring draws, not probability-
+            # weighted showers. Rare draws are covered by the separate margin.
+            if probability < ROUTINE_PROBABILITY:
+                continue
+            ts = _civil(day, int(slot) * profile.SLOT_S, tz)
+            # Ignore fully elapsed slots; an ongoing slot may still draw.
+            if ts is not None and ts + profile.SLOT_S > now and ts < end:
+                out.append((max(now, ts), amount))
+    return sorted(out), quiet_days
+
+
+def _price_at(rows: Sequence[Mapping[str, Any]], start: float, end: float) -> float | None:
+    if end <= start:
+        return None
+    cursor, total = start, 0.0
+    # Weighted only over completely quoted time, with no interpolation over
+    # an unknown slot. The upstream hourly rows are already ordered.
+    for r in rows:
+        at = _num(r.get("ts"))
+        if at is None or at + HOUR_S <= cursor:
+            continue
+        if at > cursor or (price := _num(r.get("v"))) is None:
+            return None
+        through = min(end, at + HOUR_S)
+        total += (through - cursor) * price
+        cursor = through
+        if cursor == end:
+            return total / (end - start)
+    return None
+
+
+def _optimize(now: float, native: float, kwh_k: float, loss: float, target: float, temp: float,
+              schedule: Mapping[str, Any], prices: Sequence[Mapping[str, Any]],
+              draws: Sequence[tuple[float, float]], max_target: float) -> tuple[float, str, float] | None:
+    """Compare equal delivered comfort at the native time; never move it."""
+    b = (schedule.get("boost_plan") or {}).get("boost") or {}
+    start, end = _num(b.get("start_ts")), _num(b.get("end_ts"))
+    if start is None or end is None or not now <= start < end <= native or _num(b.get("reheat_ts")) != native:
+        return None
+    cop, base_cop = _num(b.get("cop")), _num(b.get("reheat_cop"))
+    if cop is None or base_cop is None or not (1 <= cop <= 8 and 1 <= base_cop <= 8):
+        return None
+    # We cannot assert equivalent delivery if a predicted draw can overlap
+    # the proposed run or consume part of its preheated water.
+    if any(start <= ts < native for ts, _ in draws):
+        return None
+    drawn_k = sum(used for _, used in draws) / kwh_k
+    predicted_early = temp - drawn_k - loss * (start - now) / HOUR_S
+    predicted_native = temp - drawn_k - loss * (native - now) / HOUR_S
+    # Conservatively assume standby loss from the start of the early run.
+    # Round upwards so the rendered target still covers the compensation.
+    compensated = math.ceil((target + loss * (native - start) / HOUR_S) * 10) / 10
+    if compensated > max_target:
+        return None
+    use_early = kwh_k * max(0.0, compensated - predicted_early) / cop
+    use_normal = kwh_k * max(0.0, target - predicted_native) / base_cop
+    if use_normal <= 0 or use_early >= use_normal - 0.1:
+        return None
+    early, normal = _price_at(prices, start, end), _price_at(prices, native, native + end - start)
+    if early is None or normal is None or use_early * early >= use_normal * normal - 0.01:
+        return None
+    return start, "price" if early < normal else "warmer", compensated
+
+
+def plan(*, now: float, tz: dt.tzinfo, has_tank: bool, tank_c: float | None, tank_ts: float | None,
+         litres: float | None, loss_kph: float | None, setpoint_c: float | None, hp_max_c: float | None,
+         learned: Mapping[str, Any], schedule: Mapping[str, Any],
+         prices: Sequence[Mapping[str, Any]] = (), weather_fresh: bool = False) -> dict[str, Any]:
+    native = _schedule(now, tz, schedule)
+    safe_target = setpoint_c if setpoint_c is not None and MIN_USE_C <= setpoint_c <= 60 else None
+    out: dict[str, Any] = {
+        "status": "unavailable", "estimated": True, "until_ts": None, "next": None,
+        "as_of": now, "mode": "advice", "freshness_s": FRESH_S, "tank_sample_ts": tank_ts,
+        "reserve_kwh": None, "reserve_level": None, "tank_c": None, "coverage": None, "reason": "no_tank",
+        "schedule_source": schedule.get("source") if native is not None else None,
+    }
+    if not has_tank:
+        return out
+    if native is not None:
+        out["next"] = {"start_ts": native, "target_c": safe_target, "reason": "fallback"}
+    if tank_c is None or not 0 <= tank_c <= 90 or tank_ts is None or not 0 <= now - tank_ts <= FRESH_S:
+        return {**out, "reason": "tank_stale"}
+    out["tank_c"] = round(tank_c, 1)  # measured; independent of the reserve model
+    if litres is None or not 30 <= litres <= 1000:
+        return {**out, "status": "learning", "reason": "tank_size_unknown"}
+    cap = tank.kwh(1.0, litres)
+    reserve = cap * max(0.0, tank_c - MIN_USE_C) * USABLE_SHARE
+    out["reserve_kwh"] = round(reserve, 1)
+    if hp_max_c is not None and MIN_USE_C + MIN_LEVEL_SPAN_K <= hp_max_c <= MAX_LEVEL_CAP_C:
+        estimated_max = cap * (hp_max_c - MIN_USE_C) * USABLE_SHARE
+        share = min(1.0, reserve / estimated_max)
+        # Relative usable heat, never a claim about the liquid fill level.
+        out["reserve_level"] = "low" if share < 1 / 3 else "medium" if share < 2 / 3 else "high"
+    if reserve < BUFFER_KWH:
+        return {**out, "status": "low", "reason": "reserve_low",
+                "next": {"start_ts": now, "target_c": safe_target, "reason": "reserve"}}
+    if native is None:
+        return {**out, "status": "learning", "reason": "no_schedule"}
+    if loss_kph is None or not 0 <= loss_kph <= 2:
+        return {**out, "status": "learning", "reason": "model_incomplete"}
+    pattern = _draws(now, native, tz, learned)
+    if pattern is None:
+        return {**out, "status": "learning", "reason": "learning_pattern"}
+    draws, quiet_days = pattern
+    out["coverage"] = {"source": "weekday_observed_draws", "draw_count": len(draws),
+                       "observed_quiet_days": quiet_days,
+                       "draw_kwh": round(sum(kwh for _, kwh in draws), 1),
+                       "schedule_source": schedule.get("source"), "buffer_kwh": BUFFER_KWH}
+    remaining, at = reserve - BUFFER_KWH, now
+    loss_per_s = loss_kph * cap / HOUR_S
+    for ts, used in [*draws, (native, 0.0)]:
+        cost = (ts - at) * loss_per_s
+        if cost > remaining or used > remaining - cost:
+            until = at + remaining / loss_per_s if cost > remaining else ts
+            return {**out, "status": "low", "reason": "reserve_low", "until_ts": until,
+                    "next": {"start_ts": now, "target_c": safe_target, "reason": "reserve"}}
+        remaining -= cost + used
+        at = ts
+    out.update(status="enough", until_ts=native, reason="reserve_sufficient",
+               next={"start_ts": native, "target_c": safe_target, "reason": "schedule"})
+    legionella = (schedule.get("legionella") or {})
+    if legionella.get("status") not in {"ok", "off"} or (legionella.get("scheduled") or {}).get("enabled") not in (0, False, "off", "0", None):
+        return {**out, "reason": "disinfection_guard"}
+    if (weather_fresh and schedule.get("source") == "schedule" and safe_target is not None
+            and hp_max_c is not None and safe_target <= hp_max_c):
+        option = _optimize(now, native, cap, loss_kph, safe_target, tank_c, schedule, prices, draws,
+                           min(hp_max_c, 60.0))
+        if option:
+            out["next"] = {"start_ts": option[0], "target_c": option[2], "reason": option[1]}
+    return out

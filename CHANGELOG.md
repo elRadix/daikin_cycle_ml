@@ -4,6 +4,14 @@
 
 ### Added
 
+- Beta Hot Water comfort preview: estimate the reserve through upcoming
+  draws and explain the next reheat. The Planner tab pairs an estimated
+  tank view with a draw, Now, and reheat timeline and key daily statistics.
+  This preview does not write to the heat pump; the card links to the
+  optional Smart Hot Water blueprint for manual setup. The learner distinguishes
+  verified quiet days from missing samples, and an offline replay compares paired
+  normal and preview schedules without claiming field savings (#795).
+
 - Planner card 2.0.1, Hot water tab: the current Daikin Onecta hot-water schedule (one bar per weekday, Comfort / Eco / Off) and the hot-water changes made by blueprints in the last 7 days, as markers on the schedule and as a list. The `dhw_usage` sensor carries the schedule as `schedule.current` (from `daikin_onecta.get_schedule_data`, the one the reheat advice already read) and the blueprint writes as `blueprint_changes` (not recorded) (#642, #652).
 - Smart hot water blueprint 1.1.0: by default it moves the reheat of the Daikin Onecta hot-water schedule to the better hour of that day (same length, one hot-water run) with `daikin_onecta.set_schedule_data` and writes the original back once the original block has ended; the next day it plans again, else the schedule runs as set. *Extra reheat* (the former boost on top) stays as an option. While the heat runs the hot-water target goes to the plan's temperature (setpoint plus the standing loss until the original time, at most 60 °C or the highest tank temperature seen) on the Onecta water heater, else the ESPAltherma hot-water target, and back afterwards. The original schedule is kept as the held value `<water heater>#schedule`, so the fail-safe writes it back too (turned off, deleted, 30 h); a change made in the Onecta app while it is moved is kept. New: `schedule.move_plan` on `dhw_usage`, `target_c` on the boost plan, `automation.dhw_move` and the unrecorded `dhw_schedule_write` on the cycle-state sensor; the schedule is read again within the hour before a move. Planner card 2.0.2 shows the move and its temperature (#642).
 

@@ -17,8 +17,12 @@ Phase 2, learn the pattern:
 """
 from __future__ import annotations
 
+import datetime as dt
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
+
+from . import dhw_tank as tank
 
 SLOT_S = 1800
 SLOTS = 48
@@ -93,3 +97,35 @@ def profile(draws: Sequence[Mapping[str, Any]], covered: Mapping[str, tuple[int,
         out["weekdays"][WEEKDAYS[wd]] = {"days": len(days), "confidence": _conf(len(days)),
                                          "kwh_day": round(sum(float(r["kwh"]) for r in rows), 2), "slots": rows}
     return out
+
+
+def quiet_weekdays(
+    samples: Sequence[tank.Sample], draws: Sequence[Mapping[str, Any]], today: dt.date, zone: dt.tzinfo,
+) -> dict[str, int]:
+    """Repeat no-draw days with near-complete, explicitly observed telemetry.
+
+    Legacy/interpolated days are not positive evidence. Mixed weekdays are
+    never deemed quiet; a single known draw even on a partial day is enough
+    to leave the quiet classification unproven.
+    """
+    oldest = today - dt.timedelta(weeks=WEEKS)
+    by_day: dict[dt.date, set[float]] = {}
+    for ts, _temp, flags in samples:
+        day = dt.datetime.fromtimestamp(ts, zone).date()
+        if oldest <= day < today and flags & tank.OBSERVED:
+            by_day.setdefault(day, set()).add(ts)
+    draw_days = [dt.datetime.fromtimestamp(float(d.get("onset_ts") or d["ts"]), zone).date() for d in draws]
+    contradicted = {d.weekday() for d in draw_days if oldest <= d < today}
+    quiet: Counter[str] = Counter()
+    for day, samples_at in by_day.items():
+        if day.weekday() in contradicted:
+            continue
+        first = dt.datetime.combine(day, dt.time(), zone).timestamp()
+        end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), zone).timestamp()
+        times = [first, *sorted(samples_at), end]
+        if len(samples_at) * tank.STEP_S < 0.98 * (end - first):
+            continue
+        if any(b - a > 2 * tank.STEP_S for a, b in zip(times, times[1:])):
+            continue
+        quiet[WEEKDAYS[day.weekday()]] += 1
+    return dict(quiet)

@@ -98,7 +98,11 @@ async def test_schedule_and_blueprint_changes_on_the_card(hass: HomeAssistant, m
     assert html.count('class="bpm"') == 1 and "Hot-water schedule" in w and "Read from Daikin Onecta: “User defined”" in w
     assert "Changes by blueprints (7 days)" in w and "Smart hot water · boost on · Off → On" in w
     assert "9 °C at 13:00, COP 3.1" in w and "Comfort" in w and "Change by a blueprint" in w
-    assert w.index("Hot-water schedule") < w.index("Tank today")
+    # The comfort preview leads with the timeline. The existing Onecta
+    # schedule and blueprint history remain together in a disclosure.
+    detail = html.index('data-hw-disclosure="schedule"')
+    assert html.index('class="hw-timeline"') < detail < html.index('class="tl ws"')
+    assert w.index("Schedule, weekly pattern and safety") < w.index("Hot-water schedule")
     nl = _text(out["cases"]["nl"]["html"]["water"])
     assert "Warmwaterschema" in nl and "Slim warm water · boost aan · Uit → Aan" in nl
     for lang, word in (("fr", "Programme d'eau chaude"), ("it", "Programma acqua calda")):

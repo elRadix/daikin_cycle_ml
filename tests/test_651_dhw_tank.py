@@ -172,9 +172,11 @@ async def test_setup_samples_and_sensor(hass: HomeAssistant) -> None:
 async def test_without_a_tank(hass: HomeAssistant) -> None:
     entry = await _setup(hass)
     c = _coord(entry)
+    c.dhw_present = False
     c.dhw_tank.cache = []
     c.dhw_tank.refresh(time.time())
-    assert c.dhw_usage == {"state": None, "reason": "no_tank"}
+    assert c.dhw_usage["state"] is None and c.dhw_usage["reason"] == "no_tank"
+    assert c.dhw_usage["comfort_plan"]["status"] == "unavailable"
     assert await du.diagnostics(SimpleNamespace()) is None
 
 

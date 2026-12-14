@@ -29,6 +29,7 @@ from typing import Any
 STEP_S = 60
 HEATING = 1
 HEATER = 2
+OBSERVED = 4  # live matched tank report, never a recorder hold or legacy row
 ONSET_K = 1.0           # fall below the recent maximum that starts a draw
 MIN_DRAW_K = 1.0        # smaller falls are noise or ESPAltherma's 0.5 K steps
 REF_WINDOW_S = 1800     # the reference: highest value of the last 30 min

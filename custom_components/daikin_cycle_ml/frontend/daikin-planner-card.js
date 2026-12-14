@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.0.4";
+  const CARD_VERSION = "2.1.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
@@ -169,15 +169,19 @@
 
       /* a phone-wide card draws the timeline narrower (larger labels) */
       connectedCallback() {
+        this._draw(true);
         if (typeof ResizeObserver === "undefined" || this._ro) return;
         this._ro = new ResizeObserver(() => {
           const narrow = this.clientWidth > 0 && this.clientWidth < NARROW_PX;
-          if (narrow !== !!this._ui.narrow && this._ui) this._set({ narrow });
+          if (this._ui && narrow !== !!this._ui.narrow) this._set({ narrow });
         });
         this._ro.observe(this);
       }
 
-      disconnectedCallback() { if (this._ro) { this._ro.disconnect(); this._ro = null; } }
+      disconnectedCallback() {
+        clearTimeout(this._hwExpiry);
+        if (this._ro) { this._ro.disconnect(); this._ro = null; }
+      }
 
       _draw(force) {
         if (!this._config || !this._hass) return;
@@ -209,9 +213,17 @@
         if (!force && sig === this._sig) return;
         this._sig = sig;
         this._m = M.buildModel(this._hass, this._config, this._ui);
+        this.classList.toggle("hw-wide", !this._m.narrow && this.clientWidth >= NARROW_PX);
+        clearTimeout(this._hwExpiry);
+        if (this.isConnected && this._m.tab === "water" && this._m.waterComfort && this._m.waterComfort.expires !== null) {
+          this._hwExpiry = setTimeout(() => this._draw(true), Math.max(50, this._m.waterComfort.expires * 1000 - Date.now() + 50));
+        }
         this._m.stg = this._stg;
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
+        // Keep native disclosure state across a normal HA sensor refresh.
+        this._m.hwOpen = new Set(Array.from(root.querySelectorAll("details[data-hw-disclosure][open]"),
+          (node) => node.getAttribute("data-hw-disclosure")));
         dcmPatch(root, R.render(this._m));
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
         this._diagDraw();

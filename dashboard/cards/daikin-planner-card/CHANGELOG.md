@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.1.0] - 2026-12-14
+
+- Hot Water leads with estimated reserve, real DHW heating status when verified,
+  the next advised reheat, and a tank timeline that separates observations from
+  estimates. The view does not change the unit or schedule.
+
 ## [2.0.4] - 2026-12-14
 
 - Show combined hot-water demand and flag when it exceeds the learned

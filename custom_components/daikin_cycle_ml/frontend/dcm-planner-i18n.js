@@ -35,6 +35,15 @@
         no_cost: "No measured cost yet: it needs an import price and a finished day.",
         modelled_head: "Modelled opportunities today", m_house: "Pre-heat and coast", m_dhw: "Hot water moves",
         modelled_none: "Nothing to gain in today's plan.", modelled_basis: "Modelled by the plan; not added to the measured cost above." },
+      waterComfort: {
+        enableHint: "To automate reheating, import Smart Hot Water, enable its automation, and choose Act when ready. This preview remains advice.", openBlueprint: "Open Smart Hot Water blueprint",
+        noTankTemperature: "Tank temperature unavailable", reserveLevel: { low: "low", medium: "medium", high: "high", unknown: "unknown" },
+        now: "Now", reserve: "Hot-water reserve", estimatedReserve: "Estimated reserve", heating: "Heating hot water now", measuredTank: "Measured tank temperature", timeline: "Today’s hot-water events", noDraw: "No draw observed", noNextShort: "No advice", drawEvent: "Hot-water draw", observed: "Observed", schedule: "Schedule", tankMeasuredLegend: "Measured tank temperature.", tankLegend: "Solid: measured tank temperature. Dashed: estimated trend.", noTimeline: "No covered tank events yet.", drawCount: "Draws today", drawEnergy: "Energy drawn today", details: "Schedule, weekly pattern and safety", blueprintPlan: "Existing blueprint plan",
+        advice: "Advice only", explanation: "The card does not start a reheat or change your schedule.", noNext: "No reliable reheat advice. Your schedule is not changed.", until: "Estimated until {time}", target: "Suggested target: {temp} °C", next: "Next reheat", measured: "Measured", estimated: "Estimated",
+        status: { enough: "Enough hot water", low: "Low reserve", learning: "Learning your routine", unavailable: "Tank reading unavailable" },
+        reason: { reserve_sufficient: "Reserve is expected to last.", reserve_low: "Reserve may run low.", tank_stale: "The tank reading or its estimate is no longer current.", no_tank: "No supported tank reading.", tank_size_unknown: "Tank size is unknown.", learning_pattern: "More routine data is needed.", no_schedule: "No normal schedule is known.", model_incomplete: "Not enough data for a reliable estimate.", disinfection_guard: "Disinfection takes priority." },
+        planReason: { solar: "Using forecast solar", price: "Using a cheaper tariff", warmer: "Using warmer outdoor air", schedule: "Usual schedule", reserve: "Protecting your reserve", fallback: "Normal schedule fallback" },
+      },
       w: {
         sched: "Hot-water schedule", sched_from: "Read from Daikin Onecta: “{name}”", sched_ro: "read-only on the unit",
         sched_none: "No Onecta hot-water schedule was read. With Daikin Onecta installed it appears here; until then reheats are learned from the runs.",
@@ -133,6 +142,15 @@
         no_cost: "Nog geen gemeten kosten: daarvoor is een afnameprijs en een afgesloten dag nodig.",
         modelled_head: "Berekende kansen vandaag", m_house: "Voorstoken en uitrollen", m_dhw: "Warm water verschuiven",
         modelled_none: "Het plan van vandaag heeft niets te winnen.", modelled_basis: "Berekend door het plan; niet opgeteld bij de gemeten kosten hierboven." },
+      waterComfort: {
+        enableHint: "Importeer Slim warm water, schakel de automatisering in en kies Act zodra die gereed is. Dit overzicht blijft een advies.", openBlueprint: "Open blueprint Slim warm water",
+        noTankTemperature: "Tanktemperatuur niet beschikbaar", reserveLevel: { low: "laag", medium: "gemiddeld", high: "hoog", unknown: "onbekend" },
+        now: "Nu", reserve: "Warmwatervoorraad", estimatedReserve: "Geschatte voorraad", heating: "Warm water wordt nu verwarmd", measuredTank: "Gemeten tanktemperatuur", timeline: "Warmwatermomenten vandaag", noDraw: "Geen afname waargenomen", noNextShort: "Geen advies", drawEvent: "Warmwaterafname", observed: "Waargenomen", schedule: "Schema", tankMeasuredLegend: "Gemeten tanktemperatuur.", tankLegend: "Volle lijn: gemeten tanktemperatuur. Stippellijn: geschatte trend.", noTimeline: "Nog geen tankgebeurtenissen met gegevens.", drawCount: "Afnames vandaag", drawEnergy: "Onttrokken energie vandaag", details: "Schema, weekpatroon en veiligheid", blueprintPlan: "Bestaand blueprintplan",
+        advice: "Alleen advies", explanation: "De kaart start geen opwarming en wijzigt je schema niet.", noNext: "Geen betrouwbaar opwarmadvies. Je schema blijft ongewijzigd.", until: "Geschat tot {time}", target: "Voorgesteld doel: {temp} °C", next: "Volgende opwarming", measured: "Gemeten", estimated: "Geschat",
+        status: { enough: "Genoeg warm water", low: "Lage voorraad", learning: "Leert je routine", unavailable: "Tankmeting niet beschikbaar" },
+        reason: { reserve_sufficient: "De voorraad houdt naar verwachting stand.", reserve_low: "De voorraad kan opraken.", tank_stale: "De tankmeting of schatting is niet meer actueel.", no_tank: "Geen ondersteunde tankmeting.", tank_size_unknown: "De tankinhoud is onbekend.", learning_pattern: "Er zijn meer gegevens over je routine nodig.", no_schedule: "Er is geen normaal schema bekend.", model_incomplete: "Te weinig gegevens voor een betrouwbare schatting.", disinfection_guard: "Desinfectie heeft voorrang." },
+        planReason: { solar: "Op basis van verwachte zonnestroom", price: "Met een goedkoper tarief", warmer: "Met warmere buitenlucht", schedule: "Gebruikelijk schema", reserve: "Om je voorraad te beschermen", fallback: "Terugval op normaal schema" },
+      },
       w: {
         sched: "Warmwaterschema", sched_from: "Gelezen uit Daikin Onecta: “{name}”", sched_ro: "op de unit alleen-lezen",
         sched_none: "Er is geen warmwaterschema uit Onecta gelezen. Met Daikin Onecta geïnstalleerd verschijnt het hier; tot dan worden de opwarmtijden geleerd uit de runs.",
@@ -231,6 +249,15 @@
         no_cost: "Pas encore de coût mesuré : il faut un prix d'achat et une journée terminée.",
         modelled_head: "Opportunités modélisées aujourd'hui", m_house: "Préchauffe et roue libre", m_dhw: "Déplacements de l'eau chaude",
         modelled_none: "Rien à gagner dans le plan du jour.", modelled_basis: "Modélisé par le plan ; non ajouté au coût mesuré ci-dessus." },
+      waterComfort: {
+        enableHint: "Pour automatiser la chauffe, importez Eau chaude intelligente, activez son automatisation, puis choisissez Act dès qu’elle est prête. Cet aperçu reste un conseil.", openBlueprint: "Ouvrir le blueprint Eau chaude intelligente",
+        noTankTemperature: "Température du ballon indisponible", reserveLevel: { low: "basse", medium: "moyenne", high: "haute", unknown: "inconnue" },
+        now: "Maintenant", reserve: "Réserve d’eau chaude", estimatedReserve: "Réserve estimée", heating: "Chauffe de l’eau en cours", measuredTank: "Température mesurée du ballon", timeline: "Événements d’eau chaude aujourd’hui", noDraw: "Aucun puisage observé", noNextShort: "Pas de conseil", drawEvent: "Puisage d’eau chaude", observed: "Observé", schedule: "Programme", tankMeasuredLegend: "Température mesurée du ballon.", tankLegend: "Trait plein : température mesurée du ballon. Pointillés : tendance estimée.", noTimeline: "Aucun événement du ballon documenté.", drawCount: "Puisages aujourd’hui", drawEnergy: "Énergie puisée aujourd’hui", details: "Programme, habitudes et sécurité", blueprintPlan: "Plan actuel du blueprint",
+        advice: "Conseil uniquement", explanation: "La carte ne lance pas de chauffe et ne modifie pas votre programme.", noNext: "Pas de conseil de chauffe fiable. Votre programme ne change pas.", until: "Estimation jusqu’à {time}", target: "Cible suggérée : {temp} °C", next: "Prochaine chauffe", measured: "Mesuré", estimated: "Estimé",
+        status: { enough: "Assez d’eau chaude", low: "Réserve basse", learning: "Apprentissage de vos habitudes", unavailable: "Mesure du ballon indisponible" },
+        reason: { reserve_sufficient: "La réserve devrait suffire.", reserve_low: "La réserve risque de manquer.", tank_stale: "La mesure du ballon ou son estimation n’est plus à jour.", no_tank: "Pas de mesure du ballon compatible.", tank_size_unknown: "Le volume du ballon est inconnu.", learning_pattern: "Il faut plus de données sur vos habitudes.", no_schedule: "Aucun programme habituel connu.", model_incomplete: "Pas assez de données pour une estimation fiable.", disinfection_guard: "La désinfection est prioritaire." },
+        planReason: { solar: "Avec la production solaire prévue", price: "Avec un tarif plus bas", warmer: "Avec un air extérieur plus chaud", schedule: "Programme habituel", reserve: "Pour protéger la réserve", fallback: "Repli sur le programme habituel" },
+      },
       w: {
         sched: "Programme d'eau chaude", sched_from: "Lu dans Daikin Onecta : « {name} »", sched_ro: "en lecture seule sur l'appareil",
         sched_none: "Aucun programme d'eau chaude n'a été lu dans Onecta. Avec Daikin Onecta installé, il apparaît ici ; d'ici là, les heures de chauffe sont apprises des cycles.",
@@ -329,6 +356,15 @@
         no_cost: "Nessun costo misurato ancora: servono un prezzo di acquisto e una giornata conclusa.",
         modelled_head: "Opportunità modellate oggi", m_house: "Preriscaldo e inerzia", m_dhw: "Spostamenti dell'acqua calda",
         modelled_none: "Niente da guadagnare nel piano di oggi.", modelled_basis: "Modellato dal piano; non sommato al costo misurato sopra." },
+      waterComfort: {
+        enableHint: "Per automatizzare il riscaldamento, importa Acqua calda intelligente, attiva l’automazione e scegli Act quando è pronta. Questa anteprima resta un consiglio.", openBlueprint: "Apri il blueprint Acqua calda intelligente",
+        noTankTemperature: "Temperatura del serbatoio non disponibile", reserveLevel: { low: "bassa", medium: "media", high: "alta", unknown: "sconosciuta" },
+        now: "Adesso", reserve: "Riserva di acqua calda", estimatedReserve: "Riserva stimata", heating: "Riscaldamento dell’acqua in corso", measuredTank: "Temperatura misurata del serbatoio", timeline: "Eventi dell’acqua calda di oggi", noDraw: "Nessun prelievo osservato", noNextShort: "Nessun consiglio", drawEvent: "Prelievo di acqua calda", observed: "Osservato", schedule: "Programmazione", tankMeasuredLegend: "Temperatura misurata del serbatoio.", tankLegend: "Linea continua: temperatura misurata. Tratteggio: andamento stimato.", noTimeline: "Nessun evento del serbatoio registrato.", drawCount: "Prelievi oggi", drawEnergy: "Energia prelevata oggi", details: "Programmazione, abitudini e sicurezza", blueprintPlan: "Piano del blueprint esistente",
+        advice: "Solo consigli", explanation: "La scheda non avvia il riscaldamento e non modifica la programmazione.", noNext: "Nessun consiglio di riscaldamento affidabile. La programmazione non cambia.", until: "Stima fino alle {time}", target: "Obiettivo suggerito: {temp} °C", next: "Prossimo riscaldamento", measured: "Misurato", estimated: "Stimato",
+        status: { enough: "Acqua calda sufficiente", low: "Riserva bassa", learning: "Apprendimento delle abitudini", unavailable: "Misura del serbatoio non disponibile" },
+        reason: { reserve_sufficient: "La riserva dovrebbe bastare.", reserve_low: "La riserva potrebbe esaurirsi.", tank_stale: "La misura del serbatoio o la stima non è più aggiornata.", no_tank: "Nessuna misura del serbatoio compatibile.", tank_size_unknown: "La capacità del serbatoio è sconosciuta.", learning_pattern: "Servono più dati sulle abitudini.", no_schedule: "Non è nota una programmazione abituale.", model_incomplete: "Dati insufficienti per una stima affidabile.", disinfection_guard: "La disinfezione ha la priorità." },
+        planReason: { solar: "Con il solare previsto", price: "Con una tariffa più bassa", warmer: "Con aria esterna più calda", schedule: "Programmazione abituale", reserve: "Per proteggere la riserva", fallback: "Ripiego sulla programmazione abituale" },
+      },
       w: {
         sched: "Programma acqua calda", sched_from: "Letto da Daikin Onecta: «{name}»", sched_ro: "in sola lettura sull'unità",
         sched_none: "Nessun programma dell'acqua calda letto da Onecta. Con Daikin Onecta installato appare qui; fino ad allora gli orari di riscaldamento sono appresi dai cicli.",

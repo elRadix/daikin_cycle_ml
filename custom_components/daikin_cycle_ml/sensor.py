@@ -2288,7 +2288,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "dhw_schedule_write",                        # cycle_state (beta.2: Daikin schedules to write)
         "controllers", "changes", "controlled_entities",  # control (#574)
         "tuned", "blueprint_catalog",                # control (#625)
-        "draws", "schedule", "profile", "setpoint_advice",   # dhw_usage (#651, #642)
+        "draws", "schedule", "profile", "setpoint_advice", "comfort_plan",   # dhw_usage (#651, #642)
         "blueprint_changes",                         # dhw_usage (beta.2)
         "last_runs",                                 # boiler_gas_efficiency (#644)
         "curve_2pt",                                 # heating_curve_advice (#660)
