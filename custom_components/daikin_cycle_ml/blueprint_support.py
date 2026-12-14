@@ -22,6 +22,7 @@ import logging
 import re
 import time
 from collections.abc import Mapping
+from datetime import tzinfo
 from functools import partial
 from typing import Any
 
@@ -31,6 +32,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 
+from .ha_clock import ha_timezone
 from .const import (
     ATTR_DEFROST_OPERATION,
     CONF_HEATING_SYSTEM,
@@ -393,7 +395,7 @@ SCHEMA_NOTIFY = vol.Schema({
 })
 
 
-def _quiet_now(opts: dict[str, Any], now: float) -> bool:
+def _quiet_now(opts: dict[str, Any], now: float, *, zone: tzinfo | None = None) -> bool:
     from .engine.notification_engine import (
         DEFAULT_QUIET_END,
         DEFAULT_QUIET_START,
@@ -403,7 +405,7 @@ def _quiet_now(opts: dict[str, Any], now: float) -> bool:
     if not bool(opts.get("quiet_hours_enabled", False)):
         return False
     return _in_quiet_hours(now, _parse_hhmm(opts.get("quiet_hours_start"), DEFAULT_QUIET_START),
-                           _parse_hhmm(opts.get("quiet_hours_end"), DEFAULT_QUIET_END))
+                           _parse_hhmm(opts.get("quiet_hours_end"), DEFAULT_QUIET_END), zone=zone)
 
 
 def _slug(text: str) -> str:
@@ -417,7 +419,7 @@ async def async_notify(hass: HomeAssistant, coord: Any, data: dict[str, Any]) ->
     title = str(data.get(ATTR_TITLE) or "").strip()
     message = str(data[ATTR_MESSAGE])
     text = f"{title}\n{message}" if title else message
-    if data.get(ATTR_QUIET, True) and _quiet_now(opts, time.time()):
+    if data.get(ATTR_QUIET, True) and _quiet_now(opts, time.time(), zone=ha_timezone(hass)):
         return {"sent": False, "persistent": False, "reason": "quiet_hours"}
     svc = str(opts.get("notify_service") or "")
     sent = False

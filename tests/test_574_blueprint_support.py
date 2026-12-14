@@ -213,9 +213,7 @@ async def test_notify_sends_like_the_alerts(hass: HomeAssistant, monkeypatch: py
 async def test_notify_respects_quiet_hours(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     opts = {"notify_service": "notify.x", "quiet_hours_enabled": True,
             "quiet_hours_start": "00:00", "quiet_hours_end": "23:59"}
-    monkeypatch.setattr(bs.time, "localtime", time.localtime)
-    import custom_components.daikin_cycle_ml.engine.notification_engine as ne
-    monkeypatch.setattr(ne, "_in_quiet_hours", lambda now, s, e: True)
+    monkeypatch.setattr(bs.time, "time", lambda: 1_798_027_200.0)  # 12:00 UTC
     c = _Coord(opts)
     assert (await bs.async_notify(hass, c, {"message": "m"}))["reason"] == "quiet_hours" and not c.sent
     assert (await bs.async_notify(hass, c, {"message": "m", "respect_quiet_hours": False}))["sent"]

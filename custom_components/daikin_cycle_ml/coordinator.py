@@ -196,6 +196,7 @@ from .engine.model_datasheets import (
     merge as _merge_datasheets,
 )
 from .engine.model_profiles import defaults_for
+from .ha_clock import ha_timezone
 from .engine.notification_engine import (
     AlertSpec,
     build_status_message,
@@ -5595,7 +5596,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         samples = cop_today.get('samples_today') or 0
         if samples < COP_LOW_MIN_SAMPLES:
             return
-        if not passes_filters('cop_low', 'warning', self.options, now):
+        if not passes_filters('cop_low', 'warning', self.options, now, zone=ha_timezone(getattr(self, "hass", None))):
             return
         last = self._last_alert_sent.get('cop_low', 0.0)
         _cop_window_min = float(
@@ -5646,7 +5647,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if (betrouw < STOOKLIJN_MIN_CONFIDENCE
                 or besparing < STOOKLIJN_MIN_SAVINGS_PCT):
             return
-        if not passes_filters('stooklijn_advies', 'warning', self.options, now):
+        if not passes_filters('stooklijn_advies', 'warning', self.options, now, zone=ha_timezone(getattr(self, "hass", None))):
             return
         last = self._last_alert_sent.get('stooklijn_advies', 0.0)
         _stook_window_min = float(
@@ -7670,7 +7671,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         )
 
         if alert_kind in {"cop_low", "stooklijn_advies"} and not passes_filters(
-            alert_kind, "warning", opts, now,
+            alert_kind, "warning", opts, now, zone=ha_timezone(getattr(self, "hass", None)),
         ):
             return filtered
 
@@ -7731,6 +7732,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             now,
             {},
             context=ctx,
+            zone=ha_timezone(getattr(self, "hass", None)),
             language=self._notify_language(opts),
             **self._boiler_kwargs_for_alerts(),
          full_model=self._notify_full_model)
@@ -7766,6 +7768,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         lang = self._notify_language(opts)
         ctx_all = self._build_alert_context(self.data)
         now = time.time()
+        zone = ha_timezone(getattr(self, "hass", None))
 
         parts: list[str] = []
         seen: set[str] = set()
@@ -7774,7 +7777,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 continue
             seen.add(bkey)
             alert_type, severity, _ = spec_tuple
-            if not passes_filters(alert_type, severity, opts, now):
+            if not passes_filters(alert_type, severity, opts, now, zone=zone):
                 continue
             ctx = ctx_all.get(bkey) or ctx_all.get(alert_type) or {}
             msg = build_rich_alert(
@@ -7792,7 +7795,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self._emit_alert(spec)
             parts.append("=== " + bkey + " ===\n" + msg)
 
-        if passes_filters("cop_low", "warning", opts, now):
+        if passes_filters("cop_low", "warning", opts, now, zone=zone):
             cop_msg = build_cop_low_report(
                 COP_LOW_THRESHOLD - TEST_ALERT_DELTA, 8,
                 language=lang, emoji_enabled=emoji,
@@ -7805,7 +7808,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ))
             parts.append("=== cop_low ===\n" + cop_msg)
 
-        if passes_filters("stooklijn_advies", "warning", opts, now):
+        if passes_filters("stooklijn_advies", "warning", opts, now, zone=zone):
             fake_stook = {
                 "state": "lower_lwt",
                 "step_c": 2,
@@ -7851,6 +7854,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             alerts = evaluate_alerts(
                 states, self.options, now, self._last_alert_sent,
                 context=ctx,
+                zone=ha_timezone(getattr(self, "hass", None)),
                 language=self._notify_language(),
                 **({} if source_only else self._boiler_kwargs_for_alerts()),
              full_model=self._notify_full_model)
@@ -7927,7 +7931,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 continue
             skip.add(kind)
             if now - pending.occurred_at > _ALERT_RETRY_LIFETIME_S or not passes_filters(
-                kind, pending.alert.severity, self.options, now,
+                kind, pending.alert.severity, self.options, now, zone=ha_timezone(getattr(self, "hass", None)),
             ):
                 self._finish_alert_retry(retries, kind, pending, now)
                 continue

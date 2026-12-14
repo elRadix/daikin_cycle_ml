@@ -5,6 +5,7 @@ import logging
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime, tzinfo
 from typing import Any
 
 from ..const import (
@@ -261,11 +262,15 @@ def _parse_hhmm(value: str | None, fallback: str) -> tuple[int, int]:
 
 
 def _in_quiet_hours(
-    now: float, start: tuple[int, int], end: tuple[int, int]
+    now: float, start: tuple[int, int], end: tuple[int, int], *, zone: tzinfo | None = None
 ) -> bool:
     import time as _t
-    tm = _t.localtime(now)
-    cur = tm.tm_hour * 60 + tm.tm_min
+    if zone is None:
+        tm = _t.localtime(now)
+        cur = tm.tm_hour * 60 + tm.tm_min
+    else:
+        local = datetime.fromtimestamp(now, zone)
+        cur = local.hour * 60 + local.minute
     s = start[0] * 60 + start[1]
     e = end[0] * 60 + end[1]
     if s == e:
@@ -291,6 +296,8 @@ def passes_filters(
     severity: str,
     options: Mapping[str, Any] | None,
     now: float,
+    *,
+    zone: tzinfo | None = None,
 ) -> bool:
     """Shared alert gate: group gating + quiet hours.
 
@@ -306,7 +313,7 @@ def passes_filters(
     if severity != SEV_CRITICAL and bool(options.get("quiet_hours_enabled", False)):
         start = _parse_hhmm(options.get("quiet_hours_start"), DEFAULT_QUIET_START)
         end = _parse_hhmm(options.get("quiet_hours_end"), DEFAULT_QUIET_END)
-        if _in_quiet_hours(now, start, end):
+        if _in_quiet_hours(now, start, end, zone=zone):
             _LOGGER.debug("quiet hours: suppressing %s", alert_type)
             return False
     return True
@@ -342,6 +349,7 @@ def evaluate_alerts(
     hp_running: bool = True,
     boiler_dhw_active: bool = False,
     full_model: str = "",
+    zone: tzinfo | None = None,
 ) -> list[AlertSpec]:
     """Return alerts to dispatch now.
 
@@ -380,7 +388,7 @@ def evaluate_alerts(
         # M2 (v1.15.0): DHW-cycle alerts suppressed only during boiler-DHW-only
         if boiler_dhw_active and not hp_running and alert_type in _BOILER_DHW_SUPPRESSED_ALERTS:
             continue
-        if not passes_filters(alert_type, severity, options, now):
+        if not passes_filters(alert_type, severity, options, now, zone=zone):
             continue
         _per_key = f"{ALERT_DEDUP_OPTION_PREFIX}{alert_type}{ALERT_DEDUP_OPTION_SUFFIX}"
         _per_type_default = ALERT_DEDUP_DEFAULTS.get(alert_type, agg_min)

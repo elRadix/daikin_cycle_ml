@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Notification quiet hours use Home Assistant’s configured timezone, even
+  when the server runs in another timezone (#752).
+
 - Learned maximum heating capacity uses the exact 90% compressor-speed
   cutoff, not the rounded value shown in diagnostics (#750).
 
