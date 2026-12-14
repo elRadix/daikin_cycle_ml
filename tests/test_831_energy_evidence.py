@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from freezegun import freeze_time
 
+from custom_components.daikin_cycle_ml.coordinator import _forecast_day
 from custom_components.daikin_cycle_ml.const import (
     ATTR_FLOW_SENSOR, ATTR_INLET_WATER_R4T, ATTR_LEAVING_WATER_AFTER_BUH,
 )
@@ -171,3 +172,29 @@ def test_snapshot_flags_only_attribute_fresh_matched_inputs():
     assert c._energy_observation_flags(now.timestamp(), snap)["thermal_observed"] is False
     bridge.last_reported = None
     assert c._energy_observation_flags(now.timestamp(), snap)["thermal_observed"] is False
+
+
+def test_repeated_evidence_endpoints_cannot_replace_the_latest_observation():
+    c = _coord()
+    now = datetime(2026, 10, 25, 12, tzinfo=UTC).timestamp()
+    day = _forecast_day(None, now)
+    c._record_energy_evidence(now, day, "meter", "flow_dt")
+    c._record_energy_evidence(now, day, "inferred", "inferred")
+    c._record_energy_evidence(now - 1, day, "inferred", "inferred")
+    assert c._energy_evidence is None
+    c._record_energy_evidence(now + 30, day, "meter", "flow_dt")
+    assert c._energy_evidence["el_s"] == {"meter": 30}
+    assert c._energy_evidence["th_s"] == {"flow_dt": 30}
+
+
+def test_thermal_power_rounded_to_zero_is_not_inferred_heat_coverage():
+    c = _coord()
+    c.detector = SimpleNamespace(state="running")
+    now = datetime(2026, 10, 25, 12, tzinfo=UTC).timestamp()
+    c._last_energy_tick_ts = now - 30
+    _tick(c, now, watts=1.0, cop=0.1)
+    _tick(c, now + 30, watts=1.0, cop=0.1)
+    assert c._energy_evidence["el_s"] == {"meter": 30}
+    assert c._energy_evidence["th_s"] == {"unverified": 30}
+    assert c._energy_acc["heating"]["th"] == 0
+    assert c._energy_acc["heating"]["el"] == pytest.approx((1.0 / 1000) * (60 / 3600))
