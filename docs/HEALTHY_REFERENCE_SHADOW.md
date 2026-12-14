@@ -58,3 +58,24 @@ weather, changed emitter conditions and sensor faults, are needed before
 enabling the shadow in production. Weather-normalized daily energy
 residuals are a separate comparison; they are not inferred from this COP
 experiment.
+
+
+## Integration diagnostics preflight
+
+The `healthy_reference` diagnostics section remains **withheld** even when
+the latest snapshot looks usable. A recent report comes from the chosen
+telemetry source; it does not prove that the power, heat, temperatures and
+load were measured together throughout a completed cycle. A configured COP
+sensor is a value, not evidence that the underlying measurement chain was
+verified. A meter on the electrical side does not prove the thermal side:
+the existing computed-COP source can also use an RPM estimate. An
+operating-context status reports what was observed, not the absence of all
+backup heat or defrost during the whole cycle.
+
+An opt-in commissioning workflow would first need read-only, per-entry
+aggregation of matched interval duration and coverage with distinct heat and
+power provenance, measured context and exclusion flags. It would also need
+an explicit, independently verified healthy window tied to a configuration
+epoch. Historic COP counts or an existing v2 baseline cannot supply these.
+The preflight adds no database reads or writes and exports only short status
+codes: no source IDs, calibration samples, model payloads or raw readings.

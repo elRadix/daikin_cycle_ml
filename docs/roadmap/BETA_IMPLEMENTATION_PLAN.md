@@ -426,3 +426,5 @@ tests under xdist (pass alone).
 | 2e96fd7 | #845 / #844 / #820: normal shutdown/reload saves ML observations since the last checkpoint without relearning a cycle. Full CI, Hassfest and HACS green; abrupt interruptions still need separate validation. |
 | a5b09ed | #849 / #848: report retention finalizes Home Assistant local days before pruning raw cycles, including midnight, DST and open cycles. Full CI, Hassfest and HACS green; existing archives were not rewritten. |
 | 5526d68 | #847 / #846 / #820: publish rebuilt learner checkpoints atomically and leave startup relearn retryable if either write fails. Exact-head full CI, Hassfest and HACS green. Live cycle checkpoint timing is separate (#852). |
+| 42bcd3a | #855 / #852 / #820: checkpoint completed live-cycle observations together so an ungraceful restart preserves them. Full CI green; an interrupted cycle that has not finished learning is tracked separately in #853. |
+| 2ab8b4b | #856 / #832 / #651: add Smart Hot Water chronological holdout with spring/autumn DST and stale-data fallback. Full CI green; no measured tank/draw labels in the public fixture. No runtime change. |

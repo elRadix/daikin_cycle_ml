@@ -1481,7 +1481,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     if r.get("day") == yesterday
                 )
                 if total > 0:
-                    self.adaptive.observe_day(total)
+                    async with self._model_state_lock():
+                        self.adaptive.observe_day(total)
                     await self.async_save_adaptive_state()
         except Exception:
             _LOGGER.exception('adaptive observe_day failed')
@@ -1927,13 +1928,23 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "updated_ts": now,
         }
 
+    _ml_state_lock: asyncio.Lock | None = None
+
+    def _model_state_lock(self) -> asyncio.Lock:
+        """Serialize reads/checkpoints of the per-entry learner state."""
+        lock = self._ml_state_lock
+        if lock is None:
+            self._ml_state_lock = lock = asyncio.Lock()
+        return lock
+
     async def async_save_baseline_state(self) -> bool:
         if self.db is None:
             return False
         try:
-            await self.db.async_set_model_state(
-                "baseline_state", self.baseline.to_dict()
-            )
+            async with self._model_state_lock():
+                await self.db.async_set_model_state(
+                    "baseline_state", self.baseline.to_dict()
+                )
             return True
         except Exception:
             _LOGGER.exception("Baseline save failed")
@@ -4733,6 +4744,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self, record: dict[str, Any], snap: DataSnapshot
     ) -> None:
         """Update baseline, detect anomaly, generate advice, persist."""
+        async with self._model_state_lock():
+            await self._process_new_cycle_locked(record, snap)
+
+    async def _process_new_cycle_locked(
+        self, record: dict[str, Any], snap: DataSnapshot
+    ) -> None:
         # v1.6.0-C6a: clamp duration to guard ML/DB against clock jumps.
         _raw_dur = record.get("duration_s")
         if _raw_dur is not None:
@@ -6324,9 +6341,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return False
         try:
             from .const import MODEL_STATE_ADAPTIVE
-            await self.db.async_set_model_state(
-                MODEL_STATE_ADAPTIVE, self.adaptive.to_dict()
-            )
+            async with self._model_state_lock():
+                await self.db.async_set_model_state(
+                    MODEL_STATE_ADAPTIVE, self.adaptive.to_dict()
+                )
             return True
         except Exception:
             _LOGGER.exception("adaptive save failed")
@@ -6416,6 +6434,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         then retrain the k-means. Used by the relearn and the
         recompute_baseline service. Raises on DB errors.
         """
+        async with self._model_state_lock():
+            stats = await self._relearn_cycle_models(days)
+        if stats["samples"] > 0:
+            km = await self.async_run_kmeans(days=days)
+            stats["kmeans"] = {k: km.get(k) for k in ("ok", "n", "k", "assigned", "reason") if k in km}
+        return stats
+
+    async def _relearn_cycle_models(self, days: int) -> dict[str, Any]:
         if self.db is None:
             return {"samples": 0}
         cycles = await self.db.async_fetch_cycles_for_relearn(days=days)
@@ -6456,14 +6482,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self.baseline = fresh
         if rebuilt_adaptive is not None:
             self.adaptive = rebuilt_adaptive
-        km = await self.async_run_kmeans(days=days)
-        return {
-            "cycles": len(cycles),
-            "samples": fresh.total_samples(),
-            "adaptive_runs": kept,
-            "kmeans": {k: km.get(k) for k in ("ok", "n", "k", "assigned", "reason")
-                       if k in km},
-        }
+        return {"cycles": len(cycles), "samples": fresh.total_samples(), "adaptive_runs": kept}
+
 
     async def async_load_adaptive_state(self) -> bool:
         if self.db is None:

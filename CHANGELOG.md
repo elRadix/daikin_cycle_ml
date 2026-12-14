@@ -16,6 +16,9 @@
   and weather-adjusted daily energy. Reports separate synthetic results from
   measured evidence; live models, alerts, and controls remain unchanged (#831).
 
+- Explain in diagnostics why an independent healthy COP reference is withheld,
+  without exporting raw readings or changing alerts and controls (#831).
+
 - Track observed, estimated, and unverified heating-energy source duration
   separately on beta. This does not change totals, alerts, or controls (#831).
 
@@ -71,6 +74,9 @@
   and costs (#652).
 
 ### Fixed
+
+- Prevent a manual ML relearn from overwriting newer live observations for
+  the same heat pump (#854).
 
 - Save both ML learners after a completed live cycle so a restart without
   a shutdown callback does not discard observations since the last timer (#852).

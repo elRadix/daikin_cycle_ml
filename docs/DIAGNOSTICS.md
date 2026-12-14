@@ -60,6 +60,7 @@ the ESPAltherma values. Read it first if that matters to you.
 | `detector` | the cycle detector: state, mode, start time and run duration, pending mode switch, continued run, defrost hold, rps threshold | runs that do not start, stop or split as expected |
 | `store` | counters and the last closed cycle | wrong counts, odd last cycle |
 | `baseline` | the ML behaviour baseline per mode and its sample counts | anomaly alerts that fire too early or too often |
+| `healthy_reference` | why the offline COP reference is withheld, and a live snapshot preflight for source reports, COP provenance and operating context (#831) | distinguishes missing commissioning evidence from an unavailable or unsuitable current observation; never a health verdict |
 | `adaptive` | learned thresholds per mode (short run, good pause, cycles per day) with the samples behind them | thresholds that differ from the options |
 | `clusters` | k-means centroids, labels, cycles per cluster, stale models | cluster sensors that look wrong |
 | `features` | the feature vector of the last closed cycle with its names | ML input that looks wrong |

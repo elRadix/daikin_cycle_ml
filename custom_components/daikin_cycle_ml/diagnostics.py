@@ -29,6 +29,7 @@ from .coordinator import DaikinCycleMLConfigEntry
 from .engine.model_catalog import model_check
 from .engine.thermal import _flow_dt_kw, dt_from_attrs, flow_from_attrs
 from .engine.timer_health import latest_source_report
+from .healthy_reference_diagnostics import status as _healthy_reference_status
 from .ml.features import FEATURE_NAMES
 from .storage import reports as _report_store
 from .storage.report_builder import REPORTS_STATE_KEY
@@ -999,6 +1000,7 @@ async def async_get_config_entry_diagnostics(
             "last_cycle": store.last_cycle(),
         },
         "baseline": _baseline_summary(coord),
+        "healthy_reference": _healthy_reference_status(snap, now=time.time()),  # #831 offline shadow preflight
         "adaptive": _adaptive_summary(coord),
         "clusters": await _cluster_summary(coord),
         "cop_analysis": await _cop_summary(coord),
