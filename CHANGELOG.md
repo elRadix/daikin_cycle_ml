@@ -113,6 +113,10 @@
   missing selected bridge are no longer filled from another unit; existing
   explicit entity mappings stay in place (#730).
 
+- Normalize hourly weather forecasts using the Home Assistant weather entity’s
+  display unit, and use the Home Assistant timezone for forecast windows,
+  progress, and day-ahead logs. Existing forecast history is unchanged (#712, #716).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

@@ -144,7 +144,8 @@ async def test_shift_survives_a_new_read() -> None:
     async def call(*_a: Any, **_k: Any) -> Any:
         return resp
 
-    c.hass = SimpleNamespace(services=SimpleNamespace(async_call=call))
+    c.hass = SimpleNamespace(services=SimpleNamespace(async_call=call),
+                             states=SimpleNamespace(get=lambda _: SimpleNamespace(attributes={"temperature_unit": "°C"})))
     c.options = {"weather_entity": "weather.open_meteo"}
     c.db = None
     await c._maybe_refresh_weather(NOW + 3700)

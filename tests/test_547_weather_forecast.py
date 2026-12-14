@@ -27,6 +27,7 @@ from custom_components.daikin_cycle_ml.engine import weather_forecast as wf
 from custom_components.daikin_cycle_ml.storage import report_builder as rb
 from custom_components.daikin_cycle_ml.storage import reports as store
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util.unit_system import METRIC_SYSTEM
 from tests.test_508_period_reports_coordinator import _coord, _mk_db
 from tests.test_547_day_expect import _day, _house
 from tests.test_547_heat_forecast import _hours, _models
@@ -109,13 +110,16 @@ async def test_coordinator_reads_hourly_logs_day_ahead_and_never_raises(tmp_path
         await rb.build_reports(db, today=today, full=True)
         c = _coord(db)
         await c.async_refresh_report_summary()
-        c._forecast_hours = {str(time.localtime().tm_hour): {"out_sum": 3600.0 * 2, "out_s": 3600.0, "el": 1.0, "th": 3.0}}
         start = (int(time.time()) // 3600) * 3600
         svc = _Services(result=_resp([-3.0] * 60, cloud=50, start=start))
         c.hass = MagicMock()
         c.hass.services = svc
         c.hass.states.get = lambda _e: None
+        c.hass.config.units = METRIC_SYSTEM
+        c.hass.config.time_zone = "UTC"
         now = time.time()
+        c._forecast_acc(coord_mod._forecast_day(c.hass, now))
+        c._forecast_hours = {str(time.localtime().tm_hour): {"out_sum": 3600.0 * 2, "out_s": 3600.0, "el": 1.0, "th": 3.0}}
         await c._maybe_refresh_weather(now)                      # no option: nothing read
         assert svc.calls == [] and c._weather is None
         c.options = {CONF_WEATHER_ENTITY: ENT}
@@ -145,7 +149,7 @@ async def test_coordinator_reads_hourly_logs_day_ahead_and_never_raises(tmp_path
         c.options = {CONF_WEATHER_ENTITY: "weather.other"}
         svc.exc = HomeAssistantError("")
         await c._maybe_refresh_weather(now + 7500)
-        assert c._weather == {"entity": "weather.other", "ts": now + 7500, "error": "HomeAssistantError"}
+        assert c._weather == {"entity": "weather.other", "unit": "°C", "ts": now + 7500, "error": "HomeAssistantError"}
         assert c.heat_forecast["source"] == "persistence"
 
         # the log write never raises; nothing is logged without a weather forecast or a database
@@ -259,15 +263,18 @@ def _local_ts(month, day, hour=0):
     return dt.datetime(2026, month, day, hour, tzinfo=ZoneInfo("Europe/Brussels")).timestamp()
 
 
-def _forecast_coord(response):
+def _forecast_coord(response, *, zone="Europe/Brussels"):
     c = _coord(MagicMock())
     c.db.async_set_model_state = AsyncMock()
     c.hass = MagicMock()
     c.hass.services = _Services(result=response)
+    c.hass.config.time_zone = zone
+    c.hass.config.units = METRIC_SYSTEM
+    c.hass.states.get.return_value = None
     c.options = {CONF_WEATHER_ENTITY: ENT}
     c._expect_models = _models(dhw={})
+    c._forecast_acc(coord_mod._forecast_day(c.hass, coord_mod.time.time())).update(indoor_sum=3600.0 * 20.0, indoor_s=3600.0)
     c._forecast_hours = _hours(12)
-    c._building_acc = {"indoor_sum": 3600.0 * 20.0, "indoor_s": 3600.0}
     c._outdoor_now = lambda: None
     return c
 

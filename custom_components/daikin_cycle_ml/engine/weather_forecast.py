@@ -37,8 +37,10 @@ def _ts(v: Any) -> float | None:
     return d.timestamp()
 
 
-def parse(response: Any, entity_id: str) -> list[dict[str, float | None]]:
+def parse(response: Any, entity_id: str, *, temperature_unit: str = "°C") -> list[dict[str, float | None]]:
     """Rows ``{ts, t, cloud}`` sorted by time; bad rows are left out."""
+    if temperature_unit not in {"°C", "°F"}:
+        return []
     block = response.get(entity_id) if isinstance(response, Mapping) else None
     items = block.get("forecast") if isinstance(block, Mapping) else None
     rows: list[dict[str, float | None]] = []
@@ -46,7 +48,11 @@ def parse(response: Any, entity_id: str) -> list[dict[str, float | None]]:
         if not isinstance(it, Mapping):
             continue
         ts, t = _ts(it.get("datetime")), _num(it.get("temperature"))
-        if ts is None or t is None or not -50.0 <= t <= 60.0:
+        if ts is None or t is None:
+            continue
+        if temperature_unit == "°F":
+            t = (t - 32.0) / 1.8
+        if not -50.0 <= t <= 60.0:
             continue
         cloud = _num(it.get("cloud_coverage"))
         rows.append({"ts": ts, "t": t, "cloud": max(0.0, min(100.0, cloud)) if cloud is not None else None})
