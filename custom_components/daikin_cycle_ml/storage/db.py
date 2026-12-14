@@ -1419,13 +1419,27 @@ class CycleDB:
         dt_avg = _weighted("dT_avg")
         outdoor = _weighted("outdoor_temp")
         thermal = _weighted("thermal_kw_avg")
+
+        # Keep the co-fire eligibility markers with the thermal evidence
+        # from those same rows. The v18 upgrade can merge before these
+        # columns exist; an absent counter is not historical evidence.
+        boiler_counts: dict[str, int | None] = {}
+        for name in ("boiler_contribution_samples", "boiler_heat_samples", "boiler_dhw_samples"):
+            if name not in rows[0].keys():
+                continue
+            observed = [int(r[name]) for r in matching if r[name] is not None]
+            total = sum(observed)
+            # Known positive observations remain evidence even if some
+            # counts are missing. Don't turn partial absence into zero.
+            boiler_counts[name] = total if total or len(observed) == len(matching) else None
+        boiler_updates = "".join(f"{name} = ?, " for name in boiler_counts)
         await conn.execute(
             "UPDATE cycles SET end_ts = ?, duration_s = ?, "
             "cop_avg = ?, cop_sample_count = ?, cop_sample_stdev = ?, cop_confidence = ?, "
             "rps_max = ?, rps_avg = ?, dT_avg = ?, outdoor_temp = ?, thermal_kw_avg = ?, "
-            "cluster_id = NULL, is_reconstructed = 1 WHERE id = ?",
+            f"{boiler_updates}cluster_id = NULL, is_reconstructed = 1 WHERE id = ?",
             (keeper_end, duration, cop_avg, cop_count, cop_stdev, cop_confidence,
-             rps_max, rps_avg, dt_avg, outdoor, thermal, keeper_id),
+             rps_max, rps_avg, dt_avg, outdoor, thermal, *boiler_counts.values(), keeper_id),
         )
         # #400: carry BUH/defrost flags and the peak dT of absorbed
         # runs into the keeper; a defrost in the absorbed half was

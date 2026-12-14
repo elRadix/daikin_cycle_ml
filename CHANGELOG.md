@@ -96,6 +96,9 @@
   migration of a legacy database verifies a standalone backup that includes
   committed SQLite journal data before retiring the source (#723).
 
+- Merged heat-pump cycles retain boiler co-fire counts, so mixed runs
+  are not mistaken for heat-pump-only observations during training (#722).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added
