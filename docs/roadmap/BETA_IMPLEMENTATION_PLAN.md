@@ -463,3 +463,4 @@ tests under xdist (pass alone).
 | a8f9a6d | #892 / #884: fixed-price timing opportunities stay visible as modelled advice, but cannot score as savings evidence or unlock Ask/Act. Equal and incomplete dynamic windows remain unscored. |
 | 0c0b1ab | #895 / #894: Planner 2.8.0 adds one-tap Hot Water time and target preview, with a guide and screenshot. No heating is queued; scheduling, cancellation and ownership arbitration remain open (#893). |
 | 883fbbd | #897 / #896: refresh Planner, Hot Water, Building and Efficiency screenshots and guides against beta. Synthetic fixtures only; field validation and control behavior are unchanged. |
+| 969fa7e | #900 / #882: Planner 2.9.0 explains the detected price source, basis, coverage and missing rates; keeps the selected feed during outages and preserves manual/fixed settings. Auto remains read-only; current real-install provider validation stays open. |
