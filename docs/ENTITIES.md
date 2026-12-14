@@ -190,6 +190,7 @@ radiators 28 °C).
 | `low_ambient_c`, `low_lwt_c`, `high_ambient_c`, `high_lwt_c` | The two points |
 | `confidence` | Per point: `measured` (3 days within 3 K), `interpolated`, `extrapolated` |
 | `table` | Required water temperature per °C of outdoor temperature |
+| `curve_evidence` | `tracking` gives the number of qualified days and the optional setpoint correction (`gap_k`); `trim` gives the days and median logged relative steps (`offset_k`, informational only). See [Configuration §6.5](CONFIGURATION.md#65-which-heating-curve-to-set). |
 | `delta_per_5k` | The curve's slope per 5 K |
 | `days`, `days_by_band` | Days observed, per 2 K band |
 | `fit_days` | Days that enter the fit (with usable heat output); confidence and the span gates count only these (#696) |

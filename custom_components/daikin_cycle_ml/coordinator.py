@@ -152,7 +152,7 @@ from .engine import defrost_limit
 from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
-from .engine.lwt_tracking import LwtMotion, TimeMean, settled_at
+from .engine.lwt_tracking import MAX_GAP_S as LWT_MAX_GAP_S, LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
 from .engine.physics import datasheet_not_judged as _datasheet_not_judged
@@ -3005,7 +3005,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             snap.cop_datasheet_ref["not_judged"] = _not_judged
             self._track_cop_ds_pct(
                 now, None if _not_judged else snap.cop_vs_datasheet_pct)
-            self._record_lwt_motion(now)
+            self._record_lwt_motion(now, snap)
             self._tick_mark("datasheet")
             await self._async_dispatch_alerts(snap)
             self._tick_mark("alerts_dispatch")
@@ -5214,12 +5214,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             mo = self._lwt_motion_state = LwtMotion()
         return mo
 
-    def _record_lwt_motion(self, now: float) -> None:
+    def _record_lwt_motion(self, now: float, snap: DataSnapshot | None = None) -> None:
         """#623: one reading per tick for the tracking time frame."""
-        attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
+        attrs = snap.attrs if snap is not None else getattr(getattr(self, "data", None), "attrs", None) or {}
         try:
             view = build_compat_view(attrs)
-            steady = self._steady_heating_view(now) is not None
+            steady = self._steady_heating_view(now, attrs) is not None
         except Exception:  # pragma: no cover - defensive, attrs are a dict
             _LOGGER.debug("tracking reading unavailable", exc_info=True)
             return
@@ -5230,10 +5230,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         settled = settled_at(now, steady=steady,
                              run_start=float(start) if isinstance(start, (int, float)) else None,
                              last_defrost=max(ends) if ends else None)
+        # For long-term curve evidence, prove the three inputs came from
+        # the same fresh report. A current timestamp on another input of a
+        # split feed does not prove that the target or LWT was refreshed.
+        source = getattr(self, "source_entity", None)
+        curve_ok = (snap is not None and source is not None and snap.source_entity_ids == (source,)
+                    and not (snap.is_hybrid or snap.is_bivalent or snap.boiler_active)
+                    and 0 < snap.last_success_ts <= now <= snap.last_success_ts + LWT_MAX_GAP_S)
         self._lwt_motion().record(
             now, _safe_float_opt(view.get("Leaving water temp. before BUH (R1T)")),
             _safe_float_opt(attrs.get(ATTR_LW_SETPOINT)),
-            _safe_float_opt(view.get(ATTR_INV_FREQUENCY_RPS)), settled)
+            _safe_float_opt(view.get(ATTR_INV_FREQUENCY_RPS)), settled, curve_ok=curve_ok)
         self._room_mean().record(now, self._room_now(attrs))
 
     def _room_mean(self) -> TimeMean:

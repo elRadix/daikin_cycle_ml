@@ -71,6 +71,7 @@ class Reading:
     sp: float | None
     rps: float | None
     settled: bool
+    curve_ok: bool = False   # #660: current same-source, unassisted measurement
 
 
 @dataclass
@@ -90,9 +91,9 @@ class LwtMotion:
     rows: deque[Reading] = field(default_factory=deque)
 
     def record(self, now: float, lwt: float | None, setpoint: float | None,
-               rps: float | None = None, settled: bool = False) -> None:
+               rps: float | None = None, settled: bool = False, *, curve_ok: bool = False) -> None:
         """One reading per tick (None when unknown); older than 60 min drops."""
-        self.rows.append(Reading(now, lwt, setpoint, rps, settled))
+        self.rows.append(Reading(now, lwt, setpoint, rps, settled, curve_ok))
         while self.rows and self.rows[0].t < now - WINDOW_S:
             self.rows.popleft()
 

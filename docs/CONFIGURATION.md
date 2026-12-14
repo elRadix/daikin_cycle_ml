@@ -327,6 +327,19 @@ red too warm). It needs 14 heating days in 3 outdoor bands. Set the
 curve by hand at the unit or in the Onecta app: this advice writes
 nothing. See `curve_2pt` in [ENTITIES.md](ENTITIES.md).
 
+On a same-source, non-hybrid feed, the advice can correct for consistently
+different measured and requested leaving water temperatures at low compressor
+speed. It needs at least two half-hour-or-longer windows each on three
+completed local days in the last week, with stable water temperatures and
+targets, and agreement within 1 K across daily medians. Startup, defrost,
+assisted heat and stale samples do not qualify. Its whole-degree correction
+is optional; without this evidence the existing advice is unchanged. No
+historical correction is inferred from old database rows or from split
+feeds without verified same-time measurements. The sensor and diagnostics
+report the separate median of logged relative trim steps when available:
+that is evidence about the controller, not an extra correction on top of
+the curve fitted from measured water and heat.
+
 ### 6.5a Curve advice too eager
 
 Raise `comfort_min_c` so it lowers less, or lower `comfort_max_c` so it
