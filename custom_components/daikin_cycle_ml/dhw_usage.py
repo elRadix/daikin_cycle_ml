@@ -79,7 +79,7 @@ def known_tank_litres(coordinator: Any) -> float | None:
         return None
     inferred = cylinder_litres(data.get("model_code"), data.get("model"), opts.get("model"))
     for value in (explicit.get("energy_tank"), opts.get("energy_tank"), line.get("litres"), inferred):
-        if isinstance(value, bool):
+        if value is None or isinstance(value, bool):
             continue
         try:
             v = float(value)
