@@ -39,6 +39,9 @@
   ERLQ004/006/008CAV3 minimum heating capacity until measured evidence is
   available. Automation thresholds are unchanged (#631).
 
+- Record a local hot-water temperature reference against fresh tank readings
+  without treating a scheduled reheat as executed (#832).
+
 - **Expanded Daikin Altherma model support (#397): 217 additional model
   identifiers and 33 additional aliases.** Three EBLQ011/014/016 CAW1
   three-phase models have verified Daikin ratings; 214 other identifiers

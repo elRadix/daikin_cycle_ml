@@ -12,6 +12,7 @@ hot-water runs in the cycles table.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
 import sqlite3
@@ -33,6 +34,7 @@ from .engine import dhw_move as dmove
 from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
 from .engine import dhw_tank as dt_
+from .engine import dhw_validation as validation
 from .engine import weather_forecast as wf
 from .model_metadata import cylinder_litres
 from .engine.thermal import dhw_tank_temp_from_attrs
@@ -197,6 +199,7 @@ class DhwUsage:
         self.profile: dict[str, Any] | None = None
         self.advice: dict[str, Any] | None = None
         self.profile_ts = 0.0
+        self._validation_state: dict[str, Any] | None = None
 
     def _conn(self) -> Any:
         return self.coordinator.db._require()
@@ -254,7 +257,7 @@ class DhwUsage:
             self.refresh(now)
             return False
         flags = got[1]
-        temp, latest = self._tank_measurement()
+        temp, latest, tank_entity = self._tank_observation()
         if temp is not None and 0 <= temp <= 90 and latest is not None and 0 <= now - latest <= 2 * dt_.STEP_S:
             flags |= dt_.OBSERVED
         row = (float(int(now) // dt_.STEP_S * dt_.STEP_S), got[0], flags)
@@ -267,9 +270,36 @@ class DhwUsage:
             await ds.prune(conn, now - days * 86400)
             self.last_prune = now
         self.refresh(now)
+        await self._record_temperature_validation(now, temp, latest, tank_entity)
         return True
 
+    async def _record_temperature_validation(
+        self, now: float, temp: float | None, latest: float | None, tank_entity: str | None,
+    ) -> None:
+        c = self.coordinator
+        db = getattr(c, "db", None)
+        if db is None:
+            return
+        source = hashlib.sha256(tank_entity.encode()).hexdigest() if tank_entity else ""
+        loss = _num((getattr(c, "dhw_usage", None) or {}).get("standing_loss_k_per_h"))
+        try:
+            if self._validation_state is None:
+                saved = await db.async_get_model_state(validation.KEY)
+                self._validation_state = saved if isinstance(saved, dict) else {}
+            updated = validation.advance(
+                self._validation_state, now=now, temp=temp, observed_at=latest, source=source, loss_kph=loss,
+            )
+            if updated != self._validation_state:
+                await db.async_set_model_state(validation.KEY, updated)
+                self._validation_state = updated
+        except (*DB_ERRORS, KeyError, TypeError) as err:
+            _LOGGER.debug("Hot-water validation evidence not retained: %s", err)
+
     def _tank_measurement(self) -> tuple[float | None, float | None]:
+        temp, latest, _ = self._tank_observation()
+        return temp, latest
+
+    def _tank_observation(self) -> tuple[float | None, float | None, str | None]:
         c = self.coordinator
         snap = getattr(c, "data", None)
         attrs = getattr(snap, "attrs", None) or {}
@@ -293,7 +323,7 @@ class DhwUsage:
             report = 0.0
         # Both the value-producing snapshot and the tank entity itself must be current.
         sampled = _num(getattr(snap, "last_sample_ts", None))
-        return temp, min(report, sampled) if report and sampled else None
+        return temp, min(report, sampled) if report and sampled else None, tank_entity
 
     def _comfort(self, now: float, usage: Mapping[str, Any]) -> dict[str, Any]:
         c = self.coordinator

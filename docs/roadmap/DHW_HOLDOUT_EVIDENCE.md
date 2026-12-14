@@ -31,3 +31,16 @@ it is not evidence that the forecast predicts actual draw periods or
 reheat dynamics. A stale tank reading retains the native schedule fallback
 and advice-only mode. No candidate demand model is selected and no runtime,
 actuator, tariff, Ask/Act, or learning-readiness defaults are changed.
+
+## Capturing future labels locally
+
+The tank sampler keeps up to 336 matched temperature-reference pairs in the
+local SQLite `model_state` key `dhw_temperature_validation_v1`. Every eligible
+half-hour slot can issue one standing-loss-only reference from a matched
+fresh tank report. A separate report at or within two minutes after the
+30-minute horizon supplies the outcome; stale, missing, or changed-source
+pairs abstain. A pending pair survives restart. The stored issue, due, and
+observation timestamps allow scoring at a declared tolerance; completed
+pairs contain no entity identifiers. The ledger does not feed the Planner,
+change a schedule, or infer that a scheduled reheat ran. Draws, delivered
+heat, and cost are not instrumented by this temperature-only reference.
