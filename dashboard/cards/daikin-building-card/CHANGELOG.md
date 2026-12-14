@@ -1,5 +1,14 @@
 # Changelog · Building card (native)
 
+## [1.10.0] - 2026-12-14
+
+### Changed
+
+- Show the heated floor area used for peak load, with a Profile shortcut
+  when the area or load density looks implausible. In that case the
+  insulation class is hidden. Explain provisional and noisy heat-loss
+  results in EN / NL / FR / IT (#632).
+
 ## [1.9.0] - 2026-12-13
 
 ### Added

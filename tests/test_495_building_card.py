@@ -284,6 +284,13 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const res = { tabs: {}, overflow: {} };
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
       for (const t of D.tabs) { q(`[data-tab="${t}"]`).click(); await wait(30); res.tabs[t] = q('.panel').textContent.length; res.overflow[t] = fits(); }
+      q('.tabs [data-tab="overview"]').click(); await wait(30);
+      const shortcut = q('.profile-check');
+      res.shortcut = shortcut !== null;
+      if (shortcut) {
+        shortcut.click(); await wait(30);
+        res.profileOpened = q('.tabs [data-tab="profile"]').getAttribute('aria-selected') === 'true';
+      }
       const before = R.getElementById('root').firstChild;
       el.hass = Object.assign({}, el.hass); await wait(30);
       res.kept = R.getElementById('root').firstChild === before;
@@ -318,12 +325,14 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
 def test_building_card_in_chromium():
     SHOTS.mkdir(exist_ok=True)
-    data = {"files": [str(FRONT / f) for f in FILES], "cases": {"en": _card_case("en"), "nl": _card_case("nl")},
+    data = {"files": [str(FRONT / f) for f in FILES], "cases": {"en": _card_case("en"), "nl": _card_case("nl", dict(PROFILE, floor_area_m2=9))},
             "tabs": TABS, "shots": str(SHOTS)}
     proc = subprocess.run(["node", "-e", BROWSER], capture_output=True, text=True, timeout=180, check=False,
                           input=json.dumps(data))
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
+    assert out["phone"]["shortcut"] is False
+    assert out["desktop"]["shortcut"] is True and out["desktop"]["profileOpened"] is True
     for name, r in out.items():
         assert r["errors"] == [], (name, r["errors"])
         assert all(v > 40 for v in r["tabs"].values()), r["tabs"]
@@ -379,3 +388,38 @@ def test_performance_card_house_line():
         assert word in _text(out[lang]["html"]) and "W/K" in out[lang]["html"]
     assert out["learning"]["house"] is None and "🏠" not in out["learning"]["html"]
     assert out["none"]["house"] is None
+
+
+def test_heat_loss_guidance_632():
+    cases = {}
+    for lang in ("en", "nl", "fr", "it"):
+        sensor_lang = "en" if lang == "it" else lang
+        for label, area, days, scatter in (
+            ("regular", 210, 40, False), ("small", 9, 40, True),
+            ("dense", 31, 40, False), ("learning", 210, 8, True),
+        ):
+            case = _card_case(sensor_lang, dict(PROFILE, floor_area_m2=area), days=days)
+            case["lang"] = lang
+            for state in case["states"].values():
+                attrs = state["attributes"]
+                if "ua_w_k_learning" in attrs:
+                    attrs["scatter"] = scatter
+                if label == "dense" and attrs.get("floor_area_m2") == 31 and "class" in attrs:
+                    state["state"] = "251"
+            cases[label + "_" + lang] = case
+    out = _run(cases)
+    for lang in ("en", "nl", "fr", "it"):
+        regular, small, dense, learning = [out["cases"][label + "_" + lang]
+                                            for label in ("regular", "small", "dense", "learning")]
+        T = out["i18n"][lang]
+        assert "210 m²" in _text(regular["overview"])
+        assert "class=\"pill\"" in regular["overview"]
+        for suspect in (small, dense):
+            h = suspect["overview"]
+            assert "class=\"pill\"" not in h
+            assert 'class="tab profile-check" data-tab="profile"' in h
+        assert T["fit_scatter"] in _text(small["overview"])
+        assert T["fit_scatter"] in _text(small["heat_loss"])
+        assert T["fit_scatter"] not in _text(regular["overview"])
+        assert T["fit_scatter"] not in _text(learning["overview"])
+        assert T["provisional_gains"] in _text(learning["overview"])

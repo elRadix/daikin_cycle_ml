@@ -120,6 +120,8 @@ def test_coordinator_and_sensors():
     assert defs["building_heat_loss"]["value_fn"](snap, c) == pytest.approx(260.0, rel=0.03)
     attrs = defs["building_heat_loss"]["attr_fn"](snap, c)
     assert attrs["published"] and attrs["ua_w_k_learning"] is None and attrs["valid_days"] == 40
+    c._heat_loss["scatter"] = True
+    assert defs["building_heat_loss"]["attr_fn"](snap, c)["scatter"] is True
     peak = defs["building_peak_load"]["value_fn"](snap, c)
     assert peak == pytest.approx(0.26 * 28, abs=0.25)
     assert defs["building_peak_load"]["attr_fn"](snap, c)["design_temp_c"] == -8

@@ -255,7 +255,7 @@ def _attrs_peak_load(c: DaikinCycleMLCoordinator) -> dict[str, Any]:
 
 def _attrs_heat_loss(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     res = getattr(c, "heat_loss", None) or {}
-    keys = ("published", "reason", "sigma_w_k", "gains_w", "solar_w", "r2", "balance_point_c",
+    keys = ("published", "reason", "scatter", "sigma_w_k", "gains_w", "solar_w", "r2", "balance_point_c",
             "t_in_mean", "t_out_range", "valid_days", "reconstructed_days", "rejected", "method", "points",
             "ua_night_w_k", "nights", "turnover_c", "pmin")
     out = {k: res.get(k) for k in keys}

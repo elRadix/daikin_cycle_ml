@@ -153,6 +153,7 @@
     };
     m.ua = val("building_heat_loss");
     m.published = !!hl.published && m.ua !== null;
+    m.scatter = m.published && hl.scatter === true;
     const lu = num(hl.ua_w_k_learning);
     m.learning = m.published || lu === null || lu <= 0 ? null : lu;        /* #571: never a negative heat loss */
     m.reason = hl.reason || null;
