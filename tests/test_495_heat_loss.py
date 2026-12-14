@@ -13,6 +13,7 @@ import pytest
 
 from custom_components.daikin_cycle_ml import sensor as s_mod
 from custom_components.daikin_cycle_ml.engine import heat_loss as hl
+from custom_components.daikin_cycle_ml.engine import thermal_battery as tb
 from custom_components.daikin_cycle_ml.storage import building_query as bq
 from custom_components.daikin_cycle_ml.storage import reports as rs
 from tests.test_508_period_reports_coordinator import _coord, _mk_db
@@ -39,6 +40,32 @@ def test_fit_recovers_the_house(ua, gains):
     assert r["sigma_w_k"] < 0.05 * ua and r["r2"] > 0.95
     assert r["t_in_mean"] == pytest.approx(21.0, abs=0.1)
     assert r["balance_point_c"] == pytest.approx(21.0 - gains / ua, abs=0.5)
+
+
+def test_mixed_floor_area_changes_only_the_drift_term_for_fixed_drift():
+    # #655: a real 9 m² heated floor in a 130 m² mixed home, versus the
+    # fallback share. Positive drift removes stored energy from daily heat.
+    override = tb.capacity_kwh_per_k("mixed", 130, 6, 9)
+    fallback = tb.capacity_kwh_per_k("mixed", 130, 6)
+    assert override is not None and fallback is not None and 0 < override < fallback
+    drift = 0.4
+    rows = [(age, {**day, "indoor_drift": drift})
+            for age, day in _house(180.0, 220.0, 0.0, noise=0.0)]
+    source = rows[0][1]
+    measured, _ = hl.day_point(source, override)
+    default, _ = hl.day_point(source, fallback)
+    assert measured is not None and default is not None
+    assert measured["p_w"] - default["p_w"] == pytest.approx((fallback - override) * drift * 1000 / 24)
+    assert measured["dt_k"] == default["dt_k"]
+
+    # A constant correction across these synthetic days changes the offset
+    # (fitted gains), not the loss coefficient. Do not generalize this to
+    # installations where drift varies with temperature or time.
+    explicit = hl.fit(rows, override)
+    guessed = hl.fit(rows, fallback)
+    assert explicit["published"] and guessed["published"]
+    assert explicit["ua_w_k"] == guessed["ua_w_k"] == pytest.approx(180.0)
+    assert guessed["gains_w"] > explicit["gains_w"]
 
 
 def test_without_sun_spread_the_sun_term_is_left_out():
