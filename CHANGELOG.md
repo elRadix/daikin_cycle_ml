@@ -97,6 +97,12 @@
   Home Assistant reboot does not resend a redundant Heat command. Genuine
   fail-safe restores still run (#802).
 
+- Hot-water learning measures tank sample coverage against the actual length
+  of each local day, including 23- and 25-hour DST days (#827).
+
+- Preserve ML observations since the last checkpoint on graceful stop or
+  reload without retraining an already-recorded cycle (#844).
+
 ### Changed
 
 - Efficiency Control shows qualified heat-arrival context beside a recent
@@ -122,12 +128,6 @@
   Smart hot water blueprint tests count the reports sent after the advice is
   registered. The blueprints' 2-minute clock trigger could add one run when CI
   crossed an even minute between the two runs (`assert 2 == 1`).
-
-- Hot-water learning measures tank sample coverage against the actual length
-  of each local day, including 23- and 25-hour DST days (#827).
-
-- Preserve ML observations since the last checkpoint on graceful stop or
-  reload without retraining an already-recorded cycle (#844).
 
 ## [2.0.0-beta.2] - 2026-12-14
 

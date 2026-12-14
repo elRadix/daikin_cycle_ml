@@ -423,3 +423,5 @@ tests under xdist (pass alone).
 | dca21b1 | #836 / #834 / #820: a confirmed duplicate cycle no longer trains live ML twice, including after a database reopen. Full CI, Hassfest and HACS green; wider replay/restart and retention parity remains open. |
 | fc0a2c2 | #838 / #826: Reports, Forecast and Savings use Home Assistant's local dates for new daily totals and rollups, including restart and DST. Full CI, Hassfest and HACS green; existing archived dates and measured totals were not rewritten. |
 | ef79c2c | #843 / #842 / #820: use each closed cycle's mode and only earlier runs in the replay window to learn the duration cutoff. Full CI, Hassfest and HACS green; graceful restart and retention validation stay separate. |
+| 2e96fd7 | #845 / #844 / #820: normal shutdown/reload saves ML observations since the last checkpoint without relearning a cycle. Full CI, Hassfest and HACS green; abrupt interruptions still need separate validation. |
+| a5b09ed | #849 / #848: report retention finalizes Home Assistant local days before pruning raw cycles, including midnight, DST and open cycles. Full CI, Hassfest and HACS green; existing archives were not rewritten. |
