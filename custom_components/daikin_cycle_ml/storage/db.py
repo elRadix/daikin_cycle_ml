@@ -367,7 +367,7 @@ class CycleDB:
             "rps_max, rps_avg, outdoor_temp, buh_used, defrost_used, "
             "quality_score, label, cluster_id, cop_avg, "
             "cop_sample_count, cop_sample_stdev, cop_confidence, "
-            "thermal_kw_avg, is_transient "
+            "thermal_kw_avg, is_transient, is_run_segment "
             "FROM cycles ORDER BY start_ts DESC LIMIT ?",
             (limit,),
         )
@@ -380,7 +380,7 @@ class CycleDB:
             "buh_used", "defrost_used", "quality_score", "label",
             "cluster_id", "cop_avg", "cop_sample_count",
             "cop_sample_stdev", "cop_confidence",
-            "thermal_kw_avg", "is_transient",
+            "thermal_kw_avg", "is_transient", "is_run_segment",
         )
         return [dict(zip(cols, r)) for r in reversed(raw_list)]
 

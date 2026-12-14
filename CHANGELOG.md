@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Mode changes and run-length caps no longer produce false short-run or
+  short-pause alerts. Restarting Home Assistant preserves the distinction
+  between a cycle segment and a complete compressor run (#756).
+
 - Forecast-based trim waits for enough consecutive room readings after a
   sensor outage or missed polls. Gaps no longer count as evidence (#754).
 

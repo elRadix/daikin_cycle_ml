@@ -32,6 +32,7 @@ from .const import (
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot, short_off_pause_of
 from .engine.timer_health import is_stale, latest_source_report
 from .entity import DaikinCycleMLEntity, async_remove_stale_entities
+from .engine.cycle_events import is_run_segment
 from .storage.store import _is_transient_int
 
 PARALLEL_UPDATES = 0  # read-only platform, HA serializes updates
@@ -87,7 +88,7 @@ def _is_short_run(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> bool:
     # #246: skip transient pump-only LWT sampling pulses (same class as #245)
     # v1.19.6 FASE 5B: numeric parse (was truthy check; string "0"/"false"
     # silently disabled short_run -> false negative).
-    if _is_transient_int(last.get("is_transient")):
+    if _is_transient_int(last.get("is_transient")) or is_run_segment(last):
         return False
     dur = last.get("duration_s")
     if not isinstance(dur, (int, float)):

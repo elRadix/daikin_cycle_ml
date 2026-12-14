@@ -6832,6 +6832,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         is_short_run = (
             isinstance(dur, (int, float))
             and not _is_transient_int((last or {}).get("is_transient"))
+            and not is_run_segment(last or {})
             and not _run_stale
             and not _is_dhw_tail
             and dur < short_run_th
