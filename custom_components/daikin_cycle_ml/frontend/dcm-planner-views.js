@@ -19,6 +19,54 @@
   const PERIODS = ["week", "month", "year"];
   const ICON = { preheat: "🔥", coast: "🌙", dhw_reheat: "💧", solar_boost: "☀" };
 
+  const BLUEPRINTS = {
+    timing: "cheap_hours_preheat", solar: "solar_boost", hotWater: "smart_hot_water",
+  };
+  const BPTEXT = {
+    en: { timing: "Efficient Heating Timing", solar: "Solar Boost", hotWater: "Smart Hot Water",
+      start: "Create an automation from this blueprint and start in Advise mode.", fixed: "With a fixed tariff, timing can help if the heat pump runs more efficiently.",
+      dynamic: "Timing uses the price per unit of heat (electricity price ÷ COP)." },
+    nl: { timing: "Efficiënt verwarmen op het juiste moment", solar: "Zonneboost", hotWater: "Slim warm water",
+      start: "Maak een automatisering met deze blauwdruk en begin in Adviesmodus.", fixed: "Met een vast tarief kan de timing helpen als de warmtepomp efficiënter draait.",
+      dynamic: "De timing gebruikt de prijs per eenheid warmte (stroomprijs ÷ COP)." },
+    fr: { timing: "Chauffer efficacement au bon moment", solar: "Boost solaire", hotWater: "Eau chaude intelligente",
+      start: "Créez une automatisation avec ce blueprint et commencez en mode Conseil.", fixed: "Avec un tarif fixe, le choix de l’heure peut aider si la pompe à chaleur fonctionne plus efficacement.",
+      dynamic: "Le choix de l’heure tient compte du coût de la chaleur (prix de l’électricité ÷ COP)." },
+    it: { timing: "Riscaldare in modo efficiente al momento giusto", solar: "Boost solare", hotWater: "Acqua calda intelligente",
+      start: "Crea un’automazione con questo blueprint e inizia in modalità Consiglio.", fixed: "Con una tariffa fissa, scegliere l’ora può aiutare se la pompa di calore è più efficiente.",
+      dynamic: "La scelta dell’ora considera il costo del calore (prezzo dell’elettricità ÷ COP)." },
+  };
+
+  const PLANTEXT = {
+    en: { quiet: "No changes recommended", keep: "Leave your settings as they are for the rest of today.",
+      context: "Forecast context", mild: "Mild outdoors: the heat pump may cycle. This is not a recommendation." },
+    nl: { quiet: "Geen aanpassing aanbevolen", keep: "Laat je verwarming voor de rest van vandaag zoals ze staat.",
+      context: "Verwachting bekijken", mild: "Zacht buiten. Je warmtepomp draait mogelijk in kortere cycli." },
+    fr: { quiet: "Aucun changement conseillé", keep: "Gardez vos réglages actuels pour le reste de la journée.",
+      context: "Voir les prévisions", mild: "Temps doux : la pompe à chaleur peut démarrer et s’arrêter plus souvent. Ce n’est pas un conseil." },
+    it: { quiet: "Nessuna modifica consigliata", keep: "Lascia invariate le impostazioni per il resto della giornata.",
+      context: "Vedi le previsioni", mild: "Clima mite: la pompa di calore potrebbe accendersi e spegnersi più spesso. Non è un consiglio." },
+  };
+
+  function blueprintFor(raw, priceKind) {
+    if (!raw) return null;
+    if (raw.kind === "preheat" || raw.kind === "coast") return {
+      key: "timing", context: priceKind === "fixed" ? "fixed" : priceKind === "dynamic" ? "dynamic" : null,
+    };
+    if (raw.kind === "solar_boost") return { key: "solar" };
+    return raw.kind === "dhw_reheat" && raw.moved === true ? { key: "hotWater" } : null;
+  }
+
+  function blueprintHint(m, recommendation) {
+    if (!recommendation) return "";
+    const text = BPTEXT[m.lang] || BPTEXT.en, esc = P.model.esc;
+    const file = BLUEPRINTS[recommendation.key];
+    const url = "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
+      + encodeURIComponent("https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/automation/daikin_cycle_ml/" + file + ".yaml");
+    const context = recommendation.context ? " " + esc(text[recommendation.context]) : "";
+    return `<div class="aw plan-blueprint" data-plan-blueprint="${file}"><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(text[recommendation.key])}</a> ${esc(text.start)}${context}</div>`;
+  }
+
   /* the hours an action covers: mean price, outside temperature and sun */
   function details(m, p) {
     const M = P.model, T = m.T.pl, tl = m.tl, lang = m.lang;
@@ -48,7 +96,7 @@
     return m.planned.filter((p) => p.start !== null && p.end !== null && p.start < p.end)
       .sort((x, y) => x.start - y.start || String(x.kind).localeCompare(y.kind)).map((p) => {
       const raw = raws.find((r) => r.kind === p.kind && P.model.num(r.start) === p.start) || null;
-      const it = Object.assign({}, p, { raw, past: p.end <= now, when: m.hhmm(p.start) + "–" + m.hhmm(p.end),
+      const it = Object.assign({}, p, { raw, recommendation: blueprintFor(raw, a.price_kind), past: p.end <= now, when: m.hhmm(p.start) + "–" + m.hhmm(p.end),
         comfort: P.today ? P.today.comfort(p.kind, raw, a.house || {}, m.T, m.lang) : null });
       it.details = details(m, it);
       return it;
@@ -64,19 +112,27 @@
     const cards = (rows) => `<div class="acts">` + rows.map((p) => `<article class="act k-${p.kind}${p.past ? " past" : ""}">`
       + `<div class="ah"><b><span aria-hidden="true">${ICON[p.kind] || "•"}</span> ${esc(p.when)} · ${esc(T.td.kind[p.kind] || p.kind)}</b>`
       + `<span class="bs">${esc(stale ? T.td.previous_plan : p.past ? T.pl.done : p.basis || T.basis.modelled)}</span></div>`
-      + `<div class="aw"><b>${esc(p.title)}</b></div>`
+      + (p.kind === "preheat" || p.kind === "coast" ? "" : `<div class="aw"><b>${esc(p.title)}</b></div>`)
       + (p.why ? `<div class="aw">${esc(T.pl.why)} ${esc(p.why)}</div>` : "")
       + `<div class="hm2">` + (p.saving ? `<span class="sv${p.cost !== null && p.cost < 0 ? " neg" : ""}">${esc(p.saving)}</span>` : "")
       + (p.comfort ? `<span class="cf">${esc(p.comfort)}</span>` : "") + `</div>`
+      + (!stale && !p.past ? blueprintHint(m, p.recommendation) : "")
       + (p.details.length ? `<details><summary class="muted">${esc(T.pl.det)}</summary><div class="kvs">`
         + p.details.map((d) => `<div class="kv"><span>${esc(d[0])}</span><b>${esc(d[1])}</b></div>`).join("") + `</div></details>` : "")
       + `</article>`).join("") + `</div>`;
-    let h = upcoming.length ? cards(upcoming)
-      : `<div class="note">${esc(stale ? T.td.stale_explain : m.today && m.today.decision === "uncertain" ? T.td.unknown_explain : T.nothing_next)}</div>`;
+    const text = PLANTEXT[m.lang] || PLANTEXT.en;
+    const uncertain = m.today && m.today.decision === "uncertain";
+    const title = stale ? T.td.stale_title : uncertain ? T.td.unknown_title : text.quiet;
+    const explain = stale ? T.td.stale_explain : uncertain ? T.td.unknown_explain : text.keep;
+    let h = upcoming.length ? cards(upcoming) : `<section class="plan-state"><h3>${esc(title)}</h3><p>${esc(explain)}</p></section>`;
+    const bands = stale ? [] : m.bands.filter((b) => !b.past && b.end > m.waterClock);
+    if (bands.length) {
+      h += `<details class="tlx plan-context"><summary>${esc(text.context)}</summary><ul>`
+        + bands.map((b) => `<li><strong>${esc(b.title)}</strong>${b.kind === "mild" ? " · " + esc(text.mild) : ""}</li>`).join("")
+        + `</ul></details>`;
+    }
     if (earlier.length) h += `<details class="tlx" data-plan-history${m.planHistoryOpen ? " open" : ""}><summary>${esc(stale ? T.td.previous_plan : T.td.past_head)} (${earlier.length})</summary><div>${cards(earlier)}</div></details>`;
-    const bands = (stale ? [] : m.bands.filter((b) => !b.past && b.end > m.waterClock)).map((b) => `<span class="chip k-${b.kind}" title="${esc(b.why)}">${esc(b.title)}</span>`);
-    if (bands.length) h += `<h4>${esc(T.pl.windows)}</h4><div class="chips">${bands.join("")}</div>`;
-    return h + P.render.notes(m) + `<div class="note">${esc(T.pl.exec)}</div>`;
+    return h + P.render.notes(m);
   }
 
   /* Only consume the tracker’s observed history and the explicit solar

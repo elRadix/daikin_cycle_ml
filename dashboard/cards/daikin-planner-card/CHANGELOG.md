@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.6.0] - 2026-12-14
+
+### Changed
+
+- Show upcoming actions with a relevant blueprint and Advise setup.
+  Clearly separate the forecast from recommendations and explain
+  preheat and coast windows without implying a cheaper fixed tariff (#887).
+
 ## [2.5.0] - 2026-12-14
 
 ### Added

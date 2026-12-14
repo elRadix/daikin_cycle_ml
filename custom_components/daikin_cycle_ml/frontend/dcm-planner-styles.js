@@ -267,6 +267,13 @@
       border: 1px solid var(--divider-color); border-radius: 999px; padding: 0 7px; white-space: nowrap; }
     .aw { font-size: .86em; line-height: 1.35; margin-top: 2px; }
     .sv { font-size: .86em; font-weight: 800; color: #2E7D32; margin-top: 2px; }
+    .plan-state { padding: 3px 0 5px; }
+    .plan-state h3 { margin: 0 0 4px; font-size: 1.12em; }
+    .plan-state p, .plan-context ul { margin: 0; color: var(--secondary-text-color); font-size: .88em; }
+    .plan-context ul { padding: 6px 0 0 20px; }
+    .plan-context li + li { margin-top: 5px; }
+    .plan-blueprint { border-top: 1px solid var(--divider-color); margin-top: 8px; padding-top: 6px; }
+    .plan-blueprint a { color: var(--primary-color, #0074a8); font-weight: 700; overflow-wrap: anywhere; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip { font-size: .78em; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: var(--secondary-background-color); border: 1px solid var(--divider-color); }
     .chip.k-cheap { border-color: #43A047; } .chip.k-expensive { border-color: #E53935; } .chip.k-solar { border-color: #FFB300; } .chip.k-mild { border-color: #0097E0; }

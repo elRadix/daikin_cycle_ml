@@ -8,6 +8,10 @@
   Agile GB, Nord Pool BE/FR/NL, EnergyZero NL and Zonneplan NL). Explicit
   prices still win. Auto rates stay out of cost records and controls (#882).
 
+- Link Planner recommendations to the relevant blueprint and explain how
+  to start in Advise. Separate actions from the forecast and explain
+  fixed-tariff heating advice without calling it a cheaper hour (#887).
+
 - Add an EN/NL/FR/IT setup guide for EMHASS 0.20.0 and an offline verifier
   for pre-issued plans against matched independent meter observations. No
   live plan capture or savings attribution is enabled (#656, #877).

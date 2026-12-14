@@ -127,7 +127,8 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert "Why: Heating the tank earlier costs less" in p and "Room may rise up to +1.0 °C (21.5 °C)" in p
     assert "Room may drop up to −0.5 °C (20.0 °C)" in p and "the room may rise up to 1.0 °C above your setpoint" in p
     assert "Details Price €0.27/kWh · cheap Outside 6.0 °C · forecast Sun 3.0 kW · forecast" in p and "Usual time 19:00" in p and "Basis modelled" in p
-    assert "Windows today" in p and "Expensive 17:00–21:00" in p and "this card switches nothing" in p
+    assert "Forecast context" in p and "Expensive 17:00–21:00" in p
+    assert p.count("Daikin Cycle ML does not switch anything.") == 1
     s = card._text(out["cases"]["en"]["html"]["savings"])
     assert "Measured electricity cost Week Month Year Measured cost €10.95 Heat pump electricity 46.5 kWh" in s
     assert "Measured €10.95 Usual hours €11.62 Difference: €0.68 less than at the usual hours" in s
