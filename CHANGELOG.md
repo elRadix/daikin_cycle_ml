@@ -113,6 +113,9 @@
 - Recover incomplete live-cycle ML observations once after restart without
   replaying old history or training an absorbed cycle twice (#853).
 
+- Efficient Heating Timing keeps fixed-tariff COP shifts in Advise. Equal rates and
+  incomplete price windows no longer count as evidence for Act or Ask (#884).
+
 - Prevent a manual ML relearn from overwriting newer live observations for
   the same heat pump (#854).
 

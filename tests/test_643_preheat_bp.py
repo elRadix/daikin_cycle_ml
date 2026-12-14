@@ -19,10 +19,11 @@ OFFSET = "number.hp_leaving_water_offset"
 ROOM = "climate.hp_room_temperature"
 
 
-def _shift(kind: str = "preheat", *, now_in: bool = True, solar: bool = False, defrost: bool = False) -> dict[str, Any]:
+def _shift(kind: str = "preheat", *, now_in: bool = True, solar: bool = False, defrost: bool = False,
+           price_kind: str = "dynamic") -> dict[str, Any]:
     now = time.time()
     start = now - 60 if now_in else now + 3600
-    plan = {"house": {"ok": True}, "saving_cost": 0.42,
+    plan = {"house": {"ok": True}, "saving_cost": 0.42, "price_kind": price_kind,
             "actions": [{"kind": kind, "start": start, "end": start + 3 * 3600}]}
     return ps.decide(plan, now=now, defrost=defrost, solar_want=solar)
 
@@ -186,4 +187,21 @@ async def test_act_requires_affirmative_readiness(hass: HomeAssistant, tmp_path:
     await _ctrl(hass, allowed=True)
     await _run(hass)
     assert [c.data["value"] for c in calls["number.set_value"]] == [2.0]
+    await _stop(hass)
+
+
+@HASS
+async def test_fixed_tariff_remains_advise_even_with_prior_gate(hass: HomeAssistant, tmp_path: Path) -> None:
+    hass.states.async_set(OFFSET, "0", {"min": -10, "max": 10})
+    await _ctrl(hass, allowed=True)
+    ctl = {"onecta": {"lwt_offset": OFFSET}}
+    calls = await _setup(hass, tmp_path, BP, {"run_mode": "ask"}, _attrs(ctl, _shift(price_kind="fixed")))
+    await _run(hass)
+    assert not calls["number.set_value"]
+    reports = _reports(calls)
+    assert reports[-1]["kind"] == "advice" and reports[-1]["expected_cost"] == 0.42
+    assert reports[-1]["ask"] is False
+    await _ctrl(hass, allowed=True, advice=[{"automation": ME, "action": reports[-1]["action"], "status": "approved"}])
+    await _run(hass)
+    assert not calls["number.set_value"]
     await _stop(hass)

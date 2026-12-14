@@ -117,6 +117,8 @@ def record(state: dict[str, Any], *, now: float, automation: str, blueprint: str
         if _text(data.get(key)):
             rec[key] = _text(data.get(key))
     rec["confidence"] = conf if conf in CONFIDENCE else "low"
+    if role == "price_shift":
+        rec["price_kind"] = data.get("price_kind")
     if action and data.get("ask"):
         rec["ask"] = True
     for key in ("expected", "lost"):
@@ -259,13 +261,20 @@ def open_advice(state: Mapping[str, Any], now: float) -> list[dict[str, Any]]:
     return out
 
 
+def scored_outcome(rec: Mapping[str, Any]) -> bool:
+    """Legacy price-only records cannot establish dynamic evidence."""
+    outcome = rec.get("outcome") or {}
+    return outcome.get("right") is not None and (
+        rec.get("blueprint") != "cheap_hours_preheat" or outcome.get("evidence") == _price_shift.TARIFF_EVIDENCE)
+
+
 def score(state: Mapping[str, Any], now: float, days: int) -> dict[str, Any]:
     """The advice score over ``days``: counts, right of scored, and the
     expected saving of advice followed vs not followed (missed)."""
     since = now - days * 86400.0
     recs = [r for r in state.get("advice") or () if float(r["ts"]) >= since]
     given = [r for r in recs if r.get("status") != "none"]
-    scored = [r for r in given if (r.get("outcome") or {}).get("right") is not None]
+    scored = [r for r in given if scored_outcome(r)]
     right = sum(1 for r in scored if r["outcome"]["right"])
 
     def _sum(rows: list[dict[str, Any]], key: str) -> float:
