@@ -52,7 +52,8 @@ async def test_restart_after_raw_commit_replays_just_the_exact_enrollment(db, mo
     assert c.adaptive.sample_count("heating")["off"] == 1
 
 
-async def test_lost_finish_ack_reconciles_before_legacy_timer_writes(db, monkeypatch):
+@pytest.mark.parametrize("resume_same_observation", [False, True])
+async def test_lost_finish_ack_reconciles_before_legacy_timer_writes(db, monkeypatch, resume_same_observation):
     c = _live(db)
     await c._process_new_cycle(_rec(FIRST), _FakeSnap())
     finish = db.async_finish_cycle_learning
@@ -67,6 +68,12 @@ async def test_lost_finish_ack_reconciles_before_legacy_timer_writes(db, monkeyp
             await c._process_new_cycle(_rec(LATER, off_s=0), _FakeSnap())
     assert c.baseline.total_samples() == c.adaptive.total_samples() == 1
     assert await db.async_pending_cycle_learning() == []
+    if resume_same_observation:
+        assert c._unconfirmed_learning is not None
+        cid, _, _, anomaly = c._unconfirmed_learning
+        async with c._model_state_lock():
+            assert await c._drain_cycle_learning(cid) is anomaly
+            assert await c._drain_cycle_learning(cid) is None
     assert await c.async_save_baseline_state()
     assert await c.async_save_adaptive_state()
     assert c.baseline.total_samples() == c.adaptive.sample_count("heating")["run"] == 2
