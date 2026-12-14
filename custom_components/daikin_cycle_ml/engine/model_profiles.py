@@ -5,6 +5,7 @@ import logging
 from typing import Any
 
 from ..model_inventory import MONITORING_MODELS
+from ..model_metadata import model_supply_phases
 from ..const import (
     CORE_ATTRIBUTES,
     DEFAULT_COMPRESSOR_RPS_THRESHOLD,
@@ -229,4 +230,7 @@ def defaults_for(model: str) -> dict[str, Any]:
     """Return option defaults dict (without the expects_brine flag)."""
     profile = get_profile(model)
     profile.pop("expects_brine", None)
+    phases = model_supply_phases(model)
+    if phases is not None:
+        profile["supply_phases"] = str(phases)
     return profile
