@@ -83,6 +83,14 @@
   building models, and blueprint guards keep their existing fallback policy
   for invalid or unavailable values (#713, #727).
 
+- Daily reports use the cooling temperature direction when checking measured
+  heat against samples. Missing or wrong-direction readings do not count
+  toward that check. Saved measured totals are unchanged (#717).
+
+- Changing the heating season start removes modes that no longer belong
+  to a season. Existing stale season rows are corrected from saved day
+  reports without changing those days (#718).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

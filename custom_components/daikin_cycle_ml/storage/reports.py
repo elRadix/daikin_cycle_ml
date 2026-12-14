@@ -111,7 +111,8 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
         "AND COALESCE(boiler_active, 0) = 0", (t0, t1),
     ) as cur:
         for r in await cur.fetchall():
-            s = smp[(_local_day(r["ts"]), r["mode"] or "unknown")]
+            mode = r["mode"] or "unknown"
+            s = smp[(_local_day(r["ts"]), mode)]
             s["n"] += 1
             s["buh_n"] += 1 if r["buh"] else 0
             leave = r["r1t"] if r["r1t"] is not None else r["lwt"]
@@ -119,11 +120,15 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
                 s["r4t_sum"] += float(r["r4t"])
                 s["r4t_n"] += 1
                 if leave is not None:
-                    s["dt_sum"] += float(leave) - float(r["r4t"])
+                    delta = float(leave) - float(r["r4t"])
+                    s["dt_sum"] += delta
                     s["dt_n"] += 1
-                    if r["flow_lmin"] is not None:
-                        kw = float(r["flow_lmin"]) / 60.0 * CP_WATER * (float(leave) - float(r["r4t"]))
-                        s["heat_kwh"] += max(0.0, kw) * sample_interval_s / 3600.0
+                    if mode in MODES and r["flow_lmin"] is not None:
+                        flow = float(r["flow_lmin"])
+                        transfer = -delta if mode == "cooling" else delta
+                        if flow > 0 and transfer > 0 and math.isfinite(flow * transfer):
+                            s["heat_kwh"] += flow / 60.0 * CP_WATER * transfer * sample_interval_s / 3600.0
+                            s["heat_n"] += 1
             if r["power_w"] is not None:
                 s["power_kwh"] += float(r["power_w"]) / 1000.0 * sample_interval_s / 3600.0
     for (day, mode), s in smp.items():
@@ -131,7 +136,7 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
             "n": s["n"], "buh_n": s["buh_n"],
             "r4t_mean": s["r4t_sum"] / s["r4t_n"] if s["r4t_n"] else None,
             "dt_mean": s["dt_sum"] / s["dt_n"] if s["dt_n"] else None,
-            "heat_kwh": s["heat_kwh"] if s["dt_n"] else None,
+            "heat_kwh": s["heat_kwh"] if s["dt_n"] and mode in MODES else None, "heat_n": s["heat_n"],
             "power_kwh": s["power_kwh"] or None,
         }
 
@@ -262,12 +267,12 @@ async def report_days_through(conn: Any, today: str) -> list[str]:
         return [r[0] for r in await cur.fetchall()]
 
 
-async def prune_seasons(conn: Any, current_keys: list[str]) -> None:
-    """Drop season keys that do not belong to the new season calendar."""
-    params = ",".join("?" for _ in current_keys)
+async def prune_seasons(conn: Any, current_pairs: list[tuple[str, str]]) -> None:
+    """Drop stale season key/mode pairs after all replacements are written."""
     await conn.execute(
-        f"DELETE FROM period_reports WHERE period_type = 'season' AND period_key NOT IN ({params})",
-        current_keys,
+        "DELETE FROM period_reports WHERE period_type = 'season' AND (period_key, mode) NOT IN "
+        "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))",
+        (json.dumps(current_pairs),),
     )
 
 

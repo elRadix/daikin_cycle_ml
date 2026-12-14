@@ -3891,7 +3891,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 if (not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
                         or state.get("expect_v") != _day_expect.EXPECT_VERSION   # #547: backfill once
                         or state.get("checks_v") != _period_reports.CHECKS_VERSION  # #570: recheck once
-                        or state.get("season_start_month") != _period_reports.season_start_month(self.options)):
+                        or _report_builder.season_refresh_needed(state, _period_reports.season_start_month(self.options))):
                     await self.async_build_reports()
                 else:
                     await self.async_refresh_report_summary()

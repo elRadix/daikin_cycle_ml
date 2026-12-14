@@ -201,6 +201,7 @@ def build_mode_row(src: Mapping[str, Any], *, sample_interval_s: float) -> dict[
         "heat_est_kwh": _r(_num(samples.get("heat_kwh")), 3),
         "power_est_kwh": _r(_num(samples.get("power_kwh")), 3),
         "sample_s": int(n_s * sample_interval_s),
+        "heat_sample_s": int((samples.get("heat_n", n_s) or 0) * sample_interval_s),
     }
     return row
 
@@ -220,11 +221,15 @@ def check_mode_row(row: Mapping[str, Any], day_len_s: float) -> list[str]:
         ceiling = cop_accept_ceiling(float(t_out), float(lwt)) if lwt is not None and t_out is not None else None
         if cop < 1.0 or (ceiling is not None and cop > ceiling):
             out.append("cop_out_of_range")
-    share = (row.get("sample_s") or 0) / runtime if runtime else 0.0
-    if share >= CROSS_MIN_SHARE and th > 0.5:
-        for key, ref, flag in (("heat_est_kwh", th, "heat_mismatch"), ("power_est_kwh", el, "power_mismatch")):
+    if runtime and th > 0.5:
+        sample_s = row.get("sample_s") or 0
+        # Older frozen rows do not carry the directional thermal sample count.
+        heat_sample_s = row.get("heat_sample_s", sample_s) or 0
+        for key, ref, flag, seconds in (("heat_est_kwh", th, "heat_mismatch", heat_sample_s),
+                                        ("power_est_kwh", el, "power_mismatch", sample_s)):
+            share = seconds / runtime
             est = row.get(key)
-            if est and ref and abs(est / share - ref) / ref > CROSS_TOLERANCE:
+            if share >= CROSS_MIN_SHARE and est and ref and abs(est / share - ref) / ref > CROSS_TOLERANCE:
                 out.append(flag)
     if runtime > day_len_s + 60:
         out.append("runtime_bounds")
