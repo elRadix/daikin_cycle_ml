@@ -19,7 +19,10 @@ blueprint:
     smaller when they ran on the grid.
 
 
-    Version 1.0.1. Starts in Advise: it shows in the Efficiency card
+    Re-import Solar Boost and Smart Hot Water together for shared hot-water
+    ownership. Older imports can still write directly.
+
+    Version 1.0.2. Starts in Advise: it shows in the Efficiency card
     (Control tab) when it would boost and how much solar it would use. Act
     and Ask open after the readiness checks and 14 days of advice with a
     score. Read the guide and the risks first:
@@ -190,7 +193,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.0.1"
+  bp_version: "1.0.2"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"
   p1p2: "{{ ctl.get('p1p2') or {} }}"
@@ -293,37 +296,54 @@ actions:
       # putting the normal value back is always allowed
       - conditions: "{{ want_off }}"
         sequence:
+          - variables:
+              dhw_write: {applied: true}
           - choose:
-              - conditions: "{{ method == 'performance' }}"
+              - conditions: "{{ method in ['switch', 'target', 'performance'] }}"
                 sequence:
-                  - action: water_heater.set_operation_mode
-                    target: {entity_id: "{{ entity }}"}
-                    data: {operation_mode: "{{ normal }}"}
-              - conditions: "{{ method in ['target', 'offset'] }}"
-                sequence:
-                  - action: number.set_value
-                    target: {entity_id: "{{ entity }}"}
-                    data: {value: "{{ normal }}"}
-              - conditions: "{{ method == 'room' }}"
-                sequence:
-                  - action: climate.set_temperature
-                    target: {entity_id: "{{ entity }}"}
-                    data: {temperature: "{{ normal }}"}
+                  - action: daikin_cycle_ml.write_dhw_control
+                    response_variable: dhw_write
+                    data:
+                      entry_id: "{{ entry_id }}"
+                      automation: "{{ me }}"
+                      blueprint: solar_boost
+                      entity: "{{ entity }}"
+                      method: "{{ method }}"
+                      operation: release
+                      version: "{{ bp_version }}"
+                      reason: "{{ 'solar boost ended: ' ~ stop_why }}"
             default:
-              - action: switch.turn_off
-                target: {entity_id: "{{ entity }}"}
-          - action: daikin_cycle_ml.report_action
-            continue_on_error: true
-            data:
-              entry_id: "{{ entry_id }}"
-              automation: "{{ me }}"
-              blueprint: solar_boost
-              version: "{{ bp_version }}"
-              kind: release
-              entity: "{{ entity }}"
-              new: "{{ normal }}"
-              reason: "solar boost ended: {{ stop_why }}"
-          - if: "{{ notify_changes }}"
+              - choose:
+                  - conditions: "{{ method == 'performance' }}"
+                    sequence:
+                      - action: water_heater.set_operation_mode
+                        target: {entity_id: "{{ entity }}"}
+                        data: {operation_mode: "{{ normal }}"}
+                  - conditions: "{{ method in ['target', 'offset'] }}"
+                    sequence:
+                      - action: number.set_value
+                        target: {entity_id: "{{ entity }}"}
+                        data: {value: "{{ normal }}"}
+                  - conditions: "{{ method == 'room' }}"
+                    sequence:
+                      - action: climate.set_temperature
+                        target: {entity_id: "{{ entity }}"}
+                        data: {temperature: "{{ normal }}"}
+                default:
+                  - action: switch.turn_off
+                    target: {entity_id: "{{ entity }}"}
+              - action: daikin_cycle_ml.report_action
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  blueprint: solar_boost
+                  version: "{{ bp_version }}"
+                  kind: release
+                  entity: "{{ entity }}"
+                  new: "{{ normal }}"
+                  reason: "solar boost ended: {{ stop_why }}"
+          - if: "{{ notify_changes and dhw_write.get('applied', false) }}"
             then:
               - action: daikin_cycle_ml.notify
                 continue_on_error: true
@@ -359,40 +379,62 @@ actions:
                   no_advice_reason: "{{ solar.get('reason') or 'no spare solar' }}"
       - conditions: "{{ want_on }}"
         sequence:
+          - variables:
+              dhw_write: {applied: true}
           - choose:
-              - conditions: "{{ method == 'performance' }}"
+              - conditions: "{{ method in ['switch', 'target', 'performance'] }}"
                 sequence:
-                  - action: water_heater.set_operation_mode
-                    target: {entity_id: "{{ entity }}"}
-                    data: {operation_mode: performance}
-              - conditions: "{{ method in ['target', 'offset'] }}"
-                sequence:
-                  - action: number.set_value
-                    target: {entity_id: "{{ entity }}"}
-                    data: {value: "{{ boost_value }}"}
-              - conditions: "{{ method == 'room' }}"
-                sequence:
-                  - action: climate.set_temperature
-                    target: {entity_id: "{{ entity }}"}
-                    data: {temperature: "{{ boost_value }}"}
+                  - action: daikin_cycle_ml.write_dhw_control
+                    response_variable: dhw_write
+                    data:
+                      entry_id: "{{ entry_id }}"
+                      automation: "{{ me }}"
+                      blueprint: solar_boost
+                      entity: "{{ entity }}"
+                      method: "{{ method }}"
+                      operation: start
+                      advice_id: "{{ me_adv.get('id') }}"
+                      version: "{{ bp_version }}"
+                      kind: hold
+                      old: "{{ normal }}"
+                      new: "{{ boost_value }}"
+                      reason: "{{ why }}"
+                      max_hold_h: "{{ (boost.get('minutes', 60) | float(60)) / 60 + 0.5 }}"
             default:
-              - action: switch.turn_on
-                target: {entity_id: "{{ entity }}"}
-          - action: daikin_cycle_ml.report_action
-            continue_on_error: true
-            data:
-              entry_id: "{{ entry_id }}"
-              automation: "{{ me }}"
-              blueprint: solar_boost
-              version: "{{ bp_version }}"
-              kind: hold
-              entity: "{{ entity }}"
-              old: "{{ normal }}"
-              new: "{{ boost_value }}"
-              restore: "{{ normal }}"
-              max_hold_h: "{{ (boost.get('minutes', 60) | float(60)) / 60 + 0.5 }}"
-              reason: "{{ why }}"
-          - if: "{{ notify_changes }}"
+              - choose:
+                  - conditions: "{{ method == 'performance' }}"
+                    sequence:
+                      - action: water_heater.set_operation_mode
+                        target: {entity_id: "{{ entity }}"}
+                        data: {operation_mode: performance}
+                  - conditions: "{{ method in ['target', 'offset'] }}"
+                    sequence:
+                      - action: number.set_value
+                        target: {entity_id: "{{ entity }}"}
+                        data: {value: "{{ boost_value }}"}
+                  - conditions: "{{ method == 'room' }}"
+                    sequence:
+                      - action: climate.set_temperature
+                        target: {entity_id: "{{ entity }}"}
+                        data: {temperature: "{{ boost_value }}"}
+                default:
+                  - action: switch.turn_on
+                    target: {entity_id: "{{ entity }}"}
+              - action: daikin_cycle_ml.report_action
+                continue_on_error: true
+                data:
+                  entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  blueprint: solar_boost
+                  version: "{{ bp_version }}"
+                  kind: hold
+                  entity: "{{ entity }}"
+                  old: "{{ normal }}"
+                  new: "{{ boost_value }}"
+                  restore: "{{ normal }}"
+                  max_hold_h: "{{ (boost.get('minutes', 60) | float(60)) / 60 + 0.5 }}"
+                  reason: "{{ why }}"
+          - if: "{{ notify_changes and dhw_write.get('applied', false) }}"
             then:
               - action: daikin_cycle_ml.notify
                 continue_on_error: true
@@ -403,9 +445,17 @@ actions:
       # ESPAltherma releases a held target after N minutes without a new one: re-send it
       - conditions: "{{ active and method == 'target' and usable and boost_value is number }}"
         sequence:
-          - action: number.set_value
-            target: {entity_id: "{{ entity }}"}
-            data: {value: "{{ boost_value }}"}
+          - action: daikin_cycle_ml.write_dhw_control
+            response_variable: dhw_write
+            data:
+              entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              blueprint: solar_boost
+              entity: "{{ entity }}"
+              method: "{{ method }}"
+              operation: refresh
+              advice_id: "{{ me_adv.get('id') }}"
+              version: "{{ bp_version }}"
       # notify only: a message at the start of the window, nothing is switched
       - conditions: "{{ method == 'notify' and notify_changes and solar.get('want', false) and run_mode != 'advise' }}"
         sequence:

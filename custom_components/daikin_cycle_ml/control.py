@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import timedelta
 from functools import partial
 from typing import Any, cast
@@ -46,10 +46,11 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from .const import CONF_HEATING_SYSTEM, DOMAIN, MODE_DHW, MODE_HEATING
 from . import advice_ask, backtest_runner
-from .engine import blueprint_tuning as bt
+from . import dhw_actuator as da
+from .const import CONF_HEATING_SYSTEM, DOMAIN, MODE_DHW, MODE_HEATING
 from .engine import advice as adv
+from .engine import blueprint_tuning as bt
 from .engine import control_budget as cb
 from .engine import control_hold as ch
 from .engine import control_tracker as ct
@@ -62,6 +63,7 @@ _LOGGER = logging.getLogger(__name__)
 SERVICE_REPORT_ACTION = "report_action"
 SERVICE_SET_ACTIVE = "set_blueprint_active"
 SERVICE_RELEASE = "release_control"
+SERVICE_DHW_WRITE = "write_dhw_control"
 SERVICE_DISMISS_ADVICE = "dismiss_advice"
 SERVICE_APPROVE_ADVICE = "approve_advice"   # #645 PR4: Ask mode, Apply
 HOLD_CHECK_S = 60          # #646 §1: how often held values are checked
@@ -77,6 +79,22 @@ WATCHED_ROLES = ("lwt_offset", "lwt_offset_climate", "lwt_absolute", "room_clima
                  "curve_1_00", "curve_1_01", "curve_1_02", "curve_1_03",
                  "dhw", "dhw_boost", "dhw_setpoint", "dhw_target")      # #642 PR 2
 _UNSET = ("unknown", "unavailable", "")
+
+SCHEMA_DHW_WRITE = vol.Schema({
+    vol.Required("entry_id"): cv.string,
+    vol.Required("automation"): cv.entity_id,
+    vol.Required("blueprint"): vol.In(da.BLUEPRINTS),
+    vol.Required("entity"): cv.entity_id,
+    vol.Required("method"): vol.In(da.METHODS),
+    vol.Required("operation"): vol.In(da.KINDS),
+    vol.Optional("old"): vol.Any(None, vol.Coerce(float), cv.string),
+    vol.Optional("new"): vol.Any(None, vol.Coerce(float), cv.string),
+    vol.Optional("version", default=""): cv.string,
+    vol.Optional("advice_id"): vol.Any(None, cv.string),
+    vol.Optional("kind", default="hold"): vol.In(("hold", "start")),
+    vol.Optional("max_hold_h", default=3.0): vol.All(vol.Coerce(float), vol.Range(min=0.01, max=48)),
+    vol.Optional("reason", default=""): cv.string,
+})
 
 SCHEMA_REPORT = vol.Schema({
     vol.Required("automation"): cv.string,
@@ -198,7 +216,7 @@ def _beta_target(bp: str, inputs: Mapping[str, Any], controls: Mapping[str, Any]
     order = {"smart_hot_water": ("switch", "target"), "solar_boost": ("switch", "target", "offset", "room"),
              "cheap_hours_preheat": ("offset", "room")}[bp]
     if bp != "cheap_hours_preheat" and not p1p2.get("dhw_boost"):
-        order = ("target", "switch") + order[2:]      # the YAML: P1/P2 boost, then the ESP target, then the ESP boost
+        order = ("target", "switch", *order[2:])      # the YAML: P1/P2 boost, then the ESP target, then the ESP boost
     return next((by_method[m] for m in order if by_method[m]), None)
 
 
@@ -240,6 +258,11 @@ def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
             enabled = st is not None and (domain == "script" or st.state == "on")
             raw = getattr(ent, "raw_config", None)
             use = raw.get("use_blueprint") if isinstance(raw, Mapping) else None
+            if use is None and name in da.BLUEPRINTS:
+                # HA 2026.9 may expose the expanded config as raw_config;
+                # the original use_blueprint inputs remain on its entity.
+                original = getattr(ent, "_blueprint_inputs", None)
+                use = original.get("use_blueprint") if isinstance(original, Mapping) else None
             raw_inputs = use.get("input") if isinstance(use, Mapping) else None
             inputs = dict(raw_inputs) if isinstance(raw_inputs, Mapping) else {}
             attrs = sensors.get(inputs.get("dcm_sensor") or default_sensor, {})
@@ -259,6 +282,9 @@ def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
             out[ent.entity_id] = {"blueprint": name, "domain": domain, "enabled": enabled,
                                   "since": st.last_changed.timestamp() if st is not None else None,
                                   "inputs": inputs, "entry_id": unit_id,
+                                  "source_entry_id": entry_id,
+                                  "control_sensor": ((attrs.get("entity_map") or {}).get("sensor") or {}).get("control"),
+                                  "source_controls": attrs.get("controls") or {},
                                   "target": target, "targets": targets,
                                   "target_unique_entry": unit_id if len(physical_units) == 1 else None,
                                   "target_changed_ts": live.last_changed.timestamp() if live is not None and live.state not in _UNSET else None}
@@ -322,6 +348,46 @@ async def async_restore(hass: HomeAssistant, state: dict[str, Any], entities: li
     """#646 §1: put the held values of ``entities`` back. Each restore is
     logged as a release by the blueprint that held it, so its state change
     is not counted as a change from outside."""
+    out = []
+    for ent in entities:
+        row = (state.get("held") or {}).get(ent) or {}
+        if row.get("dhw_method"):
+            scope = row.get("dhw_scope")
+            async with da.claim_lock(hass, ent, scope):
+                row = (state.get("held") or {}).get(ent)
+                if row is None:
+                    continue
+                method = row.get("dhw_method")
+                current = da.value_of(hass.states.get(ent), method)
+                if current is None:
+                    continue  # preserve the obligation through bridge outages
+                if not da.same(current, row.get("value")):
+                    now = time.time()
+                    if da.same(current, row.get("normal")):
+                        # Old normal may still be read-back from a pending
+                        # intent; only the expiry/next check can settle it.
+                        if now < float(row.get("max_until") or now):
+                            continue
+                        label = "already back at the usual setting"
+                    else:
+                        label = "changed outside the blueprint"
+                    rec = ch.release(state, ent, now=now, reason=label, ok=True)
+                    assert rec is not None  # the row was checked under the lock, without an intervening await
+                    out.append(rec)
+                    continue
+                out.extend(await _restore_entities(hass, state, [ent], reason, backends))
+                if not state["held"].get(ent):
+                    until = time.time() + da.RELEASE_GRACE_S
+                    da.cooldown(state, ent, until)
+                    if scope:
+                        da.cooldown(state, scope, until)
+        else:
+            out.extend(await _restore_entities(hass, state, [ent], reason, backends))
+    return out
+
+
+async def _restore_entities(hass: HomeAssistant, state: dict[str, Any], entities: list[str], reason: str,
+                            backends: Mapping[str, str] | None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for ent in entities:
         row = (state.get("held") or {}).get(ent)
@@ -432,8 +498,9 @@ class ControlTracker:
 
     def watched_entities(self) -> frozenset[str]:
         from .blueprint_support import controls_cached
-        ents = {entity for ctrl in ct.active_controllers(self.state, time.time()).values()
-                for entity in ctrl.get("entities") or ()}
+        ents = set(self.state.get("held") or {})
+        ents.update(entity for ctrl in ct.active_controllers(self.state, time.time()).values()
+                for entity in ctrl.get("entities") or ())
         entry = getattr(self.coordinator, "entry", None)
         roles: dict[str, str] = {}
         if entry is not None:
@@ -483,6 +550,12 @@ class ControlTracker:
                 ct.record_change(self.state, now=time.time(), entity=ent,
                                  old=old_value(st, key), new=new, by="user", user_id=user,
                                  context_id=event.context.id)
+                row = (self.state.get("held") or {}).get(ent) or {}
+                if row.get("dhw_method"):
+                    until = max(float(row.get("max_until") or 0), time.time() + da.RELEASE_GRACE_S)
+                    da.cooldown(self.state, ent, until)
+                    if row.get("dhw_scope"):
+                        da.cooldown(self.state, row["dhw_scope"], until)
                 ch.take_over(self.state, ent)   # #646 §1: the person owns it now
                 self._save()
 
@@ -590,6 +663,91 @@ class ControlTracker:
         return {"recorded": True, "kind": action["kind"],
                 **ct.verdict(ctrl, list(self.state.get("rooms") or []), now)}
 
+    def _known_dhw_targets(self) -> set[str]:
+        from .blueprint_support import controls_cached
+        entry = getattr(self.coordinator, "entry", None)
+        controls = controls_cached(self.hass, entry) if entry is not None else {}
+        return {entity for backend in ("p1p2", "onecta", "espaltherma_v2")
+                for key, entity in (controls.get(backend) or {}).items()
+                if key in ("dhw", "dhw_boost", "dhw_target", "dhw_setpoint") and entity}
+
+    async def async_dhw_write(self, data: dict[str, Any], context: Context,
+                              peers: list[ControlTracker],
+                              authorized: Callable[[], bool] | None = None) -> dict[str, Any]:
+        """Validate, persist and dispatch under one actuator lock."""
+        entity, method = data["entity"], data["method"]
+        operation, owner, bp = data["operation"], data["automation"], data["blueprint"]
+        if operation == "start" and bp == "smart_hot_water":
+            await asyncio.sleep(da.SOLAR_GRACE_S)
+        known = self._known_dhw_targets()
+        scope = ("tank:" + self.entry_id if entity in known
+                 and not any(entity in peer._known_dhw_targets() for peer in peers) else None)
+        async with da.claim_lock(self.hass, entity, scope):
+            if authorized is not None and not authorized():
+                return {"applied": False}
+            row = (self.state.get("held") or {}).get(entity)
+            current = da.value_of(self.hass.states.get(entity), method)
+            if operation == "start":
+                old, value = data.get("old"), data.get("new")
+                contenders = [*peers, self]
+                if (current is None or not da.same(current, old) or da.same(old, value)
+                        or da.command(entity, method, old) is None or any(
+                            t.state.get("held", {}).get(entity) or da.cooling(t.state, entity, time.time())
+                            for t in contenders) or (scope and (
+                                da.cooling(self.state, scope, time.time()) or any(
+                                    key in known or other.get("dhw_scope") == scope
+                                    for key, other in self.state.get("held", {}).items())))):
+                    return {"applied": False}
+                call = da.command(entity, method, value)
+                if call is None:
+                    return {"applied": False}
+                # Persist the intended owner and restore value before an external
+                # write. A restart can distinguish unchanged/owned/other values.
+                ch.register(self.state, now=time.time(), automation=owner, blueprint=bp, kind=data["kind"],
+                            entity=entity, old=old, new=value, restore=old, max_hold_h=data["max_hold_h"])
+                row = self.state["held"][entity]
+                row["dhw_method"] = method
+                row["dhw_scope"] = scope
+                self.refresh_watch()
+                await self._store.async_save(self.state)
+                if self.state["held"].get(entity) is not row:
+                    return {"applied": False}
+                if authorized is not None and not authorized():
+                    self.state["held"].pop(entity)
+                    await self._store.async_save(self.state)
+                    return {"applied": False}
+            elif row is None or not da.owner_matches(row, owner, bp) or row.get("dhw_method", method) != method:
+                return {"applied": False}
+            else:
+                value = row.get("normal") if operation == "release" else row.get("value")
+                if current is None or not (da.same(current, row.get("value")) or da.same(current, row.get("normal"))):
+                    return {"applied": False}
+                if operation == "release" and da.same(current, value):
+                    # Read-back may lag the accepted start. Do not lose the
+                    # restore obligation simply because the old value is still visible.
+                    return {"applied": False}
+                call = da.command(entity, method, value)
+            if call is None:
+                return {"applied": False}
+            domain, service, payload = call
+            command_context = Context(parent_id=context.id)
+            async with asyncio.timeout(RESTORE_TIMEOUT_S):
+                await self.hass.services.async_call(domain, service, payload, blocking=True, context=command_context)
+            if self.state["held"].get(entity) is not row:
+                return {"applied": False}  # a person took over while the write was in flight
+            if operation == "start":
+                row["dhw_dispatched"] = True
+            if operation != "refresh":
+                if operation == "release":
+                    until = time.time() + da.RELEASE_GRACE_S
+                    da.cooldown(self.state, entity, until)
+                    if scope:
+                        da.cooldown(self.state, scope, until)
+                self.report({**data, "kind": "release" if operation == "release" else data["kind"],
+                             "new": value, "restore": data.get("old")}, command_context)
+                await self._store.async_save(self.state)
+            return {"applied": True}
+
     def _report_advice(self, now: float, data: Mapping[str, Any]) -> dict[str, Any]:
         """#645: an advice is stored on its own; it is not an action and does
         not make the blueprint a controller of the heat pump."""
@@ -636,6 +794,7 @@ class ControlTracker:
         """#659: the room input is an average of rooms (group / min_max)
         while the target is one room's setpoint (thermostat or entity)."""
         from homeassistant.helpers import entity_registry as er
+
         from .blueprint_support import live_flags
         ent = getattr(self.coordinator, "indoor_temp_entity", None)
         st = self.hass.states.get(ent) if ent else None
@@ -964,6 +1123,78 @@ async def async_setup_control(hass: HomeAssistant, coordinator: Any, entry_id: s
     return tracker
 
 
+def _dhw_targets(hass: HomeAssistant, info: Mapping[str, Any]) -> set[tuple[str, str]]:
+    """Mirror only the DHW branches of both official blueprint selectors."""
+    inputs = info.get("inputs") or {}
+    controls = info.get("source_controls") or {}
+    p1p2, esp = controls.get("p1p2") or {}, controls.get("espaltherma_v2") or {}
+    heater = (controls.get("onecta") or {}).get("dhw")
+    st = hass.states.get(heater) if heater else None
+    explicit = inputs.get("control_entity")
+    method = inputs.get("method", "auto")
+    primary = {"switch": p1p2.get("dhw_boost") or esp.get("dhw_boost"),
+               "target": esp.get("dhw_target"), "performance": heater}
+    if method == "auto":
+        method = ("switch" if p1p2.get("dhw_boost") else "target" if esp.get("dhw_target")
+                  else "switch" if esp.get("dhw_boost") else "performance"
+                  if st is not None and "performance" in (st.attributes.get("operation_list") or ()) else "notify")
+    result: set[tuple[str, str]] = set()
+    if target := explicit or primary.get(method):
+        if method in primary and (info["blueprint"] != "smart_hot_water" or inputs.get("strategy", "move") == "extra"):
+            result.add((target, method))
+    if info["blueprint"] == "smart_hot_water":
+        heater_has_target = st is not None and st.state not in _UNSET and int(st.attributes.get("supported_features") or 0) & 1
+        temp = inputs.get("temp_entity") or (heater if heater_has_target else esp.get("dhw_target"))
+        if temp:
+            result.add((temp, "target" if temp.startswith("number.") else "temperature"))
+    return result
+
+
+def _dhw_authorized(hass: HomeAssistant, tracker: ControlTracker, data: Mapping[str, Any]) -> bool:
+    info = discover_instances(hass).get(data["automation"]) or {}
+    if (not info.get("enabled") or info.get("blueprint") != data["blueprint"]
+            or info.get("source_entry_id") != tracker.entry_id
+            or info.get("entry_id") not in (None, tracker.entry_id)):
+        return False
+    if data["operation"] == "release":
+        return True  # dispatcher still requires the existing owner and method
+    entity, method = data["entity"], data["method"]
+    if (entity, method) not in _dhw_targets(hass, info):
+        return False
+    sensor = info.get("control_sensor")
+    st = hass.states.get(sensor) if sensor else None
+    gate = (st.attributes.get("act_gate") or {}).get(data["automation"]) if st and st.state not in _UNSET else None
+    if not isinstance(gate, Mapping) or gate.get("allowed") is not True:
+        return False
+    mode = (info.get("inputs") or {}).get("run_mode", "advise")
+    if mode == "ask":
+        advice: Mapping[str, Any] = next((r for r in reversed(tracker.state.get("advice") or [])
+                       if r["automation"] == data["automation"]), {})
+        if (not data.get("advice_id") or advice.get("id") != data["advice_id"]
+                or advice.get("blueprint") != data["blueprint"] or advice.get("status") not in ("approved", "followed")
+                or float(advice.get("expires_ts") or 0) <= time.time()):
+            return False
+    elif mode != "act":
+        return False
+    return data["operation"] != "start" or da.valid_start(hass.states.get(entity), method, data.get("new"))
+
+
+async def _handle_dhw_write(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    await _require_admin_if_user(hass, call)
+    from .services import _resolve_optional_coordinator
+    tracker = tracker_of(_resolve_optional_coordinator(hass, call.data["entry_id"]))
+    if tracker is None:
+        return {"applied": False}
+    peers = []
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        peer = tracker_of(getattr(entry, "runtime_data", None))
+        if peer is not None and peer is not tracker:
+            peers.append(peer)
+    data = dict(call.data)
+    return await tracker.async_dhw_write(data, call.context, peers,
+                                         lambda: _dhw_authorized(hass, tracker, data))
+
+
 async def _handle_report(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     from .services import _resolve_optional_coordinator
     coord = _resolve_optional_coordinator(hass, call.data.get("entry_id"))
@@ -1057,6 +1288,8 @@ async def async_release_removed_entry(hass: HomeAssistant, entry_id: str) -> lis
 
 
 def async_register_control_service(hass: HomeAssistant) -> None:
+    hass.services.async_register(DOMAIN, SERVICE_DHW_WRITE, partial(_handle_dhw_write, hass),
+                                 schema=SCHEMA_DHW_WRITE, supports_response=SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, SERVICE_REPORT_ACTION, partial(_handle_report, hass),
                                  schema=SCHEMA_REPORT, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, SERVICE_SET_ACTIVE, partial(_handle_set_active, hass),

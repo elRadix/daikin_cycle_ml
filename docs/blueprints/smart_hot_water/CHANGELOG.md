@@ -1,5 +1,11 @@
 # Changelog: Smart hot water (boost)
 
+## [1.1.3] - 2026-12-14
+
+- Coordinate hot-water actuator ownership before writing, including restore
+  and target refresh. Re-import both hot-water blueprints before running
+  them together in Act or Ask; older imports still write directly (#893).
+
 ## [1.1.2] - 2026-12-14
 
 - Keep a raised target bound to its original provider until it is restored
