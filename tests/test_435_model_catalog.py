@@ -208,7 +208,9 @@ async def test_wizard_family_pick_unchanged(hass):
     sel = r["data_schema"].schema
     model_key = next(k for k in sel if str(k) == "model")
     opts = [o["value"] for o in sel[model_key].config["options"]]
-    assert opts == ["erga04eav3", "erga06eav3", "erga08eav3", "erga08evh7"]
+    assert opts == ["erga04eav3", "erga06eav3", "erga08eav3", "erga08evh7",
+                    "erga04dav3", "erga04dav3a", "erga06dav3", "erga06dav3a",
+                    "erga08dav3", "erga08dav3a"]
     flow.async_abort(r["flow_id"])
 
 
