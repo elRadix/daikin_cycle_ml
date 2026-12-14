@@ -113,7 +113,8 @@ def test_merge_block_contains_rollup_call():
     from custom_components.daikin_cycle_ml.coordinator import (
         DaikinCycleMLCoordinator,
     )
-    src = inspect.getsource(DaikinCycleMLCoordinator._process_new_cycle)
+    # The outer method now only acquires the per-entry learner lock.
+    src = inspect.getsource(DaikinCycleMLCoordinator._process_new_cycle_locked)
     lines = src.split("\n")
     merge_ln = next(
         (i for i, ln in enumerate(lines) if "forward-merged" in ln), None
