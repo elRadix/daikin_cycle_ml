@@ -13,7 +13,8 @@ heat pump's model code (tank volume).
 
 from __future__ import annotations
 
-import re
+from ..model_metadata import cylinder_litres
+
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
@@ -49,9 +50,7 @@ CONF_WEATHER = "weather_entity"      # const.CONF_WEATHER_ENTITY (#547)
 OVERRIDABLE = ("solar", "import_price", "export_price", "battery", "gas", "p1_peak", "weather", "tank")
 LINES = ("solar", "grid", "import_price", "export_price", "battery", "gas", "p1_peak",
          "weather", "tank", "heat_pump_meter")
-# Daikin tank codes: ETVX...S18 = 180 L, EKHWS200 = 200 L, EKHWP300 = 300 L
-_TANK_RES = (re.compile(r"S(1[5-9]|2[0-9]|3[0-9])(?=[A-Z]|$)"),
-             re.compile(r"EKHW[SPET]?[A-Z]?(\d{3})"))
+# Conventional tank code parsing is shared with the model catalogue.
 
 
 def _get(m: Any, key: str) -> Any:
@@ -59,13 +58,8 @@ def _get(m: Any, key: str) -> Any:
 
 
 def tank_litres(model: Any) -> int | None:
-    """The tank volume in a Daikin model / tank code, or None."""
-    code = str(model or "").upper().replace(" ", "")
-    m = _TANK_RES[1].search(code)
-    if m:
-        return int(m.group(1))
-    m = _TANK_RES[0].search(code)
-    return int(m.group(1)) * 10 if m else None
+    """Nominal conventional cylinder volume; not ECH2O store volume."""
+    return cylinder_litres(model)
 
 
 def _grid(src: Mapping[str, Any]) -> dict[str, Any]:
