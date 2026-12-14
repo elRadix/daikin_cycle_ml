@@ -284,6 +284,8 @@ async def _do_recompute_baseline(coordinator: Any, days: int) -> dict[str, Any]:
             "days": days,
             "error": str(err),
         }
+    if stats.get("reason") == "persist_failed":
+        return {"computed": False, "days": days, **stats}
     if stats.get("reason") == "no_data" or not stats.get("cycles"):
         return {"computed": False, "reason": "no_data", "days": days, "samples": 0}
     return {"computed": True, "days": days, **stats}

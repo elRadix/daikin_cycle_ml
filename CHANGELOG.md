@@ -64,6 +64,9 @@
 - Ignore a duplicate cycle completion for ML learning when the database confirms
   the cycle is already recorded, without suppressing learning on storage errors (#834).
 
+- Keep the previous ML checkpoints and retry relearning if either rebuilt
+  learner cannot be saved (#846).
+
 - Score each live heating cycle against the adaptive duration cutoff from
   prior cycles, so a run cannot change its own training eligibility (#830).
 

@@ -339,6 +339,7 @@ def _relearn_db(recs=None, err=None):
     db.async_get_model_state = AsyncMock(return_value=None)
     db.async_set_model_state = AsyncMock()
     db.async_set_cluster_ids = AsyncMock(return_value=0)
+    db.async_publish_relearn_models = AsyncMock()
     return db
 
 
@@ -377,10 +378,12 @@ async def test_recompute_happy():
     out = await _do_recompute_baseline(c, 7)
     assert out["computed"] is True
     assert out["samples"] == 5
-    # #443: baseline + adaptive + kmeans attempt (too few cycles per mode)
+    # The rebuilt baseline and adaptive learner publish atomically.
+    db.async_publish_relearn_models.assert_awaited_once_with(
+        c.baseline.to_dict(), c.adaptive.to_dict()
+    )
     keys = [call.args[0] for call in db.async_set_model_state.await_args_list]
-    assert keys[0] == "baseline_state"
-    assert "kmeans_state" in keys
+    assert keys == ["kmeans_state"]
     assert out["kmeans"]["reason"] == "too_few"
 
 

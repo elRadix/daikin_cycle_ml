@@ -2901,6 +2901,37 @@ class CycleDB:
         )
         await conn.commit()
 
+    async def async_publish_relearn_models(
+        self, baseline: dict[str, Any], adaptive: dict[str, Any] | None,
+    ) -> None:
+        """Commit a rebuilt baseline and its duration learner together."""
+        from ..const import MODEL_STATE_ADAPTIVE
+
+        now = time.time()
+        rows = [("baseline_state", json.dumps(baseline), now)]
+        if adaptive is not None:
+            rows.append((MODEL_STATE_ADAPTIVE, json.dumps(adaptive), now))
+
+        async def write(conn: aiosqlite.Connection) -> None:
+            await conn.execute("BEGIN IMMEDIATE")
+            try:
+                await conn.executemany(
+                    "INSERT OR REPLACE INTO model_state(key, value_json, updated_ts) VALUES (?, ?, ?)",
+                    rows,
+                )
+                await conn.commit()
+            except (Exception, asyncio.CancelledError):
+                await conn.rollback()
+                raise
+
+        if self._path == ":memory:":
+            await write(self._require())
+        else:
+            # Don't let an unrelated operation on the normal connection
+            # commit a partial learner pair during this write.
+            async with aiosqlite.connect(self._path) as conn:
+                await write(conn)
+
     async def async_set_model_state(self, key: str, value: Any) -> None:
         conn = self._require()
         await conn.execute(

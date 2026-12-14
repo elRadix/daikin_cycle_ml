@@ -6288,6 +6288,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 "repair": await self.db.async_repair_co_fire_cop(),
             }
             stats.update(await self.async_relearn_models(days=90))
+            if stats.get("reason") == "persist_failed":
+                return False
             await self.db.async_set_model_state(
                 ML_V2_RELEARN_MARKER,
                 {"completed": True, "ml_version": ML_VERSION, **stats},
@@ -6327,12 +6329,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 replay_adaptive.observe_cycle(mode, dur)
         if not fresh.total_samples():
             return {"cycles": len(cycles), "samples": 0, "reason": "no_data"}
-        self.baseline = fresh
-        await self.async_save_baseline_state()
         kept = 0
+        rebuilt_adaptive = None
         if runs:
-            kept = self.adaptive.replace_run_samples(runs)
-            await self.async_save_adaptive_state()
+            rebuilt_adaptive = AdaptiveThresholds.from_dict(self.adaptive.to_dict())
+            kept = rebuilt_adaptive.replace_run_samples(runs)
+        try:
+            await self.db.async_publish_relearn_models(
+                fresh.to_dict(),
+                rebuilt_adaptive.to_dict() if rebuilt_adaptive is not None else None,
+            )
+        except Exception:
+            _LOGGER.exception("Relearned model checkpoint failed")
+            return {"cycles": len(cycles), "samples": 0, "reason": "persist_failed"}
+        self.baseline = fresh
+        if rebuilt_adaptive is not None:
+            self.adaptive = rebuilt_adaptive
         km = await self.async_run_kmeans(days=days)
         return {
             "cycles": len(cycles),
