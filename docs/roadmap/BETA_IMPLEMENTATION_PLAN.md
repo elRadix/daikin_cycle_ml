@@ -220,8 +220,12 @@ The native Planner heat-arrival preview is merged (#817). Continue
 held-out recorded-room validation by Home Profile emitter. Mixed or unknown
 emitters keep the existing plan. No new setup, exports, or change to automatic
 control. [#818](https://github.com/elRadix/daikin_cycle_ml/issues/818) tracks
-shadow-only evaluation for Room Start/Stop, Cheap Hours Preheat and LWT
-Comfort Trim; no new blueprint behavior is shipped by #817.
+shadow-only evaluation. Room Start/Stop and Cheap Hours Preheat now trace
+whether verified dispatch evidence is available (#824); they withhold a shadow
+recommendation without it. Efficiency 1.24.4 shows modeled residual heat beside
+an observed same-entry LWT offset change (#825). That context is not proof of
+causation or device readback. Live paired evidence remains open; action gating
+and the trim-specific cooldown are unchanged.
 
 The Building card improvements (#632) are merged into beta; Configure help
 remains open. Keep live Planner confirmation (#672), real P1/P2 verification
@@ -407,3 +411,6 @@ tests under xdist (pass alone).
 | 81c45b3 | #816 / #814: automatic heat-arrival evaluation from paired Recorder history merged on beta. Diagnostics only; no real-home result or control changes. |
 | 360149f | #817 / #814: native Planner 2.3.0 models heat already reaching the room from supported, evidence-qualified Home Profiles. Exact-head CI, Hassfest and HACS green. Advice only; no automatic control or recorded-home result. |
 | 25b1b76 | #821 / #820 / #673: chronological v2 replay baseline merged. Synthetic smoke test and recorded fixture limitations are documented; no model, control, or release changes. |
+| 8bfa9d1 | #822: record the ML v2 replay baseline and its evidence limits. |
+| ebd3b18 | #824 / #818: add withheld-evidence traces to Room Start/Stop and Cheap Hours Preheat; no shadow recommendation without verified dispatch. Exact-head GitHub CI, Hassfest and HACS green. |
+| ddf212c | #825 / #818: Efficiency 1.24.4 adds read-only LWT residual-heat context; no causal claim, cooldown change or actuation. Exact-head GitHub CI, Hassfest and HACS green; field verification remains open. |
