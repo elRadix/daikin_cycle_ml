@@ -1,6 +1,8 @@
 """DataUpdateCoordinator for Daikin Cycle ML."""
 from __future__ import annotations
 
+from .model_metadata import effective_supply_phases
+
 import asyncio
 import contextlib
 import functools
@@ -2429,8 +2431,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             BUH_STEP2_KW_DEFAULT,
             ELECTRICAL_OFFSET_W_V1,
             INV_PRIMARY_CURRENT_KEY,
-            SUPPLY_PHASES_DEFAULT,
-            VOLTAGE_NOMINAL_V,
+                VOLTAGE_NOMINAL_V,
         )
         if not attrs:
             return None
@@ -2441,7 +2442,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if inv_a <= 0:
             return None
         opts = getattr(self, "options", None) or {}
-        phases = int(opts.get("supply_phases", SUPPLY_PHASES_DEFAULT))
+        phases = effective_supply_phases(opts, (getattr(getattr(self, "entry", None), "data", None) or {}).get("model"))
         base_w = inv_a * VOLTAGE_NOMINAL_V * phases
         buh_w = 0.0
         if self._is_on(attrs.get(BUH_STEP1_KEY)):
