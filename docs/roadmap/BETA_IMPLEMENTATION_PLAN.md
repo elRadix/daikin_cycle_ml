@@ -210,6 +210,11 @@ unchanged.
 
 ## Next beta work
 
+ML v3 (#673) starts with [P0 #820](https://github.com/elRadix/daikin_cycle_ml/issues/820).
+The v2 baseline replay is merged (#821); training-data and clustering
+corrections are in progress. Contextual models and Planner shadow work stay
+behind the benchmark and recorded-evidence gates.
+
 The native Planner heat-arrival preview is merged (#817). Continue
 [#814](https://github.com/elRadix/daikin_cycle_ml/issues/814) under #655 with
 held-out recorded-room validation by Home Profile emitter. Mixed or unknown
@@ -401,3 +406,4 @@ tests under xdist (pass alone).
 | fe78992 | #813 / #631: Building 1.11.0 labels the verified ERLQ004/006/008CAV3 datasheet estimate. Measured evidence wins; control thresholds unchanged. |
 | 81c45b3 | #816 / #814: automatic heat-arrival evaluation from paired Recorder history merged on beta. Diagnostics only; no real-home result or control changes. |
 | 360149f | #817 / #814: native Planner 2.3.0 models heat already reaching the room from supported, evidence-qualified Home Profiles. Exact-head CI, Hassfest and HACS green. Advice only; no automatic control or recorded-home result. |
+| 25b1b76 | #821 / #820 / #673: chronological v2 replay baseline merged. Synthetic smoke test and recorded fixture limitations are documented; no model, control, or release changes. |
