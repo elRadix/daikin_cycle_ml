@@ -17,6 +17,9 @@
 
 ### Changed
 
+- Update the beta implementation roadmap with verified merge history and
+  separate automated completion from outstanding field validation.
+
 - Run pull-request validation on the beta branch as well as main.
 
 - Efficiency card 1.24.2: a cleaner Control log; a readback folds into the blueprint row it confirms, short names, climate values as numbers, the blueprint's reason shown.
