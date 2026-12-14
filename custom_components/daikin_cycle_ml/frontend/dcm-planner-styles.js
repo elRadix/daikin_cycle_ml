@@ -69,6 +69,9 @@
     .hw-tank .readout { fill: var(--primary-text-color, #17242d); font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
     .hw-reserve-label { margin-top: 5px; font-size: .88em; }
     .hw-measure { font-size: .79em; color: var(--secondary-text-color); }
+    .hw-probes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); gap: 5px 10px; }
+    .hw-probes dt { overflow-wrap: anywhere; }
+    .hw-probes dd { margin: 0; font-weight: 700; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
     .hw-extra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
       padding: 14px; margin: 12px 0; border: 1px solid var(--divider-color); border-radius: 16px; }
     .hw-extra > div:first-child { flex: 1 1 200px; min-width: 0; }

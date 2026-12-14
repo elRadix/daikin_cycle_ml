@@ -1,0 +1,62 @@
+"""Read-only companion temperature, bound to the selected primary tank entity."""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
+
+from .engine.timer_health import latest_source_report
+
+SECOND_ATTRIBUTE = "2nd Domestic hot water temperature"
+SECOND_SUFFIX = "_2nd_domestic_hot_water_temperature"
+PRIMARY_SUFFIX = "_dhw_tank_temp_r5t"
+UNAVAILABLE = {"unavailable", "unknown"}
+
+
+def _reading(hass: HomeAssistant, state: State, value: Any, unit: str) -> dict[str, float | None]:
+    temp: float | None = None
+    if state.state not in UNAVAILABLE and not isinstance(value, bool):
+        try:
+            candidate = float(value)
+        except (ValueError, TypeError):
+            candidate = math.nan
+        if unit == "°F":
+            candidate = (candidate - 32) / 1.8
+        if unit in ("°C", "°F") and 0 <= candidate <= 90:
+            temp = candidate
+    return {"temp_c": temp, "reported_ts": latest_source_report(hass.states, (state.entity_id,)) or None}
+
+
+def companion(hass: HomeAssistant, primary: str | None) -> dict[str, float | None] | None:
+    """Same payload, registered device, or exact sibling of a selected source.
+
+    An entity name fallback is used only when both entities lack a registered
+    device. A known device mismatch is never overridden by the name.
+    """
+    st = hass.states.get(primary) if primary else None
+    if st is None:
+        return None
+    if SECOND_ATTRIBUTE in st.attributes:
+        return _reading(hass, st, st.attributes[SECOND_ATTRIBUTE], "°C")
+    registry = er.async_get(hass)
+    entry = registry.async_get(st.entity_id)
+    if entry is not None and entry.device_id:
+        matches = [peer.entity_id for peer in er.async_entries_for_device(registry, entry.device_id)
+                   if peer.platform == entry.platform and peer.entity_id.startswith("sensor.")
+                   and peer.entity_id.endswith(SECOND_SUFFIX) and peer.disabled_by is None]
+        if len(matches) != 1:
+            return None
+        second = hass.states.get(matches[0])
+    elif st.entity_id.endswith(PRIMARY_SUFFIX):
+        sibling = st.entity_id.removesuffix(PRIMARY_SUFFIX) + SECOND_SUFFIX
+        peer = registry.async_get(sibling)
+        if peer is not None and (peer.device_id or peer.disabled_by is not None):
+            return None
+        second = hass.states.get(sibling)
+    else:
+        return None
+    if second is None:
+        return None
+    return _reading(hass, second, second.state, str(second.attributes.get("unit_of_measurement")))

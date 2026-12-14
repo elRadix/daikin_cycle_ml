@@ -4,6 +4,9 @@
 
 ### Added
 
+- Show a verified same-source second tank probe alongside the primary
+  tank reading in Planner Hot Water, without changing reserve or control (#910).
+
 - Keep the latest validated weather hours for the Home Assistant calendar day
   and mark cached Planner estimates during provider outages. Partial refreshes
   update only the available hours; cached guesses do not authorize heating

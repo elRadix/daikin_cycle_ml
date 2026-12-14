@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.12.0] - 2026-12-14
+
+### Added
+
+- Show the primary and second tank readings together when they are from the
+  same source. The second probe is display only (#910).
+
 ## [2.11.0] - 2026-12-14
 
 ### Added

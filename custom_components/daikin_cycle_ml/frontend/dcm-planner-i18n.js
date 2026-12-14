@@ -57,6 +57,10 @@
         modelled_head: "Modelled opportunities today", m_house: "Pre-heat and coast", m_dhw: "Hot water moves",
         modelled_none: "Nothing to gain in today's plan.", modelled_basis: "Modelled by the plan; not added to the measured cost above." },
       waterComfort: {
+        primaryProbe: "Primary tank probe",
+        secondProbe: "Second tank probe",
+        secondReport: "Second probe last reported {time}",
+        secondUnavailable: "Second probe unavailable",
         extraBoost: {
           preview: "Find the best time", previewHelp: "Checks solar and heat-pump efficiency. It won’t start or schedule a reheat.",
           request: "Request extra hot water", cancel: "Cancel request", queueHelp: "Asks Smart Hot Water to schedule one extra reheat if needed. The regular schedule and disinfection are unchanged.", requestHelp: "One-time extra reheat requests do not change the regular schedule.",
@@ -201,6 +205,10 @@
         modelled_head: "Berekende kansen vandaag", m_house: "Voorstoken en uitrollen", m_dhw: "Warm water verschuiven",
         modelled_none: "Het plan van vandaag heeft niets te winnen.", modelled_basis: "Berekend door het plan; niet opgeteld bij de gemeten kosten hierboven." },
       waterComfort: {
+        primaryProbe: "Primaire tanksensor",
+        secondProbe: "Tweede tanksensor",
+        secondReport: "Tweede sensor voor het laatst gemeld om {time}",
+        secondUnavailable: "Tweede tanksensor niet beschikbaar",
         extraBoost: {
           preview: "Vind het beste moment", previewHelp: "Controleert de zon en het rendement. Er wordt geen opwarming gestart of ingepland.",
           request: "Extra warm water aanvragen", cancel: "Aanvraag annuleren", queueHelp: "Vraagt Slim warm water zo nodig één extra opwarmbeurt te plannen. Het normale schema en de desinfectie blijven ongewijzigd.", requestHelp: "Eenmalige extra opwarmbeurten veranderen het normale schema niet.",
@@ -345,6 +353,10 @@
         modelled_head: "Opportunités modélisées aujourd'hui", m_house: "Préchauffe et roue libre", m_dhw: "Déplacements de l'eau chaude",
         modelled_none: "Rien à gagner dans le plan du jour.", modelled_basis: "Modélisé par le plan ; non ajouté au coût mesuré ci-dessus." },
       waterComfort: {
+        primaryProbe: "Sonde principale du ballon",
+        secondProbe: "Seconde sonde du ballon",
+        secondReport: "Dernier relevé de la seconde sonde : {time}",
+        secondUnavailable: "Seconde sonde indisponible",
         extraBoost: {
           preview: "Trouver le meilleur créneau", previewHelp: "Compare le solaire et le rendement. Aucune chauffe n’est lancée ni programmée.",
           request: "Demander de l’eau chaude en plus", cancel: "Annuler la demande", queueHelp: "Demande à Eau chaude intelligente de prévoir une chauffe supplémentaire si nécessaire. Le programme habituel et la désinfection ne changent pas.", requestHelp: "Une demande ponctuelle ne change pas le programme habituel.",
@@ -489,6 +501,10 @@
         modelled_head: "Opportunità modellate oggi", m_house: "Preriscaldo e inerzia", m_dhw: "Spostamenti dell'acqua calda",
         modelled_none: "Niente da guadagnare nel piano di oggi.", modelled_basis: "Modellato dal piano; non sommato al costo misurato sopra." },
       waterComfort: {
+        primaryProbe: "Sonda principale del serbatoio",
+        secondProbe: "Seconda sonda del serbatoio",
+        secondReport: "Ultima lettura della seconda sonda: {time}",
+        secondUnavailable: "Seconda sonda non disponibile",
         extraBoost: {
           preview: "Trova l’orario migliore", previewHelp: "Confronta il solare e il rendimento. Non avvia né programma un riscaldamento.",
           request: "Richiedi acqua calda extra", cancel: "Annulla la richiesta", queueHelp: "Chiede ad Acqua calda intelligente di pianificare un riscaldamento extra, se necessario. Il programma abituale e la disinfezione non cambiano.", requestHelp: "Una richiesta una tantum non cambia il programma abituale.",
