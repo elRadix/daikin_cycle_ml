@@ -9,6 +9,8 @@ Example:
 """
 from __future__ import annotations
 
+from .model_metadata import effective_supply_phases
+
 import contextlib
 import json
 import logging
@@ -1511,12 +1513,11 @@ def _attrs_electrical_power_estimated(
         BUH_STEP2_KEY,
         BUH_STEP2_KW_DEFAULT,
         INV_PRIMARY_CURRENT_KEY,
-        SUPPLY_PHASES_DEFAULT,
         V2_STATS_KEY,
     )
     attrs = s.attrs or {}
     opts = getattr(c, "options", {}) or {}
-    phases = int(opts.get("supply_phases", SUPPLY_PHASES_DEFAULT))
+    phases = effective_supply_phases(opts, (getattr(getattr(c, "entry", None), "data", None) or {}).get("model"))
     buh1_kw = float(opts.get("buh_step1_kw", BUH_STEP1_KW_DEFAULT))
     buh2_kw = float(opts.get("buh_step2_kw", BUH_STEP2_KW_DEFAULT))
     return {
