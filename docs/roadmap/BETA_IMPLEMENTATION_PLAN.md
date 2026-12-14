@@ -212,14 +212,16 @@ unchanged.
 
 ML v3 (#673) starts with [P0 #820](https://github.com/elRadix/daikin_cycle_ml/issues/820).
 The v2 baseline, training checks, replay ordering and learned-state
-checkpoints are merged. Recovery after a crash before learning is tracked in
-[#853](https://github.com/elRadix/daikin_cycle_ml/issues/853).
+checkpoints are merged. [#853](https://github.com/elRadix/daikin_cycle_ml/issues/853)
+now recovers provably pending committed cycles after interruption.
 [P1 #831](https://github.com/elRadix/daikin_cycle_ml/issues/831) has
-chronological model comparisons and read-only evidence status; the current
-COP model remains the default. [P2 #832](https://github.com/elRadix/daikin_cycle_ml/issues/832)
-has hot-water and Planner replay with explicit missing-data limits. Field
-labels for independent fault, dispatch, room and tank validation remain
-insufficient. No control changes or field savings are claimed.
+chronological comparisons, read-only diagnostics and prospective energy
+source coverage. The matched COP holdout still favors the current model.
+[P2 #832](https://github.com/elRadix/daikin_cycle_ml/issues/832) collects
+verified room-coast and fresh same-tank temperature outcomes locally.
+Recorded active heating, independent fault and tank-draw labels, and paired
+physical energy measurements remain validation gates. No default, control
+or field savings change is claimed.
 
 The native Planner heat-arrival preview is merged (#817). Continue
 [#814](https://github.com/elRadix/daikin_cycle_ml/issues/814) under #655 with
@@ -438,3 +440,9 @@ tests under xdist (pass alone).
 | f1fb6d2 | #857 / #831: compare contextual COP, frozen healthy-reference drift and daily-energy evidence. Full CI green; contextual COP did not beat the current model, measured drift labels are absent, and energy abstained on all recorded holdouts. |
 | 47a66e2 | #859 / #854 / #820: serialize learned-state publication so an older relearn snapshot cannot overwrite a newer completed live observation. Full CI green; interrupted observations before learning are separate (#853). |
 | bec852d | #860 / #831: diagnose healthy-reference evidence readiness with a read-only last-sample view. Full CI green; no independent commissioning, training or control change. |
+| 4f167d1 | #861 / #832: automatically pair room predictions with fresh outcomes during independently verified zero-delivered-heat intervals. Full CI green; no claims about active dispatch or control. |
+| 23c20ab | #864 / #853 / #820: recover a provably pending committed cycle once across interruption, retry, merge and retention. Full CI green; no guessing about legacy rows. |
+| 72d3dde | #865 / #832: pair a 30-minute tank-temperature reference with an independently fresh reading from the same tank source. Full CI green; no proof of draw, delivered heat, or scheduled execution. |
+| a52b464 | #862 / #831: track observed, inferred and unverified heating-energy source duration prospectively. Full CI green; reported totals and controls are unchanged, and duration alone is not verified interval-level energy. |
+| 4252c22 | #866 / #831 / #832: require matched COP inputs, explicitly labeled active-heat outcomes, and time-matched daily energy evidence. Full CI green. The stricter COP comparison favored the current model; active-heat replay is synthetic and the daily-energy gate is inactive. |
+| 064e208 | #868 / #867: isolate writable Home Assistant test storage per CI worker. Full CI green; tests only. |
