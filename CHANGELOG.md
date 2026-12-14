@@ -129,6 +129,9 @@
 - Preserve ML observations since the last checkpoint on graceful stop or
   reload without retraining an already-recorded cycle (#844).
 
+- Add offline ML v3 validation for matched COP inputs, measured active heat,
+  and daily energy evidence. Missing provenance stays unverified (#831, #832).
+
 ### Changed
 
 - Efficiency Control shows qualified heat-arrival context beside a recent
