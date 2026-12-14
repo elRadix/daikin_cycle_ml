@@ -30,6 +30,7 @@ Notes found while reading:
 |---|---|---|---|
 | #653 | Roadmap: planning and control programme | epic | open |
 | #646 | Shared control foundations: fail-safe, budget, priority, backtest, readiness, heat model | M0 | open |
+| #397 | Altherma model coverage and installation metadata | post-beta.2 | backport done on beta (`035a08d`), unreleased; field checks remain open |
 | #802 | Room Start/Stop can send redundant Heat at shutdown | M7.5 follow-up | done on beta (`ddc5f0a`), unreleased |
 | #645 | Advice first for every blueprint | M0 | open |
 | #659 | Damped LWT trim: adaptive cooldown, stop hunting | M0 | open |
@@ -207,6 +208,21 @@ public database fixture predates the tank table. Any future Act decision
 is separate. Existing blueprint behavior and native disinfection are
 unchanged.
 
+## Next beta work
+
+Start with [#632](https://github.com/elRadix/daikin_cycle_ml/issues/632):
+make Building card heat-loss estimates easier to interpret, without changing
+the estimator or writing to equipment. Check that the card distinguishes
+provisional values from published but noisy fits, shows the whole heated floor
+area it used, and withholds the insulation class when the area or load density
+looks implausible. Verify the cases with synthetic sensor states in EN/NL/FR/IT
+and Chromium, then update the Building docs and card changelog.
+
+Keep separate field-validation tracks open: #795 needs paired tank, draw and
+tariff history; #644 automatic hybrid switching needs a verified writable
+setting on real equipment; #656 needs a real EMHASS installation. Do not mark
+these complete on the strength of simulated tests.
+
 ## 4. Gate checklist
 
 - [x] M0 fail-safe release (#646 §1) is the first feature commit on `beta`.
@@ -224,6 +240,7 @@ unchanged.
 
 | Item | Proven without hardware by | Remains hardware-dependent |
 |---|---|---|
+| #397 model coverage | Catalogue and alias regression tests, setup/profile defaults, and explicit overrides | telemetry and model-specific ratings for monitoring-only equipment |
 | #646 §1 release | HA test harness: registry, restore calls on each trigger, service | that Onecta / P1/P2 accept the restore write in practice |
 | #646 §2 budget | engine tests with counted writes | the real Onecta daily limit (TE VERIFIEREN) |
 | #645 advice | service + sensor tests, shadow score on recorded series | none |
@@ -370,3 +387,5 @@ tests under xdist (pass alone).
 | ab5f2bb | Publish `v2.0.0-beta.2`: Smart Hot Water schedule move and restoration, Planner 2.1 Hot Water preview, beta audit fixes and stable v1.40.4 fixes. GitHub confirms the tag and pre-release. Release notes report 10,119 tests, 100% coverage, CI and Hassfest; field validation for #795 remains blocked-data. |
 | e8731af | #801: record the published beta.2 snapshot and its outstanding field validation. |
 | ddc5f0a | #803 / #802: Room Start/Stop reports the commanded mode, accepts legacy climate starts, and clears obsolete persisted holds. Sanitized diagnostic replay, 91 focused tests, full local 100% branch coverage and GitHub CI, Hassfest and HACS passed. Unreleased; no hardware validation. |
+| 6a5c14f | #804: record the beta shutdown fix and keep real Hot Water field validation open. |
+| 035a08d | #806 / #397: backport expanded Altherma monitoring, verified EBLQ CW1 datasheets and exact aliases, outdoor supply defaults, and indoor cylinder metadata. Unreleased. GitHub coverage, strict typing, Hassfest and HACS checks passed; no new hardware validation. |
