@@ -26,10 +26,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, DOMAIN, MODE_DHW, tolerant_on
+from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION, DOMAIN, MODE_DHW, tolerant_on
 from .engine import dhw_advice as dadv
 from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
+from .engine import dhw_extra as extra
 from .engine import dhw_move as dmove
 from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
@@ -369,17 +370,79 @@ class DhwUsage:
         advice["heating"] = running_dhw if trusted else None
         return advice
 
+    def extra_boost_preview(self, now: float) -> dict[str, Any]:
+        """Estimate one extra reheat without arming or changing the native schedule."""
+        common = {"can_preview": True, "can_request": False, "can_cancel": False,
+                  "act_blocked": "ownership_unavailable"}
+        c = self.coordinator
+        snap = getattr(c, "data", None)
+        attrs = getattr(snap, "attrs", None) or {}
+        usage = getattr(c, "dhw_usage", None) or {}
+        tank, tank_ts = self._tank_measurement()
+        if tank is None or not 0 <= tank <= 90 or tank_ts is None or not 0 <= now - tank_ts <= comfort.FRESH_S:
+            return {**common, "state": "unavailable", "reason": "tank_stale"}
+        snap_sample = sample_of(snap)
+        if snap_sample is not None and snap_sample[1] & dt_.HEATING:
+            return {**common, "state": "unavailable", "reason": "dhw_running"}
+        if tolerant_on(attrs.get(ATTR_DEFROST_OPERATION)):
+            return {**common, "state": "unavailable", "reason": "defrost"}
+        litres = known_tank_litres(c)
+        setpoint, source = self.setpoint()
+        cap = comfort._num(usage.get("hp_max_tank_c"))
+        loss = comfort._num(usage.get("standing_loss_k_per_h"))
+        if (litres is None or cap is None or loss is None or not 0 <= loss <= 2
+                or setpoint is None or source == "observed" or not comfort.MIN_USE_C <= setpoint <= MAX_TANK_C):
+            return {**common, "state": "unavailable", "reason": "model_incomplete"}
+        schedule = getattr(c, "dhw_schedule", None) or {}
+        zone = dt_util.get_default_time_zone()
+        # A regular run inferred from past starts is not an authoritative schedule.
+        native = (comfort._schedule(now, zone, schedule) if schedule.get("source") == "schedule"
+                  and (schedule.get("current") or {}).get("enabled") is not False else None)
+        through = native if native is not None else now + extra.MAX_WAIT_S
+        pattern = comfort._draws(now, through, zone, self.profile or {})
+        if pattern is None:
+            return {**common, "state": "unavailable", "reason": "learning_pattern"}
+        weather = getattr(c, "_weather", None) or {}
+        wx_ts = comfort._num(weather.get("ok_ts"))
+        model = schedule.get("cop_model") or {}
+        s_ts = comfort._num(schedule.get("ts"))
+
+        def measured_cop(ts: float) -> float | None:
+            if (not model or wx_ts is None or not 0 <= now - wx_ts <= wf.STALE_S
+                    or s_ts is None or not 0 <= now - s_ts <= comfort.SCHEDULE_FRESH_S):
+                return None
+            outdoor = wf.t_at(weather.get("rows") or [], ts)
+            if outdoor is None or not model["t_min"] <= outdoor <= model["t_max"]:
+                return None
+            return dsch.cop_at(model, outdoor)
+
+        energy = (getattr(c, "energy_setup", None) or {}).get("lines") or {}
+        battery = energy.get("battery") or {}
+        return {**common, **extra.preview(
+            now=now, tank_c=tank, litres=litres, loss_kph=loss, max_c=min(cap, setpoint),
+            draws=pattern[0], native_ts=native, cop_at=measured_cop,
+            spare_kw=extra.surplus(getattr(c, "solar_plan", None) or {}, now,
+                                  battery_configured=bool(battery)),
+        )}
+
+    @staticmethod
+    def _extra_boost_capability() -> dict[str, Any]:
+        return {"state": "idle", "can_preview": True, "can_request": False, "can_cancel": False,
+                "act_blocked": "ownership_unavailable"}
+
     def refresh(self, now: float) -> None:
         day_start = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now)).timestamp()
         if not self.cache:
             self.coordinator.dhw_usage = {
                 "state": None, "reason": "no_tank", "comfort_plan": self._comfort(now, {}),
                 "tank_installed": getattr(self.coordinator, "dhw_present", None) is True,
+                "extra_boost": self._extra_boost_capability(),
             }
             return
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
         self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
-                                      "setpoint_advice": self.advice, "comfort_plan": self._comfort(now, res)}
+                                      "setpoint_advice": self.advice, "comfort_plan": self._comfort(now, res),
+                                      "extra_boost": self._extra_boost_capability()}
 
     async def async_learn(self, now: float | None = None) -> dict[str, Any]:
         """#651 phase 2: the weekly pattern from the last ``WEEKS`` weeks."""

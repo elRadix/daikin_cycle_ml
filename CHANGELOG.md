@@ -4,6 +4,10 @@
 
 ### Added
 
+- Preview the best time for an extra hot-water reheat from the Planner
+  card. See the proposed start, ready-by time and why it was chosen;
+  the preview never queues a device action (#894).
+
 - Preview compatible Home Assistant tariffs automatically in Planner (Octopus
   Agile GB, Nord Pool BE/FR/NL, EnergyZero NL and Zonneplan NL). Explicit
   prices still win. Auto rates stay out of cost records and controls (#882).

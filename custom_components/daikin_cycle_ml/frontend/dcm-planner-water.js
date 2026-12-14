@@ -376,6 +376,56 @@
   const SMART_HOT_WATER = "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
     + encodeURIComponent("https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/automation/daikin_cycle_ml/smart_hot_water.yaml");
 
+  function extraBoost(sensor, labels, hass, lang, now, preview) {
+    const caps = sensor && !["unknown", "unavailable"].includes(sensor.state) && sensor.attributes?.extra_boost;
+    if (!caps || !labels) return null;
+    const plan = preview && ["preview", "unavailable", "satisfied"].includes(preview.state) ? preview : caps;
+    const state = Object.hasOwn(labels.states, plan.state) ? plan.state : "idle";
+    const time = (ts) => {
+      if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0 || ts > 8.64e12) return null;
+      const options = { weekday: "short", hour: "2-digit", minute: "2-digit",
+        hourCycle: "h23", timeZoneName: "shortOffset" };
+      try {
+        return new Intl.DateTimeFormat(lang, {...options, timeZone: hass.config?.time_zone}).format(new Date(ts * 1000));
+      } catch {
+        return new Intl.DateTimeFormat(lang, options).format(new Date(ts * 1000));
+      }
+    };
+    const planShown = state === "preview";
+    const expired = planShown && typeof plan.ready_by_ts === "number" && Number.isFinite(plan.ready_by_ts)
+      && plan.ready_by_ts <= now;
+    const C = plan.target_c;
+    const F = hass.config?.unit_system?.temperature === "°F";
+    const target = planShown && !expired && typeof C === "number" && Number.isFinite(C) && C >= 0 && C <= 90
+      ? new Intl.NumberFormat(lang, {maximumFractionDigits: 1}).format(F ? C * 1.8 + 32 : C) + (F ? " °F" : " °C") : null;
+    return {
+      state: expired ? "expired" : state, target,
+      start: planShown && !expired ? time(plan.start_ts) : null,
+      ready: planShown && !expired ? time(plan.ready_by_ts) : null,
+      reason: !expired && Object.hasOwn(labels.reasons, plan.reason) ? labels.reasons[plan.reason] : null,
+      expires: planShown && !expired && typeof plan.ready_by_ts === "number" && Number.isFinite(plan.ready_by_ts) ? plan.ready_by_ts : null,
+      canPreview: caps.can_preview === true,
+    };
+  }
+
+  function boostPanel(m) {
+    const b = m.extraBoost, L = m.T.waterComfort.extraBoost, E = P.model.esc;
+    if (!b || !L) return "";
+    const fill = P.model.fill;
+    const busy = m.extraBoostFeedback === "busy";
+    const message = busy ? L.busy : m.extraBoostFeedback === "error" ? L.error : L.states[b.state];
+    const canControl = !!m.extraBoostEntry;
+    const button = `<button type="button" class="btn pri" data-hw-boost="preview"${busy || !canControl ? " disabled" : ""}>${E(L.preview)}</button>`;
+    return `<section class="hw-extra" aria-label="${E(L.title)}" aria-busy="${busy}"><div><h4>${E(L.title)}</h4><p>${E(L.previewHelp)}</p>`
+      + `<div role="status" class="hw-extra-status">${E(message)}</div>`
+      + [b.start && fill(L.start, {time: b.start}), b.ready && fill(L.ready, {time: b.ready}), b.target && fill(L.target, {temp: b.target}), b.reason]
+        .filter(Boolean).map((text) => `<div class="muted">${E(text)}</div>`).join("")
+      + `</div><div class="hw-extra-action">`
+      + (b.canPreview ? button : "")
+      + (!canControl && b.canPreview ? `<div class="muted">${E(L.noControl)}</div>` : "")
+      + `</div></section>`;
+  }
+
   function render(m) {
     const w = m.water, L = m.T.waterComfort, E = P.model.esc;
     const c = m.waterComfort || {
@@ -417,7 +467,7 @@
       + (c.until ? `<div class="hw-until">${E(c.until.text)}</div>` : "") + (c.reason ? `<div class="muted">${E(c.reason)}</div>` : "")
       + `<div class="hw-reserve-label">${E(c.history && c.history.reserveLevel ? L.lastReserve : L.estimatedReserve)} · <b>${E(L.reserveLevel[level])}</b></div>`
       + measured + `</div></section>`;
-    if (!m.waterComfort && w) return status + detail(m) + blueprintLink;
+    if (!m.waterComfort && w) return status + boostPanel(m) + detail(m) + blueprintLink;
     const scheduleNote = c.normal && (!c.next || c.next.fallback)
       ? `<aside class="hw-reason"><span class="hw-guidance-icon" aria-hidden="true">→</span><div><b>${E(L.nextScheduled)} · ${E(c.normal.time)}</b>`
         + (c.normal.target ? `<div>${E(P.model.fill(L.normalTarget, {temp: c.normal.target}))}</div>` : "")
@@ -466,12 +516,12 @@
       [L.drawEnergy, w.drawEnergy === null ? m.T.none : w.fmt(w.drawEnergy, 2) + " kWh", L.estimated],
       [w.T.loss, w.fmt(a.standing_loss_kwh_day, 1) === m.T.none ? m.T.none : P.model.fill(w.T.per_day, { kwh: w.fmt(a.standing_loss_kwh_day, 1) }), L.estimated],
     ].map(([label, value, basis]) => `<div><dt>${E(label)}</dt><dd>${E(value)}</dd><small>${E(basis)}</small></div>`).join("") + "</dl>" : "";
-    return `<div class="hw-layout">${status}${timeline}${next}</div>` + stats
+    return `<div class="hw-layout">${status}${timeline}${next}</div>` + boostPanel(m) + stats
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + blueprintLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }
 
   const hm = (sec) => String(Math.floor(sec / 3600) % 24 === 0 && sec >= 86400 ? 24 : Math.floor(sec / 3600)).padStart(2, "0") + ":" + String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
-  P.water = { model, comfortAdvice, render, heatmap, adviceText, weekdayNames, scheduleModel, hm };
+  P.water = { model, comfortAdvice, extraBoost, render, heatmap, adviceText, weekdayNames, scheduleModel, hm };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

@@ -232,6 +232,7 @@
     /* #652 ph3: the Hot water tab, only while a tank reports */
     m.water = P.water ? P.water.model(hass, ids, T, lang, hhmm, tl) : null;
     const hw = ids.dhw_usage && hass.states[ids.dhw_usage];
+    m.extraBoost = P.water ? P.water.extraBoost(hw, T.waterComfort.extraBoost, hass, lang, m.waterClock, ui?.boostPreview) : null;
     if (m.water || (m.waterComfort && hw.attributes && (hw.attributes.reason !== "no_tank" || hw.attributes.tank_installed === true))) m.tabs.push("water");
     m.cost = costView(hass, ids, T, cash, lang);
     m.advice = P.views ? P.views.adviceModel(hass, ids, lang) : [];

@@ -54,6 +54,7 @@ SERVICE_RECOMPUTE_KMEANS = "recompute_kmeans"
 SERVICE_RUN_MAINTENANCE = "run_maintenance"
 SERVICE_SEND_TEST_NOTIFICATION = "send_test_notification"
 SERVICE_EXPORT_COP_HOURLY = "export_cop_hourly"
+SERVICE_REQUEST_DHW_BOOST = "request_dhw_boost"
 SERVICE_IMPORT_DATASHEET = "import_datasheet"
 SERVICE_REMOVE_USER_DATASHEET = "remove_user_datasheet"
 SERVICE_SET_MODEL_PROFILE = "set_model_profile"  # #467
@@ -735,12 +736,23 @@ async def _handle_export_legacy_db(
     }
 
 
+async def _handle_request_dhw_boost(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    """Return a one-off preview; this service never queues a device action."""
+    coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID], require_daikin_entry=True)
+    tracker = getattr(coord, "dhw_tank", None)
+    if tracker is None or getattr(coord, "dhw_present", None) is False:
+        return {"state": "unavailable", "reason": "no_tank", "can_preview": False,
+                "can_request": False, "can_cancel": False}
+    result: dict[str, Any] = tracker.extra_boost_preview(time.time())
+    return result
+
+
 async def _async_manual_admin_action(
     hass: HomeAssistant,
     handler: Callable[[HomeAssistant, ServiceCall], Awaitable[dict[str, Any]]],
     call: ServiceCall,
 ) -> dict[str, Any]:
-    """Require a current administrator for explicit database service calls."""
+    """Require a current administrator for privileged manual service calls."""
     user_id = call.context.user_id
     user = await hass.auth.async_get_user(user_id) if user_id else None
     if user is None or not user.is_active or not user.is_admin:
@@ -822,6 +834,12 @@ async def async_register_services(hass: HomeAssistant) -> None:
         DOMAIN, SERVICE_EXPORT_LEGACY_DB,
         partial(_async_manual_admin_action, hass, _handle_export_legacy_db),
         schema=SCHEMA_EXPORT_LEGACY_DB,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_REQUEST_DHW_BOOST,
+        partial(_async_manual_admin_action, hass, _handle_request_dhw_boost),
+        schema=vol.Schema({vol.Required(ATTR_ENTRY_ID): vol.All(str, vol.Length(min=1))}),
         supports_response=SupportsResponse.ONLY,
     )
     async_register_report_services(hass)  # #508
