@@ -102,7 +102,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 | 9 | #652 ph1 | `control_savings` table, daily rollup, savings per controller | `engine/control_savings.py`, `storage/control_savings_store.py`, `control_ledger.py` | v37 on the prod-1 DB, modelled / measured / shared rows, price fixed + entity | DATABASE §2.11, ENTITIES | done | Trim saving modelled (Carnot ratio), not measured against an untrimmed day: TE VERIFIEREN on a home running the trim. Turnover guard / start-stop / curve sync share the day's #639 saving by time share |
 | 10 | #646 §9 | Long-term statistics sensors | `engine/energy_totals.py`, `energy_statistics.py`, sensor.py | savings / cost / green totals on the prod-1 replay, recorder statistics stub, add-once | ENTITIES, DATABASE, REPORTS §9.5 | done | Green kWh is an upper bound (heat pump gets first claim on self-used solar): TE VERIFIEREN against a home battery / other big loads |
 | 11 | #646 §4 + §5 | Backtest (dry run), readiness checklist | `engine/backtest.py`, `engine/readiness.py`, `backtest_runner.py`, `control` attributes | engine tests + prod-1 replay (trim: 1 K step moves the room ~1.8 K, alternates; guard 0.6 %; start / stop 5.5 %) | BLUEPRINTS.md "Ready and backtest", ENTITIES | done | Room response is steady state (no floor delay): TE VERIFIEREN against a home running the trim. `act_allowed` gate is in the engine; enforced in 15c (d) (`act_gate`). Card display: 15c (c) (d) |
-| 11a | #655 | Floor heating area, cool-down learner, heat-arrival delay | `engine/thermal_battery.py`, `engine/cooldown.py` | replay on room history | BUILDING.md | partial | Floor area and cool-down learner done. Internal synthetic delay replay and 9 m² UA regression merged (#809). Automatic learning merged (#816). Native Planner preview and recorded-room verification remain in #814. |
+| 11a | #655 | Floor heating area, cool-down learner, heat-arrival delay | `engine/thermal_battery.py`, `engine/cooldown.py` | replay on room history | BUILDING.md | partial | Floor area and cool-down learner done. Internal synthetic delay replay and 9 m² UA regression merged (#809). Automatic learning and the native Planner advice preview merged (#816, #817). Recorded-home verification remains open in #814; blueprint shadow follow-up is #818. |
 | 11b | #646 + #657 | `engine/heat_model.py`, `engine/heat_dp.py` (EMHASS port, MIT notice), `LICENSES/EMHASS-MIT.txt` | engine | EMHASS solver tests (one store) + both cookbook examples (pre-heat house, DHW + booster + legionella) | ML.md §12, README credit, LICENSES/EMHASS-MIT.txt | done | engine only; coupled store and cool mode not ported; one-cell rounding wart as in EMHASS |
 
 ### M3 to M8
@@ -210,14 +210,13 @@ unchanged.
 
 ## Next beta work
 
-Continue [#814](https://github.com/elRadix/daikin_cycle_ml/issues/814) under
-#655: automatically learn gradual heat arrival and let the native Planner
-account for measured heat already reaching the room. Keep the existing plan
-when the evidence or starting state is uncertain. Validate advice before
-changing any control behavior. Reuse the existing Home Profile emitter
-setting. Fit the delay from each installation's history, not from an emitter
-default. Keep the existing plan for mixed or unknown emitters until a
-single-response model is validated for them. No scripts, exports or new setup.
+The native Planner heat-arrival preview is merged (#817). Continue
+[#814](https://github.com/elRadix/daikin_cycle_ml/issues/814) under #655 with
+held-out recorded-room validation by Home Profile emitter. Mixed or unknown
+emitters keep the existing plan. No new setup, exports, or change to automatic
+control. [#818](https://github.com/elRadix/daikin_cycle_ml/issues/818) tracks
+shadow-only evaluation for Room Start/Stop, Cheap Hours Preheat and LWT
+Comfort Trim; no new blueprint behavior is shipped by #817.
 
 The Building card improvements (#632) are merged into beta; Configure help
 remains open. Keep live Planner confirmation (#672), real P1/P2 verification
@@ -401,3 +400,4 @@ tests under xdist (pass alone).
 | 4e185d6 | #809 / #655: internal synthetic heat-arrival comparison and 9 m² UA regression; no runtime delay or recorded-house result. |
 | fe78992 | #813 / #631: Building 1.11.0 labels the verified ERLQ004/006/008CAV3 datasheet estimate. Measured evidence wins; control thresholds unchanged. |
 | 81c45b3 | #816 / #814: automatic heat-arrival evaluation from paired Recorder history merged on beta. Diagnostics only; no real-home result or control changes. |
+| 360149f | #817 / #814: native Planner 2.3.0 models heat already reaching the room from supported, evidence-qualified Home Profiles. Exact-head CI, Hassfest and HACS green. Advice only; no automatic control or recorded-home result. |
