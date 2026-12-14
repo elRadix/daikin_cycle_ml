@@ -4745,6 +4745,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 )
             finally:
                 if not record.get("is_transient"):
+                    self._ml_cycle_seen = True
                     try:
                         self.adaptive.observe_cycle(
                             mode,
@@ -6354,7 +6355,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         return False
 
     async def _async_flush_accumulators(self) -> None:
-        """v1.12.0 (#104): best-effort flush of all accumulators.
+        """Best-effort flush of accumulators and touched ML state.
 
         Called from async_unload_entry (before db.async_close) and
         _async_handle_shutdown (HA EVENT_HOMEASSISTANT_STOP).
@@ -6368,11 +6369,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if pending is not None and not pending.done():
             with contextlib.suppress(Exception):
                 await pending
-        for _name in (
-            "_persist_runtime_acc",
-            "_persist_energy_acc",
-            "_persist_detector_state",
-        ):
+        saves: tuple[str, ...] = ("_persist_runtime_acc", "_persist_energy_acc", "_persist_detector_state")
+        # A normal stop or reload can arrive between periodic checkpoints.
+        # Don't rewrite untouched learner state on an idle/partial startup.
+        if getattr(self, "_ml_cycle_seen", False):
+            saves += ("async_save_baseline_state", "async_save_adaptive_state")
+        for _name in saves:
             try:
                 await getattr(self, _name)()
             except Exception:
