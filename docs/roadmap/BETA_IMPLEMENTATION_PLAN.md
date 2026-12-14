@@ -461,3 +461,4 @@ tests under xdist (pass alone).
 | c47d797 | #889 / #887: Planner 2.6.0 separates upcoming advice from forecast windows and points users to the matching blueprint. Fixed-rate advice does not claim cheaper prices. |
 | 23510e0 | #891 / #890: Planner 2.7.0 keeps historical tank temperature clearly labeled and shows a known scheduled reheat independently of advice. No equipment control change. |
 | a8f9a6d | #892 / #884: fixed-price timing opportunities stay visible as modelled advice, but cannot score as savings evidence or unlock Ask/Act. Equal and incomplete dynamic windows remain unscored. |
+| 0c0b1ab | #895 / #894: Planner 2.8.0 adds one-tap Hot Water time and target preview, with a guide and screenshot. No heating is queued; scheduling, cancellation and ownership arbitration remain open (#893). |
