@@ -152,6 +152,9 @@
 
 ### Changed
 
+- Document the beta ML v3 validation fixes and the field evidence still
+  required for model promotion (#673).
+
 - Efficiency Control shows qualified heat-arrival context beside a recent
   LWT Comfort Trim offset change observed in Home Assistant. The context
   is read-only and does not change trim cooldown or control behavior (#818).

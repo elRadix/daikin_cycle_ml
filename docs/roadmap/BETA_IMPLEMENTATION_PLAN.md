@@ -219,9 +219,13 @@ chronological comparisons, read-only diagnostics and prospective energy
 source coverage. The matched COP holdout still favors the current model.
 [P2 #832](https://github.com/elRadix/daikin_cycle_ml/issues/832) collects
 verified room-coast and fresh same-tank temperature outcomes locally.
-Recorded active heating, independent fault and tank-draw labels, and paired
-physical energy measurements remain validation gates. No default, control
-or field savings change is claimed.
+Heat-delay advice and room-coast validation require a complete issued weather
+window. Hot Water diagnostics compare standing loss with persistence on the
+same fresh tank outcomes, not inferred draws. Healthy-reference replay
+respects when independent certification was actually available. Recorded
+active heat, independently confirmed faults and draws, and time-aligned
+physical energy measurements remain validation gates. See the [validation
+limits](../ML_V3_VALIDATION_LIMITS.md). No defaults or controls changed.
 
 The native Planner heat-arrival preview is merged (#817). Continue
 [#814](https://github.com/elRadix/daikin_cycle_ml/issues/814) under #655 with
@@ -446,3 +450,6 @@ tests under xdist (pass alone).
 | a52b464 | #862 / #831: track observed, inferred and unverified heating-energy source duration prospectively. Full CI green; reported totals and controls are unchanged, and duration alone is not verified interval-level energy. |
 | 4252c22 | #866 / #831 / #832: require matched COP inputs, explicitly labeled active-heat outcomes, and time-matched daily energy evidence. Full CI green. The stricter COP comparison favored the current model; active-heat replay is synthetic and the daily-energy gate is inactive. |
 | 064e208 | #868 / #867: isolate writable Home Assistant test storage per CI worker. Full CI green; tests only. |
+| 1cbe2f4 | #874 / #831 / #832: pair Smart Hot Water standing-loss and persistence predictions against the same fresh tank outcomes in diagnostics; document measured synthetic bounds and the remaining energy and active-heat evidence limits. Full CI green; no measured draw, savings or control claim. |
+| c83c42d | #873 / #872 / #831: keep the healthy-reference certification availability cutoff across restart and never score earlier outcomes with that reference. Full CI green; no production commissioning source or default change. |
+| fa84331 | #871 / #870 / #832: require complete issued-weather windows in Planner heat-delay advice and automatic room-coast validation. Full CI green; the ordinary Planner forecast and controls are unchanged. |
