@@ -117,6 +117,9 @@
   display unit, and use the Home Assistant timezone for forecast windows,
   progress, and day-ahead logs. Existing forecast history is unchanged (#712, #716).
 
+- A backup-heater meter must report instantaneous power. Energy counters
+  are no longer added to compressor watts or integrated as heater power (#735).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

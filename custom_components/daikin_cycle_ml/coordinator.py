@@ -16,6 +16,7 @@ import datetime
 from datetime import timedelta
 from typing import Any, Concatenate, ParamSpec, TypeVar, cast
 
+from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT, UnitOfPower
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
@@ -28,6 +29,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import PowerConverter
 
 # v1.4.1 BUG-2 / BUG-3: score wiring + threshold.
 from .const import (
@@ -2351,20 +2353,30 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     or {"used": False, "unit": None, "reason": "not_read_yet"})
 
     def _power_from_buh_meter(self) -> float | None:
-        """Backup-heater meter in W (unit-normalised), None if unset/invalid."""
+        """Instantaneous backup-heater power in W, None if unset/invalid."""
         bs = getattr(self, "buh_power_sensor", None)
         if not bs:
             return None
         st = self.hass.states.get(bs)
         if st is None:
             return None
+        # A legacy template can omit class/units (watts). An explicit energy
+        # counter or incompatible unit cannot be treated as a power reading.
+        if st.attributes.get(ATTR_DEVICE_CLASS) not in (None, "power"):
+            return None
+        unit = st.attributes.get(ATTR_UNIT_OF_MEASUREMENT, UnitOfPower.WATT)
+        if unit is None:
+            unit = UnitOfPower.WATT
+        if not isinstance(unit, str) or unit not in PowerConverter.VALID_UNITS:
+            return None
         try:
             raw = float(st.state)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
         if not math.isfinite(raw) or raw < 0:
             return None
-        return _normalize_power_w(raw, st.attributes.get("unit_of_measurement"))
+        watts = PowerConverter.convert(raw, unit, UnitOfPower.WATT)
+        return watts if math.isfinite(watts) else None
 
     def _buh_power_w(self, attrs: Mapping[str, Any] | None) -> float | None:
         """#605: the backup heater's power now: its own meter when one is

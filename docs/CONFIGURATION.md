@@ -58,7 +58,7 @@ are not needed for detection.
 | Option | Use |
 |---|---|
 | `power_sensor_entity` | Electrical power of the heat pump from a meter in W or kW (for example a Shelly). Not a fallback: when set it is the first source of the electrical power, the energy and every COP (before the ESPAltherma value and the estimate), and it tells running from standing still when RPS is missing. If it also measures the backup heater, leave `buh_power_sensor_entity` empty |
-| `buh_power_sensor_entity` | Electrical power of the backup heater, added for COP only |
+| `buh_power_sensor_entity` | Instantaneous electrical power of the backup heater (for example W or kW), not cumulative energy (Wh or kWh). Leave unset if your main power meter already includes the backup heater |
 | `cop_sensor_entity` | A COP sensor of your own (otherwise COP is computed) |
 | `indoor_temp_sensor` | Room temperature for the curve advice's comfort guard |
 | `room_setpoint_entity` | The room temperature you want: a thermostat (its target), an `input_number`, a `number` or a sensor. Wins over the Daikin room setpoint (*RT setpoint*, which the controller keeps at 20 °C even when it controls on leaving water) and the home profile's reference indoor temperature. Used by the curve advice, the comfort verdicts on the cards, the blueprints and the forecast trim advice (unless the comfort trim reports its own target) |
