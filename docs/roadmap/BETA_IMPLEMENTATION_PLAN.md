@@ -2,11 +2,14 @@
 
 Branch `beta` started from `origin/main` at `e94de47` (v1.40.2).
 The public pre-release `v2.0.0-beta.1` is the frozen snapshot at
-`3b2beb6`. The current public pre-release is
+`3b2beb6`. It was followed by
 [`v2.0.0-beta.2`](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.2),
 tagged at `ab5f2bb` and published on 2026-12-14. It includes the 29 audit
 fixes in #793 and #794, the Smart Hot Water comfort preview in #796, and
-the v1.40.4 stable fixes. These beta snapshots were not merged into `main`;
+the v1.40.4 stable fixes. The current public pre-release is
+[`v2.0.0-beta.3`](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.3),
+tagged at `3cb4bee` and published on 2026-12-14. See #914 and #915 for the
+release checklist and checks. These beta snapshots were not merged into `main`;
 `v1.40.4` remains the stable release.
 The roadmap issue [#653](https://github.com/elRadix/daikin_cycle_ml/issues/653)
 is authoritative; this file maps it onto commits and keeps the status.
@@ -468,3 +471,4 @@ tests under xdist (pass alone).
 | e6a0038 | #905 / #893: Shared tank ownership now prevents Solar Boost and Smart Hot Water from writing twice. Updated blueprints preserve manual takeover and separate-unit isolation. Both blueprints must be re-imported. One-time reheat scheduling and joint solar planning remain in #894. |
 | 943dcf7 | #907 / #894: Planner 2.11.0 can schedule or cancel one extra hot-water reheat through Smart Hot Water 1.1.4 in Extra + Act. The original deadline and native schedule stay intact. Joint tank/room solar advice remains withheld until measured evidence supports it. |
 | 3cf15d9 | #911 / #910: Planner 2.12.0 displays the primary and a matching second tank probe separately. R5T remains primary; the companion is not a top/bottom claim, reserve input or control signal. |
+| 3cb4bee | #915 / #914: publish `v2.0.0-beta.3` as an opt-in prerelease: Planner 2.12.0, shared tank ownership and one-time reheat, outage data reuse, expanded Daikin support, optional EMHASS export, and learning/reporting improvements. Candidate passed CI, 100% branch coverage, HACS and Hassfest; GitHub confirms the tag and v1.40.4 remains stable. Field validation stays open. |
