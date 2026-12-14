@@ -79,3 +79,41 @@ an explicit, independently verified healthy window tied to a configuration
 epoch. Historic COP counts or an existing v2 baseline cannot supply these.
 The preflight adds no database reads or writes and exports only short status
 codes: no source IDs, calibration samples, model payloads or raw readings.
+
+### When a commissioning conclusion becomes available
+
+Retrospective commissioning has two times: the last eligible measurement
+and when that evidence could first be used. The offline
+`seal(evidence_available_at=...)` API now requires the second explicitly.
+The reference will not score an observation at or before that cutoff, even
+if the observation is still fresh when read later. The versioned state
+preserves the cutoff and commissioning end across restart. Old offline
+version-1 reference files without a cutoff must be replayed with one rather
+than guessed from their latest sample. There is no production state migration.
+The existing synthetic replay declares its evidence available at the last
+warm-up slot, so its original split and results are unchanged.
+
+A cutoff is a chronology check, not certification. A recovered old service
+record, if one is ever supported, must be matched to the specific entry,
+operating mode, commissioning window and configuration revision, with an
+independent service conclusion and an availability time. Never use a later
+inspection to score earlier target observations.
+
+### What the current sources cannot certify
+
+| Local source already supported | Why it cannot independently commission a healthy COP reference |
+|---|---|
+| ESPAltherma monolithic telemetry | A coherent report can describe operation, temperatures and compressor speed. It is not a calibrated heat-and-electricity measurement over a verified window, or a service health conclusion. |
+| ESPAltherma individual entities and P1/P2 bridge | Entity reports or device registers can be useful but need per-channel timing, provenance and matched coverage; the newest report across inputs cannot qualify them all. Device mode and readback do not certify system health. |
+| Onecta | Current equipment state and schedules are operational context, not independently paired interval heat and power or a signed-off healthy window. |
+| Configured COP sensor | The integration doesn't know the sensor's formula, whether it measures or estimates heat, which electrical loads it includes, or whether the installation was independently verified. |
+| COP computed with a configured power meter | The tag describes the electrical side. The thermal side can fall back to an RPM estimate, and a value reading alone doesn't establish calibrated, attributable paired coverage or system health. |
+| ESPAltherma device heat or device power, inverter estimate | These paths are useful monitoring inputs, but tags and firmware calculations are not an independent paired commissioning record. |
+| HA recorder, archived COP intervals, and adaptive baseline | History shows what was observed, not which observations were verified healthy. Legacy flags can be absent or migration defaults. A quiet alert log can mean no enabled or eligible detector, not qualified commissioning. |
+
+For a future user-facing path without scripts or exports, collect the
+needed per-entry paired evidence locally first. A local commissioning review
+would then need a separately verified health conclusion, its scope and
+availability bound. None of the current data sources supplies that
+conclusion. Unsupported systems remain withheld; there is no new config
+option, authority provider, training at startup, alert, or default change.

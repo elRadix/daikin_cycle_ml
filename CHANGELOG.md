@@ -90,6 +90,9 @@
 - Save both ML learners after a completed live cycle so a restart without
   a shutdown callback does not discard observations since the last timer (#852).
 
+- Prevent offline healthy-reference replay from scoring before commissioning
+  evidence was available, including after restore (#872).
+
 - Use each completed cycle's own mode for adaptive ML scoring and only earlier
   rows to learn the duration cutoff during a replay (#842).
 

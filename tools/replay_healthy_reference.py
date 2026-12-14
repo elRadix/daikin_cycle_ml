@@ -42,7 +42,9 @@ def comparison() -> dict[str, Any]:
             shadow.commission(o, as_of=o.ts, known_healthy=True)
             continue
         if i == WARMUP:
-            assert shadow.seal()
+            # The fixed synthetic commissioning label is available at the
+            # close of warm-up, one slot before the first holdout measurement.
+            assert shadow.seal(evidence_available_at=o.ts - SLOT_S)
             geometry = shadow.to_state()["references"]
         score = shadow.assess(o, as_of=o.ts)
         ready += score.expected_cop is not None
