@@ -61,6 +61,9 @@
 
 ### Fixed
 
+- Prevent a manual ML relearn from overwriting newer live observations for
+  the same heat pump (#854).
+
 - Save both ML learners after a completed live cycle so a restart without
   a shutdown callback does not discard observations since the last timer (#852).
 
