@@ -21,6 +21,10 @@
   Reuses the existing Home Profile and measured history; mixed or unknown
   emitters keep the existing plan. Control and savings are unchanged (#814).
 
+- Add an offline Planner heat-response holdout that compares issued forecasts
+  with finalized outcomes and reports where room and dispatch evidence is
+  unavailable (#832).
+
 - Building card 1.11.0 shows a labeled turnover estimate from verified
   ERLQ004/006/008CAV3 minimum heating capacity until measured evidence is
   available. Automation thresholds are unchanged (#631).
