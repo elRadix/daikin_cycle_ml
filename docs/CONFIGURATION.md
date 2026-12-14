@@ -171,6 +171,8 @@ Electrical input, highest priority first:
 estimate. `sensor.daikin_cycle_ml_electrical_power_estimated` shows the
 value and, in `source`, which path was used.
 
+Outdoor model codes with V3 or W1 supply suffixes now suggest one or three phases respectively when no explicit setting exists. Confirm the actual outdoor supply; indoor 9W auxiliary heater codes do not establish compressor phases. Existing manual selections are retained. Tank-size metadata is shared with beta; the Hot Water comfort card is a beta feature.
+
 ### 4.7 Model profile
 
 Your own values for the model chosen in setup. They win over the
