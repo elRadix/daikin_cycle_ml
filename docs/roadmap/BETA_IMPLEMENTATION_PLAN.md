@@ -259,7 +259,7 @@ these complete on the strength of simulated tests.
 | #645 advice | service + sensor tests, shadow score on recorded series | none |
 | #659 trim | replay of the prod-1 series (R400) | behaviour on other emitter types over weeks |
 | #658 detect | registry / Energy preference fixtures | real users' Energy prefs (ingest when sent) |
-| #651 tank | synthetic and recorder-shaped series; tank selection and learned maximum regressions (#788, #790) | real tank history, draw calibration and R5T lag per model |
+| #651 tank | synthetic and recorder-shaped series; tank selection and learned maximum regressions (#788, #790); DST day-length regressions (#827) | real tank history, draw calibration and R5T lag per model |
 | #642 schedules | Onecta-shaped parser fixtures, per-tank response isolation, DST, move/restore and failed-write harness | real Onecta read/write and restore replay; verify no overwrite of a user edit or native disinfection |
 | #644 gas | synthetic gas runs, recorder/SQLite cost attribution and supported-temperature advice (#765–#767); cold full-day hybrid replay with defrost and shared-loop report regressions (#758, #759) | real gas meter and equipment replay; writable bivalent setting unverified |
 | #760 heat-loss parity | running-hours threshold for normal and DST days, explicit sparse coverage, and beta heating/savings replay | no new live validation |
@@ -419,3 +419,4 @@ tests under xdist (pass alone).
 | 550d2e1 | #829: record the verified ML v3 P0 training fixes and remaining parity work. |
 | 3515e76 | Merge main #805 / #397 into beta for EBLQ CW1 model support. Hassfest passed; this merge's coverage job failed. |
 | 095d145 | #833 / #830 / #820: score live cycles against the prior adaptive duration cutoff before observing them. Exact PR-head CI, Hassfest and HACS green; duplicate completion and full replay parity remain open. |
+| a29d87a | #837 / #827 / #651: hot-water training coverage uses the 23-, 24- or 25-hour local day. Full CI, Hassfest and HACS green; the 80% training gate and wall-clock labels are unchanged. Real-home training validation remains open. |
