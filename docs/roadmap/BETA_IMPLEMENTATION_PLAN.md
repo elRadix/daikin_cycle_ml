@@ -414,3 +414,5 @@ tests under xdist (pass alone).
 | 8bfa9d1 | #822: record the ML v2 replay baseline and its evidence limits. |
 | ebd3b18 | #824 / #818: add withheld-evidence traces to Room Start/Stop and Cheap Hours Preheat; no shadow recommendation without verified dispatch. Exact-head GitHub CI, Hassfest and HACS green. |
 | ddf212c | #825 / #818: Efficiency 1.24.4 adds read-only LWT residual-heat context; no causal claim, cooldown change or actuation. Exact-head GitHub CI, Hassfest and HACS green; field verification remains open. |
+| ef03b71 | #823 / #820 / #673: validate cycle training inputs and correct cluster identity and empty-centroid reporting. Exact-head CI, Hassfest and HACS green. No tuning or control change; live/replay/restart parity and real-home accuracy remain open. |
+| b990f4f | #828: record the two blueprint shadow slices and remaining field gates. |
