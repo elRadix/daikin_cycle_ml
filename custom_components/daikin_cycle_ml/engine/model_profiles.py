@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from ..model_inventory import MONITORING_MODELS
 from ..const import (
     CORE_ATTRIBUTES,
     DEFAULT_COMPRESSOR_RPS_THRESHOLD,
@@ -203,6 +204,7 @@ MODEL_PROFILES: dict[str, dict[str, Any]] = {
     MODEL_EVLQ05CV3: {**_BASE},
     MODEL_EVLQ08CV3: {**_BASE},
     MODEL_CUSTOM: {**_BASE},
+    **{key: {**_BASE} for key in MONITORING_MODELS},
 }
 
 
