@@ -2,19 +2,23 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
-from itertools import pairwise
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import voluptuous as vol
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+
+from . import tariff_cache as tc
 
 PREVIEW_MARKETS = {"BE", "FR", "NL"}
 _ACTIONS = {"nordpool": "get_prices_for_date", "energyzero": "get_energy_prices",
@@ -30,6 +34,14 @@ class Feed:
     market: str
     retail: bool
     meter: tuple[str, str] | None = None
+    contract: str | None = None
+
+def _entry_contract(entry: ConfigEntry) -> str:
+    # A provider can replace meter/account settings on the same config entry.
+    # Hash the local configuration; never expose or persist its credentials.
+    identity = json.dumps((entry.unique_id, dict(entry.data), dict(entry.options)), sort_keys=True, default=str)
+    return hashlib.sha256(identity.encode()).hexdigest()
+
 
 def _feeds(hass: HomeAssistant) -> list[Feed]:
     country = hass.config.country
@@ -40,9 +52,10 @@ def _feeds(hass: HomeAssistant) -> list[Feed]:
                 areas = PREVIEW_MARKETS.intersection(entry.data.get("areas") or ())
                 for area in areas:
                     if area == country or (country is None and len(entry.data["areas"]) == 1):
-                        candidates.append(Feed(domain, entry.entry_id, area, False))
+                        candidates.append(Feed(domain, entry.entry_id, area, False, contract=_entry_contract(entry)))
             elif country in (None, "NL"):
-                candidates.append(Feed(domain, entry.entry_id, "NL", domain == "zonneplan"))
+                candidates.append(Feed(domain, entry.entry_id, "NL", domain == "zonneplan",
+                                       contract=_entry_contract(entry)))
     if country in (None, "GB"):
         registry = er.async_get(hass)
         for state in hass.states.async_all("sensor"):
@@ -54,7 +67,7 @@ def _feeds(hass: HomeAssistant) -> list[Feed]:
                     and entity.unique_id == _octopus_key(a) + "_current_rate"
                     and str(a.get("tariff", "")).startswith("E-1R-AGILE-")):
                 candidates.append(Feed("octopus_energy", entity.unique_id, "GB", True,
-                                       (str(a["mpan"]), str(a["serial_number"]))))
+                                       (str(a["mpan"]), str(a["serial_number"])), str(a["tariff"])))
     return candidates
 
 def _octopus_key(attributes: Mapping[str, Any]) -> str:
@@ -204,6 +217,27 @@ def _choose(candidates: list[Feed], linked: list[Feed]) -> list[Feed]:
     return [f for f in candidates if f.retail] or candidates
 
 
+def _market_zone(feed: Feed) -> ZoneInfo:
+    return ZoneInfo("Europe/London" if feed.market == "GB" else "Europe/Brussels")
+
+
+def _cache_key(feed: Feed, currency: str) -> str:
+    # Persist a fingerprint, not an account identifier or meter serial.
+    return hashlib.sha256(repr((feed.provider, feed.key, feed.market, feed.retail, feed.contract, currency)).encode()).hexdigest()
+
+
+def _registered(hass: HomeAssistant, feed: Feed) -> bool:
+    if feed.provider == "octopus_energy":
+        reg = er.async_get(hass)
+        entity_id = reg.async_get_entity_id("sensor", feed.provider, feed.key)
+        entity = reg.async_get(entity_id) if entity_id else None
+        state = hass.states.get(entity_id) if entity_id else None
+        code = state.attributes.get("tariff") if state is not None else None
+        return entity is not None and not entity.disabled and (code is None or code == feed.contract)
+    return any(e.entry_id == feed.key and _entry_contract(e) == feed.contract for e in hass.config_entries.async_entries(
+        feed.provider, include_ignore=False, include_disabled=False))
+
+
 async def async_preview(hass: HomeAssistant, coordinator: Any, now: float) -> dict[str, Any]:
     """Select a single compatible source; do not switch on a data outage."""
     lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines", {})
@@ -219,27 +253,53 @@ async def async_preview(hass: HomeAssistant, coordinator: Any, now: float) -> di
     if previous is not None and hass.config.country not in (None, previous.market):
         coordinator._auto_tariff_feed = None
         previous = None
-    if previous is not None and previous not in candidates:
-        # Discovery can lose a provider entirely (for instance Octopus
-        # dropping tariff attributes). Do not temporarily adopt another.
-        return _provider_status(previous) | {"reason": "selected_source_unavailable"}
+    if (previous is not None and len(best) == 1 and previous.contract != best[0].contract
+            and (best[0].provider, best[0].key, best[0].market) == (previous.provider, previous.key, previous.market)):
+        # A verified tariff change on the same provider/meter invalidates old quotes.
+        coordinator._auto_tariff_feed = None
+        previous = None
+    gone = previous is not None and previous not in candidates
     if len(best) > 1 or (previous is not None and linked and previous not in linked):
         return {"status": "ambiguous"}
-    if not best:
+    if not best and previous is None:
         return {}
     selected = previous or best[0]
     data = _provider_status(selected)
     if hass.config.currency != data["currency"]:
         return {"status": "currency"}
+    market_zone = _market_zone(selected)
+    store = tc.cache_store(hass, coordinator, "auto")
+    if gone and (store is None or not _registered(hass, selected)):
+        return data | {"reason": "selected_source_unavailable"}
     try:
-        rows = await _rows(hass, selected, now)
+        rows = [] if gone else await _rows(hass, selected, now)
     except vol.Invalid:
-        return data
-    if any(left[1] > right[0] for left, right in pairwise(rows)):
+        rows = []
+    if tc.overlaps(rows):
         return data | {"reason": "overlap"}
+    rows, freshness = await tc.merge(store, key=_cache_key(selected, data["currency"]), now=now,
+                                     bounds=tc.day_bounds(now, market_zone), live=rows)
+    if freshness is not None:
+        data["freshness"] = freshness
+        if freshness["status"] in ("cached", "partial"):
+            data["published_slots"] = rows
+    if gone and not rows:
+        return data | {"reason": "selected_source_unavailable"}
+    view = _display_rates(rows, now)
+    if not view:
+        return data | {"reason": "expired"} if rows and rows[-1][1] <= now else data
+    coordinator._auto_tariff_feed = selected
+    tomorrow = datetime.fromtimestamp(now, market_zone).date() + timedelta(days=1)
+    next_start = datetime.combine(tomorrow, time(), market_zone).timestamp()
+    next_end = datetime.combine(tomorrow + timedelta(days=1), time(), market_zone).timestamp()
+    data.pop("reason")
+    return data | view | {"tomorrow_available": any(a < next_end and b > next_start for a, b, _ in rows)}
+
+
+def _display_rates(rows: list[tc.Quote], now: float) -> dict[str, Any]:
     active = next((r for r in rows if r[0] <= now < r[1]), None)
     if active is None:
-        return data | {"reason": "expired"} if rows and rows[-1][1] <= now else data
+        return {}
     end = active[1]
     future = []
     for row in rows:
@@ -249,16 +309,52 @@ async def async_preview(hass: HomeAssistant, coordinator: Any, now: float) -> di
             break
         future.append(row)
         end = row[1]
-    coordinator._auto_tariff_feed = selected
-    market_zone = ZoneInfo("Europe/London" if selected.market == "GB" else "Europe/Brussels")
-    tomorrow = datetime.fromtimestamp(now, market_zone).date() + timedelta(days=1)
-    next_start = datetime.combine(tomorrow, time(), market_zone).timestamp()
-    next_end = datetime.combine(tomorrow + timedelta(days=1), time(), market_zone).timestamp()
-    data.pop("reason")
-    data.update(status="available", rate=active[2], expires=active[1], through=end,
-                coverage="gap" if end < rows[-1][1] else "continuous" if future else "current_only",
-                tomorrow_available=any(a < next_end and b > next_start for a, b, _ in rows))
+    data: dict[str, Any] = {"status": "available", "rate": active[2], "expires": active[1], "through": end,
+            "coverage": "gap" if end < rows[-1][1] else "continuous" if future else "current_only"}
     if future:
         at, until, rate = min(future, key=lambda row: row[2])
         data["cheapest"] = {"start": at, "end": until, "rate": rate}
     return data
+
+
+async def async_configured_preview(hass: HomeAssistant, coordinator: Any, now: float) -> dict[str, Any]:
+    """Read-only fallback for an explicitly selected, market-verified price entity."""
+    from .control_ledger import price_source, tariff
+
+    source = price_source(coordinator)
+    if source is None or source["kind"] != "entity":
+        return {}
+    eid = source["entity"]
+    reg = er.async_get(hass).async_get(eid)
+    if reg is None or reg.disabled or reg.platform != "nordpool" or reg.config_entry_id is None:
+        return {}
+    entry = hass.config_entries.async_get_entry(reg.config_entry_id)
+    country = hass.config.country
+    if (entry is None or entry.disabled_by is not None or country not in PREVIEW_MARKETS
+            or entry.data.get("areas") != [country] or hass.config.currency != "EUR"):
+        return {}
+    sensor = hass.states.get(eid)
+    rows: list[tc.Quote] = []
+    if sensor is not None and sensor.state not in ("unavailable", "unknown"):
+        attrs = sensor.attributes
+        if attrs.get("unit_of_measurement") not in ("EUR/kWh", "€/kWh"):
+            return {}
+        raw = [r for k in ("raw_today", "raw_tomorrow") if isinstance(lst := attrs.get(k), list) for r in lst]
+        rows = sorted({(s, e, p) for s, e, v in _intervals(raw, rate_key="value")
+                       if (p := tariff(source, v)) is not None and math.isfinite(p)})
+    if tc.overlaps(rows):
+        return {}
+    key = hashlib.sha256(repr((_entry_contract(entry), reg.config_entry_id, reg.unique_id, country, source.get("formula"), "EUR")).encode()).hexdigest()
+    zone = ZoneInfo("Europe/Brussels")
+    merged, freshness = await tc.merge(tc.cache_store(hass, coordinator, "selected"), key=key, now=now,
+                                        bounds=tc.day_bounds(now, zone), live=rows)
+    if freshness is None:
+        return {}
+    result: dict[str, Any] = {"freshness": freshness}
+    if freshness["status"] not in ("cached", "partial"):
+        return result
+    view = _display_rates(merged, now)
+    result.update(view, provider="Nord Pool", label_kind="configured", currency="EUR", market=country,
+                  basis="configured", published_slots=merged)
+    result.setdefault("status", "unavailable")
+    return result

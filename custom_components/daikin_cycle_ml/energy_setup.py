@@ -8,8 +8,9 @@ whenever the Energy dashboard changes.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -19,6 +20,7 @@ from homeassistant.helpers import entity_registry as er
 from .engine import energy_detect as ed
 
 _LOGGER = logging.getLogger(__name__)
+SOLAR_PROVIDER_TIMEOUT_S = 10.0
 
 
 def _entities(hass: HomeAssistant) -> list[dict[str, Any]]:
@@ -62,23 +64,34 @@ async def async_detect(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
 async def async_solar_forecast(hass: HomeAssistant, entry_ids: list[str]) -> dict[str, float]:
     """Wh per hour (ISO start -> Wh) summed over the forecast entries, read
     through Home Assistant's solar forecast platform (no API key of ours)."""
+    by_entry = await async_solar_forecast_by_entry(hass, entry_ids)
+    out: dict[str, float] = {}
+    for hours in by_entry.values():
+        for ts, wh in hours.items():
+            out[ts] = out.get(ts, 0.0) + float(wh)
+    return dict(sorted(out.items()))
+
+
+async def async_solar_forecast_by_entry(hass: HomeAssistant, entry_ids: list[str]) -> dict[str, Mapping[str, Any]]:
+    """Read each provider entry separately before combining multiple arrays."""
     from homeassistant.components.energy.websocket_api import async_get_energy_platforms  # noqa: PLC0415
     platforms = await async_get_energy_platforms(hass)
-    out: dict[str, float] = {}
+    out: dict[str, Mapping[str, Any]] = {}
     for eid in dict.fromkeys(entry_ids):
         ce = hass.config_entries.async_get_entry(eid)
         fn = platforms.get(ce.domain) if ce is not None else None
         if fn is None:
             continue
         try:
-            fc = await fn(hass, eid)
-        except HomeAssistantError as err:
+            async with asyncio.timeout(SOLAR_PROVIDER_TIMEOUT_S):
+                fc = await fn(hass, eid)
+        except (HomeAssistantError, TimeoutError, OSError) as err:
             _LOGGER.debug("solar forecast of %s failed: %s", eid, err)
             continue
         hours = fc.get("wh_hours") if fc else None
-        for ts, wh in (hours or {}).items():
-            out[ts] = out.get(ts, 0.0) + float(wh)
-    return dict(sorted(out.items()))
+        if isinstance(hours, Mapping):
+            out[eid] = hours
+    return out
 
 
 async def async_refresh(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:

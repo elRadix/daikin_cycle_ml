@@ -4,6 +4,17 @@
 
 ### Added
 
+- Keep the latest validated weather hours for the Home Assistant calendar day
+  and mark cached Planner estimates during provider outages. Partial refreshes
+  update only the available hours; cached guesses do not authorize heating
+  changes (#901).
+
+- Keep last published, still-valid automatic tariff intervals in the Planner
+  during provider outages. Explicitly selected Nord Pool prices with verified
+  market/currency and native validity bounds have the same read-only fallback.
+  Show saved rates in the daily price chart without filling gaps. Never use
+  cached quotes for billing or Act (#901).
+
 - Preview the best time for an extra hot-water reheat from the Planner
   card. See the proposed start, ready-by time and why it was chosen;
   the preview never queues a device action (#894).
@@ -185,6 +196,10 @@
   and daily energy evidence. Missing provenance stays unverified (#831, #832).
 
 ### Changed
+
+- Keep the most recently confirmed hourly PV forecasts for today's Planner
+  view during a provider outage. Forecasts remain estimates, preserve missing
+  slots and do not give Solar Boost new permission to act (#901).
 
 - Refresh the beta Planner, Building, and Efficiency card guides with
   synthetic screenshots of Hot Water, heating advice, and heat-loss

@@ -9,6 +9,9 @@
 
   P.i18n = {
     en: {
+      inputFreshness: { title: "Forecast and tariff inputs", sources: { weather: "Weather forecast", price: "Import prices", pv: "Solar forecast" },
+        status: { cached: "Using saved data", partial: "Incomplete coverage", unavailable: "Unavailable" },
+        partlyCached: "Some hours use saved data; coverage is incomplete", updated: "Last valid update: {date}", through: "Coverage until: {date}" },
       title: "Planner", today: "Today", tomorrow: "Tomorrow",
       tabs: { today: "Today", plan: "Plan", water: "Hot water", savings: "Savings", advice: "Advice log", settings: "Settings" },
       al: { title: "Recent advice", help: "This read-only log shows what happened to each recommendation. The outcome checks the advice against readings; it does not measure savings. Apply and Dismiss stay in Efficiency → Control.",
@@ -149,6 +152,9 @@
       sv_kwh: "kWh", sv_basis: "Figures are modelled per action, then checked against your measured days.",
     },
     nl: {
+      inputFreshness: { title: "Voorspellingen en tarieven", sources: { weather: "Weersverwachting", price: "Afnametarieven", pv: "Zonneprognose" },
+        status: { cached: "Opgeslagen gegevens in gebruik", partial: "Onvolledige dekking", unavailable: "Niet beschikbaar" },
+        partlyCached: "Opgeslagen gegevens voor sommige uren; dekking onvolledig", updated: "Laatste geldige update: {date}", through: "Dekking tot: {date}" },
       title: "Planner", today: "Vandaag", tomorrow: "Morgen",
       tabs: { today: "Vandaag", plan: "Plan", water: "Warm water", savings: "Besparing", advice: "Advieslogboek", settings: "Instellingen" },
       al: { title: "Recente adviezen", help: "Dit logboek toont wat er met elk advies gebeurde. De uitkomst toetst het advies aan metingen, maar meet geen besparing. Toepassen en Negeren blijven in Efficiëntie → Regeling.",
@@ -289,6 +295,9 @@
       sv_kwh: "kWh", sv_basis: "De cijfers zijn per actie berekend en daarna getoetst aan je gemeten dagen.",
     },
     fr: {
+      inputFreshness: { title: "Prévisions et tarifs", sources: { weather: "Prévisions météo", price: "Prix d’achat", pv: "Prévisions solaires" },
+        status: { cached: "Données enregistrées utilisées", partial: "Couverture incomplète", unavailable: "Indisponible" },
+        partlyCached: "Données enregistrées pour certaines heures ; couverture incomplète", updated: "Dernière mise à jour valide : {date}", through: "Couverture jusqu’à : {date}" },
       title: "Planificateur", today: "Aujourd'hui", tomorrow: "Demain",
       tabs: { today: "Aujourd'hui", plan: "Plan", water: "Eau chaude", savings: "Économies", advice: "Journal des conseils", settings: "Réglages" },
       al: { title: "Conseils récents", help: "Ce journal en lecture seule montre le devenir de chaque conseil. Le résultat confronte le conseil aux relevés, sans mesurer d’économies. Appliquer et Ignorer restent dans Efficacité → Pilotage.",
@@ -429,6 +438,9 @@
       sv_kwh: "kWh", sv_basis: "Les chiffres sont calculés par action, puis vérifiés sur vos jours mesurés.",
     },
     it: {
+      inputFreshness: { title: "Previsioni e tariffe", sources: { weather: "Previsioni meteo", price: "Prezzi di acquisto", pv: "Previsioni solari" },
+        status: { cached: "Dati salvati in uso", partial: "Copertura incompleta", unavailable: "Non disponibile" },
+        partlyCached: "Dati salvati per alcune ore; copertura incompleta", updated: "Ultimo aggiornamento valido: {date}", through: "Copertura fino a: {date}" },
       title: "Pianificatore", today: "Oggi", tomorrow: "Domani",
       tabs: { today: "Oggi", plan: "Piano", water: "Acqua calda", savings: "Risparmio", advice: "Registro consigli", settings: "Impostazioni" },
       al: { title: "Consigli recenti", help: "Questo registro in sola lettura mostra cosa è successo a ogni consiglio. L’esito confronta il consiglio con le misure, senza misurare il risparmio. Applica e Ignora restano in Efficienza → Controllo.",

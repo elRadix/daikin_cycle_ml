@@ -1,0 +1,146 @@
+"""Per-unit, per-source day-ahead PV snapshots for the Planner's advice only."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+import aiosqlite
+
+from homeassistant.core import HomeAssistant
+
+from .energy_setup import async_solar_forecast_by_entry
+
+_LOGGER = logging.getLogger(__name__)
+KEY = "planner_pv_forecast_v1"
+HOUR = 3600.0
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """A forecast with its quality metadata, never a meter observation."""
+
+    watt_hours: dict[float, float]
+    status: dict[str, Any] | None
+
+
+def _finite(v: Any) -> float | None:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return float(v) if math.isfinite(v) else None
+
+
+def _bucket(rows: Mapping[str, Any], hours: Sequence[float]) -> dict[float, float]:
+    first, end = hours[0], hours[-1] + HOUR
+    points: dict[float, float] = {}
+    for iso, value in rows.items():
+        v = _finite(value)
+        if v is None or v < 0 or not isinstance(iso, str):
+            continue
+        try:
+            stamp = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if stamp.tzinfo is not None and first <= (ts := stamp.timestamp()) < end:
+            points[ts] = v  # equivalent offsets name the same interval
+    out: dict[float, float] = {}
+    for ts, value in points.items():
+        start = first + ((ts - first) // HOUR) * HOUR
+        out[start] = out.get(start, 0.0) + value
+    return out
+
+
+def _stored(storage: Any, key: str, source: list[str], hours: Sequence[float], now: float) -> dict[float, tuple[float, float]]:
+    line = storage.get(key) if isinstance(storage, Mapping) else None
+    if not isinstance(line, Mapping) or line.get("source") != source:
+        return {}
+    out: dict[float, tuple[float, float]] = {}
+    rows = line.get("rows") or []
+    if isinstance(rows, list):
+        for point in rows:
+            if not isinstance(point, list) or len(point) != 3:
+                continue
+            h, value, seen = map(_finite, point)
+            if h in hours and h is not None and value is not None and value >= 0 and seen is not None:
+                if hours[0] <= seen <= now:
+                    out[h] = value, seen
+    return out
+
+
+def _combine(lines: Sequence[dict[float, tuple[float, float]]], fresh: Sequence[dict[float, float]],
+             hours: Sequence[float], now: float) -> Snapshot:
+    combined: dict[float, float] = {}
+    cached: set[float] = set()
+    updated: list[float] = []
+    for h in hours:
+        if all(h in r for r in lines):
+            combined[h] = sum(r[h][0] for r in lines)
+            if not all(h in r for r in fresh):
+                cached.add(h)
+            updated.extend(r[h][1] for r in lines)
+    if not combined:
+        return Snapshot({}, {"status": "unavailable"})
+    future = [h for h in hours if h + HOUR > now]
+    covered = None
+    for h in future:
+        if h not in combined:
+            break
+        covered = h + HOUR
+    count = sum(h in cached for h in future)
+    if any(h not in combined for h in future) or 0 < count < len(future):
+        status = "partial"
+    else:
+        status = "cached" if cached else "fresh"
+    return Snapshot(combined, {"status": status, "cached_hours": len(cached),
+                               "updated_ts": min(updated), "covered_until_ts": covered})
+
+
+async def async_read(hass: HomeAssistant, coordinator: Any, hours: Sequence[float], now: float) -> Snapshot:
+    """Fetch valid current slots first, falling back only for the same source and local day.
+
+    The coordinator's existing DB is scoped to a single heat pump. Only the
+    exact energy-dashboard forecast entries are accepted; control and learning
+    continue to read their existing independent fresh inputs.
+    """
+    lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}
+    ids = list(dict.fromkeys(str(e) for e in (lines.get("solar") or {}).get("forecast_entries") or []))
+    if not ids:
+        return Snapshot({}, None)
+    lock = getattr(coordinator, "_pv_forecast_cache_lock", None)
+    if not isinstance(lock, asyncio.Lock):
+        lock = coordinator._pv_forecast_cache_lock = asyncio.Lock()
+    async with lock:
+        return await _read_locked(hass, coordinator.db, ids, hours, now)
+
+
+async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequence[float], now: float) -> Snapshot:
+    try:
+        previous = await db.async_get_model_state(KEY)
+    except aiosqlite.Error:
+        _LOGGER.debug("Could not read stored Planner PV forecast", exc_info=True)
+        previous = None
+    sources = {eid: [entry.domain, entry.modified_at.isoformat()] for eid in ids
+               if (entry := hass.config_entries.async_get_entry(eid)) is not None}
+    raw = await async_solar_forecast_by_entry(hass, list(sources))
+    cache: dict[str, Any] = {}
+    best = []
+    fresh = []
+    for eid in ids:
+        identity = sources.get(eid)
+        values = _bucket(raw.get(eid, {}), hours)
+        saved = _stored(previous, eid, identity, hours, now) if identity is not None else {}
+        saved.update({h: (value, now) for h, value in values.items()})
+        best.append(saved)
+        fresh.append(values)
+        if saved:
+            cache[eid] = {"source": identity, "rows": [[h, v, ts] for h, (v, ts) in sorted(saved.items())]}
+    if cache != (previous or {}):
+        try:
+            await db.async_set_model_state(KEY, cache)
+        except aiosqlite.Error:
+            _LOGGER.debug("Could not store Planner PV forecast", exc_info=True)
+    return _combine(best, fresh, hours, now)

@@ -95,7 +95,7 @@
     const upcoming = later.slice(0, UPCOMING).map((p) => ({ kind: p.kind, t: hhmm(p.start) + "–" + hhmm(p.end), name: T.td.kind[p.kind] || p.kind,
       cost: p.cost, saving: p.cost === null || Math.abs(p.cost) < 0.005 ? null : p.cost > 0 ? cash(p.cost) : "+" + cash(-p.cost) }));
     const tlOpen = !!(ctx.ui && ctx.ui.tl);
-    return { hero, decision, kpis, win, caps, auto, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
+    return { hero, decision, kpis, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
       selectedHour: ctx.ui && ctx.ui.hour, updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
       alt: tl.priceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.priceMin), hi: cash(tl.priceMax),
         cheap: win.cheap ? hhmm(win.cheap.start) + "–" + hhmm(win.cheap.end) : T.none }) };
@@ -168,13 +168,21 @@
     it: ["Solo tariffa attuale; nessuna previsione", "Interruzione nelle prossime tariffe", "Le tariffe di domani non sono ancora disponibili", "Tariffe sovrapposte; nessun prezzo mostrato", "IVA inclusa", "IVA esclusa", "Impostazioni tariffa"],
   };
 
+  const CACHE_RATE = {
+    en: ["Selected tariff", "Cached rates", "Fresh and cached rates", "oldest refresh"],
+    nl: ["Gekozen tarief", "Bewaarde tarieven", "Nieuwe en bewaarde tarieven", "oudste update"],
+    fr: ["Tarif choisi", "Tarifs en cache", "Tarifs récents et en cache", "dernière mise à jour des plus anciens"],
+    it: ["Tariffa scelta", "Tariffe in cache", "Tariffe aggiornate e in cache", "aggiornamento più vecchio"],
+  };
+
   function autoTariff(a, now, stale, lang, timeZone) {
     if (!a || typeof a !== "object") return null;
     const [mode, retail, market, down, ambiguous, currency, lowest, coverage] = AUTO[lang] || AUTO.en;
     const [scalar, gap, missingTomorrow, overlap, vatIn, vatOut, settings] = RATE_DETAIL[lang] || RATE_DETAIL.en;
     if (a.status === "ambiguous" || a.status === "currency") return { label: a.status === "ambiguous" ? ambiguous : currency, settings };
     if (typeof a.provider !== "string" || !a.provider) return null;
-    const source = [mode, a.provider, ["GB", "BE", "FR", "NL"].includes(a.market) ? a.market : null].filter(Boolean).join(" · ");
+    const [configured, cached, partial, oldest] = CACHE_RATE[lang] || CACHE_RATE.en;
+    const source = [a.label_kind === "configured" ? configured : mode, a.provider, ["GB", "BE", "FR", "NL"].includes(a.market) ? a.market : null].filter(Boolean).join(" · ");
     const finite = (v) => typeof v === "number" && Number.isFinite(v);
     if (stale || a.status !== "available" || !finite(a.rate) || !finite(a.expires) || now >= a.expires
         || !["GBP", "EUR"].includes(a.currency)) {
@@ -188,6 +196,9 @@
     try { formatter = new Intl.DateTimeFormat(lang, { ...tf, timeZone }); }
     catch { formatter = new Intl.DateTimeFormat(lang, { ...tf, timeZone: "UTC" }); }
     const time = (ts) => formatter.format(new Date(ts * 1000));
+    const freshness = a.freshness || {};
+    const cache = freshness.status === "cached" ? cached : freshness.status === "partial" ? partial : null;
+    const cacheAge = cache && finite(freshness.updated_ts) ? oldest + ": " + time(freshness.updated_ts) : null;
     const cheapest = a.cheapest;
     const only = a.coverage === "current_only";
     const bound = !only && finite(a.through) && a.through >= a.expires ? a.through : null;
@@ -195,12 +206,54 @@
       && cheapest.start >= now && cheapest.start < cheapest.end && cheapest.end <= bound;
     return {
       rate: price(a.rate),
-      label: [source, a.basis === "retail" ? retail : market, a.vat_basis === "included" ? vatIn : a.vat_basis === "excluded" ? vatOut : null].filter(Boolean).join(" · "),
+      label: [source, cache, a.basis === "retail" ? retail : a.basis === "configured" ? null : market, a.vat_basis === "included" ? vatIn : a.vat_basis === "excluded" ? vatOut : null].filter(Boolean).join(" · "),
       through: bound !== null ? coverage + " " + time(bound) : null,
       cheapest: upcoming ? lowest + ": " + time(cheapest.start) + " · " + price(cheapest.rate) : null,
-      note: only ? scalar : [a.coverage === "gap" ? gap : null, a.tomorrow_available === false ? missingTomorrow : null].filter(Boolean).join(" · "),
+      note: [cacheAge, only ? scalar : null, a.coverage === "gap" ? gap : null,
+        !only && a.tomorrow_available === false ? missingTomorrow : null].filter(Boolean).join(" · "),
       settings,
     };
+  }
+
+  const SAVED_CHART = {
+    en: "Published prices today · includes saved rates",
+    nl: "Gepubliceerde prijzen vandaag · inclusief bewaarde tarieven",
+    fr: "Prix publiés aujourd’hui · inclut les tarifs en cache",
+    it: "Prezzi pubblicati oggi · include tariffe in cache",
+  };
+
+  // Use exact provider intervals, including the short ones. Keep this separate
+  // from the model's price lane, calculated savings and suggested actions.
+  function savedPriceChart(m) {
+    const M = P.model, f = m.today.tariff, tl = m.tl;
+    if (m.today.stale || !f || !Array.isArray(f.published_slots)
+        || !["cached", "partial"].includes(f.freshness?.status)
+        || !["GBP", "EUR"].includes(f.currency) || !(tl.end > tl.start)) return "";
+    const rows = f.published_slots.slice(0, 204).filter((r) => Array.isArray(r) && r.length === 3
+      && r.every(Number.isFinite) && r[0] < r[1] && r[0] < tl.end && r[1] > tl.start);
+    if (!rows.length) return "";
+    const rates = rows.map((r) => r[2]), low = Math.min(0, ...rates), high = Math.max(0, ...rates);
+    const W = m.narrow ? 320 : 480, L = 14, PW = W - 28;
+    const X = (t) => L + PW * tl.x(t);
+    const Y = (v) => 12 + 62 * (high - v) / (high - low || 1);
+    const now = m.today.nowX;
+    const mark = SAVED_CHART[m.lang] || SAVED_CHART.en;
+    const fmt = new Intl.NumberFormat(m.lang, { style: "currency", currency: f.currency, maximumFractionDigits: 4 });
+    let s = `<section class="sect today-prices"><div class="sh"><h4>${M.esc(mark)}</h4></div>`
+      + `<svg class="pc" viewBox="0 0 ${W} 92" role="img" aria-label="${M.esc(mark)}">`;
+    for (const [a, b, v] of rows) {
+      const x0 = X(a), x1 = X(b), top = Math.min(Y(0), Y(v));
+      s += `<rect x="${x0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" y="${top.toFixed(1)}"`
+        + ` height="${Math.max(1.5, Math.abs(Y(v) - Y(0))).toFixed(1)}" fill="${C.none}" opacity="${tl.x(b) <= now ? ".45" : ".9"}">`
+        + `<title>${M.esc(m.hhmm(Math.max(a, tl.start)) + "–" + m.hhmm(Math.min(b, tl.end)) + " · " + fmt.format(v) + "/kWh")}</title></rect>`;
+    }
+    for (let i = 0; i < m.hours.length; i += m.narrow ? 6 : 3) {
+      s += `<text class="ax" x="${X(tl.start + 3600 * i).toFixed(1)}" y="89">${M.esc(m.hours[i].label)}</text>`;
+    }
+    if (now !== null && now > 0 && now < 1) {
+      s += `<line class="now" x1="${L + PW * now}" x2="${L + PW * now}" y1="10" y2="76"/>`;
+    }
+    return s + "</svg></section>";
   }
 
   function render(m) {
@@ -227,7 +280,9 @@
           + `<span class="n">${esc(u.name)}</span><span class="s${u.cost !== null && u.cost < 0 ? " neg" : ""}">${esc(u.saving || "")}</span></div>`).join("")
         + `</div>` + (td.more ? `<div class="muted">${esc(M.fill(T.td.more, { n: td.more }))}</div>` : "") + `</section>`;
     }
-    if (td.auto && m.tl.priceMin === null) {
+    const savedPrices = savedPriceChart(m);
+    if (td.auto && (m.tl.priceMin === null || savedPrices)) {
+      h += savedPrices;
       const summary = [td.auto.cheapest, td.auto.through, td.auto.note].filter(Boolean).join(" · ");
       if (summary) h += `<p class="tariff-summary">${esc(summary)}</p>`;
       if (td.auto.settings && m.tabs.includes("settings")) h += `<button type="button" class="x btn" data-tab="settings">${esc(td.auto.settings)}</button>`;

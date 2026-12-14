@@ -53,6 +53,13 @@ The plan is made within 15 minutes of the start and then every 15 minutes.
 
 ## Reading the timeline
 
+If a configured input reports a gap or a temporary outage, **Forecast and
+tariff inputs** shows what is missing or uses saved data. The update time
+is the last validated provider refresh, not the card refresh. Coverage
+ends at the time shown in Home Assistant's time zone; a blank time does
+not mean the rest of the day is covered. Saved forecasts are not live
+measurements or permission for a blueprint to act.
+
 All lanes share one time axis, midnight to midnight (23 or 25 hours on the
 day the clocks change). The dashed **now** line splits the day: before it
 everything is **measured** (solid lines, faded bars); after it the

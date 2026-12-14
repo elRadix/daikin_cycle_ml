@@ -3817,7 +3817,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         now = time.time()
         return self._heat_forecast_at(now, _forecast_day(getattr(self, "hass", None), now))
 
-    def _heat_forecast_at(self, now: float, day: _ForecastDay) -> dict[str, Any]:
+    def _heat_forecast_at(self, now: float, day: _ForecastDay, *, for_logging: bool = False) -> dict[str, Any]:
         # A read racing local midnight must never display previous-day actuals.
         same_day = (self._forecast_start, self._forecast_zone) == (day.today, day.zone_key)
         acc = (self._forecast_totals or {}) if same_day else {}
@@ -3828,7 +3828,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             elapsed_s=now - day.today, weekday=day.local.weekday(), day_s=day.tomorrow - day.today,
             t_in=acc.get("indoor_sum", 0.0) / indoor_s if indoor_s else None,
             sun_h=acc.get("sun_h"), el_so_far=acc.get("el", 0.0),
-            weather=self._weather_windows(now, day=day), tomorrow_s=day.after - day.tomorrow,
+            weather=self._weather_windows(now, day=day, for_planning=not for_logging),
+            tomorrow_s=day.after - day.tomorrow,
             dhw_el_so_far=acc.get("dhw"))
         complete = same_day and self._forecast_from_midnight
         res["actual_since_midnight"] = complete
@@ -3842,16 +3843,60 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         w = getattr(self, "_weather", None) or {}
         res["weather_entity"] = w.get("entity")
         res["weather_error"] = w.get("error")
+        if w.get("identity"):
+            res["weather_cache_status"] = self._weather_aligned(now, for_planning=True).get("cache_status")
         return res
 
-    def _weather_aligned(self, now: float) -> dict[str, Any]:
+    def _weather_aligned(self, now: float, *, for_planning: bool = False) -> dict[str, Any]:
         """#596: the forecast shifted to the local outdoor sensor (smoothed
         sensor - forecast now); the raw forecast while no shift is known."""
         w = getattr(self, "_weather", None)
-        if not w or not w.get("rows"):
-            return dict(w or {})
+        if not w:
+            return {}
+        if w.get("identity"):
+            current = (getattr(self, "options", None) or {}).get(CONF_WEATHER_ENTITY)
+            day = _forecast_day(self.hass, now)
+            if current != w.get("entity") or self._weather_identity(current) != w["identity"]:
+                return {}
+            rows = _weather_forecast.merge_day_rows(w.get("rows"), [], start=day.today, end=day.after, now=now)
+            state = self.hass.states.get(str(current))
+            outage = bool(w.get("error")) or state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+            status = _weather_forecast.cache_status(rows, now, w.get("ok_ts"), outage=outage)
+            if not for_planning:
+                rows = ([r for r in rows if r["received_ts"] == w.get("ok_ts")]
+                        if status["status"] in ("fresh", "partial") else [])
+            value = {**w, "rows": rows, "cache_status": status}
+            if status["status"] == "fresh":
+                _weather_forecast.update_bias(w, self._outdoor_now(), now)
+                value.update({k: w[k] for k in ("bias_k", "bias_ts") if k in w})
+            return _weather_forecast.aligned(value, now)
+        if not w.get("rows"):
+            return dict(w)
         _weather_forecast.update_bias(w, self._outdoor_now(), now)
         return _weather_forecast.aligned(w, now)
+
+    def _weather_identity(self, entity: str | None) -> list[str | None] | None:
+        """Tie snapshots to the registered provider, not just an entity name."""
+        hass = getattr(self, "hass", None)
+        if not entity or not isinstance(hass, HomeAssistant):
+            return None
+        rec = er.async_get(hass).async_get(entity)
+        return [rec.id, rec.platform, rec.config_entry_id] if rec is not None else None
+
+    async def _weather_from_db(self, entity: str, identity: list[str | None],
+                               day: _ForecastDay, now: float) -> dict[str, Any]:
+        db = self.db
+        if db is None:
+            return {}
+        try:
+            data = await db.async_get_model_state(_weather_forecast.CACHE_KEY)
+        except (OSError, ValueError, sqlite3.Error):
+            return {}
+        if not isinstance(data, dict) or (data.get("entity"), data.get("identity"), data.get("zone")) != (
+                entity, identity, day.zone_key):
+            return {}
+        rows = _weather_forecast.merge_day_rows(data.get("rows"), [], start=day.today, end=day.after, now=now)
+        return {"entity": entity, "identity": identity, "zone": day.zone_key, "rows": rows}
 
     def _outdoor_now(self) -> float | None:
         """#596: the outdoor temperature the heat-loss model learned from:
@@ -3859,13 +3904,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
         return self._building_outdoor(build_compat_view(attrs) if isinstance(attrs, dict) else {})
 
-    def _weather_windows(self, now: float, *, day: _ForecastDay | None = None) -> dict[str, Any]:
+    def _weather_windows(self, now: float, *, day: _ForecastDay | None = None,
+                         for_planning: bool = False) -> dict[str, Any]:
         """#547 A PR 4: the forecast's rest of today and tomorrow (local days),
         when a weather entity is set and its last good read is fresh
         (#596: aligned to the local outdoor sensor)."""
-        w = self._weather_aligned(now)
+        w = self._weather_aligned(now, for_planning=for_planning)
         rows = w.get("rows") or []
-        if not rows or now - float(w.get("ok_ts") or 0.0) > _weather_forecast.STALE_S:
+        allow_cache = for_planning and w.get("identity")
+        if not rows or (not allow_cache and now - float(w.get("ok_ts") or 0.0) > _weather_forecast.STALE_S):
             return {}
         day = day or _forecast_day(getattr(self, "hass", None), now)
         return {"rest": _weather_forecast.window(rows, now, day.tomorrow),
@@ -3881,12 +3928,26 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._weather = None
             return
         w = getattr(self, "_weather", None) or {}
-        cached = w if w.get("entity") == ent else {}
+        identity = self._weather_identity(ent)
+        day = _forecast_day(hass, now)
+        cached = w if w.get("entity") == ent and w.get("identity") == identity and (
+            identity is None or w.get("zone") == day.zone_key) else {}
+        if not cached and identity is not None:
+            cached = await self._weather_from_db(ent, identity, day, now)
         unit = _weather_unit(hass, ent)
+        state = hass.states.get(ent) if identity is not None else None
+        if identity is not None and (state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)):
+            self._weather = {**cached, "entity": ent, "identity": identity, "zone": day.zone_key,
+                             "unit": unit, "ts": now, "error": "weather_unavailable"}
+            return
         if unit is None:
             self._weather = {"entity": ent, "ts": now, "error": "unknown_temperature_unit"}
             return
-        if cached and cached.get("unit") == unit and now - float(cached.get("ts") or 0.0) < _weather_forecast.REFRESH_S:
+        source_updated = state.last_updated.timestamp() if state is not None else None
+        elapsed = now - float(cached.get("ts") or 0.0)
+        state_changed = source_updated != cached.get("source_updated") and elapsed >= 60.0
+        if (cached and cached.get("unit") == unit and cached.get("error") != "weather_unavailable"
+                and not state_changed and elapsed < _weather_forecast.REFRESH_S):
             return
         try:
             resp = await hass.services.async_call(
@@ -3894,15 +3955,31 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 blocking=True, return_response=True)
         except (HomeAssistantError, ValueError, KeyError) as err:
             self._weather = {**cached, "entity": ent, "unit": unit, "ts": now, "error": str(err)[:120] or type(err).__name__}
+            if identity is not None:
+                self._weather.update({"identity": identity, "zone": day.zone_key, "source_updated": source_updated})
             return
         if _weather_unit(hass, ent) != unit:
             self._weather = {"entity": ent, "ts": now, "error": "changed_temperature_unit"}
+            return
+        if (getattr(self, "options", None) or {}).get(CONF_WEATHER_ENTITY) != ent:
+            return
+        if self._weather_identity(ent) != identity:
             return
         rows = _weather_forecast.parse(resp, ent, temperature_unit=unit)
         # #596: the smoothed local shift carries over a new read
         keep = {k: cached[k] for k in ("bias_k", "bias_ts", "sensor_c", "forecast_now_c") if k in cached}
         self._weather = {**keep, "entity": ent, "unit": unit, "ts": now, "ok_ts": now if rows else cached.get("ok_ts"),
                          "rows": rows or cached.get("rows") or [], "error": None if rows else "empty_forecast"}
+        if identity is not None:
+            bounded = _weather_forecast.merge_day_rows(cached.get("rows"), rows, start=day.today, end=day.after, now=now)
+            self._weather.update({"identity": identity, "zone": day.zone_key, "rows": bounded,
+                                  "source_updated": source_updated})
+            if rows and self.db is not None:
+                try:
+                    await self.db.async_set_model_state(_weather_forecast.CACHE_KEY,
+                        {"entity": ent, "identity": identity, "zone": day.zone_key, "rows": bounded})
+                except (OSError, ValueError, sqlite3.Error) as err:
+                    _LOGGER.debug("weather forecast cache not written: %s", err)
         await self._log_day_ahead(now)
 
     async def _log_day_ahead(self, now: float) -> None:
@@ -3910,7 +3987,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if self.db is None:
             return
         day = _forecast_day(getattr(self, "hass", None), now)
-        f = self._heat_forecast_at(now, day)
+        f = self._heat_forecast_at(now, day, for_logging=True)
         if f.get("tomorrow_source") != "forecast" or f.get("tomorrow_el_kwh") is None:
             return
         try:
