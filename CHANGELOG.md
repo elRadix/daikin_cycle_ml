@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.0.0-beta.2] - 2026-12-14
+
 ### Added
 
 - Beta Hot Water comfort preview: estimate the reserve through upcoming
