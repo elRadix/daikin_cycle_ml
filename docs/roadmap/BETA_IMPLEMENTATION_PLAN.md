@@ -416,3 +416,6 @@ tests under xdist (pass alone).
 | ddf212c | #825 / #818: Efficiency 1.24.4 adds read-only LWT residual-heat context; no causal claim, cooldown change or actuation. Exact-head GitHub CI, Hassfest and HACS green; field verification remains open. |
 | ef03b71 | #823 / #820 / #673: validate cycle training inputs and correct cluster identity and empty-centroid reporting. Exact-head CI, Hassfest and HACS green. No tuning or control change; live/replay/restart parity and real-home accuracy remain open. |
 | b990f4f | #828: record the two blueprint shadow slices and remaining field gates. |
+| 550d2e1 | #829: record the verified ML v3 P0 training fixes and remaining parity work. |
+| 3515e76 | Merge main #805 / #397 into beta for EBLQ CW1 model support. Hassfest passed; this merge's coverage job failed. |
+| 095d145 | #833 / #830 / #820: score live cycles against the prior adaptive duration cutoff before observing them. Exact PR-head CI, Hassfest and HACS green; duplicate completion and full replay parity remain open. |
