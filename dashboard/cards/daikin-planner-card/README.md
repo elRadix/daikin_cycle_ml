@@ -1,15 +1,12 @@
 # Planner — native card
 
 A native card of **Daikin Cycle ML**: `type: custom:daikin-planner-card`.
-**Today on one time axis**: what electricity costs each hour, when your
-panels give power, the outdoor and hot-water tank temperature, when the
-heat pump ran, and the plan for the rest of the day: hot water heated in a
-cheaper hour, the house pre-heated while power is cheap and left to coast
-through the dear hours. Every planned action says why, what it saves and
-what it does to the room. Tabs adapt to available data: **Today**, **Plan**,
-**Hot water**, **Savings**, **Advice log** and **Settings**. Advice only: the integration does not switch
-anything (the *Advice only* badge in the header). The integration
-serves the card itself: nothing to install, no YAML to paste.
+See what the heat pump did, what the Planner recommends next, and why. Use
+**Today** for a quick check, **Plan** for recommendations and their matching
+blueprints, and **Hot water** for the tank and its next reheat. **Savings**,
+**Advice log**, and **Settings** provide the detail when available. The card
+never switches the heat pump. Home Assistant serves it with the integration;
+there is no separate card to install or YAML to paste.
 
 **[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
 
@@ -17,11 +14,12 @@ The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
-![Tab tour](tabs.gif)
+| Today on a phone | Today on a wide card (dark, Dutch) | Plan with a fixed tariff | Hot water on a phone |
+|---|---|---|---|
+| [<img src="preview.png" width="200" alt="Planner Today on a phone showing the next recommendation and the dynamic rate">](preview.png) | [<img src="screenshot-dark.png" width="200" alt="Wide dark Planner Today with price and forecast timeline">](screenshot-dark.png) | [<img src="screenshot-plan.png" width="200" alt="Planner Plan with fixed-tariff advice and links to matching blueprints">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Planner Hot water showing tank temperature, estimated reserve and scheduled reheat">](screenshot-hot-water.png) |
 
-| Today (phone) | Today on a wide card (dark, Dutch) | Plan |
-|---|---|---|
-| [<img src="preview.png" width="200" alt="Today tab">](preview.png) | [<img src="screenshot-dark.png" width="200" alt="Today, wide, dark">](screenshot-dark.png) | [<img src="screenshot-plan.png" width="200" alt="Plan tab">](screenshot-plan.png) |
+These examples use synthetic data. See also [Today with a fixed tariff and no
+remaining action (Dutch)](screenshot-fixed-mobile.png).
 
 ---
 
@@ -75,47 +73,48 @@ are left out.
 (measured or forecast), tank, planned heat pump power, planned room
 temperature, runs and plan. Tap again or × to close.
 
+## Pick a blueprint
+
+The **Plan** tab links to the blueprint that matches its recommendation.
+Start in **Advise** to see recommendations without changing equipment. A
+blueprint can write to equipment only when explicitly configured to act and
+the readiness checks allow it. The card itself remains advice only.
+
+| Goal | Blueprint | What the Planner looks for |
+|---|---|---|
+| Run heating more efficiently | Efficient Heating Timing | Under a fixed tariff, an opportunity to use less electricity; under a dynamic tariff, also a lower-priced period. Fixed-tariff advice is not a cheaper-hour claim. |
+| Use spare PV for space heating | Solar Boost | Forecast solar left after other uses, within the comfort limits. |
+| Time hot-water reheating | Smart Hot Water | A useful reheat opportunity before expected demand. Keep the normal schedule when there is no reliable recommendation. |
+
+To see which price the Planner uses, open **Checks and diagnostics**. A
+detected provider can preview price windows, but does not replace a manually
+configured tariff or feed cost history or automatic control. If several
+compatible inputs are available, or none is suitable, configure your source
+in **Settings** or **Configure → Energy**.
+
+
 ## The tabs
 
-- **Today**: the **next recommendation** first (time, what to do, why, the
-  modelled saving and what it does to the room), four tiles (the room with
-  its target and the plan's band, today's modelled saving, the price now
-  and its level, solar now with today's peak), a compact **price chart**
-  with the now line and the cheapest and dearest windows still ahead
-  (negative prices below the zero line), the **upcoming actions** (four,
-  then *+n more* opens Plan), the **detailed timeline** (folded on a phone,
-  open on a wide card), what the heat pump's electricity cost on the last
-  finished day against the same kWh at its usual hours, and what the house
-  plan costs against keeping the room flat. The header warns when the plan
-  is more than an hour old.
-- **Plan**: one card per action in time order: kind and time, *modelled*
-  or *past*, the reason, the saving (red when it costs money), the effect
-  on the room and, folded out, the price, outside temperature, sun, the
-  usual time and the basis. Above it the cheap, dear, sunny (1 kW and more)
-  and mild hours (above your turnover point: the heat pump will cycle more).
-- **Hot water** (when a tank reports, #651): the beta [comfort preview](../../../docs/design/hot-water-comfort-beta.md)
-  shows the estimated tank reserve, the next reheat and a timeline with observed
-  draws and planned events. Today's draws and standing loss sit below it. The
-  temperature chart is in Details with the usual schedule and weekly pattern.
-  The preview is Advice only. The detailed view keeps the tank reading and its setpoint
-  (from ESPAltherma, the Onecta water heater or the highest temperature a
-  reheat reached), hot water drawn today in kWh and litres at 40 °C, the
-  standing loss, and the temperature your largest draw of the week needs.
-  The advice says whether the setpoint can go lower (with the kWh a week
-  and the euros a month) or must go up, and names a scheduled reheat that
-  comes long after a big draw. The next **boost** of the Smart hot water
-  blueprint (#642) shows its outdoor temperature and COP against the usual
-  reheat, or why none is planned, and the next reheat with the temperature
-  it heats the tank to. Then the **hot-water schedule** as Daikin Onecta
-  has it (one bar per weekday: Comfort, Eco, Off; today outlined) with a
-  blue marker where a blueprint changed the hot water in the last 7 days,
-  and the list of those **changes by blueprints** (what, old -> new, why,
-  "still held"). Below: today's tank curve with the draws
-  (blue marks) and the modelled tank after now (dashed), today's draws, the
-  **weekly pattern** (each row a weekday, each cell half an hour, darker =
-  hot water more often; kWh a day on the right; from the first week on), and
-  a read-only **Safety** section with the disinfection check (when the tank
-  was last at 60 °C or more). The card never changes a setpoint.
+- **Today** starts with the next recommendation or explains why there is no
+  current action. An old plan and missing data are not the same as zero
+  savings. Below it are room temperature, modelled savings, current price, and
+  solar. A fixed rate is shown as one rate, without a bar chart of identical
+  prices. Open **Detailed timeline** for measured runs and forecast lanes.
+- **Plan** separates **upcoming recommendations** from **forecast windows**.
+  Mild weather or sunny hours are opportunities, not commands. Open an action
+  to see why it was chosen, the estimated effect on room comfort, and the
+  relevant blueprint. Older recommendations are listed separately.
+- **Hot water** shows the measured temperature inside the tank drawing and
+  estimates usable reserve separately. The fill is not a water-level sensor.
+  If the current reading is unavailable, the card can show the **Last tank
+  reading**, with its time and the reserve estimate at that reading if known.
+  A **Scheduled reheat** can still appear when there is no reliable advice.
+  The timeline distinguishes detected draws, a schedule and advice. Open
+  **Schedule, weekly pattern and safety** for the temperature history, energy
+  drawn, schedule, and the unit's own disinfection information. Litres mixed
+  to 40 °C are estimated from heat drawn, assuming 10 °C cold water, not
+  measured at the tap. See the [Hot Water guide](../../../docs/design/hot-water-comfort-beta.md).
+
 - **Savings**: a week / month / year switch over the **measured** cost of
   the heat pump's electricity (cost, kWh, the price paid) against the same
   kWh at its usual hours, with the difference and how many days were

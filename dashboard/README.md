@@ -19,16 +19,19 @@ dashboards and for the few things only they show.
 
 ## Native cards
 
-The Planner's **Advice log** appears when the selected heat pump has
-recent recommendations. The **Savings** tab separates reported solar
-opportunities from the control ledger; the Planner does not control
-equipment.
+In **Planner**, Today summarizes the current recommendation, Plan explains
+which blueprint matches it, and Hot water separates measured tank temperature
+from reserve estimates and the regular reheat schedule. Advice log is
+available when the selected heat pump has recent recommendations. Savings
+separates modelled opportunities from the control ledger. The card does not
+control equipment.
+
 
 | Daily summary | Efficiency | Performance | Reports | Building | Planner |
 |---|---|---|---|---|---|
-| [<img src="cards/daikin-daily-summary-card/showcase.gif" width="200" alt="Daily summary card">](cards/daikin-daily-summary-card/README.md) | [<img src="cards/daikin-efficiency-card/tabs.gif" width="200" alt="Efficiency card">](cards/daikin-efficiency-card/README.md) | [<img src="cards/daikin-performance-card/preview.png" width="200" alt="Performance card">](cards/daikin-performance-card/README.md) | [<img src="cards/daikin-reports-card/tabs.gif" width="200" alt="Reports card">](cards/daikin-reports-card/README.md) | [<img src="cards/daikin-building-card/tabs.gif" width="200" alt="Building card">](cards/daikin-building-card/README.md) | [<img src="cards/daikin-planner-card/tabs.gif" width="200" alt="Planner card">](cards/daikin-planner-card/README.md) |
+| [<img src="cards/daikin-daily-summary-card/showcase.gif" width="200" alt="Daily summary card">](cards/daikin-daily-summary-card/README.md) | [<img src="cards/daikin-efficiency-card/thumb-control.png" width="200" alt="Efficiency Control card with read-only heat-arrival context">](cards/daikin-efficiency-card/README.md) | [<img src="cards/daikin-performance-card/preview.png" width="200" alt="Performance card">](cards/daikin-performance-card/README.md) | [<img src="cards/daikin-reports-card/tabs.gif" width="200" alt="Reports card">](cards/daikin-reports-card/README.md) | [<img src="cards/daikin-building-card/screenshot-overview.png" width="200" alt="Building Overview card showing heated area and heat-loss evidence">](cards/daikin-building-card/README.md) | [<img src="cards/daikin-planner-card/preview.png" width="200" alt="Current Planner Today card">](cards/daikin-planner-card/README.md) |
 | `custom:daikin-daily-summary-card` | `custom:daikin-efficiency-card` | `custom:daikin-performance-card` | `custom:daikin-reports-card` | `custom:daikin-building-card` | `custom:daikin-planner-card` |
-| Today's run, cycles, quality, COP, backup heater, defrosts and alerts; 7 / 15 / 30-day tabs; tap a day for details | Live COP, water temperatures, compressor, flow and ΔT; COP per hour and against the datasheet; SPF; heating curve and advice; every graph says good / watch / act | Heat output, compressor speed and power against your model's limits at today's conditions; your model profile | Week, month, year and heating-season reports per mode, compared with the previous period or last year at the same weather; a verdict per metric | Heat loss of the house, peak load, W/m², degree days and the home profile | Today on one time axis: prices, sun, outside and tank temperature, runs and the plan (hot water at a cheaper hour, pre-heat, coast) with the saving of each action |
+| Today's run, cycles, quality, COP, backup heater, defrosts and alerts; 7 / 15 / 30-day tabs; tap a day for details | Live COP, water temperatures, compressor, flow and ΔT; COP per hour and against the datasheet; SPF; heating curve and advice; every graph says good / watch / act | Heat output, compressor speed and power against your model's limits at today's conditions; your model profile | Week, month, year and heating-season reports per mode, compared with the previous period or last year at the same weather; a verdict per metric | Heat loss of the house, peak load, W/m², degree days and the home profile | Recommendations, blueprint guidance, price and solar windows, and the hot-water tank and reheat schedule |
 | [Documentation](cards/daikin-daily-summary-card/README.md) · [Changelog](cards/daikin-daily-summary-card/CHANGELOG.md) | [Documentation](cards/daikin-efficiency-card/README.md) · [Changelog](cards/daikin-efficiency-card/CHANGELOG.md) | [Documentation](cards/daikin-performance-card/README.md) · [Changelog](cards/daikin-performance-card/CHANGELOG.md) | [Documentation](cards/daikin-reports-card/README.md) · [Changelog](cards/daikin-reports-card/CHANGELOG.md) | [Documentation](cards/daikin-building-card/README.md) · [Changelog](cards/daikin-building-card/CHANGELOG.md) | [Documentation](cards/daikin-planner-card/README.md) · [Changelog](cards/daikin-planner-card/CHANGELOG.md) |
 
 All six:

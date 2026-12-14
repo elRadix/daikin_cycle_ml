@@ -30,7 +30,15 @@ Full tabs:
 ![Efficiency tab](screenshot-eff.png)
 ![Curve tab](screenshot-curve.png)
 ![Advice tab](screenshot-advice.png)
-![Control tab](screenshot-control.png)
+![Control tab showing the LWT Comfort Trim read-only heat estimate](screenshot-control.png)
+
+**LWT Comfort Trim heat estimate (beta)** · In **Control → Active now**, a
+recent trim target change observed by Home Assistant can show an estimated
+range of heat reaching the room. The screenshot uses demo data. The range is
+modeled, not a room heat measurement or proof that the trim caused the heat.
+If the evidence is missing, stale or ambiguous, the line is hidden. It does
+not change trim settings, approve an action, or trigger a write
+([#825](https://github.com/elRadix/daikin_cycle_ml/pull/825)).
 
 ---
 

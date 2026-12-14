@@ -175,6 +175,10 @@
 
 ### Changed
 
+- Refresh the beta Planner, Building, and Efficiency card guides with
+  synthetic screenshots of Hot Water, heating advice, and heat-loss
+  evidence (#896).
+
 - Rename Cheap hours pre-heat to Efficient Heating Timing in the blueprint
   and Efficiency card. Clarify fixed-tariff Advise and dynamic-tariff
   scoring; existing automations and behavior are unchanged (#885).
