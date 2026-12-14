@@ -5,7 +5,11 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.daikin_cycle_ml.const import ATTR_DHW_TANK_TEMP
-from custom_components.daikin_cycle_ml.dhw_probe_display import SECOND_ATTRIBUTE, companion
+from custom_components.daikin_cycle_ml.dhw_probe_display import (
+    SECOND_ATTRIBUTE,
+    companion,
+    documented_layout,
+)
 from custom_components.daikin_cycle_ml.dhw_usage import DhwUsage
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -35,6 +39,15 @@ async def test_report_from_selected_monolithic_source_does_not_change_advice(has
         after.pop(field, None)
         before.pop(field, None)
     assert after == before
+    hass.states.async_set(src, "ok", {
+        ATTR_DHW_TANK_TEMP: 24.2, SECOND_ATTRIBUTE: 47.6, "Unit model": "ETVX12S23EJ6V",
+    })
+    documented = tracker._comfort(now, {})
+    assert documented.pop("tank_layout_r8t_upper") is True
+    documented.pop("second_probe_display")
+    for field in ("tank_sample_ts", "last_observation"):
+        documented.pop(field, None)
+    assert documented == before
     hass.states.async_set(src, "unavailable", {SECOND_ATTRIBUTE: 47.6})
     assert companion(hass, src)["temp_c"] is None
 
@@ -89,3 +102,38 @@ async def test_known_device_id_refuses_mismatch_and_ambiguous_pairs(hass):
     another = register("sensor.clone_2nd_domestic_hot_water_temperature", a, "ambiguous")
     hass.states.async_set(another.entity_id, "40", {"unit_of_measurement": "°C"})
     assert companion(hass, first.entity_id) is None
+
+@pytest.mark.parametrize(("code", "allowed"), [
+    (" etvx12s23ej6v ", True), ("ETVX12S18EJ6V", False), ("EPRA12EAV3", False),
+    ("unknown", False), ("unavailable", False), ("", False), (None, False),
+])
+async def test_v2_layout_from_exact_sibling_only(hass, code, allowed):
+    hass.states.async_set(PRIMARY, "18.8")
+    hass.states.async_set("sensor.other_unit_model", "ETVX12S23EJ6V")
+    if code is not None:
+        hass.states.async_set("sensor.espaltherma_unit_model", code)
+    assert documented_layout(hass, PRIMARY) is allowed
+    assert not documented_layout(hass, "sensor.missing")
+    assert not documented_layout(hass, "sensor.other_unit_model")
+    hass.states.async_set(PRIMARY, "unavailable", {"Unit model": "ETVX12S23EJ6V"})
+    assert not documented_layout(hass, PRIMARY)
+
+
+async def test_v2_layout_rejects_mismatched_registered_bridge(hass):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    config_entry = MockConfigEntry(domain="mqtt")
+    config_entry.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    a, b = [devices.async_get_or_create(config_entry_id=config_entry.entry_id, identifiers={("mqtt", x)})
+            for x in ("bridge-a", "bridge-b")]
+    reg = er.async_get(hass)
+    for eid, device, suffix in ((PRIMARY, a, "r5t"), ("sensor.espaltherma_unit_model", b, "model")):
+        reg.async_get_or_create("sensor", "mqtt", suffix, config_entry=config_entry,
+                                suggested_object_id=eid.removeprefix("sensor."), device_id=device.id)
+    hass.states.async_set(PRIMARY, "18.8")
+    hass.states.async_set("sensor.espaltherma_unit_model", "ETVX12S23EJ6V")
+    assert not documented_layout(hass, PRIMARY)
+    reg.async_update_entity("sensor.espaltherma_unit_model", device_id=a.id)
+    assert documented_layout(hass, PRIMARY)
+    reg.async_update_entity("sensor.espaltherma_unit_model", disabled_by=er.RegistryEntryDisabler.USER)
+    assert not documented_layout(hass, PRIMARY)

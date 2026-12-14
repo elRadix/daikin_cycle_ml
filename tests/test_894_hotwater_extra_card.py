@@ -36,6 +36,11 @@ for (const lang of ["en","nl","fr","it"]) {
   assert.ok(twoHtml.includes(T.waterComfort.secondProbe));
   assert.ok(twoHtml.includes(new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(117.7) + " °F"));
   assert.equal(two.reserveLevel, "low");
+  assert.ok(!twoHtml.includes(T.waterComfort.tankProbeLayout));
+  const documented = P.water.comfortAdvice({state:"ok",attributes:{
+      comfort_plan:{...probePlan,tank_layout_r8t_upper:true}}},T.waterComfort,hass,lang,now);
+  assert.ok(P.water.render({T, waterComfort:documented, waterClock:now}).includes(T.waterComfort.tankProbeLayout));
+  assert.equal(documented.reserveLevel, two.reserveLevel);
   const unavailable = P.water.comfortAdvice({state:"ok",attributes:{
       comfort_plan:{...probePlan,second_probe_display:{temp_c:47.6,reported_ts:now+60}}}},T.waterComfort,hass,lang,now);
   assert.match(P.water.render({T, waterComfort:unavailable, waterClock:now}), /class="hw-probes hw-measure"/);
