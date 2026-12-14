@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from scripts.heat_arrival_replay import compare_arrival
+from custom_components.daikin_cycle_ml.engine.heat_arrival import compare_arrival
 
 
 def _window(day: int, tau: float, step: int = 1800) -> dict[str, Any]:
@@ -58,7 +58,7 @@ def test_no_delay_or_nonrepeating_delay_is_not_published(taus: tuple[float, ...]
     assert result["candidate_delay_h"] is None
 
 
-@pytest.mark.parametrize("damage", ["tag", "step", "fit", "fast_house", "gap", "duplicate", "weather",
+@pytest.mark.parametrize("damage", ["tag", "step", "fit", "fast_house", "gap", "duplicate", "weather", "window_type", "stamp", "row_type",
                                      "negative_heat", "nan", "confounded", "heating_at_start",
                                      "no_heat", "discontinuous", "short", "not_enough_windows"])
 def test_missing_or_unfit_inputs(damage: str) -> None:
@@ -77,6 +77,12 @@ def test_missing_or_unfit_inputs(damage: str) -> None:
         rows.pop(8)
     elif damage == "duplicate":
         windows[1]["start_ts"] = windows[0]["start_ts"]
+    elif damage == "window_type":
+        windows[0] = None
+    elif damage == "stamp":
+        windows[0]["start_ts"] = True
+    elif damage == "row_type":
+        rows[1] = None
     elif damage == "weather":
         del rows[0]["outdoor_mean_c"]
     elif damage == "negative_heat":
@@ -109,3 +115,7 @@ def test_cli_is_read_only(tmp_path: Path) -> None:
                          check=True, capture_output=True, text=True)
     assert json.loads(run.stdout)["candidate_delay_h"] == 2
     assert source.read_text(encoding="utf-8") == payload
+
+
+def test_compare_missing_all_data() -> None:
+    assert compare_arrival(None)["outcome"] == "insufficient_evidence"
