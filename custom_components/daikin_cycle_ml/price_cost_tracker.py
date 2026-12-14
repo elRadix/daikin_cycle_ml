@@ -42,11 +42,13 @@ def _start(day: str, tz: dt.tzinfo) -> float:
 def _local_hours(hp: Mapping[float, float], day: str, tz: dt.tzinfo) -> dict[int, float]:
     lo, hi = _start(day, tz), _start((dt.date.fromisoformat(day) + dt.timedelta(days=1)).isoformat(), tz)
     out: dict[int, float] = {}
+    covered = 0
     for h, v in hp.items():
         if lo <= h < hi:
             lh = dt.datetime.fromtimestamp(h, tz).hour
             out[lh] = out.get(lh, 0.0) + v
-    return out
+            covered += 1
+    return out if covered == round((hi - lo) / H) else {}
 
 
 async def _hour_prices(hass: HomeAssistant, src: Mapping[str, Any], start: float,
@@ -83,7 +85,8 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         return out
     stored = await coordinator.db.async_get_model_state(STATE_KEY)
     days: dict[str, Any] = dict(stored.get("days") or {}) if isinstance(stored, dict) else {}
-    todo = [d for d in final[-BACKFILL_DAYS:] if d not in days]
+    todo = [d for d in final[-BACKFILL_DAYS:]
+            if d not in days or days[d].get("reason") in ("no_data", "partial")]
     if todo:
         first = _shift(todo[0], -pc.PROFILE_DAYS)
         start = dt.datetime.fromtimestamp(_start(first, tz), tz)
@@ -97,7 +100,10 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
             usual = pc.profile(_local_hours(hp, b, tz) for b in before if b not in exclude)
             rows = {h: (dt.datetime.fromtimestamp(h, tz).hour, hp.get(h), prices.get(h)) for h in hours if lo <= h < hi}
             heat = (((by_day.get(d) or {}).get(pr.ALL) or {}).get("data") or {}).get("th_kwh")
-            days[d] = pc.day_item(d, rows, heat_kwh=heat, usual=usual, fixed=src["kind"] == "fixed")
+            item = pc.day_item(d, rows, heat_kwh=heat, usual=usual, fixed=src["kind"] == "fixed",
+                               expected_hours=round((hi - lo) / H))
+            if item["priced_hours"] >= days.get(d, {}).get("priced_hours", 0):
+                days[d] = item
         days = dict(sorted(days.items())[-KEEP_DAYS:])
         await coordinator.db.async_set_model_state(STATE_KEY, {"v": pc.COST_VERSION, "days": days})
     last = final[-1] if final else None

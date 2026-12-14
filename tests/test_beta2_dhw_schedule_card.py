@@ -57,7 +57,7 @@ def test_dhw_log_keeps_hot_water_writes_only() -> None:
 
 async def test_schedule_and_blueprint_changes_on_the_card(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     async def handler(call: ServiceCall) -> Any:
-        return RAW
+        return {call.data["entity_id"]: next(iter(RAW.values()))}
 
     async def hook(c: Any) -> None:
         hass.services.async_register("daikin_onecta", "get_schedule_data", handler, supports_response=SupportsResponse.ONLY)

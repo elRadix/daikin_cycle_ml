@@ -118,7 +118,9 @@ def test_sample_of_a_snapshot() -> None:
     snap = SimpleNamespace(state="running", mode="dhw", attrs={ATTR_DHW_TANK_TEMP: 48.5, ATTR_BUH_STEP1: "1"})
     assert du.sample_of(snap) == (48.5, dt.HEATING | dt.HEATER)
     valve = SimpleNamespace(state="idle", mode="heating", attrs={ATTR_DHW_TANK_TEMP: 47, ATTR_3WAY_VALVE: "1"})
-    assert du.sample_of(valve) == (47.0, dt.HEATING)
+    assert du.sample_of(valve) == (47.0, 0)
+    valve.attrs[ATTR_BUH_STEP1] = "1"
+    assert du.sample_of(valve) == (47.0, dt.HEATING | dt.HEATER)
     assert du.sample_of(SimpleNamespace(attrs={ATTR_DHW_TANK_TEMP: -40.7})) is None   # no tank
     assert du.sample_of(None) is None
 
@@ -254,5 +256,5 @@ async def test_history_entity_and_recorder_points(hass: HomeAssistant, monkeypat
     monkeypatch.setattr(history, "state_changes_during_period", changes)
     monkeypatch.setattr(rec, "get_instance", lambda h: Inst())
     hass.config.components.add("recorder")
-    assert await du._recorder_points(hass, "sensor.mono", True, 0.0) == [(100.0, 48.0)]
-    assert await du._recorder_points(hass, "sensor.r5t", False, 0.0) == [(100.0, 46.5)]
+    assert await du._recorder_points(hass, "sensor.mono", True, 0.0) == [(100.0, 48.0), (100.0, None)]
+    assert await du._recorder_points(hass, "sensor.r5t", False, 0.0) == [(100.0, 46.5), (100.0, None), (100.0, None)]

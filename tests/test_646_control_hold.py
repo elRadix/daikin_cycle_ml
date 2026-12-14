@@ -116,7 +116,7 @@ def test_release_log_view_and_normalize() -> None:
     _reg(s, "step", 0, 3, now=T0, max_hold_h=1)
     v = ch.view(s, T0 + 5400)
     assert v["held"] == [{"entity": "number.off", "automation": "automation.trim",
-                          "blueprint": "damped_lwt_comfort_trim", "value": 3, "normal": 0,
+                          "blueprint": "damped_lwt_comfort_trim", "value": 3, "kind": "step", "normal": 0,
                           "since": T0, "held_h": 1.5, "max_until": T0 + 3600}]
     assert len(v["released"]) == 10 and v["released"][0]["entity"] == f"number.n{ch.RELEASE_LOG + 4}"
     assert ch.normalize(None) == {}

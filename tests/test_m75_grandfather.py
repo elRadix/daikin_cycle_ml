@@ -12,6 +12,8 @@ every Home Assistant restart.
 from __future__ import annotations
 
 import json
+
+import pytest
 from typing import Any
 
 from custom_components.daikin_cycle_ml.engine import control_budget as cb
@@ -115,3 +117,59 @@ async def test_summary_grandfathers_and_saves_the_upgrade(monkeypatch: Any) -> N
     out = t.summary()
     assert out["act_gate"]["automation.trim"]["allowed"] and out["blueprints"]["automation.trim"]["act"]["grandfathered"]
     t._store.async_delay_save.assert_called_once()
+
+
+@pytest.mark.parametrize(("kind", "entity", "old", "new"), [
+    ("notify", "number.hp_offset", 0, 1),
+    ("step", "", 0, 1),
+    ("step", "number.hp_offset", 0, None),
+    ("step", "number.hp_offset", 1, 1),
+    ("release", "number.hp_offset", 1, 0),
+])
+def test_unproven_old_latch_is_not_grandfathered(kind: str, entity: str, old: Any, new: Any) -> None:
+    auto, bp = "automation.trim", OLD["automation.trim"]
+    state = ct.new_state()
+    ct.record_action(state, now=NOW - 30 * DAY, automation=auto, blueprint=bp, kind=kind,
+                     entity=entity, old=old, new=new)
+    inst = {auto: {"blueprint": bp}}
+    assert not rd.gates(state, inst, {}, NOW)[0][auto]["allowed"]
+    state["advise"] = {auto: {"blueprint": bp, "since": NOW - DAY, "grandfathered": True, "done": NOW - DAY}}
+    gates, changed = rd.gates(state, inst, {bp: {"complete": True, "backtest": True}}, NOW)
+    assert changed and not gates[auto]["allowed"] and "shadow_score" in gates[auto]["reasons"]
+
+
+def test_replacement_does_not_inherit_grandfathering_or_completed_advice() -> None:
+    old, new, auto = OLD["automation.trim"], NEW["automation.solar"], "automation.trim"
+    state = _v1402_state()
+    assert rd.gates(state, {auto: {"blueprint": old}}, {}, NOW)[0][auto]["allowed"]
+    state["advice"] = [{"automation": auto, "blueprint": old, "ts": NOW, "outcome": {"right": True}}]
+    current = {auto: {"blueprint": new}}
+    ready = {new: {"complete": True, "backtest": True}}
+    assert not rd.gates(state, current, ready, NOW)[0][auto]["allowed"]
+    rd.note_advise(state, auto, new, NOW)
+    assert rd.gates(state, current, ready, NOW + 14 * DAY)[0][auto]["reasons"] == ["shadow_score"]
+    state["advice"].append({"automation": auto, "blueprint": new, "ts": NOW, "outcome": {"right": False}})
+    assert rd.gates(state, current, ready, NOW + 14 * DAY)[0][auto]["allowed"]
+
+
+def test_different_legacy_blueprint_cannot_claim_old_write() -> None:
+    state = _v1402_state()
+    auto, new = "automation.trim", OLD["automation.guard"]
+    state["controllers"][auto]["actions"][0].pop("blueprint")   # a persisted pre-beta write
+    ct.record_action(state, now=NOW, automation=auto, blueprint=new, kind="notify")
+    inst = {auto: {"blueprint": new}}
+    assert not rd.gates(state, inst, {}, NOW)[0][auto]["allowed"]
+    ct.record_action(state, now=NOW, automation=auto, blueprint=new, kind="step",
+                     entity="number.hp_offset", old=0, new=1)
+    assert rd.gates(state, inst, {}, NOW)[0][auto]["allowed"]
+
+
+def test_original_untagged_write_survives_migration_and_history_rollover() -> None:
+    auto, bp = "automation.trim", OLD["automation.trim"]
+    state = _v1402_state()
+    state["controllers"][auto]["actions"][0].pop("blueprint")
+    inst = {auto: {"blueprint": bp}}
+    assert rd.gates(state, inst, {}, NOW)[0][auto]["allowed"]
+    state["controllers"][auto]["actions"].clear()
+    state = ct.normalize(json.loads(json.dumps(state)))
+    assert rd.gates(state, inst, {}, NOW + DAY)[0][auto]["allowed"]

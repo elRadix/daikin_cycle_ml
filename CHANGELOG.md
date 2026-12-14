@@ -15,6 +15,26 @@
 
 ### Fixed
 
+- Require evidence of a matching prior write for legacy control readiness
+  and keep Smart Hot Water holds tied to the original target. Extra mode
+  respects the capacity limit and does not raise an already-satisfied target
+  (#770, #786, #787, #791).
+- Keep heat plans within available forecast data and achievable cold-weather
+  limits, compare negative tariffs correctly, and exclude elapsed hours.
+  Recurring hot-water schedules use local clock time through DST (#771–#774).
+- Keep daily and cumulative heating costs tied to covered hours and correctly
+  normalized energy readings; retry transient recorder failures (#775–#777).
+- Avoid assuming missing export is zero, count solar hours on the local day,
+  preserve archived report totals after retention, and include available
+  yesterday data until it is finalized (#778, #780, #781).
+- Use configured tariffs and solar meters before autodiscovery and count each
+  forecast entry only once (#782–#784).
+- Learn the building cooldown from distinct nights and entirely compressor-off
+  intervals instead of gaps created by overlapping runs (#785).
+- Keep tank history and Onecta settings tied to the correct unit. Retry
+  incomplete backfills, exclude unobserved gaps and idle valve time, and
+  size advice against the total demand before the next reheat (#788–#790, #792).
+
 - Planner settings follow the selected heat pump and ignore late replies for
   another entry. Settings also recover when the entry becomes available (#763).
 - Solar Boost, Cheap Hours Preheat and Smart Hot Water require affirmative

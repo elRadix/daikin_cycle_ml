@@ -55,6 +55,8 @@
       if (P.model.num(adv.eur_month) !== null) s += " " + f(T.per_month, { eur: Number(adv.eur_month).toFixed(2) });
     } else if (adv.kind === "raise") {
       s += " " + f(T.raise, { from: adv.from_c, to: adv.setpoint_c });
+    } else if (sa.reason === "insufficient_capacity" && P.model.num(sa.hp_max_tank_c) !== null) {
+      s += " " + f(T.capacity, { cap: Number(sa.hp_max_tank_c).toLocaleString(lang) });
     } else if (sa.reason === "setpoint_ok") {
       s += " " + T.fits;
     }
@@ -121,7 +123,8 @@
       { k: T.loss, v: num(a.standing_loss_k_per_h) === null ? T0.none : fmt(a.standing_loss_k_per_h, 2) + " K/h",
         sub: num(a.standing_loss_kwh_day) === null ? null : f(T.per_day, { kwh: fmt(a.standing_loss_kwh_day, 2) }) },
       { k: T.needed, v: sa && num(sa.needed_c) !== null ? fmt(sa.needed_c, 0) + " °C" : T0.none,
-        sub: sa && sa.advice ? T.kind[sa.advice.kind] : (sa && sa.reason === "setpoint_ok" ? T.kind.ok : null) },
+        sub: sa && sa.advice ? T.kind[sa.advice.kind]
+          : (sa ? T.kind[sa.reason === "setpoint_ok" ? "ok" : sa.reason] || null : null) },
     ];
     /* beta.2: the move (default of Smart hot water) when there is one, else the extra boost */
     const mp = sched.move_plan || {}, bp = sched.boost_plan || {};

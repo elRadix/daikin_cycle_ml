@@ -27,14 +27,17 @@ async def migrate_v36(conn: Any) -> bool:
     return not had
 
 
-async def insert(conn: Any, rows: Iterable[tuple[float, float, int]]) -> int:
+async def insert(conn: Any, rows: Iterable[tuple[float, float, int]], *, preserve_existing: bool = False) -> int:
     data = [(int(ts), float(t), int(f)) for ts, t, f in rows]
     if not data:
         return 0
-    await conn.executemany(
-        "INSERT OR REPLACE INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?)", data)
+    policy = "IGNORE" if preserve_existing else "REPLACE"
+    cur = await conn.executemany(
+        f"INSERT OR {policy} INTO dhw_tank_samples (ts, temp, flags) VALUES (?, ?, ?)", data)
+    n = cur.rowcount
+    await cur.close()
     await conn.commit()
-    return len(data)
+    return int(n)
 
 
 async def fetch(conn: Any, since: float) -> list[tuple[float, float, int]]:

@@ -85,7 +85,7 @@
     let measured = null;
     if (per && M.num(per.cost) !== null) {
       const cost = M.num(per.cost), normal = M.num(per.normal_cost), saved = M.num(per.saved);
-      measured = { cost, normal, saved, days: per.days || 0, compared: per.days_saved || 0, key: per.key || "",
+      measured = { cost, normal, saved, days: per.days || 0, partial: per.days_partial || 0, compared: per.days_saved || 0, key: per.key || "",
         kwh: M.num(per.kwh), paid: M.num(per.price_paid) };
     }
     const house = a.house || {};
@@ -117,6 +117,7 @@
         h += `<div class="cb">${bar("actual", actual, "#0097E0")}${bar("usual", ms.normal, "#90A4AE")}</div>`
           + `<div class="${ms.saved >= 0 ? "sv" : "sv neg"}">${esc(M.fill(ms.saved >= 0 ? S.diff_saved : S.diff_more, { v: m.cash(Math.abs(ms.saved)) }))}</div>`;
       }
+      if (ms.partial) h += `<div class="muted">${esc(M.fill(T.cost.partial_days, { n: ms.partial }))}</div>`;
       h += `<div class="muted">${esc(M.fill(S.days, { n: ms.days, d: ms.compared, key: ms.key }))} ${esc(S.basis)}</div>`;
     }
     h += `</section><section class="sect"><h4>${esc(S.modelled_head)}</h4>`

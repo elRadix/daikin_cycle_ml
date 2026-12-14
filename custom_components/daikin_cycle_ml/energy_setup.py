@@ -76,7 +76,7 @@ async def async_solar_forecast(hass: HomeAssistant, entry_ids: list[str]) -> dic
     from homeassistant.components.energy.websocket_api import async_get_energy_platforms  # noqa: PLC0415
     platforms = await async_get_energy_platforms(hass)
     out: dict[str, float] = {}
-    for eid in entry_ids:
+    for eid in dict.fromkeys(entry_ids):
         ce = hass.config_entries.async_get_entry(eid)
         fn = platforms.get(ce.domain) if ce is not None else None
         if fn is None:

@@ -128,35 +128,57 @@ def advise(prof: Mapping[str, Any], *, litres: float, setpoint_c: float | None, 
         return out
     cap = loss.get("hp_max_tank_c")
     k_h = loss.get("standing_loss_k_per_h")
-    worst: dict[str, Any] | None = None
-    for wd in range(7):
-        evs = events(prof, wd)
-        if not evs:
-            continue
-        times = list(reheats.get(WEEKDAYS[wd]) or reheats.get("daily") or [])
+    day_s = 86400
+    week_s = 7 * day_s
+    schedule = sorted({wd * day_s + t for wd in range(7)
+                       for t in (*reheats.get("daily", ()), *reheats.get(WEEKDAYS[wd], ()))})
+    windows: dict[int, list[tuple[float, dict[str, Any]]]] = {}
+    grouped = {wd: events(prof, wd) for wd in range(7)}
+    for wd, evs in grouped.items():
         for e in evs:
-            r, hours = _reheat_before(e["slot"] * 1800, times, last_reheat_s)
-            e["reheat"] = hhmm(r) if r is not None else None
-            e["hours"] = round(hours, 1)
-            e["needed_c"] = needed_c(e["kwh"], litres, loss_k_per_h=float(k_h) if isinstance(k_h, (int, float)) else None,
-                                     hours=hours, cap_c=float(cap) if isinstance(cap, (int, float)) else None)
+            at = wd * day_s + e["slot"] * 1800
+            if schedule:
+                reheat = min(schedule, key=lambda event: (at - event) % week_s)
+                elapsed = (at - reheat) % week_s
+                reheat_s: int | None = reheat % day_s
+            else:
+                reheat_s, hours = _reheat_before(e["slot"] * 1800, (), last_reheat_s)
+                elapsed = hours * 3600.0
+                # With no schedule, the observed time is an explicitly daily
+                # approximation; without even that, group this day's draws.
+                reheat = round(at - elapsed) % week_s if reheat_s is not None else wd * day_s
+                if reheat_s is None:
+                    elapsed = float(e["slot"] * 1800)
+            e["reheat"] = hhmm(reheat_s) if reheat_s is not None else None
+            e["hours"] = round(elapsed / 3600.0, 1) if reheat_s is not None else 0.0
+            e["weekday"] = WEEKDAYS[wd]
+            windows.setdefault(reheat, []).append((elapsed, e))
+
+    worst: dict[str, Any] | None = None
+    for group in windows.values():
+        drawn_kwh = 0.0
+        for _, e in sorted(group, key=lambda event: event[0]):
+            drawn_kwh += e["kwh"]
+            e["needed_c"] = needed_c(drawn_kwh, litres,
+                                     loss_k_per_h=float(k_h) if isinstance(k_h, (int, float)) else None,
+                                     hours=e["hours"], cap_c=None)
             if worst is None or e["needed_c"] > worst["needed_c"]:
-                worst = {**e, "weekday": WEEKDAYS[wd]}
-        out["days"].append({"weekday": WEEKDAYS[wd], "events": evs, "needed_c": max(e["needed_c"] for e in evs)})
-        if times:            # a reheat is late when the biggest draw it serves comes LATE_H after it
-            served: dict[str, list[dict[str, Any]]] = {}
-            for e in evs:
-                served.setdefault(e["reheat"], []).append(e)
-            for at, group in served.items():
-                big = max(group, key=lambda e: e["kwh"])
-                if big["hours"] > LATE_H:
-                    out["late_reheats"].append({"weekday": WEEKDAYS[wd], "time": big["time"], "reheat": at,
-                                                "hours": big["hours"]})
+                worst = e
+        big = max((e for _, e in group), key=lambda e: e["kwh"])
+        if schedule and big["hours"] > LATE_H:
+            out["late_reheats"].append({k: big[k] for k in ("weekday", "time", "reheat", "hours")})
+    for wd, evs in grouped.items():
+        if evs:
+            out["days"].append({"weekday": WEEKDAYS[wd], "events": evs, "needed_c": max(e["needed_c"] for e in evs)})
     if worst is None:
         out["reason"] = "no_pattern"
         return out
     need = float(int(-(-worst["needed_c"] // 1)))          # whole degrees, up
     out["needed_c"], out["worst"] = need, {k: worst[k] for k in ("weekday", "time", "needed_c")}
+    if isinstance(cap, (int, float)) and need > cap:
+        out["reason"] = "insufficient_capacity"
+        out["hp_max_tank_c"] = cap
+        return out
     if setpoint_c is None:
         out["reason"] = "no_setpoint"
         return out
@@ -189,7 +211,16 @@ def text(res: Mapping[str, Any], lang: str) -> str | None:
     lead, cost, eur, low, late = TEXT.get(lang, TEXT["en"])
     days = DAYS.get(lang, DAYS["en"])
     w = res["worst"]
-    out = lead.format(need=f"{res['needed_c']:g}", day=days[WEEKDAYS.index(w["weekday"])], time=w["time"])
+    if res.get("reason") == "insufficient_capacity":
+        messages = {
+            "en": "Expected demand needs {need:g} °C, above the learned heat-pump maximum of {cap:g} °C.",
+            "nl": "Verwacht verbruik vraagt {need:g} °C, boven het geleerde warmtepompmaximum van {cap:g} °C.",
+            "fr": "La demande prévue nécessite {need:g} °C, au-dessus du maximum appris de {cap:g} °C.",
+            "it": "La domanda prevista richiede {need:g} °C, oltre il massimo appreso di {cap:g} °C.",
+        }
+        out = messages.get(lang, messages["en"]).format(need=res["needed_c"], cap=res["hp_max_tank_c"])
+    else:
+        out = lead.format(need=f"{res['needed_c']:g}", day=days[WEEKDAYS.index(w["weekday"])], time=w["time"])
     adv = res.get("advice") or {}
     if adv.get("kind") == "lower" and adv.get("kwh_week") is not None:
         e = eur.format(eur=f"{adv['eur_month']:.2f}") if adv.get("eur_month") is not None else ""

@@ -23,7 +23,8 @@ READY = {TRIM_BP: {"complete": True, "backtest": True}}
 
 
 def _scored(state: dict[str, Any], auto: str = "automation.trim", right: Any = True) -> None:
-    state.setdefault("advice", []).append({"automation": auto, "outcome": {"right": right}})
+    state.setdefault("advice", []).append({"automation": auto, "blueprint": TRIM_BP, "ts": state["advise"]["automation.trim"]["since"],
+                                                "outcome": {"right": right}})
 
 
 # ---------- engine ----------

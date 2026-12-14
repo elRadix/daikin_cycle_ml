@@ -156,7 +156,8 @@ async def test_judge_from_the_onecta_schedule(hass: HomeAssistant) -> None:
     assert (await usage.async_judge_schedule())["reason"] == "no_reheats"    # no Onecta, no runs
     await _with_onecta(hass, ONECTA)
     assert await usage._read_onecta() is None                              # no Onecta water heater
-    er.async_get(hass).async_get_or_create("water_heater", "daikin_onecta", "tank-1", suggested_object_id="altherma")
+    tank = er.async_get(hass).async_get_or_create("water_heater", "daikin_onecta", "tank-1", suggested_object_id="altherma")
+    hass.states.async_set(tank.entity_id, "auto")
     now = time.time()
     c._weather = {"rows": [{"ts": now + h * 3600, "t": 8.0 if 11 <= (h % 24) <= 16 else -2.0} for h in range(-24, 72)]}
     res = await usage.async_judge_schedule(now)
@@ -165,7 +166,7 @@ async def test_judge_from_the_onecta_schedule(hass: HomeAssistant) -> None:
     diag = await du.diagnostics(c)
     assert diag is not None and diag["onecta_schedule_raw"] == ONECTA and diag["schedule"]["source"] == "schedule"
     # the real response (#642): Monday to Saturday at 11:00
-    await _with_onecta(hass, REAL)
+    await _with_onecta(hass, {tank.entity_id: REAL["water_heater.water_heater"]})
     res = await usage.async_judge_schedule(now)
     assert res["source"] == "schedule" and [x["time_s"] for x in res["reheats"]] == [11 * 3600] * 6
 
@@ -200,7 +201,8 @@ async def test_onecta_failure_is_kept_for_diagnostics(hass: HomeAssistant) -> No
     entry = await _setup(hass)
     usage = entry.runtime_data.dhw_tank
     await _with_onecta(hass, HomeAssistantError("cloud unreachable"))
-    er.async_get(hass).async_get_or_create("water_heater", "daikin_onecta", "tank-1")
+    tank = er.async_get(hass).async_get_or_create("water_heater", "daikin_onecta", "tank-1")
+    hass.states.async_set(tank.entity_id, "auto")
     assert await usage._read_onecta() is None and usage.schedule_error == "cloud unreachable"
 
 

@@ -143,6 +143,8 @@ def record_action(state: dict[str, Any], *, now: float, automation: str, bluepri
     """Store one reported action; returns it."""
     ctrls = state.setdefault("controllers", {})
     ctrl = ctrls.setdefault(automation, {"first_ts": now, "actions": [], "last": {}, "entities": []})
+    if ctrl.get("blueprint") and ctrl["blueprint"] != blueprint:
+        ctrl["mixed_blueprints"] = True
     ctrl["blueprint"] = blueprint
     ctrl["role"] = BLUEPRINT_ROLES.get(blueprint, "other")
     ctrl["version"] = str(version or "")
@@ -163,7 +165,7 @@ def record_action(state: dict[str, Any], *, now: float, automation: str, bluepri
         ctrl["paused"] = sorted(set(ctrl.get("paused") or []) | set(paused or []))
     elif kind == "resume":
         ctrl["paused"] = []
-    action = {"ts": now, "kind": kind, "entity": entity or "", "old": _val(old),
+    action = {"ts": now, "kind": kind, "blueprint": blueprint, "entity": entity or "", "old": _val(old),
               "new": _val(new), "reason": str(reason or "")[:200], "at_limit": bool(at_limit)}
     if context_id:
         action["context_id"] = context_id

@@ -13,9 +13,10 @@ hot-water runs in the cycles table.
 from __future__ import annotations
 
 import logging
+import math
 import sqlite3
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, timedelta
 from typing import Any
 
@@ -24,7 +25,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, MODE_DHW, tolerant_on
+from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, DOMAIN, MODE_DHW, tolerant_on
 from .engine import dhw_advice as dadv
 from .engine import dhw_boost as dboost
 from .engine import dhw_move as dmove
@@ -39,6 +40,8 @@ from .storage import dhw_samples as ds
 _LOGGER = logging.getLogger(__name__)
 WEEK_S = 7 * 86400
 BACKFILL_DAYS = 10
+BACKFILL_RETRY_S = 6 * 3600
+RECORDER_HOLD_S = 1800
 PRUNE_EVERY_S = 86400
 SCHEDULE_EVERY_S = 6 * 3600
 MAX_TANK_C = 60.0            # beta.2: the plan never heats the tank above this
@@ -55,9 +58,11 @@ def sample_of(snap: Any) -> tuple[float, int] | None:
     temp = dhw_tank_temp_from_attrs(dict(attrs))
     if temp is None:
         return None
-    heating = (getattr(snap, "state", "") == "running" and getattr(snap, "mode", "") == MODE_DHW) \
-        or (attrs.get(ATTR_3WAY_VALVE) is not None and tolerant_on(attrs.get(ATTR_3WAY_VALVE)))
-    heater = heating and (tolerant_on(attrs.get(ATTR_BUH_STEP1)) or tolerant_on(attrs.get(ATTR_BUH_STEP2)))
+    running = getattr(snap, "state", "") == "running"
+    valve = tolerant_on(attrs.get(ATTR_3WAY_VALVE))
+    backup = tolerant_on(attrs.get(ATTR_BUH_STEP1)) or tolerant_on(attrs.get(ATTR_BUH_STEP2))
+    heating = (running and (getattr(snap, "mode", "") == MODE_DHW or valve)) or (valve and backup)
+    heater = heating and backup
     return float(temp), (dt_.HEATING if heating else 0) | (dt_.HEATER if heater else 0)
 
 
@@ -71,19 +76,19 @@ def litres_of(coordinator: Any) -> float:
     return float(dt_.DEFAULT_LITRES)
 
 
-def resample(points: list[tuple[float, float]], runs: list[tuple[float, float, bool]],
+def resample(points: Sequence[tuple[float, float | None]], runs: list[tuple[float, float, bool]],
              start: float, end: float) -> list[tuple[float, float, int]]:
     """Recorder points (a value holds until the next one) on the minute
     grid, flagged with the hot-water runs."""
     out: list[tuple[float, float, int]] = []
-    pts = sorted(points)
-    i, val = 0, None
+    pts = sorted(points, key=lambda p: p[0])
+    i, val, last_seen = 0, None, float("-inf")
     ts = float(int(start) // dt_.STEP_S * dt_.STEP_S)
     while ts < end:
         while i < len(pts) and pts[i][0] <= ts:
-            val = pts[i][1]
+            last_seen, val = pts[i]
             i += 1
-        if val is not None:
+        if val is not None and ts - last_seen < RECORDER_HOLD_S:
             flags = 0
             for a, b, heater in runs:
                 if a <= ts <= b:
@@ -101,14 +106,39 @@ def history_entity(hass: HomeAssistant, coordinator: Any) -> tuple[str, bool] | 
     st = hass.states.get(src) if src else None
     if st is not None and dhw_tank_temp_from_attrs(dict(st.attributes)) is not None:
         return str(src), True
-    for s in hass.states.async_all("sensor"):
-        eid = s.entity_id
-        if ("r5t" in eid or "dhw_tank_temp" in eid) and not eid.startswith("sensor.daikin_cycle_ml"):
-            return eid, False
-    return None
+    candidates = [s.entity_id for s in hass.states.async_all("sensor")
+                  if ("r5t" in s.entity_id or "dhw_tank_temp" in s.entity_id)
+                  and not s.entity_id.startswith("sensor.daikin_cycle_ml")]
+    prefix = getattr(coordinator, "individual_prefix", None)
+    if isinstance(prefix, str) and prefix:
+        selected = [e for e in candidates if e.startswith(f"sensor.{prefix}")]
+        if len(selected) == 1:
+            return selected[0], False
+        if selected:
+            return None
+    match = _bound_entity(hass, coordinator, candidates)
+    return (match, False) if match is not None else None
 
 
-async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: float) -> list[tuple[float, float]]:
+def _bound_entity(hass: HomeAssistant, coordinator: Any, candidates: Sequence[str], *,
+                  allow_separate_device: bool = False) -> str | None:
+    """Prefer a shared registered device; never borrow from another known device."""
+    from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
+    reg = er.async_get(hass)
+    src = getattr(coordinator, "source_entity", None)
+    source = reg.async_get(src) if isinstance(src, str) else None
+    devices = {e.device_id for eid in candidates if (e := reg.async_get(eid)) is not None and e.device_id}
+    if source is not None and source.device_id:
+        matches = [eid for eid in candidates if (e := reg.async_get(eid)) is not None
+                   and e.device_id == source.device_id]
+        if matches:
+            return matches[0] if len(matches) == 1 else None
+        if devices and not allow_separate_device:
+            return None
+    return candidates[0] if len(candidates) == 1 and len(hass.config_entries.async_entries(DOMAIN)) <= 1 else None
+
+
+async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: float) -> list[tuple[float, float | None]]:
     if "recorder" not in hass.config.components:
         return []
     from homeassistant.components.recorder import history  # pylint: disable=import-outside-toplevel
@@ -116,7 +146,7 @@ async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: 
     res = await get_instance(hass).async_add_executor_job(
         lambda: history.state_changes_during_period(
             hass, dt_util.utc_from_timestamp(start), None, entity, not attr, False, None, True))
-    out: list[tuple[float, float]] = []
+    out: list[tuple[float, float | None]] = []
     for st in res.get(entity, []):
         if attr:
             v = dhw_tank_temp_from_attrs(dict(st.attributes))
@@ -127,8 +157,7 @@ async def _recorder_points(hass: HomeAssistant, entity: str, attr: bool, start: 
                 v = None
             if v is not None and v < -20.0:
                 v = None
-        if v is not None:
-            out.append((st.last_updated.timestamp(), v))
+        out.append((st.last_updated.timestamp(), v if v is not None and math.isfinite(v) else None))
     return out
 
 
@@ -141,6 +170,7 @@ class DhwUsage:
         self.cache: list[tuple[float, float, int]] = []
         self.last_prune = 0.0
         self.backfill: dict[str, Any] | None = None
+        self.backfill_retry_at = 0.0
         self.migrated = False
         self.schedule_ts = 0.0
         self.schedule_raw: Any = None
@@ -159,13 +189,27 @@ class DhwUsage:
         if self.migrated or not await db.async_get_model_state(ds.MIGRATION_MARKER):
             await db.async_set_model_state(ds.MIGRATION_MARKER, {"completed": True, "created": self.migrated})
         now = time.time()
-        marker = await db.async_get_model_state(ds.BACKFILL_MARKER)
-        if not marker:
-            self.backfill = await self.async_backfill(now)
-            await db.async_set_model_state(ds.BACKFILL_MARKER, {"completed": True, **self.backfill})
+        await self._maybe_backfill(now)
         self.cache = await ds.fetch(conn, now - WEEK_S)
         await self.async_learn(now)
         self.refresh(now)
+
+    async def _maybe_backfill(self, now: float) -> bool:
+        if now < self.backfill_retry_at:
+            return False
+        db = self.coordinator.db
+        marker = await db.async_get_model_state(ds.BACKFILL_MARKER) or {}
+        if marker.get("completed") and not marker.get("reason"):
+            return False
+        checked = _num(marker.get("checked_ts"))
+        if checked is not None and now - checked < BACKFILL_RETRY_S:
+            return False
+        self.backfill_retry_at = now + BACKFILL_RETRY_S
+        self.backfill = await self.async_backfill(now)
+        await db.async_set_model_state(ds.BACKFILL_MARKER, {
+            "completed": not self.backfill.get("reason"), "checked_ts": now, **self.backfill,
+        })
+        return bool(self.backfill["rows"])
 
     async def async_backfill(self, now: float) -> dict[str, Any]:
         found = history_entity(self.hass, self.coordinator)
@@ -174,12 +218,14 @@ class DhwUsage:
         entity, attr = found
         start = now - BACKFILL_DAYS * 86400
         pts = await _recorder_points(self.hass, entity, attr, start)
-        if not pts:
+        if not any(value is not None for _, value in pts):
             return {"rows": 0, "entity": entity, "reason": "no_history"}
         conn = self._conn()
         runs = await ds.dhw_runs(conn, start)
         rows = resample(pts, runs, max(start, pts[0][0]), now)
-        n = await ds.insert(conn, rows)
+        if not rows:
+            return {"rows": 0, "entity": entity, "reason": "no_history"}
+        n = await ds.insert(conn, rows, preserve_existing=True)
         return {"rows": n, "entity": entity, "attribute": attr}
 
     async def async_sample(self, now: float | None = None) -> bool:
@@ -230,13 +276,11 @@ class DhwUsage:
         v = _num(attrs.get(ATTR_DHW_SETPOINT))
         if v is not None:
             return v, "espaltherma"
-        from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
-        for e in er.async_get(self.hass).entities.values():
-            if e.platform == ONECTA and e.domain == "water_heater":
-                st = self.hass.states.get(e.entity_id)
-                v = _num(st.attributes.get("temperature")) if st is not None else None
-                if v is not None:
-                    return v, "onecta"
+        eid = self._onecta_entity()
+        st = self.hass.states.get(eid) if eid else None
+        v = _num(st.attributes.get("temperature")) if st is not None and st.state not in ("unknown", "unavailable") else None
+        if v is not None:
+            return v, "onecta"
         v = _num((getattr(self.coordinator, "dhw_usage", None) or {}).get("hp_max_tank_c"))
         return (v, "observed") if v is not None else (None, None)
 
@@ -332,6 +376,11 @@ class DhwUsage:
     async def _on_interval(self, _now: Any = None) -> None:
         try:
             await self.async_sample()
+            now = time.time()
+            if await self._maybe_backfill(now):
+                self.cache = await ds.fetch(self._conn(), now - WEEK_S)
+                await self.async_learn(now)
+                self.refresh(now)
             if time.time() - self.schedule_ts >= SCHEDULE_EVERY_S or self.move_due_soon(time.time()):
                 await self.async_judge_schedule()
             if time.time() - self.profile_ts >= PROFILE_EVERY_S:
@@ -339,22 +388,30 @@ class DhwUsage:
         except DB_ERRORS as err:
             _LOGGER.warning("hot-water tank sample not stored: %s", err)
 
+    def _onecta_entity(self) -> str | None:
+        from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
+        ids = [e.entity_id for e in er.async_get(self.hass).entities.values()
+               if e.platform == ONECTA and e.domain == "water_heater"]
+        return _bound_entity(self.hass, self.coordinator, ids, allow_separate_device=True)
+
     async def _read_onecta(self) -> Any:
         """#642: the Onecta schedules of the hot-water tank, or None."""
         if not self.hass.services.has_service(ONECTA, "get_schedule_data"):
             return None
         from homeassistant.exceptions import HomeAssistantError  # pylint: disable=import-outside-toplevel
-        from homeassistant.helpers import entity_registry as er  # pylint: disable=import-outside-toplevel
-        ent = next((e.entity_id for e in er.async_get(self.hass).entities.values()
-                    if e.platform == ONECTA and e.domain == "water_heater"), None)
-        if ent is None:
+        ent = self._onecta_entity()
+        st = self.hass.states.get(ent) if ent else None
+        if ent is None or st is None or st.state in ("unknown", "unavailable"):
             return None
         try:
-            return await self.hass.services.async_call(
+            raw = await self.hass.services.async_call(
                 ONECTA, "get_schedule_data", {"entity_id": ent}, blocking=True, return_response=True)
         except (HomeAssistantError, ValueError) as err:
             self.schedule_error = str(err)[:160] or type(err).__name__
             return None
+        # Never pass another tank through to the parser, planner or move target.
+        body = raw.get(ent) if isinstance(raw, Mapping) else None
+        return {ent: body} if isinstance(body, Mapping) else None
 
     async def async_judge_schedule(self, now: float | None = None) -> dict[str, Any]:
         """#642 PR 1: the reheats (Onecta schedule, else learned from the

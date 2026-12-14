@@ -108,6 +108,7 @@
     const d = new Date(String(y.day) + "T12:00:00");
     const day = isNaN(d) ? String(y.day) : d.toLocaleDateString(lang, { day: "numeric", month: "long" });
     const lines = [fill(T.cost.y, { day, cost: cash(num(y.cost)), kwh: fmt(num(y.kwh), 1, lang), paid: per(y.price_paid) || "—" })];
+    if (y.reason === "partial") lines[0] += " " + fill(T.cost.partial, { n: y.priced_hours, total: y.expected_hours });
     if (per(y.eur_per_kwh_heat)) lines[0] += " " + fill(T.cost.heat, { v: per(y.eur_per_kwh_heat) });
     const sv = num(y.saved);
     if (sv !== null) lines.push(fill(sv >= 0 ? T.cost.saved : T.cost.lost, { normal: cash(num(y.normal_cost)), v: cash(Math.abs(sv)) }));
@@ -118,6 +119,7 @@
       lines.push(fill(ms === null ? T.cost.month : ms >= 0 ? T.cost.month_saved : T.cost.month_lost,
         { cost: cash(num(mo.cost)), n: mo.days, v: ms === null ? "" : cash(Math.abs(ms)), d: mo.days_saved || 0 }));
     }
+    if (mo.days_partial) lines.push(fill(T.cost.partial_days, { n: mo.days_partial }));
     return { lines, saved: sv, actual: num(y.cost), normal: num(y.normal_cost) };
   }
 

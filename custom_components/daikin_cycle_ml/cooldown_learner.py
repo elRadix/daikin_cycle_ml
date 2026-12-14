@@ -58,11 +58,10 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *,
             return day_out.get(dt.datetime.fromtimestamp(ts, tz).date().isoformat())
 
         for span in cd.off_spans(await _runs(conn, now - DAYS * 86400.0)):
-            if (w := cd.window(span, room, outdoor, tz)) is not None:
-                windows.append(w)
+            windows.extend(cd.night_windows(span, room, outdoor, tz))
     hl = getattr(coordinator, "_heat_loss", None) or {}
     ua = hl.get("ua_w_k") if hl.get("published") else None
-    res = cd.learn(windows, ua if isinstance(ua, (int, float)) else None)
+    res = cd.learn(windows, ua if isinstance(ua, (int, float)) else None, tz)
     res["room_sensor"] = bool(room)
     res["windows"] = [{"start": round(w["start"]), "t_out": round(w["t_out"], 1),
                        "tau_h": None if (t := cd.fit_tau(w["points"], w["t_out"])) is None else round(t, 1)}

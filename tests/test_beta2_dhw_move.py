@@ -145,6 +145,8 @@ def test_move_plan_goes_later_boost_plan_only_earlier() -> None:
     early = db.plan(items, move=True, **{**kw, "t_at": lambda ts: 9.0 if int(ts % DAY // H) == 9 else 1.0})["boost"]
     assert early["start"] == "09:00" and early["target_c"] == 50.0   # 48 + 0.6 K/h x 2 h, up
     assert db.target_temp(None, 1.0, 2.0, 60.0) is None
+    assert db.target_temp(63.0, 1.0, 0.0, 60.0) == 60.0
+    assert db.target_temp(53.0, 0.5, 1.0, 52.0) == 52.0
     assert db.target_temp(55.0, 3.0, 4.0, 60.0) == 60.0 and db.target_temp(48.0, None, 3.0, None) == 48.0
     # a move stays on the reheat's own day and needs 15 minutes to write the schedule
     late = [{"weekday": "monday", "time_s": 16 * 3600}]
@@ -302,10 +304,11 @@ async def test_blueprint_moves_raises_the_target_and_puts_both_back(hass: HomeAs
     t_rep = [dict(x.data) for x in calls["daikin_cycle_ml.report_action"]][-1]
     assert t_rep["entity"] == ESP["entity_id"] and t_rep["restore"] == 51.0 and t_rep["new"] == 54.0
     # held: re-sent (ESPAltherma lets a held target go); then the tank is hot: back to 51
-    await _ctrl(hass, held=[{"entity": ESP["entity_id"], "automation": ME, "normal": 51.0}])
+    await _ctrl(hass, held=[{"entity": ESP["entity_id"], "automation": ME, "blueprint": "smart_hot_water",
+                            "kind": "hold", "normal": 51.0, "value": 54.0}])
     hass.states.async_set(ESP["entity_id"], "54", ESP["attributes"])
     await _run(hass)
-    assert [x.data["value"] for x in calls["number.set_value"]][-1] == 54.0
+    assert [x.data["value"] for x in calls["number.set_value"]] == [54.0, 54.0]
     hass.states.async_set(DCM, "running", _bp_attrs(_move_attr(None, temp=False, reason="held"), controls))
     await _run(hass)
     assert [x.data["value"] for x in calls["number.set_value"]][-1] == 51.0
@@ -370,3 +373,61 @@ async def test_blueprint_advise_writes_nothing(hass: HomeAssistant, tmp_path: Pa
 
 def test_schedule_card_reheats_unchanged() -> None:
     assert [r["time_s"] for r in dsch.reheats(dsch.parse_onecta(RAW)) if r["weekday"] == "monday"] == [11 * 3600]
+
+
+@pytest.mark.parametrize(("run_mode", "allowed", "blocked", "expected"), [
+    ("act", False, False, []), ("act", True, True, []),
+    ("act", True, False, [54.0]), ("advise", True, False, []),
+])
+@HASS
+async def test_watchdog_only_refreshes_owned_value_in_act(
+    hass: HomeAssistant, tmp_path: Path, run_mode: str, allowed: bool, blocked: bool, expected: list[float],
+) -> None:
+    e = ESP["entity_id"]
+    hass.states.async_set(e, "54", ESP["attributes"])
+    hold = {"entity": e, "automation": ME, "blueprint": "smart_hot_water", "kind": "hold", "normal": 51.0, "value": 54.0}
+    controls = {"espaltherma_v2": {"dhw_target": e}}
+    move = _move_attr(None, temp=True, reason="held")
+    move["temp"]["target_c"] = 58.0
+    attrs = _bp_attrs(move, controls)
+    attrs["automation"]["blocked"] = [ME] if blocked else []
+    hass.states.async_set(CTRL, "ok", {"held": [hold], "act_gate": {ME: {"allowed": allowed}}})
+    calls = await _setup(hass, tmp_path, "smart_hot_water.yaml", {"run_mode": run_mode}, attrs)
+    await _run(hass)
+    assert [x.data["value"] for x in calls["number.set_value"]] == expected
+    await _stop(hass)
+
+
+@pytest.mark.parametrize("initial", ["esp", "onecta"])
+@HASS
+async def test_secondary_target_hold_stays_with_its_provider(hass: HomeAssistant, tmp_path: Path, initial: str) -> None:
+    e = ESP["entity_id"]
+    controls = {"onecta": {"dhw": ENT}, "espaltherma_v2": {"dhw_target": e}}
+    onecta = {**HEATER["attributes"], "temperature": 51.0, "supported_features": 11}
+    hass.states.async_set(e, "51", ESP["attributes"])
+    hass.states.async_set(ENT, "heat_pump" if initial == "onecta" else "unavailable", onecta)
+    await _ctrl(hass)
+    calls = await _setup(hass, tmp_path, "smart_hot_water.yaml", {"run_mode": "act"},
+                         _bp_attrs(_move_attr(None, temp=True, reason="held"), controls))
+    await _run(hass)
+    entity = ENT if initial == "onecta" else e
+    esp_calls, onecta_calls = calls["number.set_value"], calls["water_heater.set_temperature"]
+    assert len(esp_calls) == (initial == "esp") and len(onecta_calls) == (initial == "onecta")
+    await _ctrl(hass, held=[{"entity": entity, "automation": ME, "blueprint": "smart_hot_water",
+                            "kind": "hold", "normal": 51.0, "value": 54.0}])
+    hass.states.async_set(ENT, "unavailable" if initial == "onecta" else "heat_pump", onecta)
+    await _run(hass)
+    assert len(esp_calls) == (2 if initial == "esp" else 0)
+    assert len(onecta_calls) == (1 if initial == "onecta" else 0)
+    hass.states.async_set(DCM, "running", _bp_attrs(_move_attr(None, temp=False, reason="held"), controls))
+    await _run(hass)
+    if initial == "onecta":
+        assert len(onecta_calls) == 1       # don't call the offline heater or switch to ESP
+        hass.states.async_set(ENT, "heat_pump", onecta)
+        await _run(hass)
+        assert [x.data["temperature"] for x in onecta_calls] == [54.0, 51.0]
+        assert not esp_calls
+    else:
+        assert [x.data["value"] for x in esp_calls] == [54.0, 54.0, 51.0]
+        assert not onecta_calls
+    await _stop(hass)
