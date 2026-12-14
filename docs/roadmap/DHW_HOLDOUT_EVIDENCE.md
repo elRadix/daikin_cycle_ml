@@ -1,0 +1,33 @@
+# Hot-water holdout evidence (#832, #651)
+
+Run `python -m tools.replay_dhw_holdout` from the beta checkout. This tool
+writes no files, sends no commands, and uses no private installation data.
+
+## What was scored
+
+The public anonymized SQL fixture contains 85 DHW compressor cycles but no
+tank readings or independent hot-water-draw labels. Run timing is not tap
+demand. Real demand accuracy, tank temperature error, comfort misses, time
+below target, cost at comparable comfort, and savings are **not scored**.
+
+In synthetic controls, the production learner sees a fixed 28-day prefix.
+The next four local dates are held out, including the 23-hour spring or
+25-hour autumn day. A partial measurement day and an intervention day are
+excluded from the score. The demand label is the independently specified
+synthetic withdrawal, not another run of the production draw detector on
+held-out readings. At each held-out midnight the preview sees only the
+initial reading, its frozen model, and a synthetic known native schedule.
+
+| Synthetic result | Spring | Autumn |
+| --- | ---: | ---: |
+| Demand forecasts available | 2/2 | 2/2 |
+| Demand MAE (kWh) | 0.172 | 0.172 |
+| Quiet tank forecast MAE (°C, 24 points) | 0.025 | 0.025 |
+| Quiet tank persistence comparator MAE (°C) | 0.130 | 0.130 |
+| Demand MAE when the held-out draw doubles (kWh) | 0.456 | 0.456 |
+
+The tank comparison is only a six-hour quiet, no-reheat/no-draw control;
+it is not evidence that the forecast predicts actual draw periods or
+reheat dynamics. A stale tank reading retains the native schedule fallback
+and advice-only mode. No candidate demand model is selected and no runtime,
+actuator, tariff, Ask/Act, or learning-readiness defaults are changed.
