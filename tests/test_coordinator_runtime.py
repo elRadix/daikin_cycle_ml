@@ -325,12 +325,11 @@ async def test_load_adaptive_no_data():
 
 async def test_load_adaptive_ok():
     db = MagicMock()
-    db.async_get_model_state = AsyncMock(return_value={"dims": {}})
+    db.async_get_model_state = AsyncMock(return_value={"run_min": {"heating": [4, 5]}})
     c = _bare(db=db)
-    with patch("custom_components.daikin_cycle_ml.coordinator.AdaptiveThresholds") as AT:
-        AT.from_dict.return_value = "NEW"
-        assert await c.async_load_adaptive_state() is True
-        assert c.adaptive == "NEW"
+    assert await c.async_load_adaptive_state() is True
+    assert c.adaptive.total_samples() == 2
+    assert c.adaptive.to_dict()["run_min"] == {"heating": [4.0, 5.0]}
 
 
 async def test_load_adaptive_db_throws():
