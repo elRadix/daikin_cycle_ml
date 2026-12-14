@@ -16,6 +16,9 @@
   and weather-adjusted daily energy. Reports separate synthetic results from
   measured evidence; live models, alerts, and controls remain unchanged (#831).
 
+- Explain in diagnostics why an independent healthy COP reference is withheld,
+  without exporting raw readings or changing alerts and controls (#831).
+
 - Add a maintainer-only chronological ML v2 replay baseline with fixed
   synthetic fault cases and explicit recorded-fixture limits. No training
   or control behavior changes (#673, #820).
