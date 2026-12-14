@@ -3,7 +3,7 @@ writing / reading ``daily_stats`` and ``period_reports``.
 
 The sources are read per date range (not per day), so a backfill over a
 year of history stays a handful of queries. Local days follow the Home
-Assistant time zone through ``time.localtime``.
+Assistant time zone when supplied by the coordinator.
 """
 from __future__ import annotations
 
@@ -13,31 +13,45 @@ import math
 import time
 from collections import defaultdict
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..engine.period_reports import CP_WATER, MODES
 
-_DAY = "%Y-%m-%d"
+def report_zone(hass: Any) -> dt.tzinfo | None:
+    name = getattr(getattr(hass, "config", None), "time_zone", None)
+    if not isinstance(name, str):
+        return None
+    try:
+        return ZoneInfo(name)
+    except (ValueError, ZoneInfoNotFoundError):
+        return None
 
 
-def _local_day(ts: float) -> str:
-    return time.strftime(_DAY, time.localtime(float(ts)))
+def local_day(ts: float, tz: dt.tzinfo | None = None) -> str:
+    if tz is None:
+        return time.strftime("%Y-%m-%d", time.localtime(ts))
+    return dt.datetime.fromtimestamp(ts, tz).date().isoformat()
 
 
-def day_start_ts(day: str) -> float:
-    return time.mktime(time.strptime(day, _DAY))
+_local_day = local_day
 
 
-def day_length_s(day: str) -> float:
-    """23, 24 or 25 h around a DST change."""
-    y, m, d = (int(x) for x in day.split("-"))
-    nxt = time.strftime(_DAY, time.localtime(time.mktime((y, m, d, 12, 0, 0, 0, 0, -1)) + 86400))
-    return day_start_ts(nxt) - day_start_ts(day)
+def day_start_ts(day: str, tz: dt.tzinfo | None = None) -> float:
+    if tz is None:
+        return time.mktime(time.strptime(day, "%Y-%m-%d"))
+    return dt.datetime.combine(dt.date.fromisoformat(day), dt.time(), tzinfo=tz).timestamp()
 
 
-def hour_start_bounds(first_day: str, last_day: str) -> tuple[int, int]:
+def day_length_s(day: str, tz: dt.tzinfo | None = None) -> float:
+    """Elapsed seconds between successive local midnights."""
+    nxt = (dt.date.fromisoformat(day) + dt.timedelta(days=1)).isoformat()
+    return day_start_ts(nxt, tz) - day_start_ts(day, tz)
+
+
+def hour_start_bounds(first_day: str, last_day: str, tz: dt.tzinfo | None = None) -> tuple[int, int]:
     """UTC hour keys whose bucket starts belong to these local days."""
-    start = day_start_ts(first_day)
-    end = day_start_ts(last_day) + day_length_s(last_day)
+    start = day_start_ts(first_day, tz)
+    end = day_start_ts(last_day, tz) + day_length_s(last_day, tz)
     return math.ceil(start / 3600), math.ceil(end / 3600)
 
 
@@ -77,9 +91,9 @@ async def runtime_weather_days(conn: Any, last_day: str = "9999-12-31") -> list[
 
 
 async def fetch_sources(conn: Any, first_day: str, last_day: str,
-                        *, sample_interval_s: float) -> dict[str, dict[str, Any]]:
+                        *, sample_interval_s: float, tz: dt.tzinfo | None = None) -> dict[str, dict[str, Any]]:
     """Every source value per day (and per mode) between two local days."""
-    t0, t1 = day_start_ts(first_day), day_start_ts(last_day) + day_length_s(last_day)
+    t0, t1 = day_start_ts(first_day, tz), day_start_ts(last_day, tz) + day_length_s(last_day, tz)
     out: dict[str, dict[str, Any]] = defaultdict(lambda: {"modes": defaultdict(dict)})
 
     async with conn.execute(
@@ -117,10 +131,10 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
     temps_run: dict[str, dict[str, Any]] = defaultdict(lambda: {"n": 0.0, "sum": 0.0, "min": None, "max": None})
     async with conn.execute(
         "SELECT ts_hour, mode, n_samples, lwt_mean, flow_mean, outdoor_mean, outdoor_min, outdoor_max "
-        "FROM cop_hourly WHERE ts_hour >= ? AND ts_hour < ?", (int(t0 // 3600), int(t1 // 3600) + 1),
+        "FROM cop_hourly WHERE ts_hour >= ? AND ts_hour < ?", hour_start_bounds(first_day, last_day, tz),
     ) as cur:
         for r in await cur.fetchall():
-            day = _local_day(r["ts_hour"] * 3600)
+            day = local_day(r["ts_hour"] * 3600, tz)
             n = float(r["n_samples"] or 0)
             if n <= 0:
                 continue
@@ -150,7 +164,7 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
     ) as cur:
         for r in await cur.fetchall():
             mode = r["mode"] or "unknown"
-            s = smp[(_local_day(r["ts"]), mode)]
+            s = smp[(local_day(r["ts"], tz), mode)]
             s["n"] += 1
             s["buh_n"] += 1 if r["buh"] else 0
             leave = r["r1t"] if r["r1t"] is not None else r["lwt"]
@@ -182,7 +196,7 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
         "SELECT ts, alert_type FROM alerts WHERE ts >= ? AND ts < ?", (t0, t1),
     ) as cur:
         for r in await cur.fetchall():
-            a = out[_local_day(r["ts"])].setdefault("alerts", {})
+            a = out[local_day(r["ts"], tz)].setdefault("alerts", {})
             a[r["alert_type"]] = a.get(r["alert_type"], 0) + 1
 
     for day in list(out):
@@ -196,7 +210,7 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
     return out
 
 
-async def first_source_day(conn: Any) -> str | None:
+async def first_source_day(conn: Any, tz: dt.tzinfo | None = None) -> str | None:
     """The oldest local day any source still covers."""
     days: list[str] = []
     for sql in ("SELECT MIN(day) FROM daily_summary",
@@ -208,7 +222,7 @@ async def first_source_day(conn: Any) -> str | None:
     async with conn.execute("SELECT MIN(ts_hour) FROM cop_hourly") as cur:
         row = await cur.fetchone()
         if row and row[0] is not None:
-            days.append(_local_day(int(row[0]) * 3600))
+            days.append(local_day(int(row[0]) * 3600, tz))
     weather_days = await runtime_weather_days(conn)
     if weather_days:
         days.append(weather_days[0])
