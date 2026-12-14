@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.7.0";
+  const CARD_VERSION = "2.8.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
@@ -154,6 +154,8 @@
         if (!config || typeof config !== "object") throw new Error("Invalid configuration");
         if (config.default_tab && !M.TABS.includes(M.tabOf(config.default_tab))) throw new Error("default_tab must be one of: " + M.TABS.join(", "));
         this._config = Object.assign({}, config);
+        this._boostFeedback = null;
+        this._boostResult = null;
         this._ui = { narrow: this.clientWidth > 0 && this.clientWidth < NARROW_PX };
         this._sig = null;
         this._draw();
@@ -215,16 +217,26 @@
         const ctl = ids.control && this._hass.states[ids.control];
         const solar = ids.solar && this._hass.states[ids.solar];
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
-        const sig = JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + lang + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
+        const user = this._hass.user;
+        const hwReg = ids.dhw_usage && this._hass.entities && this._hass.entities[ids.dhw_usage];
+        const hwEntry = hwReg && (hwReg.config_entry_id || dcmDiagEntry(this._hass, { dhw_usage: ids.dhw_usage }));
+        const boostEntry = user && user.is_admin === true && typeof hwEntry === "string" && hwEntry ? hwEntry : null;
+        const sig = JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
-        this._m = M.buildModel(this._hass, this._config, this._ui);
+        if (this._boostResult?.entry !== boostEntry || this._boostResult?.entity !== ids.dhw_usage) this._boostResult = null;
+        this._m = M.buildModel(this._hass, this._config, {...this._ui, boostPreview: this._boostResult?.answer});
+        this._m.extraBoostEntity = ids.dhw_usage;
         this.classList.toggle("hw-wide", !this._m.narrow && this.clientWidth >= NARROW_PX);
+        this._m.extraBoostEntry = boostEntry;
+        if (this._boostFeedback && (this._boostFeedback.entry !== boostEntry || this._boostFeedback.entity !== ids.dhw_usage)) this._boostFeedback = null;
+        this._m.extraBoostFeedback = this._boostFeedback?.state;
         clearTimeout(this._hwExpiry);
-        if (this.isConnected && this._m.tab === "water" && this._m.waterComfort && this._m.waterComfort.expires !== null) {
-          this._hwExpiry = setTimeout(() => this._draw(true), Math.max(50, this._m.waterComfort.expires * 1000 - Date.now() + 50));
+        const waterExpiry = Math.min(this._m.waterComfort?.expires ?? Infinity, this._m.extraBoost?.expires ?? Infinity);
+        if (this.isConnected && this._m.tab === "water" && Number.isFinite(waterExpiry)) {
+          this._hwExpiry = setTimeout(() => this._draw(true), Math.max(50, waterExpiry * 1000 - Date.now() + 50));
         }
         this._m.stg = this._stg;
         const root = this.shadowRoot.getElementById("root");
@@ -260,11 +272,34 @@
         this._draw(true);
       }
 
+      async _extraHotWater(action) {
+        const boost = this._m?.extraBoost, entry = this._m?.extraBoostEntry;
+        if (!entry || !boost || this._m.tab !== "water" || this._boostFeedback?.state === "busy") return;
+        if (action !== "preview" || !boost.canPreview) return;
+        const entity = this._m.extraBoostEntity;
+        const pending = {entry, entity, state: "busy"};
+        this._boostFeedback = pending;
+        this._boostResult = null;
+        this._draw(true);
+        try {
+          const result = await this._hass.callWS({type: "call_service", domain: "daikin_cycle_ml",
+            service: "request_dhw_boost", service_data: {entry_id: entry}, return_response: true});
+          if (!["preview", "unavailable", "satisfied"].includes(result?.response?.state)) throw new Error("Missing boost preview");
+          if (this._boostFeedback === pending) this._boostResult = {entry, entity, answer: result.response};
+          if (this._boostFeedback === pending) this._boostFeedback = null;
+        } catch {
+          if (this._boostFeedback === pending) this._boostFeedback = {entry, entity, state: "error"};
+        }
+        this._draw(true);
+      }
+
       _onClick(ev) {
         const path = ev.composedPath ? ev.composedPath() : [ev.target];
         for (const el of path) {
           if (!el || !el.getAttribute) continue;
           if ((el.getAttribute("data-st") !== null || el.getAttribute("data-stp") !== null) && P.settings.click(this, el)) return;
+          const boost = el.getAttribute("data-hw-boost");
+          if (boost) { if (!el.disabled) this._extraHotWater(boost); return; }
           const tab = el.getAttribute("data-tab");
           if (tab) {
             const kb = this.shadowRoot.activeElement === el;   /* keyboard (or a focused tab): keep the focus on it */

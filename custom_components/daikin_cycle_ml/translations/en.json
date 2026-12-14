@@ -1193,6 +1193,16 @@
     }
   },
   "services": {
+    "request_dhw_boost": {
+      "description": "Estimate when to heat extra hot water. This preview does not switch equipment on.",
+      "fields": {
+        "entry_id": {
+          "description": "The heat pump to preview.",
+          "name": "Config entry"
+        }
+      },
+      "name": "Preview extra hot water"
+    },
     "reset_counters": {
       "name": "Reset counters",
       "description": "Reset daily counters (all or a subset).",

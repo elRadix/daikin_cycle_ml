@@ -97,6 +97,12 @@ temperature, runs and plan. Tap again or × to close.
   shows the estimated tank reserve, the next reheat and a timeline with observed
   draws and planned events. Today's draws and standing loss sit below it. The
   temperature chart is in Details with the usual schedule and weekly pattern.
+  **Extra hot water → Find the best time** (Home Assistant administrators)
+  compares reliable spare solar and expected heat-pump efficiency and shows
+  a suggested start, ready-by time and estimated tank target when feasible.
+  It does not activate a boost, change the normal schedule, or queue a
+  device command. The request to activate later is tracked in #894 after
+  shared boost ownership is fixed in #893.
   The preview is Advice only. The detailed view keeps the tank reading and its setpoint
   (from ESPAltherma, the Onecta water heater or the highest temperature a
   reheat reached), hot water drawn today in kWh and litres at 40 °C, the

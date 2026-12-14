@@ -1193,6 +1193,16 @@
     }
   },
   "services": {
+    "request_dhw_boost": {
+      "description": "Stima quando produrre acqua calda extra. Questa anteprima non accende alcun dispositivo.",
+      "fields": {
+        "entry_id": {
+          "description": "La pompa di calore per l’anteprima.",
+          "name": "Voce di configurazione"
+        }
+      },
+      "name": "Anteprima acqua calda extra"
+    },
     "reset_counters": {
       "name": "Azzera contatori",
       "description": "Azzera i contatori giornalieri (tutti o un sottoinsieme).",

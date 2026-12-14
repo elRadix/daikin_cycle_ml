@@ -1096,3 +1096,10 @@ release_control:
       required: false
       selector:
         entity:
+
+request_dhw_boost:
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry: {integration: daikin_cycle_ml}

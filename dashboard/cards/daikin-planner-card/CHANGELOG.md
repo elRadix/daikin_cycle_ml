@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.8.0] - 2026-12-14
+
+### Added
+
+- Find the best time for an extra hot-water reheat directly in the card.
+  Show the suggested start, ready-by time, target and solar or efficiency
+  reason. Preview only until shared equipment ownership is safe (#894, #893).
+
 ## [2.7.0] - 2026-12-14
 
 ### Fixed

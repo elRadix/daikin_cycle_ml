@@ -1193,6 +1193,16 @@
     }
   },
   "services": {
+    "request_dhw_boost": {
+      "description": "Schat wanneer je extra warm water het beste kunt opwarmen. Dit schakelt niets in.",
+      "fields": {
+        "entry_id": {
+          "description": "De warmtepomp waarvoor je het plan bekijkt.",
+          "name": "Configuratie-item"
+        }
+      },
+      "name": "Extra warm water bekijken"
+    },
     "reset_counters": {
       "name": "Reset tellers",
       "description": "Reset dagelijkse tellers (alles of een subset).",
