@@ -15,6 +15,11 @@
   selected ESPAltherma v2 source reports that indoor model. No reserve or
   control changes (#917).
 
+### Fixed
+
+- Match the paired tank-probe forecast to 30 minutes from the sensor reading,
+  not 30 minutes from when it was processed (#926).
+
 ## [2.0.0-beta.3] - 2026-12-14
 
 ### Added

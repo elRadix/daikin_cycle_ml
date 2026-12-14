@@ -51,26 +51,26 @@ def advance(
     if rows or "rows" in out:
         out["rows"] = rows
     a, b = _temp(primary), _temp(secondary)
-    fresh = observed_at is not None and 0 <= now - observed_at <= MATCH_S
+    fresh = observed_at if observed_at is not None and 0 <= now - observed_at <= MATCH_S else None
     pending = out.get("pending")
     if pending is not None:
         due = pending["due"]
-        if now > due + MATCH_S:
+        if fresh is not None and a is not None and due <= fresh <= due + MATCH_S:
             out.pop("pending")
-        elif fresh and observed_at is not None and a is not None and due <= observed_at <= due + MATCH_S:
-            out.pop("pending")
-            row: dict[str, Any] = {"at": observed_at, "delta": a - pending["primary"], "group": pending["group"]}
+            row: dict[str, Any] = {"at": fresh, "delta": a - pending["primary"], "group": pending["group"]}
             if (predictions := pending["predictions"]) is not None:
                 row["baseline_error"] = abs(a - predictions[0])
                 row["paired_error"] = abs(a - predictions[1])
             rows = [*rows, row][-KEEP_ROWS:]
             out["rows"] = rows
+        elif now > due + MATCH_S:
+            out.pop("pending")
     slot = int(now // HORIZON_S)
     if (out.get("pending") is None and out.get("slot") != slot and now % HORIZON_S < MATCH_S
-            and fresh and a is not None and b is not None):
+            and fresh is not None and a is not None and b is not None):
         group = _group(b - a)
         out["slot"] = slot
-        out["pending"] = {"due": now + HORIZON_S, "primary": a, "group": group,
+        out["pending"] = {"due": fresh + HORIZON_S, "primary": a, "group": group,
                           "predictions": _predictions(rows, a, group)}
     return out
 
