@@ -51,3 +51,17 @@ does not qualify; the existing plan is unchanged.
 
 Recorded-home validation remains open. A synthetic recovery of a two-hour lag
 is a test of the method, not a measured delay for a particular installation.
+
+## Blueprint shadow comparison
+
+Room Temperature Start/Stop and Cheap Hours Preheat log their existing request,
+comfort bounds, and relevant guards as `heat_delay_shadow` in the Home Assistant
+automation trace. It stays `withheld` until the corresponding heating dispatch
+and comfort schedule can be verified. A Planner preview is not a record of what
+one blueprint asked the unit to do and must not be used as evidence for one.
+
+Offline comparison tests cover both starting-state bounds, a real remaining
+window and signed price quotes. A hypothetical earlier slot may prevent a
+comfort miss without saving money. A cost comparison is only meaningful with
+comparable terminal comfort and heat still on its way to the room. These traces
+do not submit advice, accrue readiness or change any action.

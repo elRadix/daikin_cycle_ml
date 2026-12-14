@@ -244,6 +244,16 @@ variables:
   adv_mode: "{{ run_mode in ['advise', 'ask'] and not approved }}"
 
 actions:
+  # Read-only Home Assistant trace evidence, never sent to report_action.
+  - variables:
+      heat_delay_shadow: >-
+        {{ {'status': 'withheld', 'reason': 'no_verified_preheat_dispatch_and_comfort_window',
+            'entry_id': entry_id, 'automation': me, 'entity': entity,
+            'room_c': room, 'floor_c': min_room, 'ceiling_c': max_room,
+            'reference_kind': win.get('kind'), 'reference_start': win.get('start'),
+            'reference_end': win.get('end'), 'reference_on': want_on,
+            'reference_off': want_off, 'blocked': blocked, 'demand_ok': peak_ok,
+            'shift_reason': shift.get('reason')} }}
   - choose:
       # putting the normal value back is always allowed
       - conditions: "{{ want_off }}"

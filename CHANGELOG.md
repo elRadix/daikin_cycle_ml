@@ -4,6 +4,11 @@
 
 ### Added
 
+- Add read-only Home Assistant traces for the Start/Stop and Cheap Hours
+  Preheat heat-arrival comparison. Traces say why an evaluation is withheld
+  when verified dispatch is unavailable; existing decisions and readiness
+  are unchanged (#818).
+
 - Add a maintainer-only chronological ML v2 replay baseline with fixed
   synthetic fault cases and explicit recorded-fixture limits. No training
   or control behavior changes (#673, #820).

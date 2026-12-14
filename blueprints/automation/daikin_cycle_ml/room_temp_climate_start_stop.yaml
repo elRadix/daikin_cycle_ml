@@ -269,6 +269,16 @@ variables:
   adv_mode: "{{ run_mode in ['advise', 'ask'] and not approved }}"
 
 actions:
+  # Read-only Home Assistant trace evidence, never sent to report_action.
+  - variables:
+      heat_delay_shadow: >-
+        {{ {'status': 'withheld', 'reason': 'no_verified_restart_dispatch',
+            'entry_id': entry_id, 'automation': me, 'entity': target_entity,
+            'room_c': room, 'floor_c': setpoint - hyst, 'ceiling_c': setpoint + hyst,
+            'reference_start': want_start, 'reference_stop': want_stop,
+            'blocked': blocked, 'frost': cold, 'manual_off': off_by_user,
+            'defrost': auto.get('defrost', false),
+            'min_on_met': minutes_in_state >= min_on, 'min_off_met': minutes_in_state >= min_off} }}
   - choose:
       # #645: advise mode changes nothing; it tells Daikin Cycle ML what it would do (once per change)
       - conditions: "{{ adv_mode }}"
