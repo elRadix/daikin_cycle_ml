@@ -108,6 +108,8 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
                 for m in MODES:
                     out[day]["modes"][m]["el_kwh"] = val.get(f"{m}_el_kwh")
                     out[day]["modes"][m]["th_kwh"] = val.get(f"{m}_th_kwh")
+                    if val.get(f"{m}_boiler_heat_unattributed") is True:
+                        out[day]["modes"][m]["boiler_heat_unattributed"] = True
             else:
                 out[day]["runtime_acc"] = val
 

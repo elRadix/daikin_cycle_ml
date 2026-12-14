@@ -1,5 +1,14 @@
 # Changelog · Reports card (native)
 
+## [1.9.3] - 2026-12-14
+
+### Fixed
+
+- Explain why the report omitted heat when boiler heat could not be
+  separated from heat-pump output (#759).
+
+Merged from main (1.6.4) into the beta card.
+
 ## [1.9.2] - 2026-12-14
 
 ### Fixed

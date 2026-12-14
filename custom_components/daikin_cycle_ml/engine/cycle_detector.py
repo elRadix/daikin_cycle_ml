@@ -138,6 +138,8 @@ def detect_compressor_on(
     attrs: Mapping[str, Any],
     options: Mapping[str, Any] | None = None,
     power_w: float | None = None,
+    *,
+    boiler_active: bool = False,
 ) -> bool:
     """True if RPS above threshold OR power above OR (flow+COP) evidence.
 
@@ -168,6 +170,11 @@ def detect_compressor_on(
     buh_on = _is_on(attrs, ATTR_BUH_STEP1) or _is_on(attrs, ATTR_BUH_STEP2)
     if power_w is not None and power_w > pwr_thr and not (rps is not None and buh_on):
         return True
+    # Gas can maintain water flow after the heat pump stops, while COP is
+    # still reporting the previous run. Do not let that indirect evidence
+    # overrule a known zero speed during trusted boiler operation.
+    if boiler_active and rps == 0.0:
+        return False
     flow = _safe_float(attrs.get(ATTR_FLOW_SENSOR))
     cop = _safe_float(attrs.get(ATTR_COP))
     return flow is not None and flow > 5.0 and cop is not None and cop > 1.5
@@ -656,7 +663,7 @@ class CycleDetector:
             _LOGGER.debug("Clock skew detected (now < start_ts), ignoring sample")
             return None
 
-        on = detect_compressor_on(attrs, self._options, power_w)
+        on = detect_compressor_on(attrs, self._options, power_w, boiler_active=boiler_active)
         in_defrost = _is_on(attrs, ATTR_DEFROST_OPERATION)
         if in_defrost:
             # Reversing the refrigerant flow during defrost is not a
@@ -698,6 +705,9 @@ class CycleDetector:
         # R307: tolerate pump-off while the compressor runs. When the
         # compressor is off, use the same defrost hold for either pump state.
         if on and _pump_is_off(pump) and self._state == STATE_RUNNING:
+            self._record_boiler_sample(
+                active=boiler_active, heat=boiler_heat_active, dhw=boiler_dhw_active,
+            )
             self._accumulate(attrs)
             self._pump_off_count += 1
             if self._pump_off_count >= PUMP_OFF_MAX_SAMPLES:
@@ -722,23 +732,24 @@ class CycleDetector:
             return None
 
         if on:
+            closed_segment = None
+            if not in_defrost and self._should_split(attrs, now):
+                mode = self._split_mode(attrs)
+                closed_segment = self._close(now)
+                closed_segment["ended_by"] = "split"
+                self._state = STATE_RUNNING
+                self._start_ts = now
+                self._continued = True
+                self._mode = mode
+            # The confirming sample belongs to the new segment, just like
+            # its other measurements. Close the prior segment first.
             self._record_boiler_sample(
                 active=boiler_active,
                 heat=boiler_heat_active,
                 dhw=boiler_dhw_active,
             )
-            if not in_defrost and self._should_split(attrs, now):
-                mode = self._split_mode(attrs)
-                record = self._close(now)
-                record["ended_by"] = "split"
-                self._state = STATE_RUNNING
-                self._start_ts = now
-                self._continued = True
-                self._mode = mode
-                self._accumulate(attrs)
-                return record
             self._accumulate(attrs)
-            return None
+            return closed_segment
 
         # #454: the compressor stops inside a defrost (EDLA: 0 rps for ~2 min
         # in a 9 min defrost). That is part of the run, not its end.

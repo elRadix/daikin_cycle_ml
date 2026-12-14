@@ -63,6 +63,17 @@
 - Control: a Home Assistant restart no longer drops which blueprint controls which setting (`controlled_entities` was empty until each blueprint wrote again); ownership starts over only after the automation was seen turned off (#683).
 - Energy auto-detect: the weather line in diagnostics and Configure -> Energy now shows the forecast chosen under Configure -> Home profile (`weather_entity`, the one every forecast reads), not the first `weather.*` entity in Home Assistant; Configure -> Energy still wins (#658).
 
+- When the gas boiler takes over, a held COP reading no longer overrides
+  a stopped compressor. Defrost pauses stay bounded, and co-fire samples
+  are attributed to the right heating or hot-water segment (#758).
+
+- Hybrid reports keep measured electricity but omit unassignable heat and
+  daily COP when gas and the heat pump co-fire on the shared loop (#759).
+
+- Heat-loss fitting can use the running-hours outdoor mean when runtime
+  covers at least 75% of the local day and available temperature coverage
+  does not indicate a sparse day (#760).
+
 - Mode changes and run-length caps no longer produce false short-run or
   short-pause alerts. Restarting Home Assistant preserves the distinction
   between a cycle segment and a complete compressor run (#756).
