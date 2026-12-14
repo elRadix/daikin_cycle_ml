@@ -84,6 +84,9 @@
 
 ### Fixed
 
+- Withhold the heat-delay preview and room-coast validation when issued weather
+  leaves gaps. Ordinary Planner interpolation is unchanged (#870).
+
 - Recover incomplete live-cycle ML observations once after restart without
   replaying old history or training an absorbed cycle twice (#853).
 

@@ -6,7 +6,8 @@ existing Planner refresh. No user export, new sensor, or command is needed.
 
 At issue time it freezes immediate and delayed 30-minute room estimates
 for the hypothetical case of **no new water-side heat**. Both use the same
-fresh, in-range outdoor forecast and building fit. The delayed estimate needs
+fresh, in-range outdoor forecast with complete coverage of the 30-minute
+window, and the same building fit. The delayed estimate needs
 the same entry's validated arrival model and bounded recent heat already in
 transit. At most one origin can be issued per hour. This does not treat the
 Planner recommendation as an executed dispatch.

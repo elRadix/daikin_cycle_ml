@@ -273,7 +273,7 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
 
 
 def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple[float, float | None]],
-                   forecast: Callable[[float], float | None], house: Mapping[str, Any],
+                   forecast_window: Callable[[float, float], float | None], house: Mapping[str, Any],
                    arrival: Mapping[str, Any]) -> dict[str, Any] | None:
     """Optional independent advisory schedule, never a source of control actions."""
     from .delayed_house_plan import plan  # noqa: PLC0415
@@ -296,7 +296,7 @@ def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple
         at = max(ts, now)
         end = ts + H
         pr = step_mean(prices, at, end, complete=True)
-        outside = forecast((at + end) / 2)
+        outside = forecast_window(at, end)
         if pr is None or outside is None:
             break
         supply_c = supply(outside) if supply else 35.0

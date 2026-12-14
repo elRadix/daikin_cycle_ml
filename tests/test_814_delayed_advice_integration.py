@@ -27,14 +27,21 @@ def test_adapter_uses_remaining_tariff_and_never_models_elapsed_heat(monkeypatch
     now = hours[0] + H / 2
     prices[0:1] = [(hours[0], 5.0), (now, .01)]
     calls = []
+    windows = []
+
+    def weather(start, end):
+        windows.append((start, end))
+        return 3.0
+
     def probe(**kwargs):
         calls.append(kwargs)
         return {"hp_kw": [0.0] * len(kwargs["price"])}
     monkeypatch.setattr(delayed_house_plan, "plan", probe)
     result = day_plan.delayed_advice(now=now, hours=hours, prices=prices,
-                                    forecast=lambda _t: 3.0, house=house, arrival=arrival)
+                                    forecast_window=weather, house=house, arrival=arrival)
     assert result and result["basis"] == "modeled_advice_only"
     assert result["starts"][0] == now and result["ends"][0] == hours[1]
+    assert windows[0] == (now, hours[1]) and windows[1] == (hours[1], hours[2])
     assert calls[0]["price"][0] == .01 and calls[0]["first_step_h"] == .5
     assert calls[0]["pending_kw"] == (2.6, 2.9)
     assert calls[0]["heat_cap_kw"] == [7.0] * len(hours)
@@ -53,7 +60,7 @@ def test_missing_inputs_use_no_delayed_advice(monkeypatch, reason):
     monkeypatch.setattr(delayed_house_plan, "plan", lambda **_kw: None)
     now = hours[0] - 1 if reason == "first" else hours[0]
     assert day_plan.delayed_advice(now=now, hours=hours, prices=prices, house=house, arrival=arrival,
-                                   forecast=lambda _t: None if reason == "weather" else 3.0) is None
+                                   forecast_window=lambda _a, _b: None if reason == "weather" else 3.0) is None
 
 
 async def test_real_native_plan_sensor_keeps_control_plan_unchanged(hass, monkeypatch):
@@ -96,3 +103,54 @@ async def test_planner_card_shows_preview_only_when_fresh_and_valid(hass, monkey
         assert ("0.75 kW" if lang == "en" else "0,75 kW") in text
     for cause in ("stale", "invalid"):
         assert "Heat-delay preview" not in card._text(res["cases"][cause]["html"]["today"])
+
+
+async def test_native_fallback_when_hourly_weather_interpolates_over_a_gap(hass, monkeypatch):
+    await hass.config.async_set_time_zone("Europe/Brussels")
+    coord = await _with_history(hass)
+    hours = await _wire(hass, coord, NOON, monkeypatch)
+    no_gap = coord._weather["rows"]
+    # One missing interval inside the first three future slots. The normal
+    # timeline visually interpolates over it, but a delayed preview must
+    # not treat that synthetic midpoint as full dispatch evidence.
+    coord._weather["rows"] = [row for row in no_gap if row["ts"] != hours[13]]
+    before = await plan_builder.async_refresh(hass, coord, now=NOON)
+    assert before["t_out"][13]["src"] == "forecast"
+
+    async def start(*_args, **_kw):
+        return heat_arrival_tracker.PlanStart(20.4, 1.0, (3.0, 3.1), 8.0)
+
+    monkeypatch.setattr(heat_arrival_tracker, "async_plan_start", start)
+    # This fixture isolates the evidence gate and makes the would-be
+    # preview observable even if the actual optimizer finds no savings.
+    monkeypatch.setattr(delayed_house_plan, "plan", lambda **_kw: {"hp_kw": [1.0]})
+    assert await plan_builder.async_refresh(hass, coord, now=NOON) == before
+
+    coord._weather["rows"] = no_gap
+    complete = await plan_builder.async_refresh(hass, coord, now=NOON)
+    assert complete["delayed_heat_advice"]["hp_kw"] == [1.0]
+
+
+async def test_coast_shadow_requires_full_weather_window(hass, monkeypatch):
+    await hass.config.async_set_time_zone("Europe/Brussels")
+    coord = await _with_history(hass)
+    hours = await _wire(hass, coord, NOON, monkeypatch)
+    full = coord._weather["rows"]
+    now = hours[13] - 900
+    seen = []
+
+    async def record_window(*_args, **kwargs):
+        forecast_window = kwargs.get("forecast_window")
+        if forecast_window is None:
+            seen.append(kwargs["forecast"](now + 900))
+        else:
+            seen.append(forecast_window(now, now + 1800))
+
+    monkeypatch.setattr(plan_builder.planner_coast_tracker, "async_update", record_window)
+    coord._weather["rows"] = [row for row in full if row["ts"] != hours[13]]
+    await plan_builder.async_refresh(hass, coord, now=now)
+    assert seen == [None]
+
+    coord._weather["rows"] = full
+    await plan_builder.async_refresh(hass, coord, now=now)
+    assert seen[1] is not None
