@@ -67,11 +67,15 @@ def test_hybrid_with_three_prefixes():
     assert det.prefix == "hc_" and det.missing_required == []
     # 33 = 31 value roles + the field settings E-06 and C-02 (PR3)
     assert det.prefixes == {"hc_": 33, "warmtepomp_": 4, "wamtepomp_": 1}
-    assert det.mapping["compressor_hz"] == "sensor.wamtepomp_mode_compressor_rpm"
+    assert "compressor_hz" not in det.mapping
+    assert det.mapping["compressor_on"] == "binary_sensor.hc_mode_compressor"
     assert det.mapping["outdoor"] == "sensor.hc_sensors_temperature_outside_unit"
     res = _resolve(HYBRID)
     a = res.attrs
-    assert a[ATTR_OUTDOOR_AIR_R1T] == 8.0 and a[ATTR_INV_FREQUENCY_RPS] == 18.0
+    assert a[ATTR_OUTDOOR_AIR_R1T] == 8.0 and ATTR_INV_FREQUENCY_RPS not in a
+    # A user can still explicitly select this known frequency entity.
+    explicit = _resolve(HYBRID, {**det.mapping, "compressor_hz": "sensor.wamtepomp_mode_compressor_rpm"})
+    assert explicit.attrs[ATTR_INV_FREQUENCY_RPS] == 18.0
     assert a[ATTR_BOILER_OPERATION_DEMAND] == "OFF"
     # heat 2.027 kW agrees with flow x dT (18 l/min x 1.625 K = 2.04 kW)
     flow_kw = 18.0 / 60 * 4.186 * (a["Leaving water temp. after BUH (R2T)"] - a[ATTR_INLET_WATER_R4T])
@@ -142,8 +146,8 @@ def test_two_bridges_and_prefix_choice():
     assert all("bridge1_" in e for e in det.mapping.values())
     det = p1p2.detect(two, "sensor.bridge0_")
     assert all("bridge0_" in e for e in det.mapping.values())
-    # a prefix that does not exist (typo) falls back to the bridge that is there
-    assert p1p2.detect(EPRA, "bridge7_").mapping["flow"] == "sensor.bridge0_sensors_flow"
+    # An explicit missing bridge never borrows from another.
+    assert p1p2.detect(EPRA, "bridge7_").mapping == {}
     # a bare entity (no prefix) and an empty list
     assert p1p2.detect(["sensor.sensors_flow"]).mapping == {"flow": "sensor.sensors_flow"}
     assert p1p2.detect([]).prefix is None

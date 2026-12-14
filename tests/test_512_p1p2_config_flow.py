@@ -88,14 +88,27 @@ async def test_monobloc_wizard_without_espaltherma(hass) -> None:
 
 
 @pytest.mark.asyncio
-async def test_hybrid_wizard_with_three_prefixes(hass) -> None:
+@pytest.mark.parametrize("choose_cross_prefix_rpm", [False, True])
+async def test_hybrid_wizard_with_three_prefixes(hass, choose_cross_prefix_rpm) -> None:
     _load(hass, "evlq08cv3_hybrid_hc")
-    first, attrs, done = await _run(hass, "evlq", "evlq08cv3")
-    assert "⚠ `sensor.hc_dhw_temperature_r5t_dhw_tank`" in first["description_placeholders"]["preview"]
-    assert attrs["description_placeholders"]["hybrid_hint"] == ""      # boiler flag found
+    rpm = "sensor.wamtepomp_mode_compressor_rpm"
+    edit = (lambda mapping: {**mapping, "compressor_hz": rpm}) if choose_cross_prefix_rpm else None
+    first, attrs, done = await _run(hass, "evlq", "evlq08cv3", edit=edit)
+    preview = first["description_placeholders"]["preview"]
+    assert "⚠ `sensor.hc_dhw_temperature_r5t_dhw_tank`" in preview
+    assert rpm not in preview and _suggested(first, "compressor_hz") is None
+    assert _suggested(first, "compressor_on") == "binary_sensor.hc_mode_compressor"
+    assert attrs["description_placeholders"]["hybrid_hint"] == ""  # boiler flag found
+    assert attrs["description_placeholders"]["missing_list"] == "—"
+    assert done["data"][CONF_P1P2_PREFIX] == "hc_"
     m = done["data"][CONF_P1P2_MAP]
-    assert m["compressor_hz"] == "sensor.wamtepomp_mode_compressor_rpm"
+    assert m["compressor_on"] == "binary_sensor.hc_mode_compressor"
     assert m["gasboiler_active"] == "binary_sensor.hc_mode_gasboiler_active"
+    if choose_cross_prefix_rpm:
+        assert m["compressor_hz"] == rpm
+    else:
+        assert "compressor_hz" not in m
+        assert all(".hc_" in eid for eid in m.values())
 
 
 @pytest.mark.asyncio

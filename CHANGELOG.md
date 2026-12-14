@@ -109,6 +109,10 @@
   Existing entries keep their model, and Basic and Custom profiles remain
   available (#728).
 
+- P1/P2 telemetry discovery uses one bridge at a time. Missing roles or a
+  missing selected bridge are no longer filled from another unit; existing
+  explicit entity mappings stay in place (#730).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

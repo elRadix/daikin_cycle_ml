@@ -1153,6 +1153,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     p1p2_map: dict[str, str] = {}
     p1p2_prefix: str | None = None
     _p1p2_detected: dict[str, str] | None = None
+    _p1p2_detected_prefix: str | None = None
     _p1p2_detected_ts: float = 0.0
     _p1p2_fields: dict[str, dict[str, Any]] = {}
     _p1p2_fields_ts: float = 0.0
@@ -3468,8 +3469,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if self.p1p2_map:
             return self.p1p2_map
         if self._p1p2_detected is None or now - self._p1p2_detected_ts >= P1P2_REDETECT_S:
-            det = _p1p2.detect(self.hass.states.async_entity_ids(), self.p1p2_prefix)
+            prefix = self.p1p2_prefix if self.p1p2_prefix is not None else self._p1p2_detected_prefix
+            det = _p1p2.detect(self.hass.states.async_entity_ids(), prefix)
             self._p1p2_detected = det.mapping
+            self._p1p2_detected_prefix = det.prefix
             self._p1p2_detected_ts = now
         return self._p1p2_detected or {}
 
@@ -3487,19 +3490,23 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return st.state if st is not None else None
 
         res = _p1p2.resolve(mapping, state_of)
+        prefix = self._p1p2_detected_prefix if not self.p1p2_map else self.p1p2_prefix
+        if prefix is None and self.p1p2_map:
+            # Infer only from this user's mapped entities, never other bridges.
+            prefix = _p1p2.detect(mapping.values()).prefix
         if not self._p1p2_fields_ts or now - self._p1p2_fields_ts >= P1P2_REDETECT_S:
             # the installer's field settings change rarely: read every 10 min
             self._p1p2_fields = _p1p2.field_settings(
                 {eid: state_of(eid) for eid in self.hass.states.async_entity_ids()
                  if "fieldsettings_" in eid},
-                self.p1p2_prefix,
-            )
+                prefix,
+            ) if prefix is not None else {}
             self._p1p2_fields_ts = now
         heat = res.attrs.get(V2_STATS_HEAT_KEY)
         el = res.attrs.get(V2_STATS_KEY)
         own = res.values.get("cop_realtime")
         self._source_resolution = {
-            "mode": "p1p2", "saved_map": bool(self.p1p2_map), "prefix": self.p1p2_prefix,
+            "mode": "p1p2", "saved_map": bool(self.p1p2_map), "prefix": prefix,
             "roles": len(mapping), "read": len(res.values),
             "unmapped_required": list(res.unmapped),
             "missing_required": list(res.missing_required),

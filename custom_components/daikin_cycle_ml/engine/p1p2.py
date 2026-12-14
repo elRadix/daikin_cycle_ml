@@ -191,12 +191,10 @@ class Detection:
 
 
 def detect(entity_ids: Iterable[str], prefix: str | None = None) -> Detection:
-    """Map every role to an entity by name ending.
+    """Select one bridge, then map its roles by preferred suffix.
 
-    A role's earlier suffix wins over a later one (outdoor unit before the
-    external sensor); for the same suffix the given ``prefix`` wins, then
-    the prefix most roles share. Several bridges: pass the prefix of the one
-    to read.
+    ``None`` discovers a bridge; an explicit prefix (including the empty
+    prefix) is authoritative even when that bridge no longer exists.
     """
     found: dict[str, list[tuple[int, str, str]]] = {}
     for eid in entity_ids:
@@ -210,20 +208,17 @@ def detect(entity_ids: Iterable[str], prefix: str | None = None) -> Detection:
                     found.setdefault(role.key, []).append((rank, pre, eid))
                     break
     counts = Counter(pre for cands in found.values() for _, pre, _ in cands)
-    out = Detection(prefixes=dict(counts))
-    out.prefix = prefix if prefix is not None else (counts.most_common(1)[0][0] if counts else None)
-    want = prefix.split(".", 1)[-1] if prefix else None
-
-    def order(c: tuple[int, str, str]) -> tuple[int, int, int, str]:
-        rank, pre, eid = c
-        return (0 if want is not None and pre == want else 1, rank, -counts[pre], eid)
-
+    # Aliases can give one bridge several entities for a single role.
+    # Choose the bridge by distinct roles before choosing any role's alias.
+    role_counts = Counter(pre for cands in found.values() for pre in {c[1] for c in cands})
+    want = prefix.split(".", 1)[-1] if prefix is not None else min(
+        role_counts, key=lambda pre: (-role_counts[pre], pre), default=None,
+    )
+    out = Detection(prefix=want, prefixes=dict(counts))
     for key, cands in found.items():
-        if want is not None and not any(pre == want for _, pre, _ in cands):
-            # another bridge's entity is never taken for this one
-            if any(p == want for p in counts):
-                continue
-        out.mapping[key] = sorted(cands, key=order)[0][2]
+        best = min((c for c in cands if c[1] == want), default=None)
+        if best is not None:
+            out.mapping[key] = best[2]
     out.missing_required = [k for k in REQUIRED_ROLES if _needed(k, lambda r: r in out.mapping)]
     return out
 
@@ -367,12 +362,12 @@ def field_settings(entities: Mapping[str, Any], prefix: str | None = None) -> di
     given prefix is read. Unavailable settings (the bridge has not read
     them yet) are left out.
     """
-    want = prefix.split(".", 1)[-1] if prefix else None
+    want = prefix.split(".", 1)[-1] if prefix is not None else None
     out: dict[str, dict[str, Any]] = {}
     for eid, raw in entities.items():
         obj = _object_id(eid)[1]
         m = _FIELD.search(obj)
-        if not m or (want is not None and not obj.startswith(want)):
+        if not m or (want is not None and obj[:m.start()] != want):
             continue
         if raw in (None, "unavailable", "unknown", ""):
             continue
