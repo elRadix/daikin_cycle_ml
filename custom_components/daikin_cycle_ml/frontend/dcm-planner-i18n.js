@@ -112,6 +112,8 @@
         cheap: "Cheap {from}–{to}", expensive: "Expensive {from}–{to}", solar: "Sun {from}–{to}", mild: "Mild {from}–{to}",
       },
       why: {
+        preheat_fixed: "Make a little heat now when the heat pump can use less electricity. The rate stays the same.",
+        coast_fixed: "Let stored heat keep the room comfortable instead of running the heat pump again now.",
         solar_boost: "About {kwh} kWh of your own solar is spare in this window after the house, the heat pump and the battery: stored as heat, the house may rise up to {k} °C.",
         dhw_reheat: "The reheat stays at its usual time: no cheaper hour in the 6 hours before it.",
         dhw_reheat_moved: "Heating the tank earlier costs less here: a cheaper hour, or your own sun, outweighs the extra standing loss.",
@@ -237,6 +239,8 @@
         cheap: "Goedkoop {from}–{to}", expensive: "Duur {from}–{to}", solar: "Zon {from}–{to}", mild: "Zacht {from}–{to}",
       },
       why: {
+        preheat_fixed: "Verwarm iets eerder als de warmtepomp minder stroom kan gebruiken. Het tarief blijft gelijk.",
+        coast_fixed: "Gebruik de opgeslagen warmte om de kamer comfortabel te houden, zonder opnieuw te verwarmen.",
         solar_boost: "Ongeveer {kwh} kWh van je eigen zon is in dit venster over na de woning, de warmtepomp en de batterij: als warmte opgeslagen mag het huis tot {k} °C warmer worden.",
         dhw_reheat: "De opwarming blijft op het gewone uur: geen goedkoper uur in de 6 uur ervoor.",
         dhw_reheat_moved: "De boiler eerder opwarmen kost hier minder: een goedkoper uur of je eigen zon weegt zwaarder dan het extra stilstandsverlies.",
@@ -362,6 +366,8 @@
         cheap: "Bon marché {from}–{to}", expensive: "Cher {from}–{to}", solar: "Soleil {from}–{to}", mild: "Doux {from}–{to}",
       },
       why: {
+        preheat_fixed: "Chauffez un peu plus tôt si la pompe à chaleur peut consommer moins. Le tarif reste le même.",
+        coast_fixed: "Profitez de la chaleur déjà stockée pour maintenir le confort sans relancer le chauffage.",
         solar_boost: "Environ {kwh} kWh de votre soleil sont en surplus dans cette fenêtre après le logement, la pompe à chaleur et la batterie : stockée en chaleur, la maison peut monter jusqu'à {k} °C.",
         dhw_reheat: "Le réchauffage reste à son heure habituelle : aucune heure moins chère dans les 6 heures avant.",
         dhw_reheat_moved: "Chauffer le ballon plus tôt coûte moins ici : une heure moins chère, ou votre propre soleil, compense la perte statique en plus.",
@@ -487,6 +493,8 @@
         cheap: "Economico {from}–{to}", expensive: "Caro {from}–{to}", solar: "Sole {from}–{to}", mild: "Mite {from}–{to}",
       },
       why: {
+        preheat_fixed: "Scalda un po’ prima se la pompa di calore può consumare meno. La tariffa resta invariata.",
+        coast_fixed: "Sfrutta il calore accumulato per mantenere il comfort senza riavviare il riscaldamento.",
         solar_boost: "Circa {kwh} kWh del tuo sole sono in eccedenza in questa finestra dopo la casa, la pompa di calore e la batteria: accumulati come calore, la casa può salire fino a {k} °C.",
         dhw_reheat: "Il riscaldamento resta all'ora solita: nessuna ora più economica nelle 6 ore precedenti.",
         dhw_reheat_moved: "Scaldare l'accumulo prima costa meno qui: un'ora più economica, o il tuo sole, supera la dispersione in più.",
