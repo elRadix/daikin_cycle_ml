@@ -289,6 +289,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const tog = q('[data-ds="toggle"]');
       const setup = { button: tog && tog.textContent, diagHidden: !q('[data-diag="save"]').offsetParent };
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
+      q('summary[data-act="tl"]').click(); await wait(30);
       const res = { fits: {}, svgW: q('svg.tl').getBoundingClientRect().width };
       res.fits.today = fits();
       q('rect.hit[data-h="13"]').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await wait(30);

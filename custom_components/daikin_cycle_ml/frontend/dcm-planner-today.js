@@ -6,8 +6,8 @@
  * The next recommendation first (time, why, modelled saving, what it does
  * to the room), four tiles (room, today's modelled saving, the price now,
  * the sun), a compact price chart of the day with the now line and the
- * cheap / dear windows still ahead, the actions to come, the full timeline
- * (folded on a phone) and yesterday's cost against the usual hours. All
+ * cheap / dear windows still ahead (or a compact fixed tariff summary),
+ * the actions to come, the opt-in timeline and yesterday's cost against the usual hours. All
  * from the plan and heat_cost_total sensors; nothing is invented: a value
  * that is not there reads "—" with the reason.
  */
@@ -31,11 +31,11 @@
   }
 
   /* the cheapest (and dearest) window still ahead, by its mean price */
-  function windows(m) {
-    const M = P.model, tl = m.tl, out = {};
+  function windows(m, priceKind, hours, now) {
+    const tl = m.tl, out = {};
     for (const kind of ["cheap", "expensive"]) {
       let best = null;
-      for (const b of m.bands.filter((x) => x.kind === kind && !x.past)) {
+      for (const b of m.bands.filter((x) => x.kind === kind && !x.past && x.end > now)) {
         const ps = tl.price.filter((r) => r.v !== null && r.ts >= b.start && r.ts < b.end).map((r) => r.v);
         if (!ps.length) continue;
         const mean = ps.reduce((s, v) => s + v, 0) / ps.length;
@@ -43,16 +43,28 @@
       }
       out[kind] = best ? Object.assign(best, { x0: tl.x(best.start), x1: tl.x(best.end) }) : null;
     }
-    const vals = tl.price.map((r) => r.v).filter((v) => v !== null);
-    out.flat = vals.length && !tl.price.some((r) => r.level) ? M.num(vals[0]) : null;
+    const first = tl.price[0];
+    out.flat = priceKind === "fixed" && first && first.v !== null && tl.price.length === hours
+      && tl.price.every((r, i) => r.v === first.v && r.ts === first.ts + i * 3600) ? first.v : null;
     return out;
   }
 
   function model(m, a, ctx) {
     const M = P.model, T = m.T, td = T.td, lang = m.lang, hhmm = ctx.hhmm, cash = ctx.cash;
-    const now = M.num(a.now), house = a.house || {}, tl = m.tl;
-    const nr = a.next || null, nx = m.next;
-    const hero = nx ? { kind: nx.kind, when: hhmm(nx.start) + "–" + hhmm(nx.end), title: nx.title, why: nx.why, saving: nx.saving,
+    const snapshotNow = M.num(a.now), house = a.house || {}, tl = m.tl;
+    const ts = M.num(a.ts) ?? snapshotNow;
+    const clockNow = M.num(ctx.ui && ctx.ui.clock) ?? Date.now() / 1000;
+    const now = Math.max(snapshotNow ?? clockNow, clockNow);
+    const stale = ts === null || clockNow - ts > STALE_S || (M.num(a.end) !== null && now >= M.num(a.end));
+    const valid = (p) => p.planned && p.start !== null && p.end !== null && p.start < p.end && p.end > now;
+    const ahead = m.planned.filter(valid).sort((x, y) => x.start - y.start);
+    const nx = ahead[0] || (m.next && valid(m.next) ? m.next : null);
+    const nr = nx && (Array.isArray(a.actions) ? a.actions : []).find((r) => r.kind === nx.kind && M.num(r.start) === nx.start)
+      || a.next || null;
+    const win = windows(m, a.price_kind, M.num(a.hours), now);
+    const ready = house.ok === true && tl.price.some((r) => r.v !== null && r.ts + 3600 > now);
+    const decision = stale ? "stale" : nx ? "advice" : win.flat !== null || ready ? "quiet" : "uncertain";
+    const hero = decision === "advice" ? { kind: nx.kind, when: hhmm(nx.start) + "–" + hhmm(nx.end), title: nx.title, why: nx.why, saving: nx.saving,
       basis: nx.basis, comfort: comfort(nx.kind, nr, house, T, lang) } : null;
     const room = M.num(house.room_c), target = M.num(house.target_c);
     const band = Array.isArray(house.band_k) ? house.band_k.map(M.num) : null;
@@ -65,27 +77,25 @@
     if (band && target !== null) sub.push(M.fill(td.band, { lo: M.fmt(target - band[0], 1, lang), hi: M.fmt(target + band[1], 1, lang) }));
     const kpis = [
       { c: "comfort", k: td.k_room, v: room !== null ? M.fmt(room, 1, lang) + " °C" : T.none, sub: room !== null || sub.length ? sub.join(" · ") : td.no_room },
-      { c: "saving", k: T.saving_today, v: saved !== null && saved >= 0.005 ? cash(saved) : T.none,
-        sub: saved !== null && saved >= 0.005 ? T.basis.modelled : td.no_saving },
+      { c: "saving", k: T.saving_today,
+        v: !stale && saved !== null && (saved !== 0 || ready || hero) ? cash(saved) : T.none,
+        sub: !stale && saved !== null && (saved !== 0 || ready || hero) ? T.basis.modelled : td.saving_unknown },
       { c: "price", k: T.price_now, v: cur && cur.v !== null ? cash(cur.v) + "/kWh" : T.none,
-        sub: cur && cur.level ? T.levels[cur.level] : cur && cur.v !== null ? td.flat : td.no_price, level: cur && cur.level },
+        sub: cur && cur.level ? T.levels[cur.level] : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : td.no_price, level: cur && cur.level },
       { c: "solar", k: td.k_solar, v: sun && sun.kw !== null ? M.fmt(sun.kw, 1, lang) + " kW" : T.none,
-        sub: !tl.solar.length ? td.no_solar : peak && peak.kw > 0 ? M.fill(td.peak, { kw: M.fmt(peak.kw, 1, lang), t: hhmm(peak.ts) }) : T.src.forecast },
+        sub: peak && peak.kw > 0 ? M.fill(td.peak, { kw: M.fmt(peak.kw, 1, lang), t: hhmm(peak.ts) }) + " · " + T.src.forecast
+          : sun && sun.kw !== null ? T.src.forecast : td.no_solar },
     ];
-    const win = windows(m);
     const caps = [];
     if (win.cheap) caps.push(M.fill(td.cheapest, { from: hhmm(win.cheap.start), to: hhmm(win.cheap.end), p: cash(win.cheap.mean) }));
     if (win.expensive) caps.push(M.fill(td.dearest, { from: hhmm(win.expensive.start), to: hhmm(win.expensive.end), p: cash(win.expensive.mean) }));
-    if (win.flat !== null) caps.push(M.fill(td.flat_all, { p: cash(win.flat) }));
     if (tl.priceMin !== null && tl.priceMin < 0) caps.push(td.negative);
-    const ahead = m.planned.filter((p) => !p.past).sort((x, y) => x.start - y.start);
-    const upcoming = ahead.slice(0, UPCOMING).map((p) => ({ kind: p.kind, t: hhmm(p.start) + "–" + hhmm(p.end), name: T.td.kind[p.kind] || p.kind,
+    const later = stale ? [] : ahead.filter((p) => p !== nx);
+    const upcoming = later.slice(0, UPCOMING).map((p) => ({ kind: p.kind, t: hhmm(p.start) + "–" + hhmm(p.end), name: T.td.kind[p.kind] || p.kind,
       cost: p.cost, saving: p.cost === null || Math.abs(p.cost) < 0.005 ? null : p.cost > 0 ? cash(p.cost) : "+" + cash(-p.cost) }));
-    const ts = M.num(a.ts) !== null ? M.num(a.ts) : now;
-    const clockNow = ctx.ui && M.num(ctx.ui.clock) !== null ? M.num(ctx.ui.clock) : Date.now() / 1000;
-    const tlOpen = ctx.ui && typeof ctx.ui.tl === "boolean" ? ctx.ui.tl : !(ctx.ui && ctx.ui.narrow);
-    return { hero, kpis, win, caps, upcoming, arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, ahead.length - UPCOMING), tlOpen,
-      updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale: ts !== null && clockNow - ts > STALE_S,
+    const tlOpen = !!(ctx.ui && ctx.ui.tl);
+    return { hero, decision, kpis, win, caps, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
+      selectedHour: ctx.ui && ctx.ui.hour, updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
       alt: tl.priceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.priceMin), hi: cash(tl.priceMax),
         cheap: win.cheap ? hhmm(win.cheap.start) + "–" + hhmm(win.cheap.end) : T.none }) };
   }
@@ -105,7 +115,7 @@
       s += `<rect x="${x0.toFixed(1)}" y="2" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${base - 2}" rx="3" fill="${C[k]}" opacity=".12"/>`
         + `<text class="wl" x="${((x0 + x1) / 2).toFixed(1)}" y="11" fill="${C[k]}">${M.esc(m.T.levels[k])}</text>`;
     }
-    const nowX = tl.nowX;
+    const nowX = td.nowX;
     for (const r of tl.price) {
       if (r.v === null) continue;
       const y0 = Y(Math.max(0, r.v)), y1 = Y(Math.min(0, r.v)), past = nowX !== null && (r.i + 1) / n <= nowX + 1e-9;
@@ -148,24 +158,31 @@
     let h = "";
     if (td.hero) {
       h += `<section class="hero k-${td.hero.kind}" aria-label="${esc(T.td.next_head)}"><div class="hk">${esc(T.td.next_head)} · ${esc(td.hero.when)}</div>`
-        + `<div class="hv">${esc(td.hero.title)}</div>` + (td.hero.why ? `<div class="hw">${esc(td.hero.why)}</div>` : "")
+        + `<h3 class="hv">${esc(td.hero.title)}</h3>` + (td.hero.why ? `<div class="hw">${esc(td.hero.why)}</div>` : "")
         + `<div class="hm2">` + (td.hero.saving ? `<span class="sv">${esc(td.hero.saving)}${td.hero.basis ? " · " + esc(td.hero.basis) : ""}</span>` : "")
         + (td.hero.comfort ? `<span class="cf">${esc(td.hero.comfort)}</span>` : "") + `</div></section>`;
     } else {
-      h += `<section class="hero"><div class="hk">${esc(T.td.next_head)}</div><div class="hv">${esc(T.nothing_next)}</div>`
-        + `<div class="hw">${esc(T.td.nothing_why)}</div></section>`;
+      const title = td.stale ? T.td.stale_title : td.decision === "uncertain" ? T.td.unknown_title : T.nothing_next;
+      const why = td.stale ? T.td.stale_explain : td.win.flat !== null ? T.td.flat_explain
+        : td.decision === "uncertain" ? T.td.unknown_explain : T.td.quiet_explain;
+      h += `<section class="hero decision-${td.decision}"><div class="hk">${esc(T.td.next_head)}</div><h3 class="hv">${esc(title)}</h3>`
+        + `<div class="hw">${esc(why)}</div></section>`;
     }
     h += `<div class="kpis">` + td.kpis.map((k) => `<div class="kpi c-${k.c}${k.level ? " lv-" + k.level : ""}"><div class="tk">${esc(k.k)}</div>`
       + `<div class="tv">${esc(k.v)}</div>` + (k.sub ? `<div class="ts">${esc(k.sub)}</div>` : "") + `</div>`).join("") + `</div>`;
-    h += `<div class="grid2"><section class="sect"><div class="sh"><h4>${esc(T.td.price_head)}</h4></div>${priceChart(m)}`
-      + td.caps.map((c) => `<div class="muted">${esc(c)}</div>`).join("") + `</section>`;
-    h += `<section class="sect"><div class="sh"><h4>${esc(T.td.up_head)}</h4>`
-      + (td.more ? `<button type="button" class="x btn" data-tab="plan" style="font-size:.8em;width:auto">${esc(M.fill(T.td.more, { n: td.more }))}</button>` : "") + `</div>`
-      + (td.upcoming.length ? `<div class="up">` + td.upcoming.map((u) => `<div class="ur k-${u.kind}"><span class="t">${esc(u.t)}</span>`
-        + `<span class="n">${esc(u.name)}</span><span class="s${u.cost !== null && u.cost < 0 ? " neg" : ""}">${esc(u.saving || "")}</span></div>`).join("") + `</div>`
-        : `<div class="note">${esc(T.nothing_next)}</div>`) + `</section></div>`;
+    if (td.upcoming.length) {
+      h += `<section class="sect today-up"><div class="sh"><h4>${esc(T.td.up_head)}</h4>`
+        + `<button type="button" class="x btn" data-tab="plan">${esc(T.td.open_plan)}</button></div><div class="up">`
+        + td.upcoming.map((u) => `<div class="ur k-${u.kind}"><span class="t">${esc(u.t)}</span>`
+          + `<span class="n">${esc(u.name)}</span><span class="s${u.cost !== null && u.cost < 0 ? " neg" : ""}">${esc(u.saving || "")}</span></div>`).join("")
+        + `</div>` + (td.more ? `<div class="muted">${esc(M.fill(T.td.more, { n: td.more }))}</div>` : "") + `</section>`;
+    }
+    h += td.win.flat !== null
+      ? `<p class="tariff-summary">${esc(M.fill(T.td.flat_all, { p: m.cash(td.win.flat) }))}</p>`
+      : `<section class="sect today-prices"><div class="sh"><h4>${esc(T.td.price_head)}</h4></div>${priceChart(m)}`
+        + td.caps.map((c) => `<div class="muted">${esc(c)}</div>`).join("") + `</section>`;
     h += `<details class="tlx"${td.tlOpen ? " open" : ""}><summary data-act="tl" aria-expanded="${td.tlOpen}">${esc(T.td.tl_head)}</summary>`
-      + `<div><div class="chart">${R.timelineSvg(m)}</div>${R.legend(m)}${R.hourBox(m)}</div></details>`;
+      + `<div><div class="chart">${R.timelineSvg(m)}</div>${R.legend(m)}${hourPicker(m)}${R.hourBox(m)}</div></details>`;
     if (td.arrival && !td.stale) {
       const [heading, temperature, power] = td.arrival.labels;
       h += `<details class="tlx"><summary>${esc(heading)}</summary><div class="up">`
@@ -177,18 +194,34 @@
     return h;
   }
 
+  function hourPicker(m) {
+    const esc = P.model.esc, label = m.T.td.pick_hour, selected = m.today.selectedHour;
+    const counts = new Map(), seen = new Map();
+    for (const h of m.hours) counts.set(h.label, (counts.get(h.label) || 0) + 1);
+    const options = m.hours.map((h) => {
+      const n = (seen.get(h.label) || 0) + 1;
+      seen.set(h.label, n);
+      return `<option value="${h.i}"${selected === h.i ? " selected" : ""}>${esc(h.label)}${counts.get(h.label) > 1 ? " (" + n + ")" : ""}</option>`;
+    }).join("");
+    return options ? `<label class="hour-picker"><span>${esc(label)}</span><select data-plan-hour>
+      <option value=""${selected == null ? " selected" : ""}>${esc(m.T.none)}</option>${options}</select></label>` : "";
+  }
+
   /* #643: yesterday's measured cost against the same kWh at the usual hours, on one scale */
   function costBars(m) {
     const M = P.model, c = m.cost, T = m.T, esc = M.esc;
     if (!c) return "";
     let bars = "";
-    if (c.actual !== null && c.normal !== null) {
+    if (c.actual !== null && c.normal !== null && c.actual >= 0 && c.normal >= 0) {
       const top = Math.max(c.actual, c.normal) || 1;
       const bar = (k, v, col) => `<span>${esc(T.td[k])}</span><span class="bar"><i style="width:${(v / top * 100).toFixed(1)}%;background:${col}"></i></span><b>${esc(m.cash(v))}</b>`;
       bars = `<div class="cb">${bar("actual", c.actual, C.actual)}${bar("usual", c.normal, C.usual)}</div>`;
     }
-    return `<section class="sect"><div class="sh"><h4>${esc(T.td.cost_head)}</h4></div>${bars}${P.render.cost(m)}`
-      + `<div class="muted">${esc(T.td.cost_basis)}</div></section>`;
+    const details = P.render.cost(m) + `<div class="muted">${esc(T.td.cost_basis)}</div>`;
+    return `<section class="sect"><div class="sh"><h4>${esc(T.td.cost_head)}</h4></div>`
+      + (bars ? bars + `<details class="tlx cost-details" data-plan-cost${m.costDetailsOpen ? " open" : ""}>`
+        + `<summary>${esc(T.td.cost_det)}</summary><div>${details}</div></details>` : details)
+      + `</section>`;
   }
 
   P.today = { model, render, priceChart, costBars, comfort, windows };

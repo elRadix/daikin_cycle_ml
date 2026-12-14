@@ -50,8 +50,8 @@ async def test_today_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
     assert "Solar now — peak 3.0 kW at 13:00" in t                                       # no forecast for the hour itself
     assert "Cheapest ahead: 12:00–16:00 · €0.27/kWh" in t and "Dearest ahead: 17:00–21:00 · €0.41/kWh" in t
     assert 'class="pc"' in html and 'aria-label="Price per hour today from €0.27 to €0.41 per kWh' in html
-    assert "Upcoming actions 13:00–14:00 Hot water €0.29 15:00–16:00 Pre-heat 19:00–21:00 Coast" in t
-    assert '<details class="tlx" open>' in html and 'data-act="tl"' in html                # wide: the timeline is open
+    assert "Upcoming actions Open plan 15:00–16:00 Pre-heat 19:00–21:00 Coast" in t
+    assert '<details class="tlx">' in html and 'data-act="tl"' in html                # details are opt-in
     assert "Electricity cost Measured €1.95 At the usual hours €2.63" in t and 'class="cb"' in html
     assert "a comparison, not a measurement" in t
     for lang, words in (("nl", ("Volgend advies", "Alleen advies", "Goedkoopst nog: 12:00–16:00", "Komende acties")),
@@ -71,21 +71,48 @@ async def test_today_edge_cases(hass: HomeAssistant, monkeypatch: pytest.MonkeyP
         p["v"] = -0.05
     fixed = _copy(base)
     fa = fixed["states"][pid]["attributes"]
+    fa["price_kind"] = "fixed"
     fa["price"] = [dict(p, v=0.25, level=None) for p in fa["price"]]
-    fa["actions"] = [a for a in fa["actions"] if a["kind"] not in ("cheap", "expensive")]
+    fa["actions"], fa["next"] = [], None
+    variable = _copy(neg)
+    va = variable["states"][pid]["attributes"]
+    va["price_kind"] = "dynamic"
+    va["price"] = [dict(p, level=None) for p in va["price"]]
+    va["saving_cost"] = -0.15
+    gap = _copy(fixed)
+    ga = gap["states"][pid]["attributes"]
+    ga["price"][-1]["v"] = None
+    ga["house"] = None
+    expired = _copy(base)
+    ea = expired["states"][pid]["attributes"]
+    ea["actions"], ea["next"] = [ea["next"]], ea["next"]
+    ea["now"] = ea["next"]["end"]
+    ea["ts"] = ea["now"]
+    ea["saving_cost"] = 0.0
     calm = _copy(base)
     ca = calm["states"][pid]["attributes"]
     ca["actions"], ca["next"], ca["house"], ca["saving_cost"] = [], None, None, 0.0
     out = card._node({"stale": {**stale, "lang": "en", "clock": stale["states"][pid]["attributes"]["ts"] + 7200},
-                      "neg": {**neg, "lang": "en"}, "fixed": {**fixed, "lang": "en"}, "calm": {**calm, "lang": "en"}})
-    assert "not updated for over an hour" in card._text(out["cases"]["stale"]["html"]["today"])
+                      "neg": {**neg, "lang": "en"}, "fixed": {**fixed, "lang": "en"}, "calm": {**calm, "lang": "en"},
+                      "variable": {**variable, "lang": "en"}, "gap": {**gap, "lang": "en"},
+                      "expired": {**expired, "lang": "en"}})
+    old = card._text(out["cases"]["stale"]["html"]["today"])
+    assert "not updated for over an hour" in old and "Plan needs an update" in old and "Hot water at 13:00" not in old
     n = out["cases"]["neg"]["html"]["today"]
     assert "Below the line: negative prices" in card._text(n) and 'class="z"' in n
-    f = card._text(out["cases"]["fixed"]["html"]["today"])
-    assert "Fixed price: €0.25/kWh all day" in f and "Cheapest ahead" not in f and "€0.25/kWh fixed price" in f
+    f = out["cases"]["fixed"]["html"]["today"]
+    assert "Fixed price: €0.25/kWh all day" in f and "Cheapest ahead" not in f and 'class="pc"' not in f
+    assert "Upcoming actions" not in f and f.count("Nothing planned for the rest of today") == 1
+    v = out["cases"]["variable"]["html"]["today"]
+    assert 'class="pc"' in v and "Fixed price:" not in v and "-€0.15" in card._text(v)
+    g = out["cases"]["gap"]["html"]["today"]
+    assert 'class="pc"' in g and "Fixed price:" not in g and "No current recommendation" in g
+    x = card._text(out["cases"]["expired"]["html"]["today"])
+    assert "Hot water at 13:00" not in x and "Saving today €0.00 modelled" in x
+    assert "Earlier recommendations (1)" in out["cases"]["expired"]["html"]["plan"]
     c = card._text(out["cases"]["calm"]["html"]["today"])
-    assert "Nothing planned for the rest of today" in c and "No pre-heat, coast or hot-water move" in c
-    assert "Room — No room sensor" in c and "Saving today — nothing to gain today" in c
+    assert "No current recommendation" in c and "Missing data is not zero savings" in c
+    assert "Room — No room sensor" in c and "Saving today — Estimate unavailable" in c
     assert "house plan needs the measured heat loss" in c
 
 
@@ -120,7 +147,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
 const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
   const b = await chromium.launch(); const out = {};
-  for (const [name, w, dark, lang] of [['phone320', 336, false, 'fr'], ['phone', 390, false, 'en'], ['desktop', 1100, true, 'nl']]) {
+  for (const [name, w, dark, lang] of [['phone320', 336, false, 'fr'], ['phone-fixed', 390, false, 'nl'], ['phone', 390, false, 'en'], ['desktop', 1100, true, 'nl']]) {
     const p = await b.newPage({ viewport: { width: w, height: 1400 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light' });
     await p.clock.setFixedTime(new Date(D.clock * 1000));
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
@@ -131,7 +158,13 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       + "customElements.define('ha-form', class extends HTMLElement {});" });
     for (const f of [D.setup].concat(D.files)) await p.addScriptTag({ content: fs.readFileSync(f, 'utf8') });
     out[name] = await p.evaluate(async (args) => {
-      const [B, lang] = args;
+      const [B, lang, fixed] = args;
+      if (fixed) {
+        const st = Object.keys(B.entities).find((key) => B.entities[key].translation_key === 'plan');
+        const a = B.states[st].attributes;
+        a.price_kind = "fixed"; a.price = a.price.map((r) => ({...r, v: .25, level: null}));
+        a.actions = []; a.next = null; a.saving_cost = 0;
+      }
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const el = document.createElement('daikin-planner-card'); el.setConfig({ language: lang });
       document.getElementById('c').appendChild(el);
@@ -141,14 +174,22 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
       const tabH = Math.min(...Array.from(R.querySelectorAll('.tab')).map((t) => t.getBoundingClientRect().height));
-      const res = { fits: { today: fits() }, tabH, open: q('details.tlx').open };
-      const preview = [...R.querySelectorAll('details.tlx')].find((d) => !d.querySelector('[data-act="tl"]'));
+      const res = { fits: { today: fits() }, headerFits: q('.hs').scrollHeight <= q('.hs').clientHeight + 1, tabH, open: q('details.tlx').open,
+        fixed: !!q('.tariff-summary') && !q('.pc') && !q('.today-up') && R.querySelectorAll('.hero').length === 1 };
+      const preview = [...R.querySelectorAll('details.tlx')].find((d) => !d.hasAttribute('data-plan-cost') && !d.querySelector('[data-act="tl"]'));
       preview.querySelector('summary').click(); await wait(30);
       res.preview = preview.open && preview.textContent.includes(lang === 'en' ? '0.75 kW' : '0,75 kW') && fits();
 
       q('summary[data-act="tl"]').click(); await wait(30);
       res.toggled = q('details.tlx').open;
+      const picker = q('[data-plan-hour]'); picker.focus();
+      picker.value = '13'; picker.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+      await wait(20);
+      res.hour = picker.value === '13' && R.activeElement === picker && !!q('.hour') && !!q('rect.sel');
+      const cost = q('[data-plan-cost]');
+      res.costClosed = !cost.open; cost.querySelector('summary').click();
       el.hass = Object.assign({}, el.hass); await wait(30);
+      res.costKept = q('[data-plan-cost]').open; cost.querySelector('summary').click();
       res.kept = q('details.tlx').open === res.toggled;                         /* survives a state update */
       q('[data-tab="savings"]').click(); await wait(30);
       res.fits.savings = fits();
@@ -159,7 +200,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       res.focus = R.activeElement && R.activeElement.getAttribute('data-tab');
       res.fits.plan = fits();
       return res;
-    }, [D.base, lang]);
+    }, [D.base, lang, name === 'phone-fixed']);
     out[name].errors = errors;
     const shot = async (tab, file) => {
       await p.evaluate((t) => { const R = document.querySelector('daikin-planner-card').shadowRoot; R.querySelector(`[data-tab="${t}"]`).click();
@@ -195,7 +236,8 @@ async def test_planner_v2_in_chromium(hass: HomeAssistant, monkeypatch: pytest.M
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
     for name, r in out.items():
-        assert r["errors"] == [] and all(r["fits"].values()) and r["preview"], (name, r)
-        assert r["tabH"] >= 44 and r["kept"] and r["toggled"] != r["open"], (name, r)
+        assert r["errors"] == [] and all(r["fits"].values()) and r["preview"] and r["hour"], (name, r)
+        assert r["headerFits"] and r["costClosed"] and r["costKept"] and r["tabH"] >= 44 and r["kept"] and r["toggled"] != r["open"], (name, r)
         assert r["week"] == "true" and r["focus"] == "plan", (name, r)
-    assert out["phone"]["open"] is False and out["desktop"]["open"] is True     # folded on a phone, open on a wide card
+    assert out["phone-fixed"]["fixed"]
+    assert all(not r["open"] for r in out.values())  # opt-in at every width

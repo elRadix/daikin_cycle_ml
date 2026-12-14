@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.3.0";
+  const CARD_VERSION = "2.4.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
@@ -198,7 +198,12 @@
           /* #672: the Settings draft follows typing; a change redraws (dirty mark, band preview) */
           const typed = (ev, redraw) => { const t = ev.composedPath ? ev.composedPath()[0] : ev.target; if (t && t.getAttribute) P.settings.input(this, t, redraw); };
           this.shadowRoot.addEventListener("input", (ev) => typed(ev, false));
-          this.shadowRoot.addEventListener("change", (ev) => typed(ev, true));
+          this.shadowRoot.addEventListener("change", (ev) => {
+            const t = ev.composedPath ? ev.composedPath()[0] : ev.target;
+            if (t && t.hasAttribute && t.hasAttribute("data-plan-hour")) {
+              this._set({ hour: t.value === "" ? null : Number(t.value) });
+            } else typed(ev, true);
+          });
         }
         const ids = M.resolveEntities(this._hass, this._config);
         const entry = dcmDiagEntry(this._hass, ids);
@@ -227,7 +232,11 @@
         // Keep native disclosure state across a normal HA sensor refresh.
         this._m.hwOpen = new Set(Array.from(root.querySelectorAll("details[data-hw-disclosure][open]"),
           (node) => node.getAttribute("data-hw-disclosure")));
+        this._m.planHistoryOpen = !!root.querySelector("[data-plan-history][open]");
+        this._m.costDetailsOpen = !!root.querySelector("[data-plan-cost][open]");
         dcmPatch(root, R.render(this._m));
+        const hourPicker = root.querySelector("[data-plan-hour]");
+        if (hourPicker) hourPicker.value = this._ui.hour == null ? "" : String(this._ui.hour);
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {

@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.4.0] - 2026-12-14
+
+### Changed
+
+- Make Today easier to scan on a phone: one decision, compact fixed tariff text,
+  and details on demand. Put upcoming recommendations before earlier ones and
+  let keyboard users select an hour in the timeline (#880).
+
 ## [2.3.0] - 2026-12-14
 
 ### Added
