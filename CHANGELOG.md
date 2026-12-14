@@ -100,6 +100,13 @@
   two-point LWT setpoint advice. Report logged trim offsets separately
   rather than double-counting them (#660).
 
+### Tests
+
+- The once-per-window advice checks of the Solar boost, Cheap hours pre-heat and
+  Smart hot water blueprint tests count the reports sent after the advice is
+  registered. The blueprints' 2-minute clock trigger could add one run when CI
+  crossed an even minute between the two runs (`assert 2 == 1`).
+
 ## [2.0.0-beta.2] - 2026-12-14
 
 ### Added

@@ -133,8 +133,10 @@ async def test_advise_until_the_gate_opens_then_ask(hass: HomeAssistant, tmp_pat
     assert rep["kind"] == "advice" and rep["action"].startswith("Coast ") and rep["expected_cost"] == 0.42
     assert rep["comfort_k"] == -0.5 and rep["slot_ts"] < rep["check_ts"] and "never below 19.5" in rep["comfort"]
     await _ctrl(hass, allowed=False, advice=[{"automation": ME, "action": rep["action"], "status": "open"}])
+    # the 2-minute time trigger can run it once more on the real clock: count from here
+    sent = len(_reports(calls))
     await _run(hass)
-    assert len(_reports(calls)) == 1                             # once per window
+    assert len(_reports(calls)) == sent                          # once per window
     # the gate opens, the user taps Apply on a pre-heat that is due
     hass.states.async_set(DCM, "running", _attrs(ctl, _shift()))
     await _ctrl(hass)
