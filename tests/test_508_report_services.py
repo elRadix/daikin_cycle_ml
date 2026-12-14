@@ -220,6 +220,8 @@ async def test_diagnostics_section(tmp_path):
         out = await diag._reports_summary(c)
         assert "counts" not in out
         c.db = None
-        assert set(await diag._reports_summary(c)) == {"degree_day_scheme", "last_month"}
+        out = await diag._reports_summary(c)
+        assert set(out) == {"degree_day_scheme", "last_month", "turnover_advice"}
+        assert out["turnover_advice"] == {"source": "fallback", "temperature_c": None}
     finally:
         await _close(db)
