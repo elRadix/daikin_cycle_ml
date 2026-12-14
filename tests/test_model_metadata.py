@@ -31,3 +31,37 @@ def test_cylinder_codes():
 def test_indoor_only_and_outdoor_priority():
     assert resolve_model_text("EHBX08CB3V").key == "ehbx08cb3v"
     assert resolve_model_text("EHBX08CB3V + ERGA06EAV3").key == "erga06eav3"
+
+
+def test_blueprint_preserves_unknown_reported_unit_code():
+    """Unrecognised nameplates still reach the write-support classifier."""
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from custom_components.daikin_cycle_ml.blueprint_support import _unit_model
+
+    hass = Mock()
+    hass.states.async_all.return_value = [
+        SimpleNamespace(entity_id="sensor.hp_unit_model", state="UNKNOWNMODEL123"),
+    ]
+    hass.states.get.return_value = None
+    assert _unit_model(hass) == "UNKNOWNMODEL123"
+
+
+def test_tank_override_invalid_and_disabled():
+    from types import SimpleNamespace
+
+    from custom_components.daikin_cycle_ml.dhw_usage import known_tank_litres
+
+    coord = SimpleNamespace(
+        entry=SimpleNamespace(data={"model_code": "ETVX12S23EA9W"}, options={}),
+        options={},
+        energy_setup={},
+    )
+    assert known_tank_litres(coord) == 230
+    coord.entry.options["energy_tank"] = "invalid"
+    assert known_tank_litres(coord) == 230
+    coord.entry.options["energy_tank"] = "260"
+    assert known_tank_litres(coord) == 260
+    coord.entry.options["energy_not_used"] = ["tank"]
+    assert known_tank_litres(coord) is None
