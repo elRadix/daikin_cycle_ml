@@ -197,3 +197,21 @@ def test_beta_blueprints_resolve_their_target() -> None:
     assert _target("solar_boost", {"method": "room"}, ctl) == "climate.room"
     assert _target("cheap_hours_preheat", {}, ctl) == "number.p1_off"
     assert _target("cheap_hours_preheat", {"method": "notify"}, ctl) is None
+
+
+def test_shared_offset_mapping_does_not_link_two_units(hass: HomeAssistant) -> None:
+    """A stale duplicate mapping is not proof two bridges alias each other."""
+    other = "climate.hp2_offset"
+    shared = "automation.shared_offset"
+    _sensor(hass, "sensor.hp1", "entry1", {"p1p2": {
+        "lwt_offset": OFFSET, "lwt_offset_climate": ALIAS}})
+    _sensor(hass, "sensor.hp2", "entry2", {"p1p2": {
+        "lwt_offset": OFFSET, "lwt_offset_climate": other}})
+    _add(hass, [(A, TRIM, {"dcm_sensor": "sensor.hp1", "offset_entity": ALIAS}),
+                (B, TRIM, {"dcm_sensor": "sensor.hp2", "offset_entity": other}),
+                (shared, TRIM, {"dcm_sensor": "sensor.hp1", "offset_entity": OFFSET})])
+    instances = control.discover_instances(hass)
+    assert instances[A]["targets"] == {ALIAS}
+    assert instances[B]["targets"] == {other}
+    assert instances[shared]["targets"] == {OFFSET}
+    assert not ct.to_turn_off(instances, B)
