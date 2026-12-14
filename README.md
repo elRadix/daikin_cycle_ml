@@ -206,8 +206,12 @@ Any Daikin Altherma that ESPAltherma reads, with **ESPAltherma v1** (one
 sensor with attributes) or **v2** (separate entities). Datasheets are
 bundled for the Altherma 3 R / H / M families (ERGA, EPRA, ERLA, EPGA,
 EBLA, EDLA, EBLQ, EDLQ), Altherma 4 (EPSK), Altherma HT (EKHBRD / ERRQ)
-and the Altherma R Hybrid (EVLQ); other models run on the basic profile
-or your own values. Hybrid and bivalent systems keep boiler time out of the
+and the Altherma R Hybrid (EVLQ). The setup catalogue also recognises
+214 additional monitoring-only identifiers across Altherma 4 EPSKS, legacy
+LT/Bizone, ERLQ/ERHQ, GEO2/GEO3, water-source, Multi Hybrid, EJHA and
+additional split/monobloc electrical variants. These use basic profiles
+without borrowed performance ratings; telemetry depends on the available
+ESPAltherma registers. Outdoor phase defaults are editable. Hybrid and bivalent systems keep boiler time out of the
 heat-pump COP.
 
 Per-model details:
