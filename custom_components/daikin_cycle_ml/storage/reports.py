@@ -7,6 +7,7 @@ Assistant time zone through ``time.localtime``.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import math
 import time
@@ -38,6 +39,41 @@ def hour_start_bounds(first_day: str, last_day: str) -> tuple[int, int]:
     start = day_start_ts(first_day)
     end = day_start_ts(last_day) + day_length_s(last_day)
     return math.ceil(start / 3600), math.ceil(end / 3600)
+
+
+def _weather_from_runtime(data: dict[str, Any]) -> dict[str, Any] | None:
+    seconds, total = data.get("outdoor_s"), data.get("outdoor_sum")
+    if (not isinstance(seconds, (int, float)) or not isinstance(total, (int, float))
+            or isinstance(seconds, bool) or isinstance(total, bool) or not 0 < seconds < math.inf):
+        return None
+    try:
+        mean = total / seconds
+    except OverflowError:
+        return None
+    if not math.isfinite(mean):
+        return None
+    return {"mean": mean, "min": data.get("outdoor_min"), "max": data.get("outdoor_max"), "source": "all_day"}
+
+
+async def runtime_weather_days(conn: Any, last_day: str = "9999-12-31") -> list[str]:
+    """Dates with retained, usable runtime weather, independent of energy."""
+    async with conn.execute(
+        "SELECT key, value_json FROM model_state WHERE key >= 'runtime_acc.0001-01-01' AND key <= ? ORDER BY key",
+        ("runtime_acc." + last_day,),
+    ) as cur:
+        rows = await cur.fetchall()
+    out = []
+    for key, raw in rows:
+        day = key.removeprefix("runtime_acc.")
+        try:
+            if dt.date.fromisoformat(day).isoformat() != day:
+                continue
+            data = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(data, dict) and _weather_from_runtime(data) is not None:
+            out.append(day)
+    return out
 
 
 async def fetch_sources(conn: Any, first_day: str, last_day: str,
@@ -148,12 +184,9 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
             a[r["alert_type"]] = a.get(r["alert_type"], 0) + 1
 
     for day in list(out):
-        rt = out[day].get("runtime_acc") or {}
-        if rt.get("outdoor_s"):
-            out[day]["temps"] = {
-                "mean": float(rt["outdoor_sum"]) / float(rt["outdoor_s"]),
-                "min": rt.get("outdoor_min"), "max": rt.get("outdoor_max"), "source": "all_day",
-            }
+        weather = _weather_from_runtime(out[day].get("runtime_acc") or {})
+        if weather is not None:
+            out[day]["temps"] = weather
         elif temps_run[day]["n"]:
             tr = temps_run[day]
             out[day]["temps"] = {"mean": tr["sum"] / tr["n"], "min": tr["min"], "max": tr["max"],
@@ -174,6 +207,9 @@ async def first_source_day(conn: Any) -> str | None:
         row = await cur.fetchone()
         if row and row[0] is not None:
             days.append(_local_day(int(row[0]) * 3600))
+    weather_days = await runtime_weather_days(conn)
+    if weather_days:
+        days.append(weather_days[0])
     return min(days) if days else None
 
 

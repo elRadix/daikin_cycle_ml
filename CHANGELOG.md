@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- Reports include the earliest retained outdoor-weather days even when the
+  energy accumulator was never saved. An upgrade recovers missing daily
+  weather without replacing archived totals or treating missing energy as
+  zero (#748).
+
 - Heating-curve advice counts only measured room-temperature coverage toward
   its 30-minute threshold. Missing readings and long polling gaps no longer
   make a spot reading look settled (#746).

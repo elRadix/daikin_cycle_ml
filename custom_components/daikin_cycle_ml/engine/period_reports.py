@@ -318,8 +318,10 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
     t = temps.get(day) or {}
     rt = day_src.get("runtime_acc") or {}
     fresh = _num(rt.get("source_fresh_s"))
+    # A runtime/weather-only date is not a recorded day of zero energy.
+    weather_only = not modes and not day_src.get("modes") and t.get("source") == "all_day"
     row: dict[str, Any] = {
-        "el_kwh": _r(el, 3), "th_kwh": _r(th, 3),
+        "el_kwh": None if weather_only else _r(el, 3), "th_kwh": None if weather_only else _r(th, 3),
         **whole,
         "runtime_s": int(runtime), "cycles": int(tot("cycles")), "runs": int(tot("runs")),
         "duty_pct": _r(100.0 * runtime / day_len_s, 1) if day_len_s else None,
@@ -425,8 +427,15 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
             alerts[k] = alerts.get(k, 0) + int(v)
     mins = [v for r in days if (v := _num((r.get("data") or {}).get("outdoor_min"))) is not None]
     maxs = [v for r in days if (v := _num((r.get("data") or {}).get("outdoor_max"))) is not None]
+    # Existing day rows use numeric totals; only explicit missing totals suppress
+    # a sum. A known zero-use day still contributes 0 rather than unknown.
+    energy_known = not days or any(
+        (r.get("data") or {}).get("el_kwh", 0) is not None or (r.get("data") or {}).get("th_kwh", 0) is not None
+        for r in days
+    )
     return {
-        "el_kwh": _r(s(with_data, "el_kwh"), 2), "th_kwh": _r(s(with_data, "th_kwh"), 2),
+        "el_kwh": _r(s(with_data, "el_kwh"), 2) if energy_known else None,
+        "th_kwh": _r(s(with_data, "th_kwh"), 2) if energy_known else None,
         "cop": _r(v_th / v_el) if v_el >= MIN_EL_KWH else None,
         "cop_el_kwh": _r(v_el, 2),
         "runtime_h": _r(runtime / 3600.0, 1), "cycles": int(s(with_data, "cycles")), "runs": int(runs),

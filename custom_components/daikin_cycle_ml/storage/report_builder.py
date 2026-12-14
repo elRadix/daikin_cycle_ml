@@ -24,6 +24,7 @@ from . import report_repairs as repairs
 from . import reports as store
 
 REPORTS_STATE_KEY = "reports_state"
+RUNTIME_WEATHER_REPAIR_KEY = "leading_runtime_weather_v1"
 SEASON_MODE_KEYS_VERSION = 1
 FINALISE_AFTER_DAYS = 2
 OUTLIER_HISTORY_DAYS = 120
@@ -74,6 +75,51 @@ async def _refresh_seasons(conn: Any, today: str, final_limit: str, season_start
     return {("season", key) for key in keys}
 
 
+async def _recover_runtime_weather(conn: Any, first: str, sample_interval_s: float) -> set[str]:
+    """Fill missing pre-cursor day reports without rewriting curated periods."""
+    candidates = await store.runtime_weather_days(conn, _shift(first, -1))
+    if not candidates:
+        return set()
+    existing = set(await store.report_days_through(conn, candidates[-1]))
+    missing = [d for d in candidates if d not in existing]
+    if not missing:
+        return set()
+    sources = await store.fetch_sources(conn, _shift(missing[0], -2), missing[-1], sample_interval_s=sample_interval_s)
+    temps = {d: s.get("temps") or {} for d, s in sources.items()}
+    rebuilt = []
+    for day in missing:
+        src = sources.get(day) or {}
+        if src.get("modes") or (temps.get(day) or {}).get("source") != "all_day":
+            continue  # This is a weather-only repair, not a reconstruction of other evidence.
+        row = pr.build_all_row(day, {}, src, temps, store.day_length_s(day))
+        rebuilt.append((day, row, pr.check_all_row(row, {})))
+    if not rebuilt:
+        return set()
+    added: set[str] = set()
+    await conn.execute("SAVEPOINT leading_runtime_weather")
+    try:
+        for day, row, checks in rebuilt:
+            # Even a day saved by another writer since discovery is not overwritten.
+            async with conn.execute(
+                "INSERT INTO daily_stats (day, mode, data_json, checks, finalised, updated_ts) VALUES (?,?,?,?,1,?) "
+                "ON CONFLICT(day, mode) DO NOTHING",
+                (day, pr.ALL, json.dumps(row, separators=(",", ":")), ",".join(checks), time.time()),
+            ) as cur:
+                if cur.rowcount != 1:
+                    continue
+            # Deliberately do not rebuild an archived week/month/year/season
+            # from an incomplete set of retained dates.
+            data = pr.aggregate([{"data": row, "checks": checks}], n_days_in_period=1)
+            await store.upsert_period(conn, "day", day, pr.ALL, day, day, data, True)
+            added.add(day)
+    except BaseException:
+        await conn.execute("ROLLBACK TO leading_runtime_weather")
+        raise
+    finally:
+        await conn.execute("RELEASE leading_runtime_weather")
+    return added
+
+
 async def build_reports(db: Any, *, today: str, full: bool = False, season_start_month: int = 10,
                         sample_interval_s: float = 300.0) -> dict[str, Any]:
     """Build or refresh the reports; returns what was built."""
@@ -85,15 +131,18 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     refresh_seasons = not full and season_refresh_needed(state, season_start_month)
     oldest = await store.first_source_day(conn)
     repair_needed = not state.get(repairs.COOLING_FORECAST_REPAIR_KEY)
+    recover_weather = not state.get(RUNTIME_WEATHER_REPAIR_KEY)
     if oldest is None:
         seasons = await _refresh_seasons(conn, today, final_limit, season_start_month) if refresh_seasons else set()
         if repair_needed:
             await repairs.repair_cooling_forecast_scores(conn, today)
-        if refresh_seasons or repair_needed:
+        if refresh_seasons or repair_needed or recover_weather:
             await conn.commit()
             if refresh_seasons:
                 state = {**state, "season_start_month": season_start_month, "season_modes_v": SEASON_MODE_KEYS_VERSION}
-            await db.async_set_model_state(REPORTS_STATE_KEY, {**state, repairs.COOLING_FORECAST_REPAIR_KEY: True})
+            await db.async_set_model_state(REPORTS_STATE_KEY, {
+                **state, repairs.COOLING_FORECAST_REPAIR_KEY: True, RUNTIME_WEATHER_REPAIR_KEY: True,
+            })
         return {"days": 0, "periods": len(seasons)}
     if full:
         await store.clear(conn)
@@ -103,6 +152,8 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
         first = max(oldest, _shift(str(state["last_final_day"]), 1))
     first = min(first, _shift(today, -FINALISE_AFTER_DAYS))
     first = max(first, oldest)
+    recovered = (await _recover_runtime_weather(conn, first, sample_interval_s)
+                 if recover_weather and not full and state.get("last_final_day") else set())
     days = pr.day_range(first, today)
     done = set() if full else await store.finalised_days(conn, first, today)
     sources = await store.fetch_sources(conn, _shift(first, -2), today, sample_interval_s=sample_interval_s)
@@ -178,10 +229,12 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
 
     # Every day up to final_limit has been looked at (a day without any
     # source has nothing to store); the next build starts after it.
-    out = {"days": len(built), "periods": len(periods), "first_day": first, "last_day": today,
+    out = {"days": len(built) + len(recovered), "periods": len(periods | {("day", d) for d in recovered}),
+           "first_day": first, "last_day": today,
            "last_final_day": final_limit, "day_periods": True, "expect_v": de.EXPECT_VERSION,
            "checks_v": pr.CHECKS_VERSION, "season_start_month": season_start_month,
-           "season_modes_v": SEASON_MODE_KEYS_VERSION, repairs.COOLING_FORECAST_REPAIR_KEY: True}
+           "season_modes_v": SEASON_MODE_KEYS_VERSION, repairs.COOLING_FORECAST_REPAIR_KEY: True,
+           RUNTIME_WEATHER_REPAIR_KEY: True}
     await db.async_set_model_state(REPORTS_STATE_KEY, out)
     return out
 
