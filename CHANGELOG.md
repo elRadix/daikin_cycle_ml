@@ -51,6 +51,7 @@
 
 - Record the published beta.2 snapshot and its remaining field-validation gates in the beta roadmap.
 - Record the verified Room Start/Stop shutdown fix in the beta roadmap (#802).
+- Record the #397 model backport in the beta progress log and identify the Building card heat-loss follow-up (#632).
 
 ## [2.0.0-beta.2] - 2026-12-14
 
