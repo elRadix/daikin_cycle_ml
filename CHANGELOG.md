@@ -4,6 +4,10 @@
 
 ### Added
 
+- Add a maintainer-only chronological ML v2 replay baseline with fixed
+  synthetic fault cases and explicit recorded-fixture limits. No training
+  or control behavior changes (#673, #820).
+
 - Planner 2.3.0 can preview a modeled space-heating schedule that accounts
   for heat still arriving from underfloor heating, radiators, or fan coils.
   Reuses the existing Home Profile and measured history; mixed or unknown
