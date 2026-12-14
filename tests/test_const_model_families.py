@@ -95,7 +95,7 @@ def test_models_in_family_erga() -> None:
     assert MODEL_ERGA04EAV3 in result
     assert MODEL_ERGA08EAV3 in result
     assert MODEL_ERGA08EVH7 in result
-    assert len(result) == 4
+    assert len(result) == 10
 
 
 def test_models_in_family_unknown() -> None:
