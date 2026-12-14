@@ -277,9 +277,11 @@ class DhwUsage:
         self, now: float, temp: float | None, latest: float | None, tank_entity: str | None,
     ) -> None:
         c = self.coordinator
+        db = getattr(c, "db", None)
+        if db is None:
+            return
         source = hashlib.sha256(tank_entity.encode()).hexdigest() if tank_entity else ""
         loss = _num((getattr(c, "dhw_usage", None) or {}).get("standing_loss_k_per_h"))
-        db = c.db
         try:
             if self._validation_state is None:
                 saved = await db.async_get_model_state(validation.KEY)
