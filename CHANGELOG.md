@@ -757,6 +757,191 @@
   fail-safe release and Apply / Dismiss from the mobile notification are
   unchanged (M7.5).
 
+## [1.40.4] - 2026-12-14
+
+### Fixed
+
+- When the gas boiler takes over, a held COP reading no longer overrides
+  a stopped compressor. Defrost pauses stay bounded, and co-fire samples
+  are attributed to the right heating or hot-water segment (#758).
+
+- Mode changes and run-length caps no longer produce false short-run or
+  short-pause alerts. Restarting Home Assistant preserves the distinction
+  between a cycle segment and a complete compressor run (#756).
+
+- Forecast-based trim waits for enough consecutive room readings after a
+  sensor outage or missed polls. Gaps no longer count as evidence (#754).
+
+- Notification quiet hours use Home Assistant’s configured timezone, even
+  when the server runs in another timezone (#752).
+
+- Learned maximum heating capacity uses the exact 90% compressor-speed
+  cutoff, not the rounded value shown in diagnostics (#750).
+
+- Reports include the earliest retained outdoor-weather days even when the
+  energy accumulator was never saved. An upgrade recovers missing daily
+  weather without replacing archived totals or treating missing energy as
+  zero (#748).
+
+- Heating-curve advice counts only measured room-temperature coverage toward
+  its 30-minute threshold. Missing readings and long polling gaps no longer
+  make a spot reading look settled (#746).
+
+- Failed or cancelled entry setup closes its SQLite database before retry.
+  Cleanup no longer mistakes a configured entry's empty database for an
+  abandoned one while it is opening or unloaded (#711, #721).
+
+- Correct the EDLQ and EBLQ CV3 refrigerant and space-heating water ranges
+  using the same Daikin CAV3 model references as their existing COP ratings.
+  The EBLQ table now labels the published A7/W45 COP correctly (#397).
+
+- Heating-curve advice uses paired water and outdoor readings from the
+  current weather band. Recommended steps respect comfort limits after
+  rounding, and the modeled COP gain reflects the proposed step (#695).
+
+- Comfort trim respects defrost, hot-water runs and the learning pause even
+  when correcting an out-of-range offset. The learning guard leaves
+  automations off and warns if it cannot verify which ones it paused.
+  Re-import the updated blueprints to get these fixes (#702).
+
+- Native card Setup now keeps Control badges and settings on the selected
+  heat pump. Changing the selected device discards the old draft and
+  ignores late responses for it (#699).
+
+- Building heat-loss fits constrain solar and internal gains, use sufficiently
+  observed temperatures, and keep missing sunlight distinct from zero.
+  Reconstructed heat is split at local midnight. On upgrade, older reconstructed
+  rows are corrected only when both days can be verified against retained samples.
+  Missing heat readings no longer drain the floor battery, and hot-water use
+  is not scored against a missing hot-water baseline (#698).
+
+- Heating forecasts exclude cooling days from accuracy scores even without a
+  usable heat-loss model. Today's forecast still applies the compressor's
+  minimum output when outdoor readings are missing. Archived scores are
+  corrected when the daily cooling measurements and scored forecast still
+  exist, without changing historical energy totals (#700).
+
+- COP history uses the current tick's validated reading and mode, skips
+  stale telemetry, and ignores future rows when reading or seeding recent
+  history. Cooling samples retain thermal and inferred electrical power.
+  Queued COP writes get a bounded retry before database close. On upgrades
+  that still run the v34 migration, reconstructing heat preserves existing
+  power and compressor-speed measurements, and the v35 repair preserves
+  hourly mode summaries when their raw samples are absent (#697).
+
+- Merging cycle records preserves valid COP measurements and compressor peaks,
+  and excludes unrelated, flagged, and co-fire samples. Defrost alerts no longer
+  report whole heating runs as defrost time (#701).
+
+- Diagnostics describe the active telemetry source, use Home Assistant's local
+  day for runtime, select the most recently closed cycle, and cap oversized
+  source attributes (#703).
+
+- The Efficiency card waits for enough measured weather before judging live
+  water against the fitted curve and labels estimates outside its range
+  as extrapolated (#695).
+
+- Learned heating capacity uses the selected compressor-speed reference and
+  survives failed sample reads. Weekly COP alerts use matched weather evidence
+  for readiness and water-temperature context, and anomaly details identify
+  the winning dimension's actual baseline (#695).
+
+- EPGA11/14/16 DAV3 use Daikin's certified COP and capacity points. The
+  previously mislabeled 55 °C water points were rated at 45 °C, and the
+  listed factory refrigerant charge now matches the outdoor units. Generic
+  ERRQ models retain the shared A7/W80 rating and use the correct R-410A
+  charge, without claiming a nominal A7/W35 COP from a different pairing
+  (#397).
+
+- Control discovery no longer substitutes a different P1/P2 bridge or
+  combines controls from unrelated Onecta devices. Changing the entry's
+  binding refreshes its controls immediately (#714).
+
+- Changing the minimum adaptive-learning sample count takes effect after
+  reload or restart without discarding existing observations (#720).
+
+- Configured room and outdoor sensor readings use their reported temperature
+  units. Room targets use Home Assistant's display unit for thermostats or
+  the entity's own unit for other sources. Advice, the Efficiency card,
+  building models, and blueprint guards keep their existing fallback policy
+  for invalid or unavailable values (#713, #727).
+
+- Daily reports use the cooling temperature direction when checking measured
+  heat against samples. Missing or wrong-direction readings do not count
+  toward that check. Saved measured totals are unchanged (#717).
+
+- Changing the heating season start removes modes that no longer belong
+  to a season. Existing stale season rows are corrected from saved day
+  reports without changing those days (#718).
+
+- Database upgrades preserve archived daily history when the raw cycles are
+  no longer complete and rebuild days crossed by retained runs. Automatic
+  migration of a legacy database verifies a standalone backup that includes
+  committed SQLite journal data before retiring the source (#723).
+
+- Merged heat-pump cycles retain boiler co-fire counts, so mixed runs
+  are not mistaken for heat-pump-only observations during training (#722).
+
+- Efficiency card blueprint updates verify the installed source and local path
+  before replacing a file. Copies with unrelated or ambiguous origins are
+  left untouched (#724).
+- Efficiency card manual water-temperature buttons move to the next valid
+  step and are disabled when no change is possible (#725).
+
+- Setup no longer offers legacy-only models as new catalogue selections.
+  Existing entries keep their model, and Basic and Custom profiles remain
+  available (#728).
+
+- P1/P2 telemetry discovery uses one bridge at a time. Missing roles or a
+  missing selected bridge are no longer filled from another unit; existing
+  explicit entity mappings stay in place (#730).
+
+- Normalize hourly weather forecasts using the Home Assistant weather entity’s
+  display unit, and use the Home Assistant timezone for forecast windows,
+  progress, and day-ahead logs. Existing forecast history is unchanged (#712, #716).
+
+- A backup-heater meter must report instantaneous power. Energy counters
+  are no longer added to compressor watts or integrated as heater power (#735).
+
+- Warm-weather defrost alerts use the measured temperature before display
+  rounding, so a daily mean below 10 °C doesn't trigger the warm-day rule
+  just because it displays as 10.0 °C (#740).
+
+- Replacing a blueprint no longer carries over the previous blueprint's
+  learned house settings or tuning cooldown. The new blueprint starts
+  from the normal house settings and can tune independently (#744).
+
+- Hybrid reports keep measured electricity but omit unassignable heat and
+  daily COP when gas and the heat pump co-fire on the shared loop (#759).
+
+- Heat-loss fitting can use the running-hours outdoor mean when runtime
+  covers at least 75% of the local day and available temperature coverage
+  does not indicate a sparse day.
+
+### Tests
+
+- `test_397_datasheet_ratings.py`, `test_695_curve_fit_readiness.py`,
+  `test_695_learned_models.py`, `test_695_stooklijn_regressions.py`,
+  `test_697_cop_sample_regressions.py`, `test_698_forecast_rollup.py`,
+  `test_698_historical_midnight_repair.py`,
+  `test_698_ua_and_battery.py`, `test_699_setup_device_scope.py`,
+  `test_700_archived_forecasts.py`,
+  `test_701_merge_and_defrost_measurements.py`,
+  `test_702_blueprint_guard_safety.py`,
+  `test_703_diagnostics_regressions.py`,
+  `test_711_721_sqlite_lifecycle.py`, `test_712_716_forecast.py`,
+  `test_713_external_temperature_units.py`,
+  `test_714_control_discovery.py`, `test_717_718_report_regressions.py`,
+  `test_720_adaptive_reload.py`, `test_722_merge_cofire.py`,
+  `test_723_upgrade_preservation.py`,
+  `test_724_725_dashboard_safety.py`, `test_727_room_target_units.py`,
+  `test_728_model_eligibility.py`, `test_730_p1p2_telemetry_binding.py`,
+  `test_735_buh_meter_validation.py`,
+  `test_744_blueprint_tuning_identity.py`, `test_746_room_coverage.py`,
+  `test_748_runtime_only_reports.py`, `test_750_hmax_speed_gate.py`,
+  `test_752_quiet_ha_clock.py`, `test_756_segment_alerts.py`,
+  `test_758_hybrid_detector.py`, `test_759_hybrid_energy_reports.py`.
+
 ## [1.40.3] - 2026-12-13
 
 ### Added
