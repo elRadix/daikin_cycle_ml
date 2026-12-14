@@ -211,9 +211,15 @@ unchanged.
 ## Next beta work
 
 ML v3 (#673) starts with [P0 #820](https://github.com/elRadix/daikin_cycle_ml/issues/820).
-The v2 baseline replay is merged (#821); training-data and clustering
-corrections are in progress. Contextual models and Planner shadow work stay
-behind the benchmark and recorded-evidence gates.
+The v2 baseline, training checks, replay ordering and learned-state
+checkpoints are merged. Recovery after a crash before learning is tracked in
+[#853](https://github.com/elRadix/daikin_cycle_ml/issues/853).
+[P1 #831](https://github.com/elRadix/daikin_cycle_ml/issues/831) has
+chronological model comparisons and read-only evidence status; the current
+COP model remains the default. [P2 #832](https://github.com/elRadix/daikin_cycle_ml/issues/832)
+has hot-water and Planner replay with explicit missing-data limits. Field
+labels for independent fault, dispatch, room and tank validation remain
+insufficient. No control changes or field savings are claimed.
 
 The native Planner heat-arrival preview is merged (#817). Continue
 [#814](https://github.com/elRadix/daikin_cycle_ml/issues/814) under #655 with
@@ -428,3 +434,7 @@ tests under xdist (pass alone).
 | 5526d68 | #847 / #846 / #820: publish rebuilt learner checkpoints atomically and leave startup relearn retryable if either write fails. Exact-head full CI, Hassfest and HACS green. Live cycle checkpoint timing is separate (#852). |
 | 42bcd3a | #855 / #852 / #820: checkpoint completed live-cycle observations together so an ungraceful restart preserves them. Full CI green; an interrupted cycle that has not finished learning is tracked separately in #853. |
 | 2ab8b4b | #856 / #832 / #651: add Smart Hot Water chronological holdout with spring/autumn DST and stale-data fallback. Full CI green; no measured tank/draw labels in the public fixture. No runtime change. |
+| 0ba5eb8 | #858 / #832: replay issued Planner forecasts against five finalized recorded days; no verified dispatch or comparable room outcomes. Full CI green; no runtime change. |
+| f1fb6d2 | #857 / #831: compare contextual COP, frozen healthy-reference drift and daily-energy evidence. Full CI green; contextual COP did not beat the current model, measured drift labels are absent, and energy abstained on all recorded holdouts. |
+| 47a66e2 | #859 / #854 / #820: serialize learned-state publication so an older relearn snapshot cannot overwrite a newer completed live observation. Full CI green; interrupted observations before learning are separate (#853). |
+| bec852d | #860 / #831: diagnose healthy-reference evidence readiness with a read-only last-sample view. Full CI green; no independent commissioning, training or control change. |
