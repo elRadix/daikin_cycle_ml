@@ -64,3 +64,43 @@ MAE/bias, all-holdout availability, and interval coverage rather than
 assuming an abstention is a win. Report results per archive, mode, and
 paired count, including negative results; do not promote a model from
 one archive, synthetic results, or the absence of a baseline.
+
+## Matched-interval audit before prospective scoring
+
+Run `python -m tools.replay_cop_evidence` to audit the previously inspected
+bundled archive, or use `--db-copy local-copy.db --first-ts START --last-ts END`
+(with UTC seconds) on a trusted, previously captured SQLite copy from one
+entry. The tool opens that copy read-only. It refuses incompatible schemas
+and windows with more than 32,768 selected rows rather than silently dropping
+a prefix. It prints only aggregated counts and scores.
+
+Independent averages of outdoor temperature, leaving-water temperature and
+power can look complete even if no interval row has all three. This audit
+requires five or more distinct intervals spanning all four UTC quarters of an hour,
+with each contextual vector coming from the **same interval row**. It also
+requires explicit recorded flags for reconstruction, transition, auxiliary
+heat and stable power, discards duplicate timestamps and skips mixed-mode
+hours rather than assigning whole hours to two modes. Matching interval rows
+and sampling four quarters do **not** prove paired meter timestamps, thermal
+or electrical metering, whole-cycle coverage, or independently healthy
+operation. In particular older schema defaults and a COP source tag cannot
+establish those claims.
+
+The fixed #857 context model, lag and calibration are unchanged. The audit
+reports comparable availability and errors by mode and by what the preceding
+contiguous hour supports: matched context, outdoor only, or no usable context.
+Source categories are reported as provenance counts, not as metered labels.
+No fit or interval calibration sees holdout observations, and prediction
+availability is conditional on a retrospectively observed same-mode sampled
+target hour. This is not a forecast of the next operating mode.
+
+On the already inspected public archive, this qualification leaves 106
+heating holdout hours. The candidate is available on 17 and Planner's hourly
+comparator on 101. On the same 17 hours, candidate MAE and signed bias are
+0.5208 and −0.4462 COP; Planner's are 0.3281 and −0.1314. The candidate's
+interval covers 14/17; all 106 target hours have unrecorded COP provenance.
+This is a robustness audit on a changed sampling population, not an
+independent validation, an improvement over the reported #857 benchmark,
+or a score for the predeclared weather-only candidate. Keep the existing
+defaults. Independent data with verified channel provenance, paired measured
+coverage and non-overlapping holdout periods are still needed.
