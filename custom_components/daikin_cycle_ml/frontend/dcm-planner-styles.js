@@ -279,6 +279,11 @@
       border: 1px solid var(--divider-color); border-radius: 999px; padding: 0 7px; white-space: nowrap; }
     .aw { font-size: .86em; line-height: 1.35; margin-top: 2px; }
     .sv { font-size: .86em; font-weight: 800; color: #2E7D32; margin-top: 2px; }
+    .input-freshness { padding: 8px 10px; border: 1px solid var(--divider-color); border-radius: 8px;
+      background: var(--secondary-background-color); font-size: .86em; line-height: 1.35; overflow-wrap: anywhere; }
+    .input-freshness ul { margin: 3px 0 0; padding-inline-start: 17px; }
+    .input-freshness li + li { margin-top: 3px; }
+    .input-freshness small { display: block; color: var(--secondary-text-color); font-size: .95em; }
     .plan-state { padding: 3px 0 5px; }
     .plan-state h3 { margin: 0 0 4px; font-size: 1.12em; }
     .plan-state p, .plan-context ul { margin: 0; color: var(--secondary-text-color); font-size: .88em; }

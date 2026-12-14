@@ -75,6 +75,9 @@ def decide(day_plan: Mapping[str, Any] | None, *, now: float, defrost: bool, sol
     house = p.get("house") or {}
     if not house.get("ok"):
         return {"want": None, "reason": "no_plan", "window": None}
+    weather = (p.get("input_freshness") or {}).get("weather") or {}
+    if weather.get("status") in ("cached", "partial"):
+        return {"want": None, "reason": "forecast_cached", "window": None}
     ws = windows(p)
     cur = next((w for w in ws if w["start"] <= now and w["end"] - now >= 60.0), None)
     nxt = next((w for w in ws if w["start"] > now and w["end"] - w["start"] >= 60.0), None)

@@ -168,13 +168,21 @@
     it: ["Solo tariffa attuale; nessuna previsione", "Interruzione nelle prossime tariffe", "Le tariffe di domani non sono ancora disponibili", "Tariffe sovrapposte; nessun prezzo mostrato", "IVA inclusa", "IVA esclusa", "Impostazioni tariffa"],
   };
 
+  const CACHE_RATE = {
+    en: ["Selected tariff", "Cached rates", "Fresh and cached rates", "oldest refresh"],
+    nl: ["Gekozen tarief", "Bewaarde tarieven", "Nieuwe en bewaarde tarieven", "oudste update"],
+    fr: ["Tarif choisi", "Tarifs en cache", "Tarifs récents et en cache", "dernière mise à jour des plus anciens"],
+    it: ["Tariffa scelta", "Tariffe in cache", "Tariffe aggiornate e in cache", "aggiornamento più vecchio"],
+  };
+
   function autoTariff(a, now, stale, lang, timeZone) {
     if (!a || typeof a !== "object") return null;
     const [mode, retail, market, down, ambiguous, currency, lowest, coverage] = AUTO[lang] || AUTO.en;
     const [scalar, gap, missingTomorrow, overlap, vatIn, vatOut, settings] = RATE_DETAIL[lang] || RATE_DETAIL.en;
     if (a.status === "ambiguous" || a.status === "currency") return { label: a.status === "ambiguous" ? ambiguous : currency, settings };
     if (typeof a.provider !== "string" || !a.provider) return null;
-    const source = [mode, a.provider, ["GB", "BE", "FR", "NL"].includes(a.market) ? a.market : null].filter(Boolean).join(" · ");
+    const [configured, cached, partial, oldest] = CACHE_RATE[lang] || CACHE_RATE.en;
+    const source = [a.label_kind === "configured" ? configured : mode, a.provider, ["GB", "BE", "FR", "NL"].includes(a.market) ? a.market : null].filter(Boolean).join(" · ");
     const finite = (v) => typeof v === "number" && Number.isFinite(v);
     if (stale || a.status !== "available" || !finite(a.rate) || !finite(a.expires) || now >= a.expires
         || !["GBP", "EUR"].includes(a.currency)) {
@@ -188,6 +196,9 @@
     try { formatter = new Intl.DateTimeFormat(lang, { ...tf, timeZone }); }
     catch { formatter = new Intl.DateTimeFormat(lang, { ...tf, timeZone: "UTC" }); }
     const time = (ts) => formatter.format(new Date(ts * 1000));
+    const freshness = a.freshness || {};
+    const cache = freshness.status === "cached" ? cached : freshness.status === "partial" ? partial : null;
+    const cacheAge = cache && finite(freshness.updated_ts) ? oldest + ": " + time(freshness.updated_ts) : null;
     const cheapest = a.cheapest;
     const only = a.coverage === "current_only";
     const bound = !only && finite(a.through) && a.through >= a.expires ? a.through : null;
@@ -195,10 +206,11 @@
       && cheapest.start >= now && cheapest.start < cheapest.end && cheapest.end <= bound;
     return {
       rate: price(a.rate),
-      label: [source, a.basis === "retail" ? retail : market, a.vat_basis === "included" ? vatIn : a.vat_basis === "excluded" ? vatOut : null].filter(Boolean).join(" · "),
+      label: [source, cache, a.basis === "retail" ? retail : a.basis === "configured" ? null : market, a.vat_basis === "included" ? vatIn : a.vat_basis === "excluded" ? vatOut : null].filter(Boolean).join(" · "),
       through: bound !== null ? coverage + " " + time(bound) : null,
       cheapest: upcoming ? lowest + ": " + time(cheapest.start) + " · " + price(cheapest.rate) : null,
-      note: only ? scalar : [a.coverage === "gap" ? gap : null, a.tomorrow_available === false ? missingTomorrow : null].filter(Boolean).join(" · "),
+      note: [cacheAge, only ? scalar : null, a.coverage === "gap" ? gap : null,
+        !only && a.tomorrow_available === false ? missingTomorrow : null].filter(Boolean).join(" · "),
       settings,
     };
   }

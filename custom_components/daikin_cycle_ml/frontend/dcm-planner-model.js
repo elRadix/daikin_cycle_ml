@@ -85,6 +85,27 @@
     return (ts) => f.format(new Date(ts * 1000)).replace(/^24/, "00");
   }
 
+  /* Status comes from the plan, not from the rendered or measured rows. */
+  function inputFreshness(raw, hass, lang, now) {
+    const opts = { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "shortOffset" };
+    let clock;
+    try { clock = new Intl.DateTimeFormat(lang, { ...opts, timeZone: hass.config?.time_zone || undefined }); }
+    catch (e) { clock = new Intl.DateTimeFormat(lang, opts); }
+    const timestamp = (v) => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 8640000000000 ? v : null;
+    const out = [];
+    for (const kind of ["weather", "price", "pv"]) {
+      const rec = raw?.[kind];
+      if (!rec || !["cached", "partial", "unavailable"].includes(rec.status)) continue;
+      const updated = timestamp(rec.updated_ts), covered = timestamp(rec.covered_until_ts);
+      const usableCoverage = covered !== null && covered > now;
+      const status = rec.status === "cached" && covered !== null && !usableCoverage ? "unavailable" : rec.status;
+      out.push({ kind, status, partlyCached: status === "partial" && Number.isFinite(rec.cached_hours) && rec.cached_hours > 0,
+        updated: updated !== null && updated <= now ? clock.format(updated * 1000) : null,
+        through: status !== "unavailable" && usableCoverage ? clock.format(covered * 1000) : null });
+    }
+    return out;
+  }
+
   function money(hass, lang, d) {
     const cur = (hass && hass.config && hass.config.currency) || "EUR";
     const n = d === undefined ? 2 : d;
@@ -245,6 +266,7 @@
     m.status = "ok";
     m.hours = tl.price.map((r) => ({ i: r.i, ts: r.ts, label: hhmm(r.ts) }));
     const now = num(a.now);
+    m.inputFreshness = inputFreshness(a.input_freshness, hass, lang, Math.max(now ?? 0, m.waterClock));
     const band = (a.house || {}).band_k;
     const acts = (Array.isArray(a.actions) ? a.actions : []).map((ac) => actionView(ac, T, hhmm, cash, now, lang, band, a.price_kind));
     m.planned = acts.filter((ac) => ac.planned);

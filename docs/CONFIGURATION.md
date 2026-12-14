@@ -221,6 +221,13 @@ says so. The same fields can be changed on the Building card (Profile tab)
 or with the service `set_home_profile`. How everything is measured:
 [Building](BUILDING.md).
 
+For a registered hourly weather entity, Planner keeps the last valid forecast
+hours locally. During a provider outage they remain available as cached
+estimates, not as current sensor readings or permission to change heating.
+A partial update replaces only the hours it supplies. The cache follows
+the Home Assistant local day; choosing a different weather source does not
+reuse the previous source’s forecast.
+
 ### 4.9 Energy
 
 Since [#658](https://github.com/elRadix/daikin_cycle_ml/issues/658)
@@ -298,6 +305,15 @@ Setup tab shows the same inputs (import price, feed-in price, solar
 forecast, tank) with where each was found, lets an administrator change
 the price sensors and the tank litres, and links to the Energy dashboard
 settings and to this step.
+
+For Planner input outages, weather and selected solar forecasts retain valid
+same-source slots. The tariff preview retains verified published quotes,
+including a supported explicitly selected Nord Pool tariff. Settings changes,
+expired quotes and uncovered hours do not borrow old data. Supported price
+and PV entity updates refresh Planner after a short delay to group updates;
+providers without update events refresh at their normal polling interval.
+None of these fallbacks authorize automatic switching or substitute for
+live sensor safety checks or measured electricity costs.
 
 ## 5. Reconfigure
 

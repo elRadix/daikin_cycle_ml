@@ -213,12 +213,26 @@
       + `<span class="tn">${esc(T.tabs[t])}</span></button>`).join("") + `</div>`;
   }
 
+  function inputFreshness(m) {
+    const t = m.T.inputFreshness, { esc, fill } = P.model;
+    const inputs = m.inputFreshness || [];
+    if (!inputs.length) return "";
+    return `<section class="input-freshness" aria-label="${esc(t.title)}"><strong>${esc(t.title)}</strong><ul>`
+      + inputs.map((x) => {
+        const details = [x.updated ? fill(t.updated, { date: x.updated }) : null,
+          x.through ? fill(t.through, { date: x.through }) : null].filter(Boolean);
+        return `<li><b>${esc(t.sources[x.kind])}:</b> ${esc(x.partlyCached ? t.partlyCached : t.status[x.status])}`
+          + (details.length ? `<small>${esc(details.join(" · "))}</small>` : "") + "</li>";
+      }).join("") + "</ul></section>";
+  }
+
   function render(m) {
     const T = m.T, esc = P.model.esc;
     let h = header(m);
     if (m.status === "no_entity") return h + `<div class="body"><div class="note warn">${esc(T.no_entity)}</div></div>`;
     if (m.status === "waiting") return h + `<div class="body"><div class="note">${esc(T.waiting)}</div></div>`;
     h += tabBar(m) + `<div class="body" role="tabpanel" aria-label="${esc(T.tabs[m.tab])}">`;
+    if (["today", "plan", "water"].includes(m.tab)) h += inputFreshness(m);
     if (m.tab === "today") h += m.today ? P.today.render(m) : tiles(m);
     else if (m.tab === "plan") h += m.plan ? P.views.renderPlan(m) : actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);

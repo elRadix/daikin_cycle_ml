@@ -16,12 +16,13 @@ from datetime import timedelta
 from typing import Any
 
 import aiosqlite
-from homeassistant.core import HomeAssistant
+
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import planner_coast_tracker, tariff_preview
+from . import plan_input_watch, planner_coast_tracker, pv_forecast_cache, tariff_preview
 from .const import CONF_PLAN_COAST_K, CONF_PLAN_PREHEAT_K
 from .control_ledger import _points, price_source, tariff
 from .engine import day_expect as de
@@ -30,8 +31,8 @@ from .engine import dhw_schedule as dsch
 from .engine import energy_detect as ed
 from .engine import heat_model as hm
 from .engine import price_shift as ps
-from .engine.trim_arrival_shadow import Snapshot as TrimArrivalSnapshot
 from .engine import weather_forecast as wf
+from .engine.trim_arrival_shadow import Snapshot as TrimArrivalSnapshot
 from .storage import dhw_samples as ds
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,7 +69,8 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
     past = await _points(hass, ent, start)
     st = hass.states.get(ent)
     reg = er.async_get(hass).async_get(ent)
-    ahead = ed.price_intervals(reg.platform, dict(st.attributes)) if reg is not None and st is not None else []
+    ahead = (ed.price_intervals(reg.platform, dict(st.attributes))
+             if reg is not None and st is not None and st.state not in ("unavailable", "unknown") else [])
     # A known spot provider remains dynamic on a flat day. A generic
     # fixed-contract sensor can advertise a flat list, without implying
     # the quote expires after its last advertised interval.
@@ -222,7 +224,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     for h, _m, o, _lw in rows:
         if o is not None and h >= hours[0]:
             measured.setdefault(h, o)
-    weather = coordinator._weather_aligned(now)   # pylint: disable=protected-access
+    weather = coordinator._weather_aligned(now, for_planning=True)   # pylint: disable=protected-access
     wrows = weather.get("rows") or []
     pr, kind = await prices(hass, coordinator, hours[0])
     room, target = _room(hass, coordinator)
@@ -241,18 +243,24 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     def complete_forecast(start: float, end: float) -> float | None:
         # A display midpoint may bridge missing weather hours. The preview
         # only evaluates slots that are covered for their full duration.
-        span = wf.window(wrows, start, end, min_share=1.0)
+        usable = [] if (weather.get("cache_status") or {}).get("status") in ("cached", "partial", "unavailable") else wrows
+        span = wf.window(usable, start, end, min_share=1.0)
         return float(span["t_mean"]) if span is not None else None
 
+    pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now)
     inp = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
-           "solar_wh": await solar(hass, coordinator), "measured_out": measured,
+           "solar_wh": pv.watt_hours, "measured_out": measured,
            "forecast_t": forecast_at,
            "runs": await _runs(conn, hours[0], hours[-1] + 3600.0, now),
            "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
            "dhw": dhw_inputs(coordinator, hours[0]), "house": house,
            "solar_plan": (getattr(coordinator, "solar_plan", None) or {}).get("plan")}   # #641 PR 3
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
-    from .heat_arrival_tracker import async_plan_start  # noqa: PLC0415
+    if pv.status is not None:
+        res.setdefault("input_freshness", {})["pv"] = pv.status
+    if weather_status := weather.get("cache_status"):
+        res.setdefault("input_freshness", {})["weather"] = weather_status
+    from .heat_arrival_tracker import async_plan_start
 
     basis = getattr(coordinator, "_heat_arrival_basis", None)
     model_start = await async_plan_start(hass, coordinator, conn, now=now)
@@ -270,8 +278,14 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         ))
         if candidate is not None:
             res["delayed_heat_advice"] = candidate
-    if preview := await tariff_preview.async_preview(hass, coordinator, now):
-        res["tariff_preview"] = preview
+    preview = await tariff_preview.async_preview(hass, coordinator, now)
+    if kind in ("entity", "dynamic"):
+        preview = await tariff_preview.async_configured_preview(hass, coordinator, now)
+    if preview:
+        if freshness := preview.get("freshness"):
+            res.setdefault("input_freshness", {})["price"] = freshness
+        if preview.get("status"):
+            res["tariff_preview"] = preview
     res["ts"] = now
     coordinator.day_plan = res
     await planner_coast_tracker.async_update(hass, coordinator, conn, now=now,
@@ -294,10 +308,24 @@ async def async_setup_plan(hass: HomeAssistant, coordinator: Any) -> Callable[[]
         return None
     await async_refresh(hass, coordinator)
 
-    async def _tick(_now: Any = None) -> None:
+    async def _refresh_inputs() -> None:
         await async_refresh(hass, coordinator)
+        if callable(notify := getattr(coordinator, "async_update_listeners", None)):
+            notify()
 
-    return async_track_time_interval(hass, _tick, EVERY, cancel_on_shutdown=True)
+    watch = plan_input_watch.async_watch_inputs(hass, coordinator, _refresh_inputs)
+
+    async def _tick(_now: Any = None) -> None:
+        await watch.async_refresh()
+
+    stop_tick = async_track_time_interval(hass, _tick, EVERY, cancel_on_shutdown=True)
+
+    @callback
+    def _stop() -> None:
+        watch.async_stop()
+        stop_tick()
+
+    return _stop
 
 
 def diagnostics(coordinator: Any) -> dict[str, Any] | None:

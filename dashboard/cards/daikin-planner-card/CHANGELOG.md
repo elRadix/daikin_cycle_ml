@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.10.0] - 2026-12-14
+
+### Added
+
+- Show when Planner weather, tariff, or solar data uses a saved forecast or
+  has missing hours. Show the last validated update and available coverage
+  in the Home Assistant timezone; a price never outlives its quote (#901).
+
 ## [2.9.0] - 2026-12-14
 
 ### Changed

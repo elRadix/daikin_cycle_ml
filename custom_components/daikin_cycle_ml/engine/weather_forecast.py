@@ -155,3 +155,41 @@ def alignment(w: Mapping[str, Any], now: float, hours: int = 6) -> dict[str, Any
             "bias_ts": w.get("bias_ts"),
             "first_hours": [{"ts": r["ts"], "t": r["t"], "t_aligned": round(float(r["t"]) + k, 1),
                              "cloud": r.get("cloud")} for r in first]}
+
+
+CACHE_KEY = "weather_hourly_v1"
+
+
+def merge_day_rows(previous: Any, fresh: Any, *, start: float, end: float,
+                   now: float) -> list[dict[str, Any]]:
+    """Merge individually valid UTC hours in a bounded local-day horizon."""
+    merged: dict[float, dict[str, Any]] = {}
+    for rows, received in ((previous, None), (fresh, now)):
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, Mapping):
+                continue
+            ts, temp = _num(row.get("ts")), _num(row.get("t"))
+            stamp = received if received is not None else _num(row.get("received_ts"))
+            cloud = _num(row.get("cloud"))
+            if (ts is None or temp is None or not -50.0 <= temp <= 60.0 or stamp is None
+                    or not start - 86400.0 <= stamp <= now or not start < ts + REFRESH_S or ts >= end):
+                continue
+            merged[ts] = {"ts": ts, "t": temp,
+                          "cloud": cloud if cloud is not None and 0.0 <= cloud <= 100.0 else None,
+                          "received_ts": stamp}
+    return [row for _, row in sorted(merged.items())]
+
+
+def cache_status(rows: list[dict[str, Any]], now: float, last: float | None,
+                 *, outage: bool) -> dict[str, Any]:
+    """Expose provenance without calling an old forecast a fresh reading."""
+    future = [r for r in rows if float(r["ts"]) + REFRESH_S > now]
+    if not future:
+        return {"status": "unavailable"}
+    fresh = [r for r in future if not outage and last is not None
+             and r["received_ts"] == last and now - last <= STALE_S]
+    status = "fresh" if len(fresh) == len(future) else "partial" if fresh else "cached"
+    return {"status": status, "updated_ts": max(r["received_ts"] for r in future),
+            "covered_until_ts": max(r["ts"] for r in future) + REFRESH_S}
