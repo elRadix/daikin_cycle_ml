@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- Explain the documented tank probe layout for ETVX12S23EJ6V when the
+  selected ESPAltherma v2 source reports that indoor model. No reserve or
+  control changes (#917).
+
 ## [2.0.0-beta.3] - 2026-12-14
 
 ### Added

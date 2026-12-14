@@ -13,6 +13,41 @@ SECOND_ATTRIBUTE = "2nd Domestic hot water temperature"
 SECOND_SUFFIX = "_2nd_domestic_hot_water_temperature"
 PRIMARY_SUFFIX = "_dhw_tank_temp_r5t"
 UNAVAILABLE = {"unavailable", "unknown"}
+V2_MODEL_ATTRIBUTE = "Unit model"
+V2_MODEL_SUFFIX = "_unit_model"
+# Daikin 4P634880-1C, ETVH/X12S18+23E, indoor piping diagram (p. 32).
+# This verifies physical positions, not the ESPAltherma second-field mapping.
+DOCUMENTED_LAYOUT_MODEL = "ETVX12S23EJ6V"
+
+
+def documented_layout(hass: HomeAssistant, primary: str) -> bool:
+    """Recognize the documented tank from the selected bridge's v2 diagnostic."""
+    st = hass.states.get(primary)
+    if st is None or st.state in UNAVAILABLE:
+        return False
+    if V2_MODEL_ATTRIBUTE in st.attributes:
+        model = st.attributes[V2_MODEL_ATTRIBUTE]
+    elif st.entity_id.endswith(PRIMARY_SUFFIX):
+        sibling = st.entity_id.removesuffix(PRIMARY_SUFFIX) + V2_MODEL_SUFFIX
+        registry = er.async_get(hass)
+        entry = registry.async_get(st.entity_id)
+        peer = registry.async_get(sibling)
+        # When either has a device, neither names nor a global lookup can
+        # substitute for matching device and integration provenance.
+        device = entry.device_id if entry is not None else None
+        peer_device = peer.device_id if peer is not None else None
+        if device != peer_device:
+            return False
+        if peer is not None and (peer.disabled_by is not None or (
+            entry is not None and entry.platform != peer.platform
+        )):
+            return False
+        source = hass.states.get(sibling)
+        model = source.state if source is not None else None
+    else:
+        return False
+    return isinstance(model, str) and model.strip().upper() == DOCUMENTED_LAYOUT_MODEL
+
 
 
 def _reading(hass: HomeAssistant, state: State, value: Any, unit: str) -> dict[str, float | None]:

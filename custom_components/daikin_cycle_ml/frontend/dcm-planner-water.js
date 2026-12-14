@@ -169,6 +169,7 @@
       temperature: st.state !== "unavailable" && secondAt !== null && secondAt <= now
         ? temperature(temp(companion.temp_c)) : null,
       time: secondAt !== null && secondAt <= now ? when(secondAt) : null,
+      showLayout: plan.tank_layout_r8t_upper === true,
     } : null;
     const reserveLevel = tankC !== null && RESERVE_LEVELS.has(plan.reserve_level) ? plan.reserve_level : null;
     // History is displayed separately; never make it actionable or mark it live.
@@ -482,6 +483,7 @@
     const measured = c.secondProbe
       ? `<dl class="hw-probes hw-measure"><div><dt>${E(L.primaryProbe)}</dt><dd>${E(c.tankTemperature || (c.history && c.history.temperature) || m.T.none)}</dd></div>`
         + `<div><dt>${E(L.secondProbe)}</dt><dd>${E(c.secondProbe.temperature || m.T.none)}</dd></div></dl>`
+        + (c.secondProbe.showLayout ? `<div class="hw-measure">${E(L.tankProbeLayout)}</div>` : "")
         + (lastText ? `<div class="hw-measure">${E(lastText)}</div>` : "")
         + (c.secondProbe.temperature && c.secondProbe.time
           ? `<div class="hw-measure">${E(P.model.fill(L.secondReport, { time: c.secondProbe.time }))}</div>`

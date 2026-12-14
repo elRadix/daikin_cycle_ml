@@ -117,7 +117,10 @@ in **Settings** or **Configure → Energy**.
   and **Second tank probe**. A last-report time is an observation from Home
   Assistant, not proof of when the probes sampled. The second reading never
   changes reserve, advice or equipment control; the card does not assume
-  that it is the upper probe.
+  that it is the upper probe. If the selected ESPAltherma v2 source reports the
+  documented ETVX12S23EJ6V indoor model, the card explains that R8T sits above
+  R5T. This is a hardware layout hint, not a second-reading identification or a
+  change to the reserve estimate.
   [See both probe readings in the Hot Water card](screenshot-tank-probes.png).
   If the current reading is unavailable, the card can show the **Last tank
   reading**, with its time and the reserve estimate at that reading if known.

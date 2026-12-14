@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.12.1] - 2026-12-14
+
+### Added
+
+- Show a documented tank layout hint for the recognized ESPAltherma v2 indoor unit (#917).
+
 ## [2.12.0] - 2026-12-14
 
 ### Added

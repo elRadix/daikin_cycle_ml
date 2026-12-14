@@ -59,6 +59,7 @@
       waterComfort: {
         primaryProbe: "Primary tank probe",
         secondProbe: "Second tank probe",
+        tankProbeLayout: "On this tank, R8T sits above R5T. The second reading is not verified as R8T.",
         secondReport: "Second probe last reported {time}",
         secondUnavailable: "Second probe unavailable",
         extraBoost: {
@@ -207,6 +208,7 @@
       waterComfort: {
         primaryProbe: "Primaire tanksensor",
         secondProbe: "Tweede tanksensor",
+        tankProbeLayout: "In dit vat zit R8T boven R5T. Het is niet bevestigd dat de tweede meting van R8T komt.",
         secondReport: "Tweede sensor voor het laatst gemeld om {time}",
         secondUnavailable: "Tweede tanksensor niet beschikbaar",
         extraBoost: {
@@ -355,6 +357,7 @@
       waterComfort: {
         primaryProbe: "Sonde principale du ballon",
         secondProbe: "Seconde sonde du ballon",
+        tankProbeLayout: "Dans ce ballon, R8T est au-dessus de R5T. La seconde mesure n’est pas identifiée avec certitude comme R8T.",
         secondReport: "Dernier relevé de la seconde sonde : {time}",
         secondUnavailable: "Seconde sonde indisponible",
         extraBoost: {
@@ -503,6 +506,7 @@
       waterComfort: {
         primaryProbe: "Sonda principale del serbatoio",
         secondProbe: "Seconda sonda del serbatoio",
+        tankProbeLayout: "In questo serbatoio, R8T è sopra R5T. Non è confermato che la seconda lettura provenga da R8T.",
         secondReport: "Ultima lettura della seconda sonda: {time}",
         secondUnavailable: "Seconda sonda non disponibile",
         extraBoost: {
