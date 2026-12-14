@@ -60,13 +60,13 @@ async def test_espaltherma_target_raised_kept_alive_and_put_back(hass: HomeAssis
     assert rep["max_hold_h"] == 1.5 and rep["blueprint"] == "smart_hot_water"
     assert calls["daikin_cycle_ml.notify"]
     # held: re-sent every run, because ESPAltherma lets a held target go after N minutes
-    await _ctrl(hass, held=[{"entity": ESP["entity_id"], "automation": ME, "normal": 51.0}])
+    await _ctrl(hass, held=[{"entity": ESP["entity_id"], "automation": ME, "normal": 51.0, "value": 56.0}])
     hass.states.async_set(ESP["entity_id"], "56", ESP["attributes"])
     await _run(hass)
-    assert [c.data["value"] for c in calls["number.set_value"]][-1] == 56.0
+    assert [c.data["value"] for c in calls["number.set_value"]] == [56.0, 56.0]
     assert len(_reports(calls)) == 1
     # the tank is near its setpoint: restore even without an open gate
-    await _ctrl(hass, held=[{"entity": ESP["entity_id"], "automation": ME, "normal": 51.0}], allowed=False)
+    await _ctrl(hass, held=[{"entity": ESP["entity_id"], "automation": ME, "normal": 51.0, "value": 56.0}], allowed=False)
     hass.states.async_set(DCM, "running",
                           _attrs({"espaltherma_v2": {"dhw_target": ESP["entity_id"]}}, _plan(False, "tank_hot")))
     await _run(hass)
@@ -206,4 +206,61 @@ async def test_act_requires_affirmative_readiness(hass: HomeAssistant, tmp_path:
     await _ctrl(hass, allowed=True)
     await _run(hass)
     assert [c.data["value"] for c in calls["number.set_value"]] == [56.0]
+    await _stop(hass)
+
+
+@HASS
+async def test_extra_capacity_limit_stops_both_controls(hass: HomeAssistant, tmp_path: Path) -> None:
+    e = ESP["entity_id"]
+    switch, peak = "switch.hp_dhw", "sensor.peak"
+    hass.states.async_set(e, "51", ESP["attributes"])
+    hass.states.async_set(switch, "off")
+    hass.states.async_set(peak, "3000", {"unit_of_measurement": "W"})
+    await _ctrl(hass)
+    plan = {**_plan(), "target_c": 54.0}
+    attrs = _attrs({"p1p2": {"dhw_boost": switch}, "espaltherma_v2": {"dhw_target": e}}, plan)
+    calls = await _setup(hass, tmp_path, BP, {
+        "strategy": "extra", "run_mode": "act", "peak_sensor": peak, "peak_limit_kw": 2.5,
+    }, attrs)
+    await _run(hass)
+    assert not calls["switch.turn_on"] and not calls["number.set_value"]
+    hass.states.async_set(peak, "2499", {"unit_of_measurement": "W"})
+    await _run(hass)
+    assert len(calls["switch.turn_on"]) == 1
+    assert [x.data["value"] for x in calls["number.set_value"]] == [54.0]
+    await _ctrl(hass, held=[
+        {"entity": e, "automation": ME, "blueprint": "smart_hot_water", "kind": "hold", "normal": 51.0, "value": 54.0},
+        {"entity": switch, "automation": ME, "blueprint": "smart_hot_water", "kind": "start", "normal": "off", "value": "on"},
+    ], allowed=False)
+    hass.states.async_set(peak, "2500", {"unit_of_measurement": "W"})
+    await _run(hass)
+    assert len(calls["switch.turn_off"]) == 1
+    assert [x.data["value"] for x in calls["number.set_value"]] == [54.0, 51.0]
+    await _stop(hass)
+
+
+@HASS
+async def test_extra_numeric_target_honors_plan_and_ceiling(hass: HomeAssistant, tmp_path: Path) -> None:
+    e = ESP["entity_id"]
+    hass.states.async_set(e, "51", {**ESP["attributes"], "max": 65})
+    await _ctrl(hass)
+    controls = {"espaltherma_v2": {"dhw_target": e}}
+    calls = await _setup(hass, tmp_path, BP, {"strategy": "extra", "run_mode": "act"},
+                         _attrs(controls, {**_plan(), "target_c": 50.0}))
+    await _run(hass)
+    assert not calls["number.set_value"]
+    hass.states.async_set(DCM, "running", _attrs(controls, {**_plan(), "target_c": 51.0}))
+    await _run(hass)
+    assert not calls["number.set_value"]
+    hass.states.async_set(DCM, "running", _attrs(controls, {**_plan(), "target_c": 54.0}))
+    await _run(hass)
+    assert [x.data["value"] for x in calls["number.set_value"]] == [54.0]
+    hass.states.async_set(DCM, "running", _attrs(controls, {**_plan(), "target_c": 62.0}))
+    await _run(hass)
+    assert [x.data["value"] for x in calls["number.set_value"]] == [54.0, 60.0]
+    # The unplanned fallback remains bounded by the hardware when lower.
+    hass.states.async_set(e, "51", {**ESP["attributes"], "max": 55})
+    hass.states.async_set(DCM, "running", _attrs(controls, _plan()))
+    await _run(hass)
+    assert [x.data["value"] for x in calls["number.set_value"]] == [54.0, 60.0, 55.0]
     await _stop(hass)

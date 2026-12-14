@@ -151,6 +151,15 @@ def solve(price: Sequence[float], outdoor: float | Sequence[float], p: Params, *
     floor = _series(p.floor_temp, n, None)
     recovery = start < p.min_temp - EPS
     grid = _grid(start if recovery else p.min_temp, p.max_temp, p.grid_step)
+    # Preserve the measured start rather than rounding it up to a state
+    # with more stored heat. Recovery already places it at the lower end.
+    if grid[0] < start < grid[-1] and start not in grid:
+        if len(grid) == MAX_STATES:
+            nearest = min(range(1, len(grid) - 1), key=lambda i: abs(grid[i] - start))
+            grid[nearest] = start
+        else:
+            grid.append(start)
+        grid.sort()
     nt = len(grid)
     bk_cap = p.backup_max_power * p.backup_efficiency * dt
 

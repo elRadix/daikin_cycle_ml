@@ -110,6 +110,9 @@ def all_checklists(f: Mapping[str, Any], blueprints: Any = None) -> dict[str, di
 # switches other automations off, so it may act from the start
 GATED = frozenset({"damped_lwt_comfort_trim", "mild_weather_turnover_guard", "room_temp_climate_start_stop",
                    "smart_hot_water", "solar_boost", "cheap_hours_preheat"})
+LEGACY_WRITERS = frozenset({"damped_lwt_comfort_trim", "mild_weather_turnover_guard",
+                            "room_temp_climate_start_stop"})
+_LEGACY_WRITE_KINDS = frozenset({"step", "stop", "start", "hold"})
 FORGET_S = 35 * 86400.0    # an automation not heard from in this long starts over
 
 
@@ -117,7 +120,7 @@ def note_advise(state: dict[str, Any], automation: str, blueprint: str, now: flo
     """A blueprint reported an advice: it runs in Advise (or Ask) mode."""
     book: dict[str, dict[str, Any]] = state.setdefault("advise", {})
     rec = book.get(automation)
-    if rec is None or now - float(rec.get("seen") or 0.0) > FORGET_S:
+    if rec is None or rec.get("blueprint") != blueprint or now - float(rec.get("seen") or 0.0) > FORGET_S:
         rec = book[automation] = {"blueprint": blueprint, "since": now}
     rec["seen"] = now
 
@@ -128,21 +131,22 @@ def advise_days(state: Mapping[str, Any], automation: str, now: float) -> int:
     return int((now - float(since)) // 86400) if since is not None else 0
 
 
-def _scored(state: Mapping[str, Any], automation: str) -> bool:
-    return any(r.get("automation") == automation and (r.get("outcome") or {}).get("right") is not None
+def _scored(state: Mapping[str, Any], automation: str, blueprint: str, since: float) -> bool:
+    return any(r.get("automation") == automation and r.get("blueprint") == blueprint
+               and float(r.get("ts") or 0) >= since and (r.get("outcome") or {}).get("right") is not None
                for r in state.get("advice") or ())
 
 
-def _acted_first(state: Mapping[str, Any], automation: str) -> bool:
-    """M7.5: the automation wrote to the heat pump before it ever reported an
-    advice: an install that already acted (v1.40.2 blueprint) keeps acting
-    after the update. One that started in Advise is not grandfathered."""
+def _acted_first(state: Mapping[str, Any], automation: str, blueprint: str, since: Any) -> bool:
+    """Require a material legacy actuator write from this blueprint before its first advice."""
     ctrl = (state.get("controllers") or {}).get(automation) or {}
-    first = ctrl.get("first_ts")
-    if first is None or not ctrl.get("actions"):
+    if blueprint not in LEGACY_WRITERS or ctrl.get("blueprint") != blueprint:
         return False
-    since = ((state.get("advise") or {}).get(automation) or {}).get("since")
-    return since is None or float(first) < float(since)
+    return any(isinstance(a, Mapping) and a.get("kind") in _LEGACY_WRITE_KINDS
+               and a.get("entity") and a.get("new") is not None and a.get("new") != a.get("old")
+               and (a.get("blueprint") == blueprint or (not a.get("blueprint") and not ctrl.get("mixed_blueprints")))
+               and isinstance(a.get("ts"), (int, float)) and (since is None or a["ts"] < float(since))
+               for a in ctrl.get("actions") or ())
 
 
 def gates(state: dict[str, Any], instances: Mapping[str, Mapping[str, Any]],
@@ -158,24 +162,36 @@ def gates(state: dict[str, Any], instances: Mapping[str, Mapping[str, Any]],
     out: dict[str, dict[str, Any]] = {}
     for auto, info in instances.items():
         bp = str(info.get("blueprint") or "")
+        rec = book.get(auto) or {}
+        if rec and rec.get("blueprint") != bp:
+            del book[auto]
+            rec = {}
+            changed = True
         if bp not in GATED:
             out[auto] = {"allowed": True, "reasons": [], "gated": False}
             continue
-        rec = book.get(auto) or {}
-        if rec.get("grandfathered") or (rec.get("done") is None and _acted_first(state, auto)):
-            if not rec.get("grandfathered"):
+        verified = rec.get("grandfathered") and rec.get("verified_write") is True and bp in LEGACY_WRITERS
+        # Older builds saved unverified grandfathered and done flags. Recheck
+        # those records before allowing Act, and don't treat their latch as an advice score.
+        eligible = rec.get("done") is None or rec.get("grandfathered")
+        if verified or (eligible and _acted_first(state, auto, bp, rec.get("since"))):
+            if not verified:
                 book[auto] = {**rec, "blueprint": bp, "since": rec.get("since", now), "seen": now,
-                              "done": now, "grandfathered": True}
+                              "done": now, "grandfathered": True, "verified_write": True}
                 state["advise"] = book
                 changed = True
             out[auto] = {"allowed": True, "reasons": [], "gated": True, "grandfathered": True,
                          "advise_days": MIN_ADVISE_DAYS, "need_days": MIN_ADVISE_DAYS}
             continue
+        if rec.get("grandfathered"):
+            rec = {}
+            del book[auto]
+            changed = True
         check = checks.get(bp)
         done = rec.get("done") is not None
         gate = act_allowed(check, bool((check or {}).get("backtest")),
                            MIN_ADVISE_DAYS if done else advise_days(state, auto, now),
-                           done or _scored(state, auto))
+                           done or bool(rec and _scored(state, auto, bp, float(rec.get("since") or 0))))
         if gate["allowed"] and not done and auto in book:
             book[auto]["done"] = now
             changed = True

@@ -89,7 +89,7 @@ def test_full_day_plan() -> None:
     assert any(a["kind"] == "preheat" for a in r["actions"])
     assert r["house"]["ok"] and r["house"]["plan_cost"] < r["house"]["flat_cost"]
     assert r["next"]["kind"] == "preheat" and r["saving_cost"] > dhw["saving_cost"]
-    assert len(r["hp_plan"]) == 15 and len(r["room_plan"]) == 15             # 09:00 to midnight
+    assert len(r["hp_plan"]) == 14 and len(r["room_plan"]) == 14             # 10:00 to midnight, next whole slot
     assert all(20.0 - 1e-9 <= p["v"] <= 21.5 + 1e-9 for p in r["room_plan"])
     assert r["tank"][-1]["ts"] < now and len(r["tank"]) == 37                # the samples before now
     tp = r["tank_plan"]

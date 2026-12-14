@@ -132,6 +132,9 @@ async def test_green_from_the_recorder(hass: HomeAssistant, monkeypatch: pytest.
         async def async_add_executor_job(self, fn: Any, *args: Any) -> Any:
             return fn(*args)
 
+    monkeypatch.setattr(statistics, "get_metadata", lambda _hass, **kw: {
+        sid: (0, {"unit_class": "energy", "unit_of_measurement": "kWh"}) for sid in kw["statistic_ids"]
+    })
     monkeypatch.setattr(statistics, "statistics_during_period", stats)
     monkeypatch.setattr(rec, "get_instance", lambda h: Inst())
     hass.config.components.add("recorder")

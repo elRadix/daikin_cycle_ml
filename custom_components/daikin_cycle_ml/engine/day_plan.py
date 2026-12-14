@@ -200,6 +200,11 @@ def solar_price(p: float, spare_kw: float | None, export: float | None, hp_kw: f
     return (export or 0.0) * cover + p * (1.0 - cover)
 
 
+def _worth_shifting(flat_cost: float, plan_cost: float) -> bool:
+    """Compare monetary improvement even if the baseline is zero or a credit."""
+    return flat_cost - plan_cost >= max(0.01, PREHEAT_MIN_SAVING * abs(flat_cost))
+
+
 def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, Any]],
                t_out: Sequence[dict[str, Any]], fit: Mapping[str, Any], cooldown: Mapping[str, Any],
                room_c: float | None, target_c: float | None, supply_c: Callable[[float], float],
@@ -211,10 +216,17 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
     each hour costs price / COP(outdoor, supply) per kWh of heat (#643), an
     hour with spare solar at the export price, the heat pump capped at
     ``hp_max_kw`` (capacity tariff)."""
-    ks = [k for k, h in enumerate(hours) if h + H > now and price[k]["v"] is not None and t_out[k]["v"] is not None]
-    if len(ks) < 3 or room_c is None or target_c is None:
+    if room_c is None or target_c is None:
         return None
-    ks = ks[:next((i for i in range(1, len(ks)) if ks[i] != ks[i - 1] + 1), len(ks))]   # contiguous
+    # A full-slot solve cannot spend the elapsed portion of this hour.
+    first = next((k for k, h in enumerate(hours) if h >= now), len(hours))
+    ks = []
+    for k in range(first, len(hours)):
+        if price[k]["v"] is None or t_out[k]["v"] is None:
+            break
+        ks.append(k)
+    if len(ks) < 3:
+        return None
     sp = spare or {}
     pr = [solar_price(float(price[k]["v"]), sp.get(hours[k]), export_price, hp_max_kw) for k in ks]
     out = [float(t_out[k]["v"]) for k in ks]
@@ -231,9 +243,13 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
                              hp_max_kw=hp_max_kw, max_heat_kw=max_heat_kw, comfort_penalty=COMFORT_PENALTY)
     assert flat_p is not None
     flat_p.cop_fn = cfn
-    start = min(max(room_c, band[0]), band[1])
-    plan = hdp.solve(pr, out, plan_p, time_step=1.0, start=start)
-    flat = hdp.solve(pr, out, flat_p, time_step=1.0, start=target_c)
+    # The current solver can model recovery below its floor, but cannot
+    # represent an above-ceiling initial state without inventing cooling.
+    if room_c > band[1]:
+        return {"ok": False, "reason": "infeasible"}
+    plan = hdp.solve(pr, out, plan_p, time_step=1.0, start=room_c)
+    flat = hdp.solve(pr, out, flat_p, time_step=1.0,
+                     start=room_c if room_c < band[0] else target_c)
     if plan["infeasible"] or flat["infeasible"]:
         return {"ok": False, "reason": "infeasible"}
     save = flat["cost"] - plan["cost"]
@@ -245,7 +261,7 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
         "flat_cost": round(flat["cost"], 3), "plan_cost": round(plan["cost"], 3), "actions": [],
         "hp_max_kw": round(hp_max_kw, 2), "solar_hours": sum(1 for k in ks if (sp.get(hours[k]) or 0.0) > 0),
         "band_k": [lo_k, hi_k], "target_c": round(target_c, 1)}
-    if flat["cost"] <= 0 or save < PREHEAT_MIN_SAVING * flat["cost"]:
+    if not _worth_shifting(flat["cost"], plan["cost"]):
         return res
     sel = [ks[0] + i for i in range(len(ks))]
     diff = [p - f for p, f in zip(plan["hp_kw"], flat["hp_kw"], strict=True)]

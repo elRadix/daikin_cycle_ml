@@ -134,7 +134,7 @@ def target_temp(setpoint_c: float | None, loss_k_per_h: float | None, lead_h: fl
         return None
     t = float(setpoint_c) + max(0.0, float(loss_k_per_h or 0.0)) * max(0.0, lead_h)
     t = float(math.ceil(t - 1e-9))
-    return max(float(setpoint_c), min(t, float(max_c))) if max_c is not None else t
+    return min(t, float(max_c)) if max_c is not None else t
 
 
 def _weekday(ts: float, days: Sequence[tuple[float, str]]) -> str:

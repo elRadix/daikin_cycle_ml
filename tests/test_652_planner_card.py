@@ -237,8 +237,9 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     assert en["model"]["tabs"] == ["today", "plan", "water", "settings"] and en["model"]["ids"]["dhw_usage"] == hid   # #672: Settings always last
     w = _text(en["html"]["water"])
     assert "Tank now 41.0 °C setpoint 43 °C · ESPAltherma" in w and "1 draw · 36 L at 40 °C" in w
-    assert "Standing loss 0.16 K/h 0.82 kWh/day" in w and "Needed 49 °C too low" in w
-    assert "Your largest draw (Mon 08:00) needs 49 °C in the tank. Raise your setpoint from 43 °C to 49 °C." in w
+    assert "Standing loss 0.16 K/h 0.82 kWh/day" in w and "Needed 55 °C above learned maximum" in w
+    assert "Expected demand by Mon 20:00 needs 55 °C in the tank." in w
+    assert "The learned heat-pump maximum is 52 °C." in w and "Raise your setpoint" not in w
     assert "Boost 13:00 instead of 03:00" in w and "9 °C outside, COP 3.1" in w and "saves 0.5 kWh" in w
     assert "Next reheat 03:00 · to 43 °C" in w
     assert "Tank today" in w and "Draws today" in w and "Weekly pattern" in w and "Darker = more often" in w

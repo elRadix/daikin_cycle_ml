@@ -61,8 +61,8 @@ def decide(day_plan: Mapping[str, Any] | None, *, now: float, defrost: bool, sol
     if not house.get("ok"):
         return {"want": None, "reason": "no_plan", "window": None}
     ws = windows(p)
-    cur = next((w for w in ws if w["start"] <= now < w["end"]), None)
-    nxt = next((w for w in ws if w["start"] > now), None)
+    cur = next((w for w in ws if w["start"] <= now and w["end"] - now >= 60.0), None)
+    nxt = next((w for w in ws if w["start"] > now and w["end"] - w["start"] >= 60.0), None)
     w = cur or nxt
     if w is None:
         return {"want": None, "reason": "done" if ws else "no_action", "window": None}

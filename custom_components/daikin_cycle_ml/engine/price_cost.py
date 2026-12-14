@@ -18,6 +18,7 @@ For each finalised day (``day_item``):
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -50,34 +51,41 @@ def profile(days: Iterable[Mapping[int, float]]) -> dict[int, float] | None:
 
 
 def day_item(day: str, hours: Mapping[float, tuple[int, float | None, float | None]], *,
-             heat_kwh: Any, usual: Mapping[int, float] | None, fixed: bool) -> dict[str, Any]:
+             heat_kwh: Any, usual: Mapping[int, float] | None, fixed: bool,
+             expected_hours: int | None = None) -> dict[str, Any]:
     """``hours``: hour start -> (local hour, heat pump kWh, price)."""
     rows = [(lh, kwh, p) for lh, kwh, p in hours.values() if kwh is not None and p is not None]
-    base: dict[str, Any] = {"v": COST_VERSION, "day": day}
+    expected = len(hours) if expected_hours is None else expected_hours
+    base: dict[str, Any] = {"v": COST_VERSION, "day": day, "priced_hours": len(rows), "expected_hours": expected}
     if len(rows) < MIN_HOURS:
         return {**base, "reason": "no_data"}
     kwh = sum(max(0.0, k) for _, k, _ in rows)
     cost = sum(max(0.0, k) * p for _, k, p in rows)
     prices = sorted(p for _, _, p in rows)
     mean_p = sum(prices) / len(prices)
-    heat = float(heat_kwh) if isinstance(heat_kwh, (int, float)) and not isinstance(heat_kwh, bool) else None
+    complete = len(rows) == expected
+    heat = float(heat_kwh) if complete and isinstance(heat_kwh, (int, float)) and not isinstance(heat_kwh, bool) else None
     out: dict[str, Any] = {**base, "reason": None, "kwh": _r(kwh), "cost": _r(cost, 4),
                            "price_paid": _r(cost / kwh, 4) if kwh > 0 else None, "price_mean": _r(mean_p, 4),
                            "heat_kwh": _r(heat), "eur_per_kwh_heat": _r(cost / heat, 4) if heat else None,
                            "normal_cost": None, "saved": None, "cheap_share": None}
+    if not complete:
+        return {**out, "reason": "partial"}
     if kwh < MIN_DAY_KWH:
         return {**out, "reason": "idle"}
-    if fixed or mean_p <= 0 or (prices[-1] - prices[0]) / mean_p < MIN_SPREAD:
+    spread = prices[-1] - prices[0]
+    if fixed or spread == 0 or spread < MIN_SPREAD * (sum(abs(p) for p in prices) / len(prices)):
         return {**out, "reason": "flat_price"}
     cut = prices[max(0, int(len(prices) * CHEAP_QUARTER) - 1)]
     out["cheap_share"] = _r(sum(max(0.0, k) for _, k, p in rows if p <= cut) / kwh)
     if usual is None:
         return {**out, "reason": "no_profile"}
-    w = {lh: usual.get(lh, 0.0) for lh, _, _ in rows}
-    tot_w = sum(w.values())
+    repeat = Counter(lh for lh, _, _ in rows)
+    weights = [usual.get(lh, 0.0) / repeat[lh] for lh, _, _ in rows]
+    tot_w = sum(weights)
     if tot_w <= 0:
         return {**out, "reason": "no_profile"}
-    normal = kwh * sum(usual.get(lh, 0.0) * p for lh, _, p in rows) / tot_w
+    normal = kwh * sum(w * p for w, (_, _, p) in zip(weights, rows, strict=True)) / tot_w
     return {**out, "normal_cost": _r(normal, 4), "saved": _r(normal - cost, 4)}
 
 
@@ -92,7 +100,7 @@ def aggregate(items: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     cost_heat = sum(float(i["cost"]) for i in days if i.get("heat_kwh"))
     cheap = [i for i in days if i.get("cheap_share") is not None]
     ck = sum(float(i["kwh"]) for i in cheap)
-    return {"days": len(days), "kwh": _r(kwh), "cost": _r(cost, 2),
+    return {"days": len(days), "days_partial": sum(i.get("reason") == "partial" for i in days), "kwh": _r(kwh), "cost": _r(cost, 2),
             "price_paid": _r(cost / kwh, 4) if kwh > 0 else None,
             "eur_per_kwh_heat": _r(cost_heat / heat, 4) if heat > 0 else None,
             "days_saved": len(judged),

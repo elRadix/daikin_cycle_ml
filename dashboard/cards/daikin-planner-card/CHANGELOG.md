@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.0.4] - 2026-12-14
+
+- Show combined hot-water demand and flag when it exceeds the learned
+  tank temperature the heat pump can reach (#790).
+- Label heating cost comparisons with incomplete price or meter coverage (#775).
+
 ## [2.0.3] - 2026-12-14
 
 - Keep Settings tied to the selected heat pump. Device changes discard the old

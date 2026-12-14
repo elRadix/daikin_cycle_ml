@@ -37,7 +37,7 @@ def prof() -> dict[str, Any]:
 
 
 def _advise(prof: dict[str, Any], **kw: Any) -> dict[str, Any]:
-    args: dict[str, Any] = {"litres": 180.0, "setpoint_c": 54.0, "loss": LOSS, "reheats": {"daily": [2 * 3600]},
+    args: dict[str, Any] = {"litres": 180.0, "setpoint_c": 54.0, "loss": LOSS, "reheats": {"daily": [2 * 3600, 18 * 3600]},
                             "last_reheat_s": None, "cop": 2.8, "cop_per_k": da.COP_PER_K, "price": 0.30}
     return da.advise(prof, **{**args, **kw})
 
@@ -83,7 +83,7 @@ def test_a_late_reheat_is_named(prof: dict[str, Any]) -> None:
     r = _advise(prof, reheats={"monday": [12 * 3600], "daily": [12 * 3600]})
     late = r["late_reheats"][0]
     assert late == {"weekday": "monday", "time": "07:00", "reheat": "12:00", "hours": 19.0}
-    assert r["needed_c"] == 50.0 and max(d["needed_c"] for d in r["days"]) == 50.0   # capped: the heat pump reaches 50
+    assert r["needed_c"] > 50 and r["reason"] == "insufficient_capacity" and r["advice"] is None
     assert "The 12:00 reheat comes 19 h before the 07:00 draw on monday: move it closer." in da.text(r, "en")
     assert "De opwarming van 12:00 komt 19 u vóór het tappen van 07:00 op maandag" in da.text(r, "nl")
     assert "le lundi" in da.text(r, "fr") and "di lunedì" in da.text(r, "it") and da.text(r, "de") == da.text(r, "en")
@@ -162,7 +162,7 @@ async def test_advice_end_to_end(hass: HomeAssistant) -> None:
     await conn.commit()
     c.data = SimpleNamespace(attrs=V2["attributes"])               # DHW setpoint 54
     c.dhw_usage = {**LOSS}
-    c.dhw_schedule = {"reheats": [{"weekday": "daily", "time_s": 2 * 3600}]}
+    c.dhw_schedule = {"reheats": [{"weekday": "daily", "time_s": h * 3600} for h in (2, 18)]}
     c.energy_setup = {"lines": {"import_price": {"number": 0.3}}}
     await usage.async_learn(now)
     adv = usage.advice

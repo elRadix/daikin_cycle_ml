@@ -12,7 +12,7 @@ stop are skipped (the emitters still give heat); at least ``MIN_POINTS``
 hourly room values, falling steadily (no rise above ``MAX_RISE_K``, at
 least ``MIN_DROP_K`` in all) and at least ``MIN_DT_K`` above outside.
 
-Published from ``MIN_NIGHTS`` windows: the median ``tau``, the spread
+Published from ``MIN_NIGHTS`` distinct local nights: the median ``tau``, the spread
 (p25 / p75) and a confidence from the number of nights. Pure: no Home
 Assistant import.
 """
@@ -36,25 +36,50 @@ MEDIUM_NIGHTS, HIGH_NIGHTS = 6, 12
 VERSION = 1
 
 
-def _night(ts: float, tz: dt.tzinfo) -> bool:
-    h = dt.datetime.fromtimestamp(ts, tz).hour
-    return h >= NIGHT_FROM or h < NIGHT_TO
+def _night_date(ts: float, tz: dt.tzinfo) -> dt.date:
+    """The evening's local date, also for the following morning."""
+    local = dt.datetime.fromtimestamp(ts, tz)
+    return local.date() - dt.timedelta(days=1) if local.hour < NIGHT_TO else local.date()
 
 
 def off_spans(runs: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
-    """Compressor-off spans of at least ``MIN_OFF_H`` between sorted runs."""
-    out = []
-    for (_s0, e0), (s1, _e1) in zip(runs, runs[1:]):
-        if s1 - e0 >= MIN_OFF_H * 3600.0:
-            out.append((e0, s1))
+    """Compressor-off spans between the union of closed runs."""
+    out: list[tuple[float, float]] = []
+    end: float | None = None
+    for start, run_end in sorted(runs):
+        if end is not None and start - end >= MIN_OFF_H * 3600.0:
+            out.append((end, start))
+        end = run_end if end is None else max(end, run_end)
+    return out
+
+
+def night_windows(span: tuple[float, float], room: Mapping[float, float],
+                  outdoor: Callable[[float], float | None], tz: dt.tzinfo) -> list[dict[str, Any]]:
+    """Fit inputs grouped by local night, using only complete hourly buckets."""
+    start = span[0] + SETTLE_H * 3600.0
+    by_night: dict[dt.date, list[tuple[float, float]]] = {}
+    for ts in sorted(room):
+        if not start <= ts or ts + 3600.0 > span[1]:
+            continue
+        night = _night_date(ts, tz)
+        night_start = dt.datetime.combine(night, dt.time(NIGHT_FROM), tz).timestamp()
+        night_end = dt.datetime.combine(night + dt.timedelta(days=1), dt.time(NIGHT_TO), tz).timestamp()
+        if night_start <= ts and ts + 3600.0 <= night_end:
+            by_night.setdefault(night, []).append((ts, room[ts]))
+    out: list[dict[str, Any]] = []
+    for points in by_night.values():
+        if (result := _window(points, outdoor)) is not None:
+            out.append(result)
     return out
 
 
 def window(span: tuple[float, float], room: Mapping[float, float], outdoor: Callable[[float], float | None],
            tz: dt.tzinfo) -> dict[str, Any] | None:
-    """The cooling points of one off span (night hours only), or None."""
-    start = span[0] + SETTLE_H * 3600.0
-    pts = [(t, room[t]) for t in sorted(room) if start <= t <= span[1] and _night(t, tz)]
+    """The first usable night of an off span, if any."""
+    return next(iter(night_windows(span, room, outdoor, tz)), None)
+
+
+def _window(pts: list[tuple[float, float]], outdoor: Callable[[float], float | None]) -> dict[str, Any] | None:
     if len(pts) < MIN_POINTS:
         return None
     if any(b[1] - a[1] > MAX_RISE_K for a, b in zip(pts, pts[1:])) or pts[0][1] - pts[-1][1] < MIN_DROP_K:
@@ -90,9 +115,14 @@ def _pct(xs: Sequence[float], q: float) -> float:
     return s[lo] + (s[min(lo + 1, len(s) - 1)] - s[lo]) * (k - lo)
 
 
-def learn(windows: Sequence[Mapping[str, Any]], ua_w_k: float | None) -> dict[str, Any]:
+def learn(windows: Sequence[Mapping[str, Any]], ua_w_k: float | None, tz: dt.tzinfo = dt.UTC) -> dict[str, Any]:
     """The published house time constant and heat capacity."""
-    taus = [t for w in windows if (t := fit_tau(w["points"], float(w["t_out"]))) is not None]
+    by_night: dict[dt.date, list[float]] = {}
+    for w in windows:
+        if (tau := fit_tau(w["points"], float(w["t_out"]))) is not None:
+            night = _night_date(float(w["points"][0][0]), tz)
+            by_night.setdefault(night, []).append(tau)
+    taus = [_pct(values, 0.5) for values in by_night.values()]
     n = len(taus)
     out: dict[str, Any] = {"v": VERSION, "nights": n, "published": n >= MIN_NIGHTS,
                            "confidence": "high" if n >= HIGH_NIGHTS else "medium" if n >= MEDIUM_NIGHTS else "low"}

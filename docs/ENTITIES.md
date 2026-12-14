@@ -376,6 +376,13 @@ storage and hot-water COP against today's prices).
 
 #### Totals for long-term statistics
 
+The green-energy total excludes days with missing readings from a configured
+export meter. It retries recent incomplete days for up to 60 days, without
+counting the other totals twice. The recorder's whole-hour bins cannot
+establish the split at a fractional local midnight, so those days are
+reported as incomplete and are not added as measured green energy.
+
+
 Four running totals ([#646](https://github.com/elRadix/daikin_cycle_ml/issues/646),
 every 6 h) for Home Assistant's long-term statistics: a statistics graph
 over years, or the Energy dashboard (`green_energy_total` as a device).

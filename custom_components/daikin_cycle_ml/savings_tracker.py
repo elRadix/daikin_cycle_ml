@@ -66,8 +66,20 @@ async def _periods(conn: Any, days: set[str], today: str, ssm: int) -> None:
         rows = await rp.fetch_days(conn, first, last, pr.ALL)   # holds the changed day
         n_days = len(pr.day_range(first, min(last, today)))
         final = last <= final_limit and all(r["finalised"] for r in rows)
-        await rp.upsert_period(conn, ptype, key, pr.ALL, first, last,
-                               pr.aggregate(rows, n_days_in_period=n_days), final, force=True)
+        data = pr.aggregate(rows, n_days_in_period=n_days)
+        existing = await rp.fetch_periods(conn, ptype, [key], pr.ALL)
+        if existing and existing[0]["finalised"]:
+            old = existing[0]
+            # Savings and solar are annotations, not authority to replace
+            # archived measurements or rebuild a period from pruned days.
+            if (old["first_day"], old["last_day"]) != (first, last):
+                continue
+            archived = old["data"]
+            recorded = archived.get("n_days_recorded")
+            if len(rows) != recorded or not final:
+                continue
+            data = {**archived, "savings": data["savings"], "solar": data["solar"]}
+        await rp.upsert_period(conn, ptype, key, pr.ALL, first, last, data, final, force=True)
     await conn.commit()
 
 
@@ -148,10 +160,10 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     ledger = await control_ledger.async_update(hass, coordinator, conn, final=final, by_day=by_day,
                                                 blocks=blocks, controllers=ctrls, today=today, now=now,
                                                 tz=tz, ssm=ssm)   # #652: savings per blueprint
-    await energy_statistics.async_update(hass, coordinator, final=final, by_day=by_day,
-                                         blocks=blocks, tz=tz)   # #646 §9: statistics totals
     await price_cost_tracker.async_update(hass, coordinator, final=final, by_day=by_day, tz=tz,   # #643 PR 2
                                           exclude=price_cost_tracker.shifted_days(coordinator, tz))
+    await energy_statistics.async_update(hass, coordinator, final=final, by_day=by_day,
+                                         blocks=blocks, tz=tz)   # #646 §9: statistics totals
     await hybrid_cost_tracker.async_update(hass, coordinator, final=final, by_day=by_day, tz=tz)   # #644 PR 2
     await backtest_runner.async_update(hass, coordinator, conn, final=final, by_day=by_day,
                                        tz=tz, now=now)                # #646 §4: backtest

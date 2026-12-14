@@ -1,5 +1,13 @@
 # Changelog: Smart hot water (boost)
 
+## [1.1.2] - 2026-12-14
+
+- Keep a raised target bound to its original provider until it is restored
+  (#787). Watchdog refreshes repeat only the owned value, and do not write
+  in Advise or while arbitration blocks changes (#786).
+- Extra reheat applies the demand limit to both controls and honors the
+  planned target and temperature ceiling (#791).
+
 ## [1.1.1] - 2026-12-14
 
 - Require affirmative readiness for new Act and Ask actions (#764).

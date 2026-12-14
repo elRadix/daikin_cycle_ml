@@ -185,12 +185,24 @@ def dhw_inputs(coordinator: Any, day_start: float) -> dict[str, Any]:
     sch = getattr(coordinator, "dhw_schedule", None) or {}
     use = getattr(coordinator, "dhw_usage", None) or {}
     model = sch.get("cop_model")
-    wd = dsch.WEEKDAYS[dt_util.as_local(dt_util.utc_from_timestamp(day_start + 3600.0)).weekday()]
+    tz = dt_util.get_default_time_zone()
+    day = dt.datetime.fromtimestamp(day_start, tz).date()
+    wd = dsch.WEEKDAYS[day.weekday()]
     times = sorted({int(it["time_s"]) for it in sch.get("reheats") or [] if it.get("weekday") in (wd, "daily")})
     litres = _num(use.get("litres"))
     loss_k = _num(use.get("standing_loss_k_per_h"))
     kwh = [float(r["kwh"]) for r in sch.get("next_day") or [] if r.get("kwh")]
-    return {"reheats": [day_start + t for t in times],
+    # For a repeated local time choose its first occurrence; a nonexistent
+    # time is not evidence that the actual thermostat will reheat later.
+    reheats = []
+    for seconds in times:
+        if not 0 <= seconds < 86400:
+            continue
+        wall = dt.datetime.combine(day, dt.time()) + dt.timedelta(seconds=seconds)
+        ts = wall.replace(tzinfo=tz, fold=0).timestamp()
+        if dt.datetime.fromtimestamp(ts, tz).replace(tzinfo=None) == wall:
+            reheats.append(ts)
+    return {"reheats": reheats,
             "cop_at": (lambda t: dsch.cop_at(model, t)) if model else None,
             "heat_kwh": sum(kwh) / len(kwh) if kwh else 2.0,
             "loss_kw": loss_k * hm.tank_capacity_kwh_k(litres) if loss_k is not None and litres else 0.0,

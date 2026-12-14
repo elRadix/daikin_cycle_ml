@@ -64,8 +64,11 @@ def test_learn_publishes_after_three_nights() -> None:
     assert res["tau_p25_h"] < res["tau_h"] < res["tau_p75_h"]
     assert res["cools_1k_h"] == pytest.approx(-42.5 * math.log(1 - 1 / 15), abs=0.1)
     assert cd.learn(nights, None)["capacity_kwh_k"] is None
-    many = cd.learn(nights * 3, 200.0)  # type: ignore[arg-type]
-    assert many["confidence"] == "high" and cd.learn(nights * 2, 200.0)["confidence"] == "medium"  # type: ignore[arg-type]
+    assert cd.learn(nights * 3, 200.0)["confidence"] == "low"  # type: ignore[arg-type]
+    many = [{"points": list(_cool(NIGHT0 + k * 86400, 8, 40.0).items()), "t_out": 4.0}
+            for k in range(12)]
+    assert cd.learn(many, 200.0)["confidence"] == "high"
+    assert cd.learn(many[:6], 200.0)["confidence"] == "medium"
 
 
 def test_cools_and_keeps_warm() -> None:

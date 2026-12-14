@@ -214,7 +214,7 @@ def view(state: Mapping[str, Any], now: float) -> dict[str, Any]:
     for ent, row in sorted((state.get("held") or {}).items()):
         since = float(row.get("since") or now)
         held.append({"entity": ent, "automation": row.get("automation"),
-                     "blueprint": row.get("blueprint"), "value": row.get("value"),
+                     "blueprint": row.get("blueprint"), "value": row.get("value"), "kind": row.get("kind"),
                      "normal": _shown(row.get("normal")), "since": since,
                      "held_h": round((now - since) / 3600.0, 1),
                      "max_until": row.get("max_until")})

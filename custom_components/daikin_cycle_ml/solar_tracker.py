@@ -162,6 +162,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         first = min(pr.period_bounds(p, pr.period_key(p, t, ssm), ssm)[0] for p in ("season", "year"))
         rows = await rp.fetch_days(coordinator.db._require(), first, t, pr.ALL)  # pylint: disable=protected-access
         stored = {r["day"]: b for r in rows if isinstance(b := (r.get("data") or {}).get("solar"), dict)}
+        if (yesterday := live[y]) is not None:
+            stored.setdefault(y, yesterday)
         if blk is not None:
             stored[t] = blk
         out["today"] = blk

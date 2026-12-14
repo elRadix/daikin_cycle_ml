@@ -120,6 +120,7 @@ def from_preferences(prefs: Mapping[str, Any] | None) -> dict[str, Any]:
                                "price": _price(src.get("entity_energy_price"), src.get("number_energy_price"))})
     out["devices"] = [{"entity": d.get("stat_consumption"), "name": d.get("name")}
                       for d in (prefs or {}).get("device_consumption") or [] if _get(d, "stat_consumption")]
+    out["forecast_entries"] = list(dict.fromkeys(out["forecast_entries"]))
     return out
 
 
@@ -238,18 +239,17 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
     g = p["grid"]
     lines["grid"] = (_line("found", ed, imports=g["import"], exports=g["export"])
                      if g["import"] or g["export"] else _line("missing"))
-    dyn = price_entity(entities, states)
     ip = g["import_price"]
     if ip and "entity" in ip:
         prov = next((e["platform"] for e in entities if e.get("entity_id") == ip["entity"]
                      and e.get("platform") in PRICE_PLATFORMS), None)
         lines["import_price"] = _line("found", ed, entity=ip["entity"], kind="dynamic" if prov else "entity",
                                       provider=PRICE_PLATFORMS.get(str(prov)) if prov else None)
-    elif dyn:
-        lines["import_price"] = _line("found", "integration", entity=dyn["entity"], kind="dynamic",
-                                      provider=dyn["provider"])
     elif ip:
         lines["import_price"] = _line("found", ed, number=ip["number"], kind="fixed")
+    elif dyn := price_entity(entities, states):
+        lines["import_price"] = _line("found", "integration", entity=dyn["entity"], kind="dynamic",
+                                      provider=dyn["provider"])
     else:
         lines["import_price"] = _line("missing")
     ep = g["export_price"]
@@ -284,6 +284,11 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
         val = ov.get(f"energy_{key}")
         if key in off:
             lines[key] = _line("not_used", "user")
+        elif key == "solar" and isinstance(val, str) and val:
+            # The override replaces the meter, not the forecast linkage.
+            lines[key] = _line("override", "user", entities=[val], **{
+                k: lines[key].get(k) for k in ("forecast_entries", "forecast")
+            })
         elif val not in (None, "", 0):
             lines[key] = _line("override", "user", **({"litres": val} if key == "tank" else {"entity": val}))
     missing = [k for k in LINES if lines[k]["status"] == "missing"]

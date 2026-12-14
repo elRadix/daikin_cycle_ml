@@ -172,7 +172,7 @@ def usage(samples: Sequence[Sample], litres: float, day_start: float, *, week_st
     """Today (from ``day_start``) and the standing loss over the week."""
     week = [s for s in samples if s[0] >= week_start]
     found = draws(week, litres)
-    today = [d for d in found if d["ts"] >= day_start]
+    today = [d for d in found if d["onset_ts"] >= day_start]
     today_s = [s for s in week if s[0] >= day_start]
     loss = standing_loss(week, found)
     loss_kw = kwh(loss["k_per_h"], litres) if loss else None

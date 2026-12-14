@@ -74,7 +74,7 @@ def test_usual_shape_and_day_cost() -> None:
     assert agg["days"] == 3 and agg["days_saved"] == 1 and agg["saved"] == pytest.approx(round(normal - cost, 2))
     assert agg["kwh"] == pytest.approx(10.5 + 12 + 12) and agg["eur_per_kwh_heat"] == pytest.approx(cost / 42.0, abs=1e-4)
     assert agg["cheap_share"] == pytest.approx((6 + 3) / 22.5, abs=1e-3)
-    assert pc.aggregate([]) == {"days": 0, "kwh": 0.0, "cost": 0.0, "price_paid": None, "eur_per_kwh_heat": None,
+    assert pc.aggregate([]) == {"days": 0, "days_partial": 0, "kwh": 0.0, "cost": 0.0, "price_paid": None, "eur_per_kwh_heat": None,
                                 "days_saved": 0, "normal_cost": None, "saved": None, "cheap_share": None}
 
 
