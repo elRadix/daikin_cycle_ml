@@ -375,6 +375,7 @@
       const A = S.adv, v = { el: money(a.el, 3), gas: money(a.gas, 3), t: f(a.t_switch, 1), be: f(a.break_even_cop, 1), s: f(a.setting, 1) };
       let t = a.always ? fill(A[a.always], v) : fill(A.above, v);
       if (a.action) t += " " + fill(A[a.action], v);
+      if (Array.isArray(a.support_c)) t += ` (${f(a.support_c[0], 1)}–${f(a.support_c[1], 1)} °C)`;
       h += `<div class="note${a.action === "lower" || a.action === "raise" ? " warn" : ""}" data-hs="advice">${E(t)}</div>`;
     }
     if (!p || !p.days) return h + `<div class="muted" data-hs="wait">${E(S.wait)}</div>`;

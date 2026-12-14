@@ -1,5 +1,11 @@
 # Changelog: Smart hot water (boost)
 
+## [1.1.1] - 2026-12-14
+
+- Require affirmative readiness for new Act and Ask actions (#764).
+  Missing or invalid control state leaves the automation in Advise;
+  owned releases still work when their hold record is available.
+
 ## [1.1.0] - 2026-12-13
 
 - New default **Move the scheduled reheat** (input *How to use the better

@@ -295,9 +295,18 @@
     return h + `<div class="muted">${esc(T.more)}</div>`;
   }
 
+  /* State identity is the generation: even A → B → A invalidates old work. */
+  function syncEntry(card, entry) {
+    entry = entry || null;
+    const previous = card._stg;
+    if (previous && previous.entry === entry) return previous;
+    if (previous && previous.wait) clearTimeout(previous.wait);
+    return (card._stg = { entry, draft: {} });
+  }
+
   /* the card's side: load once per language, save the draft, keep it on errors */
   async function load(card, entry) {
-    const st = card._stg, hass = card._hass, lang = (card._m && card._m.lang) || "en", T = tr(lang);
+    const st = syncEntry(card, entry), hass = card._hass, lang = (card._m && card._m.lang) || "en", T = tr(lang);
     if (!hass || !hass.callWS || st.loading) return;
     st.lang = lang;
     if (!entry) { st.error = T.noentry; card._draw(true); return; }
@@ -305,9 +314,13 @@
     try {
       const res = await hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
         service_data: { card: "planner", language: lang, entry_id: entry }, return_response: true });
-      st.data = res && res.response; st.error = st.data ? null : fill(T.err, { msg: "-" });
+      if (card._stg !== st) return;
+      st.data = res && res.response && res.response.entry_id === entry ? res.response : null; st.error = st.data ? null : fill(T.err, { msg: "-" });
       share(card, st.data);
-    } catch (err) { st.error = fill(T.err, { msg: errText(err) }); }
+    } catch (err) {
+      if (card._stg !== st) return;
+      st.error = fill(T.err, { msg: errText(err) });
+    }
     st.loading = false;
     card._draw(true);
   }
@@ -318,20 +331,20 @@
     try {
       const res = await card._hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
         service_data: { card: "planner", language: lang, entry_id: entry }, return_response: true });
-      return (res && res.response) || null;
+      return res && res.response && res.response.entry_id === entry ? res.response : null;
     } catch (err) { return null; }                            /* the entry is reloading: try again */
   }
   /* the Setup panel shows the same response (one request for both) */
   function share(card, data) {
     const su = card._setup && card._setup.state;
-    if (su && data) { su.data = data; su.error = null; su.at = Date.now(); }
+    if (su && data && su.entry === data.entry_id) { su.data = data; su.error = null; su.at = Date.now(); }
   }
 
   /* Save: validate, send the changes, then hold the form until the reloaded
      integration reports the saved values (no fixed delay, no second save) */
   async function save(card) {
-    const st = card._stg, T = tr(st.lang), fields = (st.data && st.data.fields) || [];
-    if (st.busy || !st.data) return;                       /* one save at a time */
+    const st = card._stg, entry = st.entry, T = tr(st.lang), fields = (st.data && st.data.fields) || [];
+    if (st.busy || st.loading || !entry || !st.data || st.data.entry_id !== entry) return;                       /* one save at a time */
     const bad = Object.keys(errors(fields, st.draft, card._hass, T, st.lang));
     if (bad.length) {
       st.msg = T.fix; st.err = true; card._draw(true);
@@ -342,19 +355,24 @@
     const settings = changes(fields, st.draft);
     if (!Object.keys(settings).length) { st.msg = T.nochange; st.err = false; card._draw(true); return; }
     st.busy = true; st.phase = "saving"; st.msg = null; card._draw(true);
+    if (card._stg !== st) return;
     try {
       await card._hass.callWS({ type: "call_service", domain: DOMAIN, service: "set_card_settings",
-        service_data: { card: "planner", settings, entry_id: st.data.entry_id }, return_response: true });
+        service_data: { card: "planner", settings, entry_id: entry }, return_response: true });
     } catch (err) {
+      if (card._stg !== st) return;
       st.busy = false; st.phase = null; st.msg = fill(T.failed, { msg: errText(err) }); st.err = true;
       card._draw(true);
       return;
     }
+    if (card._stg !== st) return;
     st.phase = "reloading"; card._draw(true);
     let ok = false;
     for (const ms of RELOAD_MS) {
       await wait(ms);
-      const data = await fetchSetup(card, st.data.entry_id, st.lang);
+      if (card._stg !== st) return;
+      const data = await fetchSetup(card, entry, st.lang);
+      if (card._stg !== st) return;
       if (!data) continue;
       st.data = data; share(card, data);
       if (applied(data.fields || [], settings)) { ok = true; break; }
@@ -394,21 +412,20 @@
 
   /* called on every redraw while the tab is open */
   function ensure(card, entry) {
-    const st = card._stg, lang = (card._m && card._m.lang) || "en";
-    st.entry = entry;
+    const st = syncEntry(card, entry), lang = (card._m && card._m.lang) || "en";
     if (st.loading || st.busy) return;
     if (st.data && st.lang === lang) return;
     if (!st.error || st.data) {
       const su = card._setup && card._setup.state;           /* one get_card_setup for the tab and the Setup panel */
-      if (su && su.data && su.data.fields && st.lang !== lang && !st.data) { st.data = su.data; st.lang = lang; card._draw(true); return; }
-      if (su && !su.data && !su.error && su.at && Date.now() - su.at < 15000) {
-        if (!st.wait) st.wait = setTimeout(() => { st.wait = null; card._draw(true); }, 250);
+      if (su && su.entry === st.entry && su.data && su.data.entry_id === st.entry && su.data.fields && st.lang !== lang && !st.data) { st.data = su.data; st.lang = lang; card._draw(true); return; }
+      if (st.entry && su && su.entry === st.entry && !su.data && !su.error && su.at && Date.now() - su.at < 15000) {
+        if (!st.wait) st.wait = setTimeout(() => { st.wait = null; if (card._stg === st) card._draw(true); }, 250);
         return;
       }
     }
     if ((!st.data && !st.error) || (st.data && st.lang !== lang)) load(card, entry);
   }
 
-  P.settings = { render, model, changes, errors, invalid, applied, RELOAD_MS, effective, shown, profileOf, profileDraft, defaultsDraft, load, save, click, input, ensure, PROFILES, I18N };
+  P.settings = { render, model, changes, errors, invalid, applied, RELOAD_MS, effective, shown, profileOf, profileDraft, defaultsDraft, load, save, click, input, ensure, syncEntry, PROFILES, I18N };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

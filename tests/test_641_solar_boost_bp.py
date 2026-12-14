@@ -66,7 +66,7 @@ async def test_offset_up_held_and_released_after_the_minimum_time(hass: HomeAssi
     await _run(hass)
     assert len(calls["number.set_value"]) == 1
     # 40 min after the start: put back
-    await _ctrl(hass, held=held, last={"hold": time.time() - 2400})
+    await _ctrl(hass, held=held, last={"hold": time.time() - 2400}, allowed=False)
     await _run(hass)
     assert calls["number.set_value"][-1].data["value"] == 0.0
     rel = _reports(calls)[-1]
@@ -185,4 +185,31 @@ async def test_notify_only_when_nothing_can_boost(hass: HomeAssistant, tmp_path:
     calls = await _setup(hass, tmp_path, BP, {"run_mode": "act"}, _attrs({}, _solar()))   # nothing found: notify
     await _run(hass)
     assert not calls["number.set_value"] and "spare solar" in calls["daikin_cycle_ml.notify"][-1].data["title"]
+    await _stop(hass)
+
+
+@HASS
+async def test_act_requires_affirmative_readiness(hass: HomeAssistant, tmp_path: Path) -> None:
+    hass.states.async_set(OFFSET, "0", {"min": -10, "max": 10})
+    calls = await _setup(hass, tmp_path, BP, {"run_mode": "act"}, _attrs({"onecta": {"lwt_offset": OFFSET}}, _solar()))
+    # The plan is valid even while the control sensor is missing or not ready.
+    hass.states.async_remove(CTRL)
+    await _run(hass)
+    assert not calls["number.set_value"]
+    assert _reports(calls)[-1]["kind"] == "advice"
+    for state, attrs in (
+        ("ok", {}),
+        ("ok", {"act_gate": []}),
+        ("ok", {"act_gate": {"automation.other": {"allowed": True}}}),
+        ("ok", {"act_gate": {ME: True}}),
+        ("ok", {"act_gate": {ME: {"allowed": "false"}}}),
+        ("ok", {"act_gate": {ME: {"allowed": False}}}),
+        ("unavailable", {"act_gate": {ME: {"allowed": True}}}),
+    ):
+        hass.states.async_set(CTRL, state, attrs)
+        await _run(hass)
+        assert not calls["number.set_value"]
+    await _ctrl(hass, allowed=True)
+    await _run(hass)
+    assert [c.data["value"] for c in calls["number.set_value"]] == [2.0]
     await _stop(hass)

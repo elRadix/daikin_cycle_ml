@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.0.2";
+  const CARD_VERSION = "2.0.3";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
@@ -197,17 +197,18 @@
           this.shadowRoot.addEventListener("change", (ev) => typed(ev, true));
         }
         const ids = M.resolveEntities(this._hass, this._config);
+        const entry = dcmDiagEntry(this._hass, ids);
+        P.settings.syncEntry(this, entry);
         const st = ids.plan && this._hass.states[ids.plan];
         const sv = ids.savings && this._hass.states[ids.savings];
         const hw = ids.dhw_usage && this._hass.states[ids.dhw_usage];
         const hc = ids.heat_cost_total && this._hass.states[ids.heat_cost_total];      /* #672: the cost lines refresh too */
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
-        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
+        const sig = JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + lang + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
         this._m = M.buildModel(this._hass, this._config, this._ui);
-        if (!this._stg) this._stg = { draft: {} };                 /* #672: the Settings tab state survives redraws */
         this._m.stg = this._stg;
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
@@ -221,7 +222,7 @@
         }
         if (this._setup) this._setup.draw();
         /* after the Setup panel: the tab reuses its get_card_setup response */
-        if (this._m.tab === "settings") P.settings.ensure(this, dcmDiagEntry(this._hass, this._m.ids));
+        if (this._m.tab === "settings") P.settings.ensure(this, entry);
       }
 
       /* keyboard: the selected tab keeps the focus after the redraw */

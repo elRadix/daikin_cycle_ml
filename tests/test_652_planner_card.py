@@ -16,8 +16,10 @@ import shutil
 import subprocess
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -200,10 +202,12 @@ async def _hot_water(hass: HomeAssistant, c: Any, monkeypatch: pytest.MonkeyPatc
     ent = er.async_get(hass).async_get_or_create("water_heater", ONECTA["platform"], "tank1")
     hass.states.async_set(ent.entity_id, ONECTA["state"], ONECTA["attributes"])
     rows = []
+    zone = ZoneInfo(hass.config.time_zone)
     for h in range(-24, 48):
         ts = NOON + h * 3600
-        local = time.localtime(ts).tm_hour
-        rows.append({"ts": ts, "t": 9.0 if 12 <= local <= 17 else -3.0, "cloud": 50.0})
+        # The forecast first warms at 13:00 in the configured HA timezone.
+        hour = datetime.fromtimestamp(ts, zone).hour
+        rows.append({"ts": ts, "t": 9.0 if 13 <= hour <= 18 else -3.0, "cloud": 50.0})
     c._weather = {**c._weather, "rows": rows}
     await usage.async_judge_schedule(NOON)
     await usage.async_learn(NOON)

@@ -1,5 +1,11 @@
 # Changelog: Solar boost
 
+## [1.0.1] - 2026-12-14
+
+- Require affirmative readiness for new Act and Ask actions (#764).
+  Missing or invalid control state leaves the automation in Advise;
+  owned releases still work when their hold record is available.
+
 ## [1.0.0] - 2026-12-13
 
 - First version (#641 PR 4): boosts the heat pump in today's spare-solar

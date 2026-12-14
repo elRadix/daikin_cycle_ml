@@ -9,9 +9,23 @@
 
 ### Changed
 
+- Run pull-request validation on the beta branch as well as main.
+
 - Efficiency card 1.24.2: a cleaner Control log; a readback folds into the blueprint row it confirms, short names, climate values as numbers, the blueprint's reason shown.
 
 ### Fixed
+
+- Planner settings follow the selected heat pump and ignore late replies for
+  another entry. Settings also recover when the entry becomes available (#763).
+- Solar Boost, Cheap Hours Preheat and Smart Hot Water require affirmative
+  readiness for new Act or Ask actions; existing holds can still release (#764).
+- Planner windows respect missing solar and dynamic-price coverage. Hot-water
+  moves use the local grid and cannot select a start that already passed
+  (#762, #768).
+- Hybrid gas accounting preserves heat-flow direction, meter units and the
+  distinction between measured and estimated gas use (#765).
+- Hybrid cost reports keep rejected COP unknown and refresh when a late boiler
+  run arrives. Switch-over advice uses measured temperature support (#766, #767).
 
 - Day plan: a fixed-contract price sensor that also publishes a price list with the same value in every hour is no longer called `dynamic` (`price_kind` and the Planner card's Setup line now say `entity`); a list is dynamic only when its prices differ. The plan's costs were already right (#643).
 - Control: the P1/P2 bridge's heat-pump switch turning off / on right after the room start / stop blueprint stopped or started the unit is a readback, not an outside change; the control sensor read `external` with six "external" changes nobody made (prod-1 on 2.0.0-beta.1, #636).

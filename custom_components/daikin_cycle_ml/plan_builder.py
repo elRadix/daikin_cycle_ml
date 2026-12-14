@@ -55,7 +55,7 @@ def _num(v: Any) -> float | None:
     return x if x == x else None
 
 
-async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[list[tuple[float, float]], str | None]:
+async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[list[tuple[float, float | None]], str | None]:
     """The import price as a step series from ``start`` on, and its kind."""
     src = price_source(coordinator)
     if src is None:
@@ -66,14 +66,27 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
     past = await _points(hass, ent, start)
     st = hass.states.get(ent)
     reg = er.async_get(hass).async_get(ent)
-    ahead = ed.hourly_prices(reg.platform, dict(st.attributes)) if reg is not None and st is not None else []
-    if not ahead and st is not None and (v := _num(st.state)) is not None:
-        past.append((time.time(), v))
-    if ahead:                                    # the provider's list wins where it has an hour
-        past = [p for p in past if p[0] < ahead[0][0]] + ahead
-    paid = [(t, x) for t, v in past if (x := tariff(src, v)) is not None]     # #643: as you pay it
-    varies = len({round(v, 6) for _t, v in ahead}) > 1      # a fixed contract can publish a flat list
-    return sorted(paid), "dynamic" if varies else "entity"
+    ahead = ed.price_intervals(reg.platform, dict(st.attributes)) if reg is not None and st is not None else []
+    # A known spot provider remains dynamic on a flat day. A generic
+    # fixed-contract sensor can advertise a flat list, without implying
+    # the quote expires after its last advertised interval.
+    dynamic = (reg is not None and reg.platform in ed.PRICE_PLATFORMS) or len({v for _, _, v in ahead}) > 1
+    paid: dict[float, float | None] = {t: x for t, v in past if (x := tariff(src, v)) is not None}
+    if ahead and not dynamic:
+        cutoff = ahead[0][0]
+        paid = {t: value for t, value in paid.items() if t < cutoff}
+        paid.update((t, tariff(src, v)) for t, _, v in ahead)
+    elif not dynamic:
+        if st is not None and (v := _num(st.state)) is not None:
+            paid[time.time()] = tariff(src, v)
+    else:
+        cutoff = min(ahead[0][0], time.time()) if ahead else time.time()
+        paid = {t: value for t, value in paid.items() if t < cutoff}
+        paid[cutoff] = None
+        for start_at, end_at, value in ahead:
+            paid[start_at] = tariff(src, value)
+            paid[end_at] = None
+    return sorted(paid.items()), "dynamic" if dynamic else "entity"
 
 
 def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:

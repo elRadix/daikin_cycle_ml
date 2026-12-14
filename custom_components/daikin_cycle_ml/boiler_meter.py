@@ -11,6 +11,7 @@ sensor and the diagnostics section ``boiler_gas``.
 """
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable
 from datetime import timedelta
@@ -23,7 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .engine import boiler_gas as bg
-from .engine.thermal import _flow_dt_kw, boiler_signals_trusted, dt_from_attrs, flow_from_attrs
+from .engine.thermal import _flow_dt_kw, boiler_signals_trusted, dt_signed_from_attrs, flow_from_attrs
 
 STORE_VERSION = 1
 SAVE_DELAY_S = 30
@@ -45,8 +46,8 @@ def gas_entity(hass: HomeAssistant, coordinator: Any) -> str | None:
 
 
 def heat_kw(attrs: Any) -> float | None:
-    flow, dt = flow_from_attrs(dict(attrs or {})), dt_from_attrs(dict(attrs or {}))
-    return None if flow is None or dt is None else _flow_dt_kw(flow, abs(dt))
+    flow, dt = flow_from_attrs(dict(attrs or {})), dt_signed_from_attrs(dict(attrs or {}))
+    return None if flow is None or dt is None else _flow_dt_kw(flow, max(0.0, dt))
 
 
 def _outdoor(coordinator: Any) -> float | None:
@@ -82,7 +83,8 @@ class BoilerMeter:
         if st is None:
             return None, None
         try:
-            return float(st.state), st.attributes.get("unit_of_measurement")
+            value = float(st.state)
+            return (value if math.isfinite(value) and value >= 0 else None), st.attributes.get("unit_of_measurement")
         except ValueError:
             return None, st.attributes.get("unit_of_measurement")
 
@@ -93,7 +95,7 @@ class BoilerMeter:
             return None
         on = getattr(snap, "boiler_active", False) is True
         gas, unit = self._reading()
-        done = bg.step(self.state, now=now, boiler_on=on, gas=gas, unit=unit,
+        done = bg.step(self.state, now=now, boiler_on=on, gas=gas, unit=unit, meter=self.meter,
                        heat_kw=heat_kw(getattr(snap, "attrs", None)) if on else None,
                        t_out=_outdoor(self.coordinator) if on else None)
         if on or done is not None or self.state["open"] is not None:

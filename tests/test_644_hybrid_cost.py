@@ -95,7 +95,7 @@ async def test_gas_source_and_live(hass: HomeAssistant, monkeypatch: pytest.Monk
     src = ht.gas_source(hass, c)
     assert src is not None and src["formula"]["a"] == pytest.approx(1 / 11)
     hass.states.async_set("sensor.gas_price", "1.21")
-    c._expect_models = {"cop": {"0": {"cop": 3.0}, "10": {"cop": 4.0}}}
+    c._expect_models = {"cop": {"8": {"cop": 3.6}, "10": {"cop": 4.0}}}
     monkeypatch.setattr(type(c), "_outdoor_now", lambda self: 10.0)
     now = ht.live(hass, c)
     assert now is not None and now["eta_source"] == "assumed" and now["cheaper"] == "heat_pump"
@@ -234,7 +234,8 @@ async def test_switch_over_live(hass: HomeAssistant, monkeypatch: pytest.MonkeyP
     _hybrid(c)
     c.energy_setup = {"lines": {"import_price": {"number": 0.40}}}
     c.options = {**c.options, "gas_price_kwh": 0.10}
-    c._expect_models = {"cop": {"-10": {"cop": 2.0}, "10": {"cop": 4.5}}}
+    c._expect_models = {"cop": {str(t): {"cop": 3 + .125 * (t + 1)} for t in range(-6, 12, 2)}}
+    monkeypatch.setattr(type(c), "_outdoor_now", lambda self: 1.0)
     adv = ht.live(hass, c)["advice"]
     assert adv["el_from"] == "now" and adv["el"] == 0.4 and adv["t_switch"] is not None and adv["setting"] is None
     c.price_cost = {"periods": {"month": {"price_paid": 0.30}}}

@@ -63,7 +63,7 @@ async def test_preheat_offset_up_then_back_after_the_window(hass: HomeAssistant,
     hass.states.async_set(DCM, "running", _attrs(ctl, done))
     await _run(hass)
     assert len(calls["number.set_value"]) == 1                   # the minimum shift time keeps it
-    await _ctrl(hass, held=held, last={"hold": time.time() - 2400})
+    await _ctrl(hass, held=held, last={"hold": time.time() - 2400}, allowed=False)
     await _run(hass)
     assert calls["number.set_value"][-1].data["value"] == 0.0
     assert _reports(calls)[-1]["kind"] == "release" and "preheat ended: done" in _reports(calls)[-1]["reason"]
@@ -157,4 +157,31 @@ async def test_notify_only_and_no_plan(hass: HomeAssistant, tmp_path: Path) -> N
     calls = await _setup(hass, tmp_path, BP, {}, _attrs({}, {"want": None, "reason": "no_plan", "window": None}))
     await _run(hass)
     assert not calls["daikin_cycle_ml.report_action"]
+    await _stop(hass)
+
+
+@HASS
+async def test_act_requires_affirmative_readiness(hass: HomeAssistant, tmp_path: Path) -> None:
+    hass.states.async_set(OFFSET, "0", {"min": -10, "max": 10})
+    calls = await _setup(hass, tmp_path, BP, {"run_mode": "act"}, _attrs({"onecta": {"lwt_offset": OFFSET}}, _shift()))
+    # The plan is valid even while the control sensor is missing or not ready.
+    hass.states.async_remove(CTRL)
+    await _run(hass)
+    assert not calls["number.set_value"]
+    assert _reports(calls)[-1]["kind"] == "advice"
+    for state, attrs in (
+        ("ok", {}),
+        ("ok", {"act_gate": []}),
+        ("ok", {"act_gate": {"automation.other": {"allowed": True}}}),
+        ("ok", {"act_gate": {ME: True}}),
+        ("ok", {"act_gate": {ME: {"allowed": "false"}}}),
+        ("ok", {"act_gate": {ME: {"allowed": False}}}),
+        ("unavailable", {"act_gate": {ME: {"allowed": True}}}),
+    ):
+        hass.states.async_set(CTRL, state, attrs)
+        await _run(hass)
+        assert not calls["number.set_value"]
+    await _ctrl(hass, allowed=True)
+    await _run(hass)
+    assert [c.data["value"] for c in calls["number.set_value"]] == [2.0]
     await _stop(hass)
