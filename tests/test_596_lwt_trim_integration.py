@@ -80,7 +80,7 @@ async def test_value_shadow_log_control_sensor_and_diagnostics(hass: HomeAssista
     cold = _inp(now, temp=lambda i: 3.0 - 0.8 * i, room_c=21.0, target_c=21.0)
     with patch.object(type(c), "_lwt_trim_inputs", lambda self, t: cold):
         # the setup already evaluated; #623: the room settled for 15 min
-        c._lwt_trim_state = {**lt.new_state(), "room_hist": [[now - lt.ROOM_COLLECT_S, 21.0]]}
+        c._lwt_trim_state = {**lt.new_state(), "room_hist": [[now - i * lt.EVAL_S, 21.0] for i in (3, 2, 1)]}
         assert c.lwt_trim_advice["state"] is None                # first pass
         c._lwt_trim_state["eval_ts"] = 0.0
         adv = c.lwt_trim_advice

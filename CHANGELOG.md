@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Forecast-based trim waits for enough consecutive room readings after a
+  sensor outage or missed polls. Gaps no longer count as evidence (#754).
+
 - Notification quiet hours use Home Assistant’s configured timezone, even
   when the server runs in another timezone (#752).
 

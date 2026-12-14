@@ -40,6 +40,7 @@ from typing import Any
 
 from . import weather_forecast as wf
 
+ROOM_POLL_JITTER_S = 60.0   # permit a late coordinator evaluation, not a missed one
 EVAL_S = 300.0               # compute every 5 min
 GRACE_S = 1800.0             # a failing input keeps the last value this long
 HOLD_S = 2700.0              # DHW / defrost keep the last value this long
@@ -261,16 +262,22 @@ def new_state() -> dict[str, Any]:
 
 
 def room_window(state: dict[str, Any], room: float | None, now: float) -> dict[str, Any] | None:
-    """#623: the room temperature over the last hour (one reading per
-    evaluation); None until 15 min of readings are in."""
+    """Room mean after 15 min of contiguous, observed evaluation intervals."""
     hist = [h for h in state.get("room_hist") or [] if now - float(h[0]) <= ROOM_WINDOW_S]
-    if room is not None:
-        hist.append([now, room])
+    if room is None:
+        state["room_hist"] = []
+        return None
+    if hist and now - float(hist[-1][0]) > EVAL_S + ROOM_POLL_JITTER_S:
+        hist = []
+    hist.append([now, room])
     state["room_hist"] = hist
-    if not hist or now - float(hist[0][0]) < ROOM_COLLECT_S:
+    # A late poll may connect two readings, but cannot create extra evidence.
+    covered = sum(min(EVAL_S, float(current[0]) - float(prev[0]))
+                  for prev, current in zip(hist, hist[1:]))
+    if covered < ROOM_COLLECT_S:
         return None
     return {"mean_c": sum(float(h[1]) for h in hist) / len(hist),
-            "min": round((now - float(hist[0][0])) / 60.0)}
+            "min": round(covered / 60.0)}
 
 
 def step(state: dict[str, Any], inp: Mapping[str, Any], now: float,
