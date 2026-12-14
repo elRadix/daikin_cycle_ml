@@ -70,6 +70,10 @@
   charge, without claiming a nominal A7/W35 COP from a different pairing
   (#397).
 
+- Control discovery no longer substitutes a different P1/P2 bridge or
+  combines controls from unrelated Onecta devices. Changing the entry's
+  binding refreshes its controls immediately (#714).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

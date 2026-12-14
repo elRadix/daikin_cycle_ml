@@ -59,8 +59,20 @@ async def _check(hass: HomeAssistant, devices: bool) -> None:
                   "trim": "room_thermostat"}
 
 
-async def test_661_room_climate_is_the_heat_pump_zone_by_capabilities(hass: HomeAssistant) -> None:
-    await _check(hass, devices=False)
+async def test_661_unlinked_controls_are_not_combined_by_capability_or_account(hass: HomeAssistant) -> None:
+    ids = _load(hass, devices=False)
+    assert bs.detect_controls(hass)["onecta"] == {}  # capabilities do not prove a shared device
+    # Capabilities still exclude the AC when the only eligible legacy
+    # control left in the registry is the heat pump's room climate.
+    reg = er.async_get(hass)
+    for eid in ids:
+        ent = reg.async_get(eid)
+        assert ent is not None
+        if ent.translation_key != "room_temperature":
+            reg.async_update_entity(eid, disabled_by=er.RegistryEntryDisabler.USER)
+    rooms = [eid for eid in ids if hass.states.get(eid).state == "heat"
+             and reg.async_get(eid).translation_key == "room_temperature"]
+    assert bs.detect_controls(hass)["onecta"] == {"room_climate": rooms[0]}
 
 
 async def test_661_room_climate_is_the_heat_pump_zone_by_device(hass: HomeAssistant) -> None:

@@ -92,7 +92,8 @@ _P1P2_CURVE = re.compile(r"fieldsettings_1_0([0-3])_")
 _ESP_LWT = re.compile(r"espaltherma.*(leaving_water|lwt).*(target|setpoint)")
 _ESP_POWER = re.compile(r"espaltherma.*power_limit")
 
-_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+_ControlBinding = tuple[str | None, str | None, str | None]  # prefix, source type, model
+_cache: dict[str, tuple[float, _ControlBinding, dict[str, Any]]] = {}
 
 # #596: shadow mode. The comfort trim follows ``sensor.recommended_lwt_trim``
 # as soon as the entity map names it; under another key nothing follows it
@@ -149,10 +150,12 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
         if dom == "number" and _ESP_POWER.search(obj):
             esp.setdefault("power_limit", ent.entity_id)
     onecta = _pick_onecta(cands)
-    chosen: dict[str, str] = {}
-    if p1p2:
-        key = p1p2_prefix if p1p2_prefix in p1p2 else max(p1p2, key=lambda k: len(p1p2[k]))
-        chosen = p1p2[key]
+    if p1p2_prefix is not None:
+        # Match the configured bridge only. An empty prefix is a valid
+        # prefixless bridge, not permission to guess a different one.
+        chosen = p1p2.get(p1p2_prefix.split(".", 1)[-1], {})
+    else:
+        chosen = max(p1p2.values(), key=len, default={})
     backends = [name for name, found in (("p1p2", "lwt_offset" in chosen or "lwt_absolute" in chosen),
                                           ("onecta", bool(onecta)),
                                           ("espaltherma_v2", "lwt_target" in esp)) if found]
@@ -167,31 +170,42 @@ def _is_air_conditioner(ent: er.RegistryEntry) -> bool:
 
 
 def _pick_onecta(cands: Mapping[str, list[er.RegistryEntry]]) -> dict[str, str]:
-    """#661: one entity per role. An Onecta account can hold an air conditioner
-    next to the heat pump (both have a room_temperature climate): prefer the
-    device of the heat pump's own entities, never an air conditioner first."""
-    anchor = next((c[0].device_id for r in ("control_mode", "lwt_offset", "lwt_climate", "lwt_absolute", "lwt_offset_climate")
-                   for c in [cands.get(r) or []] if c and c[0].device_id), None)
+    """Resolve at most one physical Onecta device; never borrow missing roles."""
+    candidates = [(role, ent) for role, ents in cands.items()
+                  for ent in ents if not _is_air_conditioner(ent)]
+    # A lone legacy entity can still be used without establishing an association
+    # to another entity. None never links several entities to one device.
+    if len(candidates) == 1:
+        role, ent = candidates[0]
+        return {role: ent.entity_id}
+    anchor_roles = ("control_mode", "lwt_offset", "lwt_climate", "lwt_absolute", "lwt_offset_climate")
+    anchors = {ent.device_id for role, ent in candidates if role in anchor_roles}
+    devices = anchors or {ent.device_id for _, ent in candidates}
+    if len(devices) != 1 or None in devices:
+        return {}
+    device = next(iter(devices))
     out: dict[str, str] = {}
-    for role, ents in cands.items():
-        best = min(ents, key=lambda e: (_is_air_conditioner(e), anchor is not None and e.device_id != anchor))
-        out[role] = best.entity_id
+    for role, ent in candidates:
+        if ent.device_id == device:
+            out.setdefault(role, ent.entity_id)  # two zones on one verified device: keep the first
     return out
 
 
 def controls_cached(hass: HomeAssistant, entry: Any) -> dict[str, Any]:
-    """detect_controls once per CONTROLS_TTL_S per entry (a registry walk)."""
+    """Reuse a registry scan only while its effective entry binding is unchanged."""
     now = time.monotonic()
-    hit = _cache.get(entry.entry_id)
-    if hit is not None and now - hit[0] < CONTROLS_TTL_S:
-        return hit[1]
     data = {**dict(entry.data or {}), **dict(entry.options or {})}
-    res = detect_controls(hass, data.get(CONF_P1P2_PREFIX))
-    if data.get(CONF_SOURCE_TYPE) == SOURCE_TYPE_P1P2 and "p1p2" in res["backends"]:
+    binding: _ControlBinding = (data.get(CONF_P1P2_PREFIX), data.get(CONF_SOURCE_TYPE), data.get("model"))
+    hit = _cache.get(entry.entry_id)
+    if hit is not None and hit[1] == binding and now - hit[0] < CONTROLS_TTL_S:
+        return hit[2]
+    prefix, source, model = binding
+    res = detect_controls(hass, prefix)
+    if source == SOURCE_TYPE_P1P2 and "p1p2" in res["backends"]:
         res["backends"] = ["p1p2", *[b for b in res["backends"] if b != "p1p2"]]
-    res["p1p2_writes"] = p1p2_write_support(hass, data.get("model"))
+    res["p1p2_writes"] = p1p2_write_support(hass, model)
     res["unit_control"] = unit_control(hass, res)
-    _cache[entry.entry_id] = (now, res)
+    _cache[entry.entry_id] = (now, binding, res)
     return res
 
 

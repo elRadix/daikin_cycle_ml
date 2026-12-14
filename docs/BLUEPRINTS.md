@@ -124,9 +124,16 @@ What is found, and how:
 
 | Backend | Found by | Roles |
 |---|---|---|
-| Daikin Onecta | Its own entity keys (any name, any language) | `room_climate` (room temperature thermostat), `lwt_offset` (the *number* "Leaving water offset"), `lwt_offset_climate` (on/off only since Onecta 6.x), `lwt_absolute` (the *number* "Leaving water temperature" of a fixed setpoint, never used as an offset), `control_mode` and `setpoint_mode` (its sensors), `dhw` |
+| Daikin Onecta | Its own entity keys (any name, any language) and verified Home Assistant device | `room_climate` (room temperature thermostat), `lwt_offset` (the *number* "Leaving water offset"), `lwt_offset_climate` (on/off only since Onecta 6.x), `lwt_absolute` (the *number* "Leaving water temperature" of a fixed setpoint, never used as an offset), `control_mode` and `setpoint_mode` (its sensors), `dhw` |
 | P1/P2 MQTT bridge | The end of the entity id, any prefix (`hc_`, `bridge0_`, ...); with several bridges the one set in Configure, else the one with most roles | `lwt_offset` (`climate.*_lwt_deviation_heating`), `lwt_absolute` (`climate.*_lwt_abs_heating`, never used as an offset), `write_budget`, `quiet_mode`, `heat_pump_switch`, `room_climate`, `control_mode` (`select.*_fieldsettings_rt_lwt`), `setpoint_mode` (`select.*_mode_program_wd_abs`), `curve_1_00`..`curve_1_03` (only when the bridge exposes them as writable numbers); `controls.p1p2_writes`: which changes this unit type accepts |
 | ESPAltherma v2 control | MQTT numbers named like `espaltherma ... leaving water target / setpoint` and `espaltherma ... power limit` | `lwt_target`, `power_limit` |
+
+When a configured P1/P2 bridge is missing, its controls stay unresolved
+instead of falling back to another bridge. Onecta fills roles from one
+device only. If discovery cannot distinguish several heat pumps or verify
+that several unlinked entities belong together, select the intended control
+entities explicitly in the blueprint, along with the matching backend
+or method when applicable.
 
 `safe_to_adjust` is on only while the compressor runs for space heating,
 for at least 15 minutes, without a defrost. `curve_learning` is on while
