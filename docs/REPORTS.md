@@ -33,6 +33,11 @@ Per mode (heating, hot water, cooling) and for the whole heat pump
 | Coverage | Days in the period, days recorded, days with running, days that passed the checks, failed checks per type |
 | Expected (`all`, `expect`) | The house's heat loss over the period (UA, W/K), heat needed against the heat delivered, expected electricity against the actual, and the forecast's error and hit rate ([§1.1](#11-expected-against-actual)) |
 
+When trusted boiler activity overlaps a heat-pump run, the water loop can
+include gas heat. Reports retain the measured electricity, but leave that
+mode’s heat and the whole-day COP unknown. Period COP still uses only
+comparable days; period heat stays unknown if any included day is affected.
+
 ### 1.1 Expected against actual
 
 Every finished day is judged with the 120 days before it only, the way it

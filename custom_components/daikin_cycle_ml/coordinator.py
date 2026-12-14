@@ -2943,6 +2943,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 mode=snap.mode,
                 power_w=snap.power_w,
                 cop=snap.cop,
+                boiler_on=snap.boiler_active is True and _boiler_signals_trusted(snap),
             )
             await self._persist_accumulators_bounded(now)
             self._tick_mark("persist_acc")
@@ -3076,6 +3077,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._ensure_energy_acc()  # guarantees _energy_hwm exists too
         return {mode: dict(vals) for mode, vals in self._energy_hwm.items()}
 
+    def _unattributed_heat_modes(self) -> set[str]:
+        modes: set[str] = self.__dict__.setdefault("_energy_unattributed_heat_modes", set())
+        return modes
+
+    def _restore_unattributed_heat_modes(self, payload: dict[str, Any]) -> None:
+        self._unattributed_heat_modes().update(
+            m for m in ("heating", "dhw", "cooling")
+            if payload.get(f"{m}_boiler_heat_unattributed") is True
+        )
+
     def _ensure_energy_acc(self) -> dict[str, dict[str, float]]:
         """Return the instance-owned energy accumulator dict.
 
@@ -3134,6 +3145,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._outdoor_max = None
             self._source_fresh_s = 0.0
         if self._energy_day_key != day:
+            self._unattributed_heat_modes().clear()
             self._energy_day_key = day
             self._energy_acc = {
                 "heating": {"th": 0.0, "el": 0.0},
@@ -3232,6 +3244,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 isinstance(existing, dict)
                 and existing.get("day") == self._energy_day_key
             ):
+                self._restore_unattributed_heat_modes(existing)
                 db_total = sum(
                     float(existing.get(f"{m}_{k}_kwh") or 0.0)
                     for m in ("heating", "dhw", "cooling")
@@ -3264,6 +3277,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                                 loaded_hwm,
                                 self._energy_acc[m][k],
                             )
+                    new_markers = {
+                        f"{mode}_boiler_heat_unattributed": True
+                        for mode in self._unattributed_heat_modes()
+                        if existing.get(f"{mode}_boiler_heat_unattributed") is not True
+                    }
+                    if new_markers:
+                        await self.db.async_set_model_state(
+                            f"energy_acc.{self._energy_day_key}", {**existing, **new_markers}
+                        )
                     return
             payload: dict[str, Any] = {"day": self._energy_day_key}
             for mode in ("heating", "dhw", "cooling"):
@@ -3271,6 +3293,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 payload[f"{mode}_el_kwh"] = self._energy_acc[mode]["el"]
                 payload[f"{mode}_th_hwm_kwh"] = self._energy_hwm[mode]["th"]
                 payload[f"{mode}_el_hwm_kwh"] = self._energy_hwm[mode]["el"]
+                if mode in self._unattributed_heat_modes():
+                    payload[f"{mode}_boiler_heat_unattributed"] = True
             await self.db.async_set_model_state(
                 f"energy_acc.{self._energy_day_key}", payload
             )
@@ -3379,6 +3403,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 },
             }
             same_day = (self._energy_day_key == today)
+            if not same_day:
+                self._unattributed_heat_modes().clear()
+            self._restore_unattributed_heat_modes(payload)
             for m in ("heating", "dhw", "cooling"):
                 for k in ("th", "el"):
                     if same_day:
@@ -4315,6 +4342,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         mode: str,
         power_w: float | None,
         cop: float | None,
+        *,
+        boiler_on: bool = False,
     ) -> None:
         """Accumulate thermal + electrical kWh for one tick. Never raises.
 
@@ -4367,6 +4396,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     self._record_forecast_energy(now, dt_s, m, el=el)
                     if acc[m]["el"] > self._energy_hwm[m]["el"]:
                         self._energy_hwm[m]["el"] = acc[m]["el"]
+                return
+            if boiler_on:
+                # The shared water loop/COP may include gas heat. No supported
+                # thermal source independently meters HP output during co-fire.
+                self._unattributed_heat_modes().add(m)
+                if power_w is not None and math.isfinite(power_w) and power_w > 0.0:
+                    acc = self._ensure_energy_acc()
+                    el = (power_w / 1000.0) * dt_s / 3600.0
+                    acc[m]["el"] += el
+                    self._record_forecast_energy(now, dt_s, m, el=el)
+                    self._energy_hwm[m]["el"] = max(self._energy_hwm[m]["el"], acc[m]["el"])
                 return
             kw_th, _src = _compute_thermal_power_live(
                 power_w=power_w,
