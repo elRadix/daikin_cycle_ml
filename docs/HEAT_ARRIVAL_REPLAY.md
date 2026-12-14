@@ -8,13 +8,12 @@ water-side heat reaches the room. The replay compares an immediate-arrival model
 with a first-order arrival model. It does not update a sensor, planner, blueprint,
 database, or heat pump. Immediate arrival remains the planner's behavior.
 
-Run against a local copy of prepared, paired data:
+The replay is a development check, not a workflow for Home Assistant users.
+Do not ask users to run scripts or export data. The follow-up integration should
+obtain eligible paired measurements automatically from Home Assistant history
+and leave the current plan unchanged when the evidence is insufficient.
 
-```sh
-python3 scripts/heat_arrival_replay.py /path/to/private-heat-arrival.json
-```
-
-## Input
+## Internal evidence format
 
 The root JSON object has these fields:
 
