@@ -110,6 +110,9 @@
   registered. The blueprints' 2-minute clock trigger could add one run when CI
   crossed an even minute between the two runs (`assert 2 == 1`).
 
+- Hot-water learning measures tank sample coverage against the actual length
+  of each local day, including 23- and 25-hour DST days (#827).
+
 ## [2.0.0-beta.2] - 2026-12-14
 
 ### Added

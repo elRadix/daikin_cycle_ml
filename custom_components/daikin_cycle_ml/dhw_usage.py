@@ -341,11 +341,12 @@ class DhwUsage:
         today = _day_of(now)[0]
         today_d = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
         draws = dt_.draws(samples, litres_of(self.coordinator))
+        zone = dt_util.get_default_time_zone()
         self.profile = dprof.profile(
-            draws, dprof.days_of(samples, _day_of, dt_.STEP_S),
+            draws, dprof.days_of(samples, _day_of, dt_.STEP_S, zone=zone),
             _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S, today=today,
             week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7)
-        self.profile["quiet_weekdays"] = dprof.quiet_weekdays(samples, draws, today_d, dt_util.get_default_time_zone())
+        self.profile["quiet_weekdays"] = dprof.quiet_weekdays(samples, draws, today_d, zone)
         self.advice = await self.async_advise(now, samples)
         return self.profile
 
