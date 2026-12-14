@@ -41,15 +41,24 @@ def _conf(n: int) -> str:
 
 
 def days_of(samples: Sequence[tuple[float, float, int]], day_of: Callable[[float], Day],
-            step_s: int = 60) -> dict[str, tuple[int, float]]:
+            step_s: int = 60, *, zone: dt.tzinfo = dt.timezone.utc) -> dict[str, tuple[int, float]]:
     """Local date -> (weekday, share of the day the series covers)."""
     count: dict[str, list[Any]] = {}
     for ts, _t, _f in samples:
         d, wd = day_of(ts)
         c = count.setdefault(d, [wd, 0])
         c[1] += 1
-    per_day = 86400 / step_s
-    return {d: (int(wd), min(1.0, n / per_day)) for d, (wd, n) in count.items()}
+    out: dict[str, tuple[int, float]] = {}
+    for d, (wd, n) in count.items():
+        first, end = _day_bounds(dt.date.fromisoformat(d), zone)
+        out[d] = (int(wd), min(1.0, n * step_s / (end - first)))
+    return out
+
+
+def _day_bounds(day: dt.date, zone: dt.tzinfo) -> tuple[float, float]:
+    first = dt.datetime.combine(day, dt.time(), zone).timestamp()
+    end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), zone).timestamp()
+    return first, end
 
 
 def profile(draws: Sequence[Mapping[str, Any]], covered: Mapping[str, tuple[int, float]],
@@ -120,8 +129,7 @@ def quiet_weekdays(
     for day, samples_at in by_day.items():
         if day.weekday() in contradicted:
             continue
-        first = dt.datetime.combine(day, dt.time(), zone).timestamp()
-        end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), zone).timestamp()
+        first, end = _day_bounds(day, zone)
         times = [first, *sorted(samples_at), end]
         if len(samples_at) * tank.STEP_S < 0.98 * (end - first):
             continue
