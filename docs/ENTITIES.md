@@ -254,6 +254,14 @@ history of the tank temperature.
 | `standing_loss_k_per_h`, `standing_loss_kwh_day` | Fall of the tank without draws or reheats, and its energy per day |
 | `standing_loss_tank_c`, `standing_loss_hours` | Mean tank temperature and hours behind that figure |
 | `volume_training` | Read-only weekly demand comparison for documented ESPAltherma v2 cylinders when no volume is already configured or known. Includes nominal litres, training days, timing, readiness, and modeled weekday kWh. It does not replace the active training profile or drive hot-water control. |
+
+For the documented ETVX12S23EJ6V, the diagnostics can also compare 30-minute
+R5T forecasts with and without a second reading from the same ESPAltherma v2
+combined report. Both scores use the same later R5T observations; forecasts use
+only earlier outcomes. The comparison does not confirm the second probe's
+position, measure water drawn or change reserve, timing or control. Summary
+errors remain unavailable until enough paired predictions have been scored.
+
 | `hp_max_tank_c` | Highest temperature a reheat reached without the electric heater (7 days) |
 | `tank_c`, `litres` | Last tank temperature and the volume used |
 | `profile` | The weekly pattern (phase 2, every 6 h, not recorded): per weekday the days learned, `confidence` (`low` below 3 days, `medium`, `high` from 6), `kwh_day` and `slots` (30 min, local time: `kwh` mean, `p` chance of a draw, `kwh_draw` energy of a draw when there is one, at the draw's onset). Eight weeks, each week weighing 0.8 per week of age; days the series covers less than 80 % and today are left out, a covered day without a draw is an away day (`away_days`, not learned). `ready` from 7 learned days, else `reason` `few_days` (or `no_draws` when every covered day was without a draw) |

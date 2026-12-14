@@ -4,6 +4,10 @@
 
 ### Added
 
+- Compare short-term tank temperature forecasts with and without a second
+  ESPAltherma v2 reading on matching held-out outcomes. The read-only
+  diagnostic does not infer usable hot water or authorize reheats (#919).
+
 - Compare learned hot-water demand using Daikin's documented tank capacity on
   supported ESPAltherma v2 units, without replacing the active profile (#919).
 

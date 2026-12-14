@@ -37,12 +37,13 @@ from .const import (
     tolerant_on,
 )
 from .dhw_one_off import DhwOneOff
-from .dhw_probe_display import companion, documented_layout, reported_v2_model
+from .dhw_probe_display import SECOND_ATTRIBUTE, companion, documented_layout, reported_v2_model
 from .engine import dhw_advice as dadv
 from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
 from .engine import dhw_extra as extra
 from .engine import dhw_move as dmove
+from .engine import dhw_probe_validation as probe_validation
 from .engine import dhw_profile as dprof
 from .engine import dhw_schedule as dsch
 from .engine import dhw_tank as dt_
@@ -304,11 +305,35 @@ class DhwUsage:
             updated = validation.advance(
                 self._validation_state, now=now, temp=temp, observed_at=latest, source=source, loss_kph=loss,
             )
+            paired = self._paired_probe_validation(now, temp, latest, tank_entity, source, updated)
+            if paired is not None:
+                updated["paired_probe"] = paired
             if updated != self._validation_state:
                 await db.async_set_model_state(validation.KEY, updated)
                 self._validation_state = updated
         except (*DB_ERRORS, KeyError, TypeError) as err:
             _LOGGER.debug("Hot-water validation evidence not retained: %s", err)
+
+    def _paired_probe_value(self, tank_entity: str | None) -> tuple[bool, float | None]:
+        # Only a combined v2 report supplies both readings in one payload.
+        if self.hass is None or tank_entity is None:
+            return False, None
+        st = self.hass.states.get(tank_entity)
+        if st is None or SECOND_ATTRIBUTE not in st.attributes or not documented_layout(self.hass, tank_entity):
+            return False, None
+        return True, _num(st.attributes[SECOND_ATTRIBUTE])
+
+    def _paired_probe_validation(
+        self, now: float, temp: float | None, latest: float | None,
+        tank_entity: str | None, source: str, state: Mapping[str, Any],
+    ) -> dict[str, Any] | None:
+        supported, secondary = self._paired_probe_value(tank_entity)
+        if not supported:
+            return None
+        return probe_validation.advance(
+            state.get("paired_probe") or {}, now=now, source=source,
+            primary=temp, secondary=secondary, observed_at=latest,
+        )
 
     async def validation_summary(self) -> dict[str, Any]:
         """Diagnostic-only evidence; unavailable storage is not zero pairs."""
@@ -317,7 +342,15 @@ class DhwUsage:
             return {"status": "storage_unavailable"}
         try:
             saved = await db.async_get_model_state(validation.KEY)
-            return validation.summarize(saved if isinstance(saved, dict) else {})
+            state = saved if isinstance(saved, dict) else {}
+            summary = validation.summarize(state)
+            _, _, entity = self._tank_observation()
+            if entity is not None and self._paired_probe_value(entity)[0]:
+                paired = state.get("paired_probe") or {}
+                source = hashlib.sha256(entity.encode()).hexdigest()
+                summary["paired_probe"] = probe_validation.summarize(
+                    paired if paired.get("source") == source else {})
+            return summary
         except (*DB_ERRORS, KeyError, TypeError):
             return {"status": "storage_unavailable"}
 
