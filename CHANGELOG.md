@@ -4,6 +4,10 @@
 
 ### Added
 
+- Preview the best time for an extra hot-water reheat from the Planner
+  card. See the proposed start, ready-by time and why it was chosen;
+  the preview never queues a device action (#894).
+
 - Preview compatible Home Assistant tariffs automatically in Planner (Octopus
   Agile GB, Nord Pool BE/FR/NL, EnergyZero NL and Zonneplan NL). Explicit
   prices still win. Auto rates stay out of cost records and controls (#882).
@@ -112,6 +116,9 @@
 
 - Recover incomplete live-cycle ML observations once after restart without
   replaying old history or training an absorbed cycle twice (#853).
+
+- Efficient Heating Timing keeps fixed-tariff COP shifts in Advise. Equal rates and
+  incomplete price windows no longer count as evidence for Act or Ask (#884).
 
 - Prevent a manual ML relearn from overwriting newer live observations for
   the same heat pump (#854).

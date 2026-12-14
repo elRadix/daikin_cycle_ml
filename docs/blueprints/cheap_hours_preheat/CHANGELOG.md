@@ -1,5 +1,11 @@
 # Changelog: Efficient Heating Timing
 
+## [1.0.3] - 2026-12-14
+
+- Keep fixed-rate efficiency advice advisory and unscored. Require a
+  validated dynamic tariff for new Ask or Act actions; existing holds can
+  still be released (#884).
+
 ## [1.0.2] - 2026-12-14
 
 - Rename the blueprint and explain what fixed-tariff users can see in

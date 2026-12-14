@@ -113,7 +113,8 @@ in **Settings** or **Configure → Energy**.
   **Schedule, weekly pattern and safety** for the temperature history, energy
   drawn, schedule, and the unit's own disinfection information. Litres mixed
   to 40 °C are estimated from heat drawn, assuming 10 °C cold water, not
-  measured at the tap. See the [Hot Water guide](../../../docs/design/hot-water-comfort-beta.md).
+  measured at the tap. To use the one-tap button, see
+  [Preview extra hot water](#preview-extra-hot-water). See the [Hot Water guide](../../../docs/design/hot-water-comfort-beta.md).
 
 - **Savings**: a week / month / year switch over the **measured** cost of
   the heat pump's electricity (cost, kWh, the price paid) against the same
@@ -170,6 +171,26 @@ in **Settings** or **Configure → Energy**.
   only at medium or high confidence; #639).
   The third, *☀ 42 % green this month*, is the share of the heat pump's
   electricity from your own solar (#641).
+
+## Preview extra hot water
+
+In **Planner → Hot water → Extra hot water**, tap **Find the best time**.
+There is no time picker. The Planner checks whether extra heat is useful
+before the next expected need and compares trustworthy spare solar with
+expected heat-pump efficiency. It gives you a proposed start, an estimated
+ready-by time, a suggested tank target and the reason it chose the slot.
+If the tank already has enough reserve, the usual reheat is sufficient,
+or the data cannot support a suggestion, it explains why instead.
+
+[<img src="screenshot-extra-hot-water-preview.png" width="370" alt="Extra Hot Water panel after tapping Find the best time: suggested start 13:00, ready by 14:00, target 49.5 °C, and no reheat queued">](screenshot-extra-hot-water-preview.png)
+
+*Example from the beta preview using synthetic data. Spare solar after
+household and battery needs is the reason for the suggested slot.*
+
+**Preview only:** The button is for Home Assistant administrators. Tapping
+does not queue or start a boost, change the normal schedule or tank setting,
+or alter disinfection. The time shown is a suggestion, not a scheduled
+start. Scheduling and cancellation are tracked separately in [#894](https://github.com/elRadix/daikin_cycle_ml/issues/894).
 
 ## Where the numbers come from
 

@@ -279,9 +279,12 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                                              start=model_start, basis=basis)
     from .control import tracker_of  # pylint: disable=import-outside-toplevel
     tracker = tracker_of(coordinator)
-    if tracker is not None:          # #643 PR 4: the week's prices score the pre-heat advice
-        if kept := ps.keep_prices(tracker.state.get("price_hours") or [], res["price"], now):
-            tracker.state["price_hours"] = kept
+    if tracker is not None:          # #884: fixed quotes cannot become dynamic price evidence
+        dynamic_rows = res["price"] if kind == "dynamic" else []
+        if kept := ps.keep_prices(tracker.state.get("dynamic_price_hours") or [], dynamic_rows, now):
+            tracker.state["dynamic_price_hours"] = kept
+        else:
+            tracker.state.pop("dynamic_price_hours", None)
     return res
 
 

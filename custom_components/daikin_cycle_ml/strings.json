@@ -1308,6 +1308,16 @@
     }
   },
   "services": {
+    "request_dhw_boost": {
+      "description": "Estimate when to heat extra hot water. This preview does not switch equipment on.",
+      "fields": {
+        "entry_id": {
+          "description": "The heat pump to preview.",
+          "name": "Config entry"
+        }
+      },
+      "name": "Preview extra hot water"
+    },
     "archive_legacy_db": {
       "description": "Rename the current per-entry DB to .legacy-[timestamp] and start fresh on next reload. Preserved for audit.",
       "fields": {

@@ -69,6 +69,15 @@
     .hw-tank .readout { fill: var(--primary-text-color, #17242d); font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
     .hw-reserve-label { margin-top: 5px; font-size: .88em; }
     .hw-measure { font-size: .79em; color: var(--secondary-text-color); }
+    .hw-extra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px; margin: 12px 0; border: 1px solid var(--divider-color); border-radius: 16px; }
+    .hw-extra > div:first-child { flex: 1 1 200px; min-width: 0; }
+    .hw-extra h4, .hw-extra p { margin: 0 0 5px; }
+    .hw-extra-status { font-weight: 700; margin: 6px 0 3px; }
+    .hw-extra-action { flex: 0 1 auto; max-width: 100%; }
+    .hw-extra-action .btn { margin: 0; white-space: normal; }
+    @media (max-width: 420px) { .hw-extra-action, .hw-extra-action .btn { width: 100%; } }
+
     .hw-tank .steam { opacity: 0; stroke-width: 1.8; }
     .hw-tank.heating .steam { opacity: .85; animation: hw-steam 2.2s ease-in-out infinite alternate; }
     @keyframes hw-steam { from { opacity: .35; transform: translateY(3px); } to { opacity: .9; transform: translateY(-2px); } }

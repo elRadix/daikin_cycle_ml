@@ -239,6 +239,20 @@ const assert = require("node:assert/strict");
         hass.states[waterId].last_updated = "shower-day fixture";
         card.hass = hass;
       };
+      window.boostCalls = [];
+      window.enableBoostPreview = (admin = true) => {
+        hass.user = {is_admin:admin};
+        // The request is tied to the tank entity, not a different sensor on the card.
+        hass.entities[planId].config_entry_id = "other_entry";
+        hass.entities[waterId].config_entry_id = "tank_entry";
+        hass.states[waterId].attributes.extra_boost = {state:"idle",can_preview:true};
+        hass.states[waterId].last_updated = "boost ready " + admin;
+        hass.callWS = async (msg) => {
+          window.boostCalls.push(msg);
+          return {response:{state:"preview",reason:"solar",start_ts:now+3600,ready_by_ts:now+7200,target_c:49.5}};
+        };
+        card.hass = hass;
+      };
       window.setVerifiedHeat = () => {
         flags.heating = true;
         hass.states[waterId].last_updated = "source change";
@@ -369,6 +383,23 @@ const assert = require("node:assert/strict");
     assert.equal(await card.locator(".hw-event-details time").count(),5);
     assert.match(await card.locator(".hw-details").innerText(), /240 L.*40 °C/);
     assert.equal(await card.locator("button[data-action='boost']").count(),0);
+    assert.equal(await card.locator("[data-hw-boost]").count(),0);
+    await page.evaluate(() => window.enableBoostPreview(false));
+    const extra = card.locator(".hw-extra");
+    const button = extra.locator('[data-hw-boost="preview"]');
+    assert.ok(await button.isDisabled());
+    await page.evaluate(() => window.enableBoostPreview(true));
+    assert.ok(await button.isEnabled());
+    if (mobile) await button.tap();
+    else { await button.focus(); await page.keyboard.press("Enter"); }
+    await extra.getByRole("status").getByText(mobile ? /Preview only/ : /Aperçu uniquement/).waitFor();
+    assert.match(await extra.innerText(), /13:00/);
+    assert.match(await extra.innerText(), /14:00/);
+    assert.match(await extra.innerText(), /49[.,]5 °C/);
+    assert.equal(await extra.locator('[data-hw-boost="cancel"]').count(),0);
+    assert.deepEqual(await page.evaluate(() => window.boostCalls), [{type:"call_service",domain:"daikin_cycle_ml",
+      service:"request_dhw_boost",service_data:{entry_id:"tank_entry"},return_response:true}]);
+    assert.ok(await extra.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });
 """

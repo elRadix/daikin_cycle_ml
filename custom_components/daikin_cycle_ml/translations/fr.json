@@ -1193,6 +1193,16 @@
         }
     },
     "services": {
+    "request_dhw_boost": {
+      "description": "Estimez quand produire un supplément d’eau chaude. Cet aperçu ne démarre aucun appareil.",
+      "fields": {
+        "entry_id": {
+          "description": "La pompe à chaleur concernée.",
+          "name": "Entrée de configuration"
+        }
+      },
+      "name": "Prévoir un supplément d’eau chaude"
+    },
         "reset_counters": {
             "name": "Remettre les compteurs à zéro",
             "description": "Remet à zéro les compteurs du jour (tous ou une partie).",

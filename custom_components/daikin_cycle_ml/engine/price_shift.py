@@ -9,20 +9,24 @@ the blueprint's own inputs: comfort floor and ceiling, minimum on and off
 time and the capacity tariff (the plan itself already stays under it).
 
 The advice of the blueprint in Advise mode is scored afterwards on the
-prices that were really paid (``advice_outcome``): a pre-heat was right
+dynamic tariff prices (``advice_outcome``): a pre-heat was right
 when its hours cost less than the day around them, a coast when they cost
-more. The hourly prices are kept for a week (``keep_prices``).
+more. Equal quotes and fixed tariffs cannot validate an efficiency shift.
+Dynamic hourly prices are kept for a week (``keep_prices``).
 
 Pure: no Home Assistant import.
 """
 from __future__ import annotations
 
 import datetime as dt
+import math
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 from typing import Any
 
 H = 3600.0
 KINDS = ("preheat", "coast")
+TARIFF_EVIDENCE = "dynamic_tariff"
 PRICE_KEEP_S = 7 * 86400.0
 AROUND_S = 12 * H            # the day around an advised window, for its score
 TEXTS = {
@@ -34,6 +38,17 @@ TEXTS = {
            "coast": "Roue libre {start}–{end} : heures chères, la maison vit sur la chaleur stockée."},
     "it": {"preheat": "Preriscaldo {start}–{end}: il calore costa meno ora (prezzo ÷ COP), {save} risparmiati oggi.",
            "coast": "Inerzia {start}–{end}: ore care, la casa vive del calore accumulato."},
+}
+
+FIXED_TEXTS = {
+    "en": {"preheat": "Pre-heat {start}–{end}: the model expects the heat pump to run more efficiently now.",
+           "coast": "Coast {start}–{end}: the model expects stored heat to cover this window."},
+    "nl": {"preheat": "Voorstoken {start}–{end}: volgens het model draait de warmtepomp nu efficiënter.",
+           "coast": "Uitrollen {start}–{end}: volgens het model volstaat de opgeslagen warmte."},
+    "fr": {"preheat": "Préchauffe {start}–{end} : le modèle prévoit un meilleur rendement maintenant.",
+           "coast": "Roue libre {start}–{end} : le modèle prévoit que la chaleur stockée suffit."},
+    "it": {"preheat": "Preriscaldo {start}–{end}: il modello prevede un rendimento maggiore ora.",
+           "coast": "Inerzia {start}–{end}: secondo il modello basta il calore accumulato."},
 }
 
 
@@ -67,12 +82,14 @@ def decide(day_plan: Mapping[str, Any] | None, *, now: float, defrost: bool, sol
     if w is None:
         return {"want": None, "reason": "done" if ws else "no_action", "window": None}
     save = _num(p.get("saving_cost")) or 0.0
+    texts = FIXED_TEXTS if p.get("price_kind") == "fixed" else TEXTS
     win = {**w, "minutes": round((w["end"] - max(now, w["start"])) / 60.0), "saving_cost": round(save, 2),
-           "text": TEXTS.get(lang, TEXTS["en"])[w["kind"]].format(
+           "text": texts.get(lang, texts["en"])[w["kind"]].format(
                start=hhmm(w["start"], tz), end=hhmm(w["end"], tz), save=f"{save:.2f}")}
     reason = ("not_yet" if cur is None else "solar" if solar_want
               else "defrost" if defrost and w["kind"] == "preheat" else None)
-    return {"want": w["kind"] if reason is None else None, "reason": reason, "window": win}
+    return {"want": w["kind"] if reason is None else None, "reason": reason, "window": win,
+            "price_kind": p.get("price_kind")}
 
 
 def keep_prices(rows: list[list[float]], price: Sequence[Mapping[str, Any]], now: float) -> list[list[float]]:
@@ -83,15 +100,23 @@ def keep_prices(rows: list[list[float]], price: Sequence[Mapping[str, Any]], now
 
 
 def advice_outcome(rec: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, Any] | None:
-    """Were the advised hours cheaper (pre-heat, ``comfort_k`` > 0) or
-    dearer (coast) than the day around them, at the prices paid."""
+    """Score only a dynamic tariff comparison, never efficiency or savings."""
+    if rec.get("price_kind") != "dynamic":
+        return None
     t0, t1, ck = _num(rec.get("slot_ts")), _num(rec.get("check_ts")), _num(rec.get("comfort_k"))
-    rows = [(float(h), float(v)) for h, v in state.get("price_hours") or []]
     if t0 is None or t1 is None or ck is None or ck == 0 or t1 <= t0:
         return None
-    inside = [v for h, v in rows if t0 <= h < t1]
-    around = [v for h, v in rows if t0 - AROUND_S <= h < t1 + AROUND_S]
-    if not inside or len(around) <= len(inside):
+    rows = {h: v for h, v in state.get("dynamic_price_hours") or [] if math.isfinite(h) and math.isfinite(v)}
+    inside = sorted((h, v) for h, v in rows.items() if h < t1 and t0 < h + H)
+    if (not inside or inside[0][0] > t0 or inside[-1][0] + H < t1
+            or any(b[0] - a[0] != H for a, b in pairwise(inside))):
         return None
-    mi, ma = sum(inside) / len(inside), sum(around) / len(around)
-    return {"right": mi < ma if ck > 0 else mi > ma, "price_window": round(mi, 4), "price_day": round(ma, 4)}
+    around = [v for h, v in rows.items() if t0 - AROUND_S <= h < t1 + AROUND_S]
+    if len(around) <= len(inside):
+        return None
+    mi = sum(v * (min(t1, h + H) - max(t0, h)) for h, v in inside) / (t1 - t0)
+    ma = sum(around) / len(around)
+    if math.isclose(mi, ma, abs_tol=1e-9):
+        return None
+    return {"right": mi < ma if ck > 0 else mi > ma, "price_window": round(mi, 4), "price_day": round(ma, 4),
+            "evidence": TARIFF_EVIDENCE}
