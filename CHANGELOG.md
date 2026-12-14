@@ -163,6 +163,9 @@
 
 ### Changed
 
+- Record beta turnover datasheet coverage and the optional EMHASS bridge,
+  with remaining field validation tracked separately (#631, #656, #877).
+
 - Document the beta ML v3 validation fixes and the field evidence still
   required for model promotion (#673).
 
