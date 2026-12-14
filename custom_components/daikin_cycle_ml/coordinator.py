@@ -2043,7 +2043,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self._persist_kmeans_attempt(ok=False, reason="fetch_failed")
             return {"ok": False, "reason": "fetch_failed"}
         try:
-            state = kmeans_v2.train(cycles, short_run_min=self._short_run_min())
+            # Consult durable identity even for a manual recompute before
+            # startup has loaded the old model into memory.
+            previous = await self.db.async_get_model_state("kmeans_state")
+            state = kmeans_v2.train(cycles, short_run_min=self._short_run_min(), previous=previous)
+        except kmeans_v2.AmbiguousClusterIdentity:
+            _LOGGER.warning("kmeans: ambiguous stored mode identity; existing cycle IDs retained")
+            await self._persist_kmeans_attempt(ok=False, reason="ambiguous_identity")
+            return {"ok": False, "reason": "ambiguous_identity"}
         except Exception:
             _LOGGER.exception("kmeans run failed")
             await self._persist_kmeans_attempt(ok=False, reason="kmeans_failed")
@@ -6322,9 +6329,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if data:
                 # Restore observations, not the policy saved alongside them.
                 # Older databases may have a different or omitted minimum.
-                self.adaptive = AdaptiveThresholds.from_dict({
+                restored = AdaptiveThresholds.from_dict({
                     **data, "min_samples": _configured_adaptive_min_samples(self.options),
                 })
+                if restored.total_samples() == 0 and restored.sample_count()["days"] == 0 and any(
+                    data.get(key) for key in ("run_min", "off_min", "daily_cycles")
+                ):
+                    return False
+                self.adaptive = restored
                 return True
         except Exception:
             _LOGGER.exception("adaptive load failed")
@@ -7111,6 +7123,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if data.get("version") != kmeans_v2.KMEANS_VERSION:
                 _LOGGER.info("kmeans_state is v1: retrained by the ML v2 relearn")
                 return False
+            # A corrupt mode directory must not reach the startup repair
+            # that matches historic cycle IDs to centroids.
+            kmeans_v2.mode_id_bases(data)
             self._apply_kmeans_state(data)
             return True
         except Exception:

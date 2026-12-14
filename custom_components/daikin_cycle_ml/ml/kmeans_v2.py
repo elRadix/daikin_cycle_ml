@@ -16,7 +16,8 @@ v2:
   short-run threshold is "pendulum", over 180 min "long_cycle", else
   "normal" (two clusters can share a label).
 
-Cluster ids are global ints (cycles.cluster_id): mode index * 10 + i.
+Cluster ids are global ints (cycles.cluster_id): a persisted mode base +
+the centroid index. New modes do not displace previously published bases.
 Pure Python, no Home Assistant imports.
 """
 from __future__ import annotations
@@ -34,6 +35,51 @@ MIN_CYCLES_PER_MODE = 12
 MIN_DIM_COVERAGE = 0.5        # a dimension measured in < 50 % of runs is dropped
 LONG_CYCLE_MIN = 180.0
 ID_STRIDE = 10
+MODE_BASES = {"cooling": 0, "dhw": 10, "heating": 20, "defrost": 30, "unknown": 40}
+
+
+class AmbiguousClusterIdentity(ValueError):
+    """The existing model cannot identify its historical mode slots uniquely."""
+
+
+def mode_id_bases(state: Any) -> dict[str, int]:
+    """Recover and validate mode reservations, including legacy v2 payloads."""
+    if not isinstance(state, Mapping) or state.get("version") != KMEANS_VERSION:
+        return {}
+    reservations = state.get("mode_id_bases", {})
+    models = state.get("modes", {})
+    if not isinstance(reservations, Mapping) or not isinstance(models, Mapping):
+        raise AmbiguousClusterIdentity("Invalid mode identity directory")
+    bases: dict[str, int] = {}
+
+    def add(mode: Any, base: Any) -> None:
+        if (not isinstance(mode, str) or not mode or not isinstance(base, int) or isinstance(base, bool)
+                or base < 0 or base % ID_STRIDE or (mode in bases and bases[mode] != base)):
+            raise AmbiguousClusterIdentity("Invalid or conflicting mode base")
+        bases[mode] = base
+
+    for mode, base in reservations.items():
+        add(mode, base)
+    for mode, model in models.items():
+        if not isinstance(model, Mapping):
+            raise AmbiguousClusterIdentity("Invalid mode model")
+        centers = model.get("centroids", ())
+        if not isinstance(centers, (list, tuple)) or len(centers) > ID_STRIDE:
+            raise AmbiguousClusterIdentity("Centroids exceed their reserved mode range")
+        add(mode, model.get("id_base"))
+    if len(set(bases.values())) != len(bases):
+        raise AmbiguousClusterIdentity("Multiple modes share a cluster base")
+    return bases
+
+
+def _reserve_base(mode: str, bases: dict[str, int]) -> int:
+    if mode not in bases:
+        used = set(bases.values())
+        preferred = MODE_BASES.get(mode)
+        if preferred is None or preferred in used:
+            preferred = max((*MODE_BASES.values(), *used), default=0) + ID_STRIDE
+        bases[mode] = preferred
+    return bases[mode]
 
 
 def _flag(v: Any) -> bool:
@@ -98,19 +144,28 @@ def _train_mode(
         sd.append(max(math.sqrt(var), 1e-6))
     # duration is always kept: _train_rows drops runs without it
     vecs = [_vector(r, dims, mu, sd) for r in rows]
-    res = kmeans(vecs, k=min(k, max(1, len(rows) // 4)))
+    res = kmeans(vecs, k=min(k, ID_STRIDE, max(1, len(rows) // 4)))
+    mu = [round(x, 6) for x in mu]
+    sd = [round(x, 6) for x in sd]
+    centers = [[round(x, 5) for x in c] for c in res.centroids]
+    # The solver reports memberships before its final centroid update.
+    # Measure support using the same serialized geometry as live assignment.
+    sizes = [0] * len(centers)
+    for row in rows:
+        index = nearest_centroid(_vector(row, dims, mu, sd), centers)
+        if index is None:
+            return None
+        sizes[index] += 1
+    supported = [(c, n) for c, n in zip(centers, sizes, strict=True) if n]
     d_i = dims.index("duration_s")
-    labels = [
-        _label(c[d_i] * sd[d_i] + mu[d_i], short_run_min) for c in res.centroids
-    ]
     return {
         "dims": dims,
-        "mu": [round(x, 6) for x in mu],
-        "sd": [round(x, 6) for x in sd],
-        "centroids": [[round(x, 5) for x in c] for c in res.centroids],
-        "labels": labels,
-        "sizes": res.cluster_sizes(),
-        "n": len(rows),
+        "mu": mu,
+        "sd": sd,
+        "centroids": [c for c, _ in supported],
+        "labels": [_label(c[d_i] * sd[d_i] + mu[d_i], short_run_min) for c, _ in supported],
+        "sizes": [n for _, n in supported],
+        "n": sum(sizes),
     }
 
 
@@ -119,20 +174,23 @@ def train(
     *,
     short_run_min: float = 20.0,
     k: int = DEFAULT_K,
+    previous: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Train one model per mode. Returns the kmeans_state payload."""
+    """Train one model per mode, retaining published mode reservations."""
+    bases = mode_id_bases(previous)
     by_mode = _train_rows(cycles)
     modes: dict[str, Any] = {}
-    for idx, mode in enumerate(sorted(by_mode)):
-        model = _train_mode(by_mode[mode], short_run_min, k)
+    for mode, rows in sorted(by_mode.items()):
+        model = _train_mode(rows, short_run_min, k)
         if model is not None:
-            model["id_base"] = idx * ID_STRIDE
+            model["id_base"] = _reserve_base(mode, bases)
             modes[mode] = model
     n = sum(m["n"] for m in modes.values())
     return {
         "version": KMEANS_VERSION,
         "short_run_min": short_run_min,
         "modes": modes,
+        "mode_id_bases": bases,
         "n": n,
         "k": sum(len(m["centroids"]) for m in modes.values()),
     }

@@ -74,7 +74,10 @@ _POSITIVE_ONLY = frozenset({"duration_s", "rps_avg", "cop_avg", "lwt_avg", "ther
 def _num(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    f = float(value)
+    try:
+        f = float(value)
+    except OverflowError:
+        return None
     return f if math.isfinite(f) else None
 
 
@@ -149,7 +152,10 @@ class _Stat:
     def from_list(cls, raw: Any) -> _Stat:
         try:
             n, mean, var = raw
-            return cls(int(n), float(mean), float(var))
+            mean, var = _num(mean), _num(var)
+            if type(n) is not int or n < 0 or mean is None or var is None or var < 0:
+                return cls()
+            return cls(n, mean, var)
         except (TypeError, ValueError):
             return cls()
 
@@ -252,7 +258,7 @@ class BehaviourBaseline:
         z: dict[str, float] = {}
         groups: dict[str, str] = {}
         for name in BEHAVIOUR_DIMS:
-            raw = values.get(name)
+            raw = _num(values.get(name))
             if raw is None:
                 continue
             hit = self._group_for(m, band, name)
@@ -272,7 +278,7 @@ class BehaviourBaseline:
         keys = [m] if band is None else [m, f"{m}|{band}"]
         learned = False
         for name in BEHAVIOUR_DIMS:
-            raw = values.get(name)
+            raw = _num(values.get(name))
             if raw is None:
                 continue
             x = scaled_value(name, raw)
@@ -328,14 +334,17 @@ class BehaviourBaseline:
             dim = data.get("dim") if isinstance(data, Mapping) else None
             bb._migrated_from_dim = dim if isinstance(dim, int) else 0
             return bb
-        bb = cls(alpha=float(data.get("alpha", DEFAULT_ALPHA)))
-        for key, g in (data.get("groups") or {}).items():
+        alpha = _num(data.get("alpha"))
+        bb = cls(alpha=alpha if alpha is not None and 0 < alpha <= 1 else DEFAULT_ALPHA)
+        groups = data.get("groups")
+        for key, g in (groups.items() if isinstance(groups, Mapping) else ()):
             if isinstance(g, Mapping):
                 bb._groups[str(key)] = {
                     str(n): _Stat.from_list(v) for n, v in g.items() if n in STD_FLOOR
                 }
-        for key, v in (data.get("streak") or {}).items():
-            if isinstance(v, int) and not isinstance(v, bool):
+        streak = data.get("streak")
+        for key, v in (streak.items() if isinstance(streak, Mapping) else ()):
+            if type(v) is int and v >= 0:
                 bb._streak[str(key)] = v
         return bb
 

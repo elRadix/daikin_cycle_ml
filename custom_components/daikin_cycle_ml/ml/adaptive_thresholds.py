@@ -6,6 +6,7 @@ Each threshold adapts to the actual behaviour of this heat pump.
 from __future__ import annotations
 
 import logging
+import math
 from collections import defaultdict
 from collections.abc import Mapping
 from typing import Any
@@ -24,6 +25,15 @@ SHORT_RUN_PCT = 5.0
 # #443: history bound per mode (~90 days at 16 runs a day) and in days
 MAX_SAMPLES_PER_MODE = 1500
 MAX_DAYS = 90
+
+
+def _finite(value: Any) -> bool:
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def _percentile(values: list[float], pct: float) -> float:
@@ -70,24 +80,14 @@ class AdaptiveThresholds:
         """Record one cycle. Returns True if stored."""
         m = (mode or 'unknown').strip() or 'unknown'
         stored = False
-        if duration_s is not None:
-            try:
-                dur_min = float(duration_s) / 60.0
-            except (TypeError, ValueError):
-                dur_min = None
-            if dur_min is not None and dur_min > 0:
-                self._run_min[m].append(dur_min)
-                del self._run_min[m][:-MAX_SAMPLES_PER_MODE]
-                stored = True
-        if off_s is not None:
-            try:
-                off_m = float(off_s) / 60.0
-            except (TypeError, ValueError):
-                off_m = None
-            if off_m is not None and off_m >= 0:
-                self._off_min[m].append(off_m)
-                del self._off_min[m][:-MAX_SAMPLES_PER_MODE]
-                stored = True
+        if duration_s is not None and _finite(duration_s) and duration_s > 0:
+            self._run_min[m].append(duration_s / 60.0)
+            del self._run_min[m][:-MAX_SAMPLES_PER_MODE]
+            stored = True
+        if off_s is not None and _finite(off_s) and off_s >= 0:
+            self._off_min[m].append(off_s / 60.0)
+            del self._off_min[m][:-MAX_SAMPLES_PER_MODE]
+            stored = True
         return stored
 
     def replace_off_samples(self, by_mode: Mapping[str, list[float]]) -> int:
@@ -101,7 +101,7 @@ class AdaptiveThresholds:
         for mode, values in by_mode.items():
             mins = [
                 float(v) / 60.0 for v in values
-                if isinstance(v, (int, float)) and not isinstance(v, bool)
+                if _finite(v)
                 and v >= 0
             ]
             if mins:
@@ -120,7 +120,7 @@ class AdaptiveThresholds:
         for mode, values in by_mode.items():
             mins = [
                 float(v) / 60.0 for v in values
-                if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+                if _finite(v) and v > 0
             ][-MAX_SAMPLES_PER_MODE:]
             if mins:
                 self._run_min[mode] = mins
@@ -129,15 +129,9 @@ class AdaptiveThresholds:
 
     def observe_day(self, cycles: int | None) -> bool:
         """Record end-of-day cycle count."""
-        if cycles is None:
+        if type(cycles) is not int or cycles < 0:
             return False
-        try:
-            c = int(cycles)
-        except (TypeError, ValueError):
-            return False
-        if c < 0:
-            return False
-        self._daily_cycles.append(c)
+        self._daily_cycles.append(cycles)
         del self._daily_cycles[:-MAX_DAYS]
         return True
 
@@ -225,17 +219,19 @@ class AdaptiveThresholds:
     def from_dict(cls, data: Mapping[str, Any] | None) -> AdaptiveThresholds:
         if not data:
             return cls()
-        ms = int(data.get('min_samples', 20) or 20)
-        inst = cls(min_samples=ms)
-        for k, v in (data.get('run_min') or {}).items():
-            if isinstance(v, list):
-                inst._run_min[k] = [float(x) for x in v][-MAX_SAMPLES_PER_MODE:]
-        for k, v in (data.get('off_min') or {}).items():
-            if isinstance(v, list):
-                inst._off_min[k] = [float(x) for x in v][-MAX_SAMPLES_PER_MODE:]
-        dc = data.get('daily_cycles') or []
+        ms = data.get("min_samples")
+        inst = cls(min_samples=ms if type(ms) is int and ms > 0 else 20)
+        for key, target, allow_zero in (("run_min", inst._run_min, False), ("off_min", inst._off_min, True)):
+            modes = data.get(key)
+            if isinstance(modes, Mapping):
+                for mode, samples in modes.items():
+                    if isinstance(samples, list):
+                        valid = [float(x) for x in samples if _finite(x) and (x > 0 or (allow_zero and x == 0))]
+                        if valid:
+                            target[mode] = valid[-MAX_SAMPLES_PER_MODE:]
+        dc = data.get("daily_cycles")
         if isinstance(dc, list):
-            inst._daily_cycles = [int(x) for x in dc][-MAX_DAYS:]
+            inst._daily_cycles = [x for x in dc if type(x) is int and x >= 0][-MAX_DAYS:]
         return inst
 
     def reset(self, mode: str | None = None) -> None:
