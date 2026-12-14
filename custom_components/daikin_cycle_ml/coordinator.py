@@ -4117,7 +4117,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         res["installer"] = _heat_loss_engine.installer_check(peak, _safe_float_opt(opts.get(CONF_CALC_HEAT_LOSS_W)))
         entry = getattr(self, "entry", None)
         model = entry.data.get("model") if entry is not None else None
-        res["turnover_advice"] = _heat_loss_engine.turnover_advice(res, model)
+        model_code = entry.data.get("model_code") if entry is not None else None
+        res["turnover_advice"] = _heat_loss_engine.turnover_advice(res, model, model_code=model_code)
         res["profile"] = {k: opts.get(k) for k in HOME_PROFILE_KEYS}
         return res
 

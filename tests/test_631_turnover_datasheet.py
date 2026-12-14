@@ -7,6 +7,7 @@ import pytest
 
 from custom_components.daikin_cycle_ml.diagnostics import _reports_summary
 from custom_components.daikin_cycle_ml.engine import control_tracker, heat_loss, season
+from custom_components.daikin_cycle_ml.engine.model_catalog import resolve_setup_text
 from custom_components.daikin_cycle_ml.sensor import _attrs_heat_loss
 from tests.test_495_building_card import _card_case, _run, _text
 from tests.test_508_period_reports_coordinator import _coord
@@ -98,3 +99,61 @@ def test_card_labels_estimate_and_only_until_measured():
     assert "Estimated turnover near 7.0" in _text(out["cases"]["no_balance"]["battery"])
     assert "Datasheet estimate" not in _text(out["cases"]["measured"]["battery"])
     assert "Datasheet estimate" not in _text(out["cases"]["unpublished"]["battery"])
+
+
+@pytest.mark.parametrize(("model", "plate"), [
+    ("edlq05cv3", "EDLQ05CAV3"), ("edlq07cv3", "EDLQ07CAV3"),
+    ("eblq05cv3", "EBLQ05CAV3"), ("eblq07cv3", "EBLQ07CAV3"),
+])
+def test_monobloc_turnover_model_keys_are_exact_aliases(model, plate):
+    assert resolve_setup_text(plate).key == model
+    expected = {"source": "datasheet", "temperature_c": 7.0, "capacity_kw": 1.8,
+                "rating_outdoor_c": 7, "rating_lwt_c": 35}
+    assert heat_loss.turnover_advice(FIT, model) == expected
+    assert heat_loss.turnover_advice(FIT, model, model_code=f" {plate} ") == expected
+    assert heat_loss.turnover_advice(FIT, plate, model_code=model) == expected
+    assert heat_loss.turnover_advice(FIT, plate) == expected
+    for other in (plate + "7", plate[:-2] + "W1", "ERLQ006CAV3", False):
+        assert heat_loss.turnover_advice(FIT, model, model_code=other)["source"] == "fallback"
+
+
+@pytest.mark.parametrize("model", [
+    "edlq11cv3", "edlq011cav3", "eblq011caw1", "ebla04ev3", "erga04eav3", "rblq05cav3", "eblq05cav37",
+])
+def test_nearby_or_nominal_only_ratings_do_not_supply_minimum(model):
+    assert heat_loss.turnover_advice(FIT, model) == {"source": "fallback", "temperature_c": None}
+
+
+async def test_exact_monobloc_sensor_and_diagnostics_never_change_controls():
+    c = _coord()
+    c.entry = SimpleNamespace(data={"model": "eblq05cv3", "model_code": "EBLQ05CAV3"})
+    c._heat_loss = {**FIT, "turnover_c": None}
+    attrs = _attrs_heat_loss(None, c)
+    assert attrs["turnover_c"] is None
+    assert attrs["turnover_advice"]["source"] == "datasheet"
+    assert (await _reports_summary(c))["turnover_advice"] == attrs["turnover_advice"]
+    assert control_tracker.suggestions({}, attrs["turnover_c"])["turnover_c"] == 6.0
+    assert season.heating_limit(attrs["turnover_c"]) == (16.0, "default")
+    c.entry.data["model_code"] = "RBLQ05CAV3"
+    assert _attrs_heat_loss(None, c)["turnover_advice"]["source"] == "fallback"
+    c._heat_loss["turnover_c"] = 5.7
+    assert _attrs_heat_loss(None, c)["turnover_advice"] == {"source": "measured", "temperature_c": 5.7}
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_monobloc_reference_renders_in_building_card():
+    c = _coord()
+    c.entry = SimpleNamespace(data={"model": "edlq07cv3", "model_code": "EDLQ07CAV3"})
+    c._heat_loss = dict(FIT)
+    case = _card_case("en", {"language": "en"})
+    fit = _attrs_heat_loss(None, c)
+    for eid, row in case["states"].items():
+        key = case["entities"][eid]["translation_key"]
+        if key == "building_heat_loss":
+            row["attributes"].update(fit)
+        if key == "building_heat_balance":
+            row["attributes"]["turnover_c"] = None
+    rendered = _run({"monobloc": case})
+    battery = _text(rendered["cases"]["monobloc"]["battery"])
+    assert "Estimated turnover near 7.0" in battery
+    assert rendered["i18n"]["en"]["battery"]["turnover_datasheet"] in battery

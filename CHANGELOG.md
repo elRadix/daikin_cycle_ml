@@ -44,6 +44,9 @@
 - Building card 1.11.0 shows a labeled turnover estimate from verified
   ERLQ004/006/008CAV3 minimum heating capacity until measured evidence is
   available. Automation thresholds are unchanged (#631).
+- Extend the advisory turnover estimate to the exact EBLQ and EDLQ
+  05/07 CAV3 monoblocs using Daikin's verified A7/W35 minimum heating
+  output. Measured turnover and automation thresholds are unchanged (#631).
 
 - Record a local hot-water temperature reference against fresh tank readings
   without treating a scheduled reheat as executed (#832).

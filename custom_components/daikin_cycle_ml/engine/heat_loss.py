@@ -417,15 +417,42 @@ def turnover(res: Mapping[str, Any], pmin: Mapping[str, Any] | None) -> float | 
 # Unlike nominal/max points, this row is explicitly common to these exact
 # outdoor model IDs (at A7/W35 and A7/W45 with their listed indoor units).
 _DATASHEET_MIN_HEAT_KW = {"erlq004cav3": 1.8, "erlq006cav3": 1.8, "erlq008cav3": 1.8}
+# Daikin 4PEN405544-1A, §14.7.1, p.107: 1.80 kW minimum at
+# A7 DB / A6 WB, W35, water ΔT 5 K for these four exact nameplates.
+# The CV3 keys are the existing selectable app IDs for those nameplates.
+_MONOBLOC_MIN_MODELS = {
+    "edlq05cv3": "edlq05cav3",
+    "edlq07cv3": "edlq07cav3",
+    "eblq05cv3": "eblq05cav3",
+    "eblq07cv3": "eblq07cav3",
+}
 
 
-def turnover_advice(res: Mapping[str, Any], model: Any) -> dict[str, Any]:
+def _datasheet_minimum(model: Any, model_code: Any) -> float | None:
+    if not isinstance(model, str):
+        return None
+    key = model.strip().lower()
+    if key in _DATASHEET_MIN_HEAT_KW:
+        return _DATASHEET_MIN_HEAT_KW[key]
+    # The wizard can also map broader indoor/family codes to a profile.
+    # An explicitly supplied code must match the verified nameplate or
+    # its exact stored key, not just map to the same monitoring family.
+    for stored, nameplate in _MONOBLOC_MIN_MODELS.items():
+        exact = (stored, nameplate)
+        if key in exact:
+            if model_code is None or (isinstance(model_code, str) and model_code.strip().lower() in exact):
+                return 1.8
+            return None
+    return None
+
+
+def turnover_advice(res: Mapping[str, Any], model: Any, *, model_code: Any = None) -> dict[str, Any]:
     """Advisory value only; never replace the learned controller threshold."""
     measured = _num(res.get("turnover_c"))
     if measured is not None:
         return {"source": "measured", "temperature_c": measured}
     fallback: dict[str, Any] = {"source": "fallback", "temperature_c": None}
-    capacity = _DATASHEET_MIN_HEAT_KW.get(model.strip().lower()) if isinstance(model, str) else None
+    capacity = _datasheet_minimum(model, model_code)
     if capacity is None or res.get("scatter"):
         return fallback
     estimate = turnover(res, {"a_kw": capacity})
