@@ -6157,16 +6157,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     # ---------- Batch 6b-3b alert dispatch ----------
 
-    def _effective_threshold(self, key: str, default: int) -> int:
-        """Return learned threshold when adaptive mode is enabled."""
+    def _effective_threshold(
+        self, key: str, default: int, *, mode: str | None = None,
+        adaptive: AdaptiveThresholds | None = None,
+    ) -> int:
+        """Return the cutoff for the supplied mode/learner, or the live context."""
         opts = self.options or {}
         if not opts.get("adaptive_thresholds_enabled", False):
             return default
-        mode = self._resolve_adaptive_mode()
+        if mode is None:
+            mode = self._resolve_adaptive_mode()
         if mode is None:
             return default
         try:
-            learned = self.adaptive.suggest(mode)
+            learner = self.adaptive if adaptive is None else adaptive
+            learned = learner.suggest(mode)
         except Exception:
             return default
         value = int(learned.get(key, default))
@@ -6301,6 +6306,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return {"samples": 0}
         cycles = await self.db.async_fetch_cycles_for_relearn(days=days)
         fresh = BehaviourBaseline()
+        replay_adaptive = AdaptiveThresholds(_configured_adaptive_min_samples(self.options))
         runs: dict[str, list[float]] = {}
         for rec in cycles:
             if rec.get("is_transient"):
@@ -6308,12 +6314,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             mode = rec.get("mode") or "unknown"
             dur = rec.get("duration_s")
             segment = is_run_segment(rec)
-            if not segment and isinstance(dur, (int, float)) and dur > 0:
-                runs.setdefault(mode, []).append(float(dur))
             self._ml_score_cycle(
                 rec, mode, cop_avg=rec.get("cop_avg"),
                 lwt_avg=rec.get("lwt_avg"), baseline=fresh, segment=segment,
+                adaptive=replay_adaptive,
             )
+            # Score against earlier rows only, as on live completion. Keep
+            # persisted off-time and day-count samples outside this replay.
+            if not segment and isinstance(dur, (int, float)) and dur > 0:
+                runs.setdefault(mode, []).append(float(dur))
+                replay_adaptive.observe_cycle(mode, dur)
         if not fresh.total_samples():
             return {"cycles": len(cycles), "samples": 0, "reason": "no_data"}
         self.baseline = fresh
@@ -7069,6 +7079,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         lwt_avg: float | None,
         segment: bool = False,
         baseline: BehaviourBaseline | None = None,
+        adaptive: AdaptiveThresholds | None = None,
     ) -> AnomalyResult:
         """#443 ML v2: score a closed cycle's behaviour, then learn it.
 
@@ -7093,6 +7104,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         short_s = 60.0 * float(self._effective_threshold(
             "short_run_threshold_min",
             int(self.options.get("short_run_threshold_min", 20) or 20),
+            mode=mode,
+            adaptive=adaptive,
         ))
         if segment or (dur is not None and dur < short_s):
             values["duration_s"] = None
