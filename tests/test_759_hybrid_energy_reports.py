@@ -1,4 +1,5 @@
 """Hybrid reports exclude heat whose contributor cannot be determined."""
+import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -66,6 +67,8 @@ async def test_hybrid_cofire_report_attribution(tmp_path, case):
                 assert r["by_mode"]["dhw"]["th_kwh"] == 4.19
     finally:
         await db.async_close()
+        # The aiosqlite worker can briefly outlive close() (see test_db.py).
+        await asyncio.sleep(0.05)
 
 
 async def test_energy_attribution_marker_persists_merges_and_resets(tmp_path):
@@ -93,6 +96,8 @@ async def test_energy_attribution_marker_persists_merges_and_resets(tmp_path):
         assert "heating_boiler_heat_unattributed" not in following
     finally:
         await db.async_close()
+        # The aiosqlite worker can briefly outlive close() (see test_db.py).
+        await asyncio.sleep(0.05)
 
 
 def test_period_uses_only_attributable_days_for_cop():
