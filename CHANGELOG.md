@@ -58,6 +58,11 @@
 
 ### Fixed
 
+- Reject non-finite or malformed adaptive and behaviour training samples
+  without losing valid measurements or treating a real zero as missing (#820).
+- Keep published clustering mode IDs stable across sparse training windows
+  and withhold centroids with no assigned training cycles (#820).
+
 - Do not infer cross-unit blueprint conflicts from duplicated actuator aliases.
   Alias matching requires a single shared heat-pump owner (#646).
 

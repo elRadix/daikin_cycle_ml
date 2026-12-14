@@ -306,16 +306,17 @@ async def test_a35_adaptive_save_load_roundtrip():
 
     db.async_set_model_state = AsyncMock(side_effect=set_state)
     db.async_get_model_state = AsyncMock(side_effect=get_state)
-    ad = MagicMock()
-    ad.to_dict.return_value = {"dims": {"Heating": {"p50": 30}}}
+    from custom_components.daikin_cycle_ml.ml.adaptive_thresholds import AdaptiveThresholds
+
+    ad = AdaptiveThresholds()
+    assert ad.observe_cycle("heating", 240, 0)
+    assert ad.observe_day(2)
     c = _bare(db=db, adaptive=ad)
     assert await c.async_save_adaptive_state() is True
-    # Now load
-    with patch("custom_components.daikin_cycle_ml.coordinator.AdaptiveThresholds") as AT:
-        AT.from_dict.return_value = "LOADED"
-        ok = await c.async_load_adaptive_state()
-        assert ok is True
-        assert c.adaptive == "LOADED"
+    assert await c.async_load_adaptive_state() is True
+    assert c.adaptive is not ad
+    assert c.adaptive.to_dict() == ad.to_dict()
+
 
 
 # ============================================================

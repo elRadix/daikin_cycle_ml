@@ -267,7 +267,8 @@ async def test_run_kmeans_too_few():
 
 async def test_run_kmeans_happy():
     # #443: per-mode model, >= 12 cycles of a mode, k = min(3, n // 4)
-    recs = [_rec(100.0 + i * 5000) for i in range(12)]
+    # Exercise 3 supported clusters, not 12 copies of one feature vector.
+    recs = [{**_rec(100.0 + i * 5000), "duration_s": (1200, 3600, 4800)[i % 3]} for i in range(12)]
     db = MagicMock()
     db.async_fetch_cycles_for_relearn = AsyncMock(return_value=recs)
     db.async_publish_kmeans = AsyncMock(return_value=0)

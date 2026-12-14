@@ -122,8 +122,14 @@ One k-means model per mode (k = 3), trained on the last 28 days of
 behaviour values without transients or co-fire, standardised with the
 mean and spread stored in the model. Labels are absolute: a centre below
 the short-run threshold is `pendulum`, above 180 min `long_cycle`, else
-`normal`. A mode needs 12 cycles; a dimension measured in fewer than half
-of the runs is left out. Cluster ids are `mode × 10 + i`.
+`normal`. Here `pendulum` is a short-duration cluster label, not evidence
+of repeated pendulum behaviour. A mode needs 12 cycles; a dimension measured
+in fewer than half of the runs is left out. The solver still requests three
+clusters, but a centroid with no members under its published scale is not
+exposed or used for assignment. A mode keeps its reserved range of IDs
+across retrains, even if a training window does not produce a model for
+that mode. Legacy v2 ranges are kept when retraining; ambiguous stored
+ranges block the retrain rather than reinterpreting historical IDs.
 
 `kmeans_retrain_stale` fires when a retrain is overdue or keeps failing;
 its message says why (too few cycles, one mode only, ...).
