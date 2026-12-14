@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from homeassistant.core import Context, HomeAssistant, ServiceCall
 
 from tests.test_574_blueprints import DCM, HASS, ROOM, ROOM_CTL, _automation_attrs, _run, _setup, _stop, _vals
@@ -84,4 +86,29 @@ async def test_662_off_by_a_person_is_logged_once(hass: HomeAssistant, tmp_path:
     await _run(hass)
     assert len(calls["daikin_cycle_ml.report_action"]) == n    # said once per stop
     assert not calls["climate.set_hvac_mode"]
+    await _stop(hass)
+
+
+@HASS
+@pytest.mark.parametrize(
+    ("target", "inputs", "service", "value"),
+    [
+        ("climate.hp_room", {}, "climate.set_hvac_mode", "heat"),
+        ("switch.hp", {"control_mode": "switch", "switch_entity": "switch.hp"}, "switch.turn_on", "on"),
+    ],
+)
+async def test_room_start_reports_the_mode_it_commanded(
+    hass: HomeAssistant, tmp_path: Any, freezer: Any,
+    target: str, inputs: dict[str, Any], service: str, value: str,
+) -> None:
+    hass.states.async_set(target, "off")
+    _controllers(hass, {})
+    calls = await _setup(hass, tmp_path, ROOM, inputs, _attrs(room_c=19.0, outdoor_c=5.0))
+    freezer.tick(7200)
+    await _run(hass)
+    assert calls[service] and calls[service][-1].data["entity_id"] == [target]
+    reports = [call.data for call in calls["daikin_cycle_ml.report_action"] if call.data["kind"] == "start"]
+    assert reports and all((r["old"], r["new"], r["version"]) == ("off", value, "1.5.2") for r in reports)
+    if service == "climate.set_hvac_mode":
+        assert calls[service][-1].data["hvac_mode"] == value
     await _stop(hass)

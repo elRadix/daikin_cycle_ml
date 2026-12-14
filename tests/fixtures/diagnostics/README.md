@@ -31,6 +31,16 @@ Steps:
 Use `--origin maintainer` for the maintainer's own installs. The note
 describes the installation or the problem, never the person.
 
+## Minimal diagnostic replays
+
+When a regression only needs a discrete control trace, keep a separate
+minimal fixture in `replays/` rather than committing a full export. These
+fixtures are consumed by the focused replay tests, not the general
+full-export corpus index. `room_start_stop_shutdown_beta2.json` (#802) retains
+only the stop/start/release sequence and its mode values, with synthetic
+entity names and relative times. It excludes the original diagnostic,
+location, equipment data, and household telemetry.
+
 ## What is kept
 
 - **Installation:**

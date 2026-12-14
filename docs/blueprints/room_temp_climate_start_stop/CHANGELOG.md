@@ -5,6 +5,14 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.5.2] - 2026-12-14
+
+### Fixed
+
+- Report the commanded Heat mode for climate targets so a completed
+  stop/start cannot leave a stale fail-safe hold (#802). Switch targets
+  still report On.
+
 ## [1.5.1] - 2026-12-13
 
 ### Fixed

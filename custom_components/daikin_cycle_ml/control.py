@@ -538,10 +538,13 @@ class ControlTracker:
         now = time.time()
         if data.get("kind") == "advice":
             return self._report_advice(now, data)
+        kind = data.get("kind", "step")
+        entity = data.get("entity")
+        new = ch.reported_value(entity, data["blueprint"], kind, data.get("new"))
         action = ct.record_action(
             self.state, now=now, automation=data["automation"], blueprint=data["blueprint"],
-            version=data.get("version", ""), kind=data.get("kind", "step"),
-            entity=data.get("entity"), old=data.get("old"), new=data.get("new"),
+            version=data.get("version", ""), kind=kind,
+            entity=entity, old=data.get("old"), new=new,
             reason=data.get("reason") or "", cooldown_h=data.get("cooldown_h"),
             target=data.get("target"), at_limit=bool(data.get("at_limit")),
             paused=data.get("paused"), source=data.get("source"),
@@ -558,7 +561,7 @@ class ControlTracker:
             ctrl.pop("hold", None)
         ch.register(self.state, now=now, automation=data["automation"], blueprint=data["blueprint"],
                     kind=action["kind"], entity=data.get("entity"), old=data.get("old"),
-                    new=data.get("new"), restore=data.get("restore"),
+                    new=new, restore=data.get("restore"),
                     max_hold_h=data.get("max_hold_h"))
         if action["kind"] in ct.WRITE_KINDS:
             adv.followed(self.state, data["automation"], now)      # #645

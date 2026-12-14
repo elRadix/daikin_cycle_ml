@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Room Start/Stop clears its climate hold when it returns to Heat, so a
+  Home Assistant reboot does not resend a redundant Heat command. Genuine
+  fail-safe restores still run (#802).
+
 ### Changed
 
 - Record the published beta.2 snapshot and its remaining field-validation gates in the beta roadmap.

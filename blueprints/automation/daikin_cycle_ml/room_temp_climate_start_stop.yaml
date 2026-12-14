@@ -18,7 +18,7 @@ blueprint:
     Daikin Cycle ML's Configure.
 
 
-    Version 1.5.1. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.5.2. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
     blueprint has control. 1.2.0 uses the house settings of Daikin Cycle ML
     (home profile, wider after it kept switching on and off) unless you
@@ -189,7 +189,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.5.1"
+  bp_version: "1.5.2"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -344,7 +344,7 @@ actions:
               kind: start
               entity: "{{ target_entity }}"
               old: "{{ old_state }}"
-              new: "on"
+              new: "{{ 'heat' if target_entity.startswith('climate.') else 'on' }}"
               reason: "{{ why }}"
               target: "{{ setpoint }}"
           - if: "{{ notify_changes }}"
