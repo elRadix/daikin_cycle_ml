@@ -118,7 +118,6 @@ from .const import (
     LANG_IT,
     LANG_NL,
     MODEL_BASISPROFIEL,
-    MODEL_CHOICES,
     MODEL_CUSTOM,
     MODEL_EPRA12EAV3,
     MODEL_FAMILIES,
@@ -135,7 +134,6 @@ from .const import (
     CONF_P1P2_MAP,
     CONF_P1P2_PREFIX,
     family_for_model,
-    models_in_family,
 )
 from . import config_flow_p1p2 as _p1
 from .engine.attribute_compat import build_compat_view
@@ -146,7 +144,9 @@ from .engine.model_catalog import (
     INDOOR_HINT_BY_FAMILY,
     indoor_units_for,
     detected_unit_model,
-    resolve_model_text,
+    resolve_setup_text,
+    setup_model_key,
+    setup_models,
 )
 from .engine.model_datasheets import validate_spec
 from .engine.model_profiles import expected_attributes
@@ -193,26 +193,12 @@ def _model_label(model: str) -> str:
     return f"{base} · indoor {' / '.join(indoor)}" if indoor else base
 
 
-_MODEL_SELECTOR = selector.SelectSelector(
-    selector.SelectSelectorConfig(
-        options=[
-            selector.SelectOptionDict(value=m, label=_model_label(m))
-            for m in MODEL_CHOICES
-        ],
-        mode=selector.SelectSelectorMode.DROPDOWN,
-    )
-)
-
-
 def _build_model_selector(
-    family: str, only: list[str] | None = None,
+    family: str | None, only: list[str] | None = None, *, existing: str | None = None,
 ) -> selector.SelectSelector:
-    if only:
-        codes = list(only)
-    elif family in (MODEL_BASISPROFIEL, MODEL_CUSTOM):
-        codes = [family]
-    else:
-        codes = models_in_family(family) or [MODEL_BASISPROFIEL]
+    choices = setup_models(family, existing=existing)
+    codes = [model for model in choices if model in only] if only else choices
+    codes = codes or [MODEL_BASISPROFIEL]
     return selector.SelectSelector(selector.SelectSelectorConfig(
         options=[
             selector.SelectOptionDict(value=m, label=_model_label(m))
@@ -452,13 +438,24 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
         self._model_candidates: list[str] = []
         self._model_hint: dict[str, str] = {}
 
+    def _existing_model(self) -> str | None:
+        if self._reconfigure_entry is not None:
+            model = self._reconfigure_entry.data.get("model")
+            return model if isinstance(model, str) else None
+        return None
+
     # ---------- initial setup ----------
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Select model family, then dispatch to model selection."""
         # _legacy_compat_shim: derive family from old payload
         if user_input is not None and "source_sensor" in user_input:
-            legacy_model = user_input.get("model", MODEL_BASISPROFIEL)
+            legacy_model = setup_model_key(
+                user_input.get("model", MODEL_BASISPROFIEL), existing=self._existing_model(),
+            )
+            if legacy_model is None:
+                return self._show_user_form({"family": "model_unavailable"})
+            user_input = {**user_input, "model": legacy_model}
             self._selected_family = family_for_model(legacy_model)
             self._selected_model = legacy_model
             return await self.async_step_model(user_input)
@@ -475,7 +472,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 MODEL_BASISPROFIEL, MODEL_CUSTOM,
             ):
                 # #435: a typed model code (indoor and/or outdoor unit)
-                match = resolve_model_text(str(fam))
+                match = resolve_setup_text(str(fam), existing=self._existing_model())
                 self._model_hint = {
                     "code": match.code or str(fam),
                     "series": match.series,
@@ -483,7 +480,8 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 if match.key is None and not match.candidates:
                     user_errors = {
                         "family": "model_no_datasheet"
-                        if match.kind == "no_datasheet" else "model_unknown"
+                        if match.kind == "no_datasheet" else "model_unavailable"
+                        if match.kind == "legacy_only" else "model_unknown"
                     }
                     return self._show_user_form(user_errors)
                 self._model_candidates = list(match.candidates)
@@ -497,10 +495,10 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._selected_model = fam
             else:
                 cur = self._data.get("model", "")
-                if cur and family_for_model(cur) == fam:
+                if cur and family_for_model(cur) == fam and setup_model_key(cur, existing=self._existing_model()) is not None:
                     self._selected_model = cur
                 else:
-                    fam_models = models_in_family(fam)
+                    fam_models = setup_models(fam, existing=self._existing_model())
                     self._selected_model = fam_models[0] if fam_models else MODEL_BASISPROFIEL
             if source_type == SOURCE_TYPE_INDIVIDUAL:
                 return await self.async_step_individual_prefix()
@@ -547,6 +545,8 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
     def _show_user_form(self, errors: dict[str, str]) -> ConfigFlowResult:
         current_model = self._data.get("model", "")
         unit_code = detected_unit_model(self.hass)
+        if unit_code and resolve_setup_text(unit_code, existing=self._existing_model()).kind == "legacy_only":
+            unit_code = ""
         # An empty field means the basic profile; a raw default ("basisprofiel")
         # showed as the key itself because the field accepts typed codes.
         # #522: the code ESPAltherma reports fills the field (resolved on submit).
@@ -660,9 +660,17 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_model(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None and "model" not in user_input:
-            user_input["model"] = self._selected_model or MODEL_BASISPROFIEL
         errors: dict[str, str] = {}
+        existing = self._existing_model()
+        if user_input is not None:
+            model = setup_model_key(user_input.get("model", self._selected_model or MODEL_BASISPROFIEL), existing=existing)
+            if model is None:
+                if self._selected_family in (MODEL_BASISPROFIEL, MODEL_CUSTOM):
+                    return self._show_user_form({"family": "model_unavailable"})
+                user_input = None
+                errors["model"] = "model_unavailable"
+            else:
+                user_input = {**user_input, "model": model}
         missing_list: list[str] = []
         # v1.20.0 (#281): skip monolithic probe for individual mode AND
         # auto mode when no monolithic entity exists (GAP-1).
@@ -726,7 +734,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
             ): _ENTITY_SELECTOR,
         }
         if self._selected_family not in (MODEL_BASISPROFIEL, MODEL_CUSTOM):
-            fam_models = models_in_family(self._selected_family)
+            fam_models = setup_models(self._selected_family, existing=existing)
             default_model = self._selected_model
             if not default_model or default_model not in fam_models:
                 default_model = fam_models[0] if fam_models else MODEL_BASISPROFIEL
@@ -738,7 +746,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
             if only:  # the typed code's outdoor unit (or the first candidate)
                 default_model = only[0]
             schema_dict[vol.Required("model", default=default_model)] = _build_model_selector(
-                self._selected_family, only=only or None,
+                self._selected_family, only=only or None, existing=existing,
             )
         if _st != SOURCE_TYPE_P1P2:  # the bridge map replaces attribute mapping
             schema_dict[vol.Required(
@@ -1283,6 +1291,14 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
+        stored = entry.data.get("model", MODEL_EPRA12EAV3)
+        if user_input is not None and "model" in user_input:
+            model = setup_model_key(user_input["model"], existing=stored)
+            if model is None:
+                user_input = None
+                errors["model"] = "model_unavailable"
+            else:
+                user_input = {**user_input, "model": model}
         # v1.20.0 #281 GAP-6: skip source_sensor probe when not monolithic.
         _cur_st = dict(entry.data or {}).get(
             CONF_SOURCE_TYPE, SOURCE_TYPE_MONOLITHIC
@@ -1368,7 +1384,7 @@ class DaikinCycleMLConfigFlow(ConfigFlow, domain=DOMAIN):
             vol.Required(
                 "model",
                 default=current.get("model", MODEL_EPRA12EAV3),
-            ): _MODEL_SELECTOR,
+            ): _build_model_selector(None, existing=stored),
         })
         return self.async_show_form(
             step_id="reconfigure_basic", data_schema=schema, errors=errors

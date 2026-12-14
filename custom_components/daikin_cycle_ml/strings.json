@@ -6,6 +6,7 @@
       "reconfigure_successful": "Reconfiguration successful"
     },
     "error": {
+      "model_unavailable": "This model is not available for a new selection. Choose a supported model, Basic profile, or Custom model.",
       "attribute_not_found": "One or more mapped attribute names were not found on the source sensor.",
       "entity_not_found": "Sensor not found",
       "invalid_json": "Invalid JSON",

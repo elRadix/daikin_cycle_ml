@@ -105,6 +105,10 @@
 - Efficiency card manual water-temperature buttons move to the next valid
   step and are disabled when no change is possible (#725).
 
+- Setup no longer offers legacy-only models as new catalogue selections.
+  Existing entries keep their model, and Basic and Custom profiles remain
+  available (#728).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

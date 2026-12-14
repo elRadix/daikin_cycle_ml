@@ -16,6 +16,7 @@ from custom_components.daikin_cycle_ml.const import (
     MODEL_FAMILIES,
     models_in_family,
 )
+from custom_components.daikin_cycle_ml.engine.model_catalog import setup_models
 from homeassistant.data_entry_flow import FlowResultType
 
 _VALID_STATE = {
@@ -137,7 +138,7 @@ async def test_family_step_mismatch_picks_first(hass):
     r = await _cfg(hass, r["flow_id"], {"family": "epra"})
     f = _flow(hass, r["flow_id"])
     assert f._selected_family == "epra"
-    assert f._selected_model == models_in_family("epra")[0]
+    assert f._selected_model == setup_models("epra")[0]
 
 
 async def test_family_step_preserves_matching(hass):
