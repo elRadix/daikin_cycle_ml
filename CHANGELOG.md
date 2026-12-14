@@ -58,6 +58,9 @@
 
 ### Fixed
 
+- Use each completed cycle's own mode for adaptive ML scoring and only earlier
+  rows to learn the duration cutoff during a replay (#842).
+
 - Ignore a duplicate cycle completion for ML learning when the database confirms
   the cycle is already recorded, without suppressing learning on storage errors (#834).
 
