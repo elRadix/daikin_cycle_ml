@@ -95,7 +95,7 @@ def test_recorder_rows_use_units_and_marked_measurements_only():
 async def test_entry_scoped_recorder_summary_has_no_raw_data_or_plan_effect(monkeypatch):
     room, outdoor, thermal, sun = "sensor.room", "sensor.out", "sensor.unit_a_thermal", "sun.sun"
     coord = SimpleNamespace(entry=SimpleNamespace(entry_id="unit_a"), indoor_temp_entity=room,
-                            options={tracker.CONF_OUTDOOR_SENSOR: outdoor},
+                            options={tracker.CONF_OUTDOOR_SENSOR: outdoor, tracker.CONF_HEATING_SYSTEM: "underfloor"},
                             heat_loss={"published": True, "ua_w_k": 150.0, "gains_w": 200.0},
                             house_cooldown={"published": True, "capacity_kwh_k": 9.0})
     hass = SimpleNamespace(config=SimpleNamespace(components={"recorder"}))
@@ -116,6 +116,7 @@ async def test_entry_scoped_recorder_summary_has_no_raw_data_or_plan_effect(monk
     assert coord.heat_arrival == {"outcome": "candidate_improved_all_validation_windows",
                                   "candidate_delay_h": 2, "paired_windows": 10, "used_in_plan": False}
     assert calc.call_args.args[0]["evidence"] == "recorded"
+    assert coord._heat_arrival_basis[-1] == "underfloor"
 
     monkeypatch.setattr(tracker, "window", lambda *_a, **_kw: None)
     await tracker.async_update(hass, coord, conn, now=now, tz=dt.UTC)
@@ -268,3 +269,53 @@ def test_existing_power_sensor_keeps_its_value_and_publishes_separate_measured_e
     assert sensor._attrs_thermal_power_live(snap, coordinator)["heat_arrival_sample"] is None
     assert tracker.sources_fresh(snap, None) is False
     assert tracker.sources_fresh(SimpleNamespace(), coordinator.hass) is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reason", [None, "no_candidate", "old_window", "source", "stale_room",
+                                     "invalid_room", "recorder_failure", "gap", "no_peak", "confounded",
+                                     "mixed", "unknown", "changed_emitter", "other", "unset",
+                                     "radiators", "fan_coils"])
+async def test_planner_start_uses_only_current_device_and_measured_heat(monkeypatch, reason):
+    now = 120000.0
+    pair = ("sensor.room", "sensor.out")
+    thermal = "sensor.unit_a_thermal"
+    emitter = {"mixed": "mixed", "unknown": "unknown", "other": "other", "unset": None,
+               "radiators": "radiators", "fan_coils": "fan_coils"}.get(reason, "underfloor")
+    coord = SimpleNamespace(
+        entry=SimpleNamespace(entry_id="unit_a"), indoor_temp_entity=pair[0],
+        options={tracker.CONF_OUTDOOR_SENSOR: pair[1],
+                 tracker.CONF_HEATING_SYSTEM: "fan_coils" if reason == "changed_emitter" else emitter},
+        heat_loss={"published": True, "ua_w_k": 150.0, "gains_w": 200.0},
+        house_cooldown={"published": True, "capacity_kwh_k": 9.0},
+        heat_arrival={"outcome": "candidate_improved_all_validation_windows", "candidate_delay_h": 1.0},
+        _heat_arrival_basis=(pair, thermal, 150.0, 200.0, 9.0,
+                             now - (tracker.FRESH_WINDOW_S + 1 if reason == "old_window" else 3600), emitter),
+    )
+    if reason == "no_candidate":
+        coord.heat_arrival = {}
+    room = _state(now, "unavailable" if reason == "invalid_room" else "68", unit_of_measurement="°F")
+    hass = SimpleNamespace(states=SimpleNamespace(get=lambda _eid: room))
+    reg = MagicMock()
+    reg.async_get_entity_id.return_value = "sensor.unit_b_thermal" if reason == "source" else thermal
+    monkeypatch.setattr(tracker.er, "async_get", lambda _h: reg)
+    monkeypatch.setattr(tracker, "latest_source_report", lambda *_a: now - (181 if reason == "stale_room" else 1))
+    confounded = [Run(now - 3600, now, False)] if reason == "confounded" else []
+    monkeypatch.setattr(tracker, "_runs", AsyncMock(return_value=confounded))
+    async def get_history(_hass, ids, start, _end):
+        assert ids == [thermal]
+        if reason == "recorder_failure":
+            raise RuntimeError("offline")
+        rows = [_state(t, "0", heat_arrival_sample=[t // 120, 0.0 if reason == "no_peak" else 4.0])
+                for t in range(int(now) - 8 * 3600, int(now), 120) if t >= start]
+        return {thermal: rows[:1] if reason == "gap" else rows}
+    monkeypatch.setattr(tracker, "_history", get_history)
+    res = await tracker.async_plan_start(hass, coord, object(), now=now)
+    if reason in (None, "radiators", "fan_coils"):
+        assert res is not None
+        assert res.room_c == 20.0
+        assert res.delay_h == 1.0
+        assert res.pending_kw[0] < 4.0 < res.pending_kw[1]
+        assert res.observed_peak_kw == 4.0
+    else:
+        assert res is None

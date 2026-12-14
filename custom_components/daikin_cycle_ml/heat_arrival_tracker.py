@@ -5,14 +5,16 @@ from __future__ import annotations
 import datetime as dt
 import logging
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_OUTDOOR_SENSOR, CONF_ROOM_SOURCE, DOMAIN
+from .const import CONF_HEATING_SYSTEM, CONF_OUTDOOR_SENSOR, CONF_ROOM_SOURCE, DOMAIN
 from .engine.heat_arrival import MIN_WINDOWS, compare_arrival
 from .engine.heat_arrival_evidence import WINDOW_S, Run, Trace, window
+from .engine.heat_arrival_start import MAX_HISTORY_S, arriving_heat_bounds
 from .engine.timer_health import latest_source_report
 from .temperature_sensor import temperature_to_celsius
 
@@ -22,6 +24,8 @@ DAY_S = 86400
 FRESH_WINDOW_S = 3 * DAY_S
 OBSERVATION_SLOT_S = 120
 SOURCE_MAX_AGE_S = 180
+# A one-response model is not validated for more than one emitter type.
+SINGLE_EMITTERS = ("underfloor", "radiators", "fan_coils")
 
 
 def paired_entities(coord: Any) -> tuple[str, str] | None:
@@ -124,6 +128,7 @@ async def async_update(hass: HomeAssistant, coord: Any, conn: Any, *,
                        now: float, tz: dt.tzinfo) -> None:
     """Rebuild a compact summary; never retain an old fit on invalid inputs."""
     coord.heat_arrival = {"outcome": "inputs_missing", "candidate_delay_h": None}
+    coord._heat_arrival_basis = None
     fit = getattr(coord, "heat_loss", None) or {}
     cooldown = getattr(coord, "house_cooldown", None) or {}
     pair = paired_entities(coord)
@@ -136,6 +141,7 @@ async def async_update(hass: HomeAssistant, coord: Any, conn: Any, *,
     sun = "sun.sun"
     if not thermal or len({room, outdoor, thermal, sun}) != 4:
         return
+    emitter = (getattr(coord, "options", None) or {}).get(CONF_HEATING_SYSTEM)
     starts = _starts(now, tz)
     start, end = starts[0], starts[-1] + WINDOW_S
     ids = [room, outdoor, thermal, sun]
@@ -165,3 +171,71 @@ async def async_update(hass: HomeAssistant, coord: Any, conn: Any, *,
         "paired_windows": count,
         "used_in_plan": False,
     }
+
+    coord._heat_arrival_basis = (
+        pair, thermal, fit.get("ua_w_k"), fit.get("gains_w"),
+        cooldown.get("capacity_kwh_k"), windows[-1]["start_ts"], emitter,
+    )
+
+
+@dataclass(frozen=True)
+class PlanStart:
+    """Measured room and bounded heat arriving at the optimization boundary."""
+
+    room_c: float
+    delay_h: float
+    pending_kw: tuple[float, float]
+    observed_peak_kw: float
+
+
+async def async_plan_start(hass: HomeAssistant, coord: Any, conn: Any, *,
+                           now: float) -> PlanStart | None:
+    candidate = getattr(coord, "heat_arrival", None) or {}
+    basis = getattr(coord, "_heat_arrival_basis", None)
+    if basis is None or candidate.get("outcome") != "candidate_improved_all_validation_windows":
+        return None
+    pair, thermal, ua, gains, cap, window_start, emitter = basis
+    if (emitter not in SINGLE_EMITTERS
+            or emitter != (getattr(coord, "options", None) or {}).get(CONF_HEATING_SYSTEM)):
+        return None
+    fit = getattr(coord, "heat_loss", None) or {}
+    cooldown = getattr(coord, "house_cooldown", None) or {}
+    delay = candidate.get("candidate_delay_h")
+    if (not fit.get("published") or fit.get("scatter") or not cooldown.get("published")
+            or pair != paired_entities(coord) or now - window_start > FRESH_WINDOW_S
+            or fit.get("ua_w_k") != ua or fit.get("gains_w") != gains
+            or cooldown.get("capacity_kwh_k") != cap
+            or type(delay) not in (int, float) or type(cap) not in (int, float)):
+        return None
+    entry = getattr(getattr(coord, "entry", None), "entry_id", None)
+    if not entry or thermal != er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{DOMAIN}_{entry}_thermal_power_live"
+    ):
+        return None
+    room, _outdoor = pair
+    stamp = latest_source_report(hass.states, (room,))
+    st = hass.states.get(room)
+    if st is None or stamp <= 0 or not 0 <= now - stamp <= SOURCE_MAX_AGE_S:
+        return None
+    room_c = temperature_to_celsius(st.state, st.attributes.get("unit_of_measurement"))
+    if room_c is None or not 5 <= room_c <= 35:
+        return None
+    try:
+        # Confounded or open runs may not warm-start the advice. A completed
+        # clean suffix must still be long enough to bound earlier unknown heat.
+        runs = await _runs(conn, now - MAX_HISTORY_S, now)
+        cutoff = max((r.end for r in runs if not r.clean_heat), default=now - MAX_HISTORY_S)
+        history = await _history(hass, [thermal], cutoff, now + 1)
+    except Exception:  # noqa: BLE001 - omit advice when Recorder or DB is unavailable
+        _LOGGER.debug("Heat-arrival start unavailable", exc_info=True)
+        return None
+    trace = _trace(history.get(thermal, ()), "thermal")
+    # 100 kW bounds input admitted by the evidence sensor; it is not a
+    # planning power limit. Use an actually observed clean peak for that.
+    bounds = arriving_heat_bounds(trace, at=now, delay_h=float(delay or 0.0), max_output_kw=100.0,
+                                  capacity_kwh_k=float(cap or 0.0))
+    peak = max((v for t, v in zip(trace.ts, trace.val, strict=True)
+                if t <= now and v is not None), default=0.0)
+    if bounds is None or peak <= 0:
+        return None
+    return PlanStart(room_c, float(delay or 0.0), bounds, peak)

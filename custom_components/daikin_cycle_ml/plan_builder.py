@@ -232,14 +232,28 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     if cap:
         house["cap"] = cap
         house["hp_max_kw"] = min(DEFAULT_HP_KW, max(MIN_HP_KW, float(cap["limit_kw"]) - BASE_LOAD_KW))
+    def forecast_at(ts: float) -> float | None:
+        return wf.t_at(wrows, ts) if wrows else None
+
     inp = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
            "solar_wh": await solar(hass, coordinator), "measured_out": measured,
-           "forecast_t": (lambda ts: wf.t_at(wrows, ts)) if wrows else None,
+           "forecast_t": forecast_at,
            "runs": await _runs(conn, hours[0], hours[-1] + 3600.0, now),
            "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
            "dhw": dhw_inputs(coordinator, hours[0]), "house": house,
            "solar_plan": (getattr(coordinator, "solar_plan", None) or {}).get("plan")}   # #641 PR 3
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
+    from .heat_arrival_tracker import async_plan_start  # noqa: PLC0415
+
+    if model_start := await async_plan_start(hass, coordinator, conn, now=now):
+        candidate = await hass.async_add_executor_job(lambda: dp.delayed_advice(
+            now=now, hours=hours, prices=pr, forecast=forecast_at,
+            house=house, arrival={"room_c": model_start.room_c, "delay_h": model_start.delay_h,
+                                  "pending_kw": model_start.pending_kw,
+                                  "observed_peak_kw": model_start.observed_peak_kw},
+        ))
+        if candidate is not None:
+            res["delayed_heat_advice"] = candidate
     res["ts"] = now
     coordinator.day_plan = res
     from .control import tracker_of  # pylint: disable=import-outside-toplevel

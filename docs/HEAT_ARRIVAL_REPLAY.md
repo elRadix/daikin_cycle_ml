@@ -23,10 +23,31 @@ Otherwise no delay is selected. Unobserved gains, such as a fireplace,
 can still make a model comparison misleading. Diagnostics show only the
 summary, not identifiable raw room traces.
 
-A candidate does not change planning or controls in this slice. The
-current optimizer has only room temperature as its house state. Using
-delayed heat for scheduling requires also modeling heat already in
-transit and establishing its state at the start; simply moving the
-advice to an earlier hour would not model comfort or capacity correctly.
-Immediate arrival remains the plan fallback and no equipment writes change.
-Real recorded-day verification remains open.
+## Native Planner preview
+
+The Planner can use a qualified candidate in a separate **Heat-delay preview**.
+The app reconstructs a bounded estimate of heat already reaching the room from
+recent measured water-side output. A current room reading, matching source and
+house-model parameters, and a continuous usable history are required. The model
+does not assume that the previous plan's requests were executed. There is no
+manual setup or export.
+
+The preview reuses Home Profile's emitter type. Underfloor heating, radiators
+and fan coils can each qualify, but none receives a preset delay. A response
+too fast to distinguish from the immediate model does not trigger a delay
+preview. Mixed, missing, or unsupported types keep the existing plan: a
+single measured response has not been validated for mixed emitters. Editing
+the emitter invalidates the current fit for planning until it is evaluated
+again.
+
+The preview shows electrical power and modeled room-temperature ranges for
+remaining slots, including only the time still available in the current hour.
+It honors comfort at both bounds of the starting estimate, tariff coverage,
+and conservative electrical and demonstrated output ceilings. It is not a
+command to run equipment, does not change hot-water planning, and does not
+enter measured savings or Ask/Act decisions. It can be absent while the
+installation is learning or when the telemetry, forecast or proposed schedule
+does not qualify; the existing plan is unchanged.
+
+Recorded-home validation remains open. A synthetic recovery of a two-hour lag
+is a test of the method, not a measured delay for a particular installation.

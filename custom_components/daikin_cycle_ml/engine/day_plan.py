@@ -271,6 +271,62 @@ def house_plan(*, hours: Sequence[float], now: float, price: Sequence[dict[str, 
     return res
 
 
+
+def delayed_advice(*, now: float, hours: Sequence[float], prices: Sequence[tuple[float, float | None]],
+                   forecast: Callable[[float], float | None], house: Mapping[str, Any],
+                   arrival: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Optional independent advisory schedule, never a source of control actions."""
+    from .delayed_house_plan import plan  # noqa: PLC0415
+
+    target = house.get("target_c")
+    room = arrival["room_c"]
+    slots = [ts for ts in hours if ts + H > now]
+    if target is None or len(slots) < 3 or now < slots[0]:
+        return None
+    starts: list[float] = []
+    weather: list[float] = []
+    price: list[float] = []
+    cops: list[float] = []
+    caps: list[float] = []
+    supply = house.get("supply_c")
+    cop_at = house.get("cop_at")
+    hp_cap = float(house["hp_max_kw"])
+    first_h = (slots[0] + H - now) / H
+    for ts in slots:
+        at = max(ts, now)
+        end = ts + H
+        pr = step_mean(prices, at, end, complete=True)
+        outside = forecast((at + end) / 2)
+        if pr is None or outside is None:
+            break
+        supply_c = supply(outside) if supply else 35.0
+        measured_cop = cop_at(outside) if cop_at else None
+        cop = min(8.0, max(1.0, measured_cop)) if measured_cop else hdp.carnot_cop(supply_c, outside)
+        starts.append(at)
+        weather.append(outside)
+        price.append(pr)
+        cops.append(cop)
+        caps.append(min(hp_cap * cop, arrival["observed_peak_kw"]))
+    if len(starts) < 3:
+        return None
+    fit, cooldown = house["fit"], house["cooldown"]
+    ua = float(fit["ua_w_k"])
+    capacity = float(cooldown["capacity_kwh_k"])
+    gains = float(fit["gains_w"]) / 1000.0
+    low, high = house.get("band_k") or (BAND_LO_K, BAND_HI_K)
+    reference = [max(0.0, min(cap, ua / 1000.0 * (target - outside) - gains))
+                 for cap, outside in zip(caps, weather, strict=True)]
+    proposed = plan(step_h=1.0, first_step_h=first_h, room_c=room, band_c=(target - low, target + high),
+                    target_c=target, delay_h=arrival["delay_h"], pending_kw=arrival["pending_kw"],
+                    ua_w_k=ua, capacity_kwh_k=capacity, price=price, outdoor_c=weather, cop=cops,
+                    heat_cap_kw=caps, gains_kw=[gains] * len(starts), reference_heat_kw=reference)
+    if proposed is None:
+        return None
+    return {"basis": "modeled_advice_only", "model": "measured_heat_arrival",
+            "compares_to": "modeled_steady_heat_reference", "starts": starts,
+            "ends": [ts + H for ts in slots[:len(starts)]], "delay_h": arrival["delay_h"], **proposed}
+
+
 def info_bands(hours: Sequence[float], price: Sequence[dict[str, Any]], solar: Sequence[dict[str, Any]],
                t_out: Sequence[dict[str, Any]], turnover_c: float | None) -> list[dict[str, Any]]:
     out = _bands(hours, [p["level"] == "cheap" for p in price], "cheap")

@@ -84,7 +84,7 @@
     const ts = M.num(a.ts) !== null ? M.num(a.ts) : now;
     const clockNow = ctx.ui && M.num(ctx.ui.clock) !== null ? M.num(ctx.ui.clock) : Date.now() / 1000;
     const tlOpen = ctx.ui && typeof ctx.ui.tl === "boolean" ? ctx.ui.tl : !(ctx.ui && ctx.ui.narrow);
-    return { hero, kpis, win, caps, upcoming, more: Math.max(0, ahead.length - UPCOMING), tlOpen,
+    return { hero, kpis, win, caps, upcoming, arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, ahead.length - UPCOMING), tlOpen,
       updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale: ts !== null && clockNow - ts > STALE_S,
       alt: tl.priceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.priceMin), hi: cash(tl.priceMax),
         cheap: win.cheap ? hhmm(win.cheap.start) + "–" + hhmm(win.cheap.end) : T.none }) };
@@ -122,6 +122,27 @@
     return s + `</svg>`;
   }
 
+  const ARRIVAL = {
+    en: ["Heat-delay preview · advice only", "Modeled room range", "Electrical power"],
+    nl: ["Warmtevertraging · alleen advies", "Berekend temperatuurbereik", "Elektrisch vermogen"],
+    fr: ["Délai de chauffe · conseil uniquement", "Plage de température estimée", "Puissance électrique"],
+    it: ["Ritardo termico · solo consiglio", "Intervallo di temperatura stimato", "Potenza elettrica"],
+  };
+
+  function arrivalRows(a, hhmm, lang) {
+    const M = P.model, d = a.delayed_heat_advice;
+    if (!d || d.basis !== "modeled_advice_only"
+        || ![d.starts, d.ends, d.room_low_c, d.room_high_c, d.hp_kw].every(Array.isArray)) return null;
+    const rows = d.starts.slice(0, 25).flatMap((t, i) => {
+      const start = M.num(t), end = M.num(d.ends[i]), low = M.num(d.room_low_c[i]);
+      const high = M.num(d.room_high_c[i]), power = M.num(d.hp_kw[i]);
+      if ([start, end, low, high, power].includes(null) || start >= end || low > high || power < 0) return [];
+      return [[hhmm(start) + "–" + hhmm(end), M.fmt(low, 1, lang) + "–" + M.fmt(high, 1, lang) + " °C",
+        M.fmt(power, 2, lang) + " kW"]];
+    });
+    return rows.length ? { labels: ARRIVAL[lang] || ARRIVAL.en, rows } : null;
+  }
+
   function render(m) {
     const M = P.model, R = P.render, td = m.today, T = m.T, esc = M.esc;
     let h = "";
@@ -145,6 +166,13 @@
         : `<div class="note">${esc(T.nothing_next)}</div>`) + `</section></div>`;
     h += `<details class="tlx"${td.tlOpen ? " open" : ""}><summary data-act="tl" aria-expanded="${td.tlOpen}">${esc(T.td.tl_head)}</summary>`
       + `<div><div class="chart">${R.timelineSvg(m)}</div>${R.legend(m)}${R.hourBox(m)}</div></details>`;
+    if (td.arrival && !td.stale) {
+      const [heading, temperature, power] = td.arrival.labels;
+      h += `<details class="tlx"><summary>${esc(heading)}</summary><div class="up">`
+        + td.arrival.rows.map(([time, range, kw]) => `<div class="ur"><span class="t">${esc(time)}</span>`
+          + `<span class="n" title="${esc(temperature)}">${esc(range)}</span>`
+          + `<span class="s" title="${esc(power)}">${esc(kw)}</span></div>`).join("") + `</div></details>`;
+    }
     h += costBars(m) + R.notes(m);
     return h;
   }
