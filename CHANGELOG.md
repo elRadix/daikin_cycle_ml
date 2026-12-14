@@ -178,12 +178,12 @@
 
 ### Changed
 
-- Record the beta Planner tariff preview, blueprint guidance, Hot Water
-  display and fixed-tariff readiness fixes in the implementation roadmap.
-
 - Rename Cheap hours pre-heat to Efficient Heating Timing in the blueprint
   and Efficiency card. Clarify fixed-tariff Advise and dynamic-tariff
   scoring; existing automations and behavior are unchanged (#885).
+
+- Record the beta Planner tariff preview, blueprint guidance, Hot Water
+  display and fixed-tariff readiness fixes in the implementation roadmap.
 
 - Record beta Planner 2.4.0 mobile improvements and the remaining real
   Home Assistant validation (#880, #672).
