@@ -4,9 +4,6 @@
 
 ### Added
 
-- Add an offline heat-arrival comparison against immediate heating for paired
-  room, outdoor and water-side heat traces. Planner behavior is unchanged (#655).
-
 - **Expanded Daikin Altherma model support (#397): 217 additional model
   identifiers and 33 additional aliases.** Three EBLQ011/014/016 CAW1
   three-phase models have verified Daikin ratings; 214 other identifiers
@@ -24,6 +21,8 @@
   Model selection and aliases cover ESPAltherma v1/v2 definition families;
   actual telemetry depends on available registers, and hardware validation
   and model-specific manufacturer ratings are still required where absent.
+- Add an offline heat-arrival comparison against immediate heating for paired
+  room, outdoor and water-side heat traces. Planner behavior is unchanged (#655).
 - Default the electrical supply to one or three phases from recognised
   outdoor model suffixes for the inverter-current power estimate, COP
   settings and Performance card; explicit installation settings win.
