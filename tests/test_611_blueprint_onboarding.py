@@ -38,7 +38,7 @@ pytestmark = pytest.mark.skipif(not _playwright(), reason="node / playwright not
 ROOT = Path(__file__).resolve().parents[1]
 BLUEPRINTS = {"damped_lwt_comfort_trim": "automation", "room_temp_climate_start_stop": "automation",
               "mild_weather_turnover_guard": "automation", "learning_phase_guard": "automation",
-              "p1p2_curve_sync": "script"}
+              "p1p2_curve_sync": "script", "cheap_hours_preheat": "automation"}
 
 
 def _import_url(bp: str) -> str:
@@ -116,6 +116,19 @@ async def test_new_user_catalog_and_coherent_advice(hass: HomeAssistant) -> None
         assert h.count('class="imp"') == 8 and not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(h)), lang
         if lang in words:
             assert all(w in _text(h) for w in words[lang]) and "Add to Home Assistant" not in _text(h), lang
+    # #885: the localized name and fixed-tariff guidance are visible in the
+    # native add flow; the existing ID, import URL and manual stay intact.
+    timing = {
+        "en": ("Efficient Heating Timing", "On a fixed tariff, use Advise only"),
+        "nl": ("Efficiënt verwarmen op het juiste moment", "Gebruik bij een vast tarief alleen Advies"),
+        "fr": ("Chauffer efficacement au bon moment", "Avec un tarif fixe, restez en Conseil"),
+        "it": ("Riscaldare in modo efficiente al momento giusto", "Con una tariffa fissa, usa solo Consiglio"),
+    }
+    for lang, (name, fixed_guidance) in timing.items():
+        row = html[f"new_{lang}"]["control"].split('data-add="cheap_hours_preheat"', 1)[1].split("</li>", 1)[0]
+        assert name in _text(row) and fixed_guidance in _text(row), lang
+        assert _import_url("cheap_hours_preheat") in row
+        assert "/docs/blueprints/cheap_hours_preheat/README.md" in row
     # in use: the rest under "More blueprints", nothing when all five are used
     t = _text(html["trim_only"]["control"])
     assert "More blueprints" in t and "New here?" not in t

@@ -1,4 +1,9 @@
-# Changelog: Cheap hours pre-heat
+# Changelog: Efficient Heating Timing
+
+## [1.0.2] - 2026-12-14
+
+- Rename the blueprint and explain what fixed-tariff users can see in
+  Advise. Existing automation paths, inputs and behavior are unchanged (#885).
 
 ## [1.0.1] - 2026-12-14
 

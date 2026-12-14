@@ -1,19 +1,23 @@
-# Cheap hours pre-heat
+# Efficient Heating Timing
 
 [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fcheap_hours_preheat.yaml)
 
-Moves the heating to the hours where heat is cheapest: a little warmer
-before the price peak, a little cooler during it, the room always inside
-your comfort band. Full description:
-[main guide](../../BLUEPRINTS.md#cheap-hours-pre-heat).
+Shows when making heat could cost less without leaving your comfort band.
+With a dynamic tariff this can mean pre-heating before a price peak and
+coasting through it. Full description:
+[main guide](../../BLUEPRINTS.md#efficient-heating-timing).
 
 **[Settings examples](#settings-examples)** · **[Start and stop](#start-and-stop)** · **[Is it working?](#is-it-working)** · **[Alerts](#alerts)** · **[With other blueprints](#with-other-blueprints)** · [CHANGELOG](CHANGELOG.md) · [All blueprints](../../BLUEPRINTS.md)
 
-It needs an import price that changes during the day on Home Assistant's
-Energy dashboard (Nord Pool, ENTSO-E, Tibber, Frank Energie, ...), the
-measured heat loss of your house (Building card) and a leaving water
-offset or a room thermostat Daikin Cycle ML can write. With a fixed
-tariff there is nothing to shift.
+Configure your import tariff on the Energy dashboard, and check the home’s
+measured heat loss in the Building card. With a fixed tariff there are
+no cheaper tariff hours, but heat-pump efficiency and spare solar can
+still vary. Use **Advise** only on a fixed tariff: planned changes do not
+prove savings, and the paid-price score does not apply.
+
+With a dynamic tariff, a supported leaving water offset or room thermostat
+is required for changes. Existing automations keep the same blueprint
+path and inputs after updating; there is no need to recreate them.
 
 ## Settings examples
 
@@ -37,10 +41,10 @@ Guards (collapsed section):
 ## Start and stop
 
 - **Start:** import it (button above), create an automation from it, save.
-  It starts in **Advise**: it shows when it would pre-heat or coast. **Act**
-  and **Ask** open once the readiness checks pass (import prices, heat
-  loss, a control entity, 14 days of history, a feasible plan on measured
-  COP) and it has given advice with a score for 14 days.
+  It starts in **Advise**: it shows when it would pre-heat or coast. For a
+  dynamic tariff, **Act** and **Ask** require readiness checks (import
+  prices, heat loss, a control entity, enough history and a feasible plan
+  on measured COP), 14 days in Advise, and at least one scored outcome.
 - **Stop for a while:** the Efficiency card's **Control** tab → **Turn
   off**, or toggle the automation off. A running shift is put back (the
   fail-safe release).
@@ -50,7 +54,8 @@ Guards (collapsed section):
 
 The advice names the window (*Pre-heat 03:00-06:00* or *Coast
 17:00-20:00*), today's modelled saving and how far the room may move.
-After the window Daikin Cycle ML scores it on the prices you really paid:
+With a dynamic tariff, after the window Daikin Cycle ML scores it on the
+prices you really paid:
 a pre-heat is right when its hours cost less than the 12 hours around
 them, a coast when they cost more.
 
@@ -78,6 +83,6 @@ them, a coast when they cost more.
   turnover guard** yields and **room start / stop** leaves the heating as
   it is; they carry on when the shift is put back.
 - The **Solar boost** wins: during its window this one waits.
-- One Cheap hours pre-heat automation per heat pump.
+- One Efficient Heating Timing automation per heat pump.
 - Priority: price ranks below safety, comfort, peak and solar, above the
   efficiency blueprints when the write budget is short.

@@ -2,7 +2,7 @@
 
 The 2.0.0 beta lets Daikin Cycle ML steer your heat pump through
 blueprints, with safety checks around every write. It adds savings
-accounting, a hot water model, solar boost, cheap-hours pre-heat, a
+accounting, a hot water model, solar boost, Efficient Heating Timing, a
 planner card and the season (summer and cooling pause).
 
 The beta is a **pre-release**. You only get it when you choose it; the
@@ -52,7 +52,7 @@ Your automations keep running. What changes:
 | Comfort trim, mild-weather guard or room start / stop that already wrote to the heat pump | keeps acting (*grandfathered*) |
 | Learning phase guard | keeps acting (not gated) |
 | New comfort trim, mild-weather guard or room start / stop | starts in Advise |
-| Solar boost, cheap-hours pre-heat, smart hot water (new) | start in Advise |
+| Solar boost, Efficient Heating Timing, smart hot water (new) | start in Advise |
 
 **Update each blueprint** when you are ready: Efficiency card -> Control
 tab -> **Update** next to the blueprint. It replaces the blueprint file

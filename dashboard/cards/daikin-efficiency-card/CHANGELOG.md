@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.24.5] - 2026-12-14
+
+### Changed
+
+- Label the existing blueprint Efficient Heating Timing in Control, with
+  fixed-tariff Advise guidance in EN/NL/FR/IT (#885).
+
 ## [1.24.4] - 2026-12-14
 
 ### Added
