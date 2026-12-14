@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from custom_components.daikin_cycle_ml import coordinator as co
 from custom_components.daikin_cycle_ml.ml.adaptive_thresholds import AdaptiveThresholds
+from custom_components.daikin_cycle_ml.ml.behaviour_baseline import BehaviourBaseline
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
 from tests.test_v1120_db_first_cycle import _make_coord, _FakeSnap, _rec
 
@@ -16,8 +17,9 @@ async def test_duplicate_close_after_reopen_is_not_learned_again(monkeypatch, tm
     try:
         c.db = db
         c.adaptive = AdaptiveThresholds()
+        c.baseline = BehaviourBaseline()
         c._maybe_rollup_cop_hourly = AsyncMock()
-        evaluate = MagicMock(return_value=MagicMock(is_anomaly=False))
+        evaluate = MagicMock(wraps=co.evaluate_behaviour)
         monkeypatch.setattr(co, "evaluate_behaviour", evaluate)
         record = _rec() | {"duration_s": 1800, "end_ts": 2800.0}
         await c._process_new_cycle(dict(record), _FakeSnap())

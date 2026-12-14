@@ -75,6 +75,9 @@
 
 ### Fixed
 
+- Recover incomplete live-cycle ML observations once after restart without
+  replaying old history or training an absorbed cycle twice (#853).
+
 - Prevent a manual ML relearn from overwriting newer live observations for
   the same heat pump (#854).
 
