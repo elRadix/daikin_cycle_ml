@@ -62,6 +62,8 @@
 
 ### Changed
 
+- Record six merged beta roadmap follow-ups and their remaining validation gates.
+
 - Building card 1.10.0 shows the heated floor area used for W/m², hides
   misleading insulation classes for implausible inputs, and explains
   provisional and noisy UA estimates without changing the estimator (#632).
