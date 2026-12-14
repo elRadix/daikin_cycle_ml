@@ -4738,6 +4738,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # #419: split / cap segments are not compressor runs
             _seg = is_run_segment(record)
             # The current cycle must not change its own adaptive duration gate.
+            observed = False
             try:
                 snap.anomaly = self._ml_score_cycle(
                     record, mode, cop_avg=cop_avg, lwt_avg=lwt_avg,
@@ -4756,6 +4757,20 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                         _LOGGER.warning(
                             "adaptive observe_cycle failed", exc_info=True
                         )
+                    else:
+                        observed = True
+            if observed and cid is not None and self.db is not None:  # pragma: no branch - cid requires DB
+                # Checkpoint completed observations without waiting for a
+                # timer or graceful shutdown. The raw cycle is already durable.
+                try:
+                    await self.db.async_publish_relearn_models(
+                        self.baseline.to_dict(), self.adaptive.to_dict()
+                    )
+                except Exception:
+                    _LOGGER.warning(
+                        "Live ML checkpoint failed; the cycle remains stored",
+                        exc_info=True,
+                    )
             result = snap.anomaly
             if self.options.get("action_advice_enabled", True):
                 snap.advice = generate_advice(
