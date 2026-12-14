@@ -1,5 +1,14 @@
 # Changelog · Planner card (native)
 
+## [2.2.0] - 2026-12-14
+
+### Added
+
+- Read-only Advice log with recent recommendations, status, expected
+  figures and observed scores. Apply and Dismiss remain in Efficiency.
+- Show a reported solar boost opportunity separately from measured or
+  modelled savings. The estimate is never credited to the ledger (#652).
+
 ## [2.1.0] - 2026-12-14
 
 - Hot Water leads with estimated reserve, real DHW heating status when verified,

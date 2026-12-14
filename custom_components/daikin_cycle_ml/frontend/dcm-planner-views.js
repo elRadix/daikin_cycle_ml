@@ -72,6 +72,74 @@
     return h + P.render.notes(m) + `<div class="note">${esc(T.pl.exec)}</div>`;
   }
 
+  /* Only consume the tracker’s observed history and the explicit solar
+     counterfactual. Estimates are never counted as realised savings. */
+  function attrs(hass, id) {
+    const st = id && hass.states[id];
+    return st && st.state !== "unavailable" ? st.attributes || {} : {};
+  }
+
+  function adviceModel(hass, ids, lang) {
+    const rows = attrs(hass, ids.control).advice_log;
+    if (!Array.isArray(rows)) return [];
+    let date;
+    const fmtOpts = { dateStyle: "medium", timeStyle: "short", timeZone: hass.config && hass.config.time_zone };
+    try { date = new Intl.DateTimeFormat(lang, fmtOpts); }
+    catch (e) { date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }); }
+    return rows.filter((r) => r && typeof r.action === "string" && r.action.trim()
+      && typeof r.ts === "number" && Number.isFinite(r.ts) && Math.abs(r.ts) < 8.64e12)
+      .sort((a, b) => b.ts - a.ts).slice(0, 30)
+      .map((r) => ({ ...r, when: date.format(r.ts * 1000) }));
+  }
+
+  function potentialModel(hass, ids) {
+    const row = attrs(hass, ids.solar).missed;
+    if (!row || typeof row.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.day)
+        || typeof row.could_kwh !== "number" || !Number.isFinite(row.could_kwh) || row.could_kwh <= 0) return null;
+    const noon = new Date(row.day + "T12:00:00Z");
+    if (!Number.isFinite(noon.getTime()) || noon.toISOString().slice(0, 10) !== row.day) return null;
+    return { day: noon, kwh: row.could_kwh };
+  }
+
+  function renderAdvice(m) {
+    const M = P.model, T = m.T.al, esc = M.esc;
+    const amount = (e) => {
+      if (!e) return "";
+      const kwh = M.num(e.kwh), cost = M.num(e.cost);
+      return [kwh === null ? "" : M.fmt(kwh, 1, m.lang) + " kWh", cost === null ? "" : m.cash(cost)].filter(Boolean).join(" · ");
+    };
+    return `<section class="sect"><h4>${esc(T.title)}</h4><div class="muted">${esc(T.help)}</div><div class="acts">`
+      + m.advice.map((r) => {
+        const name = m.hass.states[r.automation]?.attributes?.friendly_name || r.blueprint || r.automation;
+        const expected = amount(r.expected), lost = amount(r.lost);
+        const status = Object.hasOwn(T.status, r.status) ? T.status[r.status] : T.status.unknown;
+        const right = r.outcome && r.outcome.right;
+        const result = right === true ? T.yes : right === false ? T.no : r.outcome ? T.unscored : T.pending;
+        const outcome = r.outcome || {};
+        const observed = (key, label, unit) => typeof outcome[key] === "number" && Number.isFinite(outcome[key])
+          ? M.fill(label, { v: M.fmt(outcome[key], 1, m.lang) + " " + unit }) : "";
+        const readings = [observed("err_after_k", T.roomError, "K"), observed("gain_k", T.outdoorGain, "K"),
+          observed("export_kwh", T.solarExport, "kWh")].filter(Boolean);
+        if (typeof outcome.price_window === "number" && Number.isFinite(outcome.price_window)) {
+          readings.push(M.fill(T.windowPrice, { v: m.cash(outcome.price_window) + "/kWh" }));
+        }
+        const parts = [status, result, expected ? M.fill(T.expected, { v: expected }) : "",
+          lost ? M.fill(T.lost, { v: lost }) : ""].filter(Boolean);
+        return `<article class="act"><div class="ah"><b>${esc(r.action)}</b><span class="bs">${esc(r.when)}</span></div>`
+          + `<div class="muted">${esc(name)}</div><div class="aw">${parts.map(esc).join(" · ")}</div>`
+          + (readings.length ? `<div class="muted">${readings.map(esc).join(" · ")}</div>` : "")
+          + (r.why ? `<div class="muted">${esc(r.why)}</div>` : "") + `</article>`;
+      }).join("") + `</div></section>`;
+  }
+
+  function renderPotential(m) {
+    if (!m.potential) return "";
+    const M = P.model, T = m.T.al, esc = M.esc;
+    const day = m.potential.day.toLocaleDateString(m.lang, { day: "numeric", month: "short", timeZone: "UTC" });
+    const text = M.fill(T.solar, { day, kwh: M.fmt(m.potential.kwh, 1, m.lang) });
+    return `<section class="sect"><h4>${esc(T.potential)}</h4><div class="note">${esc(text)}</div></section>`;
+  }
+
   /* ---------- Savings ---------- */
 
   function savingsModel(m, a, ui) {
@@ -124,9 +192,9 @@
       + (sv.modelled.length ? `<div class="kvs">` + sv.modelled.map((r) => `<div class="kv"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("") + `</div>`
         : `<div class="muted">${esc(S.modelled_none)}</div>`)
       + `<div class="muted">${esc(S.modelled_basis)}</div></section>`;
-    return h + `<section class="sect">${P.render.savingsTable(m)}</section>`;
+    return h + renderPotential(m) + `<section class="sect">${P.render.savingsTable(m)}</section>`;
   }
 
-  P.views = { planModel, renderPlan, savingsModel, renderSavings, details, PERIODS };
+  P.views = { planModel, renderPlan, savingsModel, renderSavings, adviceModel, renderAdvice, potentialModel, details, PERIODS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

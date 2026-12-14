@@ -116,6 +116,22 @@ def test_open_advice_view() -> None:
     assert ct.summary(ct.normalize(s), T0 + 60)["advice"][0]["automation"] == "automation.b"
 
 
+def test_advice_log_is_bounded_and_detached() -> None:
+    s = ct.new_state()
+    for i in range(adv.MAX_LOG_ROWS + 2):
+        _rec(s, now=T0 + i, auto=f"automation.test_{i}", action="Raise", expected_kwh=0.4)
+    _rec(s, now=T0 + 100, auto="automation.none", action="")
+    _rec(s, now=T0 + 300, auto="automation.future", action="Future")
+    _rec(s, now=T0 - adv.KEEP_S, auto="automation.old", action="Old")
+    assert adv.followed(s, "automation.test_31", T0 + 60)
+    log = adv.view(s, T0 + 200)["advice_log"]
+    assert len(log) == adv.MAX_LOG_ROWS
+    assert [r["ts"] for r in log] == list(reversed(range(int(T0) + 2, int(T0) + 32)))
+    assert log[0]["status"] == "followed"
+    log[0]["expected"]["kwh"] = 99
+    assert adv.view(s, T0 + 200)["advice_log"][0]["expected"]["kwh"] == 0.4
+
+
 # ---------- Home Assistant ----------
 
 @pytest.fixture(autouse=True)
@@ -137,6 +153,7 @@ async def test_report_advice_and_follow(hass: HomeAssistant) -> None:
     st = hass.states.get(_eid(hass, entry, "control"))
     assert st.state == "manual" and st.attributes["advice"][0]["action"] == "Raise water +1 K"
     assert st.attributes["advice_score"]["7d"]["advice"] == 1
+    assert st.attributes["advice_log"][0]["action"] == "Raise water +1 K"
     # Act: the automation writes while its advice is open
     await hass.services.async_call(DOMAIN, "report_action", {
         "automation": "automation.trim", "blueprint": "damped_lwt_comfort_trim", "kind": "step",

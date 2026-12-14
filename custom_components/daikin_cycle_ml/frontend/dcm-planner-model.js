@@ -13,7 +13,7 @@
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr", "it"];
-  const TABS = ["today", "plan", "water", "savings", "settings"];     // #672 v2.0
+  const TABS = ["today", "plan", "water", "savings", "advice", "settings"];     // #672 v2.0
   const LEGACY = { actions: "plan" };                                  // YAML from 1.x keeps working
   const tabOf = (t) => LEGACY[t] || t;
   const PLANNED = ["dhw_reheat", "preheat", "coast", "solar_boost"];
@@ -23,6 +23,8 @@
     savings: ["savings", "besparing", "economies", "risparmio"],
     cycle_state: ["cycle_state", "cyclus_status", "etat_du_cycle", "stato_ciclo"],
     dhw_usage: ["dhw_usage", "warmwaterverbruik", "consommation_d_eau_chaude", "consumo_di_acqua_calda"],   // #652 ph3
+    control: ["control", "regeling", "pilotage", "controllo"],
+    solar: ["solar", "zonne_aandeel", "part_solaire", "quota_solare"],
     heat_cost_total: ["heat_cost_total", "warmtekosten_totaal", "cout_de_la_chaleur_total", "costo_del_calore_totale"],   // #643
   };
 
@@ -231,7 +233,10 @@
     const hw = ids.dhw_usage && hass.states[ids.dhw_usage];
     if (m.water || (m.waterComfort && hw.attributes && hw.attributes.reason !== "no_tank")) m.tabs.push("water");
     m.cost = costView(hass, ids, T, cash, lang);
-    if (rows.length || m.cost) m.tabs.push("savings");
+    m.advice = P.views ? P.views.adviceModel(hass, ids, lang) : [];
+    m.potential = P.views ? P.views.potentialModel(hass, ids) : null;
+    if (rows.length || m.cost || m.potential) m.tabs.push("savings");
+    if (m.advice.length) m.tabs.push("advice");
     if (P.settings) m.tabs.push("settings");                  /* #672 Phase 3 */
     const want = tabOf((ui && ui.tab) || (config && config.default_tab) || "today");
     m.tab = m.tabs.includes(want) ? want : "today";

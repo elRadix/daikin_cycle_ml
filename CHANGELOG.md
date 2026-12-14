@@ -30,6 +30,10 @@
   overrides taking precedence. ECH2O thermal stores are not treated as
   conventional potable cylinders.
 
+- Planner card 2.2.0 adds a read-only advice log and a separate Solar
+  Potential line. Expected outcomes are kept apart from measured savings
+  and costs (#652).
+
 ### Fixed
 
 - Do not infer cross-unit blueprint conflicts from duplicated actuator aliases.

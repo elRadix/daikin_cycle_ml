@@ -195,7 +195,7 @@
       + `</table></div><div class="muted">${P.model.esc(T.sv_basis)}</div>`;
   }
 
-  const ICONS = { today: "☀", plan: "🗓", water: "💧", savings: "€", settings: "⚙" };
+  const ICONS = { advice: "💡", today: "☀", plan: "🗓", water: "💧", savings: "€", settings: "⚙" };
 
   function header(m) {
     const T = m.T, esc = P.model.esc, td = m.today;
@@ -223,6 +223,7 @@
     else if (m.tab === "plan") h += m.plan ? P.views.renderPlan(m) : actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);
     else if (m.tab === "savings") h += m.sv ? P.views.renderSavings(m) : savingsTable(m);
+    else if (m.tab === "advice") h += P.views.renderAdvice(m);
     else h += P.settings.render(m);
     return h + `<div class="muted ro">${esc(T.read_only)}</div></div>`;
   }
