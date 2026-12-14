@@ -21,6 +21,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from . import planner_coast_tracker
 from .const import CONF_PLAN_COAST_K, CONF_PLAN_PREHEAT_K
 from .control_ledger import _points, price_source, tariff
 from .engine import day_expect as de
@@ -221,7 +222,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     for h, _m, o, _lw in rows:
         if o is not None and h >= hours[0]:
             measured.setdefault(h, o)
-    wrows = coordinator._weather_aligned(now).get("rows") or []   # pylint: disable=protected-access
+    weather = coordinator._weather_aligned(now)   # pylint: disable=protected-access
+    wrows = weather.get("rows") or []
     pr, kind = await prices(hass, coordinator, hours[0])
     room, target = _room(hass, coordinator)
     fit = getattr(coordinator, "_heat_loss", None) or {}
@@ -264,6 +266,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             res["delayed_heat_advice"] = candidate
     res["ts"] = now
     coordinator.day_plan = res
+    await planner_coast_tracker.async_update(hass, coordinator, conn, now=now, forecast=forecast_at,
+                                             weather=weather, start=model_start, basis=basis)
     from .control import tracker_of  # pylint: disable=import-outside-toplevel
     tracker = tracker_of(coordinator)
     if tracker is not None:          # #643 PR 4: the week's prices score the pre-heat advice
@@ -290,6 +294,7 @@ def diagnostics(coordinator: Any) -> dict[str, Any] | None:
         return None
     return {k: res.get(k) for k in ("day", "ts", "hours", "price_kind", "house", "next", "saving_cost",
                                     "saving_kwh")} | {
+        "coast_holdout": planner_coast_tracker.diagnostics(coordinator, time.time()),
         "price_hours": sum(1 for p in res.get("price") or [] if p.get("v") is not None),
         "solar_hours": sum(1 for s in res.get("solar") or [] if s.get("kw") is not None),
         "forecast_hours": sum(1 for t in res.get("t_out") or [] if t.get("src") == "forecast"),

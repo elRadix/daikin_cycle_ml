@@ -29,6 +29,9 @@
   with finalized outcomes and reports where room and dispatch evidence is
   unavailable (#832).
 
+- Record bounded, read-only Planner coast forecast checks when Recorder can
+  verify room temperature and no delivered heat throughout an interval (#832).
+
 - Building card 1.11.0 shows a labeled turnover estimate from verified
   ERLQ004/006/008CAV3 minimum heating capacity until measured evidence is
   available. Automation thresholds are unchanged (#631).
