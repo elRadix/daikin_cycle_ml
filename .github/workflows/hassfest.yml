@@ -5,7 +5,7 @@ permissions:
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, beta]
   schedule:
     - cron: "29 5 * * 1"  # weekly (Monday), #575
   workflow_dispatch:
