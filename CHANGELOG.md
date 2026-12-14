@@ -154,6 +154,9 @@
   learned house settings or tuning cooldown. The new blueprint starts
   from the normal house settings and can tune independently (#744).
 
+- Hybrid reports keep measured electricity but omit unassignable heat and
+  daily COP when gas and the heat pump co-fire on the shared loop (#759).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

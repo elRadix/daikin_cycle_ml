@@ -179,7 +179,7 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
         for mode in pr.MODES:
             msrc = (src.get("modes") or {}).get(mode) or {}
             row = pr.build_mode_row(msrc, sample_interval_s=sample_interval_s)
-            if not (row["runtime_s"] or row["el_kwh"] or row["samples"]):
+            if not (row["runtime_s"] or row["el_kwh"] or row["samples"] or row.get("boiler_heat_unattributed")):
                 continue
             checks = pr.check_mode_row(row, day_len)
             if not checks and pr.check_outlier(row["cop"], row["outdoor_run_mean"], history[mode][-OUTLIER_HISTORY_DAYS:]):

@@ -34,7 +34,7 @@ CP_WATER = 4.186              # kJ / (kg K)
 
 # Checks that make a day's energy unusable for COP and comparisons.
 ENERGY_CHECKS = frozenset({
-    "no_energy", "cop_out_of_range", "heat_mismatch", "power_mismatch", "outlier",
+    "no_energy", "cop_out_of_range", "heat_mismatch", "power_mismatch", "outlier", "boiler_heat_unattributed",
 })
 
 # Degree-day schemes stored per day (#508 decision 3).
@@ -203,12 +203,16 @@ def build_mode_row(src: Mapping[str, Any], *, sample_interval_s: float) -> dict[
         "sample_s": int(n_s * sample_interval_s),
         "heat_sample_s": int((samples.get("heat_n", n_s) or 0) * sample_interval_s),
     }
+    if src.get("boiler_heat_unattributed") is True:
+        row.update(boiler_heat_unattributed=True, th_kwh=None, cop=None)
     return row
 
 
 def check_mode_row(row: Mapping[str, Any], day_len_s: float) -> list[str]:
     """#508 decision 2: the energy and runtime checks of one mode-day."""
     out: list[str] = []
+    if row.get("boiler_heat_unattributed") is True:
+        out.append("boiler_heat_unattributed")
     el, th, runtime = row.get("el_kwh") or 0.0, row.get("th_kwh") or 0.0, row.get("runtime_s") or 0
     if runtime > 600 and el < MIN_EL_KWH:
         out.append("no_energy")
@@ -248,6 +252,9 @@ ALL_VALID_SHARE = 0.9
 def all_row_cop(modes: Iterable[Mapping[str, Any]], el_total: float) -> dict[str, Any]:
     """The whole-day COP from the modes without an energy check, or none
     when those modes miss more than 10 % of the day's electricity."""
+    modes = list(modes)
+    if any(m.get("boiler_heat_unattributed") is True for m in modes):
+        return {"cop": None, "cop_el_kwh": 0.0, "cop_th_kwh": 0.0}
     valid = [m for m in modes if not set(m.get("checks") or ()) & ENERGY_CHECKS]
     v_el = sum(float(m.get("el_kwh") or 0) for m in valid)
     v_th = sum(float(m.get("th_kwh") or 0) for m in valid)
@@ -321,7 +328,7 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
     # A runtime/weather-only date is not a recorded day of zero energy.
     weather_only = not modes and not day_src.get("modes") and t.get("source") == "all_day"
     row: dict[str, Any] = {
-        "el_kwh": None if weather_only else _r(el, 3), "th_kwh": None if weather_only else _r(th, 3),
+        "el_kwh": None if weather_only else _r(el, 3), "th_kwh": None if weather_only or any(m.get("boiler_heat_unattributed") is True for m in modes.values()) else _r(th, 3),
         **whole,
         "runtime_s": int(runtime), "cycles": int(tot("cycles")), "runs": int(tot("runs")),
         "duty_pct": _r(100.0 * runtime / day_len_s, 1) if day_len_s else None,
@@ -433,9 +440,10 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
         (r.get("data") or {}).get("el_kwh", 0) is not None or (r.get("data") or {}).get("th_kwh", 0) is not None
         for r in days
     )
+    heat_attributable = not any("boiler_heat_unattributed" in (r.get("checks") or ()) for r in days)
     return {
         "el_kwh": _r(s(with_data, "el_kwh"), 2) if energy_known else None,
-        "th_kwh": _r(s(with_data, "th_kwh"), 2) if energy_known else None,
+        "th_kwh": _r(s(with_data, "th_kwh"), 2) if energy_known and heat_attributable else None,
         "cop": _r(v_th / v_el) if v_el >= MIN_EL_KWH else None,
         "cop_el_kwh": _r(v_el, 2),
         "runtime_h": _r(runtime / 3600.0, 1), "cycles": int(s(with_data, "cycles")), "runs": int(runs),
