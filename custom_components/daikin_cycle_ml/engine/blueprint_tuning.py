@@ -21,7 +21,7 @@ from typing import Any
 BLUEPRINT_VERSIONS: dict[str, str] = {
     "damped_lwt_comfort_trim": "1.9.2",
     "room_temp_climate_start_stop": "1.5.2",
-    "mild_weather_turnover_guard": "1.7.1",
+    "mild_weather_turnover_guard": "1.7.2",
     "learning_phase_guard": "1.3.1",
     "p1p2_curve_sync": "1.3.0",
     "smart_hot_water": "1.1.4",          # #642 PR 2; beta.2 move mode

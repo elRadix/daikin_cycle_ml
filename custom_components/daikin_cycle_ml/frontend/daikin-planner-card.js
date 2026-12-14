@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.12.1";
+  const CARD_VERSION = "2.12.2";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
@@ -216,6 +216,8 @@
         const hw = ids.dhw_usage && this._hass.states[ids.dhw_usage];
         const hc = ids.heat_cost_total && this._hass.states[ids.heat_cost_total];      /* #672: the cost lines refresh too */
         const ctl = ids.control && this._hass.states[ids.control];
+        const capId = ctl?.attributes?.espaltherma_power_limit?.entity;
+        const cap = capId && this._hass.states[capId];
         const solar = ids.solar && this._hass.states[ids.solar];
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
         const user = this._hass.user;
@@ -224,7 +226,7 @@
         const boostEntry = user && user.is_admin === true && typeof hwEntry === "string" && hwEntry ? hwEntry : null;
         const sig = JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
-          + "#" + (ctl ? ctl.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
+          + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
         // A service response can arrive before HA publishes the entity change.

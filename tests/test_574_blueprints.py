@@ -485,3 +485,31 @@ def test_import_badges_point_at_every_blueprint() -> None:
             assert f"redirect/blueprint_import/?blueprint_url={url})" in text, (doc.name, rel)
     guide = (ROOT / "docs" / "BLUEPRINTS.md").read_text()
     assert "## Risks" in guide and "lwt_abs_heating" in guide and "working memory" in guide
+
+
+@HASS
+@pytest.mark.parametrize(("evidence", "cap", "enable", "expected"), [
+    ("verified", 2, 0, True), ("verified", 0.5, 0, False),
+    ("foreign", 2, 0, False), ("expired", 2, 0, False),
+    ("blocked", 2, 0, False), ("verified", 2, 2, False),
+])
+async def test_guard_power_limit_requires_live_bound_firmware_and_no_existing_cap(
+    hass: HomeAssistant, tmp_path: Path, freezer: Any, evidence: str, cap: float, enable: int, expected: bool,
+) -> None:
+    entity = "number.esp_power_limit"
+    hass.states.async_set(entity, "10", {"unit_of_measurement": "kW", "enable": enable})
+    attrs = _automation_attrs(controls=_ctl(espaltherma_v2={"power_limit": entity}),
+                              automation={"room_c": 22.0, "outdoor_c": 12.0})
+    attrs["entity_map"]["sensor"]["control"] = "sensor.dcm_control"
+    calls = await _setup(hass, tmp_path, GUARD, {"method": "power_limit", "esp_working_memory": True,
+                                                "power_cutoff": cap}, attrs)
+    freezer.tick(3600)
+    stamp = hass.states.get(entity).last_updated.timestamp() + 3600
+    hass.states.async_set("sensor.dcm_control", "manual", {"espaltherma_power_limit": {
+        "entity": "number.other_cap" if evidence == "foreign" else entity,
+        "unit": "kW", "min": 1, "max": 20, "blocked": evidence == "blocked",
+        "valid_until": stamp + (0 if evidence == "expired" else 60),
+    }})
+    await _run(hass)
+    assert bool(calls["number.set_value"]) is expected
+    await _stop(hass)

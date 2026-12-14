@@ -233,6 +233,9 @@
     if (m.status === "waiting") return h + `<div class="body"><div class="note">${esc(T.waiting)}</div></div>`;
     h += tabBar(m) + `<div class="body" role="tabpanel" aria-label="${esc(T.tabs[m.tab])}">`;
     if (["today", "plan", "water"].includes(m.tab)) h += inputFreshness(m);
+    if (m.powerLimitBlocked && ["today", "plan"].includes(m.tab)) {
+      h += `<div class="note warn" data-power-limit-warning>${esc(T.powerLimitWarning)}</div>`;
+    }
     if (m.tab === "today") h += m.today ? P.today.render(m) : tiles(m);
     else if (m.tab === "plan") h += m.plan ? P.views.renderPlan(m) : actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);

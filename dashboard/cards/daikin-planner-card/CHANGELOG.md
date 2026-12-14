@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.12.2] - 2026-12-15
+
+### Added
+
+- Show a live, read-only warning when ESPAltherma reports that the power cap
+  may be blocking heating (#931).
+
 ## [2.12.1] - 2026-12-14
 
 ### Added

@@ -4,6 +4,9 @@
 
 ### Added
 
+- Show a read-only ESPAltherma power-limit warning for the selected heat pump.
+  Verify the firmware entity and its units before starting a new guard hold (#931).
+
 - Compare short-term tank temperature forecasts with and without a second
   ESPAltherma v2 reading on matching held-out outcomes. The read-only
   diagnostic does not infer usable hot water or authorize reheats (#919).

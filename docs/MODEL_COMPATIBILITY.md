@@ -1,5 +1,7 @@
 # Model Compatibility
 
+For firmware control support (not performance ratings), see [ESPAltherma v2 control compatibility](ESPALTHERMA_CONTROL_COMPATIBILITY.md).
+
 Which Daikin Altherma models work with Daikin Cycle ML, which ESPAltherma
 definition labels are required, and how the compatibility matrix is
 regenerated.

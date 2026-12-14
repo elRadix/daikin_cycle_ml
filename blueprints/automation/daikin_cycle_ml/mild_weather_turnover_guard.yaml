@@ -17,7 +17,7 @@ blueprint:
     go to the notify target chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.7.1. Auto uses P1/P2 quiet mode only on units that accept it
+    Version 1.7.2. Auto uses P1/P2 quiet mode only on units that accept it
     (split hybrids, possibly the EJHA monobloc hybrids): full-electric units
     ignore a quiet mode change while Home Assistant shows it as done.
     Reports what it does to Daikin Cycle ML (who controls the
@@ -165,8 +165,10 @@ blueprint:
       collapsed: true
       input:
         esp_working_memory:
-          name: I set "keep targets in working memory only" and an auto-release timeout
-          description: Nothing is written until this is on.
+          name: I verified the ESPAltherma power-limit units, values and manual switch-off
+          description: This limit is not released by the temperature-target timeout. The normal value is another cap.
+            Switch off "Power limit on" in ESPAltherma to restore the installer's settings.
+            Use the Power limit entity's unit, kW or A, for both values.
           default: false
           selector:
             boolean:
@@ -207,7 +209,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.7.1"
+  bp_version: "1.7.2"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   own_hold: "{{ me_ctl.get('hold') or {} }}"
@@ -266,8 +268,17 @@ variables:
   usable: >-
     {{ entity != '' and states(entity) not in ['unknown', 'unavailable'] and budget_ok
        and (method != 'power_limit' or esp_ok) }}
+  esp_limit: "{{ state_attr(control_sensor, 'espaltherma_power_limit') or {} if control_sensor else {} }}"
+  power_hold_ready: >-
+    {{ method != 'power_limit' or
+       (esp_limit.get('entity') == entity and esp_limit.get('blocked') is not true
+        and (esp_limit.get('valid_until') | float(0)) > as_timestamp(now())
+        and esp_limit.get('unit') == state_attr(entity, 'unit_of_measurement')
+        and state_attr(entity, 'enable') is integer and state_attr(entity, 'enable') == 0
+        and p_cut is number and p_normal is number
+        and (esp_limit.get('min') | float(999)) <= p_cut < p_normal <= (esp_limit.get('max') | float(-1))) }}
   want_hold: >-
-    {{ usable and not blocked and not held and minutes_in_state >= min_hold and outdoor is number and room is number
+    {{ usable and power_hold_ready and not blocked and not held and minutes_in_state >= min_hold and outdoor is number and room is number
        and (outdoor > turnover or early) and room > target + hyst and not auto.get('defrost', false) }}
   # A release is allowed during arbitration only for our observed hold.
   owns_hold: >-
@@ -387,9 +398,3 @@ actions:
                     {{ entity }} ({{ method }}): {{ why }}.{{ ' This unit type usually ignores quiet mode
                     changes (only split hybrids accept them): check that the compressor slows down, or choose
                     the thermostat.' if method == 'quiet_mode' and not quiet_ok else '' }}
-      # ESPAltherma v2 keeps a working-memory value only while it is refreshed
-      - conditions: "{{ usable and not blocked and method == 'power_limit' and owns_hold }}"
-        sequence:
-          - action: number.set_value
-            target: {entity_id: "{{ entity }}"}
-            data: {value: "{{ p_cut }}"}

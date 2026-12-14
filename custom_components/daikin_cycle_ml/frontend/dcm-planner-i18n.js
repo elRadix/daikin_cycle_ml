@@ -9,6 +9,7 @@
 
   P.i18n = {
     en: {
+      powerLimitWarning: "Heating may be blocked by the ESPAltherma power limit. Check the cap in ESPAltherma; the Planner does not change it.",
       inputFreshness: { title: "Forecast and tariff inputs", sources: { weather: "Weather forecast", price: "Import prices", pv: "Solar forecast" },
         status: { cached: "Using saved data", partial: "Incomplete coverage", unavailable: "Unavailable" },
         partlyCached: "Some hours use saved data; coverage is incomplete", updated: "Last valid update: {date}", through: "Coverage until: {date}" },
@@ -158,6 +159,7 @@
       sv_kwh: "kWh", sv_basis: "Figures are modelled per action, then checked against your measured days.",
     },
     nl: {
+      powerLimitWarning: "De ESPAltherma-vermogenslimiet blokkeert mogelijk de verwarming. Controleer de limiet in ESPAltherma; de Planner wijzigt die niet.",
       inputFreshness: { title: "Voorspellingen en tarieven", sources: { weather: "Weersverwachting", price: "Afnametarieven", pv: "Zonneprognose" },
         status: { cached: "Opgeslagen gegevens in gebruik", partial: "Onvolledige dekking", unavailable: "Niet beschikbaar" },
         partlyCached: "Opgeslagen gegevens voor sommige uren; dekking onvolledig", updated: "Laatste geldige update: {date}", through: "Dekking tot: {date}" },
@@ -307,6 +309,7 @@
       sv_kwh: "kWh", sv_basis: "De cijfers zijn per actie berekend en daarna getoetst aan je gemeten dagen.",
     },
     fr: {
+      powerLimitWarning: "La limite de puissance ESPAltherma peut bloquer le chauffage. Vérifiez-la dans ESPAltherma ; le planificateur ne la modifie pas.",
       inputFreshness: { title: "Prévisions et tarifs", sources: { weather: "Prévisions météo", price: "Prix d’achat", pv: "Prévisions solaires" },
         status: { cached: "Données enregistrées utilisées", partial: "Couverture incomplète", unavailable: "Indisponible" },
         partlyCached: "Données enregistrées pour certaines heures ; couverture incomplète", updated: "Dernière mise à jour valide : {date}", through: "Couverture jusqu’à : {date}" },
@@ -456,6 +459,7 @@
       sv_kwh: "kWh", sv_basis: "Les chiffres sont calculés par action, puis vérifiés sur vos jours mesurés.",
     },
     it: {
+      powerLimitWarning: "Il limite di potenza ESPAltherma potrebbe bloccare il riscaldamento. Controllalo in ESPAltherma; il pianificatore non lo modifica.",
       inputFreshness: { title: "Previsioni e tariffe", sources: { weather: "Previsioni meteo", price: "Prezzi di acquisto", pv: "Previsioni solari" },
         status: { cached: "Dati salvati in uso", partial: "Copertura incompleta", unavailable: "Non disponibile" },
         partlyCached: "Dati salvati per alcune ore; copertura incompleta", updated: "Ultimo aggiornamento valido: {date}", through: "Copertura fino a: {date}" },
