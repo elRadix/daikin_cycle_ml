@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Failed or cancelled entry setup closes its SQLite database before retry.
+  Cleanup no longer mistakes a configured entry's empty database for an
+  abandoned one while it is opening or unloaded (#711, #721).
+
 - Correct the EDLQ and EBLQ CV3 refrigerant and space-heating water ranges
   using the same Daikin CAV3 model references as their existing COP ratings.
   The EBLQ table now labels the published A7/W45 COP correctly (#397).
