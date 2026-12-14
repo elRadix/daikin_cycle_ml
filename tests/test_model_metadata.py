@@ -31,3 +31,18 @@ def test_cylinder_codes():
 def test_indoor_only_and_outdoor_priority():
     assert resolve_model_text("EHBX08CB3V").key == "ehbx08cb3v"
     assert resolve_model_text("EHBX08CB3V + ERGA06EAV3").key == "erga06eav3"
+
+
+def test_blueprint_preserves_unknown_reported_unit_code():
+    """Unrecognised nameplates still reach the write-support classifier."""
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from custom_components.daikin_cycle_ml.blueprint_support import _unit_model
+
+    hass = Mock()
+    hass.states.async_all.return_value = [
+        SimpleNamespace(entity_id="sensor.hp_unit_model", state="UNKNOWNMODEL123"),
+    ]
+    hass.states.get.return_value = None
+    assert _unit_model(hass) == "UNKNOWNMODEL123"
