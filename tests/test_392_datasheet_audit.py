@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from custom_components.daikin_cycle_ml.const import MODEL_CHOICES, MODEL_LABELS
+from custom_components.daikin_cycle_ml.model_inventory import MONITORING_MODELS
 
 ROOT = Path(__file__).resolve().parent.parent
 DS = json.loads(
@@ -25,7 +26,7 @@ ESPA = json.loads((ROOT / "docs/MODEL_ATTRIBUTES.json").read_text())
 ESPA_DEFS = ESPA["models"] if "models" in ESPA else ESPA["_meta"]["models"]
 
 GENERIC = {"basisprofiel", "custom"}
-REAL_MODELS = [m for m in MODEL_CHOICES if m not in GENERIC]
+REAL_MODELS = [m for m in MODEL_CHOICES if m not in GENERIC and m not in MONITORING_MODELS]
 _LABEL = re.compile(r"^A(-?\d+)/W(\d+)$")
 
 # Daikin product-table values (EN14511 A7/W35, SCOP EN14825 average climate).
@@ -64,6 +65,10 @@ ESPA_FAMILY = (
     (r"^epsk", "Altherma 4(EPSK"), (r"^(ekhbrd|errq)", "HT "),
     (r"^evlq", "Altherma(Hybrid)"),
 )
+
+
+def test_monitoring_models_have_no_borrowed_datasheet():
+    assert not set(MONITORING_MODELS) & set(DS)
 
 
 def test_every_wizard_model_has_datasheet():
