@@ -1388,7 +1388,7 @@
       "lwt_min": 25,
       "lwt_max": 65,
       "nom_cop": 5.19,
-      "charge_kg": 1.0,
+      "charge_kg": 1,
       "refrigerant": "R290",
       "gwp": 3,
       "points": [
@@ -1401,7 +1401,7 @@
         }
       ],
       "ref": "daikin.eu product table EPSK06-10ARV3 (EN14511 Ta 7/6 C, LWC 35 C (dT5))",
-      "note": "Values of the single-phase EPSK ARV3 variant; no AW1 table found. Unverified for AW1."
+      "note": "Values of the single-phase EPSK ARV3 variant; no AW1 table found. Unverified for AW1. No exact 06AW1 catalogue model established; retained for existing configurations."
     },
     "epsk08aw1": {
       "family": "Monoblock",
@@ -1409,7 +1409,7 @@
       "lwt_min": 25,
       "lwt_max": 65,
       "nom_cop": 5.01,
-      "charge_kg": 1.0,
+      "charge_kg": 1,
       "refrigerant": "R290",
       "gwp": 3,
       "points": [
@@ -1421,8 +1421,8 @@
           "hc": 7.62
         }
       ],
-      "ref": "daikin.eu product table EPSK06-10ARV3 (EN14511 Ta 7/6 C, LWC 35 C (dT5))",
-      "note": "Values of the single-phase EPSK ARV3 variant; no AW1 table found. Unverified for AW1."
+      "ref": "https://www.daikin.eu/en_us/products/product.table.html/EPSK08-10AW1.html ; https://www.daikin.eu/en_us/products/product.table.html/EPBX10A9W---EPSK08-10AW1.html",
+      "note": "Exact ARW1 outdoor unit and EPBX10A9W pairing: A7/W35 rating and charge confirmed; heating-water limits not independently verified."
     },
     "epsk10aw1": {
       "family": "Monoblock",
@@ -1430,7 +1430,7 @@
       "lwt_min": 25,
       "lwt_max": 65,
       "nom_cop": 4.94,
-      "charge_kg": 1.2,
+      "charge_kg": 1,
       "refrigerant": "R290",
       "gwp": 3,
       "points": [
@@ -1442,8 +1442,8 @@
           "hc": 8.11
         }
       ],
-      "ref": "daikin.eu product table EPSK06-10ARV3 (EN14511 Ta 7/6 C, LWC 35 C (dT5))",
-      "note": "Values of the single-phase EPSK ARV3 variant; no AW1 table found. Unverified for AW1."
+      "ref": "https://www.daikin.eu/en_us/products/product.table.html/EPSK08-10AW1.html ; https://www.daikin.eu/en_us/products/product.table.html/EPBX10A9W---EPSK08-10AW1.html",
+      "note": "Exact ARW1 outdoor unit and EPBX10A9W pairing: A7/W35 rating and charge confirmed; heating-water limits not independently verified."
     },
     "epsk12aw1": {
       "family": "Monoblock",
@@ -1652,6 +1652,93 @@
       "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EBLQ011-016CV3.html (EBLQ016CAV3; EN14511 COP, heating water-side range, refrigerant)",
       "verified": true,
       "charge_kg": 3.4
+    },
+    "eblq11cw1": {
+      "family": "Monoblock",
+      "kw": 11,
+      "lwt_min": 25,
+      "lwt_max": 55,
+      "nom_cop": 4.61,
+      "refrigerant": "R410A",
+      "gwp": 2087.5,
+      "points": [
+        {
+          "label": "A7/W35",
+          "t_out": 7,
+          "t_lwc": 35,
+          "cop": 4.61,
+          "hc": 11.2
+        },
+        {
+          "label": "A7/W45",
+          "t_out": 7,
+          "t_lwc": 45,
+          "cop": 3.55,
+          "hc": 11
+        }
+      ],
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/eblq011-016cw1.html (EBLQ011CAW1; EN14511; ECPEN18-723B p.7)",
+      "verified": true,
+      "charge_kg": 3.4,
+      "note": "Heating water range includes applicable auxiliary heating; SCOP omitted pending revision reconciliation."
+    },
+    "eblq14cw1": {
+      "family": "Monoblock",
+      "kw": 14,
+      "lwt_min": 25,
+      "lwt_max": 55,
+      "nom_cop": 4.3,
+      "refrigerant": "R410A",
+      "gwp": 2087.5,
+      "points": [
+        {
+          "label": "A7/W35",
+          "t_out": 7,
+          "t_lwc": 35,
+          "cop": 4.3,
+          "hc": 14.5
+        },
+        {
+          "label": "A7/W45",
+          "t_out": 7,
+          "t_lwc": 45,
+          "cop": 3.32,
+          "hc": 13.6
+        }
+      ],
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/eblq011-016cw1.html (EBLQ014CAW1; EN14511; ECPEN18-723B p.7)",
+      "verified": true,
+      "charge_kg": 3.4,
+      "note": "Heating water range includes applicable auxiliary heating; SCOP omitted pending revision reconciliation."
+    },
+    "eblq16cw1": {
+      "family": "Monoblock",
+      "kw": 16,
+      "lwt_min": 25,
+      "lwt_max": 55,
+      "nom_cop": 4.26,
+      "refrigerant": "R410A",
+      "gwp": 2087.5,
+      "points": [
+        {
+          "label": "A7/W35",
+          "t_out": 7,
+          "t_lwc": 35,
+          "cop": 4.26,
+          "hc": 16
+        },
+        {
+          "label": "A7/W45",
+          "t_out": 7,
+          "t_lwc": 45,
+          "cop": 3.26,
+          "hc": 15.2
+        }
+      ],
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/eblq011-016cw1.html (EBLQ016CAW1; EN14511; ECPEN18-723B p.7)",
+      "verified": true,
+      "charge_kg": 3.4,
+      "note": "Heating water range includes applicable auxiliary heating; SCOP omitted pending revision reconciliation."
     },
     "ekhbrd011": {
       "family": "Split",
