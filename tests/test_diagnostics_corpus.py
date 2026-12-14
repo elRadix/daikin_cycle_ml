@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "tests" / "fixtures" / "diagnostics"
 FILES = sorted(p for p in CORPUS.glob("*.json") if p.name != "INDEX.json")
 INDEX = json.loads((CORPUS / "INDEX.json").read_text())
+REPLAYS = sorted((CORPUS / "replays").glob("*.json"))
 
 _FOREIGN_ENTITY = re.compile(
     r"\b(?:sensor|binary_sensor|switch|notify|input_number|climate|number|select)"
@@ -68,7 +69,7 @@ def test_corpus_present_and_indexed():
         assert len(row["anon_id"]) == 10
 
 
-@pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", [*FILES, *REPLAYS], ids=lambda p: p.stem)
 def test_privacy(path):
     text = path.read_text()
     for name, rx in _PII.items():

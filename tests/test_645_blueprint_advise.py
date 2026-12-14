@@ -109,7 +109,7 @@ async def test_room_advises_stop_without_switching(hass: HomeAssistant, tmp_path
     await _run(hass)
     assert not calls["climate.set_hvac_mode"] and not calls["daikin_cycle_ml.notify"]
     [adv] = _advice(calls)
-    assert adv["action"] == "Stop the heating (climate.hp_room)" and adv["version"] == "1.5.1"   # #653; #676 merge: 1.5.1
+    assert adv["action"] == "Stop the heating (climate.hp_room)" and adv["version"] == "1.5.2"
     assert adv["comfort_k"] < 0 and adv["comfort"].startswith("no heat") and adv["confidence"] == "medium"
     assert adv["entity"] == "climate.hp_room" and "room 21.6" in adv["why"]
     # a person switched it off; a frosty night: start

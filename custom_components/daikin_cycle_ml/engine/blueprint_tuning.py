@@ -20,7 +20,7 @@ from typing import Any
 # tests/test_625_blueprint_settings.py pins them to the files).
 BLUEPRINT_VERSIONS: dict[str, str] = {
     "damped_lwt_comfort_trim": "1.9.2",
-    "room_temp_climate_start_stop": "1.5.1",
+    "room_temp_climate_start_stop": "1.5.2",
     "mild_weather_turnover_guard": "1.7.1",
     "learning_phase_guard": "1.3.1",
     "p1p2_curve_sync": "1.3.0",

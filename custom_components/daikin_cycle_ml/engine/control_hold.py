@@ -55,6 +55,14 @@ def _same(a: Any, b: Any) -> bool:
     return str(a).strip().lower() == str(b).strip().lower()
 
 
+def reported_value(entity: str | None, blueprint: str, kind: str, value: Any) -> Any:
+    """Older Room Start/Stop blueprints logged on after commanding climate heat."""
+    if (entity and entity.startswith("climate.") and blueprint == "room_temp_climate_start_stop"
+            and kind == "start" and value == "on"):
+        return "heat"
+    return value
+
+
 def normalize(data: Any) -> dict[str, dict[str, Any]]:
     """The stored registry, entries without an entity or a normal value dropped."""
     if not isinstance(data, Mapping):
@@ -62,7 +70,14 @@ def normalize(data: Any) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for ent, row in data.items():
         if isinstance(row, Mapping) and row.get("normal") is not None and "." in str(ent):
-            out[str(ent)] = dict(row)
+            value = row.get("value")
+            actual = reported_value(str(ent), row.get("blueprint", ""), row.get("kind", ""), value)
+            if actual != value:
+                if _same(row["normal"], actual):
+                    continue
+                out[str(ent)] = {**row, "value": actual}
+            else:
+                out[str(ent)] = dict(row)
     return out
 
 

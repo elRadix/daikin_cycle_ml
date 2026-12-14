@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "source_version": "2.0.0-beta.2",
+  "automation": "automation.user_1",
+  "entity": "climate.user_1",
+  "blueprint": "room_temp_climate_start_stop",
+  "events": [
+    {"relative_s": 0, "kind": "stop", "old": "heat", "new": "off"},
+    {"relative_s": 3600, "kind": "start", "old": "off", "new": "on"},
+    {"relative_s": 7200, "kind": "shutdown"}
+  ],
+  "persisted_hold": {"kind": "start", "normal": "heat", "value": "on"},
+  "observed_release": {"reason": "shutdown", "old": "on", "new": "heat", "ok": true}
+}
