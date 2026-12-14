@@ -156,8 +156,11 @@ async def _rows(hass: HomeAssistant, feed: Feed, now: float) -> list[tuple[float
                         s.get("mpan"), s.get("serial_number"), s.get("tariff")):
                     out.extend(_intervals(a.get("rates"), rate_key="value_inc_vat"))
         if not any(start <= now < end for start, end, _ in out):
-            # A scalar must never supply a future window or fill a feed gap.
-            return _scalar(sensor)
+            # A bounded current quote can complement the published outlook,
+            # but must not overwrite an event window or bridge a gap.
+            for quote_start, quote_end, price in _scalar(sensor):
+                if quote_start <= now < quote_end and not any(quote_start < b and quote_end > a for a, b, _ in out):
+                    out.append((quote_start, quote_end, price))
         return sorted(set(out))
     if feed.provider == "nordpool":
         # BE/FR/NL all use this CET/CEST market calendar.

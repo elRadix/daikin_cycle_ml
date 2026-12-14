@@ -285,3 +285,47 @@ async def test_actions_that_return_no_mapping_are_unavailable(hass, monkeypatch)
     MockConfigEntry(domain="zonneplan").add_to_hass(hass)
     monkeypatch.setattr(type(hass.services), "async_call", AsyncMock(return_value=[]))
     assert (await tp.async_preview(hass, SimpleNamespace(energy_setup=AUTO), NOW))["status"] == "unavailable"
+
+
+async def test_octopus_current_scalar_does_not_discard_verified_later_rates(hass):
+    hass.config.country = "GB"
+    hass.config.currency = "GBP"
+    reg = er.async_get(hass)
+    base = "octopus_energy_electricity_A_1"
+    key = base + "_current_rate"
+    sensor = reg.async_get_or_create("sensor", "octopus_energy", key).entity_id
+    event = reg.async_get_or_create("event", "octopus_energy", base + "_next_day_rates").entity_id
+    tariff = "E-1R-AGILE-24-10-01-A"
+    attrs = {"mpan": "1", "serial_number": "A", "is_export": False, "tariff": tariff}
+    scalar = {"start": _iso(0), "end": _iso(1800), "unit_of_measurement": "p/kWh"}
+    quote = {"start": _iso(1800), "end": _iso(3600), "value_inc_vat": -0.07}
+    hass.states.async_set(sensor, "12.5", attrs | scalar)
+    hass.states.async_set(event, _iso(0), attrs | {"tariff_code": tariff, "rates": [quote]})
+    c = SimpleNamespace(energy_setup=AUTO)
+    got = await tp.async_preview(hass, c, NOW)
+    assert got["rate"] == 0.125
+    assert got["coverage"] == "continuous"
+    assert got["cheapest"] == {"start": NOW + 1800, "end": NOW + 3600, "rate": -0.07}
+
+    # A missing quarter between today's rate and the next quote is still a gap.
+    distant = {"start": _iso(2700), "end": _iso(4500), "value_inc_vat": -0.07}
+    hass.states.async_set(event, _iso(0), attrs | {"tariff_code": tariff, "rates": [distant]})
+    gap = await tp.async_preview(hass, c, NOW)
+    assert gap["coverage"] == "gap" and "cheapest" not in gap
+    hass.states.async_set(event, _iso(0), attrs | {"tariff_code": tariff, "rates": [quote]})
+
+    # The current sensor is still attributed but does not publish usable bounds.
+    hass.states.async_set(sensor, "12.5", attrs)
+    feed = tp._feeds(hass)[0]
+    assert await tp._rows(hass, feed, NOW) == [(NOW + 1800, NOW + 3600, -0.07)]
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "unavailable"
+
+    # Partial overlap cannot invent rates or claim a contiguous window.
+    hass.states.async_set(sensor, "12.5", attrs | scalar | {"end": _iso(3600)})
+    assert await tp._rows(hass, feed, NOW) == [(NOW + 1800, NOW + 3600, -0.07)]
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "unavailable"
+
+
+    # A stale scalar cannot fill a later slot even if it is otherwise valid.
+    hass.states.async_set(sensor, "12.5", attrs | scalar | {"start": _iso(-1800), "end": _iso(0)})
+    assert await tp._rows(hass, feed, NOW) == [(NOW + 1800, NOW + 3600, -0.07)]
