@@ -157,6 +157,10 @@
 - Hybrid reports keep measured electricity but omit unassignable heat and
   daily COP when gas and the heat pump co-fire on the shared loop (#759).
 
+- Heat-loss fitting can use the running-hours outdoor mean when runtime
+  covers at least 75% of the local day and available temperature coverage
+  does not indicate a sparse day.
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

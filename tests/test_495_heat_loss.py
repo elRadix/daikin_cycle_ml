@@ -133,3 +133,26 @@ def test_coordinator_and_sensors():
     c2 = _coord()
     c2.options = {}
     assert defs["building_specific_load"]["value_fn"](snap, c2) is None
+
+
+@pytest.mark.parametrize("hours", [23, 24, 25])
+@pytest.mark.parametrize("kind", ["threshold", "below", "missing", "sparse_reference", "measured_override"])
+def test_running_hours_weather_requires_coverage_of_the_actual_day(hours, kind):
+    seconds = hours * 3600
+    threshold = seconds * 0.75
+    row = {
+        "indoor_mean": 21, "indoor_s": seconds, "outdoor_mean": 4,
+        "outdoor_source": "running_hours", "day_len_s": seconds,
+        "heat_sh_signed_kwh": 68, "heat_sh_s": seconds,
+    }
+    if kind != "missing":
+        row["runtime_s"] = threshold - 1 if kind in {"below", "measured_override"} else threshold
+    if kind == "sparse_reference":
+        row["outdoor_reference_s"] = threshold - 1
+    if kind == "measured_override":
+        row.update(outdoor_building_s=seconds, outdoor_building_mean=6)
+    point, reason = hl.day_point(row)
+    if kind in {"threshold", "measured_override"}:
+        assert point is not None and reason is None
+    else:
+        assert point is None and reason == "no_temperature"

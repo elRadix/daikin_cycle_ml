@@ -78,7 +78,14 @@ def day_point(day: Mapping[str, Any], cap_kwh_k: float | None = None) -> tuple[d
     if t_out is None or building_s is None or building_s < min_temp_s:
         t_out = _num(day.get("outdoor_mean"))
         reference_s = _num(day.get("outdoor_reference_s"))
-        if day.get("outdoor_source") == "running_hours" or (reference_s is not None and reference_s < min_temp_s):
+        if day.get("outdoor_source") == "running_hours":
+            # Running-hour temperature represents a whole day only when the
+            # unit ran for most of that local day. Explicit measured coverage
+            # below still takes precedence over this runtime proxy.
+            runtime_s = _num(day.get("runtime_s"))
+            if runtime_s is None or runtime_s < min_temp_s:
+                t_out = None
+        if reference_s is not None and reference_s < min_temp_s:
             t_out = None
     heat, heat_s = _num(day.get("heat_sh_signed_kwh")), _num(day.get("heat_sh_s")) or 0.0
     if "heat_off_s" not in day:
