@@ -13,6 +13,7 @@ import time
 import traceback
 from collections import deque
 from collections.abc import Callable, Coroutine, Mapping
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 import datetime
 from datetime import timedelta
@@ -244,10 +245,10 @@ from .engine.thermal import (
 )
 from .ml.adaptive_thresholds import AdaptiveThresholds
 from .ml import kmeans_v2
-from .ml.behaviour_baseline import ML_VERSION, BehaviourBaseline, behaviour_values
+from .ml.behaviour_baseline import BEHAVIOUR_DIMS, ML_VERSION, BehaviourBaseline, behaviour_values
 from .ml.features import extract_feature_vector
 from .repairs import async_check_repairs
-from .storage.db import VACUUM_MIN_FREE_RATIO
+from .storage.db import VACUUM_MIN_FREE_RATIO, CycleDB
 from .storage.store import CycleStore, _is_transient_int
 from .temperature_sensor import read_configured_temperature_c, temperature_to_celsius
 
@@ -1481,6 +1482,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 )
                 if total > 0:
                     async with self._model_state_lock():
+                        await self._drain_cycle_learning()
                         self.adaptive.observe_day(total)
                     await self.async_save_adaptive_state()
         except Exception:
@@ -1597,8 +1599,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             except Exception:
                 _LOGGER.exception("Baseline restore failed")
             await self.async_load_adaptive_state()
-            await self._maybe_relearn_off_samples()
-            await self._maybe_ml_v2_relearn()
+            try:
+                async with self._model_state_lock():
+                    await self._drain_cycle_learning()
+            except Exception:
+                _LOGGER.exception("Pending cycle learning recovery failed")
+            else:
+                await self._maybe_relearn_off_samples()
+                await self._maybe_ml_v2_relearn()
             await self._restore_detector_once()
             await self._restore_runtime_acc()
             await self._restore_energy_acc()
@@ -1936,11 +1944,84 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._ml_state_lock = lock = asyncio.Lock()
         return lock
 
+    _unconfirmed_learning: tuple[int, BehaviourBaseline, AdaptiveThresholds, AnomalyResult] | None = None
+
+    def _learning_db(self) -> CycleDB | None:
+        db = self.db
+        return db if isinstance(db, CycleDB) and db.supports_cycle_learning_journal else None
+
+    def _learning_observation(
+        self, record: dict[str, Any], mode: str, cop_avg: float | None, lwt_avg: float | None,
+    ) -> dict[str, Any]:
+        def measured(item: Any) -> float | None:
+            try:
+                x = _as_opt_float(item)
+            except OverflowError:
+                return None
+            return x if x is not None and math.isfinite(x) else None
+
+        inputs = {key: measured(record.get(key)) for key in (*BEHAVIOUR_DIMS, "outdoor_temp", "off_s")}
+        inputs["is_transient"] = bool(record.get("is_transient"))
+        inputs["boiler_contribution_samples"] = int(record.get("boiler_contribution_samples") or 0)
+        opts = self.options or {}
+        policy: dict[str, int | float | bool] = {
+            "short_run_threshold_min": int(opts.get("short_run_threshold_min", 20) or 20),
+            "adaptive_thresholds_enabled": bool(opts.get("adaptive_thresholds_enabled")),
+        }
+        for key in ("anomaly_watch_z", "anomaly_warn_z", "anomaly_critical_z"):
+            try:
+                value = float(opts[key])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+            if math.isfinite(value):
+                policy[key] = value
+        return {
+            "version": 1, "record": inputs, "mode": mode, "segment": is_run_segment(record),
+            "cop_avg": measured(cop_avg), "lwt_avg": measured(lwt_avg),
+            "policy": policy,
+        }
+
+    async def _drain_cycle_learning(self, through: int | None = None) -> AnomalyResult | None:
+        """Caller holds the model lock; staged models never leak before commit."""
+        db = self._learning_db()
+        if db is None:
+            return None
+        result = None
+        if self._unconfirmed_learning is not None:
+            cid, baseline, adaptive, anomaly = self._unconfirmed_learning
+            if await db.async_cycle_learning_ack() == cid:
+                self.baseline, self.adaptive = baseline, adaptive
+                self._ml_cycle_seen = True
+                if cid == through:
+                    result = anomaly
+            self._unconfirmed_learning = None
+        for cid, event in await db.async_pending_cycle_learning():
+            if event["version"] != 1:
+                raise ValueError("unrecognized pending cycle learning version")
+            baseline, adaptive = deepcopy(self.baseline), deepcopy(self.adaptive)
+            record, mode, segment = event["record"], event["mode"], event["segment"]
+            anomaly = self._ml_score_cycle(
+                record, mode, cop_avg=event["cop_avg"], lwt_avg=event["lwt_avg"], segment=segment,
+                baseline=baseline, adaptive=adaptive, policy=event["policy"],
+            )
+            adaptive.observe_cycle(mode, None if segment else record["duration_s"], record["off_s"])
+            # Cancellation may arrive after SQLite's commit but before the
+            # await returns. Consult the atomically published ID on retry.
+            self._unconfirmed_learning = (cid, baseline, adaptive, anomaly)
+            if await db.async_finish_cycle_learning(cid, baseline.to_dict(), adaptive.to_dict()):
+                self.baseline, self.adaptive = baseline, adaptive
+                self._ml_cycle_seen = True
+                if cid == through:
+                    result = anomaly
+            self._unconfirmed_learning = None
+        return result
+
     async def async_save_baseline_state(self) -> bool:
         if self.db is None:
             return False
         try:
             async with self._model_state_lock():
+                await self._drain_cycle_learning()
                 await self.db.async_set_model_state(
                     "baseline_state", self.baseline.to_dict()
                 )
@@ -4668,16 +4749,40 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # happened AFTER ML, so any ML exception or slow await widened
         # the crash-loss window for this cycle.
         cid: int | None = None
+        learner_db = self._learning_db()
+        absorbed = 0
+        enrolled = False
         if self.db is not None:  # pragma: no branch
             try:
-                cid = await self.db.async_insert_cycle(record)
+                if learner_db is None or record.get("is_transient"):
+                    cid = await self.db.async_insert_cycle(record)
+                else:
+                    try:
+                        mode = record.get("mode") or snap.mode or "unknown"
+                        observation = self._learning_observation(record, mode, cop_avg, lwt_avg)
+                        cid, absorbed = await learner_db.async_insert_cycle_with_learning(record, observation)
+                        enrolled = cid is not None and not absorbed
+                    except Exception:
+                        # Keep raw history durable even when canonicalization or
+                        # observation serialization fails. Do not guess whether
+                        # this raw-only row qualifies for model training.
+                        _LOGGER.exception("Cycle learning enrollment failed; retrying raw history only")
+                        cid = await learner_db.async_insert_cycle(record)
                 if cid is None:
                     # An ignored insert is not itself proof of a duplicate.
                     # Confirm the existing row by SQLite's unique cycle key.
                     start_ts = record.get("start_ts")
                     if isinstance(start_ts, (int, float)):
                         prior = await self.db.async_get_cycle_by_start_ts(start_ts)
-                        if prior is not None:
+                        if prior is not None or (
+                            learner_db is not None and await learner_db.async_cycle_learning_absorbed(start_ts)
+                        ):
+                            # A duplicate raw row may still own a pending event
+                            # after interruption. Drain it but never score twice.
+                            try:
+                                await self._drain_cycle_learning()
+                            except Exception:
+                                _LOGGER.exception("Pending cycle learning recovery failed")
                             return
             except Exception:
                 _LOGGER.exception("DB persist cycle failed")
@@ -4691,7 +4796,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # pattern (189/190/191) cannot recur post-migration.
         if cid is not None and not record.get("is_transient"):
             try:
-                absorbed = await self.db.async_merge_cycle_forward(cid)
+                if learner_db is None:
+                    absorbed = await self.db.async_merge_cycle_forward(cid)
                 if absorbed > 0:
                     rolled = self.store.rollback_last_cycles(absorbed)
                     keeper = self.store.last_cycle()
@@ -4754,42 +4860,45 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             mode = record.get("mode") or snap.mode or "unknown"
             # #419: split / cap segments are not compressor runs
             _seg = is_run_segment(record)
-            # The current cycle must not change its own adaptive duration gate.
-            observed = False
-            try:
-                snap.anomaly = self._ml_score_cycle(
-                    record, mode, cop_avg=cop_avg, lwt_avg=lwt_avg,
-                    segment=_seg,
-                )
-            finally:
-                if not record.get("is_transient"):
-                    self._ml_cycle_seen = True
+            if learner_db is not None and not record.get("is_transient"):
+                snap.anomaly = await self._drain_cycle_learning(cid) if enrolled else None
+            else:
+                # The current cycle must not change its own adaptive duration gate.
+                observed = False
+                try:
+                    snap.anomaly = self._ml_score_cycle(
+                        record, mode, cop_avg=cop_avg, lwt_avg=lwt_avg,
+                        segment=_seg,
+                    )
+                finally:
+                    if not record.get("is_transient"):
+                        self._ml_cycle_seen = True
+                        try:
+                            self.adaptive.observe_cycle(
+                                mode,
+                                None if _seg else record.get("duration_s"),
+                                record.get("off_s"),
+                            )
+                        except Exception:
+                            _LOGGER.warning(
+                                "adaptive observe_cycle failed", exc_info=True
+                            )
+                        else:
+                            observed = True
+                if observed and cid is not None and self.db is not None:  # pragma: no branch - cid requires DB
+                    # Checkpoint completed observations without waiting for a
+                    # timer or graceful shutdown. The raw cycle is already durable.
                     try:
-                        self.adaptive.observe_cycle(
-                            mode,
-                            None if _seg else record.get("duration_s"),
-                            record.get("off_s"),
+                        await self.db.async_publish_relearn_models(
+                            self.baseline.to_dict(), self.adaptive.to_dict()
                         )
                     except Exception:
                         _LOGGER.warning(
-                            "adaptive observe_cycle failed", exc_info=True
+                            "Live ML checkpoint failed; the cycle remains stored",
+                            exc_info=True,
                         )
-                    else:
-                        observed = True
-            if observed and cid is not None and self.db is not None:  # pragma: no branch - cid requires DB
-                # Checkpoint completed observations without waiting for a
-                # timer or graceful shutdown. The raw cycle is already durable.
-                try:
-                    await self.db.async_publish_relearn_models(
-                        self.baseline.to_dict(), self.adaptive.to_dict()
-                    )
-                except Exception:
-                    _LOGGER.warning(
-                        "Live ML checkpoint failed; the cycle remains stored",
-                        exc_info=True,
-                    )
             result = snap.anomaly
-            if self.options.get("action_advice_enabled", True):
+            if result is not None and self.options.get("action_advice_enabled", True):
                 snap.advice = generate_advice(
                     result, record, mode=snap.mode, options=self.options
                 )
@@ -6193,9 +6302,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     def _effective_threshold(
         self, key: str, default: int, *, mode: str | None = None,
         adaptive: AdaptiveThresholds | None = None,
+        policy: Mapping[str, Any] | None = None,
     ) -> int:
         """Return the cutoff for the supplied mode/learner, or the live context."""
-        opts = self.options or {}
+        opts = (self.options or {}) if policy is None else policy
         if not opts.get("adaptive_thresholds_enabled", False):
             return default
         if mode is None:
@@ -6246,6 +6356,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         try:
             from .const import MODEL_STATE_ADAPTIVE
             async with self._model_state_lock():
+                await self._drain_cycle_learning()
                 await self.db.async_set_model_state(
                     MODEL_STATE_ADAPTIVE, self.adaptive.to_dict()
                 )
@@ -6339,6 +6450,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         recompute_baseline service. Raises on DB errors.
         """
         async with self._model_state_lock():
+            try:
+                await self._drain_cycle_learning()
+            except Exception:
+                _LOGGER.exception("Could not recover pending cycle learning before relearn")
+                return {"samples": 0, "reason": "persist_failed"}
             stats = await self._relearn_cycle_models(days)
         if stats["samples"] > 0:
             km = await self.async_run_kmeans(days=days)
@@ -7129,6 +7245,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         segment: bool = False,
         baseline: BehaviourBaseline | None = None,
         adaptive: AdaptiveThresholds | None = None,
+        policy: Mapping[str, Any] | None = None,
     ) -> AnomalyResult:
         """#443 ML v2: score a closed cycle's behaviour, then learn it.
 
@@ -7149,19 +7266,20 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             record, cop_avg=cop_avg, lwt_avg=lwt_avg,
             thermal_kw_avg=record.get("thermal_kw_avg"),
         )
+        options = self.options if policy is None else policy
         dur = values.get("duration_s")
         short_s = 60.0 * float(self._effective_threshold(
             "short_run_threshold_min",
-            int(self.options.get("short_run_threshold_min", 20) or 20),
+            int(options.get("short_run_threshold_min", 20) or 20),
             mode=mode,
-            adaptive=adaptive,
+            adaptive=adaptive, policy=policy,
         ))
         if segment or (dur is not None and dur < short_s):
             values["duration_s"] = None
         return evaluate_behaviour(
             baseline if baseline is not None else self.baseline,
             mode, values, record.get("outdoor_temp"),
-            options=self.options,
+            options=options,
         )
 
     def _assign_cluster(

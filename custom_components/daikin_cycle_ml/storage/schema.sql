@@ -153,3 +153,17 @@ CREATE TABLE IF NOT EXISTS period_reports (
     updated_ts REAL NOT NULL,
     PRIMARY KEY (period_type, period_key, mode)
 );
+
+-- Forward-only learner journal. Ordinary inserts and legacy rows do not enroll.
+CREATE TABLE IF NOT EXISTS pending_cycle_learning (
+    cycle_id INTEGER PRIMARY KEY REFERENCES cycles(id) ON DELETE CASCADE,
+    observation_json TEXT NOT NULL
+);
+
+-- Exact starts removed by a forward merge remain replay receipts until its
+-- canonical keeper expires. No inferred receipts for historical merges.
+CREATE TABLE IF NOT EXISTS absorbed_cycle_starts (
+    start_ts REAL PRIMARY KEY,
+    keeper_cycle_id INTEGER NOT NULL REFERENCES cycles(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_absorbed_cycle_keeper ON absorbed_cycle_starts(keeper_cycle_id);

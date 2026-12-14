@@ -10,6 +10,7 @@ import logging
 import sqlite3
 import time
 from collections import deque
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any, Literal
 
@@ -35,6 +36,8 @@ _R446B_MERGE_GAP_S = 120.0
 # #353 A3c: cop samples that hit "database is locked" are kept and retried
 # on the next insert instead of being dropped (bounded: ~4h at 1/min).
 PENDING_COP_SAMPLES_MAX = 240
+# Bound raw rows protected by the learner journal during a persistent ML fault.
+PENDING_CYCLE_LEARNING_MAX = 256
 # #353 A3c: nightly VACUUM only when at least this share of pages is free.
 VACUUM_MIN_FREE_RATIO = 0.20
 
@@ -451,6 +454,13 @@ class CycleDB:
 
     async def async_insert_cycle(self, record: dict[str, Any]) -> int | None:
         conn = self._require()
+        cid = await self._insert_cycle(record, conn)
+        await conn.commit()
+        return cid
+
+    async def _insert_cycle(
+        self, record: dict[str, Any], conn: aiosqlite.Connection,
+    ) -> int | None:
         cur = await conn.execute(
             """INSERT OR IGNORE INTO cycles
                (start_ts, end_ts, duration_s, mode, dT_max, dT_avg,
@@ -461,7 +471,8 @@ class CycleDB:
                 boiler_contribution_samples,
                 boiler_heat_samples, boiler_dhw_samples,
                 dhw_tank_temp, buh_s, defrost_s, is_run_segment)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+               WHERE NOT EXISTS (SELECT 1 FROM absorbed_cycle_starts WHERE start_ts = ?)""",
             (
                 record.get("start_ts"),
                 record.get("end_ts"),
@@ -489,10 +500,10 @@ class CycleDB:
                 record.get("buh_s"),
                 record.get("defrost_s"),
                 int(is_run_segment(record)),
+                record.get("start_ts"),
             ),
         )
         try:
-            await conn.commit()
             rowcount = cur.rowcount
             lastrowid = cur.lastrowid
         finally:
@@ -1385,6 +1396,8 @@ class CycleDB:
         keeper_end: float,
         delete_ids: list[int],
         conn: Any,
+        *,
+        record_receipts: bool = False,
     ) -> int:
         """v1.12.9 (#131): merge primitive.
 
@@ -1392,6 +1405,14 @@ class CycleDB:
         forward path (async_merge_cycle_forward). Caller owns commit
         when conn is passed in.
         """
+        victim_ph = ",".join("?" * len(delete_ids))
+        async with conn.execute(
+            f"SELECT 1 FROM pending_cycle_learning WHERE cycle_id IN ({victim_ph}) LIMIT 1", delete_ids,
+        ) as cur:
+            if await cur.fetchone() is not None:
+                # Any older enrollment is exact evidence for its own cycle,
+                # not for the merged keeper; never discard it as a side effect.
+                return 0
         ids = [keeper_id, *delete_ids]
         ph = ",".join("?" * len(ids))
         async with conn.execute(
@@ -1475,6 +1496,17 @@ class CycleDB:
             "UPDATE features SET vector_json = ? WHERE cycle_id = ?",
             (json.dumps(vector), keeper_id),
         )
+        # Reparent receipts if an existing keeper is itself merged.
+        await conn.execute(
+            f"UPDATE absorbed_cycle_starts SET keeper_cycle_id = ? WHERE keeper_cycle_id IN ({victim_ph})",
+            (keeper_id, *delete_ids),
+        )
+        if record_receipts:
+            await conn.execute(
+                "INSERT INTO absorbed_cycle_starts(start_ts, keeper_cycle_id) "
+                f"SELECT start_ts, ? FROM cycles WHERE id IN ({victim_ph})",
+                (keeper_id, *delete_ids),
+            )
         deleted = 0
         for did in delete_ids:
             await conn.execute(
@@ -1527,6 +1559,12 @@ class CycleDB:
         returns 0 if new_id is not the latest cycle row (idempotency).
         """
         conn = self._require()
+        deleted = await self._merge_cycle_forward(new_id, conn)
+        if deleted:
+            await conn.commit()
+        return deleted
+
+    async def _merge_cycle_forward(self, new_id: int, conn: aiosqlite.Connection) -> int:
         cur = await conn.execute(
             "SELECT id, start_ts, end_ts, mode, is_transient "
             "FROM cycles WHERE end_ts IS NOT NULL "
@@ -1558,9 +1596,8 @@ class CycleDB:
         # Case A: prev is non-transient -> simple 2-cycle merge.
         if not prev_t:
             deleted = await self._apply_merge(
-                prev_id, prev_s, new_e, [new_id], conn=conn
+                prev_id, prev_s, new_e, [new_id], conn=conn, record_receipts=True
             )
-            await conn.commit()
             return deleted
 
         # Case B: prev is transient -> bridge only if pp is same-mode
@@ -1573,9 +1610,8 @@ class CycleDB:
         if (prev_s - pp_e) >= _R446B_MERGE_GAP_S:
             return 0
         deleted = await self._apply_merge(
-            pp_id, pp_s, new_e, [prev_id, new_id], conn=conn
+            pp_id, pp_s, new_e, [prev_id, new_id], conn=conn, record_receipts=True
         )
-        await conn.commit()
         return deleted
 
     async def _backfill_null_aggregates(self) -> int:
@@ -2901,6 +2937,83 @@ class CycleDB:
         )
         await conn.commit()
 
+    @contextlib.asynccontextmanager
+    async def _cycle_learning_transaction(self) -> AsyncIterator[aiosqlite.Connection]:
+        """Keep unrelated writes on the primary connection out of this commit."""
+        self._require()
+        if self._path == ":memory:":
+            raise ValueError("the learner journal requires a durable SQLite database")
+        async with aiosqlite.connect(self._path) as conn:
+            conn.row_factory = aiosqlite.Row
+            await conn.execute("PRAGMA foreign_keys=ON")
+            try:
+                await conn.execute("BEGIN IMMEDIATE")
+                yield conn
+                await conn.commit()
+            except (Exception, asyncio.CancelledError):
+                await conn.rollback()
+                raise
+
+    @property
+    def supports_cycle_learning_journal(self) -> bool:
+        return self._path != ":memory:"
+
+    async def async_cycle_learning_ack(self) -> int | None:
+        ack = await self.async_get_model_state("cycle_learning_ack_v1")
+        return ack.get("cycle_id") if isinstance(ack, dict) else None
+
+    async def async_insert_cycle_with_learning(
+        self, record: dict[str, Any], observation: dict[str, Any],
+    ) -> tuple[int | None, int]:
+        """Commit a new raw cycle, resolve forward merge, and enroll only a keeper."""
+        async with self._cycle_learning_transaction() as conn:
+            cid = await self._insert_cycle(record, conn)
+            if cid is None or record.get("is_transient"):
+                return cid, 0
+            absorbed = await self._merge_cycle_forward(cid, conn)
+            if not absorbed:
+                counts = await conn.execute_fetchall("SELECT COUNT(*) FROM pending_cycle_learning")
+                if counts[0][0] >= PENDING_CYCLE_LEARNING_MAX:
+                    raise RuntimeError("cycle learning journal full; raw-only recording required")
+                await conn.execute(
+                    "INSERT INTO pending_cycle_learning(cycle_id, observation_json) VALUES (?, ?)",
+                    (cid, json.dumps(observation, allow_nan=False)),
+                )
+            return cid, absorbed
+
+    async def async_cycle_learning_absorbed(self, start_ts: float) -> bool:
+        """Whether a retry's exact start belongs to a retained merge keeper."""
+        async with self._require().execute(
+            "SELECT 1 FROM absorbed_cycle_starts WHERE start_ts = ?", (start_ts,),
+        ) as cur:
+            return await cur.fetchone() is not None
+
+    async def async_pending_cycle_learning(self) -> list[tuple[int, dict[str, Any]]]:
+        """Only explicit forward enrollments, in insertion order."""
+        async with self._require().execute(
+            "SELECT cycle_id, observation_json FROM pending_cycle_learning ORDER BY cycle_id"
+        ) as cur:
+            return [(row[0], json.loads(row[1])) for row in await cur.fetchall()]
+
+    async def async_finish_cycle_learning(
+        self, cid: int, baseline: dict[str, Any], adaptive: dict[str, Any],
+    ) -> bool:
+        """Consume the exact enrollment and write both learners, or do neither."""
+        from ..const import MODEL_STATE_ADAPTIVE
+
+        async with self._cycle_learning_transaction() as conn:
+            async with conn.execute("DELETE FROM pending_cycle_learning WHERE cycle_id = ?", (cid,)) as cur:
+                if cur.rowcount != 1:
+                    return False
+            now = time.time()
+            await conn.executemany(
+                "INSERT OR REPLACE INTO model_state(key, value_json, updated_ts) VALUES (?, ?, ?)",
+                [("baseline_state", json.dumps(baseline, allow_nan=False), now),
+                 (MODEL_STATE_ADAPTIVE, json.dumps(adaptive, allow_nan=False), now),
+                 ("cycle_learning_ack_v1", json.dumps({"cycle_id": cid}), now)],
+            )
+        return True
+
     async def async_publish_relearn_models(
         self, baseline: dict[str, Any], adaptive: dict[str, Any] | None,
     ) -> None:
@@ -3357,7 +3470,9 @@ class CycleDB:
         cutoff = report_dates.day_start_ts(eligible_day.isoformat(), zone)
         alert_cutoff = now - float(alert_retention_days) * 86400.0
 
-        # Do not finalize a day while a stored open cycle can still grow on it.
+        # Open cycles can still change archived daily totals; closed pending
+        # learner observations cannot. Roll up complete days as usual and
+        # protect only the pending cycle IDs from deletion below.
         async with conn.execute(
             "SELECT MIN(start_ts) FROM cycles WHERE end_ts IS NULL AND start_ts < ?",
             (cutoff,),
@@ -3408,14 +3523,16 @@ class CycleDB:
                 params = (cutoff, max(row["id"] for row in rows))
                 cur = await conn.execute(
                     "DELETE FROM features WHERE cycle_id IN "
-                    "(SELECT id FROM cycles WHERE end_ts < ? AND id <= ?)",
+                    "(SELECT id FROM cycles WHERE end_ts < ? AND id <= ? "
+                    "AND id NOT IN (SELECT cycle_id FROM pending_cycle_learning))",
                     params,
                 )
                 features_deleted = cur.rowcount or 0
                 await cur.close()
 
                 cur = await conn.execute(
-                    "DELETE FROM cycles WHERE end_ts < ? AND id <= ?", params,
+                    "DELETE FROM cycles WHERE end_ts < ? AND id <= ? "
+                    "AND id NOT IN (SELECT cycle_id FROM pending_cycle_learning)", params,
                 )
                 cycles_deleted = cur.rowcount or 0
                 await cur.close()
