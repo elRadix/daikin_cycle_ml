@@ -244,13 +244,22 @@ off; a lower water temperature or a wider room-thermostat band helps. It
 appears after about 20 readings at minimum speed.
 
 Until then, the card can show an explicitly labelled **datasheet
-estimate** for ERLQ004CAV3, ERLQ006CAV3 and ERLQ008CAV3. The
-[Daikin installer reference guide, §14.7.1, p. 101](https://www.daikin.eu/content/dam/document-library/Installer-reference-guide/heat/air-to-water-heat-pump-low-temperature/ERLQ004-008CV3-CW1%2C%20EHVH-CB%2C%20EHVX-CB_4PEN384973-1A_Installer%20reference%20guide_English.pdf#page=101)
-lists 1.80 kW minimum heating output at 7 °C outdoor / 35 °C leaving
-water (also 1.80 kW at 45 °C leaving water). The estimate treats that
-rating as constant and is shown only within the outdoor range of a
-published, non-scattered UA fit. Actual minimum output can vary with
-outdoor and water temperatures. A measured turnover point takes
+estimate** for these exact outdoor models:
+
+| Outdoor nameplate | Minimum heat at A7/W35 | Daikin source |
+|---|---:|---|
+| ERLQ004CAV3, ERLQ006CAV3, ERLQ008CAV3 | 1.80 kW | [Installer reference guide 4PEN384973-1A, §14.7.1, p. 101](https://www.daikin.eu/content/dam/document-library/Installer-reference-guide/heat/air-to-water-heat-pump-low-temperature/ERLQ004-008CV3-CW1%2C%20EHVH-CB%2C%20EHVX-CB_4PEN384973-1A_Installer%20reference%20guide_English.pdf#page=101), with listed EHBH/X or EHVH/X indoor units |
+| EDLQ05CAV3, EDLQ07CAV3, EBLQ05CAV3, EBLQ07CAV3 | 1.80 kW | [Installer reference guide 4PEN405544-1A, §14.7.1, p. 107](https://www.daikin.co.uk/content/dam/document-library/installation-manuals/heat/air-to-water-heat-pump-low-temperature/eblq-cv3/EBLQ-CV3_EDLQ-CV3_4PEN405544-1A_Installation%20Manuals_English.pdf#page=107), Condition 1(a) |
+
+A7/W35 here is 7 °C outdoor dry bulb / 6 °C wet bulb and 35 °C leaving
+water, with a 5 K water temperature difference. The new monobloc entries use
+the matching CV3 app model keys when the outdoor unit was selected
+directly. A conflicting typed code, another size, a phase variant, or a
+size inferred from a family name is not a match. Nominal and maximum
+heating output, cooling output and minimum flow are not substitutes.
+The estimate treats the minimum rating as constant and is shown only
+within the outdoor range of a published, non-scattered UA fit. Actual
+minimum output can vary with outdoor and water temperatures. A measured turnover point takes
 precedence. If neither source is available, the card waits and existing
 automation fallbacks remain unchanged. The estimate never controls
 blueprints, the heating season or forecast trim.
