@@ -1062,6 +1062,7 @@ async def async_get_config_entry_diagnostics(
         "price_cost": _price_cost_diagnostics(coord),          # #643 PR 2: cost per hour, at the usual times
         "hybrid_cost": _hybrid_cost_diagnostics(coord),        # #644 PR 2: heat pump or boiler, by the cost of heat
         "house_cooldown": getattr(coord, "house_cooldown", None),  # #655: night cooling, tau, C
+        "heat_arrival": getattr(coord, "heat_arrival", None),      # #655: paired windows, no raw trace
         "day_plan": _plan_diagnostics(coord),                  # #652: today's timeline inputs + actions
     }
     # #570: redact the keys everywhere, not only in the entry: the home

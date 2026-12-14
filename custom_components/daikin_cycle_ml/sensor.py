@@ -371,6 +371,8 @@ def _attrs_thermal_power_live(
     flow_lmin = _flow_from_attrs(s.attrs)
     dt_k = _dt_from_attrs(s.attrs)
     rps = _rps_from_attrs(s.attrs)
+    from .heat_arrival_tracker import heat_sample, paired_entities, sources_fresh  # noqa: PLC0415
+
     _, source = _compute_thermal_power_live(
         power_w=power_w, cop=cop, flow_lmin=flow_lmin,
         dt_k=dt_k, rps=rps,
@@ -384,6 +386,9 @@ def _attrs_thermal_power_live(
         "input_dt_k": dt_k,
         "input_rps": rps,
         "calculation_source": source,
+        "heat_arrival_sample": heat_sample(s, flow=flow_lmin, dt_k=dt_k, rps=rps,
+                                           reversed_flow=_flow_reversed(s.attrs, s.mode))
+        if paired_entities(c) is not None and sources_fresh(s, getattr(c, "hass", None)) else None,
         **_live_temps(s, c),
         # #623: the last hour of settled heating (Performance card "at its limit")
         "lwt_tracking": _lwt_tracking(c),
