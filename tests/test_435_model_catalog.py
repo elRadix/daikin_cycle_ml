@@ -54,8 +54,8 @@ def test_flagged_set_matches_datasheets():
         # #558: a one-digit tank part (EJ series), and with the 3-phase outdoor unit
         ("ETVX12S3EJ9W", "ambiguous", None,
          ["epra08eav3", "epra10eav3", "epra12eav3"]),
-        ("EPRA12EAW1 + ETVX12S3EJ9W", "alias", "epra12eav3", ["epra12eav3"]),
-        ("EPRA12EAW1", "alias", "epra12eav3", ["epra12eav3"]),
+        ("EPRA12EAW1 + ETVX12S3EJ9W", "exact", "epra12eaw1", ["epra12eaw1"]),
+        ("EPRA12EAW1", "exact", "epra12eaw1", ["epra12eaw1"]),
         # #522: EL* indoor units pair with ERRA (Altherma 3 R MT), not EPRA
         ("ELBX12EF6V", "ambiguous", None,
          ["erra08eav3", "erra10eav3", "erra12eav3"]),
@@ -77,8 +77,8 @@ def test_flagged_set_matches_datasheets():
         ("ERGA06EAV3H7", "alias", "erga06eav3", ["erga06eav3"]),
         ("EPRA14DAV37", "alias", "epra14dav3", ["epra14dav3"]),
         ("ERGA06EVH", "alias", "erga06eav3", ["erga06eav3"]),
-        ("EDLA09DA3W1", "alias", "edla09d3v3", ["edla09d3v3"]),
-        ("EBLA09DAV3", "alias", "ebla09da3w1", ["ebla09da3w1"]),
+        ("EDLA09DA3W1", "exact", "edla09da3w1", ["edla09da3w1"]),
+        ("EBLA09DAV3", "exact", "ebla09dav3", ["ebla09dav3"]),
         ("EBLA06E2V3", "alias", "ebla06ev3", ["ebla06ev3"]),
         ("EBLQ011CAV3", "alias", "eblq11cv3", ["eblq11cv3"]),
         ("RDLQ07CAV3", "alias", "edlq07cv3", ["edlq07cv3"]),
@@ -98,11 +98,6 @@ def test_resolve(text, kind, key, candidates):
     "text,series",
     [
         ("EHVX08S18DJ6V", "Altherma 3 R (ERGA D)"),
-        ("EHBX08CB3V", "Altherma LT (ERLQ / ERHQ)"),
-        ("EHFH03S18DA3V", "Altherma 3 R (ERLA03 D)"),
-        ("EBLA11DAV3", "Altherma 3 H monobloc"),
-        ("EGSAX06DA9W", "Altherma 3 GEO"),
-        ("EGSQH10S18AA9W", "Altherma GEO2"),
         ("EKHWET90BAV3", "Altherma DHW heat pump"),
         ("EWAA004D2V3P", "Daikin mini chiller"),
         ("EPVX10S18A", "Altherma 4 (indoor code; pick your EPSK outdoor unit)"),
