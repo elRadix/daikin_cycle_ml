@@ -37,7 +37,7 @@ from .const import (
     tolerant_on,
 )
 from .dhw_one_off import DhwOneOff
-from .dhw_probe_display import companion, documented_layout
+from .dhw_probe_display import companion, documented_layout, reported_v2_model
 from .engine import dhw_advice as dadv
 from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
@@ -209,6 +209,7 @@ class DhwUsage:
         self.schedule_raw: Any = None
         self.schedule_error: str | None = None
         self.profile: dict[str, Any] | None = None
+        self.volume_training: dict[str, Any] | None = None
         self.advice: dict[str, Any] | None = None
         self.profile_ts = 0.0
         self._validation_state: dict[str, Any] | None = None
@@ -456,6 +457,25 @@ class DhwUsage:
         self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
                                       "setpoint_advice": self.advice, "comfort_plan": self._comfort(now, res),
                                       "extra_boost": self.one_off.public(now)}
+        if self.volume_training is not None and self._v2_learning_litres() == self.volume_training["litres"]:
+            self.coordinator.dhw_usage["volume_training"] = self.volume_training
+
+    def _v2_learning_litres(self) -> int | None:
+        """A narrow, read-only fallback for documented ETVX12E6V cylinders."""
+        c = self.coordinator
+        entry = getattr(c, "entry", None)
+        opts = getattr(c, "options", None) or {}
+        explicit = getattr(entry, "options", None) or {}
+        if ("tank" in (explicit.get("energy_not_used", opts.get("energy_not_used")) or [])
+                or getattr(c, "dhw_present", None) is False or known_tank_litres(c) is not None):
+            return None
+        tank_entity = self._tank_observation()[2]
+        model = reported_v2_model(self.hass, tank_entity) if tank_entity is not None else ""
+        # Daikin's product table lists these exact nameplate variants; do not
+        # infer volume from an outdoor-only code, an ECH2O store, or a substring.
+        if model not in {"ETVX12S18EJ6V", "ETVX12S18EA6V", "ETVX12S23EJ6V", "ETVX12S23EA6V"}:
+            return None
+        return cylinder_litres(model)
 
     async def async_learn(self, now: float | None = None) -> dict[str, Any]:
         """#651 phase 2: the weekly pattern from the last ``WEEKS`` weeks."""
@@ -466,10 +486,23 @@ class DhwUsage:
         today_d = dt_util.as_local(dt_util.utc_from_timestamp(now)).date()
         draws = dt_.draws(samples, litres_of(self.coordinator))
         zone = dt_util.get_default_time_zone()
-        self.profile = dprof.profile(
-            draws, dprof.days_of(samples, _day_of, dt_.STEP_S, zone=zone),
-            _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S, today=today,
-            week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7)
+        covered = dprof.days_of(samples, _day_of, dt_.STEP_S, zone=zone)
+
+        def learn(events: list[dict[str, Any]]) -> dict[str, Any]:
+            return dprof.profile(events, covered, _day_of, lambda ts: _sec_of_day(ts) // dprof.SLOT_S,
+                                 today=today, week_of=lambda d: (today_d - date.fromisoformat(d)).days // 7)
+
+        self.profile = learn(draws)
+        self.volume_training = None
+        if (volume := self._v2_learning_litres()) is not None:
+            candidate = learn(dt_.draws(samples, volume))
+            self.volume_training = {
+                "basis": "espaltherma_v2_nominal_volume", "litres": volume, "as_of": now,
+                "mode": "comparison_only", "days": candidate["days"], "ready": candidate["ready"],
+                "reason": candidate["reason"],
+                "weekday_kwh": {day: row["kwh_day"] for day, row in candidate["weekdays"].items()},
+                "paired_probe_status": "not_validated",
+            }
         self.profile["quiet_weekdays"] = dprof.quiet_weekdays(samples, draws, today_d, zone)
         self.advice = await self.async_advise(now, samples)
         return self.profile

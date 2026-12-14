@@ -129,3 +129,48 @@ async def test_profile_attribute_not_recorded() -> None:
     from custom_components.daikin_cycle_ml import sensor
     assert "dhw_usage" in sensor.LARGE_ATTR_SENSORS
     assert "profile" in sensor.DaikinCycleMLLargeSensor._unrecorded_attributes
+
+
+async def test_v2_documented_volume_trains_comparison_only(hass: HomeAssistant, monkeypatch) -> None:
+    await hass.config.async_set_time_zone("UTC")
+    entry = await _setup(hass)
+    c = _coord(entry)
+    usage = c.dhw_tank
+    now = MON + 21 * 86400 + 12 * 3600
+    samples = _weeks(3)
+    await ds.insert(usage._conn(), samples)
+    source = "sensor.tank_bridge"
+    monkeypatch.setattr(usage, "_tank_observation", lambda: (49.0, now, source))
+    assert usage._v2_learning_litres() is None
+    hass.states.async_set(source, "online", {"Unit model": "ETVX12S23EJ6V"})
+    assert usage._v2_learning_litres() == 230
+    active = await usage.async_learn(now)
+    paired = usage.volume_training
+    assert paired is not None
+    assert paired["litres"] == 230 and paired["ready"] and paired["mode"] == "comparison_only"
+    assert paired["paired_probe_status"] == "not_validated"
+    baseline = active["weekdays"]["monday"]["kwh_day"]
+    assert abs(paired["weekday_kwh"]["monday"] - baseline * 230 / 180) <= 0.02
+    assert await ds.fetch(usage._conn(), MON) == samples
+    usage.cache = await ds.fetch(usage._conn(), now - du.WEEK_S)
+    usage.refresh(now)
+    assert c.dhw_usage["volume_training"] == paired
+    assert c.dhw_usage["profile"] == active
+    hass.states.async_set(source, "online", {"Unit model": "ETVX12S18EJ6V"})
+    assert usage._v2_learning_litres() == 180
+    usage.refresh(now)
+    assert "volume_training" not in c.dhw_usage
+    for code in ("EPRA12EAV3", "ETSH12P50E", "unknown", "ETVX12S23EJ6V plus something"):
+        hass.states.async_set(source, "online", {"Unit model": code})
+        assert usage._v2_learning_litres() is None
+    hass.states.async_set(source, "online", {"Unit model": "ETVX12S23EJ6V"})
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "energy_tank": 200})
+    assert usage._v2_learning_litres() is None
+    hass.config_entries.async_update_entry(entry, options={"energy_not_used": ["tank"]})
+    assert usage._v2_learning_litres() is None
+    hass.config_entries.async_update_entry(entry, options={})
+    monkeypatch.setattr(c, "dhw_present", False)
+    assert usage._v2_learning_litres() is None
+    monkeypatch.setattr(c, "dhw_present", True)
+    monkeypatch.setattr(usage, "_tank_observation", lambda: (None, None, None))
+    assert usage._v2_learning_litres() is None

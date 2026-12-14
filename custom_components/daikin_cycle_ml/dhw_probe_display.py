@@ -20,11 +20,11 @@ V2_MODEL_SUFFIX = "_unit_model"
 DOCUMENTED_LAYOUT_MODEL = "ETVX12S23EJ6V"
 
 
-def documented_layout(hass: HomeAssistant, primary: str) -> bool:
-    """Recognize the documented tank from the selected bridge's v2 diagnostic."""
+def reported_v2_model(hass: HomeAssistant, primary: str) -> str:
+    """Read the indoor code from the selected bridge's v2 diagnostic."""
     st = hass.states.get(primary)
     if st is None or st.state in UNAVAILABLE:
-        return False
+        return ""
     if V2_MODEL_ATTRIBUTE in st.attributes:
         model = st.attributes[V2_MODEL_ATTRIBUTE]
     elif st.entity_id.endswith(PRIMARY_SUFFIX):
@@ -37,17 +37,22 @@ def documented_layout(hass: HomeAssistant, primary: str) -> bool:
         device = entry.device_id if entry is not None else None
         peer_device = peer.device_id if peer is not None else None
         if device != peer_device:
-            return False
+            return ""
         if peer is not None and (peer.disabled_by is not None or (
             entry is not None and entry.platform != peer.platform
         )):
-            return False
+            return ""
         source = hass.states.get(sibling)
         model = source.state if source is not None else None
     else:
-        return False
-    return isinstance(model, str) and model.strip().upper() == DOCUMENTED_LAYOUT_MODEL
+        return ""
+    return model.strip().upper() if isinstance(model, str) else ""
 
+
+
+def documented_layout(hass: HomeAssistant, primary: str) -> bool:
+    """Recognize the exact indoor model with a documented probe layout."""
+    return reported_v2_model(hass, primary) == DOCUMENTED_LAYOUT_MODEL
 
 
 def _reading(hass: HomeAssistant, state: State, value: Any, unit: str) -> dict[str, float | None]:
