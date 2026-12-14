@@ -17,6 +17,8 @@
 
 ### Changed
 
+- Record the main-to-beta sync and its verification in the beta roadmap.
+
 - Update the beta implementation roadmap with verified merge history and
   separate automated completion from outstanding field validation.
 

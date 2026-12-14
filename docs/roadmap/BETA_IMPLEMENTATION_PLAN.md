@@ -3,9 +3,10 @@
 Branch `beta` started from `origin/main` at `e94de47` (v1.40.2).
 The public pre-release `v2.0.0-beta.1` is the frozen snapshot at
 `3b2beb6`; it was not merged into `main`. This plan's current beta
-status is verified through `ceade3b`, including 29 audit fixes in #793 and
-#794 and the Smart Hot Water comfort preview in #796. Those later changes
-are **unreleased**, not part of that tag.
+status is verified through `7b03b32`, including 29 audit fixes in #793 and
+#794, the Smart Hot Water comfort preview in #796, and the hybrid and
+heat-loss fixes merged from main in #798. Those later changes are
+**unreleased**, not part of that tag.
 The roadmap issue [#653](https://github.com/elRadix/daikin_cycle_ml/issues/653)
 is authoritative; this file maps it onto commits and keeps the status.
 
@@ -173,14 +174,18 @@ already existed or was permitted by the Act gate. Smart Hot Water, Solar
 Boost and Cheap Hours defaulted to Advise; writing Onecta schedules,
 automatic hybrid switching and the EMHASS bridge were not available.
 
-**Current unreleased beta (ceade3b):** Smart Hot Water can temporarily
+**Current unreleased beta (7b03b32):** Smart Hot Water can temporarily
 move and restore a supported Onecta reheat when the user explicitly
 enables Act and passes the readiness gate; its optional Extra reheat
 mode remains available. Automatic hybrid switching is not implemented;
 the Reports card can give advice only. The EMHASS bridge remains open.
 The 29 beta audit fixes landed in #793 and #794 after passing the exact
-candidates' automated tests, including 100% branch coverage. No new
-pre-release or real equipment validation is implied.
+candidates' automated tests, including 100% branch coverage. #798 brought
+in the main fixes for hybrid handoffs, co-fire accounting and heat-loss
+coverage. Reported electricity is preserved; heat and COP that cannot be
+separated from gas stay unknown. A running-hours outdoor mean requires
+75% of the actual local day and cannot override explicitly sparse
+measurements. No new pre-release or real equipment validation is implied.
 
 **#795 advice-only implementation (ceade3b):** reserve and next-reheat
 forecast, a Hot Water card with measured temperature, estimated reserve,
@@ -217,7 +222,8 @@ unchanged.
 | #658 detect | registry / Energy preference fixtures | real users' Energy prefs (ingest when sent) |
 | #651 tank | synthetic and recorder-shaped series; tank selection and learned maximum regressions (#788, #790) | real tank history, draw calibration and R5T lag per model |
 | #642 schedules | Onecta-shaped parser fixtures, per-tank response isolation, DST, move/restore and failed-write harness | real Onecta read/write and restore replay; verify no overwrite of a user edit or native disinfection |
-| #644 gas | synthetic gas runs, recorder/SQLite cost attribution and supported-temperature advice (#765–#767) | real gas meter and hybrid replay; writable bivalent setting unverified |
+| #644 gas | synthetic gas runs, recorder/SQLite cost attribution and supported-temperature advice (#765–#767); cold full-day hybrid replay with defrost and shared-loop report regressions (#758, #759) | real gas meter and equipment replay; writable bivalent setting unverified |
+| #760 heat-loss parity | running-hours threshold for normal and DST days, explicit sparse coverage, and beta heating/savings replay | no new live validation |
 | #795 comfort forecast and Hot Water tab | 64 focused tests on reserve, fallback, DST, entry isolation, HA sensor-to-card, mock schedules, and phone/desktop Chromium; full local 100% branch coverage plus GitHub CI, Hassfest and HACS | blocked-data: paired replay on real timestamped tank/draw/tariff measurements; no new automation before separate opt-in and validation |
 | #660 curve | prod-1 numbers from the issue | none |
 | #657 planner | EMHASS documented examples | none |
@@ -349,3 +355,4 @@ tests under xdist (pass alone).
 | 981e2d5 | #793: seven verified beta fixes (#762–#768, planning windows, setup scoping, readiness, gas units, hybrid cost/coverage and expired tariffs); beta PR validation enabled |
 | 1c7c533 | #794: remaining 22 beta audit fixes across planning, tariffs, report retention, solar, controls, cooldown and hot-water behavior. Together with #793: 29 fixes; automated gates passed, no live confirmation |
 | ceade3b | #796 / #795: unreleased advice-only Hot Water comfort forecast, verified quiet days, paired offline shadow replay, larger temperature-colored tank, event rail and blueprint import link. Focused 64 passed; full local 100% branch coverage; GitHub CI, Hassfest and HACS passed. Real recorded-day comparison remains blocked-data. |
+| 7b03b32 | #798: merge main (e518e20) into beta. #758 fixes cold hybrid handoffs, defrost holds and co-fire attribution; #759 preserves metered power but excludes unassignable heat from Reports 1.9.3; #760 aligns outdoor coverage with main. Local suite reached 100% branch coverage; GitHub CI, Hassfest and HACS passed. No live validation or release. |
