@@ -48,6 +48,25 @@
       context: "Vedi le previsioni", mild: "Clima mite: la pompa di calore potrebbe accendersi e spegnersi più spesso. Non è un consiglio." },
   };
 
+  const JOINT_REASONS = [
+    "telemetry_stale", "heating_protection_active", "reheat_in_progress", "tank_reserve_unverified",
+    "disinfection_not_cleared", "native_schedule_unverified", "draw_profile_unverified", "joint_model_unverified",
+  ];
+  const JOINT_TEXT = {
+    en: ["Solar for rooms and hot water", "Waiting for recent heat-pump data.", "Heat-pump protection takes priority.", "The tank is already reheating.", "The hot-water reserve isn’t known reliably.", "The disinfection cycle takes priority.", "The normal reheat time isn’t known.", "There isn’t enough hot-water usage history yet.", "Not enough evidence to compare the two uses of solar fairly. The normal schedule stays in place."],
+    nl: ["Zonnestroom voor verwarming en warm water", "Wacht op recente warmtepompgegevens.", "De beveiliging van de warmtepomp krijgt voorrang.", "Het vat wordt al opgewarmd.", "De warmwatervoorraad is niet betrouwbaar bekend.", "De desinfectiecyclus krijgt voorrang.", "De normale opwarmtijd is niet bekend.", "Er zijn nog te weinig gegevens over het warmwatergebruik.", "Te weinig gegevens om beide toepassingen eerlijk te vergelijken. Het normale schema blijft gelden."],
+    fr: ["Solaire pour le chauffage et l’eau chaude", "En attente de données récentes de la pompe à chaleur.", "La protection de la pompe à chaleur est prioritaire.", "Le ballon est déjà en chauffe.", "La réserve d’eau chaude n’est pas connue de façon fiable.", "Le cycle de désinfection est prioritaire.", "L’heure habituelle de chauffe n’est pas connue.", "L’historique d’eau chaude est encore trop court.", "Données insuffisantes pour comparer les deux usages du solaire. La programmation habituelle reste en place."],
+    it: ["Solare per riscaldamento e acqua calda", "In attesa di dati recenti della pompa di calore.", "La protezione della pompa di calore ha la priorità.", "Il serbatoio si sta già riscaldando.", "La riserva di acqua calda non è nota con certezza.", "Il ciclo di disinfezione ha la priorità.", "L’orario abituale di riscaldamento non è noto.", "Lo storico di utilizzo dell’acqua calda è ancora insufficiente.", "Dati insufficienti per confrontare i due usi del solare. Il programma abituale rimane invariato."],
+  };
+
+  function jointSolarStatus(report, lang) {
+    if (!report || report.status !== "withheld" || report.mode !== "advice" || report.native_schedule_unchanged !== true) return null;
+    const index = JOINT_REASONS.indexOf(report.reason);
+    if (index < 0) return null;
+    const text = JOINT_TEXT[lang] || JOINT_TEXT.en;
+    return { title: text[0], reason: text[index + 1] };
+  }
+
   function blueprintFor(raw, priceKind) {
     if (!raw) return null;
     if (raw.kind === "preheat" || raw.kind === "coast") return {
@@ -125,6 +144,10 @@
     const title = stale ? T.td.stale_title : uncertain ? T.td.unknown_title : text.quiet;
     const explain = stale ? T.td.stale_explain : uncertain ? T.td.unknown_explain : text.keep;
     let h = upcoming.length ? cards(upcoming) : `<section class="plan-state"><h3>${esc(title)}</h3><p>${esc(explain)}</p></section>`;
+    if (!stale && m.jointSolar) {
+      h += `<section class="sect" data-joint-solar-status><div class="sh"><h4>${esc(m.jointSolar.title)}</h4></div>`
+        + `<p class="muted">${esc(m.jointSolar.reason)}</p></section>`;
+    }
     const bands = stale ? [] : m.bands.filter((b) => !b.past && b.end > m.waterClock);
     if (bands.length) {
       h += `<details class="tlx plan-context"><summary>${esc(text.context)}</summary><ul>`
@@ -258,6 +281,6 @@
     return h + renderPotential(m) + `<section class="sect">${P.render.savingsTable(m)}</section>`;
   }
 
-  P.views = { planModel, renderPlan, savingsModel, renderSavings, adviceModel, renderAdvice, potentialModel, details, PERIODS };
+  P.views = { planModel, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, renderAdvice, potentialModel, details, PERIODS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

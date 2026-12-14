@@ -1194,14 +1194,32 @@
     },
     "services": {
     "request_dhw_boost": {
-      "description": "Estimez quand produire un supplément d’eau chaude. Cet aperçu ne démarre aucun appareil.",
+      "description": "Estimez le meilleur moment ou programmez une chauffe si le blueprint Eau chaude intelligente est prêt en mode Extra/Agir.",
       "fields": {
         "entry_id": {
           "description": "La pompe à chaleur concernée.",
           "name": "Entrée de configuration"
+        },
+        "mode": {
+          "description": "Aperçu (par défaut) ou programmation d’une seule chauffe.",
+          "name": "Mode"
         }
       },
-      "name": "Prévoir un supplément d’eau chaude"
+      "name": "Supplément ponctuel d’eau chaude"
+    },
+    "cancel_dhw_boost": {
+      "description": "Annulez une demande précise d’eau chaude supplémentaire.",
+      "fields": {
+        "entry_id": {
+          "description": "La pompe à chaleur concernée.",
+          "name": "Entrée de configuration"
+        },
+        "request_id": {
+          "description": "L’identifiant de la demande en cours.",
+          "name": "Identifiant de demande"
+        }
+      },
+      "name": "Annuler le supplément d’eau chaude"
     },
         "reset_counters": {
             "name": "Remettre les compteurs à zéro",

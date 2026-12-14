@@ -376,11 +376,12 @@
   const SMART_HOT_WATER = "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
     + encodeURIComponent("https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/automation/daikin_cycle_ml/smart_hot_water.yaml");
 
-  function extraBoost(sensor, labels, hass, lang, now, preview) {
+  function extraBoost(sensor, labels, hass, lang, now, preview, mutation) {
     const caps = sensor && !["unknown", "unavailable"].includes(sensor.state) && sensor.attributes?.extra_boost;
     if (!caps || !labels) return null;
-    const plan = preview && ["preview", "unavailable", "satisfied"].includes(preview.state) ? preview : caps;
-    const state = Object.hasOwn(labels.states, plan.state) ? plan.state : "idle";
+    const pending = ["scheduled", "active"].includes(caps.state);
+    const plan = mutation || (!pending && preview && ["preview", "unavailable", "satisfied"].includes(preview.state) ? preview : caps);
+    const state = Object.hasOwn(labels.states, plan.state) ? plan.state : "unavailable";
     const time = (ts) => {
       if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0 || ts > 8.64e12) return null;
       const options = { weekday: "short", hour: "2-digit", minute: "2-digit",
@@ -391,20 +392,28 @@
         return new Intl.DateTimeFormat(lang, options).format(new Date(ts * 1000));
       }
     };
-    const planShown = state === "preview";
-    const expired = planShown && typeof plan.ready_by_ts === "number" && Number.isFinite(plan.ready_by_ts)
-      && plan.ready_by_ts <= now;
+    const isPending = state === "scheduled" || state === "active";
+    const planShown = state === "preview" || isPending;
+    const timeLimit = plan.expires_ts ?? plan.ready_by_ts;
+    const deadline = typeof timeLimit === "number" && Number.isFinite(timeLimit) && timeLimit > 0 && timeLimit <= 8.64e12 ? timeLimit : null;
+    const requestId = typeof plan.request_id === "string" && plan.request_id.trim() ? plan.request_id : null;
+    // Do not infer completion of an active run from a clock; only backend
+    // status can confirm a stop, cancellation, or satisfied reserve.
+    const expired = (state === "preview" || state === "scheduled") && deadline !== null && deadline <= now;
     const C = plan.target_c;
     const F = hass.config?.unit_system?.temperature === "°F";
     const target = planShown && !expired && typeof C === "number" && Number.isFinite(C) && C >= 0 && C <= 90
       ? new Intl.NumberFormat(lang, {maximumFractionDigits: 1}).format(F ? C * 1.8 + 32 : C) + (F ? " °F" : " °C") : null;
     return {
-      state: expired ? "expired" : state, target,
+      state: expired ? (state === "scheduled" ? "awaiting" : "expired") : state, target, requestId,
       start: planShown && !expired ? time(plan.start_ts) : null,
       ready: planShown && !expired ? time(plan.ready_by_ts) : null,
       reason: !expired && Object.hasOwn(labels.reasons, plan.reason) ? labels.reasons[plan.reason] : null,
-      expires: planShown && !expired && typeof plan.ready_by_ts === "number" && Number.isFinite(plan.ready_by_ts) ? plan.ready_by_ts : null,
-      canPreview: caps.can_preview === true,
+      expires: (state === "preview" || state === "scheduled") && !expired ? deadline : null,
+      queueSupported: typeof caps.can_request === "boolean" || typeof caps.can_cancel === "boolean",
+      canPreview: caps.can_preview === true && !isPending && !pending,
+      canRequest: caps.can_request === true && !isPending && !pending && !mutation,
+      canCancel: (mutation ? mutation.can_cancel === true : caps.can_cancel === true) && isPending && requestId !== null,
     };
   }
 
@@ -415,14 +424,17 @@
     const busy = m.extraBoostFeedback === "busy";
     const message = busy ? L.busy : m.extraBoostFeedback === "error" ? L.error : L.states[b.state];
     const canControl = !!m.extraBoostEntry;
-    const button = `<button type="button" class="btn pri" data-hw-boost="preview"${busy || !canControl ? " disabled" : ""}>${E(L.preview)}</button>`;
-    return `<section class="hw-extra" aria-label="${E(L.title)}" aria-busy="${busy}"><div><h4>${E(L.title)}</h4><p>${E(L.previewHelp)}</p>`
+    const button = (action, primary = false) => `<button type="button" class="btn${primary ? " pri" : ""}" data-hw-boost="${action}"${busy || !canControl ? " disabled" : ""}>${E(L[action])}</button>`;
+    const help = b.canRequest ? L.queueHelp : b.queueSupported && !b.canPreview ? L.requestHelp : L.previewHelp;
+    return `<section class="hw-extra" aria-label="${E(L.title)}" aria-busy="${busy}"><div><h4>${E(L.title)}</h4><p>${E(help)}</p>`
       + `<div role="status" class="hw-extra-status">${E(message)}</div>`
       + [b.start && fill(L.start, {time: b.start}), b.ready && fill(L.ready, {time: b.ready}), b.target && fill(L.target, {temp: b.target}), b.reason]
         .filter(Boolean).map((text) => `<div class="muted">${E(text)}</div>`).join("")
       + `</div><div class="hw-extra-action">`
-      + (b.canPreview ? button : "")
-      + (!canControl && b.canPreview ? `<div class="muted">${E(L.noControl)}</div>` : "")
+      + (b.canRequest ? button("request", true) : "")
+      + (b.canPreview ? button("preview", !b.canRequest) : "")
+      + (b.canCancel ? button("cancel") : "")
+      + (!canControl && (b.canPreview || b.canRequest || b.canCancel) ? `<div class="muted">${E(L.noControl)}</div>` : "")
       + `</div></section>`;
   }
 

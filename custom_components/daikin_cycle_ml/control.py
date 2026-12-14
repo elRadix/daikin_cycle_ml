@@ -90,6 +90,7 @@ SCHEMA_DHW_WRITE = vol.Schema({
     vol.Optional("old"): vol.Any(None, vol.Coerce(float), cv.string),
     vol.Optional("new"): vol.Any(None, vol.Coerce(float), cv.string),
     vol.Optional("version", default=""): cv.string,
+    vol.Optional("request_id"): vol.Any(None, cv.string),
     vol.Optional("advice_id"): vol.Any(None, cv.string),
     vol.Optional("kind", default="hold"): vol.In(("hold", "start")),
     vol.Optional("max_hold_h", default=3.0): vol.All(vol.Coerce(float), vol.Range(min=0.01, max=48)),
@@ -708,6 +709,8 @@ class ControlTracker:
                 row = self.state["held"][entity]
                 row["dhw_method"] = method
                 row["dhw_scope"] = scope
+                if data.get("request_id"):
+                    row["dhw_request_id"] = data["request_id"]
                 self.refresh_watch()
                 await self._store.async_save(self.state)
                 if self.state["held"].get(entity) is not row:
@@ -716,6 +719,20 @@ class ControlTracker:
                     self.state["held"].pop(entity)
                     await self._store.async_save(self.state)
                     return {"applied": False}
+                if request_id := data.get("request_id"):
+                    queue = getattr(getattr(self.coordinator, "dhw_tank", None), "one_off", None)
+                    if queue is None or not await queue.async_claim(request_id, owner, entity, time.time()):
+                        if self.state["held"].get(entity) is row:
+                            self.state["held"].pop(entity)
+                            await self._store.async_save(self.state)
+                        return {"applied": False}
+                    if self.state["held"].get(entity) is not row:
+                        return {"applied": False}
+                    if ((authorized is not None and not authorized())
+                            or not queue.permits_dispatch(request_id, method, value, time.time())):
+                        self.state["held"].pop(entity)
+                        await self._store.async_save(self.state)
+                        return {"applied": False}
             elif row is None or not da.owner_matches(row, owner, bp) or row.get("dhw_method", method) != method:
                 return {"applied": False}
             else:

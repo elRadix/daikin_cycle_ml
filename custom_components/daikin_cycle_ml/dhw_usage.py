@@ -22,11 +22,21 @@ from datetime import date, timedelta
 from typing import Any
 
 import aiosqlite
+
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .const import ATTR_3WAY_VALVE, ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION, DOMAIN, MODE_DHW, tolerant_on
+from .const import (
+    ATTR_3WAY_VALVE,
+    ATTR_BUH_STEP1,
+    ATTR_BUH_STEP2,
+    ATTR_DEFROST_OPERATION,
+    DOMAIN,
+    MODE_DHW,
+    tolerant_on,
+)
+from .dhw_one_off import DhwOneOff
 from .engine import dhw_advice as dadv
 from .engine import dhw_boost as dboost
 from .engine import dhw_comfort as comfort
@@ -37,9 +47,9 @@ from .engine import dhw_schedule as dsch
 from .engine import dhw_tank as dt_
 from .engine import dhw_validation as validation
 from .engine import weather_forecast as wf
-from .model_metadata import cylinder_litres
 from .engine.thermal import dhw_tank_temp_from_attrs
 from .engine.timer_health import latest_source_report
+from .model_metadata import cylinder_litres
 from .storage import dhw_samples as ds
 
 _LOGGER = logging.getLogger(__name__)
@@ -201,6 +211,7 @@ class DhwUsage:
         self.advice: dict[str, Any] | None = None
         self.profile_ts = 0.0
         self._validation_state: dict[str, Any] | None = None
+        self.one_off = DhwOneOff(self)
 
     def _conn(self) -> Any:
         return self.coordinator.db._require()
@@ -211,6 +222,7 @@ class DhwUsage:
         db = self.coordinator.db
         if self.migrated or not await db.async_get_model_state(ds.MIGRATION_MARKER):
             await db.async_set_model_state(ds.MIGRATION_MARKER, {"completed": True, "created": self.migrated})
+        await self.one_off.async_load()
         now = time.time()
         await self._maybe_backfill(now)
         self.cache = await ds.fetch(conn, now - WEEK_S)
@@ -370,7 +382,7 @@ class DhwUsage:
         advice["heating"] = running_dhw if trusted else None
         return advice
 
-    def extra_boost_preview(self, now: float) -> dict[str, Any]:
+    def extra_boost_preview(self, now: float, *, deadline: float | None = None) -> dict[str, Any]:
         """Estimate one extra reheat without arming or changing the native schedule."""
         common = {"can_preview": True, "can_request": False, "can_cancel": False,
                   "act_blocked": "ownership_unavailable"}
@@ -420,15 +432,10 @@ class DhwUsage:
         battery = energy.get("battery") or {}
         return {**common, **extra.preview(
             now=now, tank_c=tank, litres=litres, loss_kph=loss, max_c=min(cap, setpoint),
-            draws=pattern[0], native_ts=native, cop_at=measured_cop,
+            draws=pattern[0], native_ts=native, cop_at=measured_cop, deadline=deadline,
             spare_kw=extra.surplus(getattr(c, "solar_plan", None) or {}, now,
                                   battery_configured=bool(battery)),
         )}
-
-    @staticmethod
-    def _extra_boost_capability() -> dict[str, Any]:
-        return {"state": "idle", "can_preview": True, "can_request": False, "can_cancel": False,
-                "act_blocked": "ownership_unavailable"}
 
     def refresh(self, now: float) -> None:
         day_start = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now)).timestamp()
@@ -436,13 +443,13 @@ class DhwUsage:
             self.coordinator.dhw_usage = {
                 "state": None, "reason": "no_tank", "comfort_plan": self._comfort(now, {}),
                 "tank_installed": getattr(self.coordinator, "dhw_present", None) is True,
-                "extra_boost": self._extra_boost_capability(),
+                "extra_boost": self.one_off.public(now),
             }
             return
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
         self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
                                       "setpoint_advice": self.advice, "comfort_plan": self._comfort(now, res),
-                                      "extra_boost": self._extra_boost_capability()}
+                                      "extra_boost": self.one_off.public(now)}
 
     async def async_learn(self, now: float | None = None) -> dict[str, Any]:
         """#651 phase 2: the weekly pattern from the last ``WEEKS`` weeks."""
@@ -569,6 +576,7 @@ class DhwUsage:
         try:
             await self.async_sample()
             now = time.time()
+            await self.one_off.async_tick(now)
             if await self._maybe_backfill(now):
                 self.cache = await ds.fetch(self._conn(), now - WEEK_S)
                 await self.async_learn(now)

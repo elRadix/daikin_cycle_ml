@@ -344,6 +344,9 @@
     "approve_advice": {
       "service": "mdi:check-circle-outline"
     },
+    "cancel_dhw_boost": {
+      "service": "mdi:close-circle-outline"
+    },
     "request_dhw_boost": {
       "service": "mdi:water-boiler"
     }

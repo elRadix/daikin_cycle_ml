@@ -55,6 +55,7 @@ SERVICE_RUN_MAINTENANCE = "run_maintenance"
 SERVICE_SEND_TEST_NOTIFICATION = "send_test_notification"
 SERVICE_EXPORT_COP_HOURLY = "export_cop_hourly"
 SERVICE_REQUEST_DHW_BOOST = "request_dhw_boost"
+SERVICE_CANCEL_DHW_BOOST = "cancel_dhw_boost"
 SERVICE_IMPORT_DATASHEET = "import_datasheet"
 SERVICE_REMOVE_USER_DATASHEET = "remove_user_datasheet"
 SERVICE_SET_MODEL_PROFILE = "set_model_profile"  # #467
@@ -737,13 +738,27 @@ async def _handle_export_legacy_db(
 
 
 async def _handle_request_dhw_boost(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    """Return a one-off preview; this service never queues a device action."""
+    """Preview by default, or persist an explicitly requested extra reheat."""
     coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID], require_daikin_entry=True)
     tracker = getattr(coord, "dhw_tank", None)
     if tracker is None or getattr(coord, "dhw_present", None) is False:
         return {"state": "unavailable", "reason": "no_tank", "can_preview": False,
                 "can_request": False, "can_cancel": False}
+    if call.data["mode"] == "queue":
+        scheduled: dict[str, Any] = await tracker.one_off.async_request(time.time())
+        return scheduled
     result: dict[str, Any] = tracker.extra_boost_preview(time.time())
+    return result
+
+
+async def _handle_cancel_dhw_boost(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    """Cancel only the identified request; stale clients cannot cancel another."""
+    coord = _resolve_coordinator(hass, call.data[ATTR_ENTRY_ID], require_daikin_entry=True)
+    tracker = getattr(coord, "dhw_tank", None)
+    if tracker is None:
+        return {"state": "unavailable", "reason": "no_tank", "can_preview": False,
+                "can_request": False, "can_cancel": False}
+    result: dict[str, Any] = await tracker.one_off.async_cancel(call.data["request_id"], time.time())
     return result
 
 
@@ -839,7 +854,15 @@ async def async_register_services(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN, SERVICE_REQUEST_DHW_BOOST,
         partial(_async_manual_admin_action, hass, _handle_request_dhw_boost),
-        schema=vol.Schema({vol.Required(ATTR_ENTRY_ID): vol.All(str, vol.Length(min=1))}),
+        schema=vol.Schema({vol.Required(ATTR_ENTRY_ID): vol.All(str, vol.Length(min=1)),
+                           vol.Optional("mode", default="preview"): vol.In(("preview", "queue"))}),
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_CANCEL_DHW_BOOST,
+        partial(_async_manual_admin_action, hass, _handle_cancel_dhw_boost),
+        schema=vol.Schema({vol.Required(ATTR_ENTRY_ID): vol.All(str, vol.Length(min=1)),
+                           vol.Required("request_id"): vol.All(str, vol.Length(min=1, max=64))}),
         supports_response=SupportsResponse.ONLY,
     )
     async_register_report_services(hass)  # #508

@@ -6,14 +6,14 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from homeassistant.core import Context
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.const import ATTR_DEFROST_OPERATION, DOMAIN
 from custom_components.daikin_cycle_ml.dhw_usage import DhwUsage
 from custom_components.daikin_cycle_ml.engine import dhw_extra as extra
 from custom_components.daikin_cycle_ml.services import async_register_services
+from homeassistant.core import Context
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
 
 def _preview(**over):
@@ -96,7 +96,7 @@ async def test_real_ha_service_is_scoped_and_cannot_queue_or_dispatch(hass, hass
         assert (await request("correct"))["reason"] == "defrost"
 
     assert (await request("correct"))["reason"] == "tank_stale"
-    assert not hass.services.has_service(DOMAIN, "cancel_dhw_boost")
+    assert hass.services.has_service(DOMAIN, "cancel_dhw_boost")
     assert coord.dhw_usage == {"hp_max_tank_c": 54.0, "standing_loss_k_per_h": 0.15}
     with pytest.raises(HomeAssistantError):
         await request("wrong")
@@ -106,9 +106,9 @@ async def test_real_ha_service_is_scoped_and_cannot_queue_or_dispatch(hass, hass
 
 def test_monitor_validates_measured_cop_history_and_live_guards(hass):
     import datetime as dt
-    from homeassistant.util import dt as dt_util
 
     from custom_components.daikin_cycle_ml.const import ATTR_DHW_TANK_TEMP, MODE_DHW
+    from homeassistant.util import dt as dt_util
 
     now = dt.datetime(2026, 12, 14, 8, tzinfo=dt.UTC).timestamp()
     H = extra.HOUR

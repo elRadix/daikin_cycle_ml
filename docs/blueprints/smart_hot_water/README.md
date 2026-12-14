@@ -88,6 +88,22 @@ slot was at least 1 K warmer outside than the reheat. See
 - No alert of its own. A boost that cannot be put back shows under
   **Held values** in the Control tab.
 
+## Request extra hot water once
+
+In **Planner → Hot water → Extra hot water**, **Find the best time** is a
+preview and never starts the tank. **Request extra hot water** is available
+to administrators only when the current Smart Hot Water blueprint (1.1.4 or
+newer), set to **Extra** and **Act**, has a supported available control.
+This beta can queue against a supported boost switch or a supported numeric
+tank target; if the device cannot support the required action, the card
+remains a preview.
+
+A request uses one estimated deadline. Repeated taps do not create another
+request, and the Planner can revise the choice only within that deadline.
+**Cancel request** cancels only the extra reheat. A normal reheat that
+satisfies the reserve, manual takeover, and equipment protections are not
+overridden. The blueprint keeps the normal schedule and disinfection intact.
+
 ## With other blueprints
 
 **Using both hot-water blueprints in beta?** Re-import this blueprint and

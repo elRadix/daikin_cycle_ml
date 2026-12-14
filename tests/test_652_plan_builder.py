@@ -171,3 +171,49 @@ async def test_setup_and_tick(hass: HomeAssistant, monkeypatch: pytest.MonkeyPat
     await hass.async_block_till_done()
     assert len(calls) == 3                                                  # ours and the integration's own
     stop()
+
+
+async def test_joint_advice_withholds_unverified_handoff_in_real_planner(hass, monkeypatch):
+    from types import SimpleNamespace
+    from custom_components.daikin_cycle_ml.const import ATTR_DEFROST_OPERATION
+
+    await hass.config.async_set_time_zone("Europe/Brussels")
+    c = await _with_history(hass)
+    now = NOON
+    await _wire(hass, c, now, monkeypatch)
+    c.dhw_present = True
+    c.data = SimpleNamespace(last_success_ts=now, last_sample_ts=now, attrs={}, mode="heating", state="idle")
+    base_usage, base_schedule = c.dhw_usage.copy(), c.dhw_schedule.copy()
+    comfort = {"tank_sample_ts": now, "reserve_kwh": 2.4,
+               "scheduled_reheat": {"start_ts": now+H},
+               "coverage": {"source": "weekday_observed_draws"}}
+    schedule = {**base_schedule, "ts": now, "source": "schedule", "current": {"enabled": True},
+                "legionella": {"status": "ok"}}
+    for reason, changes in (
+        ("telemetry_stale", {"data": SimpleNamespace(last_success_ts=now-301, last_sample_ts=now)}),
+        ("heating_protection_active", {"data": SimpleNamespace(**(vars(c.data) | {"attrs": {ATTR_DEFROST_OPERATION: "ON"}}))}),
+        ("reheat_in_progress", {"data": SimpleNamespace(**(vars(c.data) | {"mode": "dhw", "state": "running"}))}),
+        ("tank_reserve_unverified", {"dhw_usage": base_usage}),
+        ("disinfection_not_cleared", {"dhw_schedule": {**schedule, "legionella": {"status": "unknown"}}}),
+        ("native_schedule_unverified", {"dhw_schedule": {**schedule, "source": "runs"}}),
+        ("draw_profile_unverified", {"dhw_usage": {**base_usage, "comfort_plan": {**comfort, "coverage": {}}}}),
+        ("joint_model_unverified", {}),
+    ):
+        before = {"data": c.data, "dhw_present": True, "dhw_usage": {**base_usage, "comfort_plan": comfort},
+                  "dhw_schedule": schedule}
+        for name, value in (before | changes).items():
+            setattr(c, name, value)
+        result = await pb.async_refresh(hass, c, now=now)
+        assert result["joint_heat_advice"] == {
+            "status": "withheld", "reason": reason, "next": None,
+            "mode": "advice", "native_schedule_unchanged": True,
+        }
+        assert result["actions"]  # existing native Planner display is untouched
+        c.data = before["data"]
+
+    assert c.day_plan["joint_heat_advice"]["reason"] == "joint_model_unverified"
+    c.dhw_present = False
+    assert "joint_heat_advice" not in await pb.async_refresh(hass, c, now=now)
+    c.dhw_present = True
+    c.energy_setup = {"lines": {}}
+    assert "joint_heat_advice" not in await pb.async_refresh(hass, c, now=now)

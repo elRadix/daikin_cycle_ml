@@ -26,7 +26,7 @@ blueprint:
     Re-import Smart Hot Water and Solar Boost together for shared hot-water
     ownership. Older imports can still write directly.
 
-    Version 1.1.3. Starts in Advise: it shows in the Efficiency card
+    Version 1.1.4. Starts in Advise: it shows in the Efficiency card
     (Control tab) when it would boost and what it saves. Act and Ask open
     after the readiness checks and 14 days of advice with a score. Read the
     guide and the risks first:
@@ -158,10 +158,10 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.1.3"
+  bp_version: "1.1.4"
+  one_off_protocol: 1
   strategy: !input strategy
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
-  # another official blueprint has control, or the write budget is used (Daikin Cycle ML decides)
   blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"
   p1p2: "{{ ctl.get('p1p2') or {} }}"
   esp: "{{ ctl.get('espaltherma_v2') or {} }}"
@@ -178,20 +178,21 @@ variables:
     {% elif method == 'switch' %}{{ p1p2.get('dhw_boost') or esp.get('dhw_boost', '') }}
     {% elif method == 'target' %}{{ esp.get('dhw_target', '') }}
     {% elif method == 'performance' %}{{ heater }}{% endif %}
-  # the value this automation holds now (Daikin Cycle ML keeps the value to put back)
   mine: >-
     {{ (state_attr(control_sensor, 'held') or []) | selectattr('entity', 'eq', entity)
     | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and entity else {} }}
-  # move mode does not boost: a held value on the same entity belongs to the temperature step
   active: "{{ mine != {} and strategy == 'extra' }}"
   normal: >-
     {% if active %}{{ mine.get('normal') }}
     {% elif method == 'performance' %}{{ states(entity) }}
     {% elif method == 'target' %}{{ states(entity) | float(none) }}{% else %}off{% endif %}
+  requested: "{{ auto.get('dhw_one_off') or {} }}"
+  one_off: "{{ requested if strategy == 'extra' and requested.get('automation') == me else {} }}"
+  dhw: "{{ one_off or auto.get('dhw_boost') or {} }}"
   boost_k: !input boost_k
   target_max: "{{ [state_attr(entity, 'max') | float(60), 60] | min if method == 'target' else 60 }}"
   boost_value: >-
-    {% set planned = (auto.get('dhw_boost') or {}).get('target_c') %}
+    {% set planned = dhw.get('target_c') %}
     {% if method == 'switch' %}on{% elif method == 'performance' %}performance
     {% elif normal is number %}
       {% set target = [planned if planned is number else normal + boost_k, target_max] | min %}
@@ -209,15 +210,12 @@ variables:
   usable: >-
     {{ method != 'notify' and entity != '' and states(entity) not in ['unknown', 'unavailable']
        and budget_ok and boost_value not in ['', none] }}
-  dhw: "{{ auto.get('dhw_boost') or {} }}"
   plan: "{{ dhw.get('boost') or {} }}"
-  want_on: "{{ strategy == 'extra' and usable and not blocked and not active and dhw.get('want', false) and peak_ok }}"
-  # a person who changed the entity took it over (Daikin Cycle ML drops it from "held")
+  want_on: "{{ strategy == 'extra' and usable and not blocked and not active and dhw.get('want', false) and peak_ok and (not one_off or one_off.get('entity') == entity) }}"
   want_off: "{{ active and (not dhw.get('want', false) or not peak_ok) }}"
   why: >-
     {{ plan.get('text', '') }}{{ ' Demand ' ~ peak_kw ~ ' kW at the limit.' if not peak_ok else '' }}
   notify_changes: !input notify_changes
-  # beta.2: move mode, the Onecta schedule's reheat moves; Daikin Cycle ML builds what to write
   mv: "{{ auto.get('dhw_move') or {} }}"
   mv_write: "{{ state_attr(dcm, 'dhw_schedule_write') or {} if dcm else {} }}"
   mv_plan: "{{ mv.get('plan') or {} }}"
@@ -225,13 +223,10 @@ variables:
   want_move: "{{ strategy == 'move' and mv.get('want') == 'move' and onecta_ok and not blocked and mv_write.get('schedules') is mapping }}"
   want_restore: "{{ mv.get('want') == 'restore' and mv_write.get('restore') is mapping }}"
   want_drop: "{{ mv.get('want') == 'drop' }}"
-  # the hot-water target goes to the plan's temperature while the heat runs
   temp_in: !input temp_entity
   heater_temp_ok: >-
     {{ heater != '' and states(heater) not in ['unknown', 'unavailable']
        and ((state_attr(heater, 'supported_features') | int(0)) | bitwise_and(1)) > 0 }}
-  # The hold binds this role to its original target even if a different
-  # provider becomes available. A primary ESP boost uses kind 'start', not 'hold'.
   mine_t: >-
     {{ (state_attr(control_sensor, 'held') or []) | selectattr('automation', 'eq', me)
        | selectattr('blueprint', 'defined') | selectattr('blueprint', 'eq', 'smart_hot_water')
@@ -252,15 +247,13 @@ variables:
     {{ [(state_attr(temp_entity, 'max') if temp_is_number else state_attr(temp_entity, 'max_temp')) | float(60), 60] | min }}
   temp_plan: "{{ (mv.get('temp') or {}).get('target_c') if strategy == 'move' else dhw.get('target_c') }}"
   temp_value: "{{ [temp_plan | float(0), temp_max] | min if temp_plan is number else none }}"
-  # in Extra reheat with the ESPAltherma target as the boost, the boost itself sets the plan's temperature
   temp_used: "{{ temp_entity != '' and not (strategy == 'extra' and temp_entity == entity) }}"
-  temp_want: "{{ (mv.get('temp') or {}).get('want', false) if strategy == 'move' else dhw.get('want', false) and peak_ok }}"
+  temp_want: "{{ (mv.get('temp') or {}).get('want', false) if strategy == 'move' else not one_off and dhw.get('want', false) and peak_ok }}"
   want_t_on: >-
     {{ temp_used and not active_t and not blocked and temp_want and temp_value is number and normal_t is number
        and temp_value > normal_t and temp_online }}
   want_t_off: "{{ active_t and not temp_want and temp_online }}"
   held_t: "{{ mine_t.get('value') | float(none) }}"
-  # #645 / #653: Advise first, Act / Ask only once the gate opens
   run_mode_in: !input run_mode
   act_gate: "{{ state_attr(control_sensor, 'act_gate') if control_sensor and has_value(control_sensor) else none }}"
   my_act_gate: "{{ act_gate.get(me) if me and act_gate is mapping else none }}"
@@ -274,7 +267,6 @@ variables:
   approved: "{{ run_mode == 'ask' and would != '' and me_adv.get('status') in ['approved', 'followed'] and me_adv.get('action') == would }}"
   adv_mode: "{{ run_mode in ['advise', 'ask'] and not approved }}"
 actions:
-  # beta.2 move mode: putting the original schedule back is always allowed
   - choose:
       - conditions: "{{ want_restore }}"
         sequence:
@@ -434,7 +426,7 @@ actions:
                   no_advice_reason: >-
                     {% if strategy == 'move' %}{{ mv.get('reason') or mv.get('plan_reason') or 'no better hour' }}
                     {% else %}{{ dhw.get('reason') or 'no boost worth it' }}{% endif %}
-      - conditions: "{{ want_on }}"
+      - conditions: "{{ want_on and (not one_off or run_mode == 'act') }}"
         sequence:
           - action: daikin_cycle_ml.write_dhw_control
             response_variable: dhw_write
@@ -448,10 +440,11 @@ actions:
               advice_id: "{{ me_adv.get('id') }}"
               version: "{{ bp_version }}"
               kind: start
+              request_id: "{{ one_off.get('request_id') if one_off else none }}"
               old: "{{ normal }}"
               new: "{{ boost_value }}"
               reason: "{{ why }}"
-              max_hold_h: "{{ (plan.get('minutes', 60) | float(60)) / 60 + 0.5 }}"
+              max_hold_h: "{{ (plan.get('minutes', 60) | float(60)) / 60 + (0 if one_off else 0.5) }}"
           - if: "{{ notify_changes and dhw_write.get('applied', false) }}"
             then:
               - action: daikin_cycle_ml.notify
@@ -463,7 +456,7 @@ actions:
       # ESPAltherma releases a held target after N minutes without a new one: re-send it
       - conditions: >-
           {{ active and method == 'target' and has_value(entity) and budget_ok and peak_ok and not blocked
-             and (run_mode == 'act' or approved) and mine.get('value') is number and dhw.get('want', false) }}
+             and not one_off and (run_mode == 'act' or approved) and mine.get('value') is number and dhw.get('want', false) }}
         sequence:
           - action: daikin_cycle_ml.write_dhw_control
             response_variable: dhw_write

@@ -1,5 +1,11 @@
 # Changelog: Smart hot water (boost)
 
+## [1.1.4] - 2026-12-14
+
+- Consume a separate Planner one-off request only in a verified Extra/Act
+  blueprint. The shared DHW ownership path claims the request once before
+  starting; forecasts and the button alone cannot authorize a write (#894).
+
 ## [1.1.3] - 2026-12-14
 
 - Coordinate hot-water actuator ownership before writing, including restore
