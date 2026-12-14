@@ -295,6 +295,17 @@ class DhwUsage:
         except (*DB_ERRORS, KeyError, TypeError) as err:
             _LOGGER.debug("Hot-water validation evidence not retained: %s", err)
 
+    async def validation_summary(self) -> dict[str, Any]:
+        """Diagnostic-only evidence; unavailable storage is not zero pairs."""
+        db = getattr(self.coordinator, "db", None)
+        if db is None:
+            return {"status": "storage_unavailable"}
+        try:
+            saved = await db.async_get_model_state(validation.KEY)
+            return validation.summarize(saved if isinstance(saved, dict) else {})
+        except (*DB_ERRORS, KeyError, TypeError):
+            return {"status": "storage_unavailable"}
+
     def _tank_measurement(self) -> tuple[float | None, float | None]:
         temp, latest, _ = self._tank_observation()
         return temp, latest
@@ -634,4 +645,5 @@ async def diagnostics(coordinator: Any) -> dict[str, Any] | None:
     return {"store": await ds.stats(usage._conn()), "backfill": usage.backfill,
             "migrated_v36": usage.migrated, "litres": litres_of(coordinator), "summary": out,
             "schedule": getattr(coordinator, "dhw_schedule", None),           # #642
-            "onecta_schedule_raw": usage.schedule_raw}
+            "onecta_schedule_raw": usage.schedule_raw,
+            "temperature_validation": await usage.validation_summary()}

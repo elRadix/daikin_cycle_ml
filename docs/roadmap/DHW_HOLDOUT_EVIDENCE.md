@@ -44,3 +44,13 @@ observation timestamps allow scoring at a declared tolerance; completed
 pairs contain no entity identifiers. The ledger does not feed the Planner,
 change a schedule, or infer that a scheduled reheat ran. Draws, delivered
 heat, and cost are not instrumented by this temperature-only reference.
+
+DHW diagnostics expose only an aggregate `temperature_validation` summary:
+matched endpoint count, pending state, total unpaired attempts, and mean
+absolute error for the standing-loss reference and a no-change temperature
+reference evaluated on the same retained pairs. No pairs means no error
+estimate, and a storage outage is reported separately. These pairs can
+include real-world disturbances; the summary is not a controlled comparison
+of hot-water actions. It deliberately leaves draw demand, delivered heat,
+schedule execution, and cost unscored and exports no evidence rows or
+source identifiers.
