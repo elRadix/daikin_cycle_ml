@@ -161,23 +161,45 @@
     it: ["Auto", "Tariffa del fornitore · solo anteprima", "Prezzo di mercato · non è la bolletta", "Tariffe non disponibili", "Più fonti: scegli la tariffa nelle impostazioni", "Valuta diversa: scegli la tariffa nelle impostazioni", "Tariffa minima in arrivo", "Tariffe fino a"],
   };
 
+  const RATE_DETAIL = {
+    en: ["Current rate only; no forecast", "Gap in upcoming rates", "Tomorrow’s rates aren’t available yet", "Overlapping rates; no price shown", "VAT included", "VAT excluded", "Tariff settings"],
+    nl: ["Alleen huidig tarief; geen voorspelling", "Onderbreking in de komende tarieven", "De tarieven voor morgen zijn nog niet beschikbaar", "Overlappende tarieven; geen prijs getoond", "Incl. btw", "Excl. btw", "Tariefinstellingen"],
+    fr: ["Tarif actuel uniquement ; pas de prévision", "Interruption dans les prochains tarifs", "Les tarifs de demain ne sont pas encore disponibles", "Tarifs qui se chevauchent ; aucun prix affiché", "TVA incluse", "Hors TVA", "Paramètres du tarif"],
+    it: ["Solo tariffa attuale; nessuna previsione", "Interruzione nelle prossime tariffe", "Le tariffe di domani non sono ancora disponibili", "Tariffe sovrapposte; nessun prezzo mostrato", "IVA inclusa", "IVA esclusa", "Impostazioni tariffa"],
+  };
+
   function autoTariff(a, now, stale, lang, timeZone) {
-    if (!a) return null;
+    if (!a || typeof a !== "object") return null;
     const [mode, retail, market, down, ambiguous, currency, lowest, coverage] = AUTO[lang] || AUTO.en;
-    if (a.status === "ambiguous" || a.status === "currency") return { label: a.status === "ambiguous" ? ambiguous : currency };
-    const source = mode + " · " + a.provider;
-    if (stale || a.status !== "available" || !(now < a.expires)) return { label: source + " · " + down };
+    const [scalar, gap, missingTomorrow, overlap, vatIn, vatOut, settings] = RATE_DETAIL[lang] || RATE_DETAIL.en;
+    if (a.status === "ambiguous" || a.status === "currency") return { label: a.status === "ambiguous" ? ambiguous : currency, settings };
+    if (typeof a.provider !== "string" || !a.provider) return null;
+    const source = [mode, a.provider, ["GB", "BE", "FR", "NL"].includes(a.market) ? a.market : null].filter(Boolean).join(" · ");
+    const finite = (v) => typeof v === "number" && Number.isFinite(v);
+    if (stale || a.status !== "available" || !finite(a.rate) || !finite(a.expires) || now >= a.expires
+        || !["GBP", "EUR"].includes(a.currency)) {
+      return { label: source + " · " + (!stale && a.reason === "overlap" ? overlap : down), settings };
+    }
     const price = (x) => new Intl.NumberFormat(lang, {
-      style: "currency", currency: a.currency === "GBP" ? "GBP" : "EUR", maximumFractionDigits: 4,
+      style: "currency", currency: a.currency, maximumFractionDigits: 4,
     }).format(x) + "/kWh";
-    const time = (ts) => new Date(ts * 1000).toLocaleString(lang, {
-      weekday: "short", hour: "2-digit", minute: "2-digit", timeZone,
-    });
+    const tf = { weekday: "short", hour: "2-digit", minute: "2-digit" };
+    let formatter;
+    try { formatter = new Intl.DateTimeFormat(lang, { ...tf, timeZone }); }
+    catch { formatter = new Intl.DateTimeFormat(lang, { ...tf, timeZone: "UTC" }); }
+    const time = (ts) => formatter.format(new Date(ts * 1000));
     const cheapest = a.cheapest;
+    const only = a.coverage === "current_only";
+    const bound = !only && finite(a.through) && a.through >= a.expires ? a.through : null;
+    const upcoming = bound !== null && cheapest && finite(cheapest.rate) && finite(cheapest.start) && finite(cheapest.end)
+      && cheapest.start >= now && cheapest.start < cheapest.end && cheapest.end <= bound;
     return {
-      rate: price(a.rate), label: source + " · " + (a.basis === "retail" ? retail : market),
-      through: coverage + " " + time(a.through),
-      cheapest: cheapest && now < cheapest.end ? lowest + ": " + time(cheapest.start) + " · " + price(cheapest.rate) : null,
+      rate: price(a.rate),
+      label: [source, a.basis === "retail" ? retail : market, a.vat_basis === "included" ? vatIn : a.vat_basis === "excluded" ? vatOut : null].filter(Boolean).join(" · "),
+      through: bound !== null ? coverage + " " + time(bound) : null,
+      cheapest: upcoming ? lowest + ": " + time(cheapest.start) + " · " + price(cheapest.rate) : null,
+      note: only ? scalar : [a.coverage === "gap" ? gap : null, a.tomorrow_available === false ? missingTomorrow : null].filter(Boolean).join(" · "),
+      settings,
     };
   }
 
@@ -206,7 +228,9 @@
         + `</div>` + (td.more ? `<div class="muted">${esc(M.fill(T.td.more, { n: td.more }))}</div>` : "") + `</section>`;
     }
     if (td.auto && m.tl.priceMin === null) {
-      if (td.auto.through) h += `<p class="tariff-summary">${esc([td.auto.cheapest, td.auto.through].filter(Boolean).join(" · "))}</p>`;
+      const summary = [td.auto.cheapest, td.auto.through, td.auto.note].filter(Boolean).join(" · ");
+      if (summary) h += `<p class="tariff-summary">${esc(summary)}</p>`;
+      if (td.auto.settings && m.tabs.includes("settings")) h += `<button type="button" class="x btn" data-tab="settings">${esc(td.auto.settings)}</button>`;
     } else h += td.win.flat !== null
       ? `<p class="tariff-summary">${esc(M.fill(T.td.flat_all, { p: m.cash(td.win.flat) }))}</p>`
       : `<section class="sect today-prices"><div class="sh"><h4>${esc(T.td.price_head)}</h4></div>${priceChart(m)}`

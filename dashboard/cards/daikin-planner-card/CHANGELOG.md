@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.9.0] - 2026-12-14
+
+### Changed
+
+- Identify the detected tariff and its price basis. Label a current-rate-only
+  feed, missing tomorrow’s prices and gaps; link to manual tariff settings.
+  Keep automatic quotes out of billed history and controls (#882).
+
 ## [2.8.0] - 2026-12-14
 
 ### Added

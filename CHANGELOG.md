@@ -107,6 +107,10 @@
 
 ### Fixed
 
+- Keep automatic tariff preview bound to its validated feed during outages.
+  Verify the selected Octopus import meter, honor native EnergyZero interval
+  boundaries and retain support for older hourly Home Assistant responses.
+
 - Keep the Planner tank gauge visible with a timestamped last reading, show the
   regular reheat independently of advice, and clarify estimated hot-water use
   and reserve. Stale data still cannot drive advice or equipment (#890).
