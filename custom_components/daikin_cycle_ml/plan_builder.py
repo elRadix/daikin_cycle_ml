@@ -23,10 +23,14 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import plan_input_watch, planner_coast_tracker, pv_forecast_cache, tariff_preview
-from .const import CONF_PLAN_COAST_K, CONF_PLAN_PREHEAT_K
+from .const import (
+    ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION,
+    CONF_PLAN_COAST_K, CONF_PLAN_PREHEAT_K, MODE_COOLING, MODE_DHW, tolerant_on,
+)
 from .control_ledger import _points, price_source, tariff
 from .engine import day_expect as de
 from .engine import day_plan as dp
+from .engine import dhw_comfort as dc
 from .engine import dhw_schedule as dsch
 from .engine import energy_detect as ed
 from .engine import heat_model as hm
@@ -213,6 +217,57 @@ def dhw_inputs(coordinator: Any, day_start: float) -> dict[str, Any]:
             "tank_c": _num(use.get("tank_c")), "loss_k_per_h": loss_k, "top_c": _num(use.get("hp_max_tank_c"))}
 
 
+def _joint_heat_reason(coordinator: Any, now: float) -> str:
+    """Describe why measured/learned data cannot yet prove a joint handoff."""
+    snap = getattr(coordinator, "data", None)
+    live = _num(getattr(snap, "last_success_ts", None))
+    sampled = _num(getattr(snap, "last_sample_ts", None))
+    if live is None or sampled is None or not (0 <= now - live <= dc.FRESH_S and 0 <= now - sampled <= dc.FRESH_S):
+        return "telemetry_stale"
+    attrs = getattr(snap, "attrs", None) or {}
+    mode = getattr(snap, "mode", None)
+    state = getattr(snap, "state", None)
+    if (mode == MODE_COOLING or getattr(snap, "boiler_active", None) is True
+            or any(tolerant_on(attrs.get(key)) for key in (ATTR_DEFROST_OPERATION, ATTR_BUH_STEP1, ATTR_BUH_STEP2))):
+        return "heating_protection_active"
+    if mode == MODE_DHW and state == "running":
+        return "reheat_in_progress"
+    usage = getattr(coordinator, "dhw_usage", None) or {}
+    comfort = usage.get("comfort_plan") or {}
+    tank_ts, reserve = _num(comfort.get("tank_sample_ts")), _num(comfort.get("reserve_kwh"))
+    if tank_ts is None or reserve is None or not 0 <= now - tank_ts <= dc.FRESH_S or not 0 <= reserve <= 50:
+        return "tank_reserve_unverified"
+    schedule = getattr(coordinator, "dhw_schedule", None) or {}
+    schedule_ts = _num(schedule.get("ts"))
+    legionella = schedule.get("legionella") or {}
+    if legionella.get("status") not in {"ok", "off"} or tolerant_on((legionella.get("scheduled") or {}).get("enabled")):
+        return "disinfection_not_cleared"
+    if (schedule.get("source") != "schedule" or schedule_ts is None
+            or not 0 <= now - schedule_ts <= dc.SCHEDULE_FRESH_S
+            or (schedule.get("current") or {}).get("enabled") is False
+            or comfort.get("scheduled_reheat") is None):
+        return "native_schedule_unverified"
+    if (comfort.get("coverage") or {}).get("source") != "weekday_observed_draws":
+        return "draw_profile_unverified"
+    # Outdoor-only aggregate COP and observed maximum tank temperature do
+    # not prove target-specific compressor delivery or actuator capability.
+    # Room lag/headroom and equivalent displaced later load are incomplete too.
+    return "joint_model_unverified"
+
+
+def _joint_heat_status(coordinator: Any, now: float) -> dict[str, Any] | None:
+    lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}
+    solar_line = lines.get("solar") or {}
+    if getattr(coordinator, "dhw_present", None) is not True or not (
+        solar_line.get("forecast_entries") or solar_line.get("entities")
+    ):
+        return None
+    return {
+        "status": "withheld", "reason": _joint_heat_reason(coordinator, now),
+        "next": None, "mode": "advice", "native_schedule_unchanged": True,
+    }
+
+
 async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
     tz = dt_util.get_default_time_zone()
@@ -260,6 +315,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         res.setdefault("input_freshness", {})["pv"] = pv.status
     if weather_status := weather.get("cache_status"):
         res.setdefault("input_freshness", {})["weather"] = weather_status
+    if joint_heat := _joint_heat_status(coordinator, now):
+        res["joint_heat_advice"] = joint_heat
     from .heat_arrival_tracker import async_plan_start
 
     basis = getattr(coordinator, "_heat_arrival_basis", None)

@@ -1103,3 +1103,17 @@ request_dhw_boost:
       required: true
       selector:
         config_entry: {integration: daikin_cycle_ml}
+    mode:
+      default: preview
+      selector:
+        select: {options: [preview, queue]}
+cancel_dhw_boost:
+  fields:
+    entry_id:
+      required: true
+      selector:
+        config_entry: {integration: daikin_cycle_ml}
+    request_id:
+      required: true
+      selector:
+        text:

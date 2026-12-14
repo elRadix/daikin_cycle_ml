@@ -18,11 +18,13 @@ SOLAR_MARGIN = 1.2
 
 def preview(*, now: float, tank_c: float, litres: float, loss_kph: float, max_c: float,
             draws: Sequence[tuple[float, float]], native_ts: float | None,
-            cop_at: Callable[[float], float | None], spare_kw: Mapping[float, float]) -> dict[str, Any]:
+            cop_at: Callable[[float], float | None], spare_kw: Mapping[float, float],
+            deadline: float | None = None) -> dict[str, Any]:
     """Compare equal useful heat without extrapolating stale forecasts."""
     # A tap asks for a small additional reserve over the modeled routine.
     # Honor the earliest known draw or a bounded six-hour default.
-    ready = min(now + MAX_WAIT_S, min((ts for ts, _ in draws), default=math.inf))
+    ready = min(now + MAX_WAIT_S, min((ts for ts, _ in draws), default=math.inf),
+                deadline if deadline is not None else math.inf)
     cop_options: list[tuple[float, float, float, float]] = []
     solar_options: list[tuple[float, float, float, float]] = []
     fallback: tuple[float, float] | None = None

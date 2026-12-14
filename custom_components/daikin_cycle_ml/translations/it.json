@@ -1194,14 +1194,32 @@
   },
   "services": {
     "request_dhw_boost": {
-      "description": "Stima quando produrre acqua calda extra. Questa anteprima non accende alcun dispositivo.",
+      "description": "Stima l’orario migliore o programma un ciclo quando il blueprint Acqua calda intelligente è pronto in modalità Extra/Agisci.",
       "fields": {
         "entry_id": {
           "description": "La pompa di calore per l’anteprima.",
           "name": "Voce di configurazione"
+        },
+        "mode": {
+          "description": "Anteprima (predefinita) o un singolo ciclo extra.",
+          "name": "Modalità"
         }
       },
-      "name": "Anteprima acqua calda extra"
+      "name": "Acqua calda extra una tantum"
+    },
+    "cancel_dhw_boost": {
+      "description": "Annulla una richiesta specifica di acqua calda extra.",
+      "fields": {
+        "entry_id": {
+          "description": "La pompa di calore per l’anteprima.",
+          "name": "Voce di configurazione"
+        },
+        "request_id": {
+          "description": "L’identificatore della richiesta corrente.",
+          "name": "ID richiesta"
+        }
+      },
+      "name": "Annulla acqua calda extra"
     },
     "reset_counters": {
       "name": "Azzera contatori",

@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.11.0] - 2026-12-14
+
+### Added
+
+- Request or cancel a one-time extra reheat when Smart Hot Water is
+  ready to act. Show the authoritative request state and preserve the
+  read-only preview when queueing is unavailable (#894).
+
 ## [2.10.1] - 2026-12-14
 
 ### Added

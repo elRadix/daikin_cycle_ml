@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.10.1";
+  const CARD_VERSION = "2.11.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
@@ -156,6 +156,7 @@
         this._config = Object.assign({}, config);
         this._boostFeedback = null;
         this._boostResult = null;
+        this._boostMutation = null;
         this._ui = { narrow: this.clientWidth > 0 && this.clientWidth < NARROW_PX };
         this._sig = null;
         this._draw();
@@ -226,15 +227,30 @@
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
-        if (this._boostResult?.entry !== boostEntry || this._boostResult?.entity !== ids.dhw_usage) this._boostResult = null;
-        this._m = M.buildModel(this._hass, this._config, {...this._ui, boostPreview: this._boostResult?.answer});
+        // A service response can arrive before HA publishes the entity change.
+        // Never let local feedback overwrite newer sensor data.
+        const caps = hw?.attributes?.extra_boost;
+        const scope = JSON.stringify(caps ?? null);
+        const preview = this._boostResult;
+        if (preview && (preview.entry !== boostEntry || preview.entity !== ids.dhw_usage || preview.scope !== scope)) {
+          this._boostResult = null;
+        }
+        const mutation = this._boostMutation;
+        if (mutation && (mutation.entry !== boostEntry || mutation.entity !== ids.dhw_usage ||
+            mutation.scope !== scope || mutation.until <= Date.now() || ["unknown", "unavailable"].includes(hw?.state))) {
+          this._boostMutation = null;
+        }
+        this._m = M.buildModel(this._hass, this._config, {...this._ui, boostPreview: this._boostResult?.answer,
+          boostMutation: this._boostMutation?.answer});
+        this._m.extraBoostScope = scope;
         this._m.extraBoostEntity = ids.dhw_usage;
         this.classList.toggle("hw-wide", !this._m.narrow && this.clientWidth >= NARROW_PX);
         this._m.extraBoostEntry = boostEntry;
         if (this._boostFeedback && (this._boostFeedback.entry !== boostEntry || this._boostFeedback.entity !== ids.dhw_usage)) this._boostFeedback = null;
         this._m.extraBoostFeedback = this._boostFeedback?.state;
         clearTimeout(this._hwExpiry);
-        const waterExpiry = Math.min(this._m.waterComfort?.expires ?? Infinity, this._m.extraBoost?.expires ?? Infinity);
+        const waterExpiry = Math.min(this._m.waterComfort?.expires ?? Infinity, this._m.extraBoost?.expires ?? Infinity,
+          this._boostMutation ? this._boostMutation.until / 1000 : Infinity);
         if (this.isConnected && this._m.tab === "water" && Number.isFinite(waterExpiry)) {
           this._hwExpiry = setTimeout(() => this._draw(true), Math.max(50, waterExpiry * 1000 - Date.now() + 50));
         }
@@ -275,18 +291,28 @@
       async _extraHotWater(action) {
         const boost = this._m?.extraBoost, entry = this._m?.extraBoostEntry;
         if (!entry || !boost || this._m.tab !== "water" || this._boostFeedback?.state === "busy") return;
-        if (action !== "preview" || !boost.canPreview) return;
-        const entity = this._m.extraBoostEntity;
+        const allowed = {preview: boost.canPreview, request: boost.canRequest, cancel: boost.canCancel};
+        if (!Object.hasOwn(allowed, action) || allowed[action] !== true ||
+            (action === "cancel" && !boost.requestId)) return;
+        const entity = this._m.extraBoostEntity, scope = this._m.extraBoostScope;
         const pending = {entry, entity, state: "busy"};
         this._boostFeedback = pending;
         this._boostResult = null;
         this._draw(true);
         try {
           const result = await this._hass.callWS({type: "call_service", domain: "daikin_cycle_ml",
-            service: "request_dhw_boost", service_data: {entry_id: entry}, return_response: true});
-          if (!["preview", "unavailable", "satisfied"].includes(result?.response?.state)) throw new Error("Missing boost preview");
-          if (this._boostFeedback === pending) this._boostResult = {entry, entity, answer: result.response};
-          if (this._boostFeedback === pending) this._boostFeedback = null;
+            service: action === "cancel" ? "cancel_dhw_boost" : "request_dhw_boost",
+            service_data: action === "request" ? {entry_id: entry, mode: "queue"} :
+              action === "cancel" ? {entry_id: entry, request_id: boost.requestId} : {entry_id: entry}, return_response: true});
+          const answer = result?.response;
+          const states = action === "preview" ? ["preview", "unavailable", "satisfied"]
+            : ["scheduled", "active", "satisfied", "cancelled", "expired", "unavailable", "idle"];
+          if (!states.includes(answer?.state)) throw new Error("Missing hot-water request status");
+          if (this._boostFeedback === pending) {
+            if (action === "preview") this._boostResult = {entry, entity, scope, answer};
+            else this._boostMutation = {entry, entity, scope, answer, until: Date.now() + 15000};
+            this._boostFeedback = null;
+          }
         } catch {
           if (this._boostFeedback === pending) this._boostFeedback = {entry, entity, state: "error"};
         }

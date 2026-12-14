@@ -253,7 +253,7 @@
     /* #652 ph3: the Hot water tab, only while a tank reports */
     m.water = P.water ? P.water.model(hass, ids, T, lang, hhmm, tl) : null;
     const hw = ids.dhw_usage && hass.states[ids.dhw_usage];
-    m.extraBoost = P.water ? P.water.extraBoost(hw, T.waterComfort.extraBoost, hass, lang, m.waterClock, ui?.boostPreview) : null;
+    m.extraBoost = P.water ? P.water.extraBoost(hw, T.waterComfort.extraBoost, hass, lang, m.waterClock, ui?.boostPreview, ui?.boostMutation) : null;
     if (m.water || (m.waterComfort && hw.attributes && (hw.attributes.reason !== "no_tank" || hw.attributes.tank_installed === true))) m.tabs.push("water");
     m.cost = costView(hass, ids, T, cash, lang);
     m.advice = P.views ? P.views.adviceModel(hass, ids, lang) : [];
@@ -300,6 +300,7 @@
     m.house = house;                                              /* #672: the Settings band preview */
     m.today = P.today ? P.today.model(m, a, { hhmm, cash, ui, timeZone: hass.config && hass.config.time_zone }) : null;
     m.plan = P.views ? P.views.planModel(m, a) : null;                  /* #672 Phase 2 */
+    m.jointSolar = P.views ? P.views.jointSolarStatus(a.joint_heat_advice, lang) : null;
     m.sv = P.views ? P.views.savingsModel(m, a, ui) : null;
     return m;
   }

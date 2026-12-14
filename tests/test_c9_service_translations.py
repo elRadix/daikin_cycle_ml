@@ -24,7 +24,7 @@ EXPECTED_SERVICES = {
     "release_control",  # #646 fail-safe release
     "dismiss_advice",  # #645 PR2
     "approve_advice",  # #645 PR4
-    "request_dhw_boost",  # #894 one-off preview
+    "request_dhw_boost", "cancel_dhw_boost",  # #894 one-off hot water
     "assign_legacy_db",
     "archive_legacy_db",
     "export_legacy_db",

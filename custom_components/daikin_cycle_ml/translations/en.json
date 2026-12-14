@@ -1194,14 +1194,32 @@
   },
   "services": {
     "request_dhw_boost": {
-      "description": "Estimate when to heat extra hot water. This preview does not switch equipment on.",
+      "description": "Preview the best time for extra hot water, or queue one run when the Smart Hot Water blueprint is ready in Extra/Act.",
       "fields": {
         "entry_id": {
           "description": "The heat pump to preview.",
           "name": "Config entry"
+        },
+        "mode": {
+          "description": "Preview only (default), or queue exactly one extra run.",
+          "name": "Mode"
         }
       },
-      "name": "Preview extra hot water"
+      "name": "One-off extra hot water"
+    },
+    "cancel_dhw_boost": {
+      "description": "Cancel one identified extra hot-water request.",
+      "fields": {
+        "entry_id": {
+          "description": "The heat pump to preview.",
+          "name": "Config entry"
+        },
+        "request_id": {
+          "description": "The current request identifier.",
+          "name": "Request ID"
+        }
+      },
+      "name": "Cancel extra hot water"
     },
     "reset_counters": {
       "name": "Reset counters",

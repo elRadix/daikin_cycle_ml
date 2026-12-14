@@ -74,7 +74,7 @@
     .hw-extra > div:first-child { flex: 1 1 200px; min-width: 0; }
     .hw-extra h4, .hw-extra p { margin: 0 0 5px; }
     .hw-extra-status { font-weight: 700; margin: 6px 0 3px; }
-    .hw-extra-action { flex: 0 1 auto; max-width: 100%; }
+    .hw-extra-action { display: flex; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; max-width: 100%; }
     .hw-extra-action .btn { margin: 0; white-space: normal; }
     @media (max-width: 420px) { .hw-extra-action, .hw-extra-action .btn { width: 100%; } }
 

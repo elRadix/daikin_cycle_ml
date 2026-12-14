@@ -15,6 +15,13 @@
   Show saved rates in the daily price chart without filling gaps. Never use
   cached quotes for billing or Act (#901).
 
+- Queue or cancel one extra hot-water reheat from the Planner when the updated
+  Smart Hot Water blueprint is ready in Act mode. Planner chooses a slot
+  before the deadline and does not change the regular schedule (#894).
+
+- Explain when joint solar, room-heat and hot-water advice is withheld, without
+  changing the existing schedule or operating mode (#894).
+
 - Preview the best time for an extra hot-water reheat from the Planner
   card. See the proposed start, ready-by time and why it was chosen;
   the preview never queues a device action (#894).

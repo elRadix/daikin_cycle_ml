@@ -33,7 +33,6 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .ha_clock import ha_timezone
 from .const import (
     ATTR_DEFROST_OPERATION,
     CONF_HEATING_SYSTEM,
@@ -50,6 +49,7 @@ from .engine import p1p2_writes as _p1p2_writes
 from .engine import price_shift as _price_shift
 from .engine import season as _season
 from .engine import solar_boost as _solar_boost
+from .ha_clock import ha_timezone
 from .temperature_sensor import read_configured_temperature_c
 
 _LOGGER = logging.getLogger(__name__)
@@ -349,6 +349,7 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     curve = str((getattr(s, "stooklijn_advies", None) or {}).get("state", "unknown"))
     tank = getattr(c, "dhw_tank", None)     # #642 PR 2: the planned hot-water boost, live
     boost = tank.boost_now(time.time(), attrs, defrost) if tank is not None else None
+    one_off = getattr(tank, "one_off", None)
     # beta.2: move mode, the Onecta schedule's reheat moved (one run) and put back after
     held = (getattr(getattr(c, "control", None), "state", None) or {}).get("held") or {}
     move = tank.move_now(time.time(), attrs, defrost, held) if tank is not None else None
@@ -381,6 +382,7 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         "curve_learning": curve == "no_data",
         "notify_configured": "." in str(opts.get("notify_service") or ""),
         "dhw_boost": boost,
+        "dhw_one_off": one_off.signal(time.time()) if one_off is not None else None,
         "dhw_move": move,
         "solar_boost": sboost,
         "price_shift": pshift,

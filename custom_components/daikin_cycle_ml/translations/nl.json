@@ -1194,14 +1194,32 @@
   },
   "services": {
     "request_dhw_boost": {
-      "description": "Schat wanneer je extra warm water het beste kunt opwarmen. Dit schakelt niets in.",
+      "description": "Bekijk het beste moment of plan één keer extra warm water als de blueprint Slim warm water gereedstaat in Extra/Uitvoeren.",
       "fields": {
         "entry_id": {
           "description": "De warmtepomp waarvoor je het plan bekijkt.",
           "name": "Configuratie-item"
+        },
+        "mode": {
+          "description": "Alleen bekijken (standaard) of één extra opwarming plannen.",
+          "name": "Modus"
         }
       },
-      "name": "Extra warm water bekijken"
+      "name": "Eenmalig extra warm water"
+    },
+    "cancel_dhw_boost": {
+      "description": "Annuleer één specifiek verzoek om extra warm water.",
+      "fields": {
+        "entry_id": {
+          "description": "De warmtepomp waarvoor je het plan bekijkt.",
+          "name": "Configuratie-item"
+        },
+        "request_id": {
+          "description": "De identificatie van het huidige verzoek.",
+          "name": "Verzoek-ID"
+        }
+      },
+      "name": "Extra warm water annuleren"
     },
     "reset_counters": {
       "name": "Reset tellers",

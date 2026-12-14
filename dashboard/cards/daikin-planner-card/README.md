@@ -121,7 +121,7 @@ in **Settings** or **Configure → Energy**.
   drawn, schedule, and the unit's own disinfection information. Litres mixed
   to 40 °C are estimated from heat drawn, assuming 10 °C cold water, not
   measured at the tap. To use the one-tap button, see
-  [Preview extra hot water](#preview-extra-hot-water). See the [Hot Water guide](../../../docs/design/hot-water-comfort-beta.md).
+  [Request or preview extra hot water](#request-or-preview-extra-hot-water). See the [Hot Water guide](../../../docs/design/hot-water-comfort-beta.md).
 
 - **Savings**: a week / month / year switch over the **measured** cost of
   the heat pump's electricity (cost, kWh, the price paid) against the same
@@ -179,10 +179,12 @@ in **Settings** or **Configure → Energy**.
   The third, *☀ 42 % green this month*, is the share of the heat pump's
   electricity from your own solar (#641).
 
-## Preview extra hot water
+## Request or preview extra hot water
 
-In **Planner → Hot water → Extra hot water**, tap **Find the best time**.
-There is no time picker. The Planner checks whether extra heat is useful
+Open **Planner → Hot water → Extra hot water**. Tap **Find the best time**
+for a read-only preview, or **Request extra hot water** to ask Smart Hot
+Water to schedule one extra reheat when it is ready to act. There is no
+time picker. The Planner checks whether extra heat is useful
 before the next expected need and compares trustworthy spare solar with
 expected heat-pump efficiency. It gives you a proposed start, an estimated
 ready-by time, a suggested tank target and the reason it chose the slot.
@@ -194,10 +196,19 @@ or the data cannot support a suggestion, it explains why instead.
 *Example from the beta preview using synthetic data. Spare solar after
 household and battery needs is the reason for the suggested slot.*
 
-**Preview only:** The button is for Home Assistant administrators. Tapping
-does not queue or start a boost, change the normal schedule or tank setting,
-or alter disinfection. The time shown is a suggestion, not a scheduled
-start. Scheduling and cancellation are tracked separately in [#894](https://github.com/elRadix/daikin_cycle_ml/issues/894).
+Only a Home Assistant administrator can preview, request, or cancel. The
+request button appears only when the supported Smart Hot Water setup is
+ready to act. If it is not, the card can still show a preview when enough
+data is available. The card does not switch the equipment itself.
+
+A request can be scheduled, in progress, satisfied, cancelled, or
+expired. The expected ready-by time is an estimate, not a guarantee.
+**Cancel request** applies only to that request. The normal schedule,
+normal tank setting, and disinfection are not changed.
+
+[<img src="screenshot-extra-hot-water-request.png" width="370" alt="Extra Hot Water panel with a scheduled one-time reheat, estimated ready-by time, target and Cancel request">](screenshot-extra-hot-water-request.png)
+
+*Scheduled request example using synthetic data, not a live device.*
 
 ## Where the numbers come from
 
