@@ -214,7 +214,8 @@ async def async_preview(hass: HomeAssistant, coordinator: Any, now: float) -> di
     candidates = _feeds(hass)
     linked = _linked_feeds(hass, lines, candidates)
     best = _choose(candidates, linked)
-    previous: Feed | None = getattr(coordinator, "_auto_tariff_feed", None)
+    cached = getattr(coordinator, "_auto_tariff_feed", None)
+    previous = cached if isinstance(cached, Feed) else None
     if previous is not None and hass.config.country not in (None, previous.market):
         coordinator._auto_tariff_feed = None
         previous = None
