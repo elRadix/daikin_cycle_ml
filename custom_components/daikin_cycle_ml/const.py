@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .model_inventory import MONITORING_ALIASES, MONITORING_MODELS
+from custom_components.daikin_cycle_ml.model_inventory import MONITORING_ALIASES, MONITORING_MODELS
 
 DOMAIN = "daikin_cycle_ml"
 NAME = "Daikin Cycle ML"
