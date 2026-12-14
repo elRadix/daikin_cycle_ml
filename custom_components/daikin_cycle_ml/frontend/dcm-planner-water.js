@@ -129,7 +129,7 @@
     const maxAge = typeof plan.freshness_s === "number" && Number.isFinite(plan.freshness_s) && plan.freshness_s > 0
       ? Math.min(ADVICE_MAX_AGE_S, plan.freshness_s) : ADVICE_MAX_AGE_S;
     const fresh = (ts) => ts !== null && ts <= now && now - ts <= maxAge;
-    const stale = !fresh(asOf) || (sample !== null && !fresh(sample)) || st.state === "unavailable";
+    const stale = !fresh(asOf) || !fresh(sample) || st.state === "unavailable";
     const until = timestamp(plan.until_ts);
     const status = stale ? "unavailable" : plan.status;
     const reason = stale ? "tank_stale" : plan.reason;
@@ -156,19 +156,33 @@
     const showNext = !stale && start !== null && (start >= now || immediate) && why && (actionableStatus || fallback);
     const target = showNext && typeof suggestion.target_c === "number" && Number.isFinite(suggestion.target_c)
       ? suggestion.target_c : null;
-    const tankC = !stale && fresh(sample) && typeof plan.tank_c === "number"
-      && Number.isFinite(plan.tank_c) && plan.tank_c >= 0 && plan.tank_c <= 90 ? plan.tank_c : null;
+    const temp = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 90 ? v : null;
     const fahrenheit = hass.config && hass.config.unit_system && hass.config.unit_system.temperature === "°F";
-    const tankTemperature = tankC === null ? null : new Intl.NumberFormat(lang, {
+    const temperature = (v) => v === null ? null : new Intl.NumberFormat(lang, {
       minimumFractionDigits: 1, maximumFractionDigits: 1,
-    }).format(fahrenheit ? tankC * 1.8 + 32 : tankC) + (fahrenheit ? " °F" : " °C");
+    }).format(fahrenheit ? v * 1.8 + 32 : v) + (fahrenheit ? " °F" : " °C");
+    const tankC = !stale && fresh(sample) ? temp(plan.tank_c) : null;
+    const tankTemperature = temperature(tankC);
     const reserveLevel = tankC !== null && RESERVE_LEVELS.has(plan.reserve_level) ? plan.reserve_level : null;
+    // History is displayed separately; never make it actionable or mark it live.
+    const observed = plan.last_observation || {ts: sample, temp_c: plan.tank_c, reserve_level: plan.reserve_level};
+    const observedAt = timestamp(observed.ts), lastC = temp(observed.temp_c);
+    const history = tankTemperature === null && observedAt !== null && observedAt <= now && lastC !== null
+      ? {ts: observedAt, time: when(observedAt), temperature: temperature(lastC),
+        reserveLevel: RESERVE_LEVELS.has(observed.reserve_level) ? observed.reserve_level : null} : null;
+    const scheduled = plan.scheduled_reheat || {};
+    const scheduledAt = timestamp(scheduled.start_ts), scheduledAsOf = timestamp(scheduled.as_of);
+    const scheduleExpiry = scheduledAsOf === null ? null : scheduledAsOf + 6 * 3600;
+    const normal = scheduledAt !== null && scheduledAt > now && scheduledAsOf !== null && scheduledAsOf <= now
+      && now < scheduleExpiry ? {start: scheduledAt, time: when(scheduledAt),
+        target: temperature(temp(scheduled.target_c)), fallback: true} : null;
+    const adviceExpiry = !stale ? Math.min(asOf, sample) + maxAge : null;
+    const expires = normal ? Math.min(normal.start, scheduleExpiry, adviceExpiry ?? Infinity) : adviceExpiry;
     return {
       status, mode: "advice", estimated: true, reason: words(labels.reason, reason),
       heating: tankC !== null && plan.heating === true,
-      tankTemperature, reserveLevel, thermalColor: tankColor(tankC),
-      expires: !stale ? Math.min(asOf, sample === null ? asOf : sample) + maxAge : null,
-      title: labels.status[status], badge: labels.advice, explanation: labels.explanation,
+      tankTemperature, reserveLevel, thermalColor: tankColor(tankC), history, normal, expires,
+      title: history ? labels.lastReadingTitle : labels.status[status], badge: labels.advice, explanation: labels.explanation,
       until: status === "enough" && until !== null && until >= now
         ? { ts: until, text: P.model.fill(labels.until, { time: when(until) }) } : null,
       next: showNext ? {
@@ -350,7 +364,7 @@
       + (compact ? `<h4>${esc(m.T.waterComfort.blueprintPlan)}</h4>` : "") + next
       + schedHtml(w)
       + (!compact && curve ? `<h4>${esc(T.curve)}</h4><div class="chart">${curve}</div>` : "")
-      + `<h4>${esc(T.today_draws)}</h4>` + draws
+      + (compact ? "" : `<h4>${esc(T.today_draws)}</h4>` + draws)
       + `<h4>${esc(T.week)}</h4>` + (w.ready ? `<div class="chart">${heatSvg(w)}</div><div class="muted">${esc(T.week_hint)}</div>` : "")
       + (w.learning ? `<div class="note">${esc(w.learning)}</div>` : "")
       + `<h4>${esc(T.safety)}</h4>`
@@ -363,22 +377,26 @@
     + encodeURIComponent("https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/automation/daikin_cycle_ml/smart_hot_water.yaml");
 
   function render(m) {
-    const c = m.waterComfort, w = m.water, L = m.T.waterComfort, E = P.model.esc;
+    const w = m.water, L = m.T.waterComfort, E = P.model.esc;
+    const c = m.waterComfort || {
+      status: "unavailable", title: L.status.unavailable, badge: L.advice,
+      explanation: L.explanation, noNext: L.noNext,
+    };
     const blueprintLink = `<aside class="hw-blueprint"><p>${E(L.enableHint)}</p>`
       + `<a href="${SMART_HOT_WATER}" target="_blank" rel="noopener noreferrer">${E(L.openBlueprint)}</a></aside>`;
-    if (!c) return detail(m) + blueprintLink;
     const disclosure = (key) => `data-hw-disclosure="${E(key)}"${m.hwOpen && m.hwOpen.has(key) ? " open" : ""}`;
     // Fill encodes a coarse reserve band, not the physical liquid level.
-    const level = c.reserveLevel || "unknown";
+    const level = c.reserveLevel || (c.history && c.history.reserveLevel) || "unknown";
     const band = { low: 139, medium: 111, high: 73 }[level];
-    const waves = band === undefined ? "" : `<path class="band base" fill="url(#dcm-water-depth)" d="M12 ${band}Q63 ${band + 18} 114 ${band}`
+    const waves = band === undefined ? `<path class="unknown-hatching" fill="url(#dcm-water-hatch)" d="M12 56Q63 80 114 56V157C114 169 91 175 63 175S12 169 12 157Z"/>` : `<path class="band base" fill="url(#dcm-water-depth)" d="M12 ${band}Q63 ${band + 18} 114 ${band}`
       + `V157C114 169 91 175 63 175S12 169 12 157Z"/>`
       + `<path class="band hatching" fill="url(#dcm-water-hatch)" d="M12 ${band}Q63 ${band + 18} 114 ${band}`
       + `v11Q63 ${band + 29} 12 ${band + 11}Z"/>`
       + `<ellipse class="band meniscus" cx="63" cy="${band}" rx="51" ry="9"/>`;
-    const tankLabel = c.tankTemperature ? `${L.measuredTank}: ${c.tankTemperature}` : L.noTankTemperature;
+    const lastText = c.history && P.model.fill(L.lastReading, { temp: c.history.temperature, time: c.history.time });
+    const tankLabel = c.tankTemperature ? `${L.measuredTank}: ${c.tankTemperature}` : lastText || L.noTankTemperature;
     const tint = c.thermalColor ? ` style="--hw-temperature-color:${E(c.thermalColor)}"` : "";
-    const tank = `<svg class="hw-tank reserve-${level}${c.heating ? " heating" : ""}${tint ? " thermal" : ""}"${tint} viewBox="0 0 126 192" role="img" aria-label="${E(tankLabel)}" focusable="false">`
+    const tank = `<svg class="hw-tank reserve-${level}${c.history ? " historical" : ""}${c.heating ? " heating" : ""}${tint ? " thermal" : ""}"${tint} viewBox="0 0 126 192" role="img" aria-label="${E(tankLabel)}" focusable="false">`
       + `<defs><linearGradient id="dcm-water-depth" x1="0%" x2="95%" y1="0%" y2="100%"><stop class="water-light" offset="0"/><stop class="water-deep" offset="1"/></linearGradient>`
       + `<linearGradient id="dcm-vessel-glass"><stop class="glass-light" offset="0"/><stop class="glass-mid" offset=".55"/><stop class="glass-edge" offset="1"/></linearGradient>`
       + `<pattern id="dcm-water-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><path class="hatch-line" d="M0 0v6"/></pattern></defs>`
@@ -390,32 +408,38 @@
       + `<ellipse class="rim" cx="63" cy="39" rx="56" ry="14"/><path class="shine" d="M18 53v25m0 7v3"/>`
       + `<path class="tank-edge" d="M111 51v107c0 8-16 13-27 15"/>`
       + `<rect class="readout-bg" x="21" y="98" width="84" height="30" rx="8"/>`
-      + `<text class="readout" x="63" y="118" text-anchor="middle" aria-hidden="true">${E(c.tankTemperature || "—")}</text></svg>`;
+      + `<text class="readout" x="63" y="118" text-anchor="middle" aria-hidden="true">${E(c.tankTemperature || (c.history && c.history.temperature) || "—")}</text></svg>`;
     const available = c.status !== "unavailable";
-    const measured = `<div class="hw-measure">${E(c.tankTemperature ? L.measuredTank : L.noTankTemperature)}</div>`;
+    const measured = `<div class="hw-measure">${E(c.tankTemperature ? L.measuredTank : lastText || L.noTankTemperature)}</div>`;
     const status = `<section class="hw-summary" aria-label="${E(L.reserve)}">` + tank
       + `<div class="hw-status"><div class="hw-kicker">${E(c.badge)}</div>`
       + `<h3>${E(c.title)}</h3>${c.heating ? `<div class="hw-active">${E(L.heating)}</div>` : ""}`
       + (c.until ? `<div class="hw-until">${E(c.until.text)}</div>` : "") + (c.reason ? `<div class="muted">${E(c.reason)}</div>` : "")
-      + `<div class="hw-reserve-label">${E(L.estimatedReserve)} · <b>${E(L.reserveLevel[level])}</b></div>`
+      + `<div class="hw-reserve-label">${E(c.history && c.history.reserveLevel ? L.lastReserve : L.estimatedReserve)} · <b>${E(L.reserveLevel[level])}</b></div>`
       + measured + `</div></section>`;
-    const next = c.next
+    if (!m.waterComfort && w) return status + detail(m) + blueprintLink;
+    const scheduleNote = c.normal && (!c.next || c.next.fallback)
+      ? `<aside class="hw-reason"><span class="hw-guidance-icon" aria-hidden="true">→</span><div><b>${E(L.nextScheduled)} · ${E(c.normal.time)}</b>`
+        + (c.normal.target ? `<div>${E(P.model.fill(L.normalTarget, {temp: c.normal.target}))}</div>` : "")
+        + `<div>${E(L.scheduleUnchanged)}</div></div></aside>` : null;
+    const next = scheduleNote || (c.next
       ? `<aside class="hw-reason"><span class="hw-guidance-icon" aria-hidden="true">→</span><div><b>${E(L.next)} · ${E(c.next.time)}</b><div>${E(c.next.reason)}</div>`
         + (c.next.targetText ? `<div>${E(c.next.targetText)}</div>` : "") + `</div></aside>`
-      : `<aside class="hw-reason muted"><span aria-hidden="true">—</span><div>${E(c.noNext)}</div></aside>`;
+      : `<aside class="hw-reason muted"><span aria-hidden="true">—</span><div>${E(c.noNext)}</div></aside>`);
     const now = m.waterClock ?? Date.now() / 1000;
     const todayDraws = w ? w.draws.filter((d) => d.ts > 0 && d.ts <= now && (!m.tl || (d.ts >= m.tl.start && d.ts < m.tl.end))) : [];
-    const events = todayDraws.slice(-3).map((d) => `<li><details ${disclosure("draw-" + d.ts)}><summary><time datetime="${E(new Date(d.ts * 1000).toISOString())}">${E(d.time)}</time>`
+    const events = todayDraws.map((d) => `<li><details ${disclosure("draw-" + d.ts)}><summary><time datetime="${E(new Date(d.ts * 1000).toISOString())}">${E(d.time)}</time>`
       + `<span>${E(L.drawEvent)}</span><span class="hw-basis">${E(L.observed)}</span></summary><p>${E(L.estimated)}: ${E(w.fmt(d.kwh, 2))} kWh</p></details></li>`);
     if (c.next) events.push(`<li><details ${disclosure("next")}><summary><time datetime="${E(new Date(c.next.start * 1000).toISOString())}">${E(c.next.time)}</time>`
       + `<span>${E(L.next)}</span><span class="hw-basis">${E(c.next.fallback ? L.schedule : L.estimated)}</span></summary>`
       + `<p>${E(c.next.reason)}${c.next.targetText ? " · " + E(c.next.targetText) : ""}</p></details></li>`);
     const labels = Array.from({length: 24}, (_, h) => m.tl && m.hhmm
       ? m.hhmm(m.tl.start + (m.tl.end - m.tl.start) * h / 24) : null);
+    const visibleTank = w && c.history ? w.tank.filter((p) => p.ts <= c.history.ts) : w && w.tank;
     const forecastFresh = available && m.tl && m.tl.now !== null && m.tl.now <= now && now - m.tl.now <= ADVICE_MAX_AGE_S;
     const alignedPlan = forecastFresh && c.next && m.tl.plan.some((p) => p.kind === "dhw_reheat" && p.start === c.next.start);
     const showProjection = !!(w && alignedPlan && w.tankPlan.length > 1);
-    const curve = w ? tankSvg(showProjection ? w : { ...w, tankPlan: [] }, labels, m.narrow, true) : "";
+    const curve = w ? tankSvg({ ...w, tank: visibleTank, tankPlan: showProjection ? w.tankPlan : [] }, labels, m.narrow, true) : "";
     const lastDraw = todayDraws.at(-1);
     const timeLabel = (t) => m.hhmm ? m.hhmm(t) : "—";
     // Three chronological stops, not a proportional time axis. Each has its
@@ -423,11 +447,12 @@
     const stop = (kind, time, label, name, ts) => `<li class="hw-stop is-${kind}"><span class="hw-stop-marker" aria-hidden="true"></span>`
       + `<div class="hw-stop-time">${ts ? `<time datetime="${E(new Date(ts * 1000).toISOString())}">${E(time)}</time>` : E(time)}</div>`
       + `<div class="hw-stop-label">${E(label)}</div><div class="hw-stop-basis">${E(name)}</div></li>`;
-    const rail = `<ol class="hw-rail${c.next ? " has-next" : ""}">`
+    const railNext = c.next && !c.next.fallback ? c.next : c.normal || c.next;
+    const rail = `<ol class="hw-rail${railNext ? " has-next" : ""}">`
       + stop(lastDraw ? "actual" : "unknown", lastDraw ? lastDraw.time : "—", lastDraw ? L.drawEvent : L.noDraw, lastDraw ? L.observed : "", lastDraw && lastDraw.ts)
       + stop("now", timeLabel(now), L.now, "", now)
-      + stop(c.next ? "next" : "unknown", c.next ? timeLabel(c.next.start) : "—", L.next,
-        c.next ? (c.next.fallback ? L.schedule : L.estimated) : L.noNextShort, c.next && c.next.start)
+      + stop(railNext ? "next" : "unknown", railNext ? (railNext === c.normal ? railNext.time : timeLabel(railNext.start)) : "—", railNext && railNext.fallback ? L.nextScheduled : L.next,
+        railNext ? (railNext.fallback ? L.schedule : L.estimated) : L.noNextShort, railNext && railNext.start)
       + `</ol>`;
     const timeline = `<section class="hw-timeline" aria-label="${E(L.timeline)}"><h4>${E(L.timeline)}</h4>${rail}</section>`;
     const chartDetails = curve
@@ -443,7 +468,7 @@
     ].map(([label, value, basis]) => `<div><dt>${E(label)}</dt><dd>${E(value)}</dd><small>${E(basis)}</small></div>`).join("") + "</dl>" : "";
     return `<div class="hw-layout">${status}${timeline}${next}</div>` + stats
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + blueprintLink
-      + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${detail(m, true)}</div></details>` : "");
+      + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }
 
   const hm = (sec) => String(Math.floor(sec / 3600) % 24 === 0 && sec >= 86400 ? 24 : Math.floor(sec / 3600)).padStart(2, "0") + ":" + String(Math.floor((sec % 3600) / 60)).padStart(2, "0");

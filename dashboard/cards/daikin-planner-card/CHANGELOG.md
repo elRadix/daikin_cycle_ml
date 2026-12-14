@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.7.0] - 2026-12-14
+
+### Fixed
+
+- Keep the Hot Water gauge visible with clearly labeled historical readings.
+  Show scheduled reheats independently of advice and explain how draw volumes
+  are estimated (#890).
+
 ## [2.6.0] - 2026-12-14
 
 ### Changed

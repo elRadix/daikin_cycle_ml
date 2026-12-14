@@ -61,6 +61,9 @@
     .hw-tank .tank-edge { opacity: .16; }
     .hw-tank .tank-shadow { fill: var(--primary-text-color); opacity: .07; }
     .hw-tank.reserve-unknown .shell { fill: none; }
+    .hw-tank .unknown-hatching { opacity: .48; }
+    .hw-tank.historical .band { opacity: .30; }
+    .hw-tank.historical .readout-bg { stroke-dasharray: 3 2; }
     .hw-tank.reserve-unknown.thermal .shell { stroke-width: 1.15; }
     .hw-tank .readout-bg { fill: var(--primary-background-color, #fff); stroke: var(--divider-color); stroke-width: 1; }
     .hw-tank .readout { fill: var(--primary-text-color, #17242d); font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }

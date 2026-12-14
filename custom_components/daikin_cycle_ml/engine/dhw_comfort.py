@@ -144,10 +144,19 @@ def _optimize(now: float, native: float, kwh_k: float, loss: float, target: floa
     return start, "price" if early < normal else "warmer", compensated
 
 
+def _reserve_level(temp: float, hp_max_c: float | None) -> str | None:
+    """Relative usable heat, not physical liquid fill."""
+    if hp_max_c is None or not MIN_USE_C + MIN_LEVEL_SPAN_K <= hp_max_c <= MAX_LEVEL_CAP_C:
+        return None
+    share = max(0.0, temp - MIN_USE_C) / (hp_max_c - MIN_USE_C)
+    return "low" if share < 1 / 3 else "medium" if share < 2 / 3 else "high"
+
+
 def plan(*, now: float, tz: dt.tzinfo, has_tank: bool, tank_c: float | None, tank_ts: float | None,
          litres: float | None, loss_kph: float | None, setpoint_c: float | None, hp_max_c: float | None,
          learned: Mapping[str, Any], schedule: Mapping[str, Any],
-         prices: Sequence[Mapping[str, Any]] = (), weather_fresh: bool = False) -> dict[str, Any]:
+         prices: Sequence[Mapping[str, Any]] = (), weather_fresh: bool = False,
+         displayed_setpoint_c: float | None = None) -> dict[str, Any]:
     native = _schedule(now, tz, schedule)
     safe_target = setpoint_c if setpoint_c is not None and MIN_USE_C <= setpoint_c <= 60 else None
     out: dict[str, Any] = {
@@ -158,6 +167,14 @@ def plan(*, now: float, tz: dt.tzinfo, has_tank: bool, tank_c: float | None, tan
     }
     if not has_tank:
         return out
+    if native is not None and schedule.get("source") == "schedule" and (schedule.get("current") or {}).get("enabled") is not False:
+        display_target = displayed_setpoint_c if displayed_setpoint_c is not None and 0 <= displayed_setpoint_c <= 90 else safe_target
+        out["scheduled_reheat"] = {"start_ts": native, "target_c": display_target, "as_of": schedule["ts"]}
+    if tank_c is not None and 0 <= tank_c <= 90 and tank_ts is not None and 0 < tank_ts <= now:
+        out["last_observation"] = {
+            "temp_c": round(tank_c, 1), "ts": tank_ts,
+            "reserve_level": _reserve_level(tank_c, hp_max_c) if litres is not None and 30 <= litres <= 1000 else None,
+        }
     if native is not None:
         out["next"] = {"start_ts": native, "target_c": safe_target, "reason": "fallback"}
     if tank_c is None or not 0 <= tank_c <= 90 or tank_ts is None or not 0 <= now - tank_ts <= FRESH_S:
@@ -168,11 +185,7 @@ def plan(*, now: float, tz: dt.tzinfo, has_tank: bool, tank_c: float | None, tan
     cap = tank.kwh(1.0, litres)
     reserve = cap * max(0.0, tank_c - MIN_USE_C) * USABLE_SHARE
     out["reserve_kwh"] = round(reserve, 1)
-    if hp_max_c is not None and MIN_USE_C + MIN_LEVEL_SPAN_K <= hp_max_c <= MAX_LEVEL_CAP_C:
-        estimated_max = cap * (hp_max_c - MIN_USE_C) * USABLE_SHARE
-        share = min(1.0, reserve / estimated_max)
-        # Relative usable heat, never a claim about the liquid fill level.
-        out["reserve_level"] = "low" if share < 1 / 3 else "medium" if share < 2 / 3 else "high"
+    out["reserve_level"] = _reserve_level(tank_c, hp_max_c)
     if reserve < BUFFER_KWH:
         return {**out, "status": "low", "reason": "reserve_low",
                 "next": {"start_ts": now, "target_c": safe_target, "reason": "reserve"}}

@@ -19,19 +19,23 @@ CHECK = r"""
     const usage = "sensor.test_hotwater", other = "sensor.other_hotwater";
     const st = {state: options.state || "0", attributes: {
       ...(options.withTank ? {tank_c: 45, schedule: {reason: "no_schedule"}} : {}),
-      ...(plan ? {comfort_plan: plan} : {})
+      ...(plan ? {comfort_plan: plan} : {}),
+      ...(options.emptyCache ? {reason:"no_tank",tank_installed:options.emptyCache === "installed"} : {})
     }};
     const hass = {
       language: lang, config: {time_zone: "Europe/Brussels", unit_system: {temperature: options.unit || "°C"}},
-      states: { [usage]: st, [other]: {state: "1", attributes: {comfort_plan: {
+      states: { "sensor.plan": {state:"ok",attributes:{start:now-3600,end:now+23*3600}},
+        [usage]: st, [other]: {state: "1", attributes: {comfort_plan: {
         status: "low", mode: "advice", estimated: true, as_of: now
       }}} },
       entities: {
+        "sensor.plan": {platform:"daikin_cycle_ml",translation_key:"plan",device_id:"right"},
         [usage]: {platform: "daikin_cycle_ml", translation_key: "dhw_usage", device_id: "right"},
         [other]: {platform: "daikin_cycle_ml", translation_key: "dhw_usage", device_id: "wrong"}
       }
     };
-    return P.model.buildModel(hass, {device_id: "right"}, {}).waterComfort;
+    const card = P.model.buildModel(hass, {device_id: "right"}, {});
+    return options.emptyCache ? card.tabs : card.waterComfort;
   };
   const mk = (changes = {}) => ({
     mode: "advice", estimated: true, status: "enough", as_of: now - 20,
@@ -49,11 +53,18 @@ CHECK = r"""
       stale: model(lang, mk({tank_sample_ts:now-301})),
       offline: model(lang, mk(), {state:"unavailable"}),
       old: model(lang, null, {withTank:true}),
+      installedEmpty: model(lang, mk({status:"unavailable",tank_c:null,tank_sample_ts:null}), {emptyCache:"installed"}),
+      uninstalledEmpty: model(lang, mk({status:"unavailable",tank_c:null,tank_sample_ts:null}), {emptyCache:"unknown"}),
       command: model(lang, mk({mode:"act"})),
       incomplete: model(lang, mk({reason:"<malicious>",until_ts:"invalid",
         next:{start_ts:now+5400,target_c:null,reason:"__proto__"}})),
       expired: model(lang, mk({until_ts:now-1,next:{start_ts:now-1,reason:"solar"}})),
       oldAdvice: model(lang, mk({as_of:now-301})),
+      staleWithSchedule: model(lang, mk({status:"unavailable",tank_c:null,tank_sample_ts:now-1400,
+        next:{start_ts:now+5,target_c:60,reason:"warmer"},
+        last_observation:{ts:now-1400,temp_c:27.3,reserve_level:"low"},
+        scheduled_reheat:{as_of:now-7000,start_ts:now+5400,target_c:52}})),
+      expiredSchedule: model(lang, mk({scheduled_reheat:{as_of:now-21601,start_ts:now+7200,target_c:52}})),
       unknownLevel: model(lang,mk({reserve_level:"42%"})),
       badTemperature: model(lang,mk({tank_c:"47.3"})),
       missingSample: model(lang,mk({tank_sample_ts:null})),
@@ -122,6 +133,12 @@ def _assert_output(result):
         assert ("48.5" if lang == "en" else "48,5") in normal["next"]["targetText"]
         assert "02:30" in normal["next"]["time"] and "02:30" in v["laterFold"]["next"]["time"]
         assert normal["next"]["time"] != v["laterFold"]["next"]["time"]
+        stale = v["staleWithSchedule"]
+        assert stale["history"]["temperature"] == ("27.3 °C" if lang == "en" else "27,3 °C")
+        assert stale["history"]["reserveLevel"] == "low"
+        assert stale["tankTemperature"] is stale["reserveLevel"] is stale["next"] is None
+        assert stale["normal"]["target"] == ("52.0 °C" if lang == "en" else "52,0 °C")
+        assert v["expiredSchedule"]["normal"] is None
         assert v["learning"]["next"] is None
         assert v["fallback"]["next"]["fallback"] and v["fallback"]["next"]["target"] is None
         for stale in ("stale", "offline", "oldAdvice"):
@@ -129,6 +146,7 @@ def _assert_output(result):
             assert v[stale]["next"] is None and v[stale]["until"] is None
         assert v["expired"]["next"] is None and v["expired"]["until"] is None
         assert v["old"] is None and v["command"] is None
+        assert "water" in v["installedEmpty"] and "water" not in v["uninstalledEmpty"]
         assert v["incomplete"]["reason"] is None and v["incomplete"]["next"] is None
 
 
@@ -178,7 +196,8 @@ const assert = require("node:assert/strict");
       const flags = {status:"enough", estimated:true, mode:"advice", reason:"reserve_sufficient",
         as_of:now-10, tank_sample_ts:now-20, until_ts:now+3600, heating:false,
         tank_c:47.3, reserve_level:mobile ? "high" : "medium",
-        next:{start_ts:now+3600,target_c:49.5,reason:"warmer"}};
+        next:{start_ts:now+3600,target_c:49.5,reason:"warmer"},
+        scheduled_reheat:{as_of:now-5200,start_ts:now+24*3600,target_c:52}};
       const hass = {
         language: mobile ? "en" : "fr", config:{time_zone:"Europe/Brussels"},
         states:{
@@ -209,6 +228,17 @@ const assert = require("node:assert/strict");
         hass.states[waterId].last_updated = "reserve " + level + " " + temp;
         card.hass = hass;
       };
+      window.setShowerDay = () => {
+        const a = hass.states[waterId].attributes;
+        a.draws_today = 5;
+        a.litres_40_today = 240;
+        a.draws = [5400,4800,4200,3600,2400].map((s, i) => ({onset_ts:now-s,kwh:i === 4 ? 6.71 : .41}));
+        flags.last_observation = {ts:now-1200,temp_c:27.3,reserve_level:"low"};
+        flags.tank_sample_ts = now-1200;
+        flags.tank_c = null;
+        hass.states[waterId].last_updated = "shower-day fixture";
+        card.hass = hass;
+      };
       window.setVerifiedHeat = () => {
         flags.heating = true;
         hass.states[waterId].last_updated = "source change";
@@ -232,7 +262,7 @@ const assert = require("node:assert/strict");
     assert.equal(importer.pathname, "/redirect/blueprint_import/");
     assert.equal(importer.searchParams.get("blueprint_url"), "https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/automation/daikin_cycle_ml/smart_hot_water.yaml");
     assert.match(await setupLink.innerText(), mobile ? /Open Smart Hot Water blueprint/ : /Ouvrir.*blueprint/);
-    assert.match(await card.locator(".hw-blueprint p").innerText(), mobile ? /enable its automation/ : /activez son automatisation/);
+    assert.match(await card.locator(".hw-blueprint p").innerText(), mobile ? /start in Advise/ : /mode Conseil/);
     assert.ok((await setupLink.boundingBox()).height >= 44);
     const readout = card.locator(".hw-tank .readout");
     const tank = card.locator(".hw-tank");
@@ -324,14 +354,20 @@ const assert = require("node:assert/strict");
     }
     await page.clock.fastForward(302000);
     assert.equal(await card.locator(".hw-tank.heating").count(),0);
-    assert.equal(await readout.textContent(), "—");
-    assert.match(await tank.getAttribute("class"), /reserve-unknown/);
+    assert.equal(await readout.textContent(), mobile ? "47.3 °C" : "47,3 °C");
+    assert.match(await tank.getAttribute("class"), /historical/);
     assert.doesNotMatch(await tank.getAttribute("class"), /thermal/);
     assert.equal(await tank.getAttribute("style"),null);
-    assert.equal(await tank.locator(".band").count(),0);
-    assert.match(await tank.getAttribute("aria-label"),mobile ? /unavailable/ : /indisponible/);
-    assert.doesNotMatch(await card.locator(".hw-summary").innerText(), /47[.,]3/);
-    assert.equal(await card.locator(".hw-timeline time").count(),2);
+    assert.match(await tank.getAttribute("aria-label"),mobile ? /Last measured/ : /Dernière mesure/);
+    assert.match(await card.locator(".hw-reserve-label").innerText(), mobile ? /last reading/ : /dernière mesure/);
+    assert.match(await card.locator(".hw-reason").innerText(), mobile ? /Scheduled reheat.*12:00/s : /Chauffe programmée.*12:00/s);
+    assert.equal(await card.locator(".hw-timeline time").count(),3);
+    await page.evaluate(() => window.setShowerDay());
+    assert.match(await readout.textContent(), /27[.,]3 °C/);
+    assert.match(await tank.getAttribute("class"), /reserve-low historical/);
+    await card.locator(".hw-details summary").first().click();
+    assert.equal(await card.locator(".hw-event-details time").count(),5);
+    assert.match(await card.locator(".hw-details").innerText(), /240 L.*40 °C/);
     assert.equal(await card.locator("button[data-action='boost']").count(),0);
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });

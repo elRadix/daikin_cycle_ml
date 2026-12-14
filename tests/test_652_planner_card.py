@@ -237,7 +237,7 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     en = out["cases"]["en"]
     assert en["model"]["tabs"] == ["today", "plan", "water", "settings"] and en["model"]["ids"]["dhw_usage"] == hid   # #672: Settings always last
     w = _text(en["html"]["water"])
-    assert "Tank now 41.0 °C setpoint 43 °C · ESPAltherma" in w and "1 draw · 36 L at 40 °C" in w
+    assert "Last stored tank reading 41.0 °C setpoint 43 °C · ESPAltherma" in w and "1 draw · 36 L at 40 °C" in w
     assert "Standing loss 0.16 K/h 0.82 kWh/day" in w and "Needed 55 °C above learned maximum" in w
     assert "Expected demand by Mon 20:00 needs 55 °C in the tank." in w
     assert "The learned heat-pump maximum is 52 °C." in w and "Raise your setpoint" not in w
@@ -246,9 +246,9 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     assert "Tank today" in w and "Draws today" in w and "Weekly pattern" in w and "Darker = more often" in w
     assert "since the measurement started" in w                           # never at 60 °C in five weeks
     assert 'class="tl wt"' in en["html"]["water"] and en["html"]["water"].count("<rect x=") >= 12   # curve + heat map
-    for lang, words in (("nl", ("Boiler nu", "Boost 13:00 in plaats van 03:00", "Weekpatroon")),
-                        ("fr", ("Ballon maintenant", "Boost à 13:00 au lieu de 03:00", "Profil hebdomadaire")),
-                        ("it", ("Serbatoio ora", "Boost alle 13:00 invece delle 03:00", "Profilo settimanale"))):
+    for lang, words in (("nl", ("Laatste opgeslagen boilermeting", "Boost 13:00 in plaats van 03:00", "Weekpatroon")),
+                        ("fr", ("Dernière mesure enregistrée", "Boost à 13:00 au lieu de 03:00", "Profil hebdomadaire")),
+                        ("it", ("Ultima lettura registrata", "Boost alle 13:00 invece delle 03:00", "Profilo settimanale"))):
         h = _text(out["cases"][lang]["html"]["water"])
         assert all(x in h for x in words), (lang, h[:300])
     e = _text(out["cases"]["early"]["html"]["water"])

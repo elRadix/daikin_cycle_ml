@@ -103,6 +103,10 @@
 
 ### Fixed
 
+- Keep the Planner tank gauge visible with a timestamped last reading, show the
+  regular reheat independently of advice, and clarify estimated hot-water use
+  and reserve. Stale data still cannot drive advice or equipment (#890).
+
 - Withhold the heat-delay preview and room-coast validation when issued weather
   leaves gaps. Ordinary Planner interpolation is unchanged (#870).
 
