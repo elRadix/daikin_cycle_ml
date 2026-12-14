@@ -50,7 +50,11 @@ def recorded(path: Path = FIXTURE) -> tuple[list[Hour], dict[str, int]]:
             "AND coalesce(buh_active,0)=0 AND coalesce(is_reconstructed,0)=0 "
             "GROUP BY hour,mode HAVING count(*)>=5 ORDER BY hour,mode"
         ).fetchall()
-    return [Hour(t,m,None if None in (o,l,p) else (o,l,p),cop,n,o) for t,m,o,l,p,cop,n in rows], {
+    return [
+        Hour(hour, mode, None if None in (outdoor, lwt, load) else (outdoor, lwt, load),
+             cop, count, outdoor)
+        for hour, mode, outdoor, lwt, load, cop, count in rows
+    ], {
         "raw_samples": total, "eligible_samples": good, "eligible_hour_mode_rows": len(rows)}
 
 
