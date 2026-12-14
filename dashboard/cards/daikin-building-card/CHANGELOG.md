@@ -1,5 +1,13 @@
 # Changelog · Building card (native)
 
+## [1.11.0] - 2026-12-14
+
+### Added
+
+- Show a labeled datasheet turnover estimate on the Battery tab for
+  verified ERLQ004/006/008CAV3 models until measured evidence is available.
+  The estimate does not change automation thresholds (#631).
+
 ## [1.10.0] - 2026-12-14
 
 ### Changed

@@ -257,7 +257,7 @@ def _attrs_heat_loss(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, 
     res = getattr(c, "heat_loss", None) or {}
     keys = ("published", "reason", "scatter", "sigma_w_k", "gains_w", "solar_w", "r2", "balance_point_c",
             "t_in_mean", "t_out_range", "valid_days", "reconstructed_days", "rejected", "method", "points",
-            "ua_night_w_k", "nights", "turnover_c", "pmin")
+            "ua_night_w_k", "nights", "turnover_c", "pmin", "turnover_advice")
     out = {k: res.get(k) for k in keys}
     # #571: a fit of a few days can come out negative (-43.7 W/K, r2 0.03):
     # a heat loss is never below zero, so no learning value is shown then

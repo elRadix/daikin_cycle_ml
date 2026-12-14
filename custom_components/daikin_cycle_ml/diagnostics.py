@@ -155,6 +155,9 @@ async def _reports_summary(coord: Any) -> dict[str, Any]:
         "degree_day_scheme": getattr(coord, "degree_day_scheme", None),
         "last_month": getattr(coord, "last_month_report", None),
     }
+    building_fit = getattr(coord, "heat_loss", None)
+    if isinstance(building_fit, dict) and "turnover_advice" in building_fit:
+        out["turnover_advice"] = building_fit["turnover_advice"]
     if db is None or not getattr(db, "is_open", False):
         return out
     try:

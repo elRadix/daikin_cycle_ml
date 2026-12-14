@@ -239,6 +239,9 @@
   function battery(m) {
     const T = m.T, B = T.battery, b = m.battery, f = fmt(m.lang), F = P.model.fill, E = P.model.esc;
     const flowCol = { charging: COL.new, discharging: COL.line, steady: COL.good };
+    const estimate = b.turnover === null && b.turnoverEstimate != null;
+    const turn = estimate ? b.turnoverEstimate : b.turnover;
+    const estimatedNote = estimate ? F(B.turnover_estimated, { t: f(turn, 1) }) : "";
     let html = `<div class="bh"><div><div class="tk">${E(B.kicker)}</div><div class="bt">${E(B.title)}</div></div>`
       + (b.flow ? `<span class="bp" style="color:${flowCol[b.flow]};border-color:${flowCol[b.flow]}">${E(B.flow[b.flow])}</span>` : "") + `</div>`;
     html += scene(b, B, f);
@@ -247,7 +250,8 @@
         + `${E(F(b.screedAssumed ? B.screed_assumed : B.screed, { cm: f(b.screed, 1) }))}${b.settled ? "" : " · " + E(B.estimate)}</div>`;
     } else html += note(B.no_cap);
     if (b.balance === null) {
-      return html + note(B.not_ready + (m.published ? "" : " " + F(m.T.learning, { n: m.validDays, min: m.minDays }) + "."), COL.watch);
+      return html + note(B.not_ready + (m.published ? "" : " " + F(m.T.learning, { n: m.validDays, min: m.minDays }) + "."), COL.watch)
+        + (estimate ? note(estimatedNote) : "");
     }
     const max = Math.max(1, Math.abs(b.balance), b.loss || 0, b.heat || 0);
     const w = Math.min(50, Math.abs(b.balance) / max * 50);
@@ -257,14 +261,15 @@
       + `<div class="bar"><i style="left:${neg ? 50 - w : 50}%;width:${w}%;background:${neg ? COL.line : COL.new}"></i><b></b></div>`
       + `<div class="row muted"><span>${E(B.hp_in)} <b>${f(b.heat, 1)} kW</b></span><span>${E(B.loses)} <b>${f(b.loss, 1)} kW</b></span></div></div>`;
     html += `<div class="tiles t2">` + tile(B.keeps, b.keeps === null ? "—" : duration(B, b.keeps), "", "")
-      + tile(B.turnover, b.turnover === null ? "—" : "≈ " + f(b.turnover, 0) + " °C", "", "") + `</div>`;
+      + tile(B.turnover, turn === null ? "—" : "≈ " + f(turn, estimate ? 1 : 0) + " °C", "", estimate ? E(B.turnover_datasheet) : "") + `</div>`;
     let say;
     if (b.mode === "off") {
       say = b.keeps !== null && b.keeps > 0 ? F(b.keepsFrom === "house" ? B.say.off_house : B.say.off, { t: f(b.indoor, 0), d: duration(B, b.keeps) })
         : b.capacity !== null ? B.say.off_empty : F(B.say.off_none, { loss: f(b.loss, 1) });
     } else say = F(B.say[b.mode] || B.say.full, { b: f(Math.abs(b.balance), 1) });
     html += `<div class="say">${E(say)}</div>`;
-    html += `<div class="muted">${E(b.turnover !== null ? F(B.turnover_how, { t: f(b.turnover, 0) }) : B.turnover_none)}`
+    html += `<div class="muted">${E(estimate ? estimatedNote
+      : b.turnover !== null ? F(B.turnover_how, { t: f(b.turnover, 0) }) : B.turnover_none)}`
       + (b.limit !== null ? ` ${E(F(B.limit_how, { t: f(b.limit, 0) }))}` : "") + `</div>`;
     if (b.cools !== null) html += `<div class="muted">${E(F(B.cools, { h: f(b.cools, 1), n: b.nights }))}</div>`;  /* #655 */
     html += `<div class="seg3" role="list">` + ["charging", "full", "off"].map((k) =>

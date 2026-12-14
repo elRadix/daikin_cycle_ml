@@ -241,7 +241,21 @@ the outdoor temperature:
 
 Above it the heat pump cannot run slowly enough and starts switching on and
 off; a lower water temperature or a wider room-thermostat band helps. It
-appears after about 20 runs at minimum speed. The **heating limit** is a
+appears after about 20 readings at minimum speed.
+
+Until then, the card can show an explicitly labelled **datasheet
+estimate** for ERLQ004CAV3, ERLQ006CAV3 and ERLQ008CAV3. The
+[Daikin installer reference guide, §14.7.1, p. 101](https://www.daikin.eu/content/dam/document-library/Installer-reference-guide/heat/air-to-water-heat-pump-low-temperature/ERLQ004-008CV3-CW1%2C%20EHVH-CB%2C%20EHVX-CB_4PEN384973-1A_Installer%20reference%20guide_English.pdf#page=101)
+lists 1.80 kW minimum heating output at 7 °C outdoor / 35 °C leaving
+water (also 1.80 kW at 45 °C leaving water). The estimate treats that
+rating as constant and is shown only within the outdoor range of a
+published, non-scattered UA fit. Actual minimum output can vary with
+outdoor and water temperatures. A measured turnover point takes
+precedence. If neither source is available, the card waits and existing
+automation fallbacks remain unchanged. The estimate never controls
+blueprints, the heating season or forecast trim.
+
+The **heating limit** is a
 different value: the outdoor temperature where the house needs no heat at
 all (room − gains ÷ UA).
 
@@ -283,7 +297,7 @@ today's outdoor temperature next to what the heat pump gives.
 
 | Sensor | State | Main attributes |
 |---|---|---|
-| `building_heat_loss` | W/K (when published) | `ua_w_k_learning`, `sigma_w_k`, `gains_w`, `solar_w`, `r2`, `balance_point_c`, `valid_days`, `rejected`, `reconstructed_days`, `ua_night_w_k`, `nights`, `turnover_c`, `pmin`, `points` (one per valid day, not recorded) |
+| `building_heat_loss` | W/K (when published) | `ua_w_k_learning`, `sigma_w_k`, `gains_w`, `solar_w`, `r2`, `balance_point_c`, `valid_days`, `rejected`, `reconstructed_days`, `ua_night_w_k`, `nights`, `turnover_c`, `turnover_advice` (source and advisory estimate), `pmin`, `points` (one per valid day, not recorded) |
 | `building_peak_load` | kW | `at_comfort_kw`, `design_temp_c`, `ref_indoor_c`, `installer_calc_w`, `installer_diff_pct`, `profile` |
 | `building_specific_load` | W/m² | `class`, `floor_area_m2` |
 | `building_heat_balance` | kW | `mode`, `heat_pump_kw`, `house_loss_kw`, `stored_kwh`, `capacity_kwh`, `level_pct`, `keeps_warm_min`, `turnover_c`, `heating_limit_c`, `settled` |
