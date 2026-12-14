@@ -1,0 +1,66 @@
+# Local COP context experiment (#831)
+
+Run `python -m tools.replay_cop_context` in the repository's existing test
+environment. The tool opens only the bundled sanitized SQL snapshot in memory.
+No integration settings, learned production models, or controls are changed.
+
+The experiment predicts sampled mean COP for the next observed same-mode UTC
+hour from the **previous completed contiguous same-mode hour**. It uses
+continuous outdoor temperature and lagged LWT and electrical kW, with a fixed
+bounded ridge fit. Missing or outside-training-range input yields no contextual
+estimate. Reported fallback availability uses the Planner estimate, not model
+success. No features from the current target hour are used as predictors.
+Neither test observations nor calibration residuals tune the training.
+The fixed chronological split is 60% train, 20% interval calibration, 20%
+holdout, by mode. The symmetric absolute-error interval is nominal 90%;
+serial correlation and weather changes mean this is not a coverage guarantee.
+
+Observed COP is filtered to 1–8 and rows flagged as transition artifacts,
+co-fire, auxiliary heating or reconstructed are excluded; hour/mode aggregates
+require at least five remaining samples. This is sampled running-hour COP, not
+meter truth. The comparison calls the actual heating Planner
+`day_expect.hourly_bands` and `day_expect.cop_at`, on the same chronological
+task with prior outdoor readings. It is the hourly-only arm: the production
+meter/day-band blending uses another estimand and is not benchmarked here.
+Behaviour v2's 4 K buckets score anomalies; they are not this COP predictor.
+
+## Recorded outcome: keep the current default
+
+On the public fixture, 7,040 of 13,237 samples meet the listed selection
+criteria before aggregation. Heating has 120 holdout hours. Candidate
+availability is 45/120; the Planner comparator is available for 114/120.
+For the same 45 paired hours, candidate MAE and signed bias are 0.5007 and
+−0.4542 COP, versus Planner 0.4420 and −0.3778. Restricting the Planner to
+training rows with complete context would raise its MAE to 0.5685; that
+restriction does not reflect its ability to use additional outdoor-only rows.
+The interval radius is 0.7561 COP, covering 38/45 (84.4%) recorded hours
+with a candidate prediction. DHW has no supported comparison and there are no
+eligible cooling hours. These are counts from one installation and period.
+
+The deterministic synthetic control gives paired MAE 0.1761 versus 0.2418
+for Planner (48/48 available), demonstrating that useful lagged context can
+help in this designed signal. It does not outweigh the recorded results.
+Do not promote the candidate, change planning defaults, or infer savings.
+
+## Second candidate: predeclared weather-only benchmark
+
+No new archive has been examined. The previously reported bundled
+archive is not unseen and isn't scored against this second candidate.
+The fixed spec uses the prior contiguous same-mode hour's outdoor
+temperature, the same quality filters and 60/20/20 chronological split,
+and up to 512 training hours. Predict with a triangular weight falling
+to zero at 3 K, requiring eight supported hourly neighbors, 24 valid
+training hours, and a 2 K training span. Do not extrapolate; calibrate
+the nominal 90% interval on the middle partition only.
+
+Run `python -m tools.replay_cop_context --weather-synthetic` for a smoke
+test. For independent validation, freeze this commit, identify a
+previously unseen non-overlapping sanitized archive and record its
+provenance and digest **before** running
+`python -m tools.replay_cop_context --weather-fixture /path/to/trusted.sql.gz`.
+Only pass trusted compatible SQL dumps; the CLI cannot check provenance
+or detect a re-export of already-inspected rows. Compare paired heating
+MAE/bias, all-holdout availability, and interval coverage rather than
+assuming an abstention is a win. Report results per archive, mode, and
+paired count, including negative results; do not promote a model from
+one archive, synthetic results, or the absence of a baseline.

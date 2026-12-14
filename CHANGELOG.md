@@ -12,6 +12,10 @@
   when verified dispatch is unavailable; existing decisions and readiness
   are unchanged (#818).
 
+- Add offline ML v3 comparisons for contextual COP, persistent degradation,
+  and weather-adjusted daily energy. Reports separate synthetic results from
+  measured evidence; live models, alerts, and controls remain unchanged (#831).
+
 - Add a maintainer-only chronological ML v2 replay baseline with fixed
   synthetic fault cases and explicit recorded-fixture limits. No training
   or control behavior changes (#673, #820).
