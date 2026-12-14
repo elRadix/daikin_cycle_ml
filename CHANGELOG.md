@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Correct the EDLQ and EBLQ CV3 refrigerant and space-heating water ranges
+  using the same Daikin CAV3 model references as their existing COP ratings.
+  The EBLQ table now labels the published A7/W45 COP correctly (#397).
+
 - Heating-curve advice uses paired water and outdoor readings from the
   current weather band. Recommended steps respect comfort limits after
   rounding, and the modeled COP gain reflects the proposed step (#695).
@@ -54,6 +58,13 @@
   survives failed sample reads. Weekly COP alerts use matched weather evidence
   for readiness and water-temperature context, and anomaly details identify
   the winning dimension's actual baseline (#695).
+
+- EPGA11/14/16 DAV3 use Daikin's certified COP and capacity points. The
+  previously mislabeled 55 °C water points were rated at 45 °C, and the
+  listed factory refrigerant charge now matches the outdoor units. Generic
+  ERRQ models retain the shared A7/W80 rating and use the correct R-410A
+  charge, without claiming a nominal A7/W35 COP from a different pairing
+  (#397).
 
 ## [1.40.3] - 2026-12-13
 

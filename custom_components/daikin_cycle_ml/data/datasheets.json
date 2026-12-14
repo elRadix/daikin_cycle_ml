@@ -811,8 +811,8 @@
       "kw": 11,
       "lwt_min": 25,
       "lwt_max": 60,
-      "nom_cop": 4.6,
-      "charge_kg": 3.8,
+      "nom_cop": 5.15,
+      "charge_kg": 3.5,
       "refrigerant": "R32",
       "gwp": 675,
       "points": [
@@ -824,21 +824,38 @@
           "hc": 11.1
         },
         {
-          "label": "A7/W55",
+          "label": "A2/W35",
+          "t_out": 2,
+          "t_lwc": 35,
+          "cop": 3.47,
+          "hc": 11.34
+        },
+        {
+          "label": "A-7/W35",
+          "t_out": -7,
+          "t_lwc": 35,
+          "cop": 3.06,
+          "hc": 11.12
+        },
+        {
+          "label": "A7/W45",
           "t_out": 7,
-          "t_lwc": 55,
-          "cop": 3.88
+          "t_lwc": 45,
+          "cop": 3.88,
+          "hc": 11.29
         }
       ],
-      "note": "hc at A7/W35 from the Daikin EPGA brochure; the product-table page could not be read to confirm it."
+      "note": "Daikin EN 14511 certification sheet 3D121031A, p. 1. Factory charge from the exact EPGA011-016DV outdoor-unit table: https://www.daikin-ce.com/en_us/products/product.table.html/EPGA011-016DV.html",
+      "ref": "https://www.daikin.es/content/dam/MDM/TechnicalDrawings/HEATING/EPGA011-016DV/EN/EPGA011-016DV_certification_3D121031A_EN.pdf#page=1",
+      "verified": true
     },
     "epga14dav3": {
       "family": "Split",
       "kw": 14,
       "lwt_min": 25,
       "lwt_max": 60,
-      "nom_cop": 4.6,
-      "charge_kg": 4.2,
+      "nom_cop": 4.99,
+      "charge_kg": 3.5,
       "refrigerant": "R32",
       "gwp": 675,
       "points": [
@@ -847,24 +864,41 @@
           "t_out": 7,
           "t_lwc": 35,
           "cop": 4.99,
-          "hc": 14.5
+          "hc": 14.54
         },
         {
-          "label": "A7/W55",
+          "label": "A2/W35",
+          "t_out": 2,
+          "t_lwc": 35,
+          "cop": 3.3,
+          "hc": 12.66
+        },
+        {
+          "label": "A-7/W35",
+          "t_out": -7,
+          "t_lwc": 35,
+          "cop": 2.81,
+          "hc": 13.17
+        },
+        {
+          "label": "A7/W45",
           "t_out": 7,
-          "t_lwc": 55,
-          "cop": 3.65
+          "t_lwc": 45,
+          "cop": 3.65,
+          "hc": 14.47
         }
       ],
-      "note": "hc at A7/W35 from the Daikin EPGA brochure; the product-table page could not be read to confirm it."
+      "note": "Daikin EN 14511 certification sheet 3D121031A, p. 1. Factory charge from the exact EPGA011-016DV outdoor-unit table: https://www.daikin-ce.com/en_us/products/product.table.html/EPGA011-016DV.html",
+      "ref": "https://www.daikin.es/content/dam/MDM/TechnicalDrawings/HEATING/EPGA011-016DV/EN/EPGA011-016DV_certification_3D121031A_EN.pdf#page=1",
+      "verified": true
     },
     "epga16dav3": {
       "family": "Split",
       "kw": 16,
       "lwt_min": 25,
       "lwt_max": 60,
-      "nom_cop": 4.6,
-      "charge_kg": 4.5,
+      "nom_cop": 4.78,
+      "charge_kg": 3.5,
       "refrigerant": "R32",
       "gwp": 675,
       "points": [
@@ -876,13 +910,37 @@
           "hc": 16.5
         },
         {
+          "label": "A2/W35",
+          "t_out": 2,
+          "t_lwc": 35,
+          "cop": 3.2,
+          "hc": 13.12
+        },
+        {
+          "label": "A-7/W35",
+          "t_out": -7,
+          "t_lwc": 35,
+          "cop": 2.79,
+          "hc": 14.5
+        },
+        {
+          "label": "A7/W45",
+          "t_out": 7,
+          "t_lwc": 45,
+          "cop": 3.71,
+          "hc": 15.61
+        },
+        {
           "label": "A7/W55",
           "t_out": 7,
           "t_lwc": 55,
-          "cop": 3.71
+          "cop": 3.06,
+          "hc": 15.84
         }
       ],
-      "note": "hc at A7/W35 from the Daikin EPGA brochure; the product-table page could not be read to confirm it."
+      "note": "Daikin EN 14511 certification sheet 3D121031A, p. 1. Factory charge from the exact EPGA011-016DV outdoor-unit table: https://www.daikin-ce.com/en_us/products/product.table.html/EPGA011-016DV.html",
+      "ref": "https://www.daikin.es/content/dam/MDM/TechnicalDrawings/HEATING/EPGA011-016DV/EN/EPGA011-016DV_certification_3D121031A_EN.pdf#page=1",
+      "verified": true
     },
     "edla09d3v3": {
       "family": "Monoblock",
@@ -1187,10 +1245,10 @@
     "edlq05cv3": {
       "family": "Monoblock",
       "kw": 5,
-      "lwt_min": 25,
+      "lwt_min": 15,
       "lwt_max": 55,
       "nom_cop": 5.0,
-      "charge_kg": 2.8,
+      "charge_kg": 1.3,
       "refrigerant": "R410A",
       "gwp": 2088,
       "points": [
@@ -1209,16 +1267,16 @@
           "hc": 4.03
         }
       ],
-      "ref": "daikin-ce.com product table EDLQ-CV3 (EDLQ05/07CAV3) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C)",
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EDLQ-CV3.html (EDLQ05CAV3; EN14511 COP, heating water-side range, refrigerant)",
       "verified": true
     },
     "edlq07cv3": {
       "family": "Monoblock",
       "kw": 7,
-      "lwt_min": 25,
+      "lwt_min": 15,
       "lwt_max": 55,
       "nom_cop": 4.52,
-      "charge_kg": 3.2,
+      "charge_kg": 1.45,
       "refrigerant": "R410A",
       "gwp": 2088,
       "points": [
@@ -1237,7 +1295,7 @@
           "hc": 6.9
         }
       ],
-      "ref": "daikin-ce.com product table EDLQ-CV3 (EDLQ05/07CAV3) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C)",
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EDLQ-CV3.html (EDLQ07CAV3; EN14511 COP, heating water-side range, refrigerant)",
       "verified": true
     },
     "edlq11cv3": {
@@ -1246,9 +1304,9 @@
       "lwt_min": 25,
       "lwt_max": 55,
       "nom_cop": 4.61,
-      "charge_kg": 4.0,
+      "charge_kg": 3.4,
       "refrigerant": "R410A",
-      "gwp": 2088,
+      "gwp": 2087.5,
       "points": [
         {
           "label": "A7/W35",
@@ -1265,7 +1323,7 @@
           "hc": 11.0
         }
       ],
-      "ref": "daikin-ce.com product table EDLQ011-016CV3 (EDLQ011/014/016CAV3) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C)",
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EDLQ011-016CV3.html (EDLQ011CAV3; EN14511 COP, heating water-side range, refrigerant)",
       "verified": true
     },
     "edlq14cv3": {
@@ -1274,9 +1332,9 @@
       "lwt_min": 25,
       "lwt_max": 55,
       "nom_cop": 4.3,
-      "charge_kg": 4.5,
+      "charge_kg": 3.4,
       "refrigerant": "R410A",
-      "gwp": 2088,
+      "gwp": 2087.5,
       "points": [
         {
           "label": "A7/W35",
@@ -1293,7 +1351,7 @@
           "hc": 13.6
         }
       ],
-      "ref": "daikin-ce.com product table EDLQ011-016CV3 (EDLQ011/014/016CAV3) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C)",
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EDLQ011-016CV3.html (EDLQ014CAV3; EN14511 COP, heating water-side range, refrigerant)",
       "verified": true
     },
     "edlq16cv3": {
@@ -1302,9 +1360,9 @@
       "lwt_min": 25,
       "lwt_max": 55,
       "nom_cop": 4.26,
-      "charge_kg": 5.0,
+      "charge_kg": 3.4,
       "refrigerant": "R410A",
-      "gwp": 2088,
+      "gwp": 2087.5,
       "points": [
         {
           "label": "A7/W35",
@@ -1321,7 +1379,7 @@
           "hc": 15.2
         }
       ],
-      "ref": "daikin-ce.com product table EDLQ011-016CV3 (EDLQ011/014/016CAV3) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C)",
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EDLQ011-016CV3.html (EDLQ016CAV3; EN14511 COP, heating water-side range, refrigerant)",
       "verified": true
     },
     "epsk06aw1": {
@@ -1454,11 +1512,11 @@
     "eblq05cv3": {
       "family": "Monoblock",
       "kw": 5,
-      "lwt_min": 25,
-      "lwt_max": 80,
+      "lwt_min": 15,
+      "lwt_max": 55,
       "nom_cop": 5.0,
-      "refrigerant": "R32",
-      "gwp": 675,
+      "refrigerant": "R410A",
+      "gwp": 2088,
       "points": [
         {
           "label": "A7/W35",
@@ -1477,17 +1535,18 @@
       ],
       "scop_w35": 4.45,
       "scop_w55": 3.22,
-      "ref": "daikin-ce.com product table EBLQ-CV3 (EBLQ05/07CAV3) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C (dT5); SCOP EN14825 average)",
-      "verified": true
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EBLQ-CV3.html (EBLQ05CAV3; EN14511 COP, heating water-side range, refrigerant); SCOP EN14825 average",
+      "verified": true,
+      "charge_kg": 1.3
     },
     "eblq07cv3": {
       "family": "Monoblock",
       "kw": 7,
-      "lwt_min": 25,
-      "lwt_max": 80,
+      "lwt_min": 15,
+      "lwt_max": 55,
       "nom_cop": 4.52,
-      "refrigerant": "R32",
-      "gwp": 675,
+      "refrigerant": "R410A",
+      "gwp": 2088,
       "points": [
         {
           "label": "A7/W35",
@@ -1506,17 +1565,18 @@
       ],
       "scop_w35": 4.18,
       "scop_w55": 3.22,
-      "ref": "daikin-ce.com product table EBLQ-CV3 (EBLQ05/07CAV3) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C (dT5); SCOP EN14825 average)",
-      "verified": true
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EBLQ-CV3.html (EBLQ07CAV3; EN14511 COP, heating water-side range, refrigerant); SCOP EN14825 average",
+      "verified": true,
+      "charge_kg": 1.45
     },
     "eblq11cv3": {
       "family": "Monoblock",
       "kw": 11,
       "lwt_min": 25,
-      "lwt_max": 80,
+      "lwt_max": 55,
       "nom_cop": 4.61,
-      "refrigerant": "R32",
-      "gwp": 675,
+      "refrigerant": "R410A",
+      "gwp": 2087.5,
       "points": [
         {
           "label": "A7/W35",
@@ -1533,17 +1593,18 @@
           "hc": 11.0
         }
       ],
-      "ref": "daikin-ce.com product table EBLQ011-016CV3 (EBLQ011/014/016CAV3) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C)",
-      "verified": true
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EBLQ011-016CV3.html (EBLQ011CAV3; EN14511 COP, heating water-side range, refrigerant)",
+      "verified": true,
+      "charge_kg": 3.4
     },
     "eblq14cv3": {
       "family": "Monoblock",
       "kw": 14,
       "lwt_min": 25,
-      "lwt_max": 80,
+      "lwt_max": 55,
       "nom_cop": 4.3,
-      "refrigerant": "R32",
-      "gwp": 675,
+      "refrigerant": "R410A",
+      "gwp": 2087.5,
       "points": [
         {
           "label": "A7/W35",
@@ -1560,17 +1621,18 @@
           "hc": 13.6
         }
       ],
-      "ref": "daikin-ce.com product table EBLQ011-016CV3 (EBLQ011/014/016CAV3) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C)",
-      "verified": true
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EBLQ011-016CV3.html (EBLQ014CAV3; EN14511 COP, heating water-side range, refrigerant)",
+      "verified": true,
+      "charge_kg": 3.4
     },
     "eblq16cv3": {
       "family": "Monoblock",
       "kw": 16,
       "lwt_min": 25,
-      "lwt_max": 80,
+      "lwt_max": 55,
       "nom_cop": 4.26,
-      "refrigerant": "R32",
-      "gwp": 675,
+      "refrigerant": "R410A",
+      "gwp": 2087.5,
       "points": [
         {
           "label": "A7/W35",
@@ -1587,8 +1649,9 @@
           "hc": 15.2
         }
       ],
-      "ref": "daikin-ce.com product table EBLQ011-016CV3 (EBLQ011/014/016CAV3) (EN14511 (1) Ta 7/6 C, LWC 35 C (dT5), (2) Ta 7/6 C, LWC 45 C)",
-      "verified": true
+      "ref": "https://www.daikin-ce.com/en_us/products/product.table.html/EBLQ011-016CV3.html (EBLQ016CAV3; EN14511 COP, heating water-side range, refrigerant)",
+      "verified": true,
+      "charge_kg": 3.4
     },
     "ekhbrd011": {
       "family": "Split",
@@ -1697,93 +1760,60 @@
       "kw": 11,
       "lwt_min": 25,
       "lwt_max": 80,
-      "nom_cop": 4.22,
-      "refrigerant": "R32",
-      "gwp": 675,
+      "refrigerant": "R410A",
+      "gwp": 2087.5,
+      "charge_kg": 4.5,
       "points": [
-        {
-          "label": "A7/W35",
-          "t_out": 7,
-          "t_lwc": 35,
-          "cop": 4.22
-        },
-        {
-          "label": "A7/W65",
-          "t_out": 7,
-          "t_lwc": 65,
-          "cop": 3.08,
-          "hc": 11.0
-        },
         {
           "label": "A7/W80",
           "t_out": 7,
           "t_lwc": 80,
-          "cop": 2.5
+          "cop": 2.5,
+          "hc": 11
         }
       ],
-      "note": "hc at A7/W65 from the ERRQ-ERSQ table in docs/MODEL_COMPATIBILITY.md (heating / power input matches this point's COP); no Daikin product table found for this variant."
+      "ref": "Daikin ECPEN15-767 and ECPEN17-767, p. 2 (common ERRQ AV1/AY1 A7/W80 and outdoor refrigerant specifications): https://www.daikin.eu/content/dam/document-library/catalogues/heat/air-to-water-heat-pump-high-temperature/ekhbrd-acv1/EKHBRD-ACV1_Y1_ECPEN15-767_Product%20Catalogues_English.pdf#page=2 ; https://www.daikin.es/content/dam/document-library/catalogues/heat/air-to-water-heat-pump-flex-type/EKHBRD-ADV17_ADY17_ERRQ-AV1_AY1_ERSQ_AV1_AY1_ECPEN17-767_Procuct%20catalogues_English.pdf#page=2",
+      "note": "Only the common A7/W80 rating is recorded. Daikin's A7/W35 and A7/W65 figures depend on the indoor unit; this generic outdoor-unit key does not identify that pairing."
     },
     "errq014": {
       "family": "Split",
       "kw": 14,
       "lwt_min": 25,
       "lwt_max": 80,
-      "nom_cop": 3.94,
-      "refrigerant": "R32",
-      "gwp": 675,
+      "refrigerant": "R410A",
+      "gwp": 2087.5,
+      "charge_kg": 4.5,
       "points": [
-        {
-          "label": "A7/W35",
-          "t_out": 7,
-          "t_lwc": 35,
-          "cop": 3.94
-        },
-        {
-          "label": "A7/W65",
-          "t_out": 7,
-          "t_lwc": 65,
-          "cop": 3.0,
-          "hc": 14.0
-        },
         {
           "label": "A7/W80",
           "t_out": 7,
           "t_lwc": 80,
-          "cop": 2.48
+          "cop": 2.48,
+          "hc": 14
         }
       ],
-      "note": "hc at A7/W65 from the ERRQ-ERSQ table in docs/MODEL_COMPATIBILITY.md (heating / power input matches this point's COP); no Daikin product table found for this variant."
+      "ref": "Daikin ECPEN15-767 and ECPEN17-767, p. 2 (common ERRQ AV1/AY1 A7/W80 and outdoor refrigerant specifications): https://www.daikin.eu/content/dam/document-library/catalogues/heat/air-to-water-heat-pump-high-temperature/ekhbrd-acv1/EKHBRD-ACV1_Y1_ECPEN15-767_Product%20Catalogues_English.pdf#page=2 ; https://www.daikin.es/content/dam/document-library/catalogues/heat/air-to-water-heat-pump-flex-type/EKHBRD-ADV17_ADY17_ERRQ-AV1_AY1_ERSQ_AV1_AY1_ECPEN17-767_Procuct%20catalogues_English.pdf#page=2",
+      "note": "Only the common A7/W80 rating is recorded. Daikin's A7/W35 and A7/W65 figures depend on the indoor unit; this generic outdoor-unit key does not identify that pairing."
     },
     "errq016": {
       "family": "Split",
       "kw": 16,
       "lwt_min": 25,
       "lwt_max": 80,
-      "nom_cop": 3.72,
-      "refrigerant": "R32",
-      "gwp": 675,
+      "refrigerant": "R410A",
+      "gwp": 2087.5,
+      "charge_kg": 4.5,
       "points": [
-        {
-          "label": "A7/W35",
-          "t_out": 7,
-          "t_lwc": 35,
-          "cop": 3.72
-        },
-        {
-          "label": "A7/W65",
-          "t_out": 7,
-          "t_lwc": 65,
-          "cop": 2.88,
-          "hc": 16.0
-        },
         {
           "label": "A7/W80",
           "t_out": 7,
           "t_lwc": 80,
-          "cop": 2.41
+          "cop": 2.41,
+          "hc": 16
         }
       ],
-      "note": "hc at A7/W65 from the ERRQ-ERSQ table in docs/MODEL_COMPATIBILITY.md (heating / power input matches this point's COP); no Daikin product table found for this variant."
+      "ref": "Daikin ECPEN15-767 and ECPEN17-767, p. 2 (common ERRQ AV1/AY1 A7/W80 and outdoor refrigerant specifications): https://www.daikin.eu/content/dam/document-library/catalogues/heat/air-to-water-heat-pump-high-temperature/ekhbrd-acv1/EKHBRD-ACV1_Y1_ECPEN15-767_Product%20Catalogues_English.pdf#page=2 ; https://www.daikin.es/content/dam/document-library/catalogues/heat/air-to-water-heat-pump-flex-type/EKHBRD-ADV17_ADY17_ERRQ-AV1_AY1_ERSQ_AV1_AY1_ECPEN17-767_Procuct%20catalogues_English.pdf#page=2",
+      "note": "Only the common A7/W80 rating is recorded. Daikin's A7/W35 and A7/W65 figures depend on the indoor unit; this generic outdoor-unit key does not identify that pairing."
     },
     "evlq05cv3": {
       "family": "Daikin Altherma R Hybrid EVLQ05CV3",

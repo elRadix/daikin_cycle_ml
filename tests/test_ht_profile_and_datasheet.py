@@ -63,18 +63,18 @@ def _load():
         return json.load(f)
 
 
-def test_ht_datasheets_have_three_points():
+def test_ekhbrd_datasheets_have_three_points():
     d = _load()
-    for m in HT_MODELS:
+    for m in ("ekhbrd011", "ekhbrd014", "ekhbrd016"):
         pts = d["models"][m]["points"]
         assert len(pts) == 3, m
         labels = {p["label"] for p in pts}
         assert labels == {"A7/W35", "A7/W65", "A7/W80"}, m
 
 
-def test_ht_datasheets_cop_decreases_with_lwt():
+def test_ekhbrd_datasheets_cop_decreases_with_lwt():
     d = _load()
-    for m in HT_MODELS:
+    for m in ("ekhbrd011", "ekhbrd014", "ekhbrd016"):
         by_lwt = {p["t_lwc"]: p["cop"] for p in d["models"][m]["points"]}
         assert by_lwt[35] > by_lwt[65] > by_lwt[80], m
 
@@ -87,15 +87,12 @@ def test_ht_datasheets_lwt_range():
         assert e["lwt_max"] == 80
 
 
-def test_ht_datasheets_nom_cop_unchanged():
+def test_ekhbrd_datasheets_nom_cop_unchanged():
     d = _load()
     expected = {
         "ekhbrd011": 4.2,
         "ekhbrd014": 3.72,
         "ekhbrd016": 3.72,
-        "errq011": 4.22,
-        "errq014": 3.94,
-        "errq016": 3.72,
     }
     for m, val in expected.items():
         assert d["models"][m]["nom_cop"] == val, m
@@ -105,8 +102,8 @@ def test_ht_datasheets_points_shape():
     d = _load()
     for m in HT_MODELS:
         for p in d["models"][m]["points"]:
-            # hc (heating capacity) is optional: EKHBRD-ADY17 has the Daikin
-            # product-table capacities since #473, ERRQ the unverified A7/W65 one
+            # hc is optional: EKHBRD-ADY17 has the product-table capacities
+            # and generic ERRQ retains only the shared A7/W80 rating (#397).
             assert {"label", "t_out", "t_lwc", "cop"} <= set(p) <= {"label", "t_out", "t_lwc", "cop", "hc"}
             assert "hc" not in p or 0.5 < p["hc"] < 40.0
             assert 0.0 < p["cop"] < 15.0

@@ -158,10 +158,6 @@ def test_capacities_from_product_tables_pinned(model):
 UNVERIFIED_CAPACITY = {
     "epsk06aw1": {"A7/W35": 5.81}, "epsk08aw1": {"A7/W35": 7.62},
     "epsk10aw1": {"A7/W35": 8.11},
-    "epga11dav3": {"A7/W35": 11.1}, "epga14dav3": {"A7/W35": 14.5},
-    "epga16dav3": {"A7/W35": 16.5},
-    "errq011": {"A7/W65": 11.0}, "errq014": {"A7/W65": 14.0},
-    "errq016": {"A7/W65": 16.0},
 }
 
 
@@ -172,4 +168,4 @@ def test_unverified_capacities_kept_and_flagged(model):
     assert got == UNVERIFIED_CAPACITY[model]
     assert "verified" not in entry and entry["note"]
     a7 = next(p for p in entry["points"] if p["label"] == "A7/W35")
-    assert entry["nom_cop"] == a7["cop"] or model.startswith("epga")
+    assert entry["nom_cop"] == a7["cop"]
