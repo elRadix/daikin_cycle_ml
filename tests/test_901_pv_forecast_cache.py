@@ -67,7 +67,7 @@ async def test_same_day_restart_uses_only_this_units_last_good_pv(hass, monkeypa
         feeds["a"] = HomeAssistantError("offline")
         stale = await pv.async_read(hass, c, h, h[10])
         assert stale.watt_hours == first.watt_hours
-        assert stale.status == {"status": "cached", "cached_hours": len(h),
+        assert stale.status == {"status": "cached", "cached_hours": len(h) - 10,
                                 "covered_until_ts": h[-1] + H, "updated_ts": h[0] + 300}
         # Actual solar boost/learning reader must not reinterpret the
         # Planner's persisted forecast as a freshly fetched input.
@@ -182,3 +182,15 @@ async def test_stalled_provider_uses_same_day_snapshot(hass, monkeypatch):
     monkeypatch.setattr(es, "SOLAR_PROVIDER_TIMEOUT_S", 0.01)
     result = await pv.async_read(hass, _coord(db, "a"), h, h[0] + 30)
     assert result.watt_hours == {h[0]: 50} and result.status["cached_hours"] == 1
+
+
+def test_expired_pv_slots_do_not_mark_a_recovered_provider_as_cached():
+    hours = [0.0, H, 2 * H]
+    values = {0.0: (80.0, 0.0), H: (200.0, H), 2 * H: (300.0, H)}
+    result = pv._combine([values], [{H: 200.0, 2 * H: 300.0}], hours, H)
+    assert result.watt_hours[0.0] == 80.0
+    assert result.status == {"status": "fresh", "cached_hours": 0,
+                             "covered_until_ts": 3 * H, "updated_ts": H}
+    past_only = pv._combine([{0.0: values[0.0]}], [{}], hours, H)
+    assert past_only.watt_hours == {0.0: 80.0}
+    assert past_only.status == {"status": "unavailable"}

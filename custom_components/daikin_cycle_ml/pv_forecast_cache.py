@@ -76,21 +76,23 @@ def _combine(lines: Sequence[dict[float, tuple[float, float]]], fresh: Sequence[
     combined: dict[float, float] = {}
     cached: set[float] = set()
     updated: list[float] = []
+    future = [h for h in hours if h + HOUR > now]
     for h in hours:
         if all(h in r for r in lines):
             combined[h] = sum(r[h][0] for r in lines)
-            if not all(h in r for r in fresh):
-                cached.add(h)
-            updated.extend(r[h][1] for r in lines)
-    if not combined:
-        return Snapshot({}, {"status": "unavailable"})
-    future = [h for h in hours if h + HOUR > now]
+            # Keep elapsed values for the chart, but report freshness for the outlook.
+            if h + HOUR > now:
+                if not all(h in r for r in fresh):
+                    cached.add(h)
+                updated.extend(r[h][1] for r in lines)
+    if not updated:
+        return Snapshot(combined, {"status": "unavailable"})
     covered = None
     for h in future:
         if h not in combined:
             break
         covered = h + HOUR
-    count = sum(h in cached for h in future)
+    count = len(cached)
     if any(h not in combined for h in future) or 0 < count < len(future):
         status = "partial"
     else:
