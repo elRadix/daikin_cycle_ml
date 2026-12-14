@@ -14,6 +14,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.daikin_cycle_ml import blueprint_support as bs
 from custom_components.daikin_cycle_ml.const import DOMAIN
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 FIX = Path(__file__).parent / "fixtures/diagnostics/erga08evh7_1_36_1_00d1db6c66_202612011834.json"
@@ -69,23 +70,27 @@ async def test_cycle_state_carries_the_blueprint_attributes(hass: HomeAssistant)
 
 
 def _reg(hass: HomeAssistant, domain: str, platform: str, obj: str, key: str | None = None,
-         disabled: bool = False) -> str:
+         disabled: bool = False, *, device_id: str | None = None) -> str:
     ent = er.async_get(hass).async_get_or_create(
-        domain, platform, f"{platform}_{obj}", suggested_object_id=obj, translation_key=key,
+        domain, platform, f"{platform}_{obj}", suggested_object_id=obj, translation_key=key, device_id=device_id,
         disabled_by=er.RegistryEntryDisabler.USER if disabled else None)
     return ent.entity_id
 
 
 async def test_detects_onecta_by_translation_key(hass: HomeAssistant) -> None:
-    room = _reg(hass, "climate", "daikin_onecta", "altherma_room", "room_temperature")
-    off_c = _reg(hass, "climate", "daikin_onecta", "altherma_lw", "leaving_water_offset")
-    off_n = _reg(hass, "number", "daikin_onecta", "altherma_lw_offset", "leaving_water_offset")
-    dhw = _reg(hass, "water_heater", "daikin_onecta", "altherma_tank")
-    _reg(hass, "climate", "daikin_onecta", "altherma_room_2", "room_temperature")   # second zone: first kept
-    _reg(hass, "sensor", "daikin_onecta", "altherma_power", "power")
+    entry = MockConfigEntry(domain="daikin_onecta")
+    entry.add_to_hass(hass)
+    device_id = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("daikin_onecta", "fixture")}).id
+    room = _reg(hass, "climate", "daikin_onecta", "altherma_room", "room_temperature", device_id=device_id)
+    off_c = _reg(hass, "climate", "daikin_onecta", "altherma_lw", "leaving_water_offset", device_id=device_id)
+    off_n = _reg(hass, "number", "daikin_onecta", "altherma_lw_offset", "leaving_water_offset", device_id=device_id)
+    dhw = _reg(hass, "water_heater", "daikin_onecta", "altherma_tank", device_id=device_id)
+    _reg(hass, "climate", "daikin_onecta", "altherma_room_2", "room_temperature", device_id=device_id)   # second zone: first kept
+    _reg(hass, "sensor", "daikin_onecta", "altherma_power", "power", device_id=device_id)
     assert bs.detect_controls(hass)["onecta_ratelimit"] is None
     # #646 §2: the account's calls left today (a diagnostic sensor the user enables)
-    rate = _reg(hass, "sensor", "daikin_onecta", "altherma_ratelimit_remaining_day", "ratelimitremainingday")
+    rate = _reg(hass, "sensor", "daikin_onecta", "altherma_ratelimit_remaining_day", "ratelimitremainingday", device_id=device_id)
     res = bs.detect_controls(hass)
     assert res["backends"] == ["onecta"] and res["onecta_ratelimit"] == rate
     assert res["onecta"] == {"room_climate": room, "lwt_offset_climate": off_c, "lwt_offset": off_n, "dhw": dhw}
@@ -211,9 +216,7 @@ async def test_notify_sends_like_the_alerts(hass: HomeAssistant, monkeypatch: py
 async def test_notify_respects_quiet_hours(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     opts = {"notify_service": "notify.x", "quiet_hours_enabled": True,
             "quiet_hours_start": "00:00", "quiet_hours_end": "23:59"}
-    monkeypatch.setattr(bs.time, "localtime", time.localtime)
-    import custom_components.daikin_cycle_ml.engine.notification_engine as ne
-    monkeypatch.setattr(ne, "_in_quiet_hours", lambda now, s, e: True)
+    monkeypatch.setattr(bs.time, "time", lambda: 1_798_027_200.0)  # 12:00 UTC
     c = _Coord(opts)
     assert (await bs.async_notify(hass, c, {"message": "m"}))["reason"] == "quiet_hours" and not c.sent
     assert (await bs.async_notify(hass, c, {"message": "m", "respect_quiet_hours": False}))["sent"]

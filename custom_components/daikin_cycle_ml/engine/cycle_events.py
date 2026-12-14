@@ -43,7 +43,7 @@ def is_run_segment(record: Mapping[str, Any]) -> bool:
 
 
 def _short(rec: Mapping[str, Any] | None, short_run_s: float) -> bool:
-    if not isinstance(rec, Mapping) or _flag(rec.get("is_transient")):
+    if not isinstance(rec, Mapping) or _flag(rec.get("is_transient")) or is_run_segment(rec):
         return False
     dur = _num(rec.get("duration_s"))
     return dur is not None and dur < short_run_s

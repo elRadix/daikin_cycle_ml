@@ -37,7 +37,7 @@
     const x = a[key];
     if (!x) return "";
     return `<div class="vd ${x.lvl}" data-vd="${key}" data-k="${x.k}"><span class="vi" role="img" aria-label="${P.data.esc(t["lvl_" + x.lvl])}" title="${P.data.esc(t["lvl_" + x.lvl])}">${LVL_ICON[x.lvl]}</span>`
-      + `<span>${P.data.esc(fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}</span></div>`;
+      + `<span>${P.data.esc(f.fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}</span></div>`;
   }
 
   /* the worst level of the given checks, for a row's dot ("" when all good) */
@@ -49,7 +49,8 @@
      dashed line for lines, a square for an area (Tweakers: the curve tab
      had dot colours that the legend did not show) */
   const legend = (items) => `<div class="legend">${items.map((i) => {
-    const st = i.s === "dash" ? `border-top:2px dashed ${i.c};background:none;height:0` : `background:${i.c}${i.dash || i.s === "line" ? ";height:2px" : ""}`;
+    const st = i.s === "dash" || i.s === "dotted" ? `border-top:2px ${i.s === "dash" ? "dashed" : "dotted"} ${i.c};background:none;height:0`
+      : `background:${i.c}${i.dash || i.s === "line" ? ";height:2px" : ""}`;
     return `<span><i class="${i.s || "box"}" style="${st}"></i>${P.data.esc(i.l)}</span>`;
   }).join("")}</div>`;
 
@@ -190,16 +191,19 @@
     if (!key) return "";
     let txt = null;
     const b = Cv.pts.find((p) => p.key === key);
-    if (b) txt = fill(t.pt_band, { key: b.key, lwt: num(b.y), cop: num(b.cop), n: b.n });
+    if (b) txt = f.fill(t.pt_band, { key: b.key, lwt: num(b.y), cop: num(b.cop), n: b.n });
     else if (key === "now" && L.out !== null && L.lwt !== null) {
       const fit = Cv.fit ? num(Cv.fit.a + Cv.fit.b * L.out) : null;
-      txt = fill(t.pt_now, { out: num(L.out), lwt: num(L.lwt), kw: num(L.kw), cop: num(L.cop10 !== null ? L.cop10 : L.cop) })
-        + (fit !== null ? " " + fill(t.pt_fit, { fit, dev: num(L.lwt - fit) }, true) : "") + " " + t.pt_close;
+      const evidence = P.assess.curveEvidence(Cv.fit, L.out);
+      const note = fit === null || evidence === "learning" ? "" : evidence === "extrapolated"
+        ? " " + t.fit_extrap + ": " + f.n1(fit) + " °." : " " + f.fill(t.pt_fit, { fit, dev: num(L.lwt - fit) }, true);
+      txt = f.fill(t.pt_now, { out: num(L.out), lwt: num(L.lwt), kw: num(L.kw), cop: num(L.cop10 !== null ? L.cop10 : L.cop) })
+        + note + " " + t.pt_close;
     }
     else if (/^r\d+$/.test(key)) {
       const p = Cv.recent[Number(key.slice(1))];
       if (p) {
-        txt = fill(t.pt_recent, { time: P.data.num(p.ts) !== null ? f.time(P.data.num(p.ts) * 1000) : "—", out: num(p.outdoor_mean),
+        txt = f.fill(t.pt_recent, { time: P.data.num(p.ts) !== null ? f.time(P.data.num(p.ts) * 1000) : "—", out: num(p.outdoor_mean),
           lwt: num(p.lwt_mean), cop: num(p.cop_mean), n: num(p.n_samples) });
       }
     }
@@ -209,13 +213,13 @@
   /* #660: the advised two-point curve next to the unit's own */
   const c2Legend = (two, t) => !two ? [] : [{ c: P.charts.C2.adv, l: t.c2_adv, s: "line" }]
     .concat(two.current_curve ? [{ c: P.charts.C2.cur, l: t.c2_cur, s: "dash" }] : [], (two.points || []).length ? ["cool", "ok", "warm"].map((k) => ({ c: P.charts.C2[k], l: t["c2_" + k] })) : []);
-  const fill = (tpl, v) => String(tpl).replace(/\{(\w+)\}/g, (k, n) => (v[n] === undefined || v[n] === null ? "" : String(v[n])));
+  const c2Fill = (tpl, v) => String(tpl).replace(/\{(\w+)\}/g, (k, n) => (v[n] === undefined || v[n] === null ? "" : String(v[n])));
   function c2Line(two, t) {
     if (!two) return "";
     const cur = two.current_curve;
-    const txt = two.low_lwt_c === undefined || two.low_lwt_c === null ? fill(t.c2_wait, { d: two.days || 0 })
-      : fill(t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c, d: two.days,
-        now: cur ? fill(t.c2_now, { clo: cur.low_lwt_c, chi: cur.high_lwt_c }) : "" });
+    const txt = two.low_lwt_c === undefined || two.low_lwt_c === null ? c2Fill(t.c2_wait, { d: two.days || 0 })
+      : c2Fill(t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c, d: two.days,
+        now: cur ? c2Fill(t.c2_now, { clo: cur.low_lwt_c, chi: cur.high_lwt_c }) : "" });
     const big = two.low_lwt_c === undefined || two.low_lwt_c === null ? "" : `<div data-c2-big="1" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0">`
       + [["1-00", "1-02", two.low_ambient_c, two.low_lwt_c, "low"], ["1-01", "1-03", two.high_ambient_c, two.high_lwt_c, "high"]].map(([a, b, o, l, k]) =>
         `<div><div style="font-size:1.6em;font-weight:600;color:${P.charts.C2.adv}">${P.data.esc(l)}°</div>`
@@ -228,6 +232,7 @@
     let s = sect(t.curve_title) + P.charts.curveChart(m, ui.bucket, t, f, pointDetail(m, ui.bucket, t, f))
       + legend([{ c: PT.hi, l: t.pt_cop_hi, s: "dot" }, { c: PT.mid, l: t.pt_cop_mid, s: "dot" }, { c: PT.lo, l: t.pt_cop_lo, s: "dot" },
         { c: PT.none, l: t.pt_cop_none, s: "dot" }, { c: C.cop, l: t.measured, s: "line" }, { c: C.buh, l: t.fitted, s: "dash" },
+        ...(Cv.fit ? [{ c: C.buh, l: t.fit_extrap, s: "dotted" }] : []),
         { c: C.out, l: t.now, s: "dot" }, { c: P.charts.RING, l: t.recent_pts, s: "ring" }, { c: C.defrost, l: t.defrost_zone }]
         .concat(c2Legend(Cv.two, t)))
       + `<div class="note-k">${esc(t.pt_key)} ${esc(t.pt_tap)}</div>` + c2Line(Cv.two, t);
@@ -271,14 +276,14 @@
     /* alt: the diagnosis' own wording of a check; a held curve advice says so */
     const item = (x, alt) => `<li class="vd ${x.lvl}" data-todo="${x.key}"><span class="vi">${LVL_ICON[x.lvl]}</span>`
       + `<span>${x.key === "advice" && hold ? esc(D.dx_held) + " " : ""}`
-      + `${esc(fill(alt && alt[x.key] ? D[alt[x.key]] : V[x.k] || V.none, x.p, SIGNED[x.k]))}`
+      + `${esc(f.fill(alt && alt[x.key] ? D[alt[x.key]] : V[x.k] || V.none, x.p, SIGNED[x.k]))}`
       + (x.tab !== "advice" ? ` <button class="go" data-act="tab" data-tab="${x.tab}">${esc(t.todo_see)} ${esc(t["tab_" + x.tab])} ›</button>` : "")
       + `</span></li>`;
     const list = (keys, alt) => keys.map((k) => byKey[k]).filter(Boolean).map((x) => item(x, alt)).join("");
     /* #611: a blueprint corrects it: a way to the Control tab */
     const toCtl = (d) => (/^trim_/.test(d.id) ? ` <button class="go" data-act="tab" data-tab="control">${esc(t.todo_see)} ${esc(t.tab_control)} ›</button>` : "");
-    const block = (d, small) => `<div class="dx ${d.lvl}${small ? " sm" : ""}" data-dx="${d.id}"><div class="dh">${LVL_ICON[d.lvl]} ${esc(fill(D[d.id + "_t"], d.p))}</div>`
-      + `<div class="da">${esc(fill(D[d.id + "_a"], d.p))}${toCtl(d)}</div>`
+    const block = (d, small) => `<div class="dx ${d.lvl}${small ? " sm" : ""}" data-dx="${d.id}"><div class="dh">${LVL_ICON[d.lvl]} ${esc(f.fill(D[d.id + "_t"], d.p))}</div>`
+      + `<div class="da">${esc(f.fill(D[d.id + "_a"], d.p))}${toCtl(d)}</div>`
       + (small ? "" : `<div class="db">${esc(D.dx_because)}</div>`) + `<ul>${list(d.because, d.alt)}</ul></div>`;
     let s = `<div class="todo" id="todo">${sect(D.dx_title, a.actions.length ? String(a.actions.length) : "")}`;
     if (!dx.head) {
@@ -300,39 +305,50 @@
     if (!a.lwt.length) return "";
     return sect(D.lw_title) + a.lwt.map((x) => {
       const p = x.k === "lw_paused" ? Object.assign({}, x.p, { what: W[x.p.what] || x.p.what }) : x.p;
-      return `<div class="vd ${x.lvl}" data-lw="${x.k}"><span class="vi">${LVL_ICON[x.lvl]}</span><span>${esc(fill(D[x.k], p))}</span></div>`;
+      return `<div class="vd ${x.lvl}" data-lw="${x.k}"><span class="vi">${LVL_ICON[x.lvl]}</span><span>${esc(f.fill(D[x.k], p))}</span></div>`;
     }).join("");
   }
 
-  /* Snap the target (not the delta) to the grid anchored at the minimum.
-     Limit the step index, rather than clamping to a possibly off-grid maximum. */
-  function adviceTarget(c, d) {
-    if (c.value === null || c.off) return null;
+  // Work with integer grid indices so a declared maximum between steps
+  // is never used as a target. Without a minimum, keep the current origin.
+  const GRID_EPS = 1e-9;
+  const controlDomain = (c) => ["number", "input_number", "climate"].includes(c.domain);
+  function gridTarget(c, choose, direction, tolerance = 0) {
+    if (c.value === null || c.off || !controlDomain(c)) return null;
     const origin = c.min === null ? c.value : c.min;
     const lo = c.min === null ? -Infinity : 0;
-    const hi = c.max === null ? Infinity : Math.floor((c.max - origin) / c.step + 1e-9);
+    const hi = c.max === null ? Infinity : Math.floor((c.max - origin) / c.step + GRID_EPS);
     if (hi < lo) return null;
-    const n = Math.round((c.value + d - origin) / c.step);
+    const n = choose((c.value - origin) / c.step);
     const v = Number((origin + Math.min(hi, Math.max(lo, n)) * c.step).toFixed(12));
-    // No no-op or movement against the advice at a limit or off-grid readback.
     return (c.min === null || v >= c.min) && (c.max === null || v <= c.max)
-      && (v - c.value) * d > 0 ? v : null;
+      && (v - c.value) * direction > tolerance ? v : null;
+  }
+
+  function adviceTarget(c, d) {
+    return gridTarget(c, () => Math.round((c.value + d - (c.min === null ? c.value : c.min)) / c.step), d);
+  }
+
+  function manualTarget(c, direction) {
+    if (direction !== 1 && direction !== -1) return null;
+    return gridTarget(c, (n) => direction > 0 ? Math.floor(n + GRID_EPS) + 1 : Math.ceil(n - GRID_EPS) - 1,
+      direction, GRID_EPS * c.step);
   }
 
   /* the configured control: − / + one step and, when possible, apply advice */
   function control(m, x, t, f) {
     const esc = P.data.esc, c = m.control;
     if (!c) return `<div class="note">🎛️ ${esc(t.ctl_need)}</div>`;
-    const clamp = (v) => Math.min(c.max !== null ? c.max : v, Math.max(c.min !== null ? c.min : v, v));
-    const btn = (v, label, cls) => `<button type="button" class="ctl ${cls || ""}" data-act="set-lwt" data-v="${v}"${c.value === null || c.off ? " disabled" : ""}>${esc(label)}</button>`;
+    const btn = (v, label, cls, dir) => `<button type="button" class="ctl ${cls || ""}" data-act="set-lwt" data-v="${v ?? ""}"`
+      + `${dir ? ` data-lwt-direction="${dir}"` : ""}${v === null ? " disabled" : ""}>${esc(label)}</button>`;
     const A = m.advice, d = !/^ad_(lower|raise)/.test(x.k) ? null : A.delta ? A.delta : (x.k === "ad_lower" ? -A.step : A.step) || null;
     const knownUnit = ["°C", "°F", "K"].includes(c.unit);
     // Advice is a temperature difference, so Fahrenheit needs no +32 offset.
     const target = d && knownUnit ? adviceTarget(c, c.unit === "°F" ? d * 9 / 5 : d) : null;
     const applied = target === null ? null : Number((target - c.value).toFixed(12));
     const change = applied === null ? "" : (applied > 0 ? "+" : "") + f.fill("{d}", { d: applied });
-    return sect(t.ctl_title, c.name) + `<div class="ctlrow">${btn(clamp(c.value - c.step), "− " + f.n1(c.step))}`
-      + `<b class="ctlv">${esc(c.value === null ? "—" : f.n1(c.value) + " " + c.unit)}</b>${btn(clamp(c.value + c.step), "+ " + f.n1(c.step))}`
+    return sect(t.ctl_title, c.name) + `<div class="ctlrow">${btn(manualTarget(c, -1), "− " + f.n1(c.step), "", -1)}`
+      + `<b class="ctlv">${esc(c.value === null ? "—" : f.n1(c.value) + " " + c.unit)}</b>${btn(manualTarget(c, 1), "+ " + f.n1(c.step), "", 1)}`
       + (applied === null ? "" : btn(target, f.fill(t.ctl_apply, { d: change, unit: c.unit }), "apply")) + `</div>`
       + (d && !knownUnit ? `<div class="note">${esc(t.ctl_unit_unknown)}</div>` : "")
       + (c.off ? `<div class="note">${esc(t.ctl_off)}</div>` : "");
@@ -343,7 +359,7 @@
     /* #42: on hold (no apply) while the main advice says a curve change will not help */
     const hold = P.diagnose.held(a), x = hold ? Object.assign({}, a.advice, { lvl: "info" }) : a.advice;
     let s = renderTodo(a, V, t, f, lang) + `<div class="adv ${x.lvl}"${hold ? ' data-held="1"' : ""}><div class="tl">${esc(t.advice_title)}</div>`
-      + `<div class="at">${hold ? esc(P.diagnose.T[lang].dx_held) + " " : ""}${esc(fill(V[x.k], x.p))}</div>`
+      + `<div class="at">${hold ? esc(P.diagnose.T[lang].dx_held) + " " : ""}${esc(f.fill(V[x.k], x.p))}</div>`
       + `<div class="cells">` + tile(t.setpoint_now, f.n1(A.setpoint) + " °") + tile(t.setpoint_new, f.n1(!hold && A.target !== null && /^ad_(lower|raise)/.test(x.k) ? A.target : A.setpoint) + " °")
       + tile(t.saving, f.n1(!hold && x.k === "ad_lower" ? A.saving : 0) + " %") + tile(t.confidence, f.n0(A.confidence === null ? null : A.confidence * 100) + " %") + `</div>`
       + P.charts.gauge(A.confidence === null ? null : A.confidence * 100, 100, P.charts.C.info) + `</div>`;
@@ -354,7 +370,7 @@
     /* #613: a missing room reading and a missing setpoint are fixed in different places */
     if (L.room === null) s += `<div class="note">🌡️ ${esc(t.room_need)}</div>`;
     if (L.roomSp === null) s += `<div class="note" data-sp-need="1">🎯 ${esc(t.sp_need)}</div>`;
-    else if (L.roomSpSrc === "profile") s += `<div class="note" data-sp-src="profile">🎯 ${esc(fill(t.sp_profile, { sp: L.roomSp }))}</div>`;
+    else if (L.roomSpSrc === "profile") s += `<div class="note" data-sp-src="profile">🎯 ${esc(f.fill(t.sp_profile, { sp: L.roomSp }))}</div>`;
     return s + `<div class="note">🔁 ${esc(t.when_change)}</div>` + (m.control || P.control.curveOwner(m) ? "" : `<div class="note">🛠️ ${esc(t.how_change)}</div>`);
   }
 
@@ -370,10 +386,10 @@
 
   function renderHelp(m, a, V, t, f, tab, open) {
     const esc = P.data.esc, keys = a.tabs[tab] || [];
-    const now = keys.map((k) => a[k]).filter(Boolean).map((x) => `<li class="${x.lvl}">${LVL_ICON[x.lvl]} ${esc(fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}</li>`).join("");
+    const now = keys.map((k) => a[k]).filter(Boolean).map((x) => `<li class="${x.lvl}">${LVL_ICON[x.lvl]} ${esc(f.fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}</li>`).join("");
     return `<div class="help"><button class="hh" data-act="help" aria-expanded="${open}">💡 ${esc(t.help_title)} <span>${open ? "▾" : "▸"}</span></button>`
       + (open ? `<div class="hb">` + (now ? `<div class="tl">${esc(t.help_now)}</div><ul>${now}</ul>` : "")
-        + (t["h_" + tab] || []).map((p) => `<p>${esc(fill(p, helpVals(m)))}</p>`).join("") + `</div>` : "") + `</div>`;
+        + (t["h_" + tab] || []).map((p) => `<p>${esc(f.fill(p, helpVals(m)))}</p>`).join("") + `</div>` : "") + `</div>`;
   }
 
   function render(m, a, config, ui) {
@@ -404,6 +420,6 @@
     return s + `</div>`;
   }
 
-  Object.assign(P, { render: { TABS, makeFmt, render, renderHelp, renderTodo, renderLwt, helpVals, liquidRange } });
+  Object.assign(P, { render: { TABS, makeFmt, render, renderHelp, renderTodo, renderLwt, helpVals, liquidRange, manualTarget, controlDomain } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

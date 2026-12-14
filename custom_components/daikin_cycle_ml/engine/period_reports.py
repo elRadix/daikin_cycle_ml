@@ -201,6 +201,7 @@ def build_mode_row(src: Mapping[str, Any], *, sample_interval_s: float) -> dict[
         "heat_est_kwh": _r(_num(samples.get("heat_kwh")), 3),
         "power_est_kwh": _r(_num(samples.get("power_kwh")), 3),
         "sample_s": int(n_s * sample_interval_s),
+        "heat_sample_s": int((samples.get("heat_n", n_s) or 0) * sample_interval_s),
     }
     return row
 
@@ -220,11 +221,15 @@ def check_mode_row(row: Mapping[str, Any], day_len_s: float) -> list[str]:
         ceiling = cop_accept_ceiling(float(t_out), float(lwt)) if lwt is not None and t_out is not None else None
         if cop < 1.0 or (ceiling is not None and cop > ceiling):
             out.append("cop_out_of_range")
-    share = (row.get("sample_s") or 0) / runtime if runtime else 0.0
-    if share >= CROSS_MIN_SHARE and th > 0.5:
-        for key, ref, flag in (("heat_est_kwh", th, "heat_mismatch"), ("power_est_kwh", el, "power_mismatch")):
+    if runtime and th > 0.5:
+        sample_s = row.get("sample_s") or 0
+        # Older frozen rows do not carry the directional thermal sample count.
+        heat_sample_s = row.get("heat_sample_s", sample_s) or 0
+        for key, ref, flag, seconds in (("heat_est_kwh", th, "heat_mismatch", heat_sample_s),
+                                        ("power_est_kwh", el, "power_mismatch", sample_s)):
+            share = seconds / runtime
             est = row.get(key)
-            if est and ref and abs(est / share - ref) / ref > CROSS_TOLERANCE:
+            if share >= CROSS_MIN_SHARE and est and ref and abs(est / share - ref) / ref > CROSS_TOLERANCE:
                 out.append(flag)
     if runtime > day_len_s + 60:
         out.append("runtime_bounds")
@@ -313,8 +318,10 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
     t = temps.get(day) or {}
     rt = day_src.get("runtime_acc") or {}
     fresh = _num(rt.get("source_fresh_s"))
+    # A runtime/weather-only date is not a recorded day of zero energy.
+    weather_only = not modes and not day_src.get("modes") and t.get("source") == "all_day"
     row: dict[str, Any] = {
-        "el_kwh": _r(el, 3), "th_kwh": _r(th, 3),
+        "el_kwh": None if weather_only else _r(el, 3), "th_kwh": None if weather_only else _r(th, 3),
         **whole,
         "runtime_s": int(runtime), "cycles": int(tot("cycles")), "runs": int(tot("runs")),
         "duty_pct": _r(100.0 * runtime / day_len_s, 1) if day_len_s else None,
@@ -329,6 +336,7 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
         "outdoor_min": _r(_num(t.get("min")), 1),
         "outdoor_max": _r(_num(t.get("max")), 1),
         "outdoor_source": t.get("source"),
+        "outdoor_reference_s": _r(_num(rt.get("outdoor_s")), 0),
         "degree_days": degree_days(day, temps),
         "buh_min": _r((_num(rt.get("buh_total_s")) or 0.0) / 60.0, 1),
         "buh_defrost_min": _r(min(_num(rt.get("buh_defrost_s")) or 0.0,
@@ -419,8 +427,15 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
             alerts[k] = alerts.get(k, 0) + int(v)
     mins = [v for r in days if (v := _num((r.get("data") or {}).get("outdoor_min"))) is not None]
     maxs = [v for r in days if (v := _num((r.get("data") or {}).get("outdoor_max"))) is not None]
+    # Existing day rows use numeric totals; only explicit missing totals suppress
+    # a sum. A known zero-use day still contributes 0 rather than unknown.
+    energy_known = not days or any(
+        (r.get("data") or {}).get("el_kwh", 0) is not None or (r.get("data") or {}).get("th_kwh", 0) is not None
+        for r in days
+    )
     return {
-        "el_kwh": _r(s(with_data, "el_kwh"), 2), "th_kwh": _r(s(with_data, "th_kwh"), 2),
+        "el_kwh": _r(s(with_data, "el_kwh"), 2) if energy_known else None,
+        "th_kwh": _r(s(with_data, "th_kwh"), 2) if energy_known else None,
         "cop": _r(v_th / v_el) if v_el >= MIN_EL_KWH else None,
         "cop_el_kwh": _r(v_el, 2),
         "runtime_h": _r(runtime / 3600.0, 1), "cycles": int(s(with_data, "cycles")), "runs": int(runs),

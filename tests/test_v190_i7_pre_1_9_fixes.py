@@ -105,10 +105,10 @@ def test_defrost_ctx_duration_10min() -> None:
     assert ctx["defrost_excessive"]["duration_7d_min"] == 10
 
 
-def test_defrost_ctx_duration_absent_falls_back_to_zero() -> None:
+def test_defrost_ctx_duration_absent_stays_unknown() -> None:
     c = _coord_for_ctx()
     ctx = c._build_alert_context(_snap())
-    assert ctx["defrost_excessive"]["duration_7d_min"] == 0
+    assert ctx["defrost_excessive"]["duration_7d_min"] is None
 
 
 # ---------- 4.15a: retention defaults ----------

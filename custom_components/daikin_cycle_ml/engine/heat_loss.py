@@ -25,6 +25,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 MIN_HEAT_COVERAGE = 0.9      # share of the day with a space-heat measurement
+MIN_TEMP_COVERAGE = 0.75     # at least 18 hours on an ordinary day
 MAX_ROOM_DRIFT_K = 0.5
 # #570: with the floor's heat capacity known, a day whose room drifted is
 # corrected for the heat the floor stored or gave back (capacity x drift)
@@ -66,10 +67,26 @@ def day_point(day: Mapping[str, Any], cap_kwh_k: float | None = None) -> tuple[d
     ``cap_kwh_k``: heat the house stores per K of room temperature (#570);
     the day's heat is corrected by ``cap_kwh_k x indoor_drift``."""
     # the home profile's outdoor sensor (building mean) wins over the unit's R1T
-    t_out = _num(day.get("outdoor_building_mean"))
-    t_in, t_out = _num(day.get("indoor_mean")), t_out if t_out is not None else _num(day.get("outdoor_mean"))
-    heat, heat_s = _num(day.get("heat_sh_signed_kwh")), _num(day.get("heat_sh_s")) or 0.0
     day_s = _num(day.get("day_len_s")) or 86400.0
+    min_temp_s = MIN_TEMP_COVERAGE * day_s
+    t_in = _num(day.get("indoor_mean"))
+    indoor_s = _num(day.get("indoor_s"))
+    if indoor_s is not None and indoor_s < min_temp_s:
+        t_in = None
+    t_out = _num(day.get("outdoor_building_mean"))
+    building_s = _num(day.get("outdoor_building_s"))
+    if t_out is None or building_s is None or building_s < min_temp_s:
+        t_out = _num(day.get("outdoor_mean"))
+        reference_s = _num(day.get("outdoor_reference_s"))
+        if day.get("outdoor_source") == "running_hours":
+            # a mean of the running hours only: biased on a part-time day, but a
+            # compressor that ran most of the day observed the whole day (#698)
+            reference_s = _num(day.get("runtime_s"))
+            if reference_s is None:
+                t_out = None
+        if reference_s is not None and reference_s < min_temp_s:
+            t_out = None
+    heat, heat_s = _num(day.get("heat_sh_signed_kwh")), _num(day.get("heat_sh_s")) or 0.0
     if "heat_off_s" not in day:
         # rows written before heat_off_s existed left hot-water time out of heat_sh_s: it is
         # zero space heat, so the day's DHW runtime counts in the coverage
@@ -97,12 +114,19 @@ def day_point(day: Mapping[str, Any], cap_kwh_k: float | None = None) -> tuple[d
         return None, "defrost"
     if t_in - t_out < MIN_DT_K or heat <= 0:
         return None, "no_heating_need"
+    sun = _num(day.get("sun_h"))
+    # Old accumulators counted only positive elevations; zero cannot
+    # distinguish a missing sensor on those rows. New rows carry coverage.
+    sun_observed_s = _num(day.get("sun_observed_s"))
+    if sun_observed_s is not None and sun_observed_s < min_temp_s:
+        sun = None
+    elif sun_observed_s is None and _num(day.get("sun_s")) == 0:
+        sun = None
     return {
         "p_w": heat * 1000.0 * 3600.0 / day_s,
         "dt_k": t_in - t_out,
-        "sun": (_num(day.get("sun_h")) or 0.0) * 3600.0 / day_s,
-        # #570: a day rebuilt from history has no sun value (not "no sun")
-        "sun_known": _num(day.get("sun_h")) is not None,
+        "sun": (sun or 0.0) * 3600.0 / day_s,
+        "sun_known": sun is not None,
         "t_in": t_in, "t_out": t_out, "cov": min(1.0, heat_s / day_s),
         "stored_kwh": round(stored, 3),
     }, None
@@ -191,8 +215,8 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]], cap_kwh_k: float | None =
         return rows, xtx, _solve(xtx, xty)
 
     rows, xtx, beta = solve(use_sun)
-    if use_sun and beta is not None and beta[2] < 0:
-        # the sun cannot cool the house: the term fits noise, leave it out
+    if use_sun and (beta is None or beta[2] < 0):
+        # If sun is redundant or would cool the house, fit without it.
         use_sun = False
         rows, xtx, beta = solve(False)
     if beta is None:
@@ -204,7 +228,13 @@ def fit(days: Iterable[tuple[int, Mapping[str, Any]]], cap_kwh_k: float | None =
         # gains mean the house got more heat on mild days than the line says
         # (a fixed flow temperature overheating it): fit through the origin.
         rows, xtx, beta2 = solve(use_sun, with_gains=False)
-        beta = [beta2[0], 0.0, *beta2[1:]] if beta2 else beta
+        if use_sun and (beta2 is None or beta2[1] < 0):
+            use_sun = False
+            rows, xtx, beta2 = solve(False, with_gains=False)
+        if beta2 is None:
+            out["reason"] = "no_spread"
+            return out
+        beta = [beta2[0], 0.0, *beta2[1:]]
         out["gains_clamped"] = True
     coef = beta if with_gains else [beta[0], *beta[2:]]
     pred = [sum(b * x for b, x in zip(coef, r, strict=True)) for r in rows]

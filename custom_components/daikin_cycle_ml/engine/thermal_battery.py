@@ -132,19 +132,21 @@ def view(state: Mapping[str, Any], *, heat_kw: float | None, loss_kw: float | No
     (``engine.cooldown``). Once published, radiator and mixed homes get
     their "keeps warm" time from it (minutes until the room falls 1 K);
     underfloor homes keep the screed battery."""
-    heat = heat_kw if heat_kw is not None else 0.0
-    balance = None if loss_kw is None else heat - loss_kw
+    heat = heat_kw if running else 0.0
+    balance = None if loss_kw is None or heat is None else heat - loss_kw
     cap_kwh = _num((cap or {}).get("kwh"))
     stored = _num(state.get("stored_kwh")) if cap_kwh else None
     level = None if stored is None or not cap_kwh else min(1.0, stored / cap_kwh)
-    if not running or heat <= 0:
+    if heat is None:
+        mode = "unknown"
+    elif not running or heat <= 0:
         mode = "off"
     elif level is not None and level >= FULL_SHARE or (balance is not None and abs(balance) <= BALANCE_DEADBAND_KW):
         mode = "full"
     else:
         mode = "charging" if balance is None or balance > 0 else "discharging"
     keeps = None
-    if stored is not None and loss_kw and loss_kw > 0 and (balance is None or balance < 0):
+    if stored is not None and loss_kw and loss_kw > 0 and balance is not None and balance < 0:
         keeps = round(stored / loss_kw * 60.0)
     hc = house if house and house.get("published") else {}
     c_house = _num(hc.get("capacity_kwh_k"))
@@ -156,7 +158,7 @@ def view(state: Mapping[str, Any], *, heat_kw: float | None, loss_kw: float | No
         "mode": mode,
         "flow": None if balance is None else ("charging" if balance > BALANCE_DEADBAND_KW
                                               else "discharging" if balance < -BALANCE_DEADBAND_KW else "steady"),
-        "heat_pump_kw": round(heat, 2),
+        "heat_pump_kw": None if heat is None else round(heat, 2),
         "house_loss_kw": None if loss_kw is None else round(loss_kw, 2),
         "balance_kw": None if balance is None else round(balance, 2),
         "stored_kwh": None if stored is None else round(stored, 1),

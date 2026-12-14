@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -16,7 +18,7 @@ from custom_components.daikin_cycle_ml.repairs import (
     clear_legacy_db_multi_entry,
     raise_legacy_db_multi_entry,
 )
-from custom_components.daikin_cycle_ml.storage import migration
+from custom_components.daikin_cycle_ml.storage import migration, sqlite_files
 
 
 def _make_entry(entry_id: str, title: str = "") -> MagicMock:
@@ -72,19 +74,30 @@ async def test_migrate_recovered_when_per_entry_exists(mig_env):
     assert "recovered" in _marker(tmp_path).read_text()
 
 
+def _make_legacy_sqlite(path: Path) -> None:
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("CREATE TABLE fixture(id INTEGER PRIMARY KEY)")
+        db.execute("INSERT INTO fixture VALUES (1)")
+        db.commit()
+
+
 async def test_migrate_backup_fails(mig_env):
     hass, tmp_path = mig_env
-    _legacy(tmp_path).write_bytes(b"legacy")
+    source = _legacy(tmp_path)
+    _make_legacy_sqlite(source)
+    (tmp_path / ".daikin_backups").write_text("cannot create backup directory here")
     hass.config_entries.async_entries = MagicMock(return_value=[_make_entry("a")])
-    with patch.object(migration, "_backup_legacy_file", return_value=None):
-        result = await migration.async_migrate_legacy_db(hass, _make_entry("a"))
+    result = await migration.async_migrate_legacy_db(hass, _make_entry("a"))
     assert result.status == "error"
-    assert result.error == "backup_failed"
+    assert result.backup_path is None
+    assert source.exists()
+    assert not _per_entry(tmp_path, "a").exists()
+    assert not _marker(tmp_path).exists()
 
 
 async def test_migrate_single_success(mig_env):
     hass, tmp_path = mig_env
-    _legacy(tmp_path).write_bytes(b"legacy-content-123")
+    _make_legacy_sqlite(_legacy(tmp_path))
     entry = _make_entry("a")
     hass.config_entries.async_entries = MagicMock(return_value=[entry])
     result = await migration.async_migrate_legacy_db(hass, entry)
@@ -111,7 +124,7 @@ async def test_migrate_single_target_exists(mig_env):
 
 async def test_migrate_multi_success(mig_env):
     hass, tmp_path = mig_env
-    _legacy(tmp_path).write_bytes(b"legacy-content")
+    _make_legacy_sqlite(_legacy(tmp_path))
     a = _make_entry("a", title="First")
     b = _make_entry("b", title="Second")
     hass.config_entries.async_entries = MagicMock(return_value=[a, b])
@@ -137,10 +150,10 @@ async def test_migrate_multi_target_exists(mig_env):
     assert "multi-skip" in _marker(tmp_path).read_text()
 
 
-def test_migrate_multi_no_entries_direct(mig_env):
+async def test_migrate_multi_no_entries_direct(mig_env):
     hass, tmp_path = mig_env
     _legacy(tmp_path).write_bytes(b"legacy")
-    result = migration._migrate_multi(
+    result = await migration._migrate_multi(
         hass,
         _make_entry("a"),
         [],
@@ -152,50 +165,46 @@ def test_migrate_multi_no_entries_direct(mig_env):
     assert result.error == "no_entries"
 
 
-def test_do_rename_oserror(mig_env):
+async def test_do_rename_oserror(mig_env):
     hass, tmp_path = mig_env
     legacy = _legacy(tmp_path)  # does NOT exist
     target = _per_entry(tmp_path, "a")
-    result = migration._do_rename(hass, legacy, target, Path("/tmp/bk"), 1, "a", single=True)
+    result = await migration._do_rename(hass, legacy, target, Path("/tmp/bk"), 1, "a", single=True)
     assert result.status == "error"
     assert result.error
 
 
-def test_do_rename_size_mismatch_rollback(mig_env, monkeypatch):
+async def test_invalid_source_stays_put(mig_env):
     hass, tmp_path = mig_env
-    legacy = _legacy(tmp_path)
-    legacy.write_bytes(b"legacy")
+    source = _legacy(tmp_path)
+    source.write_bytes(b"not a database")
     target = _per_entry(tmp_path, "a")
-
-    def fake_replace(self, dst):
-        dst.write_bytes(b"Y" * 100)
-        self.unlink()
-
-    monkeypatch.setattr(Path, "replace", fake_replace)
-    result = migration._do_rename(hass, legacy, target, Path("/tmp/bk"), 1, "a", single=True)
+    backup = tmp_path / "backup.db"
+    result = await migration._do_rename(hass, source, target, backup, 1, "a", single=True)
     assert result.status == "error"
-    assert result.error == "size_mismatch"
+    assert result.backup_path is None
+    assert source.read_bytes() == b"not a database"
+    assert not target.exists() and not backup.exists()
 
 
-def test_do_rename_size_mismatch_rollback_fails(mig_env, monkeypatch):
+async def test_transfer_wont_overwrite_a_target_published_during_backup(mig_env, monkeypatch):
     hass, tmp_path = mig_env
-    legacy = _legacy(tmp_path)
-    legacy.write_bytes(b"legacy")
+    source = _legacy(tmp_path)
+    _make_legacy_sqlite(source)
     target = _per_entry(tmp_path, "a")
-    calls = {"n": 0}
+    backup = tmp_path / "backup.db"
+    publish = sqlite_files._publish_safety_backup
 
-    def fake_replace(self, dst):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            dst.write_bytes(b"Y" * 100)
-            self.unlink()
-        else:
-            raise OSError("rollback boom")
+    def publish_then_race(snapshot, path):
+        publish(snapshot, path)
+        target.write_bytes(b"new owner")
 
-    monkeypatch.setattr(Path, "replace", fake_replace)
-    result = migration._do_rename(hass, legacy, target, Path("/tmp/bk"), 1, "a", single=True)
+    monkeypatch.setattr(sqlite_files, "_publish_safety_backup", publish_then_race)
+    result = await migration._do_rename(hass, source, target, backup, 1, "a", single=True)
     assert result.status == "error"
-    assert result.error == "size_mismatch"
+    assert result.backup_path == backup and backup.exists()
+    assert source.exists() and target.read_bytes() == b"new owner"
+    assert not _marker(tmp_path).exists()
 
 
 async def test_migrate_wraps_exception(mig_env):
@@ -232,21 +241,24 @@ def test_raise_clear_legacy_db_multi_entry(hass):
     clear_legacy_db_multi_entry(hass, "e1")
 
 
-def test_backup_legacy_file_oserror(mig_env, monkeypatch):
-    """Cover lines 84-86: _backup_legacy_file OSError path."""
+async def test_failed_safety_copy_sync_leaves_source_in_place(mig_env, monkeypatch):
     hass, tmp_path = mig_env
-    legacy = _legacy(tmp_path)
-    legacy.write_bytes(b"legacy")
+    source = _legacy(tmp_path)
+    _make_legacy_sqlite(source)
+    target = _per_entry(tmp_path, "a")
+    backup = tmp_path / "backup.db"
 
-    def boom(*_a, **_k):
-        raise OSError("copy fail")
+    def boom(_dir):
+        raise OSError("safety sync failed")
 
-    monkeypatch.setattr(migration.shutil, "copy2", boom)
-    result = migration._backup_legacy_file(hass, legacy)
-    assert result is None
+    monkeypatch.setattr(sqlite_files, "_fsync_directory", boom)
+    result = await migration._do_rename(hass, source, target, backup, 1, "a", single=True)
+    assert result.status == "error"
+    assert result.backup_path is None
+    assert source.exists() and not backup.exists() and not target.exists()
 
 
-def test_migrate_multi_rename_error_branch(mig_env):
+async def test_migrate_multi_rename_error_branch(mig_env):
     """Cover branch 216->229: _do_rename error in multi mode."""
     hass, tmp_path = mig_env
     _legacy(tmp_path).write_bytes(b"legacy")
@@ -254,7 +266,7 @@ def test_migrate_multi_rename_error_branch(mig_env):
     b = _make_entry("b")
     fake_err = migration.MigrationResult(status="error", error="fake")
     with patch.object(migration, "_do_rename", return_value=fake_err):
-        result = migration._migrate_multi(
+        result = await migration._migrate_multi(
             hass,
             b,
             [a, b],

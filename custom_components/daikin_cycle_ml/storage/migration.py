@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import shutil
+import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import uuid4
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -21,6 +22,8 @@ from ..repairs import (
     clear_legacy_db_multi_entry,
     raise_legacy_db_multi_entry,
 )
+
+from .sqlite_files import database_destination_exists, move_sqlite_db
 
 _LOGGER = logging.getLogger(__name__)
 _MIGRATION_LOCK = asyncio.Lock()
@@ -61,7 +64,7 @@ def _backup_path(hass: HomeAssistant) -> Path:
     return (
         Path(hass.config.config_dir)
         / ".daikin_backups"
-        / f"{DB_FILENAME}.backup-{stamp}"
+        / f"{DB_FILENAME}.backup-{stamp}-{uuid4().hex}"
     )
 
 
@@ -70,20 +73,6 @@ def _write_marker(hass: HomeAssistant, payload: str) -> None:
         _marker_path(hass).write_text(payload, encoding="utf-8")
     except OSError:
         _LOGGER.exception("failed to write migration marker")
-
-
-def _backup_legacy_file(
-    hass: HomeAssistant, src: Path
-) -> Path | None:
-    try:
-        dst = _backup_path(hass)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
-        _LOGGER.info("legacy DB backed up to %s", dst)
-        return dst
-    except OSError:
-        _LOGGER.exception("failed to back up legacy DB")
-        return None
 
 
 def _select_oldest_entry(
@@ -98,15 +87,20 @@ def _select_oldest_entry(
 async def async_migrate_legacy_db(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> MigrationResult:
-    """Idempotent per-entry DB migration. Never raises."""
-    async with _MIGRATION_LOCK:
-        try:
-            return await _async_migrate_impl(hass, entry)
-        except Exception as err:
-            _LOGGER.exception(
-                "legacy DB migration failed for %s", entry.entry_id
-            )
-            return MigrationResult(status="error", error=str(err))
+    """Idempotent per-entry DB migration; ordinary errors are reported."""
+    async def _run() -> MigrationResult:
+        async with _MIGRATION_LOCK:
+            try:
+                return await _async_migrate_impl(hass, entry)
+            except Exception as err:
+                _LOGGER.exception(
+                    "legacy DB migration failed for %s", entry.entry_id
+                )
+                return MigrationResult(status="error", error=str(err))
+
+    # Cancellation does not interrupt an executor file operation. Hold the
+    # migration lock until any in-progress handoff has finished.
+    return await asyncio.shield(_run())
 
 
 async def _async_migrate_impl(
@@ -126,22 +120,13 @@ async def _async_migrate_impl(
         return MigrationResult(status="skipped")
     all_entries = hass.config_entries.async_entries(DOMAIN)
     n = len(all_entries)
-    backup = _backup_legacy_file(hass, legacy)
-    if backup is None:
-        return MigrationResult(
-            status="error",
-            legacy_path=legacy,
-            error="backup_failed",
-            n_entries=n,
-        )
+    backup = _backup_path(hass)
     if n <= 1:
-        return _migrate_single(hass, entry, legacy, backup, n)
-    return _migrate_multi(
-        hass, entry, all_entries, legacy, backup, n
-    )
+        return await _migrate_single(hass, entry, legacy, backup, n)
+    return await _migrate_multi(hass, entry, all_entries, legacy, backup, n)
 
 
-def _migrate_single(
+async def _migrate_single(
     hass: HomeAssistant,
     entry: ConfigEntry,
     legacy: Path,
@@ -149,7 +134,7 @@ def _migrate_single(
     n: int,
 ) -> MigrationResult:
     target = _per_entry_db_path(hass, entry.entry_id)
-    if target.exists():
+    if await hass.async_add_executor_job(database_destination_exists, target):
         _LOGGER.warning(
             "single-entry migration: target %s exists, keeping legacy",
             target,
@@ -160,17 +145,16 @@ def _migrate_single(
         return MigrationResult(
             status="error",
             legacy_path=legacy,
-            backup_path=backup,
             assigned_entry_id=entry.entry_id,
             n_entries=n,
             error="target_exists",
         )
-    return _do_rename(
+    return await _do_rename(
         hass, legacy, target, backup, n, entry.entry_id, single=True
     )
 
 
-def _migrate_multi(
+async def _migrate_multi(
     hass: HomeAssistant,
     entry: ConfigEntry,
     all_entries: list[ConfigEntry],
@@ -183,12 +167,11 @@ def _migrate_multi(
         return MigrationResult(
             status="error",
             legacy_path=legacy,
-            backup_path=backup,
             error="no_entries",
             n_entries=n,
         )
     target = _per_entry_db_path(hass, oldest.entry_id)
-    if target.exists():
+    if await hass.async_add_executor_job(database_destination_exists, target):
         _LOGGER.warning(
             "multi-entry: target %s exists, keeping legacy", target
         )
@@ -205,12 +188,11 @@ def _migrate_multi(
         return MigrationResult(
             status="error",
             legacy_path=legacy,
-            backup_path=backup,
             assigned_entry_id=oldest.entry_id,
             n_entries=n,
             error="target_exists",
         )
-    result = _do_rename(
+    result = await _do_rename(
         hass, legacy, target, backup, n, oldest.entry_id, single=False
     )
     if result.status == "multi":
@@ -229,7 +211,7 @@ def _migrate_multi(
     return result
 
 
-def _do_rename(
+async def _do_rename(
     hass: HomeAssistant,
     legacy: Path,
     target: Path,
@@ -240,36 +222,16 @@ def _do_rename(
     single: bool,
 ) -> MigrationResult:
     try:
-        orig_size = legacy.stat().st_size
-        legacy.replace(target)
-        new_size = target.stat().st_size
-    except OSError as err:
-        _LOGGER.exception("legacy -> per-entry rename failed")
+        await hass.async_add_executor_job(move_sqlite_db, legacy, target, backup)
+    except (OSError, sqlite3.Error) as err:
+        _LOGGER.exception("legacy -> per-entry SQLite transfer failed")
         return MigrationResult(
             status="error",
             legacy_path=legacy,
-            backup_path=backup,
+            backup_path=backup if await hass.async_add_executor_job(backup.exists) else None,
             assigned_entry_id=assigned_entry_id,
             n_entries=n,
             error=str(err),
-        )
-    if new_size != orig_size:
-        _LOGGER.error(
-            "size mismatch post-rename: %d != %d, rolling back",
-            new_size,
-            orig_size,
-        )
-        try:
-            target.replace(legacy)
-        except OSError:
-            _LOGGER.exception("rollback failed")
-        return MigrationResult(
-            status="error",
-            legacy_path=legacy,
-            backup_path=backup,
-            assigned_entry_id=assigned_entry_id,
-            n_entries=n,
-            error="size_mismatch",
         )
     status = "single" if single else "multi"
     _write_marker(

@@ -328,9 +328,10 @@
   /* #574: the control sensor of the card's heat pump (same device as the card's entities) */
   function entityOf(hass, ids, key) {
     const ents = (hass && hass.entities) || {}, states = (hass && hass.states) || {};
-    const devs = Object.values(ids || {}).map((id) => id && ents[id] && ents[id].device_id).filter(Boolean);
+    const devs = new Set(Object.values(ids || {}).map((id) => id && ents[id] && ents[id].device_id).filter(Boolean));
     const mine = Object.keys(ents).filter((id) => ents[id] && ents[id].platform === DOMAIN && ents[id].translation_key === key && states[id]);
-    return mine.find((id) => devs.includes(ents[id].device_id)) || mine[0] || null;
+    if (devs.size === 1) return mine.find((id) => devs.has(ents[id].device_id)) || null;
+    return devs.size === 0 && mine.length === 1 ? mine[0] : null;
   }
   const ctlEntity = (hass, ids) => entityOf(hass, ids, "control");
   /* who controls the heat pump: state, number of active blueprints, the worst verdict */
@@ -403,29 +404,56 @@
     opts.host.insertBefore(panel, opts.diagBox || null);
     opts.host.appendChild(bar);
     if (opts.diagBox) opts.diagBox.hidden = true;
-    const st = { open: false, data: null, error: null, form: null, at: 0 };
+    const st = { open: false, data: null, error: null, form: null, at: 0, entry: null };
+    let entryVersion = 0, requestVersion = 0;
+    const ids = () => (opts.info() || {}).ids;
+    const currentEntry = () => el._hass ? opts.entry(el._hass, ids()) || null : null;
+    const syncEntry = () => {
+      const entry = currentEntry();
+      if (entry === st.entry) return false;
+      entryVersion += 1;
+      Object.assign(st, { entry, data: null, error: null, form: null, at: 0, scan: false });
+      panel.replaceChildren(); // Even identical field defaults must not keep the old device's draft.
+      return true;
+    };
     const lang = () => (opts.info() || {}).lang || "en";
     const draw = () => {
-      window.dcmPatchSetup(bar, barHtml(lang(), opts.version, st.open, st, ctlOf(el._hass, (opts.info() || {}).ids), svOf(el._hass, (opts.info() || {}).ids), soOf(el._hass, (opts.info() || {}).ids), opts.card));
+      window.dcmPatchSetup(bar, barHtml(lang(), opts.version, st.open, st, ctlOf(el._hass, ids()), svOf(el._hass, ids()), soOf(el._hass, ids()), opts.card));
       panel.hidden = !st.open;
       opts.root.hidden = st.open;
       if (opts.diagBox) opts.diagBox.hidden = !st.open;
       if (st.open) window.dcmPatchSetup(panel, render(opts.card, opts.version, lang(), st, el._hass));
     };
     const load = async (rescan) => {
-      const hass = el._hass, T = tr(lang());
-      const entry = opts.entry(hass, (opts.info() || {}).ids);
+      if (syncEntry()) draw();
+      const hass = el._hass, T = tr(lang()), entry = st.entry;
       if (!hass || !hass.callWS) return;
       if (!entry) { st.error = T.noentry; draw(); return; }
       st.at = Date.now();
+      const version = entryVersion, request = ++requestVersion;
+      const isCurrent = () => version === entryVersion && request === requestVersion && entry === currentEntry();
       try {
         const res = await hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
           service_data: Object.assign({ card: opts.card, language: lang(), entry_id: entry }, rescan === true ? { rescan: true } : {}), return_response: true });
-        st.data = res && res.response; st.error = null;
-      } catch (err) { st.error = fill(T.err, { msg: errText(err) }); }
+        if (!isCurrent()) return;
+        st.data = res && res.response && res.response.entry_id === entry ? res.response : null;
+        st.error = st.data ? null : T.noentry;
+      } catch (err) {
+        if (!isCurrent()) return;
+        st.error = fill(T.err, { msg: errText(err) });
+      }
       st.scan = false; draw();
     };
+    const refresh = () => {
+      const changed = syncEntry();
+      if (changed || !st.open) draw();
+      if (el._hass && (changed || (!st.data && !st.error && Date.now() - st.at > 60000))) load();
+    };
     const save = async () => {
+      if (syncEntry()) { draw(); load(); return; }
+      const entry = st.entry, version = entryVersion;
+      if (!entry || !st.data || st.error || (st.form && st.form.busy)) return;
+      const isCurrent = () => version === entryVersion && entry === currentEntry();
       const T = tr(lang()), values = {};
       for (const inp of panel.querySelectorAll("[data-sf]")) values[inp.getAttribute("data-sf")] = inp.value;
       const settings = changes(st.data.fields, values);
@@ -433,17 +461,21 @@
       st.form = { busy: true }; draw();
       try {
         await el._hass.callWS({ type: "call_service", domain: DOMAIN, service: "set_card_settings",
-          service_data: { card: opts.card, settings, entry_id: st.data.entry_id }, return_response: true });
+          service_data: { card: opts.card, settings, entry_id: entry }, return_response: true });
+        if (!isCurrent()) return;
         st.form = { msg: T.saved };
-        setTimeout(load, 4000);
-      } catch (err) { st.form = { msg: fill(T.failed, { msg: errText(err) }), err: true }; }
+        setTimeout(() => { if (isCurrent()) load(); }, 4000);
+      } catch (err) {
+        if (!isCurrent()) return;
+        st.form = { msg: fill(T.failed, { msg: errText(err) }), err: true };
+      }
       draw();
     };
     const click = (ev) => {
       const path = ev.composedPath ? ev.composedPath() : [ev.target];
       const b = path.find((n) => n && n.getAttribute && n.getAttribute("data-ds"));
       const act = b && b.getAttribute("data-ds");
-      if (act === "toggle") { st.open = !st.open; st.form = null; draw(); if (st.open) load(); }
+      if (act === "toggle") { syncEntry(); st.open = !st.open; st.form = null; draw(); if (st.open) load(); }
       else if (act === "save") save(); else if (act === "tab") { st.open = false; draw(); if (opts.onSettings) opts.onSettings(); } else if (act === "rescan") { st.scan = true; draw(); load(true); }   /* #658: search the energy inputs again */
       else if (act === "nav") {
         /* #658: a page inside Home Assistant, opened in place as HA's own links do */
@@ -452,24 +484,24 @@
         window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
       }
       else if (act === "sv") {
-        const v = svOf(el._hass, (opts.info() || {}).ids);
+        const v = svOf(el._hass, ids());
         if (v) el.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: v.id } }));
       }
       else if (act === "so") {        /* the reports card opens its Solar tab; the other cards the solar sensor */
-        const v = soOf(el._hass, (opts.info() || {}).ids);
+        const v = soOf(el._hass, ids());
         if (opts.onSolar) opts.onSolar(); else if (v) el.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: v.id } }));
       }
       else if (act === "ctl") {
         /* the efficiency card opens its Control tab; the other cards the control sensor */
-        const c = ctlOf(el._hass, (opts.info() || {}).ids);
-        if (opts.onControl) opts.onControl();
+        const c = ctlOf(el._hass, ids());
+        if (c && opts.onControl) opts.onControl();
         else if (c) el.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: c.id } }));
       }
     };
     bar.addEventListener("click", click);
     panel.addEventListener("click", click);
     draw();
-    return { draw: () => { if (!st.data && !st.error && el._hass && Date.now() - st.at > 60000) load(); else if (!st.open) draw(); }, state: st, load };
+    return { draw: refresh, state: st, load };
   }
 
   /* the same node-by-node update as the cards' DCM-PATCH block (#488) */

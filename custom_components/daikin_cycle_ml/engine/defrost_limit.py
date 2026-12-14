@@ -123,7 +123,7 @@ def compute(
         hours = run_s.get(day, 0.0) / 3600.0
         if weight.get(day):
             day_rate = rate_w[day] / weight[day]
-            outdoor: float | None = round(temp_w[day] / weight[day], 1)
+            outdoor: float | None = temp_w[day] / weight[day]
         else:
             day_rate, outdoor = RATE_UNKNOWN, None
         expected += hours * day_rate
@@ -131,7 +131,8 @@ def compute(
         if outdoor is not None and outdoor >= WARM_C and events > WARM_DAY_EVENTS:
             warm_days += 1
         per_day.append({"day": day, "events": events, "run_h": round(hours, 1),
-                        "outdoor": outdoor, "rate": round(day_rate, 2)})
+                        "outdoor": round(outdoor, 1) if outdoor is not None else None,
+                        "rate": round(day_rate, 2)})
 
     limit = max(FLOOR, math.ceil(expected * MARGIN))
     return {

@@ -8,6 +8,7 @@ Marker: C4_COP_DEGRADATION_v1
 """
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any
 
 from ..const import (
@@ -197,6 +198,15 @@ def filter_dirty_hours(
     return [r for r in rows if int(r.get("ts_hour", 0)) not in dirty]
 
 
+def _evidence_bin(row: dict[str, Any]) -> str | None:
+    """Outdoor band for an hour that can contribute to the COP comparison."""
+    outdoor = row.get("outdoor_mean")
+    cop = row.get("cop_mean")
+    if outdoor is None or cop is None or not isfinite(float(cop)) or int(row.get("n_samples") or 0) <= 0:
+        return None
+    return bin_for_outdoor(float(outdoor))
+
+
 def aggregate_by_bin(
     rows: list[dict[str, Any]],
 ) -> dict[str, dict[str, Any]]:
@@ -207,18 +217,11 @@ def aggregate_by_bin(
     """
     acc: dict[str, dict[str, float]] = {}
     for r in rows:
-        outdoor = r.get("outdoor_mean")
-        if outdoor is None:
-            continue
-        label = bin_for_outdoor(float(outdoor))
+        label = _evidence_bin(r)
         if label is None:
             continue
-        n = int(r.get("n_samples") or 0)
-        if n <= 0:
-            continue
-        cop = r.get("cop_mean")
-        if cop is None:
-            continue
+        n = int(r["n_samples"])
+        cop = float(r["cop_mean"])
         b = acc.setdefault(label, {
             "hours": 0.0, "n_samples": 0.0,
             "cop_sum": 0.0, "cop_w": 0.0,
@@ -226,10 +229,10 @@ def aggregate_by_bin(
         })
         b["hours"] += 1
         b["n_samples"] += n
-        b["cop_sum"] += float(cop) * n
+        b["cop_sum"] += cop * n
         b["cop_w"] += n
         lwt = r.get("lwt_mean")
-        if lwt is not None:
+        if lwt is not None and isfinite(float(lwt)):
             b["lwt_sum"] += float(lwt) * n
             b["lwt_w"] += n
     out: dict[str, dict[str, Any]] = {}
@@ -287,18 +290,24 @@ def _distinct_days(rows: list[dict[str, Any]]) -> int:
     return len({int(r["ts_hour"]) // 24 for r in rows if "ts_hour" in r})
 
 
-def _weighted_lwt(rows: list[dict[str, Any]]) -> float | None:
-    """n_samples-weighted mean of lwt_mean across hourly rows."""
-    vals: list[float] = []
-    ws: list[float] = []
-    for r in rows:
-        lwt = r.get("lwt_mean")
-        n = r.get("n_samples")
-        if lwt is None or n is None or float(n) <= 0:
-            continue
-        vals.append(float(lwt))
-        ws.append(float(n))
-    return weighted_mean(vals, ws)
+def _matched_lwt(
+    merged: list[dict[str, Any]], recent_bins: dict[str, dict[str, Any]],
+    prev_bins: dict[str, dict[str, Any]],
+) -> tuple[float | None, float | None]:
+    """Use the same weather weights on both sides, only where both have LWT."""
+    recent, previous, weights = [], [], []
+    for band in merged:
+        label = band["range"]
+        r, p = recent_bins[label]["lwt_mean"], prev_bins[label]["lwt_mean"]
+        if r is not None and p is not None:
+            recent.append(r)
+            previous.append(p)
+            weights.append(band["weight"])
+    return weighted_mean(recent, weights), weighted_mean(previous, weights)
+
+
+def _excluded_ratio(total: int, clean: int) -> float:
+    return (total - clean) / total if total else 0.0
 
 
 def _dynamic_min_samples(n_bins: int) -> int:
@@ -337,8 +346,9 @@ def analyze_degradation(
     bins present in both windows -> weighted mean of ratios. Returns
     a dict ready for DataSnapshot / attrs.
 
-    week_pct is None when: no bins survive, samples below dynamic
-    floor, or distinct days below min_days. severity_raw reflects
+    week_pct is None when no bins survive, either window has too few
+    matched samples or days, or matched dirty-hour skew is excessive.
+    Overall coverage remains separately visible. severity_raw reflects
     base tier; severity applies LWT downgrade.
     """
     recent_clean = filter_dirty_hours(recent_rows, dirty_hours)
@@ -359,6 +369,14 @@ def analyze_degradation(
     n_days_recent = _distinct_days(recent_clean)
     n_days_prev = _distinct_days(prev_clean)
 
+    matched = {b["range"] for b in merged}
+    matched_recent = [r for r in recent_clean if _evidence_bin(r) in matched]
+    matched_prev = [r for r in prev_clean if _evidence_bin(r) in matched]
+    matched_samples_recent = sum(int(r["n_samples"]) for r in matched_recent)
+    matched_samples_prev = sum(int(r["n_samples"]) for r in matched_prev)
+    matched_days_recent = _distinct_days(matched_recent)
+    matched_days_prev = _distinct_days(matched_prev)
+
     n_bins_used = len(merged)
     dyn_min = _dynamic_min_samples(n_bins_used)
 
@@ -376,17 +394,14 @@ def analyze_degradation(
     n_prev_all = len(prev_rows)
     excluded_recent = n_recent_all - len(recent_clean)
     excluded_prev = n_prev_all - len(prev_clean)
-    ratio_recent = (
-        excluded_recent / n_recent_all if n_recent_all > 0 else 0.0
+    exclusion_skew = abs(_excluded_ratio(n_recent_all, len(recent_clean)) -
+                         _excluded_ratio(n_prev_all, len(prev_clean)))
+    matched_exclusion_skew = abs(
+        _excluded_ratio(sum(_evidence_bin(r) in matched for r in recent_rows), len(matched_recent)) -
+        _excluded_ratio(sum(_evidence_bin(r) in matched for r in prev_rows), len(matched_prev))
     )
-    ratio_prev = (
-        excluded_prev / n_prev_all if n_prev_all > 0 else 0.0
-    )
-    exclusion_skew = abs(ratio_recent - ratio_prev)
 
-    # LWT shift detection
-    lwt_recent = _weighted_lwt(recent_clean)
-    lwt_prev = _weighted_lwt(prev_clean)
+    lwt_recent, lwt_prev = _matched_lwt(merged, recent_bins, prev_bins)
     lwt_shift_c_val = 0.0
     if lwt_recent is not None and lwt_prev is not None:
         lwt_shift_c_val = abs(lwt_recent - lwt_prev)
@@ -395,17 +410,13 @@ def analyze_degradation(
     # validity gate
     valid = (
         week_pct is not None
-        and n_samples_recent >= dyn_min
-        and n_days_recent >= min_days
-        and exclusion_skew < skew_max
+        and min(matched_samples_recent, matched_samples_prev) >= dyn_min
+        and min(matched_days_recent, matched_days_prev) >= min_days
+        and matched_exclusion_skew < skew_max
     )
-    if not valid:
-        week_pct_out: float | None = week_pct if week_pct is not None else None
-    else:
-        week_pct_out = week_pct
 
     severity_raw = severity_for_pct(
-        week_pct_out if valid else None,
+        week_pct if valid else None,
         threshold=threshold, critical=critical,
     )
     severity, downgraded = downgrade_for_lwt(
@@ -415,7 +426,7 @@ def analyze_degradation(
     return {
         "mode": "heating",
         "window_days": window_days,
-        "week_pct": week_pct_out if valid else None,
+        "week_pct": week_pct if valid else None,
         "week_pct_raw": week_pct,
         "severity": severity,
         "severity_raw": severity_raw,
@@ -426,6 +437,11 @@ def analyze_degradation(
         "n_samples_prev": n_samples_prev,
         "n_days_recent": n_days_recent,
         "n_days_prev": n_days_prev,
+        "n_matched_samples_recent": matched_samples_recent,
+        "n_matched_samples_prev": matched_samples_prev,
+        "n_matched_days_recent": matched_days_recent,
+        "n_matched_days_prev": matched_days_prev,
+        "matched_exclusion_skew": matched_exclusion_skew,
         "n_bins_used": n_bins_used,
         "dynamic_min_samples": dyn_min,
         "bins_used": merged,

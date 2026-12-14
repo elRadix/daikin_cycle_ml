@@ -19,10 +19,10 @@ from typing import Any
 # The versions this release ships (blueprints/*/daikin_cycle_ml/*.yaml;
 # tests/test_625_blueprint_settings.py pins them to the files).
 BLUEPRINT_VERSIONS: dict[str, str] = {
-    "damped_lwt_comfort_trim": "1.9.1",
+    "damped_lwt_comfort_trim": "1.9.2",
     "room_temp_climate_start_stop": "1.5.1",
     "mild_weather_turnover_guard": "1.7.1",
-    "learning_phase_guard": "1.3.0",
+    "learning_phase_guard": "1.3.1",
     "p1p2_curve_sync": "1.3.0",
     "smart_hot_water": "1.1.0",          # #642 PR 2; beta.2 move mode
     "solar_boost": "1.0.0",              # #641 PR 4
@@ -89,6 +89,13 @@ def _ver(v: Any) -> tuple[int, ...]:
         return ()
 
 
+def level_for(blueprint: str, record: Any) -> int:
+    """Only apply tuning whose stored blueprint identity is verified."""
+    if blueprint not in WIDEN or not isinstance(record, Mapping) or record.get("blueprint") != blueprint:
+        return 0
+    return int(record.get("level") or 0)
+
+
 def tune(state: dict[str, Any], now: float, hunting: Mapping[str, str]) -> bool:
     """Widen the automations in ``hunting`` (automation -> blueprint) one
     step, relax the quiet ones; True when something changed."""
@@ -97,8 +104,11 @@ def tune(state: dict[str, Any], now: float, hunting: Mapping[str, str]) -> bool:
     for auto, bp in hunting.items():
         if bp not in WIDEN:
             continue
-        t = tun.setdefault(auto, {"level": 0, "ts": None})
-        t["blueprint"] = bp
+        t = tun.get(auto)
+        if t is None or t.get("blueprint") != bp:
+            # The automation ID may have been reused. Restart both the
+            # tuning level and the episode timer for the new blueprint.
+            t = tun[auto] = {"level": 0, "ts": None, "blueprint": bp}
         if t["level"] < MAX_LEVEL and (t["ts"] is None or now - float(t["ts"]) >= WIDEN_GAP_S):
             t["level"] += 1
             t["ts"] = now
@@ -190,7 +200,7 @@ def per_automation(base: Mapping[str, Any], tuning: Mapping[str, Any],
         bp = str(info.get("blueprint") or "")
         if bp not in INPUTS:
             continue
-        level = int((tuning.get(auto) or {}).get("level") or 0)
+        level = level_for(bp, tuning.get(auto))
         values = tuned(base, bp, level)
         inputs = info.get("inputs") or {}
         house = uses_house(bp, inputs, versions.get(auto))

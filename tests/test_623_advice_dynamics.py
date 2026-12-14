@@ -179,9 +179,9 @@ def test_time_mean():
     tm.record(600.0, None)
     assert tm.mean(600.0) is None                                      # 10 min only
     tm.record(1800.0, 22.0)
-    assert tm.mean(1800.0) == (21.5, 30)
-    tm.record(5500.0, 20.0)                                            # the first two drop
-    assert tm.mean(5500.0) is None and len(tm.rows) == 1
+    assert tm.mean(1800.0) is None                                    # the two endpoints don't cover the gap
+    tm.record(5621.0, 20.0)                                            # the older evidence ages out
+    assert tm.mean(5621.0) is None and len(tm.rows) == 1
 
 
 # --- 3. the room override of the curve advice -------------------------------------

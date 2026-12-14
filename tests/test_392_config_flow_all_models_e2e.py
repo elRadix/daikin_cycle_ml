@@ -1,11 +1,12 @@
-"""#392: config-flow E2E through HA's real flow manager, for EVERY model.
+"""#392: config-flow E2E through HA's real flow manager, for every eligible model.
 
-For each wizard model (MODEL_CHOICES minus 'custom', which has its own
-JSON path covered elsewhere):
+For each eligible setup model (except Custom, whose JSON path is covered
+elsewhere):
   user (family) -> model -> attributes -> cycle -> pendulum -> quality
   -> notifications -> finalize -> create_entry
 The model step validates the choice against its family dropdown, so this
-also proves every model is selectable.
+also proves every eligible model is selectable. Legacy-only models are
+loaded as pre-existing entries, not created through new setup.
 
 For a representative set, the entry is then set up for real and the
 hp_specs sensor must report the corrected datasheet; the options flow
@@ -17,15 +18,16 @@ import json
 from pathlib import Path
 
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.const import (
     DOMAIN,
-    MODEL_CHOICES,
     MODEL_CUSTOM,
     REQUIRED_ATTRIBUTES,
     SOURCE_SENSOR_ENTITY,
     family_for_model,
 )
+from custom_components.daikin_cycle_ml.engine.model_catalog import FLAGGED_NON_CATALOGUE, setup_models
 from homeassistant.config_entries import ConfigEntryState
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,7 +35,7 @@ DS = json.loads(
     (ROOT / "custom_components/daikin_cycle_ml/data/datasheets.json").read_text()
 )["models"]
 
-WIZARD_MODELS = [m for m in MODEL_CHOICES if m != MODEL_CUSTOM]
+WIZARD_MODELS = [m for m in setup_models() if m != MODEL_CUSTOM]
 
 STEP_INPUT = {
     "attributes": {},
@@ -105,7 +107,6 @@ SETUP_MODELS = [
     "erga08evh7",   # new datasheet entry
     "edla16d3v3",   # was missing points
     "erga04eav3",   # A7/W55 -> A7/W45 relabel
-    "epra04eav3",   # not in catalogue: must still load
     "basisprofiel",
 ]
 
@@ -114,6 +115,21 @@ SETUP_MODELS = [
 async def test_setup_options_unload_after_wizard(hass, model):
     r = await _run_wizard(hass, model)
     entry = hass.config_entries.async_get_entry(r["result"].entry_id)
+    await _assert_loaded_options_and_unload(hass, entry, model)
+
+
+@pytest.mark.parametrize("model", sorted(FLAGGED_NON_CATALOGUE))
+async def test_existing_legacy_model_loads_for_real_and_keeps_model(hass, model):
+    _set_source(hass)
+    entry = MockConfigEntry(domain=DOMAIN, version=1, data={
+        "model": model, "source_sensor": SOURCE_SENSOR_ENTITY, "attribute_mode": "auto",
+    })
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await _assert_loaded_options_and_unload(hass, entry, model)
+
+
+async def _assert_loaded_options_and_unload(hass, entry, model):
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
 
@@ -124,8 +140,11 @@ async def test_setup_options_unload_after_wizard(hass, model):
         ds = DS[model]
         assert specs.attributes.get("nom_cop") == ds["nom_cop"]
         a7 = [p for p in specs.attributes.get("points") or [] if p["label"] == "A7/W35"]
-        if any(p["label"] == "A7/W35" for p in ds.get("points", [])):
-            assert a7 and a7[0]["cop"] == ds["nom_cop"]
+        point = next((p for p in ds.get("points", []) if p["label"] == "A7/W35"), None)
+        if point is not None:
+            # Preserve the stored point as-is, even when a legacy model's
+            # old reference differs from its separate nominal metadata.
+            assert a7 and a7[0]["cop"] == point["cop"]
         else:  # unverified, no curve (e.g. epra04eav3): loads without COP points
             # #467: only the nominal kW as maximum heat at A7/W35, no COP
             assert all("cop" not in p and p["hmax"] == ds["kw"] for p in a7)

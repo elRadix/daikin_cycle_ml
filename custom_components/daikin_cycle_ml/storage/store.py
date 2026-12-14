@@ -8,6 +8,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..engine.cycle_events import is_run_segment
+
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_MAXLEN = 500
@@ -262,6 +264,7 @@ class CycleStore:
             and c["start_ts"] >= cutoff and c["start_ts"] <= future
             and c.get("mode") == mode
             and _is_transient_int(c.get("is_transient")) == 0
+            and not is_run_segment(c)
             and isinstance(c.get("duration_s"), (int, float))
             and float(c["duration_s"]) < duration_threshold_s
         )
@@ -279,6 +282,7 @@ class CycleStore:
             and c["start_ts"] >= cutoff and c["start_ts"] <= future
             and c.get("mode") == mode
             and _is_transient_int(c.get("is_transient")) == 0
+            and not is_run_segment(c)
             and isinstance(c.get("duration_s"), (int, float))
             and float(c["duration_s"]) < duration_threshold_s
         ]

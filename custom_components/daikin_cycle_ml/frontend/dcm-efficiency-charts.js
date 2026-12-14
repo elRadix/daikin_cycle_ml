@@ -195,8 +195,12 @@
     if (two.current_curve) s += `<polyline points="${path(two.current_curve)}" fill="none" stroke="${C2.cur}" stroke-width="2" stroke-dasharray="2 3" data-c2="cur"/>`;
     if (fin(two.low_lwt_c) && fin(two.high_lwt_c)) s += `<polyline points="${path(two)}" fill="none" stroke="${C2.adv}" stroke-width="2.5" data-c2="adv"/>`;
     if (Cv.fit) {
-      const a = Cv.fit.a, b = Cv.fit.b;
-      s += `<line x1="${x(xLo)}" y1="${y(a + b * xLo).toFixed(1)}" x2="${x(xHi)}" y2="${y(a + b * xHi).toFixed(1)}" stroke="${C.buh}" stroke-width="2" stroke-dasharray="6 4"/>`;
+      const { a, b, lo, hi } = Cv.fit;
+      const segment = (from, to, extrapolated) => from >= to ? "" : `<line data-curve-fit="${extrapolated ? "extrapolated" : "supported"}"`
+        + ` x1="${x(from)}" y1="${y(a + b * from).toFixed(1)}" x2="${x(to)}" y2="${y(a + b * to).toFixed(1)}"`
+        + ` stroke="${C.buh}" stroke-width="2" stroke-dasharray="${extrapolated ? "1 4" : "6 4"}"`
+        + (extrapolated ? ` opacity="0.6"><title>${esc(t.fit_extrap)}</title></line>` : "/>");
+      s += segment(xLo, clampX(lo), true) + segment(clampX(lo), clampX(hi), false) + segment(clampX(hi), xHi, true);
     }
     if (Cv.pts.length > 1) s += `<polyline points="${Cv.pts.map((p) => `${x(clampX(p.x)).toFixed(1)},${y(p.y).toFixed(1)}`).join(" ")}" fill="none" stroke="${C.cop}" stroke-width="1.5" opacity="0.6"/>`;
     Cv.pts.forEach((p) => {

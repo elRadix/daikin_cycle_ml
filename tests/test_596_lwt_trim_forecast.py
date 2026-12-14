@@ -147,7 +147,7 @@ def _run(st: dict[str, Any], inp: dict[str, Any], now: float) -> bool:
     """One evaluation with the room settled at ``room_c`` (#623: the room
     error is the mean of the last hour, read once 15 min are in)."""
     if isinstance(inp.get("room_c"), (int, float)):
-        st["room_hist"] = [[now - m.ROOM_COLLECT_S, inp["room_c"]]]
+        st["room_hist"] = [[now - i * m.EVAL_S, inp["room_c"]] for i in (3, 2, 1)]
     return m.step(st, inp, now)
 
 
@@ -165,7 +165,7 @@ def test_room_error_is_the_mean_of_the_last_hour() -> None:
     assert d["room_error_k"] == pytest.approx(21.0 - 20.25, abs=0.01)   # mean 20.25, not 18
     # older than an hour drops; a missing reading adds nothing
     st["room_hist"] = [[now - 4000, 10.0], [now - 1000, 21.0]]
-    assert m.room_window(st, None, now) == {"mean_c": 21.0, "min": 17}
+    assert m.room_window(st, None, now) is None and st["room_hist"] == []
     assert m.room_window(m.new_state(), None, now) is None
 
 
@@ -231,3 +231,22 @@ def test_unknown_without_a_previous_value() -> None:
     st = m.new_state()
     _run(st, _inp(now, outdoor_c=25.0), now)
     assert st["detail"]["reason"] == "no_heat_demand"                  # the parts stay visible
+
+
+def test_sparse_room_readings_and_long_poll_gaps_restart_collection():
+    now = _at(20)
+    st = m.new_state()
+    for i, room in enumerate((20, None, None, 20, 20)):
+        ts = now + i * m.EVAL_S
+        assert m.step(st, _inp(ts, room_c=room), ts)
+    assert st["value"] is None and st["reason"] == "collecting_room"
+    assert st["passes"] == 0
+    now += 10 * m.EVAL_S
+    for i in range(5):
+        ts = now + i * (m.EVAL_S + 15)
+        assert m.step(st, _inp(ts, room_c=20), ts)
+        if i < 4:
+            assert st["value"] is None
+        if i == 3:
+            assert st["detail"]["room_window_min"] == 15 and st["passes"] == 1
+    assert st["value"] == 2

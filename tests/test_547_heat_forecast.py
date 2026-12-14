@@ -12,6 +12,7 @@ import time
 
 import pytest
 
+from custom_components.daikin_cycle_ml import coordinator as c_mod
 from custom_components.daikin_cycle_ml import sensor as s_mod
 from custom_components.daikin_cycle_ml.engine import day_forecast as df
 from custom_components.daikin_cycle_ml.storage import report_builder as rb
@@ -81,6 +82,24 @@ def test_sun_missing_seconds_and_the_room_from_the_fit():
     assert warm["expected_so_far_kwh"] == pytest.approx(1.0) and warm["tomorrow_cop"] == 3.0
 
 
+@pytest.mark.parametrize("continuous", [True, False])
+def test_imputed_elapsed_hours_keep_the_same_minimum_output(continuous: bool) -> None:
+    models = _models(dhw={}, continuous=continuous, pmin={"a_kw": 6.0})
+    partial = df.new_hours()
+    for hour in range(4):
+        df.tick_hours(partial, hour, dt_s=3600.0, t_out=None if hour in (1, 2) else 0.0,
+                      el_total=2.0 * (hour + 1), th_total=6.0 * (hour + 1))
+    args = {"elapsed_s": 4 * 3600.0, "weekday": 2, "t_in": 20.0, "sun_h": 0.0, "el_so_far": 8.0}
+    complete = df.forecast(models, _hours(4, el_per_h=2.0), **args)
+    missing = df.forecast(models, partial, **args)
+    assert complete["t_out_so_far"] == missing["t_out_so_far"] == 0.0
+    assert complete["expected_so_far_kwh"] == missing["expected_so_far_kwh"] == (8.0 if continuous else 6.4)
+    assert complete["today_el_kwh"] == missing["today_el_kwh"] == (48.0 if continuous else 38.4)
+    assert complete["today_heat_kwh"] == missing["today_heat_kwh"] == (144.0 if continuous else 115.2)
+    assert complete["min_output_floor"] == missing["min_output_floor"]
+    assert complete["delta_pct"] == missing["delta_pct"] == (0.0 if continuous else 25.0)
+
+
 @pytest.mark.parametrize(("recent", "conf"), [
     ({"forecast_wape_pct": 20.0, "forecast_days": 10}, "medium"),
     ({"forecast_wape_pct": 30.0, "forecast_days": 10}, "low"),
@@ -114,11 +133,13 @@ async def test_coordinator_models_ticks_and_sensor(tmp_path):
         c = _coord(db)
         await c.async_refresh_report_summary()
         assert c._expect_models["fit"]["ua_w_k"] == pytest.approx(250.0, rel=0.05)
-        c._energy_acc = {"heating": {"th": 9.0, "el": 3.0}, "dhw": {"th": 2.6, "el": 1.0}, "cooling": {"th": 0.0, "el": 0.0}}
-        c._building_acc = {"indoor_sum": 20.5 * 600, "indoor_s": 600.0, "sun_h": 0.0}
-        c._tick_forecast_hours({"Outdoor air temp.(R1T)": 3.0}, 300.0)
-        c._tick_forecast_hours({"Outdoor air temp.(R1T)": 99.0}, 300.0)     # out of range: no outdoor
-        hour = str(time.localtime().tm_hour)
+        now = time.time()
+        day = c_mod._forecast_day(None, now)
+        c._forecast_acc(day).update(th=11.6, el=4.0, dhw=1.0, indoor_sum=20.5 * 600, indoor_s=600.0)
+        c._forecast_from_midnight = True
+        c._tick_forecast_hours({"Outdoor air temp.(R1T)": 3.0}, 300.0, now)
+        c._tick_forecast_hours({"Outdoor air temp.(R1T)": 99.0}, 300.0, now)     # out of range: no outdoor
+        hour = str(day.local.hour)
         assert c._forecast_hours[hour]["out_s"] == 300.0 and c._forecast_hours[hour]["el"] == 4.0
         f = c.heat_forecast
         assert f["actual_so_far_kwh"] == 4.0 and f["state"] is not None and f["confidence"] in ("high", "medium", "low")
@@ -131,13 +152,13 @@ async def test_coordinator_models_ticks_and_sensor(tmp_path):
         assert "heat_forecast" in s_mod.LARGE_ATTR_SENSORS
         assert "hourly" in s_mod.DaikinCycleMLLargeSensor._unrecorded_attributes
         # the hours survive a restart with the day's accumulators
-        payload = c._report_acc_payload()
+        await c._persist_forecast_acc()
         fresh = _coord(db)
-        fresh._restore_report_acc(payload)
+        await fresh._restore_forecast_acc(now)
         assert fresh._forecast_hours == c._forecast_hours
         # a fresh coordinator without models or hours: learning, never raises
         assert _coord().heat_forecast["confidence"] == "learning"
-        assert _coord()._tick_forecast_hours({}, 30.0) is None
+        assert _coord()._tick_forecast_hours({}, 30.0, now) is None
     finally:
         await db.async_close()
         await asyncio.sleep(0.05)

@@ -297,6 +297,7 @@
       }
     },
     "error": {
+      "model_unavailable": "Questo modello non è disponibile per una nuova selezione. Scegli un modello supportato, il profilo base o un modello personalizzato.",
       "entity_not_found": "Sensore non trovato",
       "missing_attributes": "Al sensore mancano uno o più attributi ESPAltherma richiesti. Consulta la descrizione per l'elenco esatto oppure passa alla modalità attributi Manuale.",
       "invalid_json": "JSON non valido",

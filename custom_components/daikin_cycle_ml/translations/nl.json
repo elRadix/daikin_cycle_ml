@@ -297,6 +297,7 @@
       }
     },
     "error": {
+      "model_unavailable": "Dit model is niet beschikbaar voor een nieuwe selectie. Kies een ondersteund model, het basisprofiel of een aangepast model.",
       "entity_not_found": "Sensor niet gevonden",
       "missing_attributes": "Sensor mist een of meer vereiste ESPAltherma-attributen. Zie de beschrijving voor de exacte lijst, of schakel Attribuutmodus naar Handmatig.",
       "invalid_json": "Ongeldige JSON",

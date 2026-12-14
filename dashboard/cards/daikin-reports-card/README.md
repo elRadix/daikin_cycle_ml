@@ -140,8 +140,11 @@ inputs need a look (for example *2 to check*). The tab has:
 Once an automation uses a Daikin Cycle ML blueprint, a badge next to
 **⚙ Setup** says who controls the heat pump (🤖 *Controlled by 2
 blueprint(s)*, ✋ *Manual control*; orange when a blueprint needs a look).
-Tap it for the Control sensor; the Efficiency card's **Control** tab has the
-details and the on / off switches ([blueprint guide](../../../docs/BLUEPRINTS.md)).
+Tap it for the selected heat pump's Control sensor; the Efficiency
+card's **Control** tab has the details and the on / off switches
+([blueprint guide](../../../docs/BLUEPRINTS.md)). Changing the card's
+device reloads Setup for the new heat pump and discards any unsaved changes
+for the previous one.
 
 A second badge shows the saving once it is measured (#639): for example
 *📉 −8 % energy this month · COP +0.3*, against your own frozen baseline at

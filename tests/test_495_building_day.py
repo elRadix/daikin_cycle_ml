@@ -72,7 +72,7 @@ def test_tick_and_day_fields():
 def test_day_fields_empty_and_old_payload():
     empty = bd.day_fields({})
     assert empty["indoor_mean"] is None and empty["indoor_source"] is None
-    assert empty["heat_sh_signed_kwh"] is None and empty["sun_h"] == 0.0
+    assert empty["heat_sh_signed_kwh"] is None and empty["sun_h"] is None and empty["sun_observed_s"] == 0
     bad = bd.restore({"building": {"indoor_s": "x", "indoor_src": "nonsense", "indoor_first": True}})
     assert bad["indoor_s"] == 0.0 and bad["indoor_src"] is None and bad["indoor_first"] is None
 

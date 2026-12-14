@@ -159,6 +159,11 @@ up a warmer curve is not advised at all.
 | Carnot | 40–80 % of the physical maximum (typical 40–70 %) (condensing = water + 2 K, evaporating = outdoor − 6 K) | 30–40 %: watch; below 30 %: act; above 80 %: check the meter |
 | Heat balance | Heat in the water (flow × ΔT) within 15 % of power × COP | 15–30 %: watch; more: act (a sensor is off) |
 
+The live curve comparison needs measured outdoor bands spanning at least
+4 K. It only grades readings between the centres of the coldest and warmest
+bands used in the fit. Dotted extensions outside that range are extrapolations,
+not live verdicts.
+
 These limits are general rules for Daikin air-to-water heat pumps, not
 a service diagnosis. When a verdict says *act*, check the measurement
 first (power meter, flow sensor), then the installation.

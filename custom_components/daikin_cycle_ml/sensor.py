@@ -74,6 +74,7 @@ from .entity import DaikinCycleMLEntity, async_remove_stale_entities
 from .storage.store import _is_transient_int
 from .engine.cycle_events import SPLIT_GAP_S, continues
 from .const import MAX_CYCLE_DURATION_S
+from .temperature_sensor import read_configured_temperature_c
 
 _ALERTS_ATTR_MAX_ITEMS = 10
 _ALERTS_ATTR_BYTE_LIMIT = 14 * 1024  # 14 KB safety margin under HA's 16384
@@ -402,13 +403,10 @@ def _live_temps(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     temps: dict[str, Any] = dict(
         _live_temps_from_view(_build_compat_view(getattr(s, "attrs", None) or {}))
     )
-    ent = getattr(c, "indoor_temp_entity", None)
     hass = getattr(c, "hass", None)
-    if isinstance(ent, str) and ent and hass is not None:
-        st = hass.states.get(ent)
-        room = _safe_float_text(st.state) if st is not None else None
-        if room is not None:
-            temps["room_c"] = room
+    room = read_configured_temperature_c(hass, getattr(c, "indoor_temp_entity", None))
+    if room is not None:
+        temps["room_c"] = room
     # the user's own room setpoint, else the controller's RT setpoint, else
     # the home profile's reference indoor temperature (#613); the card says
     # where it comes from and where to set it when there is none
@@ -1013,6 +1011,11 @@ def _attrs_cop_degradation_week_pct(
         "n_samples_prev": d.get("n_samples_prev"),
         "n_days_recent": d.get("n_days_recent"),
         "n_days_prev": d.get("n_days_prev"),
+        "n_matched_samples_recent": d.get("n_matched_samples_recent"),
+        "n_matched_samples_prev": d.get("n_matched_samples_prev"),
+        "n_matched_days_recent": d.get("n_matched_days_recent"),
+        "n_matched_days_prev": d.get("n_matched_days_prev"),
+        "matched_exclusion_skew": d.get("matched_exclusion_skew"),
         "n_bins_used": d.get("n_bins_used"),
         "dynamic_min_samples": d.get("dynamic_min_samples"),
         "bins_used": d.get("bins_used", []),

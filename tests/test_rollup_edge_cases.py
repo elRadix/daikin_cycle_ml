@@ -37,7 +37,7 @@ def _sample(ts, mode="heating", cop=5.0, *, boiler_active=0, **overrides):
 async def test_rollup_excludes_cofire_samples(tmp_path):
     db = await _mk_db(tmp_path)
     try:
-        now = (time.time() // 3600) * 3600 + 1800  # mid-hour to avoid boundary flake
+        now = (time.time() // 3600) * 3600 - 1800  # midpoint of the completed hour
         for i in range(3):
             await db.async_insert_cop_sample(_sample(now - i * 60, "heating", 6.0, boiler_active=0))
         for i in range(2):
@@ -58,13 +58,13 @@ async def test_rollup_handles_mixed_modes_same_hour(tmp_path):
     db = await _mk_db(tmp_path)
     try:
         now = time.time()
-        base_hour = (now // 3600) * 3600
+        base_hour = (now // 3600 - 1) * 3600
         for i in range(3):
             await db.async_insert_cop_sample(_sample(base_hour + 60 + i * 60, "dhw", 3.5))
         for i in range(5):
             await db.async_insert_cop_sample(_sample(base_hour + 600 + i * 60, "heating", 6.0))
         await db.async_rollup_cop_hourly(window_hours=48)
-        rows = await db.async_query_cop_hourly(since_ts=now - 3600)
+        rows = await db.async_query_cop_hourly(since_ts=base_hour)
         assert len(rows) == 2
         modes = {r["mode"]: r for r in rows}
         assert modes["dhw"]["n_samples"] == 3
@@ -95,7 +95,7 @@ async def test_rollup_handles_null_lwt_outdoor_flow(tmp_path):
             }
         )
         await db.async_rollup_cop_hourly(window_hours=48)
-        rows = await db.async_query_cop_hourly(since_ts=now - 3600)
+        rows = await db.async_query_cop_hourly(since_ts=((now - 60) // 3600) * 3600)
         assert len(rows) == 1
         assert rows[0]["lwt_mean"] is None
         assert rows[0]["cop_mean"] == 5.0
@@ -110,7 +110,7 @@ async def test_rollup_mode_none_becomes_unknown(tmp_path):
         now = time.time()
         await db.async_insert_cop_sample(_sample(now - 60, mode=None, cop=5.0))
         await db.async_rollup_cop_hourly(window_hours=48)
-        rows = await db.async_query_cop_hourly(since_ts=now - 3600)
+        rows = await db.async_query_cop_hourly(since_ts=((now - 60) // 3600) * 3600)
         assert len(rows) == 1
         assert rows[0]["mode"] == "unknown"
     finally:

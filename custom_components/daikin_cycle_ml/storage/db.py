@@ -11,14 +11,14 @@ import sqlite3
 import time
 from collections import deque
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import aiosqlite
 
 from ..const import DAILY_SUMMARY_BACKFILL_KEY, MAX_COP, MAX_THERMAL_KW
 from ..engine.cycle_events import is_run_segment
 from ..engine.physics import COP_FLOOR
-from ..ml.features import VECTOR_LEN
+from ..ml.features import VECTOR_LEN, extract_feature_vector
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -211,6 +211,7 @@ class CycleDB:
             maxlen=PENDING_COP_SAMPLES_MAX
         )
         self._cop_locked_logged = False
+        self._cop_write_lock = asyncio.Lock()
         self.last_vacuum: dict[str, Any] = {}
 
     @property
@@ -339,6 +340,19 @@ class CycleDB:
     async def async_close(self) -> None:
         if self._conn is None:
             return
+        if self._pending_cop_samples:
+            # No new sample is guaranteed during shutdown. Cap the SQLite
+            # lock wait independently of the connection's ordinary timeout.
+            try:
+                await self._conn.execute("PRAGMA busy_timeout = 1000")
+                await self.async_flush_pending_cop_samples()
+            except Exception:
+                _LOGGER.exception("COP shutdown flush failed")
+            if self._pending_cop_samples:
+                _LOGGER.warning(
+                    "Closing database with %d unsaved queued COP sample(s)",
+                    len(self._pending_cop_samples),
+                )
         await self._conn.close()
         self._conn = None
 
@@ -353,7 +367,7 @@ class CycleDB:
             "rps_max, rps_avg, outdoor_temp, buh_used, defrost_used, "
             "quality_score, label, cluster_id, cop_avg, "
             "cop_sample_count, cop_sample_stdev, cop_confidence, "
-            "thermal_kw_avg, is_transient "
+            "thermal_kw_avg, is_transient, is_run_segment "
             "FROM cycles ORDER BY start_ts DESC LIMIT ?",
             (limit,),
         )
@@ -366,7 +380,7 @@ class CycleDB:
             "buh_used", "defrost_used", "quality_score", "label",
             "cluster_id", "cop_avg", "cop_sample_count",
             "cop_sample_stdev", "cop_confidence",
-            "thermal_kw_avg", "is_transient",
+            "thermal_kw_avg", "is_transient", "is_run_segment",
         )
         return [dict(zip(cols, r)) for r in reversed(raw_list)]
 
@@ -1300,6 +1314,66 @@ class CycleDB:
         await conn.commit()
         return merged_count
 
+    async def _merged_cop(
+        self,
+        conn: Any,
+        rows: list[aiosqlite.Row],
+        ids: list[int],
+        start: float,
+        end: float,
+        mode: str,
+    ) -> tuple[float | None, int, float | None, str, float | None] | None:
+        """Same-mode raw statistics, or an estimate from stored segment means.
+
+        Raw samples and stored means may describe the same observations, so
+        never add their counts together. The stored fallback weights the
+        segment means by their known sample counts; those means can be
+        power-weighted originally, so do not mark the result as high
+        confidence. Without a usable count we cannot safely merge that
+        stored measurement at all.
+        """
+        measured = [row for row in rows if row["cop_avg"] is not None]
+        if any((row["cop_sample_count"] or 0) <= 0 for row in measured):
+            return None
+        stored_n = sum(int(row["cop_sample_count"]) for row in measured)
+        ph = ",".join("?" * len(ids))
+        # Count original-mode rows before discarding outliers and transition
+        # artifacts. Removing a known bad sample doesn't mean history was
+        # lost, and must not send us back to a possibly contaminated mean.
+        async with conn.execute(
+            "WITH matched AS (SELECT s.cop, s.lwt, "
+            "s.cop > 0 AND s.cop <= ? AND COALESCE(s.is_transition_artifact, 0) = 0 AS valid "
+            "FROM cop_samples AS s WHERE s.ts BETWEEN ? AND ? "
+            "AND COALESCE(s.mode, 'unknown') = ? AND COALESCE(s.boiler_active, 0) = 0 "
+            f"AND EXISTS (SELECT 1 FROM cycles c WHERE c.id IN ({ph}) "
+            "AND COALESCE(c.mode, 'unknown') = ? AND s.ts BETWEEN c.start_ts AND c.end_ts)) "
+            "SELECT COUNT(*), COUNT(CASE WHEN valid THEN cop END), "
+            "AVG(CASE WHEN valid THEN cop END), AVG(CASE WHEN valid THEN cop * cop END), "
+            "AVG(CASE WHEN valid THEN lwt END) FROM matched",
+            (MAX_COP, start, end, mode, *ids, mode),
+        ) as cur:
+            available_n, n, mean, mean_sq, lwt = await cur.fetchone()
+        if available_n < stored_n:
+            mean = sum(row["cop_avg"] * row["cop_sample_count"] for row in measured) / stored_n
+            # Pool within- and between-segment variance only when each
+            # segment has a measured spread; otherwise the spread is unknown.
+            if all(row["cop_sample_stdev"] is not None for row in measured):
+                var = sum(
+                    row["cop_sample_count"] * (
+                        row["cop_sample_stdev"] ** 2 + (row["cop_avg"] - mean) ** 2
+                    ) for row in measured
+                ) / stored_n
+                stdev = var ** 0.5
+            else:
+                stdev = None
+            return mean, stored_n, stdev, "low" if stored_n >= 3 else "none", None
+
+        if n == 0:
+            return None, 0, None, "none", None
+        stdev = max(0.0, mean_sq - mean * mean) ** 0.5
+        confidence = "high" if n >= 12 else "medium" if n >= 6 else "low" if n >= 3 else "none"
+        return mean, n, stdev, confidence, lwt
+
     async def _apply_merge(
         self,
         keeper_id: int,
@@ -1314,21 +1388,62 @@ class CycleDB:
         forward path (async_merge_cycle_forward). Caller owns commit
         when conn is passed in.
         """
-        cop_avg, cop_count = await self._sample_aggregates(
-            keeper_start, keeper_end
-        )
+        ids = [keeper_id, *delete_ids]
+        ph = ",".join("?" * len(ids))
+        async with conn.execute(
+            f"SELECT * FROM cycles WHERE id IN ({ph}) ORDER BY id = ? DESC",
+            (*ids, keeper_id),
+        ) as cur:
+            rows: list[aiosqlite.Row] = list(await cur.fetchall())
+        mode = rows[0]["mode"] or "unknown"
+        matching = [r for r in rows if (r["mode"] or "unknown") == mode]
+        cop = await self._merged_cop(conn, matching, ids, keeper_start, keeper_end, mode)
+        if cop is None:
+            return 0
+        cop_avg, cop_count, cop_stdev, cop_confidence, lwt_avg = cop
+
+        def _weighted(key: str) -> float | None:
+            observed = [
+                (float(r[key]), float(r["duration_s"])) for r in matching
+                if r[key] is not None and (r["duration_s"] or 0) > 0
+            ]
+            if not observed:
+                return None
+            return sum(value * duration for value, duration in observed) / sum(
+                duration for _, duration in observed
+            )
+
+        duration = int(keeper_end - keeper_start)
+        rps_max = max((r["rps_max"] for r in matching if r["rps_max"] is not None), default=None)
+        rps_avg = _weighted("rps_avg")
+        dt_avg = _weighted("dT_avg")
+        outdoor = _weighted("outdoor_temp")
+        thermal = _weighted("thermal_kw_avg")
+
+        # Keep the co-fire eligibility markers with the thermal evidence
+        # from those same rows. The v18 upgrade can merge before these
+        # columns exist; an absent counter is not historical evidence.
+        boiler_counts: dict[str, int | None] = {}
+        for name in ("boiler_contribution_samples", "boiler_heat_samples", "boiler_dhw_samples"):
+            if name not in rows[0].keys():
+                continue
+            observed = [int(r[name]) for r in matching if r[name] is not None]
+            total = sum(observed)
+            # Known positive observations remain evidence even if some
+            # counts are missing. Don't turn partial absence into zero.
+            boiler_counts[name] = total if total or len(observed) == len(matching) else None
+        boiler_updates = "".join(f"{name} = ?, " for name in boiler_counts)
         await conn.execute(
             "UPDATE cycles SET end_ts = ?, duration_s = ?, "
-            "cop_avg = ?, cop_sample_count = ?, "
-            "is_reconstructed = 1 WHERE id = ?",
-            (keeper_end, int(keeper_end - keeper_start),
-             cop_avg, cop_count, keeper_id),
+            "cop_avg = ?, cop_sample_count = ?, cop_sample_stdev = ?, cop_confidence = ?, "
+            "rps_max = ?, rps_avg = ?, dT_avg = ?, outdoor_temp = ?, thermal_kw_avg = ?, "
+            f"{boiler_updates}cluster_id = NULL, is_reconstructed = 1 WHERE id = ?",
+            (keeper_end, duration, cop_avg, cop_count, cop_stdev, cop_confidence,
+             rps_max, rps_avg, dt_avg, outdoor, thermal, *boiler_counts.values(), keeper_id),
         )
         # #400: carry BUH/defrost flags and the peak dT of absorbed
         # runs into the keeper; a defrost in the absorbed half was
         # silently dropped before.
-        ids = [keeper_id, *delete_ids]
-        ph = ",".join("?" * len(ids))
         await conn.execute(
             "UPDATE cycles SET "
             f"buh_used = (SELECT MAX(COALESCE(buh_used, 0)) FROM cycles WHERE id IN ({ph})), "
@@ -1336,10 +1451,25 @@ class CycleDB:
             # #571: and their BUH / defrost seconds (#421), else the run said
             # "BUH used, 0 min" (SUM stays NULL when no half was timed)
             f"buh_s = (SELECT SUM(buh_s) FROM cycles WHERE id IN ({ph})), "
-            f"defrost_s = (SELECT SUM(defrost_s) FROM cycles WHERE id IN ({ph})), "
+            # A zero from a different segment is not a measurement of a
+            # legacy defrost. Keep an unknown total unless some defrost
+            # time was actually measured; positive measured time still adds up.
+            "defrost_s = (SELECT CASE WHEN SUM(defrost_s) = 0 "
+            "AND MAX(defrost_used = 1 AND defrost_s IS NULL) THEN NULL "
+            f"ELSE SUM(defrost_s) END FROM cycles WHERE id IN ({ph})), "
             f"dT_max = COALESCE((SELECT MAX(dT_max) FROM cycles WHERE id IN ({ph})), dT_max) "
             "WHERE id = ?",
             (*ids, *ids, *ids, *ids, *ids, keeper_id),
+        )
+        # Do not keep the feature vector or cluster of only the first
+        # segment. Rebuild any existing keeper vector from the merged record;
+        # unavailable indoor/LWT measurements use the standard null encoding.
+        async with conn.execute("SELECT * FROM cycles WHERE id = ?", (keeper_id,)) as cur:
+            merged = await cur.fetchone()
+        vector = extract_feature_vector(dict(merged), lwt_avg=lwt_avg, thermal_kw_avg=thermal or 0.0)
+        await conn.execute(
+            "UPDATE features SET vector_json = ? WHERE cycle_id = ?",
+            (json.dumps(vector), keeper_id),
         )
         deleted = 0
         for did in delete_ids:
@@ -2378,30 +2508,7 @@ class CycleDB:
                 and marker_state.get("completed"):
             return {"skipped": 1}
 
-        conn = self._require()
-        await conn.execute(f"DELETE FROM daily_summary WHERE {_UNFINALIZED_DAY}")
-        await conn.commit()
-
-        cur = await conn.execute(
-            "SELECT DISTINCT date(start_ts,'unixepoch','localtime') "
-            "FROM cycles WHERE start_ts IS NOT NULL"
-        )
-        try:
-            rows = await cur.fetchall()
-        finally:
-            await cur.close()
-
-        days_rebuilt = 0
-        for r in rows:
-            day = r[0]
-            if not day:
-                continue
-            try:
-                await self.async_rollup_day(day)
-                days_rebuilt += 1
-            except Exception:  # pragma: no cover - defensive
-                _LOGGER.exception("v29 rebuild failed for day=%s", day)
-
+        days_rebuilt = await self._rebuild_all_daily_summary()
         stats = {"days_rebuilt": days_rebuilt, "completed": True}
         await self.async_set_model_state(
             "data_migration_v29_completed", stats
@@ -2426,10 +2533,15 @@ class CycleDB:
 
         The roll-up window started mid-hour, so the hour turning 30 days
         old was re-rolled from its newest samples only. Same repair as
-        v31: every hour whose count or mean differs from its samples."""
-        return await self._repair_cop_hourly("data_migration_v35_completed", "v35")
+        v31 for mismatching hours, but preserve aggregates where raw
+        samples for that hour and mode are no longer available."""
+        return await self._repair_cop_hourly(
+            "data_migration_v35_completed", "v35", preserve_summary_only=True,
+        )
 
-    async def _repair_cop_hourly(self, marker_key: str, tag: str) -> dict[str, Any]:
+    async def _repair_cop_hourly(
+        self, marker_key: str, tag: str, *, preserve_summary_only: bool = False,
+    ) -> dict[str, Any]:
         """Rebuild cop_hourly rows that differ from their samples, once."""
         marker = await self.async_get_model_state(marker_key)
         if isinstance(marker, dict) and marker.get("completed"):
@@ -2451,12 +2563,22 @@ class CycleDB:
         ) as cur:
             stored = [(int(r[0]), r[1], int(r[2]), float(r[3]))
                       for r in await cur.fetchall()]
+        raw_keys: set[tuple[int, str]] = set()
+        if preserve_summary_only:
+            # Distinguish pruned/unavailable raw data from raw samples that
+            # are known to be present but all ineligible for aggregation.
+            async with conn.execute(
+                "SELECT DISTINCT CAST(ts / 3600 AS INTEGER), COALESCE(mode, 'unknown') "
+                "FROM cop_samples"
+            ) as cur:
+                raw_keys = {(int(r[0]), r[1]) for r in await cur.fetchall()}
         orphans: list[tuple[int, str]] = []
         rebuild: set[int] = set()
         for hour, mode, n, mean in stored:
             got = actual.get((hour, mode))
             if got is None:
-                orphans.append((hour, mode))
+                if not preserve_summary_only or (hour, mode) in raw_keys:
+                    orphans.append((hour, mode))
             elif got[0] != n or abs(got[1] - mean) > 1e-6:
                 rebuild.add(hour)
         for hour, mode in orphans:
@@ -2467,10 +2589,13 @@ class CycleDB:
         hours = sorted(rebuild)
         for i in range(0, len(hours), 500):
             chunk = hours[i:i + 500]
-            ph = ",".join("?" * len(chunk))
-            await conn.execute(
-                f"DELETE FROM cop_hourly WHERE ts_hour IN ({ph})", chunk
-            )
+            if not preserve_summary_only:
+                ph = ",".join("?" * len(chunk))
+                await conn.execute(
+                    f"DELETE FROM cop_hourly WHERE ts_hour IN ({ph})", chunk
+                )
+            # v35 upserts rebuilt modes without dropping a sibling mode
+            # whose aggregate has outlived its raw samples.
             await self._rebuild_cop_hourly_for_hours(chunk)
         await conn.commit()
         stats = {"hours_rebuilt": len(hours), "rows_deleted": len(orphans),
@@ -2665,8 +2790,10 @@ class CycleDB:
 
         thermal_kw = flow / 60 x (R1T - R4T) x 4.186, power_w = thermal_kw /
         COP x 1000, rps = rps_avg of the stored run that contains the sample
-        (approximate). is_reconstructed = 1. Skipped (left NULL): no flow,
-        R1T <= R4T, no COP, transition artefacts, boiler active. Marker
+        (approximate). Only fill missing power and speed; never replace
+        sample values when deriving heat. is_reconstructed = 1. Skipped
+        (left NULL): no flow, R1T <= R4T, no COP, transition artefacts,
+        boiler active. Marker
         ``data_migration_v34_completed``.
         """
         marker = await self.async_get_model_state("data_migration_v34_completed")
@@ -2677,10 +2804,10 @@ class CycleDB:
         cur = await conn.execute(
             "UPDATE cop_samples SET "
             "thermal_kw = flow_lmin / 60.0 * (r1t - r4t) * 4.186, "
-            "power_w = flow_lmin / 60.0 * (r1t - r4t) * 4.186 / cop * 1000.0, "
-            "rps = (SELECT c.rps_avg FROM cycles c WHERE c.start_ts <= cop_samples.ts "
+            "power_w = COALESCE(power_w, flow_lmin / 60.0 * (r1t - r4t) * 4.186 / cop * 1000.0), "
+            "rps = COALESCE(rps, (SELECT c.rps_avg FROM cycles c WHERE c.start_ts <= cop_samples.ts "
             "AND COALESCE(c.end_ts, c.start_ts) >= cop_samples.ts "
-            "ORDER BY c.start_ts DESC LIMIT 1), "
+            "ORDER BY c.start_ts DESC LIMIT 1)), "
             "is_reconstructed = 1 "
             "WHERE thermal_kw IS NULL AND flow_lmin > 0 AND r1t > r4t AND cop > 0 "
             "AND COALESCE(is_transition_artifact, 0) = 0 AND COALESCE(boiler_active, 0) = 0"
@@ -2693,11 +2820,14 @@ class CycleDB:
         _LOGGER.info("v34 migration (sample heat / power / speed): %s", stats)
         return stats
 
-    async def async_hmax_samples(self, since_ts: float) -> list[tuple[Any, ...]]:
+    async def async_hmax_samples(self, since_ts: float) -> list[tuple[Any, ...]] | None:
         """#473: (ts, outdoor, water, thermal_kw, rps, is_reconstructed) of
-        heating samples with heat and speed, for learning the maximum heat."""
+        heating samples with heat and speed, for learning the maximum heat.
+
+        None means the read failed or the database is closed; an empty
+        list means the query succeeded and no eligible rows exist."""
         if self._conn is None:
-            return []
+            return None
         try:
             cur = await self._conn.execute(
                 "SELECT ts, outdoor, COALESCE(lwt, r1t), thermal_kw, rps, "
@@ -2706,25 +2836,42 @@ class CycleDB:
                 "AND COALESCE(is_transition_artifact, 0) = 0 AND COALESCE(boiler_active, 0) = 0",
                 (float(since_ts),),
             )
-            rows = await cur.fetchall()
-            await cur.close()
+            try:
+                rows = await cur.fetchall()
+            finally:
+                await cur.close()
         except sqlite3.Error:
-            return []
+            _LOGGER.warning("Hmax sample read failed; retaining previous learned capacity", exc_info=True)
+            return None
         return [tuple(r) for r in rows]
 
     async def _rebuild_all_daily_summary(self) -> int:
-        """DELETE + re-roll daily_summary for every day with cycles."""
+        """Rebuild only local days intersected by sufficiently retained cycles."""
         conn = self._require()
-        await conn.execute(f"DELETE FROM daily_summary WHERE {_UNFINALIZED_DAY}")
-        await conn.commit()
         async with conn.execute(
-            "SELECT DISTINCT date(start_ts,'unixepoch','localtime') "
-            "FROM cycles WHERE start_ts IS NOT NULL"
+            "SELECT DISTINCT date(start_ts,'unixepoch','localtime'), "
+            "date(COALESCE(end_ts,start_ts),'unixepoch','localtime') FROM cycles"
         ) as cur:
             rows = await cur.fetchall()
-        for row in rows:
-            await self.async_rollup_day(row[0])  # bad day -> returns 0
-        return len(rows)
+        days: set[str] = set()
+        for first, last in rows:
+            if first is None or last is None:
+                continue
+            try:
+                start_day = _dt.date.fromisoformat(first)
+                end_day = _dt.date.fromisoformat(last)
+            except ValueError:
+                # SQLite's date range includes year zero; Python's does not.
+                continue
+            days.update(
+                (start_day + _dt.timedelta(days=i)).isoformat()
+                for i in range((end_day - start_day).days + 1)
+            )
+        rebuilt = 0
+        for day in sorted(days):
+            if await self.async_rollup_day(day, preserve_history=True):
+                rebuilt += 1
+        return rebuilt
 
     async def async_migrate_cop_samples_mode_default_v15(self) -> int:
         # v1.6.5 R298: NULL mode -> 'unknown'. Idempotent.
@@ -2759,11 +2906,16 @@ class CycleDB:
         )
         await conn.commit()
 
-    async def async_get_max_cop_sample_ts(self) -> float | None:
-        """Return MAX(ts) from cop_samples, or None if empty (issue #121)."""
+    async def async_get_max_cop_sample_ts(self, *, at_or_before: float | None = None) -> float | None:
+        """Return the newest eligible timestamp, or None if empty."""
         if self._conn is None:
             return None
-        cursor = await self._conn.execute("SELECT MAX(ts) FROM cop_samples")
+        sql = "SELECT MAX(ts) FROM cop_samples"
+        params: tuple[float, ...] = ()
+        if at_or_before is not None:
+            sql += " WHERE ts <= ?"
+            params = (at_or_before,)
+        cursor = await self._conn.execute(sql, params)
         row = await cursor.fetchone()
         if row is None or row[0] is None:
             return None
@@ -2872,6 +3024,7 @@ class CycleDB:
     async def async_rollup_day(
         self, day: str, *, modes: tuple[str, ...] | None = None,
         open_cycle: dict[str, Any] | None = None,
+        preserve_history: bool = False,
     ) -> int:
         """Full-recompute daily_summary for one local day (idempotent).
 
@@ -2880,7 +3033,10 @@ class CycleDB:
         still going (e.g. 22:00 -> now, past midnight) is missing from
         daily_summary until it ends. It contributes runtime and the
         longest within-day portion only; count / quality / BUH / defrost
-        follow when the cycle closes and both days are re-rolled.
+        follow when the cycle closes and both days are re-rolled. Historical
+        upgrades replace an entire day only if retained runtime and cycle
+        counts can account for the original summary. Never replace a
+        finalized or partially retained day using an incomplete raw set.
         """
         conn = self._require()
         try:
@@ -2920,6 +3076,7 @@ class CycleDB:
         if not rows:
             return 0
         agg: dict[str, dict[str, Any]] = {}
+        raw_count = raw_seconds = 0
         for r in rows:
             mode = r["mode"] or "unknown"
             a = agg.setdefault(mode, {
@@ -2931,13 +3088,7 @@ class CycleDB:
             })
             is_transient = int(r["is_transient"] or 0)
             starts_on_day = start_ts <= float(r["start_ts"]) < end_ts
-            # R710: transient LWT-sampling pulses are tracked separately
-            # and never contribute to user-facing metrics.
-            if is_transient == 1:
-                if starts_on_day:
-                    a["transient_count"] += 1
-                continue
-            # v1.19.7 #260: pro-rata attribution for non-transient cycles.
+            # v1.19.7 #260: pro-rata attribution for each day the cycle overlaps.
             c_start = r["start_ts"]
             c_end = r["end_ts"]
             if c_end is None:
@@ -2945,6 +3096,14 @@ class CycleDB:
             ov_start = max(float(c_start), start_ts)
             ov_end = min(float(c_end), end_ts)
             ov_s = int(max(0.0, ov_end - ov_start))
+            # Legacy summaries could count transients. Include the retained
+            # pulses when checking coverage, but not in rebuilt run metrics.
+            raw_count += int(starts_on_day and r is not live)
+            raw_seconds += ov_s
+            if is_transient == 1:
+                if starts_on_day:
+                    a["transient_count"] += 1
+                continue
             a["total_duration_s"] += ov_s
             # #436: every run with time on this day (incl. the open one and
             # a run crossing midnight) divides the day's runtime; counting
@@ -2980,36 +3139,59 @@ class CycleDB:
                 a["buh_count"] += 1
             if r["defrost_used"]:
                 a["defrost_count"] += 1
-        now = time.time()
-        for mode, a in agg.items():
-            await conn.execute(
-                """INSERT INTO daily_summary
-                   (day, mode, cycles, total_duration_s, duration_min,
-                    duration_max, quality_sum, dt_max_sum, rps_sum,
-                    buh_count, defrost_count, transient_count, updated_ts,
-                    runs)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                   ON CONFLICT(day, mode) DO UPDATE SET
-                     cycles = excluded.cycles,
-                     total_duration_s = excluded.total_duration_s,
-                     duration_min = excluded.duration_min,
-                     duration_max = excluded.duration_max,
-                     quality_sum = excluded.quality_sum,
-                     dt_max_sum = excluded.dt_max_sum,
-                     rps_sum = excluded.rps_sum,
-                     buh_count = excluded.buh_count,
-                     defrost_count = excluded.defrost_count,
-                     transient_count = excluded.transient_count,
-                     updated_ts = excluded.updated_ts,
-                     runs = excluded.runs""",
-                (
-                    day, mode, a["cycles"], a["total_duration_s"],
-                    a["duration_min"], a["duration_max"],
-                    a["quality_sum"], a["dt_max_sum"], a["rps_sum"],
-                    a["buh_count"], a["defrost_count"],
-                    a["transient_count"], now, a["runs"],
-                ),
-            )
+        if preserve_history:
+            async with conn.execute(
+                "SELECT COALESCE(SUM(cycles + transient_count),0), "
+                "COALESCE(SUM(total_duration_s),0) FROM daily_summary WHERE day = ?", (day,),
+            ) as cur:
+                prior_count, prior_seconds = await cur.fetchone()
+            if prior_count > raw_count or prior_seconds > raw_seconds:
+                return 0
+
+        async def _write() -> None:
+            now = time.time()
+            for mode, a in agg.items():
+                await conn.execute(
+                    """INSERT INTO daily_summary
+                       (day, mode, cycles, total_duration_s, duration_min,
+                        duration_max, quality_sum, dt_max_sum, rps_sum,
+                        buh_count, defrost_count, transient_count, updated_ts,
+                        runs)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(day, mode) DO UPDATE SET
+                         cycles = excluded.cycles,
+                         total_duration_s = excluded.total_duration_s,
+                         duration_min = excluded.duration_min,
+                         duration_max = excluded.duration_max,
+                         quality_sum = excluded.quality_sum,
+                         dt_max_sum = excluded.dt_max_sum,
+                         rps_sum = excluded.rps_sum,
+                         buh_count = excluded.buh_count,
+                         defrost_count = excluded.defrost_count,
+                         transient_count = excluded.transient_count,
+                         updated_ts = excluded.updated_ts,
+                         runs = excluded.runs""",
+                    (
+                        day, mode, a["cycles"], a["total_duration_s"],
+                        a["duration_min"], a["duration_max"],
+                        a["quality_sum"], a["dt_max_sum"], a["rps_sum"],
+                        a["buh_count"], a["defrost_count"],
+                        a["transient_count"], now, a["runs"],
+                    ),
+                )
+
+        if preserve_history:
+            await conn.execute("SAVEPOINT rebuild_daily_summary")
+            try:
+                await conn.execute("DELETE FROM daily_summary WHERE day = ?", (day,))
+                await _write()
+            except BaseException:
+                await conn.execute("ROLLBACK TO rebuild_daily_summary")
+                raise
+            finally:
+                await conn.execute("RELEASE rebuild_daily_summary")
+        else:
+            await _write()
         await conn.commit()
         return len(agg)
 
@@ -3127,6 +3309,7 @@ class CycleDB:
         #353 A3c: with ``vacuum_min_free_ratio`` > 0 the VACUUM runs only
         when that share of pages is free (nothing to reclaim -> no lock).
         """
+        await self.async_flush_pending_cop_samples()
         conn = self._require()
         now = time.time()
         eligible_day = _dt.date.fromtimestamp(now - max(0, cycle_retention_days) * 86400.0)
@@ -3544,7 +3727,9 @@ class CycleDB:
         """#339 A2: feature vector of the most recent closed cycle."""
         conn = self._require()
         cur = await conn.execute(
-            "SELECT cycle_id, vector_json FROM features ORDER BY cycle_id DESC LIMIT 1"
+            "SELECT c.id, f.vector_json FROM cycles AS c "
+            "LEFT JOIN features AS f ON f.cycle_id = c.id "
+            "WHERE c.end_ts IS NOT NULL ORDER BY c.end_ts DESC, c.id DESC LIMIT 1"
         )
         row = await cur.fetchone()
         if row is None:
@@ -3621,6 +3806,7 @@ class CycleDB:
             "power_stable INTEGER DEFAULT 0,"
             "mode TEXT DEFAULT 'unknown',"
             "source TEXT DEFAULT 'interval',"
+            "cop_source TEXT,"
             "mode_original TEXT,"
             "is_transition_artifact INTEGER DEFAULT 0,"
             "boiler_active INTEGER DEFAULT 0,"
@@ -3649,7 +3835,7 @@ class CycleDB:
             )
         # #473: heat, power and compressor speed per sample (learned max heat)
         for _col, _typ in (("thermal_kw", "REAL"), ("power_w", "REAL"), ("rps", "REAL"),
-                           ("is_reconstructed", "INTEGER DEFAULT 0"),
+                           ("is_reconstructed", "INTEGER DEFAULT 0"), ("cop_source", "TEXT"),
                            # #239: backup heater on when the sample was taken
                            ("buh_active", "INTEGER DEFAULT 0")):
             if _col not in _cols:
@@ -3694,6 +3880,7 @@ class CycleDB:
 
     async def async_rollup_cop_hourly(self, window_hours: int = 6) -> int:
         """Roll up cop_samples into cop_hourly. Idempotent UPSERT."""
+        await self.async_flush_pending_cop_samples()
         await self.async_ensure_cop_samples_table()
         await self.async_create_cop_hourly_v14()
         conn = self._require()
@@ -3708,13 +3895,13 @@ class CycleDB:
         # of warmtepomp efficiency, not system (HP+boiler) efficiency.
         async with conn.execute(
             "SELECT ts, cop, lwt, outdoor, flow_lmin, mode, boiler_active "
-            "FROM cop_samples WHERE ts >= ? "
+            "FROM cop_samples WHERE ts >= ? AND ts <= ? "
             "AND (boiler_active IS NULL OR boiler_active = 0) "
             # #388: classifier-flagged samples (is_transition_artifact=1)
             # stay in the DB for audit but must not feed COP aggregates,
             # matching _rebuild_cop_hourly_for_hours.
             "AND COALESCE(is_transition_artifact, 0) = 0",
-            (cutoff,),
+            (cutoff, now),
         ) as cur:
             rows = await cur.fetchall()
 
@@ -3783,48 +3970,78 @@ class CycleDB:
         await conn.commit()
         return upserted
 
-    async def async_insert_cop_sample(
-        self, sample: dict[str, Any]
-    ) -> bool:
-        """Insert one cop sample; on a lock, queue it for a retry (#353).
-
-        Returns True when the sample is stored or queued.
-        """
-        try:
-            await self.async_ensure_cop_samples_table()
-            conn = self._require()
-            while self._pending_cop_samples:
-                try:
-                    await self._exec_cop_insert(
-                        conn, self._pending_cop_samples[0]
-                    )
-                    await conn.commit()
-                except Exception as err:
-                    if _is_locked(err):
-                        raise
-                    _LOGGER.warning("dropping queued cop sample: %s", err)
-                self._pending_cop_samples.popleft()
-            await self._exec_cop_insert(conn, sample)
-            await conn.commit()
-            if self._cop_locked_logged:
-                _LOGGER.info("cop_samples writable again; queue flushed")
+    async def _drain_pending_cop_samples(self, conn: Any) -> None:
+        """Flush a bounded batch while the COP writer lock is held."""
+        deadline = time.monotonic() + 1.0
+        while self._pending_cop_samples and time.monotonic() < deadline:
+            try:
+                await self._exec_cop_insert(conn, self._pending_cop_samples[0])
+                await conn.commit()
+            except Exception as err:
+                if _is_locked(err):
+                    raise
+                _LOGGER.warning("dropping queued cop sample: %s", err)
+            self._pending_cop_samples.popleft()
+        if self._cop_locked_logged and not self._pending_cop_samples:
+            _LOGGER.info("cop_samples writable again; queue flushed")
             self._cop_locked_logged = False
-            return True
-        except sqlite3.OperationalError as err:
-            if not _is_locked(err):
+
+    async def async_flush_pending_cop_samples(self) -> int:
+        """Best-effort retry without waiting for another compressor sample.
+
+        Return the number still queued; a single SQLite lock failure ends
+        this attempt, and each successful iteration checks the time budget.
+        """
+        if not self._pending_cop_samples:
+            return 0
+        async with self._cop_write_lock:
+            try:
+                await self.async_ensure_cop_samples_table()
+                await self._drain_pending_cop_samples(self._require())
+            except Exception as err:
+                if not _is_locked(err):
+                    _LOGGER.exception("Pending COP flush failed")
+            return len(self._pending_cop_samples)
+
+    def _queue_pending_cop_sample(self, sample: dict[str, Any]) -> None:
+        if len(self._pending_cop_samples) == self._pending_cop_samples.maxlen:
+            _LOGGER.warning("COP sample retry queue full; dropping the oldest unsaved sample")
+        self._pending_cop_samples.append(dict(sample))
+        if not self._cop_locked_logged:
+            self._cop_locked_logged = True
+            _LOGGER.warning(
+                "cop_samples locked by another connection; %d sample(s) queued for retry",
+                len(self._pending_cop_samples),
+            )
+
+    async def async_store_cop_sample(
+        self, sample: dict[str, Any],
+    ) -> Literal["stored", "queued", "failed"]:
+        """Store or queue one sample, distinguishing durable writes from retries."""
+        async with self._cop_write_lock:
+            try:
+                await self.async_ensure_cop_samples_table()
+                conn = self._require()
+                await self._drain_pending_cop_samples(conn)
+                if self._pending_cop_samples:
+                    self._queue_pending_cop_sample(sample)
+                    return "queued"
+                await self._exec_cop_insert(conn, sample)
+                await conn.commit()
+                return "stored"
+            except sqlite3.OperationalError as err:
+                if not _is_locked(err):
+                    _LOGGER.exception("cop_sample insert failed")
+                    return "failed"
+                self._queue_pending_cop_sample(sample)
+                return "queued"
+            except Exception:
                 _LOGGER.exception("cop_sample insert failed")
-                return False
-            self._pending_cop_samples.append(dict(sample))
-            if not self._cop_locked_logged:
-                self._cop_locked_logged = True
-                _LOGGER.warning(
-                    "cop_samples locked by another connection; %d sample(s) "
-                    "queued for retry", len(self._pending_cop_samples),
-                )
-            return True
-        except Exception:
-            _LOGGER.exception("cop_sample insert failed")
-            return False
+                return "failed"
+
+    async def async_insert_cop_sample(self, sample: dict[str, Any]) -> bool:
+        """Compatibility API: True means accepted (stored or queued)."""
+        return await self.async_store_cop_sample(sample) != "failed"
 
     async def _exec_cop_insert(self, conn: Any, sample: dict[str, Any]) -> None:
         # v1.19.9 #123: accept is_transition_artifact from caller
@@ -3833,9 +4050,9 @@ class CycleDB:
         await conn.execute(
             "INSERT INTO cop_samples "
             "(ts, cop, lwt, outdoor, r1t, r4t, flow_lmin, "
-            "power_stable, mode, source, boiler_active, boiler_mode, "
+            "power_stable, mode, source, cop_source, boiler_active, boiler_mode, "
             "is_transition_artifact, thermal_kw, power_w, rps, buh_active) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 float(sample["ts"]),
                 float(sample["cop"]),
@@ -3847,6 +4064,7 @@ class CycleDB:
                 _safe_bool_int(sample.get("power_stable")),
                 sample.get("mode") or "unknown",
                 sample.get("source", "interval"),
+                sample.get("cop_source"),
                 _safe_bool_int(sample.get("boiler_active")),
                 _safe_boiler_mode(sample.get("boiler_mode")),
                 int(sample.get("is_transition_artifact", 0) or 0),
@@ -3872,9 +4090,10 @@ class CycleDB:
         """
         await self.async_ensure_cop_samples_table()
         conn = self._require()
-        cutoff = time.time() - float(days) * 86400.0
-        where = "ts >= ?"
-        params: list[Any] = [cutoff]
+        now = time.time()
+        cutoff = now - float(days) * 86400.0
+        where = "ts >= ? AND ts <= ?"
+        params: list[Any] = [cutoff, now]
         if not include_boiler:
             where += " AND (boiler_active IS NULL OR boiler_active = 0)"
         if not include_artifacts:
@@ -3883,7 +4102,7 @@ class CycleDB:
             where += " AND COALESCE(buh_active, 0) = 0"
         async with conn.execute(
             "SELECT ts, cop, lwt, outdoor, flow_lmin, power_stable, mode, "
-            "boiler_active FROM cop_samples WHERE " + where + " ORDER BY ts ASC",
+            "boiler_active, cop_source FROM cop_samples WHERE " + where + " ORDER BY ts ASC",
             tuple(params),
         ) as cur:
             rows = await cur.fetchall()
@@ -3903,7 +4122,7 @@ class CycleDB:
         await self.async_ensure_cop_samples_table()
         conn = self._require()
         where = "ts >= ? AND ts <= ?"
-        params: list[Any] = [float(start_ts), float(end_ts)]
+        params: list[Any] = [float(start_ts), min(float(end_ts), time.time())]
         if not include_boiler:
             where += " AND (boiler_active IS NULL OR boiler_active = 0)"
         if not include_artifacts:
@@ -3950,9 +4169,9 @@ class CycleDB:
         params: list[Any] = [
             int(since_ts) // 3600, float(MAX_COP), float(COP_FLOOR),
         ]
-        if until_ts is not None:
-            sql += " AND ts_hour <= ?"
-            params.append(int(until_ts) // 3600)
+        sql += " AND ts_hour <= ?"
+        upper = time.time() if until_ts is None else min(until_ts, time.time())
+        params.append(int(upper) // 3600)
         if mode is not None:
             sql += " AND mode = ?"
             params.append(mode)
@@ -4077,13 +4296,19 @@ class CycleDB:
     async def async_defrost_duration_since(
         self, since_ts: float
     ) -> float | None:
-        """Sum duration_s of defrost cycles with end_ts >= since_ts, or None."""
+        """Sum measured defrost seconds from closed runs inside the window.
+
+        Legacy flags do not tell us how long defrost lasted. For a run
+        crossing the cutoff, a run-level total cannot tell us how much of
+        that defrost occurred in the window, so do not attribute it here.
+        """
         if self._conn is None:
             return None
         try:
             cur = await self._conn.execute(
-                "SELECT SUM(duration_s) FROM cycles "
-                "WHERE defrost_used = 1 AND end_ts >= ?",
+                "SELECT SUM(defrost_s) FROM cycles "
+                "WHERE defrost_used = 1 AND start_ts >= ? "
+                "AND end_ts IS NOT NULL AND defrost_s >= 0",
                 (float(since_ts),),
             )
             row = await cur.fetchone()

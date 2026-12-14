@@ -73,9 +73,11 @@ def test_recheck_day_restores_the_cop_and_keeps_other_checks():
     assert set(pr.recheck_day({"dhw": {"data": dhw, "checks": ["cop_out_of_range"]}})) == {"dhw"}
 
 
-async def test_stored_days_are_rechecked_once(tmp_path, monkeypatch):
+async def test_stored_days_are_rechecked_once(tmp_path, monkeypatch, at_noon):
     """Days built and frozen with the old ceiling get their COP back on the
     first build after the update; periods and expectations follow."""
+    # Pin all report days and sample timestamps to the same calendar.
+    at_noon.move_to("2026-12-13 12:00:00")
     monkeypatch.setattr(pr, "cop_accept_ceiling", _old_ceiling)
     db = await _db_with_history(tmp_path, days=6)
     try:
@@ -86,9 +88,10 @@ async def test_stored_days_are_rechecked_once(tmp_path, monkeypatch):
             for i in range(12):
                 await db.async_insert_cop_sample({"ts": t0 + 10 * 3600 + i * 300, "cop": 3.6, "lwt": 28.2,
                                                   "outdoor": -18.0, "flow_lmin": 14.0, "mode": "heating"})
-            await db._rebuild_cop_hourly_for_hours([(t0 + 10 * 3600) // 3600])
+            assert await db._rebuild_cop_hourly_for_hours([(t0 + 10 * 3600) // 3600]) == 1
         await rb.build_reports(db, today=_day(0), full=True)
         before = {r["day"]: r for r in await store.fetch_days(conn, _day(6), _day(1), pr.ALL)}
+        assert set(before) == {_day(n) for n in range(1, 7)}
         assert all("cop_out_of_range" in r["checks"] and r["data"]["cop"] is None for r in before.values())
         assert all(r["finalised"] for r in before.values() if r["day"] <= _day(2))
         state = await db.async_get_model_state(rb.REPORTS_STATE_KEY)

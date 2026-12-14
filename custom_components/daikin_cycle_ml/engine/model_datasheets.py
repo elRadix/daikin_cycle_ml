@@ -105,15 +105,21 @@ def _validate_required_ranges(entry: dict[str, Any]) -> list[str]:
     return errs
 
 
-def _validate_spec_only(entry: dict[str, Any]) -> list[str]:
+def _validate_spec_only(
+    entry: dict[str, Any], *, allow_points_without_nominal: bool = False,
+) -> list[str]:
     """Validate a single model entry (no key prefix). Empty = valid."""
     errs: list[str] = []
     missing = _REQUIRED_MODEL_KEYS - set(entry)
+    pts = entry.get("points", [])
+    # A bundled model may have rated operating points but no common nominal
+    # A7/W35 rating (e.g. ERRQ with different indoor-unit pairings).
+    if allow_points_without_nominal and isinstance(pts, list) and pts:
+        missing.discard("nom_cop")
     if missing:
         errs.append(f"missing {sorted(missing)}")
     errs.extend(_validate_optional(entry))
     errs.extend(_validate_required_ranges(entry))
-    pts = entry.get("points", [])
     if not isinstance(pts, list):
         errs.append("points not a list")
         return errs
@@ -142,15 +148,20 @@ def _validate_spec_only(entry: dict[str, Any]) -> list[str]:
     return errs
 
 
-def _validate_model(key: str, entry: Any) -> list[str]:
+def _validate_model(
+    key: str, entry: Any, *, allow_points_without_nominal: bool = False,
+) -> list[str]:
     """Return list of validation errors (empty = valid)."""
     if not isinstance(entry, dict):
         return [f"{key}: not a dict"]
-    return [f"{key}: {e}" for e in _validate_spec_only(entry)]
+    return [
+        f"{key}: {e}"
+        for e in _validate_spec_only(entry, allow_points_without_nominal=allow_points_without_nominal)
+    ]
 
 
 def _parse_payload(raw: Any, origin: str) -> dict[str, Any]:
-    """Validate root + per-model, drop invalid models. Never raises."""
+    """Validate the bundled payload and drop invalid models. Never raises."""
     if not isinstance(raw, dict):
         _LOGGER.error("%s datasheet: root not dict", origin)
         return {}
@@ -166,7 +177,7 @@ def _parse_payload(raw: Any, origin: str) -> dict[str, Any]:
         return {}
     clean: dict[str, Any] = {}
     for k, v in models.items():
-        errs = _validate_model(k, v)
+        errs = _validate_model(k, v, allow_points_without_nominal=True)
         if errs:
             _LOGGER.warning("%s datasheet %s invalid: %s", origin, k, errs)
             continue

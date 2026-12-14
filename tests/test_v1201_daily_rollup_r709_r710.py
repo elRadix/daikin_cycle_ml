@@ -321,14 +321,15 @@ async def test_v29_migration_rebuilds_and_is_idempotent(tmp_path):
         )
         await conn.commit()
 
-        # Pre-populate daily_summary with "corrupt" pre-fix values
+        # The old fields are stale, but the retained cycles account for
+        # all prior runtime and starts, including the old counted pulse.
         await conn.execute(
             "INSERT INTO daily_summary "
             "(day, mode, cycles, total_duration_s, duration_min, duration_max, "
             " quality_sum, dt_max_sum, rps_sum, buh_count, defrost_count, "
             " transient_count, updated_ts) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            ("2026-11-05", "heating", 99, 99999, 29, 99999, 999, 99.0, 99.0, 99, 99, 0, 0.0),
+            ("2026-11-05", "heating", 2, 7229, 29, 99999, 999, 99.0, 99.0, 99, 99, 0, 0.0),
         )
         await conn.execute(
             "INSERT INTO daily_summary "
@@ -336,7 +337,7 @@ async def test_v29_migration_rebuilds_and_is_idempotent(tmp_path):
             " quality_sum, dt_max_sum, rps_sum, buh_count, defrost_count, "
             " transient_count, updated_ts) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            ("2026-11-06", "heating", 88, 88888, 88, 88888, 888, 88.0, 88.0, 88, 88, 0, 0.0),
+            ("2026-11-06", "heating", 0, 7200, 88, 88888, 888, 88.0, 88.0, 88, 88, 0, 0.0),
         )
         await conn.commit()
 
@@ -348,8 +349,7 @@ async def test_v29_migration_rebuilds_and_is_idempotent(tmp_path):
 
         assert r5["cycles"] == 1, f"v29 Nov 5 cycles={r5['cycles']}"
         assert r5["transient_count"] == 1, f"v29 Nov 5 transient_count={r5['transient_count']}"
-        if r6 is not None:
-            assert r6["cycles"] == 0, f"v29 Nov 6 cycles={r6['cycles']}"
+        assert r6 is not None and r6["cycles"] == 0 and r6["total_duration_s"] == 7200
 
         # Idempotent
         stats2 = await db.async_migrate_to_v29()

@@ -15,9 +15,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml import blueprint_support as bs
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from tests.test_574_blueprint_support import _setup as _setup_entry
@@ -37,13 +39,18 @@ def _clear_cache() -> None:
 def _load(hass: HomeAssistant, name: str, drop: tuple[str, ...] = (), states: dict[str, str] | None = None) -> dict[str, str]:
     """Register the fixture's entities as Onecta made them; key -> entity id."""
     reg = er.async_get(hass)
+    entry = MockConfigEntry(domain="daikin_onecta")
+    entry.add_to_hass(hass)
+    device_id = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("daikin_onecta", name)}).id
     out: dict[str, str] = {}
     for i, e in enumerate(json.loads((FIX / f"{name}.json").read_text())["entities"]):
         key = e["translation_key"]
         if key in drop:
             continue
         ent = reg.async_get_or_create(e["domain"], "daikin_onecta", f"{name}_{i}",
-                                      suggested_object_id=f"altherma_{key or 'tank'}", translation_key=key)
+                                      suggested_object_id=f"altherma_{key or 'tank'}", translation_key=key,
+                                      config_entry=entry, device_id=device_id)
         state = (states or {}).get(key, e["state"])
         hass.states.async_set(ent.entity_id, "unknown" if state is None else str(state), e["attributes"])
         out.setdefault(f"{e['domain']}.{key}", ent.entity_id)
@@ -85,10 +92,12 @@ async def test_the_setpoints_win_over_a_controlmode_that_disagrees(hass: HomeAss
 
 
 async def test_room_climate_and_an_offset_follow_the_reported_mode(hass: HomeAssistant) -> None:
-    _load(hass, "lwt_weather_dependent")
+    ids = _load(hass, "lwt_weather_dependent")
     reg = er.async_get(hass)
+    offset = reg.async_get(ids["number.leaving_water_offset"])
+    assert offset is not None
     reg.async_get_or_create("climate", "daikin_onecta", "room", suggested_object_id="altherma_room",
-                            translation_key="room_temperature")
+                            translation_key="room_temperature", device_id=offset.device_id)
     assert _unit(hass)["trim"] == "ok"                       # controlmode: leaving water
     hass.states.async_set("sensor.altherma_controlmode", "room_temperature")
     assert _unit(hass)["trim"] == "room_thermostat"

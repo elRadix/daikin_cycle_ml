@@ -223,7 +223,7 @@ def test_analyze_recent_lwt_none():
 def test_analyze_verlaag():
     samples = [CopSample(cop=3.0, lwt=30.0, outdoor=7.0, data_quality="Good") for _ in range(5)]
     samples.append(CopSample(cop=3.5, lwt=35.0, outdoor=7.0, data_quality="Good"))
-    a = analyze_stooklijn(samples)
+    a = analyze_stooklijn(samples, indoor_avg=22.0)
     assert a.state == "lower_lwt"
     assert a.besparing_cop_pct > 0
 
@@ -231,7 +231,7 @@ def test_analyze_verlaag():
 def test_analyze_verhoog():
     samples = [CopSample(cop=3.0, lwt=35.0, outdoor=7.0, data_quality="Good") for _ in range(5)]
     samples.append(CopSample(cop=3.0, lwt=30.0, outdoor=7.0, data_quality="Good"))
-    a = analyze_stooklijn(samples)
+    a = analyze_stooklijn(samples, indoor_avg=22.0)
     assert a.state == "raise_lwt"
 
 
@@ -246,7 +246,7 @@ def test_analyze_comfort_guard():
     samples.append(CopSample(cop=3.5, lwt=40.0, outdoor=7.0, data_quality="Good"))
     a = analyze_stooklijn(samples, comfort_min=22.0, indoor_avg=21.0)
     assert a.state == "keep"
-    assert a.comfort_impact < 0
+    assert a.comfort_impact == 0 and a.reason == "comfort_floor_reached"
 
 
 def test_analyze_indoor_avg_set_after_state():

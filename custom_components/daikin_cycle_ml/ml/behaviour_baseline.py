@@ -32,7 +32,7 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .features import FEATURE_NAMES
@@ -159,7 +159,8 @@ class BehaviourScore:
     """z-scores of one cycle against its group."""
 
     z: dict[str, float]
-    group: str               # "heating|-4" (band) or "heating" (mode fallback)
+    group: str               # winning dimension's band or mode fallback
+    groups_by_dim: dict[str, str] = field(default_factory=dict)
 
     @property
     def max_abs_z(self) -> float:
@@ -249,7 +250,7 @@ class BehaviourBaseline:
         m = _mode_key(mode)
         band = outdoor_band(outdoor)
         z: dict[str, float] = {}
-        groups: set[str] = set()
+        groups: dict[str, str] = {}
         for name in BEHAVIOUR_DIMS:
             raw = values.get(name)
             if raw is None:
@@ -257,10 +258,10 @@ class BehaviourBaseline:
             hit = self._group_for(m, band, name)
             if hit is None:
                 continue
-            groups.add(hit[0])
+            groups[name] = hit[0]
             z[name] = hit[1].z(scaled_value(name, raw), STD_FLOOR[name])
-        group = f"{m}|{band}" if f"{m}|{band}" in groups else m
-        return BehaviourScore(z=z, group=group)
+        top = max(z, key=lambda k: abs(z[k])) if z else None
+        return BehaviourScore(z=z, group=groups[top] if top is not None else m, groups_by_dim=groups)
 
     def update(
         self, mode: str | None, values: Mapping[str, float | None], outdoor: Any = None,

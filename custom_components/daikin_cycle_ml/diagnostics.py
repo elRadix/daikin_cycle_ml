@@ -7,6 +7,7 @@ import re
 import sqlite3
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import (
     Any,
@@ -22,10 +23,12 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ATTR_BUH_STEP1, ATTR_BUH_STEP2, DB_FILENAME, DB_FILENAME_TEMPLATE, REPORTS_BACKFILL_MARKER,
+    SOURCE_TYPE_AUTO, SOURCE_TYPE_INDIVIDUAL,
 )
 from .coordinator import DaikinCycleMLConfigEntry
 from .engine.model_catalog import model_check
 from .engine.thermal import _flow_dt_kw, dt_from_attrs, flow_from_attrs
+from .engine.timer_health import latest_source_report
 from .ml.features import FEATURE_NAMES
 from .storage import reports as _report_store
 from .storage.report_builder import REPORTS_STATE_KEY
@@ -298,45 +301,92 @@ def _meta_envelope(coord: Any) -> dict[str, Any]:  # # DIAG-V1224
     }
 
 
+SOURCE_ATTRS_MAX_BYTES = 65536
+
+
+def _source_attributes(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Redact first, then bound the serialized attribute object, not its key count."""
+    cleaned: dict[str, Any] = {}
+    url_redactions = 0
+    for key, value in raw.items():
+        if isinstance(value, str):
+            value, count = _URL_CREDS_RE.subn(r"\g<scheme>**REDACTED**@", value)
+            url_redactions += count
+        cleaned[key] = value
+    cleaned = _redact_strings_recursive(async_redact_data(cleaned, TO_REDACT))
+    kept: dict[str, Any] = {}
+    size = 2  # opening and closing braces
+    for key, value in cleaned.items():
+        encoded_size = len(json.dumps({key: value}, default=str).encode("utf-8")) - 2
+        next_size = size + encoded_size + (2 if kept else 0)
+        if next_size <= SOURCE_ATTRS_MAX_BYTES:
+            kept[key] = value
+            size = next_size
+    return {
+        "attribute_count": len(raw), "attributes_full": kept,
+        "attributes_truncated": len(kept) < len(cleaned),
+        "attributes_omitted": len(cleaned) - len(kept),
+        "url_redactions": url_redactions,
+    }
+
+
+def _individual_source(hass: HomeAssistant, coord: Any, source_id: str | None,
+                       resolution: Mapping[str, Any]) -> dict[str, Any]:
+    snap = getattr(coord, "data", None)
+    raw = getattr(snap, "attrs", None)
+    ids = getattr(snap, "source_entity_ids", None) or ()
+    now = time.time()
+    selected = []
+    for entity_id in ids:
+        state = hass.states.get(entity_id)
+        reported = latest_source_report(hass.states, (entity_id,))
+        selected.append({
+            "entity_id": entity_id,
+            "available": state is not None and state.state not in ("unavailable", "unknown"),
+            "last_reported_ts": reported or None,
+            "age_s": now - reported if reported else None,
+        })
+    available = any(item["available"] for item in selected)
+    return {
+        "entity_id": None, "type": "individual", "available": available,
+        "reason": None if available else "individual_sources_unavailable",
+        "selected_entities": selected,
+        "configured_monolithic_entity_id": source_id,
+        "supplemented_from_mono": resolution.get("supplemented_from_mono", 0),
+        **_source_attributes(raw if isinstance(raw, Mapping) else {}),
+    }
+
+
 def _source_full(hass: HomeAssistant, coord: Any) -> dict[str, Any]:  # # DIAG-V1224
-    if getattr(coord, "source_type", None) == "p1p2":
-        # #533: the bridge has no single source sensor; source_resolution
-        # lists every mapped entity and the values read
+    source_type = getattr(coord, "source_type", None)
+    if source_type == "p1p2":
+        # #533: the bridge has no single source sensor; see source_resolution.
         mapping = getattr(coord, "p1p2_map", None) or {}
         return {"entity_id": None, "type": "p1p2", "prefix": getattr(coord, "p1p2_prefix", None),
                 "mapped": len(mapping), "available": bool(mapping),
                 "reason": None if mapping else "no_map"}
     source_id = getattr(coord, "source_entity", None)
+    raw_resolution = getattr(coord, "_source_resolution", None)
+    resolution = raw_resolution if isinstance(raw_resolution, Mapping) else {}
+    if source_type == SOURCE_TYPE_INDIVIDUAL or (
+        source_type == SOURCE_TYPE_AUTO and resolution.get("chosen") == SOURCE_TYPE_INDIVIDUAL
+    ):
+        return _individual_source(hass, coord, source_id, resolution)
     if not source_id:
         return {"entity_id": None, "available": False, "reason": "no_source"}
     state = hass.states.get(source_id)
     if state is None:
         return {"entity_id": source_id, "available": False, "reason": "state_missing"}
-    raw_attrs = dict(state.attributes or {})
-    url_redactions = 0
-    cleaned: dict[str, Any] = {}
-    for k, v in raw_attrs.items():
-        if isinstance(v, str):
-            nv, n = _URL_CREDS_RE.subn(r"\g<scheme>**REDACTED**@", v)
-            if n:
-                url_redactions += n
-                v = nv
-        cleaned[k] = v
-    truncated = False
-    if len(json.dumps(cleaned, default=str)) > 65536:
-        truncated = True
-        cleaned = dict(list(cleaned.items())[:200])
     ts = state.last_updated.timestamp() if state.last_updated else None
+    reported = latest_source_report(hass.states, (source_id,))
     return {
         "entity_id": source_id,
         "state": state.state,
         "available": state.state not in ("unavailable", "unknown"),
         "last_updated_ts": ts,
-        "age_s": (time.time() - ts) if ts else None,
-        "attribute_count": len(raw_attrs),
-        "attributes_full": cleaned,
-        "attributes_truncated": truncated,
-        "url_redactions": url_redactions,
+        "last_reported_ts": reported or None,
+        "age_s": (time.time() - reported) if reported else None,
+        **_source_attributes(state.attributes),
     }
 
 
@@ -433,9 +483,10 @@ async def _features_db(coord: Any) -> dict[str, Any]:
             row = await db.async_get_latest_feature_vector()
         except Exception:
             _LOGGER.debug("diagnostics: latest feature vector failed", exc_info=True)
-            row = None
+            return _features_snapshot(coord)
         if row:
             return {"last_cycle_id": row["cycle_id"], "vector": row["vector"], "names": list(FEATURE_NAMES)}
+        return {"missing": True, "reason": "latest_cycle_features_unavailable"}
     return _features_snapshot(coord)
 
 
@@ -636,10 +687,8 @@ def _runtime_check(coord: Any, snap: Any, now: float | None = None) -> dict[str,
     means runs were not captured (prod-1 before #417: lost on restart).
     """
     t = time.time() if now is None else float(now)
-    lt = time.localtime(t)
-    midnight = time.mktime(
-        (lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)
-    )
+    local = dt_util.as_local(dt_util.utc_from_timestamp(t))
+    midnight = dt_util.start_of_local_day(local).timestamp()
     closed = 0.0
     try:
         for cy in coord.store.cycles_intersecting(midnight, t) or ():
@@ -666,7 +715,7 @@ def _runtime_check(coord: Any, snap: Any, now: float | None = None) -> dict[str,
         "open_cycle_min": round(open_s / 60.0, 1),
         "native_min": native,
         # #466: False when the ESP's today counters do not reset at midnight
-        "native_daily": native is None or native <= round((t - midnight) / 60.0, 1) + 5.0,
+        "native_daily": None if native is None else native <= round((t - midnight) / 60.0, 1) + 5.0,
         "diff_min": round(cycles_min - native, 1) if native is not None else None,
         "coverage_pct": (
             round(cycles_min / native * 100.0, 1) if native else None

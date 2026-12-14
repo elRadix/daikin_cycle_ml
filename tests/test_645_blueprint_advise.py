@@ -61,7 +61,7 @@ async def test_trim_advises_without_writing(hass: HomeAssistant, tmp_path: Path,
     assert not calls["number.set_value"] and not calls["daikin_cycle_ml.notify"]
     [adv] = _advice(calls)
     assert adv["action"] == "Water offset 0 → 1 K" and adv["best_time"] == "now"
-    assert adv["blueprint"] == "damped_lwt_comfort_trim" and adv["version"] == "1.9.1"   # #653; #676 merge: 1.9.1
+    assert adv["blueprint"] == "damped_lwt_comfort_trim" and adv["version"] == "1.9.2"   # #653; #676 merge: 1.9.1
     assert adv["entity"] == "number.hp_leaving_water_offset" and adv["comfort_k"] == 1
     assert adv["comfort"] == "warmer room within about 2.0 h" and adv["expires_h"] == 2
     assert adv["confidence"] == "high" and "Room 20.0 °C" in adv["why"]
@@ -168,7 +168,7 @@ async def test_learning_guard_advises_the_pause(hass: HomeAssistant, tmp_path: P
     await _run(hass)
     [adv] = _advice(calls)
     assert adv["action"] == "Pause automation.trim while the heating-curve advice learns"
-    assert adv["version"] == "1.3.0" and "comfort_k" not in adv and adv["expires_h"] == 24
+    assert adv["version"] == "1.3.1" and "comfort_k" not in adv and adv["expires_h"] == 24
     assert hass.states.get("automation.trim").state == "on"
     _open(hass, "automation.bp", adv["action"])
     attrs["automation"].update(curve_learning=False, curve_advice="keep")

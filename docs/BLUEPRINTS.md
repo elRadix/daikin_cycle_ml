@@ -131,9 +131,16 @@ What is found, and how:
 
 | Backend | Found by | Roles |
 |---|---|---|
-| Daikin Onecta | Its own entity keys (any name, any language) | `room_climate` (room temperature thermostat), `lwt_offset` (the *number* "Leaving water offset"), `lwt_offset_climate` (on/off only since Onecta 6.x), `lwt_absolute` (the *number* "Leaving water temperature" of a fixed setpoint, never used as an offset), `control_mode` and `setpoint_mode` (its sensors), `dhw` |
+| Daikin Onecta | Its own entity keys (any name, any language) and verified Home Assistant device | `room_climate` (room temperature thermostat), `lwt_offset` (the *number* "Leaving water offset"), `lwt_offset_climate` (on/off only since Onecta 6.x), `lwt_absolute` (the *number* "Leaving water temperature" of a fixed setpoint, never used as an offset), `control_mode` and `setpoint_mode` (its sensors), `dhw` |
 | P1/P2 MQTT bridge | The end of the entity id, any prefix (`hc_`, `bridge0_`, ...); with several bridges the one set in Configure, else the one with most roles | `lwt_offset` (`climate.*_lwt_deviation_heating`), `lwt_absolute` (`climate.*_lwt_abs_heating`, never used as an offset), `write_budget`, `quiet_mode`, `heat_pump_switch`, `room_climate`, `control_mode` (`select.*_fieldsettings_rt_lwt`), `setpoint_mode` (`select.*_mode_program_wd_abs`), `curve_1_00`..`curve_1_03` (only when the bridge exposes them as writable numbers); `controls.p1p2_writes`: which changes this unit type accepts |
 | ESPAltherma v2 control | MQTT numbers named like `espaltherma ... leaving water target / setpoint` and `espaltherma ... power limit` | `lwt_target`, `power_limit` |
+
+When a configured P1/P2 bridge is missing, its controls stay unresolved
+instead of falling back to another bridge. Onecta fills roles from one
+device only. If discovery cannot distinguish several heat pumps or verify
+that several unlinked entities belong together, select the intended control
+entities explicitly in the blueprint, along with the matching backend
+or method when applicable.
 
 `safe_to_adjust` is on only while the compressor runs for space heating,
 for at least 15 minutes, without a defrost. `curve_learning` is on while
@@ -208,8 +215,10 @@ When it steps:
   (-3..+3 K by default), never so that the water would go below the
   **minimum water temperature** or above the maximum.
 - When an offset was set outside your range by hand, it walks back 1 K
-  per cooldown. A fractional offset stays fractional; an ESPAltherma
-  watchdog refresh during the cooldown keeps the existing water target.
+  per cooldown, but only when a step in that direction is allowed.
+  Defrost, hot-water runs and the learning pause still prevent changes.
+  A fractional offset stays fractional; an ESPAltherma watchdog refresh
+  while trim is paused keeps the existing water target.
 - Daikin Cycle ML can publish a forecast-aware `recommended_lwt_trim`
   sensor (opt-in, [#596](https://github.com/elRadix/daikin_cycle_ml/issues/596)):
   the Efficiency card's Control tab, **Turn on (advice only)**. In shadow
@@ -364,8 +373,10 @@ they are turned back on. Checks every 15 minutes and at start-up.
 
 The guard only turns back on what it turned off itself: Daikin Cycle ML
 remembers that (since 1.1.0, also across a restart), so no helper is
-needed. While it pauses them, turning one on by hand lasts until the
-next check.
+needed. If the optional helper shows a pause but the record is missing,
+the guard leaves the automations off and asks you to review them in a
+Home Assistant notification. While it pauses them, turning one on by
+hand lasts until the next check.
 
 ## P1/P2 heating curve sync
 
@@ -1069,7 +1080,12 @@ installed official blueprints with the versions of this Daikin Cycle ML
 release and offers **Update to X.Y.Z** (an administrator). It imports the
 file of the release tag, checks its version and saves it over the old
 one; Home Assistant then reloads the automations that use it, which keep
-their settings.
+their settings. The card updates only a uniquely identified official
+installation with a matching stored source and standard local path
+(`elRadix/` or `daikin_cycle_ml/`). Other copies, missing source
+metadata, and ambiguous installations are left untouched. To update a
+specific copy, inspect its source in Home Assistant and re-import it
+there if appropriate.
 
 Each blueprint also carries its `source_url`. **Settings → Automations &
 scenes → Blueprints → ⋮ → Re-import blueprint** fetches the newest

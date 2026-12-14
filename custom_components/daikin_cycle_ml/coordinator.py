@@ -16,7 +16,9 @@ import datetime
 from datetime import timedelta
 from typing import Any, Concatenate, ParamSpec, TypeVar, cast
 
+from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT, UnitOfPower
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound
 from homeassistant.helpers import entity_registry as er
@@ -27,6 +29,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import PowerConverter
 
 # v1.4.1 BUG-2 / BUG-3: score wiring + threshold.
 from .const import (
@@ -65,6 +68,7 @@ from .const import (
     PERSIST_TICK_BUDGET_S,
     COP_DS_WINDOW_S,
     COP_VS_DATASHEET_LOW_PCT,
+    DEFAULT_ADAPTIVE_MIN_SAMPLES,
     DEFAULT_ALERT_RETENTION_DAYS,
     DEFAULT_COMFORT_MAX_C,
     DEFAULT_COMFORT_MIN_C,
@@ -193,6 +197,7 @@ from .engine.model_datasheets import (
     merge as _merge_datasheets,
 )
 from .engine.model_profiles import defaults_for
+from .ha_clock import ha_timezone
 from .engine.notification_engine import (
     AlertSpec,
     build_status_message,
@@ -241,6 +246,7 @@ from .ml.features import extract_feature_vector
 from .repairs import async_check_repairs
 from .storage.db import VACUUM_MIN_FREE_RATIO
 from .storage.store import CycleStore, _is_transient_int
+from .temperature_sensor import read_configured_temperature_c, temperature_to_celsius
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -341,21 +347,20 @@ class DataSnapshot:
 
 # --- FEAT-2: live thermal power helpers ---
 
-def room_setpoint_from_entity(hass: Any, entity_id: Any) -> float | None:
-    """The room temperature wanted from the optional setpoint entity: a
-    climate's target (``temperature``), else the state of an input_number,
-    number or sensor. None when unset, unavailable or outside 5-35 °C."""
+def room_setpoint_from_entity(hass: HomeAssistant | None, entity_id: Any) -> float | None:
+    """Read the selected room target in Celsius, not the current room value."""
     if not isinstance(entity_id, str) or not entity_id or hass is None:
         return None
-    st = hass.states.get(entity_id)
-    if st is None:
-        return None
-    raw = st.attributes.get("temperature") if entity_id.startswith("climate.") else st.state
-    try:
-        val = float(raw)
-    except (TypeError, ValueError):
-        return None
-    return val if math.isfinite(val) and 5.0 <= val <= 35.0 else None
+    if entity_id.startswith("climate."):
+        st = hass.states.get(entity_id)
+        if st is None or st.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return None
+        # ClimateEntity publishes its target in HA's display unit, not the
+        # device's native unit; the state has no unit on the target attribute.
+        val = temperature_to_celsius(st.attributes.get("temperature"), hass.config.units.temperature_unit)
+    else:
+        val = read_configured_temperature_c(hass, entity_id)
+    return val if val is not None and 5.0 <= val <= 35.0 else None
 
 
 def resolve_room_setpoint(hass: Any, options: Any, controller_sp: Any) -> tuple[float | None, str | None]:
@@ -407,6 +412,10 @@ def _safe_float_opt(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _configured_adaptive_min_samples(options: Mapping[str, Any]) -> int:
+    return int(options.get("adaptive_min_samples", DEFAULT_ADAPTIVE_MIN_SAMPLES))
 
 
 # #435: units of a cumulative energy meter, never a power reading
@@ -1039,11 +1048,35 @@ def local_day(ts: float, offset: int = 0) -> str:
     return day.isoformat()
 
 
-def _forecast_midnights(lt: time.struct_time) -> tuple[float, float]:
-    """Local midnight at the start and end of tomorrow (23/24/25 hours)."""
-    midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1))
-    after = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 2, 0, 0, 0, 0, 0, -1))
-    return midnight, after
+@dataclass(frozen=True)
+class _ForecastDay:
+    local: datetime.datetime
+    today: float
+    tomorrow: float
+    after: float
+    tomorrow_key: str
+    zone_key: str
+
+
+def _forecast_day(hass: HomeAssistant | None, now: float) -> _ForecastDay:
+    """Use Home Assistant's calendar and subtract instants, not wall hours."""
+    name = getattr(getattr(hass, "config", None), "time_zone", None)
+    zone = dt_util.get_time_zone(name) if isinstance(name, str) else None
+    effective_zone = zone or dt_util.DEFAULT_TIME_ZONE
+    local = datetime.datetime.fromtimestamp(now, effective_zone)
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0, fold=0)
+    tomorrow = midnight + timedelta(days=1)
+    return _ForecastDay(local, midnight.timestamp(), tomorrow.timestamp(),
+                        (midnight + timedelta(days=2)).timestamp(), tomorrow.date().isoformat(), str(effective_zone))
+
+
+def _weather_unit(hass: HomeAssistant, entity: str) -> str | None:
+    """Forecasts use the weather entity's presentation units, not native units."""
+    state = hass.states.get(entity)
+    unit = state.attributes.get("temperature_unit") if state is not None else None
+    if unit is None:
+        unit = getattr(getattr(getattr(hass, "config", None), "units", None), "temperature_unit", None)
+    return unit if isinstance(unit, str) and unit in {"°C", "°F"} else None
 
 
 DEFROST_GAP_S = 300.0  # #605: no sample this long: the defrost seen before has ended
@@ -1122,6 +1155,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     day_plan: dict[str, Any] | None = None        # #652: today's timeline for the Planner card
     _expect_models: dict[str, Any] | None = None  # #547
     _forecast_hours: dict[str, dict[str, float]] | None = None  # #547
+    _forecast_start: float | None = None
+    _forecast_zone: str | None = None
+    _forecast_from_midnight: bool = False
+    _forecast_totals: dict[str, float] | None = None
     _weather: dict[str, Any] | None = None  # #547 A PR 4: last hourly weather forecast
     _energy_day_key: str = ""
     _last_energy_tick_ts: float = 0.0
@@ -1163,6 +1200,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     p1p2_map: dict[str, str] = {}
     p1p2_prefix: str | None = None
     _p1p2_detected: dict[str, str] | None = None
+    _p1p2_detected_prefix: str | None = None
     _p1p2_detected_ts: float = 0.0
     _p1p2_fields: dict[str, dict[str, Any]] = {}
     _p1p2_fields_ts: float = 0.0
@@ -1227,7 +1265,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._defrost_7d_sum: int = 0
         # #463: weather-aware weekly defrost limit (engine/defrost_limit).
         self._defrost_7d: dict[str, Any] = {}
-        self._defrost_7d_duration_s: float = 0.0
+        self._defrost_7d_duration_s: float | None = None
         self._buh_7d_count: int = 0
         self._buh_7d_ratio: float = 0.0
         # I1: db_retention_warning cache (refreshed in _refresh_7d_rollups)
@@ -1249,11 +1287,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._status_update_unsub: Any = None
         self._stooklijn_unsub: Any = None
         self.baseline = BehaviourBaseline()
-        self.adaptive = AdaptiveThresholds(
-            min_samples=int(
-                self.options.get("adaptive_min_samples", 20)
-            )
-        )
+        self.adaptive = AdaptiveThresholds(min_samples=_configured_adaptive_min_samples(self.options))
         self._kmeans_centroids: list[list[float]] = []
         self._cluster_labels: dict[int, str] = {}
         self._kmeans_v2: dict[str, Any] = {}
@@ -1570,7 +1604,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self._restore_detector_once()
             await self._restore_runtime_acc()
             await self._restore_energy_acc()
+            await self._restore_forecast_acc(time.time())
             await self._maybe_backfill_daily_summary()
+            await self._maybe_repair_midnight_heat()  # #698, before derived reports
             await self._maybe_backfill_reports()
             await self._maybe_rebuild_building()  # #495
             await self._maybe_fill_room_statistics()
@@ -2334,20 +2370,30 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     or {"used": False, "unit": None, "reason": "not_read_yet"})
 
     def _power_from_buh_meter(self) -> float | None:
-        """Backup-heater meter in W (unit-normalised), None if unset/invalid."""
+        """Instantaneous backup-heater power in W, None if unset/invalid."""
         bs = getattr(self, "buh_power_sensor", None)
         if not bs:
             return None
         st = self.hass.states.get(bs)
         if st is None:
             return None
+        # A legacy template can omit class/units (watts). An explicit energy
+        # counter or incompatible unit cannot be treated as a power reading.
+        if st.attributes.get(ATTR_DEVICE_CLASS) not in (None, "power"):
+            return None
+        unit = st.attributes.get(ATTR_UNIT_OF_MEASUREMENT, UnitOfPower.WATT)
+        if unit is None:
+            unit = UnitOfPower.WATT
+        if not isinstance(unit, str) or unit not in PowerConverter.VALID_UNITS:
+            return None
         try:
             raw = float(st.state)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
         if not math.isfinite(raw) or raw < 0:
             return None
-        return _normalize_power_w(raw, st.attributes.get("unit_of_measurement"))
+        watts = PowerConverter.convert(raw, unit, UnitOfPower.WATT)
+        return watts if math.isfinite(watts) else None
 
     def _buh_power_w(self, attrs: Mapping[str, Any] | None) -> float | None:
         """#605: the backup heater's power now: its own meter when one is
@@ -2771,14 +2817,18 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             elif self.source_type == SOURCE_TYPE_P1P2:
                 # #512: P1/P2 MQTT bridge entities, translated per role
                 p1 = self._read_p1p2(now)
-                # Use this bridge's last successful read, never a separate
-                # monolithic sensor's report time.
-                snap.source_entity_ids = ()
+                # Use actual reports from resolved bridge entities rather
+                # than restamping cached MQTT state whenever the poll runs.
+                mapping = self._source_resolution.get("mapping") or {}
+                snap.source_entity_ids = tuple(dict.fromkeys(
+                    entity_id for role, entity_id in mapping.items() if role in p1.values
+                ))
                 attrs = dict(p1.attrs)
                 snap.attrs = attrs
                 snap.missing_attrs = list(p1.missing_required)
-                if attrs:
-                    snap.last_success_ts = now
+                report = latest_source_report(self.hass.states, snap.source_entity_ids)
+                if report:
+                    snap.last_success_ts = report
                 _should_freeze = _detection_blocked(snap.missing_attrs, attrs)
             else:  # SOURCE_TYPE_MONOLITHIC
                 snap.source_entity_ids = (self.source_entity,)
@@ -2896,9 +2946,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             )
             await self._persist_accumulators_bounded(now)
             self._tick_mark("persist_acc")
-            await self._maybe_collect_cop_sample(now)
+            await self._maybe_collect_cop_sample(now, snap)
             self._tick_mark("cop_sample")
-            await self._refresh_db_views(now)
+            await self._refresh_db_views(now, snap)
             await self._maybe_refresh_quality_live(now, snap)
             self._tick_mark("quality_live")
             await self._maybe_rollup_today_live(time.time())
@@ -3079,7 +3129,6 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._defrost_prior_s = None  # v1.20.0 #280
             self._outdoor_sum = 0.0  # #508
             self._building_acc = _building_day.new_acc()  # #495
-            self._forecast_hours = _day_forecast.new_hours()  # #547
             self._outdoor_s = 0.0
             self._outdoor_min = None
             self._outdoor_max = None
@@ -3364,7 +3413,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             _LOGGER.exception("energy_acc restore failed")
             return False
 
-    async def _refresh_db_views(self, now: float) -> None:
+    async def _refresh_db_views(self, now: float, snap: DataSnapshot | None = None) -> None:
         """#515: the database reads of a tick (COP today, heating curve,
         hourly COP, degradation, SPF). Skipped while the accumulator write
         still holds the database; each may hold the tick REFRESH_TICK_BUDGET_S,
@@ -3374,7 +3423,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         for phase, fn in (
             ("cop_today", self._refresh_cop_today),
-            ("stooklijn", self._maybe_refresh_stooklijn),
+            ("stooklijn", self._maybe_refresh_stooklijn if snap is None else
+             lambda ts: self._maybe_refresh_stooklijn(ts, snapshot=snap)),
             ("cop_hourly", self._maybe_refresh_cop_hourly),
             ("cop_degradation", self._maybe_refresh_cop_degradation),
             ("spf", self._maybe_refresh_spf),
@@ -3470,6 +3520,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         interval = ENERGY_PERSIST_INTERVAL_S
         if (now - self._last_runtime_persist_ts) >= interval:
             await self._persist_runtime_acc()
+            await self._persist_forecast_acc()
             self._last_runtime_persist_ts = now
         if (now - self._last_energy_persist_ts) >= interval:
             await self._persist_energy_acc()
@@ -3481,8 +3532,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if self.p1p2_map:
             return self.p1p2_map
         if self._p1p2_detected is None or now - self._p1p2_detected_ts >= P1P2_REDETECT_S:
-            det = _p1p2.detect(self.hass.states.async_entity_ids(), self.p1p2_prefix)
+            prefix = self.p1p2_prefix if self.p1p2_prefix is not None else self._p1p2_detected_prefix
+            det = _p1p2.detect(self.hass.states.async_entity_ids(), prefix)
             self._p1p2_detected = det.mapping
+            self._p1p2_detected_prefix = det.prefix
             self._p1p2_detected_ts = now
         return self._p1p2_detected or {}
 
@@ -3500,19 +3553,23 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return st.state if st is not None else None
 
         res = _p1p2.resolve(mapping, state_of)
+        prefix = self._p1p2_detected_prefix if not self.p1p2_map else self.p1p2_prefix
+        if prefix is None and self.p1p2_map:
+            # Infer only from this user's mapped entities, never other bridges.
+            prefix = _p1p2.detect(mapping.values()).prefix
         if not self._p1p2_fields_ts or now - self._p1p2_fields_ts >= P1P2_REDETECT_S:
             # the installer's field settings change rarely: read every 10 min
             self._p1p2_fields = _p1p2.field_settings(
                 {eid: state_of(eid) for eid in self.hass.states.async_entity_ids()
                  if "fieldsettings_" in eid},
-                self.p1p2_prefix,
-            )
+                prefix,
+            ) if prefix is not None else {}
             self._p1p2_fields_ts = now
         heat = res.attrs.get(V2_STATS_HEAT_KEY)
         el = res.attrs.get(V2_STATS_KEY)
         own = res.values.get("cop_realtime")
         self._source_resolution = {
-            "mode": "p1p2", "saved_map": bool(self.p1p2_map), "prefix": self.p1p2_prefix,
+            "mode": "p1p2", "saved_map": bool(self.p1p2_map), "prefix": prefix,
             "roles": len(mapping), "read": len(res.values),
             "unmapped_required": list(res.unmapped),
             "missing_required": list(res.missing_required),
@@ -3527,14 +3584,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         }
         return res
 
-    def _tick_report_acc(self, attrs: dict[str, Any], dt_s: float) -> None:
+    def _tick_report_acc(self, attrs: dict[str, Any], dt_s: float, now: float) -> None:
         """#508: whole-day outdoor mean / min / max and seconds with data."""
         if not attrs:
             return
         self._source_fresh_s += dt_s
         view = build_compat_view(attrs)
-        self._tick_building(view, dt_s)  # #495
-        self._tick_forecast_hours(view, dt_s)  # #547
+        self._tick_building(view, dt_s, forecast_now=now)  # #495
+        self._tick_forecast_hours(view, dt_s, now)  # #547
         t_out = _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
         if t_out is None or not -50.0 <= t_out <= 60.0:
             return
@@ -3543,36 +3600,105 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._outdoor_min = t_out if self._outdoor_min is None else min(self._outdoor_min, t_out)
         self._outdoor_max = t_out if self._outdoor_max is None else max(self._outdoor_max, t_out)
 
-    def _tick_forecast_hours(self, view: Mapping[str, Any], dt_s: float) -> None:
-        """#547 A PR 2: per local hour the outdoor temperature and the day's electricity so far."""
-        hours = getattr(self, "_forecast_hours", None)
-        if hours is None:
-            hours = self._forecast_hours = _day_forecast.new_hours()
-        acc = getattr(self, "_energy_acc", None) or {}
+    def _forecast_acc(self, day: _ForecastDay) -> dict[str, float]:
+        """Do not borrow the host-day totals from reporting or energy sensors."""
+        if (self._forecast_start, self._forecast_zone) != (day.today, day.zone_key) or self._forecast_totals is None:
+            self._forecast_start = day.today
+            self._forecast_zone = day.zone_key
+            self._forecast_from_midnight = False
+            self._forecast_hours = _day_forecast.new_hours()
+            self._forecast_totals = dict.fromkeys(("el", "th", "dhw", "indoor_sum", "indoor_s", "sun_h"), 0.0)
+        return self._forecast_totals
+
+    def _tick_forecast_hours(self, view: Mapping[str, Any], dt_s: float, now: float) -> None:
+        """Book only the elapsed part of this tick in HA's current day."""
+        day = _forecast_day(getattr(self, "hass", None), now)
+        acc = self._forecast_acc(day)
+        hours = self._forecast_hours
+        assert hours is not None
         t_out = self._building_outdoor(view)
         _day_forecast.tick_hours(
-            hours, time.localtime().tm_hour, dt_s=dt_s,
+            hours, day.local.hour, dt_s=min(dt_s, now - day.today),
             t_out=t_out if t_out is not None and -50.0 <= t_out <= 60.0 else None,
-            el_total=sum(float(m.get("el") or 0.0) for m in acc.values()),
-            th_total=sum(float(m.get("th") or 0.0) for m in acc.values()))
+            el_total=acc["el"], th_total=acc["th"])
+
+    def _record_forecast_energy(self, now: float, dt_s: float, mode: str, *, el: float, th: float = 0.0) -> None:
+        day = _forecast_day(getattr(self, "hass", None), now)
+        acc = self._forecast_acc(day)
+        share = min(dt_s, now - day.today) / dt_s
+        acc["el"] += el * share
+        acc["th"] += th * share
+        if mode == "dhw":
+            acc["dhw"] += el * share
+        # The weather tick records the hour even when the pump is idle.
+        hours = self._forecast_hours
+        assert hours is not None
+        _day_forecast.tick_hours(hours, day.local.hour, dt_s=0.0, t_out=None,
+                                 el_total=acc["el"], th_total=acc["th"])
+
+    async def _persist_forecast_acc(self) -> None:
+        db = getattr(self, "db", None)
+        if db is None or self._forecast_start is None:
+            return
+        try:
+            await db.async_set_model_state("forecast_acc", {
+                "start": self._forecast_start, "zone": self._forecast_zone, "totals": self._forecast_totals,
+                "hours": self._forecast_hours, "from_midnight": self._forecast_from_midnight,
+            })
+        except Exception:
+            _LOGGER.debug("forecast progress not saved", exc_info=True)
+
+    async def _restore_forecast_acc(self, now: float) -> None:
+        db = getattr(self, "db", None)
+        if db is None:
+            return
+        try:
+            payload = await db.async_get_model_state("forecast_acc")
+        except Exception:
+            _LOGGER.debug("forecast progress not restored", exc_info=True)
+            return
+        day = _forecast_day(getattr(self, "hass", None), now)
+        if not isinstance(payload, dict) or (payload.get("start"), payload.get("zone")) != (day.today, day.zone_key):
+            return
+        totals = payload.get("totals")
+        if not isinstance(totals, dict):
+            return
+        acc = self._forecast_acc(day)
+        for key in acc:
+            value = _safe_float_opt(totals.get(key))
+            if value is not None and math.isfinite(value):
+                acc[key] = value
+        self._forecast_hours = _day_forecast.restore_hours(payload.get("hours"))
+        self._forecast_from_midnight = payload.get("from_midnight") is True
 
     @property
     def heat_forecast(self) -> dict[str, Any]:
-        """#547 A PR 2: today's expected electricity, the progress so far and tomorrow."""
-        now_ts = time.time()
-        now = time.localtime(now_ts)
-        midnight, after = _forecast_midnights(now)
-        acc = getattr(self, "_building_acc", None) or {}
-        indoor_s = float(acc.get("indoor_s") or 0.0)
-        energy = getattr(self, "_energy_acc", None) or {}
+        """Today's planned electricity, current progress and tomorrow."""
+        now = time.time()
+        return self._heat_forecast_at(now, _forecast_day(getattr(self, "hass", None), now))
+
+    def _heat_forecast_at(self, now: float, day: _ForecastDay) -> dict[str, Any]:
+        # A read racing local midnight must never display previous-day actuals.
+        same_day = (self._forecast_start, self._forecast_zone) == (day.today, day.zone_key)
+        acc = (self._forecast_totals or {}) if same_day else {}
+        hours = (self._forecast_hours or {}) if same_day else {}
+        indoor_s = acc.get("indoor_s", 0.0)
         res = _day_forecast.forecast(
-            getattr(self, "_expect_models", None), getattr(self, "_forecast_hours", None) or {},
-            elapsed_s=now.tm_hour * 3600 + now.tm_min * 60 + now.tm_sec, weekday=now.tm_wday,
-            t_in=float(acc.get("indoor_sum") or 0.0) / indoor_s if indoor_s else None,
-            sun_h=_safe_float_opt(acc.get("sun_h")),
-            el_so_far=sum(float(m.get("el") or 0.0) for m in energy.values()),
-            weather=self._weather_windows(now_ts), tomorrow_s=after - midnight,
-            dhw_el_so_far=_safe_float_opt((energy.get("dhw") or {}).get("el")))
+            getattr(self, "_expect_models", None), hours,
+            elapsed_s=now - day.today, weekday=day.local.weekday(), day_s=day.tomorrow - day.today,
+            t_in=acc.get("indoor_sum", 0.0) / indoor_s if indoor_s else None,
+            sun_h=acc.get("sun_h"), el_so_far=acc.get("el", 0.0),
+            weather=self._weather_windows(now, day=day), tomorrow_s=day.after - day.tomorrow,
+            dhw_el_so_far=acc.get("dhw"))
+        complete = same_day and self._forecast_from_midnight
+        res["actual_since_midnight"] = complete
+        if not complete:
+            # Partial observed usage must not look like a daily total, nor
+            # produce a savings verdict or a misleading cumulative chart.
+            for key in ("actual_so_far_kwh", "delta_kwh", "delta_pct"):
+                res[key] = None
+            for row in res.get("hourly", ()):
+                row["el"] = row["cum_el"] = None
         w = getattr(self, "_weather", None) or {}
         res["weather_entity"] = w.get("entity")
         res["weather_error"] = w.get("error")
@@ -3593,7 +3719,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
         return self._building_outdoor(build_compat_view(attrs) if isinstance(attrs, dict) else {})
 
-    def _weather_windows(self, now: float) -> dict[str, Any]:
+    def _weather_windows(self, now: float, *, day: _ForecastDay | None = None) -> dict[str, Any]:
         """#547 A PR 4: the forecast's rest of today and tomorrow (local days),
         when a weather entity is set and its last good read is fresh
         (#596: aligned to the local outdoor sensor)."""
@@ -3601,9 +3727,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         rows = w.get("rows") or []
         if not rows or now - float(w.get("ok_ts") or 0.0) > _weather_forecast.STALE_S:
             return {}
-        midnight, after = _forecast_midnights(time.localtime(now))
-        return {"rest": _weather_forecast.window(rows, now, midnight),
-                "tomorrow": _weather_forecast.window(rows, midnight, after)}
+        day = day or _forecast_day(getattr(self, "hass", None), now)
+        return {"rest": _weather_forecast.window(rows, now, day.tomorrow),
+                "tomorrow": _weather_forecast.window(rows, day.tomorrow, day.after)}
 
     async def _maybe_refresh_weather(self, now: float) -> None:
         """#547 A PR 4: read the hourly forecast once an hour, then log
@@ -3616,19 +3742,26 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         w = getattr(self, "_weather", None) or {}
         cached = w if w.get("entity") == ent else {}
-        if cached and now - float(cached.get("ts") or 0.0) < _weather_forecast.REFRESH_S:
+        unit = _weather_unit(hass, ent)
+        if unit is None:
+            self._weather = {"entity": ent, "ts": now, "error": "unknown_temperature_unit"}
+            return
+        if cached and cached.get("unit") == unit and now - float(cached.get("ts") or 0.0) < _weather_forecast.REFRESH_S:
             return
         try:
             resp = await hass.services.async_call(
                 "weather", "get_forecasts", {"type": "hourly"}, target={"entity_id": ent},
                 blocking=True, return_response=True)
         except (HomeAssistantError, ValueError, KeyError) as err:
-            self._weather = {**cached, "entity": ent, "ts": now, "error": str(err)[:120] or type(err).__name__}
+            self._weather = {**cached, "entity": ent, "unit": unit, "ts": now, "error": str(err)[:120] or type(err).__name__}
             return
-        rows = _weather_forecast.parse(resp, ent)
+        if _weather_unit(hass, ent) != unit:
+            self._weather = {"entity": ent, "ts": now, "error": "changed_temperature_unit"}
+            return
+        rows = _weather_forecast.parse(resp, ent, temperature_unit=unit)
         # #596: the smoothed local shift carries over a new read
         keep = {k: cached[k] for k in ("bias_k", "bias_ts", "sensor_c", "forecast_now_c") if k in cached}
-        self._weather = {**keep, "entity": ent, "ts": now, "ok_ts": now if rows else cached.get("ok_ts"),
+        self._weather = {**keep, "entity": ent, "unit": unit, "ts": now, "ok_ts": now if rows else cached.get("ok_ts"),
                          "rows": rows or cached.get("rows") or [], "error": None if rows else "empty_forecast"}
         await self._log_day_ahead(now)
 
@@ -3636,12 +3769,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         """#547 A PR 4: ``forecast_log.<tomorrow>`` from the weather forecast."""
         if self.db is None:
             return
-        f = self.heat_forecast
+        day = _forecast_day(getattr(self, "hass", None), now)
+        f = self._heat_forecast_at(now, day)
         if f.get("tomorrow_source") != "forecast" or f.get("tomorrow_el_kwh") is None:
             return
-        tomorrow = local_day(now, 1)
         try:
-            await self.db.async_set_model_state(f"forecast_log.{tomorrow}", {
+            await self.db.async_set_model_state(f"forecast_log.{day.tomorrow_key}", {
                 "el_kwh": f["tomorrow_el_kwh"], "heat_kwh": f.get("tomorrow_heat_kwh"),
                 "t_out": f.get("tomorrow_t_out"), "cloud_pct": f.get("tomorrow_cloud_pct"),
                 "made_ts": now, "entity": (getattr(self, "_weather", None) or {}).get("entity")})
@@ -3706,16 +3839,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # follow (#596 PR 2): the comfort trim blueprint steps towards it
         return {**_lwt_trim.view(st), "enabled": True, "mode": mode, "shadow": mode != "follow"}
 
-    def _tick_building(self, view: Mapping[str, Any], dt_s: float) -> None:
+    def _tick_building(self, view: Mapping[str, Any], dt_s: float, *, forecast_now: float | None = None) -> None:
         """#495: room, signed space heat and sun for the building's day row,
         from what the integration already reads: the configured room sensor
         (else the indoor unit's own reading), the source values and ``sun.sun``."""
         hass = getattr(self, "hass", None)
-        indoor: float | None = None
-        src: str | None = None
-        ent = getattr(self, "indoor_temp_entity", None)
-        sensor = (_safe_float_opt(getattr(hass.states.get(ent), "state", None))
-                  if ent and hass is not None else None)
+        sensor = read_configured_temperature_c(hass, getattr(self, "indoor_temp_entity", None))
         # the unit's (or P1/P2 thermostat's) own room reading
         unit = _safe_float_opt(view.get(ATTR_INDOOR_AMBIENT_R1T))
         choice = (getattr(self, "options", None) or {}).get(CONF_ROOM_SOURCE) or "auto"
@@ -3728,9 +3857,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if acc is None:
             acc = self._building_acc = _building_day.new_acc()
         outdoor = self._building_outdoor(view)
+        forecast_fields = ("indoor_sum", "indoor_s", "sun_h")
+        before = {key: acc[key] for key in forecast_fields}
         _building_day.tick(acc, view, dt_s=dt_s, indoor=indoor, indoor_src=src,
                            sun_elevation=elev, boiler=boiler, outdoor=outdoor,
                            hour=time.localtime().tm_hour)
+        if forecast_now is not None:
+            day = _forecast_day(hass, forecast_now)
+            totals = self._forecast_acc(day)
+            share = min(dt_s, forecast_now - day.today) / dt_s
+            for key in forecast_fields:
+                totals[key] += (acc[key] - before[key]) * share
         self._tick_battery(view, dt_s, indoor, outdoor)
 
     def _building_outdoor(self, view: Mapping[str, Any]) -> float | None:
@@ -3738,17 +3875,18 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         bias), else the unit's own R1T."""
         ent = (getattr(self, "options", None) or {}).get(CONF_OUTDOOR_SENSOR)
         hass = getattr(self, "hass", None)
-        if ent and hass is not None:
-            val = _safe_float_opt(getattr(hass.states.get(ent), "state", None))
-            if val is not None:
-                return val
+        val = read_configured_temperature_c(hass, ent)
+        if val is not None:
+            return val
         return _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
 
     def _tick_battery(self, view: Mapping[str, Any], dt_s: float, indoor: float | None,
                       outdoor: float | None = None) -> None:
         """#495 PR 7: live heat balance and the floor's stored heat."""
         running = getattr(getattr(self, "detector", None), "state", None) == "running"
-        heat = _building_day.space_heat_kw(view) if running else None
+        heat = _building_day.space_heat_kw(view) if running else 0.0
+        if heat is None and _building_day.heat_known_off(view):
+            heat = 0.0
         if outdoor is None:
             outdoor = _safe_float_opt(view.get(ATTR_OUTDOOR_AIR_R1T))
         fit = getattr(self, "_heat_loss", None) or {}
@@ -3759,8 +3897,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         st = getattr(self, "_battery_state", None)
         if st is None:
             st = self._battery_state = _thermal_battery.new_state()
-        if loss is not None:
-            _thermal_battery.step(st, heat_kw=heat or 0.0, loss_kw=loss,
+        if loss is not None and heat is not None:
+            _thermal_battery.step(st, heat_kw=heat, loss_kw=loss,
                                   cap_kwh=cap["kwh"] if cap else None, dt_s=dt_s)
         self._battery_view = _thermal_battery.view(st, heat_kw=heat, loss_kw=loss, running=running, cap=cap,
                                                    fit=fit, indoor=indoor, outdoor=outdoor,
@@ -3781,7 +3919,6 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "source_fresh_s": self._source_fresh_s,
             "building": dict(getattr(self, "_building_acc", None) or _building_day.new_acc()),  # #495
             "battery": dict(getattr(self, "_battery_state", None) or _thermal_battery.new_state()),  # #495
-            "forecast_hours": dict(getattr(self, "_forecast_hours", None) or {}),  # #547
         }
 
     def _restore_report_acc(self, payload: Mapping[str, Any]) -> None:
@@ -3792,7 +3929,6 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._source_fresh_s = float(payload.get("source_fresh_s") or 0.0)
         self._building_acc = _building_day.restore(payload)  # #495
         self._battery_state = _thermal_battery.restore(payload.get("battery"))  # #495 PR 7
-        self._forecast_hours = _day_forecast.restore_hours(payload.get("forecast_hours"))  # #547
 
     async def async_build_reports(self, full: bool = False) -> dict[str, Any] | None:
         """#508: build the day / week / month / year / season reports. Never raises."""
@@ -3913,7 +4049,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 if (not state.get("day_periods") or str(state.get("last_day") or "") < yesterday
                         or state.get("expect_v") != _day_expect.EXPECT_VERSION   # #547: backfill once
                         or state.get("checks_v") != _period_reports.CHECKS_VERSION  # #570: recheck once
-                        or state.get("season_start_month") != _period_reports.season_start_month(self.options)):
+                        or not state.get(_report_builder.RUNTIME_WEATHER_REPAIR_KEY)
+                        or _report_builder.season_refresh_needed(state, _period_reports.season_start_month(self.options))):
                     await self.async_build_reports()
                 else:
                     await self.async_refresh_report_summary()
@@ -3986,6 +4123,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         _LOGGER.info("Room temperature filled from statistics for %s days (#495)", days)
         return True
 
+    async def _maybe_repair_midnight_heat(self) -> None:
+        """#698: reallocate proven historical heat intervals before re-scoring."""
+        if self.db is None:
+            return
+        try:
+            rebuilt = await self.db.async_get_model_state(BUILDING_REBUILD_MARKER)
+            if not isinstance(rebuilt, dict) or not rebuilt.get("completed") or rebuilt.get("midnight_split"):
+                return  # the initial reconstruction already splits at midnight
+            stats = await _building_history.repair_midnight_heat(
+                self.db._require(), _report_builder.REPORTS_STATE_KEY)
+        except Exception:
+            _LOGGER.exception("historical midnight heat repair failed")
+            return
+        if stats["repaired_days"]:
+            _LOGGER.info("Historical midnight heat repair (#698): %s", stats)
+
     async def _maybe_rebuild_building(self) -> bool:
         """#495 PR 2: room and signed space heat for days before the live
         accumulator, rebuilt once from cop_samples and cycle features."""
@@ -4000,7 +4153,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 conn.close()
                 return False
             stats = await _building_history.rebuild(conn)
-            await self.db.async_set_model_state(BUILDING_REBUILD_MARKER, {"completed": True, **stats})
+            await self.db.async_set_model_state(
+                BUILDING_REBUILD_MARKER, {"completed": True, "midnight_split": True, **stats})
             if stats.get("days"):
                 await self._rejudge_days()
         except Exception:
@@ -4064,7 +4218,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 )
             if dt_s <= 0.0:
                 return
-            self._tick_report_acc(attrs, dt_s)  # #508
+            self._tick_report_acc(attrs, dt_s, now)  # #508
             def _is_valid_state(val: Any) -> bool:
                 if val is None:
                     return False
@@ -4183,6 +4337,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 )
             if dt_s <= 0.0:
                 return
+            day = _forecast_day(getattr(self, "hass", None), now)
+            self._forecast_acc(day)
+            if now - dt_s <= day.today:
+                self._forecast_from_midnight = True
             if mode not in ("heating", "dhw", "cooling"):
                 return
             try:
@@ -4204,7 +4362,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 buh_w = power_w if power_w is not None and power_w > 0.0 else self._buh_power_w(attrs)
                 if buh_w is not None and buh_w > 0.0:
                     acc = self._ensure_energy_acc()
-                    acc[m]["el"] += (buh_w / 1000.0) * dt_s / 3600.0
+                    el = (buh_w / 1000.0) * dt_s / 3600.0
+                    acc[m]["el"] += el
+                    self._record_forecast_energy(now, dt_s, m, el=el)
                     if acc[m]["el"] > self._energy_hwm[m]["el"]:
                         self._energy_hwm[m]["el"] = acc[m]["el"]
                 return
@@ -4224,7 +4384,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # with compressor COP-derived values.
                 if buh_on and power_w is not None and power_w > 0.0:
                     acc = self._ensure_energy_acc()
-                    acc[m]["el"] += (power_w / 1000.0) * dt_s / 3600.0
+                    el = (power_w / 1000.0) * dt_s / 3600.0
+                    acc[m]["el"] += el
+                    self._record_forecast_energy(now, dt_s, m, el=el)
                     # #605: the sensors read the high-water mark
                     if acc[m]["el"] > self._energy_hwm[m]["el"]:
                         self._energy_hwm[m]["el"] = acc[m]["el"]
@@ -4235,11 +4397,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             elif cop is not None and cop > 0.0:
                 kw_el = kw_th / cop
             acc = self._ensure_energy_acc()
-            acc[m]["th"] += kw_th * dt_s / 3600.0
+            th = kw_th * dt_s / 3600.0
+            el = kw_el * dt_s / 3600.0 if kw_el is not None else 0.0
+            self._record_forecast_energy(now, dt_s, m, el=el, th=th)
+            acc[m]["th"] += th
             if acc[m]["th"] > self._energy_hwm[m]["th"]:
                 self._energy_hwm[m]["th"] = acc[m]["th"]
             if kw_el is not None:
-                acc[m]["el"] += kw_el * dt_s / 3600.0
+                acc[m]["el"] += el
                 if acc[m]["el"] > self._energy_hwm[m]["el"]:
                     self._energy_hwm[m]["el"] = acc[m]["el"]
         except Exception:
@@ -4274,15 +4439,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if lwt is not None:
             self._cycle_lwt_sum += lwt
             self._cycle_lwt_count += 1
-        if self.indoor_temp_entity:
-            st = self.hass.states.get(self.indoor_temp_entity)
-            if st is not None:
-                try:
-                    v = float(st.state)
-                    self._cycle_indoor_sum += v
-                    self._cycle_indoor_count += 1
-                except (TypeError, ValueError):
-                    _LOGGER.debug("indoor cast failed", exc_info=True)
+        indoor = read_configured_temperature_c(getattr(self, "hass", None), self.indoor_temp_entity)
+        if indoor is not None:
+            self._cycle_indoor_sum += indoor
+            self._cycle_indoor_count += 1
 
 
         if boiler_on:
@@ -4874,18 +5034,20 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         fetch = getattr(db, "async_hmax_samples", None)
         if fetch is None:
             return
-        self._hmax_learned_ts = now
-        prof = getattr(self, "_model_profile", None) or {}
+        rows = await fetch(now - _hmax_learning.LEARN_DAYS * 86400.0)
+        if rows is None:
+            return  # the previous result is still authoritative; retry next rollup
         entry = getattr(self, "entry", None)
         model = str(entry.data.get("model") or "") if entry is not None else ""
-        manual_top = (prof.get("fields") or {}).get("rps_max") if prof.get("model") == model else None
-        top = manual_top or (getattr(self, "_rps_learned", None) or {}).get("rps_max")
-        res = _hmax_learning.learn_hmax(
-            await fetch(now - _hmax_learning.LEARN_DAYS * 86400.0), top)
-        self._hmax_learned = res
+        ds = _get_datasheet(getattr(self, "_datasheet_merged", {}), model)
+        top, source = _model_profile.max_speed_reference(
+            ds, getattr(self, "_model_profile", None), model, getattr(self, "_rps_learned", None))
+        res = {**_hmax_learning.learn_hmax(rows, top), "rps_max_source": source}
         setter = getattr(db, "async_set_model_state", None)
         if setter is not None:
             await setter("hmax_learned", {**res, "updated_ts": now})
+        self._hmax_learned = res
+        self._hmax_learned_ts = now
 
     @property
     def hmax_learned(self) -> dict[str, Any]:
@@ -4937,7 +5099,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             )
         return t_out
 
-    def _steady_heating_view(self, now: float) -> dict[str, Any] | None:
+    def _steady_heating_view(self, now: float, attrs: dict[str, Any] | None = None) -> dict[str, Any] | None:
         """#415: compat view of the live attrs while heating runs steadily.
 
         Steady = detector running in heating for >= STEADY_RUN_S and no
@@ -4951,7 +5113,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             or now - float(start) < STEADY_RUN_S
         ):
             return None
-        attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
+        if attrs is None:
+            attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
         view = build_compat_view(attrs)
         if tolerant_on(view.get(ATTR_DEFROST_OPERATION)):
             return None
@@ -4960,7 +5123,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return None
         return view
 
-    def _steady_live_lwt(self, now: float) -> float | None:
+    def _steady_live_lwt(self, now: float, attrs: dict[str, Any] | None = None) -> float | None:
         """#415 / #623: the leaving water to judge the tracking with, or None.
 
         #415: the setpoint and the LWT must come from the same moment (the
@@ -4973,10 +5136,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         never reads as a shortfall. ``_tracking_hold`` says why not.
         """
         self._tracking_hold = None
-        attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
+        if attrs is None:
+            attrs = getattr(getattr(self, "data", None), "attrs", None) or {}
         sp = _safe_float_opt(attrs.get(ATTR_LW_SETPOINT))
         try:
-            view = self._steady_heating_view(now)
+            view = self._steady_heating_view(now, attrs)
         except Exception:
             _LOGGER.debug("steady live LWT unavailable", exc_info=True)
             return None
@@ -5041,14 +5205,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     def _room_now(self, attrs: dict[str, Any]) -> float | None:
         """The room temperature the curve advice reads: the indoor sensor
         of the options, else the controller's own room temperature."""
-        room = _safe_float_opt(_stooklijn_room(attrs).get('room_c'))
-        ient = getattr(self, 'indoor_temp_entity', None)
-        hass = getattr(self, 'hass', None)
-        if ient and hass is not None:
-            st = hass.states.get(ient)
-            if st is not None and st.state not in ('unknown', 'unavailable', ''):
-                room = _safe_float_opt(st.state)
-        return room
+        room = read_configured_temperature_c(getattr(self, "hass", None), getattr(self, "indoor_temp_entity", None))
+        return room if room is not None else _safe_float_opt(_stooklijn_room(attrs).get("room_c"))
 
     def _rps_top(self) -> float | None:
         """#623: top compressor speed: the model profile's, else learned."""
@@ -5227,15 +5385,22 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._datasheet_cache = out
 
     async def _maybe_refresh_stooklijn(
-        self, now: float, *, force: bool = False
+        self, now: float, *, force: bool = False, snapshot: DataSnapshot | None = None
     ) -> None:
         if self.db is None:
             return
+        from .engine.cop_analyzer import bucket_for_outdoor
+
         # A2 (v1.22.8): BUH-skip -- onderdruk heating-curve advies zolang
         # backup-heater het werk doet. Voorkomt vals lower_lwt advies
         # (issue #353). Bewust NIET gated op `if not force` -- setup-pad
         # (line ~3380) moet ook geen vals advies schrijven.
-        _attrs = getattr(getattr(self, 'data', None), 'attrs', None) or {}
+        observation = snapshot if snapshot is not None else getattr(self, 'data', None)
+        _attrs = getattr(observation, 'attrs', None) or {}
+        view = build_compat_view(_attrs) if isinstance(_attrs, dict) else {}
+        outdoor_raw = view.get(ATTR_OUTDOOR_AIR_R1T)
+        live_outdoor = None if isinstance(outdoor_raw, bool) else _safe_float_opt(outdoor_raw)
+        live_bucket = bucket_for_outdoor(live_outdoor)
         _buh_on = False
         if isinstance(_attrs, dict):
             _buh_on = (
@@ -5264,8 +5429,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # 52b3: DHW-check FIRST -- must run before cache-check,
         # otherwise the 1-hour cache short-circuits the DHW skip.
         if not force:
-            _data = getattr(self, 'data', None)
-            _mode = getattr(_data, 'mode', None) if _data is not None else None
+            _mode = getattr(observation, 'mode', None)
             if _mode == 'dhw':
                 cache = getattr(self, '_stooklijn_cache', {})
                 if cache.get('reason') != 'dhw_active':
@@ -5293,8 +5457,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 return
         cache_ts = getattr(self, '_stooklijn_cache_ts', 0.0)
         cache = getattr(self, '_stooklijn_cache', {})
-        if not force and (now - cache_ts) < 3600.0 and cache:
+        if (not force and 0.0 < cache_ts and (now - cache_ts) < 3600.0
+                and cache.get('bucket') == live_bucket and cache.get('reason') != 'dhw_active'):
             return
+        if cache and cache.get('bucket') != live_bucket:
+            # Do not keep surfacing the previous band's action if SQLite is
+            # slow or unavailable during the weather transition.
+            self._stooklijn_cache = {
+                'state': 'no_data', 'reason': 'insufficient_samples', 'bucket': live_bucket,
+                'buckets': cache.get('buckets', {}), 'samples': 0, 'step_c': 0,
+            }
+            self._stooklijn_cache_ts = 0.0
         try:
             # #239: strict heat-pump COP, no samples with the BUH running
             rows = await self.db.async_fetch_cop_samples(
@@ -5338,13 +5511,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             comfort_max = float(
                 self.options.get('comfort_max_c', DEFAULT_COMFORT_MAX_C)
             )
-            setpoint_lwt = None
-            _snap = getattr(self, 'data', None)
-            _attrs = getattr(_snap, 'attrs', None) if _snap is not None else None
-            if isinstance(_attrs, dict):
-                _sp = _attrs.get(ATTR_LW_SETPOINT)
-                if isinstance(_sp, (int, float)):
-                    setpoint_lwt = float(_sp)
+            _sp = view.get(ATTR_LW_SETPOINT)
+            setpoint_lwt = _safe_float_opt(_sp) if not isinstance(_sp, bool) else None
+            if setpoint_lwt is not None and not math.isfinite(setpoint_lwt):
+                setpoint_lwt = None
             # Tweakers feedback: the controller's own room temperature and
             # room setpoint feed the advice too (the card already shows them),
             # so "raise the curve" is only advised when the room is cold.
@@ -5356,7 +5526,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # #623: the room over the last hour; one reading (a door, the
             # sun on the sensor) only guards, it never moves the curve alone
             _rm = self._room_mean().mean(now)
-            indoor_avg = round(_rm[0], 2) if _rm else self._room_now(_attrs if isinstance(_attrs, dict) else {})
+            indoor_avg = _rm[0] if _rm else self._room_now(_attrs if isinstance(_attrs, dict) else {})
             self._room_window = {"room_c": indoor_avg, "collected_min": _rm[1] if _rm else None}
             advies = analyze_stooklijn(
                 samples,
@@ -5365,9 +5535,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 rt_setpoint=rt_setpoint,
                 setpoint_lwt=setpoint_lwt,
                 comfort_max=comfort_max,
-                tracking_lwt=self._steady_live_lwt(now),
+                tracking_lwt=self._steady_live_lwt(now, view),
                 overheat_k=_recent_overheat_k(getattr(self, '_heat_loss', None), now),
                 room_settled=_rm is not None,
+                live_outdoor=live_outdoor,
+                now=now,
             )
             buckets = bucket_summary(samples)
             self._stooklijn_cache = {
@@ -5378,7 +5550,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 'besparing_cop_pct': advies.besparing_cop_pct,
                 'comfort_impact': advies.comfort_impact,
                 'betrouwbaarheid': advies.betrouwbaarheid,
-                'bucket': advies.bucket,
+                'bucket': live_bucket,
                 'samples': advies.samples,
                 'buckets': buckets,
                 'setpoint_lwt': advies.setpoint_lwt,
@@ -5451,7 +5623,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         samples = cop_today.get('samples_today') or 0
         if samples < COP_LOW_MIN_SAMPLES:
             return
-        if not passes_filters('cop_low', 'warning', self.options, now):
+        if not passes_filters('cop_low', 'warning', self.options, now, zone=ha_timezone(getattr(self, "hass", None))):
             return
         last = self._last_alert_sent.get('cop_low', 0.0)
         _cop_window_min = float(
@@ -5502,7 +5674,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if (betrouw < STOOKLIJN_MIN_CONFIDENCE
                 or besparing < STOOKLIJN_MIN_SAVINGS_PCT):
             return
-        if not passes_filters('stooklijn_advies', 'warning', self.options, now):
+        if not passes_filters('stooklijn_advies', 'warning', self.options, now, zone=ha_timezone(getattr(self, "hass", None))):
             return
         last = self._last_alert_sent.get('stooklijn_advies', 0.0)
         _stook_window_min = float(
@@ -5531,7 +5703,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         except Exception:
             _LOGGER.exception('stooklijn notify failed')
 
-    def _resolve_cop_sample_mode(self) -> str:
+    def _resolve_cop_sample_mode(self, snap: DataSnapshot | None = None) -> str:
         """Return mode string for cop_samples row.
 
         Bug I (batch 52b7): snap.mode is 'unknown' during active DHW cycles.
@@ -5543,11 +5715,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         transition windows.
         """
         det = getattr(self, "detector", None)
-        if det is not None:
+        if snap is None and det is not None:
             det_state = getattr(det, "state", None)
             if isinstance(det_state, str) and det_state in ("heating", "dhw"):
                 return det_state
-        data = getattr(self, 'data', None)
+        data = snap if snap is not None else getattr(self, 'data', None)
         if data is not None:
             raw = getattr(data, 'mode', None)
             if raw is not None:
@@ -5653,14 +5825,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._last_mode_change_ts = now
             self._last_observed_mode = _new_mode
 
-    async def _maybe_collect_cop_sample(self, now: float) -> None:
+    async def _maybe_collect_cop_sample(
+        self, now: float, snap: DataSnapshot | None = None,
+    ) -> None:
         if self.db is None:
             return
+        # A backwards wall-clock adjustment can leave the interval marker
+        # and a persisted row in the future. Only seed from eligible history.
+        if self._last_cop_sample_ts > now:
+            self._last_cop_sample_ts = 0.0
+            self._cop_sample_seed_done = False
         if not getattr(self, "_cop_sample_seed_done", False):
             self._cop_sample_seed_done = True
             try:
-                last_ts = await self.db.async_get_max_cop_sample_ts()
-                if last_ts is not None:
+                last_ts = await self.db.async_get_max_cop_sample_ts(at_or_before=now)
+                if last_ts is not None and 0 <= last_ts <= now:
                     self._last_cop_sample_ts = float(last_ts)
                     _LOGGER.debug(
                         "cop_sample timer seeded from DB: last_ts=%.0f",
@@ -5694,44 +5873,46 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 _opts.get("cop_settle_time_s", 300.0) or 300.0
             )
             _age = now - _last_mc
-            if _age < _settle_s:
+            if 0.0 <= _age < _settle_s:
                 _LOGGER.debug(
                     "v1.19.9 #122: cop sample blocked by settle window "
                     "(age=%.0fs < %.0fs)",
                     _age, _settle_s,
                 )
                 return
-        # v1.13.2 #196: source-driven COP sampling.
-        # Old path read attrs from cop_sensor (a numeric template sensor
-        # with no synthetic keys). Result: data_quality always 'unknown',
-        # power_stable always False, so ALL samples rejected -- 0 rows on
-        # fresh installs despite valid cycles. See issue #196.
-        #
-        # New path: read source ESPAltherma attrs via build_compat_view,
-        # overlay COP value from cop_sensor (its only job), fall back to
-        # self.data.cop. Legacy fallback preserved for callers without
-        # source attrs (tests, edge cases).
-        raw = None
+        data_obj = snap if snap is not None else getattr(self, "data", None)
         cop_attrs: dict[str, Any] = {}
-        data_obj = getattr(self, 'data', None)
-        if self.cop_sensor_entity:
-            st = self.hass.states.get(self.cop_sensor_entity)
-            if st is not None:
-                sv = st.state
-                if sv not in (None, 'unknown', 'unavailable', '', '0.0', '0'):
-                    raw = sv
+        if snap is not None:
+            # DataUpdateCoordinator publishes self.data only after the tick
+            # returns. Use the same validated COP, source and observation as
+            # the live sensors, not a second read of an external COP sensor.
+            from .binary_sensor import SOURCE_STALE_FACTOR
+            last_report = snap.last_success_ts
+            if (not math.isfinite(last_report) or last_report <= 0
+                    or not 0 <= now - last_report <= SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS):
+                return
+            raw: Any = snap.cop
+            if raw is None or not math.isfinite(raw) or not 0 < raw <= MAX_COP:
+                return
+        else:
+            # Pre-tick compatibility: callers without a current snapshot may
+            # still supply the legacy global COP sensor payload.
+            raw = None
+            if self.cop_sensor_entity:
+                st = self.hass.states.get(self.cop_sensor_entity)
+                if st is not None and st.state not in (None, "unknown", "unavailable", "", "0.0", "0"):
+                    raw = st.state
                     cop_attrs = dict(st.attributes or {})
-        if raw is None:
-            dc = getattr(data_obj, 'cop', None) if data_obj is not None else None
-            if dc is not None:
-                try:
-                    _fv = float(dc)
-                    if _fv > 0.0:
-                        raw = str(_fv)
-                except (TypeError, ValueError):
-                    pass
-        if raw is None:
-            return
+            if raw is None:
+                dc = getattr(data_obj, "cop", None)
+                if dc is not None:
+                    try:
+                        if float(dc) > 0.0:
+                            raw = str(dc)
+                    except (TypeError, ValueError):
+                        pass
+            if raw is None:
+                return
 
         # Issue #218 (Block 3C.1): skip samples during boiler-only operation.
         # When the gas boiler is producing heat and the HP compressor is idle,
@@ -5755,7 +5936,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # a small dT over the standby draw read as COP 5-10 (flow 15 l/min,
         # dT 0.2 K, 25 W: 8.4); such rows also rebuild runs that never
         # happened (#419 lost-run rebuild reads cop_samples).
-        if isinstance(_st, str) and _st and not _hp_on:
+        if (snap is not None or (isinstance(_st, str) and _st)) and not _hp_on:
             return
         # M2 2b-2: derive granular mode from heat/dhw flags (isinstance-guarded).
         _bh = getattr(data_obj, 'boiler_heat_active', False)
@@ -5831,7 +6012,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         if not sample.power_stable:
             return
-        _mode = self._resolve_cop_sample_mode()
+        _mode = self._resolve_cop_sample_mode(snap) if snap is not None else self._resolve_cop_sample_mode()
+        sample_power = snap.power_w if snap is not None else _read_power_safe(self)
+        supply = sample.lwt if _mode == "cooling" else _r1t_before
         row = {
             'ts': now,
             'cop': sample.cop,
@@ -5843,15 +6026,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             'power_stable': True,
             'mode': str(_mode),
             'source': 'interval',
+            'cop_source': snap.cop_source if snap is not None else None,
             'boiler_active': 1 if _ba else 0,
             'boiler_mode': _boiler_mode,
             # #239: kept for system COP, left out of the curve advice
             'buh_active': 1 if _buh_running(source_attrs) else 0,
             # #473: heat, electrical input and compressor speed of the sample
             **_sample_heat_fields(
-                sample.flow_lmin, _r1t_before if source_attrs else None,
+                sample.flow_lmin, supply,
                 getattr(sample, 'inlet', None), sample.cop,
-                _read_power_safe(self), _rps_now,
+                sample_power, _rps_now, mode=_mode,
             ),
         }
         # v1.19.9 #123: 3-tier Carnot classifier (RFI #127 Q1, factor 0.65).
@@ -5894,8 +6078,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             str(_mode), _as_opt_float(row.get('cop'))
         ):
             row['is_transition_artifact'] = 1
-        ok = await self.db.async_insert_cop_sample(row)
-        if ok:
+        if snap is not None:
+            result = await self.db.async_store_cop_sample(row)
+            accepted = result in ("stored", "queued")
+        else:
+            accepted = await self.db.async_insert_cop_sample(row)
+        if accepted:
             self._last_cop_sample_ts = now
 
     # ---------- Batch 6b-3b alert dispatch ----------
@@ -6081,7 +6269,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             from .const import MODEL_STATE_ADAPTIVE
             data = await self.db.async_get_model_state(MODEL_STATE_ADAPTIVE)
             if data:
-                self.adaptive = AdaptiveThresholds.from_dict(data)
+                # Restore observations, not the policy saved alongside them.
+                # Older databases may have a different or omitted minimum.
+                self.adaptive = AdaptiveThresholds.from_dict({
+                    **data, "min_samples": _configured_adaptive_min_samples(self.options),
+                })
                 return True
         except Exception:
             _LOGGER.exception("adaptive load failed")
@@ -6304,7 +6496,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 _dds = await _db.async_defrost_duration_since(
                     time.time() - (7 * 86400)
                 )
-                self._defrost_7d_duration_s = float(_dds or 0.0)
+                self._defrost_7d_duration_s = _dds
             except Exception:
                 _LOGGER.debug("defrost 7d duration failed", exc_info=True)
             _buh = sum(int(r.get("buh_count", 0) or 0) for r in rows)
@@ -6667,6 +6859,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         is_short_run = (
             isinstance(dur, (int, float))
             and not _is_transient_int((last or {}).get("is_transient"))
+            and not is_run_segment(last or {})
             and not _run_stale
             and not _is_dhw_tail
             and dur < short_run_th
@@ -7223,7 +7416,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         _ks = getattr(self, "_kmeans_stale", {}) or {}
         _ea = getattr(self, "_energy_daily_anomaly", {}) or {}
         _ad = getattr(self, "_avg_duration_7d_min", None)
-        _d7d = int(round(float(getattr(self, "_defrost_7d_duration_s", 0.0) or 0.0) / 60.0))
+        _defrost_seconds = getattr(self, "_defrost_7d_duration_s", None)
+        _d7d = int(round(_defrost_seconds / 60.0)) if _defrost_seconds is not None else None
         ctx = {
             "pendulum": {
                 "target_cph": opts.get("pendulum_cycles_per_hour", 4),
@@ -7505,7 +7699,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         )
 
         if alert_kind in {"cop_low", "stooklijn_advies"} and not passes_filters(
-            alert_kind, "warning", opts, now,
+            alert_kind, "warning", opts, now, zone=ha_timezone(getattr(self, "hass", None)),
         ):
             return filtered
 
@@ -7566,6 +7760,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             now,
             {},
             context=ctx,
+            zone=ha_timezone(getattr(self, "hass", None)),
             language=self._notify_language(opts),
             **self._boiler_kwargs_for_alerts(),
          full_model=self._notify_full_model)
@@ -7601,6 +7796,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         lang = self._notify_language(opts)
         ctx_all = self._build_alert_context(self.data)
         now = time.time()
+        zone = ha_timezone(getattr(self, "hass", None))
 
         parts: list[str] = []
         seen: set[str] = set()
@@ -7609,7 +7805,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 continue
             seen.add(bkey)
             alert_type, severity, _ = spec_tuple
-            if not passes_filters(alert_type, severity, opts, now):
+            if not passes_filters(alert_type, severity, opts, now, zone=zone):
                 continue
             ctx = ctx_all.get(bkey) or ctx_all.get(alert_type) or {}
             msg = build_rich_alert(
@@ -7627,7 +7823,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             await self._emit_alert(spec)
             parts.append("=== " + bkey + " ===\n" + msg)
 
-        if passes_filters("cop_low", "warning", opts, now):
+        if passes_filters("cop_low", "warning", opts, now, zone=zone):
             cop_msg = build_cop_low_report(
                 COP_LOW_THRESHOLD - TEST_ALERT_DELTA, 8,
                 language=lang, emoji_enabled=emoji,
@@ -7640,7 +7836,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ))
             parts.append("=== cop_low ===\n" + cop_msg)
 
-        if passes_filters("stooklijn_advies", "warning", opts, now):
+        if passes_filters("stooklijn_advies", "warning", opts, now, zone=zone):
             fake_stook = {
                 "state": "lower_lwt",
                 "step_c": 2,
@@ -7686,6 +7882,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             alerts = evaluate_alerts(
                 states, self.options, now, self._last_alert_sent,
                 context=ctx,
+                zone=ha_timezone(getattr(self, "hass", None)),
                 language=self._notify_language(),
                 **({} if source_only else self._boiler_kwargs_for_alerts()),
              full_model=self._notify_full_model)
@@ -7762,7 +7959,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 continue
             skip.add(kind)
             if now - pending.occurred_at > _ALERT_RETRY_LIFETIME_S or not passes_filters(
-                kind, pending.alert.severity, self.options, now,
+                kind, pending.alert.severity, self.options, now, zone=ha_timezone(getattr(self, "hass", None)),
             ):
                 self._finish_alert_retry(retries, kind, pending, now)
                 continue
@@ -7957,8 +8154,9 @@ def _read_power_safe(coord: Any) -> float | None:
 
 def _sample_heat_fields(
     flow_lmin: Any, r1t: Any, r4t: Any, cop: Any, power_w: Any, rps: Any,
+    *, mode: str = "heating",
 ) -> dict[str, float | None]:
-    """#473: thermal_kw = flow / 60 x (R1T - R4T) x 4.186; power_w from the
+    """#473: thermal magnitude from flow and mode-specific ΔT; power from the
     meter, else thermal / COP; rps as reported. None when not measurable."""
     def f(v: Any) -> float | None:
         try:
@@ -7968,7 +8166,8 @@ def _sample_heat_fields(
         return x if math.isfinite(x) else None
 
     fl, a, b, c = f(flow_lmin), f(r1t), f(r4t), f(cop)
-    thermal = fl / 60.0 * (a - b) * 4.186 if fl and fl > 0 and a is not None and b is not None and a > b else None
+    delta = (b - a if mode == "cooling" else a - b) if a is not None and b is not None else None
+    thermal = fl / 60.0 * delta * 4.186 if fl and fl > 0 and delta is not None and delta > 0 else None
     pw = f(power_w)
     if pw is None and thermal is not None and c and c > 0:
         pw = thermal / c * 1000.0

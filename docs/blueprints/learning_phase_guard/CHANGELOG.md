@@ -3,6 +3,17 @@
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
 
+## [1.3.1] - 2026-12-14
+
+### Fixed
+
+- Only turns on automations recorded as paused by this guard. If the
+  optional pause helper is on but the individual pause record is missing,
+  it leaves all automations off and posts a Home Assistant notification
+  asking you to review them (#702).
+
+Merged from main (1.1.1) into the beta blueprint.
+
 ## [1.3.0] - 2026-12-12
 
 ### Added

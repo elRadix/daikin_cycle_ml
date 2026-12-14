@@ -212,11 +212,11 @@ async def test_new_samples_store_heat_power_speed_and_feed_the_learning(tmp_path
         await db.async_close()
     none = CycleDB.__new__(CycleDB)
     none._conn = None
-    assert await none.async_hmax_samples(0.0) == []
+    assert await none.async_hmax_samples(0.0) is None
     bad = CycleDB.__new__(CycleDB)
     bad._conn = MagicMock()
     bad._conn.execute = AsyncMock(side_effect=sqlite3.OperationalError("locked"))
-    assert await bad.async_hmax_samples(0.0) == []
+    assert await bad.async_hmax_samples(0.0) is None
 
 
 async def test_existing_table_gets_the_new_columns(tmp_path):

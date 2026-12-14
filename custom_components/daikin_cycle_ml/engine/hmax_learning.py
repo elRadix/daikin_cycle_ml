@@ -25,6 +25,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable, Iterable
+from decimal import Decimal
 from typing import Any
 
 BAND_K = 5.0
@@ -79,13 +80,17 @@ def learn_hmax(
     out: dict[str, Any] = {"bands": [], "full_speed_samples": 0, "rps_threshold": None, "skipped_bands": 0}
     if top is None or top <= 0:
         return out
-    thr = round(top * FULL_SPEED, 1)
-    out["rps_threshold"] = thr
+    # Keep the display rounded, but compare decimal readings against the
+    # exact threshold (including equality, without binary float artifacts).
+    threshold = Decimal(str(top)) * Decimal(str(FULL_SPEED))
+    out["rps_threshold"] = round(top * FULL_SPEED, 1)
     groups: dict[tuple[float, float], dict[str, Any]] = {}
     for row in rows:
         ts, o, w, kw, rps, rec = (list(row) + [None] * 6)[:6]
         o, w, kw, rps, ts_f = _num(o), _num(w), _num(kw), _num(rps), _num(ts)
-        if None in (o, w, kw, rps, ts_f) or kw <= 0 or rps < thr:  # type: ignore[operator]
+        if rps is None or None in (o, w, kw, ts_f) or kw <= 0:  # type: ignore[operator]
+            continue
+        if Decimal(str(rps)) < threshold:
             continue
         if rec and not include_reconstructed:
             continue

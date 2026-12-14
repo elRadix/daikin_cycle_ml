@@ -22,6 +22,7 @@ import logging
 import re
 import time
 from collections.abc import Mapping
+from datetime import tzinfo
 from functools import partial
 from typing import Any
 
@@ -32,6 +33,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .ha_clock import ha_timezone
 from .const import (
     ATTR_DEFROST_OPERATION,
     CONF_HEATING_SYSTEM,
@@ -48,6 +50,7 @@ from .engine import p1p2_writes as _p1p2_writes
 from .engine import price_shift as _price_shift
 from .engine import season as _season
 from .engine import solar_boost as _solar_boost
+from .temperature_sensor import read_configured_temperature_c
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -102,7 +105,8 @@ _ESP_POWER = re.compile(r"espaltherma.*power_limit")
 _ESP_DHW = re.compile(r"espaltherma.*(hot_water|dhw).*(target|setpoint)")
 _ESP_POWERFUL = re.compile(r"espaltherma.*powerful")
 
-_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+_ControlBinding = tuple[str | None, str | None, str | None]  # prefix, source type, model
+_cache: dict[str, tuple[float, _ControlBinding, dict[str, Any]]] = {}
 
 # #596: shadow mode. The comfort trim follows ``sensor.recommended_lwt_trim``
 # as soon as the entity map names it; under another key nothing follows it
@@ -167,10 +171,12 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
         if dom == "switch" and _ESP_POWERFUL.search(obj):
             esp.setdefault("dhw_boost", ent.entity_id)
     onecta = _pick_onecta(cands)
-    chosen: dict[str, str] = {}
-    if p1p2:
-        key = p1p2_prefix if p1p2_prefix in p1p2 else max(p1p2, key=lambda k: len(p1p2[k]))
-        chosen = p1p2[key]
+    if p1p2_prefix is not None:
+        # Match the configured bridge only. An empty prefix is a valid
+        # prefixless bridge, not permission to guess a different one.
+        chosen = p1p2.get(p1p2_prefix.split(".", 1)[-1], {})
+    else:
+        chosen = max(p1p2.values(), key=len, default={})
     backends = [name for name, found in (("p1p2", "lwt_offset" in chosen or "lwt_absolute" in chosen),
                                           ("onecta", bool(onecta)),
                                           ("espaltherma_v2", "lwt_target" in esp)) if found]
@@ -185,31 +191,42 @@ def _is_air_conditioner(ent: er.RegistryEntry) -> bool:
 
 
 def _pick_onecta(cands: Mapping[str, list[er.RegistryEntry]]) -> dict[str, str]:
-    """#661: one entity per role. An Onecta account can hold an air conditioner
-    next to the heat pump (both have a room_temperature climate): prefer the
-    device of the heat pump's own entities, never an air conditioner first."""
-    anchor = next((c[0].device_id for r in ("control_mode", "lwt_offset", "lwt_climate", "lwt_absolute", "lwt_offset_climate")
-                   for c in [cands.get(r) or []] if c and c[0].device_id), None)
+    """Resolve at most one physical Onecta device; never borrow missing roles."""
+    candidates = [(role, ent) for role, ents in cands.items()
+                  for ent in ents if not _is_air_conditioner(ent)]
+    # A lone legacy entity can still be used without establishing an association
+    # to another entity. None never links several entities to one device.
+    if len(candidates) == 1:
+        role, ent = candidates[0]
+        return {role: ent.entity_id}
+    anchor_roles = ("control_mode", "lwt_offset", "lwt_climate", "lwt_absolute", "lwt_offset_climate")
+    anchors = {ent.device_id for role, ent in candidates if role in anchor_roles}
+    devices = anchors or {ent.device_id for _, ent in candidates}
+    if len(devices) != 1 or None in devices:
+        return {}
+    device = next(iter(devices))
     out: dict[str, str] = {}
-    for role, ents in cands.items():
-        best = min(ents, key=lambda e: (_is_air_conditioner(e), anchor is not None and e.device_id != anchor))
-        out[role] = best.entity_id
+    for role, ent in candidates:
+        if ent.device_id == device:
+            out.setdefault(role, ent.entity_id)  # two zones on one verified device: keep the first
     return out
 
 
 def controls_cached(hass: HomeAssistant, entry: Any) -> dict[str, Any]:
-    """detect_controls once per CONTROLS_TTL_S per entry (a registry walk)."""
+    """Reuse a registry scan only while its effective entry binding is unchanged."""
     now = time.monotonic()
-    hit = _cache.get(entry.entry_id)
-    if hit is not None and now - hit[0] < CONTROLS_TTL_S:
-        return hit[1]
     data = {**dict(entry.data or {}), **dict(entry.options or {})}
-    res = detect_controls(hass, data.get(CONF_P1P2_PREFIX))
-    if data.get(CONF_SOURCE_TYPE) == SOURCE_TYPE_P1P2 and "p1p2" in res["backends"]:
+    binding: _ControlBinding = (data.get(CONF_P1P2_PREFIX), data.get(CONF_SOURCE_TYPE), data.get("model"))
+    hit = _cache.get(entry.entry_id)
+    if hit is not None and hit[1] == binding and now - hit[0] < CONTROLS_TTL_S:
+        return hit[2]
+    prefix, source, model = binding
+    res = detect_controls(hass, prefix)
+    if source == SOURCE_TYPE_P1P2 and "p1p2" in res["backends"]:
         res["backends"] = ["p1p2", *[b for b in res["backends"] if b != "p1p2"]]
-    res["p1p2_writes"] = p1p2_write_support(hass, data.get("model"))
+    res["p1p2_writes"] = p1p2_write_support(hass, model)
     res["unit_control"] = unit_control(hass, res)
-    _cache[entry.entry_id] = (now, res)
+    _cache[entry.entry_id] = (now, binding, res)
     return res
 
 
@@ -313,12 +330,8 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     from .coordinator import _stooklijn_room
     attrs = getattr(s, "attrs", None) or {}
     temps = _stooklijn_room(attrs)
-    room: float | None = None
-    ent = getattr(c, "indoor_temp_entity", None)
     hass = getattr(c, "hass", None)
-    if ent and hass is not None:
-        st = hass.states.get(ent)
-        room = _num(st.state) if st is not None else None
+    room = read_configured_temperature_c(hass, getattr(c, "indoor_temp_entity", None))
     if room is None:
         room = temps.get("room_c")
     opts = getattr(c, "options", None) or {}
@@ -454,7 +467,7 @@ SCHEMA_NOTIFY = vol.Schema({
 })
 
 
-def _quiet_now(opts: dict[str, Any], now: float) -> bool:
+def _quiet_now(opts: dict[str, Any], now: float, *, zone: tzinfo | None = None) -> bool:
     from .engine.notification_engine import (
         DEFAULT_QUIET_END,
         DEFAULT_QUIET_START,
@@ -464,7 +477,7 @@ def _quiet_now(opts: dict[str, Any], now: float) -> bool:
     if not bool(opts.get("quiet_hours_enabled", False)):
         return False
     return _in_quiet_hours(now, _parse_hhmm(opts.get("quiet_hours_start"), DEFAULT_QUIET_START),
-                           _parse_hhmm(opts.get("quiet_hours_end"), DEFAULT_QUIET_END))
+                           _parse_hhmm(opts.get("quiet_hours_end"), DEFAULT_QUIET_END), zone=zone)
 
 
 def _slug(text: str) -> str:
@@ -478,7 +491,7 @@ async def async_notify(hass: HomeAssistant, coord: Any, data: dict[str, Any]) ->
     title = str(data.get(ATTR_TITLE) or "").strip()
     message = str(data[ATTR_MESSAGE])
     text = f"{title}\n{message}" if title else message
-    if data.get(ATTR_QUIET, True) and _quiet_now(opts, time.time()):
+    if data.get(ATTR_QUIET, True) and _quiet_now(opts, time.time(), zone=ha_timezone(hass)):
         return {"sent": False, "persistent": False, "reason": "quiet_hours"}
     svc = str(opts.get("notify_service") or "")
     sent = False

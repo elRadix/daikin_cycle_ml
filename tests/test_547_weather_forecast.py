@@ -27,6 +27,7 @@ from custom_components.daikin_cycle_ml.engine import weather_forecast as wf
 from custom_components.daikin_cycle_ml.storage import report_builder as rb
 from custom_components.daikin_cycle_ml.storage import reports as store
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util.unit_system import METRIC_SYSTEM
 from tests.test_508_period_reports_coordinator import _coord, _mk_db
 from tests.test_547_day_expect import _day, _house
 from tests.test_547_heat_forecast import _hours, _models
@@ -109,13 +110,16 @@ async def test_coordinator_reads_hourly_logs_day_ahead_and_never_raises(tmp_path
         await rb.build_reports(db, today=today, full=True)
         c = _coord(db)
         await c.async_refresh_report_summary()
-        c._forecast_hours = {str(time.localtime().tm_hour): {"out_sum": 3600.0 * 2, "out_s": 3600.0, "el": 1.0, "th": 3.0}}
         start = (int(time.time()) // 3600) * 3600
         svc = _Services(result=_resp([-3.0] * 60, cloud=50, start=start))
         c.hass = MagicMock()
         c.hass.services = svc
         c.hass.states.get = lambda _e: None
+        c.hass.config.units = METRIC_SYSTEM
+        c.hass.config.time_zone = "UTC"
         now = time.time()
+        c._forecast_acc(coord_mod._forecast_day(c.hass, now))
+        c._forecast_hours = {str(time.localtime().tm_hour): {"out_sum": 3600.0 * 2, "out_s": 3600.0, "el": 1.0, "th": 3.0}}
         await c._maybe_refresh_weather(now)                      # no option: nothing read
         assert svc.calls == [] and c._weather is None
         c.options = {CONF_WEATHER_ENTITY: ENT}
@@ -145,7 +149,7 @@ async def test_coordinator_reads_hourly_logs_day_ahead_and_never_raises(tmp_path
         c.options = {CONF_WEATHER_ENTITY: "weather.other"}
         svc.exc = HomeAssistantError("")
         await c._maybe_refresh_weather(now + 7500)
-        assert c._weather == {"entity": "weather.other", "ts": now + 7500, "error": "HomeAssistantError"}
+        assert c._weather == {"entity": "weather.other", "unit": "°C", "ts": now + 7500, "error": "HomeAssistantError"}
         assert c.heat_forecast["source"] == "persistence"
 
         # the log write never raises; nothing is logged without a weather forecast or a database
@@ -259,15 +263,18 @@ def _local_ts(month, day, hour=0):
     return dt.datetime(2026, month, day, hour, tzinfo=ZoneInfo("Europe/Brussels")).timestamp()
 
 
-def _forecast_coord(response):
+def _forecast_coord(response, *, zone="Europe/Brussels"):
     c = _coord(MagicMock())
     c.db.async_set_model_state = AsyncMock()
     c.hass = MagicMock()
     c.hass.services = _Services(result=response)
+    c.hass.config.time_zone = zone
+    c.hass.config.units = METRIC_SYSTEM
+    c.hass.states.get.return_value = None
     c.options = {CONF_WEATHER_ENTITY: ENT}
     c._expect_models = _models(dhw={})
+    c._forecast_acc(coord_mod._forecast_day(c.hass, coord_mod.time.time())).update(indoor_sum=3600.0 * 20.0, indoor_s=3600.0)
     c._forecast_hours = _hours(12)
-    c._building_acc = {"indoor_sum": 3600.0 * 20.0, "indoor_s": 3600.0}
     c._outdoor_now = lambda: None
     return c
 
@@ -356,3 +363,65 @@ async def test_tomorrow_integrates_over_its_actual_local_day(brussels_clock, mon
         assert record["el_kwh"] == f["tomorrow_el_kwh"]
     else:
         c.db.async_set_model_state.assert_not_awaited()
+
+
+@pytest.mark.parametrize("published", [True, False])
+def test_logged_heat_forecast_excludes_cooling_without_a_fit(published: bool) -> None:
+    models = _models()
+    fit = {**models["fit"], "published": published}
+    data = {"outdoor_mean": 5.0, "indoor_mean": 20.0, "el_kwh": 22.0}
+    modes = {"all": {"data": data, "checks": []},
+             "heating": {"data": {"el_kwh": 12.0, "th_kwh": 36.0}, "checks": []},
+             "cooling": {"data": {"el_kwh": 10.0}, "checks": []}}
+    log = {"el_kwh": 12.0}
+    mixed = de.day_metrics("2026-03-11", modes, fit, models["cop"], {}, None, log)
+    assert mixed["reason"] == "cooling"
+    assert mixed["forecast_el_kwh"] is None and mixed["forecast_error_pct"] is None
+    assert de.aggregate([mixed])["forecast_days"] == 0
+
+    # Valid heating-only history remains scoreable even without a current fit.
+    del modes["cooling"]
+    data["el_kwh"] = 12.0
+    heating = de.day_metrics("2026-03-11", modes, fit, models["cop"], {}, None, log)
+    assert heating["forecast_error_pct"] == 0.0
+    assert de.aggregate([heating])["forecast_days"] == 1
+
+
+async def test_score_upgrade_repairs_finalised_cooling_day(tmp_path) -> None:
+    db = await _mk_db(tmp_path)
+    try:
+        today = "2026-03-16"
+        day = _day(5, today)
+        await _house(db, today, days=5)
+        key = f"energy_acc.{day}"
+        acc = await db.async_get_model_state(key)
+        await db.async_set_model_state(key, {**acc, "cooling_el_kwh": 10.0, "cooling_th_kwh": 30.0})
+        logged = acc["heating_el_kwh"] + acc["dhw_el_kwh"]
+        await db.async_set_model_state(f"forecast_log.{day}", {"el_kwh": logged})
+        state = await rb.build_reports(db, today=today, full=True)
+        conn = db._require()
+        row, = await store.fetch_days(conn, day, day, pr.ALL)
+        assert row["finalised"]
+        old_error = round(100.0 * 10.0 / logged, 1)
+        # Simulate the frozen day and its daily period from format version 2.
+        data = row["data"]
+        data["expect"].update(v=2, reason="no_fit", forecast_el_kwh=logged, forecast_judged_kwh=logged,
+                              forecast_error_pct=old_error)
+        await store.set_day_data(conn, [(day, pr.ALL, data)])
+        await conn.execute(
+            "UPDATE period_reports SET data_json = json_set(data_json, '$.expect.forecast_days', 1) "
+            "WHERE period_type = 'day' AND period_key = ? AND mode = ?",
+            (day, pr.ALL),
+        )
+        await conn.commit()
+        await db.async_set_model_state(rb.REPORTS_STATE_KEY, {**state, "expect_v": 2})
+
+        await rb.build_reports(db, today=today)
+        current, = await store.fetch_days(conn, day, day, pr.ALL)
+        assert current["data"]["expect"]["v"] == de.EXPECT_VERSION
+        assert current["data"]["expect"]["reason"] == "cooling"
+        assert current["data"]["expect"]["forecast_error_pct"] is None
+        report, = await store.fetch_periods(conn, "day", [day], pr.ALL)
+        assert report["data"]["expect"]["forecast_days"] == 0
+    finally:
+        await db.async_close()

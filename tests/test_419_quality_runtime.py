@@ -11,10 +11,13 @@ from __future__ import annotations
 
 import asyncio
 import time
+from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.daikin_cycle_ml.const import (
     ATTR_3WAY_VALVE,
@@ -169,25 +172,25 @@ def _rt_coord(cycles: Any, det: Any) -> SimpleNamespace:
     )
 
 
-def _midnight(t: float) -> float:
-    lt = time.localtime(t)
-    return time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
-
-
-def test_runtime_check_prod1_morning():
-    # 2026-11-19 06:42: cycles 429 tail (00:00-00:43), 430 (01:02-06:02),
-    # open run since 06:21; ESPAltherma 358.2 min
-    now = _midnight(time.time()) + 6 * 3600 + 42 * 60
-    m = _midnight(now)
+def test_runtime_check_prod1_morning(monkeypatch):
+    # Recreate the local-time fixture independently of pytest worker state
+    # and the OS timezone; diagnostics use Home Assistant's configured day.
+    zone = ZoneInfo("Europe/Brussels")
+    m = datetime(2026, 11, 19, tzinfo=zone).timestamp()
+    now = m + 6 * 3600 + 42 * 60
+    # Cycles 429 tail (00:00-00:43), 430 (01:02-06:02), open run since
+    # 06:21; ESPAltherma 358.2 min.
     cycles = [
         {"start_ts": m - 1534, "end_ts": m + 2606},
         {"start_ts": m + 3776, "end_ts": m + 21764},
         {"start_ts": None, "end_ts": m},             # ignored
     ]
     det = lambda: {"state": "running", "start_ts": m + 22904}  # noqa: E731
-    out = _runtime_check(_rt_coord(cycles, det),
-                         SimpleNamespace(attrs={"Stats: Compressor run today (min)": 358.2}),
-                         now)
+    with monkeypatch.context() as patch:
+        patch.setattr(dt_util, "DEFAULT_TIME_ZONE", zone)
+        out = _runtime_check(_rt_coord(cycles, det),
+                             SimpleNamespace(attrs={"Stats: Compressor run today (min)": 358.2}),
+                             now)
     assert out["closed_min"] == pytest.approx(43.4 + 299.8, abs=0.1)
     assert out["open_cycle_min"] == pytest.approx(20.3, abs=0.1)
     assert out["native_min"] == 358.2

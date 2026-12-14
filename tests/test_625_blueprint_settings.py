@@ -163,7 +163,7 @@ def test_house_or_own_settings_and_the_diff() -> None:
                                           "min_lwt": 25, "max_lwt": 50}
     inst = {"automation.a": {"blueprint": trim, "inputs": {}}, "automation.b": {"blueprint": trim, "inputs": {"house_settings": False}},
             "automation.c": {"blueprint": "learning_phase_guard", "inputs": {}}, "automation.d": {}}
-    per = bt.per_automation(vals, {"automation.b": {"level": 1}}, inst, {"automation.a": "1.3.0"})
+    per = bt.per_automation(vals, {"automation.b": {"level": 1, "blueprint": trim}}, inst, {"automation.a": "1.3.0"})
     assert set(per) == {"automation.a", "automation.b"}
     assert per["automation.a"] == {"values": vals, "level": 0, "house": True, "sync": []}
     assert per["automation.b"]["level"] == 1 and per["automation.b"]["values"]["cooldown_h"] == 2.5
@@ -374,6 +374,7 @@ def _card_payload() -> dict[str, Any]:
     trim_url = cat["damped_lwt_comfort_trim"]["url"]
     mild_url = cat["mild_weather_turnover_guard"]["url"]
     md = lambda v: {"name": "x", "description": f"Does things. Version {v}. Read the guide."}   # noqa: E731
+    curve_url = cat["p1p2_curve_sync"]["url"]
     attrs = {"blueprints": {
         "automation.trim": {"blueprint": "damped_lwt_comfort_trim", "house": True, "level": 1, "sync": []},
         "automation.own": {"blueprint": "damped_lwt_comfort_trim", "house": False, "level": 0,
@@ -384,11 +385,12 @@ def _card_payload() -> dict[str, Any]:
         "automation.plain": {"blueprint": "learning_phase_guard"}},
         "blueprint_catalog": cat}
     lists = {"automation": {
-        "elRadix/damped_lwt_comfort_trim.yaml": {"metadata": md("1.2.1")},
-        "elRadix/mild_weather_turnover_guard.yaml": {"metadata": md(bt.BLUEPRINT_VERSIONS["mild_weather_turnover_guard"])},
+        "elRadix/damped_lwt_comfort_trim.yaml": {"metadata": {**md("1.2.1"), "source_url": trim_url}},
+        "elRadix/mild_weather_turnover_guard.yaml": {
+            "metadata": {**md(bt.BLUEPRINT_VERSIONS["mild_weather_turnover_guard"]), "source_url": mild_url}},
         "homeassistant/motion_light.yaml": {"metadata": md("1.0.0")},
         "daikin_cycle_ml/learning_phase_guard.yaml": {"error": "bad yaml"}},
-        "script": {"daikin_cycle_ml/p1p2_curve_sync.yaml": {"metadata": {"name": "Curve sync", "description": "No version here."}}}}
+        "script": {"daikin_cycle_ml/p1p2_curve_sync.yaml": {"metadata": {"name": "Curve sync", "description": "No version here.", "source_url": curve_url}}}}
     imported = {trim_url: {"raw_data": "blueprint: new", "blueprint": {"metadata": md(bt.BLUEPRINT_VERSIONS["damped_lwt_comfort_trim"])}},
                 mild_url: {"raw_data": "blueprint: old", "blueprint": {"metadata": md("1.0.0")}}}
     states = {"automation.own": {"entity_id": "automation.own", "state": "on", "attributes": {}}}

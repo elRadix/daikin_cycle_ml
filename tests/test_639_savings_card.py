@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 from custom_components.daikin_cycle_ml import savings_tracker as st
+from custom_components.daikin_cycle_ml.engine import savings as sv
 from custom_components.daikin_cycle_ml.storage import report_query as rq
 from homeassistant.core import HomeAssistant
 from tests.test_508_reports_card import FILES, FRONT, RUNNER, _card_case, _text
@@ -35,6 +36,14 @@ from tests.test_native_cards_responsive import _playwright
 SHOTS = Path(tempfile.gettempdir()) / "dcm-savings-shots"
 SV_ID = {"en": "savings", "nl": "besparing", "fr": "economies", "it": "risparmio"}
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+
+
+def _short_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#698 merge: October's part-time days left the heat-loss fit, so the
+    baseline freezes on 22 Nov and the 6 Dec snapshot has 9 judged November
+    days (13 in all), below MEDIUM_DAYS (14). The rendering of a measured
+    figure is checked at 8 days; the thresholds: test_aggregate_confidence."""
+    monkeypatch.setattr(sv, "MEDIUM_DAYS", 8)
 
 
 async def _responses(hass: HomeAssistant, improve: float | None) -> dict[str, Any]:
@@ -90,16 +99,16 @@ async def test_savings_tab_on_prod1_no_difference(hass: HomeAssistant) -> None:
                                   | {"before": _case("en", r, r["before"]), "bare": _case("en", r, r["before"], sensor=False),
                                      "day": _case("en", r, r["day"])})
     en = _text(out["cases"]["en"]["savings"])
-    assert "No measurable difference with your baseline over 15 days." in en
-    assert "Baseline: your own history" in en and "frozen on Nov 13" in en
+    assert "No measurable difference with your baseline over 9 days." in en
+    assert "Baseline: your own history" in en and "frozen on Nov 22" in en   # #698 merge (was Nov 13, 15 days)
     assert "Saved" not in en.replace("Saved per day", "")                  # no kWh figure when not measured
     assert "Expected electricity" in en and "Electricity used" in en and "Days judged: 0 under a blueprint" in en
-    assert "Days not judged" in en and "colder or warmer than the baseline saw: 1 days" in en
+    assert "Days not judged" not in en                   # #698 merge: 27 Nov (-2.2 °C) is in range now
     assert "Saved per day and in total (kWh)" in out["cases"]["en"]["savings"]
     assert 'data-sv="no_difference"' in out["cases"]["en"]["savings"]
-    assert "Geen meetbaar verschil met je basislijn over 15 dagen." in _text(out["cases"]["nl"]["savings"])
-    assert "Aucun écart mesurable avec votre référence sur 15 jours." in _text(out["cases"]["fr"]["savings"])
-    assert "Nessuna differenza misurabile con il riferimento in 15 giorni." in _text(out["cases"]["it"]["savings"])
+    assert "Geen meetbaar verschil met je basislijn over 9 dagen." in _text(out["cases"]["nl"]["savings"])
+    assert "Aucun écart mesurable avec votre référence sur 9 jours." in _text(out["cases"]["fr"]["savings"])
+    assert "Nessuna differenza misurabile con il riferimento in 9 giorni." in _text(out["cases"]["it"]["savings"])
     for lang, word in (("en", "Savings"), ("nl", "Besparing"), ("fr", "Économies"), ("it", "Risparmio")):
         assert 'data-tab="savings"' in out["cases"][lang]["savings"] and word in _text(out["cases"][lang]["savings"])
     # days before the freeze day there is no savings block; the baseline still shows
@@ -110,7 +119,8 @@ async def test_savings_tab_on_prod1_no_difference(hass: HomeAssistant) -> None:
     assert "Saved per day and in total" not in out["cases"]["day"]["savings"]
 
 
-async def test_savings_tab_measured_after_an_improvement(hass: HomeAssistant) -> None:
+async def test_savings_tab_measured_after_an_improvement(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    _short_history(monkeypatch)
     r = await _responses(hass, 0.12)
     sav = r["month"]["data"]["savings"]
     assert sav["shown"] and sav["saved_kwh"] > 0 and sav["confidence"] in ("medium", "high")
@@ -226,9 +236,10 @@ def _badge(cases: dict[str, Any]) -> dict[str, Any]:
     return json.loads(proc.stdout)
 
 
-async def test_header_badge_only_when_measured(hass: HomeAssistant) -> None:
+async def test_header_badge_only_when_measured(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     """#639 PR3: the Setup bar of every native card shows the month's saving
     (or the season's) next to "Controlled by", hidden at low confidence."""
+    _short_history(monkeypatch)
     improved = await _responses(hass, 0.12)
     attrs = {k: v for k, v in improved["savings"].items() if k != "state"}
     season_only = json.loads(json.dumps(attrs))      # December has too few days: the season shows
@@ -254,7 +265,7 @@ async def test_header_badge_only_when_measured(hass: HomeAssistant) -> None:
     assert "energy this season" in out["season"]["bar"]["en"]
     assert out["flat"]["sv"] is None and 'data-ds="sv"' not in out["flat"]["bar"]["en"]   # low confidence: no badge
     assert 'data-ds="sv"' not in out["measured"]["open"]                                  # hidden while Setup is open
-    assert out["nodev"]["sv"]["id"] in ("sensor.daikin_cycle_ml_savings", "sensor.other_savings")
+    assert out["nodev"]["sv"] is None              # #699 merge: no device, two savings sensors: no guess
     assert out["none"] == [None, None]
 
 

@@ -297,6 +297,7 @@
             }
         },
         "error": {
+      "model_unavailable": "Ce modèle ne peut pas être sélectionné comme nouveau modèle. Choisissez un modèle pris en charge, le profil de base ou un modèle personnalisé.",
             "entity_not_found": "Capteur introuvable",
             "missing_attributes": "Il manque au capteur une ou plusieurs valeurs ESPAltherma obligatoires. La liste est dans la description ; vous pouvez aussi passer en correspondance manuelle.",
             "invalid_json": "JSON invalide",

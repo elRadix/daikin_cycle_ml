@@ -1,5 +1,15 @@
 # Changelog · Reports card (native)
 
+## [1.9.2] - 2026-12-14
+
+### Fixed
+
+- Setup follows the selected heat pump. Changing it discards the old
+  device's settings draft, and the Control badge no longer points at a
+  different heat pump when the selected one has no Control sensor (#699).
+
+Merged from main (1.6.3) into the beta card.
+
 ## [1.9.1] - 2026-12-13
 
 ### Fixed

@@ -1,10 +1,11 @@
 """Daikin Cycle ML - Home Assistant custom integration."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 from collections.abc import Callable, Coroutine
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
@@ -53,6 +54,18 @@ async def async_setup(hass: HomeAssistant, _config: dict[str, Any]) -> bool:
     return True
 
 
+def _sqlite_startup_lock(hass: HomeAssistant) -> asyncio.Lock:
+    """Serialize orphan sweeps and the opening stage of per-entry databases."""
+    return cast(asyncio.Lock, hass.data.setdefault(f"{DOMAIN}_sqlite_startup", asyncio.Lock()))
+
+
+async def _async_close_database(db: CycleDB) -> None:
+    try:
+        await db.async_close()
+    except Exception:
+        _LOGGER.exception("Failed closing Cycle DB")
+
+
 async def _async_setup_database(
     hass: HomeAssistant,
     coordinator: DaikinCycleMLCoordinator,
@@ -78,6 +91,7 @@ async def _async_setup_database(
             / ".storage"
             / DB_FILENAME_TEMPLATE.format(entry_id=entry.entry_id)
         )
+    db: CycleDB | None = None
     try:
         await hass.async_add_executor_job(
             lambda: db_path.parent.mkdir(
@@ -85,7 +99,11 @@ async def _async_setup_database(
             )
         )
         db = CycleDB(db_path, journal_mode="wal")
-        await db.async_open()
+        if entry is None:
+            await db.async_open()
+        else:
+            async with _sqlite_startup_lock(hass):
+                await db.async_open()
         await db.async_initialize()
         try:
             migrated = await db.async_migrate_features_to_v11()
@@ -172,10 +190,16 @@ async def _async_setup_database(
             coordinator._db_integrity_ok = False
             _LOGGER.debug('initial integrity check failed', exc_info=True)
         coordinator.db = db
+        db = None  # Ownership transfers to the entry setup attempt.
         _LOGGER.info("Cycle DB ready at %s", db_path)
     except Exception:
         _LOGGER.exception("Failed to initialize Cycle DB at %s", db_path)
         coordinator.db = None
+    finally:
+        if db is not None:
+            # Await cleanup even when initialization was cancelled, and
+            # let it finish if another cancellation arrives during close.
+            await asyncio.shield(_async_close_database(db))
 
 
 async def _async_rescore_quality(coordinator: Any) -> None:
@@ -237,9 +261,11 @@ async def _async_cleanup_orphan_dbs(hass: HomeAssistant) -> None:
     """
     storage = Path(hass.config.config_dir) / ".storage"
 
-    def _scan() -> list[str]:
+    def _scan(protected: set[str]) -> list[str]:
         cleaned: list[str] = []
         for f in storage.glob("daikin_cycle_ml_*.db"):
+            if f.name in protected:
+                continue
             try:
                 if f.stat().st_size != 0:
                     continue
@@ -258,14 +284,25 @@ async def _async_cleanup_orphan_dbs(hass: HomeAssistant) -> None:
                 pass
         return cleaned
 
-    try:
-        cleaned = await hass.async_add_executor_job(_scan)
-        if cleaned:
-            _LOGGER.info(
-                "Cleaned up 0-byte orphan DB files: %s", cleaned
-            )
-    except Exception:  # pragma: no cover
-        _LOGGER.debug("Orphan DB cleanup failed", exc_info=True)
+    async def _sweep() -> None:
+        try:
+            async with _sqlite_startup_lock(hass):
+                # Include unloaded, disabled and starting entries, not just
+                # runtime coordinators. The registry belongs to the event loop.
+                protected = {
+                    DB_FILENAME_TEMPLATE.format(entry_id=entry.entry_id)
+                    for entry in hass.config_entries.async_entries(DOMAIN)
+                }
+                cleaned = await hass.async_add_executor_job(_scan, protected)
+            if cleaned:
+                _LOGGER.info("Cleaned up 0-byte orphan DB files: %s", cleaned)
+        except Exception:  # pragma: no cover
+            _LOGGER.debug("Orphan DB cleanup failed", exc_info=True)
+
+    # Keep the startup lock until the worker really finishes; cancelling
+    # its caller does not stop filesystem operations in the executor.
+    await asyncio.shield(_sweep())
+
 
 async def _async_options_updated(
     hass: HomeAssistant, entry: ConfigEntry,
@@ -310,26 +347,34 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
         _LOGGER.exception("user datasheet store load failed")
         raise_datasheet_load_failed(hass, entry.entry_id, str(err))
     await _async_setup_database(hass, coordinator, entry)
-    # v1.19.8 #262: heal stale daily_summary from pre-fix merge bug.
-    # Runs on every startup (7 rollup queries, ~<100ms, idempotent).
-    if coordinator.db is not None:  # pragma: no branch - set by _async_setup_database
-        try:
-            _n = await coordinator.db.async_backfill_daily_summary_recent(
-                days=7
-            )
-            _LOGGER.info(
-                "daily-summary backfill: %d days re-rolled", _n
-            )
-        except Exception:
-            _LOGGER.exception("daily-summary backfill at startup failed")
-    await _async_backfill_quality(coordinator)
-    await _async_rescore_quality(coordinator)  # #421 proportional penalties
-    await _async_hydrate_store(coordinator)
     try:
-        await coordinator.async_setup_alert_persistence()
-    except Exception:
-        _LOGGER.exception('Failed to setup alert persistence')
-    await coordinator.async_config_entry_first_refresh()
+        # v1.19.8 #262: heal stale daily_summary from pre-fix merge bug.
+        # Runs on every startup (7 rollup queries, ~<100ms, idempotent).
+        if coordinator.db is not None:  # pragma: no branch - set by _async_setup_database
+            try:
+                _n = await coordinator.db.async_backfill_daily_summary_recent(
+                    days=7
+                )
+                _LOGGER.info(
+                    "daily-summary backfill: %d days re-rolled", _n
+                )
+            except Exception:
+                _LOGGER.exception("daily-summary backfill at startup failed")
+        await _async_backfill_quality(coordinator)
+        await _async_rescore_quality(coordinator)  # #421 proportional penalties
+        await _async_hydrate_store(coordinator)
+        try:
+            await coordinator.async_setup_alert_persistence()
+        except Exception:
+            _LOGGER.exception('Failed to setup alert persistence')
+        await coordinator.async_config_entry_first_refresh()
+    except (Exception, asyncio.CancelledError):
+        # HA retries setup failures without calling async_unload_entry.
+        db = coordinator.db
+        coordinator.db = None
+        if db is not None:
+            await asyncio.shield(_async_close_database(db))
+        raise
     entry.runtime_data = coordinator
     entry.async_on_unload(
         hass.bus.async_listen_once(
@@ -444,10 +489,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntr
                 setattr(coordinator, _attr, None)
     db = getattr(coordinator, "db", None) if coordinator is not None else None
     if db is not None:
-        try:
-            await db.async_close()
-        except Exception:
-            _LOGGER.exception("Failed closing Cycle DB")
+        await _async_close_database(db)
     _LOGGER.info("Daikin Cycle ML unloaded entry %s", entry.entry_id)
     return True
 

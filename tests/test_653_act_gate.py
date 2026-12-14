@@ -150,7 +150,7 @@ async def test_trim_in_act_advises_until_the_gate_opens(hass: HomeAssistant, tmp
     await _run(hass)
     assert not calls["number.set_value"]
     [adv] = _advice(calls)
-    assert adv["action"] == "Water offset 0 → 1 K" and adv["ask"] is False and adv["version"] == "1.9.1"
+    assert adv["action"] == "Water offset 0 → 1 K" and adv["ask"] is False and adv["version"] == "1.9.2"
     _gate(hass, True)
     await _run(hass)
     assert [c.data["value"] for c in calls["number.set_value"]] == [1]

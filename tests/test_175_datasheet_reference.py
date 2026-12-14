@@ -6,7 +6,7 @@ fed with its own datasheet values, a unit exactly on spec read
 
     EPRA12EAV3  A-7/W35 -17 %, A7/W45 -13 %, A-2/W45 -27 %, A7/W55 -16 %
     ERGA08EAV3  A-7/W55 -32 %
-    EKHBRD011   A7/W65 +12 %       ERRQ014 A7/W65 +20 %
+    EKHBRD011   A7/W65 +12 %
 
 so a healthy LT unit got cop_vs_datasheet_low (< -10 %) at LWT >= 45 or in
 frost, and an HT unit could lose up to 20 % unseen. The reference now comes
@@ -31,7 +31,7 @@ CASES = [(m, p) for m in MULTI for p in BUNDLED[m]["points"]]
 
 
 def test_the_replay_covers_lt_and_ht_models():
-    assert {"epra12eav3", "erga08eav3", "ekhbrd011", "errq014"} <= set(MULTI)
+    assert {"epra12eav3", "erga08eav3", "ekhbrd011"} <= set(MULTI)
 
 
 async def _pct(model: str, cop: float, t_out: float, lwt: float) -> dict:
@@ -59,8 +59,9 @@ async def test_no_false_alert_at_a7_w55_but_a_real_loss_still_shows():
 
 
 async def test_ht_loss_at_w65_is_no_longer_hidden():
-    # ERRQ014 at A7/W65 with 15 % less than its datasheet read +2 % before
-    out = await _pct("errq014", 3.00 * 0.85, 7.0, 65.0)
+    # The explicitly rated EKHBRD014 + ERRQ014 pairing, not the generic
+    # outdoor-only model (which lacks a pairing-specific A7/W35 anchor).
+    out = await _pct("ekhbrd014", 2.89 * 0.85, 7.0, 65.0)
     assert out["cop_vs_datasheet_pct"] == pytest.approx(-15.0, abs=0.01)
 
 

@@ -23,6 +23,8 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+from itertools import pairwise
+from math import isfinite
 from statistics import median
 
 WINDOW_S = 3600.0          # the time frame: the last 60 minutes
@@ -144,20 +146,36 @@ class LwtMotion:
 
 @dataclass
 class TimeMean:
-    """#623: a value over the last 60 minutes (the room temperature for the
-    curve advice): a mean once 30 minutes of readings are in, else None."""
+    """Room temperature over supported intervals within the last hour."""
 
-    rows: deque[tuple[float, float]] = field(default_factory=deque)
+    rows: deque[tuple[float, float | None]] = field(default_factory=deque)
 
     def record(self, now: float, value: float | None) -> None:
-        if value is not None:
-            self.rows.append((now, value))
-        while self.rows and self.rows[0][0] < now - WINDOW_S:
+        if self.rows and now < self.rows[-1][0]:
+            self.rows.clear()  # a clock rewind must not overlap observations
+        self.rows.append((now, value if value is not None and isfinite(value) else None))
+        # Keep a bounded predecessor to clip a supported interval at the
+        # start of the rolling window rather than rounding to a sample.
+        while self.rows[0][0] < now - WINDOW_S - MAX_GAP_S:
             self.rows.popleft()
 
     def mean(self, now: float) -> tuple[float, int] | None:
-        """(mean, minutes covered), or None under COLLECT_S of readings."""
-        rows = [r for r in self.rows if r[0] >= now - WINDOW_S]
-        if not rows or now - rows[0][0] < COLLECT_S:
+        """Time-weighted mean and covered minutes, after at least 30 min.
+
+        A value holds only between two valid ticks no more than MAX_GAP_S
+        apart. Missing polls and longer gaps break coverage; the last point
+        never extrapolates forward.
+        """
+        covered, total = 0.0, 0.0
+        cutoff = now - WINDOW_S
+        for (start, value), (end, next_value) in pairwise(self.rows):
+            if (value is None or next_value is None or end > now
+                    or not 0 < end - start <= MAX_GAP_S):
+                continue
+            seconds = end - max(start, cutoff)
+            if seconds > 0:
+                covered += seconds
+                total += value * seconds
+        if covered < COLLECT_S:
             return None
-        return sum(v for _, v in rows) / len(rows), round((now - rows[0][0]) / 60.0)
+        return total / covered, round(covered / 60.0)

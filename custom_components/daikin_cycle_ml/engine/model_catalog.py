@@ -15,8 +15,8 @@ Users often know only the code on their indoor unit or on the app
 Pairings follow the ESPAltherma definition names (data/as_numbers.json,
 beta 3548ea2: "ERGA E EHV-EHB-EHVZ ... 04-08kW", "EPRA E ETV-ETB ...
 8-12kW", ...) and Daikin's combination tables cited in datasheets.json.
-Only datasheets not flagged as non-catalogue (``verified`` False) are
-offered as candidates. Pure module: no Home Assistant imports.
+Legacy-only outdoor codes remain identifiable for existing entries and
+diagnostics, but are not eligible for new setup. No Home Assistant imports.
 """
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ from ..const import (
     MODEL_CHOICES,
     MODEL_CUSTOM,
     MODEL_EBLA14D3W1,
+    models_in_family,
     SOURCE_SENSOR_ENTITY,
     SOURCE_TYPE_AUTO,
     SOURCE_TYPE_INDIVIDUAL,
@@ -131,6 +132,35 @@ FLAGGED_NON_CATALOGUE: frozenset[str] = frozenset({
 })
 
 
+def setup_model_key(value: Any, *, existing: str | None = None) -> str | None:
+    """Resolve eligible setup submissions, preserving only this entry's old model."""
+    if not isinstance(value, str):
+        return None
+    code = value.strip().lower()
+    if existing and code == existing.strip().lower():
+        return existing
+    # Prefer an exact selectable variant over aliases that share its datasheet.
+    key = code if code in MODEL_CHOICES else MODEL_ALIASES.get(code, code)
+    if key not in MODEL_CHOICES or key in FLAGGED_NON_CATALOGUE:
+        return None
+    return key
+
+
+def setup_models(family: str | None = None, *, existing: str | None = None) -> list[str]:
+    """Ordered choices for setup, not the persisted-data/diagnostics catalogue."""
+    candidates = MODEL_CHOICES if family is None else models_in_family(family)
+    return [model for model in candidates if setup_model_key(model, existing=existing) is not None]
+
+
+def resolve_setup_text(text: str, *, existing: str | None = None) -> ModelMatch:
+    """Don't remap an identified legacy code to a different supported model."""
+    match = resolve_model_text(text)
+    if match.key is not None and setup_model_key(match.key, existing=existing) is None:
+        return ModelMatch(kind="legacy_only", code=match.code)
+    candidates = [m for m in match.candidates if setup_model_key(m, existing=existing) is not None]
+    return ModelMatch(kind=match.kind, key=match.key, candidates=candidates, series=match.series, code=match.code)
+
+
 # These datasheets apply to the exact variant and explicit aliases only.
 # Do not choose the EBLA14 W1 profile for a different phase/variant just
 # because it shares a family and size prefix (#670).
@@ -184,7 +214,7 @@ def _family_size_keys(token: str) -> list[str]:
     stem, series = (m.group(1) + m.group(2)).lower(), (m.group(3) or "").lower()
     keys = [
         k for k in MODEL_CHOICES
-        if k.startswith(stem) and k not in FLAGGED_NON_CATALOGUE and k not in _EXACT_VARIANTS
+        if k.startswith(stem) and setup_model_key(k) is not None and k not in _EXACT_VARIANTS
         and (not series or k[6:7] == series)
     ]
     if "W1" in token[6:]:
@@ -206,7 +236,6 @@ def resolve_model_text(text: str) -> ModelMatch:
             return ModelMatch(kind="alias", key=keys[0], candidates=keys, code=tok)
         if keys:
             return ModelMatch(kind="ambiguous", candidates=keys, code=tok)
-    flagged = FLAGGED_NON_CATALOGUE
     for tok in tokens:
         for pat, sizes, series in _INDOOR_RULES:
             m = pat.match(tok)
@@ -214,7 +243,7 @@ def resolve_model_text(text: str) -> ModelMatch:
                 continue
             cands = [
                 k for k in sizes.get(m.group(1), [])
-                if k in MODEL_CHOICES and k not in flagged
+                if setup_model_key(k) is not None
             ]
             if len(cands) == 1:
                 return ModelMatch(

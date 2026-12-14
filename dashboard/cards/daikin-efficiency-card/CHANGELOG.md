@@ -1,5 +1,18 @@
 # Changelog · Efficiency card (native)
 
+## [1.24.3] - 2026-12-14
+
+### Fixed
+
+- The Curve tab no longer warns about live water while the fitted curve is
+  still learning or when the outdoor temperature is outside the fit's
+  measured range. Dotted extensions show extrapolated estimates (#695).
+- Verdict, advice, to-do and help texts format their numbers again (signed
+  values such as +0.3 K); since 1.21.0 they used the plain fill of the
+  two-point curve line.
+
+Merged from main (1.17.1) into the beta card.
+
 ## [1.24.2] - 2026-12-13
 
 ### Changed

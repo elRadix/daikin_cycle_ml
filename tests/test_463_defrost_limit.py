@@ -78,6 +78,28 @@ def test_warm_days_with_defrosts_fire_below_the_limit() -> None:
     assert res["excessive"] is True
 
 
+@pytest.mark.parametrize(("temps", "events", "warm_days", "excessive"), [
+    ([9.5, 10.125], 3, 0, False),  # mean 9.96875 °C displays as 10.0 °C
+    ([9.625, 10.125], 3, 2, True),   # exactly 10.0 °C
+    ([9.625, 10.1875], 3, 2, True),   # mean 10.046875 °C
+    ([9.625, 10.125], 2, 0, False),  # exactly two events per day is not enough
+    ([9.5, 10.125], 6, 0, True),   # independent weekly count limit still fires
+])
+def test_warm_pattern_uses_unrounded_weighted_mean(
+    temps: list[float], events: int, warm_days: int, excessive: bool,
+) -> None:
+    rows, ev, _ = _week(4, 10.0, events, days=2)
+    hourly = _hours(0, temps) + _hours(1, temps)
+    for hour, samples in zip(hourly, (3, 9, 3, 9), strict=True):
+        hour["n_samples"] = samples
+    result = dl.compute(rows, ev, hourly, cutoff_day=_day(0))
+    assert result["warm_days"] == warm_days
+    assert result["excessive"] is excessive
+    assert result["events_7d"] == 2 * events
+    assert result["limit_7d"] == dl.FLOOR
+    assert [day["outdoor"] for day in result["per_day"]] == [10.0, 10.0]
+
+
 def test_one_warm_day_is_not_enough() -> None:
     rows, ev, hourly = _week(2, 12.0, 0)
     ev[_day(0)]["defrost_events"] = 3
