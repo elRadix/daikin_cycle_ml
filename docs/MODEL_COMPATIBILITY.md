@@ -534,7 +534,7 @@ configurations that already use it; it has no verified rating.
 
 ### Excluded families — reference only
 
-GEO2 and GEO3 are ground-source (brine) and remain outside `MODEL_CHOICES` per project scope (`test_no_model_expects_brine`).
+GEO2/GEO3 and water-source identifiers are selectable for basic monitoring only. Brine-specific performance models and verified B0/W35 comparisons remain outside scope.
 
 | Model | COP B0/W35 | COP B0/W55 |
 |---|---|---|
@@ -543,6 +543,22 @@ GEO2 and GEO3 are ground-source (brine) and remain outside `MODEL_CHOICES` per p
 | EGSAH10D9W | 4.70 | — |
 
 Chillers (EWAA/EWYA/EWAQ/EWYQ), Hybrid, Multi, DHW tanks and PROTOCOL_S templates are not single-model heat pumps and are not listed here.
+
+## Extended model identification and installation metadata
+
+The [model inventory](../custom_components/daikin_cycle_ml/model_inventory.py) lists 214 additional exact monitoring-only codes and 15 aliases. These supplement the three verified EBLQ CW1 additions and 18 catalogue aliases. Source: [ESPAltherma board catalogue, pinned f1fbfca4](https://github.com/raomin/ESPAltherma/blob/f1fbfca4b4c870b9424f0894e5c9cae8fc1babb9/data/as_numbers.json). Outdoor variants not explicitly listed in that board catalogue require separate manufacturer confirmation. No COP, SCOP, refrigerant or capacity ratings are inferred from shared firmware.
+
+| Code convention | Installation metadata |
+|---|---|
+| Outdoor V3 / V37 | Single-phase default |
+| Outdoor W1 / W17 / W18 | Three-phase default |
+| Indoor 3V / 6V / 9W | Auxiliary heater designation; not outdoor phase |
+| Indoor S18 / SU18 | 180 L conventional cylinder |
+| Indoor S23 / SU23 | 230 L conventional cylinder |
+| Indoor S26 / SU26 | 260 L conventional cylinder |
+| ECH2O P30 / P50 | Thermal store, not potable cylinder volume |
+
+Explicit installation settings take precedence. External cylinders need their nameplate volume; ambiguous or truncated codes do not establish tank size. The shared metadata parser is available in main; the Hot Water comfort card is currently a beta feature.
 
 ## Runtime COP curve coverage
 
