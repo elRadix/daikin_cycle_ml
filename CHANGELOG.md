@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- Add verified EBLQ011/014/016 CAW1 three-phase models, setup choices,
+  profiles and exact catalogue aliases for EBLQ, EDLQ and EPSK (#397).
+
+### Fixed
+
+- Keep CW1 and CV3 model resolution distinct; correct EPSK10AW1 factory
+  charge to 1.00 kg and cite exact ARW1 ratings. Unverified operating
+  limits and conflicting seasonal ratings remain unchanged (#397).
+
 ## [1.40.4] - 2026-12-14
 
 ### Fixed
