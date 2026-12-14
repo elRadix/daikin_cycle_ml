@@ -29,6 +29,7 @@ from .engine import dhw_schedule as dsch
 from .engine import energy_detect as ed
 from .engine import heat_model as hm
 from .engine import price_shift as ps
+from .engine.trim_arrival_shadow import Snapshot as TrimArrivalSnapshot
 from .engine import weather_forecast as wf
 from .storage import dhw_samples as ds
 
@@ -245,7 +246,14 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
     from .heat_arrival_tracker import async_plan_start  # noqa: PLC0415
 
-    if model_start := await async_plan_start(hass, coordinator, conn, now=now):
+    basis = getattr(coordinator, "_heat_arrival_basis", None)
+    model_start = await async_plan_start(hass, coordinator, conn, now=now)
+    coordinator._trim_arrival_snapshot = (
+        TrimArrivalSnapshot(now, model_start.pending_kw, basis)
+        if model_start is not None and basis is not None
+        and basis is getattr(coordinator, "_heat_arrival_basis", None) else None
+    )
+    if model_start is not None:
         candidate = await hass.async_add_executor_job(lambda: dp.delayed_advice(
             now=now, hours=hours, prices=pr, forecast=forecast_at,
             house=house, arrival={"room_c": model_start.room_c, "delay_h": model_start.delay_h,

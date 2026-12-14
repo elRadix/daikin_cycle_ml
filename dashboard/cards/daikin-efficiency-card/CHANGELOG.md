@@ -1,5 +1,14 @@
 # Changelog · Efficiency card (native)
 
+## [1.24.4] - 2026-12-14
+
+### Added
+
+- The Control tab shows a read-only estimate of heat reaching the room
+  beside a recent, unambiguous LWT Comfort Trim target change seen in Home
+  Assistant. This does not attribute the heat to that trim step or change
+  when the blueprint acts (#818).
+
 ## [1.24.3] - 2026-12-14
 
 ### Fixed

@@ -83,6 +83,17 @@
   const val = (v) => (v === null || v === undefined || v === "" ? "—" : String(v));
   const chg = (x) => (x.old === undefined && x.new === undefined ? "" : `${val(x.old)} → ${val(x.new)}`);
 
+  function trimArrival(ctrl, bp, t, f) {
+    const hint = ctrl.heat_arrival_shadow;
+    if (!bp.enabled || bp.blueprint !== "damped_lwt_comfort_trim" || hint?.basis !== "modeled_read_only") return "";
+    const range = hint.arriving_kw, age = Date.now() / 1000 - hint.as_of_ts;
+    if (!Array.isArray(range) || range.length !== 2 || !range.every(Number.isFinite)
+        || !Number.isFinite(age) || age < 0 || age > 1080) return "";
+    const [lo, hi] = range;
+    const line = f.fill(t.trim_arrival, { lo: f.n1(lo), hi: f.n1(hi), t: f.time(hint.as_of_ts * 1000) });
+    return `<div class="muted" data-trim-arrival-shadow="1">${P.data.esc(line)}</div>`;
+  }
+
   function row(c, auto, bp, t, f, ui) {
     const esc = P.data.esc, ctrl = (c.a.controllers || {})[auto] || {}, name = esc(c.names[auto] || auto);
     const lvl = LVL[bp.verdict] || "info";
@@ -113,6 +124,7 @@
     return `<li class="bp ${lvl}" data-bp-row="${esc(auto)}"><div class="bph">${ICON[lvl]} <b>${name}</b> <span class="muted">${esc(t.names[bp.blueprint] || bp.blueprint || "")}`
       + `${ctrl.version ? " · " + esc(ctrl.version) : ""}</span> <span class="bpv ${lvl}">${esc(t.vd[bp.verdict] || bp.verdict)}</span></div>`
       + (why ? `<div class="bpw">${esc(why)}</div>` : "") + (lastTxt ? `<div class="muted">${esc(lastTxt)}</div>` : "") + gainLine(c, auto, bp, t, f)
+      + trimArrival(ctrl, bp, t, f)
       + (P.safety ? P.safety.ready(c, bp, f) : "")   /* #646 §4 §5 */
       + `<div class="bpb">${btns}</div>` + (P.bpsync ? P.bpsync.badge(c, auto, ui) : "") + links(c, auto, bp.blueprint, t) + `</li>`;   /* #625 */
   }
