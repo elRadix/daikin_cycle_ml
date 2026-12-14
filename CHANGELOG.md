@@ -68,6 +68,9 @@
   zone differs. New daily totals and hourly views follow the configured zone;
   existing archived values are not relabeled (#826).
 
+- Finalize every covered Home Assistant day before removing old raw cycles
+  from reports when the host uses a different time zone (#848).
+
 - Reject non-finite or malformed adaptive and behaviour training samples
   without losing valid measurements or treating a real zero as missing (#820).
 - Keep published clustering mode IDs stable across sparse training windows
