@@ -6,12 +6,9 @@ import csv
 import io
 import json
 import logging
-import os
 import sqlite3
-import tempfile
 import time
 from collections.abc import Awaitable, Callable
-from contextlib import closing
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -42,6 +39,10 @@ from .repairs import (
 )
 from .services_building import async_register_building_services
 from .services_reports import async_register_report_services
+from .storage.sqlite_files import (
+    database_destination_exists as _database_destination_exists,
+)
+from .storage.sqlite_files import move_sqlite_db as _move_sqlite_db
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -481,11 +482,6 @@ async def _handle_remove_user_datasheet(
 
 
 
-def _database_destination_exists(path: Path) -> bool:
-    """Refuse a destination with a main file or leftover SQLite sidecars."""
-    return any(path.with_name(path.name + suffix).exists() for suffix in ("", "-wal", "-shm", "-journal"))
-
-
 async def _async_assign_legacy_db(
     hass: HomeAssistant, source: ConfigEntry, target: ConfigEntry
 ) -> dict[str, Any]:
@@ -586,47 +582,6 @@ def _export_table_csv(
         return n
     finally:
         conn.close()
-
-
-def _move_sqlite_db(live_db: Path, destination: Path) -> None:
-    """Move a verified SQLite snapshot to an unused path in the same directory."""
-    with closing(sqlite3.connect(f"{live_db.as_uri()}?mode=rw", uri=True, timeout=1)) as source:
-        # The entry is unloaded. Hold SQLite's exclusive lock across the
-        # snapshot and retirement as well, so another SQLite writer can't
-        # commit between the backup and removal of the old database.
-        source.execute("PRAGMA locking_mode=EXCLUSIVE")
-        source.execute("BEGIN EXCLUSIVE")
-        source.commit()
-        # Checkpoint any recovered WAL and retire its sidecars before the
-        # pathname is reused. SQLite refuses the switch if it cannot do so.
-        if source.execute("PRAGMA journal_mode=DELETE").fetchone() != ("delete",):
-            raise sqlite3.OperationalError("Could not close the live database journal")
-        # An SHM file left behind by a crashed process is just an index for
-        # the now-removed WAL. Exclusive locking doesn't use or clean it up.
-        live_db.with_name(f"{live_db.name}-shm").unlink(missing_ok=True)
-
-        # Prepare the backup in a private file and publish it only when
-        # complete. Hard-link creation fails rather than overwriting a file
-        # that appeared after the destination check.
-        with tempfile.NamedTemporaryFile(dir=live_db.parent, prefix=".dcm-archive-") as tmp:
-            snapshot = Path(tmp.name)
-            with closing(sqlite3.connect(snapshot)) as backup:
-                source.backup(backup)
-                if backup.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
-                    raise sqlite3.DatabaseError("SQLite snapshot integrity check failed")
-            if _database_destination_exists(destination):
-                raise FileExistsError(destination)
-            destination.hardlink_to(snapshot)
-            try:
-                dir_fd = os.open(live_db.parent, os.O_RDONLY)
-                try:
-                    os.fsync(dir_fd)
-                finally:
-                    os.close(dir_fd)
-                live_db.unlink()
-            except OSError:
-                destination.unlink(missing_ok=True)
-                raise
 
 
 def _archive_sqlite_db(live_db: Path, entry_id: str) -> Path:

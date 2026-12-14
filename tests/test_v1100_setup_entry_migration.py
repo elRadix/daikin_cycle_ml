@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -68,7 +70,7 @@ async def test_migration_runs_end_to_end_through_async_setup_entry(
 
     Uses direct call (not hass.config_entries.async_setup) to avoid full
     HA lifecycle which hangs on real sensor platform loading. CycleDB is
-    patched to a mock so we test migration logic, not SQLite init.
+    patched to a mock so the real SQLite migration runs without platform init.
     """
     migration._MIGRATION_LOCK = asyncio.Lock()
 
@@ -76,8 +78,11 @@ async def test_migration_runs_end_to_end_through_async_setup_entry(
     storage = tmp_path / ".storage"
     storage.mkdir()
     legacy = storage / DB_FILENAME
-    legacy_bytes = b"legacy-db-content"
-    legacy.write_bytes(legacy_bytes)
+    expected = [(42, "legacy-cycle")]
+    with closing(sqlite3.connect(legacy)) as conn:
+        conn.execute("CREATE TABLE fixture(id INTEGER PRIMARY KEY, label TEXT NOT NULL)")
+        conn.executemany("INSERT INTO fixture VALUES (?, ?)", expected)
+        conn.commit()
 
     entry_id = "e2e_mig_1"
     coord = _mock_coordinator(entry_id)
@@ -124,6 +129,11 @@ async def test_migration_runs_end_to_end_through_async_setup_entry(
     per_entry = storage / DB_FILENAME_TEMPLATE.format(entry_id=entry_id)
     assert per_entry.exists(), "per-entry DB not created"
     assert not legacy.exists(), "legacy DB should have been migrated away"
-    assert per_entry.read_bytes() == legacy_bytes, "content not preserved"
-    assert (storage / DB_LEGACY_MARKER_FILENAME).exists(), "marker not written"
+    safety_copy, = (tmp_path / ".daikin_backups").glob(f"{DB_FILENAME}.backup-*")
+    for path in (per_entry, safety_copy):
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
+            assert conn.execute("PRAGMA quick_check").fetchone() == ("ok",)
+            assert conn.execute("SELECT id, label FROM fixture").fetchall() == expected
+    marker = storage / DB_LEGACY_MARKER_FILENAME
+    assert marker.read_text() == f"v1100:single\nentry={entry_id}\n"
     assert coord.db is mock_db, "coordinator.db should be the patched mock"

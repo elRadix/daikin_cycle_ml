@@ -91,6 +91,11 @@
   to a season. Existing stale season rows are corrected from saved day
   reports without changing those days (#718).
 
+- Database upgrades preserve archived daily history when the raw cycles are
+  no longer complete and rebuild days crossed by retained runs. Automatic
+  migration of a legacy database verifies a standalone backup that includes
+  committed SQLite journal data before retiring the source (#723).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

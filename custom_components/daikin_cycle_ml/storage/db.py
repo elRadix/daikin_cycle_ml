@@ -2494,30 +2494,7 @@ class CycleDB:
                 and marker_state.get("completed"):
             return {"skipped": 1}
 
-        conn = self._require()
-        await conn.execute(f"DELETE FROM daily_summary WHERE {_UNFINALIZED_DAY}")
-        await conn.commit()
-
-        cur = await conn.execute(
-            "SELECT DISTINCT date(start_ts,'unixepoch','localtime') "
-            "FROM cycles WHERE start_ts IS NOT NULL"
-        )
-        try:
-            rows = await cur.fetchall()
-        finally:
-            await cur.close()
-
-        days_rebuilt = 0
-        for r in rows:
-            day = r[0]
-            if not day:
-                continue
-            try:
-                await self.async_rollup_day(day)
-                days_rebuilt += 1
-            except Exception:  # pragma: no cover - defensive
-                _LOGGER.exception("v29 rebuild failed for day=%s", day)
-
+        days_rebuilt = await self._rebuild_all_daily_summary()
         stats = {"days_rebuilt": days_rebuilt, "completed": True}
         await self.async_set_model_state(
             "data_migration_v29_completed", stats
@@ -2855,18 +2832,32 @@ class CycleDB:
         return [tuple(r) for r in rows]
 
     async def _rebuild_all_daily_summary(self) -> int:
-        """DELETE + re-roll daily_summary for every day with cycles."""
+        """Rebuild only local days intersected by sufficiently retained cycles."""
         conn = self._require()
-        await conn.execute(f"DELETE FROM daily_summary WHERE {_UNFINALIZED_DAY}")
-        await conn.commit()
         async with conn.execute(
-            "SELECT DISTINCT date(start_ts,'unixepoch','localtime') "
-            "FROM cycles WHERE start_ts IS NOT NULL"
+            "SELECT DISTINCT date(start_ts,'unixepoch','localtime'), "
+            "date(COALESCE(end_ts,start_ts),'unixepoch','localtime') FROM cycles"
         ) as cur:
             rows = await cur.fetchall()
-        for row in rows:
-            await self.async_rollup_day(row[0])  # bad day -> returns 0
-        return len(rows)
+        days: set[str] = set()
+        for first, last in rows:
+            if first is None or last is None:
+                continue
+            try:
+                start_day = _dt.date.fromisoformat(first)
+                end_day = _dt.date.fromisoformat(last)
+            except ValueError:
+                # SQLite's date range includes year zero; Python's does not.
+                continue
+            days.update(
+                (start_day + _dt.timedelta(days=i)).isoformat()
+                for i in range((end_day - start_day).days + 1)
+            )
+        rebuilt = 0
+        for day in sorted(days):
+            if await self.async_rollup_day(day, preserve_history=True):
+                rebuilt += 1
+        return rebuilt
 
     async def async_migrate_cop_samples_mode_default_v15(self) -> int:
         # v1.6.5 R298: NULL mode -> 'unknown'. Idempotent.
@@ -3019,6 +3010,7 @@ class CycleDB:
     async def async_rollup_day(
         self, day: str, *, modes: tuple[str, ...] | None = None,
         open_cycle: dict[str, Any] | None = None,
+        preserve_history: bool = False,
     ) -> int:
         """Full-recompute daily_summary for one local day (idempotent).
 
@@ -3027,7 +3019,10 @@ class CycleDB:
         still going (e.g. 22:00 -> now, past midnight) is missing from
         daily_summary until it ends. It contributes runtime and the
         longest within-day portion only; count / quality / BUH / defrost
-        follow when the cycle closes and both days are re-rolled.
+        follow when the cycle closes and both days are re-rolled. Historical
+        upgrades replace an entire day only if retained runtime and cycle
+        counts can account for the original summary. Never replace a
+        finalized or partially retained day using an incomplete raw set.
         """
         conn = self._require()
         try:
@@ -3067,6 +3062,7 @@ class CycleDB:
         if not rows:
             return 0
         agg: dict[str, dict[str, Any]] = {}
+        raw_count = raw_seconds = 0
         for r in rows:
             mode = r["mode"] or "unknown"
             a = agg.setdefault(mode, {
@@ -3078,13 +3074,7 @@ class CycleDB:
             })
             is_transient = int(r["is_transient"] or 0)
             starts_on_day = start_ts <= float(r["start_ts"]) < end_ts
-            # R710: transient LWT-sampling pulses are tracked separately
-            # and never contribute to user-facing metrics.
-            if is_transient == 1:
-                if starts_on_day:
-                    a["transient_count"] += 1
-                continue
-            # v1.19.7 #260: pro-rata attribution for non-transient cycles.
+            # v1.19.7 #260: pro-rata attribution for each day the cycle overlaps.
             c_start = r["start_ts"]
             c_end = r["end_ts"]
             if c_end is None:
@@ -3092,6 +3082,14 @@ class CycleDB:
             ov_start = max(float(c_start), start_ts)
             ov_end = min(float(c_end), end_ts)
             ov_s = int(max(0.0, ov_end - ov_start))
+            # Legacy summaries could count transients. Include the retained
+            # pulses when checking coverage, but not in rebuilt run metrics.
+            raw_count += int(starts_on_day and r is not live)
+            raw_seconds += ov_s
+            if is_transient == 1:
+                if starts_on_day:
+                    a["transient_count"] += 1
+                continue
             a["total_duration_s"] += ov_s
             # #436: every run with time on this day (incl. the open one and
             # a run crossing midnight) divides the day's runtime; counting
@@ -3127,36 +3125,59 @@ class CycleDB:
                 a["buh_count"] += 1
             if r["defrost_used"]:
                 a["defrost_count"] += 1
-        now = time.time()
-        for mode, a in agg.items():
-            await conn.execute(
-                """INSERT INTO daily_summary
-                   (day, mode, cycles, total_duration_s, duration_min,
-                    duration_max, quality_sum, dt_max_sum, rps_sum,
-                    buh_count, defrost_count, transient_count, updated_ts,
-                    runs)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                   ON CONFLICT(day, mode) DO UPDATE SET
-                     cycles = excluded.cycles,
-                     total_duration_s = excluded.total_duration_s,
-                     duration_min = excluded.duration_min,
-                     duration_max = excluded.duration_max,
-                     quality_sum = excluded.quality_sum,
-                     dt_max_sum = excluded.dt_max_sum,
-                     rps_sum = excluded.rps_sum,
-                     buh_count = excluded.buh_count,
-                     defrost_count = excluded.defrost_count,
-                     transient_count = excluded.transient_count,
-                     updated_ts = excluded.updated_ts,
-                     runs = excluded.runs""",
-                (
-                    day, mode, a["cycles"], a["total_duration_s"],
-                    a["duration_min"], a["duration_max"],
-                    a["quality_sum"], a["dt_max_sum"], a["rps_sum"],
-                    a["buh_count"], a["defrost_count"],
-                    a["transient_count"], now, a["runs"],
-                ),
-            )
+        if preserve_history:
+            async with conn.execute(
+                "SELECT COALESCE(SUM(cycles + transient_count),0), "
+                "COALESCE(SUM(total_duration_s),0) FROM daily_summary WHERE day = ?", (day,),
+            ) as cur:
+                prior_count, prior_seconds = await cur.fetchone()
+            if prior_count > raw_count or prior_seconds > raw_seconds:
+                return 0
+
+        async def _write() -> None:
+            now = time.time()
+            for mode, a in agg.items():
+                await conn.execute(
+                    """INSERT INTO daily_summary
+                       (day, mode, cycles, total_duration_s, duration_min,
+                        duration_max, quality_sum, dt_max_sum, rps_sum,
+                        buh_count, defrost_count, transient_count, updated_ts,
+                        runs)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(day, mode) DO UPDATE SET
+                         cycles = excluded.cycles,
+                         total_duration_s = excluded.total_duration_s,
+                         duration_min = excluded.duration_min,
+                         duration_max = excluded.duration_max,
+                         quality_sum = excluded.quality_sum,
+                         dt_max_sum = excluded.dt_max_sum,
+                         rps_sum = excluded.rps_sum,
+                         buh_count = excluded.buh_count,
+                         defrost_count = excluded.defrost_count,
+                         transient_count = excluded.transient_count,
+                         updated_ts = excluded.updated_ts,
+                         runs = excluded.runs""",
+                    (
+                        day, mode, a["cycles"], a["total_duration_s"],
+                        a["duration_min"], a["duration_max"],
+                        a["quality_sum"], a["dt_max_sum"], a["rps_sum"],
+                        a["buh_count"], a["defrost_count"],
+                        a["transient_count"], now, a["runs"],
+                    ),
+                )
+
+        if preserve_history:
+            await conn.execute("SAVEPOINT rebuild_daily_summary")
+            try:
+                await conn.execute("DELETE FROM daily_summary WHERE day = ?", (day,))
+                await _write()
+            except BaseException:
+                await conn.execute("ROLLBACK TO rebuild_daily_summary")
+                raise
+            finally:
+                await conn.execute("RELEASE rebuild_daily_summary")
+        else:
+            await _write()
         await conn.commit()
         return len(agg)
 
