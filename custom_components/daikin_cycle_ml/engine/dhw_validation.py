@@ -45,3 +45,40 @@ def advance(
             "source": source, "model": "standing_loss_only",
         }
     return out
+
+
+def _temperature(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if 0 <= value <= 90 else None
+
+
+def summarize(state: Mapping[str, Any]) -> dict[str, Any]:
+    """Aggregate only retained matched endpoints; never export a row."""
+    reference: list[float] = []
+    persistence: list[float] = []
+    for row in state.get("rows") or []:
+        if not isinstance(row, Mapping):
+            continue
+        actual = _temperature(row.get("observed_c"))
+        predicted = _temperature(row.get("predicted_c"))
+        initial = _temperature(row.get("initial_c"))
+        if actual is None or predicted is None or initial is None:
+            continue
+        reference.append(abs(predicted - actual))
+        persistence.append(abs(initial - actual))
+    n = len(reference)
+    unpaired = state.get("unpaired", 0)
+    return {
+        "scope": "tank_temperature_only",
+        "model": "standing_loss_only",
+        "horizon_s": HORIZON_S,
+        "endpoint_tolerance_s": MATCH_S,
+        "status": "temperature_pairs_available" if n else "no_temperature_pairs",
+        "matched_temperature_pairs": n,
+        "pending_temperature_pair": bool(state.get("pending")),
+        "unpaired_attempts_total": max(0, unpaired) if type(unpaired) is int else 0,
+        "reference_mae_c": round(sum(reference) / n, 3) if n else None,
+        "persistence_mae_c": round(sum(persistence) / n, 3) if n else None,
+        "unscored": ["draw_demand", "delivered_heat", "schedule_execution", "cost"],
+    }

@@ -4,6 +4,9 @@
 
 ### Added
 
+- Report aggregate hot-water temperature validation against a no-change
+  baseline. The diagnostics do not infer draws or heat delivery (#832).
+
 - Add an offline chronological Smart Hot Water validation replay that reports
   missing measured labels instead of claiming real-home accuracy or savings (#832).
 
