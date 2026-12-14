@@ -3315,11 +3315,15 @@ class CycleDB:
         await self.async_flush_pending_cop_samples()
         conn = self._require()
         now = time.time()
-        eligible_day = _dt.date.fromtimestamp(now - max(0, cycle_retention_days) * 86400.0)
+        zone = self.report_tz
+        eligible_day = _dt.date.fromisoformat(report_dates.local_day(now, zone)) - _dt.timedelta(
+            days=max(0, cycle_retention_days)
+        )
         if open_cycle_start is not None:
             # The live detector may not have written a cycle row yet.
-            eligible_day = min(eligible_day, _dt.date.fromtimestamp(open_cycle_start))
-        cutoff = time.mktime(eligible_day.timetuple())
+            open_day = _dt.date.fromisoformat(report_dates.local_day(open_cycle_start, zone))
+            eligible_day = min(eligible_day, open_day)
+        cutoff = report_dates.day_start_ts(eligible_day.isoformat(), zone)
         alert_cutoff = now - float(alert_retention_days) * 86400.0
 
         # Do not finalize a day while a stored open cycle can still grow on it.
@@ -3330,7 +3334,7 @@ class CycleDB:
             open_row = await cur.fetchone()
         open_start = open_row[0] if open_row is not None else None
         if open_start is not None:
-            cutoff = time.mktime(_dt.date.fromtimestamp(open_start).timetuple())
+            cutoff = report_dates.day_start_ts(report_dates.local_day(open_start, zone), zone)
 
         async with conn.execute(
             "SELECT id, start_ts, end_ts FROM cycles WHERE end_ts < ?",
@@ -3341,11 +3345,11 @@ class CycleDB:
         # The end date alone misses part of any midnight-spanning run.
         affected_days: set[str] = set()
         for row in rows:
-            day = _dt.date.fromtimestamp(row["start_ts"])
+            day = _dt.date.fromisoformat(report_dates.local_day(row["start_ts"], zone))
             # end_ts is exclusive, so a run ending exactly at midnight
             # doesn't contribute to the next day.
             end_ts = row["end_ts"]
-            while time.mktime(day.timetuple()) < end_ts:
+            while report_dates.day_start_ts(day.isoformat(), zone) < end_ts:
                 affected_days.add(day.isoformat())
                 day += _dt.timedelta(days=1)
 
