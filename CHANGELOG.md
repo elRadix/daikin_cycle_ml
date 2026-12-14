@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.0.0-beta.3] - 2026-12-14
+
 ### Added
 
 - Show a verified same-source second tank probe alongside the primary
