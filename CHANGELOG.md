@@ -20,6 +20,9 @@
 
 ### Fixed
 
+- Show a refreshed solar outlook as fresh even if the Planner chart still
+  displays cached forecasts for elapsed hours (#928).
+
 - Match the paired tank-probe forecast to 30 minutes from the sensor reading,
   not 30 minutes from when it was processed (#926).
 

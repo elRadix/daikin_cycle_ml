@@ -141,7 +141,7 @@ async def test_guard_advises_hold_and_release(hass: HomeAssistant, tmp_path: Pat
     await _run(hass)
     assert not calls["select.select_option"]
     adv = _advice(calls)[-1]          # the time pattern may run it too: the same advice
-    assert adv["action"] == "Hold the heat pump back (quiet_mode)" and adv["version"] == "1.7.1"   # #653; #676 merge: 1.7.1
+    assert adv["action"] == "Hold the heat pump back (quiet_mode)" and adv["version"] == "1.7.2"
     assert adv["comfort_k"] < 0 and adv["confidence"] == "high"
     hass.states.async_set("select.hc_quiet_quiet_mode", "Always on")
     attrs["automation"]["outdoor_c"] = 6.5
