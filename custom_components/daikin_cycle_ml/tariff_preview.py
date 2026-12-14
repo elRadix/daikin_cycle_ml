@@ -281,6 +281,8 @@ async def async_preview(hass: HomeAssistant, coordinator: Any, now: float) -> di
                                      bounds=tc.day_bounds(now, market_zone), live=rows)
     if freshness is not None:
         data["freshness"] = freshness
+        if freshness["status"] in ("cached", "partial"):
+            data["published_slots"] = rows
     if gone and not rows:
         return data | {"reason": "selected_source_unavailable"}
     view = _display_rates(rows, now)
@@ -352,7 +354,7 @@ async def async_configured_preview(hass: HomeAssistant, coordinator: Any, now: f
     if freshness["status"] not in ("cached", "partial"):
         return result
     view = _display_rates(merged, now)
-    if view:
-        result.update(view, provider="Nord Pool", label_kind="configured", currency="EUR", market=country,
-                      basis="configured")
+    result.update(view, provider="Nord Pool", label_kind="configured", currency="EUR", market=country,
+                  basis="configured", published_slots=merged)
+    result.setdefault("status", "unavailable")
     return result

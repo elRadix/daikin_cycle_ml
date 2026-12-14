@@ -91,6 +91,10 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     const region = page.getByRole("region", { name: "Prévisions et tarifs" });
     await region.waitFor();
     assert.equal(await region.count(), 1);
+    const rates = page.getByRole("img", { name: /^Prix publiés .*tarifs en cache$/ });
+    await rates.waitFor();
+    assert.equal(await rates.locator("rect").count(), 3);
+    assert(await rates.evaluate((svg) => svg.getBoundingClientRect().right <= window.innerWidth));
     const plan = page.getByRole("tab", { name: "Plan", exact: true });
     await plan.focus();
     await page.keyboard.press("Enter");
@@ -114,6 +118,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
 def test_cache_panel_fits_and_clears_after_keyboard_navigation_and_recovery() -> None:
     case = _case(MIX, "fr")
+    case["states"][PLAN]["attributes"]["tariff_preview"] = {
+        "status": "available", "provider": "Nord Pool", "rate": 0.1, "expires": NOW + 900,
+        "currency": "EUR", "basis": "configured", "freshness": {"status": "cached"},
+        "published_slots": [[NOW - 3600, NOW, 0.1], [NOW, NOW + 900, 0.1],
+                            [NOW + 1800, NOW + 2700, -0.05]],
+    }
     proc = subprocess.run(
         ["node", "-e", BROWSER], input=json.dumps({**case, "files": [str(FRONT / f) for f in FILES]}),
         capture_output=True, text=True, timeout=90, check=False,

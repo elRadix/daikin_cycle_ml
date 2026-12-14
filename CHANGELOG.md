@@ -12,7 +12,8 @@
 - Keep last published, still-valid automatic tariff intervals in the Planner
   during provider outages. Explicitly selected Nord Pool prices with verified
   market/currency and native validity bounds have the same read-only fallback.
-  Label cached or mixed coverage and never use it for billing or Act (#901).
+  Show saved rates in the daily price chart without filling gaps. Never use
+  cached quotes for billing or Act (#901).
 
 - Preview the best time for an extra hot-water reheat from the Planner
   card. See the proposed start, ready-by time and why it was chosen;

@@ -33,6 +33,8 @@ async def test_auto_outage_partial_refresh_restart_and_market_switch(hass, monke
     restarted = SimpleNamespace(entry=entry, energy_setup=AUTO)
     after = await tp.async_preview(hass, restarted, NOW + 901)
     assert after["rate"] == 0 and after["cheapest"]["rate"] == -0.07
+    assert after["published_slots"] == [(NOW, NOW + 900, 0.2), (NOW + 900, NOW + 1800, 0),
+                                          (NOW + 1800, NOW + 2700, -0.07)]
     assert after["freshness"] == {"status": "cached", "updated_ts": NOW,
                                   "covered_until_ts": NOW + 2700, "current_cached": True}
     # New prices replace only their own slots; missing ones remain explicitly cached.
@@ -67,6 +69,7 @@ async def test_selected_native_nordpool_cache_is_visible_but_not_act_price(hass)
     result = await plan_builder.async_refresh(hass, c, now=NOW + 901)
     assert result["tariff_preview"]["label_kind"] == "configured"
     assert result["tariff_preview"]["rate"] == 0
+    assert len(result["tariff_preview"]["published_slots"]) == 3
     assert result["input_freshness"]["price"]["status"] == "cached"
     assert result["price_kind"] == "dynamic"
     assert all(row["v"] is None for row in result["price"])
@@ -235,3 +238,20 @@ async def test_removed_provider_config_entry_invalidates_its_cache(hass, monkeyp
     assert (await tp.async_preview(hass, c, NOW))["rate"] == 0.2
     await hass.config_entries.async_set_disabled_by(old.entry_id, ConfigEntryDisabler.USER)
     assert (await tp.async_preview(hass, c, NOW + 1))["reason"] == "selected_source_unavailable"
+
+
+def test_intervals_display_without_filling_price_gaps_or_promoting_advice():
+    feed = BASE | {"freshness": {"status": "cached", "updated_ts": NOW - 3600},
+                   "published_slots": [[NOW - 900, NOW, 0.11], [NOW, NOW + 900, -0.035],
+                                       [NOW + 1800, NOW + 2700, -0.05]]}
+    test = _case(feed)
+    stale = _case(feed)
+    stale["clock"] = NOW + 7200
+    fresh = _case(feed | {"freshness": {"status": "fresh"}})
+    out = _node({"cached": test, "stale": stale, "fresh": fresh})["cases"]
+    chart = out["cached"]["html"]["today"].split("Published prices today")[1:]
+    assert len(chart) == 2  # visible heading and matching accessible name
+    assert chart[1].count("<title>") == 3  # no artificial bar in the uncovered slot
+    assert "-£0.05/kWh" in chart[1]
+    assert "Published prices today" not in out["stale"]["html"]["today"]
+    assert "Published prices today" not in out["fresh"]["html"]["today"]

@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.10.1] - 2026-12-14
+
+### Added
+
+- Keep the day’s published tariff chart visible during a supported source outage,
+  with gaps, native price intervals, and a clear saved-data label (#901).
+
 ## [2.10.0] - 2026-12-14
 
 ### Added

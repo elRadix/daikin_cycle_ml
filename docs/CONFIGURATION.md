@@ -308,7 +308,9 @@ settings and to this step.
 
 For Planner input outages, weather and selected solar forecasts retain valid
 same-source slots. The tariff preview retains verified published quotes,
-including a supported explicitly selected Nord Pool tariff. Settings changes,
+including a supported explicitly selected Nord Pool tariff. Its saved daily
+chart preserves the provider’s original time slots and leaves gaps blank.
+Settings changes,
 expired quotes and uncovered hours do not borrow old data. Supported price
 and PV entity updates refresh Planner after a short delay to group updates;
 providers without update events refresh at their normal polling interval.
