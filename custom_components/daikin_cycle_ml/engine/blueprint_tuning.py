@@ -24,8 +24,8 @@ BLUEPRINT_VERSIONS: dict[str, str] = {
     "mild_weather_turnover_guard": "1.7.1",
     "learning_phase_guard": "1.3.1",
     "p1p2_curve_sync": "1.3.0",
-    "smart_hot_water": "1.1.2",          # #642 PR 2; beta.2 move mode
-    "solar_boost": "1.0.1",              # #641 PR 4
+    "smart_hot_water": "1.1.3",          # #642 PR 2; beta.2 move mode
+    "solar_boost": "1.0.2",              # #641 PR 4
     "cheap_hours_preheat": "1.0.3",      # #643 PR 4
 }
 BLUEPRINT_DOMAIN: dict[str, str] = dict.fromkeys(BLUEPRINT_VERSIONS, "automation")

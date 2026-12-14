@@ -14,12 +14,12 @@ from typing import Any
 import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
+from custom_components.daikin_cycle_ml.engine.blueprint_tuning import BLUEPRINT_REF
 from homeassistant.components.blueprint import models, schemas
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import loader as yaml_loader
-from custom_components.daikin_cycle_ml.engine.blueprint_tuning import BLUEPRINT_REF
 
 ROOT = Path(__file__).resolve().parent.parent
 BP_ROOT = ROOT / "blueprints"
@@ -99,6 +99,37 @@ async def _setup(hass: HomeAssistant, tmp_path: Path, name: str, inputs: dict[st
         "switch.turn_on", "switch.turn_off", "select.select_option",
         "daikin_cycle_ml.notify", "daikin_cycle_ml.report_action", "persistent_notification.create",
         "input_datetime.set_datetime", "water_heater.set_temperature", "daikin_onecta.set_schedule_data")}
+    if name in {"smart_hot_water.yaml", "solar_boost.yaml"}:
+        # Single-blueprint tests mock the coordinated dispatcher just as
+        # they mock the device service. Shared ownership uses the real
+        # dispatcher in test_893_shared_dhw.
+        from custom_components.daikin_cycle_ml import dhw_actuator
+        from homeassistant.core import SupportsResponse
+
+        async def mock_dhw_dispatch(call: Any) -> dict[str, bool]:
+            data = dict(call.data)
+            entity, operation = data["entity"], data["operation"]
+            control_state = hass.states.get("sensor.dcm_control")
+            held = next((h for h in (control_state.attributes.get("held") or []) if h["entity"] == entity), {}) \
+                if control_state is not None else {}
+            value = (data.get("new") if operation == "start" else
+                     held.get("normal") if operation == "release" else held.get("value", data.get("new")))
+            if operation == "refresh" and value is None:
+                value = hass.states.get(entity).state
+            command = dhw_actuator.command(entity, data["method"], value)
+            if command is not None:
+                service_domain, service, params = command
+                if service_domain == "switch":
+                    params["entity_id"] = [entity]  # same target shape as these YAML fixtures
+                await hass.services.async_call(service_domain, service, params, blocking=True)
+            if operation != "refresh":
+                await hass.services.async_call("daikin_cycle_ml", "report_action", {
+                    **data, "kind": "release" if operation == "release" else data["kind"], "new": value,
+                    "restore": data.get("old")}, blocking=True)
+            return {"applied": True}
+
+        hass.services.async_register("daikin_cycle_ml", "write_dhw_control", mock_dhw_dispatch,
+                                     supports_response=SupportsResponse.ONLY)
     use = {"use_blueprint": {"path": f"daikin_cycle_ml/{name}", "input": inputs}}
     if domain == "script":
         assert await async_setup_component(hass, "script", {"script": {"bp": use}})

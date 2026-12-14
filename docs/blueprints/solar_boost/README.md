@@ -80,6 +80,11 @@ in the window (the spare solar was there to use).
 
 ## With other blueprints
 
+**Using both hot-water blueprints in beta?** Re-import this blueprint and
+[Smart Hot Water](../smart_hot_water/README.md) before running them together in Act
+or Ask. Updated copies coordinate before a shared tank write. Older copies
+can issue direct commands, so leave one in Advise until both are updated.
+
 - During a boost the **mild-weather turnover guard** yields, the
   **comfort trim** pauses, **room start / stop** leaves the heating as it
   is and **Smart hot water** waits; they carry on when the boost is put

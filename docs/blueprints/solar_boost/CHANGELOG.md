@@ -1,5 +1,11 @@
 # Changelog: Solar boost
 
+## [1.0.2] - 2026-12-14
+
+- Coordinate hot-water actuator ownership before writing, including restore
+  and target refresh. Re-import both hot-water blueprints before running
+  them together in Act or Ask; older imports still write directly (#893).
+
 ## [1.0.1] - 2026-12-14
 
 - Require affirmative readiness for new Act and Ask actions (#764).

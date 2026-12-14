@@ -90,6 +90,11 @@ slot was at least 1 K warmer outside than the reheat. See
 
 ## With other blueprints
 
+**Using both hot-water blueprints in beta?** Re-import this blueprint and
+[Solar Boost](../solar_boost/README.md) before running them together in Act
+or Ask. Updated copies coordinate before a shared tank write. Older copies
+can issue direct commands, so leave one in Advise until both are updated.
+
 - **Runs together with:** every other blueprint: it writes only the
   hot-water control.
 - Priority: hot water ranks last, so a safety, comfort or peak blueprint

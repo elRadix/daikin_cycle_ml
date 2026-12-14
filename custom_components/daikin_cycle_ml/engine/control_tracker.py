@@ -125,6 +125,10 @@ def normalize(data: Any) -> dict[str, Any]:
     seen = data.get("held_back_seen")
     if isinstance(seen, Mapping):
         out["held_back_seen"] = {str(k): str(v) for k, v in seen.items()}
+    dhw_cooldowns = data.get("dhw_cooldowns")
+    if isinstance(dhw_cooldowns, Mapping):
+        out["dhw_cooldowns"] = {str(k): float(v) for k, v in dhw_cooldowns.items()
+                                if isinstance(v, (int, float))}
     book = data.get("advise")         # #653 act gate: days in Advise and "done" survive a restart
     if isinstance(book, Mapping):
         out["advise"] = {str(k): dict(v) for k, v in book.items() if isinstance(v, Mapping)}

@@ -122,6 +122,9 @@
   Verify the selected Octopus import meter, honor native EnergyZero interval
   boundaries and retain support for older hourly Home Assistant responses.
 
+- Reserve a shared hot-water actuator before Solar Boost or Smart Hot Water
+  writes. Re-import both blueprints; older imports still issue direct commands (#893).
+
 - Keep the Planner tank gauge visible with a timestamped last reading, show the
   regular reheat independently of advice, and clarify estimated hot-water use
   and reserve. Stale data still cannot drive advice or equipment (#890).
