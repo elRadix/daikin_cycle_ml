@@ -238,6 +238,12 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     def forecast_at(ts: float) -> float | None:
         return wf.t_at(wrows, ts) if wrows else None
 
+    def complete_forecast(start: float, end: float) -> float | None:
+        # A display midpoint may bridge missing weather hours. The preview
+        # only evaluates slots that are covered for their full duration.
+        span = wf.window(wrows, start, end, min_share=1.0)
+        return float(span["t_mean"]) if span is not None else None
+
     inp = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
            "solar_wh": await solar(hass, coordinator), "measured_out": measured,
            "forecast_t": forecast_at,
@@ -257,7 +263,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     )
     if model_start is not None:
         candidate = await hass.async_add_executor_job(lambda: dp.delayed_advice(
-            now=now, hours=hours, prices=pr, forecast=forecast_at,
+            now=now, hours=hours, prices=pr, forecast_window=complete_forecast,
             house=house, arrival={"room_c": model_start.room_c, "delay_h": model_start.delay_h,
                                   "pending_kw": model_start.pending_kw,
                                   "observed_peak_kw": model_start.observed_peak_kw},
