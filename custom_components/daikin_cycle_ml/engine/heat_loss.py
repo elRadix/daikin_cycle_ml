@@ -411,3 +411,29 @@ def turnover(res: Mapping[str, Any], pmin: Mapping[str, Any] | None) -> float | 
     if ua + b <= 0:
         return None
     return round((ua * t_in - (_num(res.get("gains_w")) or 0.0) - a) / (ua + b), 1)
+
+
+# Minimum *heating* output from Daikin 4PEN384973-1A, §14.7.1, p.101.
+# Unlike nominal/max points, this row is explicitly common to these exact
+# outdoor model IDs (at A7/W35 and A7/W45 with their listed indoor units).
+_DATASHEET_MIN_HEAT_KW = {"erlq004cav3": 1.8, "erlq006cav3": 1.8, "erlq008cav3": 1.8}
+
+
+def turnover_advice(res: Mapping[str, Any], model: Any) -> dict[str, Any]:
+    """Advisory value only; never replace the learned controller threshold."""
+    measured = _num(res.get("turnover_c"))
+    if measured is not None:
+        return {"source": "measured", "temperature_c": measured}
+    fallback: dict[str, Any] = {"source": "fallback", "temperature_c": None}
+    capacity = _DATASHEET_MIN_HEAT_KW.get(model.strip().lower()) if isinstance(model, str) else None
+    if capacity is None or res.get("scatter"):
+        return fallback
+    estimate = turnover(res, {"a_kw": capacity})
+    outdoor = res.get("t_out_range")
+    if estimate is None or not isinstance(outdoor, (list, tuple)) or len(outdoor) != 2:
+        return fallback
+    low, high = map(_num, outdoor)
+    if low is None or high is None or not low <= estimate <= high:
+        return fallback
+    return {"source": "datasheet", "temperature_c": estimate, "capacity_kw": capacity,
+            "rating_outdoor_c": 7, "rating_lwt_c": 35}

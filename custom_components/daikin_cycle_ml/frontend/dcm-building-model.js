@@ -178,12 +178,13 @@
     m.areaSet = num(profile.floor_area_m2) > 0 ? num(profile.floor_area_m2) : null;
     m.profileSet = m.profile.some((p) => p.v !== null && p.v !== 0 && p.v !== "unknown");
     /* #495 PR 7: live heat balance and the floor battery */
-    const hb = at("building_heat_balance");
+    const hb = at("building_heat_balance"), turnoverAdvice = hl.turnover_advice || {};
     m.battery = {
       ok: !!ids.building_heat_balance, mode: hb.mode || null, flow: hb.flow || null,
       balance: val("building_heat_balance"), heat: num(hb.heat_pump_kw), loss: num(hb.house_loss_kw),
       stored: num(hb.stored_kwh), capacity: num(hb.capacity_kwh), level: num(hb.level_pct), settled: !!hb.settled,
       keeps: num(hb.keeps_warm_min), keepsFrom: hb.keeps_from || null, cools: num(hb.house_cools_1k_h), nights: num(hb.house_nights) || 0, turnover: num(hb.turnover_c), limit: num(hb.heating_limit_c),
+      turnoverEstimate: m.published && turnoverAdvice.source === "datasheet" ? num(turnoverAdvice.temperature_c) : null,
       indoor: num(hb.indoor_c), outdoor: num(hb.outdoor_c),
       screed: num(hb.screed_cm), screedAssumed: !!hb.screed_assumed,
     };
