@@ -32,6 +32,9 @@
 
 ### Fixed
 
+- Do not infer cross-unit blueprint conflicts from duplicated actuator aliases.
+  Alias matching requires a single shared heat-pump owner (#646).
+
 - Keep CW1 and CV3 model resolution distinct; correct EPSK10AW1 factory
   charge to 1.00 kg and cite exact ARW1 ratings. Unverified operating
   limits and conflicting seasonal ratings remain unchanged (#397).

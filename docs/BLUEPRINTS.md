@@ -967,6 +967,11 @@ phase guard, smart hot water and the curve sync keep running. The
 `days`), and the blueprints read it under `automation.season` of the
 cycle state sensor.
 
+These season rules do not enable active cooling. Before adding cooling
+control, each affected zone needs a trustworthy room temperature and
+humidity source, an identified cooling actuator, and a fail-safe that
+stops cooling control when sensor data or actuator ownership is uncertain.
+
 ## Ready and backtest
 
 Before you enable a blueprint, the `control` sensor shows two things for

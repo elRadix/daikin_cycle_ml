@@ -243,11 +243,17 @@ def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
             inputs = dict(raw_inputs) if isinstance(raw_inputs, Mapping) else {}
             attrs = sensors.get(inputs.get("dcm_sensor") or default_sensor, {})
             target = _target(name, inputs, attrs.get("controls") or {})
-            targets = {target}.union(*(a for a in aliases if target in a)) if target else set()
             physical_units = units.get(target) or set()
             entry_id = attrs.get("configured_entry_id")
             unit_id = next(iter(physical_units)) if len(physical_units) == 1 else (
                 entry_id if entry_id in physical_units else None)
+            # A duplicated mapping cannot prove that two config entries' bridge
+            # entities alias the same actuator. Keep exact target matches, but
+            # expand only aliases with one confirmed common owner.
+            targets = {target} if target else set()
+            if len(physical_units) == 1:
+                targets.update(candidate for group in aliases if target in group
+                               for candidate in group if units.get(candidate) == physical_units)
             live = hass.states.get(target) if target else None
             out[ent.entity_id] = {"blueprint": name, "domain": domain, "enabled": enabled,
                                   "since": st.last_changed.timestamp() if st is not None else None,
