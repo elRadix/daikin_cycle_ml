@@ -4,6 +4,9 @@
 
 ### Added
 
+- Add an offline chronological Smart Hot Water validation replay that reports
+  missing measured labels instead of claiming real-home accuracy or savings (#832).
+
 - Add read-only Home Assistant traces for the Start/Stop and Cheap Hours
   Preheat heat-arrival comparison. Traces say why an evaluation is withheld
   when verified dispatch is unavailable; existing decisions and readiness
