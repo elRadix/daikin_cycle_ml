@@ -55,12 +55,12 @@ async def test_a_list_that_varies_stays_dynamic(hass: HomeAssistant) -> None:
 def test_weather_line_follows_the_home_profile_choice() -> None:
     ents = [{"entity_id": "weather.forecast_home", "platform": "met", "device_id": None},
             {"entity_id": "weather.open_meteo", "platform": "open_meteo", "device_id": None}]
-    ln = ed.detect(None, ents, {}, overrides={"weather_entity": "weather.open_meteo"})["lines"]
+    ln = ed.detect(None, ents, overrides={"weather_entity": "weather.open_meteo"})["lines"]
     assert ln["weather"] == {"status": "found", "from": "home_profile", "entity": "weather.open_meteo"}
     # nothing chosen: the first weather entity, as before
-    ln = ed.detect(None, ents, {})["lines"]
+    ln = ed.detect(None, ents)["lines"]
     assert ln["weather"] == {"status": "found", "from": "home_assistant", "entity": "weather.forecast_home"}
     # Configure -> Energy still wins over both
-    ln = ed.detect(None, ents, {}, overrides={"weather_entity": "weather.open_meteo",
+    ln = ed.detect(None, ents, overrides={"weather_entity": "weather.open_meteo",
                                               "energy_weather": "weather.knmi"})["lines"]
     assert ln["weather"]["entity"] == "weather.knmi"

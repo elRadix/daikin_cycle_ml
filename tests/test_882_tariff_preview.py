@@ -1,0 +1,192 @@
+"""Automatic tariffs stay on the display side of the planner."""
+from datetime import UTC, datetime
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.daikin_cycle_ml import control_ledger, energy_setup, plan_builder
+from custom_components.daikin_cycle_ml import tariff_preview as tp
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from tests.test_639_savings import _with_history
+from tests.test_658_energy_detect import NO_SOLAR
+
+NOW = datetime(2026, 12, 14, 12, tzinfo=UTC).timestamp()
+AUTO = {"lines": {"import_price": {"status": "missing"}}}
+
+
+def _iso(delta: int, now: float = NOW) -> str:
+    return datetime.fromtimestamp(now + delta, UTC).isoformat()
+
+
+def _rows(duration: int, *, key: str = "price", now: float = NOW) -> list:
+    return [{"start": _iso(i * duration, now), "end": _iso((i + 1) * duration, now), key: amount}
+            for i, amount in enumerate((0.2, 0, -0.07))]
+
+
+@pytest.mark.parametrize("market", ["BE", "FR", "NL"])
+async def test_nord_pool_eur_mwh_and_unpublished_tomorrow(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, market: str,
+) -> None:
+    hass.config.country = market
+    hass.config.currency = "EUR"
+    MockConfigEntry(domain="nordpool", data={"areas": [market]}).add_to_hass(hass)
+    rows = [dict(r, price=r["price"] * 1000) for r in _rows(900)]
+    reply = AsyncMock(side_effect=[{market: rows}, HomeAssistantError("not published")])
+    monkeypatch.setattr(type(hass.services), "async_call", reply)
+    got = await tp.async_preview(hass, SimpleNamespace(energy_setup=AUTO), NOW + 1)
+    assert got == {"provider": "Nord Pool", "currency": "EUR", "basis": "market",
+                   "status": "available", "rate": 0.2, "expires": NOW + 900, "through": NOW + 2700,
+                   "cheapest": {"start": NOW + 1800, "end": NOW + 2700, "rate": -0.07}}
+    assert [c.args[2]["date"] for c in reply.await_args_list] == ["2026-12-14", "2026-12-15"]
+    assert reply.await_args_list[0].args[2]["areas"] == [market]
+
+
+async def test_entry_to_plan_preview_never_becomes_a_cost_or_control_price(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hass.config.country = "NL"
+    hass.config.currency = "EUR"
+    c = await _with_history(hass)
+    c.energy_setup = AUTO
+    MockConfigEntry(domain="energyzero").add_to_hass(hass)
+    reply = AsyncMock(return_value={"prices": [{"timestamp": r["start"], "price": r["price"]}
+                                             for r in _rows(900)]})
+    monkeypatch.setattr(type(hass.services), "async_call", reply)
+    result = await plan_builder.async_refresh(hass, c, now=NOW + 950)
+    assert result["tariff_preview"]["provider"] == "EnergyZero"
+    assert result["tariff_preview"]["rate"] == 0.0
+    assert result["price_kind"] is None
+    assert all(row["v"] is None for row in result["price"])
+    assert control_ledger.price_source(c) is None
+    assert not any(action["kind"] in {"cheap", "preheat"} for action in result["actions"])
+    assert reply.await_args.args[2]["price_type"] == "market"
+
+
+async def test_fixed_prod1_manual_and_disabled_do_not_fetch_auto(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hass.config.country = "BE"
+    hass.config.currency = "EUR"
+    MockConfigEntry(domain="nordpool", data={"areas": ["BE"]}).add_to_hass(hass)
+    monkeypatch.setattr(energy_setup, "async_preferences", AsyncMock(return_value=NO_SOLAR))
+    reply = AsyncMock()
+    monkeypatch.setattr(type(hass.services), "async_call", reply)
+    for opts in ({}, {"energy_import_price": "sensor.my_tariff"}, {"energy_not_used": ["import_price"]}):
+        c = SimpleNamespace(entry=SimpleNamespace(options=opts))
+        c.energy_setup = await energy_setup.async_detect(hass, c)
+        assert not await tp.async_preview(hass, c, NOW)
+        if not opts:
+            assert await plan_builder.prices(hass, c, NOW) == ([(NOW, 0.31)], "fixed")
+    reply.assert_not_called()
+
+
+async def test_retail_preferred_and_outage_does_not_fall_back(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hass.config.country = None
+    hass.config.currency = "EUR"
+    a = MockConfigEntry(domain="zonneplan")
+    a.add_to_hass(hass)
+    MockConfigEntry(domain="energyzero").add_to_hass(hass)
+    MockConfigEntry(domain="nordpool", data={"areas": ["NL"]}).add_to_hass(hass)
+    c = SimpleNamespace(energy_setup=AUTO)
+    reply = AsyncMock(side_effect=[{"prices": _rows(3600)}, {"prices": _rows(3600)}, None])
+    monkeypatch.setattr(type(hass.services), "async_call", reply)
+    assert (await tp.async_preview(hass, c, NOW))["basis"] == "retail"
+    assert (await tp.async_preview(hass, c, NOW + 10800))["status"] == "unavailable"
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "unavailable"
+    assert {call.args[0] for call in reply.await_args_list} == {"zonneplan"}
+    MockConfigEntry(domain="zonneplan").add_to_hass(hass)
+    assert await tp.async_preview(hass, c, NOW) == {"status": "ambiguous"}
+    hass.config.country = "FR"
+    hass.states.async_set("weather.holiday", "sunny", {"country": "NL"})
+    assert await tp.async_preview(hass, c, NOW) == {}
+
+
+async def test_octopus_import_meters_same_contract_no_export_or_dispatch(hass: HomeAssistant) -> None:
+    hass.config.country = "GB"
+    hass.config.currency = "GBP"
+    registry = er.async_get(hass)
+    tariff = "E-1R-AGILE-24-10-01-A"
+
+    def sensor(serial: str, *, is_export: bool = False, name: str = tariff) -> str:
+        key = f"octopus_energy_electricity_{serial}_1"
+        ent = registry.async_get_or_create("sensor", "octopus_energy", serial,
+                                           suggested_object_id=key + "_current_rate")
+        hass.states.async_set(ent.entity_id, "0.2", {
+            "mpan": "1", "serial_number": serial, "tariff": name, "is_export": is_export})
+        return f"event.{key}_current_day_rates"
+
+    event = sensor("import")
+    sensor("export", is_export=True)
+    sensor("dispatch", name="E-1R-INTELLI-VAR")
+    hass.states.async_set(event, _iso(0), {"mpan": "1", "serial_number": "other",
+                                         "tariff_code": tariff, "rates": _rows(1800, key="value_inc_vat")})
+    c = SimpleNamespace(energy_setup=AUTO)
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "unavailable"
+    hass.states.async_set(event, _iso(0), {"mpan": "1", "serial_number": "import",
+                                         "tariff_code": tariff, "rates": _rows(1800, key="value_inc_vat")})
+    got = await tp.async_preview(hass, c, NOW + 1800)
+    assert got["basis"] == "retail" and got["currency"] == "GBP" and got["rate"] == 0.0
+    import_sensor = "sensor.octopus_energy_electricity_import_1_current_rate"
+    attrs = hass.states.get(import_sensor).attributes
+    hass.states.async_set(import_sensor, "unavailable", attrs)
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "unavailable"
+    hass.states.async_set(import_sensor, "0.2", attrs)
+    MockConfigEntry(domain="zonneplan").add_to_hass(hass)
+    hass.config.country = None
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "ambiguous"
+    hass.config.country = "GB"
+    hass.config.currency = "EUR"
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "currency"
+    sensor("other_meter")
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "ambiguous"
+
+
+@pytest.mark.parametrize("start", ["2026-03-29T01:30:00+01:00", "2026-10-25T02:30:00+02:00"])
+async def test_absolute_intervals_gap_overlap_and_dst(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, start: str,
+) -> None:
+    now = datetime.fromisoformat(start).timestamp()
+    hass.config.country = "NL"
+    hass.config.currency = "EUR"
+    MockConfigEntry(domain="zonneplan").add_to_hass(hass)
+    response = _rows(1800, now=now)
+    reply = AsyncMock(side_effect=[{"prices": [response[0], response[2]]},
+                                  {"prices": [*response, {"start": _iso(900, now),
+                                                            "end": _iso(1800, now), "price": 0.3}]}])
+    monkeypatch.setattr(type(hass.services), "async_call", reply)
+    c = SimpleNamespace(energy_setup=AUTO)
+    got = await tp.async_preview(hass, c, now)
+    assert got["through"] == now + 1800 and "cheapest" not in got
+    assert (await tp.async_preview(hass, c, now))["status"] == "unavailable"
+
+
+def test_invalid_rows_and_valid_datetime() -> None:
+    end = _iso(3600)
+    assert tp._intervals([None, {}, {"start": "not a date", "end": end, "price": 2},
+                          {"start": "2026-12-14T12:00:00", "end": end, "price": 2},
+                          {"start": _iso(0), "end": end, "price": True},
+                          {"start": _iso(0), "end": end, "price": float("inf")}]) == []
+    assert tp._intervals([{"start": datetime.fromtimestamp(NOW, UTC), "end": end, "price": -0.1}]) == [
+        (NOW, NOW + 3600, -0.1)]
+
+
+def test_fixed_tariff_can_shift_heating_to_a_better_cop() -> None:
+    from custom_components.daikin_cycle_ml.engine.day_plan import house_plan
+    from tests.test_652_day_plan import COOL, FIT, HOURS
+
+    hours = HOURS[12:22]
+    plan = house_plan(hours=hours, now=hours[0], price=[{"v": 0.25}] * len(hours),
+                      t_out=[{"v": 8.0}] * 4 + [{"v": 2.0}] * 6,
+                      fit=FIT, cooldown=COOL, room_c=20.5, target_c=20.5,
+                      supply_c=lambda _: 35.0, cop_at=lambda t: 4.5 if t > 5 else 2.5,
+                      hp_max_kw=3.0, max_heat_kw=None)
+    assert plan is not None
+    assert [(a["kind"], a["start"]) for a in plan["actions"]] == [
+        ("preheat", HOURS[15]), ("coast", HOURS[16])]
+    assert plan["saving_kwh"] == 1.29 and plan["saving_cost"] == 0.323

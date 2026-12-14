@@ -60,7 +60,6 @@ REG = [
     {"entity_id": "sensor.p1_current_average_demand", "platform": "dsmr", "device_id": "p1"},
     {"entity_id": "weather.home", "platform": "met", "device_id": None},
 ]
-STATES = {"sensor.nordpool_kwh_be": {"attributes": NORDPOOL_ATTRS}}
 
 
 def test_tank_volume_from_the_model_code() -> None:
@@ -73,7 +72,7 @@ def test_tank_volume_from_the_model_code() -> None:
 
 
 def test_no_solar() -> None:
-    res = ed.detect(NO_SOLAR, [], {}, model="EPRA12EAV3")
+    res = ed.detect(NO_SOLAR, [], model="EPRA12EAV3")
     ln = res["lines"]
     assert ln["solar"]["status"] == "missing" and ln["grid"]["imports"] == ["sensor.p1_import"]
     assert ln["import_price"] == {"status": "found", "from": "energy_dashboard", "number": 0.31, "kind": "fixed"}
@@ -84,7 +83,7 @@ def test_no_solar() -> None:
 
 
 def test_solar_only() -> None:
-    res = ed.detect(SOLAR_ONLY, REG[3:], {}, model="ETVX16S18E6V", heat_pump_entities=["sensor.hp_energy"])
+    res = ed.detect(SOLAR_ONLY, REG[3:], model="ETVX16S18E6V", heat_pump_entities=["sensor.hp_energy"])
     ln = res["lines"]
     assert ln["solar"] == {"status": "found", "from": "energy_dashboard", "entities": ["sensor.pv_energy"],
                            "forecast_entries": ["fc1"]}
@@ -97,7 +96,7 @@ def test_solar_only() -> None:
 
 
 def test_solar_battery_dynamic_prices() -> None:
-    res = ed.detect(FULL, REG, STATES)
+    res = ed.detect(FULL, REG)
     ln = res["lines"]
     assert ln["import_price"] == {"status": "found", "from": "energy_dashboard",
                                   "entity": "sensor.nordpool_kwh_be", "kind": "dynamic", "provider": "Nord Pool"}
@@ -106,27 +105,27 @@ def test_solar_battery_dynamic_prices() -> None:
                              "ins": ["sensor.bat_in"], "outs": ["sensor.bat_out"]}       # #641: kept apart
     assert ln["export_price"]["status"] == "missing"             # exports, no price: ask
     assert "forecast_entries" not in ln["solar"]
-    # the dynamic price found by its integration when the dashboard has none
+    # A preview must not nominate a billing source when the dashboard has none
     res = ed.detect(NO_SOLAR | {"energy_sources": [{"type": "grid", "flow_from": [], "flow_to": [],
-                                                    "cost_adjustment_day": 0}]}, REG, STATES)
-    assert res["lines"]["import_price"]["from"] == "integration"
+                                                    "cost_adjustment_day": 0}]}, REG)
+    assert res["lines"]["import_price"]["status"] == "missing"
     assert res["lines"]["grid"]["status"] == "missing"
 
 
 def test_hybrid_with_gas_and_overrides() -> None:
-    res = ed.detect(HYBRID_GAS, [], {})
+    res = ed.detect(HYBRID_GAS, [])
     ln = res["lines"]
     assert ln["gas"] == {"status": "found", "from": "energy_dashboard", "meter": "sensor.gas_m3",
                          "price": {"number": 1.15}}
     assert ln["import_price"] == {"status": "found", "from": "energy_dashboard", "entity": "sensor.import_price",
                                   "kind": "entity"}
     ov = {"energy_tank": 230, "energy_weather": "weather.knmi", "energy_not_used": ["solar"], "energy_gas": ""}
-    ln = ed.detect(HYBRID_GAS, [], {}, overrides=ov)["lines"]
+    ln = ed.detect(HYBRID_GAS, [], overrides=ov)["lines"]
     assert ln["tank"] == {"status": "override", "from": "user", "litres": 230}
     assert ln["weather"] == {"status": "override", "from": "user", "entity": "weather.knmi"}
     assert ln["solar"] == {"status": "not_used", "from": "user"}
     assert ln["gas"]["status"] == "found"
-    assert ed.detect(None, [], {})["found"] == 0
+    assert ed.detect(None, [])["found"] == 0
 
 
 def test_price_adapters() -> None:
@@ -141,7 +140,6 @@ def test_price_adapters() -> None:
     assert ed._ts(1_800_000_000) == 1_800_000_000.0 and ed._ts(object()) is None
     from datetime import UTC, datetime
     assert ed._ts(datetime(2026, 1, 1, tzinfo=UTC)) == datetime(2026, 1, 1, tzinfo=UTC).timestamp()
-    assert ed.price_entity(REG, {}) is None                       # a price sensor without a list
     assert ed.battery_soc(REG, ["sensor.nothing"]) is None
 
 
@@ -198,7 +196,7 @@ async def test_solar_forecast_platform(hass: HomeAssistant, monkeypatch: pytest.
 
 
 def test_summary_lines() -> None:
-    res = ed.detect(FULL, REG, STATES, overrides={"energy_tank": 200})
+    res = ed.detect(FULL, REG, overrides={"energy_tank": 200})
     text = ed.summary(res)
     assert "✓ import_price: sensor.nordpool_kwh_be (Nord Pool)" in text
     assert "✓ grid: sensor.p1_import" in text and "✓ tank: 200" in text
@@ -246,7 +244,7 @@ def test_odd_preferences() -> None:
     reg = [{"entity_id": "sensor.bat_out", "device_id": "d"},
            {"entity_id": "sensor.bat_power", "device_id": "d", "device_class": "power"},
            {"entity_id": "binary_sensor.bat_low", "device_id": "d", "device_class": "battery"}]
-    ln = ed.detect(prefs, reg, {})["lines"]
+    ln = ed.detect(prefs, reg)["lines"]
     assert ln["solar"]["status"] == "missing"
     assert ln["battery"]["meters"] == ["sensor.bat_out"] and "soc" not in ln["battery"]
     assert ed.p1_peak([{"entity_id": "sensor.p1_voltage", "platform": "dsmr"}]) is None

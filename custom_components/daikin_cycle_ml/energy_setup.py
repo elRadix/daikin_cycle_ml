@@ -1,7 +1,7 @@
 """#658: the Home Assistant side of the energy auto-detect.
 
 Reads the Energy dashboard preferences, a light copy of the entity
-registry, the price sensors' states and Home Assistant's own location,
+registry and Home Assistant's own location,
 time zone and currency, and runs ``engine/energy_detect``. The result is
 kept on the coordinator (``energy_setup``) and re-scanned at start-up and
 whenever the Energy dashboard changes.
@@ -28,17 +28,6 @@ def _entities(hass: HomeAssistant) -> list[dict[str, Any]]:
             for e in er.async_get(hass).entities.values() if e.disabled_by is None]
 
 
-def _states(hass: HomeAssistant, entities: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Attributes of the dynamic-price sensors only (their price lists)."""
-    out: dict[str, dict[str, Any]] = {}
-    for e in entities:
-        if e["platform"] in ed.PRICE_PLATFORMS:
-            st = hass.states.get(e["entity_id"])
-            if st is not None:
-                out[e["entity_id"]] = {"state": st.state, "attributes": dict(st.attributes)}
-    return out
-
-
 async def async_preferences(hass: HomeAssistant) -> dict[str, Any] | None:
     """The Energy dashboard preferences, or None when it is not set up."""
     from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
@@ -54,7 +43,7 @@ async def async_detect(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
     ents = _entities(hass)
     own = [v for k, v in opts.items() if isinstance(v, str) and v.startswith("sensor.")
            and ("power" in k or "energy" in k)]
-    res = ed.detect(prefs, ents, _states(hass, ents), model=" ".join(str(opts.get(k) or "") for k in ("model_code", "model")), overrides=opts,
+    res = ed.detect(prefs, ents, model=" ".join(str(opts.get(k) or "") for k in ("model_code", "model")), overrides=opts,
                     heat_pump_entities=own)
     solar = res["lines"]["solar"]
     doms = []

@@ -828,7 +828,7 @@
                     "battery_target_hour": "L'heure locale (0-23) à laquelle la batterie doit atteindre sa charge cible. Le plan la charge alors le plus tard possible avant cette heure, pour que le soleil d'avant aille d'abord à un boost. Vide : le plus tôt possible.",
                     "capacity_limit_kw": "La puissance quart-horaire que les plans ne dépassent jamais (tarif capacitaire). La pompe à chaleur est planifiée au plus à cette valeur moins 0,5 kW pour le reste de la maison. Vide : la pointe du mois jusqu'ici d'un compteur P1 (DSMR, HomeWizard), au moins 2,5 kW ; sans compteur, pas de limite.",
                     "energy_not_used": "Ce que vous n'avez pas : les fonctions qui en ont besoin restent désactivées.",
-                    "energy_import_price": "Un capteur de prix (par exemple Nord Pool). Vide = le prix du tableau de bord Énergie ou une intégration de prix dynamiques.",
+                    "energy_import_price": "Un capteur de prix (par exemple Nord Pool). Vide = tarif du tableau de bord Énergie ou aperçu automatique si disponible.",
                     "energy_solar": "Un capteur d'énergie solaire. Vide = la production solaire du tableau de bord Énergie.",
                     "energy_export_price": "Un capteur du prix de revente. Vide = le prix de revente du tableau de bord Énergie.",
                     "energy_battery": "Le capteur de charge de la batterie (%). Vide = trouvé sur l'appareil de la batterie.",

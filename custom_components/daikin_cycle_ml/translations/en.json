@@ -828,7 +828,7 @@
           "battery_target_hour": "The local hour (0-23) by which the battery is to reach its target charge. The plan then charges it as late as possible before that hour, so the solar before it can go to a boost first. Empty: as early as possible.",
           "capacity_limit_kw": "The quarter-hour demand the plans may never exceed (capacity tariff). The heat pump is planned at most this minus 0.5 kW for the rest of the house. Empty: the month's peak so far from a P1 meter (DSMR, HomeWizard), at least 2.5 kW; without one, no limit.",
           "energy_not_used": "Inputs you do not have: the features that need them stay off.",
-          "energy_import_price": "A price sensor (for example Nord Pool). Empty = the Energy dashboard's price or a dynamic-price integration.",
+          "energy_import_price": "A price sensor (for example Nord Pool). Empty = the Energy dashboard’s rate, or an automatic preview where supported.",
           "energy_solar": "A solar energy sensor. Empty = the Energy dashboard's solar production.",
           "energy_export_price": "A feed-in price sensor. Empty = the Energy dashboard's feed-in price.",
           "energy_battery": "The home battery's charge sensor (%). Empty = found on the battery's device.",

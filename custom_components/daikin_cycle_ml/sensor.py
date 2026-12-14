@@ -2304,7 +2304,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
         "periods", "by_control",                     # savings (#639; "days" above)
         "readiness", "backtest", "act_gate",         # control (#646, #653)
         "advice_log",                               # control (#652), recent advice history
-        "price", "solar", "t_out", "tank", "tank_plan",  # plan (#652)
+        "price", "solar", "t_out", "tank", "tank_plan", "tariff_preview",  # plan (#652)
         "hp_plan", "room_plan", "runs", "actions", "spare", "delayed_heat_advice",
         "today", "week", "month", "season", "year", "meters",   # solar (#641; "days" above)
         "plan", "next_boost",                        # solar (#641 PR 3)

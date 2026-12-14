@@ -274,7 +274,7 @@
     m.hhmm = hhmm;
     m.hass = hass;
     m.house = house;                                              /* #672: the Settings band preview */
-    m.today = P.today ? P.today.model(m, a, { hhmm, cash, ui }) : null;
+    m.today = P.today ? P.today.model(m, a, { hhmm, cash, ui, timeZone: hass.config && hass.config.time_zone }) : null;
     m.plan = P.views ? P.views.planModel(m, a) : null;                  /* #672 Phase 2 */
     m.sv = P.views ? P.views.savingsModel(m, a, ui) : null;
     return m;

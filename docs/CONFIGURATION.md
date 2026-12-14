@@ -234,11 +234,9 @@ in this order:
    Solcast, Open-Meteo Solar through Home Assistant's forecast platform),
    the home battery (and its charge sensor), the gas meter and gas price,
    and the heat pump's own meter when it is listed as a device.
-2. **Known integrations:** a dynamic-price sensor with a price list (Nord
-   Pool, Tibber, ENTSO-e, EasyEnergy, Frank Energie, Zonneplan,
-   EnergyZero), the battery-class sensor on the battery meter's device,
-   the P1 meter's quarter-hour average demand (DSMR, HomeWizard) for the
-   Belgian capacity tariff, the first `weather.*` entity.
+2. **Known integrations:** the battery-class sensor on the battery's
+   device, the P1 quarter-hour average demand (DSMR, HomeWizard) for the
+   Belgian capacity tariff, and the first `weather.*` entity.
 3. **Home Assistant itself:** location, time zone and currency.
 4. **The model code:** the tank volume (ETVX…S18 = 180 L, S23 = 230 L,
    EKHWS200 = 200 L), marked *estimated*.
@@ -259,11 +257,28 @@ in this order:
 | `gas_price_kwh` | What a kWh of gas costs you, with transport and taxes (hybrids, #644). Empty: the Energy dashboard's gas price per meter unit, converted with the calorific value. Used by `heat_source_cost` |
 
 The scan runs at start-up, whenever the Energy dashboard changes and after
-this step is saved. Diagnostics show it under `energy_setup` (what was
-found, from where, what is missing). The price-list shapes of the
-dynamic-price integrations follow their documentation and still have to
-be confirmed on real installs (TE VERIFIEREN): send diagnostics if a price
-sensor you have is not found.
+this step is saved. Diagnostics show it under `energy_setup`.
+
+**Auto tariff preview (beta).** When there is no configured import price,
+Planner can show current and upcoming rates from compatible Home Assistant
+integrations. Explicit prices, the Energy dashboard and **Not used** still
+take precedence. Auto uses the configured Home Assistant country to filter
+markets when available and never infers it from a weather location.
+
+- GB: Octopus Agile import, matched to a single meter. No Intelligent Go
+  dispatch prices or export rates.
+- BE and FR: Nord Pool for the configured market area. These are wholesale
+  rates, not your bill or a substitute for EDF Tempo.
+- NL: Zonneplan supplier rates, or EnergyZero and Nord Pool market rates.
+  An ambiguous account or market is not picked automatically.
+
+The card identifies the source and how far the continuous quotes extend.
+An unavailable source does not quietly switch to another. Auto is a
+preview only: no cost history, price adjustment formula or automation
+uses these prices. To use a rate in a plan or cost comparison, select the
+actual import price in the existing settings. If you have a fixed
+tariff, keep it; the planner can still compare heat-pump efficiency at
+different outdoor temperatures.
 
 The [Planner card](../dashboard/cards/daikin-planner-card/README.md)'s
 Setup tab shows the same inputs (import price, feed-in price, solar
