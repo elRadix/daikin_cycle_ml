@@ -123,6 +123,9 @@
 - Hot-water learning measures tank sample coverage against the actual length
   of each local day, including 23- and 25-hour DST days (#827).
 
+- Preserve ML observations since the last checkpoint on graceful stop or
+  reload without retraining an already-recorded cycle (#844).
+
 ## [2.0.0-beta.2] - 2026-12-14
 
 ### Added
