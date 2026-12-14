@@ -23,10 +23,20 @@ def auto_enable_custom_integrations(enable_custom_integrations):
     yield
 
 
+@pytest.fixture(scope="session")
+def _ha_writable_config_dir(tmp_path_factory):
+    """Allocate writable HA storage under this pytest worker's temp root."""
+    return str(tmp_path_factory.mktemp("ha-config"))
+
+
 @pytest.fixture(autouse=True)
-def _disable_options_reload(hass):
+def _disable_options_reload(hass, _ha_writable_config_dir):
     """OptionsFlowWithReload triggers entry reload; skip in unit tests."""
     from unittest.mock import AsyncMock, patch
+
+    # The plugin loads its bundled fixtures before this point. Only runtime
+    # writes need isolation, including integration unload during teardown.
+    hass.config.config_dir = _ha_writable_config_dir
 
     with (
         patch.object(
