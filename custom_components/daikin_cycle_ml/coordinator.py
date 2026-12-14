@@ -4652,6 +4652,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if self.db is not None:  # pragma: no branch
             try:
                 cid = await self.db.async_insert_cycle(record)
+                if cid is None:
+                    # An ignored insert is not itself proof of a duplicate.
+                    # Confirm the existing row by SQLite's unique cycle key.
+                    start_ts = record.get("start_ts")
+                    if isinstance(start_ts, (int, float)):
+                        prior = await self.db.async_get_cycle_by_start_ts(start_ts)
+                        if prior is not None:
+                            return
             except Exception:
                 _LOGGER.exception("DB persist cycle failed")
                 cid = None
