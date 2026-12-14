@@ -243,6 +243,7 @@ Start at the [documentation index](https://github.com/elRadix/daikin_cycle_ml/bl
 | [Building](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BUILDING.md) | Heat loss (UA), peak load, W/m², home profile, thermal battery, turnover point, the Building card |
 | [Alerts](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/ALERTS.md) | Every alert, delivery, quiet hours, templates |
 | [Machine learning](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/ML.md) | Quality score, baseline, adaptive thresholds, clustering |
+| [Optional EMHASS bridge](docs/EMHASS_BRIDGE.md) | Beta setup guide for EMHASS 0.20.0, with a worked heat topology |
 | [Troubleshooting](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/TROUBLESHOOTING.md) | No cycles, wrong COP, empty cards, logs |
 | [Diagnostics](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/DIAGNOSTICS.md) | What the diagnostics file contains and how it is anonymised |
 | [Database](https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/DATABASE.md) | Tables, retention, migrations, backup |

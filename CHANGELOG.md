@@ -4,6 +4,14 @@
 
 ### Added
 
+- Add an EN/NL/FR/IT setup guide for EMHASS 0.20.0 and an offline verifier
+  for pre-issued plans against matched independent meter observations. No
+  live plan capture or savings attribution is enabled (#656, #877).
+
+- Add an optional, disabled-by-default EMHASS diagnostic sensor exporting learned
+  house, heat-pump and tank parameters and a heating-topology draft for review. It
+  makes no external calls and does not change the native Planner or controls.
+
 - Report aggregate hot-water temperature validation against a no-change
   baseline. The diagnostics do not infer draws or heat delivery (#832).
 
