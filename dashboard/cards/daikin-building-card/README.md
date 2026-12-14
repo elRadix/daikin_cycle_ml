@@ -19,9 +19,11 @@ home profile. The integration serves the card itself: nothing to install, no YAM
 
 ![Tab tour](tabs.gif)
 
-| Live | Heat loss | Thermal battery (dark) |
-|---|---|---|
-| [<img src="preview.png" width="200" alt="Live tab">](preview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Thermal battery, dark">](screenshot-dark.png) |
+| Live | Overview: area and fit warnings | Heat loss: provisional fit | Thermal battery: datasheet estimate |
+|---|---|---|---|
+| [<img src="preview.png" width="200" alt="Live tab">](preview.png) | [<img src="screenshot-overview.png" width="200" alt="Overview with entered heated area and two fit warnings">](screenshot-overview.png) | [<img src="screenshot-heat-loss.png" width="200" alt="Heat loss learning with a dashed provisional fit">](screenshot-heat-loss.png) | [<img src="screenshot-dark.png" width="200" alt="Thermal battery and datasheet turnover estimate in dark mode">](screenshot-dark.png) |
+
+The Overview, Heat loss and Thermal battery examples use simulated homes.
 
 ---
 
@@ -69,7 +71,7 @@ installer's value are set in **Configure → Home profile** (all optional).
 | Tab | Shows |
 |---|---|
 | **Live** | The house as it runs now, tap any part for an explanation (see [The Live tab](#the-live-tab)) |
-| **Overview** | Heat loss (± uncertainty), peak load at the design temperature, W/m² with the class, heat per degree day, today's degree days; the installer's calculation against the measured peak |
+| **Overview** | Heat loss (± uncertainty), peak load at the design temperature, W/m² with the area used and the class when supported, heat per degree day, today's degree days; the installer's calculation against the measured peak |
 | **Thermal battery** | The house with the room and outdoor temperature and the floor's stored heat as a battery; the heat balance (heat pump in against what the house loses); how long the floor keeps the room warm; the turnover point; the state (charging, full, compressor off) |
 | **Heat loss** | Every valid day as a point (heating power against indoor − outdoor) with the fitted line: the newest orange, days rebuilt from history as rings, days measured less than 95 % paler; the fit (gains, sun, r², the outdoor temperature where heating stops); the steady-night check; the days left out and why |
 | **Degree days** | Today, yesterday and the season; heat per degree day over 7 / 30 days, the season and the same period last season; this season's degree days against last season's |
@@ -129,8 +131,15 @@ how far the learning is), the peak load with W/m² and the insulation class.
 - Peak load = UA × (reference room − design temperature). The class
   (passive … poorly insulated) is shown only when the uncertainty is
   15 % or less.
-- Until the value is published, the card shows the provisional value and
-  the dashed line.
+- Until the value is published, the card shows a provisional value and
+  a dashed line when there is enough data for an early estimate. That
+  estimate can be low before the model separates sunlight and internal
+  heat gains. A published fit can still carry a warning if individual
+  days vary widely; don't use it on its own for sizing.
+- The Overview lists the heated floor area used for W/m². Enter all heated
+  rooms, not just the area with underfloor heating pipes. If the area or
+  resulting W/m² looks implausible, the card hides the insulation class
+  and links to the Profile tab so you can check the area.
 
 The Performance card shows the same heat loss as one line: what the house
 needs at today's outdoor temperature next to what the heat pump gives.
@@ -150,7 +159,12 @@ needs at today's outdoor temperature next to what the heat pump gives.
 - **Turnover point**: the outdoor temperature above which even the lowest
   compressor speed gives more heat than the house needs, so the heat pump
   starts switching on and off. Learned from your runs at minimum speed; it
-  appears after about 20 of them.
+  appears after about 20 of them. For selected models with verified
+  manufacturer data, the card can show a **Datasheet estimate** first
+  if the published heat-loss fit is not flagged as noisy and the estimate
+  falls within the outdoor temperatures used for the fit. This is advice
+  only: the measured value takes precedence and the estimate does not
+  change automation settings.
 - **Heating limit**: the outdoor temperature above which the house needs no
   heating at all (internal gains and sun cover the loss).
 - Needs the heat emitters (underfloor or mixed) and the floor area in
