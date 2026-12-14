@@ -21,6 +21,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import CONF_HEATING_SYSTEM, DEFAULT_COMFORT_MIN_C
+from .curve_tracking import async_evidence
 from .engine import curve_2pt as c2
 from .storage import reports as rp
 
@@ -128,9 +129,12 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, now: float | None
     cur = current_curve(coordinator)
     tgt = target_c(hass, coordinator)
     anchors = (cur["low_ambient_c"], cur["high_ambient_c"]) if cur and cur["low_ambient_c"] < cur["high_ambient_c"] else c2.ANCHORS
+    evidence = await async_evidence(hass, coordinator, now)
     res = c2.advise(pts, house=house, target_c=tgt, anchors=anchors,
+                    tracking_gap_k=evidence["tracking"]["gap_k"] or 0.0,
                     heating_system=str(opts.get(CONF_HEATING_SYSTEM) or "unknown"),
                     limit_c=float(limit) if isinstance(limit, (int, float)) else None, current=cur)
+    res["curve_evidence"] = evidence
     res["target_c"] = round(tgt, 1)
     res["points"] = [{"day": p["day"], "t_out": round(p["t_out"], 1), "t_in": round(p["t_in"], 1), "lwt": round(p["lwt"], 1),
                       "room": "cool" if p["t_in"] < tgt - ROOM_BAND_K else "warm" if p["t_in"] > tgt + ROOM_BAND_K else "ok"}

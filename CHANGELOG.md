@@ -59,6 +59,10 @@
 - Record the verified Room Start/Stop shutdown fix in the beta roadmap (#802).
 - Record the #397 model backport in the beta progress log and identify the Building card heat-loss follow-up (#632).
 
+- Use several completed days of verified low-load tracking to correct
+  two-point LWT setpoint advice. Report logged trim offsets separately
+  rather than double-counting them (#660).
+
 ## [2.0.0-beta.2] - 2026-12-14
 
 ### Added
