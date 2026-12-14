@@ -99,6 +99,7 @@ def _tracker(hass: Any, inst: dict[str, Any]) -> Any:
     t.hass = hass
     t.coordinator = MagicMock(entry=MagicMock(), backtest={"blueprints": {}}, options={}, _heat_loss={})
     t.state = {"controllers": {}, "advice": []}
+    t._trim_observations = {}
     t._store = MagicMock()
     return t
 
