@@ -272,8 +272,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
             res["delayed_heat_advice"] = candidate
     res["ts"] = now
     coordinator.day_plan = res
-    await planner_coast_tracker.async_update(hass, coordinator, conn, now=now, forecast=forecast_at,
-                                             weather=weather, start=model_start, basis=basis)
+    await planner_coast_tracker.async_update(hass, coordinator, conn, now=now,
+                                             forecast_window=complete_forecast, weather=weather,
+                                             start=model_start, basis=basis)
     from .control import tracker_of  # pylint: disable=import-outside-toplevel
     tracker = tracker_of(coordinator)
     if tracker is not None:          # #643 PR 4: the week's prices score the pre-heat advice

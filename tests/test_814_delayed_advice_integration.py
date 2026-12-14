@@ -129,3 +129,28 @@ async def test_native_fallback_when_hourly_weather_interpolates_over_a_gap(hass,
     coord._weather["rows"] = no_gap
     complete = await plan_builder.async_refresh(hass, coord, now=NOON)
     assert complete["delayed_heat_advice"]["hp_kw"] == [1.0]
+
+
+async def test_coast_shadow_requires_full_weather_window(hass, monkeypatch):
+    await hass.config.async_set_time_zone("Europe/Brussels")
+    coord = await _with_history(hass)
+    hours = await _wire(hass, coord, NOON, monkeypatch)
+    full = coord._weather["rows"]
+    now = hours[13] - 900
+    seen = []
+
+    async def record_window(*_args, **kwargs):
+        forecast_window = kwargs.get("forecast_window")
+        if forecast_window is None:
+            seen.append(kwargs["forecast"](now + 900))
+        else:
+            seen.append(forecast_window(now, now + 1800))
+
+    monkeypatch.setattr(plan_builder.planner_coast_tracker, "async_update", record_window)
+    coord._weather["rows"] = [row for row in full if row["ts"] != hours[13]]
+    await plan_builder.async_refresh(hass, coord, now=now)
+    assert seen == [None]
+
+    coord._weather["rows"] = full
+    await plan_builder.async_refresh(hass, coord, now=now)
+    assert seen[1] is not None

@@ -72,7 +72,7 @@ async def _settle(hass: HomeAssistant, conn: Any, scope: Scope | None,
 
 
 async def _run(hass: HomeAssistant, coord: Any, conn: Any, tracker: Session, *, now: float,
-               forecast: Callable[[float], float | None], weather: Mapping[str, Any],
+               forecast_window: Callable[[float, float], float | None], weather: Mapping[str, Any],
                start: arrival.PlanStart | None, basis: Any) -> None:
     scope = _scope(hass, coord)
     if tracker.rows is None:
@@ -97,14 +97,14 @@ async def _run(hass: HomeAssistant, coord: Any, conn: Any, tracker: Session, *, 
     cooldown = getattr(coord, "house_cooldown", None) or {}
     issued = evidence.project(now=now, emitter=scope.emitter, room_c=start.room_c,
                              delay_h=start.delay_h, pending_kw=start.pending_kw,
-                             outside_c=forecast(now + evidence.HORIZON_S / 2), weather_at=weather.get("ok_ts"),
+                             outside_c=forecast_window(now, now + evidence.HORIZON_S), weather_at=weather.get("ok_ts"),
                              fit=fit, cooldown=cooldown)
     if issued is not None:
         tracker.pending, tracker.last_issue = (scope, issued), now
 
 
 async def async_update(hass: HomeAssistant, coord: Any, conn: Any, *, now: float,
-                       forecast: Callable[[float], float | None], weather: Mapping[str, Any],
+                       forecast_window: Callable[[float, float], float | None], weather: Mapping[str, Any],
                        start: arrival.PlanStart | None, basis: Any) -> None:
     """Sidecar only; no prediction, actuator or readiness path reads it."""
     tracker = getattr(coord, "_planner_coast_session", None)
@@ -113,7 +113,7 @@ async def async_update(hass: HomeAssistant, coord: Any, conn: Any, *, now: float
         coord._planner_coast_session = tracker
     async with tracker.lock:
         try:
-            await _run(hass, coord, conn, tracker, now=now, forecast=forecast, weather=weather, start=start, basis=basis)
+            await _run(hass, coord, conn, tracker, now=now, forecast_window=forecast_window, weather=weather, start=start, basis=basis)
         except Exception:  # noqa: BLE001 - keep primary passes good on optional storage errors
             _LOGGER.debug("Coast validation skipped", exc_info=True)
 

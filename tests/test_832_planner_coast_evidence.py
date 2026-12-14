@@ -137,7 +137,7 @@ def _records(probe):
 
 
 async def _update(hass, coord, *, now=NOW, start=WARM, basis=BASIS, outside=3.0):
-    await tracker.async_update(hass, coord, object(), now=now, forecast=lambda _: outside, weather={"ok_ts": now - 20},
+    await tracker.async_update(hass, coord, object(), now=now, forecast_window=lambda _start, _end: outside, weather={"ok_ts": now - 20},
                                start=start, basis=basis)
 
 
