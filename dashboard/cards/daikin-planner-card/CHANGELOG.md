@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.3.0] - 2026-12-14
+
+### Added
+
+- Show a separately labeled heat-delay preview when the native model has a
+  trustworthy starting state and a feasible advice schedule for the
+  emitter type already in Home Profile (#814).
+
 ## [2.2.0] - 2026-12-14
 
 ### Added

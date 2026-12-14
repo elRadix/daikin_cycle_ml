@@ -4,6 +4,11 @@
 
 ### Added
 
+- Planner 2.3.0 can preview a modeled space-heating schedule that accounts
+  for heat still arriving from underfloor heating, radiators, or fan coils.
+  Reuses the existing Home Profile and measured history; mixed or unknown
+  emitters keep the existing plan. Control and savings are unchanged (#814).
+
 - Building card 1.11.0 shows a labeled turnover estimate from verified
   ERLQ004/006/008CAV3 minimum heating capacity until measured evidence is
   available. Automation thresholds are unchanged (#631).

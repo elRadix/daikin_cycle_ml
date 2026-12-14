@@ -142,6 +142,10 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
       const tabH = Math.min(...Array.from(R.querySelectorAll('.tab')).map((t) => t.getBoundingClientRect().height));
       const res = { fits: { today: fits() }, tabH, open: q('details.tlx').open };
+      const preview = [...R.querySelectorAll('details.tlx')].find((d) => !d.querySelector('[data-act="tl"]'));
+      preview.querySelector('summary').click(); await wait(30);
+      res.preview = preview.open && preview.textContent.includes(lang === 'en' ? '0.75 kW' : '0,75 kW') && fits();
+
       q('summary[data-act="tl"]').click(); await wait(30);
       res.toggled = q('details.tlx').open;
       el.hass = Object.assign({}, el.hass); await wait(30);
@@ -179,6 +183,10 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
 async def test_planner_v2_in_chromium(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     base = await _base(hass, monkeypatch)
+    plan = base["states"][_plan_id(base)]["attributes"]
+    begin = plan["ts"]
+    plan["delayed_heat_advice"] = {"basis": "modeled_advice_only", "starts": [begin], "ends": [begin + 3600],
+                                   "room_low_c": [20.1], "room_high_c": [21.2], "hp_kw": [0.75]}
     shots = card.SHOTS / "v2"
     shots.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(["node", "-e", BROWSER], capture_output=True, text=True, timeout=240, check=False,
@@ -187,7 +195,7 @@ async def test_planner_v2_in_chromium(hass: HomeAssistant, monkeypatch: pytest.M
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
     for name, r in out.items():
-        assert r["errors"] == [] and all(r["fits"].values()), (name, r)
+        assert r["errors"] == [] and all(r["fits"].values()) and r["preview"], (name, r)
         assert r["tabH"] >= 44 and r["kept"] and r["toggled"] != r["open"], (name, r)
         assert r["week"] == "true" and r["focus"] == "plan", (name, r)
     assert out["phone"]["open"] is False and out["desktop"]["open"] is True     # folded on a phone, open on a wide card
