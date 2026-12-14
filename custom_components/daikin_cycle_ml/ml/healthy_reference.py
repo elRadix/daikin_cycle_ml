@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from statistics import median
 from typing import Any
 
-VERSION = 1
+VERSION = 2
 MODES = frozenset({"heating", "dhw", "cooling"})
 SLOT_S = 6 * 3600
 MAX_AGE_S = 10 * 60
@@ -125,10 +125,11 @@ class HealthyReference:
         self._references: dict[Bin, _Reference] = {}
         self._accum: dict[Bin, _Accum] = {}
         self._last_ts: float | None = None
+        self._seal: tuple[float, float] | None = None  # training through, evidence available
 
     @property
     def sealed(self) -> bool:
-        return bool(self._references)
+        return self._seal is not None
 
     def reset(self, *, epoch: str) -> None:
         """Explicitly recommission; don't silently mix equipment/settings epochs."""
@@ -137,6 +138,7 @@ class HealthyReference:
         self._references.clear()
         self._accum.clear()
         self._last_ts = None
+        self._seal = None
 
     def commission(self, o: Observation, *, as_of: float, known_healthy: bool = False) -> Assessment:
         """Add a qualified, explicitly healthy observation to an unsealed cohort."""
@@ -158,10 +160,18 @@ class HealthyReference:
         samples.append((slot, o.cop))
         return Assessment("commissioned", reference_count=len(samples))
 
-    def seal(self) -> bool:
-        """Freeze mature cohorts; empty/sparse attempts do not discard evidence."""
-        if self.sealed:
-            return True
+    def seal(self, *, evidence_available_at: float) -> bool:
+        """Freeze only after evidence was available, not when it was measured.
+
+        The trusted replay caller supplies the as-of availability bound; it
+        is not a certification or an equipment-health claim. Never backdate a
+        sealed reference or reconstruct a missing cutoff from sample times.
+        """
+        if self._seal is not None:
+            return _finite(evidence_available_at) and evidence_available_at == self._seal[1]
+        through = self._last_ts
+        if through is None or not _finite(evidence_available_at) or evidence_available_at < through:
+            return False
         for key, samples in self._training.items():
             if len(samples) >= MIN_POINTS:
                 values = [v for _, v in samples]
@@ -171,6 +181,7 @@ class HealthyReference:
         if not self._references:
             return False
         self._training.clear()
+        self._seal = (through, evidence_available_at)
         return True
 
     def assess(self, o: Observation, *, as_of: float) -> Assessment:
@@ -178,8 +189,10 @@ class HealthyReference:
         reason = _reject(o, self._mode, as_of, self._last_ts)
         if reason is not None:
             return Assessment(reason)
-        if not self.sealed:
+        if self._seal is None:
             return Assessment("not_sealed")
+        if o.ts <= self._seal[1]:
+            return Assessment("reference_not_yet_available")
         self._last_ts = o.ts
         key = _context(o)
         ref = self._references.get(key)
@@ -206,6 +219,7 @@ class HealthyReference:
         """Serialize only bounded summaries and unfinished calibration slots."""
         return {
             "version": VERSION, "mode": self._mode, "epoch": self._epoch, "last_ts": self._last_ts,
+            "seal": list(self._seal) if self._seal is not None else None,
             "training": [[list(k), [[slot, cop] for slot, cop in rows]] for k, rows in self._training.items()],
             "references": [[list(k), val.n, val.center, val.spread, val.last_slot] for k, val in self._references.items()],
             "accum": [[list(k), val.ts, val.total, val.streak] for k, val in self._accum.items()],
@@ -238,8 +252,18 @@ class HealthyReference:
             self._references[key] = _Reference(n, center, spread, slot)
         if self._references and self._training:
             raise ValueError("Mixed training and sealed reference")
+        seal = data["seal"]
+        if self._references:
+            if (last is None or not isinstance(seal, list) or len(seal) != 2 or not _between(seal[0], 0, last)
+                    or not _finite(seal[1]) or seal[1] < seal[0]
+                    or any(ref.last_slot > math.floor(seal[0] / SLOT_S) for ref in self._references.values())):
+                raise ValueError("Invalid reference availability")
+            self._seal = (seal[0], seal[1])
+        elif seal is not None:
+            raise ValueError("Unexpected seal without references")
         for key, ts, total, streak in _section(data, "accum", 4):
             if (key not in self._references or last is None or not _between(ts, 0, last)
+                    or self._seal is None or ts <= self._seal[1]
                     or not _between(total, 0, 2 * CUSUM_LIMIT) or not _integer(streak, 0, MIN_STREAK)):
                 raise ValueError("Invalid drift state")
             self._accum[key] = _Accum(ts, total, streak)

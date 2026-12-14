@@ -33,7 +33,7 @@ def _train(count: int = 12, spread: float = 0.05, *, seal: bool = True) -> Healt
         o = _sample(i, 5 + spread * (-1 if i % 2 else 1))
         assert model.commission(o, as_of=o.ts, known_healthy=True).reason == "commissioned"
     if seal:
-        assert model.seal()
+        assert model.seal(evidence_available_at=_sample(count - 1).ts)
     return model
 
 
@@ -46,11 +46,11 @@ def test_only_explicit_prior_evidence_can_build_reference() -> None:
     assert model.commission(o, as_of=o.ts, known_healthy=True).reason == "out_of_order"
     same_slot = replace(o, ts=o.ts + 30)
     assert model.commission(same_slot, as_of=same_slot.ts, known_healthy=True).reason == "capacity"
-    assert not model.seal()
+    assert not model.seal(evidence_available_at=same_slot.ts)
     for i in range(1, 12):
         o = _sample(i)
         assert model.commission(o, as_of=o.ts, known_healthy=True).reason == "commissioned"
-    assert model.seal() and model.seal()
+    assert model.seal(evidence_available_at=o.ts) and model.seal(evidence_available_at=o.ts)
     assert model.commission(_sample(12), as_of=_sample(12).ts, known_healthy=True).reason == "already_sealed"
     assert model.assess(o, as_of=o.ts).reason == "out_of_order"
     d = _sample(12, 4.5)
@@ -137,7 +137,7 @@ def test_commissioning_and_context_state_are_bounded_and_roundtrip() -> None:
     state = json.loads(json.dumps(model.to_state()))
     assert len(state["training"]) == MAX_CONTEXTS and len(state["training"][0][1]) == MAX_POINTS
     back = HealthyReference.from_state(state, mode=MODE, epoch=EPOCH)
-    assert back is not None and back.to_state() == state and back.seal()
+    assert back is not None and back.to_state() == state and back.seal(evidence_available_at=o.ts)
     assert len(back.to_state()["references"]) == 1
 
 
@@ -154,7 +154,7 @@ def _broken_states() -> list[dict]:
     ready = model.to_state()
     paused = _train(2, seal=False).to_state()
     return [
-        {**ready, "version": 2}, {**ready, "mode": "dhw"}, {**ready, "last_ts": -1},
+        {**ready, "version": 1}, {**ready, "mode": "dhw"}, {**ready, "last_ts": -1},
         {k: v for k, v in ready.items() if k != "accum"},
         {**ready, "references": None},
         {**ready, "references": ready["references"] * (MAX_CONTEXTS + 1)},
