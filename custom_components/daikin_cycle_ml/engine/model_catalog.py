@@ -91,8 +91,9 @@ _MONOBLOC_RULES: list[tuple[re.Pattern[str], str]] = [
     # EBLA09 D: one datasheet (3-phase W1); the V3 variants share it
     (re.compile(r"^EBLA0?(09)DA3?(?:V3|W1)"), "ebla{0}da3w1"),
     (re.compile(r"^EDLA0?(09|11|14|16)DA?3?(?:V3|W1)"), "edla{0}d3v3"),
-    (re.compile(r"^[ER]BLQ0?(05|07|11|14|16)C"), "eblq{0}cv3"),
-    (re.compile(r"^[ER]DLQ0?(05|07|11|14|16)C"), "edlq{0}cv3"),
+    (re.compile(r"^EBLQ0?(11|14|16)CA?W1$"), "eblq{0}cw1"),
+    (re.compile(r"^[ER]BLQ0?(05|07|11|14|16)CA?V3$"), "eblq{0}cv3"),
+    (re.compile(r"^[ER]DLQ0?(05|07|11|14|16)CA?V3$"), "edlq{0}cv3"),
 ]
 
 # Indoor families ESPAltherma knows but we hold no datasheet for: the user
