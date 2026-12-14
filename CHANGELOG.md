@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Learned maximum heating capacity uses the exact 90% compressor-speed
+  cutoff, not the rounded value shown in diagnostics (#750).
+
 - Reports include the earliest retained outdoor-weather days even when the
   energy accumulator was never saved. An upgrade recovers missing daily
   weather without replacing archived totals or treating missing energy as
