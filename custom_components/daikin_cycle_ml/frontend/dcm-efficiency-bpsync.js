@@ -23,6 +23,7 @@
       sec_upd: "Blueprint updates", upd_sum: "{n} to update", upd_none: "all up to date", upd_load: "checking…",
       upd_to: "Update to {v}", upd_ok: "{v}: up to date", upd_old: "{have} installed, {v} available", upd_unknown: "version unknown, {v} available",
       upd_done: "{name} updated to {v}: Home Assistant reloaded the automations that use it.", upd_admin: "Only an administrator can see and update blueprints.",
+      upd_unverified: "Could not verify the installed blueprint. Re-import the intended file from Home Assistant's Blueprints page.",
       upd_tip: "An update keeps every automation's settings; new inputs take their default.",
       k: { cooldown_h: "Cooldown", deadband_k: "Deadband", min_offset_k: "Lowest offset", max_offset_k: "Highest offset", min_lwt_c: "Lowest water temperature",
         max_lwt_c: "Highest water temperature", hysteresis_k: "Hysteresis", min_on_min: "Minimum on time", min_off_min: "Minimum off time",
@@ -36,6 +37,7 @@
       sec_upd: "Blueprint-updates", upd_sum: "{n} bij te werken", upd_none: "alles bijgewerkt", upd_load: "controleren…",
       upd_to: "Bijwerken naar {v}", upd_ok: "{v}: bijgewerkt", upd_old: "{have} geïnstalleerd, {v} beschikbaar", upd_unknown: "versie onbekend, {v} beschikbaar",
       upd_done: "{name} bijgewerkt naar {v}: Home Assistant heeft de automatiseringen die het gebruiken herladen.", upd_admin: "Alleen een beheerder kan blueprints zien en bijwerken.",
+      upd_unverified: "Het geïnstalleerde blueprint kon niet worden gecontroleerd. Importeer het gewenste bestand opnieuw via Blueprints in Home Assistant.",
       upd_tip: "Een update houdt de instellingen van elke automatisering; nieuwe invoer krijgt zijn standaardwaarde.",
       k: { cooldown_h: "Wachttijd", deadband_k: "Dode band", min_offset_k: "Laagste verschuiving", max_offset_k: "Hoogste verschuiving", min_lwt_c: "Laagste watertemperatuur",
         max_lwt_c: "Hoogste watertemperatuur", hysteresis_k: "Hysterese", min_on_min: "Minimale aan-tijd", min_off_min: "Minimale uit-tijd",
@@ -49,6 +51,7 @@
       sec_upd: "Mises à jour des blueprints", upd_sum: "{n} à mettre à jour", upd_none: "tout est à jour", upd_load: "vérification…",
       upd_to: "Mettre à jour vers {v}", upd_ok: "{v} : à jour", upd_old: "{have} installée, {v} disponible", upd_unknown: "version inconnue, {v} disponible",
       upd_done: "{name} mis à jour vers {v} : Home Assistant a rechargé les automatisations qui l'utilisent.", upd_admin: "Seul un administrateur peut voir et mettre à jour les blueprints.",
+      upd_unverified: "Impossible de vérifier le blueprint installé. Réimportez le fichier voulu dans la page Blueprints de Home Assistant.",
       upd_tip: "Une mise à jour garde les réglages de chaque automatisation ; les nouvelles entrées prennent leur valeur par défaut.",
       k: { cooldown_h: "Temps d'attente", deadband_k: "Bande morte", min_offset_k: "Décalage minimal", max_offset_k: "Décalage maximal", min_lwt_c: "Température d'eau minimale",
         max_lwt_c: "Température d'eau maximale", hysteresis_k: "Hystérésis", min_on_min: "Durée de marche minimale", min_off_min: "Durée d'arrêt minimale",
@@ -62,6 +65,7 @@
       sec_upd: "Aggiornamenti dei blueprint", upd_sum: "{n} da aggiornare", upd_none: "tutto aggiornato", upd_load: "verifica…",
       upd_to: "Aggiorna a {v}", upd_ok: "{v}: aggiornato", upd_old: "{have} installata, {v} disponibile", upd_unknown: "versione sconosciuta, {v} disponibile",
       upd_done: "{name} aggiornato a {v}: Home Assistant ha ricaricato le automazioni che lo usano.", upd_admin: "Solo un amministratore può vedere e aggiornare i blueprint.",
+      upd_unverified: "Impossibile verificare il blueprint installato. Importa di nuovo il file desiderato dalla pagina Blueprint di Home Assistant.",
       upd_tip: "Un aggiornamento mantiene le impostazioni di ogni automazione; i nuovi input prendono il valore predefinito.",
       k: { cooldown_h: "Attesa", deadband_k: "Banda morta", min_offset_k: "Offset minimo", max_offset_k: "Offset massimo", min_lwt_c: "Temperatura acqua minima",
         max_lwt_c: "Temperatura acqua massima", hysteresis_k: "Isteresi", min_on_min: "Tempo minimo acceso", min_off_min: "Tempo minimo spento",
@@ -79,6 +83,28 @@
   };
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
   const isAdmin = (hass) => !hass.user || hass.user.is_admin !== false;
+  // Both the stored source and the actual local installation path must
+  // identify the catalog item. A filename or an arbitrary copy's metadata
+  // cannot by itself authorize an overwrite.
+  const sourcePattern = /^https:\/\/(?:raw\.githubusercontent\.com\/elRadix\/daikin_cycle_ml\/|github\.com\/elRadix\/daikin_cycle_ml\/(?:blob|raw)\/)(?:refs\/(?:heads|tags)\/)?[\w.-]+\/blueprints\/(automation|script)\/daikin_cycle_ml\/(\w+)\.yaml$/i;
+  const pathPattern = /^(?:elRadix|daikin_cycle_ml)\/(\w+)\.yaml$/i;
+  const officialSource = (url, domain, id) => {
+    const m = sourcePattern.exec(String(url || ""));
+    return !!m && m[1] === domain && m[2] === id;
+  };
+  function installedCatalogFiles(cat, domain, files) {
+    const out = {};
+    for (const [path, bp] of Object.entries(files || {})) {
+      const match = pathPattern.exec(path), id = match && match[1];
+      const info = id && cat[id], md = bp && bp.metadata;
+      if (!info || info.domain !== domain || !md || bp.error
+          || !officialSource(info.url, domain, id) || !officialSource(md.source_url, domain, id)) continue;
+      // Do not pick one based on the listing order when two installations
+      // both look official. The user can re-import the intended file directly.
+      out[id] = Object.hasOwn(out, id) ? null : { path, domain, version: verOf(md.description), name: md.name || id };
+    }
+    return out;
+  }
   const num = (v) => (typeof v === "number" ? String(Math.round(v * 10) / 10) : v === null || v === undefined ? "—" : String(v));
 
   /* the badge + Sync button under a blueprint row */
@@ -113,16 +139,7 @@
     const get = (domain) => Promise.resolve(hass.callWS({ type: "blueprint/list", domain })).then((r) => ({ domain, r: r || {} }), () => ({ domain, r: {} }));
     const m0 = card._lastModel, cat = (m0 && m0.ctl && m0.ctl.a.blueprint_catalog) || {};
     return Promise.all([get("automation"), get("script")]).then((res) => {
-      const out = {};
-      for (const { domain, r } of res) {
-        for (const [path, bp] of Object.entries(r)) {
-          /* imported from GitHub: <user>/<file>.yaml; copied: daikin_cycle_ml/<file>.yaml */
-          const m = /(?:^|\/)(\w+)\.yaml$/.exec(path);
-          if (!m || !cat[m[1]] || cat[m[1]].domain !== domain || !bp || bp.error) continue;
-          const md = bp.metadata || {};
-          out[m[1]] = { path, domain, version: verOf(md.description), name: md.name || m[1] };
-        }
-      }
+      const out = Object.assign({}, ...res.map(({ domain, r }) => installedCatalogFiles(cat, domain, r)));
       ui.bsList = out;
       card._sig = null; card._draw();
     });
@@ -179,11 +196,19 @@
   /* Update: import the release's file, check its version, save it over the old one */
   function update(card, id, c, t) {
     const hass = card._hass, info = (c.a.blueprint_catalog || {})[id], have = (card._ui.bsList || {})[id];
-    if (!info || !have) return Promise.resolve(done(card, "upd", false, fill(t.failed, { msg: id })));
-    return Promise.resolve(hass.callWS({ type: "blueprint/import", url: info.url })).then((res) => {
+    if (!isAdmin(hass) || !info || !have || !officialSource(info.url, have.domain, id)) {
+      return Promise.resolve(done(card, "upd", false, fill(t.failed, { msg: !isAdmin(hass) ? t.admin : t.upd_unverified })));
+    }
+    return Promise.resolve(hass.callWS({ type: "blueprint/import", url: info.url })).then(async (res) => {
       const got = verOf(res && res.blueprint && res.blueprint.metadata && res.blueprint.metadata.description);
       if (!res || !res.raw_data || got !== info.version) throw new Error(`${info.url}: version ${got || "?"}`);
-      return hass.callWS({ type: "blueprint/save", domain: have.domain, path: have.path.replace(/\.yaml$/, ""),
+      // A file can be replaced while the card's list is open or the import is
+      // pending. Recheck its source, path and version before using override.
+      const list = await hass.callWS({ type: "blueprint/list", domain: have.domain });
+      const current = installedCatalogFiles({ [id]: info }, have.domain, list)[id];
+      if (!current || current.path !== have.path || current.version !== have.version
+          || (current.version && cmp(current.version, info.version) >= 0)) throw new Error(t.upd_unverified);
+      return hass.callWS({ type: "blueprint/save", domain: current.domain, path: current.path.replace(/\.yaml$/, ""),
         yaml: res.raw_data, source_url: info.url, allow_override: true });
     }).then(() => {
       card._ui.bsList = undefined;   /* read the versions again */

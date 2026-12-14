@@ -99,6 +99,12 @@
 - Merged heat-pump cycles retain boiler co-fire counts, so mixed runs
   are not mistaken for heat-pump-only observations during training (#722).
 
+- Efficiency card blueprint updates verify the installed source and local path
+  before replacing a file. Copies with unrelated or ambiguous origins are
+  left untouched (#724).
+- Efficiency card manual water-temperature buttons move to the next valid
+  step and are disabled when no change is possible (#725).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

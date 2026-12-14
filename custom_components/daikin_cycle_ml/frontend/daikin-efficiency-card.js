@@ -348,7 +348,6 @@
         this._sig = null;
         this._draw();
       }
-
       _signature() {
         const ids = this._ids || D.resolveEntities(this._hass, this._config);
         const parts = [...Object.values(ids), this._config.climate_entity].map((id) => {
@@ -358,7 +357,6 @@
         return parts.join("|") + "#" + JSON.stringify(this._ui) + "#" + this._buf.samples.length + "#" + (this._hass.config?.unit_system?.temperature || "")
           + "#" + ((this._hass.locale && this._hass.locale.language) || this._hass.language || "");
       }
-
       _draw() {
         if (!this._config || !this._hass) return;
         const sig = this._signature();
@@ -392,7 +390,6 @@
         }
         if (this._setup) this._setup.draw();
       }
-
       _onClick(ev) {
         const path = ev.composedPath ? ev.composedPath() : [ev.target];
         for (const el of path) {
@@ -404,9 +401,13 @@
           else if (/^(bp|fc|bs)-/.test(act)) { this._ctlEntry = () => dcmDiagEntry(this._hass, this._ids); return (act[1] === "s" ? P.bpsync : P.control).click(this, el, act); }
           else if (act === "range") this._ui.range = el.getAttribute("data-range");
           else if (act === "set-lwt") {
-            const v = Number(el.getAttribute("data-v"));
-            const id = this._config.climate_entity, dom = typeof id === "string" ? id.split(".")[0] : "";   /* #661: number / input_number: set_value */
-            if (id && Number.isFinite(v)) this._hass.callService(...(dom === "number" || dom === "input_number"
+            const raw = el.getAttribute("data-v"), dir = el.getAttribute("data-lwt-direction");
+            const m = this._lastModel, c = m?.control, id = this._config.climate_entity;
+            if (el.disabled || raw === null || raw === "" || !c || c.id !== id
+                || c.value === null || c.off || !P.render.controlDomain(c) || P.control.curveOwner(m)) return;
+            const v = Number(raw), dom = c.domain;
+            if (!Number.isFinite(v) || v === c.value || (dir !== null && P.render.manualTarget(c, Number(dir)) !== v)) return;
+            this._hass.callService(...(dom === "number" || dom === "input_number"
               ? [dom, "set_value", { entity_id: id, value: v }] : ["climate", "set_temperature", { entity_id: id, temperature: v }]));
             return;
           } else if (act === "adv") this._ui.adv = !this._ui.adv;
@@ -419,7 +420,6 @@
         }
       }
     }
-
     const LABELS = {
       device_id: "Heat pump (when you have several)", title: "Title", default_tab: "Tab shown first",
       range: "Live graphs: time range", tabs: "Tabs", language: "Language", show_help: "Show help",
@@ -428,7 +428,6 @@
       climate_entity: "Daikin climate or number entity of the leaving water (or its offset): change the curve from the card",
       room_entity: "Room sensor or room thermostat (sensor or climate entity)",
     };
-
     class DaikinEfficiencyCardEditor extends HTMLElement {
       setConfig(config) { this._config = Object.assign({}, config); this._render(); }
 

@@ -670,7 +670,12 @@ installed official blueprints with the versions of this Daikin Cycle ML
 release and offers **Update to X.Y.Z** (an administrator). It imports the
 file of the release tag, checks its version and saves it over the old
 one; Home Assistant then reloads the automations that use it, which keep
-their settings.
+their settings. The card updates only a uniquely identified official
+installation with a matching stored source and standard local path
+(`elRadix/` or `daikin_cycle_ml/`). Other copies, missing source
+metadata, and ambiguous installations are left untouched. To update a
+specific copy, inspect its source in Home Assistant and re-import it
+there if appropriate.
 
 Each blueprint also carries its `source_url`. **Settings → Automations &
 scenes → Blueprints → ⋮ → Re-import blueprint** fetches the newest

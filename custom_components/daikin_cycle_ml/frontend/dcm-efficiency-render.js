@@ -291,35 +291,46 @@
     }).join("");
   }
 
-  /* Snap the target (not the delta) to the grid anchored at the minimum.
-     Limit the step index, rather than clamping to a possibly off-grid maximum. */
-  function adviceTarget(c, d) {
-    if (c.value === null || c.off) return null;
+  // Work with integer grid indices so a declared maximum between steps
+  // is never used as a target. Without a minimum, keep the current origin.
+  const GRID_EPS = 1e-9;
+  const controlDomain = (c) => ["number", "input_number", "climate"].includes(c.domain);
+  function gridTarget(c, choose, direction, tolerance = 0) {
+    if (c.value === null || c.off || !controlDomain(c)) return null;
     const origin = c.min === null ? c.value : c.min;
     const lo = c.min === null ? -Infinity : 0;
-    const hi = c.max === null ? Infinity : Math.floor((c.max - origin) / c.step + 1e-9);
+    const hi = c.max === null ? Infinity : Math.floor((c.max - origin) / c.step + GRID_EPS);
     if (hi < lo) return null;
-    const n = Math.round((c.value + d - origin) / c.step);
+    const n = choose((c.value - origin) / c.step);
     const v = Number((origin + Math.min(hi, Math.max(lo, n)) * c.step).toFixed(12));
-    // No no-op or movement against the advice at a limit or off-grid readback.
     return (c.min === null || v >= c.min) && (c.max === null || v <= c.max)
-      && (v - c.value) * d > 0 ? v : null;
+      && (v - c.value) * direction > tolerance ? v : null;
+  }
+
+  function adviceTarget(c, d) {
+    return gridTarget(c, () => Math.round((c.value + d - (c.min === null ? c.value : c.min)) / c.step), d);
+  }
+
+  function manualTarget(c, direction) {
+    if (direction !== 1 && direction !== -1) return null;
+    return gridTarget(c, (n) => direction > 0 ? Math.floor(n + GRID_EPS) + 1 : Math.ceil(n - GRID_EPS) - 1,
+      direction, GRID_EPS * c.step);
   }
 
   /* the configured control: − / + one step and, when possible, apply advice */
   function control(m, x, t, f) {
     const esc = P.data.esc, c = m.control;
     if (!c) return `<div class="note">🎛️ ${esc(t.ctl_need)}</div>`;
-    const clamp = (v) => Math.min(c.max !== null ? c.max : v, Math.max(c.min !== null ? c.min : v, v));
-    const btn = (v, label, cls) => `<button type="button" class="ctl ${cls || ""}" data-act="set-lwt" data-v="${v}"${c.value === null || c.off ? " disabled" : ""}>${esc(label)}</button>`;
+    const btn = (v, label, cls, dir) => `<button type="button" class="ctl ${cls || ""}" data-act="set-lwt" data-v="${v ?? ""}"`
+      + `${dir ? ` data-lwt-direction="${dir}"` : ""}${v === null ? " disabled" : ""}>${esc(label)}</button>`;
     const A = m.advice, d = !/^ad_(lower|raise)/.test(x.k) ? null : A.delta ? A.delta : (x.k === "ad_lower" ? -A.step : A.step) || null;
     const knownUnit = ["°C", "°F", "K"].includes(c.unit);
     // Advice is a temperature difference, so Fahrenheit needs no +32 offset.
     const target = d && knownUnit ? adviceTarget(c, c.unit === "°F" ? d * 9 / 5 : d) : null;
     const applied = target === null ? null : Number((target - c.value).toFixed(12));
     const change = applied === null ? "" : (applied > 0 ? "+" : "") + f.fill("{d}", { d: applied });
-    return sect(t.ctl_title, c.name) + `<div class="ctlrow">${btn(clamp(c.value - c.step), "− " + f.n1(c.step))}`
-      + `<b class="ctlv">${esc(c.value === null ? "—" : f.n1(c.value) + " " + c.unit)}</b>${btn(clamp(c.value + c.step), "+ " + f.n1(c.step))}`
+    return sect(t.ctl_title, c.name) + `<div class="ctlrow">${btn(manualTarget(c, -1), "− " + f.n1(c.step), "", -1)}`
+      + `<b class="ctlv">${esc(c.value === null ? "—" : f.n1(c.value) + " " + c.unit)}</b>${btn(manualTarget(c, 1), "+ " + f.n1(c.step), "", 1)}`
       + (applied === null ? "" : btn(target, f.fill(t.ctl_apply, { d: change, unit: c.unit }), "apply")) + `</div>`
       + (d && !knownUnit ? `<div class="note">${esc(t.ctl_unit_unknown)}</div>` : "")
       + (c.off ? `<div class="note">${esc(t.ctl_off)}</div>` : "");
@@ -391,6 +402,6 @@
     return s + `</div>`;
   }
 
-  Object.assign(P, { render: { TABS, makeFmt, render, renderHelp, renderTodo, renderLwt, helpVals, liquidRange } });
+  Object.assign(P, { render: { TABS, makeFmt, render, renderHelp, renderTodo, renderLwt, helpVals, liquidRange, manualTarget, controlDomain } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();
