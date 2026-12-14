@@ -21,7 +21,7 @@ import time
 from collections.abc import Mapping
 from datetime import timedelta
 from functools import partial
-from typing import Any
+from typing import Any, cast
 
 import voluptuous as vol
 
@@ -46,7 +46,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, MODE_DHW
+from .const import CONF_HEATING_SYSTEM, DOMAIN, MODE_DHW, MODE_HEATING
 from . import advice_ask, backtest_runner
 from .engine import blueprint_tuning as bt
 from .engine import advice as adv
@@ -54,6 +54,7 @@ from .engine import control_budget as cb
 from .engine import control_hold as ch
 from .engine import control_tracker as ct
 from .engine import readiness as rd
+from .engine import trim_arrival_shadow as tas
 from .engine import trim_response as tr
 
 _LOGGER = logging.getLogger(__name__)
@@ -259,6 +260,7 @@ def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
                                   "since": st.last_changed.timestamp() if st is not None else None,
                                   "inputs": inputs, "entry_id": unit_id,
                                   "target": target, "targets": targets,
+                                  "target_unique_entry": unit_id if len(physical_units) == 1 else None,
                                   "target_changed_ts": live.last_changed.timestamp() if live is not None and live.state not in _UNSET else None}
     return out
 
@@ -362,6 +364,7 @@ class ControlTracker:
         self._unsubs: list[Any] = []
         self._state_unsub: Any = None
         self._watched: frozenset[str] = frozenset()
+        self._trim_observations: dict[str, tas.Observation] = {}  # read-only; never stored across restart
         self._missing: dict[str, float] = {}   # #646 §1: owner automation -> first seen missing
         self._stale_checks = 0
         self._stop_unsub: Any = None
@@ -465,6 +468,8 @@ class ControlTracker:
 
     @callback
     def _on_call(self, event: Event[Any]) -> None:
+        for ent in _call_entities(event.data.get("service_data")):
+            self._trim_observations.pop(ent, None)  # includes user/external same-value writes
         user = event.context.user_id
         if not user:
             return
@@ -485,6 +490,11 @@ class ControlTracker:
     def _on_state(self, event: Event[EventStateChangedData]) -> None:
         old_st, new_st = event.data["old_state"], event.data["new_state"]
         old, new = value_of(old_st), value_of(new_st)
+        target = event.data["entity_id"]
+        if (self.state.get("entity_roles") or {}).get(target) == "lwt_offset":
+            tas.observe(self._trim_observations, at=time.time(), entity=target, old=old, new=new,
+                        context=event.context.id, parent=event.context.parent_id,
+                        user=event.context.user_id is not None)
         if old is None or new is None or old == new or target_appeared(old_st, new_st):
             return
         for ctrl in self.state["controllers"].values():
@@ -678,12 +688,53 @@ class ControlTracker:
                                   and float(since) <= self._started + RESTART_GRACE_S else since)
         return inst
 
+    def _trim_arrival(self, now: float, instances: Mapping[str, Any], output: dict[str, Any]) -> None:
+        """Attach evidence beside the trim; never feed it into a controller."""
+        snap = getattr(self.coordinator, "_trim_arrival_snapshot", None)
+        data = getattr(self.coordinator, "data", None)
+        if (not self._trim_observations or not isinstance(snap, tas.Snapshot)
+                or data is None or getattr(data, "mode", None) != MODE_HEATING):
+            return
+        basis = snap.basis
+        if (not isinstance(basis, tuple) or len(basis) != 7
+                or basis is not getattr(self.coordinator, "_heat_arrival_basis", None)):
+            return
+        from .blueprint_support import live_flags  # noqa: PLC0415
+        from .heat_arrival_tracker import SINGLE_EMITTERS, paired_entities, sources_fresh  # noqa: PLC0415
+
+        pair, _, _, _, _, _, emitter = cast(tuple[Any, ...], basis)
+        opts = getattr(self.coordinator, "options", None) or {}
+        if (emitter not in SINGLE_EMITTERS or emitter != opts.get(CONF_HEATING_SYSTEM)
+                or paired_entities(self.coordinator) != pair or not sources_fresh(data, self.hass)
+                or live_flags(data, self.coordinator).get("defrost")):
+            return
+        raw = self.state.get("controllers") or {}
+        for auto, ctrl in output["controllers"].items():
+            cfg = instances.get(auto) or {}
+            ent = cfg.get("target")
+            if (not cfg.get("enabled") or cfg.get("blueprint") != tas.TRIM
+                    or cfg.get("target_unique_entry") != self.entry_id or not isinstance(ent, str)
+                    or (obs := self._trim_observations.get(ent)) is None):
+                continue
+            acts = (raw.get(auto) or {}).get("actions") or []
+            last: Mapping[str, Any] = next((a for a in reversed(acts) if a.get("kind") in ct.WRITE_KINDS), {})
+            others = [a for k, row in raw.items() if k != auto for a in row.get("actions") or []]
+            current = self.hass.states.get(ent)
+            if (current is None or current.context.user_id is not None
+                    or (current.context.id, current.context.parent_id) != (obs.context, obs.parent)):
+                continue
+            result = tas.evidence(now=now, obs=obs, current=value_of(current), snapshot=snap,
+                                  last=last, other_reports=others, lag_h=(ctrl.get("response") or {}).get("lag_h"))
+            if result is not None:
+                ctrl["heat_arrival_shadow"] = result
+
     def summary(self) -> dict[str, Any]:
         hl = getattr(self.coordinator, "_heat_loss", None) or {}
         opts = getattr(self.coordinator, "options", None) or {}
         now = time.time()
         inst = self._instances()
         out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst, self._backends(), self._live())
+        self._trim_arrival(now, inst, out)
         out["season"] = self.state.get("season")      # #646 §8
         # #625: per automation the house settings (wider after hunting), whether
         # it reads them itself, and what differs; the blueprints this release ships

@@ -7,6 +7,7 @@
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const T = {
     en: {
+      trim_arrival: "Read-only · At {t}, the model estimated {lo}–{hi} kW of heat reaching the room. Home Assistant saw the trim target change; this does not show what caused the heat.",
       sec_active: "Active now", none_active: "No blueprint steers the heat pump right now.", sec_all: "All blueprints", all_sum: "{n} · {on} on",
       sec_log: "Log", log_sum: "last {t}", nolog: "Nothing logged yet: blueprints, changes by hand and from outside show up here.",
       log_by: { blueprint: "Blueprint", user: "By hand", external: "Outside", readback: "Read back" }, log_ok: "confirmed by the unit", from_fc: "followed the forecast advice", from_room: "on the room temperature",
@@ -73,6 +74,7 @@
           no_room: "no room temperature", no_target: "no room target", no_lwt: "no water setpoint", no_outdoor: "no outdoor temperature", no_heat_demand: "the house needs no heating now", collecting_room: "collecting the room temperature (15 min) before it steers", dhw: "hot water", defrost: "defrost" } },
     },
     nl: {
+      trim_arrival: "Alleen ter informatie · Om {t} schatte het model {lo}–{hi} kW aan warmte die de kamer bereikt. Home Assistant zag de doelwaarde van de bijsturing veranderen; dat zegt niet wat de warmte veroorzaakte.",
       sec_active: "Nu actief", none_active: "Geen blueprint stuurt de warmtepomp op dit moment.", sec_all: "Alle blueprints", all_sum: "{n} · {on} aan",
       sec_log: "Logboek", log_sum: "laatste {t}", nolog: "Nog niets gelogd: blueprints, wijzigingen met de hand en van buitenaf verschijnen hier.",
       log_by: { blueprint: "Blueprint", user: "Met de hand", external: "Van buitenaf", readback: "Teruggelezen" }, log_ok: "bevestigd door de warmtepomp", from_fc: "volgde het voorspellende advies", from_room: "op de kamertemperatuur",
@@ -139,6 +141,7 @@
           no_room: "geen kamertemperatuur", no_target: "geen kamerdoel", no_lwt: "geen water-setpoint", no_outdoor: "geen buitentemperatuur", no_heat_demand: "het huis heeft nu geen verwarming nodig", collecting_room: "kamertemperatuur verzamelen (15 min) voor die stuurt", dhw: "warm tapwater", defrost: "ontdooien" } },
     },
     fr: {
+      trim_arrival: "Lecture seule · À {t}, le modèle estimait que {lo}–{hi} kW de chaleur atteignaient la pièce. Home Assistant a observé le changement de cible de l’ajustement, sans établir la cause de cette chaleur.",
       sec_active: "Actif maintenant", none_active: "Aucun blueprint ne pilote la pompe à chaleur en ce moment.", sec_all: "Tous les blueprints", all_sum: "{n} · {on} actifs",
       sec_log: "Journal", log_sum: "dernier {t}", nolog: "Rien d'enregistré : les blueprints, les changements manuels et extérieurs apparaissent ici.",
       log_by: { blueprint: "Blueprint", user: "À la main", external: "Extérieur", readback: "Relu" }, log_ok: "confirmé par l'appareil", from_fc: "a suivi le conseil prévisionnel", from_room: "selon la température de la pièce",
@@ -205,6 +208,7 @@
           no_room: "pas de température de pièce", no_target: "pas de consigne de pièce", no_lwt: "pas de consigne d'eau", no_outdoor: "pas de température extérieure", no_heat_demand: "la maison n'a pas besoin de chauffage maintenant", collecting_room: "collecte de la température de pièce (15 min) avant qu'elle pilote", dhw: "eau chaude", defrost: "dégivrage" } },
     },
     it: {
+      trim_arrival: "Sola lettura · Alle {t} il modello stimava {lo}–{hi} kW di calore in arrivo nella stanza. Home Assistant ha rilevato il cambio dell’obiettivo della regolazione, senza stabilire la causa del calore.",
       sec_active: "Attivo ora", none_active: "Nessun blueprint regola la pompa di calore in questo momento.", sec_all: "Tutti i blueprint", all_sum: "{n} · {on} accesi",
       sec_log: "Registro", log_sum: "ultimo {t}", nolog: "Ancora niente: qui compaiono i blueprint, le modifiche a mano e dall'esterno.",
       log_by: { blueprint: "Blueprint", user: "A mano", external: "Dall'esterno", readback: "Riletto" }, log_ok: "confermato dall'unità", from_fc: "ha seguito il consiglio previsionale", from_room: "secondo la temperatura della stanza",

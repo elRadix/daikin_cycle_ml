@@ -73,6 +73,10 @@
 
 ### Changed
 
+- Efficiency Control shows qualified heat-arrival context beside a recent
+  LWT Comfort Trim offset change observed in Home Assistant. The context
+  is read-only and does not change trim cooldown or control behavior (#818).
+
 - Record six merged beta roadmap follow-ups and their remaining validation gates.
 
 - Building card 1.10.0 shows the heated floor area used for W/m², hides

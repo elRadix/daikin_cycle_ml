@@ -199,6 +199,15 @@ room is outside *target ± deadband*, then waits the **cooldown** so the
 floor or radiators can react before it judges again. It checks every 10
 minutes.
 
+The Efficiency card's **Control** tab can show a read-only estimate of
+heat reaching the room beside a recent, unambiguous offset change in Home
+Assistant. The setting observation is not physical confirmation. The
+heat estimate is independent of the trim step and does not change the
+cooldown, advice approvals, or writes. It is omitted without fresh,
+validated heat-arrival evidence and a matching observation for that same
+entry and target. ESPAltherma v2's absolute target is not treated as an
+offset readback.
+
 | Backend | What it writes |
 |---|---|
 | Daikin Onecta | The *Leaving water offset* number (-10..+10 K) |
