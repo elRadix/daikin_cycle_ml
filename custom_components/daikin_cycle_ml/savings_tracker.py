@@ -95,7 +95,7 @@ def _green(by_day: Mapping[str, Mapping[str, Any]], fresh: Mapping[str, Any], da
 async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None,
                         reset: bool = False) -> dict[str, Any]:
     now = time.time() if now is None else now
-    tz = dt_util.get_default_time_zone()
+    tz = rp.report_zone(hass) or dt_util.get_default_time_zone()
     today = dt.datetime.fromtimestamp(now, tz).date().isoformat()
     first = _shift(today, -DAYS_BACK)
     db = coordinator.db
@@ -107,7 +107,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     scheme = str(getattr(coordinator, "degree_day_scheme", None) or "nl18")
     final = [d for d in days if pr.ALL in by_day[d] and all(r["finalised"] for r in by_day[d].values())]
     values = [v for d in final if (v := sv.day_values(d, by_day[d], scheme)[0]) is not None]
-    hourly = await rb.hourly_cop_by_day(conn, first, _shift(today, -1))
+    hourly = await rb.hourly_cop_by_day(conn, first, _shift(today, -1), tz)
     cap = await rb.capacity_k(conn)
 
     def models_at(day: str) -> sv.Models:

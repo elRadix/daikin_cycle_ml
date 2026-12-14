@@ -28,6 +28,7 @@ from .repairs import (
     raise_datasheet_load_failed,
 )
 from .services import async_register_services
+from .storage.reports import report_zone
 from .storage.db import CycleDB
 from .storage.migration import async_migrate_legacy_db
 
@@ -98,7 +99,7 @@ async def _async_setup_database(
                 parents=True, exist_ok=True
             )
         )
-        db = CycleDB(db_path, journal_mode="wal")
+        db = CycleDB(db_path, journal_mode="wal", report_tz=report_zone(hass))
         if entry is None:
             await db.async_open()
         else:

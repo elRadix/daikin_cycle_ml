@@ -109,7 +109,7 @@ async def get_range_report(conn: Any, *, start: str, end: str, mode: str = pr.AL
 async def get_report(conn: Any, *, period_type: str, key: str | None = None, mode: str = pr.ALL,
                      against: str = "previous", history: int = HISTORY_DEFAULT,
                      include_days: bool = False, scheme: str = "nl18",
-                     season_start_month: int = 10) -> dict[str, Any]:
+                     season_start_month: int = 10, tz: dt.tzinfo | None = None) -> dict[str, Any]:
     """Everything the Reports card shows for one period."""
     keys = await available_keys(conn, period_type, mode)
     key = key or (keys[0] if keys else None)
@@ -148,7 +148,7 @@ async def get_report(conn: Any, *, period_type: str, key: str | None = None, mod
         out["days"] = [{"day": r["day"], "checks": r["checks"], "finalised": r["finalised"], **r["data"]}
                        for r in await store.fetch_days(conn, cur["first_day"], cur["last_day"], mode)]
         if period_type == "day":
-            out["hours"] = await day_hours(conn, cur["first_day"], mode)
+            out["hours"] = await day_hours(conn, cur["first_day"], mode, tz=tz)
     return out
 
 
@@ -156,13 +156,13 @@ HOUR_MEANS = ("cop_mean", "lwt_mean", "outdoor_mean", "flow_mean")
 
 
 async def day_hours(conn: Any, day: str, mode: str = pr.ALL,
-                    sample_interval_s: float = 300.0) -> list[dict[str, Any]]:
+                    sample_interval_s: float = 300.0, *, tz: dt.tzinfo | None = None) -> list[dict[str, Any]]:
     """Read UTC rollup buckets starting on this local date, without splitting
     those spanning midnight. Weight means by samples and take true extrema."""
-    start = store.day_start_ts(day)
+    start = store.day_start_ts(day, tz)
     sql = ("SELECT ts_hour, mode, n_samples, cop_mean, lwt_mean, outdoor_mean, outdoor_min, outdoor_max, flow_mean "
            "FROM cop_hourly WHERE ts_hour >= ? AND ts_hour < ?")
-    args: list[Any] = list(store.hour_start_bounds(day, day))
+    args: list[Any] = list(store.hour_start_bounds(day, day, tz))
     if mode != pr.ALL:
         sql += " AND mode = ?"
         args.append(mode)
@@ -192,9 +192,13 @@ async def day_hours(conn: Any, day: str, mode: str = pr.ALL,
     out = []
     for ts in sorted(hours):
         a = hours[ts]
-        local = time.localtime(ts)
-        utc_offset = time.strftime("%z", local)
-        row = {"hour": int((ts - start) // 3600), "ts": ts, "local_time": time.strftime("%H:%M", local),
+        if tz is None:
+            host_local = time.localtime(ts)
+            local_time, utc_offset = time.strftime("%H:%M", host_local), time.strftime("%z", host_local)
+        else:
+            local = dt.datetime.fromtimestamp(ts, tz)
+            local_time, utc_offset = local.strftime("%H:%M"), local.strftime("%z")
+        row = {"hour": int((ts - start) // 3600), "ts": ts, "local_time": local_time,
                "utc_offset": f"{utc_offset[:3]}:{utc_offset[3:]}",
                "modes": sorted(set(a["modes"])), "samples": a["n"],
                "outdoor_min": a["outdoor_min"], "outdoor_max": a["outdoor_max"],

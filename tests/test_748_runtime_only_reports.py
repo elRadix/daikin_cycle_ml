@@ -188,8 +188,8 @@ async def test_repair_does_not_overwrite_a_day_saved_after_discovery(db, monkeyp
     original_fetch = store.fetch_sources
     saved = {"outdoor_mean": 7.2, "el_kwh": 11, "th_kwh": 44}
 
-    async def save_concurrently(conn, first, last, *, sample_interval_s):
-        rows = await original_fetch(conn, first, last, sample_interval_s=sample_interval_s)
+    async def save_concurrently(conn, first, last, *, sample_interval_s, tz=None):
+        rows = await original_fetch(conn, first, last, sample_interval_s=sample_interval_s, tz=tz)
         if last == FIRST:
             await store.upsert_days(conn, [(FIRST, "all", saved, [], True)])
         return rows

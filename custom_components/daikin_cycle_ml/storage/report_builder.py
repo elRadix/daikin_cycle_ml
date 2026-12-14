@@ -75,7 +75,7 @@ async def _refresh_seasons(conn: Any, today: str, final_limit: str, season_start
     return {("season", key) for key in keys}
 
 
-async def _recover_runtime_weather(conn: Any, first: str, sample_interval_s: float) -> set[str]:
+async def _recover_runtime_weather(conn: Any, first: str, sample_interval_s: float, tz: dt.tzinfo | None = None) -> set[str]:
     """Fill missing pre-cursor day reports without rewriting curated periods."""
     candidates = await store.runtime_weather_days(conn, _shift(first, -1))
     if not candidates:
@@ -84,14 +84,14 @@ async def _recover_runtime_weather(conn: Any, first: str, sample_interval_s: flo
     missing = [d for d in candidates if d not in existing]
     if not missing:
         return set()
-    sources = await store.fetch_sources(conn, _shift(missing[0], -2), missing[-1], sample_interval_s=sample_interval_s)
+    sources = await store.fetch_sources(conn, _shift(missing[0], -2), missing[-1], sample_interval_s=sample_interval_s, tz=tz)
     temps = {d: s.get("temps") or {} for d, s in sources.items()}
     rebuilt = []
     for day in missing:
         src = sources.get(day) or {}
         if src.get("modes") or (temps.get(day) or {}).get("source") != "all_day":
             continue  # This is a weather-only repair, not a reconstruction of other evidence.
-        row = pr.build_all_row(day, {}, src, temps, store.day_length_s(day))
+        row = pr.build_all_row(day, {}, src, temps, store.day_length_s(day, tz))
         rebuilt.append((day, row, pr.check_all_row(row, {})))
     if not rebuilt:
         return set()
@@ -121,7 +121,7 @@ async def _recover_runtime_weather(conn: Any, first: str, sample_interval_s: flo
 
 
 async def build_reports(db: Any, *, today: str, full: bool = False, season_start_month: int = 10,
-                        sample_interval_s: float = 300.0) -> dict[str, Any]:
+                        sample_interval_s: float = 300.0, tz: dt.tzinfo | None = None) -> dict[str, Any]:
     """Build or refresh the reports; returns what was built."""
     await db.async_ensure_cop_samples_table()  # self-healing columns (buh_active)
     await db.async_create_cop_hourly_v14()
@@ -129,7 +129,7 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     state = await db.async_get_model_state(REPORTS_STATE_KEY) or {}
     final_limit = _shift(today, -FINALISE_AFTER_DAYS)
     refresh_seasons = not full and season_refresh_needed(state, season_start_month)
-    oldest = await store.first_source_day(conn)
+    oldest = await store.first_source_day(conn, tz)
     repair_needed = not state.get(repairs.COOLING_FORECAST_REPAIR_KEY)
     recover_weather = not state.get(RUNTIME_WEATHER_REPAIR_KEY)
     if oldest is None:
@@ -152,11 +152,11 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
         first = max(oldest, _shift(str(state["last_final_day"]), 1))
     first = min(first, _shift(today, -FINALISE_AFTER_DAYS))
     first = max(first, oldest)
-    recovered = (await _recover_runtime_weather(conn, first, sample_interval_s)
+    recovered = (await _recover_runtime_weather(conn, first, sample_interval_s, tz)
                  if recover_weather and not full and state.get("last_final_day") else set())
     days = pr.day_range(first, today)
     done = set() if full else await store.finalised_days(conn, first, today)
-    sources = await store.fetch_sources(conn, _shift(first, -2), today, sample_interval_s=sample_interval_s)
+    sources = await store.fetch_sources(conn, _shift(first, -2), today, sample_interval_s=sample_interval_s, tz=tz)
     temps = {d: s.get("temps") or {} for d, s in sources.items()}
 
     history: dict[str, list[tuple[float, float]]] = defaultdict(list)
@@ -174,7 +174,7 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
         if day in done:
             continue
         src = sources.get(day) or {}
-        day_len = store.day_length_s(day)
+        day_len = store.day_length_s(day, tz)
         modes: dict[str, dict[str, Any]] = {}
         for mode in pr.MODES:
             msrc = (src.get("modes") or {}).get(mode) or {}
@@ -211,7 +211,7 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
     # whole history when the expect block is new or changed
     expect_backfill = state.get("expect_v") != de.EXPECT_VERSION or bool(rechecked)
     expect_from = oldest if full or expect_backfill else first
-    for day in await apply_expect(conn, expect_from, today):
+    for day in await apply_expect(conn, expect_from, today, tz):
         periods.update(pr.periods_of_day(day, season_start_month))
     if not state.get("day_periods"):
         # day reports (#542) for the days built before the "day" period type
@@ -242,9 +242,9 @@ async def build_reports(db: Any, *, today: str, full: bool = False, season_start
 HourRows = dict[str, list[tuple[float | None, float | None, float | None]]]
 
 
-async def hourly_cop_by_day(conn: Any, first: str, last: str) -> HourRows:
+async def hourly_cop_by_day(conn: Any, first: str, last: str, tz: dt.tzinfo | None = None) -> HourRows:
     """#547: heating hours of cop_hourly (outdoor, COP, samples) per local day."""
-    start, end = store.hour_start_bounds(first, last)
+    start, end = store.hour_start_bounds(first, last, tz)
     out: HourRows = defaultdict(list)
     async with conn.execute(
         "SELECT ts_hour, outdoor_mean, cop_mean, n_samples FROM cop_hourly "
@@ -253,7 +253,7 @@ async def hourly_cop_by_day(conn: Any, first: str, last: str) -> HourRows:
         (start, end),
     ) as cur:
         for ts_hour, t, cop, n in await cur.fetchall():
-            out[time.strftime("%Y-%m-%d", time.localtime(int(ts_hour) * 3600))].append((t, cop, n))
+            out[store.local_day(int(ts_hour) * 3600, tz)].append((t, cop, n))
     return out
 
 
@@ -314,14 +314,14 @@ async def capacity_k(conn: Any) -> float | None:
     return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0 else None
 
 
-async def expect_models(conn: Any, today: str) -> dict[str, Any]:
+async def expect_models(conn: Any, today: str, tz: dt.tzinfo | None = None) -> dict[str, Any]:
     """#547 A PR 2: what today's forecast uses: the models from the days
     before today, yesterday's row and the forecast quality of the last 14 days."""
     first = _shift(today, -de.WINDOW_D)
     by_day: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     for row in await store.fetch_days(conn, first, _shift(today, -1)):
         by_day[row["day"]][row["mode"]] = row
-    hourly = await hourly_cop_by_day(conn, first, _shift(today, -1))
+    hourly = await hourly_cop_by_day(conn, first, _shift(today, -1), tz)
     fit, cop_m, dhw_m = trailing_models(by_day, sorted(by_day), today, hourly, await capacity_k(conn))
     since = _shift(today, -ERROR_WINDOW_D)
     recent = [e for d in sorted(by_day) if d >= since
@@ -362,7 +362,7 @@ async def recheck_stored_days(conn: Any, state: dict[str, Any]) -> list[str]:
     return changed
 
 
-async def apply_expect(conn: Any, first: str, today: str) -> list[str]:
+async def apply_expect(conn: Any, first: str, today: str, tz: dt.tzinfo | None = None) -> list[str]:
     """#547 A PR 1: the ``expect`` block of every finished day from ``first``,
     each from the ``WINDOW_D`` days before it only. Returns the days written."""
     rows = await store.fetch_days(conn, _shift(first, -de.WINDOW_D - 1), _shift(today, -1))
@@ -371,7 +371,7 @@ async def apply_expect(conn: Any, first: str, today: str) -> list[str]:
         by_day[row["day"]][row["mode"]] = row
     days = sorted(by_day)
     logs = await _forecast_logs(conn, first, today)
-    hourly = await hourly_cop_by_day(conn, _shift(first, -de.WINDOW_D - 1), _shift(today, -1))
+    hourly = await hourly_cop_by_day(conn, _shift(first, -de.WINDOW_D - 1), _shift(today, -1), tz)
     updates: list[tuple[str, str, dict[str, Any]]] = []
     cap = await capacity_k(conn)
     lo = 0

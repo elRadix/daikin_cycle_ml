@@ -18,6 +18,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import DOMAIN
 from .engine import period_reports as pr
 from .storage import report_query as rq
+from .storage.reports import report_zone
 from .storage.report_query import HISTORY_DEFAULT
 
 SERVICE_GET_REPORT = "get_report"
@@ -104,6 +105,7 @@ async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str
         include_days=call.data.get("include_days", False),
         scheme=coord.degree_day_scheme,
         season_start_month=pr.season_start_month(getattr(coord, "options", None)),
+        tz=report_zone(hass),
     )
 
 

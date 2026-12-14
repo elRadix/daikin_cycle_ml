@@ -92,6 +92,9 @@ def _node(cases: dict[str, Any]) -> dict[str, Any]:
 
 
 async def test_savings_tab_on_prod1_no_difference(hass: HomeAssistant) -> None:
+    # This snapshot pins a legacy UTC-bucketed replay. Do not mix those
+    # frozen day keys with COP grouped in the HA test fixture's default zone.
+    hass.config.time_zone = "UTC"
     r = await _responses(hass, None)
     sav = r["month"]["data"]["savings"]
     assert sav["status"] == "no_difference" and not sav["shown"]          # prod-1 as it is
