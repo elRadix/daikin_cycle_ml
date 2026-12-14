@@ -6,8 +6,8 @@ panels give power, the outdoor and hot-water tank temperature, when the
 heat pump ran, and the plan for the rest of the day: hot water heated in a
 cheaper hour, the house pre-heated while power is cheap and left to coast
 through the dear hours. Every planned action says why, what it saves and
-what it does to the room. Five tabs: **Today**, **Plan**, **Hot water**,
-**Savings** and **Settings**. Advice only: the integration does not switch
+what it does to the room. Tabs adapt to available data: **Today**, **Plan**,
+**Hot water**, **Savings**, **Advice log** and **Settings**. Advice only: the integration does not switch
 anything (the *Advice only* badge in the header). The integration
 serves the card itself: nothing to install, no YAML to paste.
 
@@ -48,7 +48,7 @@ The plan is made within 15 minutes of the start and then every 15 minutes.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `default_tab` | `today` | `today`, `plan`, `water` (Hot water), `savings` or `settings`; `actions` from 1.x opens Plan |
+| `default_tab` | `today` | `today`, `plan`, `water` (Hot water), `savings`, `advice` or `settings`; `actions` from 1.x opens Plan |
 | `title` | Planner | Card title |
 | `device_id` | first heat pump | The heat pump device, when you have several |
 | `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
@@ -122,6 +122,15 @@ temperature, runs and plan. Tap again or × to close.
   compared; today's **modelled** chances (pre-heat and coast, hot water
   moves), kept apart from the measured cost; and what each blueprint saved
   or cost per week, month, season and in total, from the control ledger.
+  The separate **Potential, not measured** line can appear when the solar
+  sensor reports exported solar that a boost could have used. It is not
+  added to the ledger or converted to a cost saving.
+- **Advice log**: the latest 30 recommendations from the selected heat
+  pump (up to 35 days). It shows whether a recommendation was followed,
+  dismissed, replaced, or expired; expected figures, when supplied, are
+  estimates. The outcome shows whether readings supported the advice,
+  not how much was saved. No recommendations means no tab. Apply and
+  Dismiss remain in the Efficiency card's Control tab.
 - **Settings**: the planner's own settings, grouped: comfort or savings,
   electricity price (sensors and the price formula), solar and battery,
   grid peak, hot water and sensors, with the same labels, help and ranges

@@ -37,6 +37,7 @@ from . import price_shift as _price_shift
 from . import solar_boost as _solar_boost
 
 MAX_RECORDS = 200
+MAX_LOG_ROWS = 30
 KEEP_S = 35 * 86400.0
 DEFAULT_EXPIRES_H = 6.0
 MAX_EXPIRES_H = 72.0
@@ -284,6 +285,12 @@ def score(state: Mapping[str, Any], now: float, days: int) -> dict[str, Any]:
 
 
 def view(state: Mapping[str, Any], now: float) -> dict[str, Any]:
-    """The control sensor's ``advice`` and ``advice_score`` attributes."""
-    return {"advice": open_advice(state, now),
+    """Current advice, bounded history and scores for the control sensor."""
+    rows = [r for r in state.get("advice") or ()
+            if r.get("status") != "none" and now - KEEP_S <= float(r["ts"]) <= now]
+    rows.sort(key=lambda r: float(r["ts"]), reverse=True)
+    # Detach nested estimate/outcome dicts from the live control state.
+    log = [{key: dict(value) if isinstance(value, dict) else value for key, value in r.items()}
+           for r in rows[:MAX_LOG_ROWS]]
+    return {"advice": open_advice(state, now), "advice_log": log,
             "advice_score": {"7d": score(state, now, 7), "30d": score(state, now, 30)}}

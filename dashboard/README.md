@@ -19,6 +19,11 @@ dashboards and for the few things only they show.
 
 ## Native cards
 
+The Planner's **Advice log** appears when the selected heat pump has
+recent recommendations. The **Savings** tab separates reported solar
+opportunities from the control ledger; the Planner does not control
+equipment.
+
 | Daily summary | Efficiency | Performance | Reports | Building | Planner |
 |---|---|---|---|---|---|
 | [<img src="cards/daikin-daily-summary-card/showcase.gif" width="200" alt="Daily summary card">](cards/daikin-daily-summary-card/README.md) | [<img src="cards/daikin-efficiency-card/tabs.gif" width="200" alt="Efficiency card">](cards/daikin-efficiency-card/README.md) | [<img src="cards/daikin-performance-card/preview.png" width="200" alt="Performance card">](cards/daikin-performance-card/README.md) | [<img src="cards/daikin-reports-card/tabs.gif" width="200" alt="Reports card">](cards/daikin-reports-card/README.md) | [<img src="cards/daikin-building-card/tabs.gif" width="200" alt="Building card">](cards/daikin-building-card/README.md) | [<img src="cards/daikin-planner-card/tabs.gif" width="200" alt="Planner card">](cards/daikin-planner-card/README.md) |

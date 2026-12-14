@@ -595,6 +595,12 @@ Change the blueprint's settings instead, or turn the automation off.
 
 ### Is it working?
 
+The Planner card's **Advice log** shows what was recommended, whether it
+was followed and whether later readings supported it. An estimated saving
+is not a measured result. The Planner's **Savings** tab shows the control
+ledger separately and labels any unused solar opportunity *Potential,
+not measured*. Apply and Dismiss are still in Efficiency → Control.
+
 Per blueprint the `control` sensor gives a verdict:
 
 | Verdict | When |

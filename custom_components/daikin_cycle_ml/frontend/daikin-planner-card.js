@@ -13,7 +13,7 @@
  * Options (all optional):
  *   device_id:   heat pump device (when you have several)
  *   title:       card title
- *   default_tab: today | plan | water | savings | settings (1.x "actions" = plan)
+ *   default_tab: today | plan | water | savings | advice | settings (1.x "actions" = plan)
  *   language:    '' (auto) | en | nl | fr | it
  */
 (function () {
@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.1.0";
+  const CARD_VERSION = "2.2.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
@@ -207,9 +207,12 @@
         const sv = ids.savings && this._hass.states[ids.savings];
         const hw = ids.dhw_usage && this._hass.states[ids.dhw_usage];
         const hc = ids.heat_cost_total && this._hass.states[ids.heat_cost_total];      /* #672: the cost lines refresh too */
+        const ctl = ids.control && this._hass.states[ids.control];
+        const solar = ids.solar && this._hass.states[ids.solar];
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
         const sig = JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + lang + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
-          + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-");
+          + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
+          + "#" + (ctl ? ctl.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
         this._m = M.buildModel(this._hass, this._config, this._ui);

@@ -10,7 +10,12 @@
   P.i18n = {
     en: {
       title: "Planner", today: "Today", tomorrow: "Tomorrow",
-      tabs: { today: "Today", plan: "Plan", water: "Hot water", savings: "Savings", settings: "Settings" },
+      tabs: { today: "Today", plan: "Plan", water: "Hot water", savings: "Savings", advice: "Advice log", settings: "Settings" },
+      al: { title: "Recent advice", help: "This read-only log shows what happened to each recommendation. The outcome checks the advice against readings; it does not measure savings. Apply and Dismiss stay in Efficiency → Control.",
+        expected: "Expected: {v}", lost: "Estimated loss: {v}", yes: "Supported by readings", no: "Not supported by readings", unscored: "Not scored", pending: "Awaiting outcome",
+        roomError: "Mean room error: {v}", outdoorGain: "Outdoor temperature gain: {v}", solarExport: "Observed solar export: {v}", windowPrice: "Observed price in advised hours: {v}",
+        potential: "Potential, not measured", solar: "On {day}, solar boost could have used about {kwh} kWh of exported solar. No saving is credited.",
+        status: { open: "Open", approved: "Approved", followed: "Followed", dismissed: "Dismissed", expired: "Expired", superseded: "Replaced", unknown: "Unknown status" } },
       td: {
         next_head: "Next recommendation", nothing_why: "No pre-heat, coast or hot-water move would save anything for the rest of today.",
         advice: "Advice only", updated: "updated {t}", stale: "not updated for over an hour",
@@ -117,7 +122,12 @@
     },
     nl: {
       title: "Planner", today: "Vandaag", tomorrow: "Morgen",
-      tabs: { today: "Vandaag", plan: "Plan", water: "Warm water", savings: "Besparing", settings: "Instellingen" },
+      tabs: { today: "Vandaag", plan: "Plan", water: "Warm water", savings: "Besparing", advice: "Advieslogboek", settings: "Instellingen" },
+      al: { title: "Recente adviezen", help: "Dit logboek toont wat er met elk advies gebeurde. De uitkomst toetst het advies aan metingen, maar meet geen besparing. Toepassen en Negeren blijven in Efficiëntie → Regeling.",
+        expected: "Verwacht: {v}", lost: "Geschat verlies: {v}", yes: "Ondersteund door metingen", no: "Niet ondersteund door metingen", unscored: "Niet beoordeeld", pending: "Uitkomst volgt",
+        roomError: "Gemiddelde afwijking kamertemperatuur: {v}", outdoorGain: "Verschil buitentemperatuur: {v}", solarExport: "Gemeten teruglevering zonnestroom: {v}", windowPrice: "Gemeten prijs in aanbevolen uren: {v}",
+        potential: "Potentieel, niet gemeten", solar: "Op {day} had een zonneboost ongeveer {kwh} kWh teruggeleverde zonnestroom kunnen gebruiken. Dit telt niet als besparing.",
+        status: { open: "Open", approved: "Goedgekeurd", followed: "Opgevolgd", dismissed: "Genegeerd", expired: "Verlopen", superseded: "Vervangen", unknown: "Onbekende status" } },
       td: {
         next_head: "Volgend advies", nothing_why: "Voorstoken, uitrollen of warm water verschuiven bespaart de rest van vandaag niets.",
         advice: "Alleen advies", updated: "bijgewerkt {t}", stale: "meer dan een uur niet bijgewerkt",
@@ -224,7 +234,12 @@
     },
     fr: {
       title: "Planificateur", today: "Aujourd'hui", tomorrow: "Demain",
-      tabs: { today: "Aujourd'hui", plan: "Plan", water: "Eau chaude", savings: "Économies", settings: "Réglages" },
+      tabs: { today: "Aujourd'hui", plan: "Plan", water: "Eau chaude", savings: "Économies", advice: "Journal des conseils", settings: "Réglages" },
+      al: { title: "Conseils récents", help: "Ce journal en lecture seule montre le devenir de chaque conseil. Le résultat confronte le conseil aux relevés, sans mesurer d’économies. Appliquer et Ignorer restent dans Efficacité → Pilotage.",
+        expected: "Attendu : {v}", lost: "Perte estimée : {v}", yes: "Confirmé par les relevés", no: "Non confirmé par les relevés", unscored: "Non évalué", pending: "Résultat en attente",
+        roomError: "Écart intérieur moyen : {v}", outdoorGain: "Gain de température extérieure : {v}", solarExport: "Injection solaire mesurée : {v}", windowPrice: "Prix observé aux heures conseillées : {v}",
+        potential: "Potentiel, non mesuré", solar: "Le {day}, un boost solaire aurait pu utiliser environ {kwh} kWh de solaire injecté. Aucune économie n’est comptabilisée.",
+        status: { open: "Ouvert", approved: "Approuvé", followed: "Suivi", dismissed: "Ignoré", expired: "Expiré", superseded: "Remplacé", unknown: "État inconnu" } },
       td: {
         next_head: "Prochaine recommandation", nothing_why: "Ni préchauffe, ni roue libre, ni déplacement de l'eau chaude n'économiserait quoi que ce soit pour le reste de la journée.",
         advice: "Conseil uniquement", updated: "mis à jour {t}", stale: "pas mis à jour depuis plus d'une heure",
@@ -331,7 +346,12 @@
     },
     it: {
       title: "Pianificatore", today: "Oggi", tomorrow: "Domani",
-      tabs: { today: "Oggi", plan: "Piano", water: "Acqua calda", savings: "Risparmio", settings: "Impostazioni" },
+      tabs: { today: "Oggi", plan: "Piano", water: "Acqua calda", savings: "Risparmio", advice: "Registro consigli", settings: "Impostazioni" },
+      al: { title: "Consigli recenti", help: "Questo registro in sola lettura mostra cosa è successo a ogni consiglio. L’esito confronta il consiglio con le misure, senza misurare il risparmio. Applica e Ignora restano in Efficienza → Controllo.",
+        expected: "Previsto: {v}", lost: "Perdita stimata: {v}", yes: "Confermato dalle misure", no: "Non confermato dalle misure", unscored: "Non valutato", pending: "In attesa di esito",
+        roomError: "Scarto medio in ambiente: {v}", outdoorGain: "Aumento della temperatura esterna: {v}", solarExport: "Solare immesso misurato: {v}", windowPrice: "Prezzo osservato nelle ore consigliate: {v}",
+        potential: "Potenziale, non misurato", solar: "Il {day}, un boost solare avrebbe potuto usare circa {kwh} kWh di solare immesso. Nessun risparmio viene conteggiato.",
+        status: { open: "Aperto", approved: "Approvato", followed: "Seguito", dismissed: "Ignorato", expired: "Scaduto", superseded: "Sostituito", unknown: "Stato sconosciuto" } },
       td: {
         next_head: "Prossimo consiglio", nothing_why: "Né preriscaldo, né inerzia, né spostare l'acqua calda farebbe risparmiare nel resto della giornata.",
         advice: "Solo consigli", updated: "aggiornato {t}", stale: "non aggiornato da più di un'ora",
