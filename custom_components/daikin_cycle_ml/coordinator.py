@@ -144,6 +144,7 @@ from .const import (
     tolerant_on,
 )
 from .control import control_alerts
+from .engine import energy_evidence as _energy_evidence
 from .engine.action_engine import generate_advice
 from .engine.anomaly_engine import AnomalyResult, evaluate_behaviour
 from .engine.attribute_compat import build_compat_view
@@ -2734,6 +2735,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self, snap: DataSnapshot, *, sample_present: bool = True,
     ) -> DataSnapshot:
         """Keep the live cycle and evaluate source health without a detector tick."""
+        self._energy_evidence_previous = None
         frozen = self.detector.snapshot()
         snap.state = self.detector.state
         snap.mode = frozen.get("mode", "unknown")
@@ -2947,6 +2949,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 power_w=snap.power_w,
                 cop=snap.cop,
                 boiler_on=snap.boiler_active is True and _boiler_signals_trusted(snap),
+                **self._energy_observation_flags(now, snap),
             )
             await self._persist_accumulators_bounded(now)
             self._tick_mark("persist_acc")
@@ -3154,6 +3157,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._outdoor_max = None
             self._source_fresh_s = 0.0
         if self._energy_day_key != day:
+            self._energy_evidence = None
+            self._energy_evidence_previous = None
             self._unattributed_heat_modes().clear()
             self._energy_day_key = day
             self._energy_acc = {
@@ -3286,6 +3291,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                                 loaded_hwm,
                                 self._energy_acc[m][k],
                             )
+                    self._energy_evidence = _energy_evidence.load(existing.get(_energy_evidence.KEY))
+                    self._energy_evidence_previous = None
                     new_markers = {
                         f"{mode}_boiler_heat_unattributed": True
                         for mode in self._unattributed_heat_modes()
@@ -3297,6 +3304,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                         )
                     return
             payload: dict[str, Any] = {"day": self._energy_day_key}
+            if self._energy_evidence is not None:
+                payload[_energy_evidence.KEY] = self._energy_evidence
             for mode in ("heating", "dhw", "cooling"):
                 payload[f"{mode}_th_kwh"] = self._energy_acc[mode]["th"]
                 payload[f"{mode}_el_kwh"] = self._energy_acc[mode]["el"]
@@ -3412,6 +3421,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 },
             }
             same_day = (self._energy_day_key == today)
+            if not same_day or self._energy_evidence is None:
+                self._energy_evidence = _energy_evidence.load(payload.get(_energy_evidence.KEY))
+                self._energy_evidence_previous = None
             if not same_day:
                 self._unattributed_heat_modes().clear()
             self._restore_unattributed_heat_modes(payload)
@@ -4348,6 +4360,58 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         except Exception:
             _LOGGER.exception("BUH/defrost tick failed")
 
+    _energy_evidence: dict[str, Any] | None = None
+    _energy_evidence_previous: tuple[float, str, str] | None = None
+
+    def _fresh_energy_meter(self, now: float, watts: float | None) -> bool:
+        """Only explicit power units and a recent source report count."""
+        entity = getattr(self, "power_sensor", None)
+        if not entity or watts is None or not math.isfinite(watts) or watts <= 0:
+            return False
+        state = self.hass.states.get(entity)
+        if state is None or state.attributes.get("unit_of_measurement") not in {"W", "kW"}:
+            return False
+        reported = getattr(state, "last_reported", None)
+        return isinstance(reported, datetime.datetime) and 0 <= now - reported.timestamp() <= ENERGY_DT_CAP_S
+
+    def _energy_observation_flags(self, now: float, snap: DataSnapshot) -> dict[str, bool]:
+        """Keep optional evidence failures out of the main sample path."""
+        try:
+            # Individual roles do not share one monolithic freshness timestamp.
+            reported = (
+                latest_source_report(self.hass.states, snap.source_entity_ids)
+                if snap.source_entity_ids == (self.source_entity,) else None
+            )
+            return {
+                "meter_observed": self._fresh_energy_meter(now, snap.power_w),
+                "thermal_observed": reported is not None and 0 < reported and 0 <= now - reported <= ENERGY_DT_CAP_S,
+            }
+        except Exception:
+            self._energy_evidence_previous = None
+            _LOGGER.debug("Could not classify energy evidence", exc_info=True)
+            return {}
+
+    def _record_energy_evidence(
+        self, now: float, day: _ForecastDay, electrical: str, thermal: str
+    ) -> None:
+        previous = self._energy_evidence_previous
+        if previous is not None and now <= previous[0]:
+            return
+        self._energy_evidence_previous = (now, electrical, thermal)
+        if previous is None or now - previous[0] > ENERGY_DT_CAP_S or previous[0] < day.today:
+            return
+        day_seconds = day.tomorrow - day.today
+        if self._energy_evidence is not None and (
+            self._energy_evidence["day_s"] != day_seconds
+            or previous[0] - day.today < self._energy_evidence["through_s"]
+        ):
+            return
+        self._energy_evidence = _energy_evidence.add(
+            self._energy_evidence, now - previous[0], day_seconds, now - day.today,
+            electrical if electrical == previous[1] else "unverified",
+            thermal if thermal == previous[2] else "unverified",
+        )
+
     def _tick_energy(
         self,
         attrs: dict[str, Any],
@@ -4357,6 +4421,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         cop: float | None,
         *,
         boiler_on: bool = False,
+        meter_observed: bool | None = None,
+        thermal_observed: bool = False,
     ) -> None:
         """Accumulate thermal + electrical kWh for one tick. Never raises.
 
@@ -4367,6 +4433,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         R287: no fallback to "heating" for unknown modes. Unknown means the
         detector has not classified the cycle yet; those ticks are skipped.
         """
+        observed_day: _ForecastDay | None = None
+        electrical = thermal = "unverified"
+        active_heating = False
         try:
             last = self._last_energy_tick_ts or now
             raw_dt = now - last
@@ -4380,6 +4449,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if dt_s <= 0.0:
                 return
             day = _forecast_day(getattr(self, "hass", None), now)
+            observed_day = day
             self._forecast_acc(day)
             if now - dt_s <= day.today:
                 self._forecast_from_midnight = True
@@ -4395,6 +4465,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if not (compressor_on or buh_on):
                 return
             m = mode
+            active_heating = m == "heating"
             if buh_on and not compressor_on:
                 # #605: the backup heater alone. Its heat is not heat-pump
                 # output (no thermal, R286b); its electricity is the meter's
@@ -4403,6 +4474,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # tick down the heat-pump path, which booked no electricity.
                 buh_w = power_w if power_w is not None and power_w > 0.0 else self._buh_power_w(attrs)
                 if buh_w is not None and buh_w > 0.0:
+                    electrical = (
+                        ("meter" if meter_observed else "unverified")
+                        if power_w is not None and power_w > 0 else "unverified"
+                    )
                     acc = self._ensure_energy_acc()
                     el = (buh_w / 1000.0) * dt_s / 3600.0
                     acc[m]["el"] += el
@@ -4415,6 +4490,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # thermal source independently meters HP output during co-fire.
                 self._unattributed_heat_modes().add(m)
                 if power_w is not None and math.isfinite(power_w) and power_w > 0.0:
+                    electrical = "meter" if meter_observed else "unverified"
                     acc = self._ensure_energy_acc()
                     el = (power_w / 1000.0) * dt_s / 3600.0
                     acc[m]["el"] += el
@@ -4436,6 +4512,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # electrical accumulator only. Skip thermal to avoid mixing
                 # with compressor COP-derived values.
                 if buh_on and power_w is not None and power_w > 0.0:
+                    electrical = "meter" if meter_observed else "unverified"
                     acc = self._ensure_energy_acc()
                     el = (power_w / 1000.0) * dt_s / 3600.0
                     acc[m]["el"] += el
@@ -4447,8 +4524,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             kw_el: float | None = None
             if power_w is not None and power_w > 0.0:
                 kw_el = power_w / 1000.0
+                electrical = "meter" if meter_observed else "unverified"
             elif cop is not None and cop > 0.0:
                 kw_el = kw_th / cop
+                electrical = "inferred"
+            if math.isfinite(kw_th) and kw_th > 0:
+                if _src == "flow_dt":
+                    thermal = "flow_dt" if thermal_observed and not buh_on else "unverified"
+                else:
+                    thermal = "inferred"
             acc = self._ensure_energy_acc()
             th = kw_th * dt_s / 3600.0
             el = kw_el * dt_s / 3600.0 if kw_el is not None else 0.0
@@ -4461,7 +4545,19 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 if acc[m]["el"] > self._energy_hwm[m]["el"]:
                     self._energy_hwm[m]["el"] = acc[m]["el"]
         except Exception:
+            self._energy_evidence_previous = None
+            active_heating = False
             _LOGGER.exception("energy tick failed")
+        finally:
+            if meter_observed is not None:
+                if active_heating and observed_day is not None:
+                    try:
+                        self._record_energy_evidence(now, observed_day, electrical, thermal)
+                    except Exception:
+                        self._energy_evidence_previous = None
+                        _LOGGER.debug("Could not record energy evidence", exc_info=True)
+                else:
+                    self._energy_evidence_previous = None
 
     def _accumulate_cycle_samples(
         self, attrs: dict[str, Any], *, boiler_on: bool = False,
