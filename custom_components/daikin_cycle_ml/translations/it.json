@@ -828,7 +828,7 @@
           "battery_target_hour": "L'ora locale (0-23) entro cui la batteria deve raggiungere la carica obiettivo. Il piano la carica allora il più tardi possibile prima di quell'ora, così il sole precedente va prima a un boost. Vuoto: il prima possibile.",
           "capacity_limit_kw": "La potenza al quarto d'ora che i piani non superano mai (tariffa sulla potenza). La pompa di calore è pianificata al massimo a questo valore meno 0,5 kW per il resto della casa. Vuoto: il picco del mese finora da un contatore P1 (DSMR, HomeWizard), almeno 2,5 kW; senza contatore, nessun limite.",
           "energy_not_used": "Ciò che non hai: le funzioni che ne hanno bisogno restano spente.",
-          "energy_import_price": "Un sensore di prezzo (per esempio Nord Pool). Vuoto = il prezzo della dashboard Energia o un'integrazione di prezzi dinamici.",
+          "energy_import_price": "Un sensore di prezzo (per esempio Nord Pool). Vuoto = tariffa della dashboard Energia oppure anteprima automatica, se disponibile.",
           "energy_solar": "Un sensore di energia fotovoltaica. Vuoto = la produzione della dashboard Energia.",
           "energy_export_price": "Un sensore del prezzo di immissione. Vuoto = il prezzo di immissione della dashboard Energia.",
           "energy_battery": "Il sensore di carica della batteria (%). Vuoto = trovato sul dispositivo della batteria.",

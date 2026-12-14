@@ -2,7 +2,7 @@
 
 Pure: no Home Assistant import. The Home Assistant layer
 (``energy_setup.py``) hands over the Energy dashboard preferences, a light
-copy of the entity registry and the states; this module maps them to one
+copy of the entity registry and price preferences; this module maps them to one
 line per input with where it came from. Nothing is typed by the user
 unless a line is missing or they override it (options ``energy_*``).
 
@@ -124,18 +124,6 @@ def _by_platform(entities: Sequence[Mapping[str, Any]], platforms: Mapping[str, 
             and str(e.get("entity_id", "")).startswith(f"{domain}.")]
 
 
-def price_entity(entities: Sequence[Mapping[str, Any]],
-                 states: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
-    """The first dynamic price sensor of a known integration that carries a
-    price list (the current-price sensor of the provider)."""
-    for e in _by_platform(entities, PRICE_PLATFORMS):
-        attrs = (states.get(e["entity_id"]) or {}).get("attributes") or {}
-        if hourly_prices(str(e["platform"]), attrs):
-            return {"entity": e["entity_id"], "provider": PRICE_PLATFORMS[str(e["platform"])],
-                    "platform": e["platform"]}
-    return None
-
-
 def _ts(v: Any) -> float | None:
     if isinstance(v, (int, float)):
         return float(v) / 1000.0 if v > 1e11 else float(v)
@@ -218,7 +206,7 @@ def _line(status: str, source: str | None = None, **data: Any) -> dict[str, Any]
 
 
 def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]],
-           states: Mapping[str, Mapping[str, Any]], *, model: Any = None,
+           *, model: Any = None,
            overrides: Mapping[str, Any] | None = None,
            heat_pump_entities: Sequence[str] = ()) -> dict[str, Any]:
     """One line per input: status found / missing / not_used / override,
@@ -241,9 +229,6 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
                                       provider=PRICE_PLATFORMS.get(str(prov)) if prov else None)
     elif ip:
         lines["import_price"] = _line("found", ed, number=ip["number"], kind="fixed")
-    elif dyn := price_entity(entities, states):
-        lines["import_price"] = _line("found", "integration", entity=dyn["entity"], kind="dynamic",
-                                      provider=dyn["provider"])
     else:
         lines["import_price"] = _line("missing")
     ep = g["export_price"]

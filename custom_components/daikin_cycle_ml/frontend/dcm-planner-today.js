@@ -69,6 +69,7 @@
     const room = M.num(house.room_c), target = M.num(house.target_c);
     const band = Array.isArray(house.band_k) ? house.band_k.map(M.num) : null;
     const cur = tl.price.find((r) => now !== null && r.ts <= now && now < r.ts + 3600);
+    const auto = autoTariff(a.tariff_preview, now, stale, lang, ctx.timeZone);
     const sun = tl.solar.find((r) => now !== null && r.ts <= now && now < r.ts + 3600);
     const peak = tl.solar.filter((r) => r.kw !== null && (now === null || r.ts + 3600 > now)).sort((x, y) => y.kw - x.kw)[0];
     const saved = M.num(a.saving_cost);
@@ -80,8 +81,8 @@
       { c: "saving", k: T.saving_today,
         v: !stale && saved !== null && (saved !== 0 || ready || hero) ? cash(saved) : T.none,
         sub: !stale && saved !== null && (saved !== 0 || ready || hero) ? T.basis.modelled : td.saving_unknown },
-      { c: "price", k: T.price_now, v: cur && cur.v !== null ? cash(cur.v) + "/kWh" : T.none,
-        sub: cur && cur.level ? T.levels[cur.level] : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : td.no_price, level: cur && cur.level },
+      { c: "price", k: T.price_now, v: cur && cur.v !== null ? cash(cur.v) + "/kWh" : auto?.rate || T.none,
+        sub: cur && cur.level ? T.levels[cur.level] : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : auto?.label || td.no_price, level: cur && cur.level },
       { c: "solar", k: td.k_solar, v: sun && sun.kw !== null ? M.fmt(sun.kw, 1, lang) + " kW" : T.none,
         sub: peak && peak.kw > 0 ? M.fill(td.peak, { kw: M.fmt(peak.kw, 1, lang), t: hhmm(peak.ts) }) + " · " + T.src.forecast
           : sun && sun.kw !== null ? T.src.forecast : td.no_solar },
@@ -94,7 +95,7 @@
     const upcoming = later.slice(0, UPCOMING).map((p) => ({ kind: p.kind, t: hhmm(p.start) + "–" + hhmm(p.end), name: T.td.kind[p.kind] || p.kind,
       cost: p.cost, saving: p.cost === null || Math.abs(p.cost) < 0.005 ? null : p.cost > 0 ? cash(p.cost) : "+" + cash(-p.cost) }));
     const tlOpen = !!(ctx.ui && ctx.ui.tl);
-    return { hero, decision, kpis, win, caps, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
+    return { hero, decision, kpis, win, caps, auto, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
       selectedHour: ctx.ui && ctx.ui.hour, updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
       alt: tl.priceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.priceMin), hi: cash(tl.priceMax),
         cheap: win.cheap ? hhmm(win.cheap.start) + "–" + hhmm(win.cheap.end) : T.none }) };
@@ -153,6 +154,33 @@
     return rows.length ? { labels: ARRIVAL[lang] || ARRIVAL.en, rows } : null;
   }
 
+  const AUTO = {
+    en: ["Auto", "Supplier rate · preview only", "Market rate · not your bill", "Rates unavailable", "Multiple sources: pick your tariff in Settings", "Currency mismatch: pick your tariff in Settings", "Lowest upcoming rate", "Rates through"],
+    nl: ["Auto", "Leverancierstarief · alleen ter inzage", "Marktprijs · niet je factuur", "Tarieven niet beschikbaar", "Meerdere bronnen: kies je tarief bij Instellingen", "Andere valuta: kies je tarief bij Instellingen", "Laagste komende tarief", "Tarieven tot"],
+    fr: ["Auto", "Tarif fournisseur · aperçu uniquement", "Prix de marché · hors facture", "Tarifs indisponibles", "Plusieurs sources : choisissez votre tarif dans les paramètres", "Devise différente : choisissez votre tarif dans les paramètres", "Prochain tarif le plus bas", "Tarifs jusqu'au"],
+    it: ["Auto", "Tariffa del fornitore · solo anteprima", "Prezzo di mercato · non è la bolletta", "Tariffe non disponibili", "Più fonti: scegli la tariffa nelle impostazioni", "Valuta diversa: scegli la tariffa nelle impostazioni", "Tariffa minima in arrivo", "Tariffe fino a"],
+  };
+
+  function autoTariff(a, now, stale, lang, timeZone) {
+    if (!a) return null;
+    const [mode, retail, market, down, ambiguous, currency, lowest, coverage] = AUTO[lang] || AUTO.en;
+    if (a.status === "ambiguous" || a.status === "currency") return { label: a.status === "ambiguous" ? ambiguous : currency };
+    const source = mode + " · " + a.provider;
+    if (stale || a.status !== "available" || !(now < a.expires)) return { label: source + " · " + down };
+    const price = (x) => new Intl.NumberFormat(lang, {
+      style: "currency", currency: a.currency === "GBP" ? "GBP" : "EUR", maximumFractionDigits: 4,
+    }).format(x) + "/kWh";
+    const time = (ts) => new Date(ts * 1000).toLocaleString(lang, {
+      weekday: "short", hour: "2-digit", minute: "2-digit", timeZone,
+    });
+    const cheapest = a.cheapest;
+    return {
+      rate: price(a.rate), label: source + " · " + (a.basis === "retail" ? retail : market),
+      through: coverage + " " + time(a.through),
+      cheapest: cheapest && now < cheapest.end ? lowest + ": " + time(cheapest.start) + " · " + price(cheapest.rate) : null,
+    };
+  }
+
   function render(m) {
     const M = P.model, R = P.render, td = m.today, T = m.T, esc = M.esc;
     let h = "";
@@ -177,7 +205,9 @@
           + `<span class="n">${esc(u.name)}</span><span class="s${u.cost !== null && u.cost < 0 ? " neg" : ""}">${esc(u.saving || "")}</span></div>`).join("")
         + `</div>` + (td.more ? `<div class="muted">${esc(M.fill(T.td.more, { n: td.more }))}</div>` : "") + `</section>`;
     }
-    h += td.win.flat !== null
+    if (td.auto && m.tl.priceMin === null) {
+      if (td.auto.through) h += `<p class="tariff-summary">${esc([td.auto.cheapest, td.auto.through].filter(Boolean).join(" · "))}</p>`;
+    } else h += td.win.flat !== null
       ? `<p class="tariff-summary">${esc(M.fill(T.td.flat_all, { p: m.cash(td.win.flat) }))}</p>`
       : `<section class="sect today-prices"><div class="sh"><h4>${esc(T.td.price_head)}</h4></div>${priceChart(m)}`
         + td.caps.map((c) => `<div class="muted">${esc(c)}</div>`).join("") + `</section>`;

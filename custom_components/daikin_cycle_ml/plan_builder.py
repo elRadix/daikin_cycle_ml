@@ -21,7 +21,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import planner_coast_tracker
+from . import planner_coast_tracker, tariff_preview
 from .const import CONF_PLAN_COAST_K, CONF_PLAN_PREHEAT_K
 from .control_ledger import _points, price_source, tariff
 from .engine import day_expect as de
@@ -270,6 +270,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         ))
         if candidate is not None:
             res["delayed_heat_advice"] = candidate
+    if preview := await tariff_preview.async_preview(hass, coordinator, now):
+        res["tariff_preview"] = preview
     res["ts"] = now
     coordinator.day_plan = res
     await planner_coast_tracker.async_update(hass, coordinator, conn, now=now,

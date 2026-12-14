@@ -7,21 +7,21 @@ from homeassistant.components.energy import websocket_api
 
 from custom_components.daikin_cycle_ml import card_setup, energy_setup, plan_builder, solar_tracker
 from custom_components.daikin_cycle_ml.engine import energy_detect as ed
-from tests.test_658_energy_detect import HYBRID_GAS, NO_SOLAR, REG, STATES
+from tests.test_658_energy_detect import HYBRID_GAS, NO_SOLAR, REG
 
 
 async def test_explicit_fixed_tariff_wins_and_reaches_planner(hass):
-    c = SimpleNamespace(energy_setup=ed.detect(NO_SOLAR, REG, STATES))
+    c = SimpleNamespace(energy_setup=ed.detect(NO_SOLAR, REG))
     rows, kind = await plan_builder.prices(hass, c, 1796119200)
     assert c.energy_setup["lines"]["import_price"]["from"] == "energy_dashboard"
     assert kind == "fixed" and rows == [(1796119200, .31)]
 
 
 def test_explicit_entity_manual_override_and_autodiscovery_order():
-    assert ed.detect(HYBRID_GAS, REG, STATES)["lines"]["import_price"]["entity"] == "sensor.import_price"
-    assert ed.detect(None, REG, STATES)["lines"]["import_price"]["entity"] == "sensor.nordpool_kwh_be"
+    assert ed.detect(HYBRID_GAS, REG)["lines"]["import_price"]["entity"] == "sensor.import_price"
+    assert ed.detect(None, REG)["lines"]["import_price"]["status"] == "missing"
     override = {"energy_import_price": "sensor.actual_tariff"}
-    line = ed.detect(NO_SOLAR, REG, STATES, overrides=override)["lines"]["import_price"]
+    line = ed.detect(NO_SOLAR, REG, overrides=override)["lines"]["import_price"]
     assert line["entity"] == "sensor.actual_tariff" and line["from"] == "user"
 
 
@@ -41,7 +41,7 @@ async def test_planner_sums_each_forecast_config_entry_once(monkeypatch, groups,
         "2026-12-01T10:00:00+00:00": {"home": 1500, "annex": 700}[eid]}})
     monkeypatch.setattr(websocket_api, "async_get_energy_platforms", AsyncMock(return_value={"pv": provider}))
     hass = SimpleNamespace(config_entries=SimpleNamespace(async_get_entry=lambda _: SimpleNamespace(domain="pv")))
-    c = SimpleNamespace(energy_setup=ed.detect(_prefs(*groups), [], {}))
+    c = SimpleNamespace(energy_setup=ed.detect(_prefs(*groups), []))
     got = await plan_builder.solar(hass, c)
     assert c.energy_setup["lines"]["solar"]["forecast_entries"] == call_ids
     assert [args[1] for args, _ in provider.await_args_list] == call_ids
@@ -55,7 +55,7 @@ async def test_planner_sums_each_forecast_config_entry_once(monkeypatch, groups,
     ((("home",),), {"energy_solar": "sensor.replacement", "energy_not_used": ["solar"]}, [], []),
 ])
 def test_solar_setup_and_live_tracker_use_same_override(groups, opts, meters, forecast):
-    c = SimpleNamespace(energy_setup=ed.detect(_prefs(*groups), [], {}, overrides=opts,
+    c = SimpleNamespace(energy_setup=ed.detect(_prefs(*groups), [], overrides=opts,
                                                heat_pump_entities=["sensor.hp"]))
     actual = solar_tracker.meters(None, c)
     assert actual["solar"] == meters

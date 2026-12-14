@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.5.0] - 2026-12-14
+
+### Added
+
+- Show the detected tariff source, current rate, coverage and lowest
+  upcoming rate without treating a market quote as the user's bill (#882).
+
 ## [2.4.0] - 2026-12-14
 
 ### Changed

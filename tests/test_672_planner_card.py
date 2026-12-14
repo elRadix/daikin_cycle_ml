@@ -241,3 +241,27 @@ async def test_planner_v2_in_chromium(hass: HomeAssistant, monkeypatch: pytest.M
         assert r["week"] == "true" and r["focus"] == "plan", (name, r)
     assert out["phone-fixed"]["fixed"]
     assert all(not r["open"] for r in out.values())  # opt-in at every width
+
+
+async def test_auto_tariff_preview_localized_and_never_promoted_to_savings(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = await _base(hass, monkeypatch)
+    a = base["states"][_plan_id(base)]["attributes"]
+    a["price"] = [dict(p, v=None, level=None) for p in a["price"]]
+    a.update(actions=[], next=None, price_kind=None, house=None, saving_cost=0)
+    a["tariff_preview"] = {"status": "available", "provider": "Nord Pool", "currency": "EUR",
+                           "basis": "market", "expires": a["now"] + 900, "through": a["now"] + 3600,
+                           "rate": 0.0, "cheapest": {"start": a["now"] + 900,
+                                                     "end": a["now"] + 1800, "rate": -0.07}}
+    expired = _copy(base)
+    expired["states"][_plan_id(base)]["attributes"]["tariff_preview"]["expires"] = a["now"]
+    cases = {lang: {**base, "lang": lang} for lang in card.LANGS}
+    out = card._node({**cases, "expired": expired})["cases"]
+    for lang, basis in (("en", "Market rate · not your bill"), ("nl", "Marktprijs · niet je factuur"),
+                        ("fr", "Prix de marché · hors facture"), ("it", "Prezzo di mercato · non è la bolletta")):
+        html = card._text(out[lang]["html"]["today"])
+        assert "Nord Pool" in html and basis in html
+    assert "€0.00/kWh" in card._text(out["en"]["html"]["today"])
+    stale = card._text(out["expired"]["html"]["today"])
+    assert "Rates unavailable" in stale and "€0.00/kWh" not in stale
