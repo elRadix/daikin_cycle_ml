@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .model_inventory import MONITORING_ALIASES, MONITORING_MODELS
+
 DOMAIN = "daikin_cycle_ml"
 NAME = "Daikin Cycle ML"
 VERSION = "2.0.0-beta.2"
@@ -246,6 +248,7 @@ MODEL_CHOICES = [
     MODEL_EVLQ05CV3,
     MODEL_EVLQ08CV3,
     MODEL_CUSTOM,
+    *MONITORING_MODELS,
 ]
 
 MODEL_LABELS = {
@@ -320,6 +323,7 @@ MODEL_LABELS = {
     MODEL_ERRQ014: "Daikin Altherma HT outdoor - ERRQ014-ERSQ014",
     MODEL_ERRQ016: "Daikin Altherma HT outdoor - ERRQ016-ERSQ016",
     MODEL_CUSTOM: "Custom (own heat pump)",
+    **{key: f"Daikin {key.upper()} (monitoring only)" for key in MONITORING_MODELS},
 }
 
 # --- Core attribute keys (fixed set, not user-selectable) ---
@@ -1004,13 +1008,22 @@ MODEL_FAMILIES: dict[str, str] = {
     "ebla": "Altherma 3 M",
     "eblq": "Altherma 3 M (Monobloc)",
     "edlq": "Altherma 3 (Monobloc)",
-    "epsk": "Altherma 3 (Split)",
+    "epsk": "Altherma 4 H",
+    "epsks": "Altherma 4 H compact",
+    "geo": "Altherma ground source (GEO2 / GEO3)",
+    "ws": "Altherma water source",
+    "lt": "Altherma legacy LT / Bizone indoor units",
+    "erlq": "Altherma LT ERLQ",
+    "erhq": "Altherma LT ERHQ",
+    "ejha": "Altherma H Hybrid",
+    "multi": "Altherma Multi Hybrid",
     "ekhbrd": "Altherma HT (Hydrobox)",
     "errq": "Altherma HT (Split)",
     "evlq": "Altherma R Hybrid",
 }
 
 MODEL_ALIASES: dict[str, str] = {
+    **MONITORING_ALIASES,
     # #397: exact catalogue codes, keeping phase variants distinct.
     "eblq05cav3": MODEL_EBLQ05CV3,
     "edlq05cav3": MODEL_EDLQ05CV3,
@@ -1090,6 +1103,8 @@ def family_for_model(model_code: str) -> str:
     key = resolve_model_key(model_code) if model_code else ''
     if not key or key in (MODEL_BASISPROFIEL, MODEL_CUSTOM):
         return key if key else MODEL_BASISPROFIEL
+    if key in MONITORING_MODELS:
+        return MONITORING_MODELS[key]
     i = 0
     while i < len(key) and key[i].isalpha():
         i += 1
