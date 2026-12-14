@@ -190,6 +190,8 @@
   and Efficiency card. Clarify fixed-tariff Advise and dynamic-tariff
   scoring; existing automations and behavior are unchanged (#885).
 
+- Log the refreshed beta native card guides and screenshots in the roadmap (#896).
+
 - Record the beta Planner tariff preview, blueprint guidance, Hot Water
   display and fixed-tariff readiness fixes in the implementation roadmap.
 
