@@ -348,11 +348,15 @@ class DhwUsage:
         day_ts = _num(day.get("ts"))
         prices = (day.get("price") or []) if day_ts is not None and 0 <= now - day_ts <= wf.STALE_S else []
         running_dhw = getattr(snap, "state", None) == "running" and getattr(snap, "mode", None) == MODE_DHW
+        display_target = _num(attrs.get(ATTR_DHW_SETPOINT))
+        if display_target is None and (self.advice or {}).get("setpoint_source") == "onecta":
+            display_target = _num((self.advice or {}).get("setpoint_c"))
         advice = comfort.plan(
             now=now, tz=dt_util.get_default_time_zone(),
             has_tank=getattr(c, "dhw_present", True) is not False,
             tank_c=temp, tank_ts=latest, litres=litres, loss_kph=_num(usage.get("standing_loss_k_per_h")),
             setpoint_c=(_num(attrs.get(ATTR_DHW_SETPOINT)) if latest and now - latest <= comfort.FRESH_S else None),
+            displayed_setpoint_c=display_target,
             hp_max_c=_num(usage.get("hp_max_tank_c")), learned=self.profile or {},
             schedule=getattr(c, "dhw_schedule", None) or {}, prices=prices,
             weather_fresh=not running_dhw and weather_ts is not None and 0 <= now - weather_ts <= wf.STALE_S,
@@ -368,7 +372,10 @@ class DhwUsage:
     def refresh(self, now: float) -> None:
         day_start = dt_util.start_of_local_day(dt_util.utc_from_timestamp(now)).timestamp()
         if not self.cache:
-            self.coordinator.dhw_usage = {"state": None, "reason": "no_tank", "comfort_plan": self._comfort(now, {})}
+            self.coordinator.dhw_usage = {
+                "state": None, "reason": "no_tank", "comfort_plan": self._comfort(now, {}),
+                "tank_installed": getattr(self.coordinator, "dhw_present", None) is True,
+            }
             return
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
         self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,

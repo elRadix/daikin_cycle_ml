@@ -90,7 +90,9 @@ async def test_real_monitor_refresh_never_restamps_a_replayed_tank_value(hass):
         assert c.dhw_usage["comfort_plan"]["heating"] is True
         assert c.dhw_usage["comfort_plan"]["tank_c"] == 59.0
         snap.last_sample_ts = NOW+301
+        monitor.advice = {"setpoint_c": 52.0, "setpoint_source": "onecta"}
         monitor.refresh(NOW+301)
+        assert c.dhw_usage["comfort_plan"]["scheduled_reheat"]["target_c"] == 52.0
         assert c.dhw_usage["comfort_plan"]["reason"] == "tank_stale"
         assert c.dhw_usage["comfort_plan"]["heating"] is None
         assert c.dhw_usage["comfort_plan"]["tank_c"] is c.dhw_usage["comfort_plan"]["reserve_level"] is None
@@ -275,3 +277,21 @@ async def test_unexpected_draw_and_sensor_silence_do_not_leak_across_tanks(hass,
         await ma.async_sample(now)
         assert ma.coordinator.dhw_usage["comfort_plan"]["reason"] == "tank_stale"
         assert not put.await_args.args[1][0][2] & dhw_tank.OBSERVED
+
+
+def test_stale_observation_can_be_shown_without_making_reserve_or_advice_live():
+    args = _inputs()
+    result = engine.plan(**{**args, "tank_c": 27.3, "tank_ts": NOW-1400, "setpoint_c": None},
+                         displayed_setpoint_c=52.0)
+    assert result["last_observation"] == {"temp_c": 27.3, "ts": NOW-1400, "reserve_level": "low"}
+    assert result["scheduled_reheat"] == {"start_ts": NOW+4*H, "as_of": NOW, "target_c": 52.0}
+    assert result["reserve_level"] is None and result["tank_c"] is None
+    assert result["status"] == "unavailable" and result["next"]["reason"] == "fallback"
+    for context in ({"source": "runs"}, {"current": {"enabled": False}}, {"ts": NOW-7*H}):
+        plan = engine.plan(**{**args, "schedule": {**args["schedule"], **context}})
+        assert "scheduled_reheat" not in plan
+    for sample in (None, NOW+1):
+        assert "last_observation" not in engine.plan(**{**args, "tank_ts": sample})
+    for litres, max_c in ((None, 53), (230, None), (230, 41)):
+        plan = engine.plan(**{**args, "litres": litres, "hp_max_c": max_c})
+        assert plan["last_observation"]["reserve_level"] is None
