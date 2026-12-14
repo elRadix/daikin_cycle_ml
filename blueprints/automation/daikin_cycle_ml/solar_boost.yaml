@@ -19,7 +19,7 @@ blueprint:
     smaller when they ran on the grid.
 
 
-    Version 1.0.0. Starts in Advise: it shows in the Efficiency card
+    Version 1.0.1. Starts in Advise: it shows in the Efficiency card
     (Control tab) when it would boost and how much solar it would use. Act
     and Ask open after the readiness checks and 14 days of advice with a
     score. Read the guide and the risks first:
@@ -190,7 +190,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.0.0"
+  bp_version: "1.0.1"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"
   p1p2: "{{ ctl.get('p1p2') or {} }}"
@@ -279,8 +279,9 @@ variables:
 
   # #645 / #653: Advise first, Act / Ask only once the gate opens
   run_mode_in: !input run_mode
-  act_gate: "{{ state_attr(control_sensor, 'act_gate') if control_sensor else none }}"
-  act_ok: "{{ act_gate is not mapping or (act_gate.get(me) or {}).get('allowed', false) }}"
+  act_gate: "{{ state_attr(control_sensor, 'act_gate') if control_sensor and has_value(control_sensor) else none }}"
+  my_act_gate: "{{ act_gate.get(me) if me and act_gate is mapping else none }}"
+  act_ok: "{{ my_act_gate is mapping and my_act_gate.get('allowed') is sameas true }}"
   run_mode: "{{ run_mode_in if run_mode_in == 'advise' or act_ok else 'advise' }}"
   me_adv: "{{ (state_attr(control_sensor, 'advice') or []) | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and me else {} }}"
   would: "{{ 'Solar boost ' ~ (boost.get('start') | timestamp_custom('%H:%M')) ~ '-' ~ (boost.get('end') | timestamp_custom('%H:%M')) if boost else '' }}"

@@ -279,10 +279,12 @@ def _move_attr(want: str | None, *, temp: bool = False, reason: str | None = Non
 async def test_blueprint_moves_raises_the_target_and_puts_both_back(hass: HomeAssistant, tmp_path: Path) -> None:
     hass.states.async_set(ENT, "heat_pump", HEATER["attributes"])          # Onecta online, setpoint not settable
     hass.states.async_set(ESP["entity_id"], ESP["state"], ESP["attributes"])
-    await _ctrl(hass)
     controls = {"onecta": {"dhw": ENT}, "espaltherma_v2": {"dhw_target": ESP["entity_id"]}}
     calls = await _setup(hass, tmp_path, "smart_hot_water.yaml", {"run_mode": "act"},
                          _bp_attrs(_move_attr("move"), controls))
+    await _run(hass)
+    assert not calls["daikin_onecta.set_schedule_data"]                    # no readiness sensor yet
+    await _ctrl(hass)
     await _run(hass)
     w = calls["daikin_onecta.set_schedule_data"]
     assert len(w) == 1 and w[0].data["entity_id"] == [ENT]
@@ -307,14 +309,16 @@ async def test_blueprint_moves_raises_the_target_and_puts_both_back(hass: HomeAs
     hass.states.async_set(DCM, "running", _bp_attrs(_move_attr(None, temp=False, reason="held"), controls))
     await _run(hass)
     assert [x.data["value"] for x in calls["number.set_value"]][-1] == 51.0
-    # the original block has ended: the schedule goes back, released
-    await _ctrl(hass)
+    # the original block has ended: the schedule goes back even without a readiness sensor
+    hass.states.async_remove(CTRL)
     hass.states.async_set(DCM, "running", _bp_attrs(_move_attr("restore", reason="ended"), controls))
     await _run(hass)
-    back = calls["daikin_onecta.set_schedule_data"][-1].data["schedules"]
+    assert len(w) == 2
+    back = w[-1].data["schedules"]
     assert back["heating"][SID]["actions"]["monday"] == _monday(RAW)
-    rel = [dict(x.data) for x in calls["daikin_cycle_ml.report_action"]][-1]
-    assert rel["kind"] == "release" and rel["entity"] == f"{ENT}#schedule" and "ended" in rel["reason"]
+    releases = [x.data for x in calls["daikin_cycle_ml.report_action"]
+                if x.data["kind"] == "release" and x.data["entity"] == f"{ENT}#schedule"]
+    assert len(releases) == 1 and "ended" in releases[0]["reason"]
     await _stop(hass)
 
 

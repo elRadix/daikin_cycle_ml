@@ -34,7 +34,7 @@ _UNIT_VOL = {"m³": 1.0, "m3": 1.0, "ft³": 0.0283168, "ft3": 0.0283168, "ccf": 
 
 def to_kwh(delta: float, unit: str | None, cv: float) -> float | None:
     """A meter difference in kWh; None for an unknown unit."""
-    u = str(unit or "m³").strip().lower()
+    u = str(unit or "").strip().lower()
     if u in _UNIT_KWH:
         return delta * _UNIT_KWH[u]
     if u in _UNIT_VOL:
@@ -56,7 +56,7 @@ def normalize(raw: Any) -> dict[str, Any]:
 
 def _close(state: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
     g0, g1 = run.get("gas0"), run.get("gas1")
-    gas = None if g0 is None or g1 is None else round(max(0.0, float(g1) - float(g0)), 4)
+    gas = None if g0 is None or g1 is None or run.get("meter_invalid") else round(max(0.0, float(g1) - float(g0)), 4)
     done = {"start_ts": run["start_ts"], "end_ts": run["stop_ts"], "heat_kwh": round(run["heat"], 3),
             "gas": gas, "unit": run.get("unit")}
     if run.get("t_n"):                                     # #644 PR 2: outdoor mean of the run
@@ -67,15 +67,19 @@ def _close(state: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
 
 
 def step(state: dict[str, Any], *, now: float, boiler_on: bool, gas: float | None,
-         unit: str | None, heat_kw: float | None, t_out: float | None = None) -> dict[str, Any] | None:
+         unit: str | None, heat_kw: float | None, t_out: float | None = None,
+         meter: str | None = None) -> dict[str, Any] | None:
     """Follow the boiler; returns a run when it closes."""
     run = state.get("open")
+    unit = str(unit or "").strip().lower() or None
+    if to_kwh(1.0, unit, CV_DEFAULT) is None:
+        gas = None
     if boiler_on:
         if run is None or run.get("stop_ts") is not None and run["stop_ts"] < now:
             if run is not None and run.get("stop_ts") is not None:   # a new run within the tail
                 _close(state, run)
             run = {"start_ts": now, "stop_ts": None, "last": now, "heat": 0.0,
-                   "gas0": gas, "gas1": gas, "unit": unit, "changes": []}
+                   "gas0": gas, "gas1": gas, "unit": unit, "meter": meter, "changes": []}
             state["open"] = run
             return None
         dt = min(MAX_DT_S, max(0.0, now - run["last"]))
@@ -84,13 +88,13 @@ def step(state: dict[str, Any], *, now: float, boiler_on: bool, gas: float | Non
         if t_out is not None:
             run["t_sum"] = run.get("t_sum", 0.0) + t_out
             run["t_n"] = run.get("t_n", 0) + 1
-        _reading(run, now, gas)
+        _reading(run, now, gas, unit, meter)
         return None
     if run is None:
         return None
     if run.get("stop_ts") is None:
         run["stop_ts"] = now
-    _reading(run, now, gas)
+    _reading(run, now, gas, unit, meter)
     ch = run.get("changes") or []
     cadence = ch[-1] - ch[-2] if len(ch) >= 2 else TAIL_MAX_S
     waited = now - run["stop_ts"]
@@ -99,12 +103,25 @@ def step(state: dict[str, Any], *, now: float, boiler_on: bool, gas: float | Non
     return None
 
 
-def _reading(run: dict[str, Any], now: float, gas: float | None) -> None:
+def _reading(run: dict[str, Any], now: float, gas: float | None, unit: str | None,
+             meter: str | None) -> None:
+    if run.get("meter_invalid"):
+        return
+    if (run.get("meter") is not None and meter is not None and run["meter"] != meter) or (
+        run.get("unit") is not None and unit is not None and str(run["unit"]).strip().lower() != unit
+    ):
+        run["meter_invalid"] = True
+        return
     if gas is None:
         return
     if run.get("gas0") is None:
         run["gas0"] = gas
-    elif run.get("gas1") is not None and gas != run["gas1"]:
+        run["unit"] = unit
+        run["meter"] = meter
+    if run.get("gas1") is not None and gas < run["gas1"]:
+        run["meter_invalid"] = True
+        return
+    if run.get("gas1") is not None and gas != run["gas1"]:
         run["changes"] = [*(run.get("changes") or []), now][-2:]
     run["gas1"] = gas
 

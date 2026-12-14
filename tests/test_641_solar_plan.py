@@ -148,9 +148,9 @@ def test_plan_sizes_and_times_the_boost() -> None:
     assert d["base_src"] == "default" and d["ok"]
     # two sunny blocks: the bigger one wins
     two = _plan(pv_kwh={9 * H: 2.0, 10 * H: 0.0, 12 * H: 3.0, 13 * H: 3.0})
-    assert two["start"] == 12 * H - 1200.0 and two["end"] == 14 * H
+    assert two["start"] == 12 * H and two["end"] == 14 * H
     first = _plan(pv_kwh={9 * H: 3.0, 10 * H: 3.0, 11 * H: 0.0, 13 * H: 2.0})
-    assert first["start"] == 9 * H - 1200.0 and first["end"] == 11 * H                # the later, smaller block loses
+    assert first["start"] == 9 * H and first["end"] == 11 * H                # the later, smaller block loses
 
 
 def test_battery_target_options() -> None:

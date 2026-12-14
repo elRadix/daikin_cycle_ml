@@ -65,7 +65,8 @@ async def test_espaltherma_target_raised_kept_alive_and_put_back(hass: HomeAssis
     await _run(hass)
     assert [c.data["value"] for c in calls["number.set_value"]][-1] == 56.0
     assert len(_reports(calls)) == 1
-    # the tank is near its setpoint: back to 51 and released
+    # the tank is near its setpoint: restore even without an open gate
+    await _ctrl(hass, held=[{"entity": ESP["entity_id"], "automation": ME, "normal": 51.0}], allowed=False)
     hass.states.async_set(DCM, "running",
                           _attrs({"espaltherma_v2": {"dhw_target": ESP["entity_id"]}}, _plan(False, "tank_hot")))
     await _run(hass)
@@ -178,4 +179,31 @@ async def test_notify_only_sends_a_message_at_the_slot(hass: HomeAssistant, tmp_
     await _run(hass)
     assert not calls["number.set_value"] and not calls["switch.turn_on"]
     assert "boost" in calls["daikin_cycle_ml.notify"][-1].data["message"]
+    await _stop(hass)
+
+
+@HASS
+async def test_act_requires_affirmative_readiness(hass: HomeAssistant, tmp_path: Path) -> None:
+    hass.states.async_set(ESP["entity_id"], ESP["state"], ESP["attributes"])
+    calls = await _setup(hass, tmp_path, BP, {"run_mode": "act", "strategy": "extra"}, _attrs({"espaltherma_v2": {"dhw_target": ESP["entity_id"]}}, _plan()))
+    # The plan is valid even while the control sensor is missing or not ready.
+    hass.states.async_remove(CTRL)
+    await _run(hass)
+    assert not calls["number.set_value"]
+    assert _reports(calls)[-1]["kind"] == "advice"
+    for state, attrs in (
+        ("ok", {}),
+        ("ok", {"act_gate": []}),
+        ("ok", {"act_gate": {"automation.other": {"allowed": True}}}),
+        ("ok", {"act_gate": {ME: True}}),
+        ("ok", {"act_gate": {ME: {"allowed": "false"}}}),
+        ("ok", {"act_gate": {ME: {"allowed": False}}}),
+        ("unavailable", {"act_gate": {ME: {"allowed": True}}}),
+    ):
+        hass.states.async_set(CTRL, state, attrs)
+        await _run(hass)
+        assert not calls["number.set_value"]
+    await _ctrl(hass, allowed=True)
+    await _run(hass)
+    assert [c.data["value"] for c in calls["number.set_value"]] == [56.0]
     await _stop(hass)

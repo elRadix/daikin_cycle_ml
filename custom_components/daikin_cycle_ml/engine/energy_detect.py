@@ -165,9 +165,13 @@ def _num(v: Any) -> float | None:
 def hourly_prices(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, float]]:
     """(start ts, price per kWh) from a provider's price-list attribute,
     sorted, one row per start; [] when the shape is not known."""
+    return [(start, price) for start, _, price in _price_quotes(platform, attrs)]
+
+
+def _price_quotes(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, float | None, float]]:
     keys, tkeys, vkeys, scale = PRICE_ADAPTERS.get(platform, ((), GENERIC_TIME, GENERIC_VALUE, 1.0))
     keys = keys or tuple(k for k, v in attrs.items() if isinstance(v, list))
-    rows: dict[float, float] = {}
+    rows: dict[float, tuple[float | None, float]] = {}
     for key in keys:
         for item in attrs.get(key) or []:
             if not isinstance(item, Mapping):
@@ -175,8 +179,24 @@ def hourly_prices(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, 
             t = next((_ts(item[k]) for k in tkeys if k in item), None)
             v = next((_num(item[k]) for k in vkeys if k in item), None)
             if t is not None and v is not None:
-                rows[t] = round(v * scale, 6)
-    return sorted(rows.items())
+                end = next((_ts(item[k]) for k in ("end", "to", "endsAt", "end_time") if k in item), None)
+                rows[t] = (end, round(v * scale, 6))
+    return [(start, end, price) for start, (end, price) in sorted(rows.items())]
+
+
+def price_intervals(platform: str, attrs: Mapping[str, Any]) -> list[tuple[float, float, float]]:
+    """Bound each quote; never stretch a quote across missing provider rows."""
+    quotes = _price_quotes(platform, attrs)
+    cadence = min((b[0] - a[0] for a, b in zip(quotes, quotes[1:])
+                   if b[0] - a[0] in (900, 1800, 3600)), default=900.0)
+    out = []
+    for i, (start, end, price) in enumerate(quotes):
+        until = start + cadence if end is None else end
+        if i + 1 < len(quotes):
+            until = min(until, quotes[i + 1][0])
+        if until > start:
+            out.append((start, until, price))
+    return out
 
 
 def battery_soc(entities: Sequence[Mapping[str, Any]], battery_meters: Sequence[str]) -> str | None:

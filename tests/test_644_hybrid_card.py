@@ -76,7 +76,7 @@ async def _state(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> dict[s
     monkeypatch.setattr(type(c), "_outdoor_now", lambda self: 10.0)
     c.price_cost = {"periods": {"month": {"price_paid": 0.32}}}        # #643 PR 2: what the heat pump paid
     c._p1p2_fields = {"C-03": {"name": "bivalent_activation_temp", "value": 7.0}}   # read through a P1/P2 bridge
-    c._expect_models = {"cop": {"-10": {"cop": 2.2}, "0": {"cop": 3.0}, "10": {"cop": 4.0}}}
+    c._expect_models = {"cop": {str(t): {"cop": 3 + .125 * (t + 1)} for t in range(-6, 12, 2)}}
     c.hybrid_cost_now = ht.live(hass, c)
     spec = {d["key"]: d for d in sensor.SENSOR_DEFS}["heat_source_cost"]
     return json.loads(json.dumps({"state": spec["value_fn"](None, c), "attributes": spec["attr_fn"](None, c)},
@@ -112,6 +112,7 @@ async def test_heat_source_section(hass: HomeAssistant, monkeypatch: pytest.Monk
     assert 'data-hs="period" class' not in html and 'note warn" data-hs="period"' in html
     adv = hs["attributes"]["now"]["advice"]
     assert adv["action"] == "lower" and adv["t_switch"] is not None and 'note warn" data-hs="advice"' in html
+    assert "(-5.0–11.0 °C)" in en
     assert f"the heat pump makes heat for less above {adv['t_switch']:.1f} °C outside" in en
     assert "Your unit switches to the boiler below 7.0 °C (field setting C-03): lowering it to about" in en
     assert "more than the other" in en and 'data-hs="eta"' in html and "assumed at 90 %" in en

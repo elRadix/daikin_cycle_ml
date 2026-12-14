@@ -199,7 +199,8 @@ def _best_block(rows: Sequence[Mapping[str, Any]]) -> tuple[int, int] | None:
             i += 1
             continue
         j = i
-        while j + 1 < len(rows) and rows[j + 1]["spare"] >= MIN_SPARE_KW * rows[j + 1]["frac"]:
+        while (j + 1 < len(rows) and rows[j + 1]["ts"] == rows[j]["ts"] + H
+               and rows[j + 1]["spare"] >= MIN_SPARE_KW * rows[j + 1]["frac"]):
             j += 1
         tot = sum(r["spare"] for r in rows[i:j + 1])
         if best is None or tot > best[0]:
@@ -265,7 +266,12 @@ def plan(*, hours: Sequence[float], now: float, pv_kwh: Mapping[float, float],
     if boost < MIN_BOOST_KWH:
         out["reason"] = "too_small"
         return out
-    start = max(now, sel[0]["ts"] - 60.0 * (ramp_min or 0.0))
+    start = sel[0]["ts"]
+    ramp_start = max(now, start - 60.0 * (ramp_min or 0.0))
+    # Keep the optional ramp only across forecast-backed time.
+    while start > ramp_start and start - H in pv_kwh:
+        start = max(ramp_start, start - H)
+    start = max(now, start)
     out.update({"ok": True, "start": start, "end": sel[-1]["ts"] + H,
                 "window_spare_kwh": round(sum(r["spare"] for r in sel), 2), "boost_kwh": round(boost, 2),
                 "heat_kwh": round(boost * cop, 2), "extra_k": round(boost * cop / store_kwh_k, 2),

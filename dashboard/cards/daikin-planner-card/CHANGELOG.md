@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.0.3] - 2026-12-14
+
+- Keep Settings tied to the selected heat pump. Device changes discard the old
+  draft and ignore late responses; Settings loads once a previously missing
+  heat pump becomes available (#763).
+
 ## [2.0.2] - 2026-12-13
 
 ### Changed

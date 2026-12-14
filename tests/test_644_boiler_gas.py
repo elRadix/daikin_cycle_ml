@@ -67,7 +67,7 @@ def test_restart_within_the_tail_closes_the_first_run() -> None:
 
 def test_units_and_normalize() -> None:
     assert bg.to_kwh(1.0, "kWh", 11) == 1.0 and bg.to_kwh(3.6, "MJ", 11) == pytest.approx(1.0)
-    assert bg.to_kwh(1.0, None, 10.0) == 10.0 and bg.to_kwh(1.0, "ft³", 11) == pytest.approx(0.3115, abs=1e-3)
+    assert bg.to_kwh(1.0, None, 10.0) is None and bg.to_kwh(1.0, "ft³", 11) == pytest.approx(0.3115, abs=1e-3)
     assert bg.to_kwh(1.0, "bar", 11) is None
     st = bg.normalize({"open": "x", "runs": [{"start_ts": 1}, "bad"]})
     assert st["open"] is None and len(st["runs"]) == 1 and bg.normalize(None) == bg.new_state()

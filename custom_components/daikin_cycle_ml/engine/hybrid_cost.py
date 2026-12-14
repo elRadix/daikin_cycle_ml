@@ -78,10 +78,11 @@ def judge_runs(runs: Iterable[Mapping[str, Any]], *, el_at: Callable[[float], fl
         if heat < MIN_HEAT_KWH or el is None or gas is None or cop is None:
             continue
         g = bg.to_kwh(float(r["gas"]), r.get("unit"), cv) if r.get("gas") is not None else None
+        measured = g is not None
         g = heat / eta if g is None else g                     # no meter for this run: by the efficiency
         cost, alt = g * gas, heat / cop * el
         out.append({"src": "boiler", "ts": float(r["start_ts"]), "heat": heat, "cost": cost, "alt": alt,
-                    "measured": r.get("gas") is not None})
+                    "measured": measured})
     return out
 
 
@@ -116,6 +117,10 @@ def day_item(day: str, items: Sequence[Mapping[str, Any]], *, eta: float, eta_so
                     "eur_per_kwh_heat": _r(cost / h, 4) if h > 0 else None}
         heat += h
         right += ok
+    boiler = [i for i in items if i["src"] == "boiler"]
+    out["boiler"]["measured_runs"] = sum(i.get("measured") is True for i in boiler)
+    out["boiler"]["estimated_runs"] = sum(i.get("measured") is False for i in boiler)
+    out["boiler"]["unknown_runs"] = len(boiler) - out["boiler"]["measured_runs"] - out["boiler"]["estimated_runs"]
     out["heat_kwh"] = _r(heat)
     out["cost"] = _r(out["heat_pump"]["cost"] + out["boiler"]["cost"], 4)
     out["lost"] = _r(out["heat_pump"]["lost"] + out["boiler"]["lost"], 4)
@@ -130,6 +135,11 @@ def aggregate(items: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     per = {src: {"heat_kwh": _r(sum(float(i[src]["heat_kwh"]) for i in days)),
                  "cost": _r(sum(float(i[src]["cost"]) for i in days), 2),
                  "lost": _r(sum(float(i[src]["lost"]) for i in days), 2)} for src in ("heat_pump", "boiler")}
+    for key in ("measured_runs", "estimated_runs"):
+        per["boiler"][key] = sum(int(i["boiler"].get(key, 0)) for i in days)
+    per["boiler"]["unknown_runs"] = sum(
+        int(i["boiler"].get("unknown_runs", i["boiler"].get("n", 0))) for i in days
+    )
     return {"days": len(days), "heat_kwh": _r(heat), "cost": _r(sum(float(i["cost"]) for i in days), 2),
             "lost": _r(sum(float(i["lost"]) for i in days), 2),
             "right_share": _r(right / heat) if heat > 0 else None, **per}

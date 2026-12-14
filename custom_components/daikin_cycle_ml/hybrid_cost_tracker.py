@@ -20,6 +20,7 @@ converted with the calorific value).
 from __future__ import annotations
 
 import datetime as dt
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -101,6 +102,31 @@ def _now_price(hass: HomeAssistant, src: Mapping[str, Any] | None) -> float | No
     return cl.tariff(src, _num(st.state)) if st is not None else None
 
 
+def _measured_weather(bands: Mapping[str, Any], outdoor: float | None) -> dict[str, dict[str, float]]:
+    """Contiguous measured COP bands covering the current outdoor temperature."""
+    if outdoor is None or not math.isfinite(outdoor):
+        return {}
+    points: dict[float, float] = {}
+    for key, row in bands.items():
+        low = _num(key)
+        if low is None or not math.isfinite(low) or not isinstance(row, Mapping):
+            continue
+        if row.get("src") not in (None, "meter", "hourly"):
+            continue
+        cop = _num(row.get("cop"))
+        if cop is not None and hc.COP_RANGE[0] <= cop <= hc.COP_RANGE[1]:
+            points[low] = cop
+    groups: list[list[float]] = []
+    for low in sorted(points):
+        if not groups or low != groups[-1][-1] + de.BAND_K:
+            groups.append([])
+        groups[-1].append(low)
+    for group in groups:
+        if group[0] <= outdoor < group[-1] + de.BAND_K:
+            return {str(low): {"cop": points[low]} for low in group}
+    return {}
+
+
 def live(hass: HomeAssistant, coordinator: Any) -> dict[str, Any] | None:
     if not is_hybrid(coordinator):
         return None
@@ -108,11 +134,24 @@ def live(hass: HomeAssistant, coordinator: Any) -> dict[str, Any] | None:
     fn = getattr(coordinator, "_outdoor_now", None)
     t_out = _num(fn()) if callable(fn) else None
     el_now, gas_now = _now_price(hass, cl.price_source(coordinator)), _now_price(hass, gas_source(hass, coordinator))
-    bands = _bands(coordinator)
+    bands = _measured_weather(_bands(coordinator), t_out)
     out = hc.compare(el_now, gas_now, eta, de.cop_at(bands, t_out))
+    centres = [float(k) + de.BAND_K / 2 for k in bands]
+    support = (min(centres), max(centres)) if len(centres) > 1 else None
+    if support is not None and (t_out is None or not support[0] <= t_out <= support[1]):
+        support = None
+
+    def covered_cop(t: float) -> float | None:
+        return de.cop_at(bands, t) if support is not None and support[0] <= t <= support[1] else None
+
     paid = _paid(coordinator)
-    adv = hc.switch_over(lambda t: de.cop_at(bands, t), el=paid if paid is not None else el_now, gas=gas_now, eta=eta,
+    adv = hc.switch_over(covered_cop, el=paid if paid is not None else el_now, gas=gas_now, eta=eta,
                          setting=_setting(coordinator))
+    if (adv["always"] is not None and support is not None
+            and (support[0] > hc.T_SCAN[0] or support[1] < hc.T_SCAN[1])):
+        # A local advantage is not evidence that either source always wins.
+        adv.update(always=None, action=None, reason="insufficient_weather_coverage")
+    adv["support_c"] = list(support) if support is not None else None
     adv["el_from"] = "month_paid" if paid is not None else "now"
     return {**out, "eta": eta, "eta_source": eta_src, "t_out": t_out, "advice": adv}
 
@@ -137,9 +176,18 @@ async def _cop_hours(coordinator: Any, lo: float, hi: float) -> dict[float, floa
 
 
 def _day_cop(by_day: Mapping[str, Mapping[str, Mapping[str, Any]]], day: str) -> float | None:
-    data = ((by_day.get(day) or {}).get(pr.ALL) or {}).get("data") or {}
-    th, el = _num(data.get("th_kwh")), _num(data.get("el_kwh"))
-    return th / el if th is not None and el else None
+    report = (by_day.get(day) or {}).get(pr.ALL) or {}
+    if set(report.get("checks") or ()) & pr.ENERGY_CHECKS:
+        return None
+    data = report.get("data") or {}
+    if "cop" in data:
+        cop = _num(data["cop"])
+    else:
+        # Legacy reports did not store a separate COP. Do not apply this
+        # fallback to a modern report that explicitly withheld its COP.
+        th, el = _num(data.get("th_kwh")), _num(data.get("el_kwh"))
+        cop = th / el if th is not None and el and el > 0 else None
+    return cop if cop is not None and hc.COP_RANGE[0] <= cop <= hc.COP_RANGE[1] else None
 
 
 def _empty(coordinator: Any, reason: str) -> dict[str, Any]:
@@ -161,9 +209,24 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
     if st.get("since") is None:
         st["since"] = _shift(final[-1], 1) if final else None
     since = st["since"]
-    todo = [d for d in final if since is not None and d >= since and d not in days]
     eta, eta_src = eta_of(coordinator)
     meter = _meter(coordinator)
+    closed_counts: dict[str, int] = dict(st.get("closed_boiler_runs") or {})
+    runs_by_day: dict[str, list[Mapping[str, Any]]] = {}
+    for run in meter.state["runs"]:
+        day = dt.datetime.fromtimestamp(float(run["start_ts"]), tz).date().isoformat()
+        runs_by_day.setdefault(day, []).append(run)
+
+    def needs_update(day: str) -> bool:
+        if day not in days:
+            return True
+        # Older cached rows only tracked judged runs; do one repair when
+        # more closed evidence becomes available. Do not recalculate when
+        # the boiler meter's bounded raw history has merely pruned runs.
+        baseline = closed_counts.get(day, (days[day].get("boiler") or {}).get("n", 0))
+        return len(runs_by_day.get(day, ())) > (_num(baseline) or 0)
+
+    todo = [d for d in final if since is not None and d >= since and needs_update(d)]
     if todo:
         lo, hi = _start(todo[0], tz), _start(_shift(todo[-1], 1), tz)
         hp_id = es.meters(hass, coordinator)["heat_pump"]
@@ -171,7 +234,7 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
         if isinstance(hp_id, str):
             hp = (await es._hourly(hass, [hp_id], dt.datetime.fromtimestamp(lo, tz),   # pylint: disable=protected-access
                                    dt.datetime.fromtimestamp(hi, tz))).get(hp_id) or {}
-        runs = [r for r in meter.state["runs"] if lo <= float(r["start_ts"]) < hi]
+        runs = [r for d in todo for r in runs_by_day.get(d, ())]
         hours = sorted({h for h in hp if lo <= h < hi} | {float(r["start_ts"]) // H * H for r in runs})
         el = await _hour_prices(hass, src, lo, hours)
         gas = await _hour_prices(hass, gsrc, lo, hours)
@@ -184,14 +247,17 @@ async def async_update(hass: HomeAssistant, coordinator: Any, *, final: Sequence
             def run_cop(r: Mapping[str, Any], fallback: float | None = day_cop) -> float | None:
                 return de.cop_at(bands, _num(r.get("t_out"))) if bands and r.get("t_out") is not None else fallback
 
-            items = hc.judge_runs([r for r in runs if d_lo <= float(r["start_ts"]) < d_hi],
+            day_runs = runs_by_day.get(d, [])
+            items = hc.judge_runs(day_runs,
                                   el_at=lambda ts: el.get(ts // H * H), gas_at=lambda ts: gas.get(ts // H * H),
                                   eta=eta, cop_at=run_cop, cv=cv)
             items += hc.judge_hours({h: (hp[h], cops.get(h, day_cop), el.get(h), gas.get(h))
                                      for h in hp if d_lo <= h < d_hi}, eta=eta)
             days[d] = hc.day_item(d, items, eta=eta, eta_source=eta_src)
+            closed_counts[d] = len(day_runs)
         days = dict(sorted(days.items())[-KEEP_DAYS:])
-    new = {"v": hc.COST_VERSION, "since": since, "days": days}
+    new = {"v": hc.COST_VERSION, "since": since, "days": days,
+           "closed_boiler_runs": {d: n for d, n in closed_counts.items() if d in days}}
     if new != stored:
         await coordinator.db.async_set_model_state(STATE_KEY, new)
     last = final[-1] if final else None

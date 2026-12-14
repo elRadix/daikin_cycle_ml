@@ -1,0 +1,63 @@
+"""Hybrid cost advice may only use observed outdoor temperatures."""
+from types import SimpleNamespace
+
+import pytest
+
+from custom_components.daikin_cycle_ml import hybrid_cost_tracker as ht
+from custom_components.daikin_cycle_ml.boiler_meter import BoilerMeter
+
+
+def _live(bands, outdoor, setting=4):
+    c = SimpleNamespace(
+        data=SimpleNamespace(is_hybrid=True),
+        energy_setup={"lines": {"import_price": {"number": .30}}},
+        options={"gas_price_kwh": .10},
+        _expect_models={"cop": bands}, _p1p2_fields={"C-03": {"value": setting}},
+        _outdoor_now=lambda: outdoor,
+    )
+    c.boiler_meter = BoilerMeter.__new__(BoilerMeter)
+    c.boiler_meter.coordinator = c
+    return ht.live(SimpleNamespace(states={}), c)
+
+
+@pytest.mark.parametrize(("bands", "outdoor"), [
+    ({"10": {"cop": 4}}, -10),
+    ({"-10": {"cop": 2}, "10": {"cop": 4}}, 0),
+    ({"0": {"cop": 2, "src": "rated"}, "2": {"cop": 4, "src": "rated"}}, 2),
+    ({}, 2), ({"0": {"cop": 2}, "2": {"cop": 4}}, None),
+])
+def test_unobserved_weather_cannot_give_a_switch_action(bands, outdoor):
+    result = _live(bands, outdoor)
+    assert result["cop"] is None
+    assert result["advice"]["reason"] is not None
+    assert all(result["advice"][key] is None for key in ("always", "action", "t_switch"))
+
+
+def test_adjacent_measured_bands_allow_a_supported_crossing():
+    result = _live({"0": {"cop": 2, "src": "meter"}, "2": {"cop": 4, "src": "hourly"}}, 2)
+    assert result["cop"] == 3.0
+    assert result["advice"]["t_switch"] == 2.0
+    assert result["advice"]["action"] == "lower"
+    assert result["advice"]["support_c"] == [1, 3]
+
+
+@pytest.mark.parametrize("cop", [2, 4])
+def test_local_cost_is_useful_without_an_all_weather_decision(cop):
+    single = _live({"0": {"cop": cop}}, 0.5)
+    assert single["cop"] == cop
+    out = _live({"0": {"cop": cop}, "2": {"cop": cop}}, 2)
+    assert out["cheaper"] is not None
+    assert out["advice"]["always"] is None and out["advice"]["action"] is None
+
+
+def test_full_scan_measurements_can_still_support_an_always_verdict():
+    result = _live({str(t): {"cop": 4} for t in range(-26, 22, 2)}, 2)
+    assert result["advice"]["always"] == "heat_pump"
+    assert result["advice"]["action"] == "lowest"
+
+
+def test_invalid_bands_and_outer_bin_edge_do_not_expand_switch_support():
+    result = _live({"0": {"cop": 2}, "2": {"cop": 4}, "4": {"cop": 99},
+                    "nan": {"cop": 4}, "8": False, "x": {"cop": 3}}, 3.5)
+    assert result["cop"] == 4
+    assert result["advice"]["action"] is None

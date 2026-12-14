@@ -37,6 +37,7 @@ No Home Assistant import (engine rule). Pure, no I/O.
 from __future__ import annotations
 
 import datetime as dt
+from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -62,26 +63,30 @@ def day_hours(day: dt.date, tz: dt.tzinfo) -> list[float]:
     return [start + k * H for k in range(int(round((end - start) / H)))]
 
 
-def step_mean(points: Sequence[tuple[float, float]], start: float, end: float) -> float | None:
+def step_mean(points: Sequence[tuple[float, float | None]], start: float, end: float, *, complete: bool = False) -> float | None:
     """Time-weighted mean of a step series over ``start``..``end`` (from its
     first value inside the window when none came before it)."""
     before = [v for t, v in points if t <= start]
     inside = [(t, v) for t, v in points if start < t < end]
-    if not before and not inside:
+    if not before and (complete or not inside):
         return None
     s0, cur = (start, before[-1]) if before else inside[0]
     total, last = 0.0, s0
     for t, v in inside:
-        total += cur * (t - last)
+        if cur is None and t > last:
+            return None
+        total += (cur or 0.0) * (t - last)
         cur, last = v, t
+    if cur is None:
+        return None
     total += cur * (end - last)
     return total / (end - s0)
 
 
-def price_row(hours: Sequence[float], prices: Sequence[tuple[float, float]]) -> list[dict[str, Any]]:
+def price_row(hours: Sequence[float], prices: Sequence[tuple[float, float | None]], *, complete: bool = False) -> list[dict[str, Any]]:
     """The hour's price: the time-weighted mean of its quarters (#643: 15-min
     prices) or the hour price itself."""
-    vals = [None if (m := step_mean(prices, h, h + H)) is None else round(m, 6) for h in hours]
+    vals = [None if (m := step_mean(prices, h, h + H, complete=complete)) is None else round(m, 6) for h in hours]
     known = [v for v in vals if v is not None]
     levels: list[str | None] = [None] * len(vals)
     if len(known) >= 3:
@@ -130,11 +135,10 @@ def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, p
               solar: Sequence[dict[str, Any]], t_out: Sequence[dict[str, Any]], cop_at: Callable[[float], float],
               heat_kwh: float, loss_kw: float, export_price: float | None) -> list[dict[str, Any]]:
     """The cheapest slot for each reheat still ahead today."""
-    idx = {h: k for k, h in enumerate(hours)}
     out: list[dict[str, Any]] = []
     for at in reheats:
-        hk = idx.get(at - at % H) if at >= now else None
-        if hk is None:
+        hk = bisect_right(hours, at) - 1
+        if at < now or hk < 0 or at >= hours[hk] + H:
             continue
 
         def cost(k: int, lead_h: float) -> float | None:
@@ -150,7 +154,7 @@ def dhw_moves(reheats: Sequence[float], *, hours: Sequence[float], now: float, p
             continue
         best = (hk, base)
         for k in range(max(0, hk - DHW_LEAD_H), hk):
-            if hours[k] + H <= now:
+            if hours[k] < now:
                 continue
             c = cost(k, (at - hours[k]) / H)
             if c is not None and c < best[1] - 1e-9:
@@ -269,7 +273,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
     measured_out, forecast_t, runs, tank_samples, dhw, house."""
     hours = day_hours(day, tz)
     end = hours[-1] + H
-    price = price_row(hours, inp.get("prices") or [])
+    price = price_row(hours, inp.get("prices") or [], complete=inp.get("price_kind") == "dynamic")
     solar = solar_row(hours, inp.get("solar_wh") or {}) if inp.get("solar_wh") else []
     fc: Callable[[float], float | None] = inp.get("forecast_t") or (lambda ts: None)
     t_out = t_out_row(hours, now, inp.get("measured_out") or {}, fc)
