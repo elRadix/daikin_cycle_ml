@@ -422,3 +422,4 @@ tests under xdist (pass alone).
 | a29d87a | #837 / #827 / #651: hot-water training coverage uses the 23-, 24- or 25-hour local day. Full CI, Hassfest and HACS green; the 80% training gate and wall-clock labels are unchanged. Real-home training validation remains open. |
 | dca21b1 | #836 / #834 / #820: a confirmed duplicate cycle no longer trains live ML twice, including after a database reopen. Full CI, Hassfest and HACS green; wider replay/restart and retention parity remains open. |
 | fc0a2c2 | #838 / #826: Reports, Forecast and Savings use Home Assistant's local dates for new daily totals and rollups, including restart and DST. Full CI, Hassfest and HACS green; existing archived dates and measured totals were not rewritten. |
+| ef79c2c | #843 / #842 / #820: use each closed cycle's mode and only earlier runs in the replay window to learn the duration cutoff. Full CI, Hassfest and HACS green; graceful restart and retention validation stay separate. |
