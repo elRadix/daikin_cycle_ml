@@ -101,11 +101,20 @@ async def test_cycle_runtime_splits_at_configured_midnight(tmp_path):
     try:
         db.report_tz = ZoneInfo("Europe/Brussels")
         start = datetime(2026, 1, 1, 22, 30, tzinfo=UTC).timestamp()
+        c = _coord(db)
+        c.hass = SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Brussels"))
+        c.detector = SimpleNamespace(state="running", snapshot=lambda: {"start_ts": start, "mode": "heating"})
+        c._refresh_daily_summary_recent = AsyncMock()
         with freeze_time("2026-01-01T23:30:00+00:00"):
-            for day in ("2026-01-01", "2026-01-02"):
-                await db.async_rollup_day(day, open_cycle={"start_ts": start, "mode": "heating"})
+            await c._maybe_rollup_today_live(time.time())
+        c._refresh_daily_summary_recent.assert_awaited_once()
         conn = db._require()
         async with conn.execute("SELECT day,total_duration_s FROM daily_summary ORDER BY day") as cursor:
             assert [tuple(r) for r in await cursor.fetchall()] == [("2026-01-01", 1800), ("2026-01-02", 1800)]
     finally:
         await db.async_close()
+
+
+def test_invalid_report_timezone_preserves_legacy_fallback():
+    hass = SimpleNamespace(config=SimpleNamespace(time_zone="Invalid/Timezone"))
+    assert store.report_zone(hass) is None

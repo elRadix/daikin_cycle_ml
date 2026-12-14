@@ -95,7 +95,7 @@ def _green(by_day: Mapping[str, Mapping[str, Any]], fresh: Mapping[str, Any], da
 async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None,
                         reset: bool = False) -> dict[str, Any]:
     now = time.time() if now is None else now
-    tz = dt_util.get_default_time_zone()
+    tz = rp.report_zone(hass) or dt_util.get_default_time_zone()
     today = dt.datetime.fromtimestamp(now, tz).date().isoformat()
     first = _shift(today, -DAYS_BACK)
     db = coordinator.db

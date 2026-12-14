@@ -4778,13 +4778,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not isinstance(end_ts, (int, float)):
             return
         try:
-            end_day = self._report_day(float(end_ts))
+            tz = _report_sources.report_zone(getattr(self, "hass", None))
+            end_day = _report_sources.local_day(float(end_ts), tz)
             await self.db.async_rollup_day(end_day)
             # v1.19.7 #260: cross-midnight — rollup start_day too so the
             # pro-rata attribution applies to both source and target day.
             start_ts = record.get("start_ts")
             if isinstance(start_ts, (int, float)):
-                start_day = self._report_day(float(start_ts))
+                start_day = _report_sources.local_day(float(start_ts), tz)
                 if start_day != end_day:
                     await self.db.async_rollup_day(start_day)
         except Exception:
@@ -4830,7 +4831,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # the rollup so it is visible on every day it covers (a run
             # crossing midnight shows on both days while still going).
             open_cycle = _open_cycle_from_detector(det)
-            for day in _days_covered(open_cycle, now, self._report_zone()):
+            tz = _report_sources.report_zone(getattr(self, "hass", None))
+            for day in _days_covered(open_cycle, now, tz):
                 await db.async_rollup_day(day, open_cycle=open_cycle)
         except Exception:
             _LOGGER.exception("live daily rollup failed")
