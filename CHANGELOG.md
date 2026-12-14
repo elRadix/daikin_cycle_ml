@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Record the published beta.2 snapshot and its remaining field-validation gates in the beta roadmap.
+
 ## [2.0.0-beta.2] - 2026-12-14
 
 ### Added

@@ -2,11 +2,12 @@
 
 Branch `beta` started from `origin/main` at `e94de47` (v1.40.2).
 The public pre-release `v2.0.0-beta.1` is the frozen snapshot at
-`3b2beb6`; it was not merged into `main`. This plan's current beta
-status is verified through `7b03b32`, including 29 audit fixes in #793 and
-#794, the Smart Hot Water comfort preview in #796, and the hybrid and
-heat-loss fixes merged from main in #798. Those later changes are
-**unreleased**, not part of that tag.
+`3b2beb6`. The current public pre-release is
+[`v2.0.0-beta.2`](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.2),
+tagged at `ab5f2bb` and published on 2026-12-14. It includes the 29 audit
+fixes in #793 and #794, the Smart Hot Water comfort preview in #796, and
+the v1.40.4 stable fixes. These beta snapshots were not merged into `main`;
+`v1.40.4` remains the stable release.
 The roadmap issue [#653](https://github.com/elRadix/daikin_cycle_ml/issues/653)
 is authoritative; this file maps it onto commits and keeps the status.
 
@@ -34,7 +35,7 @@ Notes found while reading:
 | #658 | Energy setup auto-detect | M1 | open |
 | #651 | Learned hot-water demand (tank) | M1 | open |
 | #642 | Smart hot water: best reheat slot from the user's schedule | M1 | open |
-| #795 | Smart Hot Water comfort forecast and Planner tab redesign | M4 follow-up | open; preview done (`ceade3b`); field validation blocked-data |
+| #795 | Smart Hot Water comfort forecast and Planner tab redesign | M4 follow-up | open; advice-only preview shipped in beta.2 (`ceade3b`); field validation blocked-data |
 | #644 | Hybrid price switch | M1 (PR1), M7 | open |
 | #641 | Solar boost | M1 (PR1 moved to #658), M5 | open |
 | #660 | Two-point heating curve advice | M1 | open |
@@ -162,19 +163,19 @@ down as a known limitation with the feature turned off.
 | Energy | Measured against modelled savings kept apart | P1 | done (tests): `test_639_savings_card` (measured badge only when measured), `test_643_planner::test_measured_cop_and_the_cap` |
 | Energy | Planner v2 in a real Home Assistant (user) | P1 | todo |
 | Energy | Forecast skill gating | P1 | done (tests): `test_641_solar_plan::test_forecast_bias_is_learned_and_used_only_with_skill` |
-| Release | Manifest and release version (on the user's go) | P1 | done: 3b2beb6 `2.0.0-beta.1` (const, manifest, pyproject, README badges, issue template, CHANGELOG) |
+| Release | Manifest and release version (on the user's go) | P1 | done: `3b2beb6` for beta.1; `ab5f2bb` for beta.2 |
 | Release | Changelog and known limitations | P1 | done: CHANGELOG [Unreleased], known limitations in `docs/BETA.md` |
 | Release | README and screenshots | P1 | partial: README import buttons on `beta`; Efficiency card 1.24.x screenshots checked in Chromium (season); full screenshot refresh with beta.2 |
 | Release | New blueprint modes documented | P1 | done: `docs/BETA.md` table + BLUEPRINTS.md act gate / upgrade |
 | Release | Beta tester instructions | P1 | done: `docs/BETA.md` |
-| Release | GitHub pre-release after approval (user) | P1 | done: v2.0.0-beta.1 published as pre-release on 3b2beb6 (2026-12-13); v1.40.3 stays latest |
+| Release | GitHub pre-release after approval (user) | P1 | done: beta.1 published on `3b2beb6` (2026-12-13); beta.2 published on `ab5f2bb` (2026-12-14); v1.40.4 remains stable |
 
 **Published beta.1 scope (3b2beb6):** automatic control only where it
 already existed or was permitted by the Act gate. Smart Hot Water, Solar
 Boost and Cheap Hours defaulted to Advise; writing Onecta schedules,
 automatic hybrid switching and the EMHASS bridge were not available.
 
-**Current unreleased beta (7b03b32):** Smart Hot Water can temporarily
+**Published beta.2 scope (ab5f2bb):** Smart Hot Water can temporarily
 move and restore a supported Onecta reheat when the user explicitly
 enables Act and passes the readiness gate; its optional Extra reheat
 mode remains available. Automatic hybrid switching is not implemented;
@@ -185,7 +186,7 @@ in the main fixes for hybrid handoffs, co-fire accounting and heat-loss
 coverage. Reported electricity is preserved; heat and COP that cannot be
 separated from gas stay unknown. A running-hours outdoor mean requires
 75% of the actual local day and cannot override explicitly sparse
-measurements. No new pre-release or real equipment validation is implied.
+measurements. The release does not provide real equipment validation.
 
 **#795 advice-only implementation (ceade3b):** reserve and next-reheat
 forecast, a Hot Water card with measured temperature, estimated reserve,
@@ -356,3 +357,6 @@ tests under xdist (pass alone).
 | 1c7c533 | #794: remaining 22 beta audit fixes across planning, tariffs, report retention, solar, controls, cooldown and hot-water behavior. Together with #793: 29 fixes; automated gates passed, no live confirmation |
 | ceade3b | #796 / #795: unreleased advice-only Hot Water comfort forecast, verified quiet days, paired offline shadow replay, larger temperature-colored tank, event rail and blueprint import link. Focused 64 passed; full local 100% branch coverage; GitHub CI, Hassfest and HACS passed. Real recorded-day comparison remains blocked-data. |
 | 7b03b32 | #798: merge main (e518e20) into beta. #758 fixes cold hybrid handoffs, defrost holds and co-fire attribution; #759 preserves metered power but excludes unassignable heat from Reports 1.9.3; #760 aligns outdoor coverage with main. Local suite reached 100% branch coverage; GitHub CI, Hassfest and HACS passed. No live validation or release. |
+| 8178c8d | #799: record the verified main-to-beta sync and its checks in the roadmap |
+| 9ae71a4 | Merge the v1.40.4 release commit (`ca8e7a4`) into beta and preserve the beta versioning. The stable fixes were already integrated. |
+| ab5f2bb | Publish `v2.0.0-beta.2`: Smart Hot Water schedule move and restoration, Planner 2.1 Hot Water preview, beta audit fixes and stable v1.40.4 fixes. GitHub confirms the tag and pre-release. Release notes report 10,119 tests, 100% coverage, CI and Hassfest; field validation for #795 remains blocked-data. |
