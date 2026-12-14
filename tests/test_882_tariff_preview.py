@@ -40,6 +40,8 @@ async def test_nord_pool_eur_mwh_and_unpublished_tomorrow(
     got = await tp.async_preview(hass, SimpleNamespace(energy_setup=AUTO), NOW + 1)
     assert got == {"provider": "Nord Pool", "currency": "EUR", "basis": "market",
                    "status": "available", "rate": 0.2, "expires": NOW + 900, "through": NOW + 2700,
+                   "market": market, "vat_basis": "excluded", "coverage": "continuous",
+                   "tomorrow_available": False,
                    "cheapest": {"start": NOW + 1800, "end": NOW + 2700, "rate": -0.07}}
     assert [c.args[2]["date"] for c in reply.await_args_list] == ["2026-12-14", "2026-12-15"]
     assert reply.await_args_list[0].args[2]["areas"] == [market]
@@ -107,6 +109,22 @@ async def test_retail_preferred_and_outage_does_not_fall_back(
     assert await tp.async_preview(hass, c, NOW) == {}
 
 
+async def test_new_retail_feed_does_not_replace_selected_market_when_it_is_stale(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hass.config.country = "NL"
+    hass.config.currency = "EUR"
+    MockConfigEntry(domain="energyzero").add_to_hass(hass)
+    reply = AsyncMock(side_effect=[{"prices": _rows(900)}, {}])
+    monkeypatch.setattr(type(hass.services), "async_call", reply)
+    c = SimpleNamespace(energy_setup=AUTO)
+    assert (await tp.async_preview(hass, c, NOW))["provider"] == "EnergyZero"
+    MockConfigEntry(domain="zonneplan").add_to_hass(hass)
+    result = await tp.async_preview(hass, c, NOW + 900)
+    assert result["provider"] == "EnergyZero" and result["status"] == "unavailable"
+    assert [call.args[0] for call in reply.await_args_list] == ["energyzero", "energyzero"]
+
+
 async def test_octopus_import_meters_same_contract_no_export_or_dispatch(hass: HomeAssistant) -> None:
     hass.config.country = "GB"
     hass.config.currency = "GBP"
@@ -115,7 +133,7 @@ async def test_octopus_import_meters_same_contract_no_export_or_dispatch(hass: H
 
     def sensor(serial: str, *, is_export: bool = False, name: str = tariff) -> str:
         key = f"octopus_energy_electricity_{serial}_1"
-        ent = registry.async_get_or_create("sensor", "octopus_energy", serial,
+        ent = registry.async_get_or_create("sensor", "octopus_energy", key + "_current_rate",
                                            suggested_object_id=key + "_current_rate")
         hass.states.async_set(ent.entity_id, "0.2", {
             "mpan": "1", "serial_number": serial, "tariff": name, "is_export": is_export})
@@ -163,7 +181,8 @@ async def test_absolute_intervals_gap_overlap_and_dst(
     c = SimpleNamespace(energy_setup=AUTO)
     got = await tp.async_preview(hass, c, now)
     assert got["through"] == now + 1800 and "cheapest" not in got
-    assert (await tp.async_preview(hass, c, now))["status"] == "unavailable"
+    assert got["coverage"] == "gap"
+    assert (await tp.async_preview(hass, c, now))["reason"] == "overlap"
 
 
 def test_invalid_rows_and_valid_datetime() -> None:
@@ -190,3 +209,79 @@ def test_fixed_tariff_can_shift_heating_to_a_better_cop() -> None:
     assert [(a["kind"], a["start"]) for a in plan["actions"]] == [
         ("preheat", HOURS[15]), ("coast", HOURS[16])]
     assert plan["saving_kwh"] == 1.29 and plan["saving_cost"] == 0.323
+
+
+async def test_energyzero_bounds_and_legacy_hourly_schema(hass, monkeypatch):
+    import voluptuous as vol
+
+    hass.config.country = "NL"
+    hass.config.currency = "EUR"
+    MockConfigEntry(domain="energyzero").add_to_hass(hass)
+    c = SimpleNamespace(energy_setup=AUTO)
+    response = {"prices": [dict(row, timestamp=row["start"]) for row in _rows(3600)]}
+    reply = AsyncMock(side_effect=[response, vol.Invalid("unsupported fields"),
+                                  {"prices": [{"timestamp": _iso(0), "price": .2}]},
+                                  vol.Invalid("bad request"), vol.Invalid("also invalid")])
+    monkeypatch.setattr(type(hass.services), "async_call", reply)
+    assert (await tp.async_preview(hass, c, NOW + 1000))["expires"] == NOW + 3600
+    assert (await tp.async_preview(hass, c, NOW + 1000))["coverage"] == "current_only"
+    day_request = reply.await_args_list[0].args[2]
+    assert day_request["start"] == "2026-12-14T00:00:00+01:00"
+    assert day_request["end"] == "2026-12-16T00:00:00+01:00"
+    assert "interval" not in reply.await_args_list[2].args[2]
+    assert (await tp.async_preview(hass, c, NOW + 1000))["status"] == "unavailable"
+    assert tp._energyzero_intervals([None, {"start": _iso(0), "timestamp": _iso(0), "price": .2}], 900) == []
+    midnight = datetime.fromisoformat("2026-12-15T00:00:00+01:00").timestamp()
+    reply.side_effect = None
+    reply.return_value = {"prices": _rows(900, now=midnight - 900)}
+    future = await tp.async_preview(hass, c, midnight - 1)
+    assert future["tomorrow_available"] is True and future["through"] == midnight + 1800
+
+
+async def test_renamed_octopus_and_exact_import_meter_then_attributed_outage(hass):
+    hass.config.country = "GB"
+    hass.config.currency = "GBP"
+    reg = er.async_get(hass)
+    tariff = "E-1R-AGILE-24-10-01-A"
+
+    def new(domain, provider, uid, name):
+        return reg.async_get_or_create(domain, provider, uid, suggested_object_id=name).entity_id
+
+    meter = new("sensor", "octopus_energy", "consumption", "home_consumption")
+    hi = new("sensor", "octopus_energy", "octopus_energy_electricity_A_1_current_rate", "home_rate")
+    other = new("sensor", "octopus_energy", "octopus_energy_electricity_B_2_current_rate", "other_rate")
+    event = new("event", "octopus_energy", "octopus_energy_electricity_A_1_current_day_rates", "home_rates")
+    attrs = {"mpan": "1", "serial_number": "A", "is_export": False, "tariff": tariff}
+    hass.states.async_set(meter, "12", attrs)
+    hass.states.async_set(hi, "12.5", attrs | {"start": _iso(0), "end": _iso(1800),
+                                             "unit_of_measurement": "p/kWh"})
+    hass.states.async_set(other, "0.4", attrs | {"mpan": "2", "serial_number": "B",
+                                                 "start": _iso(0), "end": _iso(1800),
+                                                 "unit_of_measurement": "GBP/kWh"})
+    c = SimpleNamespace(energy_setup={"lines": {**AUTO["lines"], "grid": {"imports": [meter]}}})
+    got = await tp.async_preview(hass, c, NOW)
+    assert got["rate"] == .125 and got["expires"] == NOW + 1800
+    assert got["coverage"] == "current_only" and "cheapest" not in got
+    assert "mpan" not in got and "serial_number" not in got
+    hass.states.async_set(event, _iso(0), attrs | {"tariff_code": tariff, "rates": _rows(1800, key="value_inc_vat")})
+    assert (await tp.async_preview(hass, c, NOW))["cheapest"]["rate"] == -0.07
+    hass.states.async_set(hi, "unavailable", {})
+    assert (await tp.async_preview(hass, c, NOW)) == {
+        "provider": "Octopus Agile", "currency": "GBP", "basis": "retail", "status": "unavailable",
+        "market": "GB", "vat_basis": "included", "reason": "selected_source_unavailable"}
+    hass.states.async_set(hi, "unavailable", attrs)
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "unavailable"
+    hass.states.async_remove(event)
+    hass.states.async_set(hi, "not a number", attrs | {"unit_of_measurement": "GBP/kWh"})
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "unavailable"
+    c.energy_setup["lines"]["grid"]["imports"] = ["sensor.no_registry", new("sensor", "template", "else", "wrong_platform"), meter]
+    hass.states.async_set(meter, "12", {"is_export": True})
+    assert (await tp.async_preview(hass, c, NOW))["status"] == "ambiguous"
+
+
+async def test_actions_that_return_no_mapping_are_unavailable(hass, monkeypatch):
+    hass.config.country = "NL"
+    hass.config.currency = "EUR"
+    MockConfigEntry(domain="zonneplan").add_to_hass(hass)
+    monkeypatch.setattr(type(hass.services), "async_call", AsyncMock(return_value=[]))
+    assert (await tp.async_preview(hass, SimpleNamespace(energy_setup=AUTO), NOW))["status"] == "unavailable"

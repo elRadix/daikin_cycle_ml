@@ -265,12 +265,25 @@ integrations. Explicit prices, the Energy dashboard and **Not used** still
 take precedence. Auto uses the configured Home Assistant country to filter
 markets when available and never infers it from a weather location.
 
-- GB: Octopus Agile import, matched to a single meter. No Intelligent Go
-  dispatch prices or export rates.
-- BE and FR: Nord Pool for the configured market area. These are wholesale
-  rates, not your bill or a substitute for EDF Tempo.
-- NL: Zonneplan supplier rates, or EnergyZero and Nord Pool market rates.
-  An ambiguous account or market is not picked automatically.
+| Market | Existing Home Assistant feed | What the preview shows |
+|---|---|---|
+| GB | [Octopus Energy: Agile import](https://bottlecapdave.github.io/HomeAssistant-OctopusEnergy/entities/electricity/#current-day-rates), one import meter. Enable that meter's current and next-day rate event entities if disabled. | Half-hour GBP/kWh rates including VAT; no export, Intelligent Go dispatch or Northern Ireland support. |
+| BE, FR, NL | [Nord Pool](https://www.home-assistant.io/actions/nordpool.get_prices_for_date/), for the matching market area. | Wholesale rates, not a supplier bill; not a substitute for EDF Tempo, off-peak schedules or other retail tariffs. |
+| NL | [EnergyZero](https://www.home-assistant.io/actions/energyzero.get_energy_prices/) | Market rates with VAT, not the supplier's all-in rate. |
+| NL | [Zonneplan](https://www.home-assistant.io/actions/zonneplan.get_electricity_prices/), with an electricity contract. | All-in EUR/kWh rates already supplied by Zonneplan; no extra adjustment. |
+
+You do not need to create actions, scripts or template sensors for this
+preview. If accounts or markets remain ambiguous, use the existing manual
+import-price selection. Source contracts have offline regression tests;
+they are not equivalent to verification on a live installation. The public
+[redacted Octopus event excerpt](https://github.com/BottlecapDave/HomeAssistant-OctopusEnergy/discussions/619)
+covers two historical half-hour prices, not account discovery or tomorrow's
+coverage. Nord Pool, EnergyZero and Zonneplan examples are synthetic tests
+of the published interfaces.
+
+[ENGIE Belgium](https://www.home-assistant.io/integrations/engie_be/) is
+not an auto-preview source. Its dynamic EPEX sensors expose wholesale
+price summaries, not the full all-in supplier tariff.
 
 The card identifies the source and how far the continuous quotes extend.
 An unavailable source does not quietly switch to another. Auto is a
