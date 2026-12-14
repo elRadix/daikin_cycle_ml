@@ -58,6 +58,9 @@
 
 ### Fixed
 
+- Score each live heating cycle against the adaptive duration cutoff from
+  prior cycles, so a run cannot change its own training eligibility (#830).
+
 - Reject non-finite or malformed adaptive and behaviour training samples
   without losing valid measurements or treating a real zero as missing (#820).
 - Keep published clustering mode IDs stable across sparse training windows

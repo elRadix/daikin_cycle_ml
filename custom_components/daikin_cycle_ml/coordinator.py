@@ -4727,21 +4727,24 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             mode = record.get("mode") or snap.mode or "unknown"
             # #419: split / cap segments are not compressor runs
             _seg = is_run_segment(record)
-            if not record.get("is_transient"):
-                try:
-                    self.adaptive.observe_cycle(
-                        mode,
-                        None if _seg else record.get("duration_s"),
-                        record.get("off_s"),
-                    )
-                except Exception:
-                    _LOGGER.warning(
-                        "adaptive observe_cycle failed", exc_info=True
-                    )
-            snap.anomaly = self._ml_score_cycle(
-                record, mode, cop_avg=cop_avg, lwt_avg=lwt_avg,
-                segment=_seg,
-            )
+            # The current cycle must not change its own adaptive duration gate.
+            try:
+                snap.anomaly = self._ml_score_cycle(
+                    record, mode, cop_avg=cop_avg, lwt_avg=lwt_avg,
+                    segment=_seg,
+                )
+            finally:
+                if not record.get("is_transient"):
+                    try:
+                        self.adaptive.observe_cycle(
+                            mode,
+                            None if _seg else record.get("duration_s"),
+                            record.get("off_s"),
+                        )
+                    except Exception:
+                        _LOGGER.warning(
+                            "adaptive observe_cycle failed", exc_info=True
+                        )
             result = snap.anomaly
             if self.options.get("action_advice_enabled", True):
                 snap.advice = generate_advice(

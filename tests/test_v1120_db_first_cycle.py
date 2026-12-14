@@ -166,3 +166,32 @@ async def test_rollup_called_after_ml(monkeypatch):
     )
     await c._process_new_cycle(_rec(), _FakeSnap())
     assert order == ["ml", "rollup"]
+
+
+async def test_cycle_does_not_change_its_own_adaptive_duration_gate(monkeypatch):
+    """Prior history says 38 minutes is short; it must not lower its own cutoff."""
+    from custom_components.daikin_cycle_ml import coordinator as co
+    from custom_components.daikin_cycle_ml.ml.adaptive_thresholds import AdaptiveThresholds
+
+    c = _make_coord()
+    c.db.async_merge_cycle_forward = AsyncMock(return_value=None)
+    c.db.async_rollup_cop_hourly = AsyncMock(return_value=0)
+    c.options.update(adaptive_thresholds_enabled=True, short_run_threshold_min=20)
+    c.data = _FakeSnap()
+    c.adaptive = AdaptiveThresholds()
+    for minutes in [20, *([40] * 19)]:
+        c.adaptive.observe_cycle("heating", minutes * 60)
+    # Exercise the restored state used after restart as well as the live close.
+    c.adaptive = AdaptiveThresholds.from_dict(c.adaptive.to_dict())
+    assert c._effective_threshold("short_run_threshold_min", 20) == 39
+    durations = []
+
+    def capture(_baseline, _mode, values, *_args, **_kwargs):
+        durations.append(values["duration_s"])
+        return MagicMock(is_anomaly=False)
+
+    monkeypatch.setattr(co, "evaluate_behaviour", capture)
+    record = _rec() | {"duration_s": 38 * 60, "end_ts": 1000.0 + 38 * 60}
+    await c._process_new_cycle(record, c.data)
+    assert durations == [None]
+    assert c._effective_threshold("short_run_threshold_min", 20) == 38
