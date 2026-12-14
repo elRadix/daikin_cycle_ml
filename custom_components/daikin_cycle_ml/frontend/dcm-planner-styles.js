@@ -13,7 +13,7 @@
     .ic { width: 36px; height: 36px; border-radius: 10px; background: var(--dcm-accent, #0097E0); display: flex; align-items: center;
       justify-content: center; font-size: 18px; flex-shrink: 0; }
     .ht { font-size: 1.25em; font-weight: 800; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hs { font-size: .8em; font-weight: 600; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hs { font-size: .8em; line-height: 1.25; font-weight: 600; color: var(--secondary-text-color); overflow-wrap: anywhere; }
     .hs .stale { color: #E65100; }
     .advo { flex-shrink: 0; font-size: .72em; font-weight: 800; border-radius: 999px; padding: 3px 10px; border: 1px solid var(--divider-color);
       color: var(--secondary-text-color); white-space: nowrap; }
@@ -101,15 +101,28 @@
     .hw-blueprint a { display:inline-flex; align-items:center; color:var(--link-text-color, var(--primary-text-color));
       min-height:44px; font-size:.88em; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
     .hw-blueprint a:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
-    .hero { border-radius: 12px; padding: 12px 14px; background: var(--secondary-background-color); border-left: 5px solid var(--dcm-accent, #0097E0); display: grid; gap: 4px; }
+    .hero { border-radius: 16px; padding: 14px; background: var(--secondary-background-color);
+      background: color-mix(in srgb, var(--dcm-accent, #0097E0) 10%, var(--card-background-color, var(--secondary-background-color)));
+      border: 1px solid var(--divider-color); border-inline-start: 4px solid var(--dcm-accent, #0097E0);
+      display: grid; gap: 5px; overflow-wrap: anywhere; }
+    .hero.decision-stale, .hero.decision-uncertain { border-inline-start-color: var(--warning-color, #e79024); }
     .hero.k-preheat { border-left-color: #F4511E; } .hero.k-coast { border-left-color: #5C6BC0; } .hero.k-dhw_reheat { border-left-color: #8E24AA; } .hero.k-solar_boost { border-left-color: #7CB342; }
     .hk { font-size: .72em; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--secondary-text-color); }
-    .hv { font-size: 1.12em; font-weight: 800; line-height: 1.25; }
+    .hv { font-size: 1.24em; font-weight: 800; line-height: 1.23; margin: 0; color: var(--primary-text-color); }
     .hw { font-size: .88em; line-height: 1.35; }
     .hm2 { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .84em; font-weight: 700; }
     .hm2 .sv { margin: 0; } .hm2 .cf { color: var(--secondary-text-color); }
     .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-    .kpi { background: var(--secondary-background-color); border-radius: 12px; padding: 8px 10px; min-width: 0; border-top: 3px solid transparent; }
+    .kpi { background: var(--card-background-color, var(--secondary-background-color)); border-radius: 12px;
+      padding: 8px 10px; min-width: 0; border: 1px solid var(--divider-color); border-top-width: 3px; overflow-wrap: anywhere; }
+    .today-up .ur .n { white-space: normal; overflow-wrap: anywhere; }
+    .today-up .sh .btn { min-height: 44px; margin: 0; }
+    .tariff-summary { border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px;
+      margin: 0; font-size: .88em; color: var(--primary-text-color); }
+    .hour-picker { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .88em; }
+    .hour-picker select { min-height: 44px; padding: 4px 8px; font: inherit; border: 1px solid var(--divider-color);
+      border-radius: 8px; color: var(--primary-text-color); background: var(--card-background-color, var(--secondary-background-color)); }
+    .hour-picker select:focus-visible { outline: 2px solid var(--primary-color, #0097E0); outline-offset: 2px; }
     .kpi.c-comfort { border-top-color: #0097E0; } .kpi.c-saving { border-top-color: #43A047; } .kpi.c-solar { border-top-color: #FFB300; }
     .kpi.lv-cheap { border-top-color: #43A047; } .kpi.lv-expensive { border-top-color: #E53935; } .kpi.lv-normal { border-top-color: #90A4AE; }
     .kpi .tv { font-size: 1.4em; }
@@ -138,6 +151,7 @@
     .cb .bar { height: 12px; border-radius: 6px; background: var(--divider-color); overflow: hidden; }
     .cb .bar i { display: block; height: 100%; border-radius: 6px; }
     .cb b { font-variant-numeric: tabular-nums; text-align: right; }
+    .cost-details { margin-top: 2px; }
     .status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 999px; overflow: hidden; }
     .seg button { border: 0; background: none; font: inherit; font-size: .8em; font-weight: 700; padding: 0 12px; min-height: 36px; cursor: pointer; color: var(--secondary-text-color); }

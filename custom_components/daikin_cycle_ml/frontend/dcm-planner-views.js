@@ -44,9 +44,11 @@
 
   function planModel(m, a) {
     const raws = Array.isArray(a.actions) ? a.actions : [];
-    return m.planned.slice().sort((x, y) => x.start - y.start || String(x.kind).localeCompare(y.kind)).map((p) => {
+    const now = Math.max(P.model.num(a.now) ?? m.waterClock, m.waterClock);
+    return m.planned.filter((p) => p.start !== null && p.end !== null && p.start < p.end)
+      .sort((x, y) => x.start - y.start || String(x.kind).localeCompare(y.kind)).map((p) => {
       const raw = raws.find((r) => r.kind === p.kind && P.model.num(r.start) === p.start) || null;
-      const it = Object.assign({}, p, { raw, when: m.hhmm(p.start) + "–" + m.hhmm(p.end),
+      const it = Object.assign({}, p, { raw, past: p.end <= now, when: m.hhmm(p.start) + "–" + m.hhmm(p.end),
         comfort: P.today ? P.today.comfort(p.kind, raw, a.house || {}, m.T, m.lang) : null });
       it.details = details(m, it);
       return it;
@@ -56,18 +58,23 @@
   function renderPlan(m) {
     const M = P.model, T = m.T, esc = M.esc;
     const items = m.plan || [];
-    let h = items.length ? `<div class="acts">` + items.map((p) => `<article class="act k-${p.kind}${p.past ? " past" : ""}">`
+    const stale = m.today && m.today.stale;
+    const upcoming = stale ? [] : items.filter((p) => !p.past);
+    const earlier = stale ? items : items.filter((p) => p.past);
+    const cards = (rows) => `<div class="acts">` + rows.map((p) => `<article class="act k-${p.kind}${p.past ? " past" : ""}">`
       + `<div class="ah"><b><span aria-hidden="true">${ICON[p.kind] || "•"}</span> ${esc(p.when)} · ${esc(T.td.kind[p.kind] || p.kind)}</b>`
-      + `<span class="bs">${esc(p.past ? T.pl.done : p.basis || T.basis.modelled)}</span></div>`
+      + `<span class="bs">${esc(stale ? T.td.previous_plan : p.past ? T.pl.done : p.basis || T.basis.modelled)}</span></div>`
       + `<div class="aw"><b>${esc(p.title)}</b></div>`
       + (p.why ? `<div class="aw">${esc(T.pl.why)} ${esc(p.why)}</div>` : "")
       + `<div class="hm2">` + (p.saving ? `<span class="sv${p.cost !== null && p.cost < 0 ? " neg" : ""}">${esc(p.saving)}</span>` : "")
       + (p.comfort ? `<span class="cf">${esc(p.comfort)}</span>` : "") + `</div>`
       + (p.details.length ? `<details><summary class="muted">${esc(T.pl.det)}</summary><div class="kvs">`
         + p.details.map((d) => `<div class="kv"><span>${esc(d[0])}</span><b>${esc(d[1])}</b></div>`).join("") + `</div></details>` : "")
-      + `</article>`).join("") + `</div>`
-      : `<div class="note">${esc(T.nothing_next)}</div>`;
-    const bands = m.bands.filter((b) => !b.past).map((b) => `<span class="chip k-${b.kind}" title="${esc(b.why)}">${esc(b.title)}</span>`);
+      + `</article>`).join("") + `</div>`;
+    let h = upcoming.length ? cards(upcoming)
+      : `<div class="note">${esc(stale ? T.td.stale_explain : m.today && m.today.decision === "uncertain" ? T.td.unknown_explain : T.nothing_next)}</div>`;
+    if (earlier.length) h += `<details class="tlx" data-plan-history${m.planHistoryOpen ? " open" : ""}><summary>${esc(stale ? T.td.previous_plan : T.td.past_head)} (${earlier.length})</summary><div>${cards(earlier)}</div></details>`;
+    const bands = (stale ? [] : m.bands.filter((b) => !b.past && b.end > m.waterClock)).map((b) => `<span class="chip k-${b.kind}" title="${esc(b.why)}">${esc(b.title)}</span>`);
     if (bands.length) h += `<h4>${esc(T.pl.windows)}</h4><div class="chips">${bands.join("")}</div>`;
     return h + P.render.notes(m) + `<div class="note">${esc(T.pl.exec)}</div>`;
   }

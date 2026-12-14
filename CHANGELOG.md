@@ -163,6 +163,10 @@
 
 ### Changed
 
+- Planner card 2.4.0 leads with the current recommendation, distinguishes missing
+  or stale advice from no action, summarizes fixed tariffs without a chart, and
+  makes the detailed timeline keyboard-accessible (#880).
+
 - Record beta turnover datasheet coverage and the optional EMHASS bridge,
   with remaining field validation tracked separately (#631, #656, #877).
 
