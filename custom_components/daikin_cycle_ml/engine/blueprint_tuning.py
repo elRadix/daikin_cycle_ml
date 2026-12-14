@@ -26,7 +26,7 @@ BLUEPRINT_VERSIONS: dict[str, str] = {
     "p1p2_curve_sync": "1.3.0",
     "smart_hot_water": "1.1.2",          # #642 PR 2; beta.2 move mode
     "solar_boost": "1.0.1",              # #641 PR 4
-    "cheap_hours_preheat": "1.0.2",      # #643 PR 4
+    "cheap_hours_preheat": "1.0.3",      # #643 PR 4
 }
 BLUEPRINT_DOMAIN: dict[str, str] = dict.fromkeys(BLUEPRINT_VERSIONS, "automation")
 BLUEPRINT_DOMAIN["p1p2_curve_sync"] = "script"

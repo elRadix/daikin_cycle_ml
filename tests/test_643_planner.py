@@ -23,8 +23,10 @@ from typing import Any
 import pytest
 
 from custom_components.daikin_cycle_ml import plan_builder as pb
+from custom_components.daikin_cycle_ml.engine import advice as adv
 from custom_components.daikin_cycle_ml.engine import day_expect as de
 from custom_components.daikin_cycle_ml.engine import day_plan as dp
+from custom_components.daikin_cycle_ml.engine import price_shift as ps
 from custom_components.daikin_cycle_ml.storage import building_query as bq
 from custom_components.daikin_cycle_ml.storage import report_builder as rb
 from homeassistant.core import HomeAssistant
@@ -94,7 +96,20 @@ async def test_cop_and_capacity_in_home_assistant(hass: HomeAssistant, monkeypat
     await _wire(hass, c, NOON, monkeypatch)
     res = await pb.async_refresh(hass, c, now=NOON)
     assert res["house"]["cop"] == "carnot" and res["house"]["cap"] is None and res["house"]["hp_max_kw"] == 3.0
-    assert len(c.control.state["price_hours"]) == 24                   # #643 PR 4: kept to score the pre-heat advice
+    assert len(c.control.state["dynamic_price_hours"]) == 24           # only dynamic quotes score timing
+    first = list(c.control.state["dynamic_price_hours"])
+
+    async def fixed(_hass: HomeAssistant, _c: Any, start: float) -> tuple[list[tuple[float, float]], str]:
+        return [(start, 0.25)], "fixed"
+
+    with monkeypatch.context() as mp:
+        mp.setattr(pb, "prices", fixed)
+        assert (await pb.async_refresh(hass, c, now=NOON))["price_kind"] == "fixed"
+    c.control.report({"kind": "advice", "blueprint": "cheap_hours_preheat", "automation": "automation.shift",
+                      "action": "Pre-heat", "ask": True, "price_kind": "dynamic"})
+    fixed_advice = c.control.state["advice"][-1]
+    assert fixed_advice["price_kind"] == "fixed" and not fixed_advice.get("ask")
+    assert c.control.state["dynamic_price_hours"] == first             # not overwritten with €0.25
     keep, c.control = c.control, None
     await pb.async_refresh(hass, c, now=NOON)                           # no control tracker: the plan alone
     c.control = keep
@@ -154,3 +169,22 @@ async def test_replay_on_prod1_days(hass: HomeAssistant) -> None:
                     assert sum(pre) / len(pre) < sum(coast) / len(coast), day             # price / COP decides
                     cheaper += 1
     assert replayed >= 20 and cheaper >= 10, (replayed, cheaper)
+
+
+def test_modelled_fixed_tariff_shift_survives_but_settles_unscored() -> None:
+    hours = [k * H for k in range(12, 22)]
+    model = _plan(hours, lambda _: 0.25, lambda k: 12.0 if k < 4 else 0.0,
+                  cop_at=lambda outdoor: 4.5 if outdoor > 0 else 2.5)
+    assert model is not None and model["saving_kwh"] > 0
+    day = {"price_kind": "fixed", "house": {"ok": True}, **model}
+    shifts = ps.windows(day)
+    assert [(w["kind"], w["start"]) for w in shifts] == [("preheat", 15 * H), ("coast", 16 * H)]
+    pre = ps.decide(day, now=15 * H, defrost=False, solar_want=False)
+    assert pre["want"] == "preheat" and "model" in pre["window"]["text"]
+    book: dict[str, Any] = {}
+    adv.record(book, now=15 * H, automation="automation.shift", blueprint="cheap_hours_preheat", role="price_shift",
+               data={"action": "Pre-heat", "price_kind": "fixed", "slot_ts": 15 * H, "check_ts": 16 * H,
+                     "comfort_k": 1.0, "expires_h": 1})
+    assert adv.settle(book, 17 * H) == 2
+    assert book["advice"][0]["outcome"] == {"right": None, "unscored": True}
+    assert adv.score(book, 17 * H, 7)["scored"] == 0

@@ -594,6 +594,9 @@ class ControlTracker:
         """#645: an advice is stored on its own; it is not an action and does
         not make the blueprint a controller of the heat pump."""
         bp = str(data["blueprint"])
+        if bp == "cheap_hours_preheat":
+            price_kind = (getattr(self.coordinator, "day_plan", None) or {}).get("price_kind")
+            data = {**data, "price_kind": price_kind, "ask": price_kind == "dynamic" and data.get("ask")}
         rec = adv.record(self.state, now=now, automation=str(data["automation"]), blueprint=bp,
                          role=ct.BLUEPRINT_ROLES.get(bp, "other"), data=data,
                          room_err_k=adv.room_error(self.state, now))
@@ -756,7 +759,9 @@ class ControlTracker:
             out["readiness"] = backtest_runner.readiness(self.hass, self.coordinator, controls)
             out["backtest"] = getattr(self.coordinator, "backtest", None)
             # #653: Act / Ask only after readiness, backtest and 14 days in Advise with a score
-            gate, changed = rd.gates(self.state, inst, out["readiness"], now)
+            price_kind = (getattr(self.coordinator, "day_plan", None) or {}).get("price_kind")
+            gate, changed = rd.gates(self.state, inst, out["readiness"], now,
+                                     price_shift_dynamic=price_kind == "dynamic")
             out["act_gate"] = gate
             for auto, row in out["blueprints"].items():
                 if auto in gate:

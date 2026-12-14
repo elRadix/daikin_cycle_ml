@@ -14,6 +14,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from . import advice
+
 MIN_HISTORY_DAYS = 14
 MIN_ADVISE_DAYS = 14
 
@@ -133,7 +135,7 @@ def advise_days(state: Mapping[str, Any], automation: str, now: float) -> int:
 
 def _scored(state: Mapping[str, Any], automation: str, blueprint: str, since: float) -> bool:
     return any(r.get("automation") == automation and r.get("blueprint") == blueprint
-               and float(r.get("ts") or 0) >= since and (r.get("outcome") or {}).get("right") is not None
+               and float(r.get("ts") or 0) >= since and advice.scored_outcome(r)
                for r in state.get("advice") or ())
 
 
@@ -150,7 +152,8 @@ def _acted_first(state: Mapping[str, Any], automation: str, blueprint: str, sinc
 
 
 def gates(state: dict[str, Any], instances: Mapping[str, Mapping[str, Any]],
-          checks: Mapping[str, Mapping[str, Any]], now: float) -> tuple[dict[str, dict[str, Any]], bool]:
+          checks: Mapping[str, Mapping[str, Any]], now: float, *,
+          price_shift_dynamic: bool = False) -> tuple[dict[str, dict[str, Any]], bool]:
     """The #653 act gate of every official blueprint instance, and whether
     the state changed. Once a blueprint has done its advise days with a
     shadow score that part stays done (it stops reporting advice when it
@@ -188,12 +191,16 @@ def gates(state: dict[str, Any], instances: Mapping[str, Mapping[str, Any]],
             del book[auto]
             changed = True
         check = checks.get(bp)
-        done = rec.get("done") is not None
+        price_shift = bp == "cheap_hours_preheat"
+        done = rec.get("done") is not None and (not price_shift or rec.get("dynamic_tariff_verified") is True)
+        shadow = done or bool(rec and _scored(state, auto, bp, float(rec.get("since") or 0)))
         gate = act_allowed(check, bool((check or {}).get("backtest")),
                            MIN_ADVISE_DAYS if done else advise_days(state, auto, now),
-                           done or bool(rec and _scored(state, auto, bp, float(rec.get("since") or 0))))
+                           shadow and (not price_shift or price_shift_dynamic))
         if gate["allowed"] and not done and auto in book:
             book[auto]["done"] = now
+            if price_shift:
+                book[auto]["dynamic_tariff_verified"] = True
             changed = True
         out[auto] = {**gate, "gated": True}
     for auto in [a for a, r in book.items() if a not in instances and now - float(r.get("seen") or 0.0) > FORGET_S]:
