@@ -124,6 +124,10 @@
   rounding, so a daily mean below 10 °C doesn't trigger the warm-day rule
   just because it displays as 10.0 °C (#740).
 
+- Replacing a blueprint no longer carries over the previous blueprint's
+  learned house settings or tuning cooldown. The new blueprint starts
+  from the normal house settings and can tune independently (#744).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

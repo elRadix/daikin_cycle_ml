@@ -473,12 +473,12 @@ class ControlTracker:
         hunt = ctx.get("blueprint_hunting")
         if hunt:
             # #625: the settings it now gets (wider than before it hunted)
-            t = (self.state.get("tuning") or {}).get(hunt["automation"]) or {}
-            if t.get("level"):
+            bp = str(hunt.get("blueprint") or "")
+            level = bt.level_for(bp, (self.state.get("tuning") or {}).get(hunt["automation"]))
+            if level:
                 hl = getattr(self.coordinator, "_heat_loss", None) or {}
                 base = ct.suggestions(getattr(self.coordinator, "options", None) or {}, hl.get("turnover_c"))
-                bp = str(hunt.get("blueprint") or "")
-                hunt["tuned_values"] = bt.describe(bp, bt.tuned(base, bp, int(t["level"])))
+                hunt["tuned_values"] = bt.describe(bp, bt.tuned(base, bp, level))
         return states, ctx
 
 

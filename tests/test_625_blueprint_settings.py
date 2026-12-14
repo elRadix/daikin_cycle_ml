@@ -163,7 +163,7 @@ def test_house_or_own_settings_and_the_diff() -> None:
                                           "min_lwt": 25, "max_lwt": 50}
     inst = {"automation.a": {"blueprint": trim, "inputs": {}}, "automation.b": {"blueprint": trim, "inputs": {"house_settings": False}},
             "automation.c": {"blueprint": "learning_phase_guard", "inputs": {}}, "automation.d": {}}
-    per = bt.per_automation(vals, {"automation.b": {"level": 1}}, inst, {"automation.a": "1.3.0"})
+    per = bt.per_automation(vals, {"automation.b": {"level": 1, "blueprint": trim}}, inst, {"automation.a": "1.3.0"})
     assert set(per) == {"automation.a", "automation.b"}
     assert per["automation.a"] == {"values": vals, "level": 0, "house": True, "sync": []}
     assert per["automation.b"]["level"] == 1 and per["automation.b"]["values"]["cooldown_h"] == 2.5
