@@ -1,6 +1,8 @@
 """Config flow for Daikin Cycle ML."""
 from __future__ import annotations
 
+from .model_metadata import effective_supply_phases
+
 import json
 import logging
 from collections.abc import Mapping
@@ -1647,7 +1649,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             vol.Required("electrical"): section(vol.Schema({
                 vol.Required(
                     "supply_phases",
-                    default=str(c.get("supply_phases", 1)),
+                    default=str(effective_supply_phases(c, self.config_entry.data.get("model"))),
                 ): selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=["1", "3"],
