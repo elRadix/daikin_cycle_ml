@@ -37,6 +37,12 @@ DAY = 86400.0
 MODEL = {"a": 2.5, "b": 0.06, "t_min": -3.0, "t_max": 10.0, "runs": 12}
 
 
+@pytest.fixture
+def manual_blueprint_time(freezer: Any) -> None:
+    """Keep the live /2-minute trigger from racing a manual test trigger."""
+    freezer.move_to("2026-12-14 14:01:00+00:00")
+
+
 def _monday(raw: Any) -> dict[str, Any]:
     return raw[ENT]["schedules"]["heating"][SID]["actions"]["monday"]
 
@@ -277,6 +283,7 @@ def _move_attr(want: str | None, *, temp: bool = False, reason: str | None = Non
     return out
 
 
+@pytest.mark.usefixtures("manual_blueprint_time")
 @HASS
 async def test_blueprint_moves_raises_the_target_and_puts_both_back(hass: HomeAssistant, tmp_path: Path) -> None:
     hass.states.async_set(ENT, "heat_pump", HEATER["attributes"])          # Onecta online, setpoint not settable
@@ -325,6 +332,7 @@ async def test_blueprint_moves_raises_the_target_and_puts_both_back(hass: HomeAs
     await _stop(hass)
 
 
+@pytest.mark.usefixtures("manual_blueprint_time")
 @HASS
 async def test_blueprint_onecta_setpoint_advise_and_drop(hass: HomeAssistant, tmp_path: Path) -> None:
     settable = {**HEATER["attributes"], "supported_features": 11}          # target temperature supported
@@ -346,6 +354,7 @@ async def test_blueprint_onecta_setpoint_advise_and_drop(hass: HomeAssistant, tm
     await _stop(hass)
 
 
+@pytest.mark.usefixtures("manual_blueprint_time")
 @HASS
 async def test_blueprint_onecta_down_never_moves(hass: HomeAssistant, tmp_path: Path) -> None:
     hass.states.async_set(ENT, "unavailable", {})
@@ -357,6 +366,7 @@ async def test_blueprint_onecta_down_never_moves(hass: HomeAssistant, tmp_path: 
     await _stop(hass)
 
 
+@pytest.mark.usefixtures("manual_blueprint_time")
 @HASS
 async def test_blueprint_advise_writes_nothing(hass: HomeAssistant, tmp_path: Path) -> None:
     hass.states.async_set(ENT, "heat_pump", HEATER["attributes"])
@@ -379,6 +389,7 @@ def test_schedule_card_reheats_unchanged() -> None:
     ("act", False, False, []), ("act", True, True, []),
     ("act", True, False, [54.0]), ("advise", True, False, []),
 ])
+@pytest.mark.usefixtures("manual_blueprint_time")
 @HASS
 async def test_watchdog_only_refreshes_owned_value_in_act(
     hass: HomeAssistant, tmp_path: Path, run_mode: str, allowed: bool, blocked: bool, expected: list[float],
@@ -399,6 +410,7 @@ async def test_watchdog_only_refreshes_owned_value_in_act(
 
 
 @pytest.mark.parametrize("initial", ["esp", "onecta"])
+@pytest.mark.usefixtures("manual_blueprint_time")
 @HASS
 async def test_secondary_target_hold_stays_with_its_provider(hass: HomeAssistant, tmp_path: Path, initial: str) -> None:
     e = ESP["entity_id"]
