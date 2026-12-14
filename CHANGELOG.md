@@ -74,6 +74,9 @@
   combines controls from unrelated Onecta devices. Changing the entry's
   binding refreshes its controls immediately (#714).
 
+- Changing the minimum adaptive-learning sample count takes effect after
+  reload or restart without discarding existing observations (#720).
+
 ## [1.40.3] - 2026-12-13
 
 ### Added

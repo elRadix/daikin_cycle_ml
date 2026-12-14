@@ -65,6 +65,7 @@ from .const import (
     PERSIST_TICK_BUDGET_S,
     COP_DS_WINDOW_S,
     COP_VS_DATASHEET_LOW_PCT,
+    DEFAULT_ADAPTIVE_MIN_SAMPLES,
     DEFAULT_ALERT_RETENTION_DAYS,
     DEFAULT_COMFORT_MAX_C,
     DEFAULT_COMFORT_MIN_C,
@@ -406,6 +407,10 @@ def _safe_float_opt(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _configured_adaptive_min_samples(options: Mapping[str, Any]) -> int:
+    return int(options.get("adaptive_min_samples", DEFAULT_ADAPTIVE_MIN_SAMPLES))
 
 
 # #435: units of a cumulative energy meter, never a power reading
@@ -1233,11 +1238,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._status_update_unsub: Any = None
         self._stooklijn_unsub: Any = None
         self.baseline = BehaviourBaseline()
-        self.adaptive = AdaptiveThresholds(
-            min_samples=int(
-                self.options.get("adaptive_min_samples", 20)
-            )
-        )
+        self.adaptive = AdaptiveThresholds(min_samples=_configured_adaptive_min_samples(self.options))
         self._kmeans_centroids: list[list[float]] = []
         self._cluster_labels: dict[int, str] = {}
         self._kmeans_v2: dict[str, Any] = {}
@@ -6113,7 +6114,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             from .const import MODEL_STATE_ADAPTIVE
             data = await self.db.async_get_model_state(MODEL_STATE_ADAPTIVE)
             if data:
-                self.adaptive = AdaptiveThresholds.from_dict(data)
+                # Restore observations, not the policy saved alongside them.
+                # Older databases may have a different or omitted minimum.
+                self.adaptive = AdaptiveThresholds.from_dict({
+                    **data, "min_samples": _configured_adaptive_min_samples(self.options),
+                })
                 return True
         except Exception:
             _LOGGER.exception("adaptive load failed")
