@@ -1,0 +1,33 @@
+"""Regression coverage for model installation metadata and exact inventory."""
+from custom_components.daikin_cycle_ml.model_metadata import (
+    cylinder_litres, effective_supply_phases, model_supply_phases,
+)
+from custom_components.daikin_cycle_ml.engine.model_catalog import resolve_model_text
+
+
+def test_outdoor_phases():
+    assert model_supply_phases("EBLQ011CAW1") == 3
+    assert model_supply_phases("EPRA14DAW17") == 3
+    assert model_supply_phases("EPSK08ARV3") == 1
+    assert model_supply_phases("ETVX12S23EA9W") is None
+    assert model_supply_phases(None) is None
+    assert effective_supply_phases({"supply_phases": "1"}, "EPRA14DAW17") == 1
+    assert effective_supply_phases({}, "EPRA14DAW17") == 3
+    assert effective_supply_phases({}, None) == 1
+
+
+def test_cylinder_codes():
+    assert cylinder_litres("ETVX12S23EA9W") == 230
+    assert cylinder_litres("EHVH08SU26CB6W") == 260
+    assert cylinder_litres("EPVX10S18A") == 180
+    assert cylinder_litres("EKHWS200") == 200
+    assert cylinder_litres("ETSH16P50EF") is None
+    assert cylinder_litres("ETVX12S3EJ9W") is None
+    assert cylinder_litres("EPSK08ARV3") is None
+    assert cylinder_litres("ETVX12S23EA9W", "EKHWS200") is None
+    assert cylinder_litres(None) is None
+
+
+def test_indoor_only_and_outdoor_priority():
+    assert resolve_model_text("EHBX08CB3V").key == "ehbx08cb3v"
+    assert resolve_model_text("EHBX08CB3V + ERGA06EAV3").key == "erga06eav3"
