@@ -150,6 +150,9 @@
 
 ### Tests
 
+- Isolate Home Assistant's writable test storage per parallel pytest worker
+  so test databases cannot share another worker's directory (#867).
+
 - The once-per-window advice checks of the Solar boost, Cheap hours pre-heat and
   Smart hot water blueprint tests count the reports sent after the advice is
   registered. The blueprints' 2-minute clock trigger could add one run when CI
