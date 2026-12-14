@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- When the gas boiler takes over, a held COP reading no longer overrides
+  a stopped compressor. Defrost pauses stay bounded, and co-fire samples
+  are attributed to the right heating or hot-water segment (#758).
+
 - Mode changes and run-length caps no longer produce false short-run or
   short-pause alerts. Restarting Home Assistant preserves the distinction
   between a cycle segment and a complete compressor run (#756).
