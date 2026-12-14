@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Extend model recognition with 214 monitoring-only identifiers and 15 aliases; keep manufacturer ratings separate. Infer outdoor supply phases from exact model suffixes unless explicitly configured.
+
 ### Added
 
 - Add verified EBLQ011/014/016 CAW1 three-phase models, setup choices,
