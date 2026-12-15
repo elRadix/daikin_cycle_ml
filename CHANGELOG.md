@@ -4,6 +4,9 @@
 
 ### Added
 
+- Distinguish unsupported, unavailable and supplied scalar observation shapes
+  internally without changing telemetry or control (#1087).
+
 - Add internal matching of one selected scalar observation and its declared
   value, without connecting it to telemetry or control (#1087).
 

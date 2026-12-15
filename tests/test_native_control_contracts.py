@@ -10,16 +10,22 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     EndpointObservationHeader,
     EndpointRef,
     EndpointScalarObservation,
+    EndpointUnavailableObservation,
     Fence,
     MonotonicStamp,
     Quantity,
     QuantityLimits,
     ResourceKey,
     Role,
+    ScalarObservationStatus,
+    ScalarSupport,
     SelectedEndpointObservation,
     SelectedEndpointScalarObservation,
+    SelectedScalarCapability,
+    SelectedUnavailableObservation,
     Unit,
     binding_matches,
+    classify_scalar_observation,
     identity_matches,
     observation_header_matches,
     sample_fresh,
@@ -366,3 +372,90 @@ def test_scalar_role_controls_representation_and_does_not_infer_telemetry_meanin
     relay = replace(lwt_offset, endpoint=replace(REF, role=Role.RELAY_DEMAND))
     assert not scalar_observation_matches(replace(selected, header=replace(SELECTED, binding=relay)),
                                           replace(declared, header=replace(HEADER, binding=relay)), STAMP)
+
+
+CAPABILITY = SelectedScalarCapability(BINDING, ScalarSupport.EXPECTED, LIMITS)
+UNSUPPORTED_CAPABILITY = replace(CAPABILITY, support=ScalarSupport.UNSUPPORTED, limits=None)
+SELECTED_UNAVAILABLE = SelectedUnavailableObservation(SELECTED)
+DECLARED_UNAVAILABLE = EndpointUnavailableObservation(HEADER)
+INVALID = ScalarObservationStatus.INVALID_OR_UNSELECTED
+
+
+@pytest.mark.parametrize("record", [CAPABILITY, SELECTED_UNAVAILABLE, DECLARED_UNAVAILABLE])
+def test_observation_status_records_are_immutable(record):
+    with pytest.raises(FrozenInstanceError):
+        setattr(record, next(iter(record.__dataclass_fields__)), None)
+
+
+def test_unsupported_is_explicit_with_valid_identity_and_no_observation_or_limits():
+    assert classify_scalar_observation(UNSUPPORTED_CAPABILITY, None, None, STAMP) is ScalarObservationStatus.UNSUPPORTED
+    assert classify_scalar_observation(None, None, None, STAMP) is INVALID
+    assert classify_scalar_observation(replace(UNSUPPORTED_CAPABILITY, binding=None), None, None, STAMP) is INVALID
+    assert classify_scalar_observation(replace(UNSUPPORTED_CAPABILITY, limits=LIMITS), None, None, STAMP) is INVALID
+    assert classify_scalar_observation(replace(CAPABILITY, support="unsupported"), None, None, STAMP) is INVALID
+    for selected, declared in ((SELECTED_UNAVAILABLE, None), (None, DECLARED_UNAVAILABLE),
+                               (SELECTED_SCALAR, SCALAR), (SELECTED_UNAVAILABLE, DECLARED_UNAVAILABLE)):
+        assert classify_scalar_observation(UNSUPPORTED_CAPABILITY, selected, declared, STAMP) is INVALID
+
+
+def test_unavailable_needs_two_fresh_explicit_headers_and_not_a_dummy_value():
+    no_zero = replace(CAPABILITY, limits=QuantityLimits(Unit.CELSIUS, 25, 30, 0.5))
+    assert classify_scalar_observation(no_zero, SELECTED_UNAVAILABLE, DECLARED_UNAVAILABLE,
+                                       STAMP) is ScalarObservationStatus.UNAVAILABLE
+    assert classify_scalar_observation(no_zero, SELECTED_UNAVAILABLE, DECLARED_UNAVAILABLE,
+                                       replace(STAMP, seconds=100.3001)) is INVALID
+    assert classify_scalar_observation(no_zero, SELECTED_UNAVAILABLE,
+                                       EndpointUnavailableObservation(replace(HEADER, observed_at=replace(
+                                           STAMP, seconds=100.2))), STAMP) is INVALID
+    assert classify_scalar_observation(no_zero, SELECTED_UNAVAILABLE, EndpointUnavailableObservation(None),
+                                       STAMP) is INVALID
+    for selected, declared in ((None, None), (SELECTED_UNAVAILABLE, None), (None, DECLARED_UNAVAILABLE),
+                               (SELECTED_UNAVAILABLE, SCALAR), (SELECTED_SCALAR, DECLARED_UNAVAILABLE),
+                               (SELECTED, HEADER)):
+        assert classify_scalar_observation(no_zero, selected, declared, STAMP) is INVALID
+
+
+@pytest.mark.parametrize("limits", [
+    None, replace(LIMITS, unit="celsius"), replace(LIMITS, unit=Unit.KELVIN_DELTA),
+    replace(LIMITS, minimum=True), replace(LIMITS, maximum=nan), replace(LIMITS, step=MAX_COUNTER + 1),
+    replace(LIMITS, minimum=61), replace(LIMITS, step=0), replace(LIMITS, step=-1),
+])
+def test_expected_limits_validate_without_inventing_a_sample(limits):
+    assert classify_scalar_observation(replace(CAPABILITY, limits=limits), SELECTED_UNAVAILABLE,
+                                       DECLARED_UNAVAILABLE, STAMP) is INVALID
+
+
+def test_unavailable_and_supplied_require_selected_capability_binding_and_known_role():
+    alias = replace(BINDING, endpoint=replace(REF, registry_id="alias"))
+    relay = replace(BINDING, endpoint=replace(REF, role=Role.RELAY_DEMAND))
+    for wrong in (alias, relay, replace(BINDING, fence=replace(FENCE, owner_revision=3))):
+        cap = replace(CAPABILITY, binding=wrong)
+        assert classify_scalar_observation(cap, SELECTED_UNAVAILABLE, DECLARED_UNAVAILABLE, STAMP) is INVALID
+        assert classify_scalar_observation(cap, SELECTED_SCALAR, SCALAR, STAMP) is INVALID
+
+
+def test_supplied_requires_exact_whole_value_and_same_independently_selected_limits():
+    assert classify_scalar_observation(CAPABILITY, SELECTED_SCALAR, SCALAR,
+                                       STAMP) is ScalarObservationStatus.DECLARED_SUPPLIED
+    cap = replace(CAPABILITY, limits=replace(LIMITS, minimum=1))
+    assert classify_scalar_observation(cap, SELECTED_SCALAR, SCALAR, STAMP) is INVALID
+    cap = replace(CAPABILITY, limits=replace(LIMITS, maximum=60.0))
+    assert classify_scalar_observation(cap, SELECTED_SCALAR, SCALAR,
+                                       STAMP) is ScalarObservationStatus.DECLARED_SUPPLIED
+    changed = replace(SCALAR, value=Quantity(49, Unit.CELSIUS))
+    assert classify_scalar_observation(CAPABILITY, SELECTED_SCALAR, changed, STAMP) is INVALID
+    zero = Quantity(0, Unit.CELSIUS)
+    assert classify_scalar_observation(CAPABILITY, replace(SELECTED_SCALAR, value=zero),
+                                       replace(SCALAR, value=zero), STAMP) is ScalarObservationStatus.DECLARED_SUPPLIED
+
+
+def test_supplied_distinguishes_cap_percent_limits_from_cap_watts():
+    binding = replace(BINDING, endpoint=replace(REF, role=Role.CAP_VALUE))
+    watt = QuantityLimits(Unit.WATT, 0, 100, 1)
+    pct = replace(watt, unit=Unit.PERCENT)
+    cap = SelectedScalarCapability(binding, ScalarSupport.EXPECTED, watt)
+    selected = SelectedEndpointScalarObservation(replace(SELECTED, binding=binding), Quantity(50, Unit.PERCENT), pct)
+    declared = EndpointScalarObservation(replace(HEADER, binding=binding), selected.value)
+    assert classify_scalar_observation(cap, selected, declared, STAMP) is INVALID
+    assert classify_scalar_observation(replace(cap, limits=pct), selected, declared,
+                                       STAMP) is ScalarObservationStatus.DECLARED_SUPPLIED

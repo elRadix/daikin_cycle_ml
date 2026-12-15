@@ -140,6 +140,45 @@ class SelectedEndpointScalarObservation:
     limits: QuantityLimits
 
 
+class ScalarSupport(Enum):
+    """The selected reference's declared support, not an execution capability."""
+
+    EXPECTED = "expected"
+    UNSUPPORTED = "unsupported"
+
+
+class ScalarObservationStatus(Enum):
+    """Closed diagnostic result; none implies trusted measurement or permission."""
+
+    INVALID_OR_UNSELECTED = "invalid_or_unselected"
+    UNSUPPORTED = "unsupported"
+    UNAVAILABLE = "unavailable"
+    DECLARED_SUPPLIED = "declared_supplied"
+
+
+@dataclass(frozen=True, slots=True)
+class SelectedScalarCapability:
+    """Independently selected binding and scalar shape limits."""
+
+    binding: BindingSnapshot
+    support: ScalarSupport
+    limits: QuantityLimits | None
+
+
+@dataclass(frozen=True, slots=True)
+class SelectedUnavailableObservation:
+    """An independently selected observation header with explicitly no value."""
+
+    header: SelectedEndpointObservation
+
+
+@dataclass(frozen=True, slots=True)
+class EndpointUnavailableObservation:
+    """A declared observation header with explicitly no value."""
+
+    header: EndpointObservationHeader
+
+
 def _identifier(value: object, max_length: int | None = None) -> bool:
     return (
         type(value) is str
@@ -360,3 +399,61 @@ def scalar_observation_matches(
         and valid_quantity(role, declared.value, selected.limits)
         and _exact(selected.value.magnitude) == _exact(declared.value.magnitude)
     )
+
+
+
+def _scalar_limit_shape(role: Role, limits: QuantityLimits | None) -> tuple[Fraction, Fraction, Fraction] | None:
+    if (
+        type(limits) is not QuantityLimits
+        or type(limits.unit) is not Unit
+        or not _scalar_role_accepts_unit(role, limits.unit)
+        or not _bounded_scalar(limits.minimum)
+        or not _bounded_scalar(limits.maximum)
+        or not _bounded_scalar(limits.step)
+    ):
+        return None
+
+    minimum, maximum, step = _exact(limits.minimum), _exact(limits.maximum), _exact(limits.step)
+    if minimum is None or maximum is None or step is None or minimum > maximum or step <= 0:
+        return None
+    return minimum, maximum, step
+
+
+def classify_scalar_observation(
+    capability: SelectedScalarCapability,
+    selected: SelectedEndpointScalarObservation | SelectedUnavailableObservation | None,
+    declared: EndpointScalarObservation | EndpointUnavailableObservation | None,
+    now: MonotonicStamp,
+) -> ScalarObservationStatus:
+    """Classify a selected single-endpoint shape without inventing a missing value."""
+
+    invalid = ScalarObservationStatus.INVALID_OR_UNSELECTED
+    if type(capability) is not SelectedScalarCapability or not _valid_binding(capability.binding):
+        return invalid
+    if capability.support is ScalarSupport.UNSUPPORTED:
+        if capability.limits is None and selected is None and declared is None:
+            return ScalarObservationStatus.UNSUPPORTED
+        return invalid
+    if capability.support is not ScalarSupport.EXPECTED:
+        return invalid
+
+    role = capability.binding.endpoint.role
+    limit_shape = _scalar_limit_shape(role, capability.limits)
+    if limit_shape is None:
+        return invalid
+    if type(selected) is SelectedUnavailableObservation and type(declared) is EndpointUnavailableObservation:
+        if observation_header_matches(selected.header, declared.header, now) and binding_matches(
+            capability.binding, selected.header.binding,
+        ):
+            return ScalarObservationStatus.UNAVAILABLE
+    elif type(selected) is SelectedEndpointScalarObservation and type(declared) is EndpointScalarObservation:
+        if (
+            scalar_observation_matches(selected, declared, now)
+            and binding_matches(capability.binding, selected.header.binding)
+            and capability.limits is not None
+            and capability.limits.unit is selected.limits.unit
+            and limit_shape == _scalar_limit_shape(role, selected.limits)
+        ):
+            return ScalarObservationStatus.DECLARED_SUPPLIED
+
+    return invalid
