@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 REFRESH_S = 3600.0          # read the forecast once an hour
+PROVIDER_TIMEOUT_S = 10.0  # keep a stalled provider from blocking the update
 STALE_S = 3 * 3600.0        # older than this: not used (persistence instead)
 MIN_SHARE = 0.75            # the forecast must cover 75 % of a window
 CLOUD_SUN_LOSS = 0.75       # full overcast keeps a quarter of the clear-sky sun

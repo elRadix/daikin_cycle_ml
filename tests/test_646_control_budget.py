@@ -265,3 +265,55 @@ async def test_diagnostics_section(hass: HomeAssistant, _p1p2: None) -> None:
     assert diag["control_budget"]["writes_24h"] == 1 and diag["control_budget"]["held_back"] == {}
     entry.runtime_data.control = None
     assert _control_budget_snapshot(entry.runtime_data) is None
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_onecta_schedule_moves_use_the_same_budget_as_real_entities(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    heater = "water_heater.onecta_tank"
+    schedule = f"{heater}{ch.SCHEDULE_SUFFIX}"
+    owner = "automation.shw"
+    schedules = {"heating": {"home": {"actions": {}}}}
+    # The schedule is bound by the tank planner, independently of generic
+    # Onecta controls, which can resolve to a different device.
+    monkeypatch.setattr(bs, "controls_cached", lambda hass, entry: {"onecta": {"dhw": "water_heater.other"}})
+    entry = await _setup(hass)
+    tracker = control.tracker_of(entry.runtime_data)
+    monkeypatch.setattr(entry.runtime_data.dhw_tank, "_onecta_entity", lambda: heater)
+
+    def report(kind: str, **fields: Any) -> None:
+        tracker.report({"automation": owner, "blueprint": "smart_hot_water",
+                        "kind": kind, "entity": schedule, **fields})
+
+    hold = {"old": "11:00", "new": "13:00", "restore": {"schedules": schedules}}
+    report("hold", **hold)
+    assert [row[1:] for row in tracker.state["writes"]] == [["onecta", owner]]
+    now = tracker.state["writes"][0][0]
+    backends = tracker._backends()
+    assert "water_heater.other#schedule" not in backends
+    instances = _inst(shw="smart_hot_water")
+    assert cb.usage(tracker.state, now, instances, backends)["onecta"]["shares"][owner] > 0
+    assert cb.held_back(tracker.state, now, instances, backends,
+                        {"onecta": cb.ACCOUNT_KEEP + cb.RESERVE_MIN})[owner]["reason"] == "account"
+    reserve_state = {"held": {schedule: {}, "climate.lwt": {}, "climate.room": {}}}
+    assert cb.reserve(reserve_state, "onecta", {
+        **backends, "climate.lwt": "onecta", "climate.room": "onecta",
+    }) == 3
+
+    report("release", old="13:00", new="11:00")  # Blueprint wrote the original schedule.
+    assert len(tracker.state["writes"]) == 2
+    report("hold", **hold)
+    report("release")  # User changed their schedule; blueprint merely dropped the hold.
+    assert len(tracker.state["writes"]) == 3
+    assert schedule not in tracker.state["held"]
+
+    report("hold", **hold)
+    calls = async_mock_service(hass, "daikin_onecta", "set_schedule_data")
+    await tracker.async_release([schedule], "disabled")
+    assert len(calls) == 1
+    assert calls[0].data == {"entity_id": heater, "schedules": schedules}
+    assert [row[1:] for row in tracker.state["writes"]] == [
+        *([["onecta", owner]] * 4), ["onecta", "fail-safe"],
+    ]
+    assert schedule not in tracker.state["held"]

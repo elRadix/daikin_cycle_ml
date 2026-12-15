@@ -17,6 +17,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from . import season as _season
+from .control_hold import SCHEDULE_SUFFIX
 
 WINDOW_S = 86400.0
 MAX_LOG = 600
@@ -60,7 +61,7 @@ def rank(blueprint: Any) -> int:
     return CLASSES.index(BLUEPRINT_CLASS.get(str(blueprint), "efficiency"))
 
 
-def backend_map(controls: Mapping[str, Any] | None) -> dict[str, str]:
+def backend_map(controls: Mapping[str, Any] | None, *, schedule_entity: str | None = None) -> dict[str, str]:
     """entity_id -> backend, from the detected controls (blueprint_support)."""
     out: dict[str, str] = {}
     for backend in LIMITS:
@@ -69,6 +70,9 @@ def backend_map(controls: Mapping[str, Any] | None) -> dict[str, str]:
             for ent in ents.values():
                 if isinstance(ent, str) and "." in ent:
                     out.setdefault(ent, backend)
+    if schedule_entity:
+        # The bound Onecta tank can be separate from the space-heating unit.
+        out[f"{schedule_entity}{SCHEDULE_SUFFIX}"] = "onecta"
     return out
 
 

@@ -1,5 +1,6 @@
 """Finalize each affected HA day before pruning raw cycles."""
 
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -44,3 +45,55 @@ async def test_pending_open_cycle_protects_the_correct_local_day(db):
     assert await db.async_get_cycle_by_start_ts(previous) is None
     assert await db.async_get_cycle_by_start_ts(same_day) is not None
     assert await db.async_get_model_state("retention.finalized_day.2026-01-02") is None
+
+
+@freeze_time("2026-03-05T12:00:00Z")
+async def test_startup_backfill_visits_both_days_of_a_closed_cycle(db):
+    db.report_tz = ZoneInfo("Europe/Brussels")
+    start = datetime.fromisoformat("2026-01-01T22:45:00+00:00").timestamp()
+    await db.async_insert_cycle(_rec(start, 30))
+    assert await db.async_backfill_daily_summary() == 2
+    async with db._require().execute(
+        "SELECT day,cycles,total_duration_s FROM daily_summary WHERE mode='heating' ORDER BY day"
+    ) as cur:
+        assert [tuple(row) for row in await cur.fetchall()] == [
+            ("2026-01-01", 1, 900), ("2026-01-02", 0, 900)
+        ]
+
+
+@pytest.fixture
+def utc_host(monkeypatch):
+    try:
+        with monkeypatch.context() as patch:
+            patch.setenv("TZ", "UTC")
+            time.tzset()
+            yield
+    finally:
+        time.tzset()
+
+
+@freeze_time("2026-03-05T12:00:00Z")
+async def test_rebuild_uses_home_assistant_day_not_host_day(db, utc_host):
+    db.report_tz = ZoneInfo("Europe/Brussels")
+    start = datetime.fromisoformat("2026-01-01T23:15:00+00:00").timestamp()
+    await db.async_insert_cycle(_rec(start, 30))
+    assert await db._rebuild_all_daily_summary() == 1
+    async with db._require().execute(
+        "SELECT day,cycles,total_duration_s FROM daily_summary WHERE mode='heating'"
+    ) as cur:
+        assert [tuple(row) for row in await cur.fetchall()] == [("2026-01-02", 1, 1800)]
+
+
+@freeze_time("2026-01-02T03:00:00Z")
+async def test_summary_cycle_days_excludes_midnight_end_and_filters_open_rows(db):
+    db.report_tz = ZoneInfo("Europe/Brussels")
+    start = datetime.fromisoformat("2026-01-01T22:30:00+00:00").timestamp()
+    await db.async_insert_cycle(_rec(start, 30))
+    conn = db._require()
+    await conn.execute(
+        "INSERT INTO cycles (start_ts, end_ts, duration_s, mode) VALUES (?,NULL,NULL,'heating')",
+        (start + 7200,),
+    )
+    await conn.commit()
+    assert await db._summary_cycle_days() == ["2026-01-01"]
+    assert await db._summary_cycle_days(include_open=True) == ["2026-01-01", "2026-01-02"]

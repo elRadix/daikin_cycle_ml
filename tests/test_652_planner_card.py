@@ -486,3 +486,23 @@ async def test_real_hot_water_advice_reaches_the_card(hass: HomeAssistant, monke
     rendered = _text(result["html"]["water"])
     assert "Enough hot water" in rendered and "Heating hot water now" in rendered
     assert "Advice only" in rendered and "The card does not start a reheat or change your schedule." in rendered
+
+
+def test_outdoor_timeline_does_not_draw_through_missing_hours() -> None:
+    """A missing measured or forecast slot isn't an interpolated temperature."""
+    start = 1_798_000_000
+    values = [(6, "measured"), (7, "measured"), (None, None), (11, "measured"),
+              (12, "forecast"), (13, "forecast"), (None, None), (16, "forecast")]
+    pid = "sensor.daikin_cycle_ml_plan"
+    attrs = {"start": start, "end": start + 24 * 3600, "now": start + 4 * 3600, "ts": start + 4 * 3600,
+             "price": [{"ts": start + h * 3600, "v": None} for h in range(24)],
+             "t_out": [{"ts": start + h * 3600, "v": v, "src": src} for h, (v, src) in enumerate(values)]}
+    out = _node({"gaps": {"lang": "en", "states": {pid: {"state": "ok", "attributes": attrs}},
+                           "entities": {pid: {"translation_key": "plan", "platform": "daikin_cycle_ml"}}}})
+    html = out["cases"]["gaps"]["html"]["today"]
+    lines = re.findall(r'<path d="([^"]*)"[^>]*stroke="#0097E0"[^>]*>', html)
+    # First two measured points; the adjacent measured-to-forecast transition.
+    assert [d.count("L") for d in lines] == [1, 2]
+    # The measured endpoint and the isolated forecast after an outage stay visible.
+    points = re.findall(r'<circle [^>]*?(?:fill|stroke)="#0097E0"[^>]*>', html)
+    assert len(points) == 2

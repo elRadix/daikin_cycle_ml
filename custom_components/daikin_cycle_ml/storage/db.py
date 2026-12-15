@@ -2885,30 +2885,38 @@ class CycleDB:
             return None
         return [tuple(r) for r in rows]
 
-    async def _rebuild_all_daily_summary(self) -> int:
-        """Rebuild only local days intersected by sufficiently retained cycles."""
-        conn = self._require()
-        async with conn.execute(
-            "SELECT DISTINCT date(start_ts,'unixepoch','localtime'), "
-            "date(COALESCE(end_ts,start_ts),'unixepoch','localtime') FROM cycles"
-        ) as cur:
+    async def _summary_cycle_days(self, *, include_open: bool = False) -> list[str]:
+        """Days touched by retained cycles in HA's reporting timezone."""
+        sql = "SELECT DISTINCT start_ts, end_ts FROM cycles"
+        if not include_open:
+            sql += " WHERE end_ts IS NOT NULL"
+        async with self._require().execute(sql) as cur:
             rows = await cur.fetchall()
         days: set[str] = set()
-        for first, last in rows:
-            if first is None or last is None:
-                continue
+        for start_ts, end_ts in rows:
             try:
+                first = report_dates.local_day(float(start_ts), self.report_tz)
                 start_day = _dt.date.fromisoformat(first)
+                if end_ts is None:
+                    days.add(first)
+                    continue
+                stop = float(end_ts)
+                last = report_dates.local_day(stop, self.report_tz)
                 end_day = _dt.date.fromisoformat(last)
-            except ValueError:
-                # SQLite's date range includes year zero; Python's does not.
-                continue
-            days.update(
-                (start_day + _dt.timedelta(days=i)).isoformat()
-                for i in range((end_day - start_day).days + 1)
-            )
+                n_days = (end_day - start_day).days
+                # A cycle ending at local midnight does not touch the new day.
+                if stop == report_dates.day_start_ts(last, self.report_tz):
+                    n_days -= 1
+            except (TypeError, ValueError, OverflowError, OSError):
+                continue  # Ignore legacy records outside the calendar range.
+            days.update((start_day + _dt.timedelta(days=i)).isoformat() for i in range(n_days + 1))
+        return sorted(days)
+
+    async def _rebuild_all_daily_summary(self) -> int:
+        """Rebuild only local days intersected by sufficiently retained cycles."""
+        days = await self._summary_cycle_days(include_open=True)
         rebuilt = 0
-        for day in sorted(days):
+        for day in days:
             if await self.async_rollup_day(day, preserve_history=True):
                 rebuilt += 1
         return rebuilt
@@ -3358,15 +3366,7 @@ class CycleDB:
             done = None
         if done:
             return 0
-        conn = self._require()
-        async with conn.execute(
-            "SELECT DISTINCT end_ts FROM cycles WHERE end_ts IS NOT NULL"
-        ) as cur:
-            rows = await cur.fetchall()
-        days = sorted({
-            report_dates.local_day(float(r["end_ts"]), self.report_tz)
-            for r in rows
-        })
+        days = await self._summary_cycle_days()
         written = 0
         for day in days:
             try:

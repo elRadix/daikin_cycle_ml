@@ -83,7 +83,8 @@ async def test_local_day_weather_snapshot_survives_outage_restart_and_partial_re
         await db.async_close()
 
 
-async def test_weather_service_and_sqlite_outage_remain_read_only(hass, tmp_path, monkeypatch):
+@pytest.mark.parametrize("provider_error", [HomeAssistantError, TimeoutError, OSError])
+async def test_weather_service_and_sqlite_outage_remain_read_only(hass, tmp_path, monkeypatch, provider_error):
     now = dt.datetime(2026, 12, 14, 0, tzinfo=dt.UTC).timestamp()
     hass.config.time_zone = "UTC"
     er.async_get(hass).async_get_or_create("weather", "test", "location", suggested_object_id="home")
@@ -99,7 +100,7 @@ async def test_weather_service_and_sqlite_outage_remain_read_only(hass, tmp_path
         monkeypatch.setattr(db, "async_get_model_state", get)
         monkeypatch.setattr(db, "async_set_model_state", save)
         await c._maybe_refresh_weather(now)
-        call.side_effect = HomeAssistantError("fixture unavailable")
+        call.side_effect = provider_error("fixture unavailable")
         await c._maybe_refresh_weather(now + 3601)
         plan_weather = c._weather_aligned(now + 3602, for_planning=True)
         assert plan_weather["cache_status"]["status"] == "cached"
@@ -217,3 +218,88 @@ def test_cached_weather_coverage_stops_at_first_gap(offsets, expected):
     state = wf.cache_status(rows, now, None, outage=True)
     assert state["status"] == "cached"
     assert state["covered_until_ts"] == (now + expected if expected is not None else None)
+
+
+async def test_weather_fallback_is_invalidated_by_same_entry_location_change(hass, tmp_path, monkeypatch):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    now = dt.datetime(2026, 12, 14, 12, tzinfo=dt.UTC).timestamp()
+    hass.config.time_zone = "UTC"
+    source = MockConfigEntry(domain="met", data={"latitude": 51.2, "longitude": 4.4})
+    source.add_to_hass(hass)
+    entry = er.async_get(hass).async_get_or_create("weather", "met", "location",
+                                                   suggested_object_id="home", config_entry=source)
+    assert entry.entity_id == ENT
+    hass.states.async_set(ENT, "sunny", {"temperature_unit": "°C"})
+    db = await _mk_db(tmp_path)
+    try:
+        c = _coord(db)
+        c.hass, c.options = hass, {CONF_WEATHER_ENTITY: ENT}
+        call = AsyncMock(return_value=_resp([5, 6], start=now))
+        monkeypatch.setattr(type(hass.services), "async_call", call)
+        await c._maybe_refresh_weather(now)
+        assert len(c._weather_aligned(now, for_planning=True)["rows"]) == 2
+
+        hass.states.async_set(ENT, "unavailable")
+        unchanged = _coord(db)
+        unchanged.hass, unchanged.options = hass, dict(c.options)
+        await unchanged._maybe_refresh_weather(now + 60)
+        assert unchanged._weather_aligned(now + 60, for_planning=True)["cache_status"]["status"] == "cached"
+
+        hass.config_entries.async_update_entry(source, data={"latitude": 60.4, "longitude": 5.3})
+        assert c._weather_aligned(now + 61, for_planning=True) == {}
+        await c._maybe_refresh_weather(now + 61)
+        assert c._weather_aligned(now + 61, for_planning=True)["cache_status"] == {"status": "unavailable"}
+        assert call.await_count == 1
+
+        # A fresh coordinator must also reject the previous location's DB rows.
+        reopened = _coord(db)
+        reopened.hass, reopened.options = hass, dict(c.options)
+        await reopened._maybe_refresh_weather(now + 62)
+        assert reopened._weather_aligned(now + 62, for_planning=True)["cache_status"] == {"status": "unavailable"}
+    finally:
+        await db.async_close()
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+async def test_stalled_weather_service_times_out_to_same_source_cache(hass, tmp_path, monkeypatch, cancel):
+    import asyncio
+
+    now = dt.datetime(2026, 12, 14, 12, tzinfo=dt.UTC).timestamp()
+    hass.config.time_zone = "UTC"
+    er.async_get(hass).async_get_or_create("weather", "test", "location", suggested_object_id="home")
+    hass.states.async_set(ENT, "sunny", {"temperature_unit": "°C"})
+    db = await _mk_db(tmp_path)
+    try:
+        c = _coord(db)
+        c.hass, c.options = hass, {CONF_WEATHER_ENTITY: ENT}
+        call = AsyncMock(return_value=_resp([4] * 4, start=now))
+        monkeypatch.setattr(type(hass.services), "async_call", call)
+        await c._maybe_refresh_weather(now)
+        entered, stopped = asyncio.Event(), asyncio.Event()
+
+        async def stall(*_args, **_kwargs):
+            entered.set()
+            try:
+                await asyncio.Future()
+            finally:
+                stopped.set()
+
+        call.side_effect = stall
+        if cancel:
+            task = asyncio.create_task(c._maybe_refresh_weather(now + 3601))
+            await asyncio.wait_for(entered.wait(), timeout=0.5)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            assert c._weather.get("error") is None
+        else:
+            monkeypatch.setattr(wf, "PROVIDER_TIMEOUT_S", 0.01)
+            await asyncio.wait_for(c._maybe_refresh_weather(now + 3601), timeout=0.5)
+            fallback = c._weather_aligned(now + 3601, for_planning=True)
+            assert fallback["cache_status"]["status"] == "cached"
+            assert len(fallback["rows"]) == 4 and {r["t"] for r in fallback["rows"]} == {4.0}
+            assert c._weather_aligned(now + 3601)["rows"] == []
+        assert stopped.is_set()
+    finally:
+        await db.async_close()
