@@ -36,7 +36,7 @@
   const X = (fx) => L + fx * PW;
 
   /* a line in two parts: measured (solid) up to now, forecast (dashed) after */
-  function line(pts, y0, h, lo, hi, color, nowX, dashedOnly) {
+  function line(pts, y0, h, lo, hi, color, nowX, dashedOnly, markForecastPoint = false) {
     if (!pts.length) return "";
     const span = hi - lo || 1;
     const Y = (v) => y0 + h - 3 - ((v - lo) / span) * (h - 6);
@@ -47,7 +47,30 @@
     if (past.length > 1) s += `<path d="${path(past)}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
     if (past.length === 1) s += `<circle cx="${X(past[0].x).toFixed(1)}" cy="${Y(past[0].v).toFixed(1)}" r="2" fill="${color}"/>`;
     if (fut.length > 1) s += `<path d="${path(fut)}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="5 3" opacity=".85"/>`;
+    if (fut.length === 1 && markForecastPoint) s += `<circle cx="${X(fut[0].x).toFixed(1)}" cy="${Y(fut[0].v).toFixed(1)}" r="2" fill="none" stroke="${color}" opacity=".85"/>`;
     return s;
+  }
+
+  /* Keep a gap wherever there is no value. Join adjacent measured and
+     forecast runs only at their boundary, with a dashed transition. */
+  function outdoorLines(rows, n, y0, h, lo, hi) {
+    const groups = [];
+    let prior = null;
+    for (const r of rows) {
+      if (r.v === null || (r.src !== "measured" && r.src !== "forecast")) {
+        prior = null;
+        continue;
+      }
+      const point = { x: (r.i + 0.5) / n, v: r.v };
+      const adjacent = prior !== null && r.i === prior.i + 1;
+      if (!adjacent || r.src !== prior.src) {
+        const points = adjacent && r.src === "forecast" ? [prior.point] : [];
+        groups.push({ src: r.src, points });
+      }
+      groups.at(-1).points.push(point);
+      prior = { i: r.i, src: r.src, point };
+    }
+    return groups.map((g) => line(g.points, y0, h, lo, hi, C.t_out, null, g.src === "forecast", true)).join("");
   }
 
   function laneSvg(ln, m) {
@@ -82,11 +105,7 @@
       s += scale(f1(tl.solarMax) + " kW");
     } else if (ln.key === "t_out") {
       const lo = Math.floor(tl.tMin - 0.5), hi = Math.ceil(tl.tMax + 0.5);
-      const pts = tl.t_out.filter((r) => r.v !== null).map((r) => ({ x: (r.i + 0.5) / n, v: r.v, src: r.src }));
-      const meas = pts.filter((p) => p.src === "measured"), fc = pts.filter((p) => p.src === "forecast");
-      /* one line through now, unless hours without data lie between */
-      if (meas.length && fc.length && fc[0].x - meas[meas.length - 1].x <= 1.5 / n) fc.unshift(meas[meas.length - 1]);
-      s += line(meas, y0, h, lo, hi, C.t_out, null, false) + line(fc, y0, h, lo, hi, C.t_out, null, true);
+      s += outdoorLines(tl.t_out, n, y0, h, lo, hi);
       s += scale(lo + "…" + hi + " °C");
     } else if (ln.key === "tank") {
       const lo = Math.floor(tl.tankMin - 1), hi = Math.ceil(tl.tankMax + 1);

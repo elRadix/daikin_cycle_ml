@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.12.4] - 2026-12-15
+
+### Fixed
+
+- Leave outdoor-temperature history and forecast gaps visible in the timeline (#945).
+
 ## [2.12.3] - 2026-12-15
 
 ### Fixed

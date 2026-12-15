@@ -481,7 +481,15 @@ class ControlTracker:
         """#646 §2: control entity -> backend (Onecta, P1/P2, ESPAltherma)."""
         from .blueprint_support import controls_cached
         entry = getattr(self.coordinator, "entry", None)
-        return cb.backend_map(controls_cached(self.hass, entry)) if entry is not None else {}
+        if entry is None:
+            return {}
+        tank = getattr(self.coordinator, "dhw_tank", None)
+        schedule_pending = (any(key.endswith(ch.SCHEDULE_SUFFIX) for key in self.state.get("held", {}))
+                            or any(key.endswith(ch.SCHEDULE_SUFFIX)
+                                   for row in self.state.get("controllers", {}).values()
+                                   for key in row.get("entities", [])))
+        return cb.backend_map(controls_cached(self.hass, entry),
+                              schedule_entity=tank._onecta_entity() if tank is not None and schedule_pending else None)
 
     def _live(self) -> dict[str, int]:
         """#646 §2: the Onecta account's calls left today, from its
@@ -653,9 +661,11 @@ class ControlTracker:
                     kind=action["kind"], entity=data.get("entity"), old=data.get("old"),
                     new=new, restore=data.get("restore"),
                     max_hold_h=data.get("max_hold_h"))
-        if action["kind"] in ct.WRITE_KINDS:
+        schedule_drop = (isinstance(entity, str) and entity.endswith(ch.SCHEDULE_SUFFIX)
+                         and action["kind"] == "release" and new is None)
+        if action["kind"] in ct.WRITE_KINDS and not schedule_drop:
             adv.followed(self.state, data["automation"], now)      # #645
-            cb.note(self.state, now=now, backend=self._backends().get(str(data.get("entity"))),
+            cb.note(self.state, now=now, backend=self._backends().get(str(entity)),
                     automation=data["automation"])                  # #646 §2
         if data["blueprint"] == "damped_lwt_comfort_trim" and action["kind"] == "step":
             self._shadow_step(now, data)

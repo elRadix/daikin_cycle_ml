@@ -51,6 +51,21 @@
 - Keep manually triggered Home Assistant trace tests independent of the
   blueprint's periodic schedule.
 
+- Use the Home Assistant calendar when rebuilding daily summaries, including
+  both days of a retained cycle that crosses local midnight (#943).
+
+- Invalidate saved weather when its source configuration changes, so an
+  outage cannot show the weather from the previous location (#944).
+
+- Leave missing outdoor-temperature hours visibly blank in the Planner
+  timeline instead of connecting observations or forecasts across gaps (#945).
+
+- Bound stalled weather refreshes and keep the existing same-source read-only
+  fallback on weather provider timeouts and I/O errors (#946).
+
+- Count real Smart Hot Water schedule moves and restorations in the Onecta
+  write budget and keep room for restoring a held schedule (#947).
+
 ## [2.0.0-beta.3] - 2026-12-14
 
 ### Added

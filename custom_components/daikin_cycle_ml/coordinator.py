@@ -3881,7 +3881,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not entity or not isinstance(hass, HomeAssistant):
             return None
         rec = er.async_get(hass).async_get(entity)
-        return [rec.id, rec.platform, rec.config_entry_id] if rec is not None else None
+        if rec is None:
+            return None
+        identity = [rec.id, rec.platform, rec.config_entry_id]
+        entry = hass.config_entries.async_get_entry(rec.config_entry_id or "")
+        if entry is not None:
+            # The same entity can point to a different forecast location.
+            identity.append(entry.modified_at.isoformat())
+        return identity
 
     async def _weather_from_db(self, entity: str, identity: list[str | None],
                                day: _ForecastDay, now: float) -> dict[str, Any]:
@@ -3950,10 +3957,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 and not state_changed and elapsed < _weather_forecast.REFRESH_S):
             return
         try:
-            resp = await hass.services.async_call(
-                "weather", "get_forecasts", {"type": "hourly"}, target={"entity_id": ent},
-                blocking=True, return_response=True)
-        except (HomeAssistantError, ValueError, KeyError) as err:
+            async with asyncio.timeout(_weather_forecast.PROVIDER_TIMEOUT_S):
+                resp = await hass.services.async_call(
+                    "weather", "get_forecasts", {"type": "hourly"}, target={"entity_id": ent},
+                    blocking=True, return_response=True)
+        except (HomeAssistantError, OSError, ValueError, KeyError) as err:
             self._weather = {**cached, "entity": ent, "unit": unit, "ts": now, "error": str(err)[:120] or type(err).__name__}
             if identity is not None:
                 self._weather.update({"identity": identity, "zone": day.zone_key, "source_updated": source_updated})
