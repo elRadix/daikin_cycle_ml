@@ -27,6 +27,7 @@ from .repairs import (
     clear_datasheet_load_failed,
     raise_datasheet_load_failed,
 )
+from .planner_automation import async_register_planner_automation
 from .services import async_register_services
 from .storage.reports import report_zone
 from .storage.db import CycleDB
@@ -44,6 +45,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, _config: dict[str, Any]) -> bool:
     """Register integration-wide services + HTTP view once per HA."""
     await async_register_services(hass)
+    async_register_planner_automation(hass)
     await async_register_frontend(hass)
     _VIEW_FLAG = f"{DOMAIN}_view_registered"
     if not hass.data.get(_VIEW_FLAG):  # pragma: no branch

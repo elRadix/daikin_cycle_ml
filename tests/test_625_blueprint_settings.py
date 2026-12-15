@@ -482,6 +482,20 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const wait = () => new Promise((res) => setTimeout(res, 80));
       await wait(); await wait();
       const q = (s) => el.shadowRoot.querySelector(s);
+      const manage = q('[data-act="bp-planner"]');
+      r.compact = !q('[data-sec="ctl-upd"]') && !!q('[data-sec="ctl-log"]') && !r.ws.includes("blueprint/list");
+      // A Planner for the same heat pump handles this without opening the legacy rows.
+      const route = (ev) => {
+        if (ev.detail.entry !== el._lastModel.ids.cycle_state) return;
+        r.routed = true;
+        ev.preventDefault();
+      };
+      window.addEventListener("dcm-open-planner-control", route);
+      manage.click(); await wait();
+      r.noFallback = !el._ui.ctlLegacy && !q('[data-sec="ctl-upd"]');
+      window.removeEventListener("dcm-open-planner-control", route);
+      // Without a matching Planner, the user can still reach the former controls.
+      manage.click(); await wait(); await wait();
       if (!c.open) {
         const d = q('[data-sec="ctl-upd"]'); if (d && !d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); await wait(); }
         r.upd = q('[data-sec="ctl-upd"]') ? q('[data-sec="ctl-upd"]').textContent : null;
@@ -541,6 +555,7 @@ def test_card_sync_and_update_in_chromium() -> None:
                         "imported": imported, "shots": str(SHOTS)})
     en, nl = r["en_sync"], r["nl_dark"]
     assert en["errors"] == [] and nl["errors"] == [] and en["width"] and nl["width"]
+    assert all(c["compact"] and c["routed"] and c["noFallback"] for c in (en, nl)), r
     assert "Uses the house settings, 1 step(s) wider" in en["house"] and "Gebruikt de huisinstellingen" in nl["house"]
     assert "2 to update" in en["upd"] and f"Update to {good}" in en["upd"]
     assert "Write these values into Own trim?" in en["ask"]

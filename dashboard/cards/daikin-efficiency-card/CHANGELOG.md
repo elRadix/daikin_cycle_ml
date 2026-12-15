@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.25.0] - 2026-12-15
+
+### Changed
+
+- Keep Control focused on diagnostics, held values, recent changes and
+  advice decisions. Manage blueprints in Planner & Control, or open the
+  previous controls when Planner is not on the same dashboard view (#1006).
+
 ## [1.24.6] - 2026-12-15
 
 ### Added

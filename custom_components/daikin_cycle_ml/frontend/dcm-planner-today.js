@@ -311,7 +311,7 @@
       h += savedPrices;
       const summary = [td.auto.cheapest, td.auto.through, td.auto.note].filter(Boolean).join(" · ");
       if (summary) h += `<p class="tariff-summary">${esc(summary)}</p>`;
-      if (td.auto.settings && m.tabs.includes("settings")) h += `<button type="button" class="x btn" data-tab="settings">${esc(td.auto.settings)}</button>`;
+      if (td.auto.settings) h += `<button type="button" class="x btn" data-tab="settings">${esc(td.auto.settings)}</button>`;
     } else h += td.win.flat !== null
       ? `<p class="tariff-summary">${esc(M.fill(T.td.flat_all, { p: m.cash(td.win.flat) }))}</p>`
       : `<section class="sect today-prices"><div class="sh"><h4>${esc(T.td.price_head)}</h4></div>${priceChart(m)}`

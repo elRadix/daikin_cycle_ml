@@ -1,10 +1,11 @@
-# Planner — native card
+# Planner & Control — native card
 
 A native card of **Daikin Cycle ML**: `type: custom:daikin-planner-card`.
 See what the heat pump did, what the Planner recommends next, and why. Use
 **Today** for a quick check, **Plan** for recommendations and their matching
 blueprints, and **Hot water** for the tank and its next reheat. **Savings**,
-**Advice log**, and **Settings** provide the detail when available. The card
+**Advice log**, and **Control** provide the detail when available. Open the
+header gear for **Settings**. The card
 never switches the heat pump. Home Assistant serves it with the integration;
 there is no separate card to install or YAML to paste.
 
@@ -34,7 +35,7 @@ cheap and dear hours, what the heat pump did, and what the plan would move.
 
 1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.
 2. Refresh the browser once.
-3. **Edit dashboard → + Add card**, search **Daikin Cycle ML · Planner**.
+3. **Edit dashboard → + Add card**, search **Daikin Cycle ML · Planner & Control**.
 
 Or in YAML:
 
@@ -46,8 +47,8 @@ The plan is made within 15 minutes of the start and then every 15 minutes.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `default_tab` | `today` | `today`, `plan`, `water` (Hot water), `savings`, `advice` or `settings`; `actions` from 1.x opens Plan |
-| `title` | Planner | Card title |
+| `default_tab` | `today` | `today`, `plan`, `water` (Hot water), `savings`, `advice`, `control` or `settings`; `actions` from 1.x opens Plan |
+| `title` | Planner & Control | Card title |
 | `device_id` | first heat pump | The heat pump device, when you have several |
 | `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
 
@@ -151,7 +152,14 @@ in **Settings** or **Configure → Energy**.
   figures, when supplied, are estimates. The outcome shows whether readings supported the advice,
   not how much was saved. No recommendations means no tab. Apply and
   Dismiss remain in the Efficiency card's Control tab.
-- **Settings**: the planner's own settings, grouped: comfort or savings,
+- **Control**: the selected heat pump's linked automations, read-only
+  pre-install trial, and blueprint version review. Open one row for its
+  current settings and native editor link. A compatible setup may show
+  a suggested disabled Advise draft, but the card does not create, enable,
+  or save the automation. An administrator can review version differences
+  together; the card does not overwrite blueprint files or reload their
+  automations. Efficiency retains safety actions and the control log.
+- **Settings** (header gear): the planner's own settings, grouped: comfort or savings,
   electricity price (sensors and the price formula), solar and battery,
   grid peak, hot water and sensors, with the same labels, help and ranges
   as Configure → Energy. A **comfort profile** sets how far the plan may
@@ -191,6 +199,8 @@ in **Settings** or **Configure → Energy**.
   only at medium or high confidence; #639).
   The third, *☀ 42 % green this month*, is the share of the heat pump's
   electricity from your own solar (#641).
+
+[Control on a phone](screenshot-control.png) · [Review blueprint versions](screenshot-control-updates.png). These native Dutch screenshots use synthetic data.
 
 ## Request or preview extra hot water
 

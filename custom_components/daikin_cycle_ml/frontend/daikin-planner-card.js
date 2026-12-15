@@ -13,7 +13,7 @@
  * Options (all optional):
  *   device_id:   heat pump device (when you have several)
  *   title:       card title
- *   default_tab: today | plan | water | savings | advice | settings (1.x "actions" = plan)
+ *   default_tab: today | plan | water | savings | advice | control | settings (1.x "actions" = plan)
  *   language:    '' (auto) | en | nl | fr | it
  */
 (function () {
@@ -133,10 +133,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.13.0";
+  const CARD_VERSION = "2.14.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control"];
   const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
@@ -172,6 +172,16 @@
 
       /* a phone-wide card draws the timeline narrower (larger labels) */
       connectedCallback() {
+        this._plannerControlRoute ??= (event) => {
+          if (event.defaultPrevented || !this._m?.ids.cycle_state || event.detail?.entry !== this._m.ids.cycle_state
+              || this._m.status !== "ok") return;
+          event.preventDefault();
+          this._set({ tab: "control", hour: null });
+          const panel = this.shadowRoot?.querySelector("[data-control-panel]");
+          panel?.scrollIntoView?.({ block: "nearest" });
+          panel?.focus?.({preventScroll: true});
+        };
+        window.addEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
         this._draw(true);
         if (typeof ResizeObserver === "undefined" || this._ro) return;
         this._ro = new ResizeObserver(() => {
@@ -182,6 +192,7 @@
       }
 
       disconnectedCallback() {
+        window.removeEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
         clearTimeout(this._hwExpiry);
         if (this._ro) { this._ro.disconnect(); this._ro = null; }
       }
@@ -230,7 +241,7 @@
         const hwReg = ids.dhw_usage && this._hass.entities && this._hass.entities[ids.dhw_usage];
         const hwEntry = hwReg && (hwReg.config_entry_id || dcmDiagEntry(this._hass, { dhw_usage: ids.dhw_usage }));
         const boostEntry = user && user.is_admin === true && typeof hwEntry === "string" && hwEntry ? hwEntry : null;
-        const sig = JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
+        const sig = JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
         if (!force && sig === this._sig) return;
@@ -274,6 +285,10 @@
         this._m.planHistoryOpen = !!root.querySelector("[data-plan-history][open]");
         this._m.costDetailsOpen = !!root.querySelector("[data-plan-cost][open]");
         this._m.savingsHistoryOpen = !!root.querySelector("[data-savings-history][open]");
+        this._m.controlOpen = new Set(Array.from(root.querySelectorAll("details[data-pc-disclosure][open]"),
+          (node) => node.getAttribute("data-pc-disclosure")));
+        const ctlReg = this._hass.entities?.[ids.cycle_state];
+        P.control.sync(this, this._m, ctlReg?.config_entry_id || dcmDiagEntry(this._hass, { cycle_state: ids.cycle_state }));
         dcmPatch(root, R.render(this._m));
         const hourPicker = root.querySelector("[data-plan-hour]");
         if (hourPicker) hourPicker.value = this._ui.hour == null ? "" : String(this._ui.hour);
@@ -282,7 +297,7 @@
         if (!this._setup && window.DcmSetup) {
           this._setup = window.DcmSetup.mount(this, { card: "planner", version: CARD_VERSION, host: this.shadowRoot.querySelector("ha-card"),
             root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry,
-            onSettings: () => this._set({ tab: "settings" }) });      /* #672: the panel links to the Settings tab */
+            onSettings: () => this._set({ tab: "settings" }), onControl: () => this._set({ tab: "control" }) });      /* #672: the panel links to the Settings tab */
         }
         if (this._setup) this._setup.draw();
         /* after the Setup panel: the tab reuses its get_card_setup response */
@@ -296,6 +311,7 @@
       }
 
       _set(patch) {
+        if (patch.tab === "settings" && this._m?.tab !== "settings") this._previousPlannerTab = this._m?.tab;
         Object.assign(this._ui, patch);
         this._draw(true);
       }
@@ -336,6 +352,12 @@
         for (const el of path) {
           if (!el || !el.getAttribute) continue;
           if ((el.getAttribute("data-st") !== null || el.getAttribute("data-stp") !== null) && P.settings.click(this, el)) return;
+          if (el.hasAttribute("data-planner-settings")) {
+            this._set({ tab: this._m.tab === "settings" ? this._previousPlannerTab || "today" : "settings" });
+            if (this._m.tab !== "settings") this._focusTab(this._m.tab);
+            return;
+          }
+          if (P.control.click(this, el)) return;
           const boost = el.getAttribute("data-hw-boost");
           if (boost) { if (!el.disabled) this._extraHotWater(boost); return; }
           const tab = el.getAttribute("data-tab");
@@ -422,7 +444,7 @@
   if (!window.customCards.some((c) => c.type === TAG)) {
     window.customCards.push({
       type: TAG,
-      name: "Daikin Cycle ML · Planner",
+      name: "Daikin Cycle ML · Planner & Control",
       description: "Today on one time axis: prices, sun, outside and tank temperature, runs and the plan (hot water at a cheaper hour, pre-heat and coast), with the saving of each action.",
       preview: true,
       documentationURL: "https://github.com/elRadix/daikin_cycle_ml/tree/main/dashboard/cards/daikin-planner-card",

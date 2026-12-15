@@ -1,5 +1,17 @@
 # Changelog · Planner card (native)
 
+## [2.14.0] - 2026-12-15
+
+### Added
+
+- Control brings linked automations, read-only blueprint previews and versions,
+  and Home Assistant editor handoffs to the Planner (#1006).
+
+### Changed
+
+- Settings moved to the header gear. Existing card settings and
+  `default_tab: settings` still work.
+
 ## [2.13.0] - 2026-12-15
 
 ### Changed

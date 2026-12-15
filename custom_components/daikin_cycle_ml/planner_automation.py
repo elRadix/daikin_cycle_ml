@@ -1,0 +1,286 @@
+"""Read-only Planner automation details and preflight for a native HA draft (#1006)."""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import voluptuous as vol
+
+from homeassistant.components.websocket_api import async_register_command
+from homeassistant.components.websocket_api.connection import ActiveConnection
+from homeassistant.components.websocket_api.decorators import async_response, require_admin, websocket_command
+from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA, async_validate_config_item
+from homeassistant.components.automation.helpers import async_get_blueprints
+from homeassistant.components.blueprint.errors import BlueprintException
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import HomeAssistant, State
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.util.yaml import dump, load_yaml_dict
+
+from .const import DOMAIN
+from .engine import blueprint_tuning as bt
+
+COMMAND = f"{DOMAIN}/planner_automation"
+AUTOMATION_OVERVIEW = "/config/automation"
+BLUEPRINT_OVERVIEW = "/config/blueprint/dashboard"
+# Hash the full HA-parsed YAML (including actions and selector/default values),
+# ignoring only source_url, which HA rewrites during import. Each allowed
+# source URL is checked independently. Update these when shipping new files.
+DRAFT_DIGESTS = {
+    "cheap_hours_preheat": "c84fc1f22a5f257f9d77bce552944e28648861e513856d5b51b087f0f0698b0a",
+    "smart_hot_water": "3fe0584ceb60f6b3746639e420ec4017f032a6a7e3ffcb884f0a341fa99d0f01",
+    "solar_boost": "1c4da26d4b6264326490d5037cd6a73554ea12ba72153105355dd028fc0d2a1c",
+}
+_DHW_ROLES = (
+    ("switch", "p1p2", "dhw_boost", "switch"),
+    ("target", "espaltherma_v2", "dhw_target", "number"),
+    ("switch", "espaltherma_v2", "dhw_boost", "switch"),
+)
+_SPACE_ROLES = (
+    ("offset", "p1p2", "lwt_offset", "number"),
+    ("offset", "onecta", "lwt_offset", "number"),
+    ("room", "onecta", "room_climate", "climate"),
+)
+_TARGET_ROLES = {
+    "cheap_hours_preheat": _SPACE_ROLES,
+    "smart_hot_water": _DHW_ROLES,
+    "solar_boost": _DHW_ROLES + _SPACE_ROLES,
+}
+_PUBLIC_INPUTS = frozenset({
+    "dcm_sensor", "run_mode", "method", "control_entity", "strategy",
+    "climate_entity", "switch_entity", "offset_entity", "esp_target_entity",
+    "room_sensor", "house_settings", "backend", "control_mode",
+    "notify_changes", "room_up_k", "room_down_k", "min_room_c", "max_room_c",
+    "offset_up_k", "offset_down_k", "boost_k", "battery_min_soc",
+}) | frozenset(key for keys in bt.INPUTS.values() for key in keys)
+_MODES = ("advise", "ask", "act")
+
+
+class PlannerAutomationError(Exception):
+    """The requested row or the proposed binding cannot be verified."""
+
+
+def _map(raw: Any) -> Mapping[str, Any]:
+    return raw if isinstance(raw, Mapping) else {}
+
+
+def _cycle_states(hass: HomeAssistant) -> dict[str, State]:
+    registry = er.async_get(hass)
+    out = {}
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{entry.entry_id}_cycle_state")
+        state = hass.states.get(entity_id) if entity_id else None
+        if (state is not None and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+                and state.attributes.get("configured_entry_id") == entry.entry_id
+                and {"entity_map", "automation"} <= state.attributes.keys()):
+            out[entry.entry_id] = state
+    return out
+
+
+def _entities(hass: HomeAssistant) -> list[Any]:
+    return list(getattr(hass.data.get("automation"), "entities", ()) or ())
+
+
+def _use(entity: Any) -> tuple[str, Mapping[str, Any]] | None:
+    path = getattr(entity, "referenced_blueprint", None)
+    if not isinstance(path, str):
+        return None
+    for attr in ("raw_config", "_blueprint_inputs"):
+        use = _map(_map(getattr(entity, attr, None)).get("use_blueprint"))
+        if use.get("path") == path and isinstance(use.get("input", {}), Mapping):
+            return path, _map(use.get("input"))
+    return None
+
+
+def _sources(bp: str) -> tuple[str, ...]:
+    return tuple(url.format(ref=bt.BLUEPRINT_REF, domain="automation", bp=bp)
+                 for url in (bt.RAW_URL, bt.SOURCE_URL))
+
+
+def _editor_url(hass: HomeAssistant, entity: Any, state: State | None) -> str | None:
+    uid = getattr(entity, "unique_id", None)
+    if (not isinstance(uid, str) or re.fullmatch(r"[a-zA-Z0-9_-]+", uid) is None
+            or state is None or state.attributes.get("id") != uid):
+        return None
+    registry = er.async_get(hass)
+    if registry.async_get_entity_id("automation", "automation", uid) != entity.entity_id:
+        return None
+    return f"{AUTOMATION_OVERVIEW}/edit/{quote(uid, safe='')}"
+
+
+def _public_inputs(inputs: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in inputs.items()
+            if key in _PUBLIC_INPUTS
+            and (isinstance(value, (str, bool, int))
+                 or isinstance(value, float) and math.isfinite(value))}
+
+
+def _existing(
+    hass: HomeAssistant, all_cycles: Mapping[str, State], cycle: State, automation: str,
+) -> dict[str, Any]:
+    matches = [entity for entity in _entities(hass) if getattr(entity, "entity_id", None) == automation]
+    if len(matches) != 1 or (use := _use(matches[0])) is None:
+        raise PlannerAutomationError("No matching blueprint automation can be verified.")
+    entity = matches[0]
+    path, inputs = use
+    bp = Path(path).stem
+    if bt.BLUEPRINT_DOMAIN.get(bp) != "automation":
+        raise PlannerAutomationError("This is not a Planner blueprint automation.")
+    source = inputs.get("dcm_sensor")
+    if source != cycle.entity_id:
+        # The installed template falls back to the first cycle-state-like
+        # sensor. Prove that this is really the sole candidate, not an alias.
+        candidates = [s.entity_id for s in hass.states.async_all("sensor")
+                      if {"entity_map", "automation"} <= s.attributes.keys()]
+        if source not in ("", None) or len(all_cycles) != 1 or candidates != [cycle.entity_id]:
+            raise PlannerAutomationError("This automation is not bound to the selected heat pump.")
+    state = hass.states.get(automation)
+    mode = inputs.get("run_mode")
+    return {"kind": "existing", "automation": automation, "blueprint": bp,
+            "enabled": None if state is None or state.state not in ("on", "off") else state.state == "on",
+            "mode": mode if mode in _MODES else None, "provenance": "read_only",
+            "inputs": _public_inputs(inputs), "editor_url": _editor_url(hass, entity, state)}
+
+
+def _target(
+    hass: HomeAssistant, all_cycles: Mapping[str, State], cycle: State, bp: str,
+) -> tuple[str, str] | None:
+    # An offline entry could also control a candidate. Don't guess its owner.
+    if len(all_cycles) != len(hass.config_entries.async_entries(DOMAIN)):
+        return None
+    registry = er.async_get(hass)
+    controls = _map(cycle.attributes.get("controls"))
+    options = set()
+    for method, backend, role, domain in _TARGET_ROLES[bp]:
+        target = _map(controls.get(backend)).get(role)
+        if not isinstance(target, str) or not target.startswith(domain + "."):
+            continue
+        row = registry.async_get(target)
+        live = hass.states.get(target)
+        platform = "daikin_onecta" if backend == "onecta" else "mqtt"
+        if row is None or row.platform != platform or row.disabled_by is not None or live is None:
+            continue
+        if live.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            continue
+        if any(other.entity_id != cycle.entity_id and any(
+            target in _map(_map(other.attributes.get("controls")).get(key)).values()
+            for key in ("p1p2", "onecta", "espaltherma_v2")) for other in all_cycles.values()):
+            continue
+        options.add((method, target))
+    return next(iter(options)) if len(options) == 1 else None
+
+
+def _duplicate(hass: HomeAssistant, all_cycles: Mapping[str, State], cycle: State, bp: str) -> bool:
+    other_sensors = {item.entity_id for item in all_cycles.values() if item.entity_id != cycle.entity_id}
+    for entity in _entities(hass):
+        path = getattr(entity, "referenced_blueprint", None)
+        if isinstance(path, str) and Path(path).stem == bp:
+            use = _use(entity)
+            source = use[1].get("dcm_sensor") if use is not None else None
+            if not isinstance(source, str) or source not in other_sensors:
+                return True
+    return False
+
+
+def _digest(data: Mapping[str, Any]) -> str:
+    top = dict(data)
+    top["blueprint"] = {key: value for key, value in _map(top.get("blueprint")).items()
+                        if key != "source_url"}
+    return hashlib.sha256(dump(top).encode()).hexdigest()
+
+
+def _installed_path(directory: Path, bp: str) -> tuple[str, str]:
+    # Private HA snapshots, not a network request. Reject ambiguous names,
+    # YAML modifications, copied source metadata, symlinks, and oversized files.
+    files = list(directory.glob(f"**/{bp}.yaml"))
+    if len(files) != 1:
+        raise PlannerAutomationError("Import one official copy of this blueprint in Home Assistant first.")
+    path = files[0]
+    if not path.resolve().is_relative_to(directory.resolve()) or path.is_symlink() or path.stat().st_size > 120_000:
+        raise PlannerAutomationError("The installed blueprint could not be verified.")
+    data = load_yaml_dict(path)
+    if (_map(data.get("blueprint")).get("source_url") not in _sources(bp)
+            or _digest(data) != DRAFT_DIGESTS[bp]):
+        raise PlannerAutomationError("The installed blueprint does not match the shipped beta version.")
+    return path.relative_to(directory).as_posix(), _digest(AUTOMATION_BLUEPRINT_SCHEMA(data))
+
+
+async def _draft(hass: HomeAssistant, entry_id: str, cycle: State, bp: str) -> dict[str, Any]:
+    if bp not in DRAFT_DIGESTS:
+        raise PlannerAutomationError("Create this automation in the Home Assistant blueprint editor.")
+    cycles = _cycle_states(hass)
+    if _duplicate(hass, cycles, cycle, bp):
+        raise PlannerAutomationError("An existing or unbound automation already uses this blueprint.")
+    if (target := _target(hass, cycles, cycle, bp)) is None:
+        raise PlannerAutomationError("No unique compatible control is verified for this heat pump.")
+    method, entity = target
+    try:
+        manager = async_get_blueprints(hass)
+        path, digest = await hass.async_add_executor_job(_installed_path, manager.blueprint_folder, bp)
+        loaded = await manager.async_get_blueprint(path)
+        # Refuse a stale HA in-memory copy; don't reset/reload other automations.
+        if (loaded.metadata.get("source_url") not in _sources(bp)
+                or _digest(loaded.data) != digest):
+            raise PlannerAutomationError("Home Assistant loaded a different copy of the blueprint.")
+        inputs = {"dcm_sensor": cycle.entity_id, "run_mode": "advise",
+                  "method": method, "control_entity": entity}
+        if bp == "smart_hot_water":
+            inputs["strategy"] = "extra"
+        config = {"alias": loaded.name, "initial_state": False,
+                  "use_blueprint": {"path": path, "input": inputs}}
+        await async_validate_config_item(hass, "planner_draft", config)
+        if await hass.async_add_executor_job(_installed_path, manager.blueprint_folder, bp) != (path, digest):
+            raise PlannerAutomationError("The installed blueprint changed. Review it in Home Assistant.")
+    except (OSError, ValueError, HomeAssistantError, vol.Invalid, BlueprintException) as err:
+        raise PlannerAutomationError("Home Assistant could not verify the installed blueprint draft.") from err
+    fresh = _cycle_states(hass)
+    current = fresh.get(entry_id)
+    if (current is None or current.entity_id != cycle.entity_id
+            or _target(hass, fresh, current, bp) != target or _duplicate(hass, fresh, current, bp)):
+        raise PlannerAutomationError("Automation or control settings changed. Refresh the Planner and try again.")
+    # Native HA config POST has no create-if-absent/CAS. Never POST this
+    # preview or enable an automation. HA's editor is a separate user action.
+    return {"kind": "draft", "blueprint": bp, "target": entity,
+            "editor_url": BLUEPRINT_OVERVIEW, "draft": config}
+
+
+@websocket_command({
+    vol.Required("type"): COMMAND,
+    vol.Required("entry_id"): vol.All(str, vol.Length(min=1, max=128)),
+    vol.Required("sensor"): cv.entity_id,
+    vol.Exclusive("automation", "selection"): cv.entity_id,
+    vol.Exclusive("blueprint", "selection"): vol.In(tuple(bt.BLUEPRINT_VERSIONS)),
+})
+@require_admin
+@async_response
+async def _command(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any],
+) -> None:
+    entry_id = msg["entry_id"]
+    cycles = _cycle_states(hass)
+    cycle = cycles.get(entry_id)
+    try:
+        if cycle is None or cycle.entity_id != msg["sensor"]:
+            raise PlannerAutomationError("The Planner could not verify the selected heat pump.")
+        if "automation" in msg:
+            result = _existing(hass, cycles, cycle, msg["automation"])
+        elif "blueprint" in msg:
+            result = await _draft(hass, entry_id, cycle, msg["blueprint"])
+        else:
+            raise PlannerAutomationError("Choose a blueprint or an automation.")
+    except PlannerAutomationError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+    else:
+        connection.send_result(msg["id"], result)
+
+
+def async_register_planner_automation(hass: HomeAssistant) -> None:
+    """Register the read-only, administrator-only Planner WebSocket command."""
+    async_register_command(hass, _command)

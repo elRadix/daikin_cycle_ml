@@ -1,0 +1,290 @@
+/* #1006: Planner's read-only management hub. Home Assistant owns all writes. */
+(function () {
+  "use strict";
+  const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
+  const IDS = ["room_temp_climate_start_stop", "damped_lwt_comfort_trim", "mild_weather_turnover_guard",
+    "cheap_hours_preheat", "smart_hot_water", "solar_boost", "learning_phase_guard", "p1p2_curve_sync"];
+  const T = {
+    en: {
+      title: "Your automations",
+      summary: "{n} linked",
+      updates: "{n} updates",
+      review: "Review blueprint versions",
+      linked: "Linked to this heat pump",
+      next: "Not set up",
+      more: "Other blueprints",
+      none: "No automations linked to this heat pump yet.",
+      sensorMissing: "This heat pump’s control data is unavailable.",
+      admin: "An administrator can review the local blueprint inventory.",
+      loading: "Reading Home Assistant…",
+      readFailed: "Home Assistant couldn’t return this information.",
+      noApply: "Local YAML could not be verified. No update is applied here.",
+      preview: "Preview",
+      previewFooter: "Not ready to install? Review the trial first. If you choose to install, set it up in Home Assistant in Advise and leave it off until you are ready.",
+      diagnostics: "Open control diagnostics",
+      makeDraft: "Review suggested setup",
+      view: "Review settings",
+      draft: "Suggested setup only. Nothing has been created or enabled. Set it up in Home Assistant if you choose to proceed.",
+      native: "Review settings here. Make changes in Home Assistant.",
+      inputs: "Current inputs",
+      editor: "Open Home Assistant editor",
+      potential: "{n} kWh historical potential, not measured savings.",
+      noPotential: "No usable historical savings estimate.",
+      trialDays: "{n} eligible days · {s} scored.",
+      trialOnly: "Preview only; does not count towards Act.",
+      otherName: "Blueprint",
+      ha: "Home Assistant owns your settings.",
+      owner: {"manual": "You control the heat pump.", "blueprint": "Blueprints control the heat pump.", "mixed": "A blueprint and outside changes were detected.", "external": "Control changed outside the blueprints.", "unknown": "Current control is unknown."},
+      mode: {"off": "Off", "advise": "Advise", "ask": "Ask", "act": "Act", "enabled": "Enabled"},
+      version: {"missing": "Not installed", "current": "Current", "update_available": "Update available", "newer": "Newer local version", "unverified": "Unverified", "unavailable": "Unavailable"},
+      names: {"room_temp_climate_start_stop": "Room start / stop", "damped_lwt_comfort_trim": "Comfort trim", "mild_weather_turnover_guard": "Mild-weather guard", "cheap_hours_preheat": "Efficient Heating Timing", "smart_hot_water": "Smart hot water", "solar_boost": "Solar boost", "learning_phase_guard": "Learning-phase guard", "p1p2_curve_sync": "Heating-curve sync"},
+      fixedHint: "Plan around better heat-pump efficiency, not a cheaper tariff.",
+    },
+    nl: {
+      title: "Jouw automatiseringen",
+      summary: "{n} gekoppeld",
+      updates: "{n} updates",
+      review: "Blueprintversies bekijken",
+      linked: "Gekoppeld aan deze warmtepomp",
+      next: "Niet ingesteld",
+      more: "Overige blueprints",
+      none: "Er zijn nog geen automatiseringen aan deze warmtepomp gekoppeld.",
+      sensorMissing: "De regelgegevens van deze warmtepomp zijn niet beschikbaar.",
+      admin: "Een beheerder kan de lokale blueprintlijst bekijken.",
+      loading: "Home Assistant uitlezen…",
+      readFailed: "Home Assistant kon deze gegevens niet ophalen.",
+      noApply: "De lokale YAML kon niet worden gecontroleerd. Hier wordt niets bijgewerkt.",
+      preview: "Voorbeeld",
+      previewFooter: "Nog niet installeren? Bekijk eerst de proef. Stel de automatisering desgewenst in via Home Assistant in de adviesmodus en laat die uit tot je zover bent.",
+      diagnostics: "Diagnose openen",
+      makeDraft: "Voorgestelde instellingen",
+      view: "Instellingen bekijken",
+      draft: "Alleen een voorstel. Er is niets gemaakt of ingeschakeld. Stel het desgewenst in via Home Assistant.",
+      native: "Bekijk hier de instellingen. Wijzig ze in Home Assistant.",
+      inputs: "Huidige invoer",
+      editor: "Open de editor in Home Assistant",
+      potential: "{n} kWh mogelijke besparing volgens het model, niet gemeten.",
+      noPotential: "Geen bruikbare historische besparingsschatting.",
+      trialDays: "{n} geschikte dagen · {s} beoordeeld.",
+      trialOnly: "Alleen een voorbeeld; telt niet mee voor Uitvoeren.",
+      otherName: "Blueprint",
+      ha: "Home Assistant blijft de bron van je instellingen.",
+      owner: {"manual": "Je regelt de warmtepomp zelf.", "blueprint": "Blueprints regelen de warmtepomp.", "mixed": "Een blueprint en externe wijzigingen zijn gedetecteerd.", "external": "De regeling is buiten de blueprints gewijzigd.", "unknown": "De huidige regeling is onbekend."},
+      mode: {"off": "Uit", "advise": "Advies", "ask": "Vragen", "act": "Uitvoeren", "enabled": "Ingeschakeld"},
+      version: {"missing": "Niet geïnstalleerd", "current": "Actueel", "update_available": "Update beschikbaar", "newer": "Nieuwere lokale versie", "unverified": "Niet geverifieerd", "unavailable": "Niet beschikbaar"},
+      names: {"room_temp_climate_start_stop": "Kamerregeling", "damped_lwt_comfort_trim": "Comfortcorrectie", "mild_weather_turnover_guard": "Bewaking bij zacht weer", "cheap_hours_preheat": "Slim verwarmen op het juiste uur", "smart_hot_water": "Slim warm water", "solar_boost": "Zonneboost", "learning_phase_guard": "Bewaking leerfase", "p1p2_curve_sync": "Stooklijn synchroniseren"},
+      fixedHint: "Plan op rendement, niet op een goedkoper tarief.",
+    },
+    fr: {
+      title: "Vos automatisations",
+      summary: "{n} liées",
+      updates: "{n} mises à jour",
+      review: "Consulter les versions des blueprints",
+      linked: "Liées à cette pompe à chaleur",
+      next: "Non configurées",
+      more: "Autres blueprints",
+      none: "Aucune automatisation n’est encore liée à cette pompe à chaleur.",
+      sensorMissing: "Les données de pilotage de cette pompe à chaleur sont indisponibles.",
+      admin: "Un administrateur peut consulter les blueprints locaux.",
+      loading: "Lecture de Home Assistant…",
+      readFailed: "Home Assistant n’a pas pu fournir ces informations.",
+      noApply: "Le YAML local n’a pas pu être vérifié. Aucune mise à jour n’est appliquée ici.",
+      preview: "Aperçu",
+      previewFooter: "Pas prêt à installer ? Consultez d’abord l’essai. Si vous l’installez dans Home Assistant, choisissez le mode Conseil et laissez-le désactivé jusqu’à ce que vous soyez prêt.",
+      diagnostics: "Ouvrir les diagnostics",
+      makeDraft: "Consulter la configuration proposée",
+      view: "Consulter les réglages",
+      draft: "Configuration proposée uniquement. Rien n’a été créé ni activé. Configurez-la dans Home Assistant si vous souhaitez continuer.",
+      native: "Consultez les réglages ici et modifiez-les dans Home Assistant.",
+      inputs: "Paramètres actuels",
+      editor: "Ouvrir l’éditeur Home Assistant",
+      potential: "{n} kWh d’économie potentielle estimée, pas mesurée.",
+      noPotential: "Aucune estimation historique exploitable.",
+      trialDays: "{n} jours admissibles · {s} évalués.",
+      trialOnly: "Aperçu uniquement ; ne compte pas pour le mode Action.",
+      otherName: "Blueprint",
+      ha: "Home Assistant reste la référence pour vos réglages.",
+      owner: {"manual": "Vous pilotez la pompe à chaleur.", "blueprint": "Les blueprints pilotent la pompe à chaleur.", "mixed": "Un blueprint et des changements externes ont été détectés.", "external": "Le pilotage a été modifié hors des blueprints.", "unknown": "Le pilotage actuel est inconnu."},
+      mode: {"off": "Désactivé", "advise": "Conseil", "ask": "Demander", "act": "Action", "enabled": "Activé"},
+      version: {"missing": "Non installé", "current": "À jour", "update_available": "Mise à jour disponible", "newer": "Version locale plus récente", "unverified": "Non vérifié", "unavailable": "Indisponible"},
+      names: {"room_temp_climate_start_stop": "Démarrage / arrêt sur la température ambiante", "damped_lwt_comfort_trim": "Ajustement confort", "mild_weather_turnover_guard": "Protection par temps doux", "cheap_hours_preheat": "Chauffer au bon moment", "smart_hot_water": "Eau chaude intelligente", "solar_boost": "Boost solaire", "learning_phase_guard": "Protection de l’apprentissage", "p1p2_curve_sync": "Synchronisation de la courbe de chauffe"},
+      fixedHint: "Planifiez selon le rendement, pas selon un tarif moins cher.",
+    },
+    it: {
+      title: "Le tue automazioni",
+      summary: "{n} collegate",
+      updates: "{n} aggiornamenti",
+      review: "Controlla le versioni dei blueprint",
+      linked: "Collegate a questa pompa di calore",
+      next: "Non configurate",
+      more: "Altri blueprint",
+      none: "Nessuna automazione è ancora collegata a questa pompa di calore.",
+      sensorMissing: "I dati di controllo di questa pompa di calore non sono disponibili.",
+      admin: "Un amministratore può consultare i blueprint locali.",
+      loading: "Lettura di Home Assistant…",
+      readFailed: "Home Assistant non ha potuto fornire queste informazioni.",
+      noApply: "Impossibile verificare lo YAML locale. Qui non viene applicato alcun aggiornamento.",
+      preview: "Anteprima",
+      previewFooter: "Non vuoi ancora installare? Consulta la prova. Se installi in Home Assistant, scegli la modalità Consiglio e lascia disattivata l’automazione finché non sei pronto.",
+      diagnostics: "Apri la diagnostica",
+      makeDraft: "Vedi configurazione suggerita",
+      view: "Controlla le impostazioni",
+      draft: "Solo una proposta. Nulla è stato creato o attivato. Configurala in Home Assistant se vuoi procedere.",
+      native: "Qui puoi vedere le impostazioni e modificarle in Home Assistant.",
+      inputs: "Parametri attuali",
+      editor: "Apri l’editor di Home Assistant",
+      potential: "{n} kWh di risparmio potenziale stimato, non misurato.",
+      noPotential: "Nessuna stima storica utilizzabile.",
+      trialDays: "{n} giorni idonei · {s} valutati.",
+      trialOnly: "Solo anteprima; non conta per la modalità Azione.",
+      otherName: "Blueprint",
+      ha: "Home Assistant gestisce le tue impostazioni.",
+      owner: {"manual": "Controlli tu la pompa di calore.", "blueprint": "I blueprint controllano la pompa di calore.", "mixed": "Sono stati rilevati un blueprint e cambiamenti esterni.", "external": "Il controllo è cambiato al di fuori dei blueprint.", "unknown": "Il controllo attuale non è noto."},
+      mode: {"off": "Disattivato", "advise": "Consiglio", "ask": "Chiedi", "act": "Azione", "enabled": "Attivo"},
+      version: {"missing": "Non installato", "current": "Aggiornato", "update_available": "Aggiornamento disponibile", "newer": "Versione locale più recente", "unverified": "Non verificato", "unavailable": "Non disponibile"},
+      names: {"room_temp_climate_start_stop": "Avvio / arresto su temperatura ambiente", "damped_lwt_comfort_trim": "Correzione comfort", "mild_weather_turnover_guard": "Protezione per clima mite", "cheap_hours_preheat": "Riscaldamento al momento giusto", "smart_hot_water": "Acqua calda intelligente", "solar_boost": "Boost solare", "learning_phase_guard": "Protezione fase di apprendimento", "p1p2_curve_sync": "Sincronizzazione curva climatica"},
+      fixedHint: "Pianifica in base al rendimento, non a una tariffa più economica.",
+    },
+  };
+  const parity = {
+    en: ["Review what is enabled and what is in Advise.", "Review all updates ({n})", "1 suggestion", "Collapsed",
+      "This automation is off", "Efficiency shows performance and history", "Version review", "Metadata only", "Configured mode", "Open in Home Assistant"],
+    nl: ["Bekijk wat actief is en wat op advies wacht.", "Alle updates bekijken ({n})", "1 suggestie", "Ingeklapt",
+      "Automatisering is uitgeschakeld", "Rendement toont prestaties en historie", "Updates controleren", "Alleen versiegegevens", "Ingestelde modus", "Openen in Home Assistant"],
+    fr: ["Voyez ce qui est activé et ce qui reste en mode Conseil.", "Voir toutes les mises à jour ({n})", "1 suggestion", "Replié",
+      "Cette automatisation est désactivée", "Rendement affiche les performances et l’historique", "Vérifier les versions", "Métadonnées seulement", "Mode configuré", "Ouvrir dans Home Assistant"],
+    it: ["Vedi cosa è attivo e cosa resta in modalità Consiglio.", "Vedi tutti gli aggiornamenti ({n})", "1 suggerimento", "Compresso",
+      "Questa automazione è disattivata", "Rendimento mostra prestazioni e cronologia", "Controlla le versioni", "Solo metadati", "Modalità configurata", "Apri in Home Assistant"],
+  };
+  const GLYPH = {
+    house: "M3 10l9-7 9 7v10H3z m6 10v-6h6v6",
+    water: "M12 2C10 6 6 10 6 15a6 6 0 0 0 12 0c0-5-4-9-6-13zm-3 13c0 1 1 3 2 3",
+    sun: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10",
+    bolt: "M13 2 5 14h6l-1 8 9-12h-6z",
+  };
+  const glyph = (id) => {
+    const key = id === "smart_hot_water" ? "water" : id === "solar_boost" ? "sun" : id === "cheap_hours_preheat" ? "bolt" : "house";
+    return `<span class="pc-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${GLYPH[key]}"/></svg></span>`;
+  };
+  const statusOf = (state) => state && ["manual", "blueprint", "mixed", "external"].includes(state) ? state : "unknown";
+  const managedURL = (url) => typeof url === "string" && (url === "/config/blueprint/dashboard" || /^\/config\/(?:automation|script)(?:\/|\?|$)/.test(url))
+    && !/[\\\u0000-\u0020]/.test(url) ? url : null;
+  const get = (o, key) => o && Object.hasOwn(o, key) ? o[key] : undefined;
+  const manager = () => window.DCMBlueprintManager;
+
+  function sync(card, m, entry) {
+    const hass = card._hass, attributes = m.control?.attributes || {}, catalog = attributes.blueprint_catalog || {};
+    const admin = hass?.user?.is_admin === true;
+    const user = hass?.user?.id ?? null;
+    const key = JSON.stringify([entry, m.ids.cycle_state, m.ids.control, user, admin, catalog]);
+    if (card._pc?.key !== key) card._pc = { key, entry, admin, sensor: m.ids.cycle_state, inventory: null, request: null };
+    const pc = card._pc, api = manager();
+    m.pc = pc;
+    if (api && pc.inventory) m.pcReview = api.review(pc.inventory, catalog, attributes.blueprints || {}, {held: attributes.held});
+    if (m.tab !== "control" || !api || !admin || !entry || !pc.sensor || !Object.keys(catalog).length || pc.inventory || pc.loading) return;
+    pc.loading = true;
+    api.load(hass, catalog).then((value) => { pc.inventory = value; }, () => {
+      pc.inventory = {status: "unavailable", domains: {}};
+    }).finally(() => { pc.loading = false; if (card._pc === pc) card._draw(true); });
+  }
+
+  function render(m) {
+    const t = T[m.lang] || T.en, {esc, fill} = P.model, attrs = m.control?.attributes || {}, all = attrs.blueprints || {};
+    const [manage, reviewAll, one, collapsed, disabled, history, reviewHeading, metadata, configured, nativeLink] = parity[m.lang] || parity.en;
+    const review = m.pcReview, pc = m.pc || {}, catalog = attrs.blueprint_catalog || {};
+    const installed = Object.entries(all).filter(([id, bp]) => bp && /^(automation|script)\.[a-z0-9_]+$/.test(id));
+    const used = new Set(installed.map(([, bp]) => bp.blueprint));
+    const candidates = IDS.filter((id) => !used.has(id) && (Object.hasOwn(catalog, id) || get(attrs.blueprint_trial?.candidates, id)));
+    const pick = (m.priceKind === "fixed" ? ["cheap_hours_preheat"] : []).concat(IDS).find((id) => candidates.includes(id));
+    const status = t.owner[statusOf(m.control?.state)];
+    const byId = Object.fromEntries((review?.rows || []).map((r) => [r.id, r]));
+    const name = (id) => get(t.names, id) || t.otherName;
+    const open = (id) => m.controlOpen?.has(id) ? " open" : "";
+    const button = (key, kind, value) => (pc.admin && pc.entry && pc.sensor) ? `<button class="pc-action" type="button" data-pc-${kind}="${esc(key)}">${esc(value)}</button>` : "";
+    const trial = (id) => {
+      const row = get(attrs.blueprint_trial?.candidates, id);
+      if (!row) return "";
+      const result = get(attrs.backtest?.blueprints, id);
+      const n = row.historical_backtest === true && Number.isFinite(result?.kwh_saved)
+        ? fill(t.potential, {n: new Intl.NumberFormat(m.lang, {maximumFractionDigits: 2}).format(result.kwh_saved)}) : t.noPotential;
+      const days = Number.isInteger(row.eligible_days) && Number.isInteger(row.scored_days)
+        ? fill(t.trialDays, {n: row.eligible_days, s: row.scored_days}) : "";
+      return `<p class="pc-note">${esc(n)} ${esc(days)} ${esc(t.trialOnly)}</p>`;
+    };
+    const individual = (key) => {
+      if (pc.request?.key !== key) return "";
+      const data = pc.request.data, href = managedURL(data?.editor_url);
+      if (pc.request.loading) return `<p role="status">${esc(t.loading)}</p>`;
+      if (!data) return `<p class="pc-note" role="status">${esc(t.readFailed)}</p>`;
+      const target = data.kind === "draft" && typeof data.target === "string" ? (m.hass?.states?.[data.target]?.attributes?.friendly_name || data.target) : null;
+      const inputs = data.kind === "draft" && data.draft?.initial_state === false && data.draft?.use_blueprint?.input?.run_mode === "advise"
+        ? `<p>${esc(data.draft.alias)} · ${esc(t.mode.advise)}${target ? " · " + esc(target) : ""}</p>`
+        : data.kind === "existing" && data.inputs && Object.keys(data.inputs).length
+          ? `<details><summary>${esc(t.inputs)}</summary><ul>${Object.values(data.inputs)
+            .map((value) => `<li>${esc(m.hass?.states?.[value]?.attributes?.friendly_name || String(value))}</li>`).join("")}</ul></details>` : "";
+      const modeLabel = data.kind === "draft" ? t.mode.advise : get(t.mode, data.mode);
+      const label = data.kind === "existing" ? friendly(key) || t.otherName : t.makeDraft;
+      return `<div class="pc-native" role="status"><div class="pc-native-head"><small>${esc(data.kind === "draft" ? t.preview : configured)}</small>
+        <div><b>${esc(label)}</b>${modeLabel ? ` <span class="pc-chip" data-pc-mode="${esc(data.mode || "advise")}">${esc(modeLabel)}</span>` : ""}</div></div>
+        <p>${esc(data.kind === "draft" ? t.draft : t.native)}</p>${inputs}`
+        + (href ? `<a class="pc-action" href="${esc(href)}">${esc(nativeLink)} <span aria-hidden="true">↗</span></a>` : "") + "</div>";
+    };
+    const friendly = (id) => m.hass?.states?.[id]?.attributes?.friendly_name;
+    const mode = (bp) => bp.enabled === false ? "off" : bp.act?.allowed === false ? "advise"
+      : get(t.mode, bp.mode) ? bp.mode : "enabled";
+    const candidate = (id) => `<details class="pc-row" data-pc-disclosure="candidate-${esc(id)}"${open("candidate-" + id)}><summary>`
+      + `${glyph(id)}<span class="pc-grow"><b>${esc(name(id))}</b><small>${esc(id === "cheap_hours_preheat" && m.priceKind === "fixed" ? t.fixedHint : t.preview)}</small></span><span class="pc-chip" data-pc-mode="preview">${esc(t.preview)}</span></summary>`
+      + `<div class="pc-detail">${trial(id)}${get(catalog, id)?.domain === "automation" ? button(id, "blueprint", t.makeDraft) : ""}${individual(id)}</div></details>`;
+    const linked = installed.map(([aid, bp]) => {
+      const md = mode(bp), label = friendly(aid) || name(bp.blueprint), row = get(byId, bp.blueprint);
+      const subtitle = [bp.enabled === false ? disabled : label !== name(bp.blueprint) ? name(bp.blueprint) : "",
+        row?.status === "update_available" ? t.version.update_available : ""].filter(Boolean).join(" · ");
+      return `<details class="pc-row" data-pc-disclosure="${esc(aid)}"${open(aid)}><summary>${glyph(bp.blueprint)}<span class="pc-grow"><b>${esc(label)}</b>`
+        + (subtitle ? `<small>${esc(subtitle)}</small>` : "") + "</span>"
+        + `<span class="pc-chip" data-pc-mode="${esc(md)}">${esc(t.mode[md])}</span></summary>`
+        + `<div class="pc-detail">${trial(bp.blueprint)}${aid.startsWith("automation.") ? button(aid, "automation", t.view) : ""}${individual(aid)}</div></details>`;
+    }).join("");
+    const updates = review?.updates || 0;
+    const versions = review?.rows?.length
+      ? `<ul class="pc-versions">${review.rows.map((r) => `<li>${glyph(r.id)}<span class="pc-grow"><b>${esc(name(r.id))}</b>`
+        + `<small>${esc([r.localVersion, r.availableVersion].filter(Boolean).join(" → "))}</small></span>`
+        + `<span class="pc-chip" data-pc-mode="${r.status === "update_available" ? "preview" : "off"}">${esc(get(t.version, r.status) || t.version.unavailable)}</span></li>`).join("")}</ul>` : "";
+    const inventory = !m.control ? t.sensorMissing : !pc.admin ? t.admin : pc.loading ? t.loading : t.readFailed;
+    const more = candidates.filter((id) => id !== pick);
+    return `<div class="pc-hub"><section class="pc-hero"><small>${esc(t.title)}</small><h3>${esc(fill(t.summary, {n: installed.length}))}`
+      + (updates ? " · " + esc(fill(t.updates, {n: updates})) : "") + `</h3><p title="${esc(status)}">${esc(manage)} ${esc(t.ha)}</p>`
+      + `<details class="pc-update" data-pc-disclosure="updates"${open("updates")}><summary class="pc-action pc-action-primary">${esc(updates ? fill(reviewAll, {n: updates}) : t.review)} <span aria-hidden="true">→</span></summary>`
+      + `<div class="pc-update-panel"><div class="pc-update-head"><small>${esc(metadata)}</small><b>${esc(reviewHeading)}</b></div>${versions || esc(inventory)}<p>${esc(t.noApply)}</p></div></details></section>`
+      + `<section><h4>${esc(t.linked)}</h4>${linked || `<p class="pc-note">${esc(m.control ? t.none : t.sensorMissing)}</p>`}</section>`
+      + (pick ? `<section><h4>${esc(t.next)}<small>${esc(one)}</small></h4>${candidate(pick)}</section>` : "")
+      + (more.length ? `<details class="pc-more" data-pc-disclosure="more"${open("more")}><summary><b>${esc(t.more)}</b><small>${esc(collapsed)} ›</small></summary>${more.map(candidate).join("")}</details>` : "")
+      + `<p class="pc-note">${esc(t.previewFooter)}</p>`
+      + `<footer class="pc-footer">${m.ids.control ? `<button class="pc-link" type="button" data-pc-diagnostics>${esc(t.diagnostics)} <span aria-hidden="true">↗</span></button>` : ""}`
+      + `<small>${esc(history)}</small></footer></div>`;
+  }
+
+  function click(card, el) {
+    if (el.hasAttribute("data-pc-diagnostics") && card._m.ids.control) {
+      card.dispatchEvent(new CustomEvent("hass-more-info", {bubbles: true, composed: true, detail: {entityId: card._m.ids.control}}));
+      return true;
+    }
+    const automation = el.getAttribute("data-pc-automation"), blueprint = el.getAttribute("data-pc-blueprint");
+    if (!automation && !blueprint) return false;
+    const pc = card._pc, hass = card._hass, attrs = card._m.control?.attributes || {};
+    if (!pc?.admin || hass?.user?.is_admin !== true || !pc.entry || !pc.sensor || (automation && blueprint)
+      || (automation && !get(attrs.blueprints, automation)) || (blueprint && !get(attrs.blueprint_catalog, blueprint))) return true;
+    const request = {key: automation || blueprint, loading: true};
+    pc.request = request; card._draw(true);
+    Promise.resolve().then(() => hass.callWS({type: "daikin_cycle_ml/planner_automation", entry_id: pc.entry, sensor: pc.sensor,
+      ...(automation ? {automation} : {blueprint})})).then((result) => {
+      if (result?.kind === (automation ? "existing" : "draft") && result[automation ? "automation" : "blueprint"] === request.key) request.data = result;
+    }, () => {}).finally(() => {
+      request.loading = false;
+      if (card._pc === pc && pc.request === request) card._draw(true);
+    });
+    return true;
+  }
+  P.control = {sync, render, click};
+  window.__dcmPlannerBoot?.();
+})();
