@@ -50,6 +50,8 @@ CHECK = r"""
     }
     if (options.renderTank) return { comfort: card.waterComfort,
       html: P.water.render(card).match(/<section class="hw-summary".*?<\/section>/s)?.[0] };
+    if (options.renderTarget) return {target:card.waterComfort.next.target,
+      text:card.waterComfort.next.targetText, html:P.water.render(card)};
     return options.emptyCache ? card.tabs : card.waterComfort;
   };
   const mk = (changes = {}) => ({
@@ -100,6 +102,8 @@ CHECK = r"""
       missingSample: model(lang,mk({tank_sample_ts:null})),
       shorterFreshness: model(lang,mk({freshness_s:10})),
       fahrenheit: model(lang,mk(),{unit:"°F"}),
+      targetC: model(lang,mk({next:{start_ts:now+1800,target_c:50,reason:"solar"}}),{renderTarget:true}),
+      targetF: model(lang,mk({next:{start_ts:now+1800,target_c:50,reason:"solar"}}),{renderTarget:true,unit:"°F"}),
       cold: model(lang,mk({tank_c:10})),
       colder: model(lang,mk({tank_c:4})),
       warm: model(lang,mk({tank_c:35})),
@@ -160,6 +164,12 @@ def _assert_output(result):
             assert v[unverified]["tankTemperature"] is None and v[unverified]["reserveLevel"] is None
             assert v[unverified]["thermalColor"] is None
         assert normal["next"]["target"] == 48.5
+        for key, display in (("targetC", "50 °C"), ("targetF", "122 °F")):
+            target = v[key]
+            assert target["target"] == 50 and target["text"].endswith(display), (lang, key, target["text"])
+            assert display in target["html"]
+            unwanted = "50 °C" if key == "targetF" else "122 °F"
+            assert unwanted not in target["html"]
         assert ("48.5" if lang == "en" else "48,5") in normal["next"]["targetText"]
         assert "02:30" in normal["next"]["time"] and "02:30" in v["laterFold"]["next"]["time"]
         assert normal["next"]["time"] != v["laterFold"]["next"]["time"]
@@ -287,6 +297,12 @@ const assert = require("node:assert/strict");
         hass.states[waterId].last_updated = "second probe " + enabled;
         card.hass = hass;
       };
+      window.changeDisplayUnit = (unit) => {
+        hass.config.unit_system = {temperature:unit};
+        flags.next.target_c = 50;
+        hass.states[waterId].last_updated = "display unit " + unit;
+        card.hass = hass;
+      };
       window.shiftLegacyPlan = (seconds) => {
         hass.states[planId].attributes.actions[0].start = now + 3600 + seconds;
         hass.states[planId].last_updated = "legacy shift " + seconds;
@@ -354,6 +370,11 @@ const assert = require("node:assert/strict");
     const tank = card.locator(".hw-tank");
     assert.equal(await readout.textContent(), mobile ? "47.3 °C" : "47,3 °C");
     assert.match(await tank.getAttribute("aria-label"), mobile ? /Measured.*47\.3 °C/ : /mesurée.*47,3 °C/);
+    await page.evaluate(() => window.changeDisplayUnit("°F"));
+    assert.match(await card.locator(".hw-reason").innerText(),/122 °F/);
+    assert.doesNotMatch(await card.locator(".hw-reason").innerText(),/50 °C/);
+    await page.evaluate(() => window.changeDisplayUnit("°C"));
+    assert.match(await card.locator(".hw-reason").innerText(),/50 °C/);
     const initialReserve = mobile ? "high" : "medium";
     assert.match(await tank.getAttribute("class"), new RegExp("reserve-" + initialReserve));
     const visibleFill = await tank.locator(".band.base").getAttribute("d");
