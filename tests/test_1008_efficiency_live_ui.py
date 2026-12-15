@@ -19,6 +19,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
   try {
     for (const [width, dark] of [[390,true],[1000,false]]) {
       const p = await b.newPage({ viewport:{width,height:1100}, colorScheme:dark?"dark":"light", timezoneId:"UTC" });
+      p.setDefaultTimeout(5000);
       const errs = []; p.on("pageerror", e => errs.push(e.message));
       await p.setContent('<style>body{margin:0;font:15px sans-serif;background:'+(dark?'#101418':'#f5f7fb')+'}ha-card{display:block}</style>');
       await p.addScriptTag({ content:"customElements.define('ha-card',class extends HTMLElement{});customElements.define('ha-form',class extends HTMLElement{});" });
@@ -106,6 +107,25 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert.equal(await p.locator('[data-act="live-now"]').isDisabled(),true);
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
       await p.screenshot({path:D.dir+"/live-"+width+"-timeline.png",fullPage:true});
+      await p.locator('[data-tab="curve"]').click();
+      const pane = p.locator(".cwrap").first();
+      const popup = pane.locator(".pop");
+      assert.equal(await popup.count(),1);
+      await popup.getByRole("button",{name:"Close point details"}).press("Enter");
+      const measured = p.locator('.pt[data-key^="r"]').first();
+      assert(await measured.count());
+      // Even if a live dot overlaps a stored point, the stored point
+      // remains reachable individually with the keyboard.
+      const key = await measured.getAttribute("data-key");
+      await measured.press("Enter");
+      assert.equal(await popup.getAttribute("data-key"),key);
+      assert(await measured.evaluate(el=>el.getRootNode().activeElement===el));
+      assert.match(await popup.innerText(), /Heating hour|Hourly summary/);
+      const frame = await pane.boundingBox(), detail = await popup.boundingBox();
+      assert(detail.x >= frame.x-1 && detail.x+detail.width <= frame.x+frame.width+1);
+      await p.screenshot({path:D.dir+"/curve-"+width+"-point.png",fullPage:true,animations:"disabled"});
+      await popup.getByRole("button",{name:"Close point details"}).press("Enter");
+      assert.equal(await p.locator(".pop").count(),0);
       assert.deepEqual(errs,[]);
       await p.close();
     }

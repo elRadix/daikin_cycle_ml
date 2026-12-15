@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from tests.test_efficiency_native_card import FRONT, ORDER, _case, _playwright
+from tests.test_efficiency_native_card import FRONT, ORDER, _case, _playwright, _set
 
 ATTACHMENTS = r"""
 const { chromium } = require("playwright");
@@ -47,7 +47,9 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           entities:{...c.entities,[eid]:{platform:"daikin_cycle_ml",device_id:device,translation_key:"control"}},
           language:lang, locale:{language:lang}, callWS:async () => c.history};
       }, { c:D.case, lang: dark ? "fr" : "en" });
-      const card = p.locator("daikin-efficiency-card"), tab = id => card.locator(`[data-act="tab"][data-tab="${id}"]`);
+      const card = p.locator("daikin-efficiency-card"), tab = id => card.locator(`[role="tab"][data-tab="${id}"]`);
+      assert.ok(await tab("eff").getAttribute("aria-label"));
+      assert.equal(await tab("eff").locator(".eff-short-name").isVisible(), narrow);
       await tab("live").focus();
       await p.keyboard.press("End");
       assert.equal(await tab("control").getAttribute("aria-selected"), "true");
@@ -59,15 +61,23 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert.equal(await tab("control").getAttribute("aria-selected"), "true");
       await p.keyboard.press("Home");
       assert.equal(await tab("live").getAttribute("aria-selected"), "true");
-      const panels = {live:".hero + .tracker",today:".tiles",eff:".gauges",curve:"svg.chart",
-        advice:".adv",control:".dx"};
+      const panels = {live:".eff-lead + .eff-metrics.three",today:".eff-frame svg.chart",eff:".eff-frame .gauges",
+        curve:".eff-frame svg.chart",advice:".eff-link-row + details",control:"[data-planner-control]"};
       for (const [id, content] of Object.entries(panels)) {
         await tab(id).click();
         const panel = card.locator("[role=tabpanel]");
         assert.equal(await panel.getAttribute("aria-labelledby"), "eff-tab-" + id);
         assert.equal(await card.locator('[role="tab"][tabindex="0"]').count(), 1);
         assert.equal(await panel.locator(content).count() > 0, true, label + "/" + id);
-        assert.equal(await panel.locator(".hero").count(), id === "live" ? 1 : 0);
+        assert.equal(await panel.locator(":scope > .eff-lead:first-child").count(), 1);
+        assert.equal(await tab(id).locator(".tn").evaluate(el => getComputedStyle(el).whiteSpace), "nowrap");
+        if (id === "curve") {
+          assert.equal(await panel.locator('[data-c2-big] .tile').count(), 2);
+          assert.equal(await panel.locator('[data-c2="adv"],[data-c2="cur"]').count(), 2);
+          assert.equal(await panel.locator("details[data-sec='curve-setting']").count(), 1);
+        }
+        if (id === "today") assert.equal(await panel.locator(':scope > .eff-metrics .tile').count(), 4);
+        if (id === "live") assert.equal(await panel.locator(':scope > .eff-metrics .tile').count(), 3);
         const geo = await card.evaluate(el => {
           const s = el.shadowRoot, c = s.querySelector("ha-card"), t = s.querySelector(".tabs");
           return [c.scrollWidth <= c.clientWidth + 1, t.scrollWidth <= t.clientWidth + 1,
@@ -94,9 +104,24 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
 
 @pytest.mark.skipif(not _playwright(), reason="node / playwright not installed")
 def test_efficiency_all_tabs_planner_layout():
+    # The current and advised curves are deliberately different; the native
+    # chart must label and draw both without confusing them with observations.
+    synthetic_curve = {
+        "low_ambient_c": -7.0, "high_ambient_c": 15.0, "low_lwt_c": 42.0, "high_lwt_c": 26.0, "fit_days": 42,
+        "current_curve": {"low_ambient_c": -7.0, "high_ambient_c": 15.0, "low_lwt_c": 44.0, "high_lwt_c": 27.0},
+        "points": [{"t_out": 4.0, "lwt": 33.2, "room": "cool"}],
+    }
     proc = subprocess.run(
         ["node", "-e", ATTACHMENTS], capture_output=True, text=True, timeout=180, check=False,
-        input=json.dumps({"files": [str(FRONT / f) for f in ORDER], "case": _case(),
+        input=json.dumps({"files": [str(FRONT / f) for f in ORDER], "case": _set(_case(), "heating_curve_advice", curve_2pt=synthetic_curve),
                           "shots": os.environ.get("DCM_EFFICIENCY_ALIGNMENT_SHOTS")}),
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_curve_without_two_point_advice_shows_no_phantom_text():
+    from tests.test_efficiency_native_card import _run
+
+    html = _run({"no-advice": _case()})["cases"]["no-advice"]["html"]["curve"]
+    assert "function big" not in html
+    assert "data-c2-big" not in html

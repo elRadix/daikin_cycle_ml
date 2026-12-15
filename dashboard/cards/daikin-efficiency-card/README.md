@@ -137,6 +137,10 @@ resumes the moving live window. The card does not invent data for gaps
 or change the heat pump. In Today you can inspect individual COP hour
 bars; Curve points keep their own measurement pop-ups.
 
+[Native mobile Live event zoom](screenshot-live-event-zoom.png) ·
+[Native mobile Curve point detail](screenshot-curve-point-detail.png).
+Both screenshots use synthetic data.
+
 ---
 
 ## How the verdicts work

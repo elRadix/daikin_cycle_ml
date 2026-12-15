@@ -79,6 +79,7 @@
     .live-hit { cursor:crosshair; touch-action:pan-y; }
     .live-scrub { cursor:grabbing; }
     .live-hit:focus-visible { outline:none; stroke:var(--primary-color,#0097e0); stroke-width:2; }
+    circle.pt:focus-visible { outline:none; stroke:var(--primary-color,#0097e0); stroke-width:2.5; }
     .live-cursor { stroke:var(--primary-text-color); stroke-dasharray:3 3; }
     .live-events { margin-top:10px; }
     .live-events summary { cursor:pointer; padding:7px 0; font-weight:650; }
@@ -217,6 +218,12 @@
         } else if (act === "cop-hour" && ["Enter"," "].includes(ev.key)) {
           ev.preventDefault();
           this._onClick(ev);
+        } else if (act === "bucket" && el.matches("circle.pt") && ["Enter"," ","Escape"].includes(ev.key)) {
+          ev.preventDefault();
+          const key = el.getAttribute("data-key");
+          if (ev.key === "Escape") { this._ui.bucket = "off"; this._draw(); }
+          else this._onClick(ev);
+          [...this.shadowRoot.querySelectorAll("circle.pt")].find(p => p.getAttribute("data-key") === key)?.focus();
         }
       },
       _liveDown(ev) {

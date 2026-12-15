@@ -328,13 +328,14 @@
   function render(m, tt, f, ui) {
     const esc = P.data.esc, c = m.ctl, lang = has(m.lang) ? m.lang : "en", t = tr(lang), U = P.ui;
     const compact = ui.ctlCompact && !ui.ctlLegacy;
-    if (!c) return U.status("info", t.who_title + ": " + t.who.manual, t.none_bp) + forecast(m, t, f, ui)
-      + (compact ? P.bpsync.plannerLink(lang) : addRow({}, t, ui, true, null, m, f));
+    const W = U.design(lang), lead = compact ? U.lead(tt.tab_control + " · " + W.ctlKicker, W.ctlTitle, W.ctlNote) + P.bpsync.plannerLink(lang) : "";
+    if (!c) return lead + U.status("info", t.who_title + ": " + t.who.manual, t.none_bp) + forecast(m, t, f, ui)
+      + (compact ? "" : addRow({}, t, ui, true, null, m, f));
     c.lang = lang;
     const A = c.a, bps = A.blueprints || {}, who = c.state in t.who ? c.state : "manual";
     const n = (A.active || []).length;
     const top = A.verdict && A.verdict !== "none" ? (LVL[A.verdict] || "info") : who === "mixed" ? "watch" : "good";
-    let s = `<div class="dx ${top}"><div class="dh">${esc(t.who_title)}: ${esc(t.who[who])}</div>`
+    let s = lead + `<div class="dx ${top}"><div class="dh">${esc(t.who_title)}: ${esc(t.who[who])}</div>`
       + `<div class="da">${esc(f.fill(t.who_a[who], { n }))}</div>`
       + (t.overall[A.verdict] ? `<div class="db">${esc(t.overall[A.verdict])}</div>` : "") + `</div>`;
     if (ui.ctlMsg) s += `<div class="note warn" role="status">${esc(ui.ctlMsg)}</div>`;
@@ -344,8 +345,7 @@
     if (P.safety) s += P.safety.held(c, f, ui, m.admin !== false);   /* #646 §1: held values, Release all */
     const keys = Object.keys(bps).sort((x, y) => (bps[y].enabled - bps[x].enabled) || x.localeCompare(y));
     const active = keys.filter((k) => (A.active || []).includes(k));
-    if (compact) s += P.bpsync.plannerLink(lang);
-    else s += `<div class="sect">${esc(t.sec_active)}</div>`;
+    if (!compact) s += `<div class="sect">${esc(t.sec_active)}</div>`;
     if (!compact) s += active.length ? `<ul class="bps" data-active="1">${active.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`
       : `<div class="note" data-active="0">${esc(keys.length ? t.none_active : t.none_bp + " " + t.start_tip)}`
         + (keys.length ? "" : ` <button class="go" data-act="bp-add">${esc(t.goto_add)}</button>`) + `</div>`;
