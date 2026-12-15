@@ -32,6 +32,9 @@
 
 ### Fixed
 
+- In Daily Summary, show when a hybrid session was last seen active
+  but its end was not observed, without extending its recorded time (#1036).
+
 - Assess the Performance heating limit using compressor speed and
   water-temperature lag from the same settled window. Leave the verdict
   unconfirmed if its speed is missing, and keep the live dial unchanged (#1041).
