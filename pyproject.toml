@@ -63,6 +63,7 @@ filterwarnings = [
 
 [tool.coverage.run]
 branch = true
+relative_files = true
 source = ["custom_components/daikin_cycle_ml"]
 [tool.coverage.report]
 fail_under = 100

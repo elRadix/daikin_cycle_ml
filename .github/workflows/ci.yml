@@ -20,6 +20,12 @@ on:
   schedule:
     - cron: "17 4 * * 1"   # Monday 04:17 UTC, full run on main
   workflow_dispatch:
+    inputs:
+      beta_shards:
+        description: "Beta benchmark: pytest runners (1 = current baseline)"
+        type: choice
+        options: ["1", "2", "4"]
+        default: "4"
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -35,12 +41,34 @@ jobs:
       python: ${{ steps.f.outputs.python }}
       docs_only: ${{ steps.f.outputs.docs_only }}
       markdown: ${{ steps.f.outputs.markdown }}
+      shard_ids: ${{ steps.f.outputs.shard_ids }}
+      shard_count: ${{ steps.f.outputs.shard_count }}
     steps:
       - id: f
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          REF: ${{ github.ref }}
+          BENCHMARK_SHARDS: ${{ inputs.beta_shards }}
         run: |
+          # Only beta uses the pilot; main and the scheduled full run stay serial across runners.
+          ids='[]'
+          count=0
+          if [ "$EVENT" = pull_request ] && [ "$BASE" = beta ]; then
+            ids='[0,1,2,3]'
+            count=4
+          elif [ "$EVENT" = workflow_dispatch ] &&
+               [[ "$REF" == refs/heads/beta || "$REF" == refs/heads/feature/beta-ci-shards-1055 ]]; then
+            case "$BENCHMARK_SHARDS" in
+              2) ids='[0,1]'; count=2 ;;
+              4) ids='[0,1,2,3]'; count=4 ;;
+              1|'') ;;
+              *) exit 1 ;;
+            esac
+          fi
+          { echo "shard_ids=$ids"; echo "shard_count=$count"; } >> "$GITHUB_OUTPUT"
           if [ -z "$PR" ]; then
             # schedule / manual run: everything
             { echo python=true; echo docs_only=false; echo markdown=true; } >> "$GITHUB_OUTPUT"
@@ -54,7 +82,8 @@ jobs:
           echo "python=$(has '\.py$|^pyproject\.toml$|^\.pylintrc$|^requirements|^\.github/workflows/ci\.yml$')" >> "$GITHUB_OUTPUT"
           echo "markdown=$(has '\.md$|^scripts/check-markdown\.sh$')" >> "$GITHUB_OUTPUT"
           # docs only: Markdown, images, LICENSE (dashboard YAML is tested: not docs)
-          if grep -qvE '\.(md|png|jpe?g|gif|svg|webp)$|^LICENSE$' files.txt; then
+          if [ ! -s files.txt ] || [ "$(wc -l < files.txt)" -ge 3000 ] ||
+             grep -qvE '\.(md|png|jpe?g|gif|svg|webp)$|^LICENSE$' files.txt; then
             echo docs_only=false >> "$GITHUB_OUTPUT"
           else
             echo docs_only=true >> "$GITHUB_OUTPUT"
@@ -107,10 +136,66 @@ jobs:
             --follow-imports=silent --ignore-missing-imports \
             custom_components/daikin_cycle_ml
 
-  coverage:
+  test-shards:
+    name: pytest shard ${{ matrix.shard }}
     needs: changes
+    if: needs.changes.outputs.docs_only == 'false' && needs.changes.outputs.shard_count != '0'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.shard_ids) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements_test.txt
+      - name: Install test dependencies
+        run: uv pip install --system -r requirements_test.txt homeassistant aiosqlite pytest-xdist
+      - name: Run and audit shard
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          DCM_SHARD_INDEX: ${{ matrix.shard }}
+          DCM_SHARD_COUNT: ${{ needs.changes.outputs.shard_count }}
+          DCM_SHARD_REVISION: ${{ github.sha }}
+          DCM_SHARD_MANIFEST: ${{ runner.temp }}/ci-shard/manifest.json
+          COVERAGE_FILE: ${{ runner.temp }}/ci-shard/coverage-data
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-shard"
+          python -m pytest -q --no-header -o addopts='' --timeout=120 \
+            -n auto --dist loadfile -p scripts.ci_shards \
+            --cov --cov-branch --cov-fail-under=0 --cov-report=
+          test -s "$DCM_SHARD_MANIFEST" && test -s "$COVERAGE_FILE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-coverage-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/ci-shard/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  coverage:
+    name: coverage
+    needs: [changes, test-shards]
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
+      - name: Require the expected test path
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS: ${{ needs.changes.outputs.docs_only }}
+          COUNT: ${{ needs.changes.outputs.shard_count }}
+          SHARDS: ${{ needs.test-shards.result }}
+        run: |
+          test "$CHANGES" = success
+          case "$DOCS:$COUNT:$SHARDS" in
+            true:0:skipped|true:2:skipped|true:4:skipped|false:0:skipped|false:2:success|false:4:success) ;;
+            *) echo "Unexpected CI results: docs=$DOCS shards=$COUNT status=$SHARDS"; exit 1 ;;
+          esac
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -130,7 +215,7 @@ jobs:
           echo "$FILES"
           python -m pytest -q --no-header --no-cov -p no:cacheprovider $FILES
       - name: Full suite with the 100 % coverage gate
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.docs_only == 'false' && needs.changes.outputs.shard_count == '0'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
@@ -138,6 +223,30 @@ jobs:
             --cov=custom_components.daikin_cycle_ml \
             --cov-fail-under=100 \
             --cov-report=term-missing:skip-covered
+
+      - uses: actions/download-artifact@v4
+        if: needs.test-shards.result == 'success'
+        with:
+          pattern: ci-coverage-shard-*
+          path: ${{ runner.temp }}/ci-shards
+      - name: Verify the full test set and combine branch coverage
+        if: needs.test-shards.result == 'success'
+        env:
+          COUNT: ${{ needs.changes.outputs.shard_count }}
+          REVISION: ${{ github.sha }}
+          COVERAGE_FILE: ${{ runner.temp }}/ci-combined/.coverage
+        run: |
+          python scripts/ci_shards.py "$RUNNER_TEMP/ci-shards" "$COUNT" "$REVISION" "$RUNNER_TEMP/ci-combined"
+          python -m coverage combine "$RUNNER_TEMP/ci-combined"
+          python -m coverage report --fail-under=100 --show-missing --skip-covered
+      - uses: actions/upload-artifact@v4
+        if: needs.test-shards.result == 'success'
+        with:
+          name: ci-file-durations
+          path: ${{ runner.temp }}/ci-combined/ci_file_durations.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
 
   guard:
     # Markdown guard (not a required check)

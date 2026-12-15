@@ -11,6 +11,8 @@
 
 ### Changed
 
+- Pilot parallel pytest runners on beta while keeping the exact 100% combined coverage gate (#1055).
+
 - Move blueprint setup and update review to the Planner & Control card.
   Efficiency keeps control diagnostics, advice decisions and a fallback
   for dashboards without the matching Planner card (#1006).

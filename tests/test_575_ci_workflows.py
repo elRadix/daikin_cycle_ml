@@ -7,6 +7,7 @@ per job (a job skipped by `if:` counts as passed).
 """
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -51,10 +52,59 @@ def test_no_check_repeats_on_the_push_to_main():
 def test_the_coverage_job_always_runs_and_the_gate_stays_at_100():
     ci = _load("ci.yml")
     cov = ci["jobs"]["coverage"]
-    assert "if" not in cov
+    assert cov["name"] == "coverage" and "strategy" not in cov
+    assert cov["if"] == "${{ always() }}"
+    assert set(cov["needs"]) == {"changes", "test-shards"}
     full = next(s for s in cov["steps"] if s.get("name", "").startswith("Full suite"))
+    combine = next(s for s in cov["steps"] if s.get("name", "").startswith("Verify the full test set"))
     assert "--cov-fail-under=100" in full["run"]
+    assert "scripts/ci_shards.py" in combine["run"]
+    assert "coverage combine" in combine["run"] and "coverage report --fail-under=100" in combine["run"]
+    assert ci["jobs"]["test-shards"]["strategy"]["fail-fast"] is False
+    assert "continue-on-error" not in ci["jobs"]["test-shards"]
     assert ci["concurrency"]["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+
+
+def test_coverage_gate_fails_closed_when_a_shard_is_missing_or_failed():
+    steps = _load("ci.yml")["jobs"]["coverage"]["steps"]
+    gate = next(step for step in steps if step.get("name") == "Require the expected test path")
+    for changes, docs, count, shards, expected in (
+        ("success", "true", "4", "skipped", True),
+        ("success", "false", "0", "skipped", True),
+        ("success", "false", "2", "success", True),
+        ("success", "false", "4", "success", True),
+        ("failure", "true", "4", "skipped", False),
+        ("success", "", "4", "skipped", False),
+        ("success", "false", "", "skipped", False),
+        ("success", "false", "4", "skipped", False),
+        ("success", "false", "4", "failure", False),
+        ("success", "false", "4", "cancelled", False),
+        ("success", "true", "4", "success", False),
+    ):
+        result = subprocess.run(
+            ["bash", "-e", "-c", gate["run"]], capture_output=True, check=False,
+            env={**os.environ, "CHANGES": changes, "DOCS": docs, "COUNT": count, "SHARDS": shards},
+        )
+        assert (result.returncode == 0) is expected, (changes, docs, count, shards)
+
+
+def test_manual_benchmarks_do_not_change_main_or_the_schedule(tmp_path):
+    run = _load("ci.yml")["jobs"]["changes"]["steps"][0]["run"]
+    output = tmp_path / "output"
+    for event, ref, requested, count in (
+        ("workflow_dispatch", "refs/heads/beta", "1", 0),
+        ("workflow_dispatch", "refs/heads/beta", "2", 2),
+        ("workflow_dispatch", "refs/heads/feature/beta-ci-shards-1055", "4", 4),
+        ("workflow_dispatch", "refs/heads/main", "4", 0),
+        ("schedule", "refs/heads/main", "", 0),
+    ):
+        output.write_text("", encoding="utf-8")
+        subprocess.run(["bash", "-e", "-c", run], check=True, env={
+            **os.environ, "PR": "", "EVENT": event, "BASE": "", "REF": ref,
+            "BENCHMARK_SHARDS": requested, "GITHUB_OUTPUT": str(output),
+        })
+        lines = output.read_text(encoding="utf-8").splitlines()
+        assert f"shard_count={count}" in lines and "docs_only=false" in lines
 
 
 def test_dashboard_yaml_and_cards_are_not_docs():
