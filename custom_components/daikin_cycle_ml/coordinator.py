@@ -182,7 +182,7 @@ from .engine import lwt_trim_forecast as _lwt_trim
 from .engine import heat_loss as _heat_loss_engine
 from .storage import building_history as _building_history
 from .storage import building_query as _building_query
-from .engine.cycle_detector import CycleDetector
+from .engine.cycle_detector import CycleDetector, detect_compressor_on
 from .engine.espaltherma_v2.resolver import resolve_attrs
 from .engine.model_datasheets import (
     UserDatasheetError,
@@ -2878,6 +2878,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         try:
             state: Any = None
             attrs: dict[str, Any] = {}
+            p1p2_run_signal_lost = False
 
             if self.source_type == SOURCE_TYPE_AUTO:
                 # v1.20.0 #281 T8b: coverage-based AUTO selection.
@@ -2944,6 +2945,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 if report:
                     snap.last_success_ts = report
                 _should_freeze = _detection_blocked(snap.missing_attrs, attrs)
+                # With a mapped On/Off signal, losing that reading is not
+                # evidence of a stop while an existing cycle is running.
+                p1p2_run_signal_lost = (
+                    self.detector.state == "running"
+                    and bool(mapping.get("compressor_on"))
+                    and "compressor_on" not in p1.values
+                    and ATTR_INV_FREQUENCY_RPS not in attrs
+                )
             else:  # SOURCE_TYPE_MONOLITHIC
                 snap.source_entity_ids = (self.source_entity,)
                 state = self.hass.states.get(self.source_entity)
@@ -2976,9 +2985,16 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # intentionally NOT frozen so source_stale still tracks
                 # real sensor liveness.
                 return await self._frozen_source_snapshot(snap)
+            if p1p2_run_signal_lost:
+                snap.power_w = self._read_power_w()
+                if snap.power_w is not None and not math.isfinite(snap.power_w):
+                    snap.power_w = None
+                if not detect_compressor_on(build_compat_view(attrs), self.options, snap.power_w):
+                    return await self._frozen_source_snapshot(snap)
             await self._async_ensure_dhw_present(snap)
             self._track_setpoint(attrs)
-            snap.power_w = self._read_power_w()
+            if not p1p2_run_signal_lost:
+                snap.power_w = self._read_power_w()
             snap.cop, _cop_src = self._read_cop_effective(now, attrs)
             snap.cop_source = _cop_src
             snap.electrical_power_w, snap.electrical_power_source = self._compute_electrical_power(now, attrs)
@@ -3005,7 +3021,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # R317: use unit-normalised power (kW->W) so the fallback
             # threshold compares in watts regardless of source sensor unit.
             record = self.detector.update(
-                attrs, now=now, power_w=self._read_power_w(),
+                attrs, now=now, power_w=snap.power_w if p1p2_run_signal_lost else self._read_power_w(),
                 # v1.17.2: R561 boiler-only close guard needs trusted boiler
                 # signals (hybrid, or #288 bivalent opt-in); non-EVLQ
                 # template drift would otherwise close running HP cycles.
