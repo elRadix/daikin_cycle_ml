@@ -244,6 +244,12 @@
       ids.dhw_usage && hass.states[ids.dhw_usage], T.waterComfort, hass, lang, m.waterClock) : null;
     if (!st) return Object.assign(m, { status: "no_entity", tab: "today" });
     const a = st.attributes || {};
+    const control = ids.control && hass.states[ids.control];
+    const powerLimit = control?.attributes?.espaltherma_power_limit;
+    const cap = powerLimit?.entity && hass.states[powerLimit.entity];
+    m.powerLimitBlocked = control?.state !== "unavailable" && control?.state !== "unknown"
+      && powerLimit?.blocked === true && (num(powerLimit.valid_until) ?? 0) > m.waterClock
+      && num(cap?.state) !== null && cap?.attributes?.blocked === true;
     if (num(a.start) === null || num(a.end) === null) return Object.assign(m, { status: "waiting", tab: "today" });
     const hhmm = clock(hass, lang), cash = money(hass, lang);
     const sv = ids.savings && hass.states[ids.savings];

@@ -48,7 +48,11 @@ def _reports(calls: dict[str, list[Any]]) -> list[dict[str, Any]]:
 
 
 @HASS
-async def test_espaltherma_target_raised_kept_alive_and_put_back(hass: HomeAssistant, tmp_path: Path) -> None:
+async def test_espaltherma_target_raised_kept_alive_and_put_back(
+    hass: HomeAssistant, tmp_path: Path, freezer: Any,
+) -> None:
+    # Keep manual triggers away from the periodic two-minute clock boundary.
+    freezer.move_to("2026-12-14 12:01:30+00:00")
     hass.states.async_set(ESP["entity_id"], ESP["state"], ESP["attributes"])
     await _ctrl(hass)
     attrs = _attrs({"espaltherma_v2": {"dhw_target": ESP["entity_id"]}}, _plan())
@@ -62,7 +66,6 @@ async def test_espaltherma_target_raised_kept_alive_and_put_back(hass: HomeAssis
     # held: re-sent every run, because ESPAltherma lets a held target go after N minutes
     await _ctrl(hass, held=[{"entity": ESP["entity_id"], "automation": ME, "normal": 51.0, "value": 56.0}])
     hass.states.async_set(ESP["entity_id"], "56", ESP["attributes"])
-    # the 2-minute time trigger can run it once more on the real clock: count from here
     sent, writes = len(_reports(calls)), len(calls["number.set_value"])
     await _run(hass)
     assert [c.data["value"] for c in calls["number.set_value"][writes:]] == [56.0]
@@ -148,7 +151,6 @@ async def test_advise_until_the_gate_opens(hass: HomeAssistant, tmp_path: Path) 
     assert 16 < rep["expires_h"] < 18
     # the same advice is not sent twice
     await _ctrl(hass, allowed=False, advice=[{"automation": ME, "action": rep["action"], "status": "open"}])
-    # the 2-minute time trigger can run it once more on the real clock: count from here
     sent = len(_reports(calls))
     await _run(hass)
     assert len(_reports(calls)) == sent

@@ -354,18 +354,15 @@ Every method is optional:
 | P1/P2 quiet mode | Selecting *Always on* (lower compressor speed) | *Always off* (both options can be changed) |
 | Thermostat off | `climate` off | heat |
 | Switch off | heat pump / zone switch off | on |
-| ESPAltherma v2 power limit | A power limit below the compressor minimum (stops it cleanly), refreshed every 5 minutes | The normal limit |
+| ESPAltherma v2 power limit | An explicitly configured cap, in the unit reported by the firmware | The configured normal cap, not switch-off |
 
-The ESPAltherma power limit is never chosen by Auto and writes nothing
-until you confirm *working memory only* + auto-release (ESPAltherma
-Settings → Experimental: *Keep the targets in the unit's working memory
-only* and *Release a held target after*, for example 30 minutes; ESPAltherma
-beta of 2026-12-02 or later). The guard releases only a hold that Home
-Assistant confirmed came from that automation on the same target, and
-only while the original state transition is still current. A hold
-set by a person or another automation, or a readback without verifiable
-origin, is not released automatically. Check the target after a restart
-or after switching to this blueprint if a previous hold is still set.
+The ESPAltherma power limit is never chosen by Auto. For a new hold,
+explicitly confirm setup, use the live same-device number and configure
+both values within its firmware-reported range (kW or A). The guard does
+not replace an existing cap. It releases only a confirmed hold it owns;
+its normal setting is still a cap. To restore installer settings, turn off
+**Power limit on** in ESPAltherma. The temperature-target timeout does not
+apply to the power cap. See [verified firmware capabilities](ESPALTHERMA_CONTROL_COMPATIBILITY.md).
 P1/P2 writes wait while the write budget is at or below the minimum.
 
 ## Learning phase guard
@@ -787,7 +784,7 @@ Notifications** and listed in [Alerts](ALERTS.md), link to the Control tab:
 | Hot water stops | Heat pump switched off entirely | Thermostat is the default control | Prefer the thermostat or a zone switch over the main switch |
 | P1/P2 bridge overload | Writes refused, bus errors | Write budget minimum (20, 50 for field settings) | Keep the minimums |
 | Controller permanent memory (EEPROM) wear | Field settings 1-00..1-03 wear out | Manual script only, changed points only, at most every 7 days | Run it a few times per season at most |
-| ESPAltherma v2 flash wear / stale targets | Writes stored in flash, target stays after Home Assistant stops | Nothing written until you confirm working memory; target refreshed every 10 min, power limit every 5 min | In ESPAltherma, Settings → Experimental: tick *Keep the targets in the unit's working memory only* and set *Release a held target after* to 30 minutes (more than the 10-minute refresh) |
+| ESPAltherma v2 flash wear / stale targets | Writes stored in flash, target stays after Home Assistant stops | For temperature targets, confirm working memory; the target is refreshed every 10 min | In ESPAltherma, Settings → Experimental: tick *Keep the targets in the unit's working memory only* and set *Release a held target after* to 30 minutes (more than the 10-minute refresh) |
 | Onecta cloud limits | Rate limiting, delays | At most one offset step per cooldown | Keep the cooldown at 2 h or more |
 | Curve learning polluted | Wrong heating-curve advice | Learning phase guard, *pause while learning* | Use one of them in the first weeks |
 | Warranty / installer settings | Changes to how the installer set up the unit | Only the curve sync touches field settings, by hand | Ask your installer before changing field settings |

@@ -5,6 +5,14 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.7.2] - 2026-12-15
+
+### Fixed
+
+- Require same-device firmware readiness and valid units before starting a
+  power-limit hold, without replacing an existing cap. Explain that RAM target
+  timeout does not release the power cap (#931).
+
 ## [1.7.1] - 2026-12-13
 
 ### Fixed

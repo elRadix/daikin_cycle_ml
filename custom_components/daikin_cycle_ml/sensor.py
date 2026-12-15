@@ -39,6 +39,7 @@ from .const import (
 from .const import buh_step_kw_for_model as _buh_step_kw_for_model
 from .control import control_summary, dhw_changes
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot
+from .espaltherma_power_limit import power_limit_observation
 from .engine import energy_totals as et
 from .engine.alert_texts import resolve_language as _resolve_language
 from .engine.attribute_compat import build_compat_view as _build_compat_view
@@ -1571,6 +1572,9 @@ def _value_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> str | None:
 def _attrs_control(s: DataSnapshot, c: DaikinCycleMLCoordinator) -> dict[str, Any]:
     out = dict(control_summary(c))
     out.pop("state", None)
+    sources = getattr(s, "source_entity_ids", ()) or ()
+    if sources and (limit := power_limit_observation(c.hass, sources, time.time())):
+        out["espaltherma_power_limit"] = limit
     return out
 
 
