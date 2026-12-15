@@ -4078,8 +4078,12 @@ class CycleDB:
     async def async_fetch_cop_samples(
         self, days: int = 30, *, include_boiler: bool = True,
         include_artifacts: bool = True, include_buh: bool = True,
+        start_ts: float | None = None, end_ts: float | None = None,
     ) -> list[dict[str, Any]]:
-        """Fetch cop_samples in the last N days.
+        """Fetch cop_samples in the last N days, or from an explicit start.
+
+        start_ts overrides the N-day cutoff (for a local calendar day).
+        end_ts optionally limits the end of the range, never past now.
 
         include_boiler=True (default): all samples (backward compat).
         include_boiler=False: only pure-HP samples (boiler_active=0).
@@ -4091,9 +4095,9 @@ class CycleDB:
         await self.async_ensure_cop_samples_table()
         conn = self._require()
         now = time.time()
-        cutoff = now - float(days) * 86400.0
+        cutoff = now - float(days) * 86400.0 if start_ts is None else float(start_ts)
         where = "ts >= ? AND ts <= ?"
-        params: list[Any] = [cutoff, now]
+        params: list[Any] = [cutoff, now if end_ts is None else min(float(end_ts), now)]
         if not include_boiler:
             where += " AND (boiler_active IS NULL OR boiler_active = 0)"
         if not include_artifacts:

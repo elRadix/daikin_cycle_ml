@@ -28,6 +28,16 @@
 
 ### Fixed
 
+- Preserve observed defrost state across restarts without counting downtime,
+  and do not treat a restart after a real stop at the 48-hour cycle boundary
+  as the same run (#991, #993).
+- Keep Daily Summary run-segment labels distinct from whole runs and normalize
+  displayed hour/minute rollover (#992).
+- Calculate today’s heat-pump COP and boiler sample share from Home Assistant’s
+  local midnight, including DST and midnight cache rollover (#990).
+- Add a synthetic P1/P2 hybrid regression fixture for defrost, co-firing,
+  recovery and gas-only handoff without importing household diagnostics.
+
 - Keep CW1 and CV3 model resolution distinct; correct EPSK10AW1 factory
   charge to 1.00 kg and cite exact ARW1 ratings. Unverified operating
   limits and conflicting seasonal ratings remain unchanged (#397).

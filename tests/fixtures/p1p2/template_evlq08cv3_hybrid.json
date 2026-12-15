@@ -1,0 +1,45 @@
+{
+  "schema": "synthetic-p1p2-hybrid-v1",
+  "model": "evlq08cv3",
+  "source_type": "p1p2",
+  "base_time": "2026-02-01T12:00:00+00:00",
+  "seconds_per_tick": 30,
+  "signals": {
+    "op_heating": {"entity": "binary_sensor.hybrid_fixture_mode_climate_heating", "state": "on"},
+    "op_cooling": {"entity": "binary_sensor.hybrid_fixture_mode_climate_cooling", "state": "off"},
+    "compressor_on": {"entity": "binary_sensor.hybrid_fixture_mode_compressor", "state": "on"},
+    "compressor_hz": {"entity": "sensor.hybrid_fixture_mode_compressor_rpm", "state": "36", "unit": "Hz"},
+    "defrost": {"entity": "binary_sensor.hybrid_fixture_mode_defrost_active", "state": "off"},
+    "pump": {"entity": "binary_sensor.hybrid_fixture_mode_circulation_pump", "state": "on"},
+    "buh1": {"entity": "binary_sensor.hybrid_fixture_mode_buh", "state": "off"},
+    "buh2": {"entity": "binary_sensor.hybrid_fixture_mode_buh_2", "state": "off"},
+    "gasboiler_active": {"entity": "binary_sensor.hybrid_fixture_mode_gasboiler_active", "state": "off"},
+    "gas_power": {"entity": "sensor.hybrid_fixture_power_production_gasboiler", "state": "0", "unit": "W"},
+    "flow": {"entity": "sensor.hybrid_fixture_sensors_flow", "state": "12", "unit": "L/min"},
+    "outdoor": {"entity": "sensor.hybrid_fixture_sensors_temperature_outside_unit", "state": "1", "unit": "°C"},
+    "inlet_r4t": {"entity": "sensor.hybrid_fixture_sensors_temperature_r4t_return_water", "state": "30", "unit": "°C"},
+    "leaving_r1t": {"entity": "sensor.hybrid_fixture_sensors_temperature_r1t_hp2gas_water", "state": "34", "unit": "°C"},
+    "leaving_r2t": {"entity": "sensor.hybrid_fixture_sensors_temperature_r2t_leaving_water", "state": "34", "unit": "°C"},
+    "lw_setpoint": {"entity": "sensor.hybrid_fixture_lwt_lwt_setpoint", "state": "35", "unit": "°C"},
+    "hp_power": {"entity": "sensor.hybrid_fixture_power_consumption_heatpump", "state": "800", "unit": "W"},
+    "heat_power": {"entity": "sensor.hybrid_fixture_power_production_heatpump", "state": "3200", "unit": "W"},
+    "cop_realtime": {"entity": "sensor.hybrid_fixture_cop_cop_realtime", "state": "4"},
+    "dhw_tank_installed": {"entity": "binary_sensor.hybrid_fixture_fieldsettings_e_06_a222_dhw_tank_installed", "state": "off"},
+    "dhw_tank": {"entity": "sensor.hybrid_fixture_dhw_temperature_r5t_dhw_tank", "state": "-40", "unit": "°C"},
+    "threeway_valve": {"entity": "binary_sensor.hybrid_fixture_dhw_valve_dhw_tank", "state": "on"}
+  },
+  "phases": [
+    {"name": "heating", "ticks": 16, "overrides": {}},
+    {"name": "cofire", "ticks": 2, "overrides": {"gasboiler_active": "on", "gas_power": "4500", "leaving_r2t": "40"}},
+    {"name": "defrost_start", "ticks": 2, "overrides": {"defrost": "on", "heat_power": "0"}},
+    {"name": "boiler_defrost", "ticks": 6, "overrides": {
+      "defrost": "on", "gasboiler_active": "on", "gas_power": "4500",
+      "compressor_on": "off", "compressor_hz": "0", "hp_power": "0", "heat_power": "0", "leaving_r2t": "40"
+    }},
+    {"name": "recovery", "ticks": 14, "overrides": {}},
+    {"name": "gas_handoff", "ticks": 3, "overrides": {
+      "gasboiler_active": "on", "gas_power": "4500",
+      "compressor_on": "off", "compressor_hz": "0", "hp_power": "0", "heat_power": "0", "leaving_r2t": "40"
+    }}
+  ]
+}
