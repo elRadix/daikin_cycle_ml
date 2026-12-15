@@ -24,6 +24,7 @@ async def test_hybrid_template_through_config_entry_and_database(hass, freezer, 
     assert fixture["source_type"] == SOURCE_TYPE_P1P2
     freezer.move_to(fixture["base_time"])
     await hass.config.async_set_time_zone("UTC")
+    (tmp_path / ".storage").mkdir()
     hass.config.config_dir = str(tmp_path)
     signals = fixture["signals"]
     phase_states = {}
@@ -45,8 +46,10 @@ async def test_hybrid_template_through_config_entry_and_database(hass, freezer, 
             for _ in range(phase["ticks"]):
                 freezer.tick(fixture["seconds_per_tick"])
                 set_states(phase["overrides"])
-                await coord.async_refresh()
-                snap = coord.data
+                # Drive one deterministic poll per tick; HA refresh scheduling
+                # also uses the frozen event-loop clock in this replay.
+                snap = await coord._async_update_data()
+                coord.async_set_updated_data(snap)
                 assert snap.errors_total == 0 and not snap.missing_attrs
                 assert snap.is_hybrid is True and coord.dhw_present is False
                 assert snap.boiler_dhw_active is False  # synthetic raw tank-valve flag must not count
