@@ -116,22 +116,35 @@
     };
   }
 
-  /* local YYYY-MM-DD, n days before today */
-  function isoDay(n, now) {
-    const d = new Date((now === undefined ? Date.now() : now) - n * 86400000);
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  function timeZoneOf(hass) {
+    const zone = hass && hass.config && hass.config.time_zone;
+    if (typeof zone !== "string" || !zone) return undefined;
+    try { return new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone; }
+    catch (e) { return undefined; }
   }
-  function rangeOf(s, now) {
-    let a = s.start || isoDay(7, now), b = s.end || isoDay(1, now);
+
+  /* Find the HA civil date first; shifting an epoch by 24 h crosses DST. */
+  function isoDay(n, now = Date.now(), timeZone) {
+    const d = new Date(now);
+    let year = d.getFullYear(), month = d.getMonth() + 1, day = d.getDate();
+    if (timeZone) {
+      const dtf = new Intl.DateTimeFormat("en", { timeZone, year: "numeric", month: "numeric", day: "numeric" });
+      const parts = Object.fromEntries(dtf.formatToParts(d).map(({ type, value }) => [type, value]));
+      year = Number(parts.year); month = Number(parts.month); day = Number(parts.day);
+    }
+    return new Date(Date.UTC(year, month - 1, day - n)).toISOString().slice(0, 10);
+  }
+  function rangeOf(s, now = Date.now(), timeZone) {
+    let a = s.start || isoDay(7, now, timeZone), b = s.end || isoDay(1, now, timeZone);
     if (b < a) [a, b] = [b, a];
     return [a, b];
   }
 
   /* service data for get_report */
-  function request(entryId, config, ui) {
+  function request(entryId, config, ui, hass, now = Date.now()) {
     const s = uiState(config, ui);
     const data = { period_type: s.type, mode: s.mode, compare: s.against, history: HISTORY, include_days: true };
-    if (s.type === "range") [data.start, data.end] = rangeOf(s);
+    if (s.type === "range") [data.start, data.end] = rangeOf(s, now, timeZoneOf(hass));
     else if (s.key) data.period = s.key;
     if (entryId) data.entry_id = entryId;
     return data;
@@ -189,8 +202,9 @@
     const T = (P.i18n && (P.i18n[lang] || P.i18n.en)) || {};
     const s = uiState(config, ui);
     const specs = at("hp_specs");
+    const now = Date.now(), timeZone = timeZoneOf(hass);
     const m = {
-      lang, T, ids, ui: s, ok: !!ids.last_month_report, entryId: entryOf(hass, ids),
+      lang, T, ids, ui: s, now, timeZone, ok: !!ids.last_month_report, entryId: entryOf(hass, ids),
       model: specs.model ? String(specs.model).toUpperCase() : "",
       loading: !!(ui && ui.loading), error: (ui && ui.error) || "", resp: resp || null,
       tabs: TABS, types: TYPES, modes: MODES, againsts: AGAINST,

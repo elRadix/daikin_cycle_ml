@@ -260,10 +260,14 @@
       + (pick ? `<section><h4>${esc(t.next)}<small>${esc(one)}</small></h4>${candidate(pick)}</section>` : "")
       + (more.length ? `<details class="pc-more" data-pc-disclosure="more"${open("more")}><summary><b>${esc(t.more)}</b><small>${esc(collapsed)} ›</small></summary>${more.map(candidate).join("")}</details>` : "")
       + `<p class="pc-note">${esc(t.previewFooter)}</p>`
-      + `<footer class="pc-footer">${m.ids.control ? `<button class="pc-link" type="button" data-pc-diagnostics>${esc(t.diagnostics)} <span aria-hidden="true">↗</span></button>` : ""}`
-      + `<small>${esc(history)}</small></footer></div>`;
+      + `<footer class="pc-footer"><small>${esc(history)}</small></footer></div>`;
   }
 
+  function diagnostics(m) {
+    if (!m.ids.control) return "";
+    const label = (T[m.lang] || T.en).diagnostics;
+    return `<footer class="pc-footer"><button class="pc-link" type="button" data-pc-diagnostics>${P.model.esc(label)} <span aria-hidden="true">↗</span></button></footer>`;
+  }
   function click(card, el) {
     if (el.hasAttribute("data-pc-diagnostics") && card._m.ids.control) {
       card.dispatchEvent(new CustomEvent("hass-more-info", {bubbles: true, composed: true, detail: {entityId: card._m.ids.control}}));
@@ -285,6 +289,6 @@
     });
     return true;
   }
-  P.control = {sync, render, click};
+  P.control = {sync, render, click, diagnostics};
   window.__dcmPlannerBoot?.();
 })();

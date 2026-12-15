@@ -257,7 +257,8 @@ def test_primary_dial_and_title(out):
     assert main == "Capacity used"
     html = out["cases"]["primary_el"]["html"]
     assert re.search(r'<div class="dial main">.*?<div class="cap">([^<]+)</div>', html).group(1) == "Electrical power"
-    assert ">Mine · EPRA12EAV3<" in html
+    assert '<div class="ht">Mine</div>' in html
+    assert '<div class="hs">Daikin Cycle ML · EPRA12EAV3</div>' in html
 
 
 def test_outside_the_points_says_which_point(out):

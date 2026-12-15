@@ -1,5 +1,13 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.7.3] - 2026-12-15
+
+### Changed
+
+- Match the Planner header, showing the heat-pump model on its own
+  subtitle line and opening the existing setup panel from the header.
+  Footer badges, diagnostics and the version stay in the shared footer.
+
 ## [1.7.2] - 2026-12-15
 
 ### Added

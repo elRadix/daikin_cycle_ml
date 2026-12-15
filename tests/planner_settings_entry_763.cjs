@@ -5,9 +5,9 @@ global.setTimeout = cb => { cb(); return 1; };
 require(path.resolve(process.argv[2], "custom_components/daikin_cycle_ml/frontend/dcm-planner-settings.js"));
 const S = window.DaikinPlannerCardParts.settings;
 const make = (id, value) => ({entry_id:id, fields:[{key:"plan_preheat_k",kind:"number",min:0,max:3,step:0.5,value,set:true,default:1}]});
-function stub() {
+function stub(admin = true) {
  const calls = [], db = {A:make("A",1), B:make("B",.5)};
- const card = {_hass:{async callWS(q){ const d=q.service_data; calls.push([q.service,d.entry_id]);
+ const card = {_hass:{user:{is_admin:admin},async callWS(q){ const d=q.service_data; calls.push([q.service,d.entry_id]);
   if(q.service==="set_card_settings"){db[d.entry_id]=make(d.entry_id,d.settings.plan_preheat_k);return {response:{}};}
   return {response:db[d.entry_id]}; }}, _m:{lang:"en"},_stg:{draft:{}},_draw(){}};
  return {card,calls,db};
@@ -26,6 +26,13 @@ function stub() {
  assert.equal(control.db.B.fields[0].value,2);
  assert.equal(control.db.A.fields[0].value,1);
  console.log("fresh B control",control.calls);
+ const unknown=stub();
+ await S.load(unknown.card,"B");
+ unknown.card._stg.draft.plan_preheat_k="2";
+ unknown.card._hass.user={};
+ await S.save(unknown.card);
+ assert.deepEqual(unknown.calls,[["get_card_setup","B"]]);
+ assert.equal(unknown.db.B.fields[0].value,.5);
  const late=stub();
  S.ensure(late.card,undefined);
  S.ensure(late.card,"B");

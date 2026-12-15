@@ -167,9 +167,9 @@ def start_stop(hours: Sequence[Mapping[str, Any]], s: Mapping[str, Any], target:
         room = h["room"]
         if room is None:
             continue
-        if not off and room >= target + hyst and h["ts"] - last >= min_on:
+        if not off and room > target + hyst and h["ts"] - last >= min_on:
             off, last, writes = True, h["ts"], writes + 1
-        elif off and room <= target - hyst and h["ts"] - last >= min_off:
+        elif off and room < target - hyst and h["ts"] - last >= min_off:
             off, last, writes = False, h["ts"], writes + 1
         cold += int(room < target - COLD_MARGIN_K)
         if off and h["cop"]:

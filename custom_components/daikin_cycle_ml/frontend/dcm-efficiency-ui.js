@@ -175,8 +175,17 @@
       border-radius: 9px; color: var(--primary-text-color); background: var(--eff-tint); padding: 5px 10px; }
     .body > [data-planner-control] { background: transparent; padding: 0; border: 0; }
     .body > [data-planner-control] span { display: block; color: var(--secondary-text-color); }
-    .head .chip { flex: 0 0 auto; max-width: 42%; min-height: 36px; border: 1px solid var(--divider-color); border-radius: 999px;
-      color: var(--primary-text-color); background: color-mix(in srgb, var(--eff-level) 15%, var(--card-background-color)); overflow-wrap: anywhere; }
+    .eff-settings { display: grid; place-items: center; min-width: 44px; min-height: 44px; flex-shrink: 0;
+      cursor: pointer; border: 1px solid var(--divider-color); border-radius: 9px; color: var(--primary-text-color);
+      background: var(--card-background-color); }
+    .eff-settings > span { display: grid; place-items: center; }
+    .eff-settings:focus-visible, .eff-settings[aria-expanded="true"] { outline: 2px solid var(--eff-accent); outline-offset: 1px; }
+    .eff-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 0 14px; min-height: 44px;
+      border-top: 1px solid var(--divider-color); color: var(--secondary-text-color); font-size: .82em; font-weight: 700; }
+    .eff-footer .chip { font: inherit; border: 0; color: var(--primary-text-color); background: transparent; padding: 0 4px;
+      min-height: 44px; max-width: 100%; display: inline-flex; align-items: center; }
+    .eff-footer button.chip { text-decoration: underline; text-underline-offset: 2px; }
+    .eff-footer button.chip:focus-visible { outline: 2px solid var(--eff-accent); outline-offset: -2px; }
     .chip, .dx, .vd, .adv, .stl { --eff-level: var(--eff-accent); }
     :is(.chip, .dx, .vd, .adv, .stl).good { --eff-level: #43A047; }
     :is(.chip, .dx, .vd, .adv, .stl).watch { --eff-level: #FB8C00; }
@@ -201,20 +210,11 @@
     @container (max-width: 599px) {
       .body[data-eff-panel="today"] > .tiles, .cells, .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    @container (max-width: 420px) {
-      .head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; }
-      .head .hm { display: contents; }
-      .head .ht { grid-area: 1 / 2; }
-      .head .hs { grid-area: 2 / 2 / auto / -1; }
-      .head .ic { grid-area: 1 / 1 / 3; align-self: start; }
-      .head .chip { grid-area: 1 / 3; max-width: 95px; }
-    }
     @container (max-width: 359px) {
       .tab { font-size: .73em; }
       .eff-short-name { display: inline; }
       .eff-long-name { display: none; }
       .eff-metrics .tile { padding-inline: 6px; }
-      .head { padding-inline: 12px; }
       .hr .pw { overflow-wrap: anywhere; }
     }
     details.sec > summary { list-style: none; display: grid; grid-template-columns: 10px minmax(0,1fr) auto 12px; gap: 8px; align-items: center;

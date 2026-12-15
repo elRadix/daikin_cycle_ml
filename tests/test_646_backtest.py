@@ -66,6 +66,14 @@ def test_act_gate() -> None:
 
 # ---------- backtest engine ----------
 
+@pytest.mark.parametrize(("rooms", "writes"), [
+    ([21.3], 0), ([21.31, 20.7], 1), ([21.31, 20.69], 2),
+])
+def test_start_stop_does_not_switch_at_exact_hysteresis(rooms: list[float | None], writes: int) -> None:
+    result = bt.start_stop(_hours(rooms), {**S, "hysteresis_k": 0.3}, 21.0, 0.15)
+    assert result["writes"] == writes
+
+
 def test_hours_of_spreads_the_day() -> None:
     hourly = [{"ts": 0.0, "day": "d1", "t_out": 5.0, "lwt": 35.0, "cop": 4.0, "n": 120},
               {"ts": H, "day": "d1", "t_out": 4.0, "lwt": 36.0, "cop": 3.8, "n": 60},
