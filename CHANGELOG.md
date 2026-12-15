@@ -108,6 +108,9 @@
   measured interval. Keep the last reading and observed minimum and
   maximum, including real zero values (#1023).
 
+- Clarify which Reports period lacks data, keep raw changes neutral, and
+  make the comparison table readable in light and dark themes (#1033).
+
 - Package the existing brand logo at Home Assistant's standard and
   high-density sizes, and declare the optional blueprint components
   used by Planner & Control (#1006).

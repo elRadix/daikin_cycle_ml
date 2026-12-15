@@ -197,8 +197,7 @@
     .tv { font-size: 1.35em; font-weight: 800; font-variant-numeric: tabular-nums; }
     .tv small { font-size: .55em; font-weight: 700; color: var(--secondary-text-color); }
     .chg { display: inline-block; font-size: .76em; font-weight: 800; border-radius: 999px; padding: 1px 7px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .chg.g { background: rgba(67,160,71,.2); color: #2E7D32; } .chg.b { background: rgba(229,57,53,.18); color: #C62828; }
-    .chg.n { background: rgba(142,142,147,.2); color: var(--secondary-text-color); }
+    .chg.n { background: var(--secondary-background-color, var(--card-background-color)); color: var(--primary-text-color); border: 1px solid var(--divider-color); }
     .vds { display: grid; gap: 6px; }
     .vd { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; border-radius: 8px; padding: 6px 10px;
       background: var(--secondary-background-color); font-size: .88em; }
@@ -216,6 +215,16 @@
     th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--divider-color); }
     th { font-size: .78em; color: var(--secondary-text-color); font-weight: 700; }
     td.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cmp-scroll { min-width: 0; border: 1px solid var(--divider-color); border-radius: 10px; }
+    .cmp-scroll:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
+    .cmp { min-width: 320px; color: var(--primary-text-color); background: var(--card-background-color); }
+    .cmp th, .cmp td { padding: 8px; line-height: 1.3; }
+    .cmp thead th { background: var(--secondary-background-color); color: var(--primary-text-color); }
+    .cmp thead th + th { text-align: right; }
+    .cmp tbody th { font-size: inherit; color: var(--primary-text-color); font-weight: 600; }
+    .cmp tbody th small { color: var(--secondary-text-color); white-space: nowrap; }
+    .cmp tbody tr:last-child > * { border-bottom: 0; }
+
     .chart { width: 100%; max-width: 560px; height: auto; max-height: 220px; display: block; margin: 0 auto; }
     .chart .ax { fill: var(--secondary-text-color); font-size: 8.5px; font-variant-numeric: tabular-nums; }
     .chart .ax.u { font-weight: 700; } .chart .ax.hl { fill: var(--primary-text-color); font-weight: 800; }
