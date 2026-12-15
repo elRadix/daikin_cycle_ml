@@ -6,7 +6,9 @@ from math import inf, nan
 import pytest
 
 from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
+    AskConsentPreflight,
     BindingSnapshot,
+    ConsentReplayState,
     EndpointObservationHeader,
     EndpointRef,
     EndpointScalarObservation,
@@ -18,9 +20,11 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     RequestedProposalMode,
     ResourceKey,
     Role,
+    ScalarAskConsent,
     ScalarCapabilityStatus,
     ScalarObservationStatus,
     ScalarSupport,
+    SelectedAskReplaySnapshot,
     SelectedEndpointObservation,
     SelectedEndpointScalarObservation,
     SelectedScalarCapability,
@@ -33,6 +37,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     identity_matches,
     observation_header_matches,
     sample_fresh,
+    scalar_ask_consent_preflight,
     scalar_capability_shape,
     scalar_observation_matches,
     scalar_proposal_matches,
@@ -633,3 +638,92 @@ def test_current_grid_and_prior_grid_must_match_even_with_same_fingerprint():
     capability = replace(CAPABILITY_V1, capability=replace(CAPABILITY, limits=replace(LIMITS, step=1)))
     assert not _matches_proposal(PROPOSAL, PROPOSAL, capability=capability)
     assert not _matches_proposal(PROPOSAL, PROPOSAL, prior=replace(SELECTED_SCALAR, limits=replace(LIMITS, step=1)))
+
+
+CONSENT = ScalarAskConsent(1, "consent-A", PROPOSAL, "principal-scope-A", replace(STAMP, seconds=100.18), 0.06)
+REPLAY = SelectedAskReplaySnapshot(CONSENT.consent_id, PROPOSAL.proposal_id, BINDING,
+                                   CONSENT.principal_scope, ConsentReplayState.UNCONSUMED)
+DENIED_PREFLIGHT = AskConsentPreflight.INVALID_OR_UNSELECTED
+EXACT_PREFLIGHT = AskConsentPreflight.EXACT_PREFLIGHT_MATCH
+
+
+def _preflight(selected, declared, *, replay=REPLAY, capability=CAPABILITY_V1,
+               prior=SELECTED_SCALAR, now=PROPOSAL_NOW):
+    return scalar_ask_consent_preflight(selected, declared, replay, capability, prior, now)
+
+
+@pytest.mark.parametrize("record,field", [(CONSENT, "principal_scope"), (REPLAY, "state")])
+def test_ask_consent_and_replay_snapshots_are_immutable(record, field):
+    with pytest.raises(FrozenInstanceError):
+        setattr(record, field, None)
+
+
+def test_pure_preflight_match_does_not_consume_or_make_second_call_different():
+    assert _preflight(CONSENT, replace(CONSENT)) is EXACT_PREFLIGHT
+    assert _preflight(CONSENT, replace(CONSENT)) is EXACT_PREFLIGHT
+    assert REPLAY.state is ConsentReplayState.UNCONSUMED
+
+
+@pytest.mark.parametrize("consent", [
+    None, replace(CONSENT, schema_version=True), replace(CONSENT, schema_version="1"),
+    replace(CONSENT, schema_version=2), replace(CONSENT, consent_id=""),
+    replace(CONSENT, consent_id="a" * 129), replace(CONSENT, principal_scope=None),
+    replace(CONSENT, principal_scope="a" * 129), replace(CONSENT, proposal=None),
+    replace(CONSENT, consent_id="consent-B"), replace(CONSENT, principal_scope="principal-scope-B"),
+])
+def test_ask_preflight_rejects_malformed_or_changed_either_side(consent):
+    assert _preflight(CONSENT, consent) is DENIED_PREFLIGHT
+    assert _preflight(consent, CONSENT) is DENIED_PREFLIGHT
+
+
+@pytest.mark.parametrize("replay", [
+    None, CONSENT, replace(REPLAY, state="unconsumed"),
+    replace(REPLAY, state=ConsentReplayState.UNKNOWN), replace(REPLAY, state=ConsentReplayState.CONSUMED),
+    replace(REPLAY, consent_id="consent-B"), replace(REPLAY, consent_id=None),
+    replace(REPLAY, proposal_id="proposal-B"), replace(REPLAY, proposal_id=""),
+    replace(REPLAY, principal_scope="principal-scope-B"), replace(REPLAY, principal_scope=None),
+    replace(REPLAY, binding=replace(BINDING, fence=replace(FENCE, owner_revision=3))),
+    replace(REPLAY, binding=replace(BINDING, fence=replace(FENCE, generation=2))),
+    replace(REPLAY, binding=replace(BINDING, fence=replace(FENCE, epoch="other"))),
+])
+def test_ask_requires_independent_exact_unconsumed_scoped_snapshot(replay):
+    assert _preflight(CONSENT, CONSENT, replay=replay) is DENIED_PREFLIGHT
+
+
+@pytest.mark.parametrize("proposal", [
+    replace(PROPOSAL, requested=Quantity(52, Unit.CELSIUS)),
+    replace(PROPOSAL, prior=replace(SCALAR, value=Quantity(49, Unit.CELSIUS))),
+    replace(PROPOSAL, capability=replace(CAPABILITY_V1, capability=replace(CAPABILITY, limits=replace(LIMITS, step=1)))),
+])
+def test_ask_rejects_valid_shaped_substitutions_even_under_same_ids(proposal):
+    assert _preflight(CONSENT, replace(CONSENT, proposal=proposal)) is DENIED_PREFLIGHT
+
+
+def test_preflight_is_ask_only_even_with_matching_replay_snapshot():
+    for mode in (RequestedProposalMode.ADVISE, RequestedProposalMode.ACT):
+        consent = replace(CONSENT, proposal=replace(PROPOSAL, mode=mode))
+        assert _preflight(consent, consent) is DENIED_PREFLIGHT
+
+
+@pytest.mark.parametrize("altered", [
+    replace(CONSENT, approved_at=replace(STAMP, seconds=100.14)),
+    replace(CONSENT, approved_at=replace(STAMP, seconds=100.17)),
+    replace(CONSENT, approved_at=replace(STAMP, seconds=100.21)),
+    replace(CONSENT, approved_at=replace(STAMP, epoch="other")),
+    replace(CONSENT, ttl_s=0), replace(CONSENT, ttl_s=True), replace(CONSENT, ttl_s=nan),
+    replace(CONSENT, ttl_s=MAX_COUNTER + 1), replace(CONSENT, ttl_s=0.07),
+])
+def test_ask_requires_exact_bounded_approval_time_and_window(altered):
+    assert _preflight(CONSENT, altered) is DENIED_PREFLIGHT
+    assert _preflight(altered, CONSENT) is DENIED_PREFLIGHT
+
+
+def test_proposal_and_consent_both_expire_exclusively_and_require_current_evidence():
+    assert _preflight(CONSENT, CONSENT, now=replace(STAMP, seconds=100.239)) is EXACT_PREFLIGHT
+    assert _preflight(CONSENT, CONSENT, now=replace(STAMP, seconds=100.24)) is DENIED_PREFLIGHT
+    extended = replace(CONSENT, ttl_s=0.2)
+    assert _preflight(extended, extended, now=replace(STAMP, seconds=100.249)) is EXACT_PREFLIGHT
+    assert _preflight(extended, extended, now=replace(STAMP, seconds=100.25)) is DENIED_PREFLIGHT
+    old = replace(SELECTED_SCALAR, header=replace(SELECTED, max_age_s=0.01))
+    assert _preflight(CONSENT, CONSENT, prior=old) is DENIED_PREFLIGHT
+    assert _preflight(CONSENT, CONSENT, prior=SELECTED_UNAVAILABLE) is DENIED_PREFLIGHT
