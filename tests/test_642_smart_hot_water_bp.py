@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from homeassistant.core import HomeAssistant
@@ -20,6 +21,12 @@ CTRL = "sensor.dcm_control"
 FIX = Path(__file__).parent / "fixtures" / "states"
 ESP = json.loads((FIX / "espaltherma_v2_hot_water_target.json").read_text())
 ONECTA = json.loads((FIX / "onecta_water_heater.json").read_text())
+
+
+@pytest.fixture(autouse=True)
+def _stay_between_periodic_triggers(freezer: Any) -> None:
+    """These mock-dispatch tests trigger explicitly and do not persist holds."""
+    freezer.move_to("2026-12-14 12:01:30+00:00")
 
 
 def _plan(want: bool = True, reason: str | None = None) -> dict[str, Any]:
@@ -49,10 +56,8 @@ def _reports(calls: dict[str, list[Any]]) -> list[dict[str, Any]]:
 
 @HASS
 async def test_espaltherma_target_raised_kept_alive_and_put_back(
-    hass: HomeAssistant, tmp_path: Path, freezer: Any,
+    hass: HomeAssistant, tmp_path: Path,
 ) -> None:
-    # Keep manual triggers away from the periodic two-minute clock boundary.
-    freezer.move_to("2026-12-14 12:01:30+00:00")
     hass.states.async_set(ESP["entity_id"], ESP["state"], ESP["attributes"])
     await _ctrl(hass)
     attrs = _attrs({"espaltherma_v2": {"dhw_target": ESP["entity_id"]}}, _plan())

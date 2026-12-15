@@ -91,7 +91,7 @@ def test_day_block_and_aggregate() -> None:
     # the period rows carry it (#508 aggregate)
     period = pr.aggregate([{"day": "2026-12-01", "data": {"el_kwh": 12.0, "solar": b}, "checks": []},
                            {"day": "2026-12-02", "data": {"el_kwh": 10.0}, "checks": []}], n_days_in_period=2)
-    assert period["solar"]["green_kwh"] == pytest.approx(2.0) and period["solar"]["best_day"] == "2026-12-01"
+    assert period["solar"] == {**ss.unknown(), "days": 1, "missing_days": 1}
     assert pr.aggregate([], n_days_in_period=1)["solar"] is None
 
 
@@ -100,10 +100,12 @@ def _fake(calls: list[list[str]]) -> Any:
                      end: dt.datetime) -> dict[str, dict[float, float]]:
         calls.append(list(ids))
         hours = [start.timestamp() + i * H for i in range(int((end.timestamp() - start.timestamp()) // H))]
-        sunny = [h for h in hours if 10 <= dt.datetime.fromtimestamp(h).hour < 16]
-        return {ids[0]: {h: 0.5 for h in hours}, "sensor.pv": {h: 2.0 for h in sunny},
-                "sensor.imp": {h: 0.5 for h in hours}, "sensor.exp": {h: 0.5 for h in sunny},
-                "sensor.bat_in": {h: 0.5 for h in sunny}, "sensor.bat_out": {}}
+        sunny = {h for h in hours if 10 <= dt.datetime.fromtimestamp(h).hour < 16}
+        return {ids[0]: {h: 0.5 for h in hours}, "sensor.pv": {h: 2.0 if h in sunny else 0.0 for h in hours},
+                "sensor.imp": {h: 0.5 for h in hours},
+                "sensor.exp": {h: 0.5 if h in sunny else 0.0 for h in hours},
+                "sensor.bat_in": {h: 0.5 if h in sunny else 0.0 for h in hours},
+                "sensor.bat_out": dict.fromkeys(hours, 0.0)}
     return hourly
 
 

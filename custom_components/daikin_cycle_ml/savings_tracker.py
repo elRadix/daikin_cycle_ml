@@ -88,8 +88,9 @@ def _green(by_day: Mapping[str, Mapping[str, Any]], fresh: Mapping[str, Any], da
     solar in the same days the savings count)."""
     blk = [{**b, "day": d} for d in days
            if isinstance(b := fresh.get(d) or ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("solar"), dict)]
-    agg = ss.aggregate(blk)
-    return None if agg is None else {k: agg.get(k) for k in ("green_kwh", "hp_kwh", "green_pct", "value", "days")}
+    agg = ss.aggregate(blk, expected_days=len(days))
+    return (None if agg is None or not ss.complete(agg)
+            else {k: agg.get(k) for k in ("green_kwh", "hp_kwh", "green_pct", "value", "days")})
 
 
 async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | None = None,

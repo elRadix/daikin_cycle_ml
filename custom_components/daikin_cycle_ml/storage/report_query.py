@@ -11,6 +11,7 @@ from typing import Any
 
 from ..engine import period_reports as pr
 from ..engine import report_compare as rc
+from ..engine import solar_share as ss
 from . import reports as store
 
 HISTORY_DEFAULT = 12
@@ -28,11 +29,17 @@ async def available_keys(conn: Any, period_type: str, mode: str = pr.ALL) -> lis
         return [r[0] for r in await cur.fetchall()]
 
 
+def _verified_solar(data: dict[str, Any]) -> dict[str, Any]:
+    # Archived periods may outlive their source days and cannot be rebuilt.
+    blk = data.get("solar")
+    return {**data, "solar": ss.unknown()} if isinstance(blk, dict) and blk.get("v") != ss.SOLAR_VERSION else data
+
+
 async def _period(conn: Any, period_type: str, key: str | None, mode: str) -> dict[str, Any] | None:
     if not key:
         return None
     rows = await store.fetch_periods(conn, period_type, [key], mode=mode)
-    return rows[0] if rows else None
+    return {**rows[0], "data": _verified_solar(rows[0]["data"])} if rows else None
 
 
 def _history_row(row: dict[str, Any], scheme: str) -> dict[str, Any]:
@@ -101,7 +108,7 @@ async def get_range_report(conn: Any, *, start: str, end: str, mode: str = pr.AL
                 by_mode[m] = {k: d.get(k) for k in ("el_kwh", "th_kwh", "cop", "runtime_h", "cycles", "quality_mean")}
         out["by_mode"] = by_mode
     if include_days:
-        out["days"] = [{"day": r["day"], "checks": r["checks"], "finalised": r["finalised"], **r["data"]} for r in rows]
+        out["days"] = [{"day": r["day"], "checks": r["checks"], "finalised": r["finalised"], **_verified_solar(r["data"])} for r in rows]
         if start == end:
             out["hours"] = await day_hours(conn, start, mode, tz=tz)
     return out
@@ -146,7 +153,7 @@ async def get_report(conn: Any, *, period_type: str, key: str | None = None, mod
                                                             "cycles", "quality_mean")}
         out["by_mode"] = by_mode
     if include_days:
-        out["days"] = [{"day": r["day"], "checks": r["checks"], "finalised": r["finalised"], **r["data"]}
+        out["days"] = [{"day": r["day"], "checks": r["checks"], "finalised": r["finalised"], **_verified_solar(r["data"])}
                        for r in await store.fetch_days(conn, cur["first_day"], cur["last_day"], mode)]
         if period_type == "day":
             out["hours"] = await day_hours(conn, cur["first_day"], mode, tz=tz)
@@ -264,7 +271,7 @@ async def export(conn: Any, *, table: str, period_type: str | None = None, mode:
     """``daily_stats`` (``table="days"``) or ``period_reports`` as JSON or CSV."""
     if table == "days":
         rows = [{"day": r["day"], "mode": r["mode"], "finalised": r["finalised"], "checks": r["checks"],
-                 **r["data"]}
+                 **_verified_solar(r["data"])}
                 for r in await store.fetch_days(conn, first_day or "0000-00-00", last_day or "9999-12-31", mode)]
     else:
         rows = []
@@ -274,7 +281,7 @@ async def export(conn: Any, *, table: str, period_type: str | None = None, mode:
                     continue
                 rows.append({"period_type": r["period_type"], "period_key": r["period_key"],
                              "mode": r["mode"], "first_day": r["first_day"], "last_day": r["last_day"],
-                             "finalised": r["finalised"], **r["data"]})
+                             "finalised": r["finalised"], **_verified_solar(r["data"])})
     out: dict[str, Any] = {"table": table, "format": fmt, "count": len(rows)}
     if fmt == "csv":
         flat = [_flat(r) for r in rows]

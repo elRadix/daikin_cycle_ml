@@ -186,6 +186,8 @@ def test_solar_tab_without_data() -> None:
     cases["none"] = _case("en", r, base, solar=False)
     dark = {**base, "data": {"solar": {"green_pct": None, "hp_kwh": 0.05, "green_kwh": 0.0}}}
     cases["dark"] = _case("en", r, dark, solar=False)
+    partial = {**base, "data": {"solar": {"coverage_complete": False, "days": 1, "missing_days": 1}}}
+    cases["partial"] = _case("en", r, partial, solar=False)
     plan = {"plan": {"plan": {"ok": False, "reason": "no_storage", "rows": []}, "learning": {"skill": -0.2, "slots": 4}},
             "mode": "hp_first"}
     cases["raw"] = _case("en", {**r, "solar": {"state": "40", "attributes": plan}}, base)
@@ -196,6 +198,9 @@ def test_solar_tab_without_data() -> None:
     assert "Waiting for the first hourly statistics" in _text(out["cases"]["waiting"]["solar"])
     assert "No solar data: add your solar panels" in _text(out["cases"]["none"]["solar"])
     assert 'data-so="low"' in out["cases"]["dark"]["solar"] and "Too little heat pump electricity" in _text(out["cases"]["dark"]["solar"])
+    assert 'data-so="incomplete"' in out["cases"]["partial"]["solar"]
+    assert 'data-so="share"' not in out["cases"]["partial"]["solar"]
+    assert "some meter readings are missing" in _text(out["cases"]["partial"]["solar"])
     raw = _text(out["cases"]["raw"]["solar"])
     assert "is not known yet" in raw and "the raw forecast is closer so far" in raw and "Counted heat pump first" in raw
     good_t = _text(out["cases"]["good"]["solar"])
@@ -229,7 +234,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       await wait(250);
       const badge = R.querySelector('[data-ds="so"]');
       const before = R.querySelector('.tab.on').getAttribute('data-tab');
-      if (badge) badge.click();
+      (badge || R.querySelector('[data-tab="solar"]')).click();
       await wait(150);
       return { badge: badge ? badge.textContent : null, before, on: R.querySelector('.tab.on').getAttribute('data-tab'),
         text: R.querySelector('.panel').textContent, svg: R.querySelectorAll('.panel svg').length,
@@ -253,12 +258,18 @@ def _chromium(r: dict[str, Any]) -> None:
                           input=json.dumps(data))
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
-    pct = round(float(r["solar"]["state"]))
+    state = r["solar"]["state"]
     for name, res in out.items():
         assert res["errors"] == [] and res["before"] == "overview" and res["on"] == "solar", (name, res)
         assert res["svg"] >= 2 and res["fits"], (name, res)
-    assert out["solar_en"]["badge"] == f"☀ {pct} % green this month" and "€" in out["solar_en"]["text"]
-    assert out["solar_nl_dark"]["badge"] == f"☀ {pct} % groen deze maand"
+    if state is None:
+        assert r["solar"]["attributes"]["month"]["coverage_complete"] is False
+        assert out["solar_en"]["badge"] is None and out["solar_nl_dark"]["badge"] is None
+    else:
+        pct = round(float(state))
+        assert out["solar_en"]["badge"] == f"☀ {pct} % green this month"
+        assert out["solar_nl_dark"]["badge"] == f"☀ {pct} % groen deze maand"
+    assert "€" in out["solar_en"]["text"]
     assert "Zonneplan van vandaag" in out["solar_nl_dark"]["text"]
     assert (SHOTS / "solar_en.png").exists() and (SHOTS / "solar_nl_dark.png").exists()
 

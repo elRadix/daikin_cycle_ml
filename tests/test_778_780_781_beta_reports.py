@@ -58,10 +58,15 @@ async def test_live_solar_period_pending_yesterday_or_finalized_once(tmp_path, h
         async def live(*args, **kwargs):
             return {yesterday: _solar(6, 8), today: _solar(1, 2)}
 
+        meters = {"hp": ["sensor.hp"], "solar": ["sensor.pv"], "import": [], "export": [],
+                  "b_in": [], "b_out": []}
         if archived:
-            await rp.upsert_days(db._require(), [(yesterday, "all", {"solar": _solar(4, 8)}, [], True)])
+            # A finalized block with verified mode and meter identity wins
+            # over the live recomputation of the same day.
+            block = {**_solar(4, 8), "mode": "proportional", "sources": meters}
+            await rp.upsert_days(db._require(), [(yesterday, "all", {"solar": block}, [], True)])
             await db._require().commit()
-        with patch.object(sol, "meters", return_value={}), patch.object(sol, "reason", return_value=None), patch.object(sol, "blocks_for", live):
+        with patch.object(sol, "meters", return_value=meters), patch.object(sol, "blocks_for", live):
             out = await sol.async_refresh(hass, c, now=now.timestamp())
         assert tuple(out["month"][k] for k in ("green_kwh", "hp_kwh", "days", "green_pct")) == expected
         assert [d["day"] for d in out["days"]] == [yesterday, today]

@@ -475,6 +475,7 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
         # #639: against the frozen baseline (whole-day rows after the freeze)
         "savings": savings.aggregate(sav) if (sav := [blk for r in days if isinstance(blk := (r.get("data") or {}).get("savings"), dict)]) else None,
         # #641: the heat pump's green share (whole-day rows with a solar block)
-        "solar": solar_share.aggregate({**blk, "day": r.get("day")} for r in days
-                                       if isinstance(blk := (r.get("data") or {}).get("solar"), dict)),
+        "solar": solar_share.aggregate(({**blk, "day": r.get("day")} for r in days
+                                        if isinstance(blk := (r.get("data") or {}).get("solar"), dict)),
+                                       expected_days=len(days)),
     }
