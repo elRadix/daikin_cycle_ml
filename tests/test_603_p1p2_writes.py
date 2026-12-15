@@ -134,8 +134,11 @@ async def test_sync_override_writes_and_says_not_confirmed(hass: HomeAssistant, 
                          _sync_attrs(pw.support("epra12eav3")), domain="script")
     await _script(hass)
     assert _vals(calls["number.set_value"], "value") == [33]
-    msg = calls["daikin_cycle_ml.notify"][0].data["message"]
-    assert "does not confirm" in msg and "restarts" in msg
+    note = calls["daikin_cycle_ml.notify"][0].data
+    msg = " ".join(note["message"].split())
+    assert note["category"] == "heating_curve_sent"
+    assert "Sent to the bridge" in msg and "does not confirm field settings" in msg and "restarts" in msg
+    assert "-10 °C outdoors → 33 °C water" in msg
 
 
 async def test_sync_monobloc_hybrid_writes_with_a_note(hass: HomeAssistant, tmp_path: Path) -> None:

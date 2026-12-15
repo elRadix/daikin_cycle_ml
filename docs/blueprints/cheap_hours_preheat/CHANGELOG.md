@@ -1,5 +1,11 @@
 # Changelog: Efficient Heating Timing
 
+## [1.0.5] - 2026-12-15
+
+### Changed
+
+- Identify the automation and keep its blueprint notifications separate (#968, #969).
+
 ## [1.0.4] - 2026-12-15
 
 ### Fixed

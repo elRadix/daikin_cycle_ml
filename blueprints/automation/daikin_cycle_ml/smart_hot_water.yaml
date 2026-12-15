@@ -10,23 +10,19 @@ blueprint:
     the plan (the setpoint plus the standing loss until the original
     time), on the Onecta water heater or else the ESPAltherma hot-water
     target, and back afterwards.
-
     Option "Extra reheat": your schedule stays as it is and a boost
     (Onecta "performance", the P1/P2 DHW boost, or a higher ESPAltherma
     hot-water target) heats the tank before the reheat; that can mean a
     second hot-water run.
-
     Daikin Cycle ML picks the slot: the reheats of the next 24 hours (your
     Onecta schedule, else learned from the hot-water runs), the weather
     forecast and the hot-water COP of your own runs per outdoor
     temperature. It boosts only when that saves at least 0.2 kWh, stops as
     soon as the tank is near its setpoint, never during a defrost and never
     above your capacity peak. The weekly disinfection is never touched.
-
     Re-import Smart Hot Water and Solar Boost together for shared hot-water
     ownership. Older imports can still write directly.
-
-    Version 1.1.4. Starts in Advise: it shows in the Efficiency card
+    Version 1.1.5. Starts in Advise: it shows in the Efficiency card
     (Control tab) when it would boost and what it saves. Act and Ask open
     after the readiness checks and 14 days of advice with a score. Read the
     guide and the risks first:
@@ -158,7 +154,9 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.1.4"
+  notice_identity: >-
+    {% set owner = state_attr(me, 'friendly_name') if me else none %}{{ 'Smart Hot Water' ~ (' · ' ~ owner if owner else '') }}
+  bp_version: "1.1.5"
   one_off_protocol: 1
   strategy: !input strategy
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
@@ -323,9 +321,14 @@ actions:
                 continue_on_error: true
                 data:
                   entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  category: hot_water_reheat_moved
+                  localize_blueprint: true
+                  notice_readings: {start: "{{ mv.move.get('to') }}", end: "{{ mv.move.get('end') }}"}
                   title: Daikin Cycle ML - hot-water reheat moved
-                  message: "{{ mv_plan.get('text', '') }} Your schedule is written back after {{ mv.move.get('end') }}."
-  # the hot-water target: the plan's temperature while the heat runs, then back
+                  message: |-
+                    {{ notice_identity }}
+                    {{ mv_plan.get('text', '') }} Your schedule is written back after {{ mv.move.get('end') }}.
   - choose:
       - conditions: "{{ want_t_off }}"
         sequence:
@@ -395,9 +398,14 @@ actions:
                 continue_on_error: true
                 data:
                   entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  category: hot_water_boost_ended
+                  localize_blueprint: true
+                  notice_readings: {reason: "{{ 'demand limit' if not peak_ok else 'window over' }}", restored: "{{ normal }}", unit: "{{ '°C' }}"}
                   title: Daikin Cycle ML - hot-water boost ended
-                  message: "{{ entity }} back to {{ normal }} ({{ 'demand limit' if not peak_ok else dhw.get('reason') }})."
-      # Advise / Ask: tell Daikin Cycle ML what it would do, once per plan
+                  message: |-
+                    {{ notice_identity }}
+                    Normal setting restored: {{ normal }}. Why: {{ 'The demand limit was reached' if not peak_ok else 'The extra hot-water window ended' }}.
       - conditions: "{{ adv_mode }}"
         sequence:
           - if: "{{ would != me_adv.get('action', '') and (would != '' or me_adv.get('status') == 'open') }}"
@@ -451,9 +459,14 @@ actions:
                 continue_on_error: true
                 data:
                   entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  category: hot_water_boost
+                  localize_blueprint: true
+                  notice_readings: {water: "{{ boost_value if method == 'target' else none }}", start: "{{ plan.get('start') }}", outdoor: "{{ plan.get('t_out') }}", cop: "{{ plan.get('cop') }}"}
                   title: Daikin Cycle ML - hot-water boost
-                  message: "{{ why }}"
-      # ESPAltherma releases a held target after N minutes without a new one: re-send it
+                  message: |-
+                    {{ notice_identity }}
+                    {{ why }}
       - conditions: >-
           {{ active and method == 'target' and has_value(entity) and budget_ok and peak_ok and not blocked
              and not one_off and (run_mode == 'act' or approved) and mine.get('value') is number and dhw.get('want', false) }}
@@ -469,13 +482,18 @@ actions:
               operation: refresh
               advice_id: "{{ me_adv.get('id') }}"
               version: "{{ bp_version }}"
-      # notify only: a message at the start of the slot, nothing is switched
       - conditions: "{{ strategy == 'extra' and method == 'notify' and notify_changes and dhw.get('want', false) and run_mode != 'advise' }}"
         sequence:
           - action: daikin_cycle_ml.notify
             continue_on_error: true
             data:
               entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              category: good_moment_for_hot_water
+              localize_blueprint: true
+              notice_readings: {start: "{{ plan.get('start') }}", outdoor: "{{ plan.get('t_out') }}", cop: "{{ plan.get('cop') }}"}
               title: Daikin Cycle ML - good moment for hot water
-              message: "{{ why }} Start a hot-water boost now (powerful) if you can."
+              message: |-
+                {{ notice_identity }}
+                {{ why }} Start a hot-water boost now (powerful) if you can.
           - delay: {hours: 2}

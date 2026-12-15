@@ -17,7 +17,7 @@ blueprint:
     go to the notify target chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.7.3. Auto uses P1/P2 quiet mode only on units that accept it
+    Version 1.7.4. Auto uses P1/P2 quiet mode only on units that accept it
     (split hybrids, possibly the EJHA monobloc hybrids): full-electric units
     ignore a quiet mode change while Home Assistant shows it as done.
     Reports what it does to Daikin Cycle ML (who controls the
@@ -209,7 +209,9 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.7.3"
+  notice_identity: >-
+    {% set owner = state_attr(me, 'friendly_name') if me else none %}{{ 'Mild-Weather Turnover Guard' ~ (' · ' ~ owner if owner else '') }}
+  bp_version: "1.7.4"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   own_hold: "{{ me_ctl.get('hold') or {} }}"
@@ -341,8 +343,13 @@ actions:
             continue_on_error: true
             data:
               entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              category: mild_weather_room_too_warm
+              localize_blueprint: true
+              notice_readings: {room: "{{ room }}", target: "{{ target }}", outdoor: "{{ outdoor }}", turnover: "{{ turnover }}"}
               title: Daikin Cycle ML - mild weather, room too warm
-              message: >-
+              message: |-
+                {{ notice_identity }}
                 Above the turnover point the heat pump gives more heat than the
                 house needs ({{ why }}). Consider lowering the curve or pausing
                 heating; pick a method in this blueprint to do it automatically.
@@ -395,8 +402,13 @@ actions:
                 continue_on_error: true
                 data:
                   entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  category: "{{ 'mild_weather_hold' if hold else 'mild_weather_release' }}"
+                  localize_blueprint: true
+                  notice_readings: {room: "{{ room }}", target: "{{ target }}", outdoor: "{{ outdoor }}", turnover: "{{ turnover }}", quiet_warning: "{{ method == 'quiet_mode' and not quiet_ok }}"}
                   title: "Daikin Cycle ML - {{ 'mild weather: holding back' if hold else 'mild weather guard released' }}"
-                  message: >-
-                    {{ entity }} ({{ method }}): {{ why }}.{{ ' This unit type usually ignores quiet mode
+                  message: |-
+                    {{ notice_identity }}
+                    {{ 'Heating held back' if hold else 'Normal heating restored' }}. Why: {{ why }}.{{ ' This unit type usually ignores quiet mode
                     changes (only split hybrids accept them): check that the compressor slows down, or choose
                     the thermostat.' if method == 'quiet_mode' and not quiet_ok else '' }}

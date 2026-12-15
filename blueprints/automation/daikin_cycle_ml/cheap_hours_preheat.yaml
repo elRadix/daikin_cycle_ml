@@ -18,7 +18,7 @@ blueprint:
     coast lowers it, and everything goes back when the window ends.
 
 
-    Version 1.0.4. Starts in Advise: the Efficiency card (Control tab) shows
+    Version 1.0.5. Starts in Advise: the Efficiency card (Control tab) shows
     when it would pre-heat or coast. With a dynamic tariff, advice can be
     scored afterwards using the prices you paid. Act and Ask require readiness
     checks, 14 days in Advise, and a scored outcome. Read the guide and the risks first:
@@ -155,7 +155,9 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.0.4"
+  notice_identity: >-
+    {% set owner = state_attr(me, 'friendly_name') if me else none %}{{ 'Efficient Heating Timing' ~ (' · ' ~ owner if owner else '') }}
+  bp_version: "1.0.5"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"
   p1p2: "{{ ctl.get('p1p2') or {} }}"
@@ -287,8 +289,17 @@ actions:
                 continue_on_error: true
                 data:
                   entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  category: price_shift_ended
+                  localize_blueprint: true
+                  notice_readings: {reason: "{{ stop_why }}", restored: "{{ normal }}", unit: "{{ auto.get('temperature_unit', '°C') if method == 'room' else 'K' }}"}
                   title: Daikin Cycle ML - price shift ended
-                  message: "{{ entity }} back to {{ normal }} ({{ stop_why }})."
+                  message: |-
+                    {{ notice_identity }}
+                    Normal setting restored: {{ normal }}. Why: {{ {'comfort ceiling': 'The room reached its upper comfort limit',
+                      'comfort floor': 'The room reached its lower comfort limit', 'demand limit': 'The demand limit was reached',
+                      'the grid delivers': 'The home is importing from the grid', 'solar boost': 'Solar Boost took priority',
+                      'defrost': 'The heat pump started defrosting'}.get(stop_why, 'The planned window ended or is no longer available') }}.
       # Advise / Ask: tell Daikin Cycle ML what it would do, once per window
       - conditions: "{{ adv_mode }}"
         sequence:
@@ -349,8 +360,14 @@ actions:
                 continue_on_error: true
                 data:
                   entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  category: price_shift
+                  localize_blueprint: true
+                  notice_readings: {start: "{{ win.get('start') }}", end: "{{ win.get('end') }}", kind: "{{ want }}"}
                   title: Daikin Cycle ML - price shift
-                  message: "{{ why }}"
+                  message: |-
+                    {{ notice_identity }}
+                    {{ why }}
       # notify only: a message at the start of a pre-heat window, nothing is switched
       - conditions: "{{ method == 'notify' and notify_changes and want == 'preheat' and run_mode != 'advise' }}"
         sequence:
@@ -358,6 +375,12 @@ actions:
             continue_on_error: true
             data:
               entry_id: "{{ entry_id }}"
+              automation: "{{ me }}"
+              category: cheap_hours_now
+              localize_blueprint: true
+              notice_readings: {start: "{{ win.get('start') }}", end: "{{ win.get('end') }}", kind: "{{ 'preheat' }}"}
               title: Daikin Cycle ML - cheap hours now
-              message: "{{ why }}"
+              message: |-
+                {{ notice_identity }}
+                {{ why }}
           - delay: {hours: 1}

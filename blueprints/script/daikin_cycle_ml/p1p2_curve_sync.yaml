@@ -24,7 +24,7 @@ blueprint:
     take effect after the unit restarts).
 
 
-    Version 1.3.1. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.3.2. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
     blueprint has control. 1.3.0 can propose first: it lists the points it would change and writes nothing. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md
@@ -138,7 +138,9 @@ sequence:
       p1p2: "{{ ctl.get('p1p2') or {} }}"
       entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
       me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-      bp_version: "1.3.1"
+      notice_identity: >-
+        {% set owner = state_attr(me, 'friendly_name') if me else none %}{{ 'P1/P2 Curve Sync' ~ (' · ' ~ owner if owner else '') }}
+      bp_version: "1.3.2"
       run_mode_in: !input run_mode
       control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
       me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
@@ -186,6 +188,11 @@ sequence:
         {% elif v_00 >= v_01 %}the cold point must be below the mild point
         {% elif v_02 < v_03 %}the water at the cold point must not be below the water at the mild point
         {% endif %}
+      notice_problem: >-
+        {{ 'binding' if binding_problem | trim else 'unsupported' if not unit_ok
+           else 'unavailable' if entities | reject('has_value') | list | count > 0
+           else 'unknown_budget' if budget is none else 'budget' if budget <= 50
+           else 'wait' if days_since < 7 else 'points' if problem | trim else '' }}
       # #645: the points that would change (old → new)
       changes: >-
         {% set ns = namespace(c=[]) %}{% for e, v in points %}{% set cur = states(e) | float(none) if e else none %}
@@ -197,9 +204,15 @@ sequence:
         continue_on_error: true
         data:
           entry_id: "{{ entry_id }}"
+          automation: "{{ me }}"
+          category: curve_sync_refused
+          localize_blueprint: true
+          notice_readings: {problem: "{{ notice_problem }}", writes: "{{ budget if notice_problem == 'budget' else none }}", days: "{{ days_since if notice_problem == 'wait' else none }}"}
           respect_quiet_hours: false
           title: Daikin Cycle ML - curve sync refused
-          message: "Nothing was written: {{ binding_problem | trim }}."
+          message: |-
+            {{ notice_identity }}
+            Nothing was written: {{ binding_problem | trim }}.
       - stop: "{{ binding_problem | trim }}"
   # #645: propose mode writes nothing; it shows the changed points first
   - if: "{{ run_mode_in == 'advise' }}"
@@ -224,10 +237,15 @@ sequence:
         continue_on_error: true
         data:
           entry_id: "{{ entry_id }}"
+          automation: "{{ me }}"
+          category: proposed_heating_curve
+          localize_blueprint: true
+          notice_readings: {cold_out: "{{ v_00 }}", mild_out: "{{ v_01 }}", cold_water: "{{ v_02 }}", mild_water: "{{ v_03 }}", matching: "{{ not changes | trim }}", problem: "{{ notice_problem }}"}
           respect_quiet_hours: false
           title: Daikin Cycle ML - proposed heating curve
-          message: >-
-            {{ ('Would write ' ~ changes | trim) if changes | trim else 'The curve on the unit already matches' }}.
+          message: |-
+            {{ notice_identity }}
+            {{ ('Cold point: ' ~ v_00 ~ ' °C outdoors → ' ~ v_02 ~ ' °C water. Mild point: ' ~ v_01 ~ ' °C outdoors → ' ~ v_03 ~ ' °C water') if changes | trim else 'The curve on the unit already matches' }}.
             Nothing was written{{ ' (and it cannot be now: ' ~ problem | trim ~ ')' if problem | trim else '' }}.
             Run the script in Act mode to write it.
       - stop: proposed
@@ -237,9 +255,15 @@ sequence:
         continue_on_error: true
         data:
           entry_id: "{{ entry_id }}"
+          automation: "{{ me }}"
+          category: curve_sync_refused
+          localize_blueprint: true
+          notice_readings: {problem: "{{ notice_problem }}", writes: "{{ budget if notice_problem == 'budget' else none }}", days: "{{ days_since if notice_problem == 'wait' else none }}"}
           respect_quiet_hours: false
           title: Daikin Cycle ML - curve sync refused
-          message: "Nothing was written: {{ problem | trim }}."
+          message: |-
+            {{ notice_identity }}
+            Nothing was written: {{ problem | trim }}.
       - stop: "{{ problem | trim }}"
   - repeat:
       for_each: "{{ points }}"
@@ -264,9 +288,14 @@ sequence:
         continue_on_error: true
         data:
           entry_id: "{{ entry_id }}"
+          automation: "{{ me }}"
+          category: heating_curve_unchanged
+          localize_blueprint: true
+          notice_readings: {offset_reset: "{{ offset_reset }}"}
           respect_quiet_hours: false
           title: Daikin Cycle ML - heating curve unchanged
-          message: >-
+          message: |-
+            {{ notice_identity }}
             The curve already matches. No field settings were written.
             {{ 'The offset was set to 0. ' if offset_reset else '' }}The sync cooldown is unchanged.
       - stop: curve already matches
@@ -290,10 +319,15 @@ sequence:
     continue_on_error: true
     data:
       entry_id: "{{ entry_id }}"
+      automation: "{{ me }}"
+      category: heating_curve_sent
+      localize_blueprint: true
+      notice_readings: {cold_out: "{{ v_00 }}", mild_out: "{{ v_01 }}", cold_water: "{{ v_02 }}", mild_water: "{{ v_03 }}", offset_reset: "{{ offset_reset }}"}
       respect_quiet_hours: false
-      title: Daikin Cycle ML - heating curve written
-      message: >-
-        1-00 {{ v_00 }} °C, 1-01 {{ v_01 }} °C, 1-02 {{ v_02 }} °C, 1-03 {{ v_03 }} °C
+      title: Daikin Cycle ML - heating curve sent
+      message: |-
+        {{ notice_identity }}
+        Cold point: {{ v_00 }} °C outdoors → {{ v_02 }} °C water. Mild point: {{ v_01 }} °C outdoors → {{ v_03 }} °C water
         {{- ', offset set to 0' if offset_reset else '' }}. Sent to the bridge: the unit does not
         confirm field settings, so check the curve on the unit's controller (it may only take effect after
         the unit restarts){{ '. Monobloc hybrid: not confirmed that this unit accepts it' if unit_kind == 'monobloc_hybrid' else '' }}.

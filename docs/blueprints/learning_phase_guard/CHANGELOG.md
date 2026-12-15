@@ -3,6 +3,12 @@
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
 
+## [1.3.3] - 2026-12-15
+
+### Changed
+
+- Identify the automation and keep its blueprint notifications separate (#968, #969).
+
 ## [1.3.2] - 2026-12-15
 
 ### Fixed

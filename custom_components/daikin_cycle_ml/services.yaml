@@ -762,7 +762,19 @@ notify:
           multiline: true
     title:
       name: Title
-      description: Optional first line, also the title of the persistent notification.
+      description: Optional notification title, sent separately from the message.
+      required: false
+      selector:
+        text:
+    automation:
+      name: Automation or script
+      description: Optional notification owner, used only to keep persistent cards separate.
+      required: false
+      selector:
+        entity: {}
+    category:
+      name: Notification category
+      description: Optional stable category for replacing notices from the same owner.
       required: false
       selector:
         text:

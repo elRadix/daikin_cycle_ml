@@ -1,5 +1,11 @@
 # Changelog: Smart hot water (boost)
 
+## [1.1.5] - 2026-12-15
+
+### Changed
+
+- Identify the automation and keep its blueprint notifications separate (#968, #969).
+
 ## [1.1.4] - 2026-12-14
 
 - Consume a separate Planner one-off request only in a verified Extra/Act

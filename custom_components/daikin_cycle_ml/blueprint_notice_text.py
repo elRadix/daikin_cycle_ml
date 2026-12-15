@@ -1,0 +1,253 @@
+"""Language for official blueprint notices, independent from actuator decisions."""
+from __future__ import annotations
+
+import math
+import re
+from datetime import datetime, timezone, tzinfo
+from collections.abc import Mapping
+from typing import Any
+
+from .engine.alert_texts import localize_number
+
+# Dutch, French, Italian. English is the blueprint's fallback.
+_TITLES = {
+    "advice_ready_automations_resumed": ("Advies klaar, automatiseringen hervat", "Conseil prêt, automatisations reprises", "Consiglio pronto, automazioni riprese"),
+    "cheap_hours_now": ("Voordelige uren begonnen", "Heures moins chères en cours", "Fascia economica in corso"),
+    "curve_sync_refused": ("Synchronisatie van stooklijn geweigerd", "Synchronisation de la courbe refusée", "Sincronizzazione della curva rifiutata"),
+    "good_moment_for_hot_water": ("Goed moment voor warm water", "Bon moment pour chauffer l’eau", "Buon momento per scaldare l’acqua"),
+    "heating_curve_sent": ("Stooklijn verzonden", "Courbe de chauffe envoyée", "Curva di riscaldamento inviata"),
+    "heating_curve_unchanged": ("Stooklijn ongewijzigd", "Courbe de chauffe inchangée", "Curva di riscaldamento invariata"),
+    "heating_paused": ("Verwarming gepauzeerd", "Chauffage en pause", "Riscaldamento in pausa"),
+    "heating_resumed": ("Verwarming hervat", "Chauffage repris", "Riscaldamento ripreso"),
+    "mild_weather_hold": ("Verwarming bij zacht weer beperkt", "Chauffage limité par temps doux", "Riscaldamento limitato con clima mite"),
+    "mild_weather_release": ("Normale verwarming hersteld", "Chauffage normal rétabli", "Riscaldamento normale ripristinato"),
+    "hot_water_boost": ("Warmwaterboost", "Relance d’eau chaude", "Boost dell’acqua calda"),
+    "hot_water_boost_ended": ("Warmwaterboost beëindigd", "Relance d’eau chaude terminée", "Boost dell’acqua calda terminato"),
+    "hot_water_reheat_moved": ("Opwarming warm water verplaatst", "Chauffe d’eau chaude décalée", "Riscaldamento dell’acqua calda spostato"),
+    "learning_automations_paused": ("Automatiseringen gepauzeerd tijdens het leren", "Automatisations en pause pendant l’apprentissage", "Automazioni in pausa durante l’apprendimento"),
+    "lwt_trim": ("Aanpassing van de watertemperatuur", "Ajustement de la température d’eau", "Regolazione della temperatura dell’acqua"),
+    "lwt_trim_target": ("Aanpassing van de watertemperatuur", "Ajustement de la température d’eau", "Regolazione della temperatura dell’acqua"),
+    "lwt_trim_paused": ("Aanpassing van de watertemperatuur gepauzeerd", "Ajustement de la température d’eau en pause", "Regolazione della temperatura dell’acqua in pausa"),
+    "lwt_trim_refused": ("Aanpassing van de watertemperatuur geweigerd", "Ajustement de la température d’eau refusé", "Regolazione della temperatura dell’acqua rifiutata"),
+    "mild_weather_room_too_warm": ("Zacht weer en een te warme kamer", "Temps doux, pièce trop chaude", "Clima mite, stanza troppo calda"),
+    "price_shift": ("Verwarming naar een gunstiger uur verschoven", "Chauffage décalé à une heure plus favorable", "Riscaldamento spostato a un’ora più favorevole"),
+    "price_shift_ended": ("Verwarming terug naar de normale stand", "Retour au chauffage normal", "Ritorno al riscaldamento normale"),
+    "proposed_heating_curve": ("Voorgestelde stooklijn", "Courbe de chauffe proposée", "Curva di riscaldamento proposta"),
+    "solar_boost": ("Zonneboost", "Boost solaire", "Boost solare"),
+    "solar_boost_ended": ("Zonneboost beëindigd", "Boost solaire terminé", "Boost solare terminato"),
+    "spare_solar_now": ("Zonne-overschot beschikbaar", "Surplus solaire disponible", "Eccedenza solare disponibile"),
+}
+
+_ROOM = {
+    "template": ("Blauwdruk: Kamerverwarming starten/stoppen", "Blueprint : marche/arrêt du chauffage ambiant", "Blueprint: avvio/arresto del riscaldamento ambiente"),
+    "owner": ("Automatisering", "Automatisation", "Automazione"),
+    "why": ("Waarom", "Pourquoi", "Perché"),
+    "room": ("Binnen", "Intérieur", "Interno"),
+    "target": ("Doel", "Consigne", "Obiettivo"),
+    "outdoor": ("Buiten", "Extérieur", "Esterno"),
+    "savings": ("Energie- en kostenbesparing: nog niet beschikbaar.", "Économies d’énergie et de coût : pas encore disponibles.", "Risparmio di energia e costi: non ancora disponibile."),
+    "warm_room": ("De kamer is warmer dan ingesteld.", "La pièce est plus chaude que la consigne.", "La stanza è più calda della temperatura impostata."),
+    "cold_room": ("De kamer is kouder dan ingesteld.", "La pièce est plus froide que la consigne.", "La stanza è più fredda della temperatura impostata."),
+    "frost": ("Vorstbeveiliging heeft de verwarming gestart.", "La protection antigel a démarré le chauffage.", "La protezione antigelo ha avviato il riscaldamento."),
+    "turnover": ("Buiten werd het kouder dan de verwarmingsgrens.", "La température extérieure est passée sous le seuil de chauffage.", "La temperatura esterna è scesa sotto la soglia del riscaldamento."),
+}
+_CAUSES = {
+    "heating_paused": {"warm_room"},
+    "heating_resumed": {"cold_room", "frost", "turnover"},
+}
+_LOCALES = ("nl", "fr", "it")
+
+# Structured event descriptions; never translate arbitrary caller text.
+_DETAIL = {
+    "price_shift_ended": ("Normale instelling hersteld.", "Réglage normal rétabli.", "Impostazione normale ripristinata."),
+    "solar_boost_ended": ("Normale instelling hersteld.", "Réglage normal rétabli.", "Impostazione normale ripristinata."),
+    "hot_water_boost_ended": ("Normale instelling hersteld.", "Réglage normal rétabli.", "Impostazione normale ripristinata."),
+    "price_shift": ("De regeling volgt het geplande tijdvak.", "La régulation suit le créneau prévu.", "La regolazione segue la fascia pianificata."),
+    "cheap_hours_now": ("Voorverwarmen kan nu gunstig zijn. Er is niets aangepast.", "Il peut être avantageux de préchauffer maintenant. Aucun réglage modifié.", "Preriscaldare ora può essere conveniente. Nessuna impostazione modificata."),
+    "solar_boost": ("Er is zonne-overschot beschikbaar voor extra warmte.", "Le surplus solaire peut fournir un appoint de chaleur.", "Il surplus solare può fornire calore aggiuntivo."),
+    "spare_solar_now": ("Zonne-overschot kan naar warm water of verwarming. Er is niets aangepast.", "Le surplus peut servir à l’eau chaude ou au chauffage. Aucun réglage modifié.", "Il surplus può servire per l’acqua calda o il riscaldamento. Nessuna impostazione modificata."),
+    "hot_water_boost": ("De extra opwarming volgt het gekozen tijdvak.", "La relance suit le créneau choisi.", "Il boost segue la fascia scelta."),
+    "good_moment_for_hot_water": ("Overweeg nu extra opwarming. Er is niets aangepast.", "Une relance peut être utile maintenant. Aucun réglage modifié.", "Può convenire un boost ora. Nessuna impostazione modificata."),
+    "hot_water_reheat_moved": ("De opwarming is verplaatst. De oorspronkelijke planning wordt na afloop teruggezet.", "La chauffe a été décalée. Le programme initial sera rétabli ensuite.", "Il riscaldamento è stato spostato. Il programma originale verrà ripristinato dopo."),
+    "lwt_trim_refused": ("De geselecteerde waarde is geen geldig temperatuurverschil (−10 tot +10 K). Niets aangepast.", "La valeur choisie n’est pas un écart valide (−10 à +10 K). Aucun réglage modifié.", "Il valore scelto non è uno scostamento valido (da −10 a +10 K). Nessuna impostazione modificata."),
+    "lwt_trim_paused": ("Te weinig beschikbare opdrachten op de bridge. Niets aangepast.", "Trop peu de commandes disponibles sur le pont. Aucun réglage modifié.", "Troppi pochi comandi disponibili sul bridge. Nessuna impostazione modificata."),
+    "lwt_trim": ("De regeling heeft het temperatuurverschil aangepast.", "La régulation a ajusté l’écart de température.", "La regolazione ha modificato lo scostamento di temperatura."),
+    "lwt_trim_target": ("De regeling heeft de watertemperatuur aangepast.", "La régulation a ajusté la température de l’eau.", "La regolazione ha modificato la temperatura dell’acqua."),
+    "mild_weather_hold": ("Bij zacht weer beperkt de regeling de verwarming.", "Par temps doux, la régulation limite le chauffage.", "Con clima mite, la regolazione limita il riscaldamento."),
+    "mild_weather_release": ("De regeling heeft de normale verwarming hersteld.", "La régulation a rétabli le chauffage normal.", "La regolazione ha ripristinato il riscaldamento normale."),
+    "mild_weather_room_too_warm": ("De kamer is warmer dan ingesteld. Er is niets aangepast.", "La pièce est plus chaude que la consigne. Aucun réglage modifié.", "La stanza è più calda della temperatura impostata. Nessuna impostazione modificata."),
+    "learning_automations_paused": ("De stooklijn leert nog. De gepauzeerde automatiseringen hervatten als het advies klaar is.", "La courbe est en cours d’apprentissage. Les automatisations reprendront quand le conseil sera prêt.", "La curva è in apprendimento. Le automazioni riprenderanno quando il consiglio sarà pronto."),
+    "advice_ready_automations_resumed": ("Het stooklijnadvies is klaar. De gekoppelde automatiseringen zijn hervat.", "Le conseil de courbe est prêt. Les automatisations associées ont repris.", "Il consiglio sulla curva è pronto. Le automazioni collegate sono riprese."),
+    "curve_sync_refused": ("De stooklijn is niet gewijzigd. Controleer de instellingen van de synchronisatie.", "La courbe n’a pas changé. Vérifiez les réglages de synchronisation.", "La curva non è cambiata. Verificare le impostazioni di sincronizzazione."),
+    "proposed_heating_curve": ("Dit is een voorstel. Er is niets naar de bridge verzonden.", "C’est une proposition. Rien n’a été envoyé au pont.", "È una proposta. Nessun comando è stato inviato al bridge."),
+    "heating_curve_unchanged": ("De stooklijn komt al overeen. De wachttijd verandert niet.", "La courbe correspond déjà. Le délai d’attente ne change pas.", "La curva coincide già. Il tempo di attesa non cambia."),
+    "heating_curve_sent": ("Naar de bridge verzonden, niet door de warmtepomp bevestigd. Controleer de stooklijn op de unit.", "Envoyé au pont, non confirmé par la pompe à chaleur. Vérifiez la courbe sur l’unité.", "Inviato al bridge, non confermato dalla pompa di calore. Verificare la curva sull’unità."),
+}
+
+_BLUEPRINTS = {
+    key: name
+    for name, keys in (
+        ("Efficient Heating Timing", ("price_shift", "price_shift_ended", "cheap_hours_now")),
+        ("Solar Boost", ("solar_boost", "spare_solar_now", "solar_boost_ended")),
+        ("Smart Hot Water", ("hot_water_boost", "hot_water_boost_ended", "hot_water_reheat_moved", "good_moment_for_hot_water")),
+        ("Water Temperature Comfort Trim", ("lwt_trim", "lwt_trim_target", "lwt_trim_paused", "lwt_trim_refused")),
+        ("Mild-Weather Turnover Guard", ("mild_weather_hold", "mild_weather_release", "mild_weather_room_too_warm")),
+        ("Learning Phase Guard", ("advice_ready_automations_resumed", "learning_automations_paused")),
+        ("P1/P2 Curve Sync", ("curve_sync_refused", "proposed_heating_curve", "heating_curve_unchanged", "heating_curve_sent")),
+    )
+    for key in keys
+}
+
+_REASONS = {
+    "comfort ceiling": ("Bovenste comfortgrens bereikt.", "Limite haute de confort atteinte.", "Raggiunto il limite superiore di comfort."),
+    "comfort floor": ("Onderste comfortgrens bereikt.", "Limite basse de confort atteinte.", "Raggiunto il limite inferiore di comfort."),
+    "demand limit": ("Vermogenslimiet bereikt.", "Limite de puissance atteinte.", "Limite di potenza raggiunto."),
+    "the grid delivers": ("De woning neemt stroom af van het net.", "Le logement soutire du réseau.", "L’abitazione preleva energia dalla rete."),
+    "solar boost": ("De zonneboost kreeg voorrang.", "Le boost solaire a été prioritaire.", "Il boost solare ha avuto la priorità."),
+    "defrost": ("De warmtepomp is gaan ontdooien.", "La pompe à chaleur est entrée en dégivrage.", "La pompa di calore ha avviato lo sbrinamento."),
+    "window over": ("Het geplande tijdvak is voorbij of niet meer beschikbaar.", "Le créneau prévu est terminé ou indisponible.", "La fascia pianificata è terminata o non è più disponibile."),
+}
+
+_PROBLEMS = {
+    "binding": ("Wijs vier verschillende, schrijfbare instellingen toe.", "Associez quatre réglages distincts et modifiables.", "Associare quattro impostazioni distinte e scrivibili."),
+    "unsupported": ("Deze warmtepomp accepteert deze instellingen mogelijk niet.", "Cette pompe à chaleur peut ignorer ces réglages.", "La pompa di calore potrebbe ignorare queste impostazioni."),
+    "unavailable": ("Een van de instellingen is niet beschikbaar.", "Un des réglages n’est pas disponible.", "Una delle impostazioni non è disponibile."),
+    "unknown_budget": ("Het aantal beschikbare bridge-opdrachten is onbekend.", "Le nombre de commandes disponibles est inconnu.", "Il numero di comandi disponibili è sconosciuto."),
+    "budget": ("Er zijn meer dan 50 bridge-opdrachten nodig.", "Plus de 50 commandes sur le pont sont nécessaires.", "Servono più di 50 comandi disponibili sul bridge."),
+    "wait": ("Wacht minstens 7 dagen tussen synchronisaties.", "Attendez au moins 7 jours entre deux synchronisations.", "Attendere almeno 7 giorni tra le sincronizzazioni."),
+    "points": ("Controleer de volgorde van de koude en zachte punten.", "Vérifiez l’ordre des points froid et doux.", "Controllare l’ordine dei punti freddo e mite."),
+}
+
+# Labels and fixed units are kept together so a measured value never gains the wrong dimension.
+_FIELDS = {
+    "room": (_ROOM["room"], "°C"), "target": (_ROOM["target"], "°C"), "outdoor": (_ROOM["outdoor"], "°C"),
+    "turnover": (("Verwarmingsgrens", "Seuil de chauffage", "Soglia di riscaldamento"), "°C"),
+    "old_offset": (("Vorig verschil", "Écart précédent", "Scostamento precedente"), "K"),
+    "offset": (("Temperatuurverschil", "Écart de température", "Scostamento di temperatura"), "K"),
+    "water": (("Watertemperatuurdoel", "Consigne d’eau", "Obiettivo acqua"), "°C"),
+    "spare": (("Voorspeld zonne-overschot", "Surplus solaire prévu", "Surplus solare previsto"), "kWh"),
+    "cop": (("Verwachte COP", "COP attendu", "COP previsto"), ""),
+    "restored": (("Herstelde waarde", "Valeur rétablie", "Valore ripristinato"), ""),
+    "writes": (("Beschikbare opdrachten", "Commandes disponibles", "Comandi disponibili"), ""),
+    "min_writes": (("Minimum", "Minimum", "Minimo"), ""),
+    "count": (("Automatiseringen", "Automatisations", "Automazioni"), ""),
+    "days": (("Dagen sinds de laatste synchronisatie", "Jours depuis la dernière synchronisation", "Giorni dall’ultima sincronizzazione"), ""),
+    "cold_out": (("Koud punt buiten", "Point froid extérieur", "Punto freddo esterno"), "°C"),
+    "cold_water": (("Koud punt water", "Eau au point froid", "Acqua al punto freddo"), "°C"),
+    "mild_out": (("Zacht punt buiten", "Point doux extérieur", "Punto mite esterno"), "°C"),
+    "mild_water": (("Zacht punt water", "Eau au point doux", "Acqua al punto mite"), "°C"),
+}
+_STATES = {
+    "on": ("aan", "activé", "attivo"), "off": ("uit", "désactivé", "disattivato"),
+    "eco": ("zuinig", "éco", "eco"), "performance": ("extra vermogen", "performance", "prestazioni"),
+}
+_TIME = {
+    "start": ("Begin", "Début", "Inizio"),
+    "end": ("Einde", "Fin", "Fine"),
+}
+_CLOCK = re.compile(r"(?:[01]?[0-9]|2[0-3]):[0-5][0-9]\Z")
+_NOTES = {
+    "quiet_warning": ("Controleer of de warmtepomp de stille modus volgt.", "Vérifiez que la pompe à chaleur applique le mode silencieux.", "Verificare che la pompa di calore applichi la modalità silenziosa."),
+    "matching": ("De huidige stooklijn komt al overeen.", "La courbe actuelle correspond déjà.", "La curva attuale coincide già."),
+    "offset_reset": ("Het verschil is teruggezet op 0 K.", "L’écart a été remis à 0 K.", "Lo scostamento è stato riportato a 0 K."),
+}
+
+
+def _number(raw: Any) -> bool:
+    return isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw)
+
+
+def _clock(raw: Any, zone: tzinfo) -> str:
+    if isinstance(raw, str) and _CLOCK.fullmatch(raw):
+        return raw
+    # Guard the datetime range even when the service receives arbitrary data.
+    if _number(raw) and 0 <= raw <= 4_102_444_799:
+        return datetime.fromtimestamp(raw, tz=zone).strftime("%H:%M")
+    return ""
+
+
+def _detail_lines(
+    fields: Mapping[str, Any], category: str, language: str, index: int, zone: tzinfo,
+) -> list[str]:
+    lines = [_DETAIL[category][index]]
+    reason = fields.get("reason")
+    if isinstance(reason, str):
+        lines.append(f"{_ROOM['why'][index]}: {_REASONS.get(reason, _REASONS['window over'])[index]}")
+    problem = fields.get("problem")
+    if isinstance(problem, str) and problem in _PROBLEMS:
+        lines.append(_PROBLEMS[problem][index])
+    for key, (labels, unit) in _FIELDS.items():
+        raw = fields.get(key)
+        if _number(raw):
+            if key == "restored":
+                native_unit = fields.get("unit")
+                unit = str(native_unit) if native_unit in ("°C", "°F", "K") else ""
+            value = localize_number(f"{raw:g}", language)
+            lines.append(f"{labels[index]}: {value}" + (f" {unit}" if unit else ""))
+        elif key == "restored" and isinstance(raw, str) and raw in _STATES:
+            lines.append(f"{labels[index]}: {_STATES[raw][index]}")
+    for key, labels in _TIME.items():
+        if value := _clock(fields.get(key), zone):
+            lines.append(f"{labels[index]}: {value}")
+    for key, notes in _NOTES.items():
+        if fields.get(key) is True:
+            lines.append(notes[index])
+    return lines
+
+
+def localized_notice(
+    data: Mapping[str, Any], language: str, title: str, message: str, *, zone: tzinfo = timezone.utc,
+) -> tuple[str, str]:
+    """Only opt-in official payloads get translated; arbitrary custom prose is untouched."""
+    category = data.get("category", "")
+    if not data.get("localize_blueprint") or language not in _LOCALES or category not in _TITLES:
+        return title, message
+    index = _LOCALES.index(language)
+    title = f"Daikin Cycle ML · {_TITLES[category][index]}"
+    fields = data.get("notice_readings") or {}
+    cause = fields.get("cause")
+    if not isinstance(cause, str) or cause not in _CAUSES.get(category, ()):
+        if fields and category in _DETAIL:
+            owner = fields.get("owner")
+            prefix = [_BLUEPRINTS[category]]
+            if isinstance(owner, str) and owner and owner != data.get("automation"):
+                prefix.append(f"{_ROOM['owner'][index]}: {owner}")
+            return title, "\n".join([*prefix, *_detail_lines(fields, category, language, index, zone)])
+        return title, message
+    lines = [_ROOM["template"][index]]
+    owner = fields.get("owner")
+    if owner and owner != data.get("automation"):
+        lines.append(f"{_ROOM['owner'][index]}: {owner}")
+    lines.append(f"{_ROOM['why'][index]}: {_ROOM[cause][index]}")
+    for key in ("room", "target", "outdoor"):
+        raw = fields.get(key)
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw):
+            value = localize_number(f"{raw:.1f}", language)
+            lines.append(f"{_ROOM[key][index]}: {value} °C")
+    if category == "heating_paused":
+        lines.append(_ROOM["savings"][index])
+    return title, "\n".join(lines)
+
+
+_PERSISTENT_WARNINGS = {
+    "nl": {
+        "trim_thermostat": ("Ruimtethermostaat bepaalt wanneer de verwarming draait", "De regeling kan het temperatuurverschil aanpassen, maar de ruimtethermostaat bepaalt wanneer de warmtepomp verwarmt. Daardoor is het effect kleiner. Gebruik zo nodig de blauwdruk Kamerverwarming starten/stoppen."),
+        "trim_fixed_water": ("Temperatuuraanpassing niet mogelijk", "De warmtepomp gebruikt een vaste watertemperatuur. Voor een temperatuurverschil is een weersafhankelijke stooklijn nodig. Er is niets aangepast."),
+        "learning_unverified": ("Automatisch hervatten niet bevestigd", "Het advies is klaar, maar de bewaking kan niet vaststellen welke automatiseringen ze pauzeerde. Er is niets ingeschakeld. Controleer de selectie en schakel alleen de gewenste automatiseringen in."),
+    },
+    "fr": {
+        "trim_thermostat": ("Le thermostat d’ambiance décide quand chauffer", "La régulation peut ajuster l’écart d’eau, mais le thermostat d’ambiance décide quand la pompe à chaleur chauffe. L’effet est donc moindre. Utilisez si nécessaire le blueprint de marche/arrêt du chauffage."),
+        "trim_fixed_water": ("Ajustement de température impossible", "La pompe à chaleur fonctionne à température d’eau fixe. Un écart nécessite une courbe liée à la météo. Aucun réglage modifié."),
+        "learning_unverified": ("Reprise automatique non vérifiée", "Le conseil est prêt, mais le garde ne peut pas vérifier quelles automatisations il a mises en pause. Aucune n’a été activée. Vérifiez la sélection et activez seulement celles que vous voulez utiliser."),
+    },
+    "it": {
+        "trim_thermostat": ("Il termostato ambiente decide quando riscaldare", "La regolazione può modificare lo scostamento dell’acqua, ma il termostato ambiente decide quando la pompa di calore scalda. L’effetto è quindi minore. Se necessario, usare il blueprint di avvio/arresto del riscaldamento."),
+        "trim_fixed_water": ("Impossibile regolare la temperatura", "La pompa di calore usa una temperatura dell’acqua fissa. Uno scostamento richiede una curva climatica. Nessuna impostazione modificata."),
+        "learning_unverified": ("Ripresa automatica non verificata", "Il consiglio è pronto, ma la protezione non può verificare quali automazioni ha sospeso. Non ne è stata attivata nessuna. Controllare la selezione e attivare solo quelle desiderate."),
+    },
+}
+
+
+def persistent_warnings(language: str) -> dict[str, tuple[str, str]]:
+    """Only override native persistent cards where the sensor supplies a locale."""
+    return dict(_PERSISTENT_WARNINGS.get(language, {}))

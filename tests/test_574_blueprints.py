@@ -175,6 +175,8 @@ async def test_trim_onecta_steps_up_one_k_and_notifies(hass: HomeAssistant, tmp_
     assert [c.data["value"] for c in calls["number.set_value"]] == [1]
     note = calls["daikin_cycle_ml.notify"][0].data
     assert note["entry_id"] == "E1" and "0 → 1 K" in note["message"]
+    assert note["automation"] == "automation.bp" and note["category"] == "lwt_trim"
+    assert note["message"].startswith("Water Temperature Comfort Trim")
     await _stop(hass)
 
 
@@ -302,6 +304,8 @@ async def test_room_stops_above_turnover_and_starts_when_cool(hass: HomeAssistan
         "Energy and cost savings: not yet available.",
     ]
     assert "climate.hp_room" not in stopped["message"]
+    assert stopped["notice_readings"]["cause"] == "warm_room"
+    assert isinstance(stopped["notice_readings"]["room"], (int, float))
     assert calls["daikin_cycle_ml.report_action"][-1].data["kind"] == "stop"
     hass.states.async_set("climate.hp_room", "off")   # set by the automation (no user)
     attrs["automation"]["room_c"] = 20.5
@@ -497,7 +501,9 @@ async def test_sync_writes_only_changed_points_and_resets_offset(hass: HomeAssis
         ("number.hc_fs_1_02", 33), ("number.hc_fs_1_03", 24)]
     assert _vals(calls["climate.set_temperature"], "temperature") == [0]
     assert calls["input_datetime.set_datetime"]
-    assert "heating curve written" in calls["daikin_cycle_ml.notify"][0].data["title"]
+    note = calls["daikin_cycle_ml.notify"][0].data
+    assert "heating curve sent" in note["title"]
+    assert note["automation"] == "script.bp" and "Sent to the bridge" in note["message"]
 
 
 async def test_sync_refuses_within_seven_days_and_low_budget(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
@@ -553,3 +559,44 @@ async def test_guard_power_limit_requires_live_bound_firmware_and_no_existing_ca
     await _run(hass)
     assert bool(calls["number.set_value"]) is expected
     await _stop(hass)
+
+
+@HASS
+async def test_learning_guard_localizes_unverified_resume_warning(hass: HomeAssistant, tmp_path: Path) -> None:
+    from custom_components.daikin_cycle_ml.blueprint_notice_text import persistent_warnings
+
+    helper = "input_boolean.dcm_paused"
+    hass.states.async_set(helper, "on")
+    hass.states.async_set("automation.trim", "off")
+    attrs = _automation_attrs(automation={
+        "curve_learning": False, "curve_advice": "keep", "persistent_notices": persistent_warnings("fr"),
+    })
+    calls = await _setup(hass, tmp_path, "learning_phase_guard.yaml", {
+        "automations": ["automation.trim"], "paused_helper": helper}, attrs)
+    on = async_mock_service(hass, "automation", "turn_on")
+    cleared = async_mock_service(hass, "input_boolean", "turn_off")
+    await _run(hass)
+    [card] = calls["persistent_notification.create"]
+    assert card.data["notification_id"] == "dcm_learning_unverified_automation.bp"
+    assert "Reprise automatique non vérifiée" in card.data["title"]
+    assert "Aucune n’a été activée" in card.data["message"]
+    assert not calls["daikin_cycle_ml.notify"] and not on and cleared
+
+
+@HASS
+async def test_trim_native_persistent_unit_warnings_keep_their_route(hass: HomeAssistant, tmp_path: Path) -> None:
+    from custom_components.daikin_cycle_ml.blueprint_notice_text import persistent_warnings
+
+    for kind, expected in (("fixed_setpoint", "Temperatuuraanpassing niet mogelijk"),
+                           ("room_thermostat", "Ruimtethermostaat bepaalt")):
+        attrs = _automation_attrs(
+            controls=_ctl(unit_control={"trim": kind}),
+            automation={"persistent_notices": persistent_warnings("nl")},
+        )
+        calls = await _setup(hass, tmp_path, TRIM, {}, attrs)
+        await _run(hass)
+        [card] = calls["persistent_notification.create"]
+        assert card.data["notification_id"] == "dcm_blueprint_trim_unit_automation_bp"
+        assert expected in card.data["title"]
+        assert not calls["daikin_cycle_ml.notify"]
+        await _stop(hass)

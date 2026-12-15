@@ -1,5 +1,11 @@
 # Changelog: Solar boost
 
+## [1.0.4] - 2026-12-15
+
+### Changed
+
+- Identify the automation and keep its blueprint notifications separate (#968, #969).
+
 ## [1.0.3] - 2026-12-15
 
 - Block a fresh boost while the grid is already importing above the configured

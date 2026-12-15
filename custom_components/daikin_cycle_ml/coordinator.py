@@ -8449,7 +8449,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     async def _dispatch_notify(
         self, svc: str, message: str, context: str = "alert",
-        data: Mapping[str, Any] | None = None,
+        data: Mapping[str, Any] | None = None, *, title: str = "",
     ) -> bool:
         """Central notify dispatch. Returns True on success.
 
@@ -8461,6 +8461,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return False
         domain, name = svc.split(".", 1)
         payload: dict[str, Any] = {"message": message}
+        if title:
+            payload["title"] = title
         if data:
             # #645 PR4: mobile app actions (legacy notify services only;
             # notify entities take a plain message)
