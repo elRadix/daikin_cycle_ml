@@ -172,10 +172,13 @@
       ref: num(peak.ref_indoor_c), calc: num(peak.installer_calc_w), diff: num(peak.installer_diff_pct),
     };
     m.installer = installerVerdict(m.peak.diff);
-    m.specific = { w_m2: val("building_specific_load"), cls: spec["class"] || null, area: num(spec.floor_area_m2) };
     const profile = peak.profile || {};
     m.profile = PROFILE.map((k) => ({ k, v: profile[k] === undefined ? null : profile[k] }));
     m.areaSet = num(profile.floor_area_m2) > 0 ? num(profile.floor_area_m2) : null;
+    const w_m2 = val("building_specific_load"), area = num(spec.floor_area_m2);
+    const checkedArea = area ?? m.areaSet;
+    const suspect = checkedArea !== null && (checkedArea < 30 || (w_m2 !== null && w_m2 > 250));
+    m.specific = { w_m2, area, checkedArea, suspect, cls: m.published && !suspect ? spec["class"] || null : null };
     m.profileSet = m.profile.some((p) => p.v !== null && p.v !== 0 && p.v !== "unknown");
     /* #495 PR 7: live heat balance and the floor battery */
     const hb = at("building_heat_balance"), turnoverAdvice = hl.turnover_advice || {};

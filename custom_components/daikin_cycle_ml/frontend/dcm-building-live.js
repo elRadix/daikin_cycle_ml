@@ -395,6 +395,7 @@
         if (!m.published) return F(t.p_walls_learn, { n: m.validDays, min: m.minDays });
         return F(t.p_walls, { ua: f(m.ua, 0), sig: f(m.fit.sigma, 0), out: f(L.out, 1), loss: f(b.loss, 1), design: f(m.peak.design, 0), peak: f(m.peak.kw, 1) })
           + (m.specific.w_m2 !== null ? " " + f(m.specific.w_m2, 0) + " W/m²" + (m.specific.cls ? ": " + m.T.cls[m.specific.cls] : "") + "." : "")
+          + (m.specific.suspect ? " " + F(m.T.area_check, { a: f(m.specific.checkedArea, 0) }) : "")
           + (m.installer ? " " + m.T.installer + ": " + F(m.T.inst[m.installer], { p: (m.peak.diff > 0 ? "+" : "") + f(m.peak.diff, 0) + " %" }) : "");
       case "out": return F(t.p_out, { out: f(L.out, 1), limit: f(b.limit, 1), turn: f(b.turnover, 1), dd: f(m.dd.today, 1) });
       case "pv":

@@ -53,13 +53,11 @@
       : (m.learning !== null ? E(F(T.learning_value, { v: f(m.learning, 0) })) : E(F(T.learning, { n: m.validDays, min: m.minDays })));
     const pk = m.peak;
     const sp = m.specific;
-    const area = sp.area ?? m.areaSet;
-    const suspect = area !== null && (area < 30 || (sp.w_m2 !== null && sp.w_m2 > 250));
+    const { checkedArea, suspect, cls } = sp;
     const perArea = sp.w_m2 !== null && sp.area !== null
       ? E(F(T.peak_area, { w: f(sp.w_m2, 0), a: f(sp.area, 0) })) : "";
     const atDesign = pk.kw !== null ? E(F(T.at_design, { t: f(pk.design, 0), r: f(pk.ref, 0) })) : "";
     const pkSub = [atDesign, perArea].filter(Boolean).join(" · ");
-    const cls = m.published && !suspect ? sp.cls : null;
     const spSub = m.specific.w_m2 === null ? E(m.areaSet !== null ? F(T.area_wait, { a: f(m.areaSet, 0) }) : T.no_area)
       : cls ? `<span class="pill" style="background:${CLS_COL[cls]}">${E(T.cls[cls])}</span>` : suspect ? "" : E(T.cls_unsure);
     let html = `<div class="tiles">`
@@ -69,7 +67,7 @@
       + tile(T.t_per_dd, f(m.dd.perDd, 1), T.c_per, E(T.win.week))
       + tile(T.t_dd_today, f(m.dd.today, 1), "", m.dd.scheme ? E(T.scheme + " " + m.dd.scheme) : "")
       + `</div>`;
-    if (suspect) html += note(F(T.area_check, { a: f(area, 0) }), COL.watch)
+    if (suspect) html += note(F(T.area_check, { a: f(checkedArea, 0) }), COL.watch)
       + `<button type="button" class="tab profile-check" data-tab="profile">${E(T.tabs.profile)}</button>`;
     html += statusNote(m);
     if (pk.comfort !== null && pk.kw !== null) html += `<div class="muted">${E(F(T.at_comfort, { v: f(pk.comfort, 1) }))}</div>`;
