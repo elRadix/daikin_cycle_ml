@@ -30,6 +30,8 @@ CARD_FILES = (
     # efficiency card: the parts register themselves, the element is
     # defined once all of them are loaded (any order)
     "dcm-efficiency-data.js",
+    "dcm-efficiency-live-window.js",
+    "dcm-efficiency-live-ui.js",
     "dcm-efficiency-assess.js",
     "dcm-efficiency-charts.js",
     "dcm-efficiency-verdicts.js",

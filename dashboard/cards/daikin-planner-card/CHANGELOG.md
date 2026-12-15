@@ -1,5 +1,16 @@
 # Changelog · Planner card (native)
 
+## [2.14.1] - 2026-12-15
+
+### Changed
+
+- Open setup and diagnostics inside Planner Settings from its header gear.
+  Existing tariff and comfort settings stay in the same place.
+
+### Fixed
+
+- Keep Planner settings read-only until Home Assistant confirms admin access.
+
 ## [2.14.0] - 2026-12-15
 
 ### Added

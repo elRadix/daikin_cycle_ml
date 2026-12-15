@@ -178,7 +178,9 @@ async def test_card_shows_the_carried_score_outside_the_average(tmp_path: Path) 
         cases[lang] = {**case, "now": "2026-12-07T20:00:00+01:00", "config": {"window": 7},
                        "ui": {"day": "2026-12-03"}}
     out = _run(cases)
-    assert out["version"] == "1.7.2"
+    changelog = Path(__file__).resolve().parents[1] / "dashboard/cards/daikin-daily-summary-card/CHANGELOG.md"
+    version = next(line.split("]", 1)[0][4:] for line in changelog.read_text().splitlines() if line.startswith("## ["))
+    assert out["version"] == version
     for lang, text in CARRIED.items():
         r = out["cases"][lang]
         q = {d: q for d, q, *_ in r["dayq"]}

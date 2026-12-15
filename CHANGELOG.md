@@ -19,7 +19,19 @@
   including keyboard navigation and narrow/dark dashboard views. Keep the
   existing charts, measurements and safety controls (#1007).
 
+- Add a synchronized Live timeline for all five supported Efficiency
+  plots: zoom, drag, inspect recorded samples and jump to a recorded
+  defrost, hot-water or backup-heat start. Today bars retain their
+  hourly context and Curve points retain their popup (#1008).
+
+- Match Planner's header and footer across the six native cards. Open
+  setup and diagnostics from top-right Settings; keep Efficiency advice
+  in the footer. The graphs and control behavior are unchanged (#1012).
+
 ### Fixed
+
+- Prevent duplicate native-card Settings saves while a save is pending, and
+  discard late diagnostic responses after switching heat pumps (#1012).
 
 - Match the Room Start/Stop blueprint at the exact hysteresis threshold in
   the read-only preview. This changes neither automation control nor trial
@@ -28,6 +40,10 @@
 - Package the existing brand logo at Home Assistant's standard and
   high-density sizes, and declare the optional blueprint components
   used by Planner & Control (#1006).
+
+- Keep card Settings read-only unless Home Assistant confirms admin
+  access. Save and diagnostics use the selected Daikin installation;
+  settings reject entries from other integrations (#1012).
 
 ## [2.0.0-beta.4] - 2026-12-15
 

@@ -162,7 +162,8 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
 (async () => {
   const b = await chromium.launch(); const out = {};
   for (const [name, w, dark, lang, admin] of [['phone320', 336, false, 'fr', true], ['phone', 390, false, 'en', true],
-                                              ['desktop', 1100, true, 'nl', true], ['user', 390, false, 'it', false]]) {
+                                              ['desktop', 1100, true, 'nl', true], ['user', 390, false, 'it', false],
+                                              ['unknown', 390, false, 'en', null]]) {
     const p = await b.newPage({ viewport: { width: w, height: 1600 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light' });
     await p.clock.setFixedTime(new Date(D.clock * 1000));
     const errors = []; p.on('pageerror', (e) => errors.push(e.message));
@@ -180,10 +181,10 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const resp = JSON.parse(JSON.stringify(S[lang]));
       const apply = (set) => resp.fields.forEach((f) => { if (f.key in set) { f.set = set[f.key] !== null; f.value = set[f.key] === null ? f.default : set[f.key]; } });
       window.DaikinPlannerCardParts.settings.RELOAD_MS.splice(0, 99, 150, 30, 30);
-      const el = document.createElement('daikin-planner-card'); el.setConfig({ language: lang, default_tab: 'settings' });
+      const el = document.createElement('daikin-planner-card'); el.setConfig({ language: lang, default_tab: 'today' });
       document.getElementById('c').appendChild(el);
       el.hass = { states: B.states, entities: B.entities, devices: B.devices, config: B.config, language: lang, locale: { language: lang },
-        user: { is_admin: admin }, callWS: async (m) => {
+        user: admin === null ? {} : {is_admin: admin}, callWS: async (m) => {
           if (m.service === 'get_card_setup') { calls.push(['get', m.service_data]); await new Promise((r) => setTimeout(r, 20)); return { response: JSON.parse(JSON.stringify(resp)) }; }
           if (m.service === 'set_card_settings') {
             calls.push(['set', m.service_data]); await new Promise((r) => setTimeout(r, 40));
@@ -196,9 +197,12 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       await wait(400);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
-      const res = { fits: fits(), calls, tab: q('[data-planner-settings][aria-pressed=true]') ? 'settings' : null };
+      const before = { tab: q('.tab.on')?.dataset.tab, diagnosticsHidden: !q('[data-diag="save"]').offsetParent };
+      q('[data-planner-settings]').click(); await wait(60);
+      const res = { fits: fits(), calls, before, tab: q('[data-planner-settings][aria-pressed=true]') ? 'settings' : null };
       res.gets0 = calls.filter((c) => c[0] === 'get').length;     /* the tab and the Setup bar share one request */
-      res.bar = R.querySelector('.dsb [data-ds="toggle"]').textContent;
+      res.bar = R.querySelector('[data-planner-settings]').getAttribute('aria-label');
+      res.footerSetup = !!R.querySelector('.dsb [data-ds="toggle"]');
       res.inputs = R.querySelectorAll('[data-sf]').length;
       res.ranges = R.querySelectorAll('input[type=range][data-sf]').length;
       res.disabled = R.querySelectorAll('[data-sf]:disabled').length;
@@ -238,11 +242,35 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       q('[data-st="reset"]').click(); await wait(30);
       res.reset = !!q('.dirty') && q('[aria-checked="true"]').getAttribute('data-stp');
       q('[data-st="cancel"]').click(); await wait(30);
-      /* the Setup panel links to this tab instead of a second form */
+      /* Save one tariff adjustment through the same form. A cancelled edit must not be sent,
+         and both the tariff and the saved comfort preset must survive a fresh card instance. */
+      const price = q('[data-sf="price_adder"]');
+      const storedBefore = resp.fields.find(x => x.key === "price_adder").value;
+      price.value = '0.035';
+      price.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+      price.dispatchEvent(new Event('change',{bubbles:true,composed:true})); await wait(25);
+      q('[data-st="cancel"]').click(); await wait(25);
+      res.tariffCancel = {field:q('[data-sf="price_adder"]').value, stored:resp.fields.find(x => x.key === "price_adder").value,
+        noChange:resp.fields.find(x => x.key === "price_adder").value === storedBefore, sends:calls.filter(c=>c[0]==='set').length};
+      q('[data-sf="price_adder"]').value = '0.025';
+      q('[data-sf="price_adder"]').dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+      q('[data-sf="price_adder"]').dispatchEvent(new Event('change',{bubbles:true,composed:true})); await wait(25);
+      q('[data-st="save"]').click(); q('[data-st="save"]').click(); await wait(450);
+      res.tariffSaved = {field:q('[data-sf="price_adder"]').value, stored:resp.fields.find(x => x.key === "price_adder").value,
+        profile:q('[aria-checked="true"]').getAttribute('data-stp'), clean:!q('.dirty')};
+      const remount=document.createElement('daikin-planner-card'); remount.setConfig({language:lang});
+      document.getElementById('c').appendChild(remount); remount.hass=el.hass; await wait(80);
+      remount.shadowRoot.querySelector('[data-planner-settings]').click(); await wait(80);
+      res.fresh={tariff:remount.shadowRoot.querySelector('[data-sf="price_adder"]').value,
+        preheat:remount.shadowRoot.querySelector('[data-sf="plan_preheat_k"]').value,
+        coast:remount.shadowRoot.querySelector('[data-sf="plan_coast_k"]').value};
+      remount.remove();
+      /* Settings has one form plus inline diagnostics; nothing in the card footer. */
       q('[data-tab="today"]').click(); await wait(30);
-      R.querySelector('.dsb [data-ds="toggle"]').click(); await wait(30);
+      res.closed = !q('[data-diag="save"]').offsetParent;
+      R.querySelector('[data-planner-settings]').click(); await wait(60);
       res.panelForm = R.querySelectorAll('.dsp [data-sf]').length;
-      R.querySelector('.dsp [data-ds="tab"]').click(); await wait(60);
+      res.diagShown = !!q('[data-diag="save"]').offsetParent;
       res.linked = q('[data-planner-settings][aria-pressed=true]') ? 'settings' : null;
       res.fits2 = fits();
       return res;
@@ -276,10 +304,11 @@ async def test_settings_tab_in_chromium(hass: HomeAssistant, monkeypatch: pytest
     entry = next(iter(base["devices"].values()))["config_entry_id"]
     for name, r in out.items():
         assert r["errors"] == [] and r["fits"] and r["tab"] == "settings", (name, r)
-        assert r["calls"][0] == ["get", {"card": "planner", "language": {"phone320": "fr", "phone": "en", "desktop": "nl", "user": "it"}[name],
+        assert r["calls"][0] == ["get", {"card": "planner", "language": {"phone320": "fr", "phone": "en", "desktop": "nl", "user": "it", "unknown": "en"}[name],
                                          "entry_id": entry}], (name, r)
+        assert r["before"] == {"tab": "today", "diagnosticsHidden": True}, (name, r)
         assert r["inputs"] == len(setup["en"]["fields"]) and r["minH"] >= 44, (name, r)
-        if name == "user":                                       # read-only: every field disabled, no save
+        if name in {"user", "unknown"}:                          # read-only: no admin or not yet known
             assert r["disabled"] == r["inputs"] and r["save"] is False and all(c[0] == "get" for c in r["calls"]), r   # the Setup bar asks too
             continue
         assert r["gets0"] == 1 and r["ranges"] == 2, (name, r)
@@ -287,8 +316,14 @@ async def test_settings_tab_in_chromium(hass: HomeAssistant, monkeypatch: pytest
         assert r["invalid"]["aria"] == "true" and r["invalid"]["text"] and r["invalid"]["msg"], (name, r)
         assert r["invalid"]["focus"] == "capacity_limit_kw" and r["invalid"]["sets"] == 0, (name, r)   # nothing sent
         sets = [c for c in r["calls"] if c[0] == "set"]
-        assert len(sets) == 2, (name, r)               # the double click saved once; clicks while reloading send nothing
-        assert sets[0][1] == {"card": "planner", "settings": {"plan_preheat_k": 2, "plan_coast_k": 1}, "entry_id": entry}
+        assert len(sets) == 3, (name, r)               # failed comfort write, successful retry, and one tariff write
+        comfort = {"card": "planner", "settings": {"plan_preheat_k": 2, "plan_coast_k": 1}, "entry_id": entry}
+        assert sets[0][1] == sets[1][1] == comfort
+        assert sets[2][1] == {"card": "planner", "settings": {"price_adder": 0.025}, "entry_id": entry}
+        assert r["tariffCancel"]["noChange"] and r["tariffCancel"]["sends"] == 2
+        assert r["tariffCancel"]["field"] != "0.035"
+        assert r["tariffSaved"] == {"field": "0.025", "stored": 0.025, "profile": "savings", "clean": True}
+        assert r["fresh"] == {"tariff": "0.025", "preheat": "2", "coast": "1"}
         assert "boom" in r["failed"] and r["kept"] == "true", (name, r)       # a failed save keeps the draft
         held = r["held"]                                # the form is held until the reload confirms the values
         assert held["text"] and held["save"] and held["prof"] and held["fields"] == r["inputs"], (name, r)
@@ -296,5 +331,6 @@ async def test_settings_tab_in_chromium(hass: HomeAssistant, monkeypatch: pytest
         assert r["typedKeep"] and r["live"] == {"phone320": "1,5 K", "desktop": "1,5 K"}.get(name, "1.5 K"), (name, r)
         assert r["typed"]["dirty"] and r["typed"]["value"] == "1.5" and r["typed"]["profile"] == "custom", (name, r)
         assert r["cancelled"] == "savings" and r["reset"] == "balanced" and r["fits2"], (name, r)
-        assert r["panelForm"] == 0 and r["linked"] == "settings", (name, r)
-    assert out["phone"]["bar"] == "⚙ Checks and diagnostics" and out["desktop"]["bar"] == "⚙ Controle en diagnose"
+        assert r["panelForm"] == 0 and r["linked"] == "settings" and r["closed"] and r["diagShown"], (name, r)
+    assert out["phone"]["bar"] == "Settings" and out["desktop"]["bar"] == "Instellingen"
+    assert all(not case["footerSetup"] for case in out.values())

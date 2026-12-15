@@ -59,6 +59,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     const result = await p.evaluate(async () => {
       const el = document.createElement("daikin-reports-card");
       const calls = [], writes = [], infos = [];
+      let finishSave;
       const control = "sensor.control_a";
       el.addEventListener("hass-more-info", e => infos.push(e.detail.entityId));
       el.setConfig({ device_id: "A" });
@@ -78,13 +79,13 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         callWS: msg => {
           const { service, service_data } = msg;
           if (service === "get_card_setup") return new Promise(resolve => calls.push({ entry: service_data.entry_id, resolve }));
-          if (service === "set_card_settings") { writes.push(service_data); return Promise.resolve({ response: {} }); }
+          if (service === "set_card_settings") { writes.push(service_data); return new Promise(resolve => { finishSave = resolve; }); }
           return Promise.resolve({ response: { found: false, available: [] } });
         } };
       const wait = () => new Promise(resolve => setTimeout(resolve, 0));
       const q = sel => el.shadowRoot.querySelector(sel);
       const badge = () => q('[data-ds="ctl"]');
-      const toggle = () => q('[data-ds="toggle"]').click();
+      const toggle = () => q('[data-card-settings]').click();
       const field = () => q('[data-sf="degree_day_scheme"]');
       const save = () => q('[data-ds="save"]');
       const setup = (id, model) => ({ response: { entry_id: id, model, checks: [], rules: {}, version: "1",
@@ -121,7 +122,16 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       save().click();
       await wait();
       toggle();
-      return { infos, draftKept, loading, mismatchedHidden, beforeSave, showedB, writes, falselyHasBadge: !!badge() };
+      toggle();
+      const lockedAfterReopen = save()?.disabled === true;
+      save()?.click();
+      const writesWhilePending = writes.length;
+      finishSave({ response: {} });
+      await wait();
+      const unlockedAfterSave = save()?.disabled === false;
+      toggle();
+      return { infos, draftKept, loading, mismatchedHidden, beforeSave, showedB, writes, falselyHasBadge: !!badge(),
+        lockedAfterReopen, writesWhilePending, unlockedAfterSave };
     });
     console.log(JSON.stringify({ result, errors }));
   } finally { await b.close(); }
@@ -144,4 +154,5 @@ def test_mounted_setup_discards_old_entry_draft_and_response():
     assert r["loading"] == {"field": False, "save": False, "last": "entry-b"}
     assert r["mismatchedHidden"] and r["showedB"] and r["beforeSave"] == "auto"
     assert r["writes"] == [{"card": "reports", "settings": {"degree_day_scheme": "nl18"}, "entry_id": "entry-b"}]
+    assert r["lockedAfterReopen"] and r["writesWhilePending"] == 1 and r["unlockedAfterSave"]
     assert not r["falselyHasBadge"]

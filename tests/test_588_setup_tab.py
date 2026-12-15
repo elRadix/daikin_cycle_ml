@@ -205,18 +205,25 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
           return { response: resp }; } };
       await wait(60);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
-      const res = { before: !!q('[data-ds="toggle"]') };
+      const res = { before: !!q('[data-card-settings]') };
       if (late) { const s = document.createElement('script'); s.textContent = late; document.head.appendChild(s); await wait(60); }
-      res.mounted = !!q('[data-ds="toggle"]');
+      res.mounted = !!q('[data-card-settings]') && !q('.dsb [data-ds="toggle"]');
       res.diagHidden = !q('[data-diag="save"]').offsetParent;
-      q('[data-ds="toggle"]').click(); await wait(80);
-      res.rootHidden = R.getElementById('root').hidden;
+      q('[data-card-settings]').click(); await wait(80);
+      res.rootHidden = R.getElementById('root').hasAttribute('data-ds-screen') && !!q('[data-ds-header]').offsetParent;
+      res.expanded = q('[data-card-settings]').getAttribute('aria-expanded') === 'true';
       res.diagShown = !!q('[data-diag="save"]').offsetParent;
       res.panel = q('.dsp').textContent;
       res.overflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
       const room = q('[data-sf="indoor_temp_sensor"]'); room.value = 'sensor.living_room';
       q('[data-ds="save"]').click(); await wait(60);
-      res.calls = calls; res.status = q('.dsa [role="status"]') && q('.dsa [role="status"]').textContent;
+      res.status = q('.dsa [role="status"]') && q('.dsa [role="status"]').textContent;
+      const count = calls.filter(m => m.service === 'set_card_settings').length;
+      el.hass = {...el.hass, user:{id:'fixture-unknown-role'}};
+      await wait(60);
+      res.readOnly = !!q('[data-sf="indoor_temp_sensor"]')?.disabled && !q('[data-ds="save"]')
+        && calls.filter(m => m.service === 'set_card_settings').length === count;
+      res.calls = calls;
       return res;
     }, { D, lang, late: setupFirst ? null : fs.readFileSync(D.setup, 'utf8') });
     out[name].errors = errors;
@@ -246,9 +253,10 @@ async def test_setup_tab_in_chromium(hass):
     assert out["phone"]["before"] and not out["desktop"]["before"]        # loaded later: mounts on the ready event
     for name, r in out.items():
         assert r["errors"] == [], (name, r["errors"])
-        assert r["mounted"] and r["diagHidden"] and r["rootHidden"] and r["diagShown"] and r["overflow"], (name, r)
+        assert r["mounted"] and r["diagHidden"] and r["rootHidden"] and r["diagShown"] and r["overflow"] and r["expanded"] and r["readOnly"], (name, r)
         assert "ERGA08EVH7" in r["panel"]
-        get, put = r["calls"][0], r["calls"][-1]
+        get = r["calls"][0]
+        (put,) = [call for call in r["calls"] if call["service"] == "set_card_settings"]
         assert get["service"] == "get_card_setup" and get["service_data"]["card"] == "building"
         assert get["service_data"]["entry_id"] == entry.entry_id and get["return_response"] is True
         assert put["service"] == "set_card_settings" and put["service_data"] == {
@@ -282,12 +290,15 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
       const res = { asked };
       res.bar = q('.dsb') && q('.dsb').textContent;
-      q('[data-ds="toggle"]').click(); await wait(80);
-      res.rootHidden = R.getElementById('root').hidden;
+      res.settingsLabel = q("[data-card-settings]").getAttribute("aria-label");
+      res.footerHasSetup = !!q('.dsb [data-ds="toggle"]');
+      q('[data-card-settings]').click(); await wait(80);
+      res.rootHidden = R.getElementById('root').hasAttribute('data-ds-screen') && !!q('[data-ds-header]').offsetParent;
       res.panel = q('.dsp') && q('.dsp').textContent;
       res.diag = !!q('[data-diag="copy"]').offsetParent;
-      q('[data-ds="toggle"]').click(); await wait(30);
-      res.back = !R.getElementById('root').hidden && !q('[data-diag="copy"]').offsetParent;
+      q('[data-ds="close"]').click(); await wait(30);
+      res.back = !R.getElementById('root').hasAttribute('data-ds-screen') && !q('[data-diag="copy"]').offsetParent
+        && q('[data-card-settings]').getAttribute('aria-expanded') === 'false';
       return res;
     }, c);
     out[c.card].errors = errors;
@@ -323,7 +334,8 @@ async def test_daily_efficiency_and_performance_cards_open_their_setup_tab(hass)
     names = {"daily_summary": "Dagoverzicht", "efficiency": "Efficiëntie", "performance": "Prestaties"}
     for card, r in json.loads(proc.stdout).items():
         assert r["errors"] == [], (card, r["errors"])
-        assert "Instellingen" in r["bar"], (card, r["bar"])
+        assert r["bar"].startswith("v") or "v" in r["bar"], (card, r["bar"])
+        assert "Instellingen" in r["settingsLabel"], (card, r["settingsLabel"])
         assert r["asked"][-1] == {"card": card, "language": "nl", "entry_id": entry.entry_id}, card
-        assert r["rootHidden"] and r["diag"] and r["back"], (card, r)
+        assert not r["footerHasSetup"] and r["rootHidden"] and r["diag"] and r["back"], (card, r)
         assert f"Instellingen · {names[card]}" in r["panel"] and "Kaart " in r["panel"], card

@@ -75,6 +75,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       el.hass={...D.fixture,language:"nl",user:{id:"synthetic",is_admin:true},callWS:async (m) => {
         reads.push(m.type);
         if(m.type==="blueprint/list") return D.inventory;
+        if(m.service==="get_card_setup") return {response:{entry_id:m.service_data.entry_id,
+          checks:[],fields:[],rules:{},version:"2.0.0-beta.4",model:"EPRA12EAV3"}};
         return {kind:"existing",automation:D.link,mode:"advise",editor_url:"/config/automation/edit/linked",
           inputs:{room_sensor:"Woonkamer",room_down_k:.3,min_room_c:21.5}};
       },callService:(...a)=>writes.push(a)};
@@ -85,6 +87,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         heading:q(".head .hs").textContent, updates:q(".pc-update summary")?.textContent,
         chips:[...root.querySelectorAll(".pc-row summary [data-pc-mode]")].map(e=>e.textContent),
         icons:root.querySelectorAll(".pc-row summary .pc-glyph").length,
+        noDiagFooter: !q("[data-diag=copy]").offsetParent && !q(".dsb [data-ds=toggle]"),
         fits:document.documentElement.scrollWidth <= innerWidth+1};
     },D);
     await p.locator("daikin-planner-card").screenshot({path:D.out + "/" + name + ".png"});
@@ -120,7 +123,7 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
     fixture, inventory = _control_home()
     out = Path(os.environ.get("DCM_PLANNER_PARITY_SHOTS", str(tmp_path)))
     out.mkdir(exist_ok=True, parents=True)
-    names = ["dcm-blueprint-manager.js", *card.FILES]
+    names = ["dcm-setup.js", "dcm-blueprint-manager.js", *card.FILES]
     data = {"fixture": fixture, "inventory": inventory, "link": LINK, "out": str(out),
             "files": [str(card.FRONT / n) for n in names]}
     process = subprocess.run(["node", "-e", RENDER], input=json.dumps(data), timeout=80,
@@ -128,7 +131,7 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
     assert process.returncode == 0, process.stderr
     result = json.loads(process.stdout)
     for screen in result.values():
-        assert screen["errors"] == [] and screen["fits"]
+        assert screen["errors"] == [] and screen["fits"] and screen["noDiagFooter"]
         assert screen["heading"] == "Daikin Cycle ML · EPRA12EAV3"
         assert screen["tabs"] == ["Vandaag", "Plan", "Warm water", "Besparing", "Logboek", "Regeling"]
         assert "Alle updates bekijken (2)" in screen["updates"]
@@ -136,5 +139,5 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
         assert screen["icons"] >= 4
     light = result["mobile-nl"]
     assert "Alleen versiegegevens" in light["updateText"] and "1.5.0" in light["updateText"]
-    assert light["apply"] == 0 and light["reads"] == ["blueprint/list"] and light["writes"] == []
+    assert light["apply"] == 0 and light["reads"].count("blueprint/list") == 1 and light["writes"] == []
     assert light["editor"] == "/config/automation/edit/linked"

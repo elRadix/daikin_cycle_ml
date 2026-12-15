@@ -24,7 +24,7 @@ from tests.test_427_cards_live_states import FIXTURE, HISTORY_FIXTURE, _localize
 ROOT = Path(__file__).resolve().parent.parent
 COMP = ROOT / "custom_components/daikin_cycle_ml"
 FRONT = COMP / "frontend"
-PARTS = ["dcm-efficiency-data.js", "dcm-efficiency-assess.js", "dcm-efficiency-charts.js",
+PARTS = ["dcm-efficiency-data.js", "dcm-efficiency-live-window.js", "dcm-efficiency-live-ui.js", "dcm-efficiency-assess.js", "dcm-efficiency-charts.js",
          "dcm-efficiency-verdicts.js", "dcm-efficiency-i18n.js", "dcm-efficiency-render.js",
          "dcm-efficiency-diagnose.js", "dcm-efficiency-control.js",
          "dcm-efficiency-ctltext.js", "dcm-efficiency-ui.js", "dcm-efficiency-dyntext.js",
@@ -225,7 +225,7 @@ def test_parts_load_in_any_order_and_register(out):
     # main file + 11 parts (#42 added dcm-efficiency-diagnose.js, #574 dcm-efficiency-control.js,
     # #617 dcm-efficiency-ctltext.js + dcm-efficiency-ui.js, #623 dcm-efficiency-dyntext.js,
     # #625 dcm-efficiency-bpsync.js, #646 dcm-efficiency-safety.js): defined with the last one
-    assert out["defined"] == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+    assert out["defined"] == [0] * (len(ORDER) - 1) + [2]
     assert out["tags"] == ["daikin-efficiency-card", "daikin-efficiency-card-editor"]
     assert [c["type"] for c in out["picker"]] == ["daikin-efficiency-card"]
 
@@ -457,7 +457,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     out.first = tab(); out.range = q('.win.on').dataset.range;
     out.lines = R().querySelectorAll('polyline').length;
     q('[data-range="30m"]').click(); out.range2 = q('.win.on').dataset.range;
-    q('[data-act="adv"]').click(); out.adv = R().querySelectorAll('.vd[data-vd="liquid"]').length;
+    q('[data-act="adv"]')?.click(); out.adv = R().querySelectorAll('.vd[data-vd="liquid"]').length;
     out.helpStartsClosed = !q('.hb');                                     // #617: Help starts closed
     q('[data-act="help"]').click(); out.helpOpen = !!q('.hb');
     q('[data-act="help"]').click(); out.helpClosed = !q('.hb');

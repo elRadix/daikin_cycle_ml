@@ -34,6 +34,8 @@ Notes found while reading:
 | #653 | Roadmap: planning and control programme | epic | open |
 | #1006 | Planner & Control: blueprint inventory, settings and updates | post-beta.4 | Selected design A; navigation and read-only review first. Guarded batch writes and direct settings saves remain open. |
 | #1007 | Shared native-card design: Efficiency first | post-beta.4 | Six Efficiency tabs aligned. Time navigation and point inspection are tracked separately in #1008; other card migrations remain open. |
+| #1008 | Efficiency Live time navigation and recorded values | post-beta.4 | Keep all five supported Live plots synchronized. Inspect recorded samples and hourly buckets without inventing timestamps; Curve retains its point details. No equipment changes. |
+| #1012 | Consistent headers and footers across six native cards | post-beta.4 | Move setup and diagnostics behind Settings; move Efficiency advice status to the footer. Keep data, graph behavior and existing settings. |
 | #646 | Shared control foundations: fail-safe, budget, priority, backtest, readiness, heat model | M0 | open |
 | #397 | Altherma model coverage and installation metadata | post-beta.2 | backport done on beta (`035a08d`), unreleased; field checks remain open |
 | #802 | Room Start/Stop can send redundant Heat at shutdown | M7.5 follow-up | done on beta (`ddc5f0a`), unreleased |
@@ -483,3 +485,5 @@ tests under xdist (pass alone).
 | c39f0fd | #1002 / #1001: integrate the stable `v1.41.0` tree into beta. Daily Summary 1.7.2 adds observed hybrid phases and session bars for supported P1/P2 and ESPAltherma setups while retaining beta Planner, Savings and Reports. Tests use synthetic hybrid data; live ESPAltherma gas-on reporting remains unverified. |
 | b476738 | #1005 / #1004: collect prospective preview coverage for Room Start/Stop, Turnover Guard and Comfort Trim before installation. Historical estimates remain separate from observed outcomes. Full CI at 100% branch coverage, HACS and Hassfest passed. Exact-match evidence reuse and a shorter Act trial remain open. |
 | 4a3d195 | #1009 / #1006: Planner & Control 2.14.0 adds scoped automation inventory, read-only version review and a Home Assistant editor handoff. Efficiency retains diagnostics and a compatibility fallback. Exact beta tree matches tested CI; HACS and Hassfest passed. Bulk writes, direct saves and one-tap creation remain open. |
+| 21c6e04 | #1013 / #1007: align all six Efficiency tabs with the Planner design, preserving existing charts and control behavior. Full CI, HACS and Hassfest passed on the same tree. Graph interactions and shared Settings remain separate. |
+| 96b8e67 | #1015 / #1008: retain all five Efficiency Live graphs and add linked zoom, drag, recorded-event jumps and sample inspection. Today bars and Curve details are selectable. Full CI, HACS and Hassfest passed on the same tree. |

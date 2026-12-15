@@ -1,10 +1,12 @@
 """Integration replay of a synthetic P1/P2 Altherma R Hybrid template."""
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
 import pytest
+from freezegun import api as freeze_api
 
 from custom_components.daikin_cycle_ml import async_setup_entry
 from custom_components.daikin_cycle_ml.const import (
@@ -17,11 +19,17 @@ from tests.test_512_p1p2_e2e import _entry, _teardown
 FIXTURE = Path(__file__).parent / "fixtures" / "p1p2" / "template_evlq08cv3_hybrid.json"
 
 
+# Advance only the replay's wall clock; asyncio deadlines must elapse while
+# each manual poll awaits HA and SQLite work.
 @pytest.mark.asyncio
-async def test_hybrid_template_through_config_entry_and_database(hass, freezer, tmp_path):
+async def test_hybrid_template_through_config_entry_and_database(hass, freezer, tmp_path, monkeypatch):
     """Keep one physical run through assisted defrost, then close on real gas handoff."""
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
     assert fixture["source_type"] == SOURCE_TYPE_P1P2
+    # HA's test framework can supply its own running-loop clock, bypassing
+    # Freezegun's event-loop class override. Patch the actual loop here.
+    loop = asyncio.get_running_loop()
+    monkeypatch.setattr(loop, "time", freeze_api.real_monotonic)
     freezer.move_to(fixture["base_time"])
     await hass.config.async_set_time_zone("UTC")
     (tmp_path / ".storage").mkdir()
@@ -46,8 +54,7 @@ async def test_hybrid_template_through_config_entry_and_database(hass, freezer, 
             for _ in range(phase["ticks"]):
                 freezer.tick(fixture["seconds_per_tick"])
                 set_states(phase["overrides"])
-                # Drive one deterministic poll per tick; HA refresh scheduling
-                # also uses the frozen event-loop clock in this replay.
+                # Drive one deterministic poll per synthetic wall-clock tick.
                 snap = await coord._async_update_data()
                 coord.async_set_updated_data(snap)
                 assert snap.errors_total == 0 and not snap.missing_attrs
