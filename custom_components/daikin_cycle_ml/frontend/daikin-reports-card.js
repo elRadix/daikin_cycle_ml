@@ -277,7 +277,7 @@
         const ids = M.resolveEntities(this._hass, this._config);
         if (!ids.last_month_report) return;
         const entryId = M.entryOf(this._hass, ids);
-        const data = M.request(entryId, this._config, this._ui);
+        const data = M.request(entryId, this._config, this._ui, this._hass);
         /* a new nightly build changes the sensor: reload then too */
         const st = this._hass.states[ids.last_month_report];
         const key = JSON.stringify(data) + "@" + ((st && st.last_updated) || "");
@@ -319,7 +319,8 @@
           this.shadowRoot.addEventListener("change", (ev) => this._onChange(ev));
         }
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
-        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + (this._resp ? this._resp.key + this._resp.mode + this._resp.against : "-");
+        const tz = this._hass.config?.time_zone || "";
+        const sig = JSON.stringify(this._ui) + "#" + lang + "#" + tz + "#" + (this._resp ? this._resp.key + this._resp.mode + this._resp.against : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
         this._m = M.buildModel(this._hass, this._config, this._ui, this._resp);

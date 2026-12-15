@@ -45,12 +45,12 @@
     if (m.key && !m.available.includes(m.key)) periods.unshift([m.key, m.label]);
     /* the oldest and newest day with a report bound the date pickers */
     const days = u.type === "day" ? m.available : [];
-    const lim = (days.length ? ` min="${E(days[days.length - 1])}" max="${E(days[0])}"` : ` max="${E(P.model.isoDay(0))}"`);
+    const lim = (days.length ? ` min="${E(days[days.length - 1])}" max="${E(days[0])}"` : ` max="${E(P.model.isoDay(0, m.now, m.timeZone))}"`);
     let which;
     if (u.type === "range") {
-      const [a, b] = P.model.rangeOf(u);
+      const [a, b] = P.model.rangeOf(u, m.now, m.timeZone);
       which = `<label class="ctl"><span>${E(T.lbl_from)}</span><input type="date" data-ctl="start" value="${E(a)}" max="${E(b)}" aria-label="${E(T.lbl_from)}"></label>`
-        + `<label class="ctl"><span>${E(T.lbl_to)}</span><input type="date" data-ctl="end" value="${E(b)}" min="${E(a)}" max="${E(P.model.isoDay(0))}" aria-label="${E(T.lbl_to)}"></label>`;
+        + `<label class="ctl"><span>${E(T.lbl_to)}</span><input type="date" data-ctl="end" value="${E(b)}" min="${E(a)}" max="${E(P.model.isoDay(0, m.now, m.timeZone))}" aria-label="${E(T.lbl_to)}"></label>`;
     } else {
       const pick = u.type === "day"
         ? `<input type="date" data-ctl="key" value="${E(m.key || "")}"${lim} aria-label="${E(T.lbl_period)}">`
@@ -423,14 +423,26 @@
     const pl = so.plan;
     if (pl) {
       h += `<h4>${E(S.today)}</h4>`;
-      const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString(m.lang, { hour: "2-digit", minute: "2-digit" });
-      h += `<div class="note" data-so="plan">${E(pl.ok ? fill(S.boost, { from: hhmm(pl.start), to: hhmm(pl.end), kwh: f(pl.boost_kwh, 1), k: f(pl.extra_k, 1) })
-        : S.reason[pl.reason] || S.reason.no_forecast)}</div>`;
-      const date = (ts) => new Date(ts * 1000).toDateString();   /* the plan's own day, not the hours after midnight */
-      const rows = (Array.isArray(pl.rows) ? pl.rows : []).filter((r, i, all) => date(r.ts) === date(all[0].ts));
+      const time = { hour: "2-digit", minute: "2-digit", timeZone: m.timeZone };
+      const clock = new Intl.DateTimeFormat(m.lang, time);
+      const withOffset = new Intl.DateTimeFormat(m.lang, { ...time, timeZoneName: "shortOffset" });
+      const hhmm = (ts, offset = false) => (offset ? withOffset : clock).format(ts * 1000);
+      const offsetOf = (ts) => withOffset.formatToParts(ts * 1000).find((p) => p.type === "timeZoneName")?.value;
+      const validBoost = pl.ok && Number.isFinite(pl.start) && Number.isFinite(pl.end);
+      const spansOffset = validBoost && offsetOf(pl.start) !== offsetOf(pl.end);
+      h += `<div class="note" data-so="plan">${E(validBoost ? fill(S.boost, { from: hhmm(pl.start, spansOffset), to: hhmm(pl.end, spansOffset),
+        kwh: f(pl.boost_kwh, 1), k: f(pl.extra_k, 1) }) : S.reason[pl.reason] || S.reason.no_forecast)}</div>`;
+      /* Use the plan's own HA day, excluding rows after local midnight. */
+      const slots = (Array.isArray(pl.rows) ? pl.rows : []).filter((r) => Number.isFinite(r?.ts));
+      const dayClock = new Intl.DateTimeFormat("en", { timeZone: m.timeZone, year: "numeric", month: "numeric", day: "numeric" });
+      const planDay = slots.length ? dayClock.format(slots[0].ts * 1000) : null;
+      const rows = slots.filter((r) => dayClock.format(r.ts * 1000) === planDay);
       if (rows.length > 1) {
         const col = (fn) => rows.map((r) => Math.round(fn(r) * 100) / 100);
-        h += P.charts.chart({ title: S.plan_chart, labels: rows.map((r) => hhmm(r.ts)), f, decL: 1, unitL: T.kwh,
+        const labels = rows.map((r) => hhmm(r.ts));
+        const repeated = new Set(labels.filter((label, i) => labels.indexOf(label) !== i));
+        h += P.charts.chart({ title: S.plan_chart,
+          labels: rows.map((r, i) => repeated.has(labels[i]) ? hhmm(r.ts, true) : labels[i]), f, decL: 1, unitL: T.kwh,
           bars: { values: col((r) => r.pv || 0), name: S.pv, color: "#F9A825", dec: 1, unit: T.kwh },
           lines: [{ values: col((r) => (r.base || 0) + (r.hp || 0)), name: S.used, color: C().hi, dec: 1 },
             { values: col((r) => r.spare || 0), name: S.spare, color: C().cop, dec: 1, dash: true }] });

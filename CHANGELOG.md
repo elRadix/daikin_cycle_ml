@@ -37,6 +37,9 @@
   the read-only preview. This changes neither automation control nor trial
   eligibility (#1004).
 
+- Use the Home Assistant calendar for Reports date ranges and Solar times,
+  including repeated hours at the end of daylight saving time (#1029).
+
 - Package the existing brand logo at Home Assistant's standard and
   high-density sizes, and declare the optional blueprint components
   used by Planner & Control (#1006).
