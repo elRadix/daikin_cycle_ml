@@ -154,6 +154,7 @@ from .engine import defrost_limit
 from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
+from .engine import hybrid_activity as _hybrid_stats
 from .engine.lwt_tracking import MAX_GAP_S as LWT_MAX_GAP_S, LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
@@ -939,6 +940,7 @@ class _AutoSourceChoice:
     mono_cov: int
     ind_cov: int
     reason: str
+    ind_attribute_entities: dict[str, str] = field(default_factory=dict)
 
 
 def _instrument_tick(  # MYPY-FIX-V1224
@@ -1406,6 +1408,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
         self.db: Any = None
         self._daily_summary_recent: dict[str, Any] | None = None
+        self._hybrid_activity: _hybrid_stats.Activity | None = None
+        self._hybrid_activity_saved_ts: float = 0.0
         super().__init__(
             hass,
             _LOGGER,
@@ -2771,6 +2775,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             mono_missing=mono_missing, ind_attrs=ind_attrs,
             ind_missing=ind_missing, ind_entity_ids=ind_entity_ids,
             mono_cov=mono_cov, ind_cov=ind_cov, reason=reason,
+            ind_attribute_entities=dict(getattr(ind, "entity_ids", {})),
         )
 
     async def _resolve_dhw_present(self) -> bool:
@@ -2879,6 +2884,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 choice = self._resolve_auto_source()
                 if choice.chosen == "individual":
                     attrs = choice.ind_attrs
+                    await self._report_esp_activity(attrs, now, individual=choice.ind_attribute_entities)
                     snap.attrs = attrs
                     snap.missing_attrs = list(choice.ind_missing)
                     snap.source_entity_ids = choice.ind_entity_ids
@@ -2889,8 +2895,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 else:
                     snap.source_entity_ids = (self.source_entity,)
                     if choice.mono_state is None:
+                        await self._report_esp_activity({}, now)
                         return await self._frozen_source_snapshot(snap, sample_present=False)
                     attrs = choice.mono_attrs
+                    await self._report_esp_activity(
+                        attrs if getattr(choice.mono_state, "state", None) not in ("unknown", "unavailable") else {}, now,
+                    )
                     snap.attrs = attrs
                     snap.missing_attrs = list(choice.mono_missing)
                     snap.last_success_ts = latest_source_report(self.hass.states, snap.source_entity_ids) or now
@@ -2899,9 +2909,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # v1.20.0 #281: ESPAltherma v2 individual entities.
                 result = resolve_attrs(self.hass, prefix=self.individual_prefix)
                 attrs = dict(result.attrs)
+                entities = getattr(result, "entity_ids", {})
+                await self._report_esp_activity(attrs, now, individual=entities)
                 snap.attrs = attrs
                 snap.missing_attrs = list(result.missing_required)
-                snap.source_entity_ids = tuple(dict.fromkeys(getattr(result, "entity_ids", {}).values()))
+                snap.source_entity_ids = tuple(dict.fromkeys(entities.values()))
                 report = latest_source_report(self.hass.states, snap.source_entity_ids)
                 if report:
                     snap.last_success_ts = report
@@ -2918,6 +2930,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # Use actual reports from resolved bridge entities rather
                 # than restamping cached MQTT state whenever the poll runs.
                 mapping = self._source_resolution.get("mapping") or {}
+                try:
+                    await self._tick_hybrid_activity(p1, mapping, now)
+                except Exception:
+                    _LOGGER.debug("Hybrid activity update failed", exc_info=True)
                 snap.source_entity_ids = tuple(dict.fromkeys(
                     entity_id for role, entity_id in mapping.items() if role in p1.values
                 ))
@@ -2932,6 +2948,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 snap.source_entity_ids = (self.source_entity,)
                 state = self.hass.states.get(self.source_entity)
                 if state is None:
+                    await self._report_esp_activity({}, now)
                     return await self._frozen_source_snapshot(snap, sample_present=False)
                 custom_map = (
                     self.options.get("custom_attribute_map")
@@ -2939,6 +2956,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     or self.entry.data.get("attribute_map")
                 )
                 attrs = read(state, custom_map=custom_map)
+                await self._report_esp_activity(attrs if getattr(state, "state", None) not in ("unknown", "unavailable") else {}, now)
                 snap.attrs = attrs
                 snap.missing_attrs = missing_required(attrs)
                 snap.last_success_ts = latest_source_report(self.hass.states, snap.source_entity_ids) or now
@@ -3121,7 +3139,82 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     @property
     def daily_summary_recent(self) -> dict[str, Any] | None:
         """v1.7.1: cached recent daily-summary payload (public)."""
-        return self._daily_summary_recent
+        stored = self._daily_summary_recent
+        activity = getattr(self, "_hybrid_activity", None)
+        if activity is not None:
+            now = time.time()
+            today = _forecast_day(getattr(self, "hass", None), now)
+            if activity.zone == today.zone_key and activity.day == today.local.date().isoformat():
+                return {**(stored or {}), "hybrid_activity": activity.summary(now)}
+        return stored
+
+    def _hybrid_report_fresh(self, entity: str, now: float) -> bool:
+        report = latest_source_report(self.hass.states, (entity,))
+        return report > 0 and 0 <= now - report <= _hybrid_stats.EVIDENCE_TTL_S
+
+    async def _report_esp_activity(
+        self, attrs: Mapping[str, Any], now: float, *, individual: Mapping[str, str] | None = None,
+    ) -> None:
+        """Read only explicitly measured ESP signals from the selected source."""
+        try:
+            if not self._is_hybrid_install():
+                return
+            if individual is None:
+                source = ("esp-monolithic", self.source_entity)
+                valid = attrs if self._hybrid_report_fresh(self.source_entity, now) else {}
+            else:
+                source = ("esp-individual", self.individual_prefix)
+                valid = {
+                    label: attrs[label] for label in _hybrid_stats.ESP_LABELS
+                    if label in attrs and (eid := individual.get(label)) and self._hybrid_report_fresh(eid, now)
+                }
+            await self._record_hybrid_activity(source, _hybrid_stats.esp_values(valid), now, "demand_proxy")
+        except Exception:
+            _LOGGER.debug("ESP hybrid activity update failed", exc_info=True)
+
+    async def _tick_hybrid_activity(self, p1: _p1p2.Resolved, mapping: Mapping[str, str], now: float) -> None:
+        """Use individually fresh, explicitly mapped hybrid bridge signals only."""
+        source = _hybrid_stats.source_key(mapping) if self._is_hybrid_install() else None
+        if source is None:
+            self._hybrid_activity = None
+            return
+        values = {role: p1.values[role] for role in (*_hybrid_stats.ROLES, "op_heating", "op_cooling", "threeway_valve")
+                  if role in p1.values and (eid := mapping.get(role)) and self._hybrid_report_fresh(eid, now)}
+        if values.get("op_cooling") == "ON" or values.get("threeway_valve") == "ON":
+            values["op_heating"] = "OFF"
+        await self._record_hybrid_activity(source, values, now, "bridge_status")
+
+    async def _record_hybrid_activity(
+        self, source: tuple[str, ...], values: Mapping[str, Any], now: float, boiler_evidence: str,
+    ) -> None:
+        today = _forecast_day(self.hass, now)
+        day = today.local.date().isoformat()
+        acc = getattr(self, "_hybrid_activity", None)
+        if acc is None or (acc.day, acc.zone, acc.source) != (day, today.zone_key, source):
+            acc = _hybrid_stats.Activity(day, today.zone_key, source, boiler_evidence=boiler_evidence)
+            self._hybrid_activity = acc
+            self._hybrid_activity_saved_ts = now
+            if self.db is not None:
+                try:
+                    acc.restore(await self.db.async_get_model_state("hybrid_activity_v1"),
+                                today.today, today.tomorrow)
+                except Exception:
+                    _LOGGER.debug("Hybrid activity restore failed", exc_info=True)
+        starts_before = acc.compressor_starts
+        acc.tick(now, values)
+        if (acc.compressor_starts != starts_before
+                or now - self._hybrid_activity_saved_ts >= 300.0):
+            await self._persist_hybrid_activity(now)
+
+    async def _persist_hybrid_activity(self, now: float | None = None) -> None:
+        activity = getattr(self, "_hybrid_activity", None)
+        if self.db is None or activity is None:
+            return
+        self._hybrid_activity_saved_ts = time.time() if now is None else now
+        try:
+            await self.db.async_set_model_state("hybrid_activity_v1", activity.dump())
+        except Exception:
+            _LOGGER.debug("Hybrid activity save failed", exc_info=True)
 
     async def _refresh_daily_summary_recent(self) -> None:
         """v1.7.1: refresh cached recent daily-summary payload (all days)."""
@@ -6731,6 +6824,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # Don't rewrite untouched learner state on an idle/partial startup.
         if getattr(self, "_ml_cycle_seen", False):
             saves += ("async_save_baseline_state", "async_save_adaptive_state")
+        if getattr(self, "_hybrid_activity", None) is not None:
+            saves += ("_persist_hybrid_activity",)
         for _name in saves:
             try:
                 await getattr(self, _name)()

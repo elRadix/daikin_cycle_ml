@@ -1518,6 +1518,7 @@ def _attrs_daily_summary_recent(
         "oldest_day": oldest,
         "days": payload.get("days", []),
         "totals_by_mode": payload.get("totals_by_mode", {}),
+        **({"hybrid_activity": payload["hybrid_activity"]} if "hybrid_activity" in payload else {}),
         "events_by_day": {
             day: ev for day, ev in sorted(events.items())
             if oldest is None or str(day) >= str(oldest)
@@ -2291,7 +2292,7 @@ class DaikinCycleMLLargeSensor(DaikinCycleMLSensor):
     """Sensor whose large attributes are not written to the recorder."""
 
     _unrecorded_attributes = frozenset({
-        "days", "events_by_day", "totals_by_mode",   # daily_summary_recent
+        "days", "events_by_day", "totals_by_mode", "hybrid_activity",  # daily_summary_recent
         "points",                                    # cop_curve_recent, hp_specs
         "alerts", "by_type",                         # alerts_today
         "datasheet_sources",                         # hp_specs

@@ -40,7 +40,7 @@ const K = win.DaikinDailySummaryCard;
 const out = { version: K.version, suffix: K.SUFFIX, defined: Object.keys(ctx.customElements._d),
   picker: win.customCards, i18n: K.I18N, cases: {} };
 for (const [name, c] of Object.entries(D.cases)) {
-  const hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang } };
+  const hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang }, config: c.hassConfig };
   const m = K.buildModel(hass, c.config || {}, Date.parse(c.now || '2026-11-19T14:00:00+01:00'));
   const r = { ids: m.ids, lang: m.lang, ok: m.ok, days: m.allDays.length, html: {} };
   const days = m.allDays.slice(-(c.config && c.config.window || 7));
