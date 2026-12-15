@@ -269,6 +269,10 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     R().querySelector('[data-tab="overview"]').click();
     R().querySelector('.bw').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
     out.bwTab = sel(); out.bwDetail = !!R().querySelector('.detail');
+    R().querySelector('[data-tab="duration"]').click();
+    const duration = R().getElementById('root');
+    out.durationText = duration.textContent;
+    out.durationFits = duration.scrollWidth <= duration.clientWidth;
     R().querySelector('[data-tab="today"]').click();
     R().querySelector('.alert').click(); out.alertOpen = !!R().querySelector('.msg');
     R().querySelector('[data-act="more"]').click(); out.alerts = R().querySelectorAll('.alert').length;
@@ -311,6 +315,9 @@ def test_card_in_chromium():
     assert r["first"] == "today" and r["afterClick"] == "cycles" and r["win"] == "15"
     assert r["detail"] is True and r["closed"] is True
     assert r["bwTab"] == "quality" and r["bwDetail"] is True
+    assert r["durationFits"]
+    assert "Avg run segment" in r["durationText"] and "Longest run segment" in r["durationText"]
+    assert "not full runs" in r["durationText"]
     assert r["alertOpen"] is True and r["alerts"] == 8
     assert r["stable"] is True
     assert r["cardSize"] == 9 and r["grid"]["columns"] == 12

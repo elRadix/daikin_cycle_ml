@@ -278,7 +278,7 @@ class CycleDetector:
         # this one (mode split or the 48 h cap): no pause, and
         # its length is a segment of a longer run, not a run of its own.
         self._continued: bool = False
-        self._continue_next: bool = False
+        self._cap_continuation_ts: float | None = None
         self._rps_samples: list[float] = []
         self._dt_samples: list[float] = []
         self._outdoor_samples: list[float] = []
@@ -363,9 +363,11 @@ class CycleDetector:
         }
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize RUNNING state. IDLE serializes to empty dict."""
+        """Serialize an active run or a recently observed hard-cap boundary."""
         if self._state != STATE_RUNNING:
-            return {}
+            if self._cap_continuation_ts is None:
+                return {}
+            return {"state": STATE_IDLE, "cap_continuation_ts": self._cap_continuation_ts}
         return {
             "state": self._state,
             "start_ts": self._start_ts,
@@ -378,6 +380,8 @@ class CycleDetector:
             "buh_used": self._buh_used,
             "buh_s": self._buh_s,
             "defrost_s": self._defrost_s,
+            "defrost_hold_s": self._defrost_hold_s,
+            "defrost_seen_ts": self._defrost_seen_ts,
             "defrost_used": self._defrost_used,
             "thermal_kw_samples": list(self._thermal_kw_samples),
             "pending_mode": self._pending_mode,
@@ -388,8 +392,13 @@ class CycleDetector:
         }
 
     def restore_from_dict(self, payload: Any, now: float) -> None:
-        """Restore RUNNING state. Silent no-op on invalid or stale payload."""
+        """Restore fresh run or cap state; ignore invalid or stale payloads."""
         if not isinstance(payload, dict) or not payload:
+            return
+        if payload.get("state") == STATE_IDLE:
+            cap_ts = _safe_float(payload.get("cap_continuation_ts"))
+            if cap_ts is not None and 0 <= now - cap_ts <= MAX_TICK_GAP_S:
+                self._cap_continuation_ts = cap_ts
             return
         if payload.get("state") != STATE_RUNNING:
             return
@@ -406,6 +415,8 @@ class CycleDetector:
             if isinstance(seen, (int, float)) and not isinstance(seen, bool)
             else float(start_ts)
         )
+        if not 0 <= start_ts <= ref <= now:
+            return
         gap = now - ref
         if gap > MAX_RESUME_GAP_S:
             _LOGGER.warning(
@@ -436,6 +447,16 @@ class CycleDetector:
             else 0.0
         )
         self._defrost_used = bool(payload.get("defrost_used", False))
+        hold = _safe_float(payload.get("defrost_hold_s"))
+        self._defrost_hold_s = (
+            min(hold, DEFROST_HOLD_MAX_S)
+            if hold is not None and 0 <= hold <= DEFROST_HOLD_MAX_S + MAX_TICK_GAP_S else 0.0
+        )
+        defrost_seen = _safe_float(payload.get("defrost_seen_ts"))
+        self._defrost_seen_ts = (
+            defrost_seen if defrost_seen is not None
+            and defrost_seen <= ref and 0 <= now - defrost_seen <= DEFROST_BUH_RECOVERY_S else None
+        )
         self._thermal_kw_samples = _float_list(payload.get("thermal_kw_samples"))
         _pm = payload.get("pending_mode")
         self._pending_mode = _pm if isinstance(_pm, str) else None
@@ -550,7 +571,7 @@ class CycleDetector:
             "continued": self._continued,
         }
         self._continued = False
-        self._continue_next = False
+        self._cap_continuation_ts = None
         self._reset_running()
         return record
 
@@ -645,7 +666,20 @@ class CycleDetector:
         R315: any RUNNING cycle exceeding MAX_CYCLE_DURATION_S is force-
         closed on the next tick, regardless of pump/compressor state.
         """
-        # R315: hard cap -- force close any cycle exceeding MAX_CYCLE_DURATION_S.
+        pump = attrs.get(ATTR_WATER_PUMP_OPERATION)
+        if self._start_ts is not None and now < self._start_ts:
+            _LOGGER.debug("Clock skew detected (now < start_ts), ignoring sample")
+            return None
+
+        on = detect_compressor_on(attrs, self._options, power_w, boiler_active=boiler_active)
+        in_defrost = _is_on(attrs, ATTR_DEFROST_OPERATION)
+        rps = _safe_float(attrs.get(ATTR_INV_FREQUENCY_RPS))
+        stopped = not on and not in_defrost and (
+            (rps is not None and rps == 0.0) or attrs.get(ATTR_COMPRESSOR_ON_P1P2) == "OFF"
+        )
+
+        # A visible stop at the cap is a real stop, not an artificial split.
+        # Unknown input still enforces the cap without claiming continuity.
         if self._state == STATE_RUNNING and self._start_ts is not None:
             if (now - self._start_ts) > MAX_CYCLE_DURATION_S:
                 _LOGGER.warning(
@@ -653,18 +687,21 @@ class CycleDetector:
                     MAX_CYCLE_DURATION_S, self._start_ts, self._mode,
                 )
                 record = self._close(now)
-                record["ended_by"] = "cap"
-                self._continue_next = True
+                if stopped:
+                    record["ended_by"] = "boiler" if boiler_active else "stop"
+                else:
+                    record["ended_by"] = "cap"
+                    if on:
+                        self._cap_continuation_ts = now
                 return record
 
-        pump = attrs.get(ATTR_WATER_PUMP_OPERATION)
+        # A transient unknown sample does not erase positive evidence at the
+        # cap; an observed stop or a long gap does.
+        if self._cap_continuation_ts is not None and (
+            stopped or not 0 <= now - self._cap_continuation_ts <= MAX_TICK_GAP_S
+        ):
+            self._cap_continuation_ts = None
 
-        if self._start_ts is not None and now < self._start_ts:
-            _LOGGER.debug("Clock skew detected (now < start_ts), ignoring sample")
-            return None
-
-        on = detect_compressor_on(attrs, self._options, power_w, boiler_active=boiler_active)
-        in_defrost = _is_on(attrs, ATTR_DEFROST_OPERATION)
         if in_defrost:
             # Reversing the refrigerant flow during defrost is not a
             # heating/cooling transition. Require new evidence afterward.
@@ -720,8 +757,8 @@ class CycleDetector:
             if on:
                 self._state = STATE_RUNNING
                 self._start_ts = now
-                self._continued = self._continue_next
-                self._continue_next = False
+                self._continued = self._cap_continuation_ts is not None
+                self._cap_continuation_ts = None
                 self._mode = self._classify_mode(attrs)
                 self._accumulate(attrs)
                 self._record_boiler_sample(

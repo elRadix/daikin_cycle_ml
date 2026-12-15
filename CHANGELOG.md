@@ -32,6 +32,16 @@
 
 ### Fixed
 
+- Preserve observed defrost state across restarts without counting downtime,
+  and do not treat a restart after a real stop at the 48-hour cycle boundary
+  as the same run (#991, #993).
+- Keep Daily Summary run-segment labels distinct from whole runs and normalize
+  displayed hour/minute rollover (#992).
+- Calculate today’s heat-pump COP and boiler sample share from Home Assistant’s
+  local midnight, including DST and midnight cache rollover (#990).
+- Add a synthetic P1/P2 hybrid regression fixture for defrost, co-firing,
+  recovery and gas-only handoff without importing household diagnostics.
+
 - Restore owned preheating, turnover holds and paused automations under their
   release conditions (#972, #973, #982).
 - Reject duplicate curve bindings and do not count a no-op as a P1/P2 sync

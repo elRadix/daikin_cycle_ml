@@ -1337,6 +1337,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._stooklijn_cache_ts: float = 0.0
         self._cop_today_cache: dict[str, Any] = {}
         self._cop_today_cache_ts: float = 0.0  # A3b: throttle guard
+        self._cop_today_cache_day_start: float | None = None
         self._cop_today_dirty: bool = True
         self._cop_today_heating_cache: dict[str, Any] = {}
         self._alerts_today_cache: dict[str, Any] = {}
@@ -5228,18 +5229,30 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     async def _refresh_cop_today(self, now: float) -> None:
         if self.db is None:
             return
-        # A3b: throttle to 60s (was unthrottled → 5760 queries/day)
-        # Defensive getattr: safe under __new__ in tests and partial init
-        if (not getattr(self, "_cop_today_dirty", True)
-                and (now - getattr(self, "_cop_today_cache_ts", 0.0)) < 60.0):
+        try:
+            today_start = _forecast_day(getattr(self, "hass", None), now).today
+        except Exception:
+            self._cop_today_cache = {}
+            self._cop_today_heating_cache = {}
             return
-        # Set timestamp + clear dirty BEFORE any return path.
-        # The early-return on empty rows must still refresh the throttle clock.
+        # A3b: throttle within one HA day, never across its midnight.
+        # Defensive getattr: safe under __new__ in tests and partial init.
+        cached_day = getattr(self, "_cop_today_cache_day_start", None)
+        if cached_day == today_start:
+            if (not getattr(self, "_cop_today_dirty", True)
+                    and 0 <= now - getattr(self, "_cop_today_cache_ts", 0.0) < 60.0):
+                return
+        else:
+            # Even if this read fails, yesterday's result is no longer "today".
+            self._cop_today_cache = {}
+            self._cop_today_heating_cache = {}
+        # Empty reads must update the throttle as well.
+        self._cop_today_cache_day_start = today_start
         self._cop_today_cache_ts = now
         self._cop_today_dirty = False
         try:
             rows = await self.db.async_fetch_cop_samples(
-                days=1, include_artifacts=False,
+                days=1, include_artifacts=False, start_ts=today_start, end_ts=now,
             )
         except Exception:
             return
@@ -5248,10 +5261,6 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._cop_today_heating_cache = {}
             return
         try:
-            lt = time.localtime(now)
-            today_start = time.mktime(
-                (lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)
-            )
             try:
                 week = await self.db.async_fetch_cop_samples(
                     days=7, include_artifacts=False,
@@ -5260,24 +5269,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 week = rows
 
             def _build(mode: str | None) -> dict[str, Any]:
-                todays = [
-                    r for r in rows
-                    if isinstance(r.get('ts'), (int, float))
-                    and float(r['ts']) >= today_start
-                    and isinstance(r.get('cop'), (int, float))
-                    and float(r['cop']) > 0.0
-                    and not r.get('boiler_active')  # Issue #218: pure HP only
-                    and (mode is None or r.get('mode') == mode)
-                ]
-                # Issue #218 (Block B): boiler contribution pct
+                # Boiler share and pure-HP COP use the identical local-day
+                # query and mode; only the mean excludes co-fire.
                 all_todays = [
                     r for r in rows
                     if isinstance(r.get('ts'), (int, float))
-                    and float(r['ts']) >= today_start
+                    and today_start <= float(r['ts']) <= now
                     and isinstance(r.get('cop'), (int, float))
                     and float(r['cop']) > 0.0
                     and (mode is None or r.get('mode') == mode)
                 ]
+                todays = [r for r in all_todays if not r.get('boiler_active')]
                 if not all_todays:
                     return {}  # no samples at all for this mode
                 _boiler_n = sum(
