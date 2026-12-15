@@ -91,6 +91,12 @@ the ESPAltherma values. Read it first if that matters to you.
 | `transitions` | recent detector state changes | short cycling, split runs |
 | `repairs` | open repair issues of the integration | setup problems |
 
+For P1/P2, `source_resolution.telemetry` summarizes the mapped readings
+evaluated on the last poll. A valid zero or Off is a usable reading. Absent,
+unknown, unavailable, and invalid readings remain separate. This does not
+confirm freshness or that the entire bridge is online. The older
+`source.available` field indicates whether a P1/P2 mapping was saved.
+
 For P1/P2, `source_resolution.bridge_power` reports the heat, heat-pump
 electrical, and backup-heater electrical inputs separately in watts.
 The selected bridge's native heat output is calculated from water flow and

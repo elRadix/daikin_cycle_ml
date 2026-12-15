@@ -23,6 +23,7 @@ from custom_components.daikin_cycle_ml.const import (
     DOMAIN,
     SOURCE_TYPE_P1P2,
 )
+from custom_components.daikin_cycle_ml.diagnostics import async_get_config_entry_diagnostics
 from custom_components.daikin_cycle_ml.engine import p1p2
 from homeassistant.config_entries import ConfigEntryState
 
@@ -130,6 +131,12 @@ async def test_saved_map_and_bridge_offline(hass) -> None:
         await coord.async_refresh()
         snap = coord.data
         assert snap.attrs == {} and len(snap.missing_attrs) >= 10
+        telemetry = coord._source_resolution["telemetry"]
+        assert telemetry["status"] == "no_usable_readings"
+        assert telemetry["role_status"] == dict.fromkeys(mapping, "unavailable")
+        exported = await async_get_config_entry_diagnostics(hass, entry)
+        assert exported["source"]["available"] is True  # legacy saved mapping flag
+        assert exported["source_resolution"]["telemetry"] == telemetry
         assert snap.last_success_ts == before
         # An unrelated ESPAltherma entity cannot mask the bridge outage.
         hass.states.async_set(coord.source_entity, "heating", timestamp=before + 121)

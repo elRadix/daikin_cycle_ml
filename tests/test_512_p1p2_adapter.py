@@ -215,3 +215,36 @@ def test_bridge_power_diagnostics_distinguish_value_quality_without_rereading():
         custom = {"heat_power": entity}
         resolved = p1p2.resolve(custom, lambda _: 3000)
         assert p1p2.power_diagnostics(custom, resolved, "bridge0_")["heat_power"]["provenance"] == "unknown"
+
+
+def test_p1p2_mapped_telemetry_status() -> None:
+    assert p1p2.resolve({}, {}.get).telemetry_diagnostics() == {"status": "no_map", "role_status": {}}
+    mapping = {
+        "compressor_hz": "sensor.bridge0_rpm",
+        "defrost": "binary_sensor.bridge0_defrost",
+        "flow": "sensor.bridge0_flow",
+        "inlet_r4t": "sensor.bridge0_temperature_r9t_return_water",
+        "outdoor": "sensor.bridge0_outside",
+        "leaving_r2t": "sensor.bridge0_lwt",
+    }
+    states = {
+        mapping["compressor_hz"]: "0",
+        mapping["defrost"]: "off",
+        mapping["flow"]: "unknown",
+        mapping["inlet_r4t"]: "0",
+        mapping["leaving_r2t"]: "unavailable",
+    }
+    read = p1p2.resolve(mapping, states.get)
+    assert read.telemetry_diagnostics() == {
+        "status": "partial",
+        "role_status": {
+            "compressor_hz": "valid", "defrost": "valid", "flow": "unknown",
+            "inlet_r4t": "invalid", "outdoor": "absent", "leaving_r2t": "unavailable",
+        },
+    }
+    assert read.values == {"compressor_hz": 0.0, "defrost": "OFF"}
+    usable = {key: mapping[key] for key in ("compressor_hz", "defrost")}
+    assert p1p2.resolve(usable, states.get).telemetry_diagnostics()["status"] == "readings_available"
+    states[mapping["compressor_hz"]] = "251"
+    states[mapping["defrost"]] = "bad"
+    assert p1p2.resolve(mapping, states.get).telemetry_diagnostics()["status"] == "no_usable_readings"

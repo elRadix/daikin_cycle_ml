@@ -4,6 +4,9 @@
 
 ### Added
 
+- Show mapped P1/P2 telemetry status separately from saved configuration
+  and reported power in diagnostics (#1072).
+
 - Show signed P1/P2 bridge heat output and separate electrical readings
   with provenance in diagnostics (#1072).
 

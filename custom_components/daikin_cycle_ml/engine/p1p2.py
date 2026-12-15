@@ -258,6 +258,19 @@ class Resolved:
     missing_required: list[str] = field(default_factory=list)  # ESPAltherma labels
     unmapped: list[str] = field(default_factory=list)          # required roles without entity
     power_input_status: dict[str, str] = field(default_factory=dict)
+    role_status: dict[str, str] = field(default_factory=dict)
+
+    def telemetry_diagnostics(self) -> dict[str, Any]:
+        """Classify usable mapped readings, not connectivity or freshness."""
+        if not self.role_status:
+            status = "no_map"
+        elif not self.values:
+            status = "no_usable_readings"
+        elif len(self.values) < len(self.role_status):
+            status = "partial"
+        else:
+            status = "readings_available"
+        return {"status": status, "role_status": dict(self.role_status)}
 
 
 def _power_input_status(raw: Any, value: float | None) -> str:
@@ -300,6 +313,14 @@ def resolve(mapping: Mapping[str, str], get_state: Callable[[str], Any]) -> Reso
         if role is None or not eid:
             continue
         raw = get_state(eid)
+        if raw is None:
+            out.role_status[key] = "absent"
+        elif raw == "unknown":
+            out.role_status[key] = "unknown"
+        elif raw == "unavailable":
+            out.role_status[key] = "unavailable"
+        else:
+            out.role_status[key] = "invalid"
         val: Any = _onoff(raw) if role.kind == "binary" else _num(raw, role.kind)
         if key in POWER_ROLES:
             out.power_input_status[key] = _power_input_status(raw, val)
@@ -331,6 +352,7 @@ def resolve(mapping: Mapping[str, str], get_state: Callable[[str], Any]) -> Reso
         v.pop("outdoor", None)
 
     for key, val in v.items():
+        out.role_status[key] = "valid"
         label = ROLE_BY_KEY[key].label
         if label:
             out.attrs[label] = val
