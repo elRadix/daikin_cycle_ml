@@ -3812,6 +3812,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # the bridge computes its own COP: shown next to heat / electrical
             "cop_bridge": own,
             "cop_from_power": round(heat / el, 2) if heat and el else None,
+            "bridge_power": _p1p2.power_diagnostics(mapping, res, prefix),
             # #512 PR3: the installer's settings as the bridge reads them
             "field_settings_read": len(self._p1p2_fields),
             "field_settings": _p1p2.field_summary(self._p1p2_fields),

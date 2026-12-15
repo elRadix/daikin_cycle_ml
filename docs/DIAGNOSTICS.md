@@ -55,7 +55,7 @@ the ESPAltherma values. Read it first if that matters to you.
 | `meta` | integration and Home Assistant version, time of the file, UTC offset, redacted keys | which version produced it |
 | `entry` | the setup (data and options, redacted), with `model_code`: the model code you typed in the wizard, if any | wrong source, model or option |
 | `source` | the ESPAltherma entity and all its attributes at that moment | missing or renamed values, ESPAltherma version |
-| `source_resolution` | how the source is read: auto (with coverage of both sources), monolithic (entity, attribute count, custom map) or individual (prefix, values found) | a source that lacks required values |
+| `source_resolution` | how the source is read: auto (with coverage of both sources), monolithic (entity, attribute count, custom map) individual (prefix, values found), or P1/P2 (selected bridge, mappings and reported power) | a source that lacks required values |
 | `coordinator` | live state and mode, missing attributes, last sample, COP source, power meter, `cop_cross_check`, `runtime_check`, hot-water and boiler detection | wrong mode, COP from the wrong meter, lost runtime |
 | `detector` | the cycle detector: state, mode, start time and run duration, pending mode switch, continued run, defrost hold, rps threshold | runs that do not start, stop or split as expected |
 | `store` | counters and the last closed cycle | wrong counts, odd last cycle |
@@ -90,6 +90,16 @@ the ESPAltherma values. Read it first if that matters to you.
 | `coordinator_timing` | slowest update, per step; `late_tasks`: steps that outran their budget and how long they took | a slow or blocked Home Assistant |
 | `transitions` | recent detector state changes | short cycling, split runs |
 | `repairs` | open repair issues of the integration | setup problems |
+
+For P1/P2, `source_resolution.bridge_power` reports the heat, heat-pump
+electrical, and backup-heater electrical inputs separately in watts.
+The selected bridge's native heat output is calculated from water flow and
+temperature difference and keeps its sign. The electrical channels alone
+do not establish whether an independent meter was used. A reported zero
+is distinct from a missing, invalid, or non-finite value, but it does not
+prove the equipment was off. An accepted configured meter is still shown
+separately in `coordinator.power_meter`. These diagnostic fields do not
+change COP, energy accounting, or control.
 
 ## 4. What happens to a file you send
 

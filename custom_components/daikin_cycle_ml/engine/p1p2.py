@@ -166,6 +166,7 @@ NOT_PUBLISHED = frozenset({ATTR_IU_OPERATION_MODE})
 # setup ("leave a field empty when your unit has no such part"), they are not
 # fitted and never reported as missing.
 OPTIONAL_PARTS = ("buh1", "buh2")
+POWER_ROLES = ("heat_power", "hp_power", "buh_power")
 # The bridge reads about -128 °C for a temperature sensor that is not fitted
 # (R2T on a unit without backup heater).
 NOT_FITTED_BELOW_C = -100.0
@@ -256,6 +257,39 @@ class Resolved:
     rejected: dict[str, str] = field(default_factory=dict)     # role -> why
     missing_required: list[str] = field(default_factory=list)  # ESPAltherma labels
     unmapped: list[str] = field(default_factory=list)          # required roles without entity
+    power_input_status: dict[str, str] = field(default_factory=dict)
+
+
+def _power_input_status(raw: Any, value: float | None) -> str:
+    """Describe the already-read input without exposing rejected raw text."""
+    if value is not None:
+        return "reported"
+    if raw in (None, "unavailable", "unknown", ""):
+        return "unavailable"
+    try:
+        if not math.isfinite(float(str(raw).strip())):
+            return "nonfinite"
+    except (TypeError, ValueError):
+        pass
+    return "invalid"
+
+
+def power_diagnostics(
+    mapping: Mapping[str, str], resolved: Resolved, prefix: str | None,
+) -> dict[str, dict[str, str | float | bool | None]]:
+    """Describe bridge inputs, not the integration's power/COP source decision."""
+    domain, obj = _object_id(mapping.get("heat_power") or "")
+    upstream_heat = (prefix is not None and domain == SENSOR
+                     and _match(obj, ROLE_BY_KEY["heat_power"].suffixes[0]) == prefix)
+    return {
+        key: {
+            "reported_w": resolved.values.get(key),
+            "status": resolved.power_input_status.get(key, "unmapped"),
+            "provenance": "bridge_calculated_flow_dt" if key == "heat_power" and upstream_heat else "unknown",
+            "independently_verified": False,
+        }
+        for key in POWER_ROLES
+    }
 
 
 def resolve(mapping: Mapping[str, str], get_state: Callable[[str], Any]) -> Resolved:
@@ -267,6 +301,8 @@ def resolve(mapping: Mapping[str, str], get_state: Callable[[str], Any]) -> Reso
             continue
         raw = get_state(eid)
         val: Any = _onoff(raw) if role.kind == "binary" else _num(raw, role.kind)
+        if key in POWER_ROLES:
+            out.power_input_status[key] = _power_input_status(raw, val)
         if val is None:
             if role.kind == "temp" and _below(raw, NOT_FITTED_BELOW_C):
                 out.rejected[key] = f"not fitted (the bridge reads {raw} °C)"

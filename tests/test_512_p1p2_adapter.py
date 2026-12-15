@@ -174,3 +174,44 @@ def test_entity_gone_or_not_a_string():
     res = p1p2.resolve({"flow": "sensor.gone", "outdoor": "sensor.x"},
                        lambda eid: None if eid == "sensor.gone" else True)
     assert res.values == {} and res.rejected == {"outdoor": "out of range or not a number: True"}
+
+
+def test_bridge_power_diagnostics_distinguish_value_quality_without_rereading():
+    suffixes = {key: p1p2.ROLE_BY_KEY[key].suffixes[0] for key in p1p2.POWER_ROLES}
+    mapping = {key: f"sensor.bridge0_{suffix}" for key, suffix in suffixes.items()}
+    for heat, hp, buh, expected in (
+        ("3700", "970", "0", ((3700, "reported"), (970, "reported"), (0, "reported"))),
+        ("-500", "0", "500", ((-500, "reported"), (0, "reported"), (500, "reported"))),
+        ("unavailable", "NaN", "100001", ((None, "unavailable"), (None, "nonfinite"), (None, "invalid"))),
+        ("invalid", "Infinity", None, ((None, "invalid"), (None, "nonfinite"), (None, "unavailable"))),
+    ):
+        states = dict(zip(mapping.values(), (heat, hp, buh), strict=True))
+        reads = []
+
+        def read(entity):
+            reads.append(entity)
+            return states[entity]
+
+        resolved = p1p2.resolve(mapping, read)
+        out = p1p2.power_diagnostics(mapping, resolved, "bridge0_")
+        assert reads == list(mapping.values())
+        for key, (watts, status) in zip(mapping, expected, strict=True):
+            assert out[key] == {
+                "reported_w": watts,
+                "status": status,
+                "provenance": "bridge_calculated_flow_dt" if key == "heat_power" else "unknown",
+                "independently_verified": False,
+            }
+        if heat == "-500":
+            from custom_components.daikin_cycle_ml.const import V2_STATS_HEAT_KEY, V2_STATS_KEY
+
+            assert resolved.attrs[V2_STATS_HEAT_KEY] == 0
+            assert resolved.attrs[V2_STATS_KEY] == 0.5
+        assert p1p2.power_diagnostics(mapping, resolved, "different_")["heat_power"]["provenance"] == "unknown"
+        assert p1p2.power_diagnostics(mapping, resolved, None)["heat_power"]["provenance"] == "unknown"
+
+    assert all(v["status"] == "unmapped" for v in p1p2.power_diagnostics({}, p1p2.resolve({}, {}.get), "").values())
+    for entity in ("sensor.custom_heat_meter", "binary_sensor.bridge0_power_production_heatpump"):
+        custom = {"heat_power": entity}
+        resolved = p1p2.resolve(custom, lambda _: 3000)
+        assert p1p2.power_diagnostics(custom, resolved, "bridge0_")["heat_power"]["provenance"] == "unknown"
