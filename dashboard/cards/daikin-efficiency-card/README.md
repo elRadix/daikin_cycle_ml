@@ -24,7 +24,7 @@ The Curve tab keeps measured COP points, fitted and suggested curves, the
 The six tabs share the same header, navigation and visual hierarchy as
 Planner & Control.
 
-### Earlier control example
+## Earlier control example
 
 [Control tab showing the LWT Comfort Trim read-only heat estimate](screenshot-control.png).
 
