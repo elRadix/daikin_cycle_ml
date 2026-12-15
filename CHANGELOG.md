@@ -32,6 +32,9 @@
 
 ### Fixed
 
+- Show the expected units in the Building Profile’s visible and accessible
+  number-field labels without changing saved values (#1046).
+
 - Keep the Building floor explanation in sync with the Live heat balance;
   a neutral or missing reading no longer implies charging or cooling (#1028).
 

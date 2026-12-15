@@ -179,7 +179,8 @@
         const cur = v || f.opts[0];
         ctl = `<select id="${id}" data-pf="${k}">` + f.opts.map((o) => `<option value="${o}"${o === cur ? " selected" : ""}>${E(T.choice[k][o])}</option>`).join("") + `</select>`;
       }
-      return `<label class="pf" for="${id}"><span>${E(T.p[k])}</span>${ctl}</label>`;
+      const label = T.p[k] + (f.unit ? " (" + f.unit + ")" : "");
+      return `<label class="pf" for="${id}"><span>${E(label)}</span>${ctl}</label>`;
     };
     let html = m.profileSet ? "" : note(T.profile_empty);
     /* #571: the groups of Configure → Home profile, each with its heading */
