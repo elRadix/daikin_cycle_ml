@@ -34,6 +34,9 @@ CASES = {
 async def test_room_start_stop_golden_decision(
     hass: HomeAssistant, tmp_path: Path, freezer: Any, case: Case,
 ) -> None:
+    # Trigger manually between /5 ticks; the age advances below are whole
+    # five-minute multiples and must not add a periodic run to the mock.
+    freezer.move_to("2026-01-15T12:01:15+00:00")
     entity = "climate.hp_room"
     hass.states.async_set(entity, case.state, context=Context())
     attrs = _automation_attrs(controls=ROOM_CTL, automation={"room_c": case.room, "outdoor_c": 10})
