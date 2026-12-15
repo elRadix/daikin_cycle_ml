@@ -74,11 +74,32 @@ def test_stale_malformed_or_duplicate_sessions_do_not_invent_detail():
     raw = out["malformed"]["html"]["today"]
     assert raw.count("data-hybrid-session=") == 4 and raw.count('class="session-track"') == 2
     assert text(raw).count("No phase breakdown recorded") == 2
-    assert text(raw).count("Last observed active") == 1
+    assert text(raw).count("Last observed active") == 2
+    assert text(raw).count("End not observed") == 1
     assert "Boiler phases use bridge boiler status." in text(raw)
     assert "No recorded sessions yet" in text(out["stale"]["html"]["today"])
     for name in ("stale", "older_backend", "nonhybrid"):
         assert "data-hybrid-session=" not in out[name]["html"]["today"]
+
+
+def test_last_observed_active_does_not_invent_a_stop_after_90_seconds():
+    cases = {}
+    for name, age, labels, attrs in [
+        ("fresh_90", 90, ("Last observed active",), {"active": True}),
+        ("stale_91", 91, ("Last observed active", "End not observed"), {"active": True}),
+        ("explicit_end_gap", 90, ("End not observed",), {"active": True, "unknown_end": True}),
+        ("stopped", 91, (), {}),
+    ]:
+        phases = [(-age - 480, -age - 300, "heat_pump_only_s"), (-age - 300, -age, "boiler_only_s")]
+        cases[name] = (case(sessions=[session(-age - 480, -age, phases, **attrs)]), labels)
+    views = _run({name: fixture for name, (fixture, _) in cases.items()})["cases"]
+    for name, (_, labels) in cases.items():
+        raw = views[name]["html"]["today"]
+        shown = text(raw)
+        assert "Elapsed: 8 min" in shown, name
+        assert re.findall('data-session-phase="([^"]+)"', raw) == ["heat_pump_only_s", "boiler_only_s"], name
+        for label in ("Last observed active", "End not observed"):
+            assert (label in shown) == (label in labels), (name, label)
 
 
 BROWSER = r"""
@@ -117,6 +138,20 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
       el.hass = { ...old, states: { ...old.states, [summary]: { ...old.states[summary], last_updated: "changed" } } };
     });
     assert.equal(await latest.getAttribute("open"), "");
+    const before = await latest.locator(".session-line").textContent();
+    for (const [seconds, stale] of [[30, false], [31, true]]) {
+      await p.clock.setFixedTime(new Date(Date.parse(d.now) + seconds * 1000));
+      await p.evaluate((seconds) => {
+        const el = document.querySelector("daikin-daily-summary-card"), old = el.hass;
+        const summary = Object.keys(old.states).find(key => old.states[key].attributes?.hybrid_activity);
+        el.hass = { ...old, states: { ...old.states, [summary]: { ...old.states[summary], last_updated: String(seconds) } } };
+      }, seconds);
+      const note = await latest.locator(".session-active").textContent();
+      assert.match(note,/Laatst actief gemeten/);
+      assert.equal(note.includes("Einde niet gemeten"), stale);
+      assert.equal(await latest.locator(".session-line").textContent(), before);
+      assert.equal(await latest.locator(".session-detail li").count(), 5);
+    }
     if (process.env.DCM_HYBRID_SESSION_SHOT) {
       await p.locator("daikin-daily-summary-card").screenshot({ path: process.env.DCM_HYBRID_SESSION_SHOT });
     }

@@ -775,8 +775,10 @@
         at = part.end;
       }
       if (at < end && parts.length) parts.push({ start: at, end, phase: unknown });
-      valid.push({ start, end, active: row.active === true && row.unknown_end !== true && nowS - end <= 90,
-        unknownStart: row.unknown_start === true, unknownEnd: row.unknown_end === true, parts: invalid ? [] : parts });
+      const lastObservedActive = row.active === true && row.unknown_end !== true;
+      const stale = lastObservedActive && nowS - end > 90;
+      valid.push({ start, end, lastObservedActive, unknownStart: row.unknown_start === true,
+        unknownEnd: row.unknown_end === true || stale, parts: invalid ? [] : parts });
     }
     // Sort by actual timestamp, not localized label; never draw duplicate coverage.
     valid.sort((a, b) => a.start - b.start || b.end - a.end);
@@ -957,7 +959,7 @@
         + `<span>${esc(labels[part.phase])}</span><span>${esc(times(part))}</span><b>${esc(hybridDuration(part.end - part.start, f))}</b></li>`
       ).join("");
       const bar = band ? `<span class="session-track" aria-hidden="true"><span style="width:${100 * duration / longest}%">${band}</span></span>` : "";
-      const notes = [session.active ? msg.active : "", session.unknownStart ? msg.unknownStart : "",
+      const notes = [session.lastObservedActive ? msg.active : "", session.unknownStart ? msg.unknownStart : "",
         session.unknownEnd ? msg.unknownEnd : ""].filter(Boolean).join(" · ");
       return `<details class="hybrid-session" data-hybrid-session="${session.start}"${open}><summary>`
         + `<span class="session-line"><b>${esc(times(session))}</b><span>${esc(msg.elapsed)}: ${esc(hybridDuration(duration, f))}</span></span>`
