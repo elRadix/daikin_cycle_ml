@@ -93,7 +93,7 @@ async def _handle_get_report(hass: HomeAssistant, call: ServiceCall) -> dict[str
         return await rq.get_range_report(
             _conn(coord), start=start, end=end, mode=call.data.get("mode", pr.ALL),
             against=call.data.get("compare", "previous"), include_days=call.data.get("include_days", False),
-            scheme=coord.degree_day_scheme,
+            scheme=coord.degree_day_scheme, tz=report_zone(hass),
         )
     return await rq.get_report(
         _conn(coord),

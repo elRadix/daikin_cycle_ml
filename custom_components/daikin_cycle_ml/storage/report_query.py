@@ -70,7 +70,8 @@ async def _range_data(conn: Any, first: str, last: str, mode: str) -> tuple[dict
 
 
 async def get_range_report(conn: Any, *, start: str, end: str, mode: str = pr.ALL, against: str = "previous",
-                           include_days: bool = False, scheme: str = "nl18") -> dict[str, Any]:
+                           include_days: bool = False, scheme: str = "nl18",
+                           tz: dt.tzinfo | None = None) -> dict[str, Any]:
     """A report over any dates, aggregated on the fly from the day rows (the
     Reports card's date range): the same figures as a stored period."""
     if end < start:
@@ -102,7 +103,7 @@ async def get_range_report(conn: Any, *, start: str, end: str, mode: str = pr.AL
     if include_days:
         out["days"] = [{"day": r["day"], "checks": r["checks"], "finalised": r["finalised"], **r["data"]} for r in rows]
         if start == end:
-            out["hours"] = await day_hours(conn, start, mode)
+            out["hours"] = await day_hours(conn, start, mode, tz=tz)
     return out
 
 
