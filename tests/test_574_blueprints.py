@@ -291,13 +291,30 @@ async def test_room_stops_above_turnover_and_starts_when_cool(hass: HomeAssistan
     freezer.tick(2 * 3600)
     await _run(hass)
     assert set(_vals(calls["climate.set_hvac_mode"], "hvac_mode")) == {"off"}
-    assert "heating stopped" in calls["daikin_cycle_ml.notify"][0].data["title"]
+    stopped = calls["daikin_cycle_ml.notify"][0].data
+    assert stopped["title"] == "Daikin Cycle ML · Heating paused"
+    assert stopped["message"].splitlines() == [
+        "Blueprint: Room Temperature Start/Stop",
+        "Automation: bp",
+        "Why: The room is warmer than the target.",
+        "Indoor: 21.6 °C · Target: 21.0 °C",
+        "Outdoor: 10.0 °C",
+        "Energy and cost savings: not yet available.",
+    ]
+    assert "climate.hp_room" not in stopped["message"]
+    assert calls["daikin_cycle_ml.report_action"][-1].data["kind"] == "stop"
     hass.states.async_set("climate.hp_room", "off")   # set by the automation (no user)
     attrs["automation"]["room_c"] = 20.5
     hass.states.async_set(DCM, "idle", attrs)
     freezer.tick(3600)
     await _run(hass)
     assert _vals(calls["climate.set_hvac_mode"], "hvac_mode")[-1] == "heat"
+    started = calls["daikin_cycle_ml.notify"][-1].data
+    assert started["title"] == "Daikin Cycle ML · Heating resumed"
+    assert "Why: The room cooled below the target." in started["message"]
+    assert "Energy and cost savings" not in started["message"]
+    assert "climate.hp_room" not in started["message"]
+    await _stop(hass)
 
 
 @HASS
@@ -327,6 +344,29 @@ async def test_room_keeps_heating_off_that_a_person_switched_off(hass: HomeAssis
     hass.states.async_set(DCM, "running", attrs)
     await _run(hass)
     assert _vals(calls["climate.set_hvac_mode"], "hvac_mode") == ["heat"]
+    assert "Why: Frost protection started heating." in calls["daikin_cycle_ml.notify"][-1].data["message"]
+
+
+@HASS
+@pytest.mark.parametrize("notify", [True, False])
+async def test_turnover_start_message_omits_missing_indoor_reading(
+    hass: HomeAssistant, tmp_path: Path, freezer: Any, notify: bool,
+) -> None:
+    freezer.move_to("2026-12-10 09:01:15")
+    hass.states.async_set("climate.hp_room", "off")
+    attrs = _automation_attrs(controls=ROOM_CTL, automation={"room_c": None, "outdoor_c": 6.0, "turnover_c": 8.0})
+    freezer.tick(2 * 3600)  # Age the climate state before registering the automatic timer.
+    calls = await _setup(hass, tmp_path, ROOM, {"notify_changes": notify}, attrs)
+    await _run(hass)
+    assert _vals(calls["climate.set_hvac_mode"], "hvac_mode") == ["heat"]
+    if notify:
+        [note] = calls["daikin_cycle_ml.notify"]
+        assert "Why: Outdoor temperature dropped below the heating turnover point." in note.data["message"]
+        assert "Indoor:" not in note.data["message"]
+        assert "Outdoor: 6.0 °C" in note.data["message"]
+    else:
+        assert not calls["daikin_cycle_ml.notify"]
+    await _stop(hass)
 
 
 # ---------- mild_weather_turnover_guard ----------

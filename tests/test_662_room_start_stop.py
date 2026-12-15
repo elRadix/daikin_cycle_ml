@@ -108,7 +108,7 @@ async def test_room_start_reports_the_mode_it_commanded(
     await _run(hass)
     assert calls[service] and calls[service][-1].data["entity_id"] == [target]
     reports = [call.data for call in calls["daikin_cycle_ml.report_action"] if call.data["kind"] == "start"]
-    assert reports and all((r["old"], r["new"], r["version"]) == ("off", value, "1.5.2") for r in reports)
+    assert reports and all((r["old"], r["new"], r["version"]) == ("off", value, "1.5.3") for r in reports)
     if service == "climate.set_hvac_mode":
         assert calls[service][-1].data["hvac_mode"] == value
     await _stop(hass)

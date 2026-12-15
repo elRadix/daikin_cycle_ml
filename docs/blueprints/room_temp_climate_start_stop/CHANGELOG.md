@@ -5,6 +5,13 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.5.3] - 2026-12-15
+
+### Changed
+
+- Name the blueprint in start and stop notifications and show room,
+  target and outdoor temperatures with a plain-language reason (#966).
+
 ## [1.5.2] - 2026-12-14
 
 ### Fixed
