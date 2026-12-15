@@ -146,6 +146,27 @@
       fixedHint: "Pianifica in base al rendimento, non a una tariffa più economica.",
     },
   };
+  const parity = {
+    en: ["Review what is enabled and what is in Advise.", "Review all updates ({n})", "1 suggestion", "Collapsed",
+      "This automation is off", "Efficiency shows performance and history", "Version review", "Metadata only", "Configured mode", "Open in Home Assistant"],
+    nl: ["Bekijk wat actief is en wat op advies wacht.", "Alle updates bekijken ({n})", "1 suggestie", "Ingeklapt",
+      "Automatisering is uitgeschakeld", "Rendement toont prestaties en historie", "Updates controleren", "Alleen versiegegevens", "Ingestelde modus", "Openen in Home Assistant"],
+    fr: ["Voyez ce qui est activé et ce qui reste en mode Conseil.", "Voir toutes les mises à jour ({n})", "1 suggestion", "Replié",
+      "Cette automatisation est désactivée", "Rendement affiche les performances et l’historique", "Vérifier les versions", "Métadonnées seulement", "Mode configuré", "Ouvrir dans Home Assistant"],
+    it: ["Vedi cosa è attivo e cosa resta in modalità Consiglio.", "Vedi tutti gli aggiornamenti ({n})", "1 suggerimento", "Compresso",
+      "Questa automazione è disattivata", "Rendimento mostra prestazioni e cronologia", "Controlla le versioni", "Solo metadati", "Modalità configurata", "Apri in Home Assistant"],
+  };
+  const GLYPH = {
+    house: "M3 10l9-7 9 7v10H3z m6 10v-6h6v6",
+    water: "M12 2C10 6 6 10 6 15a6 6 0 0 0 12 0c0-5-4-9-6-13zm-3 13c0 1 1 3 2 3",
+    sun: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10",
+    bolt: "M13 2 5 14h6l-1 8 9-12h-6z",
+  };
+  const glyph = (id) => {
+    const key = id === "smart_hot_water" ? "water" : id === "solar_boost" ? "sun" : id === "cheap_hours_preheat" ? "bolt" : "house";
+    return `<span class="pc-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${GLYPH[key]}"/></svg></span>`;
+  };
   const statusOf = (state) => state && ["manual", "blueprint", "mixed", "external"].includes(state) ? state : "unknown";
   const managedURL = (url) => typeof url === "string" && (url === "/config/blueprint/dashboard" || /^\/config\/(?:automation|script)(?:\/|\?|$)/.test(url))
     && !/[\\\u0000-\u0020]/.test(url) ? url : null;
@@ -170,6 +191,7 @@
 
   function render(m) {
     const t = T[m.lang] || T.en, {esc, fill} = P.model, attrs = m.control?.attributes || {}, all = attrs.blueprints || {};
+    const [manage, reviewAll, one, collapsed, disabled, history, reviewHeading, metadata, configured, nativeLink] = parity[m.lang] || parity.en;
     const review = m.pcReview, pc = m.pc || {}, catalog = attrs.blueprint_catalog || {};
     const installed = Object.entries(all).filter(([id, bp]) => bp && /^(automation|script)\.[a-z0-9_]+$/.test(id));
     const used = new Set(installed.map(([, bp]) => bp.blueprint));
@@ -201,36 +223,45 @@
         : data.kind === "existing" && data.inputs && Object.keys(data.inputs).length
           ? `<details><summary>${esc(t.inputs)}</summary><ul>${Object.values(data.inputs)
             .map((value) => `<li>${esc(m.hass?.states?.[value]?.attributes?.friendly_name || String(value))}</li>`).join("")}</ul></details>` : "";
-      return `<div class="pc-native" role="status">${esc(data.kind === "draft" ? t.draft : t.native)}${inputs}`
-        + (href ? `<a href="${esc(href)}">${esc(t.editor)}</a>` : "") + "</div>";
+      const modeLabel = data.kind === "draft" ? t.mode.advise : get(t.mode, data.mode);
+      const label = data.kind === "existing" ? friendly(key) || t.otherName : t.makeDraft;
+      return `<div class="pc-native" role="status"><div class="pc-native-head"><small>${esc(data.kind === "draft" ? t.preview : configured)}</small>
+        <div><b>${esc(label)}</b>${modeLabel ? ` <span class="pc-chip" data-pc-mode="${esc(data.mode || "advise")}">${esc(modeLabel)}</span>` : ""}</div></div>
+        <p>${esc(data.kind === "draft" ? t.draft : t.native)}</p>${inputs}`
+        + (href ? `<a class="pc-action" href="${esc(href)}">${esc(nativeLink)} <span aria-hidden="true">↗</span></a>` : "") + "</div>";
     };
+    const friendly = (id) => m.hass?.states?.[id]?.attributes?.friendly_name;
     const mode = (bp) => bp.enabled === false ? "off" : bp.act?.allowed === false ? "advise"
       : get(t.mode, bp.mode) ? bp.mode : "enabled";
     const candidate = (id) => `<details class="pc-row" data-pc-disclosure="candidate-${esc(id)}"${open("candidate-" + id)}><summary>`
-      + `<span><b>${esc(name(id))}</b><small>${esc(id === "cheap_hours_preheat" && m.priceKind === "fixed" ? t.fixedHint : t.preview)}</small></span><span class="pc-chip">${esc(t.preview)}</span></summary>`
+      + `${glyph(id)}<span class="pc-grow"><b>${esc(name(id))}</b><small>${esc(id === "cheap_hours_preheat" && m.priceKind === "fixed" ? t.fixedHint : t.preview)}</small></span><span class="pc-chip" data-pc-mode="preview">${esc(t.preview)}</span></summary>`
       + `<div class="pc-detail">${trial(id)}${get(catalog, id)?.domain === "automation" ? button(id, "blueprint", t.makeDraft) : ""}${individual(id)}</div></details>`;
     const linked = installed.map(([aid, bp]) => {
-      const md = mode(bp), label = m.hass?.states?.[aid]?.attributes?.friendly_name || name(bp.blueprint), row = get(byId, bp.blueprint);
-      return `<details class="pc-row" data-pc-disclosure="${esc(aid)}"${open(aid)}><summary><span><b>${esc(label)}</b>`
-        + `<small>${esc(name(bp.blueprint))}${row?.status === "update_available" ? " · " + esc(t.version.update_available) : ""}</small></span>`
+      const md = mode(bp), label = friendly(aid) || name(bp.blueprint), row = get(byId, bp.blueprint);
+      const subtitle = [bp.enabled === false ? disabled : label !== name(bp.blueprint) ? name(bp.blueprint) : "",
+        row?.status === "update_available" ? t.version.update_available : ""].filter(Boolean).join(" · ");
+      return `<details class="pc-row" data-pc-disclosure="${esc(aid)}"${open(aid)}><summary>${glyph(bp.blueprint)}<span class="pc-grow"><b>${esc(label)}</b>`
+        + (subtitle ? `<small>${esc(subtitle)}</small>` : "") + "</span>"
         + `<span class="pc-chip" data-pc-mode="${esc(md)}">${esc(t.mode[md])}</span></summary>`
         + `<div class="pc-detail">${trial(bp.blueprint)}${aid.startsWith("automation.") ? button(aid, "automation", t.view) : ""}${individual(aid)}</div></details>`;
     }).join("");
     const updates = review?.updates || 0;
     const versions = review?.rows?.length
-      ? `<ul class="pc-versions">${review.rows.map((r) => `<li><b>${esc(name(r.id))}</b> · ${esc(get(t.version, r.status) || t.version.unavailable)}`
-        + `<small>${esc([r.localVersion, r.availableVersion].filter(Boolean).join(" → "))}</small></li>`).join("")}</ul>` : "";
+      ? `<ul class="pc-versions">${review.rows.map((r) => `<li>${glyph(r.id)}<span class="pc-grow"><b>${esc(name(r.id))}</b>`
+        + `<small>${esc([r.localVersion, r.availableVersion].filter(Boolean).join(" → "))}</small></span>`
+        + `<span class="pc-chip" data-pc-mode="${r.status === "update_available" ? "preview" : "off"}">${esc(get(t.version, r.status) || t.version.unavailable)}</span></li>`).join("")}</ul>` : "";
     const inventory = !m.control ? t.sensorMissing : !pc.admin ? t.admin : pc.loading ? t.loading : t.readFailed;
     const more = candidates.filter((id) => id !== pick);
     return `<div class="pc-hub"><section class="pc-hero"><small>${esc(t.title)}</small><h3>${esc(fill(t.summary, {n: installed.length}))}`
-      + (updates ? " · " + esc(fill(t.updates, {n: updates})) : "") + `</h3><p>${esc(status)} ${esc(t.ha)}</p>`
-      + `<details data-pc-disclosure="updates"${open("updates")}><summary>${esc(t.review)}</summary>`
-      + `<div class="pc-detail">${versions || esc(inventory)}<p>${esc(t.noApply)}</p></div></details></section>`
+      + (updates ? " · " + esc(fill(t.updates, {n: updates})) : "") + `</h3><p title="${esc(status)}">${esc(manage)} ${esc(t.ha)}</p>`
+      + `<details class="pc-update" data-pc-disclosure="updates"${open("updates")}><summary class="pc-action pc-action-primary">${esc(updates ? fill(reviewAll, {n: updates}) : t.review)} <span aria-hidden="true">→</span></summary>`
+      + `<div class="pc-update-panel"><div class="pc-update-head"><small>${esc(metadata)}</small><b>${esc(reviewHeading)}</b></div>${versions || esc(inventory)}<p>${esc(t.noApply)}</p></div></details></section>`
       + `<section><h4>${esc(t.linked)}</h4>${linked || `<p class="pc-note">${esc(m.control ? t.none : t.sensorMissing)}</p>`}</section>`
-      + (pick ? `<section><h4>${esc(t.next)}</h4>${candidate(pick)}</section>` : "")
-      + (more.length ? `<details class="pc-more" data-pc-disclosure="more"${open("more")}><summary>${esc(t.more)}</summary>${more.map(candidate).join("")}</details>` : "")
+      + (pick ? `<section><h4>${esc(t.next)}<small>${esc(one)}</small></h4>${candidate(pick)}</section>` : "")
+      + (more.length ? `<details class="pc-more" data-pc-disclosure="more"${open("more")}><summary><b>${esc(t.more)}</b><small>${esc(collapsed)} ›</small></summary>${more.map(candidate).join("")}</details>` : "")
       + `<p class="pc-note">${esc(t.previewFooter)}</p>`
-      + (m.ids.control ? `<button class="pc-link" type="button" data-pc-diagnostics>${esc(t.diagnostics)}</button>` : "") + "</div>";
+      + `<footer class="pc-footer">${m.ids.control ? `<button class="pc-link" type="button" data-pc-diagnostics>${esc(t.diagnostics)} <span aria-hidden="true">↗</span></button>` : ""}`
+      + `<small>${esc(history)}</small></footer></div>`;
   }
 
   function click(card, el) {
