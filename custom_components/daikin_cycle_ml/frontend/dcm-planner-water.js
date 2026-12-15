@@ -129,7 +129,8 @@
     const maxAge = typeof plan.freshness_s === "number" && Number.isFinite(plan.freshness_s) && plan.freshness_s > 0
       ? Math.min(ADVICE_MAX_AGE_S, plan.freshness_s) : ADVICE_MAX_AGE_S;
     const fresh = (ts) => ts !== null && ts <= now && now - ts <= maxAge;
-    const stale = !fresh(asOf) || !fresh(sample) || st.state === "unavailable";
+    const sourceAvailable = !["unknown", "unavailable"].includes(st.state);
+    const stale = !sourceAvailable || !fresh(asOf) || !fresh(sample);
     const until = timestamp(plan.until_ts);
     const status = stale ? "unavailable" : plan.status;
     const reason = stale ? "tank_stale" : plan.reason;
@@ -165,11 +166,11 @@
     const tankTemperature = temperature(tankC);
     const companion = plan.second_probe_display;
     const secondAt = timestamp(companion && companion.reported_ts);
+    const secondC = sourceAvailable && secondAt !== null && secondAt <= now ? temp(companion.temp_c) : null;
     const secondProbe = companion && typeof companion === "object" ? {
-      temperature: st.state !== "unavailable" && secondAt !== null && secondAt <= now
-        ? temperature(temp(companion.temp_c)) : null,
-      time: secondAt !== null && secondAt <= now ? when(secondAt) : null,
-      current: fresh(secondAt),
+      temperature: temperature(secondC),
+      time: secondC !== null ? when(secondAt) : null,
+      current: secondC !== null && fresh(secondAt),
       showLayout: plan.tank_layout_r8t_upper === true,
     } : null;
     const reserveLevel = tankC !== null && RESERVE_LEVELS.has(plan.reserve_level) ? plan.reserve_level : null;
@@ -186,7 +187,10 @@
       && now < scheduleExpiry ? {start: scheduledAt, time: when(scheduledAt),
         target: temperature(temp(scheduled.target_c)), fallback: true} : null;
     const adviceExpiry = !stale ? Math.min(asOf, sample) + maxAge : null;
-    const expires = normal ? Math.min(normal.start, scheduleExpiry, adviceExpiry ?? Infinity) : adviceExpiry;
+    // The companion probe can age out before the primary measurement.
+    const expiry = Math.min(adviceExpiry ?? Infinity, secondProbe?.current ? secondAt + maxAge : Infinity,
+      normal ? Math.min(normal.start, scheduleExpiry) : Infinity);
+    const expires = Number.isFinite(expiry) ? expiry : null;
     return {
       status, mode: "advice", estimated: true, reason: words(labels.reason, reason),
       heating: tankC !== null && plan.heating === true,
@@ -475,10 +479,11 @@
       + `<rect class="readout-bg" x="17" y="${y}" width="92" height="37" rx="8"/>`
       + `<text class="probe-caption" x="63" y="${y + 13}" text-anchor="middle">${E(label)}</text>`
       + `<text class="readout probe-readout" x="63" y="${y + 29}" text-anchor="middle">${E(value)}</text></g>`;
+    const secondReport = c.secondProbe?.temperature && c.secondProbe.time
+      ? P.model.fill(c.secondProbe.current ? L.secondReport : L.secondReportOlder, { time: c.secondProbe.time }) : null;
     const singleLabel = c.tankTemperature ? `${L.measuredTank}: ${c.tankTemperature}` : lastText || L.noTankTemperature;
     const tankLabel = c.secondProbe ? `${top[0]}: ${top[1]}. ${lower[0]}: ${lower[1]}.`
-      + (lastText ? ` ${lastText}` : "") + (c.secondProbe.temperature && c.secondProbe.time
-        ? ` ${P.model.fill(L.secondReport, { time: c.secondProbe.time })}` : "") : singleLabel;
+      + (lastText ? ` ${lastText}` : "") + (secondReport ? ` ${secondReport}` : "") : singleLabel;
     const tint = c.thermalColor ? ` style="--hw-temperature-color:${E(c.thermalColor)}"` : "";
     const tank = `<svg class="hw-tank reserve-${level}${c.history ? " historical" : ""}${c.heating ? " heating" : ""}${tint ? " thermal" : ""}"${tint} viewBox="0 0 126 192" role="img" aria-label="${E(tankLabel)}" focusable="false">`
       + `<defs><linearGradient id="dcm-water-depth" x1="0%" x2="95%" y1="0%" y2="100%"><stop class="water-light" offset="0"/><stop class="water-deep" offset="1"/></linearGradient>`
@@ -499,9 +504,7 @@
     const measured = c.secondProbe
       ? `<div class="hw-measure"><strong>${E(L.measuredTank)}</strong></div>`
         + (lastText ? `<div class="hw-measure">${E(lastText)}</div>` : "")
-        + (c.secondProbe.temperature && c.secondProbe.time
-          ? `<div class="hw-measure">${E(P.model.fill(L.secondReport, { time: c.secondProbe.time }))}</div>`
-          : `<div class="hw-measure">${E(L.secondUnavailable)}</div>`)
+        + `<div class="hw-measure">${E(secondReport || L.secondUnavailable)}</div>`
       : `<div class="hw-measure">${E(c.tankTemperature ? L.measuredTank : lastText || L.noTankTemperature)}</div>`;
     const status = `<section class="hw-summary" aria-label="${E(L.reserve)}">` + tank
       + `<div class="hw-status"><div class="hw-kicker">${E(c.badge)}</div>`

@@ -1,5 +1,7 @@
 """Shared Planner Hot Water advice projection, independently of final layout."""
+from html import unescape
 import json
+import re
 import shutil
 import subprocess
 
@@ -9,6 +11,13 @@ from tests.test_652_planner_card import FRONT
 
 FILES = [str(FRONT / f"dcm-planner-{name}.js") for name in ("model", "i18n", "water")]
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+
+OLDER_REPORTS = {
+    "en": ("Second probe last reported", "Older second-probe reading"),
+    "nl": ("Tweede sensor voor het laatst gemeld", "Oudere meting van tweede sensor"),
+    "fr": ("Dernier relevé de la seconde sonde", "Relevé ancien de la seconde sonde"),
+    "it": ("Ultima lettura della seconda sonda", "Lettura precedente della seconda sonda"),
+}
 
 CHECK = r"""
 () => {
@@ -39,6 +48,8 @@ CHECK = r"""
       const rail = P.water.render(card).match(/<ol class="hw-rail[^"]*"[^>]*>.*?<\/ol>/s);
       return {display: card.waterComfort.next.time, html: rail && rail[0]};
     }
+    if (options.renderTank) return { comfort: card.waterComfort,
+      html: P.water.render(card).match(/<section class="hw-summary".*?<\/section>/s)?.[0] };
     return options.emptyCache ? card.tabs : card.waterComfort;
   };
   const mk = (changes = {}) => ({
@@ -59,7 +70,18 @@ CHECK = r"""
       learning: model(lang, mk({status:"learning", reason:"learning_pattern"})),
       fallback: model(lang, mk({status:"learning", next:{start_ts:now+1800,target_c:null,reason:"fallback"}})),
       stale: model(lang, mk({tank_sample_ts:now-301})),
-      offline: model(lang, mk(), {state:"unavailable"}),
+      offline: model(lang, mk({second_probe_display:{temp_c:52,reported_ts:now-5}}), {state:"unavailable"}),
+      unknown: model(lang, mk({second_probe_display:{temp_c:52,reported_ts:now-5}}), {state:"unknown"}),
+      dualFresh: model(lang, mk({second_probe_display:{temp_c:52,reported_ts:now-290}})),
+      dualExpired: model(lang, mk({second_probe_display:{temp_c:52,reported_ts:now-301}})),
+      secondFreshPrimaryStale: model(lang,mk({tank_sample_ts:now-301,
+        second_probe_display:{temp_c:52,reported_ts:now-290}})),
+      secondInvalid: model(lang,mk({second_probe_display:{temp_c:400,reported_ts:now-290}})),
+      secondExpiredPrimaryStale: model(lang,mk({tank_sample_ts:now-301,
+        second_probe_display:{temp_c:52,reported_ts:now-301}})),
+      probeLabels: [false, true].flatMap(layout => [300, 301].map(age => model(lang, mk({
+        tank_layout_r8t_upper:layout, second_probe_display:{temp_c:52,reported_ts:now-age},
+      }), {renderTank:true}))),
       old: model(lang, null, {withTank:true}),
       installedEmpty: model(lang, mk({status:"unavailable",tank_c:null,tank_sample_ts:null}), {emptyCache:"installed"}),
       uninstalledEmpty: model(lang, mk({status:"unavailable",tank_c:null,tank_sample_ts:null}), {emptyCache:"unknown"}),
@@ -152,9 +174,42 @@ def _assert_output(result):
         assert v["expiredSchedule"]["normal"] is None
         assert v["learning"]["next"] is None
         assert v["fallback"]["next"]["fallback"] and v["fallback"]["next"]["target"] is None
-        for stale in ("stale", "offline", "oldAdvice"):
+        for stale in ("stale", "offline", "unknown", "oldAdvice"):
             assert v[stale]["status"] == "unavailable"
             assert v[stale]["next"] is None and v[stale]["until"] is None
+        for name in ("offline", "unknown"):
+            case = v[name]
+            assert case["tankTemperature"] is case["secondProbe"]["temperature"] is case["expires"] is None
+            assert case["history"]["temperature"] == normal["tankTemperature"]
+            assert case["secondProbe"]["current"] is False
+            assert case["secondProbe"]["time"] is None
+        assert normal["secondProbe"] is None
+        assert v["dualFresh"]["secondProbe"]["current"] is True
+        assert v["dualFresh"]["expires"] == normal["expires"] - 270
+        assert v["dualExpired"]["secondProbe"]["temperature"] == v["dualFresh"]["secondProbe"]["temperature"]
+        assert v["dualExpired"]["secondProbe"]["current"] is False
+        assert v["dualExpired"]["expires"] == normal["expires"]
+        assert v["secondFreshPrimaryStale"]["secondProbe"]["current"] is True
+        assert v["secondFreshPrimaryStale"]["expires"] == v["dualFresh"]["expires"]
+        assert v["secondFreshPrimaryStale"]["next"] is None
+        assert v["secondInvalid"]["expires"] == normal["expires"]
+        both_expired = v["secondExpiredPrimaryStale"]
+        assert both_expired["expires"] is None and both_expired["next"] is None
+        for ix, rendered in enumerate(v["probeLabels"]):
+            current = ix % 2 == 0
+            c = rendered["comfort"]
+            assert c["secondProbe"]["current"] is current
+            assert c["next"]["target"] == 48.5
+            text = unescape(rendered["html"])
+            report = re.findall(r'<div class="hw-measure">([^<]+)</div>', text)[-1]
+            aria = re.search(r'<svg class="hw-tank[^>]+aria-label="([^"]+)"', text).group(1)
+            assert c["secondProbe"]["time"] in report and report in aria
+            assert c["secondProbe"]["temperature"] in aria
+            labels = OLDER_REPORTS[lang]
+            assert labels[0 if current else 1] in report
+            if not current:
+                pos = "top" if ix >= 2 else "lower"
+                assert f'class="probe-band probe-older" data-tank-probe="{pos}"' in text
         assert v["expired"]["next"] is None and v["expired"]["until"] is None
         assert v["old"] is None and v["command"] is None
         assert "water" in v["installedEmpty"] and "water" not in v["uninstalledEmpty"]
@@ -226,6 +281,12 @@ const assert = require("node:assert/strict");
       const card = document.createElement("daikin-planner-card");
       card.setConfig({device_id:"hp", default_tab:"water"}); card.hass=hass;
       document.body.append(card);
+      window.setSecondProbe = (enabled) => {
+        if (enabled) flags.second_probe_display = {temp_c:52,reported_ts:now-290};
+        else delete flags.second_probe_display;
+        hass.states[waterId].last_updated = "second probe " + enabled;
+        card.hass = hass;
+      };
       window.shiftLegacyPlan = (seconds) => {
         hass.states[planId].attributes.actions[0].start = now + 3600 + seconds;
         hass.states[planId].last_updated = "legacy shift " + seconds;
@@ -351,6 +412,23 @@ const assert = require("node:assert/strict");
     const measured = card.locator('.hw-temperature .tank-recorded');
     assert.equal(await forecast.count(),1);
     assert.match(await measured.getAttribute("d"),/M.*M/);
+    await page.evaluate(() => window.setSecondProbe(true));
+    const companion = card.locator('[data-tank-probe="lower"]');
+    assert.doesNotMatch(await companion.getAttribute("class"), /probe-older/);
+    const caption = card.locator(".hw-status .hw-measure").last();
+    const before = await caption.innerText();
+    assert.match(before, mobile ? /Second probe last reported/ : /Dernier relevé de la seconde sonde/);
+    const reportTime = before.match(/\d{2}:\d{2}/)[0];
+    await page.clock.fastForward(10100);
+    assert.match(await companion.getAttribute("class"), /probe-older/);
+    const after = await caption.innerText();
+    assert.match(after, mobile ? /Older second-probe reading/ : /Relevé ancien de la seconde sonde/);
+    assert.ok(after.includes(reportTime));
+    assert.ok((await tank.getAttribute("aria-label")).includes(after));
+    assert.match(await companion.locator(".readout").textContent(), /52[.,]0 °C/);
+    assert.doesNotMatch(await tank.getAttribute("class"), /historical/);
+    assert.match(await card.locator(".hw-reason").innerText(), mobile ? /Next/ : /Prochaine/);
+    await page.evaluate(() => window.setSecondProbe(false));
     await page.evaluate(() => window.shiftLegacyPlan(900));
     assert.equal(await forecast.count(),0);
     assert.equal(await measured.count(),1);

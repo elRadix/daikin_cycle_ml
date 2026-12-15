@@ -46,6 +46,9 @@
   offers sample selection on empty plots. Visible points at full-day zoom,
   keyboard inspection and timeline dragging remain available (#1021, #1024).
 
+- Withhold current Hot Water advice when the source is unknown or
+  unavailable, and label older probe readings when either tank probe expires (#1042).
+
 - Prevent duplicate native-card Settings saves while a save is pending, and
   discard late diagnostic responses after switching heat pumps (#1012).
 
