@@ -194,10 +194,12 @@ def _hourly_fake(actual_kwh: float) -> Any:
     async def hourly(hass: HomeAssistant, ids: list[str], start: dt.datetime,
                      end: dt.datetime) -> dict[str, dict[float, float]]:
         hours = [start.timestamp() + i * H for i in range(int((end.timestamp() - start.timestamp()) // H))]
-        sunny = [h for h in hours if 10 <= dt.datetime.fromtimestamp(h).hour < 16]
-        return {ids[0]: {h: 0.5 for h in hours}, "sensor.pv": {h: actual_kwh for h in sunny},
-                "sensor.imp": {h: 0.8 for h in hours}, "sensor.exp": {h: 0.5 for h in sunny},
-                "sensor.bat_in": {h: 1.0 for h in sunny}, "sensor.bat_out": {}}
+        sunny = {h for h in hours if 10 <= dt.datetime.fromtimestamp(h).hour < 16}
+        return {ids[0]: {h: 0.5 for h in hours}, "sensor.pv": {h: actual_kwh if h in sunny else 0.0 for h in hours},
+                "sensor.imp": {h: 0.8 for h in hours},
+                "sensor.exp": {h: 0.5 if h in sunny else 0.0 for h in hours},
+                "sensor.bat_in": {h: 1.0 if h in sunny else 0.0 for h in hours},
+                "sensor.bat_out": dict.fromkeys(hours, 0.0)}
     return hourly
 
 

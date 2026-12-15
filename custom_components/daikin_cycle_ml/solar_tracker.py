@@ -30,12 +30,14 @@ from homeassistant.util import dt as dt_util
 from . import control_ledger, energy_statistics
 from .engine import period_reports as pr
 from .engine import solar_share as ss
+from .storage import report_builder as rb
 from .storage import reports as rp
 
 CONF_SOLAR_SHARE = "solar_share"          # Configure -> Energy: proportional | hp_first
 EVERY = timedelta(hours=1)
 WARMUP_DAYS = 2                           # hours before the first day fill the battery store
 RECENT_DAYS = 31
+HOUR_S = 3600
 PERIODS = ("week", "month", "season", "year")
 
 
@@ -69,13 +71,24 @@ def _next(day: str) -> str:
     return (dt.date.fromisoformat(day) + dt.timedelta(days=1)).isoformat()
 
 
+async def _stats(hass: HomeAssistant, m: Mapping[str, Sequence[str]], start: float,
+                 end: float) -> dict[str, dict[float, float]]:
+    every = list(dict.fromkeys(i for ids in m.values() for i in ids))
+    return await energy_statistics._hourly(hass, every, dt_util.utc_from_timestamp(start),  # pylint: disable=protected-access
+                                           dt_util.utc_from_timestamp(end))
+
+
+def _merge_series(m: Mapping[str, Sequence[str]], stats: Mapping[str, Mapping[float, float]]) -> dict[str, dict[float, float]]:
+    return {k: energy_statistics._sum([stats.get(i, {}) for i in dict.fromkeys(ids)])  # pylint: disable=protected-access
+            for k, ids in m.items()}
+
+
 async def _series(hass: HomeAssistant, m: Mapping[str, Sequence[str]], start: float,
                   end: float) -> dict[str, dict[float, float]]:
-    every = [i for ids in m.values() for i in ids]
-    stats = await energy_statistics._hourly(hass, every, dt_util.utc_from_timestamp(start),  # pylint: disable=protected-access
-                                            dt_util.utc_from_timestamp(end))
-    return {k: energy_statistics._sum([stats.get(i) or {} for i in ids])  # pylint: disable=protected-access
-            for k, ids in m.items()}
+    return _merge_series(m, await _stats(hass, m, start, end))
+
+def _sources(m: Mapping[str, Sequence[str]]) -> dict[str, list[str]]:
+    return {k: sorted(set(ids)) for k, ids in m.items()}
 
 
 async def _prices(hass: HomeAssistant, coordinator: Any, days: Sequence[str],
@@ -90,43 +103,56 @@ async def _prices(hass: HomeAssistant, coordinator: Any, days: Sequence[str],
 
 async def blocks_for(hass: HomeAssistant, coordinator: Any, days: Sequence[str], tz: dt.tzinfo,
                      *, end: float | None = None) -> dict[str, dict[str, Any] | None]:
-    """The ``solar`` block of each of ``days`` (sorted, consecutive or not);
-    None for a day without the heat pump's hours. ``end`` cuts the last day
-    (today so far)."""
+    """Compute each day from complete Recorder hours only; a gap is unknown."""
     m = meters(hass, coordinator)
     if not days or reason(m):
         return {d: None for d in days}
     first = (dt.date.fromisoformat(days[0]) - dt.timedelta(days=WARMUP_DAYS)).isoformat()
-    lo, hi = _start(first, tz), end if end is not None else _start(_next(days[-1]), tz)
-    series = await _series(hass, m, lo, hi)
-    hours = sorted({h for s in series.values() for h in s if lo <= h < hi})
-    rows, _ = ss.allocate(hours, series, mode=mode_of(coordinator))
+    lo = _start(first, tz)
+    hi = end - end % HOUR_S if end is not None else _start(_next(days[-1]), tz)
+    stats = await _stats(hass, m, lo, hi)
+    series = _merge_series(m, stats)
+    coverage = set.intersection(*(set(stats.get(i, {})) for ids in m.values() for i in ids))
+    seen = {dt.datetime.fromtimestamp(h, tz).date().isoformat()
+            for h in {ts for values in series.values() for ts in values} if lo <= h < hi}
+    # Warm up the battery using complete measured intervals, not a row with
+    # zero fabricated for an unavailable configured meter.
+    hours = sorted(h for h in coverage if lo <= h < hi)
+    mode = mode_of(coordinator)
+    rows, _ = ss.allocate(hours, series, mode=mode)
     imp, exp = await _prices(hass, coordinator, days, tz)
-    has_import = bool(series.get("import"))
     out: dict[str, dict[str, Any] | None] = {}
     for d in days:
-        a, b = _start(d, tz), _start(_next(d), tz)
-        day = [r for r in rows if a <= r["ts"] < b]
-        if not any(r["ts"] in series["hp"] for r in day):
+        a, b = _start(d, tz), min(_start(_next(d), tz), hi)
+        if b <= a or d not in seen:
             out[d] = None
-            continue
-        out[d] = ss.day_block(day, mode=mode_of(coordinator), has_import=has_import,
-                              import_price=imp[d], export_price=exp[d])
+        elif a % HOUR_S or b % HOUR_S or not coverage.issuperset(range(int(a), int(b), HOUR_S)):
+            # An hourly UTC bucket cannot establish a full fractional local day.
+            out[d] = ss.unknown()
+        else:
+            out[d] = ss.day_block((r for r in rows if a <= r["ts"] < b), mode=mode,
+                                 has_import=bool(m["import"]), import_price=imp[d], export_price=exp[d])
     return out
 
 
 async def day_blocks(hass: HomeAssistant, coordinator: Any, *, final: Sequence[str],
                      by_day: Mapping[str, Mapping[str, Mapping[str, Any]]], tz: dt.tzinfo) -> dict[str, Any]:
-    """The finalised days whose ``solar`` block is missing or of another
-    version or method; {} when nothing is to do."""
-    mode = mode_of(coordinator)
-    todo = [d for d in final if not isinstance(blk := ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("solar"), dict)
-            or blk.get("v") != ss.SOLAR_VERSION or blk.get("mode", mode) != mode]
+    """Retry unknown days and replace legacy estimates with verified blocks."""
+    m = meters(hass, coordinator) if final else None
+    if m is None or reason(m):
+        return {}
+    mode, sources = mode_of(coordinator), _sources(m)
+    old = {d: ((by_day[d].get(pr.ALL) or {}).get("data") or {}).get("solar") for d in final}
+    todo = [d for d, blk in old.items() if not isinstance(blk, dict)
+            or not ss.complete(blk) or blk.get("mode") != mode or blk.get("sources") != sources]
     if not todo:
         return {}
     res = await blocks_for(hass, coordinator, todo, tz)
-    return {d: {**b, "mode": mode} for d, b in res.items() if b is not None}
-
+    # A legacy, unverifiable day must not fall through to its old false zero.
+    # An unchanged pending marker retries without rewriting the report.
+    updates = {d: {**(b or ss.unknown()), "mode": mode, "sources": sources}
+               for d, b in res.items() if b is not None or old[d] is not None}
+    return {d: blk for d, blk in updates.items() if old[d] != blk}
 
 def _has_boost(coordinator: Any) -> bool:
     """A Solar boost blueprint reports to the control tracker."""
@@ -156,27 +182,32 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                            "meters": m, "ts": round(now)}
     if why is None:
         t = today.isoformat()
-        y = (today - dt.timedelta(days=1)).isoformat()      # not stored before it is final (2 days)
-        live = await blocks_for(hass, coordinator, [y, t], tz, end=now)
+        y = (today - dt.timedelta(days=1)).isoformat()
+        pending = [(today - dt.timedelta(days=i)).isoformat() for i in reversed(range(rb.FINALISE_AFTER_DAYS + 1))]
+        live = await blocks_for(hass, coordinator, pending, tz, end=now)
         blk = live[t]
         first = min(pr.period_bounds(p, pr.period_key(p, t, ssm), ssm)[0] for p in ("season", "year"))
         rows = await rp.fetch_days(coordinator.db._require(), first, t, pr.ALL)  # pylint: disable=protected-access
-        stored = {r["day"]: b for r in rows if isinstance(b := (r.get("data") or {}).get("solar"), dict)}
-        if (yesterday := live[y]) is not None:
-            stored.setdefault(y, yesterday)
-        if blk is not None:
-            stored[t] = blk
+        sources = _sources(m)
+        stored = {r["day"]: b if b.get("sources") == sources and b.get("mode") == out["mode"] else ss.unknown()
+                  for r in rows if isinstance(b := (r.get("data") or {}).get("solar"), dict)}
+        for day, live_block in live.items():
+            if live_block is not None and (day not in stored or not ss.complete(stored[day])):
+                stored[day] = live_block
         out["today"] = blk
+        recorded = {r["day"] for r in rows} | stored.keys()
         for p in PERIODS:
             a, b = pr.period_bounds(p, pr.period_key(p, t, ssm), ssm)
-            out[p] = ss.aggregate({**v, "day": d} for d, v in stored.items() if a <= d <= b)
+            out[p] = ss.aggregate(({**v, "day": d} for d, v in stored.items() if a <= d <= b),
+                                  expected_days=sum(a <= d <= b for d in recorded))
         out["days"] = [{"day": d, **{k: v.get(k) for k in ("green_kwh", "hp_kwh", "green_pct", "value")}}
                        for d, v in sorted(stored.items())[-RECENT_DAYS:]]
         out["state"] = (out["month"] or {}).get("green_pct")
         if not _has_boost(coordinator):        # #641 PR 5: advice without the blueprint
             yb = stored.get(y) or live[y]
             out["missed"] = ss.missed({**yb, "day": y} if yb else None, cap_kwh=_cap_kwh(coordinator))
-        out["reason"] = None if stored else "no_days"
+        out["reason"] = (None if any(ss.complete(b) for b in stored.values())
+                         else "incomplete" if stored else "no_days")
     coordinator.solar = out
     return out
 

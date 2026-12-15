@@ -70,6 +70,7 @@ def compute(
     hourly_rows: Iterable[Mapping[str, Any]],
     *,
     cutoff_day: str,
+    last_day: str = "9999-12-31",
     localtime: Callable[[float], time.struct_time] = time.localtime,
 ) -> dict[str, Any]:
     """Defrost events, running hours and the weather-aware limit of the
@@ -84,7 +85,7 @@ def compute(
     cycles_with_defrost: dict[str, int] = {}
     for r in daily_rows:
         day = str(r.get("day") or "")
-        if not day or day < cutoff_day:
+        if not cutoff_day <= day <= last_day:
             continue
         cycles_with_defrost[day] = cycles_with_defrost.get(day, 0) + int(_num(r.get("defrost_count")) or 0)
         if str(r.get("mode") or "").lower() in NO_FROST_MODES:
@@ -102,7 +103,7 @@ def compute(
         if str(h.get("mode") or "").lower() in NO_FROST_MODES:
             continue
         day = _day_of(int(ts_hour), localtime)
-        if day < cutoff_day:
+        if not cutoff_day <= day <= last_day:
             continue
         w = max(1.0, _num(h.get("n_samples")) or 1.0)
         rate_w[day] = rate_w.get(day, 0.0) + w * rate_for(temp)
@@ -110,7 +111,7 @@ def compute(
         weight[day] = weight.get(day, 0.0) + w
 
     days = sorted(set(run_s) | set(cycles_with_defrost)
-                  | {d for d in events_by_day if str(d) >= cutoff_day})
+                  | {d for d in events_by_day if cutoff_day <= d <= last_day})
     per_day: list[dict[str, Any]] = []
     expected = 0.0
     events_total = 0

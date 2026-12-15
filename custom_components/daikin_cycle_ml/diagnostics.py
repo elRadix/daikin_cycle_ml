@@ -633,8 +633,9 @@ def _control_budget_snapshot(coord: Any) -> dict[str, Any] | None:
         return None
     now = time.time()
     inst, back = tracker.held_back(now)
-    return {"budget": _cb.usage(tracker.state, now, inst, tracker._backends(), tracker._live()),
-            "held_back": back, "writes_24h": len(tracker.state.get("writes") or [])}
+    budget = _cb.usage(tracker.state, now, inst, tracker._backends(), tracker._live())
+    return {"budget": budget, "held_back": back,
+            "writes_24h": sum(usage["used"] for usage in budget.values())}
 
 
 def _advice_snapshot(coord: Any) -> dict[str, Any] | None:

@@ -28,7 +28,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-SOLAR_VERSION = 1
+SOLAR_VERSION = 2
 MODES = ("proportional", "hp_first")
 MIN_HP_KWH = 0.1            # below this a day's green % is not shown
 SERIES = ("hp", "solar", "import", "export", "b_in", "b_out")
@@ -99,12 +99,25 @@ def day_block(rows: Iterable[Mapping[str, float]], *, mode: str, has_import: boo
             "value": round(value, 2) if value is not None else None, "hours": len(rows)}
 
 
-def aggregate(blocks: Iterable[Mapping[str, Any]]) -> dict[str, Any] | None:
+def unknown() -> dict[str, Any]:
+    """Unavailable attribution, not measured zero."""
+    return {"v": SOLAR_VERSION, "coverage_complete": False}
+
+
+def complete(block: Mapping[str, Any]) -> bool:
+    return block.get("v") == SOLAR_VERSION and block.get("coverage_complete", True) is True
+
+
+def aggregate(blocks: Iterable[Mapping[str, Any]], *, expected_days: int = 0) -> dict[str, Any] | None:
     """A period from its day blocks; None without any."""
-    blocks = [b for b in blocks if isinstance(b, Mapping) and b.get("v") == SOLAR_VERSION]
-    if not blocks:
+    recognized = [b for b in blocks if isinstance(b, Mapping) and b.get("v") in (1, SOLAR_VERSION)]
+    if not recognized:
         return None
-    out: dict[str, Any] = {}
+    blocks = [b for b in recognized if complete(b)]
+    missing = max(len(recognized), expected_days) - len(blocks)
+    if missing:
+        return {**unknown(), "days": len(blocks), "missing_days": missing}
+    out: dict[str, Any] = {"v": SOLAR_VERSION}
     for k in SUMS:
         vals = [v for b in blocks if (v := _num(b.get(k))) is not None]
         out[k] = round(sum(vals), 2 if k == "value" else 3) if vals else None
@@ -125,7 +138,7 @@ def missed(block: Mapping[str, Any] | None, *, cap_kwh: float | None = None) -> 
     could have used is the smaller of the two, and no more than the heat
     the house can store (``cap_kwh``, electric kWh at 1 K); None when it is
     too small to mention."""
-    if not isinstance(block, Mapping) or block.get("v") != SOLAR_VERSION:
+    if not isinstance(block, Mapping) or not complete(block):
         return None
     export, hp, green = _num(block.get("export_kwh")), _num(block.get("hp_kwh")), _num(block.get("green_kwh"))
     if export is None or hp is None:

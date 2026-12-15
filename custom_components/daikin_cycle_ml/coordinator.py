@@ -5110,7 +5110,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not isinstance(end_ts, (int, float)):
             return
         try:
-            tz = _report_sources.report_zone(getattr(self, "hass", None))
+            tz = self._report_zone()
             end_day = _report_sources.local_day(float(end_ts), tz)
             await self.db.async_rollup_day(end_day)
             # v1.19.7 #260: cross-midnight — rollup start_day too so the
@@ -5163,7 +5163,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # the rollup so it is visible on every day it covers (a run
             # crossing midnight shows on both days while still going).
             open_cycle = _open_cycle_from_detector(det)
-            tz = _report_sources.report_zone(getattr(self, "hass", None))
+            tz = self._report_zone()
             for day in _days_covered(open_cycle, now, tz):
                 await db.async_rollup_day(day, open_cycle=open_cycle)
         except Exception:
@@ -6904,17 +6904,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return
         try:
             rows = await _db.async_daily_summary(days=7)
-            self._defrost_7d_sum = sum(
-                int(r.get("defrost_count", 0) or 0) for r in rows
-            )
             _events: dict[str, dict[str, Any]] = {}
             try:
                 _ev = await _db.async_runtime_events_by_day()
                 if isinstance(_ev, dict):
                     _events = _ev
+                await self._refresh_defrost_limit(_db, rows, _events)
             except Exception:
                 _LOGGER.debug("runtime events 7d failed", exc_info=True)
-            await self._refresh_defrost_limit(_db, rows, _events)
             # #667: the legionella cycle needs the BUH: not counted as overuse (option, on by default)
             if (getattr(self, "options", None) or {}).get("buh_penalty_legionella_waived", True):
                 _leg = getattr(_db, "async_legionella_buh_since", None)
@@ -6971,13 +6968,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         follows the weather and the running hours (engine/defrost_limit).
         On a DB error the previous result stays in place."""
         now = time.time()
-        cutoff_day = time.strftime("%Y-%m-%d", time.localtime(now - 7 * 86400.0))
+        tz = self._report_zone()
+        today = _report_sources.local_day(now, tz)
+        cutoff_day = (datetime.date.fromisoformat(today) - timedelta(days=6)).isoformat()
+        start_h, _ = _report_sources.hour_start_bounds(cutoff_day, today, tz)
         try:
-            hourly = await db.async_query_cop_hourly(since_ts=now - 8 * 86400.0)
+            hourly = await db.async_query_cop_hourly(since_ts=start_h * 3600.0, until_ts=now)
         except Exception:
             _LOGGER.debug("cop_hourly for defrost limit failed", exc_info=True)
             return
-        res = defrost_limit.compute(rows, events, hourly or [], cutoff_day=cutoff_day)
+        def localtime(ts: float) -> time.struct_time:
+            return datetime.datetime.fromtimestamp(ts, tz).timetuple()
+
+        res = defrost_limit.compute(
+            rows, events, hourly or [], cutoff_day=cutoff_day, last_day=today, localtime=localtime,
+        )
         self._defrost_7d = res
         self._defrost_7d_sum = int(res["events_7d"])
 

@@ -1,5 +1,13 @@
 # Changelog · Reports card (native)
 
+## [1.9.4] - 2026-12-15
+
+### Fixed
+
+- Show missing solar meter coverage as unavailable, not zero measured
+  generation or a zero green share. Recheck incomplete days when
+  Recorder data returns (#959).
+
 ## [1.9.3] - 2026-12-14
 
 ### Fixed

@@ -8,6 +8,7 @@ Refs #66.
 """
 
 from __future__ import annotations
+import time
 
 import json
 from pathlib import Path
@@ -82,12 +83,15 @@ def _bare_coord(
 def _fake_db_7d(defrost: int = 0, buh: int = 0, cycles: int = 0) -> Any:
     """Fake db returning a single 7d daily_summary row."""
     row = {
+        "day": time.strftime("%Y-%m-%d"),
         "defrost_count": defrost,
         "buh_count": buh,
         "cycles": cycles,
     }
     db = MagicMock()
     db.async_daily_summary = AsyncMock(return_value=[row])
+    db.async_runtime_events_by_day = AsyncMock(return_value={})
+    db.async_query_cop_hourly = AsyncMock(return_value=[])
     return db
 
 

@@ -34,6 +34,11 @@
 
 - Make the Reports comparison regression test independent of the calendar date by seeding its full reference window (#935).
 
+- Leave incomplete solar production and green-share data unknown, then retry
+  those dates when meter evidence returns (#959).
+- Count weekly defrosts over seven Home Assistant dates and report only
+  control writes still inside the rolling 24-hour budget window (#957, #960).
+
 - Preserve published Octopus Agile forecast intervals when the current rate
   comes from a separately bounded sensor quote (#933).
 
