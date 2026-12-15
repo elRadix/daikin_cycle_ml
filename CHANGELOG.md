@@ -17,6 +17,8 @@
 
 ### Fixed
 
+- Make the Reports comparison regression test independent of the calendar date by seeding its full reference window (#935).
+
 - Show a refreshed solar outlook as fresh even if the Planner chart still
   displays cached forecasts for elapsed hours (#928).
 
