@@ -8,6 +8,7 @@
 
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const TABS = ["live", "today", "eff", "curve", "advice", "control"];
+  const TAB_ICON = { live: "↯", today: "☀", eff: "▥", curve: "↗", advice: "◇", control: "⚙" };
   const LVL_ICON = { good: "✅", watch: "⚠️", bad: "⛔", info: "ℹ️" };
   const SIGNED = { cop_ok: 1, td_ok: 1, sh_ok: 1, sh_below: 1, sh_low: 1 };
 
@@ -54,20 +55,27 @@
     return `<span><i class="${i.s || "box"}" style="${st}"></i>${P.data.esc(i.l)}</span>`;
   }).join("")}</div>`;
 
+  const measures = (body, extra = "") => `<div class="eff-metrics ${extra}">${body}</div>`;
+  const unit = (value, fmt, label) => value === null || value === undefined ? "—" : fmt(value) + " " + label;
+
   const sect = (title, extra) => `<div class="sect">${P.data.esc(title)}${extra ? ` <span class="muted">${P.data.esc(extra)}</span>` : ""}</div>`;
 
-  function hero(m, a, t, f) {
+  function healthBadge(a, t, esc) {
+    return `<button class="chip ${a.overall.lvl}" data-act="todo" title="${esc(t.todo_open)}">${LVL_ICON[a.overall.lvl]} ${esc(t["lvl_" + a.overall.lvl])}`
+      + `${a.actions.length ? ` · ${a.actions.length}` : ""}</button>`;
+  }
+
+  function hero(m, t, f) {
     const L = m.live, C = P.charts.C, esc = P.data.esc;
     const mode = L.defrost ? t.defrost : L.buh ? t.buh : L.mode ? t[L.mode] : null;
     const cop = L.cop10 !== null ? L.cop10 : L.cop;
-    return `<div class="hero"><div class="hl"><div class="st ${L.running ? "on" : ""}"><span class="dot"></span>`
-      + `${esc(L.running ? t.running + (mode ? " · " + mode : "") : t.idle)}</div>`
-      + `<div class="big">${esc(L.running ? f.n1(cop) : "—")}</div><div class="muted">${esc(t.cop10)}</div></div>`
-      + `<div class="hr"><div class="pw"><b>${esc(f.n0(L.power10 !== null ? L.power10 : L.power))} W</b> <span class="muted">${esc(t.elec)}</span></div>`
-      + `<div class="pw">→ <b style="color:${C.lwt}">${esc(f.n2(L.kw10 !== null ? L.kw10 : L.kw))} kW</b> <span class="muted">${esc(t.heat_out)}</span></div>`
-      + `<button class="chip ${a.overall.lvl}" data-act="todo" title="${esc(t.todo_open)}">${LVL_ICON[a.overall.lvl]} ${esc(t["lvl_" + a.overall.lvl])}`
-      + `${a.actions.length ? ` · ${a.actions.length}` : ""}</button></div>`
-      + `<div class="note-s">${esc(t.heat_note)}</div></div>`;
+    const running = L.running ? t.running + (mode ? " · " + mode : "") : t.idle;
+    const power = L.power10 !== null ? L.power10 : L.power, heat = L.kw10 !== null ? L.kw10 : L.kw;
+    return P.ui.lead(t.tab_live, running, t.heat_note) + measures(
+      tile(t.lwt, unit(L.lwt, f.n1, "°C")) + tile(t.flow, unit(L.flow, f.n1, "l/min")) + tile(t.dt, unit(L.dt, f.n1, "K")), "three")
+      + `<div class="eff-live-support"><span><b>${esc(L.running ? f.n1(cop) : "—")}</b> ${esc(t.cop10)}</span>`
+      + `<span><b>${esc(unit(power, f.n0, "W"))}</b> ${esc(t.elec)}</span>`
+      + `<span><b style="color:${C.lwt}">${esc(unit(heat, f.n2, "kW"))}</b> ${esc(t.heat_out)}</span></div>`;
   }
 
   /* Liquid − LWT axis: at least −2…10 K, widened to what was measured
@@ -139,42 +147,49 @@
   }
 
   function renderToday(m, a, V, t, f, ui) {
-    const T = m.today, C = P.charts.C;
-    let s = `<div class="tiles">` + tile(t.cop_today, f.n2(T.cop)) + tile(t.el_today, f.n1(T.el) + " kWh")
-      + tile(t.th_today, f.n1(T.th) + " kWh") + tile(t.runtime, f.dur(T.runtime_s)) + tile(t.starts, f.n0(T.starts))
-      + tile(t.cycles, f.n0(T.cycles), T.avgRun !== null ? t.avg_run + " " + f.n0(T.avgRun) + " min" : "")
-      + tile(t.defrosts, f.n0(T.defrosts), T.defrost_s ? f.dur(T.defrost_s) : "", T.defrosts ? C.defrost : null)
-      + tile(t.buh_min, f.dur(T.buh_s), "", T.buh_s ? C.buh : null) + tile(t.duty, f.n0(T.duty) + " %") + `</div>`;
+    const T = m.today, C = P.charts.C, U = P.ui, W = U.design(m.lang);
+    let s = U.lead(W.today, f.n2(T.cop) + " · " + t.cop_today,
+      [unit(T.th, f.n1, "kWh") + " " + t.th_today, unit(T.el, f.n1, "kWh") + " " + t.el_today].join(" · "))
+      + measures(tile(t.el_today, unit(T.el, f.n1, "kWh")) + tile(t.th_today, unit(T.th, f.n1, "kWh"))
+        + tile(t.runtime, f.dur(T.runtime_s)) + tile(t.starts, f.n0(T.starts)));
+    s += U.frame(t.cop_hourly, W.hourNote, P.charts.copBars(m.curve.recentAll, m.now, t, (ms) => f.time(ms))
+      + legend([{ c: C.lwt, l: t.heating }, { c: C.dhw, l: t.dhw }]));
     s += verdict(a, "todayCop", V, t, f);
+    let more = `<div class="tiles">` + tile(t.cycles, f.n0(T.cycles), T.avgRun !== null ? t.avg_run + " " + f.n0(T.avgRun) + " min" : "")
+      + tile(t.defrosts, f.n0(T.defrosts), T.defrost_s ? f.dur(T.defrost_s) : "", T.defrosts ? C.defrost : null)
+      + tile(t.buh_min, f.dur(T.buh_s), "", T.buh_s ? C.buh : null) + tile(t.duty, unit(T.duty, f.n0, "%")) + `</div>`;
     /* #547: what the house and the weather called for so far */
     const X = T.expect;
     if (X) {
-      s += `<div class="tiles">` + tile(t.exp_so_far, f.n1(X.soFar) + " kWh", t.used + " " + f.n1(X.act) + " kWh"
+      more += `<div class="tiles">` + tile(t.exp_so_far, f.n1(X.soFar) + " kWh", t.used + " " + f.n1(X.act) + " kWh"
         + (X.pct !== null ? " (" + (X.pct > 0 ? "+" : "") + f.n0(X.pct) + " %)" : ""))
         + tile(t.exp_today, f.n1(X.day) + " kWh", X.conf ? t.confidence + " " + (t.conf[X.conf] || X.conf) : "")
         + tile(t.exp_tomorrow, f.n1(X.tm) + " kWh", X.tmCop !== null ? "COP " + f.n1(X.tmCop) : "") + `</div>`;
     }
-    if (T.wx) s += `<div class="note">${P.data.esc(T.wx.k === "none" ? t.wx_none : t.wx_err.replace("{e}", T.wx.e))}</div>`;
+    if (T.wx) more += `<div class="note">${P.data.esc(T.wx.k === "none" ? t.wx_none : t.wx_err.replace("{e}", T.wx.e))}</div>`;
     const rows = T.modes.filter((x) => (x.el || 0) > 0 || (x.th || 0) > 0);
     if (rows.length) {
       s += P.ui.sec(ui, "today-mode", t.by_mode, rows.map((x) => t[x.k]).join(" · "), "", `<div class="mt">` + rows.map((x) => `<div class="mr"><span>${P.data.esc(t[x.k])}</span><span>${P.data.esc(f.n1(x.el))} kWh ${P.data.esc(t.elec)}</span>`
         + `<span>${P.data.esc(f.n1(x.th))} kWh ${P.data.esc(t.heat_out)}</span><b>COP ${P.data.esc(f.n2(x.el > 0 ? x.th / x.el : null))}</b></div>`).join("") + `</div>`);
     }
-    s += sect(t.cop_hourly) + P.charts.copBars(m.curve.recentAll, m.now, t, (ms) => f.time(ms))
-      + legend([{ c: C.lwt, l: t.heating }, { c: C.dhw, l: t.dhw }]);
-    return s + verdict(a, "cycles", V, t, f) + verdict(a, "events", V, t, f);
+    s += U.sec(ui, "today-context", W.operating, "", lv(a, "cycles", "events"),
+      more + verdict(a, "cycles", V, t, f) + verdict(a, "events", V, t, f));
+    return s;
   }
 
   function renderEff(m, a, V, t, f, ui) {
     const E = m.eff, S = m.specs, C = P.charts.C, max = Math.max(7, (S.nomCop || 0) + 1, E.week || 0);
     const row = (lab, val) => `<div class="gr"><span>${P.data.esc(lab)}</span>${P.charts.gauge(val, max, C.cop, S.nomCop)}<b>${P.data.esc(f.n2(val))}</b></div>`;
-    let s = sect("COP", t.p10p90 + " " + f.n2(E.p10) + "–" + f.n2(E.p90) + " (" + t.week.toLowerCase() + ")")
-      + `<div class="gauges">${row(t.day, E.day)}${row(t.week, E.week)}${row(t.month, E.month)}</div>`;
+    const U = P.ui, W = U.design(m.lang);
+    const range = E.p10 !== null && E.p90 !== null ? W.hourRange + ": " + f.n2(E.p10) + "–" + f.n2(E.p90) : "";
+    let s = U.lead(W.week, f.n2(E.week) + " COP · " + t.week, range)
+      + U.frame(W.period, "", `<div class="gauges">${row(t.day, E.day)}${row(t.week, E.week)}${row(t.month, E.month)}</div>`);
     const bm = E.byMode || {};
     const modes = ["heating", "dhw", "cooling"].filter((k) => bm[k] && P.data.num(bm[k].cop_mean) !== null);
-    if (modes.length) s += `<div class="tiles">` + modes.map((k) => tile(t[k] + " · " + t.week, f.n2(P.data.num(bm[k].cop_mean)), f.n0(P.data.num(bm[k].n_hours)) + " h")).join("") + `</div>`;
-    s += sect(t.vs_sheet) + `<div class="tiles">` + tile(t.norm, f.n2(E.norm), t.nominal + " " + f.n2(S.nomCop))
-      + tile(t.vs_sheet, E.vsSheet === null ? "—" : (E.vsSheet > 0 ? "+" : "") + f.n1(E.vsSheet) + " %") + `</div>` + verdict(a, "sheet", V, t, f);
+    if (modes.length) s += measures(modes.map((k) => tile(t[k] + " · " + t.week, f.n2(P.data.num(bm[k].cop_mean)), f.n0(P.data.num(bm[k].n_hours)) + " h")).join(""));
+    s += U.sec(ui, "eff-sheet", t.vs_sheet, unit(E.norm, f.n2, "COP"), lv(a, "sheet"),
+      measures(tile(t.norm, f.n2(E.norm), t.nominal + " " + f.n2(S.nomCop))
+        + tile(t.vs_sheet, E.vsSheet === null ? "—" : (E.vsSheet > 0 ? "+" : "") + f.n1(E.vsSheet) + " %")) + verdict(a, "sheet", V, t, f));
     s += P.ui.sec(ui, "eff-spf", t.spf, f.n2(E.spf), lv(a, "spf"), `<div class="gauges">` + `<div class="gr"><span>${P.data.esc(t.spf)}</span>${P.charts.gauge(E.spf, max, C.cop, S.scop35)}<b>${P.data.esc(f.n2(E.spf))}</b></div>`
       + `<div class="gr"><span>${P.data.esc(t.scop35)}</span>${P.charts.gauge(S.scop35, max, "var(--secondary-text-color)")}<b>${P.data.esc(f.n2(S.scop35))}</b></div>`
       + `<div class="gr"><span>${P.data.esc(t.scop55)}</span>${P.charts.gauge(S.scop55, max, "var(--secondary-text-color)")}<b>${P.data.esc(f.n2(S.scop55))}</b></div></div>`
@@ -214,32 +229,32 @@
   const c2Legend = (two, t) => !two ? [] : [{ c: P.charts.C2.adv, l: t.c2_adv, s: "line" }]
     .concat(two.current_curve ? [{ c: P.charts.C2.cur, l: t.c2_cur, s: "dash" }] : [], (two.points || []).length ? ["cool", "ok", "warm"].map((k) => ({ c: P.charts.C2[k], l: t["c2_" + k] })) : []);
   const c2Fill = (tpl, v) => String(tpl).replace(/\{(\w+)\}/g, (k, n) => (v[n] === undefined || v[n] === null ? "" : String(v[n])));
-  function c2Line(two, t) {
-    if (!two) return "";
+  function c2Line(two, t, f, W) {
+    if (!two) return null;
     const cur = two.current_curve;
-    const txt = two.low_lwt_c === undefined || two.low_lwt_c === null ? c2Fill(t.c2_wait, { d: two.days || 0 })
-      : c2Fill(t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c, d: two.fit_days !== undefined && two.fit_days !== null ? two.fit_days : two.days,
-        now: cur ? c2Fill(t.c2_now, { clo: cur.low_lwt_c, chi: cur.high_lwt_c }) : "" });
-    const big = two.low_lwt_c === undefined || two.low_lwt_c === null ? "" : `<div data-c2-big="1" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0">`
+    const valid = [two.low_lwt_c, two.high_lwt_c, two.low_ambient_c, two.high_ambient_c].every(Number.isFinite);
+    const txt = valid ? c2Fill(t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c,
+      d: two.fit_days ?? two.days, now: cur ? c2Fill(t.c2_now, { clo: cur.low_lwt_c, chi: cur.high_lwt_c }) : "" })
+      : c2Fill(t.c2_wait, { d: two.days || 0 });
+    const big = !valid ? "" : `<div data-c2-big="1" class="eff-metrics">`
       + [["1-00", "1-02", two.low_ambient_c, two.low_lwt_c, "low"], ["1-01", "1-03", two.high_ambient_c, two.high_lwt_c, "high"]].map(([a, b, o, l, k]) =>
-        `<div><div style="font-size:1.6em;font-weight:600;color:${P.charts.C2.adv}">${P.data.esc(l)}°</div>`
-        + `<div class="note-k">[${a}] ${P.data.esc(o)}° · [${b}] ${P.data.esc(l)}° · ${P.data.esc((t.c2_conf || {})[(two.confidence || {})[k]] || "")}</div></div>`).join("") + "</div>";
-    return big + `<div class="note" data-c2-line="1">📈 ${P.data.esc(txt)}</div>`;
+        tile(f.fill(W.atOutside, {v: unit(o, f.n1, "°C")}), unit(l, f.n1, "°C"),
+          `[${a}] ${o}° · [${b}] ${l}° · ${(t.c2_conf || {})[(two.confidence || {})[k]] || ""}`)).join("") + "</div>";
+    return { big, note: `<div class="note" data-c2-line="1">📈 ${P.data.esc(txt)}</div>` };
   }
 
   function renderCurve(m, a, V, t, f, ui) {
     const S = m.specs, Cv = m.curve, C = P.charts.C, PT = P.charts.PT, esc = P.data.esc, L = m.live;
-    let s = sect(t.curve_title) + P.charts.curveChart(m, ui.bucket, t, f, pointDetail(m, ui.bucket, t, f))
-      + legend([{ c: PT.hi, l: t.pt_cop_hi, s: "dot" }, { c: PT.mid, l: t.pt_cop_mid, s: "dot" }, { c: PT.lo, l: t.pt_cop_lo, s: "dot" },
-        { c: PT.none, l: t.pt_cop_none, s: "dot" }, { c: C.cop, l: t.measured, s: "line" }, { c: C.buh, l: t.fitted, s: "dash" },
-        ...(Cv.fit ? [{ c: C.buh, l: t.fit_extrap, s: "dotted" }] : []),
-        { c: C.out, l: t.now, s: "dot" }, { c: P.charts.RING, l: t.recent_pts, s: "ring" }, { c: C.defrost, l: t.defrost_zone }]
-        .concat(c2Legend(Cv.two, t)))
-      + `<div class="note-k">${esc(t.pt_key)} ${esc(t.pt_tap)}</div>` + c2Line(Cv.two, t);
-    s += verdict(a, "curveFit", V, t, f) + verdict(a, "curveLive", V, t, f) + renderLwt(a, t, f, m.lang in P.i18n ? m.lang : "en");
-    /* #617: the graph as it was; below it the tiles, then rows that open */
-    s += `<div class="tiles">` + tile(t.tile_now, f.n1(L.lwt) + " °") + tile(t.tile_best, f.n1(m.advice.optimal) + " °")
-      + tile(t.tile_save, f.n1(m.advice.saving) + " %") + tile(t.tile_trend, m.eff.trend === null ? "—" : f.n1(m.eff.trend) + " %") + `</div>`;
+    const U = P.ui, W = U.design(m.lang), c2 = c2Line(Cv.two, t, f, W);
+    const days = Cv.two?.fit_days ?? Cv.two?.days;
+    let s = U.lead(t.tab_curve, W.curve, W.curveNote, c2?.big && Number.isFinite(days) && days > 0 ? f.fill(W.days, {n:days}) : "")
+      + U.frame(t.curve_title, t.pt_key + " " + t.pt_tap, P.charts.curveChart(m, ui.bucket, t, f, pointDetail(m, ui.bucket, t, f))
+        + legend([{ c: PT.hi, l: t.pt_cop_hi, s: "dot" }, { c: PT.mid, l: t.pt_cop_mid, s: "dot" }, { c: PT.lo, l: t.pt_cop_lo, s: "dot" },
+          { c: PT.none, l: t.pt_cop_none, s: "dot" }, { c: C.cop, l: t.measured, s: "line" }, { c: C.buh, l: t.fitted, s: "dash" },
+          ...(Cv.fit ? [{ c: C.buh, l: t.fit_extrap, s: "dotted" }] : []),
+          { c: C.out, l: t.now, s: "dot" }, { c: P.charts.RING, l: t.recent_pts, s: "ring" }, { c: C.defrost, l: t.defrost_zone }]
+          .concat(c2Legend(Cv.two, t))));
+    s += (c2?.big || "") + measures(tile(t.tile_now, unit(L.lwt, f.n1, "°C")) + tile(t.tile_save, unit(m.advice.saving, f.n1, "%")));
     s += P.ui.sec(ui, "curve-24h", t.strip24, "", "", P.charts.strip24(m.day, t, (ms) => f.time(ms)));
     const cop = L.cop10 !== null ? L.cop10 : L.cop, car = P.data.carnot(L.lwt, L.out);
     const eta = cop !== null && car ? cop / car : null;
@@ -263,6 +278,10 @@
       + `<span>${esc(t.spec_buh)}</span><b>${esc(f.n0(S.buhAbove))} °C</b><span>${esc(t.spec_off)}</span><b>${esc(f.n0(S.offAbove))} °C</b>`
       + `<span>${esc(t.formula)}</span><b>${esc(fit ? "LWT = " + f.n1(fit.a) + (fit.b < 0 ? " − " : " + ") + f.n2(Math.abs(fit.b)) + " × T_out" : "—")}</b>`
       + `<span>${esc(t.samples)}</span><b>${esc(f.n0(n))} · ${esc(Cv.pts.length)} ${esc(t.bands)}</b></div></div>`);
+    s += U.sec(ui, "curve-setting", W.settings, "", a.lwt.some((x) => x.lvl === "bad") ? "bad"
+      : a.lwt.some((x) => x.lvl === "watch") ? "watch" : lv(a, "curveFit", "curveLive"),
+      (c2?.note || "") + measures(tile(t.tile_best, unit(m.advice.optimal, f.n1, "°C")) + tile(t.tile_trend, unit(m.eff.trend, f.n1, "%")))
+      + verdict(a, "curveFit", V, t, f) + verdict(a, "curveLive", V, t, f) + renderLwt(a, t, f, m.lang in P.i18n ? m.lang : "en"));
     return s;
   }
 
@@ -354,11 +373,19 @@
       + (c.off ? `<div class="note">${esc(t.ctl_off)}</div>` : "");
   }
 
-  function renderAdvice(m, a, V, t, f) {
+  function renderAdvice(m, a, V, t, f, ui) {
     const A = m.advice, esc = P.data.esc, L = m.live, lang = m.lang in P.i18n ? m.lang : "en";
     /* #42: on hold (no apply) while the main advice says a curve change will not help */
     const hold = P.diagnose.held(a), x = hold ? Object.assign({}, a.advice, { lvl: "info" }) : a.advice;
-    let s = renderTodo(a, V, t, f, lang) + `<div class="adv ${x.lvl}"${hold ? ' data-held="1"' : ""}><div class="tl">${esc(t.advice_title)}</div>`
+    const U = P.ui, W = U.design(lang), D = P.diagnose.T[lang], main = a.dx.head;
+    const advice = (hold ? D.dx_held + " " : "") + f.fill(V[x.k], x.p);
+    let s = U.lead(t.tab_advice + " · " + W.advice, main ? f.fill(D[main.id + "_t"], main.p) : advice,
+      main ? f.fill(D[main.id + "_a"], main.p) : "")
+      + measures(tile(t.room, unit(L.room, f.n1, "°C")) + tile(W.roomTarget, unit(L.roomSp, f.n1, "°C"))
+        + tile(t.setpoint_now, unit(A.setpoint, f.n1, "°C")) + tile(t.confidence, unit(A.confidence === null ? null : A.confidence * 100, f.n0, "%")))
+      + `<div class="eff-link-row"><b>${esc(W.review)}</b><button type="button" class="ctl" data-act="tab" data-tab="curve">${esc(t.tab_curve)} →</button></div>`
+      + U.sec(ui, "advice-evidence", D.dx_title, String(a.actions.length), main?.lvl, renderTodo(a, V, t, f, lang))
+      + `<div class="adv ${x.lvl}"${hold ? ' data-held="1"' : ""}><div class="tl">${esc(t.advice_title)}</div>`
       + `<div class="at">${hold ? esc(P.diagnose.T[lang].dx_held) + " " : ""}${esc(f.fill(V[x.k], x.p))}</div>`
       + `<div class="cells">` + tile(t.setpoint_now, f.n1(A.setpoint) + " °") + tile(t.setpoint_new, f.n1(!hold && A.target !== null && /^ad_(lower|raise)/.test(x.k) ? A.target : A.setpoint) + " °")
       + tile(t.saving, f.n1(!hold && x.k === "ad_lower" ? A.saving : 0) + " %") + tile(t.confidence, f.n0(A.confidence === null ? null : A.confidence * 100) + " %") + `</div>`
@@ -401,20 +428,23 @@
     const alt = (a.dx && a.dx.head && a.dx.head.alt) || {};
     const V = Object.assign({}, P.verdicts[lang]);
     for (const key of Object.keys(alt)) if (a[key]) V[a[key].k] = (P.diagnose.T[lang] || P.diagnose.T.en)[alt[key]];
-    const tabs = (Array.isArray(config.tabs) && config.tabs.length ? config.tabs : TABS).filter((x) => TABS.includes(x));
+    const enabled = (Array.isArray(config.tabs) && config.tabs.length ? config.tabs : TABS).filter((x) => TABS.includes(x));
+    const tabs = enabled.length ? enabled : TABS;
     const tab = tabs.includes(ui.tab) ? ui.tab : tabs[0];
-    const head = `<div class="head"><div class="ic">📈</div><div class="hm"><div class="ht">${esc(config.title || t.title)}${m.model ? " · " + esc(m.model) : ""}</div>`
-      + `<div class="hs">${esc(t.subtitle)}${m.meta ? " · " + esc(m.meta) : ""}</div></div></div>`;
+    const head = `<div class="head"><div class="ic" aria-hidden="true">📈</div><div class="hm"><div class="ht" id="eff-title">${esc(config.title || t.title)}</div>`
+      + `<div class="hs" title="${esc([t.subtitle, m.meta].filter(Boolean).join(" · "))}">${[m.model || m.meta ? "Daikin Cycle ML" : t.subtitle, m.model || m.meta].filter(Boolean).map(esc).join(" · ")}</div></div>`
+      + (m.ok ? healthBadge(a, t, esc) : "") + `</div>`;
     if (!m.ok) return head + `<div class="body"><div class="note warn">⚠️ ${esc(t.not_found)}</div></div>`;
-    let s = head + hero(m, a, t, f) + `<div class="tabs n${tabs.length}" role="tablist">`
-      + tabs.map((k, i, all, lv = k === "control" ? P.control.level(m) : a.tabLvl[k]) => `<button role="tab" class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" data-act="tab" data-tab="${k}">${esc(t["tab_" + k])}`
-        + (lv === "bad" || lv === "watch" ? `<i class="tdot ${lv}" role="img" aria-label="${esc(t["lvl_" + lv])}"></i>` : "") + `</button>`).join("")
-      + `</div><div class="body">`;
-    if (tab === "live") s += renderLive(m, a, V, t, f, ui, config);
+    let s = head + `<div class="tabs n${tabs.length}" style="--eff-tab-count:${tabs.length}" role="tablist" aria-labelledby="eff-title">`
+      + tabs.map((k, i, all, lv = k === "control" ? P.control.level(m) : a.tabLvl[k]) => `<button type="button" role="tab" id="eff-tab-${k}" class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" title="${esc(t["tab_" + k])}"${k === "eff" ? ` aria-label="${esc(t.tab_eff + (lv === "bad" || lv === "watch" ? " · " + t["lvl_" + lv] : ""))}"` : ""} aria-controls="eff-panel" tabindex="${k === tab ? 0 : -1}" data-act="tab" data-tab="${k}">`
+        + `<span class="ti" aria-hidden="true">${TAB_ICON[k]}</span><span class="tn">${k === "eff" ? `<span class="eff-long-name">${esc(t.tab_eff)}</span><span class="eff-short-name">COP</span>` : esc(t["tab_" + k])}`
+        + (lv === "bad" || lv === "watch" ? `<i class="tdot ${lv}" role="img" aria-label="${esc(t["lvl_" + lv])}"></i>` : "") + `</span></button>`).join("")
+      + `</div><div class="body" id="eff-panel" role="tabpanel" aria-labelledby="eff-tab-${tab}" data-eff-panel="${tab}">`;
+    if (tab === "live") s += hero(m, t, f) + renderLive(m, a, V, t, f, ui, config);
     else if (tab === "today") s += renderToday(m, a, V, t, f, ui);
     else if (tab === "eff") s += renderEff(m, a, V, t, f, ui);
     else if (tab === "curve") s += renderCurve(m, a, V, t, f, ui);
-    else if (tab === "advice") s += renderAdvice(m, a, V, t, f);
+    else if (tab === "advice") s += renderAdvice(m, a, V, t, f, ui);
     else if (tab === "control") s += P.control.render(m, t, f, ui);
     if (config.show_help !== false) s += renderHelp(m, a, V, t, f, tab, ui.help !== false);
     return s + `</div>`;

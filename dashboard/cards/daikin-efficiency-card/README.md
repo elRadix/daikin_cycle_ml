@@ -15,24 +15,20 @@ card itself: nothing to install, no YAML to paste.
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
-| English | Italiano |
-|---|---|
-| ![Tab tour](tabs.gif) | ![Giro delle schede](tabs-it.gif) |
+[All six tabs on a phone](screenshot-aligned-tabs.png) ·
+[Curve in dark mode](screenshot-aligned-curve-dark.png)
 
-| Live | Today | Efficiency | Curve | Advice | Control | Dark |
-|---|---|---|---|---|---|---|
-| [![Live](preview.png)](screenshot-live.png) | [![Today](thumb-today.png)](screenshot-today.png) | [![Efficiency](thumb-eff.png)](screenshot-eff.png) | [![Curve](thumb-curve.png)](screenshot-curve.png) | [![Advice](thumb-advice.png)](screenshot-advice.png) | [![Control](thumb-control.png)](screenshot-control.png) | [![Dark](thumb-dark-live.png)](screenshot-dark-live.png) |
+These native screenshots use synthetic data. Live keeps its existing charts.
+The Curve tab keeps measured COP points, fitted and suggested curves, the
+24-hour defrost and backup-heat strip, readings and unit specifications.
+The six tabs share the same header, navigation and visual hierarchy as
+Planner & Control.
 
-Full tabs:
+## Earlier control example
 
-![Live tab](screenshot-live.png)
-![Today tab](screenshot-today.png)
-![Efficiency tab](screenshot-eff.png)
-![Curve tab](screenshot-curve.png)
-![Advice tab](screenshot-advice.png)
-![Control tab showing the LWT Comfort Trim read-only heat estimate](screenshot-control.png)
+[Control tab showing the LWT Comfort Trim read-only heat estimate](screenshot-control.png).
 
-**LWT Comfort Trim heat estimate (beta)** · In **Control → Active now**, a
+**LWT Comfort Trim heat estimate (beta)** · In the previous controls under **Control → Active now**, a
 recent trim target change observed by Home Assistant can show an estimated
 range of heat reaching the room. The screenshot uses demo data. The range is
 modeled, not a room heat measurement or proof that the trim caused the heat.

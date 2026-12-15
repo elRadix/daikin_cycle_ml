@@ -33,6 +33,7 @@ Notes found while reading:
 |---|---|---|---|
 | #653 | Roadmap: planning and control programme | epic | open |
 | #1006 | Planner & Control: blueprint inventory, settings and updates | post-beta.4 | Selected design A; navigation and read-only review first. Guarded batch writes and direct settings saves remain open. |
+| #1007 | Shared native-card design: Efficiency first | post-beta.4 | Six Efficiency tabs aligned. Time navigation and point inspection are tracked separately in #1008; other card migrations remain open. |
 | #646 | Shared control foundations: fail-safe, budget, priority, backtest, readiness, heat model | M0 | open |
 | #397 | Altherma model coverage and installation metadata | post-beta.2 | backport done on beta (`035a08d`), unreleased; field checks remain open |
 | #802 | Room Start/Stop can send redundant Heat at shutdown | M7.5 follow-up | done on beta (`ddc5f0a`), unreleased |
@@ -481,3 +482,4 @@ tests under xdist (pass alone).
 | 42a1c3f | #996 / #994: sync hybrid detector defrost/restart continuity, the 48-hour boundary, run-segment labels and Home Assistant local-day COP into beta. Hosted CI, HACS and Hassfest passed. |
 | c39f0fd | #1002 / #1001: integrate the stable `v1.41.0` tree into beta. Daily Summary 1.7.2 adds observed hybrid phases and session bars for supported P1/P2 and ESPAltherma setups while retaining beta Planner, Savings and Reports. Tests use synthetic hybrid data; live ESPAltherma gas-on reporting remains unverified. |
 | b476738 | #1005 / #1004: collect prospective preview coverage for Room Start/Stop, Turnover Guard and Comfort Trim before installation. Historical estimates remain separate from observed outcomes. Full CI at 100% branch coverage, HACS and Hassfest passed. Exact-match evidence reuse and a shorter Act trial remain open. |
+| 4a3d195 | #1009 / #1006: Planner & Control 2.14.0 adds scoped automation inventory, read-only version review and a Home Assistant editor handoff. Efficiency retains diagnostics and a compatibility fallback. Exact beta tree matches tested CI; HACS and Hassfest passed. Bulk writes, direct saves and one-tap creation remain open. |
