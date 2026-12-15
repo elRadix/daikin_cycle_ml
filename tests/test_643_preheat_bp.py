@@ -8,6 +8,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from custom_components.daikin_cycle_ml.engine import price_shift as ps
 from homeassistant.core import HomeAssistant
 from tests.test_574_blueprints import DCM, HASS, _automation_attrs, _run, _setup, _stop
@@ -17,6 +19,12 @@ ME = "automation.bp"
 CTRL = "sensor.dcm_control"
 OFFSET = "number.hp_leaving_water_offset"
 ROOM = "climate.hp_room_temperature"
+
+
+@pytest.fixture(autouse=True)
+def _freeze_between_periodic_triggers(freezer: Any) -> None:
+    """These tests trigger explicitly; a scheduled run would repeat mock writes."""
+    freezer.move_to("2026-12-14T12:01:30+00:00")
 
 
 def _shift(kind: str = "preheat", *, now_in: bool = True, solar: bool = False, defrost: bool = False,

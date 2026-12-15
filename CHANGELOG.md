@@ -38,6 +38,9 @@
 - Keep a running P1/P2 cycle open when its mapped compressor signal drops
   out and no qualified reading confirms activity or a stop (#1081).
 
+- Keep scheduled runs from interfering with manually triggered Preheat and
+  Comfort Trim tests. Blueprint schedules and behavior are unchanged (#1083).
+
 - Recognize the P1/P2 bridge's R1T-only leaving-water sensor without
   requiring an absent R2T reading (#1072).
 
