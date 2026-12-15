@@ -56,6 +56,10 @@
 - Keep the selected Reports period when changing mode if it has data;
   otherwise open the newest available report for that mode (#1030).
 
+- Keep keyboard focus on the same Efficiency Live event when newer rows
+  arrive. If that event disappears, return focus to the event list
+  heading without jumping the chart (#1022).
+
 - Package the existing brand logo at Home Assistant's standard and
   high-density sizes, and declare the optional blueprint components
   used by Planner & Control (#1006).

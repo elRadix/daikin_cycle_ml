@@ -282,6 +282,19 @@
         return true;
       },
   };
+  function preserveEventFocus(root, patch) {
+    const active = root.activeElement;
+    const key = active?.matches?.(".live-events [data-act='live-event']") && active.getAttribute("data-key");
+    patch();
+    if (!key || root.activeElement?.getAttribute("data-key") === key) return;
+    // The positional DOM patch can reuse a focused button for a different
+    // event when a newer row is inserted or retained history rolls forward.
+    const list = root.querySelector(".live-events");
+    const sameEvent = list?.open && [...list.querySelectorAll("[data-act='live-event']")]
+      .find(button => button.getAttribute("data-key") === key);
+    (sameEvent || list?.querySelector("summary"))?.focus({ preventScroll:true });
+  }
+
   function bind(card) {
     card.shadowRoot.addEventListener("keydown", (ev) => card._liveKey(ev));
     card.shadowRoot.addEventListener("pointerdown", (ev) => card._liveDown(ev));
@@ -289,6 +302,6 @@
     card.shadowRoot.addEventListener("pointerup", (ev) => card._liveUp(ev));
     card.shadowRoot.addEventListener("pointercancel", (ev) => card._liveUp(ev, true));
   }
-  P.liveUI = { STYLE: LIVE_STYLE, pick: lang => (LT[lang] || LT.en)[9], methods, bind, renderTimeline, parseHistory, appendLive };
+  P.liveUI = { STYLE: LIVE_STYLE, pick: lang => (LT[lang] || LT.en)[9], methods, bind, preserveEventFocus, renderTimeline, parseHistory, appendLive };
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

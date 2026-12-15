@@ -102,6 +102,36 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const zoom = await sync(), event = Date.parse(D.case.now)/1000-12000;
       assert.equal(zoom[1]-zoom[0],1800); assert(zoom[0]<=event&&event<=zoom[1]);
       await p.screenshot({path:D.dir+"/live-"+width+"-event.png",fullPage:true});
+      // A newer event must not silently retarget a keyboard-focused row.
+      const eventList = p.locator(".live-events");
+      const eventRows = eventList.locator('[data-act="live-event"]');
+      await p.waitForFunction(()=>document.querySelector("#eff")._ui.open["live-events"]===true);
+      const focusedKey = await eventRows.first().getAttribute("data-key");
+      await eventRows.first().focus();
+      const focusedEvent = () => p.evaluate(() => {
+        const node = document.querySelector("#eff").shadowRoot.activeElement;
+        return node?.dataset.key || node?.localName;
+      });
+      assert.equal(await focusedEvent(),focusedKey);
+      await p.evaluate(now => {
+        const card = document.querySelector("#eff");
+        card._buf.spans.defrost_active.push({t:now-2500,on:true},{t:now-2400,on:false});
+        card._sig = null; card._draw();
+      }, Date.parse(D.case.now)/1000);
+      assert.equal(await eventRows.count(),2);
+      assert.notEqual(await eventRows.first().getAttribute("data-key"),focusedKey);
+      assert.equal(await focusedEvent(),focusedKey);
+      assert.equal(await eventRows.nth(1).getAttribute("aria-pressed"),"true");
+      assert.deepEqual(await win(),zoom);
+      await p.evaluate(start => {
+        const card = document.querySelector("#eff");
+        card._buf.spans.defrost_active = card._buf.spans.defrost_active.filter(event=>event.t!==start);
+        card._sig = null; card._draw();
+      }, event);
+      assert.equal(await eventRows.count(),1);
+      assert.equal(await focusedEvent(),"summary");
+      assert(await eventList.locator("summary").evaluate(el=>el.getRootNode().activeElement===el));
+      assert.deepEqual(await win(),zoom);
       await p.locator('[data-act="live-now"]').click();
       assert.equal((await sync())[1],Date.parse(D.case.now)/1000+.6);
       assert.equal(await p.locator('[data-act="live-now"]').isDisabled(),true);

@@ -371,7 +371,9 @@
         const a = P.assess.assess(m);
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", m.lang);
-        dcmPatch(root, P.render.render(m, a, this._config, this._ui, this._setup?.isOpen?.() || false)); if (this._ui.tab === "control" && this._ui.ctlLegacy && m.ctl?.a.blueprint_catalog) P.bpsync.load(this);   /* #625 */
+        const html = P.render.render(m, a, this._config, this._ui, this._setup?.isOpen?.() || false);
+        P.liveUI.preserveEventFocus(this.shadowRoot, () => dcmPatch(root, html));
+        if (this._ui.tab === "control" && this._ui.ctlLegacy && m.ctl?.a.blueprint_catalog) P.bpsync.load(this);   /* #625 */
         this._diagInfo = { lang: m.lang, ids: m.ids };
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
