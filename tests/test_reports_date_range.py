@@ -30,7 +30,9 @@ def test_range_reference():
 
 
 async def test_range_report_equals_the_stored_period(tmp_path):
-    db = await _db_with_history(tmp_path, days=75)
+    # The month containing today - 45 days plus its preceding reference window
+    # can reach 106 days back when the selected month has 31 days.
+    db = await _db_with_history(tmp_path, days=110)
     try:
         conn = db._require()
         month = await rq.get_report(conn, period_type="month", key=_day(45)[:7])
