@@ -44,7 +44,7 @@ def test_advice_and_solar_potential_in_four_locales(example: dict[str, Any]) -> 
     out = card._node({lang: {**example, "lang": lang} for lang in card.LANGS})
     for lang in card.LANGS:
         case, labels = out["cases"][lang], out["i18n"][lang]
-        assert case["model"]["tabs"] == ["today", "plan", "water", "savings", "advice", "settings"]
+        assert case["model"]["tabs"] == ["today", "plan", "water", "savings", "advice", "control"]
         assert set(labels["al"]) == set(out["i18n"]["en"]["al"])
         assert set(labels["al"]["status"]) == set(out["i18n"]["en"]["al"]["status"])
         log = case["html"]["advice"]
