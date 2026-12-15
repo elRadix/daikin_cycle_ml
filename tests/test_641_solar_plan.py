@@ -319,3 +319,88 @@ async def test_planner_without_meters_or_storage(hass: HomeAssistant, monkeypatc
 
 async def _async(v: Any) -> Any:
     return v
+
+
+async def test_manual_battery_soc_keeps_metering_and_reserves_solar(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#956: the Energy Dashboard and a manual SoC sensor are complementary."""
+    from custom_components.daikin_cycle_ml.engine import energy_detect as ed
+
+    c = await _with_history(hass)
+    _setup_energy(c)
+    now = _now() - 4 * H
+    c.options = {**c.options, "battery_target_soc": 60, "floor_area_m2": 120,
+                 "heating_system": "underfloor", "screed_cm": 6}
+    prefs = {"energy_sources": [
+        {"type": "battery", "stat_energy_to": "sensor.bat_in", "stat_energy_from": "sensor.bat_out",
+         "stat_soc": "sensor.auto_soc", "capacity": 10.0},
+    ]}
+    opts = {"energy_battery": "sensor.manual_soc"}
+
+    def detect_battery(prefs: dict[str, Any], opts: dict[str, Any]) -> dict[str, Any]:
+        line = ed.detect(prefs, [], model="", overrides=opts, heat_pump_entities=[])["lines"]["battery"]
+        c.energy_setup["lines"]["battery"] = line
+        return line
+
+    async def forecast(hass: HomeAssistant, coordinator: Any) -> dict[float, float]:
+        return {now + k * H: 6000.0 for k in range(10)}
+
+    monkeypatch.setattr(pb, "solar", forecast)
+    hourly = _hourly_fake(4.0)
+    monkeypatch.setattr(es, "_hourly", hourly)
+    hass.states.async_set("sensor.manual_soc", "20")
+    hass.states.async_set("sensor.auto_soc", "90")
+
+    line = detect_battery(prefs, opts)
+    assert line["soc"] == line["entity"] == "sensor.manual_soc"
+    assert line["ins"] == ["sensor.bat_in"] and line["outs"] == ["sensor.bat_out"]
+    assert line["capacity_kwh"] == 10.0
+    res = await spl.async_refresh(hass, c, now=now)
+    assert res["soc"] == 20.0 and res["battery_need_kwh"] == 4.0
+    assert res["plan"]["battery_kwh"] == 4.0 and res["plan"]["ok"]
+    assert res["plan"]["spare_kwh"] < res["plan"]["pv_kwh"] - 4.0
+
+    for state in ("unavailable", "-1", "101", "inf"):
+        hass.states.async_set("sensor.manual_soc", state)
+        blocked = await spl.async_refresh(hass, c, now=now)
+        assert blocked["reason"] == "battery_unverified" and blocked["battery_need_kwh"] is None
+        assert blocked["forecast_kwh"] > 0 and not blocked["plan"]["rows"]
+        assert spl.next_boost(blocked) is None
+    planner = await pb.async_refresh(hass, c, now=now)
+    assert planner["solar_plan_reason"] == "battery_unverified" and not planner["spare"]
+    assert all(a["kind"] != "solar_boost" for a in planner["actions"])
+
+    # No charge history: keep a known 4 kWh demand, but do not assume the charge rate.
+    async def without_charge(*args: Any) -> dict[str, Any]:
+        res = await hourly(*args)
+        res.pop("sensor.bat_in")
+        return res
+
+    hass.states.async_set("sensor.manual_soc", "20")
+    monkeypatch.setattr(es, "_hourly", without_charge)
+    blocked = await spl.async_refresh(hass, c, now=now)
+    assert blocked["reason"] == "battery_unverified" and blocked["battery_need_kwh"] == 4.0
+
+    detect_battery({}, opts)
+    blocked = await spl.async_refresh(hass, c, now=now)
+    assert blocked["reason"] == "battery_unverified" and blocked["battery_need_kwh"] is None
+
+    for source, overrides, expected in ((prefs, {}, 90.0), ({}, {}, None),
+                                        (prefs, {**opts, "energy_not_used": ["battery"]}, None)):
+        detect_battery(source, overrides)
+        clear = await spl.async_refresh(hass, c, now=now)
+        assert clear["soc"] == expected and clear["battery_need_kwh"] == 0.0
+        assert clear["plan"]["rows"] and clear["reason"] != "battery_unverified"
+
+    planner = await pb.async_refresh(hass, c, now=now)
+    assert "solar_plan_reason" not in planner
+
+
+def test_battery_allocation_cannot_use_nonfinite_capacity_or_charge_power() -> None:
+    line = {"status": "found", "capacity_kwh": 10.0}
+    assert spl._battery_need(line, None, None, 0) == (0.0, True)
+    for capacity in (float("inf"), 0.0, -1.0):
+        assert spl._battery_need(line, {"capacity_kwh": capacity}, 20, 60) == (None, False)
+    for power in (float("inf"), 0.0, -1.0):
+        assert spl._battery_need(line, {"max_charge_kw": power}, 20, 60) == (4.0, False)

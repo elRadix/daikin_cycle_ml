@@ -25,6 +25,10 @@
 
 ### Fixed
 
+- Preserve Energy Dashboard battery meters and capacity when a manual charge level
+  sensor is selected. Solar Planner reserves battery energy before recommending a
+  heating boost and explains when it cannot verify that reserve (#956).
+
 - Make the Reports comparison regression test independent of the calendar date by seeding its full reference window (#935).
 
 - Preserve published Octopus Agile forecast intervals when the current rate

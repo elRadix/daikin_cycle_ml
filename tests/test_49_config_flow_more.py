@@ -8,6 +8,10 @@ from unittest.mock import AsyncMock, MagicMock
 from custom_components.daikin_cycle_ml import config_flow as cf
 
 
+class _OptionsFlow(cf.DaikinCycleMLOptionsFlow):
+    """Test class; mocks must not replace the real options-flow descriptor."""
+
+
 def _hass(source_state=None):
     h = MagicMock()
     h.states = MagicMock()
@@ -95,7 +99,7 @@ def test_reconfigure_basic_form_no_input():
 
 
 def test_options_flow_notifications_form():
-    flow = cf.DaikinCycleMLOptionsFlow()
+    flow = _OptionsFlow()
     flow.hass = _hass()
     entry = MagicMock()
     entry.entry_id = "x"
@@ -109,7 +113,7 @@ def test_options_flow_notifications_form():
 
 
 def test_options_flow_test_notification_submit():
-    flow = cf.DaikinCycleMLOptionsFlow()
+    flow = _OptionsFlow()
     flow.hass = _hass()
     entry = MagicMock()
     entry.entry_id = "x"
@@ -132,7 +136,7 @@ def test_options_flow_test_notification_submit():
 
 
 def test_options_flow_test_notification_result():
-    flow = cf.DaikinCycleMLOptionsFlow()
+    flow = _OptionsFlow()
     flow.hass = _hass()
     entry = MagicMock()
     entry.entry_id = "x"
@@ -146,7 +150,7 @@ def test_options_flow_test_notification_result():
 
 
 def test_options_flow_test_notification_result_submit():
-    flow = cf.DaikinCycleMLOptionsFlow()
+    flow = _OptionsFlow()
     flow.hass = _hass()
     entry = MagicMock()
     entry.entry_id = "x"

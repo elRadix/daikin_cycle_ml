@@ -8,8 +8,12 @@ from unittest.mock import AsyncMock, MagicMock
 from custom_components.daikin_cycle_ml import config_flow as cf
 
 
+class _OptionsFlow(cf.DaikinCycleMLOptionsFlow):
+    """Test class; mocks must not replace the real options-flow descriptor."""
+
+
 def _flow(coord):
-    flow = cf.DaikinCycleMLOptionsFlow()
+    flow = _OptionsFlow()
     flow.hass = MagicMock()
     flow.hass.config_entries = MagicMock()
     entry = MagicMock()
