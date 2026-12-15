@@ -149,3 +149,18 @@ Missing, invalid, or oversized origin and state evidence fences the fixture.
 This tests selected process-reopen and injected-failure boundaries. It does not
 prove power-loss durability, non-cooperating writers, the Home Assistant Store
 or lifecycle, or eligibility to dispatch to an actual device.
+
+## 12. Abrupt mock process-death cutpoints
+
+The integrated fixture also exits a test-owned child abruptly before the
+reservation commits, after the durable dispatch-risk marker but before the
+fake endpoint, and after one independently counted fake handoff but before
+journaling admission or outcome. A fresh process reopens the existing bytes.
+Before reservation it sees the prior snapshot. After either marked exit it
+retains the unresolved hold and action claim, cannot recover a handoff permit,
+and neither repeats nor releases the action. The externally recorded fake call
+counts are zero, zero, and one respectively.
+
+This completes the tested scalar mock crash matrix only. It is not a power-loss
+or Home Assistant runtime proof, a field qualification, or an authorization to
+introduce a native production execution route.
