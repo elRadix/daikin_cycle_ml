@@ -34,9 +34,24 @@
   /* decimals that show the axis step: 0.5 steps need one, 0.25 two */
   const stepDec = (a, dec) => Math.max(dec, a.step >= 1 ? 0 : a.step >= 0.1 ? 1 : 2);
 
+  function runs(n, measured, adjacent) {
+    const out = [];
+    let run = [];
+    for (let i = 0; i < n; i++) {
+      const present = measured(i);
+      if (run.length && (!present || !adjacent(i))) {
+        out.push(run);
+        run = [];
+      }
+      if (present) run.push(i);
+    }
+    if (run.length) out.push(run);
+    return out;
+  }
+
   /* opts: { title, labels, bars: {values, name, color, dec}, lines: [{values,
      name, color, dec, right, dash}], band: {lo, hi, name}, hi: index, avg,
-     f: number formatter, unitL, unitR } */
+     f: number formatter, unitL, unitR, hourlyTs: optional epoch seconds } */
   function chart(opts) {
     const E = P.model.esc, f = opts.f, labels = opts.labels || [];
     const n = labels.length;
@@ -49,8 +64,12 @@
     if (!aL && !aR) return "";
     const W = 340, H = 158, pl = 30, pr = aR ? 30 : 8, pt = 16, pb = 20;
     const decR = Math.max(0, ...lines.filter((l) => l.right).map((l) => (l.dec === undefined ? 1 : Math.min(1, l.dec))));
-    const iw = W - pl - pr, ih = H - pt - pb, bw = iw / n;
-    const x = (i) => pl + bw * (i + 0.5);
+    const hourly = Array.isArray(opts.hourlyTs) && opts.hourlyTs.length === n
+      && opts.hourlyTs.every((ts, i, tt) => Number.isFinite(ts) && (!i || ts > tt[i - 1])) ? opts.hourlyTs : null;
+    const slot = (i) => hourly ? (hourly[i] - hourly[0]) / 3600 : i;
+    const adjacent = (i) => !hourly || hourly[i] - hourly[i - 1] <= 3600;
+    const iw = W - pl - pr, ih = H - pt - pb, bw = iw / (slot(n - 1) + 1);
+    const x = (i) => pl + bw * (slot(i) + 0.5);
     const yOf = (a, v) => pt + ih - ((v - a.lo) / (a.hi - a.lo)) * ih;
     let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${E(opts.title)}" class="chart">`;
     /* gridlines + left / right values */
@@ -69,10 +88,19 @@
     if (aR && opts.unitR) s += `<text x="${W - pr + 4}" y="8" class="ax u r">${E(opts.unitR)}</text>`;
     /* band (coldest – warmest) */
     if (opts.band && aL) {
-      let top = "", bot = "";
-      opts.band.hi.forEach((v, i) => { if (ok(v) && ok(opts.band.lo[i])) top += (top ? " L" : "M") + x(i).toFixed(1) + " " + yOf(aL, v).toFixed(1); });
-      for (let i = n - 1; i >= 0; i--) if (ok(opts.band.hi[i]) && ok(opts.band.lo[i])) bot += " L" + x(i).toFixed(1) + " " + yOf(aL, opts.band.lo[i]).toFixed(1);
-      if (top) s += `<path d="${top}${bot} Z" fill="${COL.band}"><title>${E(opts.band.name)}</title></path>`;
+      const { lo, hi, name } = opts.band;
+      for (const run of runs(n, (i) => ok(lo[i]) && ok(hi[i]), adjacent)) {
+        if (run.length === 1) {
+          const i = run[0], xx = x(i).toFixed(1);
+          s += `<line class="band-point" x1="${xx}" x2="${xx}" y1="${yOf(aL, lo[i]).toFixed(1)}" y2="${yOf(aL, hi[i]).toFixed(1)}"`
+            + ` stroke="${COL.out}" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"><title>${E(labels[i])} · ${E(name)}: ${E(f(lo[i], 1))}–${E(f(hi[i], 1))}</title></line>`;
+        } else {
+          const point = (i, v) => x(i).toFixed(1) + " " + yOf(aL, v).toFixed(1);
+          const top = run.map((i) => point(i, hi[i]));
+          const bot = [...run].reverse().map((i) => point(i, lo[i]));
+          s += `<path d="M${top.concat(bot).join(" L")} Z" fill="${COL.band}"><title>${E(name)}</title></path>`;
+        }
+      }
     }
     /* bars */
     if (opts.bars && aL) {
@@ -94,10 +122,9 @@
     for (const l of lines) {
       const a = l.right ? aR : aL;
       if (!a) continue;
-      let d = "";
-      l.values.forEach((v, i) => { if (ok(v)) d += (d ? " L" : "M") + x(i).toFixed(1) + " " + yOf(a, v).toFixed(1); });
-      if (!d) continue;
-      s += `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="2"${l.dash ? ' stroke-dasharray="4 3"' : ""} stroke-linejoin="round"/>`;
+      const paths = runs(n, (i) => ok(l.values[i]), adjacent).filter((run) => run.length > 1)
+        .map((run) => "M" + run.map((i) => x(i).toFixed(1) + " " + yOf(a, l.values[i]).toFixed(1)).join(" L"));
+      if (paths.length) s += `<path d="${paths.join(" ")}" fill="none" stroke="${l.color}" stroke-width="2"${l.dash ? ' stroke-dasharray="4 3"' : ""} stroke-linejoin="round"/>`;
       l.values.forEach((v, i) => {
         if (!ok(v)) return;
         s += `<circle cx="${x(i).toFixed(1)}" cy="${yOf(a, v).toFixed(1)}" r="${i === opts.hi ? 3.6 : 2.4}" fill="${l.color}">`

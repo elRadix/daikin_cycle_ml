@@ -438,14 +438,17 @@
       const planDay = slots.length ? dayClock.format(slots[0].ts * 1000) : null;
       const rows = slots.filter((r) => dayClock.format(r.ts * 1000) === planDay);
       if (rows.length > 1) {
-        const col = (fn) => rows.map((r) => Math.round(fn(r) * 100) / 100);
+        const col = (fn) => rows.map((r) => {
+          const value = fn(r);
+          return Number.isFinite(value) ? Math.round(value * 100) / 100 : null;
+        });
         const labels = rows.map((r) => hhmm(r.ts));
         const repeated = new Set(labels.filter((label, i) => labels.indexOf(label) !== i));
-        h += P.charts.chart({ title: S.plan_chart,
+        h += P.charts.chart({ title: S.plan_chart, hourlyTs: rows.map((r) => r.ts),
           labels: rows.map((r, i) => repeated.has(labels[i]) ? hhmm(r.ts, true) : labels[i]), f, decL: 1, unitL: T.kwh,
-          bars: { values: col((r) => r.pv || 0), name: S.pv, color: "#F9A825", dec: 1, unit: T.kwh },
-          lines: [{ values: col((r) => (r.base || 0) + (r.hp || 0)), name: S.used, color: C().hi, dec: 1 },
-            { values: col((r) => r.spare || 0), name: S.spare, color: C().cop, dec: 1, dash: true }] });
+          bars: { values: col((r) => r.pv), name: S.pv, color: "#F9A825", dec: 1, unit: T.kwh },
+          lines: [{ values: col((r) => Number.isFinite(r.base) && Number.isFinite(r.hp) ? r.base + r.hp : null), name: S.used, color: C().hi, dec: 1 },
+            { values: col((r) => r.spare), name: S.spare, color: C().cop, dec: 1, dash: true }] });
       }
       const ln = so.learning || {};
       h += `<div class="muted">${E(ln.skill === null || ln.skill === undefined ? S.learn_none

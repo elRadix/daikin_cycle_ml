@@ -69,6 +69,10 @@
   arrive. If that event disappears, return focus to the event list
   heading without jumping the chart (#1022).
 
+- Break Reports chart trends and temperature bands at missing observations,
+  keep isolated min–max readings visible, and space Solar forecast points
+  by elapsed time without treating missing values as zero (#1031).
+
 - Package the existing brand logo at Home Assistant's standard and
   high-density sizes, and declare the optional blueprint components
   used by Planner & Control (#1006).
