@@ -22,13 +22,40 @@ class Owner:
 
 
 @dataclass(frozen=True)
+class ActClaimKey:
+    resource: ResourceKey
+    server_action_id: str
+
+
+@dataclass(frozen=True)
 class Action:
     action_id: str
-    nonce: str
+    nonce: str | None
     fingerprint: str
     owner: Owner
     original: Quantity
     wanted: Quantity
+    act_key: ActClaimKey | None = None
+
+
+@dataclass(frozen=True)
+class ActSelection:
+    """An independently selected Act fixture; not a request claim or an Ask grant."""
+
+    action: Action
+    binding: BindingSnapshot
+    feature: str
+    policy_revision: int
+    issued: MonotonicStamp
+    ttl_s: int
+
+
+@dataclass(frozen=True)
+class ActEligibility:
+    selection: ActSelection
+    expected_revision: int
+    now: MonotonicStamp
+    paused: bool = False
 
 
 
@@ -111,6 +138,7 @@ class FixtureAuthority:
     admissions: tuple[AdmittedEvent, ...] = ()
     readings: tuple[CorrelatedMockReadback, ...] = ()
     restore_permits: tuple[SelectedRestore, ...] = ()
+    act_selections: tuple[ActSelection, ...] = ()
 
 
 class FixtureSource(Protocol):
@@ -169,6 +197,7 @@ class Reservation:
     confirmed_sequence: int | None = None
     confirmed_at: MonotonicStamp | None = None
     restore: RestorePrepared | None = None
+    act_selection: ActSelection | None = None
 
 
 @dataclass(frozen=True)
@@ -181,6 +210,7 @@ class Snapshot:
     lineage_known: bool = True
     retention_complete: bool = True
     capacity: int = 1
+    act_claims: frozenset[ActClaimKey] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -239,6 +269,21 @@ class FakeReservationStore:
     def reserve(
         self, action: Action, gate: FixtureEligibility, fault: Fault = Fault.NONE,
     ) -> tuple[Result, Reservation | None]:
+        if action.act_key is not None or not self._claim_text(action.nonce):
+            return Result.DENIED, None
+        return self._reserve(action, gate, fault, None)
+
+    def reserve_act(
+        self, action: Action, gate: ActEligibility, fault: Fault = Fault.NONE,
+    ) -> tuple[Result, Reservation | None]:
+        legacy_gate = self._act_gate(action, gate)
+        if legacy_gate is None:
+            return Result.DENIED, None
+        return self._reserve(action, legacy_gate, fault, gate.selection)
+
+    def _reserve(
+        self, action: Action, gate: FixtureEligibility, fault: Fault, act: ActSelection | None,
+    ) -> tuple[Result, Reservation | None]:
         with self._lock:
             state = self._snapshot
             owners = tuple(owner for owner in state.current_owners if owner.resource == action.owner.resource)
@@ -253,21 +298,22 @@ class FakeReservationStore:
                 if existing.restore is not None and existing.restore.request.restore_action_id == action.action_id:
                     return Result.ACTION_CONFLICT, None
                 if existing.action.action_id == action.action_id:
-                    if existing.action == action:
+                    if existing.action == action and existing.act_selection == act:
                         return Result.EXISTING, existing
                     return Result.ACTION_CONFLICT, None
-            if action.nonce in state.claims:
+            if action.nonce in state.claims or action.act_key in state.act_claims:
                 return Result.CLAIMED, None
             if (gate.expected_revision != state.revision
                     or action.owner.resource in state.in_flight or len(state.rows) >= state.capacity):
                 return Result.DENIED, None
 
-            prepared = Reservation(action, action.original, gate.now, gate.expires_at)
+            prepared = Reservation(action, action.original, gate.now, gate.expires_at, act_selection=act)
             pending = replace(
                 state,
                 revision=state.revision + 1,
                 rows=(*state.rows, prepared),
-                claims=state.claims | {action.nonce},
+                claims=state.claims | ({action.nonce} if action.nonce is not None else set()),
+                act_claims=state.act_claims | ({action.act_key} if action.act_key is not None else set()),
                 in_flight=state.in_flight | {action.owner.resource},
             )
             if fault is Fault.BEFORE_COMMIT:
@@ -276,6 +322,42 @@ class FakeReservationStore:
             if fault is Fault.LOSE_ACK:
                 return Result.UNKNOWN, None
             return Result.PREPARED, prepared
+
+    @staticmethod
+    def _claim_text(text: object) -> bool:
+        return type(text) is str and 0 < len(text) <= 128 and all(c.isprintable() and not c.isspace() for c in text)
+
+    @staticmethod
+    def _act_selection_valid(action: Action, selected: ActSelection) -> bool:
+        key = action.act_key
+        return (
+            type(key) is ActClaimKey and action.nonce is None
+            and FakeReservationStore._claim_text(key.server_action_id)
+            and key.server_action_id == action.action_id and key.resource == action.owner.resource
+            and type(selected) is ActSelection and selected.action == action
+            and FakeReservationStore._claim_text(selected.feature) and selected.feature != "*"
+            and type(selected.policy_revision) is int and 0 <= selected.policy_revision <= MAX_MOCK_EVENT_SEQ
+            and binding_matches(selected.binding, selected.binding)
+            and selected.binding.resource == key.resource and selected.binding.fence == action.owner.fence
+            and type(selected.issued) is MonotonicStamp and type(selected.issued.seconds) is int
+            and selected.issued.epoch == action.owner.fence.epoch
+            and 0 <= selected.issued.seconds <= MAX_MOCK_EVENT_SEQ
+            and type(selected.ttl_s) is int and 0 < selected.ttl_s <= MAX_MOCK_EVIDENCE_AGE_S
+        )
+
+    def _act_gate(self, action: Action, gate: ActEligibility) -> FixtureEligibility | None:
+        if (
+            type(gate) is not ActEligibility or gate.paused is not False
+            or not self._act_selection_valid(action, gate.selection)
+            or not self._selected(self._authority.act_selections, gate.selection)
+            or type(gate.now) is not MonotonicStamp or type(gate.now.seconds) is not int
+            or not sample_fresh(gate.selection.issued, gate.selection.ttl_s, gate.now)
+        ):
+            return None
+        expiry = int(gate.selection.issued.seconds) + gate.selection.ttl_s
+        if gate.now.seconds >= expiry:
+            return None
+        return FixtureEligibility(action, action.owner, gate.expected_revision, gate.now.seconds, expiry)
 
     @staticmethod
     def _scope_valid(action: Action, selected: SelectedMockScope) -> bool:
@@ -362,18 +444,28 @@ class FakeReservationStore:
             return False
         restores = [row.restore for row in state.rows if row.restore is not None]
         keys = {row.action.action_id for row in state.rows} | {r.request.restore_action_id for r in restores}
-        nonces = {row.action.nonce for row in state.rows} | {r.request.nonce for r in restores}
+        act_keys = [row.action.act_key for row in state.rows if row.action.act_key is not None]
+        nonces = {row.action.nonce for row in state.rows if row.action.nonce is not None} | {r.request.nonce for r in restores}
         active_rows = [row for row in state.rows
                        if row.restore is None or row.restore.phase is not RestorePhase.RELEASED]
         resources = {row.action.owner.resource for row in active_rows}
         permits = {restore.permit_id for restore in restores}
         return (
-            len(permits) == len(restores) and len(keys) == len(nonces) == len(state.rows) + len(restores) and len(resources) == len(active_rows)
+            len(permits) == len(restores) and len(keys) == len(state.rows) + len(restores)
+            and len(nonces) + len(act_keys) == len(keys) and len(resources) == len(active_rows)
             and nonces == state.claims and resources == state.in_flight
+            and len(set(act_keys)) == len(act_keys) and set(act_keys) == state.act_claims
             and all(row.restore_original == row.action.original
                     and type(row.reserved_at) is int and type(row.expires_at) is int
                     and 0 <= row.reserved_at < row.expires_at
                     and isinstance(row.phase, Phase) and FakeReservationStore._admission_valid(row)
+                    and (FakeReservationStore._claim_text(row.action.nonce) and row.action.act_key is None
+                         if row.act_selection is None else (
+                             FakeReservationStore._act_selection_valid(row.action, row.act_selection)
+                             and row.reserved_at >= row.act_selection.issued.seconds
+                             and row.expires_at == row.act_selection.issued.seconds + row.act_selection.ttl_s
+                             and (row.marker_scope is None or binding_matches(row.act_selection.binding, row.marker_scope.binding))
+                         ))
                     and (row.restore is None or (
                         row.phase is Phase.CONFIRMED and row.admission is not None and row.confirmed_sequence is not None
                         and row.restore.independent_sequence > row.confirmed_sequence
@@ -475,7 +567,7 @@ class FakeReservationStore:
         self, action: Action, gate: FixtureEligibility, fault: Fault = Fault.NONE,
     ) -> tuple[Result, Reservation | None]:
         """Uncorrelated compatibility marker; it can never confirm an outcome."""
-        return self._mark(action, gate, fault, None)
+        return self._mark(action, gate, fault, None, None)
 
     def mark_correlated_dispatch_risk(
         self, action: Action, gate: FixtureEligibility, selected: SelectedMockScope,
@@ -484,10 +576,21 @@ class FakeReservationStore:
         if (not self._scope_valid(action, selected) or not self._selected(self._authority.scopes, selected)
                 or selected.now.seconds != gate.now):
             return Result.DENIED, None
-        return self._mark(action, gate, fault, selected)
+        return self._mark(action, gate, fault, selected, None)
+
+    def mark_act_dispatch_risk(
+        self, action: Action, gate: ActEligibility, selected: SelectedMockScope, fault: Fault = Fault.NONE,
+    ) -> tuple[Result, Reservation | None]:
+        legacy_gate = self._act_gate(action, gate)
+        if (legacy_gate is None or not self._scope_valid(action, selected)
+                or not self._selected(self._authority.scopes, selected)
+                or selected.now != gate.now or not binding_matches(gate.selection.binding, selected.binding)):
+            return Result.DENIED, None
+        return self._mark(action, legacy_gate, fault, selected, gate.selection)
 
     def _mark(
         self, action: Action, gate: FixtureEligibility, fault: Fault, selected: SelectedMockScope | None,
+        act: ActSelection | None,
     ) -> tuple[Result, Reservation | None]:
         with self._lock:
             state = self._snapshot
@@ -497,7 +600,7 @@ class FakeReservationStore:
                     or not 0 <= gate.now < gate.expires_at):
                 return Result.DENIED, None
             previous = next((row for row in state.rows if row.action == action), None)
-            if previous is None:
+            if previous is None or previous.act_selection != act:
                 return Result.DENIED, None
             if previous.phase is not Phase.PREPARED:
                 return Result.EXISTING, previous
@@ -527,7 +630,7 @@ class FakeReservationStore:
                     or not self._lineage_valid(state) or not self._current_owner(state, action)):
                 return False
             row = next((known for known in state.rows if known.action == action), None)
-            if row is None or row.phase is not Phase.DISPATCH_RISK:
+            if row is None or row.phase is not Phase.DISPATCH_RISK or row.act_selection is not None:
                 return False
             del self._handoff_permits[action.action_id]
             return callback(state, row) is True

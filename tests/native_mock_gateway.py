@@ -33,15 +33,20 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     MonotonicStamp,
     Quantity,
     QuantityLimits,
+    Role,
     ScalarCapabilityStatus,
     SelectedAskReplaySnapshot,
     VersionedScalarProposal,
     binding_matches,
+    sample_fresh,
     scalar_ask_consent_preflight,
     scalar_capability_shape,
 )
 from tests.native_mock_journal import (
+    ActClaimKey,
+    ActEligibility,
     Action,
+    ActSelection,
     AdmittedEvent,
     CorrelatedMockReadback,
     FakeReservationStore,
@@ -172,6 +177,39 @@ class MockRequest:
 
 
 @dataclass(frozen=True)
+class MockActReadiness:
+    """Independent readiness and backtest evidence for the selected binding."""
+
+    binding: BindingSnapshot
+    policy_revision: int
+    ready: bool
+    backtest_passed: bool
+    readiness_observed: MonotonicStamp
+    backtest_observed: MonotonicStamp
+    max_age_s: int
+
+
+@dataclass(frozen=True)
+class MockActBudget:
+    """Independently selected cost and protected restore reserve in fixture ticks."""
+
+    action: Action
+    policy_revision: int
+    observed: MonotonicStamp
+    max_age_s: int
+    available: int
+    operation_cost: int
+    restore_reserve: int
+
+
+@dataclass(frozen=True)
+class MockActEvidence:
+    selection: ActSelection
+    readiness: MockActReadiness
+    budget: MockActBudget
+
+
+@dataclass(frozen=True)
 class MockSelectedContext:
     """Independent synthetic fixtures reselected at every boundary."""
 
@@ -185,6 +223,7 @@ class MockSelectedContext:
     now: MonotonicStamp
     expires_at: int
     stopped: bool = False
+    act_evidence: MockActEvidence | None = None
 
 
 @dataclass(frozen=True)
@@ -203,11 +242,72 @@ def _quantity_matches(left: Quantity, right: Quantity) -> bool:
     )
 
 
+def _act_evidence_matches(action: Action, current: MockSelectedContext, binding: BindingSnapshot) -> bool:
+    evidence = current.act_evidence
+    key = action.act_key
+    if (
+        # This fixture proves only a separately selected absolute LWT
+        # scalar. Numeric cap values do not prove cap enable or typed undo.
+        binding.endpoint.role is not Role.LWT_ABSOLUTE
+        or type(key) is not ActClaimKey
+        or key.resource != action.owner.resource
+        or key.server_action_id != action.action_id
+        or action.nonce is not None
+        or current.replay is not None
+        or type(evidence) is not MockActEvidence
+        or type(evidence.selection) is not ActSelection
+        or type(evidence.readiness) is not MockActReadiness
+        or type(evidence.budget) is not MockActBudget
+    ):
+        return False
+
+    facts = current.facts
+    selection, readiness, budget = evidence.selection, evidence.readiness, evidence.budget
+    now = current.now
+    return (
+        selection.action == action
+        and binding_matches(binding, selection.binding)
+        and selection.feature == facts.feature
+        and type(selection.policy_revision) is int
+        and selection.policy_revision == facts.policy_revision
+        and type(selection.issued) is MonotonicStamp
+        and type(selection.issued.seconds) is int
+        and type(selection.ttl_s) is int
+        and 0 < selection.ttl_s <= 2**63 - 1
+        and sample_fresh(selection.issued, selection.ttl_s, now)
+        and current.expires_at == selection.issued.seconds + selection.ttl_s
+        and binding_matches(binding, readiness.binding)
+        and type(readiness.policy_revision) is int
+        and readiness.policy_revision == facts.policy_revision
+        and readiness.ready is True
+        and readiness.backtest_passed is True
+        and type(readiness.max_age_s) is int and 0 <= readiness.max_age_s <= 2**63 - 1
+        and sample_fresh(readiness.readiness_observed, readiness.max_age_s, now)
+        and sample_fresh(readiness.backtest_observed, readiness.max_age_s, now)
+        and budget.action == action
+        and type(budget.policy_revision) is int
+        and budget.policy_revision == facts.policy_revision
+        and type(budget.max_age_s) is int and 0 <= budget.max_age_s <= 2**63 - 1
+        and sample_fresh(budget.observed, budget.max_age_s, now)
+        and type(budget.available) is int and 0 <= budget.available <= 2**63 - 1
+        and type(budget.operation_cost) is int and 0 < budget.operation_cost <= 2**63 - 1
+        and type(budget.restore_reserve) is int and 0 < budget.restore_reserve <= 2**63 - 1
+        and budget.available - budget.operation_cost >= budget.restore_reserve
+    )
+
+
+def _claim_owned(action: Action, snapshot: Snapshot) -> bool:
+    if action.act_key is not None:
+        return action.act_key in snapshot.act_claims
+    return action.nonce in snapshot.claims
+
+
 def _current_selected(
     request: MockRequest,
     current: MockSelectedContext,
     *,
     before_reservation: bool,
+    allow_act: bool = False,
 ) -> bool:
     if (
         current.stopped is not False
@@ -224,9 +324,8 @@ def _current_selected(
     selected = current.proposal
     declared = request.proposal
     decision = evaluate_effective_decision(facts, selected, declared, current.now).status
-    # The current journal claim domain is Ask nonce only. Act's pure
-    # eligibility/grant checks do not authorize reuse of that domain.
-    if decision is not DecisionStatus.ASK_ELIGIBLE:
+    is_act = decision is DecisionStatus.ACT_ELIGIBLE
+    if decision is not DecisionStatus.ASK_ELIGIBLE and not (allow_act and is_act):
         return False
     action = request.action
     selected_capability = facts.capability
@@ -248,15 +347,21 @@ def _current_selected(
     if scalar_capability_shape(selected_capability, backend_capability) is not ScalarCapabilityStatus.DECLARED_EXPECTED:
         return False
 
-    if type(current.grant) is not ScopedAskGrant or type(request.grant) is not ScopedAskGrant:
-        return False
-    if current.grant.consent.consent_id != action.nonce:
-        return False
-    if before_reservation and scalar_ask_consent_preflight(
-        current.grant.consent, request.grant.consent, current.replay,
-        selected_capability, facts.current_prior, current.now,
-    ) is not AskConsentPreflight.EXACT_PREFLIGHT_MATCH:
-        return False
+    if is_act:
+        if not _act_evidence_matches(action, current, binding):
+            return False
+    else:
+        if (
+            action.act_key is not None or current.act_evidence is not None
+            or type(current.grant) is not ScopedAskGrant or type(request.grant) is not ScopedAskGrant
+            or current.grant.consent.consent_id != action.nonce
+        ):
+            return False
+        if before_reservation and scalar_ask_consent_preflight(
+            current.grant.consent, request.grant.consent, current.replay,
+            selected_capability, facts.current_prior, current.now,
+        ) is not AskConsentPreflight.EXACT_PREFLIGHT_MATCH:
+            return False
     return match_scoped_authority(facts, selected, declared, current.grant, request.grant, current.now) is (
         AuthorityMatch.EXACT_SCOPE_MATCH
     )
@@ -283,7 +388,7 @@ def run_integrated_mock_gateway(
     correlation: EndpointJournalSource | None = None,
     admission_fault: Fault = Fault.NONE,
 ) -> GatewayStatus:
-    """Integrate actual pure Ask policy/backend checks with the test-only journal.
+    """Integrate pure Ask and separate opted-in Act admission with the test-only journal.
 
     Selected fixtures and stop changes must originate in the independent
     simulator; final selection runs under the journal guard and must not
@@ -292,22 +397,30 @@ def run_integrated_mock_gateway(
 
     prepared_revision = -1
     marker_revision = -1
+    reserved_act: ActSelection | None = None
 
     def reserve(candidate: MockRequest) -> Step[Reservation]:
-        nonlocal prepared_revision
+        nonlocal prepared_revision, reserved_act
         current = select_current()
-        if not _current_selected(candidate, current, before_reservation=True):
+        if not _current_selected(candidate, current, before_reservation=True, allow_act=correlation is not None):
             return Step(Phase.DENIED)
         revision = journal.snapshot.revision
-        gate = FixtureEligibility(current.action, current.action.owner, revision, cast(int, current.now.seconds), current.expires_at)
-        result, row = journal.reserve(candidate.action, gate, reserve_fault)
+        if current.act_evidence is None:
+            gate = FixtureEligibility(
+                current.action, current.action.owner, revision, cast(int, current.now.seconds), current.expires_at,
+            )
+            result, row = journal.reserve(candidate.action, gate, reserve_fault)
+        else:
+            reserved_act = current.act_evidence.selection
+            result, row = journal.reserve_act(candidate.action, ActEligibility(reserved_act, revision, current.now),
+                                              reserve_fault)
         prepared_revision = revision + 1
         return _step(result, row, Result.PREPARED)
 
     def mark(candidate: MockRequest, prepared: Reservation) -> Step[Reservation]:
         nonlocal marker_revision
         current = select_current()
-        if not _current_selected(candidate, current, before_reservation=False):
+        if not _current_selected(candidate, current, before_reservation=False, allow_act=correlation is not None):
             return Step(Phase.DENIED)
         gate = FixtureEligibility(current.action, current.action.owner, prepared_revision,
                                   cast(int, current.now.seconds), prepared.expires_at)
@@ -317,7 +430,13 @@ def run_integrated_mock_gateway(
             result, row = journal.mark_dispatch_risk(candidate.action, gate, mark_fault)
         else:
             scope = _mock_scope(current)
-            result, row = journal.mark_correlated_dispatch_risk(candidate.action, gate, scope, mark_fault)
+            if reserved_act is None:
+                result, row = journal.mark_correlated_dispatch_risk(candidate.action, gate, scope, mark_fault)
+            else:
+                if current.act_evidence is None or current.act_evidence.selection != reserved_act:
+                    return Step(Phase.DENIED)
+                act_gate = ActEligibility(reserved_act, prepared_revision, current.now)
+                result, row = journal.mark_act_dispatch_risk(candidate.action, act_gate, scope, mark_fault)
         marker_revision = prepared_revision + 1
         return _step(result, row, Result.DISPATCH_RISK)
 
@@ -328,7 +447,7 @@ def run_integrated_mock_gateway(
             current = select_current()
             if (
                 row != marked
-                or candidate.action.nonce not in snapshot.claims
+                or not _claim_owned(candidate.action, snapshot)
                 or current.expires_at != row.expires_at
                 or not _current_selected(candidate, current, before_reservation=False)
                 or type(row.marked_at) is not int
@@ -343,7 +462,7 @@ def run_integrated_mock_gateway(
             return None
 
         current = select_current()
-        prechecked = _current_selected(candidate, current, before_reservation=False)
+        prechecked = _current_selected(candidate, current, before_reservation=False, allow_act=True)
         scope = _mock_scope(current) if prechecked else marked.marker_scope
         if scope is None:
             return GatewayStatus.DENIED
@@ -353,9 +472,11 @@ def run_integrated_mock_gateway(
             if (
                 not prechecked
                 or row != marked
-                or candidate.action.nonce not in snapshot.claims
+                or not _claim_owned(candidate.action, snapshot)
                 or latest.expires_at != row.expires_at
-                or not _current_selected(candidate, latest, before_reservation=False)
+                or not _current_selected(candidate, latest, before_reservation=False, allow_act=True)
+                or (reserved_act is not None and
+                    (latest.act_evidence is None or latest.act_evidence.selection != reserved_act))
                 or _mock_scope(latest) != scope
             ):
                 return None
