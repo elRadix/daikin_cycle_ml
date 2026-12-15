@@ -4,6 +4,9 @@
 
 ### Added
 
+- Add internal versioned scalar capability consistency checks without
+  introducing execution or permissions (#1087).
+
 - Distinguish unsupported, unavailable and supplied scalar observation shapes
   internally without changing telemetry or control (#1087).
 
