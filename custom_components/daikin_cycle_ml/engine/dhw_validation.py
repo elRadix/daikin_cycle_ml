@@ -22,25 +22,28 @@ def advance(
     """
     out = dict(state)
     pending = out.get("pending")
-    valid = (temp is not None and math.isfinite(temp) and 0 <= temp <= 90
-             and observed_at is not None and 0 <= now - observed_at <= MATCH_S and bool(source))
+    fresh = observed_at if observed_at is not None and 0 <= now - observed_at <= MATCH_S else None
+    valid = (fresh is not None and temp is not None and math.isfinite(temp)
+             and 0 <= temp <= 90 and bool(source))
     if pending is not None:
         due = pending["due"]
-        if now > due + MATCH_S or (valid and pending["source"] != source):
-            out.pop("pending")
-            out["unpaired"] = out.get("unpaired", 0) + 1
-        elif valid and observed_at is not None and due <= observed_at <= due + MATCH_S:
+        # The measurement window and delivery freshness are separate.
+        # Score a fresh in-window endpoint before expiring by sampler time.
+        if valid and fresh is not None and pending["source"] == source and due <= fresh <= due + MATCH_S:
             out.pop("pending")
             matched = {k: v for k, v in pending.items() if k != "source"}
-            matched.update(observed_at=observed_at, observed_c=temp)
+            matched.update(observed_at=fresh, observed_c=temp)
             out["rows"] = [*(out.get("rows") or []), matched][-KEEP_ROWS:]
+        elif now > due + MATCH_S or (valid and pending["source"] != source):
+            out.pop("pending")
+            out["unpaired"] = out.get("unpaired", 0) + 1
     slot = int(now // HORIZON_S)
     if (out.get("pending") is None and out.get("slot") != slot and now - slot * HORIZON_S < MATCH_S
-            and valid and temp is not None and loss_kph is not None
+            and valid and fresh is not None and temp is not None and loss_kph is not None
             and math.isfinite(loss_kph) and 0 <= loss_kph <= 2):
         out["slot"] = slot
         out["pending"] = {
-            "issued": now, "due": now + HORIZON_S, "initial_observed_at": observed_at,
+            "issued": now, "due": fresh + HORIZON_S, "initial_observed_at": fresh,
             "initial_c": temp, "predicted_c": round(temp - loss_kph * HORIZON_S / 3600, 3),
             "source": source, "model": "standing_loss_only",
         }

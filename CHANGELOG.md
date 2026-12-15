@@ -75,6 +75,9 @@
 - Reload the integration when only the ESPAltherma source type or individual
   sensor prefix changes in Device settings (#951).
 
+- Match standing-loss hot-water forecasts by the actual sensor timestamps,
+  retaining fresh readings that arrive after the sampling deadline (#953).
+
 ## [2.0.0-beta.3] - 2026-12-14
 
 ### Added
