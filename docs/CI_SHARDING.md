@@ -26,5 +26,7 @@ run, review the **ci-file-durations** artifact and save its
 `ci_file_durations.json` as `tests/ci_file_durations.json` on beta. It records
 per-file setup, call and teardown milliseconds, not overall wall time.
 A missing entry gets a deterministic 100 ms per collected case estimate.
+The initial checked-in weights came from hosted run 49553243784. The hybrid
+fixture was omitted from those weights because its clock changed afterward.
 Refresh weights when the slowest shard consistently dominates. Never remove a
 file or case from the suite to improve the timing.
