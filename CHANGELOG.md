@@ -4,6 +4,16 @@
 
 ### Added
 
+- Show a chronological runtime bar for observed heating sessions on supported
+  P1/P2 and ESPAltherma v1/v2 hybrids. Separate heat pump, combined, gas,
+  defrost and unknown intervals without guessing from missing signals or
+  changing equipment control or quality scoring (#998).
+
+- Show a read-only hybrid activity view for supported P1/P2 setups: verified
+  compressor time and starts for the current Home Assistant day, recorded
+  heating episodes, and a phase breakdown that keeps unclassified time
+  visible. No change to equipment control or quality scoring (#995).
+
 - Show a read-only ESPAltherma power-limit warning for the selected heat pump.
   Verify the firmware entity and its units before starting a new guard hold (#931).
 

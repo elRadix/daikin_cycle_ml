@@ -1,5 +1,20 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.7.2] - 2026-12-15
+
+### Added
+
+- The hybrid Today view shows a chronological runtime bar for each
+  observed heating session on supported P1/P2 or ESPAltherma setups.
+  Open a row to see heat-pump, combined, gas, defrost and unknown
+  periods. Unrecorded historical phase details are not estimated (#998).
+
+- On supported hybrid systems, the **Today** tab separates measured
+  compressor-on time and verified starts from the recorded heating
+  episodes. Phase rows show heat pump, combined heat pump and boiler,
+  boiler, defrost, and unknown time. Missing or out-of-date observations
+  are shown as unknown rather than zero (#995).
+
 ## [1.7.1] - 2026-12-15
 
 ### Fixed
