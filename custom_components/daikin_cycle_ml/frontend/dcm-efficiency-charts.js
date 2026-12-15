@@ -36,7 +36,7 @@
   }
 
   function timeTicks(from, to, fmtTime) {
-    const span = to - from, step = span <= 2400 ? 600 : span <= 12000 ? 3600 : 6 * 3600;
+    const span = to - from, step = span <= 2400 ? 600 : span <= 3600 ? 900 : span <= 12000 ? 1800 : span <= 43200 ? span / 6 : 6 * 3600;
     const out = [];
     for (let t = Math.ceil(from / step) * step; t <= to; t += step) out.push({ t, label: fmtTime(t * 1000) });
     return out;
@@ -55,7 +55,7 @@
     const h = Math.round((opts.height || 150) * Math.min(1.6, Math.max(1, W / 360)));
     const top = units ? 18 : 10, bottom = h - 18, left = 30, right = W - (opts.yR ? 30 : 6);
     const first = win0.samples.length ? win0.samples[0].t : null;
-    const win = first !== null && first - win0.from > 0.05 * (win0.to - win0.from) && first < win0.to - 60
+    const win = !opts.live && first !== null && first - win0.from > 0.05 * (win0.to - win0.from) && first < win0.to - 60
       ? Object.assign({}, win0, { from: first }) : win0;
     const x = (t) => left + ((t - win.from) / Math.max(1, win.to - win.from)) * (right - left);
     const ranges = {};
@@ -107,7 +107,9 @@
       win.samples.forEach((p, i) => {
         const v = r.get(p);
         if (!fin(v)) return;
-        const x0 = x(p.t), x1 = x(i + 1 < win.samples.length ? win.samples[i + 1].t : win.to);
+        const next = win.samples[i + 1];
+        if (opts.live && (!next || next.t - p.t > 300 || !fin(r.get(next)))) return;
+        const x0 = x(p.t), x1 = x(next ? next.t : win.to);
         if (x1 <= x0) return;
         s += `<rect x="${x0.toFixed(1)}" y="${y(v + r.k, r.axis).toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y(v - r.k, r.axis) - y(v + r.k, r.axis)).toFixed(1)}" fill="${r.color}" opacity="0.12"/>`;
       });
@@ -122,6 +124,15 @@
     /* series: a value holds until the next sample (step line); the
        line breaks where the value is unknown */
     for (const se of opts.series) {
+      if (opts.live && P.liveWindow) {
+        for (const run of P.liveWindow.segments(win.samples, se.get)) {
+          const points = run.map(p => `${x(p.t).toFixed(1)},${y(se.get(p), se.axis).toFixed(1)}`);
+          s += points.length === 1
+            ? `<circle cx="${points[0].split(",")[0]}" cy="${points[0].split(",")[1]}" r="2" fill="${se.color}"/>`
+            : `<polyline points="${points.join(" ")}" fill="none" stroke="${se.color}" stroke-width="${se.width || 2}"${se.dash ? ` stroke-dasharray="${se.dash}"` : ""} stroke-linejoin="round"/>`;
+        }
+        continue;
+      }
       let seg = [];
       const flush = () => {
         if (seg.length > 1) s += `<polyline points="${seg.join(" ")}" fill="none" stroke="${se.color}" stroke-width="${se.width || 2}"${se.dash ? ` stroke-dasharray="${se.dash}"` : ""} stroke-linejoin="round"/>`;
@@ -138,15 +149,30 @@
     }
     /* start / stop markers */
     for (const sp of (opts.markers && win.spans[opts.markers]) || []) {
-      if (sp.from > win.from) s += `<path d="M${x(sp.from).toFixed(1)} ${bottom} l-3.5 6 h7z" fill="${C.good}"><title>start</title></path>`;
-      if (sp.to < win.to) s += `<path d="M${x(sp.to).toFixed(1)} ${bottom} l-3.5 6 h7z" fill="${C.bad}"><title>stop</title></path>`;
+      if ((!opts.live || sp.startKnown) && sp.from > win.from) s += `<path d="M${x(sp.from).toFixed(1)} ${bottom} l-3.5 6 h7z" fill="${C.good}"><title>start</title></path>`;
+      if ((!opts.live || sp.endKnown) && sp.to < win.to) s += `<path d="M${x(sp.to).toFixed(1)} ${bottom} l-3.5 6 h7z" fill="${C.bad}"><title>stop</title></path>`;
     }
-    if (!win.samples.length) s += `<text x="${(left + right) / 2}" y="${(top + bottom) / 2}" class="empty" text-anchor="middle">${esc(opts.empty || "")}</text>`;
-    return `<svg viewBox="0 0 ${W} ${h}" class="chart" role="img" aria-label="${esc(opts.title || "")}">${s}</svg>`;
+    const present = opts.live ? win.samples.some(p => opts.series.some(se => fin(se.get(p)))) : win.samples.length > 0;
+    if (!present) s += `<text x="${(left + right) / 2}" y="${(top + bottom) / 2}" class="empty" text-anchor="middle">${esc(opts.empty || "")}</text>`;
+    if (opts.live) {
+      if (Number.isFinite(win.selected) && win.selected >= win.from && win.selected <= win.to) {
+        const xx = x(win.selected).toFixed(1);
+        s += `<line class="live-cursor" x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}" aria-hidden="true"/>`;
+        const picked = win.samples.find(p => p.t === win.selected);
+        if (picked) for (const se of opts.series) {
+          const v = se.get(picked);
+          if (fin(v)) s += `<circle cx="${xx}" cy="${y(v, se.axis).toFixed(1)}" r="3.5" fill="${se.color}" aria-hidden="true"/>`;
+        }
+      }
+      s += `<rect class="live-hit" x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" fill="transparent" data-live-plot="${opts.live}" data-live-from="${win.from}" data-live-to="${win.to}"`
+        + ` data-act="live-sample" tabindex="0" role="button" aria-label="${esc(opts.title + ": " + opts.pick)}" aria-keyshortcuts="ArrowLeft ArrowRight Enter Space"/>`;
+    }
+    return `<svg viewBox="0 0 ${W} ${h}" class="chart" role="${opts.live ? "group" : "img"}" aria-label="${esc(opts.title || "")}">${s}</svg>`;
   }
 
   /* heating curve: outdoor (x) vs LWT (y) */
   function curveChart(m, sel, t, f, pop) {
+    const dotKey = (key, label) => `tabindex="0" role="button" aria-pressed="${sel === key}" aria-label="${esc(label)}"`;
     const at = {};      /* centre of every tappable dot, for the pop-up */
     const S = m.specs, Cv = m.curve, L = m.live;
     const h = 260, top = 10, bottom = h - 22, left = 30, right = W - 6;
@@ -185,7 +211,7 @@
       at["r" + i] = [+cx, +cy];
       const age = Cv.recent.length > 1 ? i / (Cv.recent.length - 1) : 1;
       s += `<circle cx="${cx}" cy="${cy}" r="${on ? 5 : 3.5}" fill="none" stroke="${on ? "#AD1457" : RING}" stroke-width="${on ? 2.5 : 1.5}" opacity="${on ? 1 : (0.3 + 0.7 * age).toFixed(2)}"/>`
-        + `<circle cx="${cx}" cy="${cy}" r="7" fill="transparent" data-act="bucket" data-key="r${i}" class="pt"><title>${esc(f.n1(o))}° → ${esc(f.n1(l))}°</title></circle>`;
+        + `<circle cx="${cx}" cy="${cy}" r="7" fill="transparent" data-act="bucket" data-key="r${i}" class="pt" ${dotKey("r" + i, t.pt_hour_title + " · " + f.n1(o) + "° → " + f.n1(l) + "°")}><title>${esc(f.n1(o))}° → ${esc(f.n1(l))}°</title></circle>`;
     });
     /* #660: daily points (squares), the unit's curve and the advised curve (flat outside the two points) */
     const two = Cv.two || {}, flat = (c) => (o) => o <= c.low_ambient_c ? c.low_lwt_c : o >= c.high_ambient_c ? c.high_lwt_c
@@ -207,13 +233,13 @@
       const on = sel === p.key;
       const col = ptColor(p.cop);
       at[p.key] = [x(clampX(p.x)), y(p.y)];
-      s += `<circle cx="${x(clampX(p.x)).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="${on ? 8 : 6}" fill="${col}" stroke="${on ? "#AD1457" : "var(--card-background-color, #fff)"}" stroke-width="2" data-act="bucket" data-key="${esc(p.key)}" class="pt"><title>${esc(p.key)}°: ${esc(f.n1(p.y))}° · COP ${esc(f.n2(p.cop))} · n ${esc(p.n)}</title></circle>`;
+      s += `<circle cx="${x(clampX(p.x)).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="${on ? 8 : 6}" fill="${col}" stroke="${on ? "#AD1457" : "var(--card-background-color, #fff)"}" stroke-width="2" data-act="bucket" data-key="${esc(p.key)}" class="pt" ${dotKey(p.key, t.bucket_detail + " " + p.key + "°")}><title>${esc(p.key)}°: ${esc(f.n1(p.y))}° · COP ${esc(f.n2(p.cop))} · n ${esc(p.n)}</title></circle>`;
     });
     if (fin(L.out) && fin(L.lwt)) {
       const lx = x(clampX(L.out)), ly = y(L.lwt);
       const flip = lx > right - 110;
       at.now = [lx, ly];
-      s += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="${sel === "now" ? 8 : 6}" fill="${C.out}" stroke="${sel === "now" ? "#AD1457" : "#fff"}" stroke-width="2" data-act="bucket" data-key="now" class="pt"/>`
+      s += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="${sel === "now" ? 8 : 6}" fill="${C.out}" stroke="${sel === "now" ? "#AD1457" : "#fff"}" stroke-width="2" data-act="bucket" data-key="now" class="pt" ${dotKey("now", t.now + " · " + f.n1(m.live.lwt) + "°")}/>`
         + (sel === "now" && pop ? "" : `<rect x="${(flip ? lx - 104 : lx + 8).toFixed(1)}" y="${(ly - 34).toFixed(1)}" width="96" height="26" rx="5" class="callout"/>`
         + `<text x="${(flip ? lx - 98 : lx + 14).toFixed(1)}" y="${(ly - 23).toFixed(1)}" class="ct">${esc(t.now)} · ${esc(f.n1(L.out))}° ${esc(t.out_short)}</text>`
         + `<text x="${(flip ? lx - 98 : lx + 14).toFixed(1)}" y="${(ly - 12).toFixed(1)}" class="ct b">${esc(f.n1(L.lwt))}° · ${esc(f.n2(L.kw))} kW</text>`);
@@ -225,7 +251,8 @@
     const lx = (p[0] / W) * 100, ty = (p[1] / h) * 100;
     const pos = (W < 520 ? "left:4%;right:4%" : lx > 50 ? `right:${(100 - lx + 2).toFixed(1)}%` : `left:${(lx + 2).toFixed(1)}%`)
       + (ty > 45 ? `;bottom:${(100 - ty + 4).toFixed(1)}%` : `;top:${(ty + 4).toFixed(1)}%`);
-    return `<div class="cwrap">${svg}<div class="pop" style="${pos}" data-act="bucket" data-key="${esc(sel)}" role="tooltip">${esc(pop)}<span class="px">✕</span></div></div>`;
+    return `<div class="cwrap">${svg}<div class="pop" style="${pos};cursor:default" data-key="${esc(sel)}" role="region" aria-label="${esc(t.curve_title)}">`
+      + `${pop}<button type="button" class="px go" data-act="bucket" data-key="${esc(sel)}" aria-label="${esc(t.pt_close_button)}">✕</button></div></div>`;
   }
 
   const C2 = { adv: "#00897B", cur: "#757575", cool: "#1E88E5", ok: "#7CB342", warm: "#E53935" };   /* #660: curves + room colour of a day */
@@ -247,24 +274,69 @@
     return `<svg viewBox="0 0 ${W} ${h}" class="chart" role="img">${s}</svg>`;
   }
 
-  /* hourly COP bars (cop_curve_recent points, last 24 h) */
-  function copBars(points, now, t, fmtTime) {
-    const h = 120, top = 8, bottom = h - 16, left = 30, right = W - 6, from = now - 86400;
-    const pts = (points || []).filter((p) => P.data.num(p.ts) >= from && P.data.num(p.cop_mean) !== null);
-    const max = Math.max(6, ...pts.map((p) => P.data.num(p.cop_mean)));
-    const x = (tt) => left + ((tt - from) / 86400) * (right - left);
-    const y = (v) => bottom - (v / max) * (bottom - top);
-    const bw = ((right - left) / 24) * 0.7;
-    let s = "";
-    for (let v = 0; v <= max; v += 2) s += `<line x1="${left}" x2="${right}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="grid"/><text x="${left - 3}" y="${(y(v) + 3).toFixed(1)}" class="tick" text-anchor="end">${v}</text>`;
-    for (const p of pts) {
-      const c = P.data.num(p.cop_mean), xx = x(P.data.num(p.ts));
-      const dhw = p.mode === "dhw", bx = dhw ? xx + bw * 0.45 : xx, bww = dhw ? bw * 0.55 : bw;
-      s += `<rect x="${bx.toFixed(1)}" y="${y(c).toFixed(1)}" width="${bww.toFixed(1)}" height="${(bottom - y(c)).toFixed(1)}" rx="1.5" fill="${p.mode === "dhw" ? C.dhw : C.lwt}"><title>${esc(fmtTime(P.data.num(p.ts) * 1000))} · COP ${esc(c.toFixed(2))}</title></rect>`;
+  /* Time buckets are persisted as UTC epoch hours. Display the HA clock and
+     its UTC offset so two repeated local hours cannot be mistaken for one. */
+  function copClock(lang, timeZone, details = false) {
+    const format = (zone) => new Intl.DateTimeFormat(lang, {
+      timeZone: zone, hour: "2-digit", minute: "2-digit",
+      ...(details ? { month: "short", day: "numeric", timeZoneName: "shortOffset" } : {}),
+    });
+    try { return format(timeZone); } catch { return format(undefined); }
+  }
+
+  /* Only persisted hourly aggregates are shown here, never the Live buffer. */
+  const COP_MODES = ["heating", "dhw", "cooling"];
+  function copBars(points, now, t, f, opts) {
+    const { selected, lang, timeZone } = opts;
+    const h = 120, top = 8, bottom = h - 16, left = 30, right = W - 6, hour = 3600;
+    const latest = Math.floor(now / hour) * hour, from = latest - 23 * hour, to = from + 24 * hour;
+    const ticks = copClock(lang, timeZone), clock = copClock(lang, timeZone, true);
+    const byHour = new Map();
+    for (const p of Array.isArray(points) ? points : []) {
+      if (!p || !COP_MODES.includes(p.mode) || !Number.isFinite(p.ts) || p.ts % hour !== 0
+          || p.ts < from || p.ts > now || !Number.isFinite(p.cop_mean) || p.cop_mean < 0) continue;
+      if (!byHour.has(p.ts)) byHour.set(p.ts, new Map());
+      byHour.get(p.ts).set(p.mode, p);
     }
-    for (const tk of timeTicks(from, now, fmtTime)) s += `<text x="${x(tk.t).toFixed(1)}" y="${h - 3}" class="tick" text-anchor="middle">${esc(tk.label)}</text>`;
-    if (!pts.length) s += `<text x="${(left + right) / 2}" y="${h / 2}" class="empty" text-anchor="middle">${esc(t.no_history)}</text>`;
-    return `<svg viewBox="0 0 ${W} ${h}" class="chart" role="img">${s}</svg>`;
+    const size = (right - left) / 24;
+    const max = Math.max(6, ...Array.from(byHour.values()).flatMap((b) => Array.from(b.values(), (p) => p.cop_mean)));
+    const x = (ts) => left + ((ts - from) / hour) * size;
+    const y = (v) => bottom - (v / max) * (bottom - top);
+    let s = "";
+    for (let i = 0; i <= 3; i++) {
+      const v = (i / 3) * max, yy = y(v).toFixed(1);
+      s += `<line x1="${left}" x2="${right}" y1="${yy}" y2="${yy}" class="grid"/><text x="${left - 3}" y="${(y(v) + 3).toFixed(1)}" class="tick" text-anchor="end">${esc(f.n0(v))}</text>`;
+    }
+    let detail = "", modes = new Set();
+    for (const [ts, rows] of Array.from(byHour.entries()).sort((a, b) => a[0] - b[0])) {
+      const day = clock.format(new Date(ts * 1000)) + " – " + clock.format(new Date((ts + hour) * 1000));
+      const slot = size / rows.size;
+      COP_MODES.filter((mode) => rows.has(mode)).forEach((mode, i) => {
+        modes.add(mode);
+        const p = rows.get(mode), key = mode + ":" + ts, on = key === selected;
+        const col = mode === "dhw" ? C.dhw : mode === "cooling" ? C.out : C.lwt;
+        const bx = x(ts) + i * slot, bh = Math.max(1, bottom - y(p.cop_mean));
+        const name = `${day} · ${t[mode]} · COP ${f.n2(p.cop_mean)}${ts === latest ? " · " + t.cop_hour_partial : ""}`;
+        s += `<g role="button" tabindex="0" aria-pressed="${on}" aria-label="${esc(name)}" class="pt cop-hour" data-act="cop-hour" data-key="${key}"><title>${esc(name)}</title>`
+          + `<rect x="${(bx + slot * 0.1).toFixed(1)}" y="${(bottom - bh).toFixed(1)}" width="${(slot * 0.8).toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${col}"${on ? ' stroke="currentColor" stroke-width="1.5"' : ""}/>`
+          + `<rect x="${bx.toFixed(1)}" y="${top}" width="${slot.toFixed(1)}" height="${bottom - top}" fill="transparent"/></g>`;
+        if (!on) return;
+        const extra = [
+          [t.samples, p.n_samples, f.n0, ""], ["COP P50", p.cop_p50, f.n2, ""], ["COP P90", p.cop_p90, f.n2, ""],
+          [t.lwt, p.lwt_mean, f.n1, " °C"], [t.outdoor, p.outdoor_mean, f.n1, " °C"],
+        ].filter(([, value]) => Number.isFinite(value)).map(([label, value, fmt, unit]) => `${label}: ${fmt(value)}${unit}`);
+        detail = `<div class="note" data-cop-hour-detail="${key}"><strong>${esc(name)}</strong>`
+          + (extra.length ? `<div>${esc(extra.join(" · "))}</div>` : "")
+          + `<div class="muted">${esc(t.cop_hour_rollup)}</div></div>`;
+      });
+    }
+    for (const tk of timeTicks(from, to, (ms) => ticks.format(new Date(ms)))) {
+      if (tk.t > from && tk.t < to) s += `<text x="${x(tk.t).toFixed(1)}" y="${h - 3}" class="tick" text-anchor="middle">${esc(tk.label)}</text>`;
+    }
+    if (!byHour.size) s += `<text x="${(left + right) / 2}" y="${h / 2}" class="empty" text-anchor="middle">${esc(t.no_history)}</text>`;
+    const html = `<svg viewBox="0 0 ${W} ${h}" class="chart" role="group" aria-label="${esc(t.cop_hourly)}">${s}</svg>`
+      + `<div role="status" aria-atomic="true">${detail}</div>`;
+    return { html, modes: COP_MODES.filter((mode) => modes.has(mode)) };
   }
 
   /* horizontal bar 0..max with a marker */
@@ -274,6 +346,6 @@
     return `<div class="gauge"><span style="width:${pct.toFixed(1)}%;background:${color}"></span>${mk}</div>`;
   }
 
-  Object.assign(P, { charts: { get W() { return W; }, setWidth, C, C2, PT, RING, ptColor, lineChart, curveChart, strip24, copBars, gauge, niceRange, timeTicks } });
+  Object.assign(P, { charts: { get W() { return W; }, setWidth, C, C2, PT, RING, ptColor, lineChart, curveChart, strip24, copBars, copClock, gauge, niceRange, timeTicks } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

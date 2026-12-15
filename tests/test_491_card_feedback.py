@@ -326,9 +326,24 @@ def test_every_curve_dot_has_a_pop_up_with_its_explanation(pops):
     r0 = pops["cases"]["r0"]["html"]["curve"]
     assert len(re.findall(r'data-act="bucket" data-key="r\d+"', r0)) >= 1     # grey dots are tappable
     assert 'data-key="now"' in r0 and "Tap a dot for its explanation." in _text(r0)
-    assert "One hour of heating (" in _text(r0) and "The rings are the last 48 hours" in _text(r0)
-    now = _text(pops["cases"]["now"]["html"]["curve"])
-    assert "Now:" in now and "at a COP of" in now and "Tap ✕ to close" in now
-    band = _text(pops["cases"]["2-4"]["html"]["curve"])
-    assert "Band 2-4 °C outside" in band or 'class="pop"' not in pops["cases"]["2-4"]["html"]["curve"]
+    assert "Rings = one hour of heating in the last 48 h" in _text(r0)
+
+    def popup(key):
+        chart = pops["cases"][key]["html"]["curve"]
+        match = re.search(r'<div class="pop"[^>]*>.*?</button>', chart)
+        assert match is not None, key
+        detail = match.group()
+        assert f'data-key="{key}" role="region"' in detail
+        assert 'aria-label="Close point details"' in detail
+        return _text(detail)
+
+    recent = popup("r0")
+    assert "Heating hour:" in recent and "Hourly summary, not a live sensor reading." in recent
+    assert "Outdoor 5 °C" in recent and "Leaving water 33 °C" in recent
+    assert "COP 5.3" in recent and "samples 11" in recent
+    now = popup("now")
+    assert "Now Outdoor 5.2 °C" in now and "COP 5.3" in now and "heat 5 kW" in now
+    band = popup("2-4")
+    assert "Outdoor band: 2-4 °C" in band and "samples 219" in band
+    assert "Measured average during steady heating" in band
     assert 'class="pop"' not in pops["cases"]["r999"]["html"]["curve"]   # unknown dot: no pop-up
