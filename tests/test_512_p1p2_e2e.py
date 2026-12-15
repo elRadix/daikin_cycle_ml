@@ -159,3 +159,44 @@ async def test_detection_is_cached_without_saved_map(hass) -> None:
         assert coord._p1p2_mapping(1000.0 + 601.0)["flow"] == "sensor.bridge0_sensors_flow"
     finally:
         await _teardown(hass, entry)
+
+
+@pytest.mark.asyncio
+async def test_r1t_only_bridge_diagnostics_does_not_borrow_foreign_r2t(hass) -> None:
+    from custom_components.daikin_cycle_ml.const import (
+        ATTR_LEAVING_WATER_AFTER_BUH,
+        ATTR_LEAVING_WATER_BEFORE_BUH,
+        CONF_P1P2_PREFIX,
+    )
+    from tests.test_533_p1p2_feedback import R1T_ONLY, _r1t_only_states
+
+    states = _r1t_only_states()
+    for entity_id, state in states.items():
+        hass.states.async_set(entity_id, state)
+    selected = p1p2.detect(states, "bridge0_")
+    entry = _entry(hass, "p1p2_r1t_export", "epra12eav3", {
+        CONF_P1P2_MAP: selected.mapping,
+        CONF_P1P2_PREFIX: selected.prefix,
+    })
+    try:
+        assert await async_setup_entry(hass, entry)
+        coord = entry.runtime_data
+        assert coord.db is not None and coord.db.is_open
+        for raw, status, value in (
+            ("34", "valid", 34), ("0", "valid", 0), ("131", "invalid", None),
+            ("unavailable", "unavailable", None), ("34", "valid", 34),
+        ):
+            hass.states.async_set(R1T_ONLY, raw)
+            await coord.async_refresh()
+            exported = await async_get_config_entry_diagnostics(hass, entry)
+            resolution = exported["source_resolution"]
+            assert resolution["prefix"] == "bridge0_"
+            assert resolution["mapping"]["leaving_r1t"] == R1T_ONLY
+            assert "leaving_r2t" not in resolution["mapping"]
+            roles = resolution["telemetry"]["role_status"]
+            assert roles["leaving_r1t"] == status and "leaving_r2t" not in roles
+            assert coord.data.attrs.get(ATTR_LEAVING_WATER_BEFORE_BUH) == value
+            assert ATTR_LEAVING_WATER_AFTER_BUH not in coord.data.attrs
+            assert (ATTR_LEAVING_WATER_AFTER_BUH in resolution["missing_required"]) == (value is None)
+    finally:
+        await _teardown(hass, entry)
