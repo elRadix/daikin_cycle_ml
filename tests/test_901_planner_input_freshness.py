@@ -164,3 +164,82 @@ def test_unverified_battery_note_is_localized_and_clears() -> None:
         assert notes["en"] not in _text(out["clear"]["html"][tab])
         for lang, note in notes.items():
             assert note in _text(out[lang]["html"][tab])
+
+
+def _price_snapshot(kind: str, lang: str = "en") -> dict[str, Any]:
+    case = _case({}, lang)
+    a = case["states"][PLAN]["attributes"]
+    a["price_kind"] = "fixed" if kind in ("fixed", "stale") else "dynamic"
+    if kind == "stale":
+        a.update(ts=NOW - 3700, now=NOW - 3700)
+    for i, row in enumerate(a["price"]):
+        row["v"] = None if kind == "missing" else 0.25 if kind in ("fixed", "stale") else (i + 1) / 100
+    return case
+
+
+def test_today_price_tile_does_not_promote_a_stale_plan_slot() -> None:
+    cases = {kind: _price_snapshot(kind) for kind in ("stale", "fixed", "dynamic", "missing")}
+    cases.update({lang: _price_snapshot("stale", lang) for lang in ("nl", "fr", "it")})
+    for age in (3600, 3601):
+        case = cases[f"age_{age}"] = _price_snapshot("fixed")
+        case["states"][PLAN]["attributes"]["ts"] = NOW - age
+    data = _node(cases)
+    tiles = {
+        key: _text(out["html"]["today"].split('class="kpi c-price', 1)[1].split("</div></div>", 1)[0].split(">", 1)[1])
+        for key, out in data["cases"].items()
+    }
+    assert "—" in tiles["stale"] and "/kWh" not in tiles["stale"]
+    assert "fixed price" not in tiles["stale"]
+    assert "€0.25/kWh" in tiles["fixed"] and "fixed price" in tiles["fixed"]
+    assert "€0.12/kWh" in tiles["dynamic"]
+    assert "—" in tiles["missing"] and "/kWh" not in tiles["missing"]
+    assert tiles["age_3600"] == tiles["fixed"]
+    assert tiles["age_3601"] == tiles["stale"]
+    for lang, case in (("en", "stale"), ("nl", "nl"), ("fr", "fr"), ("it", "it")):
+        labels = data["i18n"][lang]["td"]
+        assert labels["stale_title"] in _text(data["cases"][case]["html"]["today"])
+        assert labels["price_stale"] in tiles[case]
+
+
+PRICE_BROWSER = r"""
+const { chromium } = require("playwright");
+const fs = require("node:fs"), assert = require("node:assert/strict");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch();
+  try {
+    const p = await b.newPage({viewport:{width:360,height:800}});
+    await p.clock.setFixedTime(new Date(D.stale.clock * 1000));
+    for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+    await p.evaluate(stale => {
+      const c = document.createElement("daikin-planner-card");
+      document.body.appendChild(c);
+      c.setConfig({});
+      c.hass = stale;
+    }, D.stale);
+    await p.locator('summary[data-act="tl"]').click();
+    const tile = p.locator('.today-detail-kpis .c-price');
+    assert.match(await p.locator(".today-summary").innerText(),/Plan needs an update/);
+    assert.equal(await tile.locator(".tv").innerText(),"—");
+    assert.match(await tile.locator(".ts").innerText(),/Waiting for an updated plan/);
+    await p.evaluate(fresh => {
+      const c = document.querySelector("daikin-planner-card");
+      Object.values(fresh.states)[0].last_updated = "recovered";
+      c.hass = fresh;
+    }, D.fresh);
+    assert.doesNotMatch(await p.locator(".today-summary").innerText(),/Plan needs an update/);
+    assert.equal(await tile.locator(".tv").innerText(),"€0.25/kWh");
+    assert.equal(await tile.locator(".ts").innerText(),"fixed price");
+  } finally { await b.close(); }
+})().catch(err => { console.error(err); process.exitCode = 1; });
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_planner_price_tile_recovers_on_a_fresh_snapshot_in_chromium() -> None:
+    proc = subprocess.run(
+        ["node", "-e", PRICE_BROWSER], capture_output=True, text=True, timeout=90, check=False,
+        input=json.dumps({"files": [str(FRONT / f) for f in FILES], "stale": _price_snapshot("stale"),
+                          "fresh": _price_snapshot("fixed")}),
+    )
+    assert proc.returncode == 0, proc.stderr
