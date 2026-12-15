@@ -152,7 +152,9 @@
       if ((!opts.live || sp.startKnown) && sp.from > win.from) s += `<path d="M${x(sp.from).toFixed(1)} ${bottom} l-3.5 6 h7z" fill="${C.good}"><title>start</title></path>`;
       if ((!opts.live || sp.endKnown) && sp.to < win.to) s += `<path d="M${x(sp.to).toFixed(1)} ${bottom} l-3.5 6 h7z" fill="${C.bad}"><title>stop</title></path>`;
     }
-    const present = opts.live ? win.samples.some(p => opts.series.some(se => fin(se.get(p)))) : win.samples.length > 0;
+    const present = opts.live
+      ? win.samples.some(p => P.liveWindow ? P.liveWindow.isSelectable(opts.live, p) : opts.series.some(se => fin(se.get(p))))
+      : win.samples.length > 0;
     if (!present) s += `<text x="${(left + right) / 2}" y="${(top + bottom) / 2}" class="empty" text-anchor="middle">${esc(opts.empty || "")}</text>`;
     if (opts.live) {
       if (Number.isFinite(win.selected) && win.selected >= win.from && win.selected <= win.to) {
@@ -164,8 +166,11 @@
           if (fin(v)) s += `<circle cx="${xx}" cy="${y(v, se.axis).toFixed(1)}" r="3.5" fill="${se.color}" aria-hidden="true"/>`;
         }
       }
-      s += `<rect class="live-hit" x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" fill="transparent" data-live-plot="${opts.live}" data-live-from="${win.from}" data-live-to="${win.to}"`
-        + ` data-act="live-sample" tabindex="0" role="button" aria-label="${esc(opts.title + ": " + opts.pick)}" aria-keyshortcuts="ArrowLeft ArrowRight Enter Space"/>`;
+      const selection = present
+        ? ` data-act="live-sample" tabindex="0" role="button" aria-label="${esc(opts.title + ": " + opts.pick)}" aria-keyshortcuts="ArrowLeft ArrowRight Enter Space"`
+        : ' aria-hidden="true"';
+      s += `<rect class="${present ? "live-hit" : "live-pan"}" x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" fill="transparent" data-live-plot="${opts.live}" data-live-from="${win.from}" data-live-to="${win.to}"`
+        + selection + "/>";
     }
     return `<svg viewBox="0 0 ${W} ${h}" class="chart" role="${opts.live ? "group" : "img"}" aria-label="${esc(opts.title || "")}">${s}</svg>`;
   }

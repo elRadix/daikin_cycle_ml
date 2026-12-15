@@ -6,9 +6,23 @@
   const scope = typeof window === "undefined" ? globalThis : window;
   const P = scope.DaikinEfficiencyCardParts = scope.DaikinEfficiencyCardParts || {};
   const presets = Object.freeze({ "30m": 1800, "1h": 3600, "3h": 10800, "6h": 21600, "12h": 43200, "24h": 86400 });
+  const maxSampleGap = 300;
   const roles = Object.freeze(["compressor_running", "defrost_active", "dhw_active", "buh_active"]);
   const eventRoles = Object.freeze(["defrost_active", "dhw_active", "buh_active"]);
   const valid = value => typeof value === "number" && Number.isFinite(value);
+  const sampleFields = {
+    water: ["lwt", "ret", "sp"], compressor: ["rps", "power"], hydraulics: ["flow", "dt"],
+    comfort: ["room", "roomSp", "out"], liquid: ["liquid", "lwt", "kw"],
+  };
+
+  function isSelectable(plot, sample) {
+    if (!Object.hasOwn(sampleFields, plot) || !valid(sample?.t)) return false;
+    const keys = sampleFields[plot];
+    return plot === "liquid"
+      ? keys.every(key => valid(sample[key])) && sample.kw > 0 && valid(sample.liquid - sample.lwt)
+      : keys.some(key => valid(sample[key]));
+  }
+
   const preset = key => Object.hasOwn(presets, key) ? key : "3h";
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
@@ -117,7 +131,7 @@
 
   // Runs have only actual finite values. A renderer may show singleton dots;
   // it must not extrapolate their value to the next run or viewport edge.
-  function segments(samples, get, maxGap = 300) {
+  function segments(samples, get, maxGap = maxSampleGap) {
     const result = [];
     let run = [];
     const flush = () => {
@@ -134,5 +148,5 @@
     return result;
   }
 
-  P.liveWindow = Object.freeze({ presets, bounds, window: makeWindow, selectRange, goLive, shift, jump, events, slice, segments });
+  P.liveWindow = Object.freeze({ presets, maxSampleGap, isSelectable, bounds, window: makeWindow, selectRange, goLive, shift, jump, events, slice, segments });
 })();

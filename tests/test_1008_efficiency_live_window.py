@@ -17,6 +17,14 @@ def test_efficiency_live_window_uses_recorded_epoch_seconds() -> None:
 const assert = require('node:assert/strict');
 require(process.argv[1]);
 const W = globalThis.DaikinEfficiencyCardParts.liveWindow;
+// Renderer and hit testing use the same measured-data predicate.
+assert(W.isSelectable("compressor",{t:1,power:0}));
+assert(!W.isSelectable("compressor",{t:1,power:"0"}));
+assert(!W.isSelectable("water",{t:NaN,lwt:30}));
+assert(!W.isSelectable("water",{t:1,lwt:null,ret:null,sp:null}));
+assert(W.isSelectable("liquid",{t:1,lwt:30,liquid:30,kw:2}));
+assert(!W.isSelectable("liquid",{t:1,lwt:30,liquid:33,kw:0}));
+assert(!W.isSelectable("overview",{t:1,power:0}));
 const z = subject => Date.parse(subject) / 1000;
 const now = z('2026-10-25T05:30:00Z'), B = W.bounds(now);
 const state = W.goLive({range:'1h'});
