@@ -200,3 +200,56 @@ async def test_r1t_only_bridge_diagnostics_does_not_borrow_foreign_r2t(hass) -> 
             assert (ATTR_LEAVING_WATER_AFTER_BUH in resolution["missing_required"]) == (value is None)
     finally:
         await _teardown(hass, entry)
+
+
+@pytest.mark.asyncio
+async def test_p1p2_healthy_reference_labels_the_cop_thermal_basis(hass) -> None:
+    from time import time
+
+    from custom_components.daikin_cycle_ml.const import CONF_P1P2_PREFIX
+
+    dump = _load(hass, "epra12eav3_bridge0")
+    selected = p1p2.detect(dump, "bridge0_")
+    entry = _entry(hass, "p1p2_heat_basis", "epra12eav3", {
+        CONF_P1P2_MAP: selected.mapping, CONF_P1P2_PREFIX: selected.prefix,
+    })
+    try:
+        assert await async_setup_entry(hass, entry)
+        coord = entry.runtime_data
+        assert coord.db is not None and coord.db.is_open
+
+        async def basis(expected: str) -> None:
+            await coord.async_refresh()
+            out = await async_get_config_entry_diagnostics(hass, entry)
+            result = out["healthy_reference"]
+            assert result["status"] == "withheld"
+            assert result["snapshot_preflight"]["cop_basis"] == expected
+
+        meter = "sensor.fixture_meter"
+        hass.states.async_set(meter, "1300", {"unit_of_measurement": "W"})
+        coord.power_sensor = meter
+        await basis("bridge_calculated_heat_configured_meter")
+        assert coord.data.cop == pytest.approx(5.8623, abs=1e-4)
+        assert coord.data.cop_source == "espaltherma_heat_output"
+        coord.power_sensor = None
+        await basis("bridge_calculated_heat_electrical_unverified")
+
+        coord.power_sensor = meter
+        hass.states.async_set(
+            selected.mapping["heat_power"], "7620", {"unit_of_measurement": "W"}, timestamp=time() - 700,
+        )
+        hass.states.async_set(selected.mapping["outdoor"], "-3.1", {"unit_of_measurement": "°C"})
+        await basis("bridge_calculated_heat_configured_meter")
+        assert 0 <= time() - coord.data.last_success_ts < 60  # aggregate, not proof of fresh thermal input
+
+        foreign = "sensor.foreign_power_production_heatpump"
+        hass.states.async_set(foreign, "7500", {"unit_of_measurement": "W"})
+        coord.p1p2_map = {**coord.p1p2_map, "heat_power": foreign}
+        await basis("bridge_thermal_path_unverified")
+
+        coord.cop_sensor_entity = "sensor.fixture_explicit_cop"
+        hass.states.async_set(coord.cop_sensor_entity, "3.6")
+        await basis("external_cop_unverified")
+        assert coord.data.cop == pytest.approx(3.6)
+    finally:
+        await _teardown(hass, entry)

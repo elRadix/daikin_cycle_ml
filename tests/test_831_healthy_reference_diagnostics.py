@@ -91,3 +91,16 @@ async def test_export_is_entry_scoped_and_preserves_existing_redaction(hass) -> 
 def test_preflight_absent_snapshot_preserves_withheld_state() -> None:
     assert status(None, now=NOW)["snapshot_preflight"] is None
     assert status(None, now=NOW)["status"] == "withheld"
+
+
+@pytest.mark.parametrize("powers", [
+    {},
+    {"bridge_power": {"heat_power": []}},
+    {"bridge_power": {"heat_power": {"status": "unavailable", "provenance": "bridge_calculated_flow_dt"}}},
+    {"bridge_power": {"heat_power": {"status": "reported", "provenance": "unknown"}}},
+])
+def test_preflight_leaves_unverified_p1p2_heat_unknown(powers: dict[str, Any]) -> None:
+    snap = replace(SNAP, cop_source="espaltherma_heat_output", electrical_power_source="power_meter")
+    result = status(snap, now=NOW, p1p2_resolution=powers)
+    assert result["status"] == "withheld"
+    assert result["snapshot_preflight"]["cop_basis"] == "bridge_thermal_path_unverified"
