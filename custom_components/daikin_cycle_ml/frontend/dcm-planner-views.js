@@ -187,6 +187,22 @@
     return { day: noon, kwh: row.could_kwh };
   }
 
+  const ADVICE_PAGE_SIZE = 6;
+  const adviceKind = (row) => row.blueprint || row.role || "other";
+
+  function advicePage(rows, ui) {
+    const kinds = [...new Set(rows.map(adviceKind))];
+    const kind = kinds.includes(ui?.adviceKind) ? ui.adviceKind : "";
+    const scoped = kind ? rows.filter((row) => adviceKind(row) === kind) : rows;
+    const replaced = scoped.filter((row) => row.status === "superseded").length;
+    const includeReplaced = !!ui?.adviceReplaced;
+    const shown = includeReplaced ? scoped : scoped.filter((row) => row.status !== "superseded");
+    const pages = Math.max(1, Math.ceil(shown.length / ADVICE_PAGE_SIZE));
+    const page = Math.min(pages - 1, Math.max(0, Number.isInteger(ui?.advicePage) ? ui.advicePage : 0));
+    return { kinds, kind, replaced, includeReplaced, pages, page,
+      rows: shown.slice(page * ADVICE_PAGE_SIZE, (page + 1) * ADVICE_PAGE_SIZE) };
+  }
+
   function renderAdvice(m) {
     const M = P.model, T = m.T.al, esc = M.esc;
     const amount = (e) => {
@@ -194,8 +210,25 @@
       const kwh = M.num(e.kwh), cost = M.num(e.cost);
       return [kwh === null ? "" : M.fmt(kwh, 1, m.lang) + " kWh", cost === null ? "" : m.cash(cost)].filter(Boolean).join(" · ");
     };
-    return `<section class="sect"><h4>${esc(T.title)}</h4><div class="muted">${esc(T.help)}</div><div class="acts">`
-      + m.advice.map((r) => {
+    const v = m.adviceView;
+    const nameFor = (kind) => {
+      const known = Object.keys(BLUEPRINTS).find((key) => BLUEPRINTS[key] === kind);
+      if (known) return (BPTEXT[m.lang] || BPTEXT.en)[known];
+      return kind === "other" ? T.other : kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+    };
+    const filters = `<div class="advice-controls"><label>${esc(T.blueprint)} <select data-advice-kind>`
+      + `<option value="">${esc(T.allKinds)}</option>`
+      + v.kinds.map((kind) => `<option value="${esc(kind)}"${kind === v.kind ? " selected" : ""}>${esc(nameFor(kind))}</option>`).join("")
+      + `</select></label>`
+      + (v.replaced ? `<button type="button" class="btn" data-advice-toggle aria-pressed="${v.includeReplaced}">`
+        + `${esc(M.fill(v.includeReplaced ? T.hideReplaced : T.showReplaced, { n: v.replaced }))}</button>` : "")
+      + `</div>`;
+    const pages = v.pages > 1 ? `<div class="advice-controls advice-pages">`
+      + `<button type="button" class="btn" data-advice-page="${v.page - 1}"${v.page === 0 ? " disabled" : ""}>${esc(T.previous)}</button>`
+      + `<span aria-live="polite">${esc(M.fill(T.page, { n: v.page + 1, total: v.pages }))}</span>`
+      + `<button type="button" class="btn" data-advice-page="${v.page + 1}"${v.page === v.pages - 1 ? " disabled" : ""}>${esc(T.next)}</button></div>` : "";
+    return `<section class="sect"><h4>${esc(T.title)}</h4><div class="muted">${esc(T.help)}</div>${filters}<div class="acts">`
+      + (v.rows.length ? v.rows.map((r) => {
         const name = m.hass.states[r.automation]?.attributes?.friendly_name || r.blueprint || r.automation;
         const expected = amount(r.expected), lost = amount(r.lost);
         const status = Object.hasOwn(T.status, r.status) ? T.status[r.status] : T.status.unknown;
@@ -215,7 +248,7 @@
           + `<div class="muted">${esc(name)}</div><div class="aw">${parts.map(esc).join(" · ")}</div>`
           + (readings.length ? `<div class="muted">${readings.map(esc).join(" · ")}</div>` : "")
           + (r.why ? `<div class="muted">${esc(r.why)}</div>` : "") + `</article>`;
-      }).join("") + `</div></section>`;
+      }).join("") : `<div class="note">${esc(T.noneShown)}</div>`) + `</div>${pages}</section>`;
   }
 
   function renderPotential(m) {
@@ -281,6 +314,6 @@
     return h + renderPotential(m) + `<section class="sect">${P.render.savingsTable(m)}</section>`;
   }
 
-  P.views = { planModel, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, renderAdvice, potentialModel, details, PERIODS };
+  P.views = { planModel, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, renderAdvice, potentialModel, details, PERIODS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

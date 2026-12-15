@@ -73,6 +73,9 @@
 - Use Home Assistant's timezone for hourly data in one-day custom reports,
   including both hours of a daylight-saving overlap (#949).
 
+- Keep the Planner advice log to six entries per page, with a blueprint filter
+  and replaced advice hidden by default (#974).
+
 - Clear an optional room setpoint entity when it is deselected in Device
   settings (#950).
 

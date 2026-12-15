@@ -263,6 +263,7 @@
     if (m.water || (m.waterComfort && hw.attributes && (hw.attributes.reason !== "no_tank" || hw.attributes.tank_installed === true))) m.tabs.push("water");
     m.cost = costView(hass, ids, T, cash, lang);
     m.advice = P.views ? P.views.adviceModel(hass, ids, lang) : [];
+    m.adviceView = P.views ? P.views.advicePage(m.advice, ui) : null;
     m.potential = P.views ? P.views.potentialModel(hass, ids) : null;
     if (rows.length || m.cost || m.potential) m.tabs.push("savings");
     if (m.advice.length) m.tabs.push("advice");
