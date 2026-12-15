@@ -54,3 +54,19 @@ include real-world disturbances; the summary is not a controlled comparison
 of hot-water actions. It deliberately leaves draw demand, delivered heat,
 schedule execution, and cost unscored and exports no evidence rows or
 source identifiers.
+
+### Synthetic demand comparator
+
+The simple comparator forecasts the median of the independently defined
+synthetic daily demand labels in the 28-day training window. It does not use
+learner estimates or held-out labels. The replay compares demand errors and
+signed bias on the same eligible days on which the learner forecasts.
+A baseline forecast can be available without any score when the learner
+abstains. Partial and intervention days still cannot qualify.
+
+The prior median is 0.628 kWh. At the normal synthetic draw the median has
+0.000 kWh MAE versus the learner's 0.172. When only held-out draws double,
+the unchanged median has 0.628 kWh MAE versus 0.456 for the learner. Each
+case has only two paired days; the normal case deliberately matches training
+demand. This is a fixed synthetic benchmark, not an installed Planner model,
+a validation of either method on field draws, or a recommendation to switch.

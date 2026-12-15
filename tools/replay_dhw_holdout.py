@@ -6,7 +6,7 @@ import gzip
 import json
 import sqlite3
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -44,24 +44,30 @@ def trace(day: dt.date, *, draw_k: float) -> list[dhw_tank.Sample]:
     ]
 
 
-def _fit(day: dt.date) -> tuple[dict[str, Any], float | None]:
+def _fit(day: dt.date) -> tuple[dict[str, Any], float | None, float]:
     samples: list[dhw_tank.Sample] = []
+    synthetic_labels = []
     for i in range(FIT_DAYS, 0, -1):
         previous = day - dt.timedelta(days=i)
-        samples.extend(trace(previous, draw_k=3.0))
+        label_k = 3.0
+        samples.extend(trace(previous, draw_k=label_k))
+        # The comparator sees the fixture's prior demand labels, not its
+        # sensor-derived learner estimates or any holdout truth.
+        synthetic_labels.append(dhw_tank.kwh(label_k, LITRES))
     found = dhw_tank.draws(samples, LITRES)
     learned = dhw_profile.profile(
         found, dhw_profile.days_of(samples, _day, zone=ZONE), _day, _slot,
         today=day.isoformat(), week_of=lambda d: (day - dt.date.fromisoformat(d)).days // 7,
     )
     loss = dhw_tank.standing_loss(samples, found)
-    return learned, None if loss is None else float(loss["k_per_h"])
+    return learned, None if loss is None else float(loss["k_per_h"]), median(synthetic_labels)
 
 
 def replay(first: dt.date, *, draw_k: float = 3.0) -> dict[str, Any]:
     """Freeze model before the holdout; assess against independently defined truth."""
-    learned, loss = _fit(first)
+    learned, loss, prior_median = _fit(first)
     demand_error: list[float] = []
+    median_error: list[float] = []
     temp_errors: list[float] = []
     control_errors: list[float] = []
     fallback: str | None = None
@@ -96,7 +102,8 @@ def replay(first: dt.date, *, draw_k: float = 3.0) -> dict[str, Any]:
         coverage = result["coverage"]
         if coverage is not None:
             truth = dhw_tank.kwh(draw_k, LITRES)
-            demand_error.append(abs(coverage["draw_kwh"] - truth))
+            demand_error.append(coverage["draw_kwh"] - truth)
+            median_error.append(prior_median - truth)
         if loss is not None:
             estimate = day_plan.tank_plan(now=lo, tank_c=observed[lo], loss_k_per_h=loss,
                                           reheats=[], top_c=49.0, end=horizon)
@@ -108,7 +115,15 @@ def replay(first: dt.date, *, draw_k: float = 3.0) -> dict[str, Any]:
         "fit_days": FIT_DAYS, "scored_days": HOLDOUT_DAYS - sum(excluded.values()),
         "elapsed_hours": elapsed, "excluded": excluded,
         "demand_available_days": len(demand_error),
-        "synthetic_demand_mae_kwh": round(mean(demand_error), 3) if demand_error else None,
+        "synthetic_demand_mae_kwh": round(mean(map(abs, demand_error)), 3) if demand_error else None,
+        "synthetic_paired_demand": {
+            "days": len(demand_error),
+            "prior_median_available_days": HOLDOUT_DAYS - sum(excluded.values()),
+            "prior_median_prediction_kwh": round(prior_median, 3),
+            "prior_median_mae_kwh": round(mean(map(abs, median_error)), 3) if median_error else None,
+            "prior_median_bias_kwh": round(mean(median_error), 3) if median_error else None,
+            "learner_bias_kwh": round(mean(demand_error), 3) if demand_error else None,
+        },
         "synthetic_quiet_tank_mae_c": round(mean(temp_errors), 3) if temp_errors else None,
         "synthetic_quiet_persistence_mae_c": round(mean(control_errors), 3) if control_errors else None,
         "quiet_tank_points": len(temp_errors), "stale_fallback": fallback,
