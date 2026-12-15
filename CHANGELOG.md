@@ -104,6 +104,10 @@
   keep isolated min–max readings visible, and space Solar forecast points
   by elapsed time without treating missing values as zero (#1031).
 
+- Show no Efficiency Live average when the recorded points do not cover a
+  measured interval. Keep the last reading and observed minimum and
+  maximum, including real zero values (#1023).
+
 - Package the existing brand logo at Home Assistant's standard and
   high-density sizes, and declare the optional blueprint components
   used by Planner & Control (#1006).
