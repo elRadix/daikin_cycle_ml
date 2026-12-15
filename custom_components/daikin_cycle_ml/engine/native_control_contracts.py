@@ -217,6 +217,44 @@ class VersionedScalarProposal:
     ttl_s: int | float
 
 
+@dataclass(frozen=True, slots=True)
+class ScalarAskConsent:
+    """Versioned declared consent shape, not proof of permission."""
+
+    schema_version: int
+    consent_id: str
+    proposal: VersionedScalarProposal
+    principal_scope: str
+    approved_at: MonotonicStamp
+    ttl_s: int | float
+
+
+class ConsentReplayState(Enum):
+    """State supplied independently of the declaration, never mutated here."""
+
+    UNCONSUMED = "unconsumed"
+    CONSUMED = "consumed"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True, slots=True)
+class SelectedAskReplaySnapshot:
+    """Separately selected replay snapshot; does not reserve or consume anything."""
+
+    consent_id: str
+    proposal_id: str
+    binding: BindingSnapshot
+    principal_scope: str
+    state: ConsentReplayState
+
+
+class AskConsentPreflight(Enum):
+    """Exact preflight match is neither authorization nor one-use admission."""
+
+    INVALID_OR_UNSELECTED = "invalid_or_unselected"
+    EXACT_PREFLIGHT_MATCH = "exact_preflight_match"
+
+
 def _identifier(value: object, max_length: int | None = None) -> bool:
     return (
         type(value) is str
@@ -596,3 +634,70 @@ def scalar_proposal_matches(
         and _exact(selected.issued.seconds) == _exact(declared.issued.seconds)
         and _exact(selected.ttl_s) == _exact(declared.ttl_s)
     )
+
+
+
+def _scalar_ask_consent_v1(consent: ScalarAskConsent) -> bool:
+    return (
+        type(consent) is ScalarAskConsent
+        and type(consent.schema_version) is int
+        and consent.schema_version == 1
+        and _identifier(consent.consent_id, _MAX_HEADER_IDENTIFIER)
+        and _identifier(consent.principal_scope, _MAX_HEADER_IDENTIFIER)
+    )
+
+
+def _ask_replay_matches(replay: SelectedAskReplaySnapshot | None, selected: ScalarAskConsent) -> bool:
+    return (
+        type(replay) is SelectedAskReplaySnapshot
+        and replay.state is ConsentReplayState.UNCONSUMED
+        and _identifier(replay.consent_id, _MAX_HEADER_IDENTIFIER)
+        and replay.consent_id == selected.consent_id
+        and _identifier(replay.proposal_id, _MAX_HEADER_IDENTIFIER)
+        and replay.proposal_id == selected.proposal.proposal_id
+        and _identifier(replay.principal_scope, _MAX_HEADER_IDENTIFIER)
+        and replay.principal_scope == selected.principal_scope
+        and binding_matches(selected.proposal.capability.capability.binding, replay.binding)
+    )
+
+
+def _ask_consent_time_valid(consent: ScalarAskConsent, now: MonotonicStamp, epoch: str) -> bool:
+    return (
+        _stamp_for_epoch(consent.approved_at, epoch)
+        and _header_seconds(consent.ttl_s)
+        and _age(consent.proposal.issued, consent.approved_at) is not None
+        and within_window(consent.approved_at, consent.ttl_s, now)
+    )
+
+
+def scalar_ask_consent_preflight(
+    selected: ScalarAskConsent,
+    declared: ScalarAskConsent,
+    replay: SelectedAskReplaySnapshot | None,
+    current_capability: VersionedScalarCapability,
+    current_prior: SelectedEndpointScalarObservation,
+    now: MonotonicStamp,
+) -> AskConsentPreflight:
+    """Match Ask consent against independent snapshots; no authorization or consumption."""
+
+    invalid = AskConsentPreflight.INVALID_OR_UNSELECTED
+    if (
+        not _scalar_ask_consent_v1(selected)
+        or not _scalar_ask_consent_v1(declared)
+        or selected.consent_id != declared.consent_id
+        or selected.principal_scope != declared.principal_scope
+        or not scalar_proposal_matches(selected.proposal, declared.proposal, current_capability, current_prior, now)
+        or selected.proposal.mode is not RequestedProposalMode.ASK
+        or not _ask_replay_matches(replay, selected)
+    ):
+        return invalid
+
+    epoch = current_capability.capability.binding.fence.epoch
+    if (
+        _ask_consent_time_valid(selected, now, epoch)
+        and _ask_consent_time_valid(declared, now, epoch)
+        and _exact(selected.approved_at.seconds) == _exact(declared.approved_at.seconds)
+        and _exact(selected.ttl_s) == _exact(declared.ttl_s)
+    ):
+        return AskConsentPreflight.EXACT_PREFLIGHT_MATCH
+    return invalid

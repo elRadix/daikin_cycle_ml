@@ -4,6 +4,9 @@
 
 ### Added
 
+- Check native-control Ask consent scope, expiry and replay-state consistency
+  without granting permission or consuming consent (#1087).
+
 - Check native-control scalar proposals against the selected capability,
   previous observation and deadline without granting execution (#1087).
 
