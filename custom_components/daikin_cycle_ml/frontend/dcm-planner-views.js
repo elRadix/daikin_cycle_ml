@@ -279,9 +279,17 @@
     const hs = house.ok ? M.num(house.saving_cost) : null;
     const dhw = m.planned.filter((p) => p.kind === "dhw_reheat" && p.cost !== null).reduce((s, p) => s + p.cost, 0);
     const modelled = [];
-    if (hs !== null && Math.abs(hs) >= 0.005) modelled.push([T.m_house, m.cash(hs)]);
-    if (Math.abs(dhw) >= 0.005) modelled.push([T.m_dhw, m.cash(dhw)]);
-    return { periods: have, sp, measured, modelled, total: M.num(a.saving_cost) };
+    const stale = !!m.today?.stale;
+    if (!stale && hs !== null && Math.abs(hs) >= 0.005) modelled.push({ kind: "house", label: T.m_house, delta: hs });
+    if (!stale && Math.abs(dhw) >= 0.005) modelled.push({ kind: "dhw", label: T.m_dhw, delta: dhw });
+    return { periods: have, sp, measured, modelled, stale, total: M.num(a.saving_cost) };
+  }
+
+  function controllerLabel(m, key) {
+    const known = Object.keys(BLUEPRINTS).find((name) => BLUEPRINTS[name] === key);
+    if (known) return (BPTEXT[m.lang] || BPTEXT.en)[known];
+    const label = m.T.s2.blueprints[key];
+    return typeof label === "string" ? label : String(key).split(".").pop().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
   }
 
   function renderSavings(m) {
@@ -295,23 +303,41 @@
     const ms = sv.measured;
     if (!ms) h += `<div class="note">${esc(S.no_cost)}</div>`;
     else {
-      h += `<div class="kvs"><div class="kv"><span>${esc(S.cost)}</span><b>${esc(m.cash(ms.cost))}</b></div>`
-        + (ms.kwh !== null ? `<div class="kv"><span>${esc(S.kwh)}</span><b>${esc(M.fmt(ms.kwh, 1, m.lang))} kWh</b></div>` : "")
-        + (ms.paid !== null ? `<div class="kv"><span>${esc(S.paid)}</span><b>${esc(m.cash(ms.paid))}/kWh</b></div>` : "") + `</div>`;
-      if (ms.normal !== null && ms.saved !== null) {
-        const actual = ms.compared >= ms.days ? ms.cost : ms.normal - ms.saved, top = Math.max(actual, ms.normal) || 1;
-        const bar = (k, v, col) => `<span>${esc(S[k])}</span><span class="bar"><i style="width:${(Math.max(0, v) / top * 100).toFixed(1)}%;background:${col}"></i></span><b>${esc(m.cash(v))}</b>`;
-        h += `<div class="cb">${bar("actual", actual, "#0097E0")}${bar("usual", ms.normal, "#90A4AE")}</div>`
-          + `<div class="${ms.saved >= 0 ? "sv" : "sv neg"}">${esc(M.fill(ms.saved >= 0 ? S.diff_saved : S.diff_more, { v: m.cash(Math.abs(ms.saved)) }))}</div>`;
+      h += `<div class="savings-hero" data-savings="measured"><span class="bs">${esc(S.actual)} · ${esc(S.per[sv.sp])}</span>`
+        + `<strong>${esc(m.cash(ms.cost))}</strong><div>${esc(S.hp_cost)}</div>`
+        + `<div class="muted">${esc(M.fill(S.coverage, { n: ms.days }))}</div></div>`
+        + `<div class="savings-meters">`
+        + (ms.kwh !== null ? `<div class="note"><span>${esc(S.kwh)}</span><b>${esc(M.fmt(ms.kwh, 1, m.lang))} kWh</b></div>` : "")
+        + (ms.paid !== null ? `<div class="note"><span>${esc(S.paid)}</span><b>${esc(m.cash(ms.paid))}/kWh</b></div>` : "") + `</div>`;
+      if (ms.compared > 0 && ms.normal !== null && ms.saved !== null) {
+        const actual = ms.compared >= ms.days ? ms.cost : ms.normal - ms.saved;
+        h += `<div class="note savings-comparison"><strong>${esc(M.fill(ms.saved >= 0 ? S.diff_saved : S.diff_more, { v: m.cash(Math.abs(ms.saved)) }))}</strong>`
+          + `<div class="muted">${esc(S.actual)} ${esc(m.cash(actual))} · ${esc(S.usual)} ${esc(m.cash(ms.normal))}</div>`
+          + `<div class="muted">${esc(M.fill(S.days, { n: ms.days, d: ms.compared, key: ms.key }))} ${esc(S.basis)}</div></div>`;
+      } else {
+        h += `<div class="note savings-comparison"><strong>${esc(S.not_established)}</strong><div class="muted">${esc(S.no_comparison)}</div></div>`;
       }
       if (ms.partial) h += `<div class="muted">${esc(M.fill(T.cost.partial_days, { n: ms.partial }))}</div>`;
-      h += `<div class="muted">${esc(M.fill(S.days, { n: ms.days, d: ms.compared, key: ms.key }))} ${esc(S.basis)}</div>`;
     }
-    h += `</section><section class="sect"><h4>${esc(S.modelled_head)}</h4>`
-      + (sv.modelled.length ? `<div class="kvs">` + sv.modelled.map((r) => `<div class="kv"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join("") + `</div>`
-        : `<div class="muted">${esc(S.modelled_none)}</div>`)
-      + `<div class="muted">${esc(S.modelled_basis)}</div></section>`;
-    return h + renderPotential(m) + `<section class="sect">${P.render.savingsTable(m)}</section>`;
+    h += `</section><section class="sect"><div class="sh"><h4>${esc(S.modelled_head)}</h4><span class="bs">${esc(T.basis.modelled)}</span></div>`;
+    h += sv.stale ? `<div class="note">${esc(S.stale_plan)}</div>` : sv.modelled.length ? sv.modelled.map(({kind, label, delta}) =>
+      `<div class="note savings-opportunity${delta < 0 ? " more" : ""}"><strong>${esc(delta < 0 && kind === "house" ? S.keep_heat : label)}</strong>`
+      + `<div class="muted">${esc(M.fill(delta < 0 ? S.estimate_extra : S.estimate_less, { v: m.cash(Math.abs(delta)) }))}</div></div>`).join("")
+      : `<div class="note">${esc(S.modelled_none)}</div>`;
+    h += `<div class="muted">${esc(S.modelled_basis)}</div></section>`;
+    const ledger = sv.sp !== "year" ? m.savings.filter((row) => row[sv.sp].cost !== null || row[sv.sp].kwh !== null) : [];
+    h += `<section class="sect"><div class="sh"><h4>${esc(T.sv_head)}</h4><span class="bs">${esc(T.basis.modelled)}</span></div>`;
+    h += ledger.length ? ledger.map((row) => {
+      const current = row[sv.sp];
+      const parts = [current.cost === null ? "" : m.cash(current.cost),
+        current.kwh === null ? "" : M.fmt(current.kwh, 1, m.lang) + " kWh"].filter(Boolean);
+      return `<div class="kv"><span>${esc(controllerLabel(m, row.name))}</span><b>${parts.map(esc).join(" · ")}</b></div>`;
+    }).join("") : `<div class="muted">${esc(S.no_blueprint_period)}</div>`;
+    if (m.savings.length) {
+      h += `<details class="tlx" data-savings-history${m.savingsHistoryOpen ? " open" : ""}><summary>${esc(S.other_periods)}</summary>`
+        + P.render.savingsTable(m, (row) => controllerLabel(m, row.name)) + `</details>`;
+    }
+    return h + `</section>` + renderPotential(m);
   }
 
   P.views = { planModel, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, renderAdvice, potentialModel, details, PERIODS };

@@ -130,11 +130,13 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert "Forecast context" in p and "Expensive 17:00–21:00" in p
     assert p.count("Daikin Cycle ML does not switch anything.") == 1
     s = card._text(out["cases"]["en"]["html"]["savings"])
-    assert "Measured electricity cost Week Month Year Measured cost €10.95 Heat pump electricity 46.5 kWh" in s
-    assert "Measured €10.95 Usual hours €11.62 Difference: €0.68 less than at the usual hours" in s
-    assert "Difference:" in s and "a comparison, not a measurement" in s
-    assert "Modelled opportunities today" in s and "Pre-heat and coast" in s and "Pre-heat and coast €0.12 Hot water moves €0.29" in s
-    assert "not added to the measured cost" in s and "damped_lwt_comfort_trim" in s
+    assert "Measured electricity cost Week Month Year Measured · Month €10.95 Heat pump electricity cost" in s
+    assert "Heat pump electricity 46.5 kWh" in s
+    assert "Difference: €0.68 less than at the usual hours" in s
+    assert "Measured €10.95 · Usual hours €11.62" in s and "a comparison, not a measurement" in s
+    assert "Modelled opportunities today" in s and "Pre-heat and coast Estimated to cost €0.12 less." in s
+    assert "Hot water moves Estimated to cost €0.29 less." in s
+    assert "not added to the measured cost" in s and "Water Temperature Comfort Trim" in s
     assert 'data-sp="week"' in out["cases"]["en"]["html"]["savings"]
     for lang, words in (("nl", ("Waarom:", "Gemeten stroomkosten", "Berekende kansen vandaag")),
                         ("fr", ("Pourquoi :", "Coût mesuré de l'électricité", "Opportunités modélisées")),
@@ -266,3 +268,27 @@ async def test_auto_tariff_preview_localized_and_never_promoted_to_savings(
     assert "€0.00/kWh" in card._text(out["en"]["html"]["today"])
     stale = card._text(out["expired"]["html"]["today"])
     assert "Rates unavailable" in stale and "€0.00/kWh" not in stale
+
+
+async def test_savings_distinguishes_measured_cost_from_unverified_savings(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = await _base(hass, monkeypatch)
+    plan = _plan_id(base)
+    cost_id = next(k for k, v in base["entities"].items() if v["translation_key"] == "heat_cost_total")
+    period = {"key": "2026-12", "cost": 54.38, "kwh": 172.7, "price_paid": 0.315,
+              "days": 12, "days_saved": 0, "normal_cost": None, "saved": None}
+    base["states"][cost_id]["attributes"]["tariff"]["periods"]["month"] = period
+    attrs = base["states"][plan]["attributes"]
+    attrs["house"]["saving_cost"] = -0.10
+    attrs.update(actions=[], next=None)
+    stale = _copy(base)
+    stale["states"][plan]["attributes"]["ts"] -= 86400
+    out = card._node({"fresh": {**base, "lang": "en"}, "stale": {**stale, "lang": "en", "clock": attrs["ts"]}})
+    fresh = card._text(out["cases"]["fresh"]["html"]["savings"])
+    assert fresh.index("€54.38") < fresh.index("Savings not established yet") < fresh.index("Keep the current heating schedule")
+    assert "12 days with price data" in fresh and "No comparable days available." in fresh
+    assert "Estimated to cost €0.10 more." in fresh and "€-0.10" not in fresh
+    assert "Water Temperature Comfort Trim" in fresh and "damped_lwt_comfort_trim" not in fresh
+    expired = card._text(out["cases"]["stale"]["html"]["savings"])
+    assert "€54.38" in expired and "A current plan is needed" in expired and "€0.10 more" not in expired

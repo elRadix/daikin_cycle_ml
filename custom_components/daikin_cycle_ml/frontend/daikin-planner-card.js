@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.12.5";
+  const CARD_VERSION = "2.12.6";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
@@ -270,6 +270,7 @@
           (node) => node.getAttribute("data-hw-disclosure")));
         this._m.planHistoryOpen = !!root.querySelector("[data-plan-history][open]");
         this._m.costDetailsOpen = !!root.querySelector("[data-plan-cost][open]");
+        this._m.savingsHistoryOpen = !!root.querySelector("[data-savings-history][open]");
         dcmPatch(root, R.render(this._m));
         const hourPicker = root.querySelector("[data-plan-hour]");
         if (hourPicker) hourPicker.value = this._ui.hour == null ? "" : String(this._ui.hour);

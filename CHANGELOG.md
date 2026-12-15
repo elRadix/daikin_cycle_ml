@@ -49,6 +49,9 @@
 - Keep stale or pre-run tank readings out of the learned hot-water COP
   adjustment; retain the estimate when near-end measurements are missing (#940).
 
+- Lead Planner Savings with measured heat-pump cost. Keep forecast opportunities
+  and blueprint estimates separate and explain missing comparison data (#977).
+
 - Show the same localized reheat time in the Hot Water timeline and detail,
   including the day, daylight-saving offset or “Now” when applicable (#941).
 
