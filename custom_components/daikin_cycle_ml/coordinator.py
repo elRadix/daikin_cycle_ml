@@ -151,6 +151,7 @@ from .engine import defrost_limit
 from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
+from .engine import hybrid_activity as _hybrid_stats
 from .engine.lwt_tracking import LwtMotion, TimeMean, settled_at
 from .engine import model_profile as _model_profile
 from .engine.physics import datasheet_cop_at as _datasheet_cop_at
@@ -1393,6 +1394,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
         self.db: Any = None
         self._daily_summary_recent: dict[str, Any] | None = None
+        self._hybrid_activity: _hybrid_stats.Activity | None = None
+        self._hybrid_activity_saved_ts: float = 0.0
         super().__init__(
             hass,
             _LOGGER,
@@ -2806,6 +2809,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 # Use actual reports from resolved bridge entities rather
                 # than restamping cached MQTT state whenever the poll runs.
                 mapping = self._source_resolution.get("mapping") or {}
+                try:
+                    await self._tick_hybrid_activity(p1, mapping, now)
+                except Exception:
+                    _LOGGER.debug("Hybrid activity update failed", exc_info=True)
                 snap.source_entity_ids = tuple(dict.fromkeys(
                     entity_id for role, entity_id in mapping.items() if role in p1.values
                 ))
@@ -3008,7 +3015,54 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     @property
     def daily_summary_recent(self) -> dict[str, Any] | None:
         """v1.7.1: cached recent daily-summary payload (public)."""
-        return self._daily_summary_recent
+        stored = self._daily_summary_recent
+        activity = getattr(self, "_hybrid_activity", None)
+        if activity is not None:
+            today = _forecast_day(getattr(self, "hass", None), time.time())
+            if activity.zone == today.zone_key and activity.day == today.local.date().isoformat():
+                return {**(stored or {}), "hybrid_activity": activity.summary()}
+        return stored
+
+    async def _tick_hybrid_activity(self, p1: _p1p2.Resolved, mapping: Mapping[str, str], now: float) -> None:
+        """Use individually fresh, explicitly mapped hybrid bridge signals only."""
+        source = _hybrid_stats.source_key(mapping) if self._is_hybrid_install() else None
+        if source is None:
+            self._hybrid_activity = None
+            return
+        today = _forecast_day(self.hass, now)
+        day = today.local.date().isoformat()
+        acc = getattr(self, "_hybrid_activity", None)
+        if acc is None or (acc.day, acc.zone, acc.source) != (day, today.zone_key, source):
+            acc = _hybrid_stats.Activity(day, today.zone_key, source)
+            self._hybrid_activity = acc
+            self._hybrid_activity_saved_ts = now
+            if self.db is not None:
+                try:
+                    acc.restore(await self.db.async_get_model_state("hybrid_activity_v1"),
+                                today.today, today.tomorrow)
+                except Exception:
+                    _LOGGER.debug("Hybrid activity restore failed", exc_info=True)
+        values = {}
+        for role, entity_id in zip(_hybrid_stats.ROLES, source):
+            if role in p1.values and entity_id:
+                reported = latest_source_report(self.hass.states, (entity_id,))
+                if reported > 0 and 0 <= now - reported <= _hybrid_stats.EVIDENCE_TTL_S:
+                    values[role] = p1.values[role]
+        starts_before = acc.compressor_starts
+        acc.tick(now, values)
+        if (acc.compressor_starts != starts_before
+                or now - self._hybrid_activity_saved_ts >= 300.0):
+            await self._persist_hybrid_activity(now)
+
+    async def _persist_hybrid_activity(self, now: float | None = None) -> None:
+        activity = getattr(self, "_hybrid_activity", None)
+        if self.db is None or activity is None:
+            return
+        self._hybrid_activity_saved_ts = time.time() if now is None else now
+        try:
+            await self.db.async_set_model_state("hybrid_activity_v1", activity.dump())
+        except Exception:
+            _LOGGER.debug("Hybrid activity save failed", exc_info=True)
 
     async def _refresh_daily_summary_recent(self) -> None:
         """v1.7.1: refresh cached recent daily-summary payload (all days)."""
@@ -6310,11 +6364,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if pending is not None and not pending.done():
             with contextlib.suppress(Exception):
                 await pending
-        for _name in (
-            "_persist_runtime_acc",
-            "_persist_energy_acc",
-            "_persist_detector_state",
-        ):
+        names = ("_persist_runtime_acc", "_persist_energy_acc", "_persist_detector_state")
+        if getattr(self, "_hybrid_activity", None) is not None:
+            names += ("_persist_hybrid_activity",)
+        for _name in names:
             try:
                 await getattr(self, _name)()
             except Exception:

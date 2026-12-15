@@ -4,6 +4,11 @@
 
 ### Added
 
+- Show a read-only hybrid activity view for supported P1/P2 setups: verified
+  compressor time and starts for the current Home Assistant day, recorded
+  heating episodes, and a phase breakdown that keeps unclassified time
+  visible. No change to equipment control or quality scoring (#995).
+
 - **Expanded Daikin Altherma model support (#397): 217 additional model
   identifiers and 33 additional aliases.** Three EBLQ011/014/016 CAW1
   three-phase models have verified Daikin ratings; 214 other identifiers

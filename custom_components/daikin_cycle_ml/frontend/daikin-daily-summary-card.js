@@ -139,7 +139,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.5.2";
+  const CARD_VERSION = "1.5.3";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -147,6 +147,7 @@
   const WINDOWS = [7, 15, 30];
   const MODES = ["heating", "dhw", "cooling"];
   const LANGS = ["en", "nl", "fr", "it"];
+  const HYBRID_PHASES = ["heat_pump_only_s", "combined_s", "boiler_only_s", "defrost_s", "unknown_s"];
 
   /* role -> object-id suffixes in en / nl / fr (fallback when the entity
      registry is not available). Generated from translations/*.json and
@@ -179,6 +180,18 @@
 
   const I18N = {
     en: {
+      hybrid: {
+        title: "Hybrid activity today",
+        compressorTime: "Measured compressor-on time",
+        compressorStarts: "Verified compressor starts",
+        episode: "Active heating episode",
+        idle: "No active heating episode recorded",
+        lastEpisode: "Last recorded heating episode",
+        coverage: "Classified time: {time}",
+        noCoverage: "No timed coverage yet",
+        evidence: "Only confirmed samples are counted. Phase durations are not compressor runtime.",
+        phases: ["Heat pump only", "Heat pump + boiler", "Boiler only", "Defrost", "Unknown phase or sampling gap"],
+      },
       title: "Daily summary", subtitle: "Cycles · duration · quality · events",
       tab_today: "Today", tab_overview: "Overview", tab_quality: "Quality",
       tab_cycles: "Cycles", tab_duration: "Duration", tab_events: "Events",
@@ -212,6 +225,18 @@
       ago: "ago", today: "today", yesterday: "yesterday", show_all: "Show all", show_less: "Show less",
     },
     nl: {
+      hybrid: {
+        title: "Hybride activiteit vandaag",
+        compressorTime: "Gemeten compressorbedrijfstijd",
+        compressorStarts: "Bevestigde compressorstarts",
+        episode: "Actieve verwarmingsperiode",
+        idle: "Geen actieve verwarmingsperiode vastgelegd",
+        lastEpisode: "Laatst vastgelegde verwarmingsperiode",
+        coverage: "Geclassificeerde tijd: {time}",
+        noCoverage: "Nog geen gemeten tijd",
+        evidence: "Alleen bevestigde metingen tellen mee. Faseduren zijn geen compressorbedrijfstijd.",
+        phases: ["Alleen warmtepomp", "Warmtepomp + ketel", "Alleen ketel", "Ontdooien", "Onbekende fase of meetgat"],
+      },
       title: "Dagoverzicht", subtitle: "Cycli · duur · kwaliteit · events",
       tab_today: "Vandaag", tab_overview: "Overzicht", tab_quality: "Kwaliteit",
       tab_cycles: "Cycli", tab_duration: "Duur", tab_events: "Events",
@@ -245,6 +270,18 @@
       ago: "geleden", today: "vandaag", yesterday: "gisteren", show_all: "Alles tonen", show_less: "Minder tonen",
     },
     fr: {
+      hybrid: {
+        title: "Activité hybride aujourd'hui",
+        compressorTime: "Temps de marche mesuré du compresseur",
+        compressorStarts: "Démarrages confirmés du compresseur",
+        episode: "Épisode de chauffage en cours",
+        idle: "Aucun épisode de chauffage en cours enregistré",
+        lastEpisode: "Dernier épisode de chauffage enregistré",
+        coverage: "Temps classé : {time}",
+        noCoverage: "Pas encore de mesure de durée",
+        evidence: "Seules les mesures confirmées sont comptées. Les durées des phases ne sont pas le temps de marche du compresseur.",
+        phases: ["Pompe à chaleur seule", "Pompe à chaleur + chaudière", "Chaudière seule", "Dégivrage", "Phase inconnue ou mesure manquante"],
+      },
       title: "Résumé quotidien", subtitle: "Cycles · durée · qualité · événements",
       tab_today: "Aujourd'hui", tab_overview: "Synthèse", tab_quality: "Qualité",
       tab_cycles: "Cycles", tab_duration: "Durée", tab_events: "Événements",
@@ -278,6 +315,18 @@
       ago: "plus tôt", today: "aujourd'hui", yesterday: "hier", show_all: "Tout afficher", show_less: "Afficher moins",
     },
     it: {
+      hybrid: {
+        title: "Attività ibrida di oggi",
+        compressorTime: "Tempo di funzionamento misurato del compressore",
+        compressorStarts: "Avvii confermati del compressore",
+        episode: "Episodio di riscaldamento in corso",
+        idle: "Nessun episodio di riscaldamento in corso registrato",
+        lastEpisode: "Ultimo episodio di riscaldamento registrato",
+        coverage: "Tempo classificato: {time}",
+        noCoverage: "Nessuna durata misurata per ora",
+        evidence: "Si contano solo le misure confermate. La durata delle fasi non è il tempo di funzionamento del compressore.",
+        phases: ["Solo pompa di calore", "Pompa di calore + caldaia", "Solo caldaia", "Sbrinamento", "Fase sconosciuta o misura mancante"],
+      },
       title: "Riepilogo giornaliero", subtitle: "Cicli · durata · qualità · eventi",
       tab_today: "Oggi", tab_overview: "Panoramica", tab_quality: "Qualità",
       tab_cycles: "Cicli", tab_duration: "Durata", tab_events: "Eventi",
@@ -618,26 +667,57 @@
   /* view model + rendering                                              */
   /* ------------------------------------------------------------------ */
 
+  const nonnegative = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+
+  function localDay(now, timeZone) {
+    // Match Home Assistant's calendar day even when the browser is elsewhere.
+    try {
+      const fmt = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+      const parts = Object.fromEntries(fmt.formatToParts(now).map(({ type, value }) => [type, value]));
+      return `${parts.year}-${parts.month}-${parts.day}`;
+    } catch { return ""; }
+  }
+
+  function hybridToday(payload, now, timeZone) {
+    if (payload?.enabled !== true) return null;
+    const validDay = typeof payload.day === "string" && payload.day === localDay(now, timeZone);
+    const observed = validDay ? nonnegative(payload.observed_s) : null;
+    const starts = validDay ? nonnegative(payload.compressor_starts) : null;
+    const phases = HYBRID_PHASES.map((key) => validDay ? nonnegative(payload.phases?.[key]) : null);
+    return {
+      observed, phases,
+      compressor_s: validDay ? nonnegative(payload.compressor_s) : null,
+      starts: Number.isInteger(starts) ? starts : null,
+    };
+  }
+
   function buildModel(hass, config, now) {
     const ids = resolveEntities(hass, config);
     const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
     const at = (role) => (st(role) && st(role).attributes) || {};
     const lang = pickLang(hass, config, at("cycle_state"));
     const ok = REQUIRED_ROLES.every((r) => ids[r]);
-    const allDays = ok ? buildDays(at("daily_summary_recent")) : [];
+    const summary = at("daily_summary_recent");
+    const allDays = ok ? buildDays(summary) : [];
     const win = WINDOWS.includes(Number(config.window)) ? Number(config.window) : 7;
     const specs = at("hp_specs");
     const cur = st("current_cycle");
     const curA = at("current_cycle");
     const running = !!(cur && cur.state && !["idle", "unknown", "unavailable", "off"].includes(cur.state));
     const alertsA = at("alerts_today");
+    const stamp = now || Date.now();
+    const hybrid = hybridToday(summary.hybrid_activity, stamp, hass?.config?.time_zone);
+    const last = at("last_cycle");
+    const lastEnd = nonnegative(last.end_ts);
+    const lastEpisode = hybrid && last.mode === "heating" && lastEnd !== null && lastEnd <= stamp / 1000
+      ? nonnegative(last.duration_min) : null;
     return {
-      ids, ok, lang, win, allDays, now: now || Date.now(),
+      ids, ok, lang, win, allDays, now: stamp,
       model: specs.model ? String(specs.model).toUpperCase() : "",
       meta: [specs.family, num(specs.kw) ? num(specs.kw) + " kW" : "", specs.refrigerant]
         .filter((x) => x && String(x) !== "None").join(" · "),
       today: {
-        running, mode: running ? cur.state : null,
+        running, mode: running ? cur.state : null, hybrid, lastEpisode,
         duration_min: num(curA.duration_min), started_at: num(curA.started_at),
         live_score: num(at("quality_today").live_score),
         quality: num(st("quality_today") && st("quality_today").state),
@@ -703,20 +783,50 @@
       + `</div>${modes ? `<div class="modes">${modes}</div>` : ""}</div>`;
   }
 
+  function hybridDuration(seconds, f) {
+    if (seconds === null) return "—";
+    return seconds > 0 && seconds < 60 ? "<1 min" : f.dur(seconds / 60);
+  }
+
+  function renderHybrid(td, t, f) {
+    const h = td.hybrid, msg = t.hybrid;
+    const classified = h.observed > 0;
+    const knownTimes = h.phases.map((v) => v || 0);
+    const span = Math.max(1, (h.observed || 0) + knownTimes.at(-1), knownTimes.reduce((a, b) => a + b, 0));
+    const phases = msg.phases.map((label, i) => {
+      const value = classified || knownTimes[i] > 0 ? h.phases[i] : null;
+      const bar = value > 0 ? `<span class="hybrid-track" aria-hidden="true"><i style="width:${100 * value / span}%"></i></span>` : "";
+      return `<li data-hybrid-phase="${HYBRID_PHASES[i]}"><span>${esc(label)}</span><b>${esc(hybridDuration(value, f))}</b>${bar}</li>`;
+    }).join("");
+    return `<section class="hybrid-activity" aria-label="${esc(msg.title)}"><div class="sect">${esc(msg.title)}</div>`
+      + `<div class="tiles hybrid-counters">${tile(msg.compressorTime, hybridDuration(h.compressor_s, f))}`
+      + tile(msg.compressorStarts, f.n0(h.starts)) + `</div>`
+      + `<p class="muted hybrid-coverage">${esc(classified ? msg.coverage.replace("{time}", hybridDuration(h.observed, f)) : msg.noCoverage)}</p>`
+      + `<ul class="hybrid-phases">${phases}</ul><p class="muted hybrid-evidence">${esc(msg.evidence)}</p></section>`;
+  }
+
   function renderToday(m, t, f, ui) {
     const td = m.today;
     let s = "";
     const runFor = td.running && td.started_at ? Math.max(0, (m.now / 1000 - td.started_at) / 60) : td.duration_min;
+    const hybridHeating = td.hybrid && td.running && td.mode === "heating";
+    const liveTitle = td.running
+      ? (hybridHeating ? t.hybrid.episode : t.running + " · " + (t[td.mode] || td.mode))
+      : (td.hybrid ? t.hybrid.idle : t.idle);
     s += `<div class="banner ${td.running ? "on" : ""}">`
-      + `<span class="dot"></span><b>${td.running ? esc(MODE_ICON[td.mode] || "") + " " + esc(t.running) + " · " + esc(t[td.mode] || td.mode) : esc(t.idle)}</b>`
-      + (td.running && runFor !== null ? `<span class="muted">${esc(t.run_for)} ${esc(f.dur(runFor))}${td.started_at ? " · " + esc(t.since) + " " + esc(f.since(td.started_at * 1000, m.now)) : ""}</span>` : "")
+      + `<span class="dot"></span><b>${td.running ? esc(MODE_ICON[td.mode] || "") + " " : ""}${esc(liveTitle)}</b>`
+      + (td.running && runFor !== null ? `<span class="muted">${hybridHeating ? "" : esc(t.run_for) + " "}${esc(f.dur(runFor))}${td.started_at ? " · " + esc(t.since) + " " + esc(f.since(td.started_at * 1000, m.now)) : ""}</span>` : "")
       + (td.running && td.live_score !== null ? `<span class="pill" style="background:${qColor(td.live_score)}">${esc(t.live_score)} ${esc(f.n0(td.live_score))}</span>` : "")
       + `</div>`;
     if (td.running && !td.last_cycle_known && (td.cycles || 0) === 0) s += `<div class="note">ℹ️ ${esc(t.first_run)}</div>`;
+    if (td.hybrid) {
+      if (td.lastEpisode !== null) s += `<div class="muted hybrid-last">${esc(t.hybrid.lastEpisode)}: <b>${esc(f.dur(td.lastEpisode))}</b></div>`;
+      s += renderHybrid(td, t, f);
+    }
     s += `<div class="tiles">`
       + tile(t.cycles_today, f.n0(td.cycles))
-      + tile(t.starts_today, f.n0(td.starts))
-      + tile(t.runtime_today, td.runtime_s === null ? "—" : f.dur(td.runtime_s / 60))
+      + (td.hybrid ? "" : tile(t.starts_today, f.n0(td.starts))
+        + tile(t.runtime_today, td.runtime_s === null ? "—" : f.dur(td.runtime_s / 60)))
       + tile(t.cop_today, td.cop === null ? "—" : f.n1(td.cop))
       + tile(t.quality_today, td.quality === null ? "—" : f.n0(td.quality), qColor(td.quality))
       + tile(t.buh_today, td.buh_s === null ? "—" : f.dur(td.buh_s / 60), td.buh_s ? C.buh : null)
@@ -943,6 +1053,19 @@
     .mrow span:last-child { text-align: right; font-weight: 800; }
     .more { border: 0; background: none; color: var(--dcm-accent, #0097E0); font: inherit; font-weight: 700;
       font-size: .86em; cursor: pointer; padding: 6px 0; min-height: 32px; }
+    .hybrid-last { margin: 8px 0; }
+    .hybrid-activity { border: 1px solid var(--divider-color); border-radius: 12px; margin: 10px 0;
+      padding: 10px; min-width: 0; color: var(--primary-text-color); }
+    .hybrid-activity .sect { margin-top: 0; }
+    .hybrid-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hybrid-coverage, .hybrid-evidence { margin: 8px 0 3px; }
+    .hybrid-phases { display: grid; gap: 6px; list-style: none; padding: 0; margin: 8px 0 0; }
+    .hybrid-phases li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px;
+      color: var(--primary-text-color); font-size: .82em; overflow-wrap: anywhere; }
+    .hybrid-phases b { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .hybrid-track { display: block; grid-column: 1 / -1; height: 4px; background: var(--divider-color); border-radius: 3px; overflow: hidden; }
+    .hybrid-track i { display: block; height: 100%; background: var(--dcm-accent, #0097E0); border-radius: inherit; }
+    [data-hybrid-phase="unknown_s"] .hybrid-track i { background: var(--secondary-text-color); }
     .hint, .help { font-size: .78em; color: var(--secondary-text-color); margin-top: 8px; }
   `;
 

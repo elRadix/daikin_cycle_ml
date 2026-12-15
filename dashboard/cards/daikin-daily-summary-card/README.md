@@ -39,6 +39,19 @@ live run and today's alerts, a **visual editor**, the **card picker**,
 **several heat pumps**, and **no frontend cards from the Marketplace**. Updates arrive with
 the integration: no re-pasting.
 
+### Hybrid activity today
+
+On supported hybrid systems, the Today tab shows measured compressor-on
+time and verified starts separately from the active and last recorded
+heating episodes. An episode can span gas support and a defrost without
+representing uninterrupted compressor operation.
+
+Phase bars show observed heat-pump-only, combined, boiler-only, defrost
+and unknown time. The coverage line reports classified time, including
+observed idle time, and unknown time can include a sampling gap. Time
+before the first observation is not inferred. A dash means no confirmed
+value; zero with evidence means none was observed.
+
 ---
 
 ## Requirements

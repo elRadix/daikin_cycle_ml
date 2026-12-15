@@ -1,5 +1,15 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.5.3] - 2026-12-15
+
+### Added
+
+- On supported hybrid systems, the **Today** tab separates measured
+  compressor-on time and verified starts from the recorded heating
+  episodes. Phase rows show heat pump, combined heat pump and boiler,
+  boiler, defrost, and unknown time. Missing or out-of-date observations
+  are shown as unknown rather than zero (#995).
+
 ## [1.5.2] - 2026-12-15
 
 ### Fixed

@@ -1,0 +1,231 @@
+"""Offline Home Assistant-day activity replay for an explicitly mapped hybrid."""
+import json
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from custom_components.daikin_cycle_ml import coordinator, sensor
+from custom_components.daikin_cycle_ml.engine import hybrid_activity, p1p2
+
+
+def _load():
+    path = Path(__file__).parent / "fixtures/p1p2/template_evlq08cv3_hybrid.json"
+    return json.loads(path.read_text())
+
+
+def _mapping(fixture):
+    return {role: specification["entity"] for role, specification in fixture["signals"].items()}
+
+
+def _resolve(fixture, mapping, overrides):
+    return p1p2.resolve(mapping, lambda entity_id: next(
+        overrides.get(role, item["state"]) for role, item in fixture["signals"].items()
+        if item["entity"] == entity_id
+    ))
+
+
+def _coordinator(hass, db=None, model="EVLQ08CV3"):
+    c = coordinator.DaikinCycleMLCoordinator.__new__(coordinator.DaikinCycleMLCoordinator)
+    c.hass = hass
+    c.db = db
+    c._daily_summary_recent = {"state": 1}
+    c.entry = SimpleNamespace(data={"model": model})
+    return c
+
+
+def _states(report):
+    return SimpleNamespace(get=lambda _id: SimpleNamespace(last_reported=datetime.fromisoformat(report)))
+
+
+def test_published_fixture_uses_explicit_signals_and_exclusive_intervals():
+    fixture = _load()
+    mapping = _mapping(fixture)
+    acc = hybrid_activity.Activity("2026-02-01", "UTC", hybrid_activity.source_key(mapping))
+    tick = datetime.fromisoformat(fixture["base_time"]).timestamp()
+    for phase in fixture["phases"]:
+        for _ in range(phase["ticks"]):
+            acc.tick(tick, _resolve(fixture, mapping, phase.get("overrides", {})).values)
+            tick += fixture["seconds_per_tick"]
+    payload = acc.summary()
+    assert payload["compressor_starts"] == 1
+    assert payload["compressor_s"] == 960
+    assert payload["phases"] == {
+        "heat_pump_only_s": 840, "combined_s": 30, "boiler_only_s": 60,
+        "defrost_s": 210, "unknown_s": 120,
+    }
+    assert payload["observed_s"] == 1140
+    assert sum(payload["phases"].values()) == 1260
+
+
+@pytest.mark.parametrize("values,result", [
+    ({"compressor_on": "ON", "compressor_hz": 0, "gasboiler_active": "ON", "defrost": "OFF"}, (None, "unknown_s")),
+    ({"compressor_on": "OFF", "gasboiler_active": "OFF", "defrost": "OFF"}, (False, "idle")),
+    ({"compressor_hz": 25, "defrost": "ON"}, (True, "defrost_s")),
+    ({"pump": "ON", "gas_power": 3500}, (None, "unknown_s")),
+    ({"compressor_hz": 0, "gasboiler_active": "ON"}, (False, "unknown_s")),
+])
+def test_evidence_no_synthesized_off(values, result):
+    assert hybrid_activity.evidence(values) == result
+
+
+@pytest.mark.parametrize("before,after,old_day,new_day,day_hours", [
+    ("2026-03-29T21:59:30+00:00", "2026-03-29T22:00:00+00:00", "2026-03-29", "2026-03-30", 23),
+    ("2026-10-25T22:59:30+00:00", "2026-10-25T23:00:00+00:00", "2026-10-25", "2026-10-26", 25),
+])
+async def test_local_day_dst_and_unavailable_bridge(monkeypatch, before, after, old_day, new_day, day_hours):
+    fixture = _load()
+    mapping = _mapping(fixture)
+    hass = SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Amsterdam"), states=_states(before))
+    c = _coordinator(hass)
+    t0, t1 = datetime.fromisoformat(before).timestamp(), datetime.fromisoformat(after).timestamp()
+    monkeypatch.setattr(coordinator.time, "time", lambda: t1)
+    day = coordinator._forecast_day(hass, t0)
+    assert day.tomorrow - day.today == day_hours * 3600
+
+    off = _resolve(fixture, mapping, {"compressor_on": "off", "compressor_hz": "0"})
+    await c._tick_hybrid_activity(off, mapping, t0)
+    assert c._hybrid_activity.day == old_day
+    on = _resolve(fixture, mapping, {})
+    hass.states = _states(after)
+    await c._tick_hybrid_activity(on, mapping, t1)
+    attr = sensor._attrs_daily_summary_recent(None, c)["hybrid_activity"]
+    assert attr["day"] == new_day and attr["compressor_starts"] is None
+    assert attr["compressor_s"] is None and attr["observed_s"] == 0
+    # The same cached reports become stale: no extra on time is invented.
+    await c._tick_hybrid_activity(on, mapping, t1 + 100)
+    assert c._hybrid_activity.summary()["phases"]["unknown_s"] == 100
+    assert c._hybrid_activity.compressor_s is None
+
+
+async def test_persistence_never_restores_a_transition():
+    fixture = _load()
+    mapping = _mapping(fixture)
+    on = _resolve(fixture, mapping, {})
+    off = _resolve(fixture, mapping, {"compressor_on": "off", "compressor_hz": "0"})
+    t = datetime.fromisoformat(fixture["base_time"]).timestamp()
+    hass = SimpleNamespace(config=SimpleNamespace(time_zone="UTC"), states=_states(fixture["base_time"]))
+    db = SimpleNamespace(async_get_model_state=AsyncMock(return_value=None), async_set_model_state=AsyncMock())
+    first = _coordinator(hass, db)
+    for i, resolved in enumerate([off, on, on, off]):
+        await first._tick_hybrid_activity(resolved, mapping, t + i * 30)
+    await first._persist_hybrid_activity(t + 90)
+    saved = db.async_set_model_state.await_args.args[1]
+    assert (saved["compressor_starts"], saved["compressor_s"]) == (1, 30)
+    db.async_get_model_state.return_value = saved
+
+    restarted = _coordinator(hass, db)
+    now = t + 300
+    hass.states = _states(datetime.fromtimestamp(now).astimezone().isoformat())
+    await restarted._tick_hybrid_activity(on, mapping, now)
+    payload = restarted._hybrid_activity.summary()
+    assert (payload["compressor_starts"], payload["compressor_s"]) == (1, 30)
+    assert payload["phases"]["unknown_s"] == saved["phases"]["unknown_s"] + 210
+    await restarted._tick_hybrid_activity(on, mapping, now - 1)
+    await restarted._tick_hybrid_activity(on, mapping, now)
+    assert restarted._hybrid_activity.summary() == payload
+
+
+async def test_ineligible_install_and_missing_mapped_source_omit_payload():
+    fixture = _load()
+    mapping = _mapping(fixture)
+    t = datetime.fromisoformat(fixture["base_time"]).timestamp()
+    for model, source_map in [("EPRA12", mapping), ("EVLQ08CV3", {"pump": mapping["pump"]})]:
+        c = _coordinator(SimpleNamespace(), model=model)
+        await c._tick_hybrid_activity(p1p2.Resolved(), source_map, t)
+        assert "hybrid_activity" not in sensor._attrs_daily_summary_recent(None, c)
+
+
+def test_unknown_observations_and_untrustworthy_stored_totals():
+    source = ("binary_sensor.comp", "", "binary_sensor.boiler", "binary_sensor.defrost")
+    acc = hybrid_activity.Activity("2026-02-01", "UTC", source)
+    acc.tick(1000, {})
+    acc.tick(1030, {})
+    assert acc.compressor_s is None and acc.phases["unknown_s"] == 30
+    saved = acc.dump()
+    restored = hybrid_activity.Activity(acc.day, acc.zone, acc.source)
+    for payload in [
+        None, {**saved, "v": 2}, {**saved, "phases": {}},
+        {**saved, "observed_s": 86_400}, {**saved, "compressor_s": -1},
+        {**saved, "compressor_starts": True},
+    ]:
+        restored.restore(payload, 0, 86_400)
+        assert not any(restored.phases.values())
+    restored.restore({**saved, "last_ts": 100_000}, 0, 86_400)
+    assert restored.phases["unknown_s"] == 30
+    assert restored.dump()["last_ts"] is None
+
+
+async def test_poll_and_save_errors_are_read_only_best_effort(monkeypatch):
+    fixture = _load()
+    mapping = _mapping(fixture)
+    resolved = _resolve(fixture, mapping, {})
+    t = datetime.fromisoformat(fixture["base_time"]).timestamp()
+    hass = SimpleNamespace(config=SimpleNamespace(time_zone="UTC"), states=_states(fixture["base_time"]))
+    db = SimpleNamespace(async_get_model_state=AsyncMock(side_effect=OSError),
+                         async_set_model_state=AsyncMock(side_effect=OSError))
+    c = _coordinator(hass, db)
+    monkeypatch.setattr(coordinator.time, "time", lambda: t + 300)
+    await c._tick_hybrid_activity(resolved, mapping, t)
+    await c._tick_hybrid_activity(resolved, mapping, t + 300)
+    db.async_set_model_state.assert_awaited_once()
+    assert c.daily_summary_recent["hybrid_activity"]["phases"]["unknown_s"] == 300
+    await c._persist_hybrid_activity()
+    assert db.async_set_model_state.await_count == 2
+
+    # An obsolete day isn't labelled today's, even before the next poll.
+    monkeypatch.setattr(coordinator.time, "time", lambda: t + 86400)
+    assert "hybrid_activity" not in c.daily_summary_recent
+
+
+def test_idle_is_observed_but_is_not_an_operating_phase():
+    acc = hybrid_activity.Activity("2026-02-01", "UTC", ("comp", "", "boiler", "defrost"))
+    inputs = {"compressor_on": "OFF", "gasboiler_active": "OFF", "defrost": "OFF"}
+    acc.tick(1000, inputs)
+    acc.tick(1030, inputs)
+    assert acc.observed_s == 30
+    assert not any(acc.phases.values())
+    assert acc.compressor_s == acc.compressor_starts == 0
+
+
+async def test_real_refresh_publishes_measured_activity_and_isolates_failure(hass, freezer, tmp_path, monkeypatch):
+    from custom_components.daikin_cycle_ml import async_setup_entry
+    from custom_components.daikin_cycle_ml.const import CONF_P1P2_MAP
+    from tests.test_512_p1p2_e2e import _entry, _teardown
+
+    fixture = _load()
+    freezer.move_to(fixture["base_time"])
+    await hass.config.async_set_time_zone("UTC")
+    hass.config.config_dir = str(tmp_path)
+
+    def publish(on):
+        for role, signal in fixture["signals"].items():
+            value = signal["state"]
+            if not on:
+                value = {"compressor_on": "off", "compressor_hz": "0", "hp_power": "0",
+                         "heat_power": "0", "cop_realtime": "0"}.get(role, value)
+            hass.states.async_set(signal["entity"], value, {"unit_of_measurement": signal["unit"]}
+                                 if "unit" in signal else {})
+
+    publish(False)
+    entry = _entry(hass, "hybrid_activity_995", fixture["model"], {CONF_P1P2_MAP: _mapping(fixture)})
+    try:
+        assert await async_setup_entry(hass, entry)
+        c = entry.runtime_data
+        for on in (False, True, True):
+            freezer.tick(30)
+            publish(on)
+            await c.async_refresh()
+        values = sensor._attrs_daily_summary_recent(c.data, c)["hybrid_activity"]
+        assert values["compressor_starts"] == 1 and values["compressor_s"] == 30
+        assert c.data.state == "running"
+        with monkeypatch.context() as m:
+            m.setattr(c, "_tick_hybrid_activity", AsyncMock(side_effect=RuntimeError))
+            freezer.tick(30)
+            publish(True)
+            await c.async_refresh()
+            assert c.data.state == "running" and c.data.errors_total == 0
+    finally:
+        await _teardown(hass, entry)
