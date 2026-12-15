@@ -22,6 +22,9 @@
 
 - Make the Reports comparison regression test independent of the calendar date by seeding its full reference window (#935).
 
+- Preserve published Octopus Agile forecast intervals when the current rate
+  comes from a separately bounded sensor quote (#933).
+
 - Show a refreshed solar outlook as fresh even if the Planner chart still
   displays cached forecasts for elapsed hours (#928).
 
