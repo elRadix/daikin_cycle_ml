@@ -118,3 +118,68 @@ def test_indoor_code_from_the_label_resolves() -> None:
         assert resolve_model_text(text).key == "evlq08cv3", text      # was None for the indoor code
     assert resolve_model_text("EHYHBH05AA").key == "evlq05cv3"
     assert resolve_model_text("EHYHBH0").key is None                   # too short to be one unit
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stop_from_hz", (False, True), ids=("observed-off", "observed-zero-hz"))
+async def test_mapped_on_off_outage_does_not_close_a_hybrid_cycle(
+    hass, freezer, tmp_path, monkeypatch, stop_from_hz,
+):
+    import asyncio
+
+    from freezegun import api as freeze_api
+
+    from custom_components.daikin_cycle_ml import async_setup_entry
+    from tests.test_512_p1p2_e2e import _entry, _teardown
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "time", freeze_api.real_monotonic)
+    freezer.move_to("2026-02-18 10:00:00")
+    (tmp_path / ".storage").mkdir()
+    hass.config.config_dir = str(tmp_path)
+    for eid, row in HC.items():
+        hass.states.async_set(eid, row["state"], {"unit_of_measurement": row["unit"]} if row.get("unit") else {})
+    mapping = p1p2.detect(HC).mapping
+    assert "compressor_hz" not in mapping
+    entity = mapping["compressor_on"]
+    frequency = "sensor.hc_sensors_compressor_frequency"
+    if stop_from_hz:
+        mapping["compressor_hz"] = frequency
+        hass.states.async_set(frequency, "unavailable", {"unit_of_measurement": "Hz"})
+    entry = _entry(hass, "p1p2_no_hz_outage", "evlq08cv3", {CONF_P1P2_MAP: mapping})
+    try:
+        assert await async_setup_entry(hass, entry)
+        coord = entry.runtime_data
+
+        async def sample(state):
+            freezer.tick(30)
+            hass.states.async_set(entity, state)
+            snap = await coord._async_update_data()
+            coord.async_set_updated_data(snap)
+            assert snap.errors_total == 0
+            return snap
+
+        on = await sample("on")
+        assert on.state == "running" and on.cycle_start_ts > 0
+        for _ in range(40):
+            assert (await sample("on")).last_record is None
+        with patch.object(coord, "_read_power_w", return_value=2000):
+            fallback = await sample("unavailable")
+            assert fallback.state == "running" and fallback.power_w == 2000
+            assert fallback.last_record is None
+        if stop_from_hz:
+            hass.states.async_set(frequency, "nan", {"unit_of_measurement": "Hz"})
+        for unqualified_power in (None, 50, float("inf")):
+            with patch.object(coord, "_read_power_w", return_value=unqualified_power):
+                outage = await sample("unavailable")
+            assert outage.state == "running" and outage.cycle_start_ts == on.cycle_start_ts
+            assert outage.last_record is None
+            assert outage.power_w == (50 if unqualified_power == 50 else None)
+        if stop_from_hz:
+            hass.states.async_set(frequency, "0", {"unit_of_measurement": "Hz"})
+        stop_flag = "unavailable" if stop_from_hz else "off"
+        off = await sample(stop_flag)
+        assert off.state == "idle" and off.last_record["end_ts"] == off.last_sample_ts
+        assert off.last_record["start_ts"] == on.cycle_start_ts
+        assert (await sample(stop_flag)).last_record is None
+    finally:
+        await _teardown(hass, entry)

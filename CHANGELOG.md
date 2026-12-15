@@ -35,6 +35,9 @@
 
 ### Fixed
 
+- Keep a running P1/P2 cycle open when its mapped compressor signal drops
+  out and no qualified reading confirms activity or a stop (#1081).
+
 - Recognize the P1/P2 bridge's R1T-only leaving-water sensor without
   requiring an absent R2T reading (#1072).
 
