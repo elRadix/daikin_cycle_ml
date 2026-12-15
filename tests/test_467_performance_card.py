@@ -123,6 +123,11 @@ def _cases() -> dict:
     # the integration's hour of settled heating decides when it has one
     lim = lambda **t: _set(json.loads(json.dumps(c["limit"])), "thermal_power_live", lwt_tracking=t)  # noqa: E731
     c["limit_window"] = lim(hold=None, gap_k=-3.0, collected_min=55, rps=94)
+    c["limit_window_spike"] = lim(hold=None, gap_k=-3.0, collected_min=55, rps=25)
+    c["limit_window_dip"] = _set(lim(hold=None, gap_k=-3.0, collected_min=55, rps=94),
+                                 "thermal_power_live", input_rps=45)
+    c["limit_window_missing_speed"] = lim(hold=None, gap_k=-3.0, collected_min=55, rps=None)
+    c["limit_window_invalid_speed"] = lim(hold=None, gap_k=-3.0, collected_min=55, rps="unavailable")
     c["limit_window_rising"] = lim(hold="rising", gap_k=-3.0, collected_min=55, rps=94)
     c["limit_window_collecting"] = lim(hold="collecting", gap_k=None, collected_min=12, rps=None)
     c["limit_window_on_target"] = lim(hold=None, gap_k=-0.6, collected_min=60, rps=90)   # a short dip now
@@ -264,6 +269,35 @@ def test_missing_live_data_is_neutral_without_misreporting_valid_readings(out, l
     assert off["loads"]["compressor"] == 0
 
 
+@pytest.mark.parametrize(("name", "verdict", "live_rps"), [
+    ("limit_window_spike", "near_limit", 95),
+    ("limit_window_dip", "at_limit", 45),
+    ("limit_window_missing_speed", "speed_unconfirmed", 95),
+    ("limit_window_invalid_speed", "speed_unconfirmed", 95),
+])
+def test_settled_limit_pairs_gap_with_window_speed(out, name, verdict, live_rps):
+    result = out["cases"][name]
+    assert result["atLimit"] is (verdict == "at_limit")
+    assert result["key"] == verdict
+    assert result["loads"]["compressor"] == pytest.approx(100 * live_rps / result["limits"]["fmax"])
+
+
+def test_missing_settled_speed_does_not_claim_normal_operation():
+    cases = {}
+    for lang in ("en", "nl", "fr", "it"):
+        c = _set(_with_profile(_case(lang)), "thermal_power_live", input_rps=40, lwt_c=31.5,
+                 lwt_tracking={"hold": None, "gap_k": -3.0, "collected_min": 55, "rps": None})
+        cases[lang] = _set(c, "buh_active", "on")
+    output = _run(cases)
+    for lang, result in output["cases"].items():
+        assert (result["lvl"], result["key"], result["atLimit"]) == ("info", "speed_unconfirmed", False)
+        text = html.unescape(_text(result["html"]))
+        assert output["i18n"][lang]["v_speed_unconfirmed"] in text
+        assert output["i18n"][lang]["buh_reported"] in text
+        assert 'class="room"' not in result["html"]
+        assert result["loads"]["compressor"] == pytest.approx(100 * 40 / result["limits"]["fmax"])
+
+
 def test_missing_limits_are_said_not_invented(out):
     r = out["cases"]["plain"]
     assert r["limits"]["thMax"] is None and r["loads"]["thermal"] is None and r["loads"]["compressor"] is None
@@ -350,6 +384,18 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
       res.overflow = el.scrollWidth - el.clientWidth;
       res.dials = R.querySelectorAll('.dial').length;
+      const activeHass = el.hass;
+      const thermalId = Object.keys(c.entities).find(id => c.entities[id].translation_key === 'thermal_power_live');
+      const thermal = c.states[thermalId];
+      res.paired = [[95, 25], [45, 94], [40, null]].map(([instant, windowSpeed]) => {
+        el.hass = { ...activeHass, states: { ...activeHass.states, [thermalId]: {
+          ...thermal, last_updated: 'tracking ' + instant,
+          attributes: { ...thermal.attributes, input_rps: instant, lwt_c: 31.5,
+            lwt_tracking: { hold: null, gap_k: -3, collected_min: 55, rps: windowSpeed } },
+        } } };
+        return [q('.vd').textContent, R.getElementById('root').textContent.includes(instant + ' rps')];
+      });
+      el.hass = activeHass;
       q('[data-act="prof"]').click();
       res.profOpen = !!q('.prof');
       res.overflowProf = el.scrollWidth - el.clientWidth;
@@ -411,6 +457,10 @@ def test_card_on_phone_tablet_and_desktop():
         assert r["errors"] == [], (name, r["errors"])
         assert r["overflow"] <= 0 and r["overflowProf"] <= 0, name          # no sideways scroll
         assert r["dials"] == 3 and r["profOpen"] and r["profClosed"] and r["stable"]
+        assert all(displayed for _, displayed in r["paired"])
+        assert "At its limit" not in r["paired"][0][0]
+        assert "At its limit" in r["paired"][1][0]
+        assert "Waiting for compressor speed" in r["paired"][2][0]
         calls = [call[2] for call in r["calls"]]
         assert all(call[0] == "daikin_cycle_ml" and call[1] == "set_model_profile" for call in r["calls"])
         assert {"fields": {"rps_max": 92}} in calls

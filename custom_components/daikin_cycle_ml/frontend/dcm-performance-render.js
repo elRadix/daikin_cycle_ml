@@ -22,6 +22,7 @@
       nearest: "Nearest point: {from} · add a point closer to {out} °C / {lwt} °C",
       v_idle: "The compressor is off. The dials show the next run.", v_defrost: "Defrosting: the heating assessment is paused. Live readings remain visible.",
       v_data_missing: "Live data is incomplete. Performance cannot be assessed yet.", buh_reported: "The backup heater is on.",
+      v_speed_unconfirmed: "Waiting for compressor speed from the same period before assessing the heating limit.",
       v_heating_only: "Heating-curve advice is only available during confirmed space heating.",
       v_no_limits: "No limits known for this model yet. Add max heat points or the compressor range in the model profile.",
       v_at_limit: "At its limit: the compressor is at full speed and the water stays more than 2 K below its target. A lower water temperature (heating curve) gives back capacity and COP.",
@@ -56,6 +57,7 @@
       nearest: "Dichtstbijzijnd punt: {from} · voeg een punt dichter bij {out} °C / {lwt} °C toe",
       v_idle: "De compressor staat uit. De meters tonen de volgende run.", v_defrost: "Ontdooien: de beoordeling van de verwarming is gepauzeerd. Livemetingen blijven zichtbaar.",
       v_data_missing: "Livegegevens zijn onvolledig. De prestaties kunnen nog niet worden beoordeeld.", buh_reported: "De elektrische bijverwarming staat aan.",
+      v_speed_unconfirmed: "Wacht op het compressortoerental uit dezelfde periode om de verwarmingsgrens te beoordelen.",
       v_heating_only: "Advies over de stooklijn is alleen beschikbaar als de ruimteverwarming actief is.",
       v_no_limits: "Nog geen grenzen bekend voor dit model. Vul maximaal-vermogenpunten of het compressorbereik in het modelprofiel in.",
       v_at_limit: "Op zijn grens: de compressor draait op vol toerental en het water blijft meer dan 2 K onder het doel. Een lagere watertemperatuur (stooklijn) geeft vermogen en COP terug.",
@@ -90,6 +92,7 @@
       nearest: "Point le plus proche : {from} · ajoutez un point plus proche de {out} °C / {lwt} °C",
       v_idle: "Le compresseur est à l'arrêt. Les cadrans montrent le prochain cycle.", v_defrost: "Dégivrage : l’évaluation du chauffage est en pause. Les mesures en direct restent visibles.",
       v_data_missing: "Les données en direct sont incomplètes. Les performances ne peuvent pas encore être évaluées.", buh_reported: "L’appoint électrique est en marche.",
+      v_speed_unconfirmed: "Attente de la vitesse du compresseur sur la même période pour évaluer la limite de chauffage.",
       v_heating_only: "Les conseils sur la loi d’eau ne sont disponibles que pendant le chauffage des locaux.",
       v_no_limits: "Aucune limite connue pour ce modèle. Ajoutez des points de puissance max. ou la plage du compresseur dans le profil du modèle.",
       v_at_limit: "À sa limite : le compresseur est à pleine vitesse et l'eau reste plus de 2 K sous sa cible. Une eau moins chaude (loi d'eau) rend de la puissance et du COP.",
@@ -124,6 +127,7 @@
       nearest: "Punto più vicino: {from} · aggiungi un punto più vicino a {out} °C / {lwt} °C",
       v_idle: "Il compressore è spento. I quadranti mostrano il prossimo ciclo.", v_defrost: "Sbrinamento: la valutazione del riscaldamento è sospesa. Le misurazioni in tempo reale restano visibili.",
       v_data_missing: "I dati in tempo reale sono incompleti. Non è ancora possibile valutare le prestazioni.", buh_reported: "La resistenza ausiliaria è in funzione.",
+      v_speed_unconfirmed: "In attesa della velocità del compressore misurata nello stesso periodo per valutare il limite di riscaldamento.",
       v_heating_only: "I consigli sulla curva climatica sono disponibili solo durante il riscaldamento degli ambienti.",
       v_no_limits: "Nessun limite noto per questo modello. Aggiungi punti di potenza max. o il campo del compressore nel profilo del modello.",
       v_at_limit: "Al limite: il compressore è a piena velocità e l'acqua resta più di 2 K sotto il suo obiettivo. Acqua meno calda (curva climatica) restituisce potenza e COP.",
@@ -243,7 +247,8 @@
     const dials = order.map((k, i) => dial(m.loads[k], t[k], sub[k], i === 1, note[k])).join("");
     const copW = m.copPct === null ? 0 : Math.max(0, Math.min(100, m.copPct - 50));
     const hz = m.atLimit ? "bad" : m.loads.thermal !== null && m.loads.thermal >= M.WATCH ? "watch" : "good";
-    const showReserve = m.key !== "data_missing" && m.key !== "defrost";
+    const incomplete = m.key === "data_missing" || m.key === "speed_unconfirmed";
+    const showReserve = !incomplete && m.key !== "defrost";
     const room = L.thSeen ? f.fill(t.room_seen, { kw: f.n1(L.thMax) })
       : m.headroom !== null ? f.fill(t.room, { kw: f.n1(m.headroom), out: cond.out, lwt: cond.lwt }) : t.room_none;
     const cluster = `<div class="cluster"><div class="dials">${dials}</div><div class="strip">`
@@ -252,7 +257,7 @@
       + `<div class="cond"><div><div class="k">${esc(t.outdoor)}</div><div class="v">${cond.out} °C</div></div><div><div class="k">${esc(t.water)}</div><div class="v">${cond.lwt} °C</div></div>`
       + `<div><div class="k">${esc(t.heat)}</div><div class="v">${f.n1(l.heat)} kW</div></div><div><div class="k">${esc(t.static)}</div><div class="v">${m.staticLoad === null ? "—" : f.n0(m.staticLoad) + " % " + esc(t.of_nominal)}</div></div></div></div>`
       + (!showReserve ? "" : `<div class="room"><span class="pill" style="background:${C[hz]}">${esc(hz === "bad" ? t.none : hz === "watch" ? t.little : t.headroom)}</span><span>${esc(room)}</span></div>`) + "</div>";
-    const verdict = `<div class="vd ${m.lvl}"><span>${m.lvl === "good" ? "✅" : m.lvl === "watch" ? "⚠️" : m.lvl === "bad" ? "⛔" : "ℹ️"}</span><span>${esc(t["v_" + m.key])}${m.key === "data_missing" && l.buh ? " " + esc(t.buh_reported) : ""}</span></div>`;
+    const verdict = `<div class="vd ${m.lvl}"><span>${m.lvl === "good" ? "✅" : m.lvl === "watch" ? "⚠️" : m.lvl === "bad" ? "⛔" : "ℹ️"}</span><span>${esc(t["v_" + m.key])}${incomplete && l.buh ? " " + esc(t.buh_reported) : ""}</span></div>`;
     const prof = `<button type="button" class="more" data-act="prof" aria-expanded="${ui.prof ? "true" : "false"}">${ui.prof ? "▾" : "▸"} ${esc(t.profile)}</button>` + (ui.prof ? profile(m, t, f, ui) : "");
     const hs = m.house && m.key !== "defrost" ? `<div class="house">🏠 ${esc(f.fill(t.house, { need: f.n1(m.house.needKw), out: cond.out, ua: f.n0(m.house.ua), heat: f.n1(l.heat) }))}</div>` : "";
     return head + `<div class="body"><div class="hs">${esc([t.sub, m.meta].filter(Boolean).join(" · "))}</div>${cluster}${verdict}${hs}${prof}</div>`;
