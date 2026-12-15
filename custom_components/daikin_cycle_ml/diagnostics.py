@@ -23,10 +23,11 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     ATTR_BUH_STEP1, ATTR_BUH_STEP2, DB_FILENAME, DB_FILENAME_TEMPLATE, REPORTS_BACKFILL_MARKER,
-    SOURCE_TYPE_AUTO, SOURCE_TYPE_INDIVIDUAL,
+    SOURCE_TYPE_AUTO, SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_P1P2,
 )
 from .coordinator import DaikinCycleMLConfigEntry
 from .engine.model_catalog import model_check
+from .engine.p1p2 import role_entity_prefix
 from .engine.thermal import _flow_dt_kw, dt_from_attrs, flow_from_attrs
 from .engine.timer_health import latest_source_report
 from .healthy_reference_diagnostics import status as _healthy_reference_status
@@ -926,6 +927,49 @@ def _boiler_gas_diagnostics(coord: Any) -> dict[str, Any] | None:
     return _bg(coord)
 
 
+_P1P2_DISCOVERY_ANCHORS = ("compressor_hz", "compressor_on", "defrost")
+_P1P2_DISCOVERY_VERSION = re.compile(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:(?:rc|[-.]?(?:alpha|beta))[0-9]{1,3})?")
+
+
+def _p1p2_discovery(hass: HomeAssistant, resolution: Mapping[str, Any]) -> dict[str, str | None]:
+    """Describe the selected MQTT device's advertised software, not equipment firmware."""
+    def unknown(reason: str) -> dict[str, str | None]:
+        return {"status": "unknown", "reported_sw_version": None, "reason": reason}
+
+    mapping = resolution.get("mapping")
+    telemetry = resolution.get("telemetry")
+    statuses = telemetry.get("role_status") if isinstance(telemetry, Mapping) else None
+    if not isinstance(mapping, Mapping) or not isinstance(statuses, Mapping):
+        return unknown("not_checked")
+    anchors = {key: mapping[key] for key in _P1P2_DISCOVERY_ANCHORS if key in mapping}
+    if not any(statuses.get(key) == "valid" for key in anchors):
+        return unknown("no_valid_anchors")
+    prefix = resolution.get("prefix")
+    if not isinstance(prefix, str) or any(
+        not isinstance(entity_id, str) or role_entity_prefix(key, entity_id) != prefix
+        for key, entity_id in anchors.items()
+    ):
+        return unknown("ambiguous_binding")
+
+    devices: set[str] = set()
+    registry = er.async_get(hass)
+    for entity_id in set(anchors.values()):
+        row = registry.async_get(entity_id)
+        if row is None or row.disabled or row.platform != "mqtt" or not row.device_id:
+            return unknown("unverified_metadata")
+        devices.add(row.device_id)
+    if len(devices) != 1:
+        return unknown("ambiguous_binding")
+    device = dr.async_get(hass).async_get(next(iter(devices)))
+    if (device is None or device.disabled or device.manufacturer != "Home-CliCK"
+            or device.model != "P1P2MQTT_bridge" or not any(domain == "mqtt" for domain, _ in device.identifiers)):
+        return unknown("unverified_metadata")
+    version = (device.sw_version or "").strip()
+    if not _P1P2_DISCOVERY_VERSION.fullmatch(version):
+        return unknown("version_not_reported")
+    return {"status": "reported", "reported_sw_version": version, "reason": None}
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
 ) -> dict[str, Any]:
@@ -945,6 +989,9 @@ async def async_get_config_entry_diagnostics(
     attrs_sample = dict(list(attrs.items())[:ATTRS_SAMPLE_CAP])
 
     db_files = await _enum_db_files(hass)
+    source_resolution = dict(getattr(coord, "_source_resolution", {}) or {})
+    if getattr(coord, "source_type", None) == SOURCE_TYPE_P1P2:
+        source_resolution["bridge_discovery"] = _p1p2_discovery(hass, source_resolution)
     result = {  # DIAG-V1224
         "meta": _meta_envelope(coord),
         "source": _source_full(hass, coord),
@@ -992,7 +1039,7 @@ async def async_get_config_entry_diagnostics(
             "boiler_efficiency_cop": getattr(snap, "boiler_efficiency_cop", None),
             "inv_freq_secondary": getattr(snap, "inv_freq_secondary", None),
         },
-        "source_resolution": dict(getattr(coord, "_source_resolution", {}) or {}),
+        "source_resolution": source_resolution,
         # #522: the configured model against the unit code ESPAltherma reports
         "model_check": model_check(hass, dict(entry.data or {}).get("model"), coord=coord),
         "store": {
