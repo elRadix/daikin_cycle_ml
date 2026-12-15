@@ -33,23 +33,41 @@ for (const lang of ["en","nl","fr","it"]) {
       reserve_level:"low", second_probe_display:{temp_c:47.6, reported_ts:now-600}};
   const two = P.water.comfortAdvice({state:"ok",attributes:{comfort_plan:probePlan}},T.waterComfort,hass,lang,now);
   const twoHtml = P.water.render({T, waterComfort:two, waterClock:now});
-  assert.ok(twoHtml.includes(T.waterComfort.secondProbe));
   assert.ok(twoHtml.includes(new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(117.7) + " °F"));
   assert.equal(two.reserveLevel, "low");
-  assert.ok(!twoHtml.includes(T.waterComfort.tankProbeLayout));
+  assert.doesNotMatch(twoHtml, /R5T|R8T/);
   const documented = P.water.comfortAdvice({state:"ok",attributes:{
       comfort_plan:{...probePlan,tank_layout_r8t_upper:true}}},T.waterComfort,hass,lang,now);
-  assert.ok(P.water.render({T, waterComfort:documented, waterClock:now}).includes(T.waterComfort.tankProbeLayout));
+  const vessel = html => html.slice(html.indexOf('<svg class="hw-tank'), html.indexOf("</svg>") + 6);
+  const deployed = P.water.render({T, waterComfort:documented, waterClock:now});
+  assert.doesNotMatch(deployed, /R5T|R8T/);
+  assert.ok(deployed.includes(T.waterComfort.measuredTank));
+  const localized = (n) => new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(n);
+  const top = (svg) => svg.split('data-tank-probe="top"')[1].split("</g>")[0];
+  const lower = (svg) => svg.split('data-tank-probe="lower"')[1].split("</g>")[0];
+  assert.ok(top(vessel(deployed)).includes(T.waterComfort.probeUpper));
+  assert.ok(top(vessel(deployed)).includes(localized(117.7) + " °F"));
+  assert.ok(lower(vessel(deployed)).includes(T.waterComfort.probeLower));
+  assert.ok(lower(vessel(deployed)).includes(localized(75.6) + " °F"));
+  assert.ok(top(vessel(twoHtml)).includes(T.waterComfort.probePrimaryShort));
+  assert.ok(lower(vessel(twoHtml)).includes(T.waterComfort.probeSecondShort));
+  assert.match(vessel(deployed), /class="probe-band probe-older" data-tank-probe="top"/);
+  const inverted = P.water.comfortAdvice({state:"ok",attributes:{comfort_plan:
+    {...probePlan,tank_c:50,second_probe_display:{temp_c:44,reported_ts:now},tank_layout_r8t_upper:true}}},T.waterComfort,hass,lang,now);
+  const inverse = vessel(P.water.render({T,waterComfort:inverted,waterClock:now}));
+  // A colder upper sensor keeps its physical position.
+  assert.ok(top(inverse).includes(localized(111.2) + " °F"));
+  assert.ok(lower(inverse).includes(localized(122.0) + " °F"));
   assert.equal(documented.reserveLevel, two.reserveLevel);
   const unavailable = P.water.comfortAdvice({state:"ok",attributes:{
       comfort_plan:{...probePlan,second_probe_display:{temp_c:47.6,reported_ts:now+60}}}},T.waterComfort,hass,lang,now);
-  assert.match(P.water.render({T, waterComfort:unavailable, waterClock:now}), /class="hw-probes hw-measure"/);
+  assert.match(P.water.render({T, waterComfort:unavailable, waterClock:now}), /data-tank-probe="lower"/);
   assert.equal(unavailable.secondProbe.temperature, null);
   const single = P.water.comfortAdvice({state:"ok",attributes:{
       comfort_plan:{...probePlan,second_probe_display:null}}},T.waterComfort,hass,lang,now);
   assert.equal(single.secondProbe, null);
   assert.equal(single.tankTemperature, two.tankTemperature);
-  assert.doesNotMatch(P.water.render({T, waterComfort:single, waterClock:now}), /hw-probes/);
+  assert.doesNotMatch(P.water.render({T, waterComfort:single, waterClock:now}), /data-tank-probe/);
   const idle=P.water.extraBoost(live,labels,hass,lang,now);
   assert.match(draw(idle), /data-hw-boost="preview"/);
   assert.match(draw(idle,null), /data-hw-boost="preview" disabled/);
@@ -215,15 +233,16 @@ const D = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
     });
     const extra=p.locator(".hw-extra"), button=action=>extra.locator(`[data-hw-boost="${action}"]`);
     await extra.waitFor();
-    const probes=p.locator(".hw-probes");
-    assert.match(await probes.innerText(), /Primary tank probe[\s\S]*40[.,]2 °C[\s\S]*Second tank probe[\s\S]*47[.,]6 °C/);
-    assert(await probes.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
+    const probes=p.locator(".hw-tank");
+    assert.match(await probes.locator('[data-tank-probe="top"]').textContent(), /Primary\s*40[.,]2 °C/);
+    assert.match(await probes.locator('[data-tank-probe="lower"]').textContent(), /Second\s*47[.,]6 °C/);
+    assert(await probes.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
     if (process.env.DCM_TANK_PROBES_SCREENSHOT) {
       await p.locator(".hw-summary").screenshot({path:process.env.DCM_TANK_PROBES_SCREENSHOT, animations:"disabled"});
     }
     await p.setViewportSize({width:980,height:1024});
     await probes.waitFor();
-    assert(await probes.evaluate(el => el.scrollWidth <= el.clientWidth));
+    assert(await probes.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
     await p.setViewportSize({width:390,height:980});
     await button("request").focus();
     await p.keyboard.press("Enter");

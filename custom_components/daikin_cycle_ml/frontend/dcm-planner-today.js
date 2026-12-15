@@ -3,13 +3,10 @@
  * custom:daikin-planner-card (see daikin-planner-card.js). Pure functions,
  * no DOM: tested under Node.
  *
- * The next recommendation first (time, why, modelled saving, what it does
- * to the room), four tiles (room, today's modelled saving, the price now,
- * the sun), a compact price chart of the day with the now line and the
- * cheap / dear windows still ahead (or a compact fixed tariff summary),
- * the actions to come, the opt-in timeline and yesterday's cost against the usual hours. All
- * from the plan and heat_cost_total sensors; nothing is invented: a value
- * that is not there reads "—" with the reason.
+ * The next recommendation, comfort and energy snapshot come first.
+ * Tariffs, measured history, the hourly timeline and yesterday's cost
+ * remain available under an opt-in disclosure. Forecasts do not get
+ * presented as measurements or as past savings.
  */
 (function () {
   "use strict";
@@ -49,6 +46,13 @@
     return out;
   }
 
+  const SNAPSHOT = {
+    en: ["Room target", "Solar today", "Hot water · measured", "Price, weather and heat pump details", "Next scheduled action", "Hot water", "Your normal tank schedule is unchanged."],
+    nl: ["Kamerdoel", "Zon vandaag", "Warm water · gemeten", "Prijs, weer en warmtepompdetails", "Volgende geplande actie", "Warm water", "Je gewone opwarmschema blijft ongewijzigd."],
+    fr: ["Consigne de la pièce", "Solaire aujourd’hui", "Eau chaude · mesurée", "Prix, météo et détails de la pompe à chaleur", "Prochaine action programmée", "Eau chaude", "Votre programme habituel d’eau chaude reste inchangé."],
+    it: ["Obiettivo ambiente", "Solare oggi", "Acqua calda · misurata", "Prezzi, meteo e dettagli della pompa di calore", "Prossima azione programmata", "Acqua calda", "Il normale programma dell’acqua calda resta invariato."],
+  };
+
   function model(m, a, ctx) {
     const M = P.model, T = m.T, td = T.td, lang = m.lang, hhmm = ctx.hhmm, cash = ctx.cash;
     const snapshotNow = M.num(a.now), house = a.house || {}, tl = m.tl;
@@ -73,20 +77,38 @@
     const sun = tl.solar.find((r) => now !== null && r.ts <= now && now < r.ts + 3600);
     const peak = tl.solar.filter((r) => r.kw !== null && (now === null || r.ts + 3600 > now)).sort((x, y) => y.kw - x.kw)[0];
     const saved = M.num(a.saving_cost);
-    const sub = [];
-    if (target !== null) sub.push(M.fill(td.target, { t: M.fmt(target, 1, lang) }));
-    if (band && target !== null) sub.push(M.fill(td.band, { lo: M.fmt(target - band[0], 1, lang), hi: M.fmt(target + band[1], 1, lang) }));
+    const [targetLabel, solarLabel, waterLabel, detailLabel, scheduledLabel, dhwLabel, scheduleExplanation] = SNAPSHOT[lang] || SNAPSHOT.en;
+    const schedule = m.waterComfort?.normal;
+    const scheduled = decision === "quiet" && schedule && schedule.start >= now && schedule.start < tl.end
+      ? { label: scheduledLabel, title: hhmm(schedule.start) + " · " + dhwLabel, why: scheduleExplanation } : null;
+    const dayHours = (tl.end - tl.start) / 3600;
+    const fullSolar = !stale && Number.isInteger(dayHours) && dayHours > 0
+      && tl.solar.length === dayHours
+      && tl.solar.every((r, i) => r.ts === tl.start + i * 3600 && r.kw !== null && r.kw >= 0);
+    const tank = m.waterComfort?.tankTemperature;
     const kpis = [
-      { c: "comfort", k: td.k_room, v: room !== null ? M.fmt(room, 1, lang) + " °C" : T.none, sub: room !== null || sub.length ? sub.join(" · ") : td.no_room },
-      { c: "saving", k: T.saving_today,
-        v: !stale && saved !== null && (saved !== 0 || ready || hero) ? cash(saved) : T.none,
-        sub: !stale && saved !== null && (saved !== 0 || ready || hero) ? T.basis.modelled : td.saving_unknown },
-      { c: "price", k: T.price_now, v: cur && cur.v !== null ? cash(cur.v) + "/kWh" : auto?.rate || T.none,
-        sub: cur && cur.level ? T.levels[cur.level] : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : auto?.label || td.no_price, level: cur && cur.level },
-      { c: "solar", k: td.k_solar, v: sun && sun.kw !== null ? M.fmt(sun.kw, 1, lang) + " kW" : T.none,
-        sub: peak && peak.kw > 0 ? M.fill(td.peak, { kw: M.fmt(peak.kw, 1, lang), t: hhmm(peak.ts) }) + " · " + T.src.forecast
-          : sun && sun.kw !== null ? T.src.forecast : td.no_solar },
+      { c: "comfort", k: td.k_room, v: room !== null ? M.fmt(room, 1, lang) + " °C" : T.none, sub: room === null ? td.no_room : null },
+      { c: "target", k: targetLabel, v: target !== null ? M.fmt(target, 1, lang) + " °C" : T.none,
+        sub: band && target !== null && band[0] !== null && band[1] !== null
+          ? M.fill(td.band, { lo: M.fmt(target - band[0], 1, lang), hi: M.fmt(target + band[1], 1, lang) }) : null },
+      fullSolar ? { c: "solar", k: solarLabel, v: M.fmt(tl.solar.reduce((sum, r) => sum + r.kw, 0), 2, lang) + " kWh", sub: T.src.forecast }
+        : { c: "solar", k: td.k_solar, v: !stale && sun && sun.kw !== null ? M.fmt(sun.kw, 1, lang) + " kW" : T.none,
+          sub: !stale && peak && peak.kw > 0 ? M.fill(td.peak, { kw: M.fmt(peak.kw, 1, lang), t: hhmm(peak.ts) }) + " · " + T.src.forecast
+            : !stale && sun && sun.kw !== null ? T.src.forecast : td.no_solar },
     ];
+    // Keep a useful fourth tile on installations without a tank. Don't
+    // substitute a past tank observation for the current measurement.
+    const saving = { c: "saving", k: T.saving_today,
+      v: !stale && saved !== null && (saved !== 0 || ready || hero) ? cash(saved) : T.none,
+      sub: !stale && saved !== null && (saved !== 0 || ready || hero) ? T.basis.modelled : td.saving_unknown };
+    kpis.push(m.tabs.includes("water") ? { c: "water", k: waterLabel, v: tank || T.none,
+      sub: !tank ? m.waterComfort?.reason || null : null } : saving);
+    const detailsKpis = [
+      { c: "price", k: T.price_now, v: cur && cur.v !== null ? cash(cur.v) + "/kWh" : auto?.rate || T.none,
+        sub: cur && cur.level ? T.levels[cur.level] : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : auto?.label || td.no_price,
+        level: cur && cur.level },
+    ];
+    if (m.tabs.includes("water")) detailsKpis.push(saving);
     const caps = [];
     if (win.cheap) caps.push(M.fill(td.cheapest, { from: hhmm(win.cheap.start), to: hhmm(win.cheap.end), p: cash(win.cheap.mean) }));
     if (win.expensive) caps.push(M.fill(td.dearest, { from: hhmm(win.expensive.start), to: hhmm(win.expensive.end), p: cash(win.expensive.mean) }));
@@ -95,7 +117,7 @@
     const upcoming = later.slice(0, UPCOMING).map((p) => ({ kind: p.kind, t: hhmm(p.start) + "–" + hhmm(p.end), name: T.td.kind[p.kind] || p.kind,
       cost: p.cost, saving: p.cost === null || Math.abs(p.cost) < 0.005 ? null : p.cost > 0 ? cash(p.cost) : "+" + cash(-p.cost) }));
     const tlOpen = !!(ctx.ui && ctx.ui.tl);
-    return { hero, decision, kpis, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
+    return { hero, scheduled, decision, kpis, detailsKpis, detailLabel, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
       selectedHour: ctx.ui && ctx.ui.hour, updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
       alt: tl.priceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.priceMin), hi: cash(tl.priceMax),
         cheap: win.cheap ? hhmm(win.cheap.start) + "–" + hhmm(win.cheap.end) : T.none }) };
@@ -260,7 +282,7 @@
     const M = P.model, R = P.render, td = m.today, T = m.T, esc = M.esc;
     let h = "";
     if (td.hero) {
-      h += `<section class="hero k-${td.hero.kind}" aria-label="${esc(T.td.next_head)}"><div class="hk">${esc(T.td.next_head)} · ${esc(td.hero.when)}</div>`
+      h += `<section class="hero today-summary k-${td.hero.kind}" aria-label="${esc(T.td.next_head)}"><div class="hk">${esc(T.td.next_head)} · ${esc(td.hero.when)}</div>`
         + `<h3 class="hv">${esc(td.hero.title)}</h3>` + (td.hero.why ? `<div class="hw">${esc(td.hero.why)}</div>` : "")
         + `<div class="hm2">` + (td.hero.saving ? `<span class="sv">${esc(td.hero.saving)}${td.hero.basis ? " · " + esc(td.hero.basis) : ""}</span>` : "")
         + (td.hero.comfort ? `<span class="cf">${esc(td.hero.comfort)}</span>` : "") + `</div></section>`;
@@ -268,11 +290,13 @@
       const title = td.stale ? T.td.stale_title : td.decision === "uncertain" ? T.td.unknown_title : T.nothing_next;
       const why = td.stale ? T.td.stale_explain : td.win.flat !== null ? T.td.flat_explain
         : td.decision === "uncertain" ? T.td.unknown_explain : T.td.quiet_explain;
-      h += `<section class="hero decision-${td.decision}"><div class="hk">${esc(T.td.next_head)}</div><h3 class="hv">${esc(title)}</h3>`
-        + `<div class="hw">${esc(why)}</div></section>`;
+      h += `<section class="hero today-summary decision-${td.decision}"><div class="hk">${esc(td.scheduled?.label || T.td.next_head)}</div>`
+        + `<h3 class="hv">${esc(td.scheduled?.title || title)}</h3><div class="hw">${esc(td.scheduled?.why || why)}</div></section>`;
     }
-    h += `<div class="kpis">` + td.kpis.map((k) => `<div class="kpi c-${k.c}${k.level ? " lv-" + k.level : ""}"><div class="tk">${esc(k.k)}</div>`
+    const kpis = (items, flavor) => `<div class="kpis ${flavor}">` + items.map((k) =>
+      `<div class="kpi c-${k.c}${k.level ? " lv-" + k.level : ""}"><div class="tk">${esc(k.k)}</div>`
       + `<div class="tv">${esc(k.v)}</div>` + (k.sub ? `<div class="ts">${esc(k.sub)}</div>` : "") + `</div>`).join("") + `</div>`;
+    h += kpis(td.kpis, "today-kpis");
     if (td.upcoming.length) {
       h += `<section class="sect today-up"><div class="sh"><h4>${esc(T.td.up_head)}</h4>`
         + `<button type="button" class="x btn" data-tab="plan">${esc(T.td.open_plan)}</button></div><div class="up">`
@@ -280,6 +304,8 @@
           + `<span class="n">${esc(u.name)}</span><span class="s${u.cost !== null && u.cost < 0 ? " neg" : ""}">${esc(u.saving || "")}</span></div>`).join("")
         + `</div>` + (td.more ? `<div class="muted">${esc(M.fill(T.td.more, { n: td.more }))}</div>` : "") + `</section>`;
     }
+    h += `<details class="tlx"${td.tlOpen ? " open" : ""}><summary data-act="tl" aria-expanded="${td.tlOpen}">${esc(td.detailLabel)}</summary><div>`
+      + kpis(td.detailsKpis, "today-detail-kpis");
     const savedPrices = savedPriceChart(m);
     if (td.auto && (m.tl.priceMin === null || savedPrices)) {
       h += savedPrices;
@@ -290,8 +316,8 @@
       ? `<p class="tariff-summary">${esc(M.fill(T.td.flat_all, { p: m.cash(td.win.flat) }))}</p>`
       : `<section class="sect today-prices"><div class="sh"><h4>${esc(T.td.price_head)}</h4></div>${priceChart(m)}`
         + td.caps.map((c) => `<div class="muted">${esc(c)}</div>`).join("") + `</section>`;
-    h += `<details class="tlx"${td.tlOpen ? " open" : ""}><summary data-act="tl" aria-expanded="${td.tlOpen}">${esc(T.td.tl_head)}</summary>`
-      + `<div><div class="chart">${R.timelineSvg(m)}</div>${R.legend(m)}${hourPicker(m)}${R.hourBox(m)}</div></details>`;
+    h += `<h4>${esc(T.td.tl_head)}</h4><div class="chart">${R.timelineSvg(m)}</div>${R.legend(m)}${hourPicker(m)}${R.hourBox(m)}`;
+    h += costBars(m) + "</div></details>";
     if (td.arrival && !td.stale) {
       const [heading, temperature, power] = td.arrival.labels;
       h += `<details class="tlx"><summary>${esc(heading)}</summary><div class="up">`
@@ -299,7 +325,7 @@
           + `<span class="n" title="${esc(temperature)}">${esc(range)}</span>`
           + `<span class="s" title="${esc(power)}">${esc(kw)}</span></div>`).join("") + `</div></details>`;
     }
-    h += costBars(m) + R.notes(m);
+    h += R.notes(m);
     return h;
   }
 

@@ -1,5 +1,17 @@
 # Changelog · Planner card (native)
 
+## [2.13.0] - 2026-12-15
+
+### Changed
+
+- Use a shared design across all six Planner tabs, with key results first and details on demand (#983).
+
+## [2.12.7] - 2026-12-15
+
+### Changed
+
+- Show both temperature readings in the tank, with physical labels when verified (#980).
+
 ## [2.12.6] - 2026-12-15
 
 ### Changed

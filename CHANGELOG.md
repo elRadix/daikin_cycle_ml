@@ -20,6 +20,9 @@
 
 ### Changed
 
+- Unify the Planner’s six tabs with a shared overview, concise readings, and
+  detail sections that remain available on demand (#983).
+
 - Refresh the ESPAltherma compatibility snapshots to upstream `31b6aca`.
   Supported model and entity names are unchanged (#930).
 
@@ -51,6 +54,9 @@
 
 - Lead Planner Savings with measured heat-pump cost. Keep forecast opportunities
   and blueprint estimates separate and explain missing comparison data (#977).
+
+- Show both probe temperatures inside the Planner tank; label the physical
+  positions only for a verified probe layout (#980).
 
 - Show the same localized reheat time in the Hot Water timeline and detail,
   including the day, daylight-saving offset or “Now” when applicable (#941).

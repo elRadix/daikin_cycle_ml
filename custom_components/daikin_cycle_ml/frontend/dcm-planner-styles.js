@@ -67,6 +67,9 @@
     .hw-tank.reserve-unknown.thermal .shell { stroke-width: 1.15; }
     .hw-tank .readout-bg { fill: var(--primary-background-color, #fff); stroke: var(--divider-color); stroke-width: 1; }
     .hw-tank .readout { fill: var(--primary-text-color, #17242d); font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .hw-tank .probe-caption { fill: var(--secondary-text-color); font-size: 9px; font-weight: 700; }
+    .hw-tank .probe-readout { font-size: 15px; }
+    .hw-tank .probe-older .readout-bg { stroke-dasharray: 3 2; }
     .hw-reserve-label { margin-top: 5px; font-size: .88em; }
     .hw-measure { font-size: .79em; color: var(--secondary-text-color); }
     .hw-probes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); gap: 5px 10px; }
@@ -299,6 +302,25 @@
     .input-freshness ul { margin: 3px 0 0; padding-inline-start: 17px; }
     .input-freshness li + li { margin-top: 3px; }
     .input-freshness small { display: block; color: var(--secondary-text-color); font-size: .95em; }
+    .planner-overview, .hero, .hw-summary, .savings-hero {
+      --planner-surface: color-mix(in srgb, var(--dcm-accent, #0097e0) 10%, var(--card-background-color, #fff));
+      background: var(--planner-surface); border: 1px solid var(--divider-color); border-radius: 14px; padding: 14px;
+    }
+    .planner-overview h3 { margin: 6px 0 3px; font-size: 1.3em; line-height: 1.18; }
+    .planner-overview p { margin: 0; color: var(--secondary-text-color); font-size: .88em; }
+    .plan-rail { position: relative; height: 10px; border-radius: 8px; overflow: hidden; background: var(--divider-color); }
+    .plan-rail span { position: absolute; height: 100%; background: var(--dcm-accent, #0097e0); }
+    .plan-rail .k-dhw_reheat { background: var(--dcm-hot-water-plan-color, #9e6dce); }
+    .plan-rail .k-solar_boost { background: var(--dcm-solar-color, #b37700); }
+    .plan-rail .k-coast { background: var(--dcm-heat-coast-color, #6c8499); }
+    .plan-rail-hours { display: flex; justify-content: space-between; gap: 4px; padding-top: 5px;
+      color: var(--secondary-text-color); font-size: .72em; font-variant-numeric: tabular-nums; }
+    .st-summary { display: grid; gap: 0; border: 1px solid var(--divider-color); border-radius: 12px; padding: 0 12px; }
+    .st-summary > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 0; overflow-wrap: anywhere; }
+    .st-summary > div + div { border-top: 1px solid var(--divider-color); }
+    .st-summary dt, .st-summary dd { margin: 0; }
+    .st-summary dd { text-align: end; font-weight: 650; }
+    .tab.on { color: var(--primary-text-color); background: color-mix(in srgb, var(--dcm-accent, #0097e0) 8%, transparent); }
     .plan-state { padding: 3px 0 5px; }
     .plan-state h3 { margin: 0 0 4px; font-size: 1.12em; }
     .plan-state p, .plan-context ul { margin: 0; color: var(--secondary-text-color); font-size: .88em; }

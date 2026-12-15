@@ -45,7 +45,7 @@ async def test_today_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
     assert "Advice only" in t and "updated 12:00" in t and "not updated" not in t       # fresh plan
     assert "Next recommendation · 13:00–14:00 Hot water at 13:00 instead of 19:00" in t
     assert "saves €0.29 · modelled" in t and "No effect on the room" in t
-    assert "Room 20.4 °C target 20.5 °C · plan 20.0–21.5 °C" in t                      # room_c + band from the plan
+    assert "Room 20.4 °C Room target 20.5 °C plan 20.0–21.5 °C" in t                      # room_c + band from the plan
     assert "Saving today €0.41 modelled" in t and "Price now €0.27/kWh cheap" in t
     assert "Solar now — peak 3.0 kW at 13:00" in t                                       # no forecast for the hour itself
     assert "Cheapest ahead: 12:00–16:00 · €0.27/kWh" in t and "Dearest ahead: 17:00–21:00 · €0.41/kWh" in t

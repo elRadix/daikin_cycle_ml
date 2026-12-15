@@ -32,6 +32,7 @@
 
   const I18N = {
     en: {
+      eyebrow: "Planner · Configuration", title: "Everything in one place", sources: "Energy sources", sources_edit: "Source settings", water_storage: "Hot water and storage", advanced: "Advanced settings and diagnostics", weather: "Weather source", source_auto: "Automatic selection", forecast_available: "Forecast available",
       intro: "What the planner may assume when it plans your day. Saved in the integration (Configure → Energy); nothing here switches the heat pump.",
       g: { band: "Comfort or savings", prices: "Electricity price", solar: "Solar and battery", grid: "Grid peak", water: "Hot water", sensors: "Sensors" },
       prof: { comfort: ["Maximum comfort", "The room stays close to the target: a little pre-heat, no coasting."],
@@ -50,6 +51,7 @@
       more: "Inputs the card uses, documentation and diagnostics: the ⚙ Checks and diagnostics button under the card.",
     },
     nl: {
+      eyebrow: "Planner · Configuratie", title: "Alles op één plek", sources: "Energiebronnen", sources_edit: "Broninstellingen", water_storage: "Warm water en opslag", advanced: "Geavanceerde instellingen en diagnose", weather: "Weerbron", source_auto: "Automatische selectie", forecast_available: "Voorspelling beschikbaar",
       intro: "Wat de planner mag aannemen bij het plannen van je dag. Opgeslagen in de integratie (Configureren → Energie); hier wordt niets aan de warmtepomp geschakeld.",
       g: { band: "Comfort of besparing", prices: "Stroomprijs", solar: "Zon en batterij", grid: "Netpiek", water: "Warm water", sensors: "Sensoren" },
       prof: { comfort: ["Maximaal comfort", "De kamer blijft dicht bij het doel: weinig voorstoken, niet uitrollen."],
@@ -68,6 +70,7 @@
       more: "Gegevens die de kaart gebruikt, documentatie en diagnose: de knop ⚙ Controle en diagnose onder de kaart.",
     },
     fr: {
+      eyebrow: "Planificateur · Configuration", title: "Tout au même endroit", sources: "Sources d’énergie", sources_edit: "Réglages des sources", water_storage: "Eau chaude et stockage", advanced: "Réglages avancés et diagnostic", weather: "Source météo", source_auto: "Sélection automatique", forecast_available: "Prévision disponible",
       intro: "Ce que le planificateur peut supposer pour planifier votre journée. Enregistré dans l'intégration (Configurer → Énergie) ; rien ici ne pilote la pompe à chaleur.",
       g: { band: "Confort ou économies", prices: "Prix de l'électricité", solar: "Soleil et batterie", grid: "Pointe réseau", water: "Eau chaude", sensors: "Capteurs" },
       prof: { comfort: ["Confort maximal", "La pièce reste proche de la consigne : un peu de préchauffe, pas de roue libre."],
@@ -86,6 +89,7 @@
       more: "Données utilisées, documentation et diagnostic : le bouton ⚙ Vérifications et diagnostic sous la carte.",
     },
     it: {
+      eyebrow: "Pianificatore · Configurazione", title: "Tutto in un unico posto", sources: "Fonti di energia", sources_edit: "Impostazioni delle fonti", water_storage: "Acqua calda e accumulo", advanced: "Impostazioni avanzate e diagnostica", weather: "Fonte meteo", source_auto: "Selezione automatica", forecast_available: "Previsione disponibile",
       intro: "Cosa può supporre il pianificatore quando pianifica la giornata. Salvato nell'integrazione (Configura → Energia); qui nulla comanda la pompa di calore.",
       g: { band: "Comfort o risparmio", prices: "Prezzo dell'elettricità", solar: "Sole e batteria", grid: "Picco di rete", water: "Acqua calda", sensors: "Sensori" },
       prof: { comfort: ["Massimo comfort", "La stanza resta vicina all'obiettivo: poco preriscaldamento, niente inerzia."],
@@ -272,14 +276,50 @@
     }).join("") + `</div>`;
     const bandFields = BAND.filter((k) => v.by[k]).map((k) => fieldHtml(v.by[k], v, m.lang)).join("");
     const sect = (key, body) => `<section class="sg"><h4>${esc(T.g[key])}</h4>${body}</section>`;
-    let h = `<div class="muted">${esc(T.intro)}</div>`;
+    const groups = Object.fromEntries(GROUPS);
+    const sectionFields = (key, keys = groups[key], extra = "") => {
+      const fields = keys.filter((k) => v.by[k]).map((k) => fieldHtml(v.by[k], v, m.lang)).join("");
+      return fields || extra ? sect(key, `<div class="sfs">${fields}</div>${extra}`) : "";
+    };
+    const muted = (message) => `<div class="muted">${esc(message)}</div>`;
+    const fold = (id, label, keys, body) => {
+      const open = m.settingsOpen?.has(id) || keys.some((k) => v.errs[k]);
+      return body ? `<details class="tlx" data-settings-disclosure="${id}"${open ? " open" : ""}>`
+        + `<summary>${esc(label)}</summary>${body}</details>` : "";
+    };
+    const stateOf = (k) => v.by[k]?.value || "";
+    const sourceName = (k) => {
+      const id = stateOf(k);
+      return (id && (m.hass?.states?.[id]?.attributes?.friendly_name || id)) || T.source_auto;
+    };
+    const inputs = m.T?.inputFreshness;
+    const sourceStatus = (kind) => {
+      const row = m.inputFreshness?.find((input) => input.kind === kind);
+      return row && (row.partlyCached ? inputs?.partlyCached : inputs?.status?.[row.status]);
+    };
+    const flat = m.today?.win?.flat;
+    const price = !m.today?.stale && Number.isFinite(flat) ? m.cash(flat) + "/kWh"
+      : sourceName("energy_import_price");
+    const solar = !m.today?.stale && m.tl?.solar?.some((r) => Number.isFinite(r.kw));
+    const rows = [
+      ...(v.by.energy_import_price ? [[T.g.prices, sourceStatus("price") || price]] : []),
+      ...(inputs ? [[inputs.sources.pv, sourceStatus("pv") || (solar ? T.forecast_available : "—")]] : []),
+      ...(v.by.weather_entity ? [[T.weather, sourceStatus("weather") || sourceName("weather_entity")]] : []),
+    ];
+    const overview = rows.length ? `<dl class="st-summary">` + rows.map(([label, value]) =>
+      `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("") + `</dl>` : "";
+    const sourceKeys = [...groups.prices, "weather_entity"];
+    const comfortSensorKeys = groups.sensors.filter((k) => k !== "weather_entity");
+    let h = `<section class="hero settings-hero"><div class="hk">${esc(T.eyebrow)}</div>`
+      + `<h3 class="hv">${esc(T.title)}</h3><div class="hw">${esc(T.intro)}</div></section>`;
     if (!v.admin) h += `<div class="note" role="note">${esc(T.admin)}</div>`;
-    h += sect("band", profiles + bandHtml(v, m.lang) + `<div class="sfs">${bandFields}</div>`);
-    for (const [key, keys] of GROUPS) {
-      const fs = keys.filter((k) => v.by[k]).map((k) => fieldHtml(v.by[k], v, m.lang)).join("");
-      const extra = key === "grid" ? `<div class="muted">${esc(T.grid_note)}</div>` : key === "water" ? `<div class="muted">${esc(T.water_ro)}</div>` : "";
-      if (fs || extra) h += sect(key, `<div class="sfs">${fs}</div>${extra}`);
-    }
+    if (overview) h += `<section class="sg"><h4>${esc(T.sources)}</h4>${overview}`
+      + fold("sources", T.sources_edit, sourceKeys, sectionFields("prices") + sectionFields("sensors", ["weather_entity"])) + `</section>`;
+    h += sect("band", bandHtml(v, m.lang) + profiles + `<div class="sfs">${bandFields}</div>`);
+    h += sectionFields("grid", groups.grid, muted(T.grid_note));
+    h += fold("storage", T.water_storage, [...groups.solar, ...groups.water],
+      sectionFields("solar") + sectionFields("water", groups.water, muted(T.water_ro)));
+    h += fold("advanced", T.advanced, comfortSensorKeys, sectionFields("sensors", comfortSensorKeys) + muted(T.more));
     const doms = Array.from(new Set(v.fields.filter((f) => f.kind === "entity").map((f) => f.domain)));
     h += doms.map((dm) => `<datalist id="stl-${esc(dm)}">` + Object.keys((m.hass && m.hass.states) || {}).filter((e) => e.startsWith(dm + "."))
       .sort().map((e) => `<option value="${esc(e)}"></option>`).join("") + `</datalist>`).join("");
@@ -292,7 +332,7 @@
         + (st.msg ? `<div class="smsg ${st.err ? "err" : "ok"}" role="status">${esc(st.msg)}</div>` : "")
         + `<div class="muted">${esc(T.reset_note)}</div>`;
     }
-    return h + `<div class="muted">${esc(T.more)}</div>`;
+    return h;
   }
 
   /* State identity is the generation: even A → B → A invalidates old work. */

@@ -39,13 +39,17 @@
 
   const PLANTEXT = {
     en: { quiet: "No changes recommended", keep: "Leave your settings as they are for the rest of today.",
-      context: "Forecast context", mild: "Mild outdoors: the heat pump may cycle. This is not a recommendation." },
+      context: "Forecast context", mild: "Mild outdoors: the heat pump may cycle. This is not a recommendation.",
+      timeline: "Timeline", upcoming: "Upcoming windows", scheduled: "Scheduled hot water", scheduleKept: "The heat pump’s usual hot-water schedule is unchanged." },
     nl: { quiet: "Geen aanpassing aanbevolen", keep: "Laat je verwarming voor de rest van vandaag zoals ze staat.",
-      context: "Verwachting bekijken", mild: "Zacht buiten. Je warmtepomp draait mogelijk in kortere cycli." },
+      context: "Verwachting bekijken", mild: "Zacht buiten. Je warmtepomp draait mogelijk in kortere cycli.",
+      timeline: "Tijdlijn", upcoming: "Geplande momenten", scheduled: "Gepland warm water", scheduleKept: "Het normale warmwaterschema blijft ongewijzigd." },
     fr: { quiet: "Aucun changement conseillé", keep: "Gardez vos réglages actuels pour le reste de la journée.",
-      context: "Voir les prévisions", mild: "Temps doux : la pompe à chaleur peut démarrer et s’arrêter plus souvent. Ce n’est pas un conseil." },
+      context: "Voir les prévisions", mild: "Temps doux : la pompe à chaleur peut démarrer et s’arrêter plus souvent. Ce n’est pas un conseil.",
+      timeline: "Chronologie", upcoming: "Créneaux à venir", scheduled: "Eau chaude programmée", scheduleKept: "Le programme habituel d’eau chaude reste inchangé." },
     it: { quiet: "Nessuna modifica consigliata", keep: "Lascia invariate le impostazioni per il resto della giornata.",
-      context: "Vedi le previsioni", mild: "Clima mite: la pompa di calore potrebbe accendersi e spegnersi più spesso. Non è un consiglio." },
+      context: "Vedi le previsioni", mild: "Clima mite: la pompa di calore potrebbe accendersi e spegnersi più spesso. Non è un consiglio.",
+      timeline: "Cronologia", upcoming: "Fasce in arrivo", scheduled: "Acqua calda programmata", scheduleKept: "Il programma abituale dell’acqua calda rimane invariato." },
   };
 
   const JOINT_REASONS = [
@@ -122,6 +126,18 @@
     });
   }
 
+  function planRail(m, rows, text) {
+    const { start, end, x } = m.tl, E = P.model.esc;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !rows.length) return "";
+    const marks = [0, .25, .5, .75, 1].map((share) => m.hhmm(start + (end - start) * share));
+    return `<section class="sect plan-overview-rail" aria-label="${E(text.timeline)}"><h4>${E(text.timeline)}</h4><div class="note">`
+      + `<div class="plan-rail" aria-hidden="true">` + rows.map((row) => {
+        const a = x(row.start), b = x(row.end);
+        return b > a ? `<span class="k-${E(row.kind)}" title="${E(row.when)}" style="left:${(a * 100).toFixed(2)}%;width:${((b - a) * 100).toFixed(2)}%"></span>` : "";
+      }).join("") + `</div><div class="plan-rail-hours" aria-hidden="true">`
+      + marks.map((mark) => `<span>${E(mark)}</span>`).join("") + `</div></div></section>`;
+  }
+
   function renderPlan(m) {
     const M = P.model, T = m.T, esc = M.esc;
     const items = m.plan || [];
@@ -143,7 +159,14 @@
     const uncertain = m.today && m.today.decision === "uncertain";
     const title = stale ? T.td.stale_title : uncertain ? T.td.unknown_title : text.quiet;
     const explain = stale ? T.td.stale_explain : uncertain ? T.td.unknown_explain : text.keep;
-    let h = upcoming.length ? cards(upcoming) : `<section class="plan-state"><h3>${esc(title)}</h3><p>${esc(explain)}</p></section>`;
+    const first = upcoming[0];
+    const native = first?.kind === "dhw_reheat" && first.raw?.moved === false;
+    const heading = first ? `${first.when} · ${native ? text.scheduled : T.td.kind[first.kind] || first.kind}` : title;
+    const sub = first ? native ? text.scheduleKept : first.why || first.title : explain;
+    let h = `<section class="planner-overview plan-summary"><span class="bs">${esc(first ? text.upcoming : T.tabs.plan)}</span>`
+      + `<h3>${esc(heading)}</h3><p>${esc(sub)}</p></section>`
+      + planRail(m, upcoming, text)
+      + (upcoming.length ? `<section class="sect"><h4>${esc(text.upcoming)}</h4>${cards(upcoming)}</section>` : "");
     if (!stale && m.jointSolar) {
       h += `<section class="sect" data-joint-solar-status><div class="sh"><h4>${esc(m.jointSolar.title)}</h4></div>`
         + `<p class="muted">${esc(m.jointSolar.reason)}</p></section>`;
@@ -227,7 +250,8 @@
       + `<button type="button" class="btn" data-advice-page="${v.page - 1}"${v.page === 0 ? " disabled" : ""}>${esc(T.previous)}</button>`
       + `<span aria-live="polite">${esc(M.fill(T.page, { n: v.page + 1, total: v.pages }))}</span>`
       + `<button type="button" class="btn" data-advice-page="${v.page + 1}"${v.page === v.pages - 1 ? " disabled" : ""}>${esc(T.next)}</button></div>` : "";
-    return `<section class="sect"><h4>${esc(T.title)}</h4><div class="muted">${esc(T.help)}</div>${filters}<div class="acts">`
+    return `<section class="sect"><div class="planner-overview"><span class="bs">${esc(m.T.td.advice)}</span>`
+      + `<h3>${esc(T.title)}</h3><p>${esc(T.help)}</p></div>${filters}<div class="acts">`
       + (v.rows.length ? v.rows.map((r) => {
         const name = m.hass.states[r.automation]?.attributes?.friendly_name || r.blueprint || r.automation;
         const expected = amount(r.expected), lost = amount(r.lost);

@@ -112,6 +112,12 @@ async def test_settings_tab_under_node(hass: HomeAssistant, monkeypatch: pytest.
     assert "Now Room band: 20.0 °C – 21.5 °C" in t and "target 20.5 °C" in t and "After saving" not in t
     assert "Preheat above the target (K)" in t and "Cool below the target (K)" in t      # labels from the integration
     assert "Information only" in t and "never limits the heat pump" in t
+    assert t.index("Everything in one place") < t.index("Energy sources") < t.index("Comfort or savings")
+    assert "Solar forecast" in t and "Weather source" in t
+    assert 'data-settings-disclosure="storage">' in out["html"]["en"]
+    assert 'data-settings-disclosure="advanced">' in out["html"]["en"]
+    assert 'data-settings-disclosure="storage" open>' in out["invalid"]["html"]
+    assert 'data-settings-disclosure="sources" open>' in out["invalid"]["html"]
     assert "Read-only here: the hot-water setpoint" in t and "Unsaved changes" not in t
     assert 'data-st="save"' in out["html"]["en"] and 'data-st="cancel" disabled' in out["html"]["en"]
     nl = card._text(out["html"]["nl"])
