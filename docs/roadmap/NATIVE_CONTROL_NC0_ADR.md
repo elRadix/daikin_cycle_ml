@@ -71,3 +71,14 @@ its one-use consent claim and independently seeded owner. Its tests cover
 pre-commit rollback, loss of a commit acknowledgment, and owner turnover.
 The specification provides no evidence of real persistence, permission to write,
 or dispatch safety.
+
+## 7. Pure contract module boundaries
+
+`native_control_shapes.py` owns roles, units, canonical identity, quantities, and
+monotonic time. `native_control_observation.py` owns bindings and consistency
+checks for observations and capabilities. `native_control_intent.py` owns
+proposal and Ask consent matching. Put new contracts in their owning layer;
+dependencies run from intent to observation and shapes, never in reverse.
+`native_control_contracts.py` remains the compatibility facade and re-exports
+the same public objects. Extracted modules must not import the facade.
+None of these modules admits, persists, or sends a command.
