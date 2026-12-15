@@ -116,7 +116,8 @@ ROLES: tuple[Role, ...] = (
     Role("compressor_hz", SENSOR, ("mode_compressor_rpm",), "hz", True, ATTR_INV_FREQUENCY_RPS),
     # extended
     Role("compressor_on", BINARY, ("mode_compressor",), "binary", False, ATTR_COMPRESSOR_ON_P1P2),
-    Role("leaving_r1t", SENSOR, ("sensors_temperature_r1t_hp2gas_water",), "temp", False,
+    Role("leaving_r1t", SENSOR, ("sensors_temperature_r1t_hp2gas_water",
+                                 "sensors_temperature_r1t_leaving_water"), "temp", False,
          ATTR_LEAVING_WATER_BEFORE_BUH),
     Role("dhw_tank", SENSOR, ("dhw_temperature_r5t_dhw_tank",), "temp", False, ATTR_DHW_TANK_TEMP),
     Role("heat_power", SENSOR, ("power_production_heatpump",), "power"),
@@ -151,8 +152,10 @@ COMPRESSOR_ROLES = ("compressor_hz", "compressor_on")
 
 
 def _needed(key: str, have: Callable[[str], bool]) -> bool:
-    """A required role still missing (the compressor: frequency or on/off)."""
+    """A required role still missing after checking alternative signals."""
     if key == "compressor_hz" and have("compressor_on"):
+        return False
+    if key == "leaving_r2t" and have("leaving_r1t"):
         return False
     return not have(key)
 
