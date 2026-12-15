@@ -112,6 +112,18 @@ def _cases() -> dict:
         c[f"genuine_off_{lang}"] = _set(
             _set(live_case(), "thermal_power_live", "0", input_rps=0), "compressor_running", "off"
         )
+    for name, state, unit in (
+        ("kw", "6.4", "kW"), ("w", "6400", "W"), ("mw", "6400000", "mW"), ("megawatt", "0.0064", "MW"),
+        ("gigawatt", "0.0000064", "GW"), ("terawatt", "0.0000000064", "TW"),
+        ("no_unit", "6.4", None), ("bad_unit", "6400", "kWh"), ("no_state", "unavailable", "W"),
+    ):
+        c[f"thermal_unit_{name}"] = _set(
+            _with_profile(_case("en")), "thermal_power_live", state, unit_of_measurement=unit, input_power_w=1230
+        )
+    c["thermal_unit_bad_unit"] = _set(
+        c["thermal_unit_bad_unit"], "thermal_power_live", input_rps=95, lwt_c=31.5,
+        lwt_tracking={"hold": None, "gap_k": -3.0, "collected_min": 55, "rps": 94},
+    )
     c["plain"] = _case("en")                                   # datasheet only: no max heat, no speed range
     # #478: at its limit = full confirmed speed AND water > 2 K below target (34 °C)
     c["limit"] = _set(_with_profile(_case("en")), "thermal_power_live", input_rps=95, lwt_c=31.5)
@@ -296,6 +308,35 @@ def test_missing_settled_speed_does_not_claim_normal_operation():
         assert output["i18n"][lang]["buh_reported"] in text
         assert 'class="room"' not in result["html"]
         assert result["loads"]["compressor"] == pytest.approx(100 * 40 / result["limits"]["fmax"])
+
+
+@pytest.mark.parametrize("unit", ["w", "mw", "megawatt", "gigawatt", "terawatt", "no_unit"])
+def test_equivalent_thermal_units_preserve_performance(out, unit):
+    cases = out["cases"]
+    ref = cases["thermal_unit_kw"]
+    actual = cases[f"thermal_unit_{unit}"]
+    assert actual["loads"] == pytest.approx(ref["loads"])
+    assert actual["headroom"] == pytest.approx(ref["headroom"])
+    assert actual["limits"]["thMax"] == pytest.approx(ref["limits"]["thMax"])
+    assert actual["limits"]["thSeen"] is ref["limits"]["thSeen"] is False
+    assert (actual["lvl"], actual["key"]) == (ref["lvl"], ref["key"])
+    assert "6.4 /" in actual["html"]
+    assert "1.23 /" in actual["html"]
+
+
+@pytest.mark.parametrize("case", ["bad_unit", "no_state"])
+def test_unsupported_thermal_power_does_not_invent_utilization(out, case):
+    actual = out["cases"][f"thermal_unit_{case}"]
+    assert actual["loads"]["thermal"] is None
+    assert actual["headroom"] is None
+    assert actual["limits"]["thSeen"] is False
+    assert actual["atLimit"] is False
+    assert actual["key"] == "data_missing"
+    if case == "bad_unit":
+        assert actual["loads"]["compressor"] == 100
+        assert "1.23 /" in actual["html"]
+    else:
+        assert all(value is None for value in actual["loads"].values())
 
 
 def test_missing_limits_are_said_not_invented(out):

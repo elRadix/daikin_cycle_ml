@@ -94,6 +94,17 @@ const lh = { states: { 'sensor.x_thermal_power_live': { state: '4', last_updated
   'binary_sensor.x_compressor_running': { state: 'on', last_changed: '2026-11-19T12:00:00Z' } } };
 const lids = { thermal_power_live: 'sensor.x_thermal_power_live', compressor_running: 'binary_sensor.x_compressor_running' };
 U.append = [d.appendLive(lb, lh, lids, 1795093200), d.appendLive(lb, lh, lids, 1795093200), lb.samples.length, lb.spans.compressor_running.length];
+const powerRows = [{s: '6400', a: {unit_of_measurement: 'W', input_power_w: 1230}, lu: 100},
+  {s: '6500', lu: 200}, {s: 'unavailable', lu: 300}, {s: '6600', lu: 400},
+  {s: '6.7', a: {unit_of_measurement: 'kW', input_power_w: 1250}, lu: 500}, {s: '6.8', lu: 600},
+  {s: '1000', a: {unit_of_measurement: 'kWh', input_power_w: 1260}, lu: 700}, {s: '1100', lu: 800}];
+U.powerHistory = d.parseHistory({'sensor.a': powerRows}, {thermal_power_live: 'sensor.a'}).samples
+  .map(({kw, power}) => [kw, power]);
+const liveW = { samples: [], spans: {} };
+lh.states[lids.thermal_power_live] = {state: '6400', last_updated: '2026-11-19T13:00:00Z',
+  attributes: {unit_of_measurement: 'W', input_power_w: 1230}};
+d.appendLive(liveW, lh, lids, 1795093200);
+U.powerLive = [liveW.samples[0].kw, liveW.samples[0].power];
 U.carnot = [d.carnot(35, 7), d.carnot(null, 7)];
 const f = P.render.makeFmt('nl');
 U.fill = [f.fill('{a} · {b} · {c} · {d} · {e}', { a: 5.3, b: 4.92, c: 34, d: null, e: 'x' }), f.fill('{pct} %', { pct: 7 }, true), f.fill('{pct} %', { pct: -7 }, true)];
@@ -528,3 +539,26 @@ def test_card_in_chromium():
                            "climate_entity", "room_entity"]   # #491
     assert r["formHelp"] is True
     assert r["changed"] == {"range": "24h", "min_flow": 12}
+
+
+def test_native_efficiency_live_and_curve_power_units():
+    cases = {
+        unit: _set({**_case(), "history": {}}, "thermal_power_live", value, unit_of_measurement=unit, input_power_w=1230)
+        for unit, value in (("W", "5000"), ("kW", "5"), ("kWh", "5000"))
+    }
+    out = _run(cases)["cases"]
+    assert out["W"]["live"] == out["kW"]["live"]
+    assert out["W"]["live"]["kw"] == 5
+    assert out["W"]["live"]["power"] == 1230
+    assert out["W"]["fit"] == out["kW"]["fit"] == out["kWh"]["fit"]
+    for tab in ("live", "curve"):
+        assert "5.00 kW" in _text(out["W"]["html"][tab])
+        assert out["W"]["html"][tab] == out["kW"]["html"][tab]
+    assert out["kWh"]["live"]["kw"] is None
+
+
+def test_efficiency_history_uses_each_recorded_unit_not_the_latest(out):
+    rows = out["unit"]["powerHistory"]
+    assert [row[0] for row in rows] == pytest.approx([6.4, 6.5, None, 6.6, 6.7, 6.8, None, None])
+    assert [row[1] for row in rows] == [1230, 1230, None, None, 1250, 1250, 1260, 1260]
+    assert out["unit"]["powerLive"] == [6.4, 1230]

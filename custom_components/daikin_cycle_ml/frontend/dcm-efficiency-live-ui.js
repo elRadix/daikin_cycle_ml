@@ -24,13 +24,16 @@
     }
     const tp = ids.thermal_power_live && hist[ids.thermal_power_live];
     if (Array.isArray(tp)) {
-      let lastA = {};
+      let lastA = {}, unit;
       for (const r of tp) {
         if (!r) continue;
+        /* Compressed rows can omit unchanged attributes; keep the latest
+           historical unit even across an unavailable reading. */
+        if (r.a) unit = r.a.unit_of_measurement;
         if (num(r.s) === null) lastA = {};
         else if (r.a) lastA = r.a;
         const t = recorderTime(r);
-        if (t !== null) out.samples.push(sampleOf(t, r.s, lastA));
+        if (t !== null) out.samples.push(sampleOf(t, r.s, lastA, unit));
       }
     }
     for (const role of ["compressor_running", "defrost_active", "dhw_active", "buh_active"]) {

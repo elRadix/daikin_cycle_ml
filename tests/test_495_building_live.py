@@ -64,7 +64,7 @@ for (const [name, c] of Object.entries(D.cases)) {
   for (const k of D.keys) pops[k] = P.live.popText(m, Object.assign({}, m.live, { pop: k }), t, f);
   const L = m.live;
   out.cases[name] = { tab: m.tab, html, pops, live: { floor: L.floor, rad: L.rad, fc: L.fc, up: L.up, boiler: L.boiler,
-    solarCovers: L.solarCovers, share: L.share, night: L.night, rps: L.rps, dt: L.dt }, ua: m.ua, model: m.model };
+    solarCovers: L.solarCovers, share: L.share, night: L.night, rps: L.rps, dt: L.dt, heat: L.heat, el: L.el }, ua: m.ua, model: m.model };
 }
 process.stdout.write(JSON.stringify(out));
 """
@@ -81,6 +81,19 @@ CASES = {
     "boiler_option": _live("en", emitters="radiators", boiler="on"),
     "house_keeps": _live("nl", running=False, emitters="radiators"),
 }
+for _name, _state, _unit, _explicit_kw in (
+    ("fallback_w", "5000", "W", None),
+    ("fallback_kw", "5", "kW", None),
+    ("fallback_wrong_unit", "5000", "kWh", None),
+    ("explicit_kw", "9999", "W", 5),
+):
+    _c = CASES[_name] = _live()
+    _balance = next(k for k, v in _c["entities"].items() if v["translation_key"] == "building_heat_balance")
+    _thermal = next(k for k, v in _c["entities"].items() if v["translation_key"] == "thermal_power_live")
+    _c["states"][_balance]["attributes"]["heat_pump_kw"] = _explicit_kw
+    _c["states"][_thermal]["state"] = _state
+    _c["states"][_thermal]["attributes"].update(unit_of_measurement=_unit, input_power_w=1230)
+
 # #655: radiators, compressor off: the whole house holds the heat (learned from night cooling)
 _hk = CASES["house_keeps"]
 next(v for k, v in _hk["states"].items() if _hk["entities"].get(k, {}).get("translation_key") == "building_heat_balance")[
@@ -242,3 +255,14 @@ def test_house_keeps_the_room_warm_655(out):
     assert t["p_keeps"].split("{d}")[0].strip() not in hp
     assert t["p_keeps_house"].split("{d}")[0].strip() not in out["cases"]["off_profile"]["pops"]["hp"]
 
+
+
+def test_live_power_state_conversion_preserves_native_attributes(out):
+    cases = out["cases"]
+    for name in ("fallback_w", "fallback_kw", "explicit_kw"):
+        result = cases[name]
+        assert result["live"]["heat"] == 5
+        assert result["live"]["el"] == pytest.approx(1.23)
+        assert "5.0 kW" in _text(result["html"])
+        assert "5,000.0" not in result["html"]
+    assert cases["fallback_wrong_unit"]["live"]["heat"] is None

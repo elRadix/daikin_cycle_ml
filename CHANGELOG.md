@@ -71,6 +71,10 @@
   future defrost timestamps when assessing recovery. Live measurements
   remain visible while heating reserve is withheld (#1040).
 
+- Respect Home Assistant power units when calculating live thermal
+  load in Performance, Building Live, and Efficiency Live and Curve,
+  including recorded observations whose unit changes (#1037).
+
 - Keep card Settings read-only unless Home Assistant confirms admin
   access. Save and diagnostics use the selected Daikin installation;
   settings reject entries from other integrations (#1012).

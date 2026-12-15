@@ -163,6 +163,14 @@
   };
 
   const num = (v) => P.model.num(v);
+  /* HA can change the displayed unit of a POWER entity. Legacy snapshots
+     without unit metadata use this integration's native thermal unit, kW. */
+  const POWER_TO_KW = new Map([["mW", 1e-6], ["W", 1e-3], ["kW", 1], ["MW", 1e3], ["GW", 1e6], ["TW", 1e9]]);
+  function thermalKw(state, unit) {
+    const value = num(state), factor = POWER_TO_KW.get(unit ?? "kW");
+    const kw = value === null || factor === undefined ? null : value * factor;
+    return Number.isFinite(kw) ? kw : null;
+  }
   const flags = (str) => {
     const parts = String(str || "").replace("mixed", "underfloor+radiators").split("+").map((x) => x.trim());
     return { floor: parts.includes("underfloor"), rad: parts.includes("radiators"), fc: parts.includes("fan_coils") };
@@ -172,14 +180,15 @@
   function model(hass, config, ids, m) {
     const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
     const on = (role) => !!st(role) && st(role).state === "on";
-    const tp = (st("thermal_power_live") || {}).attributes || {};
+    const livePower = st("thermal_power_live");
+    const tp = (livePower && livePower.attributes) || {};
     const b = m.battery, cfg = config || {};
     const run = on("compressor_running"), defrost = on("defrost_active"), dhw = on("dhw_active");
     const flow = num(tp.input_flow_lmin), lwt = num(tp.lwt_c), ret = num(tp.return_c);
     let dt = num(tp.input_dt_k);
     if (dt === null && lwt !== null && ret !== null) dt = lwt - ret;
     let heat = b.heat;
-    if (heat === null) heat = num((st("thermal_power_live") || {}).state);
+    if (heat === null) heat = thermalKw(livePower && livePower.state, tp.unit_of_measurement);
     /* #547: today so far against expected, from the heat forecast sensor */
     const hf = st("heat_forecast"), fa = (hf && hf.attributes) || {};
     const today = hf && num(fa.expected_so_far_kwh) !== null ? {
