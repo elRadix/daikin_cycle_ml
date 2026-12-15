@@ -1,0 +1,140 @@
+"""Approved Planner Control layout using live-card rendering and synthetic data."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tests import test_652_planner_card as card
+from tests.test_1006_planner_control import CONTROL, LINK, PLAN, _fixture
+from tests.test_native_cards_responsive import _playwright
+
+
+def _control_home() -> tuple[dict, dict]:
+    fixture = _fixture()
+    ctl = fixture["states"][CONTROL]
+    ctl["state"] = "blueprint"
+    fixture["devices"]["dcm"]["model"] = "EPRA12EAV3"
+    fixture["states"][PLAN]["attributes"]["day"] = "2026-12-15"
+    # Add a published savings sensor, advice and a tank to exercise all six tabs.
+    ctl["attributes"]["advice_log"] = [{"id": "a", "action": "Preheat", "blueprint": "cheap_hours_preheat",
+                                    "status": "suggested", "ts": 1797343200}]
+    for role, state, attrs in [
+        ("savings", "4", {"controllers": {"test": {"name": "Kamerregeling", "week": {"cost": 1.4}}}}),
+        ("dhw_usage", "4", {"reason": "learning", "tank_installed": True, "tank_c": 47.5}),
+    ]:
+        eid = f"sensor.daikin_cycle_ml_{role}"
+        fixture["entities"][eid] = {"platform": "daikin_cycle_ml", "translation_key": role, "device_id": "dcm"}
+        fixture["states"][eid] = {"state": state, "attributes": attrs, "last_updated": "2026-12-15T12:00:00Z"}
+    ctl["attributes"]["blueprints"].update({
+        "automation.smart_water": {"blueprint": "smart_hot_water", "mode": "act", "enabled": True},
+        "automation.solar": {"blueprint": "solar_boost", "enabled": False},
+    })
+    for aid, friendly in [(LINK, "Kamerregeling"), ("automation.smart_water", "Slim warm water"), ("automation.solar", "Zonneboost")]:
+        fixture["states"].setdefault(aid, {"state": "on" if aid != "automation.solar" else "off", "attributes": {}})
+        fixture["states"][aid]["attributes"]["friendly_name"] = friendly
+    catalog = {}
+    files = {}
+    for key, local, available in [("room_temp_climate_start_stop", "1.5.0", "1.5.1"),
+                                  ("smart_hot_water", "1.1.1", "1.1.2"),
+                                  ("solar_boost", "1.0.1", "1.0.1"),
+                                  ("cheap_hours_preheat", None, "1.0.2"),
+                                  ("damped_lwt_comfort_trim", None, "1.9.2")]:
+        path = f"daikin_cycle_ml/{key}.yaml"
+        url = f"https://raw.githubusercontent.com/elRadix/daikin_cycle_ml/beta/blueprints/automation/{path}"
+        catalog[key] = {"domain": "automation", "url": url, "version": available}
+        if local is not None:
+            files[path] = {"metadata": {"source_url": url, "name": key, "description": f"Version {local}."}}
+    ctl["attributes"]["blueprint_catalog"] = catalog
+    return fixture, files
+
+
+RENDER = r"""
+const assert = require("node:assert/strict"), fs = require("fs"), {chromium} = require("playwright");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch();
+  const result = {};
+  for (const [name, width, dark] of [["mobile-nl", 420, false], ["narrow-nl-dark", 320, true]]) {
+    const p = await b.newPage({viewport:{width,height:1000},colorScheme:dark?"dark":"light",deviceScaleFactor:1.75});
+    const foreground = dark ? "#e1ebef" : "#142730", muted = dark ? "#a4b9c3" : "#4b606c",
+      secondary = dark ? "#293a43" : "#edf2f4", surface = dark ? "#1b2a34" : "#fff";
+    const errors = []; p.on("pageerror", e => errors.push(e.message));
+    await p.setContent(`<!doctype html><html lang="nl"><body style="margin:0;padding:10px;font:15px Arial,sans-serif;background:${secondary};
+      color:${foreground};--primary-text-color:${foreground};--secondary-text-color:${muted};--card-background-color:${surface};
+      --secondary-background-color:${secondary};--divider-color:${dark ? "#40545e" : "#d5e0e5"}"><div id="mount"></div></body></html>`);
+    await p.addScriptTag({content:"customElements.define('ha-card',class extends HTMLElement {connectedCallback(){this.style.display='block';"
+      + "this.style.background='var(--card-background-color)';this.style.borderRadius='20px';this.style.border='1px solid var(--divider-color)';}});"});
+    for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+    result[name] = await p.evaluate(async D => {
+      const reads=[], writes=[], el=document.createElement("daikin-planner-card");
+      el.setConfig({default_tab:"control"}); document.getElementById("mount").appendChild(el);
+      el.hass={...D.fixture,language:"nl",user:{id:"synthetic",is_admin:true},callWS:async (m) => {
+        reads.push(m.type);
+        if(m.type==="blueprint/list") return D.inventory;
+        return {kind:"existing",automation:D.link,mode:"advise",editor_url:"/config/automation/edit/linked",
+          inputs:{room_sensor:"Woonkamer",room_down_k:.3,min_room_c:21.5}};
+      },callService:(...a)=>writes.push(a)};
+      window.hub={el,reads,writes};
+      const root=el.shadowRoot, q=s=>root.querySelector(s);
+      await new Promise(r=>setTimeout(r,90));
+      return {tabs:[...root.querySelectorAll(".tab .tn")].map(e=>e.textContent),
+        heading:q(".head .hs").textContent, updates:q(".pc-update summary")?.textContent,
+        chips:[...root.querySelectorAll(".pc-row summary [data-pc-mode]")].map(e=>e.textContent),
+        icons:root.querySelectorAll(".pc-row summary .pc-glyph").length,
+        fits:document.documentElement.scrollWidth <= innerWidth+1};
+    },D);
+    await p.locator("daikin-planner-card").screenshot({path:D.out + "/" + name + ".png"});
+    if (name === "mobile-nl") {
+      const r=await p.evaluate(async (D) => {
+        const {el,reads,writes}=window.hub, q=s=>el.shadowRoot.querySelector(s), wait=()=>new Promise(r=>setTimeout(r,60));
+        q(".pc-update > summary").click(); await wait();
+        const updateText=q(".pc-update-panel")?.textContent;
+        const apply=el.shadowRoot.querySelectorAll(".pc-update-panel button,.pc-update-panel a").length;
+        return {updateText,apply,reads,writes};
+      },D);
+      Object.assign(result[name],r);
+      await p.locator("daikin-planner-card").screenshot({path:D.out+"/updates-nl.png"});
+      await p.evaluate(async (D) => {
+        const {el}=window.hub,q=s=>el.shadowRoot.querySelector(s);
+        q(".pc-update > summary").click();
+        q('[data-pc-disclosure="'+D.link+'"] > summary').click();
+        q('[data-pc-automation="'+D.link+'"]').click();
+        await new Promise(r=>setTimeout(r,60));
+      },D);
+      result[name].editor = await p.evaluate(() => window.hub.el.shadowRoot.querySelector(".pc-native a")?.getAttribute("href"));
+      await p.locator("daikin-planner-card").screenshot({path:D.out+"/settings-nl.png"});
+    }
+    result[name].errors=errors;
+  }
+  await b.close(); process.stdout.write(JSON.stringify(result));
+})().catch(err=>{console.error(err);process.exit(1)});
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
+def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
+    fixture, inventory = _control_home()
+    out = Path(os.environ.get("DCM_PLANNER_PARITY_SHOTS", str(tmp_path)))
+    out.mkdir(exist_ok=True, parents=True)
+    names = ["dcm-blueprint-manager.js", *card.FILES]
+    data = {"fixture": fixture, "inventory": inventory, "link": LINK, "out": str(out),
+            "files": [str(card.FRONT / n) for n in names]}
+    process = subprocess.run(["node", "-e", RENDER], input=json.dumps(data), timeout=80,
+                             text=True, capture_output=True, check=False)
+    assert process.returncode == 0, process.stderr
+    result = json.loads(process.stdout)
+    for screen in result.values():
+        assert screen["errors"] == [] and screen["fits"]
+        assert screen["heading"] == "Daikin Cycle ML · EPRA12EAV3"
+        assert screen["tabs"] == ["Vandaag", "Plan", "Warm water", "Besparing", "Logboek", "Regeling"]
+        assert "Alle updates bekijken (2)" in screen["updates"]
+        assert screen["chips"][:4] == ["Advies", "Uitvoeren", "Uit", "Voorbeeld"]
+        assert screen["icons"] >= 4
+    light = result["mobile-nl"]
+    assert "Alleen versiegegevens" in light["updateText"] and "1.5.0" in light["updateText"]
+    assert light["apply"] == 0 and light["reads"] == ["blueprint/list"] and light["writes"] == []
+    assert light["editor"] == "/config/automation/edit/linked"

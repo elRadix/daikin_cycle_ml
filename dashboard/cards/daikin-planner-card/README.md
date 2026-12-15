@@ -200,7 +200,7 @@ in **Settings** or **Configure → Energy**.
   The third, *☀ 42 % green this month*, is the share of the heat pump's
   electricity from your own solar (#641).
 
-[Control on a phone in dark mode (synthetic example)](screenshot-control.png).
+[Control on a phone](screenshot-control.png) · [Review blueprint versions](screenshot-control-updates.png). These native Dutch screenshots use synthetic data.
 
 ## Request or preview extra hot water
 

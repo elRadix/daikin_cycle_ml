@@ -216,22 +216,35 @@
 
   const ICONS = { advice: "💡", control: "◎", today: "☀", plan: "🗓", water: "💧", savings: "€", settings: "⚙" };
 
+  const controlIcons = {
+    calendar: "M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2-2v4m10-4v4M3 9h18m-13 5h3m3 0h3m-9 3h3",
+    settings: "M5 3v18m7-18v18m7-18v18M2 9h6m1 6h6m1-8h6",
+  };
+  const topIcon = (name) => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${controlIcons[name]}"/></svg>`;
+  const controlLog = { en: "Log", nl: "Logboek", fr: "Journal", it: "Registro" };
+
   function header(m) {
     const T = m.T, esc = P.model.esc, td = m.today;
-    const sub = [m.day ? T.today + " · " + m.day : T.today];
-    if (td && td.updated) sub.push(td.updated);
-    return `<div class="head"><div class="ic" aria-hidden="true">🗓️</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
-      + `<div class="hs">${esc(sub.join(" · "))}${td && td.stale ? ` · <span class="stale">${esc(T.td.stale)}</span>` : ""}</div></div>`
-      + `<span class="advo" title="${esc(T.read_only)}">${esc(T.td.advice)}</span>`
+    const control = m.tab === "control", dev = m.hass?.entities?.[m.ids.cycle_state]?.device_id;
+    const model = dev && m.hass?.devices?.[dev]?.model;
+    const sub = control ? ["Daikin Cycle ML"] : [m.day ? T.today + " · " + m.day : T.today];
+    if (control && typeof model === "string" && model.trim()) sub.push(model.trim());
+    if (!control && td && td.updated) sub.push(td.updated);
+    return `<div class="head${control ? " control-head" : ""}"><div class="ic" aria-hidden="true">${control ? topIcon("calendar") : "🗓️"}</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
+      + `<div class="hs">${esc(sub.join(" · "))}${!control && td && td.stale ? ` · <span class="stale">${esc(T.td.stale)}</span>` : ""}</div></div>`
+      + (control ? "" : `<span class="advo" title="${esc(T.read_only)}">${esc(T.td.advice)}</span>`)
       + (m.status === "ok" ? `<button class="planner-gear" type="button" aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}"`
-        + ` data-planner-settings aria-pressed="${m.tab === "settings"}"><span aria-hidden="true">⚙</span></button>` : "") + "</div>";
+        + ` data-planner-settings aria-pressed="${m.tab === "settings"}"><span aria-hidden="true">${control ? topIcon("settings") : "⚙"}</span></button>` : "") + "</div>";
   }
 
   function tabBar(m) {
     const T = m.T, esc = P.model.esc;
-    return `<div class="tabs" role="tablist" style="--n:${m.tabs.length}">` + m.tabs.map((t) => `<button class="tab${t === m.tab ? " on" : ""}" role="tab" `
-      + `aria-selected="${t === m.tab}" aria-label="${esc(T.tabs[t])}" data-tab="${t}"><span class="ti" aria-hidden="true">${ICONS[t]}</span>`
-      + `<span class="tn">${esc(T.tabs[t])}</span></button>`).join("") + `</div>`;
+    const control = m.tab === "control";
+    return `<div class="tabs${control ? " control-tabs" : ""}" role="tablist" style="--n:${m.tabs.length}">` + m.tabs.map((t) => `<button class="tab${t === m.tab ? " on" : ""}" role="tab" `
+      + `aria-selected="${t === m.tab}" aria-label="${esc(T.tabs[t])}" data-tab="${t}">`
+      + (control ? "" : `<span class="ti" aria-hidden="true">${ICONS[t]}</span>`)
+      + `<span class="tn">${esc(control && t === "advice" ? controlLog[m.lang] || controlLog.en : T.tabs[t])}</span></button>`).join("") + `</div>`;
   }
 
   function inputFreshness(m) {
@@ -264,7 +277,7 @@
     else if (m.tab === "advice") h += P.views.renderAdvice(m);
     else if (m.tab === "control") h += P.control.render(m);
     else h += P.settings.render(m);
-    return h + `<div class="muted ro">${esc(T.read_only)}</div></div>`;
+    return h + (m.tab === "control" ? "</div>" : `<div class="muted ro">${esc(T.read_only)}</div></div>`);
   }
 
   P.render = { render, header, tabBar, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
