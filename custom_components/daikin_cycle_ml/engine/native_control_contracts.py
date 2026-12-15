@@ -123,6 +123,23 @@ class SelectedEndpointObservation:
     max_age_s: int | float
 
 
+@dataclass(frozen=True, slots=True)
+class EndpointScalarObservation:
+    """Declared header and scalar quantity for one endpoint observation."""
+
+    header: EndpointObservationHeader
+    value: Quantity
+
+
+@dataclass(frozen=True, slots=True)
+class SelectedEndpointScalarObservation:
+    """Independently selected whole observation and its caller-provided limits."""
+
+    header: SelectedEndpointObservation
+    value: Quantity
+    limits: QuantityLimits
+
+
 def _identifier(value: object, max_length: int | None = None) -> bool:
     return (
         type(value) is str
@@ -307,4 +324,39 @@ def observation_header_matches(
         and _stamp_for_epoch(now, epoch)
         and _exact(selected.observed_at.seconds) == _exact(declared.observed_at.seconds)
         and sample_fresh(selected.observed_at, selected.max_age_s, now)
+    )
+
+
+
+def _bounded_scalar(value: object) -> bool:
+    return (type(value) is int or type(value) is float) and -_MAX_HEADER_COUNTER <= value <= _MAX_HEADER_COUNTER
+
+
+def scalar_observation_matches(
+    selected: SelectedEndpointScalarObservation,
+    declared: EndpointScalarObservation,
+    now: MonotonicStamp,
+) -> bool:
+    """Match one independently selected scalar record; this does not prove its origin."""
+
+    if (
+        type(selected) is not SelectedEndpointScalarObservation
+        or type(declared) is not EndpointScalarObservation
+        or not observation_header_matches(selected.header, declared.header, now)
+        or type(selected.value) is not Quantity
+        or type(declared.value) is not Quantity
+        or type(selected.limits) is not QuantityLimits
+        or not _bounded_scalar(selected.value.magnitude)
+        or not _bounded_scalar(declared.value.magnitude)
+        or not _bounded_scalar(selected.limits.minimum)
+        or not _bounded_scalar(selected.limits.maximum)
+        or not _bounded_scalar(selected.limits.step)
+    ):
+        return False
+
+    role = selected.header.binding.endpoint.role
+    return (
+        valid_quantity(role, selected.value, selected.limits)
+        and valid_quantity(role, declared.value, selected.limits)
+        and _exact(selected.value.magnitude) == _exact(declared.value.magnitude)
     )
