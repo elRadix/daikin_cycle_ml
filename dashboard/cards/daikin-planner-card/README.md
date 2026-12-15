@@ -121,7 +121,8 @@ in **Settings** or **Configure → Energy**.
   documented ETVX12S23EJ6V indoor model, the card explains that R8T sits above
   R5T. This is a hardware layout hint, not a second-reading identification or a
   change to the reserve estimate.
-  [See both probe readings in the Hot Water card](screenshot-tank-probes.png).
+  [See both probe readings in the Hot Water card](screenshot-beta4-paired-probes.png)
+  (synthetic example).
   If the current reading is unavailable, the card can show the **Last tank
   reading**, with its time and the reserve estimate at that reading if known.
   A **Scheduled reheat** can still appear when there is no reliable advice.
@@ -141,10 +142,13 @@ in **Settings** or **Configure → Energy**.
   The separate **Potential, not measured** line can appear when the solar
   sensor reports exported solar that a boost could have used. It is not
   added to the ledger or converted to a cost saving.
+  [See the measured costs and separate modelled opportunities](screenshot-beta4-savings.png)
+  (synthetic example).
 - **Advice log**: the latest 30 recommendations from the selected heat
   pump (up to 35 days). It shows whether a recommendation was followed,
-  dismissed, replaced, or expired; expected figures, when supplied, are
-  estimates. The outcome shows whether readings supported the advice,
+  dismissed, replaced, or expired. It shows six entries per page and can
+  filter by blueprint; replaced advice is hidden by default. Expected
+  figures, when supplied, are estimates. The outcome shows whether readings supported the advice,
   not how much was saved. No recommendations means no tab. Apply and
   Dismiss remain in the Efficiency card's Control tab.
 - **Settings**: the planner's own settings, grouped: comfort or savings,

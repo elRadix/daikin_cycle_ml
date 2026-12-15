@@ -10,7 +10,9 @@ the v1.40.4 stable fixes. The current public pre-release is
 [`v2.0.0-beta.3`](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.3),
 tagged at `3cb4bee` and published on 2026-12-14. See #914 and #915 for the
 release checklist and checks. These beta snapshots were not merged into `main`;
-`v1.40.4` remains the stable release.
+[`v1.41.0`](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v1.41.0) is the latest stable release.
+The next opt-in prerelease candidate is `v2.0.0-beta.4` (#1001);
+preparing it does not change the default release.
 The roadmap issue [#653](https://github.com/elRadix/daikin_cycle_ml/issues/653)
 is authoritative; this file maps it onto commits and keeps the status.
 
@@ -477,3 +479,5 @@ tests under xdist (pass alone).
 | 362f6db | #923 / #919: compare 30-minute future R5T predictions with and without a same-report ESPAltherma v2 second reading. The evaluation uses chronologically held-out common endpoints and does not infer usable hot water or authorize reheats. Hosted 100% branch coverage, HACS and Hassfest passed. Real sensor-role and field evidence remain open. |
 | ffc4083 | #932 / #931: Planner 2.12.2 shows a live same-device ESPAltherma power-limit warning; Turnover Guard 1.7.2 verifies firmware readiness before a new hold. Full hosted CI, HACS and Hassfest passed. Board mappings are documented; real hardware validation remains open. |
 | 5f5dbd3 | #984 / #983 / #980: Planner 2.13.0 unifies Today, Plan, Hot Water, Savings, Advice Log and Settings. Includes advice pagination and filtering (#976, `d46015f`) and measured costs first (#981, `c827d43`). Measured tank temperatures and estimated reserve stay distinct; upper/lower labels appear only for a documented layout. No control change. 50 focused tests and hosted CI, HACS and Hassfest passed; live validation remains in #672. |
+| 42a1c3f | #996 / #994: sync hybrid detector defrost/restart continuity, the 48-hour boundary, run-segment labels and Home Assistant local-day COP into beta. Hosted CI, HACS and Hassfest passed. |
+| c39f0fd | #1002 / #1001: integrate the stable `v1.41.0` tree into beta. Daily Summary 1.7.2 adds observed hybrid phases and session bars for supported P1/P2 and ESPAltherma setups while retaining beta Planner, Savings and Reports. Tests use synthetic hybrid data; live ESPAltherma gas-on reporting remains unverified. |
