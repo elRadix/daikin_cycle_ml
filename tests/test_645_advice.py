@@ -92,7 +92,7 @@ def test_followed_settle_and_outcomes() -> None:
     sc = adv.score(s, T0 + 5 * H, 7)
     assert sc["advice"] == 6 and sc["no_advice"] == 1 and sc["followed"] == 1
     assert sc["scored"] == 4 and sc["right"] == 3 and sc["right_pct"] == 75
-    assert sc["missed_kwh"] == 1.0 and sc["saved_kwh"] == 0.0
+    assert sc["missed_kwh"] == 0.0 and sc["saved_kwh"] == 0.0
     assert adv.score(ct.new_state(), T0, 7)["right_pct"] is None
     # an advice window without room samples is scored without err_after_k
     late = ct.new_state()

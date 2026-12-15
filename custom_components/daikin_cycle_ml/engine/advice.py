@@ -240,7 +240,7 @@ def settle(state: dict[str, Any], now: float) -> int:
             r["status"] = "expired"
             r["closed_ts"] = r["expires_ts"]
             n += 1
-        if r.get("status") in (*LIVE, "none") or "outcome" in r or now <= float(r["expires_ts"]):
+        if r.get("status") in (*LIVE, "none", "superseded") or "outcome" in r or now <= float(r["expires_ts"]):
             continue
         fn = OUTCOMES.get(str(r.get("role")))
         res = fn(r, state) if fn is not None else None
@@ -264,7 +264,7 @@ def open_advice(state: Mapping[str, Any], now: float) -> list[dict[str, Any]]:
 def scored_outcome(rec: Mapping[str, Any]) -> bool:
     """Legacy price-only records cannot establish dynamic evidence."""
     outcome = rec.get("outcome") or {}
-    return outcome.get("right") is not None and (
+    return rec.get("status") != "superseded" and outcome.get("right") is not None and (
         rec.get("blueprint") != "cheap_hours_preheat" or outcome.get("evidence") == _price_shift.TARIFF_EVIDENCE)
 
 
@@ -281,7 +281,20 @@ def score(state: Mapping[str, Any], now: float, days: int) -> dict[str, Any]:
         return round(sum(float((r.get("expected") or {}).get(key) or 0.0) for r in rows), 3)
 
     fol = [r for r in given if r.get("status") == "followed"]
-    missed = [r for r in given if r.get("status") in ("expired", "superseded")]
+    # A revision withdrawn before delivery never represents a missed chance.
+    # A completed window must have independent outcome evidence in its favor.
+    opportunities: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for r in given:
+        if r.get("status") == "superseded":
+            continue
+        slot, end = _num(r.get("slot_ts")), _num(r.get("check_ts"))
+        key = ((r["automation"], slot, end) if slot is not None and end is not None
+               else (r["automation"], r["ts"]))
+        opportunities[key] = r
+    missed = [r for r in opportunities.values()
+              if (r.get("status") == "expired" and now > (_num(r.get("expires_ts")) or now)
+                  and now >= (_num(r.get("check_ts")) or 0.0)
+                  and scored_outcome(r) and r["outcome"]["right"] is True)]
     return {
         "days": days, "advice": len(given), "no_advice": len(recs) - len(given),
         "followed": len(fol), "dismissed": sum(1 for r in given if r.get("status") == "dismissed"),

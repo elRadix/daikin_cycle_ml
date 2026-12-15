@@ -375,10 +375,19 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
                  if now < end and dhw.get("tank_c") is not None else [])
     spare = [{"ts": r["ts"], "kw": round(float(r["spare"]), 2), "pv": round(float(r["pv"]), 2)}
              for r in spl.get("rows") or [] if hours[0] <= r["ts"] < end]
+    solar_reason = None
     if spl.get("ok"):
-        actions.append({"kind": "solar_boost", "start": spl["start"], "end": spl["end"],
-                        "green_kwh": spl["boost_kwh"], "heat_kwh": spl["heat_kwh"], "extra_k": spl["extra_k"],
-                        "basis": "modelled"})
+        # Reserve the original shared-compressor slot, not the proposed move.
+        # The day plan models a reheat as one hour; no actual duration or write
+        # is inferred. Withhold the whole boost rather than retaining its
+        # energy estimates after clipping the modeled window.
+        native = dhw.get("native_reheats", dhw.get("reheats") or [])
+        if any(spl["start"] < start + H and start < spl["end"] for start in native):
+            solar_reason = "native_dhw_overlap"
+        else:
+            actions.append({"kind": "solar_boost", "start": spl["start"], "end": spl["end"],
+                            "green_kwh": spl["boost_kwh"], "heat_kwh": spl["heat_kwh"], "extra_k": spl["extra_k"],
+                            "basis": "modelled"})
     planned = [a for a in actions if a["kind"] in ("dhw_reheat", "preheat", "coast", "solar_boost")]
     ahead = sorted((a for a in planned if a["end"] > now), key=lambda a: a["start"])
     saving_cost = sum(a.get("saving_cost") or 0.0 for a in moves) + (hp["saving_cost"] if hp and hp.get("actions") else 0.0)
@@ -387,6 +396,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
         "day": day.isoformat(), "start": hours[0], "end": end, "now": now, "hours": len(hours),
         "price": price, "price_kind": inp.get("price_kind"), "solar": solar, "t_out": t_out,
         "tank": tank, "tank_plan": plan_tank, "spare": spare,
+        **({"solar_plan_reason": solar_reason} if solar_reason else {}),
         "hp_plan": (hp or {}).get("hp_plan") or [], "room_plan": (hp or {}).get("room_plan") or [],
         "house": None if hp is None else {k: hp.get(k) for k in ("ok", "reason", "saving_cost", "saving_kwh",
                                                                   "flat_cost", "plan_cost", "hp_max_kw", "solar_hours",

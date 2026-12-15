@@ -2,7 +2,6 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from custom_components.daikin_cycle_ml import energy_setup
 from custom_components.daikin_cycle_ml import plan_builder as pb
 from custom_components.daikin_cycle_ml import pv_forecast_cache as pv
 from tests.test_652_plan_builder import NOON, _wire, _with_history
@@ -49,8 +48,8 @@ async def test_optional_tariff_status_and_freshness_are_independent(hass, monkey
 
 async def test_raw_solar_consumers_ignore_bad_timestamps(hass, monkeypatch):
     coordinator = SimpleNamespace(energy_setup={"lines": {"solar": {"forecast_entries": ["one"]}}})
-    monkeypatch.setattr(energy_setup, "async_solar_forecast", AsyncMock(return_value={
-        "not a timestamp": 1500, "2026-12-06T11:00:00+00:00": 500,
+    monkeypatch.setattr(pb.pv_forecast_cache, "async_solar_forecast_by_entry", AsyncMock(return_value={
+        "one": {"not a timestamp": 1500, "2026-12-06T11:00:00+00:00": 500},
     }))
     assert await pb.solar(hass, coordinator) == {NOON: 500}
 

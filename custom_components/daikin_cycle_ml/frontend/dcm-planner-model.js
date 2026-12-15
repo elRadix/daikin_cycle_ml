@@ -180,7 +180,7 @@
     };
   }
 
-  function actionView(ac, T, hhmm, cash, now, lang, band, priceKind) {
+  function actionView(ac, T, hhmm, cash, now, lang, band, priceKind, rates) {
     const bk = Array.isArray(band) && band.length === 2 ? band.map(num) : [0.5, 1.0];   /* #672: the plan's own band */
     const vars = { from: hhmm(ac.start), to: hhmm(ac.end), time: hhmm(ac.start), lo: fmt(bk[0], 1, lang), hi: fmt(bk[1], 1, lang),
       planned: ac.planned ? hhmm(ac.planned) : "", t: ac.turnover_c,
@@ -193,7 +193,11 @@
         : kwh !== null && Math.abs(kwh) >= 0.05 && kwh > 0 ? fill(T.saving, { cost: cash(cost), kwh: kwh.toFixed(1) })
           : fill(T.saving_cost, { cost: cash(cost) });
     }
-    const whyKey = priceKind === "fixed" && (key === "preheat" || key === "coast") ? key + "_fixed" : key;
+    const level = key === "preheat" ? "cheap" : "expensive";
+    const inside = rates.filter((r) => r.ts !== null && r.ts < ac.end && r.ts + 3600 > ac.start);
+    const tariff = priceKind !== "fixed" && inside.length > 0 && inside.every((r) => r.level === level);
+    const whyKey = !tariff && (key === "preheat" || key === "coast")
+      ? (key === "preheat" && priceKind !== "fixed" ? "preheat_neutral" : key + "_fixed") : key;
     return { kind: ac.kind, title: fill(T.act[key] || ac.kind, vars), why: fill(T.why[whyKey] || "", vars), saving,
       basis: ac.basis ? (T.basis[ac.basis] || ac.basis) : null, start: num(ac.start), end: num(ac.end), cost,
       past: num(ac.end) !== null && now !== null && num(ac.end) <= now, planned: PLANNED.includes(ac.kind) };
@@ -275,10 +279,10 @@
     const now = num(a.now);
     m.inputFreshness = inputFreshness(a.input_freshness, hass, lang, Math.max(now ?? 0, m.waterClock));
     const band = (a.house || {}).band_k;
-    const acts = (Array.isArray(a.actions) ? a.actions : []).map((ac) => actionView(ac, T, hhmm, cash, now, lang, band, a.price_kind));
+    const acts = (Array.isArray(a.actions) ? a.actions : []).map((ac) => actionView(ac, T, hhmm, cash, now, lang, band, a.price_kind, tl.price));
     m.planned = acts.filter((ac) => ac.planned);
     m.bands = acts.filter((ac) => BANDS.includes(ac.kind));
-    const next = a.next ? actionView(a.next, T, hhmm, cash, now, lang, band, a.price_kind) : null;
+    const next = a.next ? actionView(a.next, T, hhmm, cash, now, lang, band, a.price_kind, tl.price) : null;
     m.next = next;
     const cur = tl.price.find((r) => r.ts <= now && now < r.ts + 3600);
     const cheap = m.bands.filter((b) => b.kind === "cheap" && !b.past).map((b) => hhmm(b.start) + "–" + hhmm(b.end));
@@ -292,6 +296,7 @@
     ];
     if (tl.priceMin === null) m.notes.push({ cls: "warn", text: T.no_price });
     if (a.solar_plan_reason === "battery_unverified") m.notes.push({ cls: "warn", text: T.solar_battery_unknown });
+    if (a.solar_plan_reason === "native_dhw_overlap") m.notes.push({ cls: "warn", text: T.solar_dhw_overlap });
     const house = a.house || null;
     if (!house) m.notes.push({ cls: "", text: T.no_house });
     else if (house.ok === false) m.notes.push({ cls: "warn", text: T.infeasible });

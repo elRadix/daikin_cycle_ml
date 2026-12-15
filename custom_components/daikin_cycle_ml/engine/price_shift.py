@@ -40,14 +40,14 @@ TEXTS = {
            "coast": "Inerzia {start}–{end}: ore care, la casa vive del calore accumulato."},
 }
 
-FIXED_TEXTS = {
-    "en": {"preheat": "Pre-heat {start}–{end}: the model expects the heat pump to run more efficiently now.",
+EFFICIENCY_TEXTS = {
+    "en": {"preheat": "Pre-heat {start}–{end}: the model sees a better time to heat based on efficiency or available solar.",
            "coast": "Coast {start}–{end}: the model expects stored heat to cover this window."},
-    "nl": {"preheat": "Voorstoken {start}–{end}: volgens het model draait de warmtepomp nu efficiënter.",
+    "nl": {"preheat": "Voorstoken {start}–{end}: volgens het model is dit een beter moment door rendement of beschikbare zonnestroom.",
            "coast": "Uitrollen {start}–{end}: volgens het model volstaat de opgeslagen warmte."},
-    "fr": {"preheat": "Préchauffe {start}–{end} : le modèle prévoit un meilleur rendement maintenant.",
+    "fr": {"preheat": "Préchauffe {start}–{end} : le modèle prévoit un meilleur créneau grâce au rendement ou au solaire disponible.",
            "coast": "Roue libre {start}–{end} : le modèle prévoit que la chaleur stockée suffit."},
-    "it": {"preheat": "Preriscaldo {start}–{end}: il modello prevede un rendimento maggiore ora.",
+    "it": {"preheat": "Preriscaldo {start}–{end}: il modello prevede un orario migliore per rendimento o solare disponibile.",
            "coast": "Inerzia {start}–{end}: secondo il modello basta il calore accumulato."},
 }
 
@@ -85,7 +85,12 @@ def decide(day_plan: Mapping[str, Any] | None, *, now: float, defrost: bool, sol
     if w is None:
         return {"want": None, "reason": "done" if ws else "no_action", "window": None}
     save = _num(p.get("saving_cost")) or 0.0
-    texts = FIXED_TEXTS if p.get("price_kind") == "fixed" else TEXTS
+    # Source type alone says nothing about whether this window is cheap or dear.
+    level = "cheap" if w["kind"] == "preheat" else "expensive"
+    rows = [r for r in p.get("price") or () if (h := _num(r.get("ts"))) is not None
+            and h < w["end"] and h + H > w["start"]]
+    texts = (TEXTS if p.get("price_kind") != "fixed" and rows
+             and all(r.get("level") == level for r in rows) else EFFICIENCY_TEXTS)
     win = {**w, "minutes": round((w["end"] - max(now, w["start"])) / 60.0), "saving_cost": round(save, 2),
            "text": texts.get(lang, texts["en"])[w["kind"]].format(
                start=hhmm(w["start"], tz), end=hhmm(w["end"], tz), save=f"{save:.2f}")}
