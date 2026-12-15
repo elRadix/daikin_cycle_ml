@@ -105,17 +105,18 @@ async def test_planner_card_shows_preview_only_when_fresh_and_valid(hass, monkey
         assert "Heat-delay preview" not in card._text(res["cases"][cause]["html"]["today"])
 
 
-async def test_native_fallback_when_hourly_weather_interpolates_over_a_gap(hass, monkeypatch):
+async def test_native_fallback_when_hourly_weather_has_a_gap(hass, monkeypatch):
     await hass.config.async_set_time_zone("Europe/Brussels")
     coord = await _with_history(hass)
     hours = await _wire(hass, coord, NOON, monkeypatch)
     no_gap = coord._weather["rows"]
-    # One missing interval inside the first three future slots. The normal
-    # timeline visually interpolates over it, but a delayed preview must
-    # not treat that synthetic midpoint as full dispatch evidence.
+    # One missing interval inside the first three future slots. Neither
+    # the native timeline nor the delayed solve can treat it as covered.
     coord._weather["rows"] = [row for row in no_gap if row["ts"] != hours[13]]
     before = await plan_builder.async_refresh(hass, coord, now=NOON)
-    assert before["t_out"][13]["src"] == "forecast"
+    assert before["t_out"][13] == {"ts": hours[13], "v": None, "src": None}
+    assert before["t_out"][14]["src"] == "forecast"
+    assert not before["hp_plan"]  # not enough contiguous slots for the native solve
 
     async def start(*_args, **_kw):
         return heat_arrival_tracker.PlanStart(20.4, 1.0, (3.0, 3.1), 8.0)
