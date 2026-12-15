@@ -230,7 +230,7 @@
     .concat(two.current_curve ? [{ c: P.charts.C2.cur, l: t.c2_cur, s: "dash" }] : [], (two.points || []).length ? ["cool", "ok", "warm"].map((k) => ({ c: P.charts.C2[k], l: t["c2_" + k] })) : []);
   const c2Fill = (tpl, v) => String(tpl).replace(/\{(\w+)\}/g, (k, n) => (v[n] === undefined || v[n] === null ? "" : String(v[n])));
   function c2Line(two, t, f, W) {
-    if (!two) return "";
+    if (!two) return null;
     const cur = two.current_curve;
     const valid = [two.low_lwt_c, two.high_lwt_c, two.low_ambient_c, two.high_ambient_c].every(Number.isFinite);
     const txt = valid ? c2Fill(t.c2_txt, { lo: two.low_lwt_c, la: two.low_ambient_c, hi: two.high_lwt_c, ha: two.high_ambient_c,

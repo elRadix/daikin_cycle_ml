@@ -117,3 +117,11 @@ def test_efficiency_all_tabs_planner_layout():
                           "shots": os.environ.get("DCM_EFFICIENCY_ALIGNMENT_SHOTS")}),
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_curve_without_two_point_advice_shows_no_phantom_text():
+    from tests.test_efficiency_native_card import _run
+
+    html = _run({"no-advice": _case()})["cases"]["no-advice"]["html"]["curve"]
+    assert "function big" not in html
+    assert "data-c2-big" not in html
