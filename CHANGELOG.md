@@ -66,6 +66,15 @@
 - Count real Smart Hot Water schedule moves and restorations in the Onecta
   write budget and keep room for restoring a held schedule (#947).
 
+- Use Home Assistant's timezone for hourly data in one-day custom reports,
+  including both hours of a daylight-saving overlap (#949).
+
+- Clear an optional room setpoint entity when it is deselected in Device
+  settings (#950).
+
+- Reload the integration when only the ESPAltherma source type or individual
+  sensor prefix changes in Device settings (#951).
+
 ## [2.0.0-beta.3] - 2026-12-14
 
 ### Added

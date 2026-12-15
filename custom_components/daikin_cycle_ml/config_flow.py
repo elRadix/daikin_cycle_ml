@@ -1498,6 +1498,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         _source_updates = {k: v for k, v in flat.items() if k in _data_keys}
         for _k in _data_keys:
             flat.pop(_k, None)
+        source_changed = False
         if _source_updates:
             try:
                 _cur = dict(self.config_entry.data or {})
@@ -1506,7 +1507,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                     if _cur.get(k) != v
                 }
                 if _changed:
-                    self.hass.config_entries.async_update_entry(
+                    source_changed = self.hass.config_entries.async_update_entry(
                         self.config_entry, data={**_cur, **_changed}
                     )
             except (ValueError, AttributeError) as _save_exc:  # R580
@@ -1524,9 +1525,15 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         # Other steps must preserve existing values; the user cannot edit
         # sensors from notifications/pendulum/advanced.
         if sensor_step:
-            for _k in ('power_sensor_entity','buh_power_sensor_entity','cop_sensor_entity','indoor_temp_sensor'):
-                flat.setdefault(_k, None)
-        merged = {**dict(self.config_entry.options or {}), **flat}
+            for key in ("power_sensor_entity", "buh_power_sensor_entity", "cop_sensor_entity", "indoor_temp_sensor",
+                        "room_setpoint_entity"):
+                flat.setdefault(key, None)
+        current_options = dict(self.config_entry.options or {})
+        merged = {**current_options, **flat}
+        # HA auto-reloads for changed options, but source-only edits above
+        # modify entry.data. The legacy update listener already sees them.
+        if source_changed and not NEEDS_MANUAL_RELOAD and merged == current_options:
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
         return self.async_create_entry(data=merged)
 
     async def async_step_device(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

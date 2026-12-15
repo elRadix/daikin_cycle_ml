@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import shutil
 import subprocess
@@ -18,6 +19,8 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.daikin_cycle_ml import services_reports as sr
 from custom_components.daikin_cycle_ml.storage import report_query as rq
+from custom_components.daikin_cycle_ml.storage import reports as store
+from custom_components.daikin_cycle_ml.storage.db import CycleDB
 from tests.test_508_report_services import _call, _close, _coord, _day, _db_with_history, _hass
 
 pytestmark = pytest.mark.usefixtures("at_noon")
@@ -75,6 +78,46 @@ async def test_service_range(tmp_path):
     finally:
         await _close(db)
     sr.SCHEMA_GET_REPORT({"period_type": "range", "start": "2026-11-01", "end": "2026-11-07"})
+
+
+async def test_single_day_range_uses_ha_timezone_for_hour_buckets(tmp_path, monkeypatch):
+    # Emulate a UTC host regardless of the developer's machine timezone.
+    real_hours = rq.day_hours
+
+    async def utc_host_hours(conn, day, mode, *, tz=None):
+        return await real_hours(conn, day, mode, tz=tz or dt.UTC)
+
+    monkeypatch.setattr(rq, "day_hours", utc_host_hours)
+    db = CycleDB(str(tmp_path / "range-dst.db"))
+    await db.async_open()
+    try:
+        await db.async_initialize()
+        conn = db._require()
+        day = "2026-10-25"
+        data = {"runtime_s": 300, "el_kwh": 1.0, "th_kwh": 3.0}
+        await store.upsert_days(conn, [(day, "all", data, [], True)])
+        await store.upsert_period(conn, "day", day, "all", day, day, data, True)
+        timestamps = (
+            dt.datetime(2026, 10, 24, 22, tzinfo=dt.UTC),
+            dt.datetime(2026, 10, 25, 0, tzinfo=dt.UTC),
+            dt.datetime(2026, 10, 25, 1, tzinfo=dt.UTC),
+            dt.datetime(2026, 10, 25, 23, tzinfo=dt.UTC),
+        )
+        await conn.executemany(
+            "INSERT INTO cop_hourly (ts_hour,mode,n_samples,cop_mean,updated_ts) VALUES (?,?,?,?,?)",
+            [(int(ts.timestamp() // 3600), "heating", 1, 3.0, 0) for ts in timestamps],
+        )
+        hass = _hass(_coord(db))
+        hass.config.time_zone = "Europe/Brussels"
+        common = {"include_days": True, "compare": "none"}
+        native = await sr._handle_get_report(hass, _call({**common, "period_type": "day", "period": day}))
+        custom = await sr._handle_get_report(hass, _call({**common, "period_type": "range", "start": day, "end": day}))
+        assert [(h["local_time"], h["utc_offset"]) for h in native["hours"]] == [
+            ("00:00", "+02:00"), ("02:00", "+02:00"), ("02:00", "+01:00"),
+        ]
+        assert custom["hours"] == native["hours"]
+    finally:
+        await _close(db)
 
 
 # --- the card ---------------------------------------------------------------------
