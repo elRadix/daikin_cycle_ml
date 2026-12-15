@@ -488,6 +488,26 @@ async def test_real_hot_water_advice_reaches_the_card(hass: HomeAssistant, monke
     assert "Advice only" in rendered and "The card does not start a reheat or change your schedule." in rendered
 
 
+    # The Today overview uses the same fresh measurement, not reserve or a
+    # last-known historical value. A complete hourly PV forecast gets kWh.
+    pid = next(k for k, v in base["entities"].items() if v["translation_key"] == "plan")
+    a = base["states"][pid]["attributes"]
+    a["solar"] = [{"ts": r["ts"], "kw": 0.5} for r in a["price"]]
+    a["actions"], a["next"] = [], None
+    a["house"] = {"ok": True, "target_c": 21.0}
+    p["scheduled_reheat"] = {"start_ts": NOON + 3600, "as_of": NOON, "target_c": 50}
+    a["price_kind"] = "fixed"
+    a["price"] = [dict(r, v=0.25, level=None) for r in a["price"]]
+    today = _node({"fresh": {**base, "lang": "en", "clock": NOON + 60},
+                   "stale": {**base, "lang": "en", "clock": NOON + 7200}})["cases"]
+    fresh = _text(today["fresh"]["html"]["today"])
+    stale = _text(today["stale"]["html"]["today"])
+    assert "Next scheduled action 13:00 · Hot water Your normal tank schedule is unchanged." in fresh
+    assert "Solar today 12.00 kWh forecast" in fresh
+    assert "Hot water · measured 58.0 °C" in fresh
+    assert "Hot water · measured 58.0 °C" not in stale
+
+
 def test_outdoor_timeline_does_not_draw_through_missing_hours() -> None:
     """A missing measured or forecast slot isn't an interpolated temperature."""
     start = 1_798_000_000

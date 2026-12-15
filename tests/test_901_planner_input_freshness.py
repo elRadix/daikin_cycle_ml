@@ -110,6 +110,10 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     await region.waitFor();
     assert.equal(await region.count(), 1);
     const rates = page.getByRole("img", { name: /^Prix publiés .*tarifs en cache$/ });
+    assert.equal(await rates.count(), 0); // Closed details are absent from the accessibility tree.
+    const details = page.locator('summary[data-act="tl"]');
+    await details.focus();
+    await page.keyboard.press("Enter");
     await rates.waitFor();
     assert.equal(await rates.locator("rect").count(), 3);
     assert(await rates.evaluate((svg) => svg.getBoundingClientRect().right <= window.innerWidth));

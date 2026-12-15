@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.12.6";
+  const CARD_VERSION = "2.13.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
@@ -257,9 +257,10 @@
         if (this._boostFeedback && (this._boostFeedback.entry !== boostEntry || this._boostFeedback.entity !== ids.dhw_usage)) this._boostFeedback = null;
         this._m.extraBoostFeedback = this._boostFeedback?.state;
         clearTimeout(this._hwExpiry);
-        const waterExpiry = Math.min(this._m.waterComfort?.expires ?? Infinity, this._m.extraBoost?.expires ?? Infinity,
-          this._boostMutation ? this._boostMutation.until / 1000 : Infinity);
-        if (this.isConnected && this._m.tab === "water" && Number.isFinite(waterExpiry)) {
+        const waterExpiry = this._m.tab === "today" ? this._m.waterComfort?.expires ?? Infinity
+          : Math.min(this._m.waterComfort?.expires ?? Infinity, this._m.extraBoost?.expires ?? Infinity,
+            this._boostMutation ? this._boostMutation.until / 1000 : Infinity);
+        if (this.isConnected && ["water", "today"].includes(this._m.tab) && Number.isFinite(waterExpiry)) {
           this._hwExpiry = setTimeout(() => this._draw(true), Math.max(50, waterExpiry * 1000 - Date.now() + 50));
         }
         this._m.stg = this._stg;
@@ -268,6 +269,8 @@
         // Keep native disclosure state across a normal HA sensor refresh.
         this._m.hwOpen = new Set(Array.from(root.querySelectorAll("details[data-hw-disclosure][open]"),
           (node) => node.getAttribute("data-hw-disclosure")));
+        this._m.settingsOpen = new Set(Array.from(root.querySelectorAll("details[data-settings-disclosure][open]"),
+          (node) => node.getAttribute("data-settings-disclosure")));
         this._m.planHistoryOpen = !!root.querySelector("[data-plan-history][open]");
         this._m.costDetailsOpen = !!root.querySelector("[data-plan-cost][open]");
         this._m.savingsHistoryOpen = !!root.querySelector("[data-savings-history][open]");

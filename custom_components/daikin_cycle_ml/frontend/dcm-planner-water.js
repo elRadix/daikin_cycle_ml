@@ -169,6 +169,7 @@
       temperature: st.state !== "unavailable" && secondAt !== null && secondAt <= now
         ? temperature(temp(companion.temp_c)) : null,
       time: secondAt !== null && secondAt <= now ? when(secondAt) : null,
+      current: fresh(secondAt),
       showLayout: plan.tank_layout_r8t_upper === true,
     } : null;
     const reserveLevel = tankC !== null && RESERVE_LEVELS.has(plan.reserve_level) ? plan.reserve_level : null;
@@ -464,7 +465,20 @@
       + `v11Q63 ${band + 29} 12 ${band + 11}Z"/>`
       + `<ellipse class="band meniscus" cx="63" cy="${band}" rx="51" ry="9"/>`;
     const lastText = c.history && P.model.fill(L.lastReading, { temp: c.history.temperature, time: c.history.time });
-    const tankLabel = c.tankTemperature ? `${L.measuredTank}: ${c.tankTemperature}` : lastText || L.noTankTemperature;
+    const primary = c.tankTemperature || c.history?.temperature || "—";
+    const second = c.secondProbe?.temperature || "—";
+    const positions = c.secondProbe?.showLayout === true;
+    const top = positions ? [L.probeUpper, second, !c.secondProbe.current] : [L.probePrimaryShort, primary, !!c.history];
+    const lower = positions ? [L.probeLower, primary, !!c.history] : [L.probeSecondShort, second, !c.secondProbe?.current];
+    const readout = ([label, value, older], y) =>
+      `<g class="probe-band${older ? " probe-older" : ""}" data-tank-probe="${y === 65 ? "top" : "lower"}" aria-hidden="true">`
+      + `<rect class="readout-bg" x="17" y="${y}" width="92" height="37" rx="8"/>`
+      + `<text class="probe-caption" x="63" y="${y + 13}" text-anchor="middle">${E(label)}</text>`
+      + `<text class="readout probe-readout" x="63" y="${y + 29}" text-anchor="middle">${E(value)}</text></g>`;
+    const singleLabel = c.tankTemperature ? `${L.measuredTank}: ${c.tankTemperature}` : lastText || L.noTankTemperature;
+    const tankLabel = c.secondProbe ? `${top[0]}: ${top[1]}. ${lower[0]}: ${lower[1]}.`
+      + (lastText ? ` ${lastText}` : "") + (c.secondProbe.temperature && c.secondProbe.time
+        ? ` ${P.model.fill(L.secondReport, { time: c.secondProbe.time })}` : "") : singleLabel;
     const tint = c.thermalColor ? ` style="--hw-temperature-color:${E(c.thermalColor)}"` : "";
     const tank = `<svg class="hw-tank reserve-${level}${c.history ? " historical" : ""}${c.heating ? " heating" : ""}${tint ? " thermal" : ""}"${tint} viewBox="0 0 126 192" role="img" aria-label="${E(tankLabel)}" focusable="false">`
       + `<defs><linearGradient id="dcm-water-depth" x1="0%" x2="95%" y1="0%" y2="100%"><stop class="water-light" offset="0"/><stop class="water-deep" offset="1"/></linearGradient>`
@@ -477,13 +491,13 @@
       + waves
       + `<ellipse class="rim" cx="63" cy="39" rx="56" ry="14"/><path class="shine" d="M18 53v25m0 7v3"/>`
       + `<path class="tank-edge" d="M111 51v107c0 8-16 13-27 15"/>`
-      + `<rect class="readout-bg" x="21" y="98" width="84" height="30" rx="8"/>`
-      + `<text class="readout" x="63" y="118" text-anchor="middle" aria-hidden="true">${E(c.tankTemperature || (c.history && c.history.temperature) || "—")}</text></svg>`;
+      + (c.secondProbe ? readout(top, 65) + readout(lower, 115)
+        : `<rect class="readout-bg" x="21" y="98" width="84" height="30" rx="8"/>`
+          + `<text class="readout" x="63" y="118" text-anchor="middle" aria-hidden="true">${E(primary)}</text>`)
+      + `</svg>`;
     const available = c.status !== "unavailable";
     const measured = c.secondProbe
-      ? `<dl class="hw-probes hw-measure"><div><dt>${E(L.primaryProbe)}</dt><dd>${E(c.tankTemperature || (c.history && c.history.temperature) || m.T.none)}</dd></div>`
-        + `<div><dt>${E(L.secondProbe)}</dt><dd>${E(c.secondProbe.temperature || m.T.none)}</dd></div></dl>`
-        + (c.secondProbe.showLayout ? `<div class="hw-measure">${E(L.tankProbeLayout)}</div>` : "")
+      ? `<div class="hw-measure"><strong>${E(L.measuredTank)}</strong></div>`
         + (lastText ? `<div class="hw-measure">${E(lastText)}</div>` : "")
         + (c.secondProbe.temperature && c.secondProbe.time
           ? `<div class="hw-measure">${E(P.model.fill(L.secondReport, { time: c.secondProbe.time }))}</div>`
