@@ -286,8 +286,8 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       window.__calls = calls;
       await wait(50);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
-      const tog = q('[data-ds="toggle"]');
-      const setup = { button: tog && tog.textContent, diagHidden: !q('[data-diag="save"]').offsetParent };
+      const tog = q('[data-planner-settings]');
+      const setup = { button: tog && tog.getAttribute("aria-label"), footerSetup: !!q('.dsb [data-ds="toggle"]'), diagHidden: !q('[data-diag="save"]').offsetParent };
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
       q('summary[data-act="tl"]').click(); await wait(30);
       const res = { fits: {}, svgW: q('svg.tl').getBoundingClientRect().width };
@@ -321,8 +321,8 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     await p.evaluate(() => document.querySelector('daikin-planner-card').shadowRoot.querySelector('[data-tab="plan"]').click());
     await p.waitForTimeout(50);
     await p.locator('daikin-planner-card').screenshot({ path: D.shots + '/' + name + '-plan.png' });
-    /* the Setup button under the card, as on the other native cards (#588) */
-    await p.evaluate(() => document.querySelector('daikin-planner-card').shadowRoot.querySelector('[data-ds="toggle"]').click());
+    /* Settings is opened from the gear; the diagnostics panel is inline. */
+    await p.evaluate(() => document.querySelector('daikin-planner-card').shadowRoot.querySelector('[data-planner-settings]').click());
     await p.waitForTimeout(80);
     out[name].panel = await p.evaluate(() => { const R = document.querySelector('daikin-planner-card').shadowRoot;
       return { text: R.querySelector('.dsp') && R.querySelector('.dsp').textContent, rootHidden: R.getElementById('root').hidden,
@@ -375,8 +375,8 @@ async def test_planner_card_in_chromium(hass: HomeAssistant, monkeypatch: pytest
         assert r["editor"] == ["device_id", "title", "default_tab", "language"]
         assert r["bad"] and "default_tab" in r["bad"]
         # the Setup button replaces the diagnostics row, as on the other native cards (#588)
-        assert "⚙" in r["setup"]["button"] and r["setup"]["diagHidden"], (name, r["setup"])
-        assert r["panel"]["rootHidden"] and r["panel"]["diagShown"] and r["panel"]["fits"], (name, r["panel"])
+        assert r["setup"]["button"] and not r["setup"]["footerSetup"] and r["setup"]["diagHidden"], (name, r["setup"])
+        assert not r["panel"]["rootHidden"] and r["panel"]["diagShown"] and r["panel"]["fits"], (name, r["panel"])
         assert r["calls"] and r["calls"][0]["service_data"]["card"] == "planner"
         assert r["nav"] == {"seen": ["/config/energy", "event"],
                             "hrefs": ["/config/energy", "/config/integrations/integration/daikin_cycle_ml"]}

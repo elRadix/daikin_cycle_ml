@@ -112,7 +112,7 @@
   const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] === undefined || v[k] === null ? "" : v[k]));
   const tr = (lang) => I18N[lang] || I18N.en;
   const errText = (err) => (err && (err.message || (err.body && err.body.message))) || String(err);
-  const isAdmin = (hass) => !hass || !hass.user || hass.user.is_admin !== false;
+  const isAdmin = (hass) => hass?.user?.is_admin === true;
 
   /* the raw text a field shows: the draft first, then the stored value */
   function shown(f, draft) {
@@ -384,7 +384,7 @@
      integration reports the saved values (no fixed delay, no second save) */
   async function save(card) {
     const st = card._stg, entry = st.entry, T = tr(st.lang), fields = (st.data && st.data.fields) || [];
-    if (st.busy || st.loading || !entry || !st.data || st.data.entry_id !== entry) return;                       /* one save at a time */
+    if (!isAdmin(card._hass) || st.busy || st.loading || !entry || !st.data || st.data.entry_id !== entry) return;                       /* one save at a time */
     const bad = Object.keys(errors(fields, st.draft, card._hass, T, st.lang));
     if (bad.length) {
       st.msg = T.fix; st.err = true; card._draw(true);
@@ -445,7 +445,7 @@
   /* typing: the draft follows every keystroke; the tab redraws on change (no lost caret) */
   function input(card, el, redraw) {
     const key = el.getAttribute("data-sf");
-    if (!key || card._stg.busy) return;
+    if (!key || card._stg.busy || !isAdmin(card._hass)) return;
     card._stg.draft[key] = el.value;
     if (redraw || el.type === "range") card._draw(true);       /* a slider moves the band preview live */
   }

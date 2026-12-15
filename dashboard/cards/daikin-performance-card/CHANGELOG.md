@@ -1,5 +1,12 @@
 # Changelog · Performance card (native)
 
+## [1.9.1] - 2026-12-15
+
+### Changed
+
+- Match the Planner header and footer. Open setup and diagnostics from
+  top-right Settings without changing the existing card actions (#1012).
+
 ## [1.9.0] - 2026-12-13
 
 ### Added

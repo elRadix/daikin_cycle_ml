@@ -9,6 +9,9 @@
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const TABS = ["live", "today", "eff", "curve", "advice", "control"];
   const TAB_ICON = { live: "↯", today: "☀", eff: "▥", curve: "↗", advice: "◇", control: "⚙" };
+  const SETTINGS = { en: "Settings and diagnostics", nl: "Instellingen en diagnose",
+    fr: "Réglages et diagnostic", it: "Impostazioni e diagnostica" };
+  const GEAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 4v7m0 4v5m7-16v2m0 4v10m7-16v11m0 4v1M3 11h4m3-5h4m3 9h4"/></svg>';
   const LVL_ICON = { good: "✅", watch: "⚠️", bad: "⛔", info: "ℹ️" };
   const SIGNED = { cop_ok: 1, td_ok: 1, sh_ok: 1, sh_below: 1, sh_low: 1 };
 
@@ -60,9 +63,12 @@
 
   const sect = (title, extra) => `<div class="sect">${P.data.esc(title)}${extra ? ` <span class="muted">${P.data.esc(extra)}</span>` : ""}</div>`;
 
-  function healthBadge(a, t, esc) {
-    return `<button class="chip ${a.overall.lvl}" data-act="todo" title="${esc(t.todo_open)}">${LVL_ICON[a.overall.lvl]} ${esc(t["lvl_" + a.overall.lvl])}`
-      + `${a.actions.length ? ` · ${a.actions.length}` : ""}</button>`;
+  function adviceFooter(a, t, esc, canOpen) {
+    const lvl = a.overall.lvl, count = a.actions.length;
+    const status = `${LVL_ICON[lvl]} ${esc(t["lvl_" + lvl])}${count ? ` · ${count}` : ""}`;
+    return `<footer class="eff-footer"><span>${esc(t.tab_advice)}</span>`
+      + (canOpen ? `<button class="chip ${lvl}" data-act="todo" type="button" aria-label="${esc(t.tab_advice + " · " + t.todo_open + ": " + t["lvl_" + lvl] + (count ? " · " + count : ""))}">${status}</button>`
+        : `<span class="chip ${lvl}">${status}</span>`) + "</footer>";
   }
 
   function hero(m, t, f) {
@@ -436,7 +442,7 @@
         + (t["h_" + tab] || []).map((p) => `<p>${esc(f.fill(p, helpVals(m)))}</p>`).join("") + `</div>` : "") + `</div>`;
   }
 
-  function render(m, a, config, ui) {
+  function render(m, a, config, ui, setupOpen = false) {
     const lang = P.i18n[m.lang] ? m.lang : "en";
     const t = P.i18n[lang], f = makeFmt(lang), esc = P.data.esc;
     /* #42: under a diagnosis that rules out a cause (capacity: "a warmer
@@ -448,9 +454,11 @@
     const enabled = (Array.isArray(config.tabs) && config.tabs.length ? config.tabs : TABS).filter((x) => TABS.includes(x));
     const tabs = enabled.length ? enabled : TABS;
     const tab = tabs.includes(ui.tab) ? ui.tab : tabs[0];
-    const head = `<div class="head"><div class="ic" aria-hidden="true">📈</div><div class="hm"><div class="ht" id="eff-title">${esc(config.title || t.title)}</div>`
-      + `<div class="hs" title="${esc([t.subtitle, m.meta].filter(Boolean).join(" · "))}">${[m.model || m.meta ? "Daikin Cycle ML" : t.subtitle, m.model || m.meta].filter(Boolean).map(esc).join(" · ")}</div></div>`
-      + (m.ok ? healthBadge(a, t, esc) : "") + `</div>`;
+    const icon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V5m0 14h18M6 15l4-4 4 2 6-7m-5 0h5v5"/></svg>';
+    const label = esc(SETTINGS[lang]);
+    const head = `<div class="head" data-ds-header><div class="ic" aria-hidden="true">${icon}</div><div class="hm"><div class="ht" id="eff-title">${esc(config.title || t.title)}</div>`
+      + `<div class="hs" title="${esc([t.subtitle, m.meta].filter(Boolean).join(" · "))}">${["Daikin Cycle ML", m.model || m.meta].filter(Boolean).map(esc).join(" · ")}</div></div>`
+      + (window.DcmSetup ? `<button type="button" class="eff-settings" data-act="settings" data-card-settings title="${label}" aria-label="${label}" aria-expanded="${setupOpen}"><span aria-hidden="true">${GEAR}</span></button>` : "") + "</div>";
     if (!m.ok) return head + `<div class="body"><div class="note warn">⚠️ ${esc(t.not_found)}</div></div>`;
     let s = head + `<div class="tabs n${tabs.length}" style="--eff-tab-count:${tabs.length}" role="tablist" aria-labelledby="eff-title">`
       + tabs.map((k, i, all, lv = k === "control" ? P.control.level(m) : a.tabLvl[k]) => `<button type="button" role="tab" id="eff-tab-${k}" class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" title="${esc(t["tab_" + k])}"${k === "eff" ? ` aria-label="${esc(t.tab_eff + (lv === "bad" || lv === "watch" ? " · " + t["lvl_" + lv] : ""))}"` : ""} aria-controls="eff-panel" tabindex="${k === tab ? 0 : -1}" data-act="tab" data-tab="${k}">`
@@ -464,7 +472,7 @@
     else if (tab === "advice") s += renderAdvice(m, a, V, t, f, ui);
     else if (tab === "control") s += P.control.render(m, t, f, ui);
     if (config.show_help !== false) s += renderHelp(m, a, V, t, f, tab, ui.help !== false);
-    return s + `</div>`;
+    return s + `</div>` + adviceFooter(a, t, esc, tabs.includes("advice"));
   }
 
   Object.assign(P, { render: { TABS, makeFmt, render, renderHelp, renderTodo, renderLwt, helpVals, liquidRange, manualTarget, controlDomain } });

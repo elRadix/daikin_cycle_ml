@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.27.1] - 2026-12-15
+
+### Changed
+
+- Match the Planner header and open the existing settings and diagnostics from
+  the top-right button. Keep the advice status and count and the version in the
+  footer. Opening Advice from there moves keyboard focus to its tab.
+
 ## [1.27.0] - 2026-12-15
 
 ### Added

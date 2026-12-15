@@ -213,9 +213,9 @@ ESPAltherma (v1 monolithic or v2 entities, any names).
 
 ## Setup tab
 
-**⚙ Setup** under the card (next to the card version) opens the card's
-Setup tab; **← Back to the card** closes it. The button shows how many
-inputs need a look (for example *2 to check*). Next to it, once an
+Use the top-right **Settings** button to open setup and diagnostics.
+**Back** returns to the card. The footer keeps status shortcuts and the
+card version. The advice count is a footer shortcut to **Advice**. [See Settings on a phone](screenshot-header-settings.png). Next to it, once an
 automation uses a Daikin Cycle ML blueprint, a badge says who controls the
 heat pump (🤖 *Controlled by 2 blueprint(s)*, ✋ *Manual control*, orange
 when a blueprint needs a look or a controlled setting was changed by hand).
