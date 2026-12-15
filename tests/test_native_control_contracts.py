@@ -9,6 +9,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     BindingSnapshot,
     EndpointObservationHeader,
     EndpointRef,
+    EndpointScalarObservation,
     Fence,
     MonotonicStamp,
     Quantity,
@@ -16,11 +17,13 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     ResourceKey,
     Role,
     SelectedEndpointObservation,
+    SelectedEndpointScalarObservation,
     Unit,
     binding_matches,
     identity_matches,
     observation_header_matches,
     sample_fresh,
+    scalar_observation_matches,
     valid_fence,
     valid_quantity,
     within_window,
@@ -286,3 +289,80 @@ def test_same_sequence_cannot_be_restamped_to_look_fresh():
     assert not observation_header_matches(anchor, replace(genuine, observed_at=now), now)
     assert observation_header_matches(anchor, replace(genuine, observed_at=boundary), now)
     assert observation_header_matches(anchor, replace(genuine, observed_at=replace(boundary, seconds=7.0)), now)
+
+
+SCALAR = EndpointScalarObservation(HEADER, Quantity(50, Unit.CELSIUS))
+SELECTED_SCALAR = SelectedEndpointScalarObservation(SELECTED, SCALAR.value, LIMITS)
+
+
+@pytest.mark.parametrize("record", [SCALAR, SELECTED_SCALAR])
+def test_scalar_observation_records_are_immutable(record):
+    with pytest.raises(FrozenInstanceError):
+        record.header = None
+
+
+def test_same_header_accepts_only_the_independently_selected_value():
+    assert not scalar_observation_matches(None, SCALAR, STAMP)
+    assert not scalar_observation_matches(SCALAR, SCALAR, STAMP)
+    assert not scalar_observation_matches(SELECTED_SCALAR, SELECTED_SCALAR, STAMP)
+    assert scalar_observation_matches(SELECTED_SCALAR, SCALAR, STAMP)
+    assert scalar_observation_matches(SELECTED_SCALAR, replace(SCALAR, value=Quantity(50.0, Unit.CELSIUS)), STAMP)
+    assert not scalar_observation_matches(SELECTED_SCALAR, replace(SCALAR, value=Quantity(49, Unit.CELSIUS)), STAMP)
+
+
+def test_scalar_observation_composes_header_check_first():
+    other_binding = replace(BINDING, fence=replace(FENCE, owner_revision=FENCE.owner_revision + 1))
+    other_header = replace(HEADER, binding=other_binding)
+    for header in (None, replace(HEADER, sequence=HEADER.sequence + 1), other_header,
+                   replace(HEADER, observed_at=replace(STAMP, seconds=100.2))):
+        assert not scalar_observation_matches(SELECTED_SCALAR, replace(SCALAR, header=header), STAMP)
+    assert not scalar_observation_matches(SELECTED_SCALAR, SCALAR, replace(STAMP, seconds=100.3001))
+
+
+@pytest.mark.parametrize("value", [None, 50, Quantity(50, Unit.KELVIN_DELTA), Quantity(50, "celsius")])
+def test_scalar_observation_validates_the_types_and_units_on_both_records(value):
+    assert not scalar_observation_matches(replace(SELECTED_SCALAR, value=value), SCALAR, STAMP)
+    assert not scalar_observation_matches(SELECTED_SCALAR, replace(SCALAR, value=value), STAMP)
+
+
+@pytest.mark.parametrize("bad", [*BAD_NUMBERS, -MAX_COUNTER - 1, MAX_COUNTER + 1,
+                                 pytest.param(10**5000, id="huge-int")])
+def test_scalar_observation_bounds_all_numbers_before_quantity_math(bad):
+    value = replace(SCALAR.value, magnitude=bad)
+    assert not scalar_observation_matches(replace(SELECTED_SCALAR, value=value), SCALAR, STAMP)
+    assert not scalar_observation_matches(SELECTED_SCALAR, replace(SCALAR, value=value), STAMP)
+    for key in ("minimum", "maximum", "step"):
+        limits = replace(LIMITS, **{key: bad})
+        assert not scalar_observation_matches(replace(SELECTED_SCALAR, limits=limits), SCALAR, STAMP)
+
+
+@pytest.mark.parametrize("limits", [None, replace(LIMITS, minimum=51), replace(LIMITS, step=0),
+                                    replace(LIMITS, step=3), replace(LIMITS, unit=Unit.KELVIN_DELTA)])
+def test_comparison_never_overrides_selected_limits(limits):
+    assert not scalar_observation_matches(replace(SELECTED_SCALAR, limits=limits), SCALAR, STAMP)
+
+
+def test_exact_scalar_zero_and_grid_preserve_the_existing_quantity_semantics():
+    zero = Quantity(0, Unit.CELSIUS)
+    selected = replace(SELECTED_SCALAR, value=zero)
+    declared = replace(SCALAR, value=zero)
+    assert scalar_observation_matches(selected, declared, STAMP)
+    assert not scalar_observation_matches(selected, replace(declared, value=replace(zero, magnitude=False)), STAMP)
+    assert not scalar_observation_matches(replace(selected, limits=replace(LIMITS, minimum=1)), declared, STAMP)
+    off_grid = Quantity(49.95, Unit.CELSIUS)
+    assert not scalar_observation_matches(selected, replace(declared, value=off_grid), STAMP)
+    assert not scalar_observation_matches(replace(selected, value=off_grid), replace(declared, value=off_grid), STAMP)
+
+
+def test_scalar_role_controls_representation_and_does_not_infer_telemetry_meaning():
+    lwt_offset = replace(BINDING, endpoint=replace(REF, role=Role.LWT_OFFSET))
+    limits = QuantityLimits(Unit.KELVIN_DELTA, -MAX_COUNTER, MAX_COUNTER, 1)
+    q = Quantity(-MAX_COUNTER, Unit.KELVIN_DELTA)
+    selected = SelectedEndpointScalarObservation(replace(SELECTED, binding=lwt_offset), q, limits)
+    declared = EndpointScalarObservation(replace(HEADER, binding=lwt_offset), q)
+    assert scalar_observation_matches(selected, declared, STAMP)
+    wrong = Quantity(q.magnitude, Unit.CELSIUS)
+    assert not scalar_observation_matches(selected, replace(declared, value=wrong), STAMP)
+    relay = replace(lwt_offset, endpoint=replace(REF, role=Role.RELAY_DEMAND))
+    assert not scalar_observation_matches(replace(selected, header=replace(SELECTED, binding=relay)),
+                                          replace(declared, header=replace(HEADER, binding=relay)), STAMP)

@@ -4,6 +4,9 @@
 
 ### Added
 
+- Add internal matching of one selected scalar observation and its declared
+  value, without connecting it to telemetry or control (#1087).
+
 - Test R1T-only bridge recovery through P1/P2 setup, polling and diagnostics
   without borrowing readings from a different bridge (#1072).
 
