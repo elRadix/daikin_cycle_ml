@@ -132,12 +132,18 @@ def predict(origin: Origin, slots: Sequence[Slot]) -> tuple[list[Prediction], st
 
 
 def _score(predictions: Sequence[Prediction], actual: Sequence[Outcome],
-           target_c: float) -> tuple[list[dict[str, float]], Counter[str]]:
+           target_c: float) -> tuple[list[dict[str, float]], Counter[str], Counter[str]]:
     """Score only where measured delivery follows the archived schedule."""
     by_end = {row.end_ts: row for row in actual}
     if len(by_end) != len(actual):
         raise ValueError("ambiguous outcome timestamps")
     misses: Counter[str] = Counter()
+    missed_seconds: Counter[str] = Counter()
+
+    def miss(reason: str, excluded: Sequence[Prediction]) -> None:
+        misses[reason] += len(excluded)
+        missed_seconds[reason] += sum(pred.hours * HOUR_S for pred in excluded)
+
     paired = []
     for i, pred in enumerate(predictions):
         row = by_end.get(pred.end_ts)
@@ -145,19 +151,19 @@ def _score(predictions: Sequence[Prediction], actual: Sequence[Outcome],
                 or not _in(row.delivered_heat_kw, 0, 100)
                 or (row.phase == "idle" and row.delivered_heat_kw != 0)):
             # An unknown or confounded heat path also contaminates later state.
-            misses["unverified_heat_path"] += len(predictions) - i
+            miss("unverified_heat_path", predictions[i:])
             break
         assert row.delivered_heat_kw is not None
         heat_err = abs(pred.planned_heat_kw - row.delivered_heat_kw)
         if heat_err > max(.05, .05 * pred.planned_heat_kw):
-            misses["unexecuted_dispatch"] += len(predictions) - i
+            miss("unexecuted_dispatch", predictions[i:])
             break
         if not _in(row.room_c, 5, 35):
-            misses["missing_room_outcome"] += 1
+            miss("missing_room_outcome", (pred,))
             continue
         assert row.room_c is not None
         if pred.delayed_low_c is None or pred.delayed_high_c is None:
-            misses["candidate_abstained"] += 1
+            miss("candidate_abstained", (pred,))
             continue
         mid = (pred.delayed_low_c + pred.delayed_high_c) / 2
         paired.append({
@@ -169,7 +175,7 @@ def _score(predictions: Sequence[Prediction], actual: Sequence[Outcome],
             "immediate_below": max(0.0, target_c - pred.immediate_c),
             "delayed_below": max(0.0, target_c - mid),
         })
-    return paired, misses
+    return paired, misses, missed_seconds
 
 
 def _metrics(rows: Sequence[Mapping[str, float]]) -> dict[str, Any]:
@@ -194,6 +200,8 @@ def evaluate(cases: Sequence[tuple[Origin, Sequence[Slot], Sequence[Outcome]]]) 
     prev_end = -math.inf
     counts: dict[str, Counter[str]] = {}
     scored: dict[str, list[dict[str, float]]] = {}
+    duration: dict[str, Counter[str]] = {}
+    unavailable: dict[str, Counter[str]] = {}
     for origin, slots, actual in cases:
         if not math.isfinite(origin.ts) or origin.ts < prev_end:
             raise ValueError("overlapping or unordered holdouts")
@@ -201,17 +209,41 @@ def evaluate(cases: Sequence[tuple[Origin, Sequence[Slot], Sequence[Outcome]]]) 
         key = origin.emitter if origin.emitter in SUPPORTED_EMITTERS else "unsupported"
         count = counts.setdefault(key, Counter())
         rows = scored.setdefault(key, [])
+        durations = duration.setdefault(key, Counter())
+        missed = unavailable.setdefault(key, Counter())
+        seconds = [span for s in slots if _in(span := s.end_ts - s.start_ts, 30, HOUR_S)]
+        durations["requested"] += sum(seconds)
+        count["unknown_duration_slots"] += len(slots) - len(seconds)
         predictions, reason = predict(origin, slots)
+        predicted = sum(pred.hours * HOUR_S for pred in predictions)
+        durations["immediate_available"] += predicted
+        if reason is None:
+            durations["candidate_available"] += predicted
+        elif not predictions and seconds:
+            missed[reason] += sum(seconds)
         count["origins"] += 1
         count["requested_slots"] += len(slots)
         count["immediate_slots"] += len(predictions)
         count["candidate_slots"] += len(predictions) if reason is None else 0
         if reason:
             count[reason] += 1
-        got, misses = _score(predictions, actual, origin.target_c)
+        got, misses, missed_seconds = _score(predictions, actual, origin.target_c)
         rows.extend(got)
         count.update(misses)
-    return {k: {"availability": dict(count), **_metrics(scored[k])} for k, count in counts.items()}
+        missed.update(missed_seconds)
+    return {
+        k: {
+            "availability": dict(count),
+            **_metrics(scored[k]),
+            "hours_accounting": {
+                "requested": duration[k]["requested"] / HOUR_S,
+                "immediate_available": duration[k]["immediate_available"] / HOUR_S,
+                "candidate_available": duration[k]["candidate_available"] / HOUR_S,
+                "abstained_by_reason": {name: seconds / HOUR_S for name, seconds in unavailable[k].items()},
+            },
+        }
+        for k, count in counts.items()
+    }
 
 
 def synthetic() -> list[tuple[Origin, list[Slot], list[Outcome]]]:
