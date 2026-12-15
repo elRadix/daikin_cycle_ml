@@ -18,6 +18,11 @@
   selected ESPAltherma v2 source reports that indoor model. No reserve or
   control changes (#917).
 
+### Changed
+
+- Refresh the ESPAltherma compatibility snapshots to upstream `31b6aca`.
+  Supported model and entity names are unchanged (#930).
+
 ### Fixed
 
 - Make the Reports comparison regression test independent of the calendar date by seeding its full reference window (#935).
