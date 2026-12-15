@@ -17,6 +17,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     QuantityLimits,
     ResourceKey,
     Role,
+    ScalarCapabilityStatus,
     ScalarObservationStatus,
     ScalarSupport,
     SelectedEndpointObservation,
@@ -24,11 +25,13 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     SelectedScalarCapability,
     SelectedUnavailableObservation,
     Unit,
+    VersionedScalarCapability,
     binding_matches,
     classify_scalar_observation,
     identity_matches,
     observation_header_matches,
     sample_fresh,
+    scalar_capability_shape,
     scalar_observation_matches,
     valid_fence,
     valid_quantity,
@@ -459,3 +462,79 @@ def test_supplied_distinguishes_cap_percent_limits_from_cap_watts():
     assert classify_scalar_observation(cap, selected, declared, STAMP) is INVALID
     assert classify_scalar_observation(replace(cap, limits=pct), selected, declared,
                                        STAMP) is ScalarObservationStatus.DECLARED_SUPPLIED
+
+
+CAPABILITY_V1 = VersionedScalarCapability(1, CAPABILITY)
+CAPABILITY_UNSUPPORTED_V1 = replace(CAPABILITY_V1, capability=UNSUPPORTED_CAPABILITY)
+INVALID_CAPABILITY = ScalarCapabilityStatus.INVALID_OR_UNSELECTED
+
+
+def test_versioned_capability_is_immutable_and_accepts_exact_canonical_limits():
+    with pytest.raises(FrozenInstanceError):
+        replace(CAPABILITY_V1).schema_version = 2
+    alternative = replace(CAPABILITY, limits=replace(LIMITS, minimum=0.0, maximum=60.0))
+    assert scalar_capability_shape(CAPABILITY_V1, replace(CAPABILITY_V1, capability=alternative)
+                                   ) is ScalarCapabilityStatus.DECLARED_EXPECTED
+
+
+@pytest.mark.parametrize("record", [
+    None, CAPABILITY, replace(CAPABILITY_V1, capability=None),
+    replace(CAPABILITY_V1, schema_version=True), replace(CAPABILITY_V1, schema_version="1"),
+    replace(CAPABILITY_V1, schema_version=1.0), replace(CAPABILITY_V1, schema_version=None),
+    replace(CAPABILITY_V1, schema_version=0), replace(CAPABILITY_V1, schema_version=2),
+])
+def test_versioned_capability_fails_closed_for_either_invalid_record(record):
+    assert scalar_capability_shape(record, CAPABILITY_V1) is INVALID_CAPABILITY
+    assert scalar_capability_shape(CAPABILITY_V1, record) is INVALID_CAPABILITY
+
+
+def test_unsupported_is_not_expected_and_must_match_no_limits():
+    baseline = CAPABILITY_UNSUPPORTED_V1
+    assert scalar_capability_shape(baseline, replace(baseline)) is ScalarCapabilityStatus.UNSUPPORTED
+    assert scalar_capability_shape(baseline, CAPABILITY_V1) is INVALID_CAPABILITY
+    assert scalar_capability_shape(CAPABILITY_V1, baseline) is INVALID_CAPABILITY
+    contradiction = replace(baseline, capability=replace(UNSUPPORTED_CAPABILITY, limits=LIMITS))
+    assert scalar_capability_shape(baseline, contradiction) is INVALID_CAPABILITY
+    assert scalar_capability_shape(contradiction, baseline) is INVALID_CAPABILITY
+    unknown = replace(baseline, capability=replace(UNSUPPORTED_CAPABILITY, support="unsupported"))
+    assert scalar_capability_shape(unknown, unknown) is INVALID_CAPABILITY
+
+
+@pytest.mark.parametrize("binding", [
+    None, replace(BINDING, endpoint=replace(REF, registry_id="alias")),
+    replace(BINDING, endpoint=replace(REF, config_entry_id="entry-2")),
+    replace(BINDING, endpoint=replace(REF, role=Role.LWT_ABSOLUTE)),
+    replace(BINDING, resource=replace(KEY, installation_id="installation-B")),
+    replace(BINDING, capability_fingerprint="b" * 64),
+    replace(BINDING, source_revision=4),
+    replace(BINDING, fence=replace(FENCE, generation=FENCE.generation + 1)),
+    replace(BINDING, fence=replace(FENCE, owner_revision=FENCE.owner_revision + 1)),
+])
+def test_whole_capability_requires_the_same_selected_binding(binding):
+    altered = replace(CAPABILITY_V1, capability=replace(CAPABILITY, binding=binding))
+    assert scalar_capability_shape(CAPABILITY_V1, altered) is INVALID_CAPABILITY
+
+
+@pytest.mark.parametrize("limits", [
+    None, replace(LIMITS, unit=Unit.KELVIN_DELTA), replace(LIMITS, minimum=1),
+    replace(LIMITS, maximum=55), replace(LIMITS, step=0.2), replace(LIMITS, minimum=True),
+    replace(LIMITS, maximum=nan), replace(LIMITS, step=0), replace(LIMITS, minimum=61),
+    replace(LIMITS, maximum=MAX_COUNTER + 1),
+])
+def test_matching_fingerprint_does_not_override_invalid_or_substituted_limits(limits):
+    altered = replace(CAPABILITY_V1, capability=replace(CAPABILITY, limits=limits))
+    assert scalar_capability_shape(CAPABILITY_V1, altered) is INVALID_CAPABILITY
+    assert scalar_capability_shape(altered, CAPABILITY_V1) is INVALID_CAPABILITY
+
+
+def test_capability_rejects_alternative_valid_unit_or_unsupported_role():
+    binding = replace(BINDING, endpoint=replace(REF, role=Role.CAP_VALUE))
+    watt = QuantityLimits(Unit.WATT, 0, 100, 1)
+    pct = replace(watt, unit=Unit.PERCENT)
+    watt_record = VersionedScalarCapability(1, SelectedScalarCapability(binding, ScalarSupport.EXPECTED, watt))
+    pct_record = replace(watt_record, capability=replace(watt_record.capability, limits=pct))
+    assert scalar_capability_shape(watt_record, pct_record) is INVALID_CAPABILITY
+    assert scalar_capability_shape(pct_record, replace(pct_record)) is ScalarCapabilityStatus.DECLARED_EXPECTED
+    relay = replace(binding, endpoint=replace(REF, role=Role.RELAY_DEMAND))
+    relay_record = replace(watt_record, capability=replace(watt_record.capability, binding=relay))
+    assert scalar_capability_shape(relay_record, relay_record) is INVALID_CAPABILITY

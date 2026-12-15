@@ -166,6 +166,22 @@ class SelectedScalarCapability:
 
 
 @dataclass(frozen=True, slots=True)
+class VersionedScalarCapability:
+    """Versioned wrapper for comparing two independently supplied shapes."""
+
+    schema_version: int
+    capability: SelectedScalarCapability
+
+
+class ScalarCapabilityStatus(Enum):
+    """Consistency status only; expected does not mean available or executable."""
+
+    INVALID_OR_UNSELECTED = "invalid_or_unselected"
+    UNSUPPORTED = "unsupported"
+    DECLARED_EXPECTED = "declared_expected"
+
+
+@dataclass(frozen=True, slots=True)
 class SelectedUnavailableObservation:
     """An independently selected observation header with explicitly no value."""
 
@@ -456,4 +472,48 @@ def classify_scalar_observation(
         ):
             return ScalarObservationStatus.DECLARED_SUPPLIED
 
+    return invalid
+
+
+
+def _scalar_capability_v1(record: VersionedScalarCapability) -> bool:
+    return (
+        type(record) is VersionedScalarCapability
+        and type(record.schema_version) is int
+        and record.schema_version == 1
+        and type(record.capability) is SelectedScalarCapability
+    )
+
+
+def scalar_capability_shape(
+    selected: VersionedScalarCapability,
+    declared: VersionedScalarCapability,
+) -> ScalarCapabilityStatus:
+    """Compare complete capability shapes, including limits, not just their fingerprint."""
+
+    invalid = ScalarCapabilityStatus.INVALID_OR_UNSELECTED
+    if not _scalar_capability_v1(selected) or not _scalar_capability_v1(declared):
+        return invalid
+    expected, candidate = selected.capability, declared.capability
+    if not binding_matches(expected.binding, candidate.binding) or expected.support is not candidate.support:
+        return invalid
+    if expected.support is ScalarSupport.UNSUPPORTED:
+        if expected.limits is None and candidate.limits is None:
+            return ScalarCapabilityStatus.UNSUPPORTED
+        return invalid
+    if expected.support is not ScalarSupport.EXPECTED:
+        return invalid
+
+    role = expected.binding.endpoint.role
+    selected_shape = _scalar_limit_shape(role, expected.limits)
+    candidate_shape = _scalar_limit_shape(role, candidate.limits)
+    if (
+        expected.limits is not None
+        and candidate.limits is not None
+        and selected_shape is not None
+        and candidate_shape is not None
+        and expected.limits.unit is candidate.limits.unit
+        and selected_shape == candidate_shape
+    ):
+        return ScalarCapabilityStatus.DECLARED_EXPECTED
     return invalid
