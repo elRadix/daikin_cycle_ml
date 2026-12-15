@@ -25,10 +25,6 @@
 
 ### Fixed
 
-- Make Room Temperature Start/Stop push notifications show the blueprint,
-  automation, reason and temperatures without exposing the raw entity ID.
-  Do not claim savings immediately after a stop (#966).
-
 - Make the Reports comparison regression test independent of the calendar date by seeding its full reference window (#935).
 
 - Preserve published Octopus Agile forecast intervals when the current rate
@@ -81,6 +77,10 @@
 
 - Match standing-loss hot-water forecasts by the actual sensor timestamps,
   retaining fresh readings that arrive after the sampling deadline (#953).
+
+- Make Room Temperature Start/Stop push notifications show the blueprint,
+  automation, reason and temperatures without exposing the raw entity ID.
+  Do not claim savings immediately after a stop (#966).
 
 ## [2.0.0-beta.3] - 2026-12-14
 
