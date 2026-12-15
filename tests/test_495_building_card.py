@@ -127,7 +127,7 @@ for (const [name, c] of Object.entries(D.cases)) {
   const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang } };
   const res = {};
   for (const tab of D.tabs) {
-    const m = M.buildModel(hass, c.config || {}, { tab });
+    const m = M.buildModel(hass, c.config || {}, { tab, pop: c.pop });
     res[tab] = P.render.render(m, c.config || {});
     if (tab === 'overview') res.model = { lang: m.lang, ok: m.ok, published: m.published, ua: m.ua, learning: m.learning,
       installer: m.installer, cls: m.specific.cls, points: m.chart ? m.chart.pts.length : 0,
@@ -400,6 +400,7 @@ def test_heat_loss_guidance_632():
         ):
             case = _card_case(sensor_lang, dict(PROFILE, floor_area_m2=area), days=days)
             case["lang"] = lang
+            case["pop"] = "walls"
             for state in case["states"].values():
                 attrs = state["attributes"]
                 if "ua_w_k_learning" in attrs:
@@ -414,7 +415,13 @@ def test_heat_loss_guidance_632():
         T = out["i18n"][lang]
         assert "210 m²" in _text(regular["overview"])
         assert "class=\"pill\"" in regular["overview"]
-        for suspect in (small, dense):
+        assert 'class="pill"' in regular["live"]
+        for suspect, area in ((small, 9), (dense, 31)):
+            assert 'class="pill"' not in suspect["live"]
+            live = _text(suspect["live"])
+            assert T["cls"]["poor"] not in live
+            assert T["area_check"].replace("{a}", str(area)) in live
+            assert "259 W/K" in live and ("7.3 kW" in live or "7,3 kW" in live)
             h = suspect["overview"]
             assert "class=\"pill\"" not in h
             assert 'class="tab profile-check" data-tab="profile"' in h
@@ -423,3 +430,44 @@ def test_heat_loss_guidance_632():
         assert T["fit_scatter"] not in _text(regular["overview"])
         assert T["fit_scatter"] not in _text(learning["overview"])
         assert T["provisional_gains"] in _text(learning["overview"])
+
+
+PLAUSIBILITY_BROWSER = r"""
+const assert = require("node:assert/strict"); const fs = require("node:fs");
+const D = JSON.parse(fs.readFileSync(0, "utf8")); const {chromium} = require("playwright");
+(async () => {
+  const b = await chromium.launch();
+  try {
+    const p = await b.newPage({viewport:{width:390,height:900}});
+    await p.setContent("<html><body></body></html>");
+    await p.addScriptTag({content:"customElements.define('ha-card',class extends HTMLElement {})"});
+    for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+    await p.evaluate(c => {
+      const el = document.createElement("daikin-building-card");
+      el.setConfig({}); document.body.append(el);
+      el.hass = {...c, language:c.lang};
+    }, D.case);
+    const card = p.locator("daikin-building-card");
+    await card.locator(".tabs [data-tab=overview]").click();
+    assert.equal(await card.locator(".profile-check").count(), 1);
+    await card.locator(".tabs [data-tab=live]").click();
+    const walls = card.locator('.tile[data-pop="walls"]');
+    assert.equal(await walls.locator(".pill").count(), 0, "implausible classification in Live");
+    assert.deepEqual(await walls.locator(".tv").allTextContents(), ["259 W/K", "7.3 kW"]);
+    await walls.first().press("Enter");
+    const popup = await card.locator(".lvpop").textContent();
+    assert.match(popup, /Check the heated floor area/);
+    assert.doesNotMatch(popup, /Poorly insulated/);
+  } finally { await b.close(); }
+})().catch(err => {console.error(err); process.exitCode = 1});
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_plausibility_live_wall_popup_in_chromium():
+    case = _card_case("en", dict(PROFILE, floor_area_m2=20))
+    proc = subprocess.run(
+        ["node", "-e", PLAUSIBILITY_BROWSER], text=True, capture_output=True, timeout=60, check=False,
+        input=json.dumps({"files": [str(FRONT / f) for f in FILES], "case": case}),
+    )
+    assert proc.returncode == 0, proc.stderr
