@@ -52,6 +52,9 @@
 - Withhold current Hot Water advice when the source is unknown or
   unavailable, and label older probe readings when either tank probe expires (#1042).
 
+- Display the suggested Hot Water target in Home Assistant’s temperature
+  unit without changing the underlying Celsius recommendation (#1043).
+
 - Prevent duplicate native-card Settings saves while a save is pending, and
   discard late diagnostic responses after switching heat pumps (#1012).
 

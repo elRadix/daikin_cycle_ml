@@ -159,8 +159,8 @@
       ? suggestion.target_c : null;
     const temp = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 90 ? v : null;
     const fahrenheit = hass.config && hass.config.unit_system && hass.config.unit_system.temperature === "°F";
-    const temperature = (v) => v === null ? null : new Intl.NumberFormat(lang, {
-      minimumFractionDigits: 1, maximumFractionDigits: 1,
+    const temperature = (v, minimumFractionDigits = 1) => v === null ? null : new Intl.NumberFormat(lang, {
+      minimumFractionDigits, maximumFractionDigits: 1,
     }).format(fahrenheit ? v * 1.8 + 32 : v) + (fahrenheit ? " °F" : " °C");
     const tankC = !stale && fresh(sample) ? temp(plan.tank_c) : null;
     const tankTemperature = temperature(tankC);
@@ -200,9 +200,7 @@
         ? { ts: until, text: P.model.fill(labels.until, { time: when(until) }) } : null,
       next: showNext ? {
         start, time: immediate ? labels.now : when(start), target,
-        targetText: target === null ? null : P.model.fill(labels.target, {
-          temp: new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(target),
-        }),
+        targetText: target === null ? null : P.model.fill(labels.target, { temp: temperature(target, 0) }),
         reason: why, fallback,
       } : null,
       noNext: stale || !showNext ? labels.noNext : null,
