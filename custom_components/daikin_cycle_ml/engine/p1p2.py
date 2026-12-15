@@ -186,6 +186,19 @@ def _match(obj: str, suffix: str) -> str | None:
     return None
 
 
+def role_entity_prefix(key: str, entity_id: str) -> str | None:
+    """Match one exact role; the empty string is a valid unprefixed role."""
+    role = ROLE_BY_KEY.get(key)
+    domain, obj = _object_id(entity_id)
+    if role is None or domain != role.domain:
+        return None
+    for suffix in role.suffixes:
+        prefix = _match(obj, suffix)
+        if prefix is not None:
+            return prefix
+    return None
+
+
 @dataclass
 class Detection:
     mapping: dict[str, str] = field(default_factory=dict)

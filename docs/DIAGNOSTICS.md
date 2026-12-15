@@ -97,6 +97,12 @@ unknown, unavailable, and invalid readings remain separate. This does not
 confirm freshness or that the entire bridge is online. The older
 `source.available` field indicates whether a P1/P2 mapping was saved.
 
+For P1/P2, `source_resolution.bridge_discovery` reports the software version
+advertised by the MQTT device linked to the mapped telemetry. Matching
+registry entries do not prove physical bridge identity, current equipment
+firmware, freshness, or control support. Ambiguous or unverified metadata
+stays unknown.
+
 For P1/P2, `source_resolution.bridge_power` reports the heat, heat-pump
 electrical, and backup-heater electrical inputs separately in watts.
 The selected bridge's native heat output is calculated from water flow and

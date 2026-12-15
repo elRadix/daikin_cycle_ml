@@ -4,6 +4,9 @@
 
 ### Added
 
+- Show linked MQTT discovery software metadata in P1/P2 diagnostics when
+  the mapped telemetry identifies one registry device (#1072).
+
 - Add internal pure validation for native-control contract shapes, with no change
   to control behavior or routing (#1087).
 
