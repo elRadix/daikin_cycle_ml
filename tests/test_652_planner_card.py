@@ -157,7 +157,7 @@ async def test_planner_card_under_node(hass: HomeAssistant, monkeypatch: pytest.
     assert "Hot water at 13:00 instead of 19:00" in plan and "modelled" in plan and "saves €" in plan
     assert "Coast" in plan and "Expensive 17:00–21:00" in plan
     sv = _text(en["html"]["savings"])
-    assert "damped_lwt_comfort_trim" in sv and "kWh" in sv and "Season" in sv
+    assert "Water Temperature Comfort Trim" in sv and "kWh" in sv and "Season" in sv
     for lang, word in (("nl", "Warm water om 13:00 in plaats van 19:00"), ("fr", "Eau chaude à 13:00 au lieu de 19:00"),
                        ("it", "Acqua calda alle 13:00 invece delle 19:00")):
         assert word in _text(out["cases"][lang]["html"]["plan"]), lang

@@ -173,6 +173,13 @@
     .advice-controls select { max-width: 100%; min-width: 0; min-height: 36px; font: inherit; color: var(--primary-text-color);
       background: var(--card-background-color,#fff); border: 1px solid var(--divider-color,#ccc); border-radius: 8px; padding: 4px 8px; }
     .advice-pages { justify-content: center; }
+    .savings-hero { background: color-mix(in srgb, var(--dcm-accent, #0097e0) 10%, var(--card-background-color, #fff));
+      border-radius: 14px; padding: 14px 16px; }
+    .savings-hero strong { display: block; font-size: 2rem; line-height: 1.2; margin-block: 4px; font-variant-numeric: tabular-nums; }
+    .savings-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; margin-block: 8px; }
+    .savings-meters b { display: block; font-variant-numeric: tabular-nums; }
+    .savings-comparison, .savings-opportunity { margin-block: 6px; }
+    .savings-opportunity.more { border-inline-start: 3px solid var(--warning-color, #a36316); }
     .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 999px; overflow: hidden; }
     .seg button { border: 0; background: none; font: inherit; font-size: .8em; font-weight: 700; padding: 0 12px; min-height: 36px; cursor: pointer; color: var(--secondary-text-color); }
     .seg button.on { background: var(--dcm-accent, #0097E0); color: #fff; }

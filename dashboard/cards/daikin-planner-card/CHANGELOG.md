@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.12.6] - 2026-12-15
+
+### Changed
+
+- Show measured costs first in Savings, with today's estimates and blueprint comparisons below (#977).
+
 ## [2.12.5] - 2026-12-15
 
 ### Fixed
