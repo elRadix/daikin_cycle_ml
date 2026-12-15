@@ -143,6 +143,7 @@
       },
       why: {
         preheat_fixed: "Make a little heat now when the heat pump can use less electricity. The rate stays the same.",
+        preheat_neutral: "Heat a little earlier if efficiency or available solar makes it worthwhile.",
         coast_fixed: "Let stored heat keep the room comfortable instead of running the heat pump again now.",
         solar_boost: "About {kwh} kWh of your own solar is spare in this window after the house, the heat pump and the battery: stored as heat, the house may rise up to {k} °C.",
         dhw_reheat: "The reheat stays at its usual time: no cheaper hour in the 6 hours before it.",
@@ -157,6 +158,7 @@
       saving: "saves {cost} · {kwh} kWh", saving_cost: "saves {cost}", loss: "costs {cost} more",
       no_price: "No import price: add your tariff or price sensor in the Energy dashboard to see cheap and dear hours.",
       solar_battery_unknown: "No solar boost suggested: the battery’s charge level, capacity or charging rate could not be verified.",
+      solar_dhw_overlap: "No space-heating solar boost suggested: it overlaps a scheduled hot-water reheat.",
       no_house: "The house plan needs the measured heat loss and the learned heat storage (a room sensor and a few nights).",
       infeasible: "The heat pump cannot keep the room at its setpoint with this forecast: no pre-heat plan.",
       read_only: "Advice only: Daikin Cycle ML does not switch anything. A blueprint can act on it.",
@@ -301,6 +303,7 @@
       },
       why: {
         preheat_fixed: "Verwarm iets eerder als de warmtepomp minder stroom kan gebruiken. Het tarief blijft gelijk.",
+        preheat_neutral: "Verwarm iets eerder als rendement of beschikbare zonnestroom het voordelig maakt.",
         coast_fixed: "Gebruik de opgeslagen warmte om de kamer comfortabel te houden, zonder opnieuw te verwarmen.",
         solar_boost: "Ongeveer {kwh} kWh van je eigen zon is in dit venster over na de woning, de warmtepomp en de batterij: als warmte opgeslagen mag het huis tot {k} °C warmer worden.",
         dhw_reheat: "De opwarming blijft op het gewone uur: geen goedkoper uur in de 6 uur ervoor.",
@@ -315,6 +318,7 @@
       saving: "bespaart {cost} · {kwh} kWh", saving_cost: "bespaart {cost}", loss: "kost {cost} meer",
       no_price: "Geen stroomprijs: voeg je tarief of prijssensor toe in het Energie-dashboard om goedkope en dure uren te zien.",
       solar_battery_unknown: "Geen zonneboost voorgesteld: laadniveau, capaciteit of laadvermogen van de batterij is niet bevestigd.",
+      solar_dhw_overlap: "Geen zonneboost voor verwarming voorgesteld: die overlapt met geplande opwarming van warm water.",
       no_house: "Het huisplan heeft het gemeten warmteverlies en de geleerde warmteopslag nodig (een kamersensor en enkele nachten).",
       infeasible: "De warmtepomp houdt de kamer met deze voorspelling niet op temperatuur: geen voorstookplan.",
       read_only: "Alleen advies: Daikin Cycle ML schakelt niets. Een blueprint kan erop handelen.",
@@ -459,6 +463,7 @@
       },
       why: {
         preheat_fixed: "Chauffez un peu plus tôt si la pompe à chaleur peut consommer moins. Le tarif reste le même.",
+        preheat_neutral: "Chauffez un peu plus tôt si le rendement ou le solaire disponible le justifie.",
         coast_fixed: "Profitez de la chaleur déjà stockée pour maintenir le confort sans relancer le chauffage.",
         solar_boost: "Environ {kwh} kWh de votre soleil sont en surplus dans cette fenêtre après le logement, la pompe à chaleur et la batterie : stockée en chaleur, la maison peut monter jusqu'à {k} °C.",
         dhw_reheat: "Le réchauffage reste à son heure habituelle : aucune heure moins chère dans les 6 heures avant.",
@@ -473,6 +478,7 @@
       saving: "économise {cost} · {kwh} kWh", saving_cost: "économise {cost}", loss: "coûte {cost} de plus",
       no_price: "Pas de prix d'électricité : ajoutez votre tarif ou capteur de prix dans le tableau de bord Énergie pour voir les heures bon marché et chères.",
       solar_battery_unknown: "Pas de boost solaire proposé : la charge, la capacité ou la puissance de charge de la batterie n’a pas pu être vérifiée.",
+      solar_dhw_overlap: "Pas de boost solaire pour le chauffage : il chevauche une chauffe d’eau chaude programmée.",
       no_house: "Le plan de la maison a besoin des déperditions mesurées et du stockage de chaleur appris (un capteur de pièce et quelques nuits).",
       infeasible: "La pompe ne peut pas maintenir la consigne avec cette prévision : pas de plan de préchauffe.",
       read_only: "Conseil uniquement : Daikin Cycle ML ne commute rien. Un blueprint peut agir dessus.",
@@ -617,6 +623,7 @@
       },
       why: {
         preheat_fixed: "Scalda un po’ prima se la pompa di calore può consumare meno. La tariffa resta invariata.",
+        preheat_neutral: "Scalda un po’ prima se il rendimento o il solare disponibile lo rende conveniente.",
         coast_fixed: "Sfrutta il calore accumulato per mantenere il comfort senza riavviare il riscaldamento.",
         solar_boost: "Circa {kwh} kWh del tuo sole sono in eccedenza in questa finestra dopo la casa, la pompa di calore e la batteria: accumulati come calore, la casa può salire fino a {k} °C.",
         dhw_reheat: "Il riscaldamento resta all'ora solita: nessuna ora più economica nelle 6 ore precedenti.",
@@ -631,6 +638,7 @@
       saving: "risparmia {cost} · {kwh} kWh", saving_cost: "risparmia {cost}", loss: "costa {cost} in più",
       no_price: "Nessun prezzo dell'elettricità: aggiungi la tariffa o il sensore di prezzo nella dashboard Energia per vedere le ore economiche e care.",
       solar_battery_unknown: "Nessun boost solare suggerito: livello di carica, capacità o potenza di ricarica della batteria non verificati.",
+      solar_dhw_overlap: "Nessun boost solare per il riscaldamento: si sovrappone a un ciclo di acqua calda programmato.",
       no_house: "Il piano della casa richiede la dispersione misurata e l'accumulo di calore appreso (un sensore di stanza e alcune notti).",
       infeasible: "La pompa non riesce a mantenere il setpoint con questa previsione: nessun piano di preriscaldo.",
       read_only: "Solo consiglio: Daikin Cycle ML non commuta nulla. Un blueprint può agire.",

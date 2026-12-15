@@ -46,6 +46,12 @@
 - Stop cached weather coverage at the first missing hour while keeping later
   forecast rows visible (#938).
 
+- Leave uncovered weather and rates blank in the Planner, require live coverage
+  from each PV array, and withhold a solar boost that overlaps native hot-water
+  reheating (#955, #961, #963, #965).
+- Keep replaced recommendations out of missed savings and avoid calling
+  flat-rate windows cheap or expensive (#962, #964).
+
 - Withhold a single hybrid switch-over recommendation when measured costs
   favor different heat sources across multiple temperature bands (#939).
 

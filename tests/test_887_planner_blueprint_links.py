@@ -74,3 +74,20 @@ async def test_dutch_plan_keeps_mild_weather_as_optional_context(hass, monkeypat
     assert "data-plan-blueprint" not in quiet
     unknown = _text(rendered["missing"]["html"]["plan"])
     assert "Geen aanpassing aanbevolen" not in unknown and "Laat je verwarming" not in unknown
+
+
+async def test_planner_coast_copy_uses_rate_evidence(hass, monkeypatch):
+    base = await _states(hass, monkeypatch, savings=False)
+    pid = next(k for k, v in base["entities"].items() if v["translation_key"] == "plan")
+    a = base["states"][pid]["attributes"]
+    now = a["ts"]
+    h = now - now % 3600
+    a.update(now=now, price_kind="dynamic", next=None,
+             actions=[{"kind": "coast", "start": h + 3600, "end": h + 7200}],
+             price=[{"ts": h + i * 3600, "v": 0.25, "level": None} for i in range(6)])
+    variable = deepcopy(base)
+    variable["states"][pid]["attributes"]["price"][1].update(v=0.4, level="expensive")
+    en = _node({"flat": base, "variable": variable})["cases"]
+    assert "Let stored heat" in _text(en["flat"]["html"]["plan"])
+    assert "dear hours" not in _text(en["flat"]["html"]["plan"])
+    assert "dear hours" in _text(en["variable"]["html"]["plan"])

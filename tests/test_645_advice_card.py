@@ -173,7 +173,7 @@ async def test_advice_list_in_the_control_tab(hass: HomeAssistant) -> None:
     assert "best time now" in en and "saves 0.42 kWh · €0.11" in en and "confidence medium" in en
     assert "room 0.8 K below target, outdoor 2 °C" in en and "Comfort: +0.4 K in 3 h" in en and "14 steady days" in en
     assert "Room start/stop: no advice now (room on target)" in en
-    assert "This week: 2 advice, 1 followed, 0 dismissed · saved 0.3 kWh" in en
+    assert "This week: 2 advice, 1 followed, 0 dismissed · estimated savings 0.3 kWh" in en
     assert "Open the automation" in en
     assert en.index("Raise water +1 K") < en.index("no advice now")              # the open advice first
     nl = _text(html["nl"])

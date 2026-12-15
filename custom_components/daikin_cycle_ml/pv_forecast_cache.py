@@ -34,8 +34,7 @@ def _finite(v: Any) -> float | None:
     return float(v) if math.isfinite(v) else None
 
 
-def _bucket(rows: Mapping[str, Any], hours: Sequence[float]) -> dict[float, float]:
-    first, end = hours[0], hours[-1] + HOUR
+def _bucket_between(rows: Mapping[str, Any], first: float, end: float) -> dict[float, float]:
     points: dict[float, float] = {}
     for iso, value in rows.items():
         v = _finite(value)
@@ -52,6 +51,19 @@ def _bucket(rows: Mapping[str, Any], hours: Sequence[float]) -> dict[float, floa
         start = first + ((ts - first) // HOUR) * HOUR
         out[start] = out.get(start, 0.0) + value
     return out
+
+
+def _bucket(rows: Mapping[str, Any], hours: Sequence[float]) -> dict[float, float]:
+    return _bucket_between(rows, hours[0], hours[-1] + HOUR)
+
+
+async def async_live_hourly(hass: HomeAssistant, ids: Sequence[str]) -> dict[float, float]:
+    """Use only hours with fresh readings from every configured array."""
+    raw = await async_solar_forecast_by_entry(hass, list(ids))
+    # Align to UTC hours, just as the live planner's previous raw input did.
+    lines = [_bucket_between(raw.get(eid, {}), 0.0, math.inf) for eid in ids]
+    common = set.intersection(*(set(line) for line in lines))
+    return {h: sum(line[h] for line in lines) for h in sorted(common)}
 
 
 def _stored(storage: Any, key: str, source: list[str], hours: Sequence[float], now: float) -> dict[float, tuple[float, float]]:

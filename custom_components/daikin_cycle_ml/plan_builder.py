@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import math
 import time
 from collections.abc import Callable, Mapping
 from datetime import timedelta
@@ -85,8 +86,16 @@ async def prices(hass: HomeAssistant, coordinator: Any, start: float) -> tuple[l
         paid = {t: value for t, value in paid.items() if t < cutoff}
         paid.update((t, tariff(src, v)) for t, _, v in ahead)
     elif not dynamic:
-        if st is not None and (v := _num(st.state)) is not None:
-            paid[time.time()] = tariff(src, v)
+        now = time.time()
+        current = _num(st.state) if st is not None else None
+        if current is not None and math.isfinite(current):
+            paid[now] = tariff(src, current)
+        else:
+            # Recorder points describe past observations, not a quote after the live
+            # source fails. Keep history up to the start of the unavailable state.
+            cutoff = min(now, st.last_changed.timestamp()) if st is not None else now
+            paid = {t: value for t, value in paid.items() if t < cutoff}
+            paid[cutoff] = None
     else:
         cutoff = min(ahead[0][0], time.time()) if ahead else time.time()
         paid = {t: value for t, value in paid.items() if t < cutoff}
@@ -109,16 +118,8 @@ def export_price(hass: HomeAssistant, coordinator: Any) -> float | None:
 
 async def solar(hass: HomeAssistant, coordinator: Any) -> dict[float, float]:
     line = (((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("solar") or {})
-    ids = [str(e) for e in line.get("forecast_entries") or []]
-    if not ids:
-        return {}
-    from .energy_setup import async_solar_forecast  # pylint: disable=import-outside-toplevel
-    out: dict[float, float] = {}
-    for iso, wh in (await async_solar_forecast(hass, ids)).items():
-        ts = ed._ts(iso)                              # pylint: disable=protected-access
-        if ts is not None:
-            out[ts - ts % 3600.0] = out.get(ts - ts % 3600.0, 0.0) + float(wh)
-    return out
+    ids = list(dict.fromkeys(str(e) for e in line.get("forecast_entries") or []))
+    return await pv_forecast_cache.async_live_hourly(hass, ids) if ids else {}
 
 
 async def _hourly_rows(conn: Any, start: float) -> list[tuple[float, str, float | None, float | None]]:
@@ -211,6 +212,8 @@ def dhw_inputs(coordinator: Any, day_start: float) -> dict[str, Any]:
         if dt.datetime.fromtimestamp(ts, tz).replace(tzinfo=None) == wall:
             reheats.append(ts)
     return {"reheats": reheats,
+            "native_reheats": (reheats if sch.get("source") == "schedule"
+                               and (sch.get("current") or {}).get("enabled") is not False else []),
             "cop_at": (lambda t: dsch.cop_at(model, t)) if model else None,
             "heat_kwh": sum(kwh) / len(kwh) if kwh else 2.0,
             "loss_kw": loss_k * hm.tank_capacity_kwh_k(litres) if loss_k is not None and litres else 0.0,
@@ -293,11 +296,14 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         house["cap"] = cap
         house["hp_max_kw"] = min(DEFAULT_HP_KW, max(MIN_HP_KW, float(cap["limit_kw"]) - BASE_LOAD_KW))
     def forecast_at(ts: float) -> float | None:
-        return wf.t_at(wrows, ts) if wrows else None
+        # Match the displayed/optimized hour to real provider coverage.
+        # The general point lookup interpolates across gaps up to two hours.
+        span = wf.window(wrows, ts - dp.H / 2, ts + dp.H / 2, min_share=1.0)
+        return float(span["t_mean"]) if span is not None else None
 
     def complete_forecast(start: float, end: float) -> float | None:
-        # A display midpoint may bridge missing weather hours. The preview
-        # only evaluates slots that are covered for their full duration.
+        # Unlike the standard advisory forecast, delayed-model evidence must
+        # be live as well as covering the full slot.
         usable = [] if (weather.get("cache_status") or {}).get("status") in ("cached", "partial", "unavailable") else wrows
         span = wf.window(usable, start, end, min_share=1.0)
         return float(span["t_mean"]) if span is not None else None

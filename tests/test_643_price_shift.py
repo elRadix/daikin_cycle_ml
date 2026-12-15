@@ -19,6 +19,8 @@ from custom_components.daikin_cycle_ml.engine import readiness as rd
 H = 3600.0
 T0 = 1_765_000_000.0
 PLAN = {"house": {"ok": True}, "saving_cost": 0.4,
+        "price": [{"ts": T0 + k * H, "level": "cheap" if 2 <= k < 4 else "expensive" if 5 <= k < 7 else "normal"}
+                  for k in range(8)],
         "actions": [{"kind": "coast", "start": T0 + 5 * H, "end": T0 + 7 * H},
                     {"kind": "preheat", "start": T0 + 2 * H, "end": T0 + 4 * H},
                     {"kind": "cheap", "start": T0, "end": T0 + H}]}
