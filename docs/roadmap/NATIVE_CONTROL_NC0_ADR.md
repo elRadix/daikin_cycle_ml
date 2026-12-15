@@ -82,3 +82,19 @@ dependencies run from intent to observation and shapes, never in reverse.
 `native_control_contracts.py` remains the compatibility facade and re-exports
 the same public objects. Extracted modules must not import the facade.
 None of these modules admits, persists, or sends a command.
+
+## 8. First integrated mock admission
+
+The integration fixture composes pure eligibility, exact scoped Ask consent,
+independently selected capability limits, and the isolated single-writer
+journal. Before any fake handoff, the journal retains the typed original value,
+claims the nonce, and persists the simulated dispatch-risk marker. A new
+acknowledged marker permits at most one synchronous fake handoff after current
+ownership, evidence, and expiry are checked again. Legacy and external writers
+block admission, including same-value takeover.
+
+This slice is Ask-only at the fake admission boundary. Act scope comparison
+does not admit commands. A fake ACK is not a readback, and unresolved work
+retains its nonce and typed original across simulated restart. Correlated
+outcome proof and a separately authorized typed restoration remain open.
+This is not evidence of production storage durability or permission to write.
