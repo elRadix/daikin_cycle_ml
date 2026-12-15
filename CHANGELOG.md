@@ -4,6 +4,9 @@
 
 ### Added
 
+- Add internal validation for single-endpoint observation headers without
+  connecting them to telemetry or control (#1087).
+
 - Show linked MQTT discovery software metadata in P1/P2 diagnostics when
   the mapped telemetry identifies one registry device (#1072).
 

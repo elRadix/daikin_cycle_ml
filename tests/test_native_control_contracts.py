@@ -6,6 +6,8 @@ from math import inf, nan
 import pytest
 
 from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
+    BindingSnapshot,
+    EndpointObservationHeader,
     EndpointRef,
     Fence,
     MonotonicStamp,
@@ -13,9 +15,13 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     QuantityLimits,
     ResourceKey,
     Role,
+    SelectedEndpointObservation,
     Unit,
+    binding_matches,
     identity_matches,
+    observation_header_matches,
     sample_fresh,
+    valid_fence,
     valid_quantity,
     within_window,
 )
@@ -150,3 +156,133 @@ def test_monotonic_time_refuses_nonfinite_and_non_numeric_inputs(bad):
 def test_invalid_or_different_epoch_and_clock_rewind_are_never_valid(past, present):
     assert not within_window(past, 1, present)
     assert not sample_fresh(past, 1, present)
+
+
+FENCE = Fence(STAMP.epoch, 1, 2)
+BINDING = BindingSnapshot(KEY, REF, FENCE, "a" * 64, 3)
+SELECTED = SelectedEndpointObservation(BINDING, 4, STAMP, 0.2)
+HEADER = EndpointObservationHeader(BINDING, 4, STAMP)
+MAX_COUNTER = 2**63 - 1
+
+
+@pytest.mark.parametrize("record", [BINDING, SELECTED, HEADER])
+def test_header_records_are_immutable(record):
+    with pytest.raises(FrozenInstanceError):
+        setattr(record, next(iter(record.__dataclass_fields__)), None)
+
+
+@pytest.mark.parametrize("fence", [
+    None, replace(FENCE, epoch=""), replace(FENCE, epoch="A" * 129),
+    replace(FENCE, epoch="A B"), replace(FENCE, generation=-1),
+    replace(FENCE, generation=True), replace(FENCE, generation=MAX_COUNTER + 1),
+    replace(FENCE, owner_revision=1.0), replace(FENCE, owner_revision=None),
+])
+def test_invalid_fence_rejected_even_when_both_routes_agree(fence):
+    assert not valid_fence(fence)
+    malformed = replace(BINDING, fence=fence)
+    assert not binding_matches(malformed, malformed)
+
+
+@pytest.mark.parametrize("binding", [
+    None, replace(BINDING, resource=None), replace(BINDING, endpoint=None),
+    replace(BINDING, resource=replace(KEY, installation_id="A" * 129)),
+    replace(BINDING, endpoint=replace(REF, channel="A" * 129)),
+    replace(BINDING, endpoint=replace(REF, config_entry_id="")),
+    replace(BINDING, endpoint=replace(REF, role="dhw_target")),
+    replace(BINDING, capability_fingerprint=None),
+    replace(BINDING, capability_fingerprint="a" * 63),
+    replace(BINDING, capability_fingerprint="A" * 64),
+    replace(BINDING, source_revision=MAX_COUNTER + 1),
+    replace(BINDING, source_revision=True),
+])
+def test_invalid_binding_rejected_even_when_both_routes_agree(binding):
+    assert not binding_matches(binding, binding)
+    assert not binding_matches(BINDING, binding)
+
+
+@pytest.mark.parametrize("binding", [
+    replace(BINDING, resource=replace(KEY, component_id="tank-2")),
+    replace(BINDING, endpoint=replace(REF, registry_id="alias")),
+    replace(BINDING, endpoint=replace(REF, device_id="device-123")),
+    replace(BINDING, endpoint=replace(REF, role=Role.LWT_ABSOLUTE)),
+    replace(BINDING, endpoint=replace(REF, channel="tank-temperature")),
+    replace(BINDING, fence=replace(FENCE, epoch="session-B")),
+    replace(BINDING, fence=replace(FENCE, generation=2)),
+    replace(BINDING, fence=replace(FENCE, owner_revision=3)),
+    replace(BINDING, capability_fingerprint="b" * 64),
+    replace(BINDING, source_revision=4),
+])
+def test_changed_binding_or_revision_is_not_selected(binding):
+    assert binding_matches(binding, replace(binding))
+    assert not binding_matches(BINDING, binding)
+    assert not observation_header_matches(SELECTED, replace(HEADER, binding=binding), STAMP)
+
+
+@pytest.mark.parametrize("bad", [True, 4.0, "4", None, -1, MAX_COUNTER + 1])
+def test_header_sequences_are_bounded_exact_ints_and_match_selected(bad):
+    assert not observation_header_matches(replace(SELECTED, sequence=bad), HEADER, STAMP)
+    assert not observation_header_matches(SELECTED, replace(HEADER, sequence=bad), STAMP)
+
+
+@pytest.mark.parametrize("bad", [*BAD_NUMBERS, -1, MAX_COUNTER + 1, pytest.param(10**5000, id="huge-int")])
+def test_header_time_fields_reject_invalid_or_out_of_range_values(bad):
+    invalid = replace(STAMP, seconds=bad)
+    assert not observation_header_matches(replace(SELECTED, max_age_s=bad), HEADER, STAMP)
+    assert not observation_header_matches(replace(SELECTED, observed_at=invalid), HEADER, STAMP)
+    assert not observation_header_matches(SELECTED, replace(HEADER, observed_at=invalid), STAMP)
+    assert not observation_header_matches(SELECTED, HEADER, invalid)
+
+
+def test_only_independently_selected_sequence_is_accepted():
+    assert not observation_header_matches(None, HEADER, STAMP)
+    assert not observation_header_matches(HEADER, HEADER, STAMP)
+    assert not observation_header_matches(SELECTED, SELECTED, STAMP)
+    assert not observation_header_matches(SELECTED, replace(HEADER, sequence=3), STAMP)
+    assert not observation_header_matches(SELECTED, replace(HEADER, sequence=5), STAMP)
+    assert observation_header_matches(SELECTED, HEADER, STAMP)
+
+
+def test_matching_clock_epoch_and_inclusive_freshness_without_wall_clock():
+    edge = replace(STAMP, seconds=100.3)
+    assert observation_header_matches(SELECTED, HEADER, edge)
+    assert not observation_header_matches(SELECTED, HEADER, replace(STAMP, seconds=100.3001))
+    assert not observation_header_matches(SELECTED, HEADER, replace(STAMP, seconds=100.0))
+    assert observation_header_matches(replace(SELECTED, max_age_s=0), HEADER, STAMP)
+    assert not observation_header_matches(replace(SELECTED, max_age_s=0), HEADER, edge)
+    for wrong in (None, replace(STAMP, epoch=None), replace(STAMP, epoch="session-B"),
+                  replace(STAMP, epoch="other"), replace(STAMP, epoch="A" * 129)):
+        assert not observation_header_matches(SELECTED, HEADER, wrong)
+        assert not observation_header_matches(SELECTED, replace(HEADER, observed_at=wrong), STAMP)
+    other_epoch = replace(STAMP, epoch="session-B")
+    assert not observation_header_matches(SELECTED, replace(HEADER, observed_at=other_epoch), other_epoch)
+
+
+def test_header_identifier_and_numeric_limits_without_changing_old_helpers():
+    epoch = "a" * 128
+    stamp = MonotonicStamp(epoch, MAX_COUNTER)
+    fence = Fence(epoch, 0, MAX_COUNTER)
+    binding = replace(BINDING, resource=replace(KEY, component_id="a" * 128),
+                      fence=fence, source_revision=MAX_COUNTER)
+    assert valid_fence(fence)
+    assert observation_header_matches(SelectedEndpointObservation(binding, MAX_COUNTER, stamp, MAX_COUNTER),
+                                      EndpointObservationHeader(binding, MAX_COUNTER, stamp), stamp)
+    long_resource = replace(KEY, component_id="a" * 129)
+    assert identity_matches(long_resource, REF, long_resource, REF)
+    assert sample_fresh(MonotonicStamp(epoch, 0), MAX_COUNTER + 1,
+                        MonotonicStamp(epoch, MAX_COUNTER + 1))
+
+
+
+def test_same_sequence_cannot_be_restamped_to_look_fresh():
+    now = replace(STAMP, seconds=10)
+    stale = replace(STAMP, seconds=6.99)
+    anchor = SelectedEndpointObservation(BINDING, 29, stale, 3)
+    genuine = EndpointObservationHeader(BINDING, 29, stale)
+    assert not observation_header_matches(anchor, genuine, now)
+    assert not observation_header_matches(anchor, replace(genuine, observed_at=now), now)
+
+    boundary = replace(STAMP, seconds=7)
+    anchor = replace(anchor, observed_at=boundary)
+    assert not observation_header_matches(anchor, replace(genuine, observed_at=now), now)
+    assert observation_header_matches(anchor, replace(genuine, observed_at=boundary), now)
+    assert observation_header_matches(anchor, replace(genuine, observed_at=replace(boundary, seconds=7.0)), now)
