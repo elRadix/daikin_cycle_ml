@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from homeassistant.core import HomeAssistant
@@ -19,6 +20,16 @@ ME = "automation.bp"
 CTRL = "sensor.dcm_control"
 OFFSET = "number.hp_leaving_water_offset"
 ROOM = "climate.hp_room_temperature"
+
+
+@pytest.fixture(autouse=True)
+def _freeze_between_periodic_triggers(freezer: Any) -> None:
+    """Manual _run calls must not race the blueprint's real two-minute tick.
+
+    The test services capture commands without updating the device or hold
+    state. Only the grid timer test explicitly advances time.
+    """
+    freezer.move_to("2026-01-15T12:01:15+00:00")
 
 
 def _solar(want: bool = True, reason: str | None = None, extra_k: float = 0.6, soc: float | None = None) -> dict[str, Any]:
@@ -150,10 +161,8 @@ async def test_advise_until_the_gate_opens(hass: HomeAssistant, tmp_path: Path) 
     assert rep["kind"] == "advice" and rep["action"].startswith("Solar boost ") and rep["expected_kwh"] == 1.5
     assert rep["slot_ts"] < rep["check_ts"] and rep["comfort_k"] == 0.6 and 2.5 < rep["expires_h"] < 3.5
     await _ctrl(hass, allowed=False, advice=[{"automation": ME, "action": rep["action"], "status": "open"}])
-    # the 2-minute time trigger can run it once more on the real clock: count from here
-    sent = len(_reports(calls))
     await _run(hass)
-    assert len(_reports(calls)) == sent                        # once per window
+    assert len(_reports(calls)) == 1                           # once per window
     await _stop(hass)
 
 

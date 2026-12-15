@@ -77,6 +77,7 @@
     .live-window time { font-variant-numeric:tabular-nums; }
     .live-overview { display:block; width:100%; min-height:34px; touch-action:pan-y; cursor:grab; }
     .live-hit { cursor:crosshair; touch-action:pan-y; }
+    .live-pan { cursor:grab; touch-action:pan-y; }
     .live-scrub { cursor:grabbing; }
     .live-hit:focus-visible { outline:none; stroke:var(--primary-color,#0097e0); stroke-width:2; }
     circle.pt:focus-visible { outline:none; stroke:var(--primary-color,#0097e0); stroke-width:2.5; }
@@ -190,14 +191,10 @@
         this._ui.liveSample = null;
       },
       _liveSamples(el) {
-        const keys = { water:["lwt","ret","sp"], compressor:["rps","power"], hydraulics:["flow","dt"],
-          comfort:["room","roomSp","out"], liquid:["liquid","lwt","kw"] }[el.getAttribute("data-live-plot")];
-        if (!keys) return [];
         const plot = el.getAttribute("data-live-plot");
-        return this._lastModel.win.samples.filter(p => plot === "liquid"
-          ? keys.every(k => Number.isFinite(p[k])) && p.kw > 0 : keys.some(k => Number.isFinite(p[k])));
+        return this._lastModel.win.samples.filter(p => P.liveWindow.isSelectable(plot, p));
       },
-      _selectLiveSample(el, at, direction = 0) {
+      _selectLiveSample(el, at, direction = 0, maxDistance = Infinity) {
         const samples = this._liveSamples(el);
         if (!samples.length) return;
         const selected = this._ui.liveSample;
@@ -205,7 +202,11 @@
         const index = direction && i !== -1 ? Math.min(samples.length - 1, Math.max(0, i + direction))
           : !Number.isFinite(at) ? samples.length - 1
           : samples.reduce((best,p,j) => Math.abs(p.t-at) < Math.abs(samples[best].t-at) ? j : best, 0);
-        this._ui.liveSample = samples[index].t;
+        const sample = samples[index];
+        // A pointer in missing history must not select a distant reading or
+        // freeze the following-now window. Keyboard navigation is unrestricted.
+        if (Number.isFinite(at) && Math.abs(sample.t - at) > maxDistance) return;
+        this._ui.liveSample = sample.t;
         if (!this._lastModel.win.historical) this._ui.liveEnd = this._lastModel.win.to;
       },
       _liveKey(ev) {
@@ -272,7 +273,11 @@
             else if (act === "live-sample") {
               if (ev.detail && this._liveNoClickUntil > Date.now()) return;
               const rect = el.getBoundingClientRect(), from = Number(el.getAttribute("data-live-from")), to = Number(el.getAttribute("data-live-to"));
-              this._selectLiveSample(el, ev.detail && rect.width ? from + (to-from)*(ev.clientX-rect.left)/rect.width : NaN);
+              const secondsPerPixel = rect.width > 0 ? (to-from)/rect.width : 0;
+              const at = ev.detail && secondsPerPixel > 0 ? from + (ev.clientX-rect.left)*secondsPerPixel : NaN;
+              // A full-day narrow plot can put minutes into one CSS pixel.
+              // Keep the visible dot hittable, but don't search farther into a blank span.
+              this._selectLiveSample(el, at, 0, Math.max(L.maxSampleGap / 2, 2 * secondsPerPixel));
             } else return false;
         return true;
       },

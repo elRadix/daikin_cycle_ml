@@ -32,6 +32,10 @@
 
 ### Fixed
 
+- Efficiency Live no longer selects distant readings from blank history or
+  offers sample selection on empty plots. Visible points at full-day zoom,
+  keyboard inspection and timeline dragging remain available (#1021, #1024).
+
 - Prevent duplicate native-card Settings saves while a save is pending, and
   discard late diagnostic responses after switching heat pumps (#1012).
 

@@ -126,6 +126,108 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await p.screenshot({path:D.dir+"/curve-"+width+"-point.png",fullPage:true,animations:"disabled"});
       await popup.getByRole("button",{name:"Close point details"}).press("Enter");
       assert.equal(await p.locator(".pop").count(),0);
+      await p.locator('[data-tab="live"]').click();
+      await plot.focus();
+      // This chart becomes empty, but other plots keep their measurements.
+      await p.evaluate(() => {
+        const card = document.querySelector("#eff");
+        window.liveBeforeEmpty = card._buf.samples;
+        card._buf.samples = card._buf.samples.map(sample=>({...sample,lwt:null,ret:null,sp:null}));
+        card._ui.adv = true; // keep the now-empty optional liquid plot visible
+        card._sig = null; card._draw();
+      });
+      assert.equal(await plot.getAttribute("tabindex"),null);
+      assert.equal(await plot.getAttribute("role"),null);
+      assert.equal(await plot.getAttribute("data-act"),null);
+      assert.equal(await plot.getAttribute("aria-label"),null);
+      assert.equal(await plot.getAttribute("aria-keyshortcuts"),null);
+      const consumesSpace = await plot.evaluate(el => !el.dispatchEvent(
+        new KeyboardEvent("keydown",{key:" ",bubbles:true,cancelable:true,composed:true})
+      ));
+      assert.equal(consumesSpace,false);
+      assert.equal(await p.evaluate(()=>document.querySelector("#eff")._ui.liveSample),null);
+      const compressor = p.locator('[data-live-plot="compressor"]');
+      assert.equal(await compressor.getAttribute("role"),"button");
+      assert.equal(await compressor.getAttribute("tabindex"),"0");
+      assert.equal(await p.locator('[data-live-plot="liquid"]').getAttribute("role"),null);
+      await p.locator(".live-events summary").focus();
+      let firstPlot;
+      for(let k=0;k<8&&!firstPlot;k++){
+        await p.keyboard.press("Tab");
+        firstPlot = await p.evaluate(()=>document.querySelector("#eff").shadowRoot.activeElement?.dataset.livePlot);
+      }
+      assert.equal(firstPlot,"compressor");
+      await p.keyboard.press("Enter");
+      assert(Number.isFinite(await p.evaluate(()=>document.querySelector("#eff")._ui.liveSample)));
+      await p.locator('[data-act="live-now"]').click();
+      const beforeEmptyDrag = (await win())[1];
+      await plot.scrollIntoViewIfNeeded();
+      rect = await plot.boundingBox();
+      await p.mouse.move(rect.x+rect.width*.25,rect.y+20); await p.mouse.down();
+      await p.mouse.move(rect.x+rect.width*.6,rect.y+21,{steps:5}); await p.mouse.up();
+      assert((await sync())[1] < beforeEmptyDrag-100);
+      await p.locator('[data-act="live-now"]').click();
+      await p.evaluate(() => {
+        const card = document.querySelector("#eff");
+        card._buf.samples = window.liveBeforeEmpty;
+        card._sig = null; card._draw();
+      });
+      // A click in missing history must not freeze the window on a distant reading.
+      await p.evaluate(()=>advance(500));  // finish the earlier drag's click-suppression period
+      await p.locator('[data-tab="live"]').click();
+      const epoch = Date.parse(D.case.now)/1000;
+      await p.evaluate(epoch => {
+        const card = document.querySelector("#eff");
+        card._buf.samples = card._buf.samples.filter(sample => [1620,1440,360,180].includes(epoch-sample.t));
+        card._sig = null;
+        card._draw();
+      }, epoch);
+      await p.locator('[data-range="30m"]').click();
+      const pickedAt = () => p.evaluate(()=>document.querySelector("#eff")._ui.liveSample);
+      const clickAt = async (target) => {
+        await plot.scrollIntoViewIfNeeded();
+        const [from,to] = await win(), area = await plot.boundingBox();
+        await p.mouse.click(area.x+area.width*(target-from)/(to-from),area.y+area.height/2);
+      };
+      await clickAt(epoch-900);
+      assert.equal(await pickedAt(),null);
+      assert.equal(await p.locator('[data-act="live-now"]').isDisabled(),true);
+      await clickAt(epoch-1440);
+      assert.equal(await pickedAt(),epoch-1440);
+      assert.equal(await p.locator(".live-cursor").count(),5);
+      const inspected = await win();
+      await clickAt(epoch-900);
+      assert.equal(await pickedAt(),epoch-1440);
+      assert.deepEqual(await win(),inspected);
+      await plot.press("ArrowRight");
+      assert.equal(await pickedAt(),epoch-360);
+      await plot.press("ArrowLeft");
+      assert.equal(await pickedAt(),epoch-1440);
+      await p.locator('[data-act="live-now"]').click();
+      await plot.press("Enter");
+      assert.equal(await pickedAt(),epoch-180);
+      if (width === 390) {
+        // At a narrow 24h scale, one CSS pixel can represent several
+        // minutes. A tap inside the drawn singleton must still hit it.
+        await p.setViewportSize({width:320,height:1100});
+        await p.locator('[data-act="live-now"]').click();
+        await p.locator('[data-range="24h"]').click();
+        const [dayFrom,dayTo] = await win();
+        const isolated = dayFrom + (dayTo-dayFrom)*.4;
+        await p.evaluate(ts => {
+          const card = document.querySelector("#eff");
+          card._buf.samples = [{...card._buf.samples[0], t:ts}];
+          card._sig = null; card._draw();
+        }, isolated);
+        await clickAt(dayFrom + (dayTo-dayFrom)*.65);
+        assert.equal(await pickedAt(),null);
+        assert.equal(await p.locator('[data-act="live-now"]').isDisabled(),true);
+        await plot.scrollIntoViewIfNeeded();
+        const d = await plot.locator("..").locator("circle").last().boundingBox();
+        const x = Math.ceil(d.x+d.width/2+.9);
+        await p.mouse.click(x,d.y+d.height/2);
+        assert.equal(await pickedAt(),isolated);
+      }
       assert.deepEqual(errs,[]);
       await p.close();
     }
