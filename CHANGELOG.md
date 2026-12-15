@@ -15,6 +15,12 @@
   Efficiency keeps control diagnostics, advice decisions and a fallback
   for dashboards without the matching Planner card (#1006).
 
+### Fixed
+
+- Package the existing brand logo at Home Assistant's standard and
+  high-density sizes, and declare the optional blueprint components
+  used by Planner & Control (#1006).
+
 ## [2.0.0-beta.4] - 2026-12-15
 
 ### Added
