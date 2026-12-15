@@ -46,6 +46,12 @@
 - Use the Home Assistant calendar for Reports date ranges and Solar times,
   including repeated hours at the end of daylight saving time (#1029).
 
+- Keep Reports on the latest selection when an older lookup or refresh
+  finishes out of order (#1032).
+
+- Keep the selected Reports period when changing mode if it has data;
+  otherwise open the newest available report for that mode (#1030).
+
 - Package the existing brand logo at Home Assistant's standard and
   high-density sizes, and declare the optional blueprint components
   used by Planner & Control (#1006).

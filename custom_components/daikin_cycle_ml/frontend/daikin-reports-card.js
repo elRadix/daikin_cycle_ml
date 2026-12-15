@@ -252,8 +252,9 @@
         }
         this._config = Object.assign({}, config);
         this._ui = {};
+        this._pickAvailable = false;
         this._resp = null;
-        this._reqKey = null;
+        this._request = null;
         this._sig = null;
         this._draw();
       }
@@ -267,7 +268,7 @@
       getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
       connectedCallback() {
-        this._timer = setInterval(() => { this._reqKey = null; this._maybeFetch(); }, REFRESH_MS);
+        this._timer = setInterval(() => { this._request = null; this._maybeFetch(); }, REFRESH_MS);
       }
 
       disconnectedCallback() { clearInterval(this._timer); }
@@ -281,22 +282,33 @@
         /* a new nightly build changes the sensor: reload then too */
         const st = this._hass.states[ids.last_month_report];
         const key = JSON.stringify(data) + "@" + ((st && st.last_updated) || "");
-        if (key === this._reqKey) return;
-        this._reqKey = key;
-        this._fetch(data, key);
+        if (this._request && key === this._request.key) return;
+        const request = this._request = { key };
+        this._fetch(data, request);
       }
 
-      async _fetch(data, key) {
+      async _fetch(data, request) {
         this._ui.loading = true; this._ui.error = "";
         this._draw(true);
         try {
           const res = await this._hass.callWS({ type: "call_service", domain: M.DOMAIN, service: "get_report",
             service_data: data, return_response: true });
-          if (key !== this._reqKey) return;            /* a newer request is on its way */
-          this._resp = (res && res.response) || res || {};
+          if (request !== this._request) return;            /* even when the new lookup has the same key */
+          const response = (res && res.response) || res || {};
+          if (this._pickAvailable) {
+            this._pickAvailable = false;
+            /* The service returns mode-specific keys, newest first. Only
+               change periods for a mode switch, not an explicit selection. */
+            const first = Array.isArray(response.available) ? response.available[0] : null;
+            if (data.period && response.found === false && first && first !== data.period) {
+              this._set({ key: first });
+              return;
+            }
+          }
+          this._resp = response;
           if (!this._ui.key && this._resp.key) this._ui.key = this._resp.key;
         } catch (err) {
-          if (key !== this._reqKey) return;
+          if (request !== this._request) return;
           this._ui.error = (err && (err.message || (err.body && err.body.message))) || String(err);
         }
         this._ui.loading = false;
@@ -342,6 +354,7 @@
       }
 
       _set(patch) {
+        if (["type", "key", "start", "end"].some((k) => Object.hasOwn(patch, k))) this._pickAvailable = false;
         Object.assign(this._ui, patch);
         this._maybeFetch();
         this._draw(true);
@@ -375,8 +388,12 @@
         const el = ev.target;
         const ctl = el && el.getAttribute && el.getAttribute("data-ctl");
         if (!ctl) return;
-        /* another period type or mode: start at its newest period */
+        /* A different period type starts at its newest period. */
         if (ctl === "type") this._set({ type: el.value, key: null });
+        else if (ctl === "mode" && el.value !== this._m.ui.mode) {
+          this._pickAvailable = true;
+          this._set({ mode: el.value });
+        }
         else if (ctl === "key") { if (el.value) this._set({ key: el.value }); }
         else if (ctl === "start" || ctl === "end") { if (el.value) this._set({ [ctl]: el.value }); }
         else this._set({ [ctl]: el.value });
