@@ -41,6 +41,10 @@ the integration: no re-pasting.
 
 ### Hybrid activity today
 
+![Hybrid Today view showing three stacked session bars and one expanded timeline](screenshot-hybrid-sessions.png)
+
+*Native card rendered with synthetic ESPAltherma hybrid data.*
+
 On supported hybrid systems, the Today tab shows measured compressor-on
 time and verified starts separately from the active and last recorded
 heating episodes. An episode can span gas support and a defrost without
@@ -51,6 +55,25 @@ and unknown time. The coverage line reports classified time, including
 observed idle time, and unknown time can include a sampling gap. Time
 before the first observation is not inferred. A dash means no confirmed
 value; zero with evidence means none was observed.
+
+For supported P1/P2 and ESPAltherma v1/v2 configurations, each observed
+heating session has a left-to-right bar. Segment width shows elapsed time,
+not energy or cost. Bars share the same scale: an unfilled track is simply
+a shorter session, while a striped segment is unknown time. Open a row
+to see the time range for each segment.
+
+| Segment | Meaning |
+|---|---|
+| **Heat pump** | The compressor was observed running without a boiler signal. |
+| **Heat pump + gas** | Both sources reported activity; the same time is counted only once. |
+| **Gas** | The boiler signal was active with the compressor off. |
+| **Defrost** | Defrost was reported. When the heating session is known to continue, it is not shown as a new session. |
+| **Unknown** | The required signals were missing, stale or disagreed; the card does not guess. |
+
+On ESPAltherma, the boiler signal represents heating demand, not
+independently measured gas combustion. A data gap does not prove a stop
+or a new start. Older episodes without phase data keep their existing
+duration; the card does not reconstruct individual phases from daily totals.
 
 ---
 

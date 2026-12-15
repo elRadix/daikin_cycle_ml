@@ -139,7 +139,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.5.3";
+  const CARD_VERSION = "1.5.4";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -180,6 +180,17 @@
 
   const I18N = {
     en: {
+      sessions: {
+        title: "Recent hybrid sessions today",
+        elapsed: "Elapsed",
+        active: "Last observed active",
+        empty: "No recorded sessions yet",
+        noPhases: "No phase breakdown recorded",
+        unknownStart: "Start not observed", unknownEnd: "End not observed",
+        basis: "Bars show elapsed session time, not measured compressor-on time.",
+        bridge: "Boiler phases use bridge boiler status.",
+        proxy: "Boiler phases use demand as a proxy, not a burner measurement.",
+      },
       hybrid: {
         title: "Hybrid activity today",
         compressorTime: "Measured compressor-on time",
@@ -225,6 +236,17 @@
       ago: "ago", today: "today", yesterday: "yesterday", show_all: "Show all", show_less: "Show less",
     },
     nl: {
+      sessions: {
+        title: "Recente hybride sessies vandaag",
+        elapsed: "Verstreken",
+        active: "Laatst actief gemeten",
+        empty: "Nog geen sessies vastgelegd",
+        noPhases: "Geen faseverdeling vastgelegd",
+        unknownStart: "Start niet gemeten", unknownEnd: "Einde niet gemeten",
+        basis: "De balken tonen verstreken sessietijd, niet de gemeten compressorbedrijfstijd.",
+        bridge: "Ketelfasen volgen de ketelstatus van de bridge.",
+        proxy: "Ketelfasen volgen de warmtevraag, geen meting van de brander.",
+      },
       hybrid: {
         title: "Hybride activiteit vandaag",
         compressorTime: "Gemeten compressorbedrijfstijd",
@@ -270,6 +292,17 @@
       ago: "geleden", today: "vandaag", yesterday: "gisteren", show_all: "Alles tonen", show_less: "Minder tonen",
     },
     fr: {
+      sessions: {
+        title: "Sessions hybrides récentes aujourd’hui",
+        elapsed: "Durée écoulée",
+        active: "Dernière observation : active",
+        empty: "Aucune session enregistrée",
+        noPhases: "Aucun détail des phases enregistré",
+        unknownStart: "Début non observé", unknownEnd: "Fin non observée",
+        basis: "Les barres montrent le temps écoulé de la session, pas le temps de marche mesuré du compresseur.",
+        bridge: "Les phases chaudière suivent l’état de la passerelle.",
+        proxy: "Les phases chaudière sont déduites de la demande, pas d’une mesure du brûleur.",
+      },
       hybrid: {
         title: "Activité hybride aujourd'hui",
         compressorTime: "Temps de marche mesuré du compresseur",
@@ -315,6 +348,17 @@
       ago: "plus tôt", today: "aujourd'hui", yesterday: "hier", show_all: "Tout afficher", show_less: "Afficher moins",
     },
     it: {
+      sessions: {
+        title: "Sessioni ibride recenti di oggi",
+        elapsed: "Tempo trascorso",
+        active: "Ultima osservazione: attiva",
+        empty: "Nessuna sessione registrata",
+        noPhases: "Nessun dettaglio delle fasi registrato",
+        unknownStart: "Inizio non osservato", unknownEnd: "Fine non osservata",
+        basis: "Le barre mostrano il tempo trascorso della sessione, non quello misurato del compressore.",
+        bridge: "Le fasi caldaia seguono lo stato del bridge.",
+        proxy: "Le fasi caldaia derivano dalla richiesta, non da una misura del bruciatore.",
+      },
       hybrid: {
         title: "Attività ibrida di oggi",
         compressorTime: "Tempo di funzionamento misurato del compressore",
@@ -509,6 +553,7 @@
     const hm = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" });
     const date = (day) => { const p = String(day).split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); };
     return {
+      lang,
       n0: (v) => (v === null || v === undefined || !isFinite(v) ? "—" : nf0.format(v)),
       n1: (v) => (v === null || v === undefined || !isFinite(v) ? "—" : nf1.format(v)),
       pct: (v) => (v === null || v === undefined || !isFinite(v) ? "—" : nf0.format(v) + " %"),
@@ -524,7 +569,14 @@
       dm: (day) => dm.format(date(day)),
       time: (ts) => hm.format(new Date(ts)),
       /* time today, weekday + time for an earlier day (#435: a run open since yesterday) */
-      since: (ts, nowMs) => {
+      since: (ts, nowMs, timeZone) => {
+        if (timeZone) {
+          try {
+            const clock = new Intl.DateTimeFormat(lang, { timeZone, hour: "2-digit", minute: "2-digit" });
+            const day = new Intl.DateTimeFormat(lang, { timeZone, weekday: "short" });
+            return (localDay(ts, timeZone) === localDay(nowMs, timeZone) ? "" : day.format(ts) + " ") + clock.format(ts);
+          } catch { /* use the browser clock when Home Assistant has no valid timezone */ }
+        }
         const d = new Date(ts), n = new Date(nowMs);
         return d.toDateString() === n.toDateString() ? hm.format(d) : wd.format(d) + " " + hm.format(d);
       },
@@ -678,6 +730,45 @@
     } catch { return ""; }
   }
 
+  function hybridSessions(rows, nowS) {
+    if (!Array.isArray(rows)) return null;
+    const valid = [];
+    for (const row of rows) {
+      const start = nonnegative(row?.start_ts), end = nonnegative(row?.end_ts);
+      if (start === null || end === null || start <= 0 || end <= start || end > nowS) continue;
+      const measured = [];
+      let invalid = !Array.isArray(row.segments);
+      for (const seg of invalid ? [] : row.segments) {
+        const a = nonnegative(seg?.start_ts), b = nonnegative(seg?.end_ts);
+        const phase = HYBRID_PHASES.indexOf(seg?.phase);
+        if (a === null || b === null || a < start || b > end || b <= a || phase < 0 || phase === HYBRID_PHASES.length - 1) {
+          invalid = true; break;
+        }
+        measured.push({ start: a, end: b, phase });
+      }
+      measured.sort((a, b) => a.start - b.start);
+      const parts = [];
+      const unknown = HYBRID_PHASES.length - 1;
+      let at = start;
+      for (const part of measured) {
+        if (part.start < at) { invalid = true; break; }
+        if (part.start > at) parts.push({ start: at, end: part.start, phase: unknown });
+        parts.push(part);
+        at = part.end;
+      }
+      if (at < end && parts.length) parts.push({ start: at, end, phase: unknown });
+      valid.push({ start, end, active: row.active === true && row.unknown_end !== true && nowS - end <= 90,
+        unknownStart: row.unknown_start === true, unknownEnd: row.unknown_end === true, parts: invalid ? [] : parts });
+    }
+    // Sort by actual timestamp, not localized label; never draw duplicate coverage.
+    valid.sort((a, b) => a.start - b.start || b.end - a.end);
+    const ordered = [];
+    for (const session of valid) {
+      if (!ordered.length || session.start >= ordered.at(-1).end) ordered.push(session);
+    }
+    return ordered;
+  }
+
   function hybridToday(payload, now, timeZone) {
     if (payload?.enabled !== true) return null;
     const validDay = typeof payload.day === "string" && payload.day === localDay(now, timeZone);
@@ -688,6 +779,9 @@
       observed, phases,
       compressor_s: validDay ? nonnegative(payload.compressor_s) : null,
       starts: Number.isInteger(starts) ? starts : null,
+      sessions: validDay ? hybridSessions(payload.sessions, now / 1000) : Array.isArray(payload.sessions) ? [] : null,
+      boilerEvidence: validDay ? payload.boiler_evidence : null,
+      timeZone,
     };
   }
 
@@ -788,7 +882,51 @@
     return seconds > 0 && seconds < 60 ? "<1 min" : f.dur(seconds / 60);
   }
 
-  function renderHybrid(td, t, f) {
+  function renderHybridSessions(h, t, f, ui) {
+    if (h.sessions === null) return "";
+    const msg = t.sessions, labels = t.hybrid.phases;
+    const makeClock = (timeZone, seconds) => new Intl.DateTimeFormat(f.lang, {
+      timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(seconds ? { second: "2-digit" } : {}),
+    });
+    let clock, exact;
+    try {
+      clock = makeClock(h.timeZone, false); exact = makeClock(h.timeZone, true);
+    } catch { clock = makeClock(undefined, false); exact = makeClock(undefined, true); }
+    const times = (part) => {
+      const fmt = part.start % 60 !== 0 || part.end % 60 !== 0 ? exact : clock;
+      return fmt.format(part.start * 1000) + "–" + fmt.format(part.end * 1000);
+    };
+    const longest = h.sessions.reduce((a, session) => Math.max(a, session.end - session.start), 1);
+    const legendPhases = new Set();
+    const rows = h.sessions.map((session) => {
+      const duration = session.end - session.start;
+      const open = ui.openHybrid?.has(String(session.start)) ? " open" : "";
+      const band = session.parts.map((part) => {
+        legendPhases.add(part.phase);
+        return `<i class="hybrid-phase p${part.phase}" style="width:${100 * (part.end - part.start) / duration}%"></i>`;
+      }).join("");
+      const detail = session.parts.map((part) =>
+        `<li data-session-phase="${HYBRID_PHASES[part.phase]}"><i aria-hidden="true" class="hybrid-phase p${part.phase}"></i>`
+        + `<span>${esc(labels[part.phase])}</span><span>${esc(times(part))}</span><b>${esc(hybridDuration(part.end - part.start, f))}</b></li>`
+      ).join("");
+      const bar = band ? `<span class="session-track" aria-hidden="true"><span style="width:${100 * duration / longest}%">${band}</span></span>` : "";
+      const notes = [session.active ? msg.active : "", session.unknownStart ? msg.unknownStart : "",
+        session.unknownEnd ? msg.unknownEnd : ""].filter(Boolean).join(" · ");
+      return `<details class="hybrid-session" data-hybrid-session="${session.start}"${open}><summary>`
+        + `<span class="session-line"><b>${esc(times(session))}</b><span>${esc(msg.elapsed)}: ${esc(hybridDuration(duration, f))}</span></span>`
+        + (notes ? `<span class="muted session-active">${esc(notes)}</span>` : "")
+        + bar + "</summary>"
+        + (detail ? `<ol class="session-detail">${detail}</ol>` : `<p class="muted">${esc(msg.noPhases)}</p>`) + "</details>";
+    }).join("");
+    const key = labels.map((label, i) => legendPhases.has(i)
+      ? `<li><i aria-hidden="true" class="hybrid-phase p${i}"></i>${esc(label)}</li>` : "").join("");
+    const evidence = h.boilerEvidence === "bridge_status" ? msg.bridge : h.boilerEvidence === "demand_proxy" ? msg.proxy : "";
+    return `<section class="hybrid-sessions" aria-label="${esc(msg.title)}"><div class="sect">${esc(msg.title)}</div>`
+      + (rows ? `<p class="muted session-basis">${esc(msg.basis)}${evidence ? " " + esc(evidence) : ""}</p>`
+        + (key ? `<ul class="session-key">${key}</ul>` : "") + rows : `<p class="muted">${esc(msg.empty)}</p>`) + "</section>";
+  }
+
+  function renderHybrid(td, t, f, ui) {
     const h = td.hybrid, msg = t.hybrid;
     const classified = h.observed > 0;
     const knownTimes = h.phases.map((v) => v || 0);
@@ -802,7 +940,8 @@
       + `<div class="tiles hybrid-counters">${tile(msg.compressorTime, hybridDuration(h.compressor_s, f))}`
       + tile(msg.compressorStarts, f.n0(h.starts)) + `</div>`
       + `<p class="muted hybrid-coverage">${esc(classified ? msg.coverage.replace("{time}", hybridDuration(h.observed, f)) : msg.noCoverage)}</p>`
-      + `<ul class="hybrid-phases">${phases}</ul><p class="muted hybrid-evidence">${esc(msg.evidence)}</p></section>`;
+      + `<ul class="hybrid-phases">${phases}</ul><p class="muted hybrid-evidence">${esc(msg.evidence)}</p></section>`
+      + renderHybridSessions(h, t, f, ui);
   }
 
   function renderToday(m, t, f, ui) {
@@ -815,13 +954,13 @@
       : (td.hybrid ? t.hybrid.idle : t.idle);
     s += `<div class="banner ${td.running ? "on" : ""}">`
       + `<span class="dot"></span><b>${td.running ? esc(MODE_ICON[td.mode] || "") + " " : ""}${esc(liveTitle)}</b>`
-      + (td.running && runFor !== null ? `<span class="muted">${hybridHeating ? "" : esc(t.run_for) + " "}${esc(f.dur(runFor))}${td.started_at ? " · " + esc(t.since) + " " + esc(f.since(td.started_at * 1000, m.now)) : ""}</span>` : "")
+      + (td.running && runFor !== null ? `<span class="muted">${hybridHeating ? "" : esc(t.run_for) + " "}${esc(f.dur(runFor))}${td.started_at ? " · " + esc(t.since) + " " + esc(f.since(td.started_at * 1000, m.now, td.hybrid?.timeZone)) : ""}</span>` : "")
       + (td.running && td.live_score !== null ? `<span class="pill" style="background:${qColor(td.live_score)}">${esc(t.live_score)} ${esc(f.n0(td.live_score))}</span>` : "")
       + `</div>`;
     if (td.running && !td.last_cycle_known && (td.cycles || 0) === 0) s += `<div class="note">ℹ️ ${esc(t.first_run)}</div>`;
     if (td.hybrid) {
       if (td.lastEpisode !== null) s += `<div class="muted hybrid-last">${esc(t.hybrid.lastEpisode)}: <b>${esc(f.dur(td.lastEpisode))}</b></div>`;
-      s += renderHybrid(td, t, f);
+      s += renderHybrid(td, t, f, ui);
     }
     s += `<div class="tiles">`
       + tile(t.cycles_today, f.n0(td.cycles))
@@ -1066,6 +1205,29 @@
     .hybrid-track { display: block; grid-column: 1 / -1; height: 4px; background: var(--divider-color); border-radius: 3px; overflow: hidden; }
     .hybrid-track i { display: block; height: 100%; background: var(--dcm-accent, #0097E0); border-radius: inherit; }
     [data-hybrid-phase="unknown_s"] .hybrid-track i { background: var(--secondary-text-color); }
+    .hybrid-sessions { margin: 10px 0; min-width: 0; color: var(--primary-text-color); }
+    .session-basis { margin: 2px 0 6px; }
+    .session-key { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 0; margin: 6px 0; list-style: none;
+      color: var(--secondary-text-color); font-size: .75em; }
+    .session-key li { display: flex; align-items: center; gap: 4px; }
+    .hybrid-session { padding: 6px 8px; border-radius: 8px; margin: 6px 0; background: var(--secondary-background-color); }
+    .hybrid-session summary { cursor: pointer; font-size: .87em; }
+    .hybrid-session summary:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 3px; }
+    .session-line { display: inline-flex; align-items: baseline; gap: 2px 8px; flex-wrap: wrap; }
+    .session-line > span { color: var(--secondary-text-color); white-space: normal; }
+    .session-active { display: block; margin-top: 3px; }
+    .session-track { display: block; height: 10px; background: var(--divider-color); border-radius: 5px; overflow: hidden; margin: 5px 0 1px; }
+    .session-track > span { display: flex; height: 100%; }
+    .hybrid-phase { display: block; height: 8px; width: 8px; flex-shrink: 0; border-radius: 2px; }
+    .session-track .hybrid-phase { height: 100%; border-radius: 0; }
+    .hybrid-phase.p0 { background: #238aca; } .hybrid-phase.p1 { background: #8d68d6; }
+    .hybrid-phase.p2 { background: #e3953a; } .hybrid-phase.p3 { background: #44acaa; }
+    .hybrid-phase.p4 { background: repeating-linear-gradient(130deg,var(--divider-color) 0 2px,var(--secondary-text-color) 2px 4px); }
+    .session-detail { display: grid; list-style: none; margin: 8px 0 0; padding: 0; gap: 4px; font-size: .78em; }
+    .session-detail li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px;
+      align-items: baseline; border-top: 1px solid var(--divider-color); padding-top: 4px; }
+    .session-detail span { overflow-wrap: anywhere; }
+    .session-detail b { white-space: nowrap; text-align: right; }
     .hint, .help { font-size: .78em; color: var(--secondary-text-color); margin-top: 8px; }
   `;
 
@@ -1154,7 +1316,8 @@
       const m = buildModel(this._hass, this._config, Date.now());
       const root = this.shadowRoot.getElementById("root");
     root.setAttribute("lang", m.lang);
-    dcmPatch(root, render(m, this._config, this._ui));
+    const openHybrid = new Set(Array.from(root.querySelectorAll("details[data-hybrid-session][open]"), (el) => el.dataset.hybridSession));
+    dcmPatch(root, render(m, this._config, { ...this._ui, openHybrid }));
     this._diagInfo = { lang: m.lang, ids: resolveEntities(this._hass, this._config) };
     this._diagDraw();
     if (!this._setup && window.DcmSetup) {
