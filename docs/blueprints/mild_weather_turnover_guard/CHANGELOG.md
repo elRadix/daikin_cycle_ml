@@ -5,6 +5,12 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.7.3] - 2026-12-15
+
+### Fixed
+
+- Restore verified owned holds without applying readiness or the minimum budget for new holds (#982).
+
 ## [1.7.2] - 2026-12-15
 
 ### Fixed

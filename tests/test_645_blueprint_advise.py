@@ -109,7 +109,7 @@ async def test_room_advises_stop_without_switching(hass: HomeAssistant, tmp_path
     await _run(hass)
     assert not calls["climate.set_hvac_mode"] and not calls["daikin_cycle_ml.notify"]
     [adv] = _advice(calls)
-    assert adv["action"] == "Stop the heating (climate.hp_room)" and adv["version"] == "1.5.3"
+    assert adv["action"] == "Stop the heating (climate.hp_room)" and adv["version"] == "1.5.4"
     assert adv["comfort_k"] < 0 and adv["comfort"].startswith("no heat") and adv["confidence"] == "medium"
     assert adv["entity"] == "climate.hp_room" and "room 21.6" in adv["why"]
     # a person switched it off; a frosty night: start
@@ -141,7 +141,7 @@ async def test_guard_advises_hold_and_release(hass: HomeAssistant, tmp_path: Pat
     await _run(hass)
     assert not calls["select.select_option"]
     adv = _advice(calls)[-1]          # the time pattern may run it too: the same advice
-    assert adv["action"] == "Hold the heat pump back (quiet_mode)" and adv["version"] == "1.7.2"
+    assert adv["action"] == "Hold the heat pump back (quiet_mode)" and adv["version"] == "1.7.3"
     assert adv["comfort_k"] < 0 and adv["confidence"] == "high"
     hass.states.async_set("select.hc_quiet_quiet_mode", "Always on")
     attrs["automation"]["outdoor_c"] = 6.5
@@ -168,7 +168,7 @@ async def test_learning_guard_advises_the_pause(hass: HomeAssistant, tmp_path: P
     await _run(hass)
     [adv] = _advice(calls)
     assert adv["action"] == "Pause automation.trim while the heating-curve advice learns"
-    assert adv["version"] == "1.3.1" and "comfort_k" not in adv and adv["expires_h"] == 24
+    assert adv["version"] == "1.3.2" and "comfort_k" not in adv and adv["expires_h"] == 24
     assert hass.states.get("automation.trim").state == "on"
     _open(hass, "automation.bp", adv["action"])
     attrs["automation"].update(curve_learning=False, curve_advice="keep")
@@ -194,7 +194,7 @@ async def test_sync_proposes_the_changed_points_first(hass: HomeAssistant, tmp_p
     assert not calls["number.set_value"]
     [adv] = _advice(calls)
     assert adv["action"] == "Write 1-02 35 → 33, 1-03 25 → 24.5" and adv["best_time"] == "now"
-    assert adv["version"] == "1.3.0" and adv["entity"] == "number.hc_fs_1_00"
+    assert adv["version"] == "1.3.1" and adv["entity"] == "number.hc_fs_1_00"
     assert "water 33 °C at -10 °C outdoor" in adv["why"]
     msg = calls["daikin_cycle_ml.notify"][0].data
     assert msg["title"] == "Daikin Cycle ML - proposed heating curve"

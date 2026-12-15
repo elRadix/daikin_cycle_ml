@@ -1,5 +1,13 @@
 # Changelog: Solar boost
 
+## [1.0.3] - 2026-12-15
+
+- Block a fresh boost while the grid is already importing above the configured
+  limit; keep the sustained-import delay for an existing boost (#978).
+- Require a known charge level when a battery-first threshold is set (#979).
+- Apply the room setpoint boost and its ceiling in the thermostat’s reported
+  temperature unit without lowering an already higher target (#975).
+
 ## [1.0.2] - 2026-12-14
 
 - Coordinate hot-water actuator ownership before writing, including restore

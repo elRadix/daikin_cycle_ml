@@ -22,7 +22,7 @@ blueprint:
     Re-import Solar Boost and Smart Hot Water together for shared hot-water
     ownership. Older imports can still write directly.
 
-    Version 1.0.2. Starts in Advise: it shows in the Efficiency card
+    Version 1.0.3. Starts in Advise: it shows in the Efficiency card
     (Control tab) when it would boost and how much solar it would use. Act
     and Ask open after the readiness checks and 14 days of advice with a
     score. Read the guide and the risks first:
@@ -126,7 +126,7 @@ blueprint:
           default: ""
           selector: {entity: {filter: [{domain: sensor}]}}
         import_tolerance_kw:
-          name: Stop when the grid delivers more than
+          name: Grid import limit for starting and stopping
           default: 0.5
           selector: {number: {min: 0, max: 5, step: 0.1, unit_of_measurement: kW}}
         stop_after_min:
@@ -150,7 +150,7 @@ blueprint:
           selector: {number: {min: 0, max: 20, step: 0.1, unit_of_measurement: kW}}
         battery_first_soc:
           name: Battery first up to
-          description: No boost starts while the home battery is below this charge. 0 = leave it to the plan (it already keeps the battery's charge apart).
+          description: No boost starts while the home battery is below this charge or its charge is unknown. 0 = leave it to the plan (it already keeps the battery's charge apart).
           default: 0
           selector: {number: {min: 0, max: 100, step: 5, unit_of_measurement: "%"}}
     notifications:
@@ -193,7 +193,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.0.2"
+  bp_version: "1.0.3"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"
   p1p2: "{{ ctl.get('p1p2') or {} }}"
@@ -231,12 +231,17 @@ variables:
   offset_up: !input offset_up_k
   room_up_max: !input room_up_k
   max_room: !input max_room_c
+  room_unit: "{{ state_attr(entity, 'temperature_unit') or auto.get('temperature_unit', '°C') if method == 'room' and entity else '°C' }}"
   room_up: "{{ [room_up_max, [0.5, ((boost.get('extra_k', 0.5) | float(0.5)) * 2) | round(0, 'ceil') / 2] | max] | min }}"
   boost_value: >-
     {% if method == 'switch' %}on{% elif method == 'performance' %}performance
     {% elif normal is number and method == 'target' %}{{ [normal + dhw_up, state_attr(entity, 'max') | float(60)] | min }}
     {% elif normal is number and method == 'offset' %}{{ [normal + offset_up, state_attr(entity, 'max') | float(10)] | min }}
-    {% elif normal is number and method == 'room' %}{{ [normal + room_up, max_room] | min }}{% endif %}
+    {% elif normal is number and method == 'room' %}
+      {% set ceiling = max_room * 1.8 + 32 if room_unit == '°F' else max_room %}
+      {% set increment = room_up * 1.8 if room_unit == '°F' else room_up %}
+      {% if normal < ceiling %}{{ ([normal + increment, ceiling] | min) | round(3) }}{% endif %}
+    {% endif %}
   budget_entity: "{{ p1p2.get('write_budget', '') if entity in p1p2.values() else '' }}"
   min_budget: !input min_write_budget
   budget_ok: "{{ not budget_entity or (states(budget_entity) | float(0)) > min_budget }}"
@@ -256,7 +261,7 @@ variables:
     {{ peak_kw is none or ((not peak_limit or peak_kw < peak_limit) and (month_kw is none or peak_kw < month_kw)) }}
   soc: "{{ solar.get('soc') }}"
   battery_first: !input battery_first_soc
-  battery_ok: "{{ not battery_first or soc is not number or soc >= battery_first }}"
+  battery_ok: "{{ not battery_first or (soc is number and soc >= battery_first) }}"
   min_on: !input min_on_min
   min_off: !input min_off_min
   # minutes since this automation's last hold / release (Daikin Cycle ML keeps the times)
@@ -265,12 +270,18 @@ variables:
     {% set t = [me_last.get('hold', 0) | float(0), me_last.get('release', 0) | float(0)] | max %}
     {{ ((as_timestamp(now()) - t) / 60) | round(1) if t > 0 else 9999 }}
   importing: "{{ trigger is defined and trigger.id == 'importing' }}"
+  # New boosts must not start while the meter already shows high import.
+  # An existing boost still uses the separate sustained-import stop trigger above.
+  grid_now_high: >-
+    {% set v = states(grid_in) | float(none) if grid_in else none %}
+    {% set kw = v / 1000 if v is not none and state_attr(grid_in, 'unit_of_measurement') == 'W' else v %}
+    {{ kw is not none and kw > import_tol }}
   usable: >-
     {{ method != 'notify' and entity != '' and states(entity) not in ['unknown', 'unavailable']
        and budget_ok and boost_value not in ['', none] }}
   want_on: >-
     {{ usable and not blocked and not active and solar.get('want', false) and comfort_ok and peak_ok
-       and battery_ok and not importing and since_change_min >= min_off }}
+       and battery_ok and not importing and not grid_now_high and since_change_min >= min_off }}
   # comfort, demand, defrost and the grid stop at once; the end of the window after the minimum time
   stop_now: "{{ not comfort_ok or not peak_ok or importing or solar.get('reason') == 'defrost' }}"
   want_off: "{{ active and (stop_now or (not solar.get('want', false) and since_change_min >= min_on)) }}"

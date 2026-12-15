@@ -28,6 +28,13 @@
 
 ### Fixed
 
+- Restore owned preheating, turnover holds and paused automations under their
+  release conditions (#972, #973, #982).
+- Reject duplicate curve bindings and do not count a no-op as a P1/P2 sync
+  (#970, #971).
+- Interpret Fahrenheit room readings and targets consistently; keep Solar Boost
+  from starting with high import or unknown required battery charge (#975, #978, #979).
+
 - Preserve Energy Dashboard battery meters and capacity when a manual charge level
   sensor is selected. Solar Planner reserves battery energy before recommending a
   heating boost and explains when it cannot verify that reserve (#956).

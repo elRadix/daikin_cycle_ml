@@ -57,7 +57,7 @@ async def test_preheat_offset_up_then_back_after_the_window(hass: HomeAssistant,
     rep = _reports(calls)[-1]
     assert rep["kind"] == "hold" and rep["blueprint"] == "cheap_hours_preheat" and rep["restore"] == 0.0
     assert 3.4 < rep["max_hold_h"] <= 3.5 and "Pre-heat" in rep["reason"] and calls["daikin_cycle_ml.notify"]
-    held = [{"entity": OFFSET, "automation": ME, "normal": 0.0, "new": 2.0}]
+    held = [{"entity": OFFSET, "automation": ME, "normal": 0.0, "value": 2.0}]
     hass.states.async_set(OFFSET, "2", {"min": -10, "max": 10})
     done = {"want": None, "reason": "done", "window": None}
     await _ctrl(hass, held=held, last={"hold": time.time() - 600})
@@ -80,7 +80,7 @@ async def test_coast_room_down_and_the_comfort_floor(hass: HomeAssistant, tmp_pa
     await _run(hass)
     assert [c.data["temperature"] for c in calls["climate.set_temperature"]] == [20.0]
     # at the comfort floor: back at once, inside the minimum time
-    await _ctrl(hass, held=[{"entity": ROOM, "automation": ME, "normal": 20.5, "new": 20.0}], last={"hold": time.time() - 60})
+    await _ctrl(hass, held=[{"entity": ROOM, "automation": ME, "normal": 20.5, "value": 20.0}], last={"hold": time.time() - 60})
     hass.states.async_set(DCM, "running", _attrs(ctl, _shift("coast"), room_c=19.4))
     await _run(hass)
     assert calls["climate.set_temperature"][-1].data["temperature"] == 20.5
@@ -108,7 +108,7 @@ async def test_guards_ceiling_demand_pause_and_solar(hass: HomeAssistant, tmp_pa
     await _run(hass)
     assert [c.data["value"] for c in calls["number.set_value"]] == [2.0]
     # the solar boost opens: solar wins, back at once
-    held = [{"entity": OFFSET, "automation": ME, "normal": 0.0, "new": 2.0}]
+    held = [{"entity": OFFSET, "automation": ME, "normal": 0.0, "value": 2.0}]
     await _ctrl(hass, held=held, last={"hold": time.time() - 60})
     hass.states.async_set(DCM, "running", _attrs(ctl, _shift(solar=True)))
     await _run(hass)

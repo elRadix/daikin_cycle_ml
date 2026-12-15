@@ -155,7 +155,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.0.3"
+  bp_version: "1.0.4"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   blocked: "{{ me != '' and me in (auto.get('blocked') or []) }}"
   p1p2: "{{ ctl.get('p1p2') or {} }}"
@@ -174,7 +174,7 @@ variables:
     {{ (state_attr(control_sensor, 'held') or []) | selectattr('entity', 'eq', entity)
     | selectattr('automation', 'eq', me) | first | default({}) if control_sensor and entity else {} }}
   active: "{{ mine != {} }}"
-  held_kind: "{{ 'preheat' if active and (mine.get('new') | float(0)) > (mine.get('normal') | float(0)) else 'coast' if active else '' }}"
+  held_kind: "{{ 'preheat' if active and (mine.get('value') | float(0)) > (mine.get('normal') | float(0)) else 'coast' if active else '' }}"
   normal: >-
     {% if active %}{{ mine.get('normal') }}
     {% elif method == 'offset' %}{{ states(entity) | float(none) }}

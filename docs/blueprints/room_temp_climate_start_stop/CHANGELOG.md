@@ -5,6 +5,13 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.5.4] - 2026-12-15
+
+### Fixed
+
+- Compare room temperature and setpoint in the same unit, including
+  explicitly selected Fahrenheit sensors (#975).
+
 ## [1.5.3] - 2026-12-15
 
 ### Changed
