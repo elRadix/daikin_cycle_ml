@@ -32,6 +32,7 @@ from .engine.thermal import _flow_dt_kw, dt_from_attrs, flow_from_attrs
 from .engine.timer_health import latest_source_report
 from .healthy_reference_diagnostics import status as _healthy_reference_status
 from .ml.features import FEATURE_NAMES
+from .ml_measurement_diagnostics import measurement_preflight
 from .storage import reports as _report_store
 from .storage.report_builder import REPORTS_STATE_KEY
 from .engine.thermal import boiler_signals_trusted as _boiler_signals_trusted
@@ -1057,6 +1058,7 @@ async def async_get_config_entry_diagnostics(
         "healthy_reference": _healthy_reference_status(
             snap, now=time.time(), p1p2_resolution=source_resolution if is_p1p2 else None,
         ),  # #831 offline shadow preflight
+        "measurement_evidence": measurement_preflight(snap, hass.states, now=time.time()),
         "adaptive": _adaptive_summary(coord),
         "clusters": await _cluster_summary(coord),
         "cop_analysis": await _cop_summary(coord),
