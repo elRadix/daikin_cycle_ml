@@ -8,6 +8,10 @@ from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
 
+_MAX_HEADER_IDENTIFIER = 128
+_MAX_HEADER_COUNTER = 2**63 - 1
+_DIGEST_DIGITS = frozenset("0123456789abcdef")
+
 
 class Role(Enum):
     """Distinguish control surfaces even when their numeric values coincide."""
@@ -89,19 +93,54 @@ class MonotonicStamp:
     seconds: int | float
 
 
-def _identifier(value: object) -> bool:
-    return type(value) is str and bool(value) and all(ch.isprintable() and not ch.isspace() for ch in value)
+@dataclass(frozen=True, slots=True)
+class BindingSnapshot:
+    """Declared route and revisions; equality is not proof of physical binding."""
+
+    resource: ResourceKey
+    endpoint: EndpointRef
+    fence: Fence
+    capability_fingerprint: str
+    source_revision: int
 
 
-def _valid_resource(value: object) -> bool:
-    return type(value) is ResourceKey and all(
-        _identifier(part) for part in (value.installation_id, value.component_id, value.mutex_group)
+@dataclass(frozen=True, slots=True)
+class EndpointObservationHeader:
+    """Declared identity and timing of one observation, with no telemetry payload."""
+
+    binding: BindingSnapshot
+    sequence: int
+    observed_at: MonotonicStamp
+
+
+@dataclass(frozen=True, slots=True)
+class SelectedEndpointObservation:
+    """Independently selected reference expected by the fixture or caller."""
+
+    binding: BindingSnapshot
+    sequence: int
+    observed_at: MonotonicStamp
+    max_age_s: int | float
+
+
+def _identifier(value: object, max_length: int | None = None) -> bool:
+    return (
+        type(value) is str
+        and bool(value)
+        and (max_length is None or len(value) <= max_length)
+        and all(ch.isprintable() and not ch.isspace() for ch in value)
     )
 
 
-def _valid_endpoint(value: object) -> bool:
+def _valid_resource(value: object, max_length: int | None = None) -> bool:
+    return type(value) is ResourceKey and all(
+        _identifier(part, max_length) for part in (value.installation_id, value.component_id, value.mutex_group)
+    )
+
+
+def _valid_endpoint(value: object, max_length: int | None = None) -> bool:
     return type(value) is EndpointRef and type(value.role) is Role and all(
-        _identifier(part) for part in (
+        _identifier(part, max_length) for part in (
             value.backend, value.registry_id, value.config_entry_id, value.device_id, value.channel,
         )
     )
@@ -191,3 +230,81 @@ def sample_fresh(observed: MonotonicStamp, max_age: int | float, now: MonotonicS
     """Check a nonnegative freshness limit with an inclusive end."""
     age, limit = _age(observed, now), _exact(max_age)
     return age is not None and limit is not None and age <= limit
+
+
+def _header_counter(value: object) -> bool:
+    return type(value) is int and 0 <= value <= _MAX_HEADER_COUNTER
+
+
+def valid_fence(fence: Fence) -> bool:
+    """Check bounded revision fields; no renewal, authorization, or ordering."""
+
+    return (
+        type(fence) is Fence
+        and _identifier(fence.epoch, _MAX_HEADER_IDENTIFIER)
+        and _header_counter(fence.generation)
+        and _header_counter(fence.owner_revision)
+    )
+
+
+def _fingerprint(value: object) -> bool:
+    return type(value) is str and len(value) == 64 and all(digit in _DIGEST_DIGITS for digit in value)
+
+
+def _valid_binding(binding: BindingSnapshot) -> bool:
+    return (
+        type(binding) is BindingSnapshot
+        and _valid_resource(binding.resource, _MAX_HEADER_IDENTIFIER)
+        and _valid_endpoint(binding.endpoint, _MAX_HEADER_IDENTIFIER)
+        and valid_fence(binding.fence)
+        and _fingerprint(binding.capability_fingerprint)
+        and _header_counter(binding.source_revision)
+    )
+
+
+def binding_matches(selected: BindingSnapshot, declared: BindingSnapshot) -> bool:
+    """Compare exact bounded shapes only, not provenance or permission."""
+
+    return _valid_binding(selected) and _valid_binding(declared) and selected == declared
+
+
+def _header_seconds(value: object) -> bool:
+    return (type(value) is int or type(value) is float) and 0 <= value <= _MAX_HEADER_COUNTER
+
+
+def _stamp_for_epoch(stamp: MonotonicStamp, epoch: str) -> bool:
+    return (
+        type(stamp) is MonotonicStamp
+        and type(stamp.epoch) is str
+        and len(stamp.epoch) == len(epoch)
+        and stamp.epoch == epoch
+        and _header_seconds(stamp.seconds)
+    )
+
+
+def observation_header_matches(
+    selected: SelectedEndpointObservation,
+    declared: EndpointObservationHeader,
+    now: MonotonicStamp,
+) -> bool:
+    """Confirm an exact independently selected header, not a measured value."""
+
+    if (
+        type(selected) is not SelectedEndpointObservation
+        or type(declared) is not EndpointObservationHeader
+        or not binding_matches(selected.binding, declared.binding)
+        or not _header_counter(selected.sequence)
+        or not _header_counter(declared.sequence)
+        or selected.sequence != declared.sequence
+        or not _header_seconds(selected.max_age_s)
+    ):
+        return False
+
+    epoch = selected.binding.fence.epoch
+    return (
+        _stamp_for_epoch(selected.observed_at, epoch)
+        and _stamp_for_epoch(declared.observed_at, epoch)
+        and _stamp_for_epoch(now, epoch)
+        and _exact(selected.observed_at.seconds) == _exact(declared.observed_at.seconds)
+        and sample_fresh(selected.observed_at, selected.max_age_s, now)
+    )
