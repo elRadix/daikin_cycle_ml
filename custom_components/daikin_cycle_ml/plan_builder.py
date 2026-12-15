@@ -303,14 +303,17 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         return float(span["t_mean"]) if span is not None else None
 
     pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now)
+    solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
     inp = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
            "solar_wh": pv.watt_hours, "measured_out": measured,
            "forecast_t": forecast_at,
            "runs": await _runs(conn, hours[0], hours[-1] + 3600.0, now),
            "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
            "dhw": dhw_inputs(coordinator, hours[0]), "house": house,
-           "solar_plan": (getattr(coordinator, "solar_plan", None) or {}).get("plan")}   # #641 PR 3
+           "solar_plan": solar_plan}   # #641 PR 3
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
+    if (solar_plan or {}).get("reason") == "battery_unverified":
+        res["solar_plan_reason"] = "battery_unverified"
     if pv.status is not None:
         res.setdefault("input_freshness", {})["pv"] = pv.status
     if weather_status := weather.get("cache_status"):

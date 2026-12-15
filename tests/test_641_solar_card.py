@@ -59,7 +59,7 @@ async def _responses(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> di
     async def soc_stats(hass: HomeAssistant, entity: str, days: int) -> list[dict[str, Any]]:
         return []
     monkeypatch.setattr(co, "_room_statistics", soc_stats)
-    hass.states.async_set("sensor.bat_soc", "95")
+    hass.states.async_set("sensor.bat_soc", "100")  # Configured default target met; no reserve evidence needed.
     c.options = {**c.options, "floor_area_m2": 120, "heating_system": "underfloor", "screed_cm": 6}
     conn = c.db._require()
     sv = await st.async_refresh(hass, c, now=now)

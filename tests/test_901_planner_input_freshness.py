@@ -147,3 +147,16 @@ def test_cache_panel_fits_and_clears_after_keyboard_navigation_and_recovery() ->
         capture_output=True, text=True, timeout=90, check=False,
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_unverified_battery_note_is_localized_and_clears() -> None:
+    notes = {"en": "No solar boost suggested", "nl": "Geen zonneboost voorgesteld",
+             "fr": "Pas de boost solaire proposé", "it": "Nessun boost solare suggerito"}
+    cases = {lang: _case({}, lang) for lang in notes}
+    for case in cases.values():
+        case["states"][PLAN]["attributes"]["solar_plan_reason"] = "battery_unverified"
+    out = _node({"clear": _case({}), **cases})["cases"]
+    for tab in ("today", "plan"):
+        assert notes["en"] not in _text(out["clear"]["html"][tab])
+        for lang, note in notes.items():
+            assert note in _text(out[lang]["html"][tab])

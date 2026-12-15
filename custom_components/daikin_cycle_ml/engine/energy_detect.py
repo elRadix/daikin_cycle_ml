@@ -268,6 +268,10 @@ def detect(prefs: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]
             lines[key] = _line("override", "user", entities=[val], **{
                 k: lines[key].get(k) for k in ("forecast_entries", "forecast")
             })
+        elif key == "battery" and isinstance(val, str) and val:
+            # Override the charge-level sensor, not the dashboard's energy meters.
+            lines[key] = {**lines[key], "status": "override", "from": "user",
+                          "entity": val, "soc": val, "soc_from": "user"}
         elif val not in (None, "", 0):
             lines[key] = _line("override", "user", **({"litres": val} if key == "tank" else {"entity": val}))
     missing = [k for k in LINES if lines[k]["status"] == "missing"]
