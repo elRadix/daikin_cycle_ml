@@ -21,15 +21,11 @@
 
   function unitOf(T, u) { return u === "kwh" ? T.kwh : u === "h" ? T.h : u === "min" ? T.min : u; }
 
-  /* change chip: +3.2 % in green / red by what is better; grey when neutral */
-  function chip(m, row, f) {
+  /* A raw change describes the period; only the backend verdict judges it. */
+  function chip(row, f) {
     if (row.delta === null && row.pct === null) return "";
-    const better = P.better[row.k];
-    const up = (row.pct !== null ? row.pct : row.delta) > 0;
-    const zero = (row.pct !== null ? Math.abs(row.pct) < 0.5 : Math.abs(row.delta) < 1e-9);
-    const cls = zero || better === undefined || better === null ? "n" : (up === better ? "g" : "b");
     const txt = row.pct !== null ? (row.pct > 0 ? "+" : "") + f(row.pct, 1) + " %" : (row.delta > 0 ? "+" : "") + f(row.delta, row.dec);
-    return `<span class="chg ${cls}">${P.model.esc(txt)}</span>`;
+    return `<span class="chg n">${P.model.esc(txt)}</span>`;
   }
 
   function select(name, label, value, opts) {
@@ -125,7 +121,7 @@
   function tile(m, t, f) {
     const E = P.model.esc;
     return `<div class="tile"><div class="tk">${E(m.T.m[t.k])}</div><div class="tv">${E(f(t.value, t.dec))}`
-      + (t.unit ? ` <small>${E(unitOf(m.T, t.unit))}</small>` : "") + `</div><div class="tb">${chip(m, t, f)}${spark(hist(m, t.k))}</div></div>`;
+      + (t.unit ? ` <small>${E(unitOf(m.T, t.unit))}</small>` : "") + `</div><div class="tb">${chip(t, f)}${spark(hist(m, t.k))}</div></div>`;
   }
 
   function verdictList(m, f) {
@@ -246,9 +242,14 @@
 
   function compare(m, f) {
     const T = m.T, E = P.model.esc;
-    let h = `<div class="tw"><table class="cmp"><tr><th>${E(T.metric)}</th><th>${E(m.label)}</th><th>${E(m.refFound ? m.refLabel : T.ref_p)}</th><th>${E(T.change)}</th></tr>`
-      + m.rows.map((r) => `<tr><td>${E(T.m[r.k] || r.k)}</td><td class="r">${E(f(r.value, r.dec))}</td><td class="r">${E(f(r.ref, r.dec))}</td><td class="r">${chip(m, r, f)}</td></tr>`).join("")
-      + `</table></div>`;
+    const header = (text) => `<th scope="col">${E(text)}</th>`;
+    const h = `<div class="tw cmp-scroll" tabindex="0" role="region" aria-label="${E(T.tabs.compare)}"><table class="cmp"><thead><tr>`
+      + header(T.metric) + header(m.label || T.this_p) + header(m.refFound ? m.refLabel || T.ref_p : T.ref_p) + header(T.change)
+      + `</tr></thead><tbody>`
+      + m.rows.map((r) => {
+        const unit = r.unit ? ` <small>${E(unitOf(T, r.unit))}</small>` : "";
+        return `<tr><th scope="row">${E(T.m[r.k] || r.k)}${unit}</th><td class="r">${E(f(r.value, r.dec))}</td><td class="r">${E(f(r.ref, r.dec))}</td><td class="r">${chip(r, f)}</td></tr>`;
+      }).join("") + `</tbody></table></div>`;
     return h + histChart(m, f, "el_per_dd", T.m.el_per_dd, 2);
   }
 
@@ -256,7 +257,7 @@
   function why(m, f) {
     const T = m.T, E = P.model.esc;
     if (!m.overall) return "";
-    if (m.overall === "incomplete") return `<button type="button" class="why incomplete" data-tab="overview">${E(P.model.fill(T.partial, m.coverage))}</button>`;
+    if (m.overall === "incomplete") return `<button type="button" class="why incomplete" data-tab="overview">${E(m.comparisonNote)}</button>`;
     const off = m.judged.filter((j) => j.v === "watch" || j.v === "act")
       .sort((a, b) => (a.v === "act" ? 0 : 1) - (b.v === "act" ? 0 : 1));
     const list = off.map((j) => (T.v_text[j.k] || j.k) + " " + (j.pct !== null ? (j.pct > 0 ? "+" : "") + f(j.pct, 1) + " %" : j.delta !== null ? (j.delta > 0 ? "+" : "") + f(j.delta, 1) : "")).join("; ");
@@ -482,7 +483,7 @@
     h += why(m, f) + tabs(m);
     if (m.loading) h += `<div class="muted" role="status">${E(T.loading)}</div>`;
     if (!m.finalised) h += `<div class="note">${E(T.open)}</div>`;
-    if (m.partial) h += `<div class="note">${E(P.model.fill(T.partial, m.coverage))}</div>`;
+    if (m.partial && m.overall !== "incomplete") h += `<div class="note">${E(m.comparisonNote)}</div>`;
     h += `<div class="panel" role="tabpanel">${PANELS[m.ui.tab](m, f)}</div>`;
     return h + `</div>`;
   }

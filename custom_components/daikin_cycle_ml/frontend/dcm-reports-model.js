@@ -225,7 +225,14 @@
     m.data = data;
     m.finalised = !!r.finalised;
     m.partial = !!cmp.partial && !!(r.reference && r.reference.found);
-    m.coverage = { n: num(data.n_days_recorded) || 0, d: num(data.n_days) || 0 };
+    const coverage = num(data.coverage_days), n = num(data.n_days_recorded), days = num(data.n_days);
+    /* Match report_compare.is_partial. Only combined coverage is exposed by
+       the service; missing coverage cannot locate the incomplete side. */
+    m.comparisonNote = m.partial
+      ? coverage === null ? T.partial : coverage >= 0.8 ? T.partial_ref
+        : n !== null && n >= 0 && days !== null && n < days ? fill(T.partial_current_days, { n, d: days })
+        : T.partial_current
+      : T.ungraded;
     m.refKey = r.reference && r.reference.key;
     m.refFound = !!(r.reference && r.reference.found);
     m.refLabel = periodLabel(m.ptype, m.refKey, lang, T);
@@ -237,7 +244,7 @@
     }));
     m.rows = ROWS.map(([k, unit, dec]) => ({
       k, unit, dec, value: k === "cop_matched" ? num(d(k).cur) : val(k), ref: num(d(k).ref),
-      delta: num(d(k).delta), pct: num(d(k).delta_pct), better: P.better ? P.better[k] : undefined,
+      delta: num(d(k).delta), pct: num(d(k).delta_pct),
     })).filter((row) => row.value !== null || row.ref !== null);
     /* the COP verdict is judged on the weather-matched COP when there is one */
     const judgedOn = (k) => (k === "cop" && metrics.cop_matched ? "cop_matched" : k);
@@ -279,14 +286,6 @@
       lwt: num(data.lwt_mean), ret: num(data.return_mean), dt: num(data.dt_mean), flow: num(data.flow_mean), dd: num(der.dd) };
     return m;
   }
-
-  /* higher is better (true), lower is better (false), neutral (null): the
-     colour of a change; same table as engine/report_compare.METRICS */
-  P.better = {
-    cop: true, cop_matched: true, el_per_dd: false, run_mean_min: true, starts_per_h: false, quality_mean: true,
-    buh_min: false, buh_share_pct: false, alerts_total: false, ml_anomalies: false,
-    ua_w_k: false, forecast_wape_pct: false,
-  };
 
   Object.assign(P, { model: { DOMAIN, LANGS, TYPES, MODES, AGAINST, TABS, HISTORY, SUFFIX, TILES, ROWS,
     esc, num, fill, pickLang, resolveEntities, entryOf, uiState, request, periodLabel, step, buildModel, isoDay, rangeOf } });
