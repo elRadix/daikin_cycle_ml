@@ -204,16 +204,23 @@
     const lang = pickLang(hass, config, at("cycle_state"));
     const ok = REQUIRED_ROLES.every((r) => ids[r]);
     const specs = at("hp_specs");
-    const tp = st("thermal_power_live"), a = (tp && tp.attributes) || {};
+    const tp = st("thermal_power_live"), heat = num(tp && tp.state);
+    /* Home Assistant can retain the last attributes on an unavailable entity. */
+    const a = heat !== null && tp.attributes ? tp.attributes : {};
+    const compressor = st("compressor_running");
+    const compressorState = String(compressor && compressor.state).toLowerCase();
+    const running = on(compressorState) ? true : ["off", "false", "0", "no"].includes(compressorState) ? false : null;
     const live = {
-      heat: num(tp && tp.state), power: num(a.input_power_w), cop: num(a.input_cop), rps: num(a.input_rps),
+      heat, power: num(a.input_power_w), cop: num(a.input_cop), rps: num(a.input_rps),
       lwt: num(a.lwt_c), outdoor: num(a.outdoor_c), target: num(a.lw_setpoint_c),
-      running: isOn("compressor_running"), defrost: isOn("defrost_active"), dhw: isOn("dhw_active"), buh: isOn("buh_active"),
+      running, defrost: isOn("defrost_active"), dhw: isOn("dhw_active"), buh: isOn("buh_active"),
     };
     /* the unit runs the backup heater during a defrost and while the water
        recovers: part of the defrost, not a capacity or settings problem */
+    const t0 = now === undefined ? Date.now() / 1000 : now;
     const lastDefrost = num(at("defrost_count_today").last_defrost_ts);
-    live.buhDefrost = live.buh && (live.defrost || (lastDefrost !== null && (now === undefined ? Date.now() / 1000 : now) - lastDefrost <= DEFROST_BUH_S));
+    const defrostAge = lastDefrost !== null && lastDefrost <= t0 ? t0 - lastDefrost : null;
+    live.buhDefrost = live.buh && (live.defrost || (defrostAge !== null && defrostAge <= DEFROST_BUH_S));
     const L = limits(specs, live.outdoor, live.lwt);
     /* #478: delivering more than the maximum proves the maximum is too low
        there: raise it to what the unit does now */
@@ -242,18 +249,25 @@
        integration): not in the first 30 min of a run or 20 min after a
        defrost. */
     const trk = a.lwt_tracking && typeof a.lwt_tracking === "object" ? a.lwt_tracking : null;
-    const t0 = now === undefined ? Date.now() / 1000 : now, started = num(at("current_cycle").started_at);
+    const started = num(at("current_cycle").started_at);
     const settled = trk ? trk.hold === null && num(trk.gap_k) !== null
-      : !(started !== null && t0 - started < SETTLE_S) && !(lastDefrost !== null && t0 - lastDefrost < RECOVER_S);
+      : !(started !== null && t0 - started < SETTLE_S) && !(defrostAge !== null && defrostAge < RECOVER_S);
     live.settled = settled; live.trackHold = trk ? trk.hold : null;
     const lagging = settled && live.target !== null && live.lwt !== null
       && (trk ? num(trk.gap_k) < -LAG_K : live.lwt < live.target - LAG_K);
     const fullSpeed = L.fTop !== null && live.rps !== null && live.rps >= TOP * L.fTop;
-    const atLimit = lagging && (L.fTop !== null ? fullSpeed : loads.thermal !== null && loads.thermal >= BAD);
+    // Current-cycle states are canonical; a positive DHW or defrost signal
+    // can veto a retained heating cycle during a mode transition.
+    const heating = st("current_cycle")?.state === "heating" && !live.dhw && !live.defrost && !live.buhDefrost;
+    const atLimit = live.running === true && heating && lagging
+      && (L.fTop !== null ? fullSpeed : loads.thermal !== null && loads.thermal >= BAD);
     const nearSpeed = L.fTop !== null && live.rps !== null && live.rps >= (WATCH / 100) * L.fTop;
     let lvl, key;
-    if (!live.running) { lvl = "info"; key = "idle"; }
-    else if (live.defrost || live.buhDefrost) { lvl = "info"; key = "defrost"; }
+    if (live.defrost) { lvl = "info"; key = "defrost"; }
+    else if (live.running === null || live.heat === null) { lvl = "info"; key = "data_missing"; }
+    else if (!live.running) { lvl = "info"; key = "idle"; }
+    else if (live.buhDefrost) { lvl = "info"; key = "defrost"; }
+    else if (!heating) { lvl = "info"; key = "heating_only"; }
     else if (loads.thermal === null && loads.compressor === null) { lvl = "info"; key = "no_limits"; }
     else if (atLimit) { lvl = "bad"; key = live.buh ? "at_limit_buh" : "at_limit"; }
     else if (live.buh) { lvl = "watch"; key = "buh_on"; }

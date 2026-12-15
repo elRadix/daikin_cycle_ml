@@ -9,6 +9,7 @@ overflow, the profile panel saves through set_model_profile, the editor.
 """
 from __future__ import annotations
 
+import html
 import json
 import math
 import random
@@ -100,6 +101,17 @@ FIXTURE_NOW = 1795093200          # the fixture's now (2026-11-19 14:00 +01:00)
 
 def _cases() -> dict:
     c = {lang: _with_profile(_case(lang)) for lang in ("en", "nl", "fr")}
+    for lang in ("en", "nl", "fr", "it"):
+        live_case = lambda: _with_profile(_case(lang))  # noqa: E731
+        c[f"thermal_unavailable_{lang}"] = _set(
+            _set(live_case(), "thermal_power_live", "unavailable", input_rps=95), "buh_active", "on"
+        )
+        c[f"compressor_unavailable_{lang}"] = _set(
+            _set(live_case(), "thermal_power_live", input_rps=95), "compressor_running", "unavailable"
+        )
+        c[f"genuine_off_{lang}"] = _set(
+            _set(live_case(), "thermal_power_live", "0", input_rps=0), "compressor_running", "off"
+        )
     c["plain"] = _case("en")                                   # datasheet only: no max heat, no speed range
     # #478: at its limit = full confirmed speed AND water > 2 K below target (34 °C)
     c["limit"] = _set(_with_profile(_case("en")), "thermal_power_live", input_rps=95, lwt_c=31.5)
@@ -119,6 +131,14 @@ def _cases() -> dict:
     c["near"] = _set(_with_profile(_case("en")), "thermal_power_live", input_rps=86)
     c["idle"] = _set(_with_profile(_case("en")), "compressor_running", "off")
     c["defrost"] = _set(_with_profile(_case("en")), "defrost_active", "on")
+    c["defrost_compressor_stopped"] = _set(
+        _set(_set(_with_profile(_case("en")), "compressor_running", "off"), "buh_active", "on"),
+        "defrost_active", "on",
+    )
+    c["buh_defrost_future"] = _set(_set(_with_profile(_case("en")), "buh_active", "on"),
+                                   "defrost_count_today", last_defrost_ts=FIXTURE_NOW + 600)
+    c["limit_defrost_future"] = _set(json.loads(json.dumps(c["limit"])), "defrost_count_today",
+                                     last_defrost_ts=FIXTURE_NOW + 600)
     # prod-1 (v1.37.0): the backup heater on 10 min after a defrost: the water
     # recovers, part of the defrost; 2 h later it is real backup-heater use
     rec = _set(_with_profile(_case("en")), "buh_active", "on")
@@ -212,6 +232,8 @@ def test_loads_against_the_profile_limits(out):
     ("plain", "info", "no_limits"), ("limit", "bad", "at_limit"), ("limit_buh", "bad", "at_limit_buh"),
     ("fast_on_target", "watch", "near_limit"), ("buh_reserve", "watch", "buh_on"),
     ("near", "watch", "near_limit"), ("idle", "info", "idle"), ("defrost", "info", "defrost"), ("cop_low", "good", "ok"),
+    ("defrost_compressor_stopped", "info", "defrost"),
+    ("buh_defrost_future", "watch", "buh_on"), ("limit_defrost_future", "bad", "at_limit"),
     ("buh_recovery", "info", "defrost"), ("buh_late", "watch", "buh_on"),
     # #623: warm-up, a rising water and a window still collecting are no limit
     # (full speed: near its limit); a settled hour 3 K short at top speed is
@@ -221,6 +243,25 @@ def test_loads_against_the_profile_limits(out):
 ])
 def test_verdicts(out, case, lvl, key):
     assert (out["cases"][case]["lvl"], out["cases"][case]["key"]) == (lvl, key)
+
+
+@pytest.mark.parametrize("lang", ["en", "nl", "fr", "it"])
+def test_missing_live_data_is_neutral_without_misreporting_valid_readings(out, lang):
+    cases = out["cases"]
+    i18n = out["i18n"][lang]
+    thermal = cases[f"thermal_unavailable_{lang}"]
+    compressor = cases[f"compressor_unavailable_{lang}"]
+    for result in (thermal, compressor):
+        assert (result["lvl"], result["key"], result["atLimit"]) == ("info", "data_missing", False)
+        assert i18n["v_data_missing"] in result["html"]
+        assert i18n["headroom"] not in result["html"]
+    assert i18n["buh_reported"] in thermal["html"]
+    assert all(value is None for value in thermal["loads"].values())
+    assert compressor["loads"]["thermal"] > 0
+    assert compressor["loads"]["compressor"] == 100
+    off = cases[f"genuine_off_{lang}"]
+    assert off["key"] == "idle"
+    assert off["loads"]["compressor"] == 0
 
 
 def test_missing_limits_are_said_not_invented(out):
@@ -407,3 +448,57 @@ def test_more_heat_than_the_estimate_raises_the_maximum(out):
     text = _text(r["html"])
     assert "Delivers more than the estimate" in text and "the maximum is at least 11.0 kW" in text
     assert "AT ITS LIMIT" not in text
+
+
+def test_heating_curve_verdict_requires_confirmed_space_heating():
+    """Keep live dials in non-heating modes without reusing heating advice."""
+    cases = {}
+    for lang in ("en", "nl", "fr", "it"):
+        active = _set(_with_profile(_case(lang)), "thermal_power_live", input_rps=95, lwt_c=31.5)
+        for mode in ("heating", "dhw", "cooling", "unknown", "unavailable", "missing", "dhw_override", "defrost"):
+            example = json.loads(json.dumps(active))
+            if mode == "missing":
+                entity_id = next(k for k, v in example["entities"].items()
+                                 if v["translation_key"] == "current_cycle")
+                del example["states"][entity_id]
+            elif mode in ("dhw_override", "defrost"):
+                _set(example, "current_cycle", "heating")
+                _set(example, "dhw_active" if mode == "dhw_override" else "defrost_active", "on")
+            else:
+                _set(example, "current_cycle", mode)
+            cases[f"{lang}_{mode}"] = example
+
+    results = _run(cases)
+    for name, result in results["cases"].items():
+        lang, mode = name.split("_", 1)
+        heating = results["cases"][f"{lang}_heating"]
+        assert result["atLimit"] is (mode == "heating"), name
+        assert result["loads"] == heating["loads"], name
+        key = {"heating": "at_limit", "defrost": "defrost"}.get(mode, "heating_only")
+        assert result["key"] == key, name
+        assert results["i18n"][lang][f"v_{key}"] in html.unescape(_text(result["html"])), name
+        if mode == "defrost":
+            assert result["loads"]["thermal"] > 0 and result["loads"]["compressor"] > 0, name
+            assert 'class="dials"' in result["html"], name
+            assert 'class="room"' not in result["html"], name
+            assert 'class="house"' not in result["html"], name
+            assert 'class="room"' in heating["html"], name
+
+
+def test_live_verdict_precedence_with_overlapping_signals():
+    cases = {}
+    for expected, compressor, thermal, defrost in (
+        ("defrost", "unavailable", "unavailable", "on"),
+        ("data_missing", "off", "unavailable", "off"),
+        ("idle", "off", "0", "off"),
+        ("heating_only", "on", "6.4", "off"),
+    ):
+        case = _set(_with_profile(_case("en")), "current_cycle", "cooling")
+        case = _set(case, "thermal_power_live", thermal)
+        case = _set(case, "compressor_running", compressor)
+        cases[expected] = _set(case, "defrost_active", defrost)
+    result = _run(cases)["cases"]
+    for expected in cases:
+        assert (result[expected]["lvl"], result[expected]["key"], result[expected]["atLimit"]) == (
+            "info", expected, False
+        )

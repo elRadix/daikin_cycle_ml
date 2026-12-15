@@ -45,6 +45,13 @@
 - Package the existing brand logo at Home Assistant's standard and
   high-density sizes, and declare the optional blueprint components
   used by Planner & Control (#1006).
+- Show incomplete Performance readings as unavailable instead of
+  mistaking them for an idle compressor or spare heating capacity (#1038).
+- Show Performance heating-curve advice only during confirmed space
+  heating; live measurements remain visible (#1039).
+- Show active defrost even when the compressor is stopped, and ignore
+  future defrost timestamps when assessing recovery. Live measurements
+  remain visible while heating reserve is withheld (#1040).
 
 - Keep card Settings read-only unless Home Assistant confirms admin
   access. Save and diagnostics use the selected Daikin installation;
