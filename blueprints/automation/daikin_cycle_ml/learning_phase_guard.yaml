@@ -13,7 +13,7 @@ blueprint:
     chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.3.1. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.3.2. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
     blueprint has control. 1.2.0 has an Advise mode: it changes nothing and shows what it would do, when and the effect to expect. 1.3.0 adds Ask: the advice comes with Apply / Dismiss buttons and is done after a tap. Read the guide and the risks first:
     https://github.com/elRadix/daikin_cycle_ml/blob/main/docs/BLUEPRINTS.md

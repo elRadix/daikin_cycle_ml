@@ -17,7 +17,7 @@ blueprint:
     go to the notify target chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.7.2. Auto uses P1/P2 quiet mode only on units that accept it
+    Version 1.7.3. Auto uses P1/P2 quiet mode only on units that accept it
     (split hybrids, possibly the EJHA monobloc hybrids): full-electric units
     ignore a quiet mode change while Home Assistant shows it as done.
     Reports what it does to Daikin Cycle ML (who controls the

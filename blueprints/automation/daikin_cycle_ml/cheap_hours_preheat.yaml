@@ -18,7 +18,7 @@ blueprint:
     coast lowers it, and everything goes back when the window ends.
 
 
-    Version 1.0.3. Starts in Advise: the Efficiency card (Control tab) shows
+    Version 1.0.4. Starts in Advise: the Efficiency card (Control tab) shows
     when it would pre-heat or coast. With a dynamic tariff, advice can be
     scored afterwards using the prices you paid. Act and Ask require readiness
     checks, 14 days in Advise, and a scored outcome. Read the guide and the risks first:
