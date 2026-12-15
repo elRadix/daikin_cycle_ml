@@ -156,6 +156,7 @@
       }
       draw();
     });
+    draw.refreshScope = () => { if (scope !== scopeKey()) draw(); };
     return draw;
   }
   /* DCM-DIAG:END */
@@ -308,7 +309,7 @@
         this._hass = hass;
         if (this._config) this._prepareHistory();
         if (this._ids && D.appendLive(this._buf, hass, this._ids, Date.now() / 1000)) this._sig = null;
-        this._draw(); this._setup?.refreshPermissions?.();
+        this._draw(); this._setup?.refreshPermissions?.(); this._diagDraw?.refreshScope();
       }
 
       get hass() { return this._hass; }

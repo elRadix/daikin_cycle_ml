@@ -93,6 +93,20 @@ const D=JSON.parse(fs.readFileSync(0,"utf8"));
       await copy.click();
       await p.waitForFunction(()=>window.diagChecks.clipboard!==null);
       assert.deepEqual(JSON.parse(await p.evaluate(()=>window.diagChecks.clipboard)),{data:{source:{fixture:"second only"}}},c.tag);
+      // A registry-only B→A→B round trip invalidates the first B request even when readings did not change.
+      await p.evaluate(()=>{window.deferDiag=true;window.finishDiag=null;window.diagChecks.clipboard=null;});
+      await copy.click();
+      await p.waitForFunction(()=>typeof window.finishDiag==="function");
+      await p.evaluate(()=>{
+        const h=window.el._hass;
+        window.el.hass={...h,devices:{...h.devices,chosen:{...h.devices.chosen,config_entry_id:"fixture_selected"}}};
+        window.el.hass=h;
+        window.deferDiag=false;
+        window.finishDiag({data:{source:{fixture:"old second request"}}});
+      });
+      await p.evaluate(()=>new Promise(resolve=>setTimeout(resolve,0)));
+      assert.equal(await p.evaluate(()=>window.diagChecks.clipboard),null,c.tag+" ignores prior scope generation");
+      assert.doesNotMatch(await copy.evaluate(el=>el.parentElement.parentElement.textContent),/Collecting|Copied/);
       await gear.press("Enter");
       await save.waitFor({state:"hidden"});
       assert.deepEqual(errors,[],c.tag);

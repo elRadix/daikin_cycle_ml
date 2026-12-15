@@ -144,6 +144,7 @@
       }
       draw();
     });
+    draw.refreshScope = () => { if (scope !== scopeKey()) draw(); };
     return draw;
   }
   /* DCM-DIAG:END */
@@ -257,7 +258,7 @@
         this._draw();
       }
 
-      set hass(hass) { this._hass = hass; this._maybeFetch(); this._draw(); this._setup?.refreshPermissions?.(); }
+      set hass(hass) { this._hass = hass; this._maybeFetch(); this._draw(); this._setup?.refreshPermissions?.(); this._diagDraw?.refreshScope(); }
 
       get hass() { return this._hass; }
 
