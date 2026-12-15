@@ -63,3 +63,11 @@ Use a counted fake adapter and journal with barriers around prepare, reservation
 - **Unresolved storage proof:** atomicity and crash durability of the chosen existing abstraction (including partial writes, cancellation, rollback, schema/version upgrade/downgrade and genuine initial bootstrap), unique ownership index, safe bound on live memory/storage, compaction safety and replay tombstone eviction proof. Preserve legacy stores and histories. Do not equate application-save completion with hard-crash durability without evidence.
 - **Unresolved control proof:** stable physical alias pairing and role-level evidence under multi-entry/legacy overlap, device-specific correlated readback and hardware safety/interlocks, native optimistic-state separation, typed restore for compound operations, pause fences under actual async lifecycle, scheduler responsiveness, budget and reserve handling. Mock adapter and zero actual services must be independently verified before any gate change.
 - **Review requirements:** exact commit + native mock test inventory, old/missing/corrupt snapshot and storage-failure tests, restore/override cases, lifecycle and freeze/jump/reboot coverage, parity regressions with current blueprints, no unbounded task/queue growth, exact hosted CI+100% combined coverage and HACS/Hassfest/required gates. Owners: architecture/pure types, guarded gateway B, journal/recovery C, integration and independent review separate. The 63 existing tests do not satisfy these acceptance gates. Field recovery, outages and real pairing remain unverified; any future real equipment gate needs distinct authorization and field evidence, not merely green CI.
+
+## 6. Isolated reservation specification
+
+The test-side fake store specifies an atomic PREPARED reservation, including
+its one-use consent claim and independently seeded owner. Its tests cover
+pre-commit rollback, loss of a commit acknowledgment, and owner turnover.
+The specification provides no evidence of real persistence, permission to write,
+or dispatch safety.
