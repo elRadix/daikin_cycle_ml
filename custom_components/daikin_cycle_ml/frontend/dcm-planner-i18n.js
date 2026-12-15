@@ -69,6 +69,7 @@
         secondProbe: "Second tank probe",
         probeUpper: "Top", probeLower: "Lower", probePrimaryShort: "Primary", probeSecondShort: "Second",
         secondReport: "Second probe last reported {time}",
+        secondReportOlder: "Older second-probe reading: {time}",
         secondUnavailable: "Second probe unavailable",
         extraBoost: {
           preview: "Find the best time", previewHelp: "Checks solar and heat-pump efficiency. It won’t start or schedule a reheat.",
@@ -229,6 +230,7 @@
         secondProbe: "Tweede tanksensor",
         probeUpper: "Boven", probeLower: "Onder", probePrimaryShort: "Primair", probeSecondShort: "Tweede",
         secondReport: "Tweede sensor voor het laatst gemeld om {time}",
+        secondReportOlder: "Oudere meting van tweede sensor: {time}",
         secondUnavailable: "Tweede tanksensor niet beschikbaar",
         extraBoost: {
           preview: "Vind het beste moment", previewHelp: "Controleert de zon en het rendement. Er wordt geen opwarming gestart of ingepland.",
@@ -389,6 +391,7 @@
         secondProbe: "Seconde sonde du ballon",
         probeUpper: "Haut", probeLower: "Bas", probePrimaryShort: "Principale", probeSecondShort: "Seconde",
         secondReport: "Dernier relevé de la seconde sonde : {time}",
+        secondReportOlder: "Relevé ancien de la seconde sonde : {time}",
         secondUnavailable: "Seconde sonde indisponible",
         extraBoost: {
           preview: "Trouver le meilleur créneau", previewHelp: "Compare le solaire et le rendement. Aucune chauffe n’est lancée ni programmée.",
@@ -549,6 +552,7 @@
         secondProbe: "Seconda sonda del serbatoio",
         probeUpper: "In alto", probeLower: "In basso", probePrimaryShort: "Primaria", probeSecondShort: "Seconda",
         secondReport: "Ultima lettura della seconda sonda: {time}",
+        secondReportOlder: "Lettura precedente della seconda sonda: {time}",
         secondUnavailable: "Seconda sonda non disponibile",
         extraBoost: {
           preview: "Trova l’orario migliore", previewHelp: "Confronta il solare e il rendimento. Non avvia né programma un riscaldamento.",

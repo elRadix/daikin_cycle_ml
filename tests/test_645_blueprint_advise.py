@@ -30,6 +30,8 @@ from tests.test_574_blueprints import (
 )
 
 CONTROL = "sensor.dcm_control"
+# These tests drive Trim manually; do not register its /10 timer on a matching second.
+TRIM_MANUAL_START = "2026-12-10 09:01:15"
 
 
 def _attrs(**over: Any) -> dict[str, Any]:
@@ -54,6 +56,7 @@ def _advice(calls: dict[str, list[Any]]) -> list[dict[str, Any]]:
 
 @HASS
 async def test_trim_advises_without_writing(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    freezer.move_to(TRIM_MANUAL_START)
     hass.states.async_set("number.hp_leaving_water_offset", "0")
     freezer.tick(7200)
     calls = await _setup(hass, tmp_path, TRIM, {"run_mode": "advise", "cooldown_hours": 2}, _attrs())
@@ -85,6 +88,7 @@ async def test_trim_advises_without_writing(hass: HomeAssistant, tmp_path: Path,
 
 @HASS
 async def test_trim_advise_says_why_there_is_no_step(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    freezer.move_to(TRIM_MANUAL_START)
     hass.states.async_set("number.hp_leaving_water_offset", "0")
     freezer.tick(7200)
     _open(hass, "automation.bp", "Water offset 0 → 1 K")
