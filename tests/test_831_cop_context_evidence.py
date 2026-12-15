@@ -10,7 +10,7 @@ import sys
 import pytest
 
 from custom_components.daikin_cycle_ml.engine import cop_context_evidence as e
-from tools.replay_cop_evidence import _read, main, report
+from tools.replay_cop_evidence import _read, _score, main, report
 from tools.replay_cop_context import synthetic
 
 ROWS = (10, 310, 910, 1510, 1810, 2410, 2710, 3310)
@@ -105,8 +105,33 @@ def test_report_stratifies_lagged_context_and_never_uses_holdout_for_calibration
     after = report([*rows[:-1], replace(rows[-1], cop=7.0)])["heating"]
     assert result["nominal_90pct_radius"] == after["nominal_90pct_radius"]
     assert result["calibration_residuals"] == after["calibration_residuals"]
+    common = result["paired_interval_calibration"]
+    assert 12 <= common["hours"] <= result["calibration_residuals"]
+    assert common == after["paired_interval_calibration"]
+    assert strata["matched_context"]["paired_interval"]["hours"] == strata["matched_context"]["paired_hours"]
     with pytest.raises(ValueError, match="chronological"):
         report(list(reversed(rows)))
+
+
+def test_interval_coverage_compares_only_hours_both_methods_forecast():
+    rows = [(4.0, 4.1, 4.9), (4.0, 4.4, None), (4.0, None, 4.0), (4.0, 5.0, 4.1)]
+    scored = _score(rows, 0.5, (0.25, 0.95))
+    assert scored["paired_hours"] == scored["paired_interval"]["hours"] == 2
+    assert scored["paired_interval"]["candidate_coverage"] == 0.5
+    assert scored["paired_interval"]["planner_hourly_coverage"] == 1.0
+    assert scored["calibrated_interval_count"] == 3  # Old candidate-only summary stays intact.
+    assert _score(rows, 0.5, (0.25, None))["paired_interval"] is None
+    assert _score(rows[1:3], 0.5, (0.25, 0.95))["paired_interval"] is None
+
+
+def test_small_chronological_cohort_does_not_claim_calibrated_intervals():
+    rows = [e.EvidenceHour(r.ts, r.mode, r.x, r.x[0], r.cop, r.count, "computed_power_meter")
+            for r in synthetic()[:35] if r.x is not None]
+    out = report(rows)["heating"]
+    assert out["paired_interval_calibration"]["hours"] < 12
+    assert out["paired_interval_calibration"]["candidate_radius"] is None
+    assert out["paired_interval_calibration"]["planner_hourly_radius"] is None
+    assert all(group["paired_interval"] is None for group in out["quality"].values())
 
 
 def test_cli_leaves_local_copy_untouched_and_prints_no_raw_observations(tmp_path, monkeypatch, capsys):

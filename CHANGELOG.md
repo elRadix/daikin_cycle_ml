@@ -7,6 +7,9 @@
 - Show mapped P1/P2 telemetry status separately from saved configuration
   and reported power in diagnostics (#1072).
 
+- Compare contextual COP and Planner uncertainty on the same chronological
+  calibration and holdout hours in the offline replay; forecasts are unchanged (#831).
+
 - Show signed P1/P2 bridge heat output and separate electrical readings
   with provenance in diagnostics (#1072).
 

@@ -57,28 +57,53 @@ def report(hours: list[e.EvidenceHour]) -> dict[str, Any]:
         def contextual(prior: e.EvidenceHour | None) -> float | None:
             return model.predict(prior.x) if model is not None and prior is not None else None
 
-        calibration_errors = [pred - target.cop for target, prev in calibration if (pred := contextual(prev)) is not None]
+        def predict(target: e.EvidenceHour, prior: e.EvidenceHour | None) -> tuple[float, float | None, float | None]:
+            return target.cop, contextual(prior), de.cop_at(baseline, prior.outdoor) if prior else None
+
+        calibration_rows = [predict(target, prior) for target, prior in calibration]
+        calibration_errors = [pred - target for target, pred, _ in calibration_rows if pred is not None]
+        common_errors = [(pred - target, base - target) for target, pred, base in calibration_rows
+                         if pred is not None and base is not None]
         radius = c.interval_radius(calibration_errors)
+        pair_radii = (c.interval_radius([a for a, _ in common_errors]),
+                      c.interval_radius([b for _, b in common_errors]))
         groups: dict[str, list[tuple[float, float | None, float | None]]] = {name: [] for name in QUALITY}
         for target, prior in test:
-            groups[_quality(prior)].append((
-                target.cop, contextual(prior), de.cop_at(baseline, prior.outdoor) if prior else None,
-            ))
+            groups[_quality(prior)].append(predict(target, prior))
         result[mode] = {
             "training_hours": len(training), "calibration_hours": len(calibration),
             "holdout_hours": len(test), "calibration_residuals": len(calibration_errors),
             "nominal_90pct_radius": radius,
             "reported_cop_provenance_counts": {tag: sum(t.provenance == tag for t, _ in test)
                                                for tag in sorted({t.provenance for t, _ in test})},
-            "quality": {name: _score(rows_for_quality, radius) for name, rows_for_quality in groups.items()},
+            "paired_interval_calibration": {
+                "hours": len(common_errors),
+                "candidate_radius": pair_radii[0],
+                "planner_hourly_radius": pair_radii[1],
+            },
+            "quality": {name: _score(rows_for_quality, radius, pair_radii)
+                        for name, rows_for_quality in groups.items()},
         }
     return result
 
 
-def _score(rows: list[tuple[float, float | None, float | None]], radius: float | None) -> dict[str, Any]:
+def _score(
+    rows: list[tuple[float, float | None, float | None]],
+    radius: float | None,
+    pair_radii: tuple[float | None, float | None],
+) -> dict[str, Any]:
     paired = [(pred - target, base - target) for target, pred, base in rows if pred is not None and base is not None]
     interval = [abs(pred - target) for target, pred, _ in rows if radius is not None and pred is not None]
+    candidate_radius, planner_radius = pair_radii
+    paired_interval = None
+    if candidate_radius is not None and planner_radius is not None and paired:
+        paired_interval = {
+            "hours": len(paired),
+            "candidate_coverage": sum(abs(a) <= candidate_radius for a, _ in paired) / len(paired),
+            "planner_hourly_coverage": sum(abs(b) <= planner_radius for _, b in paired) / len(paired),
+        }
     return {
+        "paired_interval": paired_interval,
         "target_hours": len(rows),
         "candidate_available": sum(p is not None for _, p, _ in rows),
         "planner_hourly_available": sum(b is not None for _, _, b in rows),

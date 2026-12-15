@@ -104,3 +104,24 @@ independent validation, an improvement over the reported #857 benchmark,
 or a score for the predeclared weather-only candidate. Keep the existing
 defaults. Independent data with verified channel provenance, paired measured
 coverage and non-overlapping holdout periods are still needed.
+
+### Compare uncertainty on the same hours
+
+The paired uncertainty audit fits neither model to the calibration or test
+partition. It computes a nominal 90% symmetric radius per method using only
+the calibration hours on which **both** methods forecast, with at least 12
+such residuals. It then reports coverage for both radii on the **same**
+paired holdout hours, by input quality. Twice the radius is the interval
+width. This is empirical coverage, not a guarantee under changing conditions.
+The original candidate-only interval is retained for comparison with older
+audits; do not compare that coverage directly against the paired Planner result.
+
+In the previously inspected archive, both methods had predictions on 79
+calibration hours. Radius was 0.7101 COP for the candidate and 0.5555 for
+Planner. Both intervals covered 14 of the same 17 holdout observations
+(82.4%); Planner was narrower, had lower paired MAE, and was available on
+101/106 hours versus the candidate's 17/106. These are aggregate replay
+numbers, not independently labeled field evidence or a change to forecasts.
+False positives and detection delay are separate from forecast coverage;
+the healthy-reference comparison remains synthetic until independent fault
+and commissioning labels are available.
