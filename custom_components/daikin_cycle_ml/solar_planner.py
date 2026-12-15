@@ -24,6 +24,7 @@ attribute, the Planner timeline). Reads only: nothing is switched.
 from __future__ import annotations
 
 import datetime as dt
+import math
 import time
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -49,6 +50,7 @@ DEFAULT_COP = 3.0
 TARGET_SOC = 100.0
 CONF_BATTERY_TARGET_SOC = "battery_target_soc"     # Configure -> Energy: the charge the plan leaves for the battery
 CONF_BATTERY_TARGET_HOUR = "battery_target_hour"   # ... reached by this local hour (empty: as early as possible)
+BATTERY_UNVERIFIED = "battery_unverified"
 
 
 def _num(v: Any) -> float | None:
@@ -110,6 +112,22 @@ def battery_target(coordinator: Any, now: float, tz: dt.tzinfo) -> tuple[float, 
         return target, None
     by = _local(now, tz).replace(hour=int(hour), minute=0, second=0, microsecond=0)
     return target, by.timestamp()
+
+
+def _battery_need(line: Mapping[str, Any], model: Mapping[str, Any] | None,
+                  soc: float | None, target: float) -> tuple[float | None, bool]:
+    """Return kWh needed and whether it can be allocated without guessing."""
+    if not line or line.get("status") == "not_used" or target <= 0:
+        return 0.0, True
+    if soc is None:
+        return None, False
+    if soc >= target:
+        return 0.0, True
+    cap = _num((model or {}).get("capacity_kwh", line.get("capacity_kwh")))
+    if cap is None or not math.isfinite(cap) or cap <= 0:
+        return None, False
+    rate = _num((model or {}).get("max_charge_kw"))
+    return (target - soc) / 100.0 * cap, rate is not None and math.isfinite(rate) and rate > 0
 
 
 def store_kwh_k(coordinator: Any) -> tuple[float | None, str | None]:
@@ -207,21 +225,26 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         soc_st = hass.states.get(batt_line["soc"]) if isinstance(batt_line.get("soc"), str) else None
         soc_now = _num(soc_st.state) if soc_st is not None else None
         target, by = battery_target(coordinator, now, tz)
-        need = (max(0.0, target - soc_now) / 100.0 * batt["capacity_kwh"]
-                if batt and batt.get("capacity_kwh") and soc_now is not None else 0.0)
+        if soc_now is not None and not 0 <= soc_now <= 100:
+            soc_now = None
+        need, allocatable = _battery_need(batt_line, batt, soc_now, target)
         conn = coordinator.db._require()                 # pylint: disable=protected-access
         ramp = await _ramp(conn, now)
         cop = await _cop(conn, now)
         cap, cap_src = store_kwh_k(coordinator)
         day_h = dp.day_hours(_local(now, tz).date(), tz)
         pv, used = sp.corrected({h: forecast[h] for h in day_h if h in forecast}, state, slot_of)
-        res = sp.plan(hours=day_h, now=now, pv_kwh=pv,
+        # Do not publish unreserved PV as spare, including to tariff planning.
+        res = sp.plan(hours=day_h, now=now, pv_kwh=pv if allocatable else {},
                       base_kw=lambda h: sp.base_at(base, *key_of(h)), hp_kw=_hp_normal(coordinator, series["hp"],
                                                                                         day_h, now, tz),
-                      battery_need_kwh=need, battery_max_kw=(batt or {}).get("max_charge_kw") or 0.0,
+                      battery_need_kwh=need or 0.0, battery_max_kw=(batt or {}).get("max_charge_kw") or 0.0,
                       store_kwh_k=cap, cop=cop, hp_max_kw=plan_builder.DEFAULT_HP_KW, ramp_min=ramp, battery_by=by)
+        if not allocatable and any(h + dp.H > now for h in pv):
+            res.update({"reason": BATTERY_UNVERIFIED, "battery_short_kwh": None})
         out.update({"plan": res, "reason": res["reason"], "bias_used": used, "battery": batt,
-                    "battery_need_kwh": round(need, 2), "battery_target_soc": target, "soc": soc_now, "store_kwh_k": cap, "store_src": cap_src,
+                    "battery_need_kwh": round(need, 2) if need is not None else None,
+                    "battery_target_soc": target, "soc": soc_now, "store_kwh_k": cap, "store_src": cap_src,
                     "cop": round(cop, 2), "ramp_min": ramp,
                     "base_load": base, "forecast_kwh": round(sum(pv.values()), 2)})
     coordinator.solar_plan = out

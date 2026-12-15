@@ -290,6 +290,7 @@
       { k: T.cheapest, v: cheap.length ? cheap.slice(0, 2).join(", ") : T.none, sub: null },
     ];
     if (tl.priceMin === null) m.notes.push({ cls: "warn", text: T.no_price });
+    if (a.solar_plan_reason === "battery_unverified") m.notes.push({ cls: "warn", text: T.solar_battery_unknown });
     const house = a.house || null;
     if (!house) m.notes.push({ cls: "", text: T.no_house });
     else if (house.ok === false) m.notes.push({ cls: "warn", text: T.infeasible });
