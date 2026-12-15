@@ -25,6 +25,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from . import advice as _advice
+from . import blueprint_trial as _trial
 from . import control_budget as _budget
 from . import control_hold as _hold
 from . import season as _season
@@ -132,6 +133,9 @@ def normalize(data: Any) -> dict[str, Any]:
     book = data.get("advise")         # #653 act gate: days in Advise and "done" survive a restart
     if isinstance(book, Mapping):
         out["advise"] = {str(k): dict(v) for k, v in book.items() if isinstance(v, Mapping)}
+    trial = _trial.normalize(data.get(_trial.STATE_KEY))
+    if trial:
+        out[_trial.STATE_KEY] = trial
     season = data.get("season")       # #646 §8: kept over a restart (no write before the first check)
     if isinstance(season, Mapping) and season.get("season") in _season.SEASONS:
         out["season"] = dict(season)

@@ -19,7 +19,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable, Mapping
-from datetime import timedelta
+from datetime import timedelta, tzinfo
 from functools import partial
 from typing import Any, cast
 
@@ -48,8 +48,10 @@ from homeassistant.helpers.storage import Store
 
 from . import advice_ask, backtest_runner
 from . import dhw_actuator as da
-from .const import CONF_HEATING_SYSTEM, DOMAIN, MODE_DHW, MODE_HEATING
+from .const import CONF_HEATING_SYSTEM, CONF_ROOM_SETPOINT_ENTITY, DOMAIN, MODE_DHW, MODE_HEATING
 from .engine import advice as adv
+from .engine import backtest as _replay
+from .engine import blueprint_trial as _trial
 from .engine import blueprint_tuning as bt
 from .engine import control_budget as cb
 from .engine import control_hold as ch
@@ -461,6 +463,7 @@ class ControlTracker:
             self.hass, self._on_digest, timedelta(minutes=10), cancel_on_shutdown=True))
         self._stop_unsub = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._on_stop)
         self.refresh_watch()
+        self._sample_blueprint_trial()
 
     async def async_unload(self) -> None:
         for unsub in self._unsubs:
@@ -628,6 +631,70 @@ class ControlTracker:
                 target = ctrl["target"]
                 break
         if ct.record_room(self.state, time.time(), live.get("room_c"), target, live.get("outdoor_c")):
+            self._save()
+        self._sample_blueprint_trial(snap, live)
+
+    def _trial_zone(self) -> tzinfo:
+        from .storage.reports import report_zone  # noqa: PLC0415
+        from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+        return report_zone(self.hass) or dt_util.DEFAULT_TIME_ZONE
+
+    def _sample_blueprint_trial(self, snap: Any = None, live: Mapping[str, Any] | None = None) -> None:
+        """Read only fresh, attributable evidence; never invoke a blueprint."""
+        try:
+            self._observe_blueprint_trial(snap, live)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            _LOGGER.debug("Blueprint preview observation unavailable", exc_info=True)
+
+    def _observe_blueprint_trial(self, snap: Any, live: Mapping[str, Any] | None) -> None:
+        from .blueprint_support import controls_cached, live_flags  # noqa: PLC0415
+        from .engine.timer_health import latest_source_report  # noqa: PLC0415
+        from .heat_arrival_tracker import SOURCE_MAX_AGE_S, sources_fresh  # noqa: PLC0415
+        from .temperature_sensor import read_configured_temperature_c  # noqa: PLC0415
+
+        c = self.coordinator
+        entry = getattr(c, "entry", None)
+        snap = snap if snap is not None else getattr(c, "data", None)
+        now = time.time()
+        if (entry is None or snap is None or getattr(snap, "missing_attrs", None)
+                or not 0 <= now - getattr(snap, "last_sample_ts", 0.0) <= SOURCE_MAX_AGE_S
+                or not sources_fresh(snap, self.hass)):
+            return
+        room = getattr(c, "indoor_temp_entity", None)
+        if room and (
+            not 0 <= now - latest_source_report(self.hass.states, (room,)) <= SOURCE_MAX_AGE_S
+            or read_configured_temperature_c(self.hass, room) is None
+        ):
+            return
+        live = live if live is not None else live_flags(snap, c)
+        opts = getattr(c, "options", None) or {}
+        target_entity = opts.get(CONF_ROOM_SETPOINT_ENTITY)
+        if target_entity and (
+            live.get("room_setpoint_source") != "entity"
+            or not 0 <= now - latest_source_report(self.hass.states, (target_entity,)) <= SOURCE_MAX_AGE_S
+        ):
+            return
+        hl = getattr(c, "_heat_loss", None) or {}
+        controls = controls_cached(self.hass, entry)
+        zone = self._trial_zone()
+        context = {
+            "entry": self.entry_id, "zone": str(zone), "model": entry.data.get("model"),
+            "source": sorted(set(getattr(snap, "source_entity_ids", ()))),
+            "source_type": getattr(c, "source_type", None), "room": room,
+            "source_binding": {k: entry.data.get(k) for k in (
+                "source_sensor", "individual_prefix", "p1p2_map", "p1p2_prefix", "custom_attribute_map", "attribute_map",
+            )},
+            "target": live.get("room_setpoint_c"), "target_source": live.get("room_setpoint_source"),
+            "options": opts, "settings": ct.suggestions(opts, hl.get("turnover_c")),
+            "controls": {k: controls.get(k) for k in ("onecta", "p1p2", "espaltherma_v2", "unit_control")},
+        }
+        changed = False
+        for blueprint in _replay.SAVING_ROLES:
+            if _trial.usable(live, blueprint):
+                key = _trial.fingerprint({**context, "role": blueprint, "version": bt.BLUEPRINT_VERSIONS[blueprint]})
+                changed = _trial.observe(self.state, blueprint, key, now, zone) or changed
+        if changed:
             self._save()
 
     # ---------- service + read side ----------
@@ -944,6 +1011,7 @@ class ControlTracker:
             # #646 §4 + §5: what each blueprint still needs, and its backtest
             out["readiness"] = backtest_runner.readiness(self.hass, self.coordinator, controls)
             out["backtest"] = getattr(self.coordinator, "backtest", None)
+            out["blueprint_trial"] = _trial.summary(self.state, out["readiness"], now, self._trial_zone())
             # #653: Act / Ask only after readiness, backtest and 14 days in Advise with a score
             price_kind = (getattr(self.coordinator, "day_plan", None) or {}).get("price_kind")
             gate, changed = rd.gates(self.state, inst, out["readiness"], now,

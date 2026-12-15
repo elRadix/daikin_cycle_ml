@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.24.6] - 2026-12-15
+
+### Added
+
+- Preview supported blueprints in Control before installation. Historical
+  savings estimates, trial evidence and installed Act requirements are
+  shown separately in English, Dutch, French and Italian (#1004).
+
 ## [1.24.5] - 2026-12-14
 
 ### Changed

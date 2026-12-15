@@ -7,6 +7,10 @@
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const T = {
     en: {
+      trial: { title: "Before installing · read-only", status: { waiting: "Waiting for suitable data", collecting: "Collecting evidence", preview_ready: "Historical preview available" },
+        estimate: "Historical model: {n} kWh potential saving (negative means more energy). Not measured savings.", no_estimate: "No usable historical savings estimate.",
+        progress: "{n} days with suitable data · {s} scored in this trial · {goal} days required in Advise after installation.",
+        no_exact: "No matching trial engine for this blueprint.", preview: "Preview only: nothing transfers to Act.", installed: "The installed automation must pass its own readiness and Advise checks." },
       trim_arrival: "Read-only · At {t}, the model estimated {lo}–{hi} kW of heat reaching the room. Home Assistant saw the trim target change; this does not show what caused the heat.",
       sec_active: "Active now", none_active: "No blueprint steers the heat pump right now.", sec_all: "All blueprints", all_sum: "{n} · {on} on",
       sec_log: "Log", log_sum: "last {t}", nolog: "Nothing logged yet: blueprints, changes by hand and from outside show up here.",
@@ -74,6 +78,10 @@
           no_room: "no room temperature", no_target: "no room target", no_lwt: "no water setpoint", no_outdoor: "no outdoor temperature", no_heat_demand: "the house needs no heating now", collecting_room: "collecting the room temperature (15 min) before it steers", dhw: "hot water", defrost: "defrost" } },
     },
     nl: {
+      trial: { title: "Vóór installatie · alleen bekijken", status: { waiting: "Wacht op geschikte gegevens", collecting: "Verzamelt bewijs", preview_ready: "Historische voorvertoning beschikbaar" },
+        estimate: "Historisch model: {n} kWh mogelijke besparing (negatief betekent meer verbruik). Geen gemeten besparing.", no_estimate: "Geen bruikbare historische besparingsschatting.",
+        progress: "{n} dagen met geschikte gegevens · {s} beoordeeld in deze proef · na installatie zijn {goal} dagen in de adviesmodus nodig.",
+        no_exact: "Er is geen passende proef voor deze blueprint.", preview: "Alleen een voorvertoning: telt niet mee voor Uitvoeren.", installed: "De geïnstalleerde automatisering moet zelf aan de voorwaarden en adviescontroles voldoen." },
       trim_arrival: "Alleen ter informatie · Om {t} schatte het model {lo}–{hi} kW aan warmte die de kamer bereikt. Home Assistant zag de doelwaarde van de bijsturing veranderen; dat zegt niet wat de warmte veroorzaakte.",
       sec_active: "Nu actief", none_active: "Geen blueprint stuurt de warmtepomp op dit moment.", sec_all: "Alle blueprints", all_sum: "{n} · {on} aan",
       sec_log: "Logboek", log_sum: "laatste {t}", nolog: "Nog niets gelogd: blueprints, wijzigingen met de hand en van buitenaf verschijnen hier.",
@@ -141,6 +149,10 @@
           no_room: "geen kamertemperatuur", no_target: "geen kamerdoel", no_lwt: "geen water-setpoint", no_outdoor: "geen buitentemperatuur", no_heat_demand: "het huis heeft nu geen verwarming nodig", collecting_room: "kamertemperatuur verzamelen (15 min) voor die stuurt", dhw: "warm tapwater", defrost: "ontdooien" } },
     },
     fr: {
+      trial: { title: "Avant installation · lecture seule", status: { waiting: "En attente de données adaptées", collecting: "Collecte de données de validation", preview_ready: "Aperçu historique disponible" },
+        estimate: "Modèle historique : économie potentielle de {n} kWh (une valeur négative indique un surcroît de consommation). Ce n’est pas une économie mesurée.", no_estimate: "Aucune estimation historique exploitable.",
+        progress: "{n} jours de données adaptées · {s} évalués pour cet essai · {goal} jours en mode Conseil requis après installation.",
+        no_exact: "Aucun moteur d’essai correspondant à ce blueprint.", preview: "Aperçu uniquement : aucun transfert vers le mode Action.", installed: "L’automatisation installée doit passer ses propres contrôles de préparation et de conseil." },
       trim_arrival: "Lecture seule · À {t}, le modèle estimait que {lo}–{hi} kW de chaleur atteignaient la pièce. Home Assistant a observé le changement de cible de l’ajustement, sans établir la cause de cette chaleur.",
       sec_active: "Actif maintenant", none_active: "Aucun blueprint ne pilote la pompe à chaleur en ce moment.", sec_all: "Tous les blueprints", all_sum: "{n} · {on} actifs",
       sec_log: "Journal", log_sum: "dernier {t}", nolog: "Rien d'enregistré : les blueprints, les changements manuels et extérieurs apparaissent ici.",
@@ -208,6 +220,10 @@
           no_room: "pas de température de pièce", no_target: "pas de consigne de pièce", no_lwt: "pas de consigne d'eau", no_outdoor: "pas de température extérieure", no_heat_demand: "la maison n'a pas besoin de chauffage maintenant", collecting_room: "collecte de la température de pièce (15 min) avant qu'elle pilote", dhw: "eau chaude", defrost: "dégivrage" } },
     },
     it: {
+      trial: { title: "Prima dell’installazione · sola lettura", status: { waiting: "In attesa di dati adatti", collecting: "Raccolta di dati per la verifica", preview_ready: "Anteprima storica disponibile" },
+        estimate: "Modello storico: {n} kWh di risparmio potenziale (un valore negativo indica più consumo). Non è un risparmio misurato.", no_estimate: "Nessuna stima storica utilizzabile.",
+        progress: "{n} giorni con dati adatti · {s} valutati in questa prova · {goal} giorni in modalità Consiglio richiesti dopo l’installazione.",
+        no_exact: "Non esiste un motore di prova corrispondente a questo blueprint.", preview: "Solo anteprima: nessun trasferimento alla modalità Azione.", installed: "L’automazione installata deve superare i propri controlli di preparazione e consiglio." },
       trim_arrival: "Sola lettura · Alle {t} il modello stimava {lo}–{hi} kW di calore in arrivo nella stanza. Home Assistant ha rilevato il cambio dell’obiettivo della regolazione, senza stabilire la causa del calore.",
       sec_active: "Attivo ora", none_active: "Nessun blueprint regola la pompa di calore in questo momento.", sec_all: "Tutti i blueprint", all_sum: "{n} · {on} accesi",
       sec_log: "Registro", log_sum: "ultimo {t}", nolog: "Ancora niente: qui compaiono i blueprint, le modifiche a mano e dall'esterno.",

@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.daikin_cycle_ml import blueprint_support as bs
 from custom_components.daikin_cycle_ml import control
 from custom_components.daikin_cycle_ml.const import DOMAIN
+from custom_components.daikin_cycle_ml.engine import blueprint_trial as trial
 from custom_components.daikin_cycle_ml.engine import control_tracker as ct
 from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.exceptions import ServiceValidationError
@@ -139,7 +140,16 @@ async def test_unreadable_store_starts_empty(hass: HomeAssistant, monkeypatch: p
         raise ValueError("broken")
     monkeypatch.setattr(control.ct, "normalize", _bad)
     entry = await _setup(hass)
-    assert control.tracker_of(entry.runtime_data).state == ct.new_state()
+    tracker = control.tracker_of(entry.runtime_data)
+    # A store reset must not resurrect any control history. Setup may still
+    # record the first fresh prospective preview observation from the live fixture.
+    state = dict(tracker.state)
+    preview = state.pop(trial.STATE_KEY)
+    assert state == ct.new_state()
+    assert "room_temp_climate_start_stop" in preview
+    for candidate in preview.values():
+        assert candidate["start"] == candidate["seen"] >= tracker._started
+        assert list(candidate["days"].values()) == [[int(candidate["seen"] // trial.SLOT_S)]]
 
 
 async def test_discovery_arbitration_and_set_active(hass: HomeAssistant) -> None:
