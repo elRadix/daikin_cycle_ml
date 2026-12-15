@@ -6,9 +6,8 @@ alias resolution, or equipment safety. This fixture implements no dispatch.
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
-from enum import Enum, auto
-from threading import Barrier, Lock
+from dataclasses import replace
+from threading import Barrier
 
 import pytest
 
@@ -18,137 +17,23 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     ResourceKey,
     Unit,
 )
-
-
-@dataclass(frozen=True)
-class Owner:
-    resource: ResourceKey
-    principal_scope: str
-    fence: Fence
-
-
-@dataclass(frozen=True)
-class Action:
-    action_id: str
-    nonce: str
-    fingerprint: str
-    owner: Owner
-    original: Quantity
-    wanted: Quantity
-
-
-@dataclass(frozen=True)
-class Reservation:
-    """A PREPARED row; release obligation is to restore the typed original."""
-
-    action: Action
-    restore_original: Quantity
-
-
-@dataclass(frozen=True)
-class Snapshot:
-    revision: int = 0
-    current_owners: tuple[Owner, ...] = ()
-    rows: tuple[Reservation, ...] = ()
-    claims: frozenset[str] = frozenset()
-    in_flight: frozenset[ResourceKey] = frozenset()
-    lineage_known: bool = True
-    retention_complete: bool = True
-    capacity: int = 1
-
-
-@dataclass(frozen=True)
-class FixtureEligibility:
-    """Independent sample input, not a pure-preflight match or permission proof."""
-
-    selected_action: Action | None
-    current_owner: Owner
-    expected_revision: int
-    now: int
-    expires_at: int
-
-
-class Fault(Enum):
-    NONE = auto()
-    BEFORE_COMMIT = auto()
-    LOSE_ACK = auto()
-
-
-class Result(Enum):
-    PREPARED = auto()
-    EXISTING = auto()
-    ACTION_CONFLICT = auto()
-    CLAIMED = auto()
-    DENIED = auto()
-    BEFORE_COMMIT_FAILURE = auto()
-    UNKNOWN = auto()
-
-
-class FakeReservationStore:
-    """Test-side model only: all rows and indices share one immutable snapshot."""
-
-    def __init__(self, snapshot: Snapshot):
-        self._snapshot = snapshot
-        self._lock = Lock()
-
-    @property
-    def snapshot(self) -> Snapshot:
-        with self._lock:
-            return self._snapshot
-
-    def reserve(
-        self, action: Action, gate: FixtureEligibility, fault: Fault = Fault.NONE,
-    ) -> tuple[Result, Reservation | None]:
-        with self._lock:
-            state = self._snapshot
-            owners = tuple(owner for owner in state.current_owners if owner.resource == action.owner.resource)
-            if (not state.lineage_known or not state.retention_complete
-                    or owners != (action.owner,) or gate.current_owner != action.owner
-                    or gate.selected_action != action
-                    or not 0 <= gate.now < gate.expires_at):
-                return Result.DENIED, None
-
-            for existing in state.rows:
-                if existing.action.action_id == action.action_id:
-                    if existing.action == action:
-                        return Result.EXISTING, existing
-                    return Result.ACTION_CONFLICT, None
-            if action.nonce in state.claims:
-                return Result.CLAIMED, None
-            if (gate.expected_revision != state.revision
-                    or action.owner.resource in state.in_flight or len(state.rows) >= state.capacity):
-                return Result.DENIED, None
-
-            prepared = Reservation(action, action.original)
-            pending = replace(
-                state,
-                revision=state.revision + 1,
-                rows=(*state.rows, prepared),
-                claims=state.claims | {action.nonce},
-                in_flight=state.in_flight | {action.owner.resource},
-            )
-            if fault is Fault.BEFORE_COMMIT:
-                return Result.BEFORE_COMMIT_FAILURE, None
-            self._snapshot = pending
-            if fault is Fault.LOSE_ACK:
-                return Result.UNKNOWN, None
-            return Result.PREPARED, prepared
-
-    def read_exact(self, action: Action) -> Reservation | None:
-        """Reconcile using the authoritative snapshot, not by issuing a retry."""
-
-        state = self.snapshot
-        if not state.lineage_known or not state.retention_complete:
-            return None
-        return next((row for row in state.rows if row.action == action), None)
-
+from tests.native_mock_journal import (
+    Action,
+    FakeReservationStore,
+    Fault,
+    FixtureEligibility,
+    Owner,
+    Reservation,
+    Result,
+    Snapshot,
+)
 
 OWNER = Owner(ResourceKey("fixture-installation", "fixture-tank", "tank"), "scope-A", Fence("epoch-A", 3, 5))
 ACTION = Action("action-A", "consent-nonce-A", "fingerprint-A", OWNER, Quantity(40, Unit.CELSIUS),
                 Quantity(45, Unit.CELSIUS))
 BASE = Snapshot(current_owners=(OWNER,), capacity=3)
 ELIGIBLE = FixtureEligibility(ACTION, OWNER, expected_revision=0, now=10, expires_at=11)
-ROW = Reservation(ACTION, ACTION.original)
+ROW = Reservation(ACTION, ACTION.original, ELIGIBLE.now, ELIGIBLE.expires_at)
 
 
 def _assert_committed(store):
@@ -296,7 +181,7 @@ def test_nc0_authoritative_owner_turnover_rejects_old_self_consistent_gate_at_cu
 
     new = replace(ACTION, action_id="new-action", nonce="new-consent", owner=successor)
     successor_gate = replace(stale, selected_action=new, current_owner=successor)
-    assert store.reserve(new, successor_gate) == (Result.PREPARED, Reservation(new, new.original))
+    assert store.reserve(new, successor_gate) == (Result.PREPARED, Reservation(new, new.original, successor_gate.now, successor_gate.expires_at))
     assert store.snapshot.revision == 5
     assert store.snapshot.current_owners == (successor,)
 
