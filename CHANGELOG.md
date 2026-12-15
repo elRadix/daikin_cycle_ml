@@ -32,6 +32,10 @@
 
 ### Fixed
 
+- Assess the Performance heating limit using compressor speed and
+  water-temperature lag from the same settled window. Leave the verdict
+  unconfirmed if its speed is missing, and keep the live dial unchanged (#1041).
+
 - Efficiency Live no longer selects distant readings from blank history or
   offers sample selection on empty plots. Visible points at full-day zoom,
   keyboard inspection and timeline dragging remain available (#1021, #1024).

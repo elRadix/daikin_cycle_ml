@@ -255,11 +255,15 @@
     live.settled = settled; live.trackHold = trk ? trk.hold : null;
     const lagging = settled && live.target !== null && live.lwt !== null
       && (trk ? num(trk.gap_k) < -LAG_K : live.lwt < live.target - LAG_K);
-    const fullSpeed = L.fTop !== null && live.rps !== null && live.rps >= TOP * L.fTop;
+    /* Compare a settled gap with speed from the same window. An
+       instantaneous spike (or dip) is not evidence about that window. */
+    const verdictRps = trk ? num(trk.rps) : live.rps;
+    const unconfirmedSpeed = !!trk && lagging && (verdictRps === null || verdictRps < 0);
+    const fullSpeed = L.fTop !== null && verdictRps !== null && verdictRps >= TOP * L.fTop;
     // Current-cycle states are canonical; a positive DHW or defrost signal
     // can veto a retained heating cycle during a mode transition.
     const heating = st("current_cycle")?.state === "heating" && !live.dhw && !live.defrost && !live.buhDefrost;
-    const atLimit = live.running === true && heating && lagging
+    const atLimit = live.running === true && heating && lagging && !unconfirmedSpeed
       && (L.fTop !== null ? fullSpeed : loads.thermal !== null && loads.thermal >= BAD);
     const nearSpeed = L.fTop !== null && live.rps !== null && live.rps >= (WATCH / 100) * L.fTop;
     let lvl, key;
@@ -268,6 +272,7 @@
     else if (!live.running) { lvl = "info"; key = "idle"; }
     else if (live.buhDefrost) { lvl = "info"; key = "defrost"; }
     else if (!heating) { lvl = "info"; key = "heating_only"; }
+    else if (unconfirmedSpeed) { lvl = "info"; key = "speed_unconfirmed"; }
     else if (loads.thermal === null && loads.compressor === null) { lvl = "info"; key = "no_limits"; }
     else if (atLimit) { lvl = "bad"; key = live.buh ? "at_limit_buh" : "at_limit"; }
     else if (live.buh) { lvl = "watch"; key = "buh_on"; }
