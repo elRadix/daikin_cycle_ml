@@ -61,3 +61,11 @@ delivery, the interval and the rest of that forecast abstain: even a close
 match with the planned heat cannot establish a clean delivery path. A later
 room reading does not repair the missing evidence. This does not infer a
 compressor stop or change the Planner.
+
+The per-emitter `hours_accounting` separates hours requested, hours with
+an immediate or delayed prediction, and exclusions from the paired score.
+Prediction availability does not imply a verified outcome. Paired hours
+plus the hours excluded under each non-overlapping reason account for the
+known requested slot durations. Slots with unusable durations are counted
+separately rather than given an invented duration. This accounting uses the
+requested slot widths, not time spent outside those slots.

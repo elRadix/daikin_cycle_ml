@@ -10,6 +10,9 @@
 - Add internal pure validation for native-control contract shapes, with no change
   to control behavior or routing (#1087).
 
+- Report prediction availability and unscored hours by emitter in the
+  offline room forecast replay without changing the paired scores (#832).
+
 - Show mapped P1/P2 telemetry status separately from saved configuration
   and reported power in diagnostics (#1072).
 

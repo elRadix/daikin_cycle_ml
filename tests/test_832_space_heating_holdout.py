@@ -121,6 +121,53 @@ def test_missing_room_can_skip_endpoint_but_not_bridge_missing_heat():
         replay.evaluate([(o, slots, actual), (o, slots, actual)])
 
 
+def test_duration_accounting_separates_prediction_availability_from_qualified_outcomes():
+    heat, rad, fan, mixed = replay.synthetic()
+    o, slots, actual = heat
+    half = o.ts + 1800
+    heat = (
+        replace(o, ts=half, room_ts=half, pending_ts=half),
+        [replace(slots[0], start_ts=half), *slots[1:]],
+        [actual[0], replace(actual[1], room_c=None), replace(actual[2], delivered_heat_kw=None), *actual[3:]],
+    )
+    o, slots, actual = rad
+    rad = (o, [replace(slots[0], issued_ts=o.ts + 1), *slots[1:]], actual)
+    o, slots, actual = fan
+    fan = (o, slots, [*actual[:1], replace(actual[1], delivered_heat_kw=0), *actual[2:]])
+    rows = replay.evaluate([heat, rad, fan, mixed])
+    assert rows["underfloor"]["paired_hours"] == .5
+    assert rows["underfloor"]["hours_accounting"] == {
+        "requested": 7.5, "immediate_available": 7.5, "candidate_available": 7.5,
+        "abstained_by_reason": {"missing_room_outcome": 1, "unverified_heat_path": 6},
+    }
+    assert rows["radiators"]["hours_accounting"] == {
+        "requested": 8, "immediate_available": 0, "candidate_available": 0,
+        "abstained_by_reason": {"missing_stale_or_noncontiguous_forecast": 8},
+    }
+    assert rows["fan_coils"]["hours_accounting"]["abstained_by_reason"] == {"unexecuted_dispatch": 7}
+    assert rows["unsupported"]["hours_accounting"] == {
+        "requested": 8, "immediate_available": 8, "candidate_available": 0,
+        "abstained_by_reason": {"candidate_abstained": 8},
+    }
+    for row in rows.values():
+        accounting = row["hours_accounting"]
+        assert row["paired_hours"] + sum(accounting["abstained_by_reason"].values()) == accounting["requested"]
+
+
+def test_unknown_duration_does_not_invent_hours_when_episode_abstains():
+    o, slots, actual = replay.synthetic()[0]
+    row = replay.evaluate([(o, [*slots[:-1], replace(slots[-1], end_ts=float("nan"))], actual)])["underfloor"]
+    assert row["availability"]["requested_slots"] == 8
+    assert row["availability"]["unknown_duration_slots"] == 1
+    assert row["hours_accounting"] == {
+        "requested": 7, "immediate_available": 0, "candidate_available": 0,
+        "abstained_by_reason": {"missing_stale_or_noncontiguous_forecast": 7},
+    }
+    assert replay.evaluate([(o, [], [])])["underfloor"]["hours_accounting"] == {
+        "requested": 0, "immediate_available": 0, "candidate_available": 0, "abstained_by_reason": {},
+    }
+
+
 def test_public_fixture_has_limited_chronological_daily_evidence_but_no_room_or_cost():
     x = replay.recorded()
     assert x["counts"] == {"archived_forecasts": 8, "issued_before_target_day": 8,
