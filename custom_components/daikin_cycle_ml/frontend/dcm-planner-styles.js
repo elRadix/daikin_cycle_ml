@@ -24,6 +24,32 @@
     .tab .tn { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tab.on { color: var(--primary-text-color); border-bottom-color: var(--dcm-accent, #0097E0); }
     .tab:focus-visible, .x:focus-visible, summary:focus-visible, .btn:focus-visible, .seg button:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
+    .planner-gear, .pc-action, .pc-link { cursor: pointer; font: inherit; color: var(--primary-text-color);
+      min-height: 44px; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 9px; }
+    .planner-gear { min-width: 44px; flex-shrink: 0; font-size: 1.15em; }
+    .planner-gear[aria-pressed="true"], .planner-gear:focus-visible, .pc-action:focus-visible, .pc-link:focus-visible, [data-control-panel]:focus-visible {
+      outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
+    .pc-hub { display: grid; min-width: 0; gap: 12px; overflow-wrap: anywhere; }
+    .pc-hub h3, .pc-hub h4, .pc-hub p { margin: 0; }
+    .pc-hub h4 { margin: 0 0 6px; }
+    .pc-hub small, .pc-note { color: var(--secondary-text-color); font-size: .85em; line-height: 1.4; }
+    .pc-hero { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--divider-color); border-radius: 14px;
+      background: color-mix(in srgb, var(--dcm-accent, #0097E0) 12%, var(--card-background-color)); }
+    .pc-hero > small { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+    .pc-hero summary, .pc-more > summary, .pc-row > summary { cursor: pointer; min-height: 44px; align-content: center; }
+    .pc-row { border: 1px solid var(--divider-color); border-radius: 12px; margin: 0 0 6px; }
+    .pc-row > summary { display: flex; justify-content: space-between; gap: 6px 12px; align-items: center; padding: 6px 10px; }
+    .pc-row > summary::after { content: "›"; font-size: 1.15em; }
+    .pc-row[open] > summary::after { transform: rotate(90deg); }
+    .pc-row small, .pc-versions small { display: block; }
+    .pc-chip { margin-inline-start: auto; padding: 3px 8px; border-radius: 999px; flex-shrink: 0; white-space: nowrap;
+      background: var(--secondary-background-color); font-weight: 700; font-size: .8em; }
+    .pc-detail { display: grid; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--divider-color); }
+    .pc-detail button, .pc-link { justify-self: start; padding: 4px 12px; }
+    .pc-native { display: grid; gap: 6px; }
+    .pc-native ul { margin-block: 4px; padding-inline-start: 1.2em; }
+    .pc-versions { margin: 0; padding-inline-start: 1.1em; }
+    .pc-versions li { margin: 0 0 5px; }
     .hw-layout { display: grid; gap: 10px; min-width: 0; overflow-wrap: anywhere;
       --hw-actual: var(--dcm-accent, #0097E0); --hw-plan: var(--dcm-hot-water-plan-color, #b997ed); }
     :host(.hw-wide) .hw-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; grid-template-areas: "tank rail" "tank advice"; }
@@ -235,6 +261,7 @@
       .prof { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sfs { grid-template-columns: minmax(0, 1fr); }
       .br { grid-template-columns: 5em minmax(40px, 1fr); } .br .bx { grid-column: 1 / -1; text-align: left; }
     }
+    @container (max-width: 459px) { .head:has(.planner-gear) .ht { white-space: normal; overflow-wrap: anywhere; } }
     @container (max-width: 359px) {
       .advo { display: none; } .tab { font-size: .7em; } .kpi .tv { font-size: 1.2em; }
     }

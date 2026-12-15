@@ -13,7 +13,7 @@
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr", "it"];
-  const TABS = ["today", "plan", "water", "savings", "advice", "settings"];     // #672 v2.0
+  const TABS = ["today", "plan", "water", "savings", "advice", "control", "settings"];     // #672 v2.0
   const LEGACY = { actions: "plan" };                                  // YAML from 1.x keeps working
   const tabOf = (t) => LEGACY[t] || t;
   const PLANNED = ["dhw_reheat", "preheat", "coast", "solar_boost"];
@@ -271,9 +271,11 @@
     m.potential = P.views ? P.views.potentialModel(hass, ids) : null;
     if (rows.length || m.cost || m.potential) m.tabs.push("savings");
     if (m.advice.length) m.tabs.push("advice");
-    if (P.settings) m.tabs.push("settings");                  /* #672 Phase 3 */
+    m.tabs.push("control");
+    m.control = control && !["unknown", "unavailable"].includes(control.state) ? control : null;
+    m.priceKind = a.price_kind;
     const want = tabOf((ui && ui.tab) || (config && config.default_tab) || "today");
-    m.tab = m.tabs.includes(want) ? want : "today";
+    m.tab = m.tabs.includes(want) || (want === "settings" && P.settings) ? want : "today";
     m.status = "ok";
     m.hours = tl.price.map((r) => ({ i: r.i, ts: r.ts, label: hhmm(r.ts) }));
     const now = num(a.now);

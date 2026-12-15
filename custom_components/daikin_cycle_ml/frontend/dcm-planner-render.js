@@ -214,7 +214,7 @@
       + `</table></div><div class="muted">${P.model.esc(T.sv_basis)}</div>`;
   }
 
-  const ICONS = { advice: "💡", today: "☀", plan: "🗓", water: "💧", savings: "€", settings: "⚙" };
+  const ICONS = { advice: "💡", control: "◎", today: "☀", plan: "🗓", water: "💧", savings: "€", settings: "⚙" };
 
   function header(m) {
     const T = m.T, esc = P.model.esc, td = m.today;
@@ -222,7 +222,9 @@
     if (td && td.updated) sub.push(td.updated);
     return `<div class="head"><div class="ic" aria-hidden="true">🗓️</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
       + `<div class="hs">${esc(sub.join(" · "))}${td && td.stale ? ` · <span class="stale">${esc(T.td.stale)}</span>` : ""}</div></div>`
-      + `<span class="advo" title="${esc(T.read_only)}">${esc(T.td.advice)}</span></div>`;
+      + `<span class="advo" title="${esc(T.read_only)}">${esc(T.td.advice)}</span>`
+      + (m.status === "ok" ? `<button class="planner-gear" type="button" aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}"`
+        + ` data-planner-settings aria-pressed="${m.tab === "settings"}"><span aria-hidden="true">⚙</span></button>` : "") + "</div>";
   }
 
   function tabBar(m) {
@@ -250,7 +252,7 @@
     let h = header(m);
     if (m.status === "no_entity") return h + `<div class="body"><div class="note warn">${esc(T.no_entity)}</div></div>`;
     if (m.status === "waiting") return h + `<div class="body"><div class="note">${esc(T.waiting)}</div></div>`;
-    h += tabBar(m) + `<div class="body" role="tabpanel" aria-label="${esc(T.tabs[m.tab])}">`;
+    h += tabBar(m) + `<div class="body" role="tabpanel" aria-label="${esc(T.tabs[m.tab])}"${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
     if (["today", "plan", "water"].includes(m.tab)) h += inputFreshness(m);
     if (m.powerLimitBlocked && ["today", "plan"].includes(m.tab)) {
       h += `<div class="note warn" data-power-limit-warning>${esc(T.powerLimitWarning)}</div>`;
@@ -260,6 +262,7 @@
     else if (m.tab === "water") h += P.water.render(m);
     else if (m.tab === "savings") h += m.sv ? P.views.renderSavings(m) : savingsTable(m);
     else if (m.tab === "advice") h += P.views.renderAdvice(m);
+    else if (m.tab === "control") h += P.control.render(m);
     else h += P.settings.render(m);
     return h + `<div class="muted ro">${esc(T.read_only)}</div></div>`;
   }

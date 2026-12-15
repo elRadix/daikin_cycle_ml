@@ -6,15 +6,13 @@ The public pre-release `v2.0.0-beta.1` is the frozen snapshot at
 [`v2.0.0-beta.2`](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.2),
 tagged at `ab5f2bb` and published on 2026-12-14. It includes the 29 audit
 fixes in #793 and #794, the Smart Hot Water comfort preview in #796, and
-the v1.40.4 stable fixes. The current public pre-release is
-[`v2.0.0-beta.3`](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.3),
-tagged at `3cb4bee` and published on 2026-12-14. See #914 and #915 for the
-release checklist and checks. These beta snapshots were not merged into `main`;
-[`v1.41.0`](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v1.41.0) is the latest stable release.
-The next opt-in prerelease candidate is `v2.0.0-beta.4` (#1001);
-preparing it does not change the default release.
-The roadmap issue [#653](https://github.com/elRadix/daikin_cycle_ml/issues/653)
-is authoritative; this file maps it onto commits and keeps the status.
+the v1.40.4 stable fixes. The public pre-release
+[beta.3](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.3)
+was published with its own release checklist. The latest opt-in pre-release is
+[beta.4](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.4),
+tracked in #1001. These beta snapshots were not merged into `main`;
+[`v1.41.0`](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v1.41.0)
+remains the latest stable release.
 
 Status keys: **todo**, **wip**, **done** (commit SHA), **blocked-hw** (needs
 real equipment or an external system), and **blocked-data** (needs recorded
@@ -34,6 +32,7 @@ Notes found while reading:
 | Issue | Title (short) | Milestone | State |
 |---|---|---|---|
 | #653 | Roadmap: planning and control programme | epic | open |
+| #1006 | Planner & Control: blueprint inventory, settings and updates | post-beta.4 | Selected design A; navigation and read-only review first. Guarded batch writes and direct settings saves remain open. |
 | #646 | Shared control foundations: fail-safe, budget, priority, backtest, readiness, heat model | M0 | open |
 | #397 | Altherma model coverage and installation metadata | post-beta.2 | backport done on beta (`035a08d`), unreleased; field checks remain open |
 | #802 | Room Start/Stop can send redundant Heat at shutdown | M7.5 follow-up | done on beta (`ddc5f0a`), unreleased |
@@ -481,3 +480,4 @@ tests under xdist (pass alone).
 | 5f5dbd3 | #984 / #983 / #980: Planner 2.13.0 unifies Today, Plan, Hot Water, Savings, Advice Log and Settings. Includes advice pagination and filtering (#976, `d46015f`) and measured costs first (#981, `c827d43`). Measured tank temperatures and estimated reserve stay distinct; upper/lower labels appear only for a documented layout. No control change. 50 focused tests and hosted CI, HACS and Hassfest passed; live validation remains in #672. |
 | 42a1c3f | #996 / #994: sync hybrid detector defrost/restart continuity, the 48-hour boundary, run-segment labels and Home Assistant local-day COP into beta. Hosted CI, HACS and Hassfest passed. |
 | c39f0fd | #1002 / #1001: integrate the stable `v1.41.0` tree into beta. Daily Summary 1.7.2 adds observed hybrid phases and session bars for supported P1/P2 and ESPAltherma setups while retaining beta Planner, Savings and Reports. Tests use synthetic hybrid data; live ESPAltherma gas-on reporting remains unverified. |
+| b476738 | #1005 / #1004: collect prospective preview coverage for Room Start/Stop, Turnover Guard and Comfort Trim before installation. Historical estimates remain separate from observed outcomes. Full CI at 100% branch coverage, HACS and Hassfest passed. Exact-match evidence reuse and a shorter Act trial remain open. |

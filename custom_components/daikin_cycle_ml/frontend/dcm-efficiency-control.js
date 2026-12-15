@@ -327,7 +327,9 @@
 
   function render(m, tt, f, ui) {
     const esc = P.data.esc, c = m.ctl, lang = has(m.lang) ? m.lang : "en", t = tr(lang), U = P.ui;
-    if (!c) return U.status("info", t.who_title + ": " + t.who.manual, t.none_bp) + forecast(m, t, f, ui) + addRow({}, t, ui, true, null, m, f);
+    const compact = ui.ctlCompact && !ui.ctlLegacy;
+    if (!c) return U.status("info", t.who_title + ": " + t.who.manual, t.none_bp) + forecast(m, t, f, ui)
+      + (compact ? P.bpsync.plannerLink(lang) : addRow({}, t, ui, true, null, m, f));
     c.lang = lang;
     const A = c.a, bps = A.blueprints || {}, who = c.state in t.who ? c.state : "manual";
     const n = (A.active || []).length;
@@ -342,8 +344,9 @@
     if (P.safety) s += P.safety.held(c, f, ui, m.admin !== false);   /* #646 §1: held values, Release all */
     const keys = Object.keys(bps).sort((x, y) => (bps[y].enabled - bps[x].enabled) || x.localeCompare(y));
     const active = keys.filter((k) => (A.active || []).includes(k));
-    s += `<div class="sect">${esc(t.sec_active)}</div>`;
-    s += active.length ? `<ul class="bps" data-active="1">${active.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`
+    if (compact) s += P.bpsync.plannerLink(lang);
+    else s += `<div class="sect">${esc(t.sec_active)}</div>`;
+    if (!compact) s += active.length ? `<ul class="bps" data-active="1">${active.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`
       : `<div class="note" data-active="0">${esc(keys.length ? t.none_active : t.none_bp + " " + t.start_tip)}`
         + (keys.length ? "" : ` <button class="go" data-act="bp-add">${esc(t.goto_add)}</button>`) + `</div>`;
     s += advice(c, t, f, ui, m.admin !== false);   /* #645 PR2 */
@@ -351,13 +354,14 @@
     const log = (A.log || []).filter((x) => x && x.ts);
     s += U.sec(ui, "ctl-log", t.sec_log, log.length ? f.fill(t.log_sum, { t: f.time(Number(log[0].ts) * 1000) }) : "—", "", logList(c, t, f, lang));
     const rest = keys.filter((k) => !active.includes(k));
-    if (rest.length) {
+    if (!compact && rest.length) {
       const lv = rest.map((k) => LVL[bps[k].verdict] || "info");
       const worst = lv.includes("bad") ? "bad" : lv.includes("watch") ? "watch" : "";
       s += U.sec(ui, "ctl-all", t.sec_all, f.fill(t.all_sum, { n: keys.length, on: keys.filter((k) => bps[k].enabled).length }), worst,
         `<ul class="bps">${rest.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`);
     }
     if (P.safety) s += P.safety.budget(c, f, ui);   /* #646 §2 */
+    if (compact) return s;
     if (A.suggestions) s += U.sec(ui, "ctl-sugg", t.sec_sugg, f.fill(t.sugg_sum, { n: SUGG.length }), "", suggestions(A.suggestions, t, f));
     const upd = P.bpsync && A.blueprint_catalog ? P.bpsync.updates(c, ui) : null;   /* #625 */
     if (upd) s += U.sec(ui, "ctl-upd", P.bpsync.T[lang].sec_upd, upd.sum, upd.worst, upd.body);
@@ -419,6 +423,7 @@
     if (act.startsWith("fc-")) return fcClick(card, act, t);
     if (act === "bp-dismiss") return dismiss(card, el.getAttribute("data-adv"), t);
     if (act === "bp-approve") return dismiss(card, el.getAttribute("data-adv"), t, "approve_advice");
+    if (act === "bp-planner") return P.bpsync.openPlanner(card, has(m?.lang) ? m.lang : "en");
     if (act === "bp-edit") return navigate(c && c.edit && c.edit[auto]);
     if (act === "bp-add") {
       ui.open = Object.assign({}, ui.open, { "ctl-add": true }); P.ui.saveOpen(ui.open); card._draw();

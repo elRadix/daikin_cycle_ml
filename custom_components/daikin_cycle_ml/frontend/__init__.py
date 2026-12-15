@@ -38,6 +38,7 @@ CARD_FILES = (
     "dcm-efficiency-diagnose.js",
     "dcm-efficiency-control.js",
     "dcm-efficiency-ctltext.js",   # #617: the Control tab's texts
+    "dcm-blueprint-manager.js",   # #1006: read-only blueprint update review
     "dcm-efficiency-bpsync.js",    # #625: blueprint settings sync + updates
     "dcm-efficiency-safety.js",    # #646: held values + Release all, budget, readiness
     "dcm-efficiency-ui.js",        # #617: rows that open, graph stats
@@ -68,6 +69,7 @@ CARD_FILES = (
     "dcm-planner-today.js",
     "dcm-planner-views.js",
     "dcm-planner-settings.js",
+    "dcm-planner-control.js",
     "daikin-planner-card.js",
 )
 _REGISTERED = f"{DOMAIN}_frontend_registered"

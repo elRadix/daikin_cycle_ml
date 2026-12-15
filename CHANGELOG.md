@@ -9,6 +9,12 @@
   days with enough new observations. The preview does not authorize control
   or shorten the installed automation's Act trial (#1004).
 
+### Changed
+
+- Move blueprint setup and update review to the Planner & Control card.
+  Efficiency keeps control diagnostics, advice decisions and a fallback
+  for dashboards without the matching Planner card (#1006).
+
 ## [2.0.0-beta.4] - 2026-12-15
 
 ### Added

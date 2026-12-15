@@ -105,7 +105,7 @@ async def test_settings_tab_under_node(hass: HomeAssistant, monkeypatch: pytest.
         assert set(out["i18n"][k]) == set(out["i18n"]["en"]), k
         for sub in ("g", "prof"):
             assert set(out["i18n"][k][sub]) == set(out["i18n"]["en"][sub]), (k, sub)
-    assert out["tabs"][-1] == "settings"
+    assert out["tabs"][-1] == "control"
     t = card._text(out["html"]["en"])
     assert "+2 K / −1 K" in t and "Comfort or savings" in t and "Electricity price" in t and "Solar and battery" in t and "Grid peak" in t
     assert 'aria-checked="true" data-stp="balanced"' in out["html"]["en"]
@@ -196,7 +196,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       await wait(400);
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
-      const res = { fits: fits(), calls, tab: q('.tab.on') && q('.tab.on').getAttribute('data-tab') };
+      const res = { fits: fits(), calls, tab: q('[data-planner-settings][aria-pressed=true]') ? 'settings' : null };
       res.gets0 = calls.filter((c) => c[0] === 'get').length;     /* the tab and the Setup bar share one request */
       res.bar = R.querySelector('.dsb [data-ds="toggle"]').textContent;
       res.inputs = R.querySelectorAll('[data-sf]').length;
@@ -243,7 +243,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       R.querySelector('.dsb [data-ds="toggle"]').click(); await wait(30);
       res.panelForm = R.querySelectorAll('.dsp [data-sf]').length;
       R.querySelector('.dsp [data-ds="tab"]').click(); await wait(60);
-      res.linked = q('.tab.on') && q('.tab.on').getAttribute('data-tab');
+      res.linked = q('[data-planner-settings][aria-pressed=true]') ? 'settings' : null;
       res.fits2 = fits();
       return res;
     }, [D.base, D.resp, lang, admin]);

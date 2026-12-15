@@ -148,7 +148,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.24.6";
+  const CARD_VERSION = "1.25.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
   const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync", "safety"];
@@ -286,7 +286,7 @@
         }
         if (config.range && !D.RANGES[config.range]) throw new Error("range must be one of: " + Object.keys(D.RANGES).join(", "));
         this._config = Object.assign({}, config);
-        this._ui = { tab: config.default_tab || "live", range: config.range || "3h", adv: false, help: false, bucket: "now", historyFailed: false, open: P.ui.loadOpen() };
+        this._ui = { tab: config.default_tab || "live", range: config.range || "3h", adv: false, help: false, bucket: "now", historyFailed: false, ctlCompact: true, open: P.ui.loadOpen() };
         this._buf = this._buf || { samples: [], spans: {} };
         this._sig = null;
         this._draw();
@@ -381,7 +381,7 @@
         const a = P.assess.assess(m);
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", m.lang);
-        dcmPatch(root, P.render.render(m, a, this._config, this._ui)); if (this._ui.tab === "control" && m.ctl && m.ctl.a.blueprint_catalog) P.bpsync.load(this);   /* #625 */
+        dcmPatch(root, P.render.render(m, a, this._config, this._ui)); if (this._ui.tab === "control" && this._ui.ctlLegacy && m.ctl?.a.blueprint_catalog) P.bpsync.load(this);   /* #625 */
         this._diagInfo = { lang: m.lang, ids: m.ids };
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {

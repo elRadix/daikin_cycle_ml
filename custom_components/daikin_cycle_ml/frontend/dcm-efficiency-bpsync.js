@@ -237,6 +237,28 @@
     .bss { margin-top: 4px; font-size: .86em; color: var(--secondary-text-color); } .bss.house { color: #43A047; }
   `;
 
-  Object.assign(P, { bpsync: { T, badge, load, updates, click, verOf, cmp, STYLE } });
+  const PLANNER = {
+    en: ["Manage blueprints in Planner & Control", "Blueprint settings and updates moved to Planner. Control history and diagnostics stay here.", "Planner is not on this view. The previous controls are shown below."],
+    nl: ["Beheer blueprints in Planner & regeling", "Instellingen en updates staan in Planner. Logboek en diagnose blijven hier.", "Planner staat niet in deze weergave. De vorige bediening staat hieronder."],
+    fr: ["Gérer les blueprints dans Planificateur et pilotage", "Les réglages et mises à jour sont dans le Planificateur. L’historique et le diagnostic restent ici.", "Le Planificateur n’est pas dans cette vue. Les anciennes commandes sont ci-dessous."],
+    it: ["Gestisci i blueprint in Pianificazione e controllo", "Impostazioni e aggiornamenti sono nella Pianificazione. Cronologia e diagnosi restano qui.", "La Pianificazione non è in questa vista. I comandi precedenti sono qui sotto."],
+  };
+
+  function plannerLink(lang) {
+    const [label, note] = PLANNER[lang], esc = P.data.esc;
+    return `<div class="note" data-planner-control><button type="button" class="go" data-act="bp-planner">${esc(label)}</button> ${esc(note)}</div>`;
+  }
+
+  function openPlanner(card, lang) {
+    const entry = card._lastModel?.ids?.cycle_state;
+    if (entry && !window.dispatchEvent(new CustomEvent("dcm-open-planner-control", { cancelable: true, detail: { entry } }))) {
+      return;
+    }
+    card._ui.ctlLegacy = true;
+    card._ui.ctlMsg = PLANNER[lang][2];
+    card._draw();
+  }
+
+  Object.assign(P, { bpsync: { T, badge, load, updates, click, plannerLink, openPlanner, verOf, cmp, STYLE } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

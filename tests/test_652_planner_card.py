@@ -39,10 +39,10 @@ from tests.test_native_cards_responsive import _playwright
 ROOT = Path(__file__).resolve().parent.parent
 FRONT = ROOT / "custom_components/daikin_cycle_ml/frontend"
 FILES = ["dcm-planner-model.js", "dcm-planner-i18n.js", "dcm-planner-render.js", "dcm-planner-water.js", "dcm-planner-styles.js",
-         "dcm-planner-today.js", "dcm-planner-views.js", "dcm-planner-settings.js", "daikin-planner-card.js"]
+         "dcm-planner-today.js", "dcm-planner-views.js", "dcm-planner-settings.js", "dcm-planner-control.js", "daikin-planner-card.js"]
 SHOTS = Path(tempfile.gettempdir()) / "dcm-planner-shots"
 LANGS = ("en", "nl", "fr", "it")
-TABS = ["today", "plan", "water", "savings", "advice"]   # #672: "actions" is now "plan" (legacy YAML still maps)
+TABS = ["today", "plan", "water", "savings", "advice", "control"]   # #672: "actions" is now "plan" (legacy YAML still maps)
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 
@@ -142,7 +142,7 @@ async def test_planner_card_under_node(hass: HomeAssistant, monkeypatch: pytest.
             assert set(out["i18n"][k][sub]) == set(out["i18n"]["en"][sub]), (k, sub)
     en = out["cases"]["en"]
     m = en["model"]
-    assert m["status"] == "ok" and m["tabs"] == ["today", "plan", "water", "savings", "settings"] and m["n"] == 24   # #672: Settings always last
+    assert m["status"] == "ok" and m["tabs"] == ["today", "plan", "water", "savings", "control"] and m["n"] == 24   # #1006: Settings moved to the header gear
     assert m["lanes"] == ["price", "solar", "t_out", "tank", "hp", "runs", "plan"]
     assert m["ids"]["plan"].startswith("sensor.") and m["ids"]["savings"]
     today = _text(en["html"]["today"])
@@ -175,7 +175,7 @@ async def test_planner_card_without_savings_or_price(hass: HomeAssistant, monkey
     a["house"] = None
     out = _node({"bare": {**base, "lang": "en", "cfg": {"default_tab": "savings"}}})
     m = out["cases"]["bare"]["model"]
-    assert m["tabs"] == ["today", "plan", "water", "settings"]                      # no blueprint ledger: tab hidden   # #672: Settings always last
+    assert m["tabs"] == ["today", "plan", "water", "control"]                      # no blueprint ledger: tab hidden   # #1006: Settings moved to the header gear
     notes = " ".join(n["text"] for n in m["notes"])
     assert "No import price" in notes and "heat storage" in notes
     assert m["tiles"][2]["v"] == "—"
@@ -235,7 +235,7 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
         for sub in ("src", "kind", "boost_reason", "leg", "col"):
             assert set(out["i18n"][k]["w"][sub]) == set(out["i18n"]["en"]["w"][sub]), (k, sub)
     en = out["cases"]["en"]
-    assert en["model"]["tabs"] == ["today", "plan", "water", "settings"] and en["model"]["ids"]["dhw_usage"] == hid   # #672: Settings always last
+    assert en["model"]["tabs"] == ["today", "plan", "water", "control"] and en["model"]["ids"]["dhw_usage"] == hid   # #1006: Settings moved to the header gear
     w = _text(en["html"]["water"])
     assert "Last stored tank reading 41.0 °C setpoint 43 °C · ESPAltherma" in w and "1 draw · 36 L at 40 °C" in w
     assert "Standing loss 0.16 K/h 0.82 kWh/day" in w and "Needed 55 °C above learned maximum" in w
@@ -256,7 +256,7 @@ async def test_hot_water_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatc
     assert "Learning your weekly pattern: 3 of 7 days." in e and "60 °C reached 2.4 days ago" in e and "Weekly pattern" in e
     assert e.index("Weekly pattern") < e.index("Learning your weekly pattern") < e.index("Safety") < e.index("60 °C reached")   # #672: in its section
     assert "Darker" not in e and "Needed —" in e and "Next reheat" not in e
-    assert out["cases"]["gone"]["model"]["tabs"] == ["today", "plan", "settings"]   # no tank: no tab   # #672: Settings always last
+    assert out["cases"]["gone"]["model"]["tabs"] == ["today", "plan", "control"]   # no tank: no tab   # #1006: Settings moved to the header gear
 
 
 BROWSER = r"""

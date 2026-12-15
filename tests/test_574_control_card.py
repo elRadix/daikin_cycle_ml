@@ -163,10 +163,11 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       r.badge = q('[data-ds="ctl"]') ? q('[data-ds="ctl"]').textContent : null;
       if (c.tab !== 'control') { q('[data-ds="ctl"]').click(); await wait(); }
       r.tab = q('.tab.on').dataset.tab;
+      q('[data-act="bp-planner"]').click(); await wait();   // compatibility for dashboards without Planner
       r.rows = el.shadowRoot.querySelectorAll('.bp').length;
       if (c.click) {
         q('[data-bp-row="automation.mild_guard"] [data-act="bp-on"]').click(); await wait();
-        r.ask = q('[data-bp-row="automation.mild_guard"] .note') ? q('[data-bp-row="automation.mild_guard"] .note').textContent : '';
+        r.ask = q('[data-bp-row="automation.mild_guard"] [data-act="bp-yes"]')?.previousElementSibling?.textContent || '';
         r.shotAsk = true;
       }
       r.width = el.shadowRoot.querySelector('ha-card').scrollWidth <= el.getBoundingClientRect().width + 1;

@@ -39,7 +39,7 @@ async def test_today_tab(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
         for sub in ("td", "pl", "s2"):
             assert set(out["i18n"][k][sub]) == set(out["i18n"]["en"][sub]), (k, sub)
         assert set(out["i18n"][k]["td"]["kind"]) == set(out["i18n"]["en"]["td"]["kind"]), k
-        assert set(out["i18n"][k]["tabs"]) == {"today", "plan", "water", "savings", "advice", "settings"}, k
+        assert set(out["i18n"][k]["tabs"]) == {"today", "plan", "water", "savings", "advice", "control", "settings"}, k
     html = out["cases"]["en"]["html"]["today"]
     t = card._text(html)
     assert "Advice only" in t and "updated 12:00" in t and "not updated" not in t       # fresh plan
@@ -120,7 +120,7 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     base = await _base(hass, monkeypatch)
     legacy = {**base, "lang": "en", "cfg": {"default_tab": "actions"}}          # 1.x YAML keeps working
     out = card._node({**{lang: {**base, "lang": lang} for lang in card.LANGS}, "legacy": legacy})
-    assert out["cases"]["legacy"]["model"]["tabs"] == ["today", "plan", "water", "savings", "settings"]   # #672: Settings always last
+    assert out["cases"]["legacy"]["model"]["tabs"] == ["today", "plan", "water", "savings", "control"]   # #1006: Settings moved to the header gear
     p = card._text(out["cases"]["en"]["html"]["plan"])
     i1, i2, i3 = p.index("13:00–14:00 · Hot water"), p.index("15:00–16:00 · Pre-heat"), p.index("19:00–21:00 · Coast")
     assert i1 < i2 < i3                                                          # time order
