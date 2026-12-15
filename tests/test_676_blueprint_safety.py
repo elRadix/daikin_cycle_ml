@@ -51,7 +51,11 @@ async def test_trim_cooldown_does_not_change_offset(hass: HomeAssistant, tmp_pat
 
 
 @HASS
-async def test_trim_esp_watchdog_preserves_current_target_in_cooldown(hass: HomeAssistant, tmp_path: Any) -> None:
+async def test_trim_esp_watchdog_preserves_current_target_in_cooldown(
+    hass: HomeAssistant, tmp_path: Any, freezer: Any,
+) -> None:
+    # Drive a single manual run without the /10 trigger refreshing the same target.
+    freezer.move_to("2026-12-14T12:01:30+00:00")
     hass.states.async_set("number.esp_lwt_target", "34.5")
     inputs = {"backend": "espaltherma_v2", "esp_target_entity": "number.esp_lwt_target",
               "esp_working_memory": True, "max_offset": 3, "cooldown_hours": 0.5}
