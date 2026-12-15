@@ -138,3 +138,89 @@ def test_planner_advice_and_potential_update_in_chromium(example: dict[str, Any]
     for res in json.loads(proc.stdout):
         assert res == {"first": True, "reread": True, "potential": True, "removed": True,
                        "calls": 0, "fits": True, "errors": []}
+
+
+def _long_advice_example(example: dict[str, Any]) -> dict[str, Any]:
+    base = deepcopy(example)
+    ctrl = next(eid for eid, e in base["entities"].items() if e["translation_key"] == "control")
+    attrs = base["states"][ctrl]["attributes"]
+    ts = max(r["ts"] for r in attrs["advice_log"])
+    attrs["advice_log"] = [
+        {"ts": ts - i, "action": f"Advice row {i:02}", "status": "superseded" if i >= 14 else "open",
+         "blueprint": "solar_boost" if i % 2 == 0 else "smart_hot_water"}
+        for i in range(30)
+    ]
+    return base
+
+
+def test_replaced_advice_is_hidden_and_first_page_is_bounded(example: dict[str, Any]) -> None:
+    base = _long_advice_example(example)
+    out = card._node({lang: {**base, "lang": lang} for lang in card.LANGS})
+    for lang in card.LANGS:
+        case, labels = out["cases"][lang], out["i18n"][lang]["al"]
+        html = case["html"]["advice"]
+        assert html.count('<article class="act">') == 6
+        assert 'Advice row 05' in html and 'Advice row 06' not in html and 'Advice row 29' not in html
+        assert labels["allKinds"] in html and 'value="solar_boost"' in html
+        assert 'data-advice-page="-1" disabled' in html and 'data-advice-page="1"' in html
+        assert labels["showReplaced"].replace("{n}", "16") in card._text(html)
+
+
+PAGING_BROWSER = r"""
+const { chromium } = require('playwright');
+const fs = require('fs');
+const D = JSON.parse(fs.readFileSync(0, 'utf8'));
+(async () => {
+  const b = await chromium.launch();
+  const out = [];
+  for (const width of [360, 900]) {
+    const p = await b.newPage({ viewport: { width, height: 900 } });
+    const errors = [];
+    p.on('pageerror', err => errors.push(err.message));
+    await p.setContent("<html><body></body></html>");
+    for (const f of D.files) await p.addScriptTag({ content: fs.readFileSync(f, 'utf8') });
+    const res = await p.evaluate((base) => {
+      const ctrl = Object.keys(base.entities).find(id => base.entities[id].translation_key === 'control');
+      const el = document.createElement('daikin-planner-card'); el.setConfig({ default_tab: 'advice' });
+      document.body.append(el);
+      const hass = { ...base, language: 'en', callWS: () => { throw Error('Must stay read-only'); } };
+      el.hass = hass;
+      const R = el.shadowRoot, q = (s) => R.querySelector(s);
+      const rows = () => [...R.querySelectorAll('article.act .ah b')].map(e => e.textContent);
+      const first = rows().length === 6 && rows()[0] === 'Advice row 00';
+      q('[data-advice-page="1"]').click();
+      const page2 = rows().length === 6 && rows()[0] === 'Advice row 06';
+      q('[data-advice-kind]').value = 'solar_boost';
+      q('[data-advice-kind]').dispatchEvent(new Event('change', { bubbles: true }));
+      const filtered = rows().length === 6 && rows()[1] === 'Advice row 02';
+      q('[data-advice-page="1"]').click();
+      const last = rows().join() === 'Advice row 12';
+      q('[data-advice-toggle]').click();
+      q('[data-advice-page="1"]').click();
+      const revisions = rows().includes('Advice row 14') && q('[data-advice-toggle]').getAttribute('aria-pressed') === 'true';
+      hass.states = { ...hass.states, [ctrl]: { ...hass.states[ctrl], last_updated: 'trimmed', attributes: {
+        advice_log: hass.states[ctrl].attributes.advice_log.slice(0, 3),
+      } } };
+      el.hass = { ...hass };
+      const clamped = rows().join() === 'Advice row 00,Advice row 02' && !q('[data-advice-page]');
+      return {first, page2, filtered, last, revisions, clamped,
+        fits: document.documentElement.scrollWidth <= window.innerWidth + 1};
+    }, D.base);
+    out.push({...res, errors});
+    await p.close();
+  }
+  await b.close();
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_planner_advice_paging_filter_and_refresh_in_chromium(example: dict[str, Any]) -> None:
+    proc = subprocess.run(["node", "-e", PAGING_BROWSER], capture_output=True, text=True, timeout=120, check=False,
+                          input=json.dumps({"files": [str(card.FRONT / f) for f in card.FILES],
+                                            "base": _long_advice_example(example)}))
+    assert proc.returncode == 0, proc.stderr
+    for result in json.loads(proc.stdout):
+        assert result == {"first": True, "page2": True, "filtered": True, "last": True,
+                          "revisions": True, "clamped": True, "fits": True, "errors": []}

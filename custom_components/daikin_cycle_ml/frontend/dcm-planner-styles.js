@@ -168,6 +168,11 @@
     .cb b { font-variant-numeric: tabular-nums; text-align: right; }
     .cost-details { margin-top: 2px; }
     .status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .advice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 10px; }
+    .advice-controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+    .advice-controls select { max-width: 100%; min-width: 0; min-height: 36px; font: inherit; color: var(--primary-text-color);
+      background: var(--card-background-color,#fff); border: 1px solid var(--divider-color,#ccc); border-radius: 8px; padding: 4px 8px; }
+    .advice-pages { justify-content: center; }
     .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 999px; overflow: hidden; }
     .seg button { border: 0; background: none; font: inherit; font-size: .8em; font-weight: 700; padding: 0 12px; min-height: 36px; cursor: pointer; color: var(--secondary-text-color); }
     .seg button.on { background: var(--dcm-accent, #0097E0); color: #fff; }

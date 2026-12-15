@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.12.5] - 2026-12-15
+
+### Fixed
+
+- Page the advice log by six and filter by blueprint. Replaced advice is hidden by default (#974).
+
 ## [2.12.4] - 2026-12-15
 
 ### Fixed

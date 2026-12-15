@@ -133,7 +133,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.12.4";
+  const CARD_VERSION = "2.12.5";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings"];
@@ -205,10 +205,16 @@
             const t = ev.composedPath ? ev.composedPath()[0] : ev.target;
             if (t && t.hasAttribute && t.hasAttribute("data-plan-hour")) {
               this._set({ hour: t.value === "" ? null : Number(t.value) });
+            } else if (t && t.hasAttribute && t.hasAttribute("data-advice-kind")) {
+              this._set({ adviceKind: t.value, advicePage: 0 });
             } else typed(ev, true);
           });
         }
         const ids = M.resolveEntities(this._hass, this._config);
+        if (this._adviceEntry !== ids.control) {
+          this._adviceEntry = ids.control;
+          Object.assign(this._ui, { adviceKind: "", advicePage: 0, adviceReplaced: false });
+        }
         const entry = dcmDiagEntry(this._hass, ids);
         P.settings.syncEntry(this, entry);
         const st = ids.plan && this._hass.states[ids.plan];
@@ -333,6 +339,15 @@
             const kb = this.shadowRoot.activeElement === el;   /* keyboard (or a focused tab): keep the focus on it */
             this._set({ tab, hour: null });
             if (kb) this._focusTab(tab);
+            return;
+          }
+          const advicePage = el.getAttribute("data-advice-page");
+          if (advicePage !== null) {
+            if (!el.disabled) this._set({ advicePage: Number(advicePage) });
+            return;
+          }
+          if (el.hasAttribute("data-advice-toggle")) {
+            this._set({ adviceReplaced: !this._ui.adviceReplaced, advicePage: 0 });
             return;
           }
           const sp = el.getAttribute("data-sp");                 /* #672: the Savings period */
