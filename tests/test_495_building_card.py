@@ -122,7 +122,7 @@ const ctx = vm.createContext({ window: win, Intl, Date, Math, JSON, Object, Arra
 const defined = [];
 for (const f of D.files) { vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f }); defined.push(Object.keys(ctx.customElements._d).length); }
 const P = win.DaikinBuildingCardParts, M = P.model;
-const out = { defined, tags: Object.keys(ctx.customElements._d), picker: win.customCards, i18n: P.i18n, cases: {} };
+const out = { defined, tags: Object.keys(ctx.customElements._d), picker: win.customCards, i18n: P.i18n, liveTexts: P.live.T, cases: {} };
 for (const [name, c] of Object.entries(D.cases)) {
   const hass = { states: c.states, entities: c.entities, devices: c.devices, language: c.lang, locale: { language: c.lang } };
   const res = {};

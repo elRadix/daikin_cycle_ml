@@ -33,6 +33,7 @@
       p_floor_set: "Set the floor area, underfloor heating and the screed thickness in the Profile tab to see the floor as a battery.",
       p_floor: "Stored {stored} of {cap} kWh ({lvl} %).", p_floor_c: " The heat pump gives more than the house loses: the floor charges.",
       p_floor_d: " The house loses more than the heat pump gives: the floor gives back its heat.",
+      p_floor_s: " Heat supplied and heat loss are roughly in balance.",
       p_rad: "Water at {lwt} °C gives its heat to the room and comes back at {ret} °C. Radiators need warmer water than a floor: every °C lower on the heating curve raises the COP by about 2–3 %.",
       p_fc: "A fan blows room air over a coil with water at {lwt} °C: quick heat (and cooling in summer), but almost no storage.",
       p_room: "Room {room} °C (setpoint {sp} °C). Free heat: about {gains} W from people and appliances, up to {solar} W from the sun.",
@@ -69,6 +70,7 @@
       p_floor_set: "Vul het vloeroppervlak, vloerverwarming en de dekvloerdikte in op het tabblad Profiel om de vloer als batterij te zien.",
       p_floor: "Opgeslagen {stored} van {cap} kWh ({lvl} %).", p_floor_c: " De warmtepomp geeft meer dan de woning verliest: de vloer laadt op.",
       p_floor_d: " De woning verliest meer dan de warmtepomp geeft: de vloer geeft zijn warmte af.",
+      p_floor_s: " De aangevoerde warmte en het warmteverlies zijn ongeveer in evenwicht.",
       p_rad: "Water van {lwt} °C geeft zijn warmte af aan de kamer en komt terug op {ret} °C. Radiatoren hebben warmer water nodig dan een vloer: elke °C lager op de stooklijn verhoogt de COP met ongeveer 2–3 %.",
       p_fc: "Een ventilator blaast kamerlucht over een batterij met water van {lwt} °C: snel warm (en koeling in de zomer), maar bijna geen opslag.",
       p_room: "Kamer {room} °C (setpoint {sp} °C). Gratis warmte: ongeveer {gains} W van mensen en apparaten, tot {solar} W van de zon.",
@@ -105,6 +107,7 @@
       p_floor_set: "Indiquez la surface, le plancher chauffant et l'épaisseur de chape dans l'onglet Profil pour voir le sol comme une batterie.",
       p_floor: "Stocké {stored} sur {cap} kWh ({lvl} %).", p_floor_c: " La pompe à chaleur donne plus que le logement ne perd : le sol se charge.",
       p_floor_d: " Le logement perd plus que la pompe à chaleur ne donne : le sol rend sa chaleur.",
+      p_floor_s: " La chaleur fournie et les déperditions sont à peu près en équilibre.",
       p_rad: "L'eau à {lwt} °C cède sa chaleur à la pièce et revient à {ret} °C. Les radiateurs demandent une eau plus chaude qu'un sol : chaque °C de moins sur la loi d'eau augmente le COP d'environ 2–3 %.",
       p_fc: "Un ventilateur souffle l'air de la pièce sur une batterie à {lwt} °C : chaleur rapide (et rafraîchissement l'été), mais presque pas de stockage.",
       p_room: "Pièce {room} °C (consigne {sp} °C). Chaleur gratuite : environ {gains} W des occupants et appareils, jusqu'à {solar} W du soleil.",
@@ -141,6 +144,7 @@
       p_floor_set: "Imposta la superficie, il riscaldamento a pavimento e lo spessore del massetto nella scheda Profilo per vedere il pavimento come batteria.",
       p_floor: "Accumulati {stored} di {cap} kWh ({lvl} %).", p_floor_c: " La pompa di calore dà più di quanto la casa perde: il pavimento si carica.",
       p_floor_d: " La casa perde più di quanto la pompa di calore dà: il pavimento rilascia il suo calore.",
+      p_floor_s: " Il calore fornito e quello disperso sono più o meno in equilibrio.",
       p_rad: "L'acqua a {lwt} °C cede il calore alla stanza e torna a {ret} °C. I radiatori richiedono acqua più calda di un pavimento: ogni °C in meno sulla curva climatica alza il COP di circa il 2–3 %.",
       p_fc: "Un ventilatore soffia l'aria della stanza su una batteria con acqua a {lwt} °C: calore rapido (e raffrescamento d'estate), ma quasi nessun accumulo.",
       p_room: "Stanza {room} °C (setpoint {sp} °C). Calore gratuito: circa {gains} W da persone e apparecchi, fino a {solar} W dal sole.",
@@ -372,6 +376,10 @@
     return s + `</svg>`;
   }
 
+  function balanceState(balance) {
+    return balance === null ? null : balance > 0.2 ? "c" : balance < -0.2 ? "d" : "s";
+  }
+
   function popText(m, L, t, f) {
     const F = P.model.fill, b = m.battery, hrs = (min) => F(t.h, { h: f(min / 60, 1) });
     const to = [L.floor ? t.to_floor : null, L.rad ? t.to_rad : null, L.fc ? t.to_fc : null].filter(Boolean).join(t.and);
@@ -383,11 +391,13 @@
         return F(t.p_hp, { heat: f(L.heat, 1), flow: f(L.flow, 1), dt: f(L.dt, 1) }) + (L.buh ? t.p_buh : "");
       case "sup": return F(t.p_sup, { lwt: f(L.lwt, 1), sp: f(L.sp, 1), to, flow: f(L.flow, 1) });
       case "ret": return F(t.p_ret, { ret: f(L.ret, 1), dt: f(L.dt, 1) });
-      case "floor":
+      case "floor": {
         if (!L.floor) return t.p_floor_none;
         if (b.level === null) return t.p_floor_set;
+        const state = balanceState(b.balance);
         return F(t.p_floor, { stored: f(b.stored, 1), cap: f(b.capacity, 1), lvl: f(b.level, 0) })
-          + (b.balance === null ? "" : b.balance > 0 ? t.p_floor_c : t.p_floor_d) + (b.keeps ? F(b.keepsFrom === "house" ? t.p_keeps_house : t.p_keeps, { d: hrs(b.keeps) }) : "");
+          + (state ? t["p_floor_" + state] : "") + (b.keeps ? F(b.keepsFrom === "house" ? t.p_keeps_house : t.p_keeps, { d: hrs(b.keeps) }) : "");
+      }
       case "rad": return F(t.p_rad, { lwt: f(L.lwt, 1), ret: f(L.ret, 1) });
       case "fc": return F(t.p_fc, { lwt: f(L.lwt, 1) });
       case "room": return F(t.p_room, { room: f(L.room, 1), sp: f(L.roomSp, 1), gains: f(m.fit.gains, 0), solar: f(m.fit.solar, 0) });
@@ -421,7 +431,8 @@
     /* balance: heat in, heat out, solar */
     const max = Math.max(L.heat || 0, b.loss || 0, 0.1);
     const bar = (k, lab, v, col, live, dec) => `<div class="lvr hot${L.pop === k ? " sel" : ""}" data-pop="${k}" role="button" tabindex="0"><span>${E(lab)}</span><div class="lvb"><i class="${live ? "live" : ""}" style="width:${(100 * Math.max(0, v || 0) / max).toFixed(0)}%;background-color:${col}"></i></div><b>${f(v, dec)} kW</b></div>`;
-    const bl = b.balance, bt = bl === null ? "" : bl > 0.2 ? (L.floor ? t.bal_c : t.bal_cw) : bl < -0.2 ? (L.floor ? t.bal_d : t.bal_dw) : t.bal_s;
+    const bl = b.balance, state = balanceState(bl);
+    const bt = state ? t["bal_" + state + (!L.floor && state !== "s" ? "w" : "")] : "";
     h += `<div class="lvbal">` + bar("hp", t.in_, L.run ? L.heat : 0, HOT, L.run, 1) + bar("walls", t.loses, b.loss, "#FB8C00", false, 1)
       + (L.hasPv ? bar("pv", "☀ " + t.solar, L.pv, "#FBC02D", L.sunny, 2) : "")
       + `<div class="muted">${E(bt)}${bl === null ? "" : " · " + (bl > 0 ? "+" : "") + f(bl, 1) + " kW"}${L.share !== null ? " · " + E(F(t.share, { p: f(L.share, 0) })) : ""}</div></div>`;

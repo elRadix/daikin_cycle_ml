@@ -32,6 +32,9 @@
 
 ### Fixed
 
+- Keep the Building floor explanation in sync with the Live heat balance;
+  a neutral or missing reading no longer implies charging or cooling (#1028).
+
 - In Daily Summary, show when a hybrid session was last seen active
   but its end was not observed, without extending its recorded time (#1036).
 
