@@ -503,7 +503,7 @@ async def async_notify(hass: HomeAssistant, coord: Any, data: dict[str, Any]) ->
     opts = dict(getattr(coord, "options", None) or {})
     title = str(data.get(ATTR_TITLE) or "").strip()
     message = str(data[ATTR_MESSAGE])
-    language = resolve_language(opts, hass.config.language)
+    language = resolve_language(opts, getattr(hass.config, "language", None))
     fields = data.get("notice_readings")
     if fields:
         owner = hass.states.get(str(data.get("automation") or ""))

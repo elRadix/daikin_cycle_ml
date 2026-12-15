@@ -376,3 +376,18 @@ def test_persistent_warning_locales() -> None:
         assert cards.keys() == expected
         assert all(title and message for title, message in cards.values())
     assert persistent_warnings("en") == {}
+
+
+async def test_localized_notice_skips_missing_friendly_name(hass: HomeAssistant) -> None:
+    await _setup(hass, {"compressor_rps_threshold": 3, "notification_language": "nl"})
+    created = async_mock_service(hass, "persistent_notification", "create")
+    hass.states.async_set("automation.room", "on")
+    await hass.services.async_call(DOMAIN, "notify", {
+        "title": "Heating resumed", "message": "Heating resumed", "automation": "automation.room",
+        "category": "heating_resumed", "localize_blueprint": True,
+        "notice_readings": {"room": 18.5, "cause": "cold_room"},
+    }, blocking=True)
+    await hass.async_block_till_done()
+    [notice] = created
+    assert "Binnen: 18,5 °C" in notice.data["message"]
+    assert "automation.room" not in notice.data["message"]

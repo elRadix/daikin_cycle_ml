@@ -201,7 +201,8 @@ async def test_trim_on_room_thermostat_or_fixed_setpoint(hass: HomeAssistant, tm
     await _run(hass)                       # first run: the message (and on room thermostat control the step)
     assert [c.data["value"] for c in calls["number.set_value"]] == writes
     note = calls["persistent_notification.create"][0].data
-    assert note["notification_id"] == "dcm_blueprint_trim_unit" and words in note["message"] and "Room start/stop" in note["message"]
+    assert note["notification_id"] == "dcm_blueprint_trim_unit_automation_bp"
+    assert words in note["message"] and "Room start/stop" in note["message"]
     assert ("Nothing was written" in note["message"]) is (not writes)
     freezer.tick(3600)
     await _run(hass)                       # later runs: quiet (cooldown), nothing more written
