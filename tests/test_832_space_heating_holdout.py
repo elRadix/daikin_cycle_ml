@@ -92,6 +92,21 @@ def test_no_counterfactual_truth_after_a_different_or_unproven_heat_path(changes
     assert row["paired_slots"] == 1 and row["availability"][reason] == 7
 
 
+@pytest.mark.parametrize("index", [0, 1])
+def test_idle_cannot_supply_positive_heat_even_if_close_to_plan(index):
+    o, slots, actual = replay.synthetic()[0]
+    # The first slot plans zero; a tiny measured positive value is within the
+    # dispatch tolerance but still contradicts verified idle. The second slot
+    # plans active heat; giving it the exact planned power cannot cure the label.
+    contradictory = replace(actual[index], phase="idle", delivered_heat_kw=(.04, 5.0)[index])
+    actual[index] = contradictory
+    row = replay.evaluate([(o, slots, actual)])["underfloor"]
+    assert row["availability"]["candidate_slots"] == 8
+    assert row["paired_slots"] == index
+    assert row["availability"]["unverified_heat_path"] == 8 - index
+    assert "unexecuted_dispatch" not in row["availability"]
+
+
 def test_missing_room_can_skip_endpoint_but_not_bridge_missing_heat():
     o, slots, actual = replay.synthetic()[0]
     rows = replay.evaluate([(o, slots, [replace(actual[0], room_c=None), *actual[1:]])])

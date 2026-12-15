@@ -142,7 +142,8 @@ def _score(predictions: Sequence[Prediction], actual: Sequence[Outcome],
     for i, pred in enumerate(predictions):
         row = by_end.get(pred.end_ts)
         if (row is None or row.phase not in ("space_heat", "idle")
-                or not _in(row.delivered_heat_kw, 0, 100)):
+                or not _in(row.delivered_heat_kw, 0, 100)
+                or (row.phase == "idle" and row.delivered_heat_kw != 0)):
             # An unknown or confounded heat path also contaminates later state.
             misses["unverified_heat_path"] += len(predictions) - i
             break
