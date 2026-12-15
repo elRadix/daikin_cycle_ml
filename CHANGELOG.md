@@ -15,6 +15,10 @@
   Efficiency keeps control diagnostics, advice decisions and a fallback
   for dashboards without the matching Planner card (#1006).
 
+- Align all six Efficiency tabs with the Planner card's visual hierarchy,
+  including keyboard navigation and narrow/dark dashboard views. Keep the
+  existing charts, measurements and safety controls (#1007).
+
 ## [2.0.0-beta.4] - 2026-12-15
 
 ### Added

@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.26.0] - 2026-12-15
+
+### Changed
+
+- Align all six Efficiency tabs with the Planner card. Keep Live measurements
+  in Live, leave the advice count in the header, and let keyboard users move
+  between tabs with the arrows, Home and End (#1007).
+
 ## [1.25.0] - 2026-12-15
 
 ### Changed

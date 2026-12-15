@@ -246,8 +246,8 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     assert "By hand LWT offset 1 → 2" in en and '<li data-log="user" class="watch">' in html["en"]["control"]
     assert "Last: step 0 → 1" in en and "4,5 h" not in en and "4.5 h" in en
     assert "From your home profile (underfloor)." in en and "6.0 °C" in en
-    assert 'data-tab="control">Control<i class="tdot watch"' in html["en"]["live"]
-    assert 'data-tab="control">Control<i class="tdot bad"' in html["hunting"]["live"]
+    assert re.search(r'data-tab="control">(?:(?!</button>).)*?<i class="tdot watch"', html["en"]["live"])
+    assert re.search(r'data-tab="control">(?:(?!</button>).)*?<i class="tdot bad"', html["hunting"]["live"])
     assert "The offset went up and down 3 times in 48 h" in _text(html["hunting"]["control"])
     assert "Needs a change" in _text(html["hunting"]["control"])
     # the advice: no − / + while the trim steers the water
@@ -257,7 +257,7 @@ async def test_control_tab_badge_and_switches(hass: HomeAssistant) -> None:
     assert 'data-act="set-lwt"' in html["historical_owner"]["advice"]
     # the base fixture: the control sensor of an install without blueprints
     assert "No automation uses a Daikin Cycle ML blueprint yet" in _text(html["base"]["control"])
-    assert 'data-tab="control">Control</button>' in html["base"]["live"]
+    assert re.search(r'data-tab="control">(?:(?!</button>|class="tdot).)*?Control</span></button>', html["base"]["live"])
     # turning on asks first; busy and errors
     assert "Turning on Mild guard turns off Room start/stop" in _text(html["ask"]["control"])
     assert 'data-act="bp-yes"' in html["ask"]["control"] and 'data-act="bp-no"' in html["ask"]["control"]

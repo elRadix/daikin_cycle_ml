@@ -33,6 +33,7 @@ Notes found while reading:
 |---|---|---|---|
 | #653 | Roadmap: planning and control programme | epic | open |
 | #1006 | Planner & Control: blueprint inventory, settings and updates | post-beta.4 | Selected design A; navigation and read-only review first. Guarded batch writes and direct settings saves remain open. |
+| #1007 | Shared native-card design: Efficiency first | post-beta.4 | Six Efficiency tabs aligned. Time navigation and point inspection are tracked separately in #1008; other card migrations remain open. |
 | #646 | Shared control foundations: fail-safe, budget, priority, backtest, readiness, heat model | M0 | open |
 | #397 | Altherma model coverage and installation metadata | post-beta.2 | backport done on beta (`035a08d`), unreleased; field checks remain open |
 | #802 | Room Start/Stop can send redundant Heat at shutdown | M7.5 follow-up | done on beta (`ddc5f0a`), unreleased |

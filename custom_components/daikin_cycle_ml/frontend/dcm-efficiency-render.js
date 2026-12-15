@@ -8,6 +8,7 @@
 
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const TABS = ["live", "today", "eff", "curve", "advice", "control"];
+  const TAB_ICON = { live: "↯", today: "☀", eff: "▥", curve: "↗", advice: "◇", control: "⚙" };
   const LVL_ICON = { good: "✅", watch: "⚠️", bad: "⛔", info: "ℹ️" };
   const SIGNED = { cop_ok: 1, td_ok: 1, sh_ok: 1, sh_below: 1, sh_low: 1 };
 
@@ -56,7 +57,12 @@
 
   const sect = (title, extra) => `<div class="sect">${P.data.esc(title)}${extra ? ` <span class="muted">${P.data.esc(extra)}</span>` : ""}</div>`;
 
-  function hero(m, a, t, f) {
+  function healthBadge(a, t, esc) {
+    return `<button class="chip ${a.overall.lvl}" data-act="todo" title="${esc(t.todo_open)}">${LVL_ICON[a.overall.lvl]} ${esc(t["lvl_" + a.overall.lvl])}`
+      + `${a.actions.length ? ` · ${a.actions.length}` : ""}</button>`;
+  }
+
+  function hero(m, t, f) {
     const L = m.live, C = P.charts.C, esc = P.data.esc;
     const mode = L.defrost ? t.defrost : L.buh ? t.buh : L.mode ? t[L.mode] : null;
     const cop = L.cop10 !== null ? L.cop10 : L.cop;
@@ -64,9 +70,7 @@
       + `${esc(L.running ? t.running + (mode ? " · " + mode : "") : t.idle)}</div>`
       + `<div class="big">${esc(L.running ? f.n1(cop) : "—")}</div><div class="muted">${esc(t.cop10)}</div></div>`
       + `<div class="hr"><div class="pw"><b>${esc(f.n0(L.power10 !== null ? L.power10 : L.power))} W</b> <span class="muted">${esc(t.elec)}</span></div>`
-      + `<div class="pw">→ <b style="color:${C.lwt}">${esc(f.n2(L.kw10 !== null ? L.kw10 : L.kw))} kW</b> <span class="muted">${esc(t.heat_out)}</span></div>`
-      + `<button class="chip ${a.overall.lvl}" data-act="todo" title="${esc(t.todo_open)}">${LVL_ICON[a.overall.lvl]} ${esc(t["lvl_" + a.overall.lvl])}`
-      + `${a.actions.length ? ` · ${a.actions.length}` : ""}</button></div>`
+      + `<div class="pw">→ <b style="color:${C.lwt}">${esc(f.n2(L.kw10 !== null ? L.kw10 : L.kw))} kW</b> <span class="muted">${esc(t.heat_out)}</span></div></div>`
       + `<div class="note-s">${esc(t.heat_note)}</div></div>`;
   }
 
@@ -401,16 +405,19 @@
     const alt = (a.dx && a.dx.head && a.dx.head.alt) || {};
     const V = Object.assign({}, P.verdicts[lang]);
     for (const key of Object.keys(alt)) if (a[key]) V[a[key].k] = (P.diagnose.T[lang] || P.diagnose.T.en)[alt[key]];
-    const tabs = (Array.isArray(config.tabs) && config.tabs.length ? config.tabs : TABS).filter((x) => TABS.includes(x));
+    const enabled = (Array.isArray(config.tabs) && config.tabs.length ? config.tabs : TABS).filter((x) => TABS.includes(x));
+    const tabs = enabled.length ? enabled : TABS;
     const tab = tabs.includes(ui.tab) ? ui.tab : tabs[0];
-    const head = `<div class="head"><div class="ic">📈</div><div class="hm"><div class="ht">${esc(config.title || t.title)}${m.model ? " · " + esc(m.model) : ""}</div>`
-      + `<div class="hs">${esc(t.subtitle)}${m.meta ? " · " + esc(m.meta) : ""}</div></div></div>`;
+    const head = `<div class="head"><div class="ic" aria-hidden="true">📈</div><div class="hm"><div class="ht" id="eff-title">${esc(config.title || t.title)}</div>`
+      + `<div class="hs">${[t.subtitle, m.model, m.meta].filter(Boolean).map(esc).join(" · ")}</div></div>`
+      + (m.ok ? healthBadge(a, t, esc) : "") + `</div>`;
     if (!m.ok) return head + `<div class="body"><div class="note warn">⚠️ ${esc(t.not_found)}</div></div>`;
-    let s = head + hero(m, a, t, f) + `<div class="tabs n${tabs.length}" role="tablist">`
-      + tabs.map((k, i, all, lv = k === "control" ? P.control.level(m) : a.tabLvl[k]) => `<button role="tab" class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" data-act="tab" data-tab="${k}">${esc(t["tab_" + k])}`
-        + (lv === "bad" || lv === "watch" ? `<i class="tdot ${lv}" role="img" aria-label="${esc(t["lvl_" + lv])}"></i>` : "") + `</button>`).join("")
-      + `</div><div class="body">`;
-    if (tab === "live") s += renderLive(m, a, V, t, f, ui, config);
+    let s = head + `<div class="tabs n${tabs.length}" style="--eff-tab-count:${tabs.length}" role="tablist" aria-labelledby="eff-title">`
+      + tabs.map((k, i, all, lv = k === "control" ? P.control.level(m) : a.tabLvl[k]) => `<button type="button" role="tab" id="eff-tab-${k}" class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" aria-controls="eff-panel" tabindex="${k === tab ? 0 : -1}" data-act="tab" data-tab="${k}">`
+        + `<span class="ti" aria-hidden="true">${TAB_ICON[k]}</span><span class="tn">${esc(t["tab_" + k])}`
+        + (lv === "bad" || lv === "watch" ? `<i class="tdot ${lv}" role="img" aria-label="${esc(t["lvl_" + lv])}"></i>` : "") + `</span></button>`).join("")
+      + `</div><div class="body" id="eff-panel" role="tabpanel" aria-labelledby="eff-tab-${tab}" data-eff-panel="${tab}">`;
+    if (tab === "live") s += hero(m, t, f) + renderLive(m, a, V, t, f, ui, config);
     else if (tab === "today") s += renderToday(m, a, V, t, f, ui);
     else if (tab === "eff") s += renderEff(m, a, V, t, f, ui);
     else if (tab === "curve") s += renderCurve(m, a, V, t, f, ui);

@@ -62,7 +62,7 @@ def test_badge_count_matches_the_list_on_every_tab(out):
 
 def test_tabs_with_something_to_do_carry_a_dot(out):
     html = out["cases"]["en"]["html"]["live"]
-    dots = dict(re.findall(r'data-tab="(\w+)">[^<]*<i class="tdot (\w+)"', html))
+    dots = dict(re.findall(r'data-tab="(\w+)">(?:(?!</button>).)*?<i class="tdot (\w+)"', html))
     assert dots.get("eff") == "bad" and dots.get("live") == "watch" and dots.get("today") == "watch"
 
 
