@@ -995,7 +995,8 @@ async def async_get_config_entry_diagnostics(
 
     db_files = await _enum_db_files(hass)
     source_resolution = dict(getattr(coord, "_source_resolution", {}) or {})
-    if getattr(coord, "source_type", None) == SOURCE_TYPE_P1P2:
+    is_p1p2 = getattr(coord, "source_type", None) == SOURCE_TYPE_P1P2
+    if is_p1p2:
         source_resolution["bridge_discovery"] = _p1p2_discovery(hass, source_resolution)
     result = {  # DIAG-V1224
         "meta": _meta_envelope(coord),
@@ -1053,7 +1054,9 @@ async def async_get_config_entry_diagnostics(
             "last_cycle": store.last_cycle(),
         },
         "baseline": _baseline_summary(coord),
-        "healthy_reference": _healthy_reference_status(snap, now=time.time()),  # #831 offline shadow preflight
+        "healthy_reference": _healthy_reference_status(
+            snap, now=time.time(), p1p2_resolution=source_resolution if is_p1p2 else None,
+        ),  # #831 offline shadow preflight
         "adaptive": _adaptive_summary(coord),
         "clusters": await _cluster_summary(coord),
         "cop_analysis": await _cop_summary(coord),

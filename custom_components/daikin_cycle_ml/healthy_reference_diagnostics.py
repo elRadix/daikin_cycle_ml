@@ -62,15 +62,29 @@ def _operating_context(snap: DataSnapshot) -> str:
     return "running_supported_mode"
 
 
-def _cop_basis(snap: DataSnapshot) -> str:
+def _cop_basis(snap: DataSnapshot, p1p2_resolution: Mapping[str, Any] | None) -> str:
     if not _has_number(snap.cop, MAX_COP):
         return "no_valid_live_cop"
     if snap.cop_source == "espaltherma_heat_output":
+        if p1p2_resolution is not None:
+            powers = p1p2_resolution.get("bridge_power")
+            heat = powers.get("heat_power") if isinstance(powers, Mapping) else None
+            if (
+                not isinstance(heat, Mapping)
+                or heat.get("status") != "reported"
+                or heat.get("provenance") != "bridge_calculated_flow_dt"
+            ):
+                return "bridge_thermal_path_unverified"
+            if snap.electrical_power_source == "power_meter":
+                return "bridge_calculated_heat_configured_meter"
+            return "bridge_calculated_heat_electrical_unverified"
         return "device_heat_meter_power" if snap.electrical_power_source == "power_meter" else "device_heat_power_unverified"
     return _COP_TAGS.get(snap.cop_source, "unknown_provenance") if isinstance(snap.cop_source, str) else "unknown_provenance"
 
 
-def status(snap: Any, *, now: float) -> dict[str, Any]:
+def status(
+    snap: Any, *, now: float, p1p2_resolution: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """Describe blockers, not training eligibility or a learned health verdict."""
     result: dict[str, Any] = {
         "status": "withheld",
@@ -82,6 +96,6 @@ def status(snap: Any, *, now: float) -> dict[str, Any]:
         result["snapshot_preflight"] = {
             "source_recency": _recency(snap, now),
             "operating_context": _operating_context(snap),
-            "cop_basis": _cop_basis(snap),
+            "cop_basis": _cop_basis(snap, p1p2_resolution),
         }
     return result

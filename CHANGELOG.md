@@ -62,6 +62,9 @@
 
 ### Fixed
 
+- Identify P1/P2 bridge-calculated heat correctly in COP diagnostics without
+  changing the COP calculation or field eligibility (#1072).
+
 - Exclude contradictory idle intervals from offline room forecast scores when
   the same outcome reports positive delivered heat (#832).
 
