@@ -75,6 +75,12 @@ async def test_epra12_monobloc_from_the_bridge(hass) -> None:
         res = coord._source_resolution
         assert res["mode"] == "p1p2" and res["saved_map"] is False and res["read"] >= 20
         assert res["cop_bridge"] == own and res["unmapped_required"] == []
+        bridge_power = res["bridge_power"]
+        assert bridge_power["heat_power"]["reported_w"] == pytest.approx(7621)
+        assert bridge_power["heat_power"]["provenance"] == "bridge_calculated_flow_dt"
+        assert bridge_power["hp_power"]["reported_w"] == pytest.approx(1242)
+        assert bridge_power["hp_power"]["provenance"] == "unknown"
+        assert not any(row["independently_verified"] for row in bridge_power.values())
         assert snap.is_hybrid is False and snap.boiler_active is False
     finally:
         await _teardown(hass, entry)

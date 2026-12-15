@@ -4,6 +4,9 @@
 
 ### Added
 
+- Show signed P1/P2 bridge heat output and separate electrical readings
+  with provenance in diagnostics (#1072).
+
 - Preview Room Start/Stop, Turnover Guard and Comfort Trim before installing
   a blueprint. Efficiency → Control shows modeled historical potential and
   days with enough new observations. The preview does not authorize control
