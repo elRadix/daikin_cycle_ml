@@ -87,8 +87,10 @@
     if (v2 && v2.postMessage) v2.postMessage(JSON.stringify({ type: "externalBus", payload })); else v1.externalBus(JSON.stringify(payload));
     return true;
   }
-  async function dcmDiagRun(hass, entryId, how) {
-    const text = dcmDiagText(await hass.callApi("GET", "diagnostics/config_entry/" + entryId));
+  async function dcmDiagRun(hass, entryId, how, isCurrent) {
+    const raw = await hass.callApi("GET", "diagnostics/config_entry/" + entryId);
+    if (!isCurrent()) return null;
+    const text = dcmDiagText(raw);
     if (how === "copy") { await navigator.clipboard.writeText(text); return { key: "copied" }; }
     const name = dcmDiagName(Date.now());
     if (dcmDiagAndroid(text, name)) return { key: "saved", name };
@@ -111,20 +113,30 @@
   }
   /* mounts the row in box; info() -> { lang, ids }; returns the redraw */
   function dcmDiag(card, box, info) {
-    let msg = "";
+    let msg = "", scope = null, request = 0;
+    const selected = () => dcmDiagEntry(card._hass, info().ids);
+    const scopeKey = () => JSON.stringify([selected(), card._hass?.user?.id ?? null, card._hass?.user?.is_admin === true]);
+    const sync = () => {
+      const current = scopeKey();
+      if (scope !== current) { scope = current; request += 1; msg = ""; }
+    };
     const tr = () => DCM_DIAG_T[info().lang] || DCM_DIAG_T.en;
-    const draw = () => dcmPatch(box, dcmDiagHtml(tr(), msg));
+    const draw = () => { sync(); dcmPatch(box, dcmDiagHtml(tr(), msg)); };
     box.addEventListener("click", async (ev) => {
       const path = ev.composedPath ? ev.composedPath() : [ev.target];
       const btn = path.find((n) => n && n.getAttribute && n.getAttribute("data-diag"));
       if (!btn) return;
-      const t = tr(), entry = dcmDiagEntry(card._hass, info().ids);
+      sync();
+      const t = tr(), entry = selected(), id = ++request;
       if (!entry) { msg = t.no_entry; draw(); return; }
+      const isCurrent = () => id === request && scope === scopeKey();
       msg = t.busy; draw();
       try {
-        const done = await dcmDiagRun(card._hass, entry, btn.getAttribute("data-diag"));
+        const done = await dcmDiagRun(card._hass, entry, btn.getAttribute("data-diag"), isCurrent);
+        if (!done || !isCurrent()) { draw(); return; }
         msg = t[done.key].replace("{name}", done.name || "");
       } catch (err) {
+        if (!isCurrent()) { draw(); return; }
         msg = t.failed.replace("{msg}", (err && (err.message || (err.body && err.body.message))) || String(err));
       }
       draw();
@@ -133,7 +145,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.14.0";
+  const CARD_VERSION = "2.14.1";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control"];
@@ -203,6 +215,7 @@
           this.attachShadow({ mode: "open" });
           this.shadowRoot.innerHTML = `<style>${P.styles}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
+          diagBox.hidden = true; // Settings owns the export controls, including during lazy setup.
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });
           this._diagBox = diagBox;
@@ -296,7 +309,8 @@
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
           this._setup = window.DcmSetup.mount(this, { card: "planner", version: CARD_VERSION, host: this.shadowRoot.querySelector("ha-card"),
-            root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry,
+            root, diagBox: this._diagBox, headerSettings: true, inlineSettings: () => this._m?.tab === "settings",
+            info: () => this._diagInfo, entry: dcmDiagEntry,
             onSettings: () => this._set({ tab: "settings" }), onControl: () => this._set({ tab: "control" }) });      /* #672: the panel links to the Settings tab */
         }
         if (this._setup) this._setup.draw();

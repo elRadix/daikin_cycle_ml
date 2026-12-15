@@ -11,6 +11,7 @@
 
   const I18N = {
     en: {
+      settings: "Settings",
       house: "House: needs about {need} kW at {out} °C (heat loss {ua} W/K); the heat pump gives {heat} kW now.",
       title: "Performance", sub: "Capacity · compressor · COP vs rating point", thermal: "Capacity used", electrical: "Electrical power",
       compressor: "Compressor", cop_spec: "COP vs rating point", spec: "rating", outdoor: "Outdoor", water: "Leaving water", heat: "Heat out",
@@ -42,6 +43,7 @@
       states: { heating: "Heating", dhw: "Hot water", off: "Off" },
     },
     nl: {
+      settings: "Instellingen",
       house: "Woning: vraagt ongeveer {need} kW bij {out} °C (warmteverlies {ua} W/K); de warmtepomp geeft nu {heat} kW.",
       title: "Prestatie", sub: "Vermogen · compressor · COP t.o.v. meetpunt", thermal: "Benut vermogen", electrical: "Elektrisch vermogen",
       compressor: "Compressor", cop_spec: "COP t.o.v. meetpunt", spec: "meetpunt", outdoor: "Buiten", water: "Aanvoer", heat: "Warmte",
@@ -73,6 +75,7 @@
       states: { heating: "Verwarmen", dhw: "Warm water", off: "Uit" },
     },
     fr: {
+      settings: "Paramètres",
       house: "Logement : demande environ {need} kW à {out} °C (déperditions {ua} W/K) ; la pompe à chaleur donne {heat} kW.",
       title: "Performance", sub: "Puissance · compresseur · COP / point de mesure", thermal: "Puissance utilisée", electrical: "Puissance électrique",
       compressor: "Compresseur", cop_spec: "COP / point de mesure", spec: "point", outdoor: "Extérieur", water: "Départ", heat: "Chaleur",
@@ -104,6 +107,7 @@
       states: { heating: "Chauffage", dhw: "Eau chaude", off: "Arrêt" },
     },
     it: {
+      settings: "Impostazioni",
       house: "Casa: richiede circa {need} kW a {out} °C (dispersioni {ua} W/K); la pompa di calore fornisce {heat} kW.",
       title: "Prestazioni", sub: "Potenza · compressore · COP / punto di misura", thermal: "Potenza usata", electrical: "Potenza elettrica",
       compressor: "Compressore", cop_spec: "COP / punto di misura", spec: "punto", outdoor: "Esterna", water: "Mandata", heat: "Calore",
@@ -203,8 +207,15 @@
 
   function render(m, cfg, ui) {
     const M = P.model, esc = M.esc, t = I18N[m.lang] || I18N.en, f = makeFmt(m.lang), L = m.limits, l = m.live;
-    const head = `<div class="head"><div class="ic">🏁</div><div class="hm"><div class="ht">${esc((cfg && cfg.title) || t.title)}${m.model ? " · " + esc(m.model) : ""}</div>`
-      + `<div class="hs">${esc(t.sub)}${m.meta ? " · " + esc(m.meta) : ""}</div></div>${m.ok ? `<span class="badge" style="background:${C[m.lvl]}">${esc(t["v_" + m.key] ? (m.lvl === "good" ? "✓" : m.lvl === "watch" ? "⚠" : m.lvl === "bad" ? "⛔" : "ℹ") : "")}</span>` : ""}</div>`;
+    const subline = ["Daikin Cycle ML", m.model].filter(Boolean).join(" · ");
+    const badge = m.ok && t["v_" + m.key] ? `<span class="badge" role="img" aria-label="${esc(t["v_" + m.key])}" style="background:${C[m.lvl]}">`
+      + (m.lvl === "good" ? "✓" : m.lvl === "watch" ? "⚠" : m.lvl === "bad" ? "⛔" : "ℹ") + "</span>" : "";
+    const gear = ui.headerSettings ? `<button class="perf-gear" type="button" aria-label="${esc(t.settings)}" title="${esc(t.settings)}" data-act="settings" data-card-settings aria-expanded="${Boolean(ui.settingsOpen)}">
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18m7-18v18m7-18v18M2 9h6m1 6h6m1-8h6"/></svg></button>` : "";
+    const head = `<div class="head" data-ds-header><div class="ic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 18a9 9 0 1 1 14.8 0H4.6zM12 13l4-4M7.5 13h.1M12 6.5v.1M16.5 13h.1"/></svg></div>`
+      + `<div class="hm"><div class="ht">${esc((cfg && cfg.title) || t.title)}</div><div class="hs">${esc(subline)}</div></div>${badge}${gear}</div>`;
     if (!m.ok) return head + `<div class="body"><div class="note">${esc(t.not_found)}</div></div>`;
     const cond = { out: f.n0(l.outdoor), lwt: f.n0(l.lwt) };
     const sub = {
@@ -235,7 +246,7 @@
     const verdict = `<div class="vd ${m.lvl}"><span>${m.lvl === "good" ? "✅" : m.lvl === "watch" ? "⚠️" : m.lvl === "bad" ? "⛔" : "ℹ️"}</span><span>${esc(t["v_" + m.key])}</span></div>`;
     const prof = `<button type="button" class="more" data-act="prof" aria-expanded="${ui.prof ? "true" : "false"}">${ui.prof ? "▾" : "▸"} ${esc(t.profile)}</button>` + (ui.prof ? profile(m, t, f, ui) : "");
     const hs = m.house ? `<div class="house">🏠 ${esc(f.fill(t.house, { need: f.n1(m.house.needKw), out: cond.out, ua: f.n0(m.house.ua), heat: f.n1(l.heat) }))}</div>` : "";
-    return head + `<div class="body">${cluster}${verdict}${hs}${prof}</div>`;
+    return head + `<div class="body"><div class="hs">${esc([t.sub, m.meta].filter(Boolean).join(" · "))}</div>${cluster}${verdict}${hs}${prof}</div>`;
   }
 
   Object.assign(P, { render: { I18N, C, makeFmt, dial, render } });

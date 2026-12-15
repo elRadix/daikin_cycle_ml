@@ -445,12 +445,20 @@
 
   const PANELS = { overview, energy, temps, cycling, events, forecast, savings, solar, compare };
 
+  const headIcon = (d) => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  function headGear(m, esc) {
+    const label = window.DcmSetup?.I18N?.[m.lang]?.sec.settings;
+    return label && m.ok ? `<button class="head-gear" type="button" aria-label="${esc(label)}" title="${esc(label)}" data-card-settings aria-expanded="false">
+      ${headIcon("M5 3v18m7-18v18m7-18v18M2 9h6m1 6h6m1-8h6")}</button>` : "";
+  }
+
   function render(m, config) {
     const T = m.T, E = P.model.esc, f = fmt(m.lang);
     const title = (config && config.title) || T.title || "Reports";
     const badge = m.overall ? `<button type="button" class="badge" data-tab="overview" title="${E(T.details)}" style="background:${COL[m.overall]}">${E(T.verdict[m.overall])}</button>` : "";
-    let h = `<div class="head"><div class="ic">📊</div><div class="hm"><div class="ht">${E(title)}</div>`
-      + `<div class="hs">${E([m.model, m.label].filter(Boolean).join(" · "))}</div></div>${badge}</div>`;
+    let h = `<div class="head" data-ds-header><div class="ic" aria-hidden="true">${headIcon("M4 20h16M6 17v-6m6 6V7m6 10V4")}</div><div class="hm"><div class="ht">${E(title)}</div>`
+      + `<div class="hs">${E(["Daikin Cycle ML", m.model, m.label].filter(Boolean).join(" · "))}</div></div>${badge}${headGear(m, E)}</div>`;
     if (!m.ok) return h + `<div class="body"><div class="note">${E(T.no_entity)}</div></div>`;
     h += `<div class="body">` + controls(m);
     if (m.error) return h + `<div class="note err">${E(P.model.fill(T.error, { msg: m.error }))}</div></div>`;

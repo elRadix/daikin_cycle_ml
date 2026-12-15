@@ -39,13 +39,24 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         el.setConfig({range: "24h"});
         document.body.append(el);
         const eid = "sensor.daikin_cycle_ml_control";
-        const device = Object.values(c.entities).find(x => x.translation_key === "thermal_power_live").device_id;
+        const device = "device-test-hp";
+        const entities = Object.fromEntries(Object.entries(c.entities).map(([id, row]) => [id, {...row, device_id:device}]));
         const attrs = { active: ["automation.room_control"], verdict:"good", blueprints:{
           "automation.room_control": { blueprint: "room_temp_climate_start_stop", enabled:true, verdict:"good" }
         }, log:[{ts:Date.now()/1000-1800, by:"automation", entity:"number.heat_pump_offset", old:0,new:1}] };
+        window.setupRequests = [];
         el.hass = {states:{...c.states,[eid]:{state:"blueprint",attributes:attrs}},
-          entities:{...c.entities,[eid]:{platform:"daikin_cycle_ml",device_id:device,translation_key:"control"}},
-          language:lang, locale:{language:lang}, callWS:async () => c.history};
+          entities:{...entities,[eid]:{platform:"daikin_cycle_ml",device_id:device,translation_key:"control"}},
+          devices:{[device]:{config_entry_id:"test-hp"}}, user:{is_admin:false},
+          language:lang, locale:{language:lang}, callWS:async (message) => {
+            if (message.service !== "get_card_setup") return c.history;
+            window.setupRequests.push(message);
+            return {response:{entry_id:"test-hp",version:"0.0-test",model:"EPRA12EAV3",
+              checks:[{key:"water",status:"ok"},{key:"flow",status:"ok"},{key:"power",status:"optional"}],
+              rules:{short_run_min:10},fields:[{key:"min_flow",kind:"number",label:"Minimum water flow",
+                min:0,max:30,step:.5,value:12,unit:"l/min"}]}};
+          }};
+
       }, { c:D.case, lang: dark ? "fr" : "en" });
       const card = p.locator("daikin-efficiency-card"), tab = id => card.locator(`[role="tab"][data-tab="${id}"]`);
       assert.ok(await tab("eff").getAttribute("aria-label"));
@@ -61,6 +72,54 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert.equal(await tab("control").getAttribute("aria-selected"), "true");
       await p.keyboard.press("Home");
       assert.equal(await tab("live").getAttribute("aria-selected"), "true");
+      assert.equal(await card.locator(".head [data-act='todo']").count(), 0);
+      assert.equal(await card.locator(".head .ic").evaluate(e => e.getBoundingClientRect().width), 42);
+      assert.match(await card.locator(".head .hs").innerText(), /Daikin Cycle ML/);
+      const advice = card.locator("footer.eff-footer button[data-act='todo']");
+      assert.equal(await advice.count(), 1);
+      assert.match(await advice.getAttribute("aria-label"), dark ? /conseil/i : /advice/i);
+      assert.equal(await advice.evaluate(e => e.getBoundingClientRect().height >= 44), true);
+      assert.equal(await card.locator(".dsb [data-ds='toggle']").count(), 0);
+      const settings = card.locator(".head button[data-card-settings]");
+      assert.equal(await settings.evaluate(e => e.getBoundingClientRect().width >= 44), true);
+      assert.match(await settings.getAttribute("aria-label"), dark ? /réglages/i : /settings/i);
+      await settings.focus();
+      await p.keyboard.press("Enter");
+      assert.equal(await settings.getAttribute("aria-expanded"), "true");
+      assert.equal(await settings.isVisible(), true);
+      assert.equal(await tab("live").isVisible(), false);
+      assert.equal(await advice.isVisible(), false);
+      await card.locator(".dsp .dsc").first().waitFor({state:"visible", timeout:5000});
+      assert.equal(await card.locator("[data-ds='save']").count(), 0);
+      assert.equal(await card.locator("[data-sf='min_flow']").isDisabled(), true);
+      assert.ok(await p.evaluate(() => window.setupRequests.some(r =>
+        r.service_data.card === "efficiency" && r.service_data.entry_id === "test-hp")));
+      const diag = card.locator("[data-diag]").first();
+      assert.equal(await diag.isVisible(), true);
+      // A routine refresh must not expose the dashboard behind the settings panel.
+      await card.evaluate(el => {el._sig = null; el._draw();});
+      assert.equal(await tab("live").isVisible(), false);
+      assert.equal(await settings.getAttribute("aria-expanded"), "true");
+      if (D.shots) {
+        fs.mkdirSync(D.shots, {recursive:true});
+        await card.screenshot({path:path.join(D.shots, "efficiency-" + label + "-settings.png")});
+      }
+      await settings.focus();
+      await p.keyboard.press("Space");
+      assert.equal(await settings.getAttribute("aria-expanded"), "false");
+      assert.equal(await tab("live").isVisible(), true);
+      assert.equal(await diag.isVisible(), false);
+      await settings.click();
+      await card.locator("[data-ds='close']").click();
+      assert.equal(await settings.getAttribute("aria-expanded"), "false");
+      assert.equal(await settings.evaluate(e => e.getRootNode().activeElement === e), true);
+      assert.equal(await card.locator(".dsb").getByText(await p.evaluate(() => "v" + window.DaikinEfficiencyCard.version), {exact:true}).count(), 1);
+      assert.equal(await advice.evaluate(e => !!(e.compareDocumentPosition(e.getRootNode().querySelector(".dsb"))
+        & Node.DOCUMENT_POSITION_FOLLOWING)), true);
+      await advice.focus();
+      await p.keyboard.press("Enter");
+      assert.equal(await tab("advice").getAttribute("aria-selected"), "true");
+      assert.equal(await tab("advice").evaluate(e => e.getRootNode().activeElement === e), true);
       const panels = {live:".eff-lead + .eff-metrics.three",today:".eff-frame svg.chart",eff:".eff-frame .gauges",
         curve:".eff-frame svg.chart",advice:".eff-link-row + details",control:"[data-planner-control]"};
       for (const [id, content] of Object.entries(panels)) {
@@ -94,6 +153,9 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           await card.screenshot({path:path.join(D.shots, "efficiency-" + label + "-" + id + ".png")});
         }
       }
+      await card.evaluate(el => el.setConfig({tabs:["live", "today"]}));
+      assert.equal(await advice.count(), 0);
+      assert.equal(await card.locator("footer.eff-footer span.chip").count(), 1);
       assert.deepEqual(errors, [], label);
       await p.close();
     }
@@ -113,7 +175,7 @@ def test_efficiency_all_tabs_planner_layout():
     }
     proc = subprocess.run(
         ["node", "-e", ATTACHMENTS], capture_output=True, text=True, timeout=180, check=False,
-        input=json.dumps({"files": [str(FRONT / f) for f in ORDER], "case": _set(_case(), "heating_curve_advice", curve_2pt=synthetic_curve),
+        input=json.dumps({"files": [str(FRONT / f) for f in ["dcm-setup.js", *ORDER]], "case": _set(_case(), "heating_curve_advice", curve_2pt=synthetic_curve),
                           "shots": os.environ.get("DCM_EFFICIENCY_ALIGNMENT_SHOTS")}),
     )
     assert proc.returncode == 0, proc.stderr

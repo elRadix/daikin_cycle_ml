@@ -94,7 +94,7 @@ the readiness checks allow it. The card itself remains advice only.
 | Use spare PV for space heating | Solar Boost | Forecast solar left after other uses, within the comfort limits. |
 | Time hot-water reheating | Smart Hot Water | A useful reheat opportunity before expected demand. Keep the normal schedule when there is no reliable recommendation. |
 
-To see which price the Planner uses, open **Checks and diagnostics**. A
+To see which price the Planner uses, open **Settings → Checks and diagnostics**. A
 detected provider can preview price windows, but does not replace a manually
 configured tariff or feed cost history or automatic control. If several
 compatible inputs are available, or none is suitable, configure your source
@@ -183,18 +183,11 @@ in **Settings** or **Configure → Energy**.
   see the values in use. The capacity
   limit is information only, and the hot-water setpoint and the legionella
   cycle stay with the heat pump.
-- **⚙ Checks and diagnostics** (the button at the bottom; the other native
-  cards call it Setup): the data the card uses, the rules it judges by and
-  links to the documentation and the diagnostics. The energy inputs come
-  first: the import price, the feed-in price, the solar forecast and the
-  hot-water tank, each with where it was found (the Energy dashboard, a
-  price integration such as Nord Pool, the model code or your own setting
-  in Configure → Energy). Its settings section opens the **Settings** tab
-  (one place to change them), or open the Energy dashboard settings and
-  Configure → Energy from the two links.
-  **Re-scan** (an administrator) searches the energy inputs again, for
-  example after you added a price to the Energy dashboard.
-- **Badges** next to the gear: who controls the heat pump, and the
+- **Checks and diagnostics** are in **Settings** below the Planner
+  preferences. Review the data sources, input checks, diagnostic export
+  and documentation there. The links to Energy and Configure → Energy
+  remain. **Re-scan** (administrator) searches for energy inputs again.
+- **Footer badges**: who controls the heat pump, and the
   measured saving against your own baseline (*📉 −8 % energy this month*,
   only at medium or high confidence; #639).
   The third, *☀ 42 % green this month*, is the share of the heat pump's

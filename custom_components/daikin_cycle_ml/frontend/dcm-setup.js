@@ -210,6 +210,11 @@
     .dsb button { font: inherit; font-size: 12px; font-weight: 700; min-height: 32px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
       border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
     .dsb button[aria-expanded="true"] { background: var(--dcm-accent, #0097E0); border-color: var(--dcm-accent, #0097E0); color: #fff; }
+    [data-ds-screen] > :not([data-ds-header]) { display: none !important; }
+    .dsb.ds-header-mode button, .ds-back button { min-height: 44px; }
+    .dsb.ds-header-mode .ctl, .dsb.ds-header-mode .sv, .dsb.ds-header-mode .wn { color: var(--primary-text-color); }
+    .ds-back { padding: 8px 16px 0; }
+    .dsb button:focus-visible, .ds-back button:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 2px; }
     .dsb .sp { flex: 1; } .dsb .wn { color: #E65100; font-weight: 700; }
     .dsb .ctl { font-weight: 600; } .dsb .ctl.watch { border-color: #FB8C00; color: #E65100; } .dsb .ctl.bad { border-color: #E53935; color: #C62828; } .dsb .sv { font-weight: 600; border-color: #43A047; color: #2E7D32; } .dsb .sv.watch { border-color: #FB8C00; color: #E65100; } .dsb .so { font-weight: 600; border-color: #F9A825; color: var(--primary-text-color); }
     .dsp { display: grid; gap: 12px; padding: 12px 14px 4px; color: var(--primary-text-color); font-size: 14px; }
@@ -288,11 +293,11 @@
     return `<label><span>${esc(f.label)}</span>${input}${f.help ? `<small>${esc(f.help)}</small>` : ""}${note}</label>`;
   }
   /* the panel; st = { data, error, form: { msg, err, busy } } */
-  function render(card, version, lang, st, hass) {
+  function render(card, version, lang, st, hass, inline = false) {
     const T = tr(lang), d = st.data;
     if (st.error) return `<div class="dsp"><div class="dsm">${esc(st.error)}</div></div>`;
     if (!d) return `<div class="dsp"><div class="dsm">${esc(T.loading)}</div></div>`;
-    const admin = !hass || !hass.user || hass.user.is_admin !== false;
+    const admin = hass?.user?.is_admin === true;
     const chips = [`${T.card} ${version}`, `${T.integration} ${d.version}`, d.model ? `${T.model} ${String(d.model).toUpperCase()}` : ""].filter(Boolean)
       .map((c) => `<span class="dsc">${esc(c)}</span>`).join("");
     const checks = d.checks.map((c) => `<span class="i ${c.status}" aria-hidden="true">${ICON[c.status]}</span><span class="n">${esc(T.ck[c.key] || c.key)}</span>`
@@ -319,7 +324,7 @@
       + `<div class="dsh"><b>${esc(T.setup)} · ${esc(T.names[card])}</b>${chips}</div>`
       + `<section class="dss"><h5>${esc(T.sec.data)}</h5><div class="dsk">${checks}</div>${ha}</section>`
       + `<section class="dss"><h5>${esc(T.sec.rules)}</h5><div class="dsr">${rules}</div></section>`
-      + `<section class="dss"><h5>${esc(T.sec.settings)}</h5>${spec.tab ? `<div class="dsa"><button type="button" class="dsbtn" data-ds="tab">${esc(T.tab_btn)}</button><span class="dsm">${esc(T.tab)}</span></div>` : form}</section>`
+      + (inline ? "" : `<section class="dss"><h5>${esc(T.sec.settings)}</h5>${spec.tab ? `<div class="dsa"><button type="button" class="dsbtn" data-ds="tab">${esc(T.tab_btn)}</button><span class="dsm">${esc(T.tab)}</span></div>` : form}</section>`)
       + `<section class="dss"><h5>${esc(T.sec.docs)}</h5><div class="dsl">${docs}</div></section>`
       + `<section class="dss"><h5>${esc(T.sec.help)}</h5><div class="dsa"><a class="dsbtn" data-ds="issue" href="${esc(issueUrl(card, Object.assign({ card_version: version }, d), hass))}"`
       + ` target="_blank" rel="noopener noreferrer">${esc(T.issue)}</a><span class="dsm">${esc(T.issue_hint)}</span></div></section>`
@@ -362,11 +367,12 @@
     const id = entityOf(hass, ids, "solar"), v = id ? parseFloat(hass.states[id].state) : NaN;
     return isFinite(v) ? { id, pct: v, per: "month" } : null;
   }
-  function barHtml(lang, version, open, st, ctl, sv, so, card) {
+  function barHtml(lang, version, open, st, ctl, sv, so, card, headerSettings = false) {
     const T = tr(lang), d = st.data;
     const n = d ? d.checks.filter((c) => c.status === "missing" || c.status === "warn").length : 0;
     const icon = ctl && (ctl.state === "manual" ? "✋ " : ctl.state === "external" ? "↔ " : "🤖 ");
-    return `<div class="dsb"><button type="button" data-ds="toggle" aria-expanded="${open}">${esc(open ? "← " + T.back : "⚙ " + (CARDS[card] && CARDS[card].tab ? T.diag : T.setup))}</button>`
+    return `<div class="dsb${headerSettings ? " ds-header-mode" : ""}">`
+      + (headerSettings ? "" : `<button type="button" data-ds="toggle" aria-expanded="${open}">${esc(open ? "← " + T.back : "⚙ " + (CARDS[card] && CARDS[card].tab ? T.diag : T.setup))}</button>`)
       + (ctl && !open ? `<button type="button" class="ctl ${ctl.lvl}" data-ds="ctl" title="${esc(T.ctl_title)}">${esc(icon + fill(T.ctl[ctl.state], { n: ctl.n }))}</button>` : "")
       + (sv && !open ? `<button type="button" class="sv${sv.pct < 0 ? " watch" : ""}" data-ds="sv" title="${esc(T.sv_title)}">${esc("📉 " + svText(T, sv))}</button>` : "")
       + (so && !open ? `<button type="button" class="so" data-ds="so" title="${esc(T.so_title)}">${esc("☀ " + fill(T.so, { p: Math.round(so.pct), per: T.sv_per[so.per] }))}</button>` : "")
@@ -405,12 +411,15 @@
     opts.host.appendChild(bar);
     if (opts.diagBox) opts.diagBox.hidden = true;
     const st = { open: false, data: null, error: null, form: null, at: 0, entry: null };
-    let entryVersion = 0, requestVersion = 0;
+    const pending = new Set(); // Save belongs to the entry, not to the visible form.
+    let entryVersion = 0, requestVersion = 0, actor = null;
+    const permissionKey = () => JSON.stringify([el._hass?.user?.id ?? null, el._hass?.user?.is_admin === true]);
     const ids = () => (opts.info() || {}).ids;
     const currentEntry = () => el._hass ? opts.entry(el._hass, ids()) || null : null;
     const syncEntry = () => {
-      const entry = currentEntry();
-      if (entry === st.entry) return false;
+      const entry = currentEntry(), key = permissionKey();
+      if (entry === st.entry && key === actor) return false;
+      actor = key;
       entryVersion += 1;
       Object.assign(st, { entry, data: null, error: null, form: null, at: 0, scan: false });
       panel.replaceChildren(); // Even identical field defaults must not keep the old device's draft.
@@ -418,11 +427,23 @@
     };
     const lang = () => (opts.info() || {}).lang || "en";
     const draw = () => {
-      window.dcmPatchSetup(bar, barHtml(lang(), opts.version, st.open, st, ctlOf(el._hass, ids()), svOf(el._hass, ids()), soOf(el._hass, ids()), opts.card));
-      panel.hidden = !st.open;
-      opts.root.hidden = st.open;
-      if (opts.diagBox) opts.diagBox.hidden = !st.open;
-      if (st.open) window.dcmPatchSetup(panel, render(opts.card, opts.version, lang(), st, el._hass));
+      const inline = opts.inlineSettings?.() === true;
+      const visible = st.open || inline;
+      const langKey = lang();
+      const headerMode = opts.headerSettings === true;
+      window.dcmPatchSetup(bar, barHtml(langKey, opts.version, visible, st, ctlOf(el._hass, ids()), svOf(el._hass, ids()), soOf(el._hass, ids()), opts.card, headerMode));
+      panel.hidden = !visible;
+      opts.root.hidden = st.open && !headerMode && !inline;
+      if (headerMode) {
+        opts.root.toggleAttribute("data-ds-screen", st.open && !inline);
+        opts.root.querySelector("[data-card-settings]")?.setAttribute("aria-expanded", String(visible));
+      }
+      if (opts.diagBox) opts.diagBox.hidden = !visible;
+      if (visible) {
+        const back = headerMode && !inline ? `<div class="ds-back"><button type="button" class="dsbtn" data-ds="close">← ${esc(tr(langKey).back)}</button></div>` : "";
+        const shown = pending.has(st.entry) ? { ...st, form: { busy: true } } : st;
+        window.dcmPatchSetup(panel, back + render(opts.card, opts.version, langKey, shown, el._hass, inline));
+      }
     };
     const load = async (rescan) => {
       if (syncEntry()) draw();
@@ -431,7 +452,7 @@
       if (!entry) { st.error = T.noentry; draw(); return; }
       st.at = Date.now();
       const version = entryVersion, request = ++requestVersion;
-      const isCurrent = () => version === entryVersion && request === requestVersion && entry === currentEntry();
+      const isCurrent = () => version === entryVersion && request === requestVersion && entry === currentEntry() && actor === permissionKey();
       try {
         const res = await hass.callWS({ type: "call_service", domain: DOMAIN, service: "get_card_setup",
           service_data: Object.assign({ card: opts.card, language: lang(), entry_id: entry }, rescan === true ? { rescan: true } : {}), return_response: true });
@@ -446,37 +467,56 @@
     };
     const refresh = () => {
       const changed = syncEntry();
-      if (changed || !st.open) draw();
+      if (changed || !st.open || opts.headerSettings) draw();
       if (el._hass && (changed || (!st.data && !st.error && Date.now() - st.at > 60000))) load();
     };
     const save = async () => {
+      if (el._hass?.user?.is_admin !== true) return;
       if (syncEntry()) { draw(); load(); return; }
       const entry = st.entry, version = entryVersion;
-      if (!entry || !st.data || st.error || (st.form && st.form.busy)) return;
-      const isCurrent = () => version === entryVersion && entry === currentEntry();
+      if (!entry || !st.data || st.error || pending.has(entry)) return;
+      const isCurrent = () => version === entryVersion && entry === currentEntry() && actor === permissionKey();
       const T = tr(lang()), values = {};
       for (const inp of panel.querySelectorAll("[data-sf]")) values[inp.getAttribute("data-sf")] = inp.value;
       const settings = changes(st.data.fields, values);
       if (!Object.keys(settings).length) { st.form = { msg: T.nochange }; draw(); return; }
-      st.form = { busy: true }; draw();
+      pending.add(entry); st.form = null; draw();
       try {
         await el._hass.callWS({ type: "call_service", domain: DOMAIN, service: "set_card_settings",
           service_data: { card: opts.card, settings, entry_id: entry }, return_response: true });
         if (!isCurrent()) return;
         st.form = { msg: T.saved };
-        setTimeout(() => { if (isCurrent()) load(); }, 4000);
+        setTimeout(() => { if (isCurrent() && !pending.has(entry)) load(); }, 4000);
       } catch (err) {
         if (!isCurrent()) return;
         st.form = { msg: fill(T.failed, { msg: errText(err) }), err: true };
+      } finally {
+        pending.delete(entry);
+        if (st.entry === entry && entry === currentEntry()) {
+          draw();
+          if (!isCurrent()) load();
+        }
       }
-      draw();
     };
+    const open = () => {
+      if (opts.inlineSettings || st.open) return;
+      const changed = syncEntry();
+      st.open = true; st.form = null; draw();
+      if (!pending.has(st.entry) && (changed || !st.at || st.data || st.error)) load();
+    };
+    const close = () => {
+      if (!st.open) return;
+      st.open = false; st.form = null; draw();
+      if (opts.headerSettings) opts.root.querySelector("[data-card-settings]")?.focus();
+    };
+    const toggle = () => st.open ? close() : open();
     const click = (ev) => {
       const path = ev.composedPath ? ev.composedPath() : [ev.target];
       const b = path.find((n) => n && n.getAttribute && n.getAttribute("data-ds"));
       const act = b && b.getAttribute("data-ds");
-      if (act === "toggle") { syncEntry(); st.open = !st.open; st.form = null; draw(); if (st.open) load(); }
-      else if (act === "save") save(); else if (act === "tab") { st.open = false; draw(); if (opts.onSettings) opts.onSettings(); } else if (act === "rescan") { st.scan = true; draw(); load(true); }   /* #658: search the energy inputs again */
+      if (act === "toggle") toggle();
+      else if (act === "close") close();
+      else if (act === "save") save(); else if (act === "tab") { st.open = false; draw(); if (opts.onSettings) opts.onSettings(); } else if (act === "rescan" && el._hass?.user?.is_admin === true) { st.scan = true; draw(); load(true); }   /* #658: search the energy inputs again */
       else if (act === "nav") {
         /* #658: a page inside Home Assistant, opened in place as HA's own links do */
         ev.preventDefault();
@@ -501,7 +541,8 @@
     bar.addEventListener("click", click);
     panel.addEventListener("click", click);
     draw();
-    return { draw: refresh, state: st, load };
+    return { draw: refresh, state: st, load, open, close, toggle, isOpen: () => st.open || opts.inlineSettings?.() === true,
+      refreshPermissions: () => { if (actor !== permissionKey()) refresh(); } };
   }
 
   /* the same node-by-node update as the cards' DCM-PATCH block (#488) */

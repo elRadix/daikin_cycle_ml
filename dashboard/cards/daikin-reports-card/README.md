@@ -116,9 +116,9 @@ them, `daikin_cycle_ml.export_reports` exports them as JSON or CSV.
 
 ## Setup tab
 
-**⚙ Setup** under the card (next to the card version) opens the card's
-Setup tab; **← Back to the card** closes it. The button shows how many
-inputs need a look (for example *2 to check*). The tab has:
+Use the top-right **Settings** button to open setup and diagnostics.
+**Back** returns to the card. The footer keeps status shortcuts and the
+card version. The tab has:
 
 - **Versions**: this card, the integration and the heat pump model.
 - **Data the card uses**: source, outdoor temperature, power meter, room temperature, weather forecast, report history; each OK, optional, to check or

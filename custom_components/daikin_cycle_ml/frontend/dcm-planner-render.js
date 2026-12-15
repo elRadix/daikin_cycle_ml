@@ -276,7 +276,7 @@
     else if (m.tab === "savings") h += m.sv ? P.views.renderSavings(m) : savingsTable(m);
     else if (m.tab === "advice") h += P.views.renderAdvice(m);
     else if (m.tab === "control") h += P.control.render(m);
-    else h += P.settings.render(m);
+    else h += P.settings.render(m) + P.control.diagnostics(m);
     return h + (m.tab === "control" ? "</div>" : `<div class="muted ro">${esc(T.read_only)}</div></div>`);
   }
 

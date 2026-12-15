@@ -1,5 +1,8 @@
 # YAML cards: install and shared settings
 
+[Native headers and footers](native-headers-footers.png) · [Shared frame reference](../../docs/roadmap/NATIVE_CARD_FRAME.md). The gallery uses synthetic data.
+
+
 How to install the seven YAML cards, and the header, variables, language
 and theme they share. The three **native cards** need none of this: see
 the [dashboard overview](../README.md).

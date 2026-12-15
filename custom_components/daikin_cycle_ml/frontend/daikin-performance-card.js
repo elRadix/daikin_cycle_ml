@@ -88,8 +88,10 @@
     if (v2 && v2.postMessage) v2.postMessage(JSON.stringify({ type: "externalBus", payload })); else v1.externalBus(JSON.stringify(payload));
     return true;
   }
-  async function dcmDiagRun(hass, entryId, how) {
-    const text = dcmDiagText(await hass.callApi("GET", "diagnostics/config_entry/" + entryId));
+  async function dcmDiagRun(hass, entryId, how, isCurrent) {
+    const raw = await hass.callApi("GET", "diagnostics/config_entry/" + entryId);
+    if (!isCurrent()) return null;
+    const text = dcmDiagText(raw);
     if (how === "copy") { await navigator.clipboard.writeText(text); return { key: "copied" }; }
     const name = dcmDiagName(Date.now());
     if (dcmDiagAndroid(text, name)) return { key: "saved", name };
@@ -112,20 +114,30 @@
   }
   /* mounts the row in box; info() -> { lang, ids }; returns the redraw */
   function dcmDiag(card, box, info) {
-    let msg = "";
+    let msg = "", scope = null, request = 0;
+    const selected = () => dcmDiagEntry(card._hass, info().ids);
+    const scopeKey = () => JSON.stringify([selected(), card._hass?.user?.id ?? null, card._hass?.user?.is_admin === true]);
+    const sync = () => {
+      const current = scopeKey();
+      if (scope !== current) { scope = current; request += 1; msg = ""; }
+    };
     const tr = () => DCM_DIAG_T[info().lang] || DCM_DIAG_T.en;
-    const draw = () => dcmPatch(box, dcmDiagHtml(tr(), msg));
+    const draw = () => { sync(); dcmPatch(box, dcmDiagHtml(tr(), msg)); };
     box.addEventListener("click", async (ev) => {
       const path = ev.composedPath ? ev.composedPath() : [ev.target];
       const btn = path.find((n) => n && n.getAttribute && n.getAttribute("data-diag"));
       if (!btn) return;
-      const t = tr(), entry = dcmDiagEntry(card._hass, info().ids);
+      sync();
+      const t = tr(), entry = selected(), id = ++request;
       if (!entry) { msg = t.no_entry; draw(); return; }
+      const isCurrent = () => id === request && scope === scopeKey();
       msg = t.busy; draw();
       try {
-        const done = await dcmDiagRun(card._hass, entry, btn.getAttribute("data-diag"));
+        const done = await dcmDiagRun(card._hass, entry, btn.getAttribute("data-diag"), isCurrent);
+        if (!done || !isCurrent()) { draw(); return; }
         msg = t[done.key].replace("{name}", done.name || "");
       } catch (err) {
+        if (!isCurrent()) { draw(); return; }
         msg = t.failed.replace("{msg}", (err && (err.message || (err.body && err.body.message))) || String(err));
       }
       draw();
@@ -134,7 +146,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.9.0";
+  const CARD_VERSION = "1.9.1";
   const TAG = "daikin-performance-card";
   const EDITOR_TAG = "daikin-performance-card-editor";
   const PARTS = ["model", "render"];
@@ -143,14 +155,19 @@
   const STYLE = `
     :host { display: block; }
     ha-card { overflow: hidden; container-type: inline-size; }
-    .head { display: flex; gap: 12px; align-items: center; padding: 14px 16px;
-      background: linear-gradient(135deg, rgba(0,151,224,0.16), rgba(0,151,224,0.04)); border-bottom: 3px solid var(--dcm-accent, #0097E0); }
-    .ic { width: 40px; height: 40px; border-radius: 10px; background: var(--dcm-accent, #0097E0); display: flex; align-items: center;
-      justify-content: center; font-size: 20px; flex-shrink: 0; }
+    .head { display: flex; gap: 12px; align-items: center; padding: 14px 14px 12px; }
+    .ic { width: 42px; height: 42px; border-radius: 12px; background: #08779e; color: white;
+      display: grid; place-items: center; flex-shrink: 0; }
     .hm { min-width: 0; flex: 1; }
-    .ht { font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hs { font-size: .82em; font-weight: 600; color: var(--secondary-text-color); }
-    .badge { border-radius: 12px; padding: 3px 10px; font-weight: 800; color: #10151a; }
+    .ht { font-size: 1.25em; font-weight: 800; letter-spacing: -.025em; color: var(--primary-text-color);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hs { font-size: .8em; line-height: 1.25; font-weight: 500; color: var(--secondary-text-color);
+      margin-top: 2px; overflow-wrap: anywhere; }
+    .badge { border-radius: 999px; padding: 3px 10px; font-size: .8em; font-weight: 800; color: #10151a; flex-shrink: 0; }
+    .perf-gear { display: grid; place-items: center; flex-shrink: 0; min-height: 44px; min-width: 44px; padding: 0;
+      cursor: pointer; color: var(--primary-text-color); background: var(--card-background-color);
+      border: 1px solid var(--divider-color); border-radius: 9px; }
+    .perf-gear:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
     .body { padding: 10px 14px 14px; color: var(--primary-text-color); display: grid; gap: 10px; }
     .cluster { background: radial-gradient(120% 90% at 50% 0%, #151c24, #0c1116); border-radius: 16px; padding: 12px 10px;
       color: #e8eef4; border: 1px solid #26313c; }
@@ -233,7 +250,7 @@
         this._draw();
       }
 
-      set hass(hass) { this._hass = hass; this._draw(); }
+      set hass(hass) { this._hass = hass; this._draw(); this._setup?.refreshPermissions?.(); }
 
       get hass() { return this._hass; }
 
@@ -258,6 +275,7 @@
           this.attachShadow({ mode: "open" });
           this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
+          diagBox.hidden = true; // Settings owns the export controls, including during lazy setup.
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });
           this._diagBox = diagBox;
@@ -269,12 +287,13 @@
         this._m = M.buildModel(this._hass, this._config);
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
-        dcmPatch(root, R.render(this._m, this._config, this._ui));
+        dcmPatch(root, R.render(this._m, this._config, { ...this._ui,
+          headerSettings: Boolean(window.DcmSetup), settingsOpen: this._setup?.state.open }));
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
           this._setup = window.DcmSetup.mount(this, { card: "performance", version: CARD_VERSION, host: this.shadowRoot.querySelector("ha-card"),
-            root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry });
+            root, diagBox: this._diagBox, info: () => this._diagInfo, entry: dcmDiagEntry, headerSettings: true });
         }
         if (this._setup) this._setup.draw();
       }
@@ -304,6 +323,7 @@
           if (!el || !el.getAttribute) continue;
           const act = el.getAttribute("data-act");
           if (!act) continue;
+          if (act === "settings") { this._setup?.toggle(); return; }
           if (act === "prof") { this._ui.prof = !this._ui.prof; this._ui.msg = ""; this._sig = null; this._draw(); return; }
           if (act === "clear-field") { this._save({ fields: { [el.getAttribute("data-k")]: null } }); return; }
           if (act === "clear-point") {
