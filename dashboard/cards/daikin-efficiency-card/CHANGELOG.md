@@ -1,5 +1,14 @@
 # Changelog · Efficiency card (native)
 
+## [1.27.0] - 2026-12-15
+
+### Added
+
+- Synchronize the five Live plots across a zoomable, draggable 24-hour
+  timeline. Inspect real samples and recorded events, then return to now.
+- Select an hourly COP bar in Today or a point in Curve to see its measured
+  detail. No control settings are changed (#1008).
+
 ## [1.26.0] - 2026-12-15
 
 ### Changed

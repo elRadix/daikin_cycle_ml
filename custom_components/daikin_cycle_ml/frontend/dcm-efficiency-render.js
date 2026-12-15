@@ -94,50 +94,53 @@
       + tile(t.target, f.n1(L.target) + " °") + tile(t.mean10, f.n1(L.lwt10 !== null ? L.lwt10 : L.lwt) + " °")
       + tile(t.gap, gap === null ? "—" : (gap > 0 ? "+" : "") + f.n1(gap) + " K", null, gap === null ? null : Math.abs(gap) <= LIM.track_ok_k ? C.good : Math.abs(gap) <= LIM.track_bad_k ? C.watch : C.bad)
       + tile(t.speed, f.n0(L.rps) + " rps") + `</div>` + verdict(a, "tracker", V, t, f) + `</div>`;
-    s += `<div class="wins">` + Object.keys(P.data.RANGES).map((r) => `<button class="win${r === ui.range ? " on" : ""}" data-act="range" data-range="${r}">${esc(r)}</button>`).join("") + `</div>`;
+    s += P.liveUI.renderTimeline(m, t, f, ui);
     if (ui.historyFailed) s += `<div class="note">ℹ️ ${esc(t.history_off)}</div>`;
-    const w = m.win, bands = [{ role: "defrost_active", color: C.defrost }, { role: "dhw_active", color: C.dhw }, { role: "buh_active", color: C.buh }];
-    const tm = (ms) => f.time(ms), lang = m.lang;
+    const w = { ...m.win, selected:m.liveSample, recorded:true }, pick = P.liveUI.pick(m.lang), bands = [{ role: "defrost_active", color: C.defrost }, { role: "dhw_active", color: C.dhw }, { role: "buh_active", color: C.buh }];
+    const lang = m.lang;
+    const clock = new Intl.DateTimeFormat(lang, { hour:"2-digit", minute:"2-digit",
+      ...(m.liveTimeZone ? { timeZone:m.liveTimeZone } : {}) });
+    const tm = ms => clock.format(ms), liveVerdict = key => w.historical ? "" : verdict(a, key, V, t, f);
     /* #617: now / min / avg / max of every line over the chosen range */
     const st = (win, lines) => P.ui.stats(win, lines, lang, f);
     s += sect(t.ch_water) + P.charts.lineChart(w, {
-      title: t.ch_water, bands, empty: t.no_history, yL: { pad: 6, step: 2, unit: "°C" },
+      title: t.ch_water, live:"water", pick, bands, empty: t.no_history, yL: { pad: 6, step: 2, unit: "°C" },
       refBands: [{ get: (p) => p.sp, k: LIM.track_ok_k, color: C.target }],
       series: [{ get: (p) => p.sp, color: C.target, dash: "5 3", width: 1.5 }, { get: (p) => p.ret, color: C.ret }, { get: (p) => p.lwt, color: C.lwt }],
     }, tm) + legend([{ c: C.lwt, l: t.lwt }, { c: C.ret, l: t.ret }, { c: C.target, l: t.setpoint + " ±1 K" }, { c: C.defrost, l: t.defrost }, { c: C.dhw, l: t.dhw }, { c: C.buh, l: t.buh }])
       + st(w, [{ k: "lwt", l: t.lwt, c: C.lwt, get: (p) => p.lwt, d: 1, u: "°C" }, { k: "ret", l: t.ret, c: C.ret, get: (p) => p.ret, d: 1, u: "°C" },
         { k: "sp", l: t.setpoint, c: C.target, get: (p) => p.sp, d: 1, u: "°C", dash: 1 }])
-      + verdict(a, "water", V, t, f);
+      + liveVerdict("water");
     s += sect(t.ch_compressor) + P.charts.lineChart(w, {
-      title: t.ch_compressor, bands, markers: "compressor_running", empty: t.no_history,
+      title: t.ch_compressor, live:"compressor", pick, bands, markers: "compressor_running", empty: t.no_history,
       yL: { fixed: { lo: 0, hi: Math.max(60, ...w.samples.map((p) => p.rps || 0)) }, unit: t.rps }, yR: { pad: 500, step: 500, unit: "W" },
       series: [{ get: (p) => p.power, color: C.power, axis: "r", width: 1.5 }, { get: (p) => p.rps, color: C.rps }],
     }, tm) + legend([{ c: C.rps, l: t.rps }, { c: C.power, l: t.power }, { c: C.good, l: "▲ " + t.start }, { c: C.bad, l: "▲ " + t.stop }])
       + st(w, [{ k: "rps", l: t.rps, c: C.rps, get: (p) => p.rps, d: 0 }, { k: "power", l: t.power, c: C.power, get: (p) => p.power, d: 0, u: "W" }])
-      + verdict(a, "compressor", V, t, f);
+      + liveVerdict("compressor");
     const DT = P.assess.dtLimits(m.specs);
     s += sect(t.ch_hydraulics) + P.charts.lineChart(w, {
-      title: t.ch_hydraulics, bands, empty: t.no_history, yL: { fixed: { lo: 0, hi: Math.max(25, ...w.samples.map((p) => p.flow || 0)) }, unit: "l/min" }, yR: { fixed: { lo: 0, hi: Math.max(12, Math.ceil((DT.high + 2) / 4) * 4) }, unit: "ΔT K" },
+      title: t.ch_hydraulics, live:"hydraulics", pick, bands, empty: t.no_history, yL: { fixed: { lo: 0, hi: Math.max(25, ...w.samples.map((p) => p.flow || 0)) }, unit: "l/min" }, yR: { fixed: { lo: 0, hi: Math.max(12, Math.ceil((DT.high + 2) / 4) * 4) }, unit: "ΔT K" },
       refs: [{ y: m.specs.minFlow, color: C.bad, label: t.min_flow }, { y: DT.design, axis: "r", color: C.dt, label: t.design_dt.replace("{dt}", (DT.design % 1 === 0 ? f.n0(DT.design) : f.n1(DT.design))) }],
       series: [{ get: (p) => p.dt, color: C.dt, axis: "r", width: 1.5 }, { get: (p) => p.flow, color: C.flow }],
     }, tm) + legend([{ c: C.flow, l: t.flow + " (←)" }, { c: C.dt, l: t.dt + " (→)" }, { c: C.dt, l: "- - " + t.design_dt.replace("{dt}", (DT.design % 1 === 0 ? f.n0(DT.design) : f.n1(DT.design))) }].concat(m.specs.minFlow !== null ? [{ c: C.bad, l: "- - " + t.min_flow }] : []))
       + st(w, [{ k: "flow", l: t.flow, c: C.flow, get: (p) => p.flow, d: 1, u: "l/min" }, { k: "dt", l: t.dt, c: C.dt, get: (p) => p.dt, d: 1, u: "K" }])
-      + verdict(a, "hydraulics", V, t, f);
-    s += sect(t.ch_comfort) + P.charts.lineChart(m.day, {
-      title: t.ch_comfort, empty: t.no_history, yL: { pad: 4, step: 2, unit: "°C" }, yR: { pad: 6, step: 2, unit: "°C" },
+      + liveVerdict("hydraulics");
+    s += sect(t.ch_comfort) + P.charts.lineChart(w, {
+      title: t.ch_comfort, live:"comfort", pick, empty: t.no_history, yL: { pad: 4, step: 2, unit: "°C" }, yR: { pad: 6, step: 2, unit: "°C" },
       series: [{ get: (p) => p.out, color: C.out, axis: "r", width: 1.5 }, { get: (p) => p.roomSp, color: C.roomSp, dash: "5 3", width: 1.5 }, { get: (p) => p.room, color: C.room }],
     }, tm) + legend([{ c: C.room, l: t.room }, { c: C.roomSp, l: t.room_sp }, { c: C.out, l: t.outdoor + " (→)" }])
-      + st(m.day, [{ k: "room", l: t.room, c: C.room, get: (p) => p.room, d: 1, u: "°C" }, { k: "roomSp", l: t.room_sp, c: C.roomSp, get: (p) => p.roomSp, d: 1, u: "°C", dash: 1 },
+      + st(w, [{ k: "room", l: t.room, c: C.room, get: (p) => p.room, d: 1, u: "°C" }, { k: "roomSp", l: t.room_sp, c: C.roomSp, get: (p) => p.roomSp, d: 1, u: "°C", dash: 1 },
         { k: "out", l: t.outdoor, c: C.out, get: (p) => p.out, d: 1, u: "°C" }])
-      + verdict(a, "comfort", V, t, f) + verdict(a, "cop", V, t, f);
-    s += `<button class="more" data-act="adv">${esc(ui.adv ? t.adv_hide : t.adv_show)}</button>`;
-    if (ui.adv) {
+      + liveVerdict("comfort") + liveVerdict("cop");
+    if (!m.liveHasLiquid) s += `<button class="more" data-act="adv">${esc(ui.adv ? t.adv_hide : t.adv_show)}</button>`;
+    if (m.liveHasLiquid || ui.adv) {
       const liq = (p) => (p.liquid !== null && p.lwt !== null && p.kw > 0 ? p.liquid - p.lwt : null);
       s += sect(t.ch_liquid) + P.charts.lineChart(w, {
-        title: t.ch_liquid, bands, empty: t.no_history, yL: { fixed: liquidRange(w.samples.map(liq)), unit: "K" },
+        title: t.ch_liquid, live:"liquid", pick, bands, empty: t.no_history, yL: { fixed: liquidRange(w.samples.map(liq)), unit: "K" },
         refs: [{ y: LIM.liquid_watch_k, color: C.watch, label: LIM.liquid_watch_k + " K" }],
         series: [{ get: liq, color: C.liquid }],
-      }, tm) + st(w, [{ k: "liquid", l: t.ch_liquid, c: C.liquid, get: liq, d: 1, u: "K" }]) + verdict(a, "liquid", V, t, f);
+      }, tm) + st(w, [{ k: "liquid", l: t.ch_liquid, c: C.liquid, get: liq, d: 1, u: "K" }]) + liveVerdict("liquid");
     }
     return s;
   }
@@ -164,8 +167,11 @@
       s += P.ui.sec(ui, "today-mode", t.by_mode, rows.map((x) => t[x.k]).join(" · "), "", `<div class="mt">` + rows.map((x) => `<div class="mr"><span>${P.data.esc(t[x.k])}</span><span>${P.data.esc(f.n1(x.el))} kWh ${P.data.esc(t.elec)}</span>`
         + `<span>${P.data.esc(f.n1(x.th))} kWh ${P.data.esc(t.heat_out)}</span><b>COP ${P.data.esc(f.n2(x.el > 0 ? x.th / x.el : null))}</b></div>`).join("") + `</div>`);
     }
-    s += sect(t.cop_hourly) + P.charts.copBars(m.curve.recentAll, m.now, t, (ms) => f.time(ms))
-      + legend([{ c: C.lwt, l: t.heating }, { c: C.dhw, l: t.dhw }]);
+    const hours = P.charts.copBars(m.curve.recentAll, m.now, t, f,
+      { selected: ui.copHour, lang: m.lang, timeZone: m.timeZone });
+    const colours = { heating: C.lwt, dhw: C.dhw, cooling: C.out };
+    s += sect(t.cop_hourly, hours.modes.length ? t.cop_hour_pick : "") + hours.html
+      + (hours.modes.length ? legend(hours.modes.map((mode) => ({ c: colours[mode], l: t[mode] }))) : "");
     return s + verdict(a, "cycles", V, t, f) + verdict(a, "events", V, t, f);
   }
 
@@ -188,30 +194,41 @@
     return s;
   }
 
-  /* text of the tapped heating-curve dot's pop-up: what it is and what it means */
+  /* Selected point stays distinct from the fitted line and its extrapolation. */
   function pointDetail(m, key, t, f) {
     const esc = P.data.esc, Cv = m.curve, L = m.live;
     const num = (v) => { const x = P.data.num(v); return x === null ? null : Math.round(x * 10) / 10; };
+    const value = (v, unit = "") => v === null ? "—" : f.fill("{v}", { v }) + unit;
+    const temp = (v) => value(num(v), " °C");
+    const cop = (v) => value(num(v));
+    const metrics = (out, lwt, cp) => [[t.outdoor, temp(out)], [t.lwt, temp(lwt)], ["COP", cop(cp)]];
     if (!key) return "";
-    let txt = null;
+    let title, rows, note;
     const b = Cv.pts.find((p) => p.key === key);
-    if (b) txt = f.fill(t.pt_band, { key: b.key, lwt: num(b.y), cop: num(b.cop), n: b.n });
-    else if (key === "now" && L.out !== null && L.lwt !== null) {
+    if (b) {
+      title = `${t.bucket_detail}: ${b.key} °C`;
+      rows = [[t.lwt, temp(b.y)], ["COP", cop(b.cop)], [t.samples, value(num(b.n))]];
+      note = t.pt_band_short;
+    } else if (key === "now" && L.out !== null && L.lwt !== null) {
       const fit = Cv.fit ? num(Cv.fit.a + Cv.fit.b * L.out) : null;
       const evidence = P.assess.curveEvidence(Cv.fit, L.out);
-      const note = fit === null || evidence === "learning" ? "" : evidence === "extrapolated"
-        ? " " + t.fit_extrap + ": " + f.n1(fit) + " °." : " " + f.fill(t.pt_fit, { fit, dev: num(L.lwt - fit) }, true);
-      txt = f.fill(t.pt_now, { out: num(L.out), lwt: num(L.lwt), kw: num(L.kw), cop: num(L.cop10 !== null ? L.cop10 : L.cop) })
-        + note + " " + t.pt_close;
-    }
-    else if (/^r\d+$/.test(key)) {
+      title = t.now;
+      rows = [...metrics(L.out, L.lwt, L.cop10 !== null ? L.cop10 : L.cop), [t.heat_out, value(num(L.kw), " kW")]];
+      note = fit === null || evidence === "learning" ? "" : evidence === "extrapolated"
+        ? t.fit_extrap + ": " + f.n1(fit) + " °C." : f.fill(t.pt_fit, { fit, dev: num(L.lwt - fit) }, true);
+    } else if (/^r\d+$/.test(key)) {
       const p = Cv.recent[Number(key.slice(1))];
-      if (p) {
-        txt = f.fill(t.pt_recent, { time: P.data.num(p.ts) !== null ? f.time(P.data.num(p.ts) * 1000) : "—", out: num(p.outdoor_mean),
-          lwt: num(p.lwt_mean), cop: num(p.cop_mean), n: num(p.n_samples) });
-      }
+      if (!p) return "";
+      const ts = P.data.num(p.ts);
+      const time = ts === null ? "—" : P.charts.copClock(m.lang, m.timeZone, true).format(new Date(ts * 1000));
+      title = `${t.pt_hour_title}: ${time}`;
+      rows = [...metrics(p.outdoor_mean, p.lwt_mean, p.cop_mean), [t.samples, value(num(p.n_samples))]];
+      note = t.cop_hour_rollup;
     }
-    return txt;
+    if (!rows) return "";
+    return `<strong>${esc(title)}</strong><dl style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:6px 0">`
+      + rows.map(([label, amount]) => `<div><dt class="muted">${esc(label)}</dt><dd style="margin:0;font-weight:700">${esc(amount)}</dd></div>`).join("")
+      + `</dl>${note ? `<div class="muted">${esc(note)}</div>` : ""}`;
   }
 
   /* #660: the advised two-point curve next to the unit's own */

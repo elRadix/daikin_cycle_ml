@@ -59,7 +59,7 @@
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];
   /* entities whose history feeds the graphs */
   const HISTORY_ROLES = ["thermal_power_live", "compressor_running", "defrost_active", "dhw_active", "buh_active"];
-  const RANGES = { "30m": 1800, "3h": 10800, "6h": 21600, "12h": 43200, "24h": 86400 };
+  const RANGES = { "30m": 1800, "1h": 3600, "3h": 10800, "6h": 21600, "12h": 43200, "24h": 86400 };
   const SPANS = Object.assign({ "10m": 600, "1h": 3600 }, RANGES);
 
   const esc = (s) => String(s === undefined || s === null ? "" : s)
@@ -135,35 +135,7 @@
     };
   }
 
-  /* history/history_during_period (compressed) -> samples + on/off spans.
-     ``hist`` = {entity_id: [{s, a?, lu}]}; times in seconds. */
-  function parseHistory(hist, ids, roomId) {
-    const out = { samples: [], spans: {} };
-    if (!hist || typeof hist !== "object") return out;
-    /* #623: the card's own room entity (sensor or thermostat) over time */
-    const rr = roomId && hist[roomId];
-    if (Array.isArray(rr)) {
-      const th = roomId.startsWith("climate.");
-      out.room = rr.filter(Boolean).map((r) => ({ t: num(r.lu !== undefined ? r.lu : r.lc),
-        room: th ? num((r.a || {}).current_temperature) : num(r.s) })).filter((r) => r.t !== null);
-    }
-    const tp = ids.thermal_power_live && hist[ids.thermal_power_live];
-    if (Array.isArray(tp)) {
-      let lastA = {};
-      for (const r of tp) {
-        if (!r) continue;
-        if (r.a) lastA = r.a;
-        const t = num(r.lu !== undefined ? r.lu : r.lc);
-        if (t !== null) out.samples.push(sampleOf(t, r.s, lastA));
-      }
-    }
-    for (const role of ["compressor_running", "defrost_active", "dhw_active", "buh_active"]) {
-      const rows = ids[role] && hist[ids[role]];
-      out.spans[role] = Array.isArray(rows) ? rows.map((r) => ({ t: num(r.lu !== undefined ? r.lu : r.lc), on: on(r.s) }))
-        .filter((r) => r.t !== null) : [];
-    }
-    return out;
-  }
+  const parseHistory = (hist, ids, roomId) => P.liveUI.parseHistory(hist, ids, roomId);
 
   /* on/off change list -> [{from, to}] spans (open span ends at ``now``) */
   function toSpans(changes, now) {
@@ -318,7 +290,14 @@
     return tc > te ? tc / (tc - te) : null;
   }
 
-  function buildModel(hass, config, buf, now, range) {
+  function dtZone(hass) {
+    const zone = hass.config?.time_zone;
+    if (typeof zone !== "string") return null;
+    try { return new Intl.DateTimeFormat("en", { timeZone:zone }).resolvedOptions().timeZone; }
+    catch (err) { return null; }
+  }
+
+  function buildModel(hass, config, buf, now, range, history = {}) {
     const ids = resolveEntities(hass, config);
     const st = (role) => (ids[role] && hass.states[ids[role]]) || null;
     const at = (role) => (st(role) && st(role).attributes) || {};
@@ -389,7 +368,7 @@
     const elA = at("electrical_energy_total_today");
     const pts = bucketPoints(adv.buckets);
     return {
-      ids, ok, lang, now, range, control, roomEntity: !!roomE,
+      ids, ok, lang, now, range, control, roomEntity: !!roomE, timeZone: hass.config && hass.config.time_zone,
       ctl: P.control ? P.control.model(hass, st("control"), st("savings")) : null,
       missed: (st("solar") && (st("solar").attributes || {}).missed) || null,   /* #641: only without a Solar boost blueprint */
       admin: !hass || !hass.user || hass.user.is_admin !== false,   /* #645 PR2: Dismiss only for an administrator */
@@ -413,7 +392,12 @@
         })(),
       },
       live,
-      win: windowed(buf, now, range), day: windowed(buf, now, "24h"),
+      win: P.liveWindow ? P.liveWindow.slice(buf, P.liveWindow.window({ ...history, range },
+        P.liveWindow.bounds(now))) : windowed(buf, now, range), day: windowed(buf, now, "24h"),
+      liveEvents: P.liveWindow ? P.liveWindow.events(buf, P.liveWindow.bounds(now)) : [],
+      liveSample: history.sample ?? null,
+      liveHasLiquid: buf.samples.some(p => Number.isFinite(p.liquid) && Number.isFinite(p.lwt) && p.kw > 0),
+      liveTimeZone: dtZone(hass),
       advice: {
         state: (st("heating_curve_advice") && st("heating_curve_advice").state) || "unknown",
         reason: adv.reason || "", step: num(adv.step_c) || 0, delta: num(adv.delta_c), target: num(adv.doel_setpoint),
@@ -468,25 +452,7 @@
     };
   }
 
-  /* live buffer: append the current thermal_power_live state (once per update) */
-  function appendLive(buf, hass, ids, now) {
-    const id = ids.thermal_power_live, st = id && hass.states[id];
-    if (!st) return false;
-    const t = Date.parse(st.last_updated || "") / 1000 || now;
-    const last = buf.samples[buf.samples.length - 1];
-    if (last && last.t >= t) return false;
-    buf.samples.push(sampleOf(t, st.state, st.attributes));
-    for (const role of ["compressor_running", "defrost_active", "dhw_active", "buh_active"]) {
-      const b = ids[role] && hass.states[ids[role]];
-      if (!b) continue;
-      const list = buf.spans[role] = buf.spans[role] || [];
-      const v = on(b.state), prev = list[list.length - 1];
-      if (!prev || prev.on !== v) list.push({ t: Date.parse(b.last_changed || "") / 1000 || t, on: v });
-    }
-    const keep = now - RANGES["24h"] - 600;
-    while (buf.samples.length && buf.samples[0].t < keep) buf.samples.shift();
-    return true;
-  }
+  const appendLive = (buf, hass, ids, now) => P.liveUI.appendLive(buf, hass, ids, now);
 
   Object.assign(P, {
     data: {

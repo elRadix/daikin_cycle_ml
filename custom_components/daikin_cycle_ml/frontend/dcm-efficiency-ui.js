@@ -15,10 +15,10 @@
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const KEY = "dcm-efficiency-open";
   const W = {
-    en: { now: "Now", min: "Min", avg: "Avg", max: "Max" },
-    nl: { now: "Nu", min: "Min", avg: "Gem", max: "Max" },
-    fr: { now: "Actuel", min: "Min", avg: "Moy", max: "Max" },
-    it: { now: "Ora", min: "Min", avg: "Media", max: "Max" },
+    en: { last: "Last in view", now: "Now", min: "Min", avg: "Avg", max: "Max" },
+    nl: { last: "Laatste in venster", now: "Nu", min: "Min", avg: "Gem", max: "Max" },
+    fr: { last: "Dernier de la période", now: "Actuel", min: "Min", avg: "Moy", max: "Max" },
+    it: { last: "Ultimo visibile", now: "Ora", min: "Min", avg: "Media", max: "Max" },
   };
 
   function loadOpen() {
@@ -78,12 +78,13 @@
   }
 
   /* one row per line: { l: label, c: colour, get: (sample) => number, d: decimals, u: unit, dash } */
-  function summarize(samples, to, get) {
+  function summarize(samples, to, get, recorded = false) {
     let sum = 0, dur = 0, lo = null, hi = null, now = null;
     samples.forEach((s, i) => {
       const v = get(s);
       if (v === null || v === undefined || !Number.isFinite(v)) return;
-      const end = i + 1 < samples.length ? samples[i + 1].t : to;
+      const next = samples[i + 1];
+      const end = recorded && (!next || next.t - s.t > 300 || !Number.isFinite(get(next))) ? s.t : (next?.t ?? to);
       lo = lo === null ? v : Math.min(lo, v);
       hi = hi === null ? v : Math.max(hi, v);
       now = v;
@@ -97,14 +98,14 @@
     if (!samples.length) return "";
     const fmt = (v, d) => (v === null ? "—" : d === 0 ? f.n0(v) : d === 2 ? f.n2(v) : f.n1(v));
     const rows = lines.map((x) => {
-      const r = summarize(samples, win.to, x.get);
+      const r = summarize(samples, win.to, x.get, win.recorded);
       if (r.now === null) return "";
       const u = x.u ? " " + x.u : "";
       return `<tr data-stat="${esc(x.k || x.l)}"><td><i style="background:${x.c}${x.dash ? ";opacity:.55" : ""}"></i>${esc(x.l)}</td>`
         + `<td class="now">${esc(fmt(r.now, x.d) + u)}</td><td>${esc(fmt(r.min, x.d))}</td><td>${esc(fmt(r.avg, x.d))}</td><td>${esc(fmt(r.max, x.d))}</td></tr>`;
     }).join("");
     if (!rows) return "";
-    return `<table class="stats"><thead><tr><th></th><th>${esc(w.now)}</th><th>${esc(w.min)}</th><th>${esc(w.avg)}</th><th>${esc(w.max)}</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return `<table class="stats"><thead><tr><th></th><th>${esc(win.historical ? w.last : w.now)}</th><th>${esc(w.min)}</th><th>${esc(w.avg)}</th><th>${esc(w.max)}</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   const STYLE = `
@@ -164,7 +165,7 @@
     .stl { border-radius: 12px; padding: 10px 12px; margin: 4px 0 10px; background: var(--secondary-background-color); border-left: 5px solid #43A047; }
     .stl.watch { border-left-color: #FB8C00; } .stl.bad { border-left-color: #E53935; } .stl.info { border-left-color: #1E88E5; }
     .stl b { display: block; font-size: 1.02em; line-height: 1.3; } .stl span { display: block; font-size: .86em; color: var(--secondary-text-color); margin-top: 2px; line-height: 1.35; }
-    .stats { width: 100%; border-collapse: collapse; font-size: .78em; font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
+    .stats { color:var(--primary-text-color); width: 100%; border-collapse: collapse; font-size: .78em; font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
     .stats th { color: var(--secondary-text-color); font-weight: 600; text-align: right; padding: 2px 4px; }
     .stats td { text-align: right; padding: 2px 4px; white-space: nowrap; border-top: 1px solid var(--divider-color); }
     .stats th:first-child, .stats td:first-child { text-align: left; white-space: normal; }

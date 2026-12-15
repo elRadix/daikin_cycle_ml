@@ -71,7 +71,7 @@ arrives.
 | `device_id` | first found | a Daikin Cycle ML device | Which heat pump, when you have more than one |
 | `title` | Efficiency | text | Header title (the model is added) |
 | `default_tab` | `live` | `live`, `today`, `eff`, `curve`, `advice`, `control` | Tab shown first |
-| `range` | `3h` | `30m`, `3h`, `6h`, `12h`, `24h` | Time range of the Live graphs (switch in the card too) |
+| `range` | `3h` | `30m`, `1h`, `3h`, `6h`, `12h`, `24h` | Time range of the Live graphs (switch in the card too) |
 | `tabs` | all | list of tabs | Tabs to show, in this order |
 | `language` | auto | `en`, `nl`, `fr`, `it` | Card language; auto = Home Assistant language, then the integration language |
 | `show_help` | `true` | `true`, `false` | Help section at the bottom of each tab |
@@ -109,18 +109,33 @@ the last hour of settled heating (30 minutes at least), the room on its
 mean over the last hour. Until then the card says *Collecting*. Every
 situation and its advice: [advice catalogue](../../../docs/ADVICE.md).
 
-**Hero** (always on top): running state and mode, COP as a 10-minute
+**Hero** (on Live): running state and mode, COP as a 10-minute
 mean, electrical power → heat output, and the overall status (the worst
 verdict of the live graphs and today).
 
 | Tab | Content |
 |---|---|
-| **Live** | Setpoint tracker (target, 10-min water mean, difference, compressor speed); graphs with a 30 min / 3 h / 6 h / 12 h / 24 h switch, each with a table of **now / min / avg / max** per line over that range (the mean is time-weighted): **water temperatures** (leaving, return, target with ±1 K band; defrost, hot water and backup-heater bands), **compressor** (rps, power, start ▲ / stop ▲ markers), **flow and ΔT** (design 5 K, your minimum flow), **comfort · 24 h** (room, room setpoint, outdoor); advanced: refrigerant liquid (R3T) − leaving water |
+| **Live** | Setpoint tracker (target, 10-min water mean, difference, compressor speed); five graphs on one zoomable timeline, each with a table of **latest / min / avg / max** per line (the mean is time-weighted over recorded intervals): **water temperatures** (leaving, return, target with ±1 K band; defrost, hot water and backup-heater bands), **compressor** (rps, power, start ▲ / stop ▲ markers), **flow and ΔT** (design 5 K, your minimum flow), **comfort** (room, room setpoint, outdoor); **refrigerant liquid (R3T) − leaving water** when measured |
 | **Today** | COP, electricity, heat, run time, starts, cycles, defrosts, backup heater, duty cycle; **expected so far** against the electricity used, **expected today** (with the forecast's confidence) and **tomorrow** with its COP (Heat forecast sensor). Without a weather forecast the tab asks for one (free: [Open-Meteo Enhanced](https://github.com/sayurin/open_meteo_local)); per mode; COP per hour (24 h) |
 | **Efficiency** | COP over 24 h / week / month against the nominal COP; per mode; COP at A7/W35 against the datasheet; season SPF against the datasheet SCOP at 35 °C and 55 °C; COP drop at the same weather and the 30-day trend |
 | **Curve** | The heating curve: best measured water temperature per outdoor band (colour = COP: dark green ≥ 5, light green 3.5–5, amber below 3.5, grey without COP), the fitted curve, the last 48 h (rings, one per hour of heating, newest darkest), now. The live dot's pop-up is open in the chart (water, heat, COP and how far it is from the fitted curve); tap any dot, rings included, for its own pop-up next to it, ✕ closes; defrost zone, backup-heater, maximum and minimum lines; **heating-curve advice** (curve shape, bands away from the curve, which end to move now, in the direction of the main advice); the **advised two-point curve** (1.21.0, [#660](https://github.com/elRadix/daikin_cycle_ml/issues/660): advised line, the unit's own curve when the P1/P2 bridge reads it, one square per day coloured by the room, the two water temperatures in large type with their field settings [1-00]..[1-03] and confidence); 24 h backup-heater and defrost strip; Carnot efficiency, heat balance, defrost today; specifications of your model; tiles |
 | **Advice** | **Main advice**: one diagnosis with its cause, the one action and the checks behind it (*Because*, each with a link to its tab), then *Also* for the rest; then the heating-curve advice in plain words, target now → advised, expected COP gain, confidence; **Change the heating curve** with your `climate_entity` (− / +, apply the advice); comfort guard, tracker, when the advice changes and how to change the curve. The advice never contradicts the comfort check: no warmer curve for a room that is warm enough, no cooler curve for a room that is cold. The comfort guard compares the room with the room setpoint: the integration's *Room setpoint* option (Configure → Device → Sensors), else the Daikin RT setpoint, else the home profile's indoor temperature; without one the tab says where to set it ([#613](https://github.com/elRadix/daikin_cycle_ml/issues/613)) |
 | **Control** | See who controls the heat pump and the overall blueprint verdict. Inspect **Held values**, **Last releases**, the write budget, seasonal pauses, and the ten most recent changes. Admins can release held values and still review or approve pending advice here. **Manage blueprints in Planner & Control** opens the matching heat pump's [Planner](../daikin-planner-card/README.md), where you can review setups and updates without a long list on this tab. If that Planner is not on the same dashboard view, the button opens the previous controls here. |
+
+### Inspect a moment in Live
+
+Choose **30 min, 1 h, 3 h, 6 h, 12 h, or 24 h**. All five plots use the
+same times. Drag the overview or a plot, or use **Earlier / Later**.
+Open **Jump to event** to zoom to a recorded defrost, hot-water run, or
+backup-heater start. If Recorder did not observe the start, there is no
+event to jump to.
+
+Click a plot to select the closest recorded sample. The same cursor is
+shown on every plot, and the values appear under the timeline. With a
+keyboard, focus a plot and use the left and right arrows. **Back to now**
+resumes the moving live window. The card does not invent data for gaps
+or change the heat pump. In Today you can inspect individual COP hour
+bars; Curve points keep their own measurement pop-ups.
 
 ---
 

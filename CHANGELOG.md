@@ -19,6 +19,11 @@
   including keyboard navigation and narrow/dark dashboard views. Keep the
   existing charts, measurements and safety controls (#1007).
 
+- Add a synchronized Live timeline for all five supported Efficiency
+  plots: zoom, drag, inspect recorded samples and jump to a recorded
+  defrost, hot-water or backup-heat start. Today bars retain their
+  hourly context and Curve points retain their popup (#1008).
+
 ## [2.0.0-beta.4] - 2026-12-15
 
 ### Added

@@ -20,7 +20,7 @@
  *   device_id:   pick the heat pump when there are several
  *   title:       header title
  *   default_tab: live | today | eff | curve | advice
- *   range:       30m | 3h | 6h | 12h | 24h (Live graphs)
+ *   range:       30m | 1h | 3h | 6h | 12h | 24h (Live graphs)
  *   tabs:        list of tabs to show (default: all)
  *   language:    '' (auto) | en | nl | fr
  *   show_help:   true | false
@@ -148,10 +148,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.26.0";
+  const CARD_VERSION = "1.27.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
-  const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync", "safety"];
+  const PARTS = ["data", "liveWindow", "liveUI", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync", "safety"];
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const STYLE = `
     :host { display: block; }
@@ -289,13 +289,14 @@
         this._ui = { tab: config.default_tab || "live", range: config.range || "3h", adv: false, help: false, bucket: "now", historyFailed: false, ctlCompact: true, open: P.ui.loadOpen() };
         this._buf = this._buf || { samples: [], spans: {} };
         this._sig = null;
+        if (this._hass) this._prepareHistory();
         this._draw();
       }
 
       set hass(hass) {
         this._hass = hass;
-        if (this._config && !this._histAsked) this._loadHistory();
-        if (this._config && this._ids) D.appendLive(this._buf, hass, this._ids, Date.now() / 1000);
+        if (this._config) this._prepareHistory();
+        if (this._ids && D.appendLive(this._buf, hass, this._ids, Date.now() / 1000)) this._sig = null;
         this._draw();
       }
 
@@ -323,31 +324,6 @@
         return w > 0 ? Math.round((w - 24) / 20) * 20 : 360;   /* 20 px steps: no redraw per pixel */
       }
 
-      async _loadHistory() {
-        this._histAsked = true;
-        const hass = this._hass;
-        this._ids = D.resolveEntities(hass, this._config);
-        const room = typeof this._config.room_entity === "string" ? this._config.room_entity : null;
-        const ids = D.HISTORY_ROLES.map((r) => this._ids[r]).concat(room ? [room] : []).filter(Boolean);
-        if (!ids.length || typeof hass.callWS !== "function") { this._ui.historyFailed = true; return; }
-        const now = Date.now();
-        try {
-          const res = await hass.callWS({
-            type: "history/history_during_period", entity_ids: ids,
-            start_time: new Date(now - 86400000).toISOString(), end_time: new Date(now).toISOString(),
-            minimal_response: false, no_attributes: false, significant_changes_only: false,
-          });
-          const parsed = D.parseHistory(res, this._ids, room);
-          const live = this._buf.samples.filter((s) => !parsed.samples.length || s.t > parsed.samples[parsed.samples.length - 1].t);
-          parsed.samples = parsed.samples.concat(live);
-          this._buf = parsed;
-        } catch (err) {
-          this._ui.historyFailed = true;
-          console.debug("daikin-efficiency-card: history unavailable", err);
-        }
-        this._sig = null;
-        this._draw();
-      }
       _signature() {
         const ids = this._ids || D.resolveEntities(this._hass, this._config);
         const parts = [...Object.values(ids), this._config.climate_entity].map((id) => {
@@ -364,7 +340,7 @@
         this._sig = sig;
         if (!this.shadowRoot) {
           this.attachShadow({ mode: "open" });
-          this.shadowRoot.innerHTML = `<style>${STYLE}${P.control.STYLE}${P.bpsync.STYLE}${P.safety.STYLE}${P.ui.STYLE}</style><ha-card><div id="root"></div></ha-card>`;
+          this.shadowRoot.innerHTML = `<style>${STYLE}${P.control.STYLE}${P.bpsync.STYLE}${P.safety.STYLE}${P.ui.STYLE}${P.liveUI.STYLE}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
           this._diagDraw = dcmDiag(this, diagBox, () => this._diagInfo || { lang: "en", ids: {} });
@@ -373,11 +349,12 @@
           if (window.addEventListener) window.addEventListener("dcm-setup-ready", () => { this._sig = null; this._draw(); }, { once: true });
           this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
           this.shadowRoot.addEventListener("keydown", (ev) => P.ui.onTabKey(this, ev));
+          P.liveUI.bind(this);
           this.shadowRoot.addEventListener("toggle", (ev) => P.ui.onToggle(this, ev), true);   /* #617: a row opened or closed */
         }
         this._w = this._chartWidth();
         P.charts.setWidth(this._w);
-        const m = D.buildModel(this._hass, this._config, this._buf, Date.now() / 1000, this._ui.range);
+        const m = D.buildModel(this._hass, this._config, this._buf, Date.now() / 1000, this._ui.range, { ...this._liveState(), sample:this._ui.liveSample });
         m.buf = this._buf; this._lastModel = m;
         const a = P.assess.assess(m);
         const root = this.shadowRoot.getElementById("root");
@@ -400,7 +377,8 @@
           if (act === "tab") this._ui.tab = el.getAttribute("data-tab");
           else if (act === "todo") this._ui.tab = "advice";
           else if (/^(bp|fc|bs|sf)-/.test(act)) { this._ctlEntry = () => dcmDiagEntry(this._hass, this._ids); return ({ bs: P.bpsync, sf: P.safety }[act.slice(0, 2)] || P.control).click(this, el, act); }
-          else if (act === "range") this._ui.range = el.getAttribute("data-range");
+          else if (act === "cop-hour") this._ui.copHour = this._ui.copHour === el.getAttribute("data-key") ? null : el.getAttribute("data-key");
+          else if (act === "range" || /^live-/.test(act)) { if (!this._liveClick(ev,el,act)) return; }
           else if (act === "set-lwt") {
             const raw = el.getAttribute("data-v"), dir = el.getAttribute("data-lwt-direction");
             const m = this._lastModel, c = m?.control, id = this._config.climate_entity;
@@ -474,6 +452,7 @@
       }
     }
 
+    Object.assign(DaikinEfficiencyCard.prototype, P.liveUI.methods);
     customElements.define(TAG, DaikinEfficiencyCard);
     if (!customElements.get(EDITOR_TAG)) customElements.define(EDITOR_TAG, DaikinEfficiencyCardEditor);
     window.DaikinEfficiencyCard = { version: CARD_VERSION, parts: P, Card: DaikinEfficiencyCard };
