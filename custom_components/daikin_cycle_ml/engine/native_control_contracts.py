@@ -195,6 +195,28 @@ class EndpointUnavailableObservation:
     header: EndpointObservationHeader
 
 
+class RequestedProposalMode(Enum):
+    """Intent label only; never an effective control mode or permission."""
+
+    ADVISE = "advise"
+    ASK = "ask"
+    ACT = "act"
+
+
+@dataclass(frozen=True, slots=True)
+class VersionedScalarProposal:
+    """Immutable proposal shape with the complete original prior scalar."""
+
+    schema_version: int
+    proposal_id: str
+    capability: VersionedScalarCapability
+    prior: EndpointScalarObservation
+    requested: Quantity
+    mode: RequestedProposalMode
+    issued: MonotonicStamp
+    ttl_s: int | float
+
+
 def _identifier(value: object, max_length: int | None = None) -> bool:
     return (
         type(value) is str
@@ -517,3 +539,60 @@ def scalar_capability_shape(
     ):
         return ScalarCapabilityStatus.DECLARED_EXPECTED
     return invalid
+
+
+
+def _proposal_matches_current(
+    proposal: VersionedScalarProposal,
+    current_capability: VersionedScalarCapability,
+    current_prior: SelectedEndpointScalarObservation,
+    now: MonotonicStamp,
+) -> bool:
+    if (
+        type(proposal) is not VersionedScalarProposal
+        or type(proposal.schema_version) is not int
+        or proposal.schema_version != 1
+        or not _identifier(proposal.proposal_id, _MAX_HEADER_IDENTIFIER)
+        or type(proposal.mode) is not RequestedProposalMode
+        or scalar_capability_shape(current_capability, proposal.capability)
+        is not ScalarCapabilityStatus.DECLARED_EXPECTED
+        or classify_scalar_observation(current_capability.capability, current_prior, proposal.prior, now)
+        is not ScalarObservationStatus.DECLARED_SUPPLIED
+    ):
+        return False
+
+    current = current_capability.capability
+    if (
+        type(proposal.requested) is not Quantity
+        or not _bounded_scalar(proposal.requested.magnitude)
+        or current.limits is None
+        or not valid_quantity(current.binding.endpoint.role, proposal.requested, current.limits)
+    ):
+        return False
+
+    return (
+        _stamp_for_epoch(proposal.issued, current.binding.fence.epoch)
+        and _header_seconds(proposal.ttl_s)
+        and _age(current_prior.header.observed_at, proposal.issued) is not None
+        and within_window(proposal.issued, proposal.ttl_s, now)
+    )
+
+
+def scalar_proposal_matches(
+    selected: VersionedScalarProposal,
+    declared: VersionedScalarProposal,
+    current_capability: VersionedScalarCapability,
+    current_prior: SelectedEndpointScalarObservation,
+    now: MonotonicStamp,
+) -> bool:
+    """Check exact proposal equality against selected context; does not authorize or consume it."""
+
+    return (
+        _proposal_matches_current(selected, current_capability, current_prior, now)
+        and _proposal_matches_current(declared, current_capability, current_prior, now)
+        and selected.proposal_id == declared.proposal_id
+        and selected.mode is declared.mode
+        and _exact(selected.requested.magnitude) == _exact(declared.requested.magnitude)
+        and _exact(selected.issued.seconds) == _exact(declared.issued.seconds)
+        and _exact(selected.ttl_s) == _exact(declared.ttl_s)
+    )
