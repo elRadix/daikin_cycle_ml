@@ -61,6 +61,9 @@
 - Display the suggested Hot Water target in Home Assistant’s temperature
   unit without changing the underlying Celsius recommendation (#1043).
 
+- Withhold the Planner’s current price when its last plan needs an
+  update; the previous timeline stays available for reference (#1044).
+
 - Prevent duplicate native-card Settings saves while a save is pending, and
   discard late diagnostic responses after switching heat pumps (#1012).
 

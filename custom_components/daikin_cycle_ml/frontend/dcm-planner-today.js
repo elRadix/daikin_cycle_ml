@@ -72,7 +72,8 @@
       basis: nx.basis, comfort: comfort(nx.kind, nr, house, T, lang) } : null;
     const room = M.num(house.room_c), target = M.num(house.target_c);
     const band = Array.isArray(house.band_k) ? house.band_k.map(M.num) : null;
-    const cur = tl.price.find((r) => now !== null && r.ts <= now && now < r.ts + 3600);
+    // A matching hour in an old timeline is still only a previous observation.
+    const cur = stale ? null : tl.price.find((r) => r.ts <= now && now < r.ts + 3600);
     const auto = autoTariff(a.tariff_preview, now, stale, lang, ctx.timeZone);
     const sun = tl.solar.find((r) => now !== null && r.ts <= now && now < r.ts + 3600);
     const peak = tl.solar.filter((r) => r.kw !== null && (now === null || r.ts + 3600 > now)).sort((x, y) => y.kw - x.kw)[0];
@@ -104,8 +105,9 @@
     kpis.push(m.tabs.includes("water") ? { c: "water", k: waterLabel, v: tank || T.none,
       sub: !tank ? m.waterComfort?.reason || null : null } : saving);
     const detailsKpis = [
-      { c: "price", k: T.price_now, v: cur && cur.v !== null ? cash(cur.v) + "/kWh" : auto?.rate || T.none,
-        sub: cur && cur.level ? T.levels[cur.level] : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : auto?.label || td.no_price,
+      { c: "price", k: T.price_now, v: stale ? T.none : cur && cur.v !== null ? cash(cur.v) + "/kWh" : auto?.rate || T.none,
+        sub: stale ? td.price_stale : cur && cur.level ? T.levels[cur.level]
+          : cur && cur.v !== null ? (a.price_kind === "fixed" ? td.flat : td.price_rate) : auto?.label || td.no_price,
         level: cur && cur.level },
     ];
     if (m.tabs.includes("water")) detailsKpis.push(saving);
