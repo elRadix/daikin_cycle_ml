@@ -121,11 +121,19 @@ def test_learning_and_no_temperature():
     assert blind["state"] is None and blind["reason"] == "no_temperature"
 
 
-async def test_coordinator_models_ticks_and_sensor(tmp_path, monkeypatch):
-    # This fixture expects all 300 s in one day, not the partial tick after midnight.
-    monkeypatch.setattr(c_mod.dt_util, "DEFAULT_TIME_ZONE", timezone.utc)
+@pytest.fixture
+def forecast_noon(hass):
+    """Pin the simulated day and restore the zone before HA fixture teardown."""
     now = datetime(2026, 12, 15, 12, tzinfo=timezone.utc).timestamp()
-    monkeypatch.setattr(time, "time", lambda: now)
+    with pytest.MonkeyPatch.context() as clock:
+        clock.setattr(c_mod.dt_util, "DEFAULT_TIME_ZONE", timezone.utc)
+        clock.setattr(time, "time", lambda: now)
+        yield now
+
+
+async def test_coordinator_models_ticks_and_sensor(tmp_path, forecast_noon):
+    # The simulated 300-second tick belongs entirely to one day.
+    now = forecast_noon
     db = await _mk_db(tmp_path)
     try:
         today = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
