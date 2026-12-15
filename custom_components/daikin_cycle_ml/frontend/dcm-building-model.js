@@ -46,11 +46,11 @@
     ["sources", ["outdoor_sensor_entity", "room_source", "weather_entity"]]];
   /* the profile form on the card (#495): field -> kind, range or choices */
   const FORM = {
-    floor_area_m2: { num: [0, 2000, 1] }, screed_thickness_cm: { num: [0, 20, 0.5] },
-    floor_heating_area_m2: { num: [0, 2000, 1] },
+    floor_area_m2: { num: [0, 2000, 1], unit: "m²" }, screed_thickness_cm: { num: [0, 20, 0.5], unit: "cm" },
+    floor_heating_area_m2: { num: [0, 2000, 1], unit: "m²" },
     /* dflt: what the integration uses when the field is empty (as Configure shows it) */
     design_temp_c: { num: [-25, 5, 0.5], dflt: -7, unit: "°C" }, ref_indoor_c: { num: [15, 24, 0.5], dflt: 20, unit: "°C" },
-    calc_heat_loss_w: { num: [0, 40000, 100] },
+    calc_heat_loss_w: { num: [0, 40000, 100], unit: "W" },
     home_type: { opts: ["unknown", "detached", "semi_detached", "terraced", "apartment", "bungalow"] },
     build_period: { opts: ["unknown", "before_1975", "1975_1995", "1996_2014", "2015_later", "renovated"] },
     heating_system: { opts: ["unknown", "underfloor", "radiators", "mixed", "fan_coils"] },
