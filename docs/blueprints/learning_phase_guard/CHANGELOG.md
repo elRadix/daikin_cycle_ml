@@ -3,6 +3,12 @@
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
 
+## [1.3.2] - 2026-12-15
+
+### Fixed
+
+- Resume automations paused by the guard when learning ends, including in Ask mode (#973).
+
 ## [1.3.1] - 2026-12-14
 
 ### Fixed

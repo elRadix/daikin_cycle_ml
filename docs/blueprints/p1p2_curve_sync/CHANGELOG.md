@@ -3,6 +3,15 @@
 Re-import the blueprint to update (Settings → Automations & scenes →
 Blueprints → ⋮ → Re-import blueprint); your automations keep their settings.
 
+## [1.3.1] - 2026-12-15
+
+### Fixed
+
+- Refuse a curve when two points use the same bridge number, before
+  proposing or writing any settings (#970).
+- Report an already-matching curve without updating the sync history or
+  seven-day cooldown, including when only the optional offset is reset (#971).
+
 ## [1.3.0] - 2026-12-12
 
 ### Added

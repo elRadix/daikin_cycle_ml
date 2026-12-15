@@ -354,7 +354,9 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     held = (getattr(getattr(c, "control", None), "state", None) or {}).get("held") or {}
     move = tank.move_now(time.time(), attrs, defrost, held) if tank is not None else None
     solar = getattr(c, "solar_plan", None) or {}   # #641 PR 4: today's solar boost window, live
-    lang = str(getattr(getattr(hass, "config", None), "language", None) or "en")[:2]
+    config = getattr(hass, "config", None)
+    units = getattr(config, "units", None)
+    lang = str(getattr(config, "language", None) or "en")[:2]
     sboost = _solar_boost.decide(solar.get("plan"), now=time.time(), defrost=defrost,
                                  size_factor=float(solar.get("size_factor") or 1.0),
                                  tz=dt_util.get_default_time_zone(), lang=lang)
@@ -365,6 +367,7 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     return {
         "outdoor_c": outdoor,
         "room_c": room,
+        "temperature_unit": str(getattr(units, "temperature_unit", "°C")),
         "room_setpoint_c": setpoint,
         # #634: entity / controller / profile: the trim follows only a setpoint someone chose
         "room_setpoint_source": sp_src,

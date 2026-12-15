@@ -1,5 +1,11 @@
 # Changelog: Efficient Heating Timing
 
+## [1.0.4] - 2026-12-15
+
+### Fixed
+
+- Restore an active preheat at the room ceiling using the recorded hold value (#972).
+
 ## [1.0.3] - 2026-12-14
 
 - Keep fixed-rate efficiency advice advisory and unscored. Require a

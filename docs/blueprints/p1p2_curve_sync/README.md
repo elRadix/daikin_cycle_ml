@@ -5,7 +5,10 @@
 A **script** you run by hand: writes a new heating curve (two points) into
 the controller's field settings 1-00..1-03 through the P1/P2 bridge, and
 can set the offset back to 0. At most every 7 days, only the points that
-differ, only with a write budget above 50. Full description:
+differ, only with a write budget above 50. All four settings must use
+distinct bridge number entities. An already matching curve does not
+restart the seven-day cooldown, even if the script resets the offset.
+Full description:
 [main guide](../../BLUEPRINTS.md#p1p2-heating-curve-sync).
 
 **Only on hybrids** ([#603](https://github.com/elRadix/daikin_cycle_ml/issues/603)): split hybrids accept a change of 1-00..1-03,

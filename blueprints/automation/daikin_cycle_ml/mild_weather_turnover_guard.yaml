@@ -17,7 +17,7 @@ blueprint:
     go to the notify target chosen in Daikin Cycle ML's Configure.
 
 
-    Version 1.7.2. Auto uses P1/P2 quiet mode only on units that accept it
+    Version 1.7.3. Auto uses P1/P2 quiet mode only on units that accept it
     (split hybrids, possibly the EJHA monobloc hybrids): full-electric units
     ignore a quiet mode change while Home Assistant shows it as done.
     Reports what it does to Daikin Cycle ML (who controls the
@@ -209,7 +209,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.7.2"
+  bp_version: "1.7.3"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   own_hold: "{{ me_ctl.get('hold') or {} }}"
@@ -266,7 +266,7 @@ variables:
   # #596: the forecast stays above the turnover over the floor's window
   early: "{{ forecast_in and auto.get('mild_ahead') == true }}"
   usable: >-
-    {{ entity != '' and states(entity) not in ['unknown', 'unavailable'] and budget_ok
+    {{ entity != '' and states(entity) not in ['unknown', 'unavailable']
        and (method != 'power_limit' or esp_ok) }}
   esp_limit: "{{ state_attr(control_sensor, 'espaltherma_power_limit') or {} if control_sensor else {} }}"
   power_hold_ready: >-
@@ -278,15 +278,17 @@ variables:
         and p_cut is number and p_normal is number
         and (esp_limit.get('min') | float(999)) <= p_cut < p_normal <= (esp_limit.get('max') | float(-1))) }}
   want_hold: >-
-    {{ usable and power_hold_ready and not blocked and not held and minutes_in_state >= min_hold and outdoor is number and room is number
+    {{ usable and budget_ok and power_hold_ready and not blocked and not held and minutes_in_state >= min_hold and outdoor is number and room is number
        and (outdoor > turnover or early) and room > target + hyst and not auto.get('defrost', false) }}
   # A release is allowed during arbitration only for our observed hold.
   owns_hold: >-
     {{ held and own_hold.get('entity') == entity and states[entity] is not none
        and states[entity].context.user_id is none
        and own_hold.get('changed_ts') == as_timestamp(states[entity].last_changed) }}
+  # The configured reserve is for new holds; restoration still needs a write.
+  release_write_ok: "{{ not budget_entity or (states(budget_entity) | float(0)) >= 1 }}"
   want_release: >-
-    {{ usable and owns_hold and (outdoor is not number or room is not number
+    {{ usable and release_write_ok and owns_hold and (outdoor is not number or room is not number
        or (outdoor < turnover - 1 and not early) or (room < target - hyst and minutes_in_state >= min_hold)) }}
   why: >-
     room {{ room }} °C, target {{ target }} °C, outdoor {{ outdoor }} °C, turnover {{ turnover }} °C{{
@@ -311,7 +313,7 @@ variables:
 actions:
   - choose:
       # #645: advise mode changes nothing; it tells Daikin Cycle ML what it would do (once per change)
-      - conditions: "{{ adv_mode }}"
+      - conditions: "{{ adv_mode and not want_release }}"
         sequence:
           - if: "{{ would != me_adv.get('action', '') and (would != '' or me_adv.get('status') == 'open') }}"
             then:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from datetime import datetime, timezone
 
 import pytest
 
@@ -120,10 +121,22 @@ def test_learning_and_no_temperature():
     assert blind["state"] is None and blind["reason"] == "no_temperature"
 
 
-async def test_coordinator_models_ticks_and_sensor(tmp_path):
+@pytest.fixture
+def forecast_noon(hass):
+    """Pin the simulated day and restore the zone before HA fixture teardown."""
+    now = datetime(2026, 12, 15, 12, tzinfo=timezone.utc).timestamp()
+    with pytest.MonkeyPatch.context() as clock:
+        clock.setattr(c_mod.dt_util, "DEFAULT_TIME_ZONE", timezone.utc)
+        clock.setattr(time, "time", lambda: now)
+        yield now
+
+
+async def test_coordinator_models_ticks_and_sensor(tmp_path, forecast_noon):
+    # The simulated 300-second tick belongs entirely to one day.
+    now = forecast_noon
     db = await _mk_db(tmp_path)
     try:
-        today = time.strftime("%Y-%m-%d", time.localtime(time.time()))
+        today = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
         await _house(db, today, days=90)
         await rb.build_reports(db, today=today, full=True)
         models = await rb.expect_models(db._require(), today)
@@ -133,7 +146,6 @@ async def test_coordinator_models_ticks_and_sensor(tmp_path):
         c = _coord(db)
         await c.async_refresh_report_summary()
         assert c._expect_models["fit"]["ua_w_k"] == pytest.approx(250.0, rel=0.05)
-        now = time.time()
         day = c_mod._forecast_day(None, now)
         c._forecast_acc(day).update(th=11.6, el=4.0, dhw=1.0, indoor_sum=20.5 * 600, indoor_s=600.0)
         c._forecast_from_midnight = True
