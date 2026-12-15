@@ -4,6 +4,9 @@
 
 ### Added
 
+- Add internal pure validation for native-control contract shapes, with no change
+  to control behavior or routing (#1087).
+
 - Show mapped P1/P2 telemetry status separately from saved configuration
   and reported power in diagnostics (#1072).
 
