@@ -59,7 +59,8 @@ jobs:
           if [ "$EVENT" = pull_request ] && [ "$BASE" = beta ]; then
             ids='[0,1,2,3]'
             count=4
-          elif [ "$EVENT" = workflow_dispatch ] && [ "$REF" = refs/heads/beta ]; then
+          elif [ "$EVENT" = workflow_dispatch ] &&
+               [[ "$REF" == refs/heads/beta || "$REF" == refs/heads/feature/beta-ci-shards-1055 ]]; then
             case "$BENCHMARK_SHARDS" in
               2) ids='[0,1]'; count=2 ;;
               4) ids='[0,1,2,3]'; count=4 ;;

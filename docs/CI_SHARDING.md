@@ -12,8 +12,8 @@ run the Markdown-reading tests. Both paths use the same required check.
 
 ## Benchmark and tune
 
-Dispatch **CI** on the beta branch with **Beta benchmark: pytest runners** set
-to **1**, **2** or **4**. Use the same revision and compare at least three runs
+Dispatch **CI** on beta (or the draft's `feature/beta-ci-shards-1055` branch)
+with **Beta benchmark: pytest runners** set to **1**, **2** or **4**. Use the same revision and compare at least three runs
 per mode. Record time from creation to completion, queue time before the
 critical job, slowest shard time, aggregation time, total runner-minutes and
 failure/timeout rate. The reference run spent 337 seconds in pytest and 360
