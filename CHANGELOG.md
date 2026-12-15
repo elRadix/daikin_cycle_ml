@@ -18,6 +18,11 @@
   selected ESPAltherma v2 source reports that indoor model. No reserve or
   control changes (#917).
 
+### Changed
+
+- Refresh the ESPAltherma compatibility snapshots to upstream `31b6aca`.
+  Supported model and entity names are unchanged (#930).
+
 ### Fixed
 
 - Make the Reports comparison regression test independent of the calendar date by seeding its full reference window (#935).
@@ -42,6 +47,9 @@
 
 - Show the same localized reheat time in the Hot Water timeline and detail,
   including the day, daylight-saving offset or “Now” when applicable (#941).
+
+- Keep manually triggered Home Assistant trace tests independent of the
+  blueprint's periodic schedule.
 
 ## [2.0.0-beta.3] - 2026-12-14
 
