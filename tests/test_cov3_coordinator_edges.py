@@ -85,11 +85,22 @@ def test_refresh_cop_today_exception_clears_cache():
     c.db.async_fetch_cop_samples = AsyncMock(return_value=[{"ts": 1.0, "cop": 2.0}])
     c._cop_today_cache = {"stale": True}
     with patch(
-        "custom_components.daikin_cycle_ml.coordinator.time.localtime",
+        "custom_components.daikin_cycle_ml.coordinator._forecast_day",
         side_effect=RuntimeError("boom"),
     ):
         asyncio.run(c._refresh_cop_today(time.time()))
     assert c._cop_today_cache == {}
+
+
+
+def test_refresh_cop_today_malformed_sample_clears_caches():
+    c = _mk()
+    c.db = MagicMock()
+    c.db.async_fetch_cop_samples = AsyncMock(return_value=[None])
+    c._cop_today_cache = {"stale": True}
+    c._cop_today_heating_cache = {"stale": True}
+    asyncio.run(c._refresh_cop_today(time.time()))
+    assert c._cop_today_cache == c._cop_today_heating_cache == {}
 
 
 def test_resolve_cop_sample_mode_no_data():

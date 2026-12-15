@@ -139,7 +139,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.7.0";
+  const CARD_VERSION = "1.7.1";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -194,7 +194,8 @@
       no_data: "No daily data yet. Numbers appear after the first full day.",
       not_found: "Daikin Cycle ML entities not found. Is the integration set up?",
       quality: "Quality", avg_quality: "Avg quality", cycles: "Cycles", runtime: "Runtime",
-      avg_run: "Avg run", longest: "Longest run", best_day: "Best day", worst_day: "Worst day",
+      avg_run: "Avg run segment", longest: "Longest run segment", best_day: "Best day", worst_day: "Worst day",
+      run_segment_help: "A run crossing midnight has a separate segment on each day. These figures describe segments, not full runs.",
       mode_split: "Runtime per mode", trends: "Trends", per_day: "per day",
       good_days: "Good days", mid_days: "Mid days", low_days: "Low days",
       total: "Total", avg_day: "Avg/day", max_day: "Max day",
@@ -227,7 +228,8 @@
       no_data: "Nog geen dagdata. De cijfers verschijnen na de eerste volledige dag.",
       not_found: "Daikin Cycle ML-entiteiten niet gevonden. Is de integratie ingesteld?",
       quality: "Kwaliteit", avg_quality: "Gem. kwaliteit", cycles: "Cycli", runtime: "Bedrijfstijd",
-      avg_run: "Gem. run", longest: "Langste run", best_day: "Beste dag", worst_day: "Slechtste dag",
+      avg_run: "Gem. runsegment", longest: "Langste runsegment", best_day: "Beste dag", worst_day: "Slechtste dag",
+      run_segment_help: "Een run over middernacht wordt per dag opgesplitst. Deze cijfers gaan over die delen, niet over volledige runs.",
       mode_split: "Bedrijfstijd per modus", trends: "Trends", per_day: "per dag",
       good_days: "Goede dagen", mid_days: "Matige dagen", low_days: "Slechte dagen",
       total: "Totaal", avg_day: "Gem./dag", max_day: "Max dag",
@@ -260,7 +262,8 @@
       no_data: "Pas encore de données journalières. Elles apparaissent après la première journée complète.",
       not_found: "Entités Daikin Cycle ML introuvables. L'intégration est-elle configurée ?",
       quality: "Qualité", avg_quality: "Qualité moy.", cycles: "Cycles", runtime: "Marche",
-      avg_run: "Cycle moy.", longest: "Plus long cycle", best_day: "Meilleur jour", worst_day: "Pire jour",
+      avg_run: "Segment moyen", longest: "Plus long segment", best_day: "Meilleur jour", worst_day: "Pire jour",
+      run_segment_help: "Un cycle qui traverse minuit est découpé par jour. Ces chiffres décrivent les segments, pas les cycles entiers.",
       mode_split: "Marche par mode", trends: "Tendances", per_day: "par jour",
       good_days: "Bons jours", mid_days: "Jours moyens", low_days: "Jours faibles",
       total: "Total", avg_day: "Moy./jour", max_day: "Jour max",
@@ -293,7 +296,8 @@
       no_data: "Ancora nessun dato giornaliero. I valori compaiono dopo la prima giornata completa.",
       not_found: "Entità di Daikin Cycle ML non trovate. L'integrazione è configurata?",
       quality: "Qualità", avg_quality: "Qualità media", cycles: "Cicli", runtime: "Funzionamento",
-      avg_run: "Ciclo medio", longest: "Ciclo più lungo", best_day: "Giorno migliore", worst_day: "Giorno peggiore",
+      avg_run: "Segmento medio", longest: "Segmento più lungo", best_day: "Giorno migliore", worst_day: "Giorno peggiore",
+      run_segment_help: "Un ciclo a cavallo della mezzanotte è diviso per giorno. Questi valori riguardano i segmenti, non i cicli interi.",
       mode_split: "Funzionamento per modalità", trends: "Tendenze", per_day: "al giorno",
       good_days: "Giorni buoni", mid_days: "Giorni medi", low_days: "Giorni scarsi",
       total: "Totale", avg_day: "Media/giorno", max_day: "Giorno max",
@@ -466,8 +470,9 @@
       pct: (v) => (v === null || v === undefined || !isFinite(v) ? "—" : nf0.format(v) + " %"),
       dur: (min) => {
         if (min === null || min === undefined || !isFinite(min)) return "—";
-        if (min < 60) return nf0.format(min) + " min";
-        const h = Math.floor(min / 60), m = Math.round(min - h * 60);
+        const rounded = Math.round(min);
+        if (rounded < 60) return nf0.format(rounded) + " min";
+        const h = Math.floor(rounded / 60), m = rounded % 60;
         return h + " h" + (m ? " " + String(m).padStart(2, "0") : "");
       },
       hours: (min) => (min === null || !isFinite(min) ? "—" : nf1.format(min / 60) + " h"),
@@ -878,11 +883,16 @@
     else if (tab === "cycles") s += renderCycles(days, ps, t, f, ui);
     else if (tab === "duration") s += renderDuration(days, ps, t, f, ui);
     else if (tab === "events") s += renderEvents(days, ps, t, f, ui);
+    const selectedDay = showWin && days.find((d) => d.day === ui.day);
     if (showWin && days.length) {
-      s += dayDetail(days.find((d) => d.day === ui.day), t, f);
+      s += dayDetail(selectedDay || null, t, f);
       if (!ui.day && tab !== "overview") s += `<div class="hint">👆 ${esc(t.tap_day)}</div>`;
     }
-    if (config.show_help !== false && t["h_" + tab]) s += `<div class="help">💡 ${esc(t["h_" + tab])}</div>`;
+    if (config.show_help !== false) {
+      const help = [t["h_" + tab]];
+      if (days.length && (selectedDay || ["overview", "cycles", "duration"].includes(tab))) help.push(t.run_segment_help);
+      if (help.some(Boolean)) s += `<div class="help">💡 ${esc(help.filter(Boolean).join(" "))}</div>`;
+    }
     return s + `</div>`;
   }
 

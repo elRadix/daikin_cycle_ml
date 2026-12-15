@@ -1,5 +1,14 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.7.1] - 2026-12-15
+
+### Fixed
+
+- Label average and longest run segments accurately when compressor runs
+  cross midnight, without changing daily runtime totals or quality (#992).
+- Round displayed duration before splitting hours and minutes, so
+  1 hour 59 minutes 59 seconds displays as 2 h, not 1 h 60 (#992).
+
 ## [1.7.0] - 2026-12-13
 
 ### Added
