@@ -17,6 +17,9 @@ from tests.test_512_p1p2_e2e import _entry, _teardown
 FIXTURE = Path(__file__).parent / "fixtures" / "p1p2" / "template_evlq08cv3_hybrid.json"
 
 
+# Advance only the replay's wall clock; asyncio deadlines must elapse while
+# each manual poll awaits HA and SQLite work.
+@pytest.mark.freeze_time(real_asyncio=True)
 @pytest.mark.asyncio
 async def test_hybrid_template_through_config_entry_and_database(hass, freezer, tmp_path):
     """Keep one physical run through assisted defrost, then close on real gas handoff."""
@@ -46,8 +49,7 @@ async def test_hybrid_template_through_config_entry_and_database(hass, freezer, 
             for _ in range(phase["ticks"]):
                 freezer.tick(fixture["seconds_per_tick"])
                 set_states(phase["overrides"])
-                # Drive one deterministic poll per tick; HA refresh scheduling
-                # also uses the frozen event-loop clock in this replay.
+                # Drive one deterministic poll per synthetic wall-clock tick.
                 snap = await coord._async_update_data()
                 coord.async_set_updated_data(snap)
                 assert snap.errors_total == 0 and not snap.missing_attrs
