@@ -123,11 +123,19 @@
     return out;
   }
 
+  /* HA can change the displayed unit of a POWER entity. Legacy snapshots
+     without unit metadata use this integration's native thermal unit, kW. */
+  const POWER_TO_KW = new Map([["mW", 1e-6], ["W", 1e-3], ["kW", 1], ["MW", 1e3], ["GW", 1e6], ["TW", 1e9]]);
+  function thermalKw(state, unit) {
+    const value = num(state), factor = POWER_TO_KW.get(unit ?? "kW");
+    const kw = value === null || factor === undefined ? null : value * factor;
+    return Number.isFinite(kw) ? kw : null;
+  }
   /* one sample of thermal_power_live (state + attributes) */
-  function sampleOf(t, state, a) {
+  function sampleOf(t, state, a, unit = a?.unit_of_measurement) {
     a = a || {};
     return {
-      t, kw: num(state), power: num(a.input_power_w), cop: num(a.input_cop),
+      t, kw: thermalKw(state, unit), power: num(a.input_power_w), cop: num(a.input_cop),
       flow: num(a.input_flow_lmin), dt: num(a.input_dt_k), rps: num(a.input_rps),
       lwt: num(a.lwt_c), ret: num(a.return_c), out: num(a.outdoor_c),
       sp: num(a.lw_setpoint_c), room: num(a.room_c), roomSp: num(a.room_setpoint_c),

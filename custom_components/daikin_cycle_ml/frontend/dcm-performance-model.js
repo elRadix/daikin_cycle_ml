@@ -52,6 +52,14 @@
     const x = parseFloat(s);
     return isFinite(x) ? x : null;
   };
+  /* HA can change the displayed unit of a POWER entity. Legacy snapshots
+     without unit metadata use this integration's native thermal unit, kW. */
+  const POWER_TO_KW = new Map([["mW", 1e-6], ["W", 1e-3], ["kW", 1], ["MW", 1e3], ["GW", 1e6], ["TW", 1e9]]);
+  function thermalKw(state, unit) {
+    const value = num(state), factor = POWER_TO_KW.get(unit ?? "kW");
+    const kw = value === null || factor === undefined ? null : value * factor;
+    return Number.isFinite(kw) ? kw : null;
+  }
   const on = (v) => ["on", "true", "1", "yes"].includes(String(v).toLowerCase());
 
   function pickLang(hass, config, csAttrs) {
@@ -204,14 +212,14 @@
     const lang = pickLang(hass, config, at("cycle_state"));
     const ok = REQUIRED_ROLES.every((r) => ids[r]);
     const specs = at("hp_specs");
-    const tp = st("thermal_power_live"), heat = num(tp && tp.state);
+    const tp = st("thermal_power_live"), rawHeat = num(tp && tp.state);
     /* Home Assistant can retain the last attributes on an unavailable entity. */
-    const a = heat !== null && tp.attributes ? tp.attributes : {};
+    const a = rawHeat !== null && tp.attributes ? tp.attributes : {};
     const compressor = st("compressor_running");
     const compressorState = String(compressor && compressor.state).toLowerCase();
     const running = on(compressorState) ? true : ["off", "false", "0", "no"].includes(compressorState) ? false : null;
     const live = {
-      heat, power: num(a.input_power_w), cop: num(a.input_cop), rps: num(a.input_rps),
+      heat: thermalKw(rawHeat, a.unit_of_measurement), power: num(a.input_power_w), cop: num(a.input_cop), rps: num(a.input_rps),
       lwt: num(a.lwt_c), outdoor: num(a.outdoor_c), target: num(a.lw_setpoint_c),
       running, defrost: isOn("defrost_active"), dhw: isOn("dhw_active"), buh: isOn("buh_active"),
     };
@@ -253,7 +261,7 @@
     const settled = trk ? trk.hold === null && num(trk.gap_k) !== null
       : !(started !== null && t0 - started < SETTLE_S) && !(defrostAge !== null && defrostAge < RECOVER_S);
     live.settled = settled; live.trackHold = trk ? trk.hold : null;
-    const lagging = settled && live.target !== null && live.lwt !== null
+    const lagging = settled && live.heat !== null && live.target !== null && live.lwt !== null
       && (trk ? num(trk.gap_k) < -LAG_K : live.lwt < live.target - LAG_K);
     /* Compare a settled gap with speed from the same window. An
        instantaneous spike (or dip) is not evidence about that window. */
