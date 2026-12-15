@@ -58,7 +58,7 @@ for (const [name, c] of Object.entries(D.cases)) {
   const ids = P.data.resolveEntities(hass, c.config || {});
   const buf = P.data.parseHistory(c.history || {}, ids, (c.config || {}).room_entity);
   const now = Date.parse(c.now) / 1000;
-  const m = P.data.buildModel(hass, c.config || {}, buf, now, c.range || '3h'); m.buf = buf;
+  const m = P.data.buildModel(hass, c.config || {}, buf, now, c.range || '3h', c.liveState); m.buf = buf;
   const a = P.assess.assess(m);
   const r = { ids, lang: m.lang, ok: m.ok, samples: buf.samples.length, live: m.live, fit: m.curve.fit, html: {}, v: {} };
   for (const k of Object.keys(a)) if (a[k] && a[k].lvl && k !== 'overall') r.v[k] = [a[k].lvl, a[k].k];
@@ -562,3 +562,55 @@ def test_efficiency_history_uses_each_recorded_unit_not_the_latest(out):
     assert [row[0] for row in rows] == pytest.approx([6.4, 6.5, None, 6.6, 6.7, 6.8, None, None])
     assert [row[1] for row in rows] == [1230, 1230, None, None, 1250, 1250, 1260, 1260]
     assert out["unit"]["powerLive"] == [6.4, 1230]
+
+
+def test_recorded_live_average_requires_a_positive_observed_interval() -> None:
+    from datetime import datetime
+
+    fixture = _case()
+    now = datetime.fromisoformat(fixture["now"]).timestamp()
+    power_sensor = next(
+        eid for eid, entity in fixture["entities"].items()
+        if entity["translation_key"] == "thermal_power_live"
+    )
+    measurements = {
+        "singleton": [(-600, 450)],
+        "long_gap": [(-1200, 0), (-500, 800)],
+        "zero_average": [(-600, 0), (-540, 800)],
+        "weighted": [(-600, 0), (-540, 800), (-360, 2000)],
+    }
+    cases = {
+        name: {
+            **fixture,
+            "liveState": {"end": now - 120},
+            "history": {power_sensor: [
+                {"s": "4", "lu": now + offset, "a": {"input_power_w": power}}
+                for offset, power in points
+            ]},
+        }
+        for name, points in measurements.items()
+    }
+    rendered = _run(cases)["cases"]
+    expected = {
+        "singleton": ["450 W", "450", "—", "450"],
+        "long_gap": ["800 W", "0", "—", "800"],
+        "zero_average": ["800 W", "0", "0", "800"],
+        # The final observation does not add weight; 0*60 + 800*180 over 240s.
+        "weighted": ["2,000 W", "0", "600", "2,000"],
+    }
+    for name, fields in expected.items():
+        html = rendered[name]["html"]["live"]
+        assert "<th>Last in view</th>" in html
+        row = re.search(r'<tr data-stat="power">(.+?)</tr>', html)
+        assert row is not None, name
+        cells = re.findall(r"<td[^>]*>(.+?)</td>", row.group(1))
+        assert [_text(cell).strip() for cell in cells[1:]] == fields, name
+        plot = next(
+            svg for svg in re.findall(r"<svg\b.*?</svg>", html)
+            if 'data-live-plot="compressor"' in svg
+        )
+        if name in {"singleton", "long_gap"}:
+            assert plot.count('<circle ') == len(measurements[name]), name
+            assert "<polyline " not in plot, name
+        else:
+            assert plot.count("<polyline ") == 1, name

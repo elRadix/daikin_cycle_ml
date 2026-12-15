@@ -128,7 +128,9 @@
       now = v;
       if (end > s.t) { sum += v * (end - s.t); dur += end - s.t; }
     });
-    return { now, min: lo, max: hi, avg: dur > 0 ? sum / dur : now };
+    // A recorded point can establish the last reading and extrema, but
+    // without measured elapsed time it cannot establish a weighted average.
+    return { now, min: lo, max: hi, avg: dur > 0 ? sum / dur : (recorded ? null : now) };
   }
 
   function stats(win, lines, lang, f) {
