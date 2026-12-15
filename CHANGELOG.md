@@ -36,6 +36,21 @@
 - Match the paired tank-probe forecast to 30 minutes from the sensor reading,
   not 30 minutes from when it was processed (#926).
 
+- Stop cached weather coverage at the first missing hour while keeping later
+  forecast rows visible (#938).
+
+- Withhold a single hybrid switch-over recommendation when measured costs
+  favor different heat sources across multiple temperature bands (#939).
+
+- Keep stale or pre-run tank readings out of the learned hot-water COP
+  adjustment; retain the estimate when near-end measurements are missing (#940).
+
+- Show the same localized reheat time in the Hot Water timeline and detail,
+  including the day, daylight-saving offset or “Now” when applicable (#941).
+
+- Keep manually triggered Home Assistant trace tests independent of the
+  blueprint's periodic schedule.
+
 ## [2.0.0-beta.3] - 2026-12-14
 
 ### Added

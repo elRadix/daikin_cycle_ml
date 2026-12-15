@@ -35,6 +35,10 @@ CHECK = r"""
       }
     };
     const card = P.model.buildModel(hass, {device_id: "right"}, {});
+    if (options.renderRail) {
+      const rail = P.water.render(card).match(/<ol class="hw-rail[^"]*"[^>]*>.*?<\/ol>/s);
+      return {display: card.waterComfort.next.time, html: rail && rail[0]};
+    }
     return options.emptyCache ? card.tabs : card.waterComfort;
   };
   const mk = (changes = {}) => ({
@@ -48,6 +52,10 @@ CHECK = r"""
     result[lang] = {
       normal: model(lang, mk()),
       laterFold: model(lang, mk({next:{start_ts:now+5400,target_c:null,reason:"price"}})),
+      earlyRail: model(lang, mk(), {renderRail:true}),
+      laterRail: model(lang, mk({next:{start_ts:now+5400,target_c:null,reason:"price"}}), {renderRail:true}),
+      tomorrowRail: model(lang, mk({next:{start_ts:now+25*3600,target_c:null,reason:"price"}}), {renderRail:true}),
+      immediateRail: model(lang, mk({status:"low",next:{start_ts:now-20,target_c:null,reason:"reserve"}}), {renderRail:true}),
       learning: model(lang, mk({status:"learning", reason:"learning_pattern"})),
       fallback: model(lang, mk({status:"learning", next:{start_ts:now+1800,target_c:null,reason:"fallback"}})),
       stale: model(lang, mk({tank_sample_ts:now-301})),
@@ -133,6 +141,9 @@ def _assert_output(result):
         assert ("48.5" if lang == "en" else "48,5") in normal["next"]["targetText"]
         assert "02:30" in normal["next"]["time"] and "02:30" in v["laterFold"]["next"]["time"]
         assert normal["next"]["time"] != v["laterFold"]["next"]["time"]
+        for name in ("earlyRail", "laterRail", "tomorrowRail", "immediateRail"):
+            rail = v[name]
+            assert rail["display"] + "</time>" in rail["html"], (lang, name, rail)
         stale = v["staleWithSchedule"]
         assert stale["history"]["temperature"] == ("27.3 °C" if lang == "en" else "27,3 °C")
         assert stale["history"]["reserveLevel"] == "low"
@@ -308,7 +319,9 @@ const assert = require("node:assert/strict");
     assert.equal(await readout.textContent(), mobile ? "47.3 °C" : "47,3 °C");
     await page.evaluate((level) => window.setReserve(level, 47.3), initialReserve);
     assert.equal(await card.locator(".hw-timeline svg").count(),0);
-    assert.deepEqual(await card.locator(".hw-stop-time").allTextContents(), ["11:00","12:00","13:00"]);
+    const stopTimes = await card.locator(".hw-stop-time").allTextContents();
+    assert.deepEqual(stopTimes.slice(0, 2), ["11:00","12:00"]);
+    assert.match(stopTimes[2], /(?:Mon|lun\.).*13:00/i);
     for (const stop of await card.locator(".hw-stop").all()) {
       assert.ok(await stop.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
     }

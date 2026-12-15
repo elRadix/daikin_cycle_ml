@@ -191,5 +191,10 @@ def cache_status(rows: list[dict[str, Any]], now: float, last: float | None,
     fresh = [r for r in future if not outage and last is not None
              and r["received_ts"] == last and now - last <= STALE_S]
     status = "fresh" if len(fresh) == len(future) else "partial" if fresh else "cached"
+    covered_until = now
+    for start in sorted(float(r["ts"]) for r in future):
+        if start > covered_until:
+            break
+        covered_until = max(covered_until, start + REFRESH_S)
     return {"status": status, "updated_ts": max(r["received_ts"] for r in future),
-            "covered_until_ts": max(r["ts"] for r in future) + REFRESH_S}
+            "covered_until_ts": covered_until if covered_until > now else None}

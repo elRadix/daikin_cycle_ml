@@ -17,6 +17,7 @@ import logging
 import math
 import sqlite3
 import time
+from bisect import bisect_right
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, timedelta
 from typing import Any
@@ -64,6 +65,7 @@ SCHEDULE_EVERY_S = 6 * 3600
 MAX_TANK_C = 60.0            # beta.2: the plan never heats the tank above this
 PROFILE_EVERY_S = 6 * 3600   # #651 ph2: relearn the weekly pattern
 RUNS_DAYS = 28
+END_SAMPLE_MAX_AGE_S = 2 * dt_.STEP_S
 ONECTA = "daikin_onecta"
 DB_ERRORS = (OSError, ValueError, sqlite3.Error)
 ATTR_DHW_SETPOINT = "DHW setpoint"         # #651 ph3: ESPAltherma v1 and v2
@@ -625,8 +627,13 @@ class DhwUsage:
     async def async_advise(self, now: float, samples: list[tuple[float, float, int]]) -> dict[str, Any]:
         """#651 phase 3: the tank temperature the pattern needs (advice only)."""
         runs = await ds.dhw_cycles(self._conn(), now - RUNS_DAYS * 86400)
-        for r in runs:                                     # tank at the end of each run
-            r["tank_end_c"] = next((t for ts, t, _f in reversed(samples) if ts <= r["end_ts"]), None)
+        # Storage returns samples ordered by timestamp. Never fit a run's COP
+        # to an earlier run's or a stale tank temperature after a reporting gap.
+        for r in runs:
+            end = float(r["end_ts"])
+            j = bisect_right(samples, end, key=lambda row: row[0]) - 1
+            oldest = max(float(r["start_ts"]), end - END_SAMPLE_MAX_AGE_S)
+            r["tank_end_c"] = samples[j][1] if j >= 0 and samples[j][0] >= oldest else None
         cops = [(float(r["cop"]), float(r.get("kwh") or 0.1)) for r in runs if r.get("cop") and 0.8 < r["cop"] < 8.0]
         cop = sum(c * w for c, w in cops) / sum(w for _, w in cops) if cops else None
         per_k, basis = dadv.cop_slope(runs)

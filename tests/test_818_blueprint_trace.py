@@ -12,6 +12,8 @@ from tests.test_643_preheat_bp import BP, OFFSET, _attrs, _ctrl, _shift
 
 @pytest.mark.parametrize("mode", ["advise", "ask", "act"])
 @pytest.mark.parametrize("scenario", ["start_stop", "preheat"])
+# Manually triggered cases must not also hit the live periodic trigger.
+@pytest.mark.freeze_time("2026-12-15 01:23:15+00:00")
 @HASS
 async def test_native_trace_never_reports_shadow_as_advice(
     hass: HomeAssistant, tmp_path: Path, mode: str, scenario: str,

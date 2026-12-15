@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.12.3] - 2026-12-15
+
+### Fixed
+
+- Show the reheat day and distinguish repeated times after a clock change in
+  the Hot Water timeline. Keep immediate advice labeled Now.
+
 ## [2.12.2] - 2026-12-15
 
 ### Added

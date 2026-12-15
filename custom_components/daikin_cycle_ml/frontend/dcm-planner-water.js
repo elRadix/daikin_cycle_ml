@@ -529,7 +529,7 @@
     const rail = `<ol class="hw-rail${railNext ? " has-next" : ""}">`
       + stop(lastDraw ? "actual" : "unknown", lastDraw ? lastDraw.time : "—", lastDraw ? L.drawEvent : L.noDraw, lastDraw ? L.observed : "", lastDraw && lastDraw.ts)
       + stop("now", timeLabel(now), L.now, "", now)
-      + stop(railNext ? "next" : "unknown", railNext ? (railNext === c.normal ? railNext.time : timeLabel(railNext.start)) : "—", railNext && railNext.fallback ? L.nextScheduled : L.next,
+      + stop(railNext ? "next" : "unknown", railNext ? railNext.time : "—", railNext && railNext.fallback ? L.nextScheduled : L.next,
         railNext ? (railNext.fallback ? L.schedule : L.estimated) : L.noNextShort, railNext && railNext.start)
       + `</ol>`;
     const timeline = `<section class="hw-timeline" aria-label="${E(L.timeline)}"><h4>${E(L.timeline)}</h4>${rail}</section>`;

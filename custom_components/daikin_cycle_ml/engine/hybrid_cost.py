@@ -157,7 +157,7 @@ def switch_over(cop_at: Callable[[float], float | None], *, el: float | None, ga
     """The outdoor temperature above which the heat pump makes heat for
     less than the boiler, at these prices (``el`` EUR/kWh paid, ``gas``
     EUR per kWh of gas): the lowest temperature where COP >= the
-    break-even COP. ``always``: one source wins over the whole range.
+    break-even COP and stays at or above it over the measured range. ``always``: one source wins over the whole range.
     ``setting``: the unit's bivalent switch-over (field setting C-03),
     judged against it (``lower`` / ``raise`` / ``keep``; ``lowest`` when the
     heat pump is cheaper over the whole measured range)."""
@@ -184,8 +184,13 @@ def switch_over(cop_at: Callable[[float], float | None], *, el: float | None, ga
         out["always"] = "heat_pump"
     elif not cheaper:
         out["always"] = "boiler"
+    elif any(t > cheaper[0] and c < be for t, c in pts):
+        # C-03 is one threshold; it cannot represent a cheaper cold pocket
+        # followed by a temperature band where the boiler wins again.
+        out["reason"] = "non_monotonic_cost"
+        return out
     else:
-        out["t_switch"] = min(cheaper)
+        out["t_switch"] = cheaper[0]
     best = out["t_switch"] if out["t_switch"] is not None else (pts[0][0] if out["always"] == "heat_pump" else None)
     if setting is not None and best is not None:
         if out["always"] == "heat_pump":     # cheaper at every measured temperature

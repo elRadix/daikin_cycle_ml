@@ -61,3 +61,14 @@ def test_invalid_bands_and_outer_bin_edge_do_not_expand_switch_support():
                     "nan": {"cop": 4}, "8": False, "x": {"cop": 3}}, 3.5)
     assert result["cop"] == 4
     assert result["advice"]["action"] is None
+
+
+def test_reversing_cost_curve_does_not_offer_one_switch_over():
+    # COP in adjacent bands centred at 1, 3, 5 and 7 °C; break-even is 2.7.
+    # A cold win at 1 °C followed by a loss at 3 °C cannot be a threshold.
+    result = _live({str(t): {"cop": cop, "src": "meter"} for t, cop in
+                    zip((0, 2, 4, 6), (3.4, 2.2, 3.6, 4.0), strict=True)}, 3.0, setting=6)
+    assert result["cheaper"] == "boiler"
+    assert result["advice"]["support_c"] == [1, 7]
+    assert result["advice"]["reason"] == "non_monotonic_cost"
+    assert all(result["advice"][key] is None for key in ("always", "action", "t_switch"))
