@@ -180,7 +180,8 @@ def _detail_lines(
         raw = fields.get(key)
         if _number(raw):
             if key == "restored":
-                unit = fields.get("unit") if fields.get("unit") in ("°C", "°F", "K") else ""
+                native_unit = fields.get("unit")
+                unit = str(native_unit) if native_unit in ("°C", "°F", "K") else ""
             value = localize_number(f"{raw:g}", language)
             lines.append(f"{labels[index]}: {value}" + (f" {unit}" if unit else ""))
         elif key == "restored" and isinstance(raw, str) and raw in _STATES:
