@@ -148,7 +148,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.26.0";
+  const CARD_VERSION = "1.26.1";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
   const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync", "safety"];
@@ -190,7 +190,7 @@
     .tab { position: relative; min-width: 0; line-height: 1.15; border: 0; background: none; padding: 6px 2px 4px; cursor: pointer; font: inherit;
       font-size: .78em; font-weight: 700; color: var(--secondary-text-color); border-bottom: 3px solid transparent; min-height: 48px;
       display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; }
-    .ti { font-size: 1.25em; line-height: 1; } .tn { max-width: 100%; hyphens: auto; overflow-wrap: anywhere; }
+    .ti { font-size: 1.25em; line-height: 1; } .tn { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tab.on { color: var(--primary-text-color); border-bottom-color: var(--eff-accent); background: var(--eff-tint); }
     .tab:focus-visible, .win:focus-visible, .more:focus-visible, .hh:focus-visible { outline: 2px solid var(--eff-accent); outline-offset: -2px; }
     .body { padding: 10px 14px 14px; min-width: 0; color: var(--primary-text-color); }

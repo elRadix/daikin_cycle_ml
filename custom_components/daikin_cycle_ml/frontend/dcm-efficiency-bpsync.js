@@ -246,7 +246,7 @@
 
   function plannerLink(lang) {
     const [label, note] = PLANNER[lang], esc = P.data.esc;
-    return `<div class="note" data-planner-control><button type="button" class="go" data-act="bp-planner">${esc(label)}</button> ${esc(note)}</div>`;
+    return `<div class="note" data-planner-control><button type="button" class="go" data-act="bp-planner">${esc(label)} →</button> <span>${esc(note)}</span></div>`;
   }
 
   function openPlanner(card, lang) {

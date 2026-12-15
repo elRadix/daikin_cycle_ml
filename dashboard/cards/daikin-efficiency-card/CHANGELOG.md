@@ -1,5 +1,14 @@
 # Changelog · Efficiency card (native)
 
+## [1.26.1] - 2026-12-15
+
+### Changed
+
+- Make each tab start with a short summary. Group data and charts so the main
+  answer appears first, with comparison and diagnostic details available below.
+- Keep the existing Planner Control link prominent and show a readable short name
+  for the Efficiency tab on narrow screens.
+
 ## [1.26.0] - 2026-12-15
 
 ### Changed
