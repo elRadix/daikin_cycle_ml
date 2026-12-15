@@ -203,3 +203,17 @@ async def test_weather_sensor_changes_refresh_and_explicit_switch_clears_immedia
     assert call.await_count == 2 and c._weather["rows"][0]["t"] == 6
     c.options[CONF_WEATHER_ENTITY] = "weather.other"
     assert c._weather_aligned(now + 61, for_planning=True) == {}
+
+
+@pytest.mark.parametrize(("offsets", "expected"), [
+    ((0, 2), 3600),
+    ((1, 2), None),
+    ((0, 1, 3), 7200),
+])
+def test_cached_weather_coverage_stops_at_first_gap(offsets, expected):
+    now = 200000.0
+    rows = [{"ts": now + offset * 3600, "t": 5.0, "received_ts": now - 60}
+            for offset in offsets]
+    state = wf.cache_status(rows, now, None, outage=True)
+    assert state["status"] == "cached"
+    assert state["covered_until_ts"] == (now + expected if expected is not None else None)

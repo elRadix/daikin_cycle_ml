@@ -95,7 +95,7 @@
     .is-now .hw-stop-marker { border-color: var(--primary-text-color); width: 13px; height: 13px; margin-top: 10px; }
     .is-next .hw-stop-marker { border-radius: 2px; transform: rotate(45deg); border-color: var(--hw-plan); }
     .is-unknown .hw-stop-marker { opacity: .5; }
-    .hw-stop-time { font-size: 1em; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .hw-stop-time { font-size: 1em; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; max-width: 100%; overflow-wrap: anywhere; }
     .hw-stop-label { font-size: .84em; line-height: 1.25; max-width: 100%; overflow-wrap: anywhere; }
     .hw-stop-basis { color: var(--secondary-text-color); font-size: .73em; line-height: 1.2; max-width: 100%; overflow-wrap: anywhere; }
     .is-now .hw-stop-label { border-radius: 999px; padding: 2px 6px; border: 1px solid var(--hw-actual); background: color-mix(in srgb, var(--hw-actual) 18%, var(--secondary-background-color)); font-weight: 700; }

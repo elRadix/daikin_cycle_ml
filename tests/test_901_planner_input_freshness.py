@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from custom_components.daikin_cycle_ml.engine.weather_forecast import cache_status
 from tests.test_652_planner_card import FILES, FRONT, _node, _text
 from tests.test_native_cards_responsive import _playwright
 
@@ -66,6 +67,23 @@ def test_cache_panel_shows_only_affected_sources_and_valid_boundaries() -> None:
     assert "Coverage until" not in _text(out["malformed"]["html"]["today"])
     for lang, word in (("nl", "Opgeslagen gegevens"), ("fr", "Données enregistrées"), ("it", "Dati salvati")):
         assert word in _text(out[lang]["html"]["today"])
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_weather_coverage_panel_does_not_claim_missing_hour() -> None:
+    def forecast_status(now_slots: list[int]) -> dict[str, Any]:
+        return cache_status([{"ts": NOW + offset * 3600, "received_ts": NOW - 60}
+                             for offset in now_slots], NOW, None, outage=True)
+
+    out = _node({
+        "middle_gap": _case({"weather": forecast_status([0, 2])}),
+        "initial_gap": _case({"weather": forecast_status([1, 2])}),
+    })["cases"]
+    middle = _text(out["middle_gap"]["html"]["today"])
+    initial = _text(out["initial_gap"]["html"]["today"])
+    assert "Weather forecast: Using saved data" in middle
+    assert "Coverage until" in middle and "13:00 GMT+1" in middle and "15:00 GMT+1" not in middle
+    assert "Weather forecast: Using saved data" in initial and "Coverage until" not in initial
 
 
 BROWSER = r"""
