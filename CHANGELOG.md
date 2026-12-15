@@ -41,6 +41,9 @@
 
 ### Fixed
 
+- Exclude contradictory idle intervals from offline room forecast scores when
+  the same outcome reports positive delivered heat (#832).
+
 - Keep a running P1/P2 cycle open when its mapped compressor signal drops
   out and no qualified reading confirms activity or a stop (#1081).
 

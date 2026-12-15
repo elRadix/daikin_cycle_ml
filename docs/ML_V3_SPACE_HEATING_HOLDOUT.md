@@ -54,3 +54,10 @@ does not contain synchronized room history, Planner inputs at issue time,
 and the executed dispatch at the required resolution. True comfort
 errors, field coverage of the delayed interval, and cost at comparable
 comfort remain unverified. Daily heat and COP results are not substitutes.
+
+Only independently verified idle with zero delivered heat counts as idle in
+the offline room replay. If an idle label accompanies positive water-side
+delivery, the interval and the rest of that forecast abstain: even a close
+match with the planned heat cannot establish a clean delivery path. A later
+room reading does not repair the missing evidence. This does not infer a
+compressor stop or change the Planner.
