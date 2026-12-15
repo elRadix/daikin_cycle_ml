@@ -189,3 +189,77 @@ async def test_setup_wizard_offers_the_room_sensor_and_names_the_source(hass):
             r = await hass.config_entries.flow.async_configure(r["flow_id"], {})
     assert r["type"] == FlowResultType.CREATE_ENTRY
     assert seen == {"room": "sensor.bridge0_sensors_temperature_room", "source": "P1/P2 bridge (bridge0_)"}
+
+
+R1T_ONLY = "sensor.bridge0_sensors_temperature_r1t_leaving_water"
+
+
+def _r1t_only_states():
+    return {
+        MAP["op_heating"]: "on",
+        MAP["defrost"]: "off",
+        MAP["compressor_hz"]: "30",
+        R1T_ONLY: "34",
+        MAP["inlet_r4t"]: "30",
+        MAP["outdoor"]: "7",
+        MAP["flow"]: "12",
+        MAP["pump"]: "on",
+        "binary_sensor.bridge0_mode_buh": "off",
+        "binary_sensor.bridge0_mode_buh_2": "off",
+        MAP["lw_setpoint"]: "34",
+        "sensor.other_sensors_temperature_r2t_leaving_water": "45",
+    }
+
+
+def test_r1t_only_bridge_discovers_leaving_water_without_borrowing_r2t():
+    from custom_components.daikin_cycle_ml.engine.thermal import compute_thermal_power_live, dt_from_attrs
+
+    states = _r1t_only_states()
+    found = p1p2.detect(states)
+    assert found.prefix == "bridge0_"
+    assert found.mapping["leaving_r1t"] == R1T_ONLY
+    assert "leaving_r2t" not in found.mapping and not found.missing_required
+
+    both_aliases = {**states, MAP["leaving_r1t"]: "32"}
+    assert p1p2.detect(both_aliases, "bridge0_").mapping["leaving_r1t"] == MAP["leaving_r1t"]
+    valid = p1p2.resolve(found.mapping, states.get)
+    assert valid.attrs[ATTR_LEAVING_WATER_BEFORE_BUH] == 34
+    assert ATTR_LEAVING_WATER_AFTER_BUH not in valid.attrs
+    assert valid.missing_required == valid.unmapped == []
+    dt = dt_from_attrs(valid.attrs)
+    assert dt == 4
+    heat_kw, source = compute_thermal_power_live(power_w=None, cop=None, flow_lmin=12, dt_k=dt, rps=None)
+    assert heat_kw == pytest.approx(3.349, abs=0.001) and source == "flow_dt"
+
+    zero = p1p2.resolve(found.mapping, {**states, R1T_ONLY: "0"}.get)
+    assert zero.attrs[ATTR_LEAVING_WATER_BEFORE_BUH] == 0
+    for invalid in ("unknown", "unavailable", "131", "-127.996"):
+        missing = p1p2.resolve(found.mapping, {**states, R1T_ONLY: invalid}.get)
+        assert ATTR_LEAVING_WATER_BEFORE_BUH not in missing.attrs
+        assert ATTR_LEAVING_WATER_AFTER_BUH in missing.missing_required
+        assert missing.unmapped == []
+
+
+async def test_r1t_only_map_form_preserves_saved_manual_temperature(hass):
+    from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLConfigFlow
+    from tests.test_512_p1p2_config_flow import _suggested
+
+    for entity_id, state in _r1t_only_states().items():
+        hass.states.async_set(entity_id, state)
+    manual = "sensor.bridge0_calibrated_lwt"
+    hass.states.async_set(manual, "36")
+    flow = DaikinCycleMLConfigFlow()
+    flow.hass = hass
+    flow.flow_id = "fixture"
+    flow.handler = DOMAIN
+    form = await flow.async_step_p1p2_map()
+    assert _suggested(form, "leaving_r1t") == R1T_ONLY
+    assert not _suggested(form, "leaving_r2t")
+    data = {k: v for k, v in p1.detect(hass).mapping.items() if k in p1.FORM_ROLES}
+    with patch.object(flow, "async_step_model", return_value={"step_id": "model_p1p2"}):
+        assert (await flow.async_step_p1p2_map(data))["step_id"] == "model_p1p2"
+    assert flow._data[CONF_P1P2_MAP]["leaving_r1t"] == R1T_ONLY
+    assert flow._data[CONF_P1P2_PREFIX] == "bridge0_"
+    flow._data[CONF_P1P2_MAP]["leaving_r1t"] = manual
+    assert _suggested(await flow.async_step_p1p2_map(), "leaving_r1t") == manual
+    assert p1.validate(hass, {**data, "outdoor": R1T_ONLY})[1]

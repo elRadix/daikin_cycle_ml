@@ -32,6 +32,9 @@
 
 ### Fixed
 
+- Recognize the P1/P2 bridge's R1T-only leaving-water sensor without
+  requiring an absent R2T reading (#1072).
+
 - Show the expected units in the Building Profile’s visible and accessible
   number-field labels without changing saved values (#1046).
 
