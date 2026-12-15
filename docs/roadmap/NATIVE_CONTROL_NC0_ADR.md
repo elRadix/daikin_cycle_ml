@@ -98,3 +98,22 @@ does not admit commands. A fake ACK is not a readback, and unresolved work
 retains its nonce and typed original across simulated restart. Correlated
 outcome proof and a separately authorized typed restoration remain open.
 This is not evidence of production storage durability or permission to write.
+
+## 9. Correlated mock outcome and typed restore specification
+
+The test-only endpoint distinguishes a transport acknowledgment, an admission
+identity issued by the endpoint, and an independently selected later sample.
+The journal pins the selected route, ownership fence, and limits at the risk
+marker. Only a fresh sample linked to the exact admitted action can confirm
+its outcome. A matching value alone is not evidence that the action ran.
+
+Restoration uses the same fake dispatch boundary with its own scoped permit,
+action identity, typed original value, and pre-handoff risk marker. A later
+sample of the held value and an unchanged owner are required before handoff.
+Only independent evidence for the restore itself can clear the active fence.
+Consumed actions and consents remain recorded. Ambiguous results are not retried.
+
+This specifies a scalar path under one process-local fixture lock. A
+reconstructed in-memory snapshot is not a disk-crash, Home Assistant lifecycle,
+device readback, or cross-process locking test. Compound roles, actual backend
+qualification, and Act admission remain outside this slice.
