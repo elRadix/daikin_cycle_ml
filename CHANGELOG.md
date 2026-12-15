@@ -71,6 +71,9 @@
   across clock changes, and label phase dates around midnight without changing
   measured elapsed time (#1034).
 
+- In Building Live, leave the heat pump’s estimated grid draw unknown
+  when the solar power sensor has no usable reading (#1027).
+
 - Prevent duplicate native-card Settings saves while a save is pending, and
   discard late diagnostic responses after switching heat pumps (#1012).
 

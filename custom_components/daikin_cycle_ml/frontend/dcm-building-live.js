@@ -20,7 +20,7 @@
       out: "Outside", room: "Room", hp: "Heat pump", sup: "Leaving water", ret: "Return water", floor: "Floor battery",
       rad: "Radiator", fc: "Fan coil", walls: "Heat loss", pv: "Solar panels", in_: "Heat pump", loses: "House loses", solar: "Solar",
       bal_c: "Charging the floor", bal_d: "The floor gives heat", bal_s: "In balance", bal_cw: "The house warms up", bal_dw: "The house cools down",
-      t_ua: "Heat loss", t_peak: "Peak load", t_keeps: "Keeps warm", t_dd: "Degree days", t_pv: "From solar", grid: "grid",
+      t_ua: "Heat loss", t_peak: "Peak load", t_keeps: "Keeps warm", t_dd: "Degree days", t_pv: "From solar", grid: "Estimated grid draw:",
       share: "{p} % of the heat pump from solar", tap: "Tap a part of the house for an explanation", close: "Close", h: "{h} h",
       to_floor: "the floor", to_rad: "the radiators", to_fc: "the fan coils", and: " and ",
       p_hp: "Delivers {heat} kW of heat now: water flow {flow} l/min × ΔT {dt} K.", p_buh: " The backup heater helps.",
@@ -42,8 +42,8 @@
       p_out: "Outside {out} °C. Above {limit} °C the house needs no heat; above {turn} °C even the lowest compressor speed gives too much and the unit starts and stops. Degree days today: {dd}.",
       p_pv_none: "The solar power sensor has no value now.", p_pv_dark: "The panels give no power now.",
       p_pv_off: "The panels give {pv} kW and the heat pump is off: heating or making hot water now stores free solar heat.",
-      p_pv: "The panels give {pv} kW, the heat pump uses {el} kW: the sun can cover up to {share} % of it{grid}. Other loads in the house are not counted.",
-      p_pv_grid: ", {g} kW comes from the grid",
+      p_pv: "The panels give {pv} kW, the heat pump uses {el} kW: the sun can cover up to {share} % of it. Other loads in the house are not counted.",
+      p_pv_grid: "Estimated grid draw for the heat pump: {g} kW.",
       today: "Today",
       t_today: "Today so far: used / expected",
       today_line: "Expected today {day} kWh · tomorrow {tm} kWh (COP {cop})",
@@ -57,7 +57,7 @@
       out: "Buiten", room: "Kamer", hp: "Warmtepomp", sup: "Aanvoer", ret: "Retour", floor: "Vloerbatterij",
       rad: "Radiator", fc: "Ventiloconvector", walls: "Warmteverlies", pv: "Zonnepanelen", in_: "Warmtepomp", loses: "Woning verliest", solar: "Zon",
       bal_c: "De vloer laadt op", bal_d: "De vloer geeft warmte af", bal_s: "In evenwicht", bal_cw: "De woning warmt op", bal_dw: "De woning koelt af",
-      t_ua: "Warmteverlies", t_peak: "Piekvermogen", t_keeps: "Houdt warm", t_dd: "Graaddagen", t_pv: "Uit zon", grid: "net",
+      t_ua: "Warmteverlies", t_peak: "Piekvermogen", t_keeps: "Houdt warm", t_dd: "Graaddagen", t_pv: "Uit zon", grid: "Geschatte netafname:",
       share: "{p} % van de warmtepomp uit zon", tap: "Tik op een deel van het huis voor uitleg", close: "Sluiten", h: "{h} u",
       to_floor: "de vloer", to_rad: "de radiatoren", to_fc: "de ventiloconvectoren", and: " en ",
       p_hp: "Levert nu {heat} kW warmte: debiet {flow} l/min × ΔT {dt} K.", p_buh: " De bijverwarming helpt mee.",
@@ -79,8 +79,8 @@
       p_out: "Buiten {out} °C. Boven {limit} °C heeft de woning geen warmte nodig; boven {turn} °C geeft zelfs het laagste toerental te veel en gaat de unit pendelen. Graaddagen vandaag: {dd}.",
       p_pv_none: "De zonnesensor heeft nu geen waarde.", p_pv_dark: "De panelen leveren nu niets.",
       p_pv_off: "De panelen leveren {pv} kW en de warmtepomp staat uit: nu verwarmen of warm water maken slaat gratis zonnewarmte op.",
-      p_pv: "De panelen leveren {pv} kW, de warmtepomp verbruikt {el} kW: de zon kan tot {share} % daarvan dekken{grid}. Ander verbruik in huis telt niet mee.",
-      p_pv_grid: ", {g} kW komt van het net",
+      p_pv: "De panelen leveren {pv} kW, de warmtepomp verbruikt {el} kW: de zon kan tot {share} % daarvan dekken. Ander verbruik in huis telt niet mee.",
+      p_pv_grid: "Geschatte netafname van de warmtepomp: {g} kW.",
       today: "Vandaag",
       t_today: "Vandaag tot nu: verbruikt / verwacht",
       today_line: "Verwacht vandaag {day} kWh · morgen {tm} kWh (COP {cop})",
@@ -94,7 +94,7 @@
       out: "Extérieur", room: "Pièce", hp: "Pompe à chaleur", sup: "Départ", ret: "Retour", floor: "Batterie du sol",
       rad: "Radiateur", fc: "Ventilo-convecteur", walls: "Déperditions", pv: "Panneaux solaires", in_: "Pompe à chaleur", loses: "Le logement perd", solar: "Soleil",
       bal_c: "Le sol se charge", bal_d: "Le sol rend sa chaleur", bal_s: "En équilibre", bal_cw: "Le logement se réchauffe", bal_dw: "Le logement se refroidit",
-      t_ua: "Déperditions", t_peak: "Puissance de pointe", t_keeps: "Garde au chaud", t_dd: "Degrés-jours", t_pv: "Du soleil", grid: "réseau",
+      t_ua: "Déperditions", t_peak: "Puissance de pointe", t_keeps: "Garde au chaud", t_dd: "Degrés-jours", t_pv: "Du soleil", grid: "Prélèvement réseau estimé :",
       share: "{p} % de la pompe à chaleur par le soleil", tap: "Touchez une partie de la maison pour une explication", close: "Fermer", h: "{h} h",
       to_floor: "le sol", to_rad: "les radiateurs", to_fc: "les ventilo-convecteurs", and: " et ",
       p_hp: "Fournit {heat} kW de chaleur : débit {flow} l/min × ΔT {dt} K.", p_buh: " L'appoint électrique aide.",
@@ -116,8 +116,8 @@
       p_out: "Dehors {out} °C. Au-dessus de {limit} °C le logement n'a pas besoin de chauffage ; au-dessus de {turn} °C même la vitesse minimale du compresseur donne trop et l'unité fait des cycles. Degrés-jours aujourd'hui : {dd}.",
       p_pv_none: "Le capteur solaire n'a pas de valeur.", p_pv_dark: "Les panneaux ne produisent rien.",
       p_pv_off: "Les panneaux donnent {pv} kW et la pompe à chaleur est à l'arrêt : chauffer ou produire de l'eau chaude maintenant stocke de la chaleur solaire gratuite.",
-      p_pv: "Les panneaux donnent {pv} kW, la pompe à chaleur consomme {el} kW : le soleil peut en couvrir jusqu'à {share} %{grid}. Les autres consommations ne sont pas comptées.",
-      p_pv_grid: ", {g} kW vient du réseau",
+      p_pv: "Les panneaux donnent {pv} kW, la pompe à chaleur consomme {el} kW : le soleil peut en couvrir jusqu'à {share} %. Les autres consommations ne sont pas comptées.",
+      p_pv_grid: "Prélèvement réseau estimé pour la pompe à chaleur : {g} kW.",
       today: "Aujourd'hui",
       t_today: "Aujourd'hui : consommé / attendu",
       today_line: "Attendu aujourd'hui {day} kWh · demain {tm} kWh (COP {cop})",
@@ -131,7 +131,7 @@
       out: "Esterna", room: "Stanza", hp: "Pompa di calore", sup: "Mandata", ret: "Ritorno", floor: "Batteria del pavimento",
       rad: "Radiatore", fc: "Ventilconvettore", walls: "Dispersione", pv: "Pannelli solari", in_: "Pompa di calore", loses: "La casa perde", solar: "Sole",
       bal_c: "Il pavimento si carica", bal_d: "Il pavimento rilascia calore", bal_s: "In equilibrio", bal_cw: "La casa si scalda", bal_dw: "La casa si raffredda",
-      t_ua: "Dispersione", t_peak: "Carico di picco", t_keeps: "Mantiene caldo", t_dd: "Gradi giorno", t_pv: "Dal sole", grid: "rete",
+      t_ua: "Dispersione", t_peak: "Carico di picco", t_keeps: "Mantiene caldo", t_dd: "Gradi giorno", t_pv: "Dal sole", grid: "Prelievo stimato dalla rete:",
       share: "{p} % della pompa di calore dal sole", tap: "Tocca una parte della casa per una spiegazione", close: "Chiudi", h: "{h} h",
       to_floor: "il pavimento", to_rad: "i radiatori", to_fc: "i ventilconvettori", and: " e ",
       p_hp: "Fornisce {heat} kW di calore: portata {flow} l/min × ΔT {dt} K.", p_buh: " La resistenza ausiliaria aiuta.",
@@ -153,8 +153,8 @@
       p_out: "Esterna {out} °C. Sopra {limit} °C la casa non ha bisogno di calore; sopra {turn} °C anche la velocità minima del compressore dà troppo e l'unità si accende e spegne. Gradi giorno oggi: {dd}.",
       p_pv_none: "Il sensore solare non ha un valore ora.", p_pv_dark: "I pannelli non producono ora.",
       p_pv_off: "I pannelli danno {pv} kW e la pompa di calore è spenta: riscaldare o fare acqua calda ora accumula calore solare gratuito.",
-      p_pv: "I pannelli danno {pv} kW, la pompa di calore usa {el} kW: il sole può coprirne fino al {share} %{grid}. Gli altri consumi della casa non sono contati.",
-      p_pv_grid: ", {g} kW arrivano dalla rete",
+      p_pv: "I pannelli danno {pv} kW, la pompa di calore usa {el} kW: il sole può coprirne fino al {share} %. Gli altri consumi della casa non sono contati.",
+      p_pv_grid: "Prelievo stimato dalla rete per la pompa di calore: {g} kW.",
       today: "Oggi",
       t_today: "Oggi finora: consumata / attesa",
       today_line: "Attesa oggi {day} kWh · domani {tm} kWh (COP {cop})",
@@ -238,7 +238,7 @@
       /* the sun covers the heat pump: the outdoor unit turns green */
       solarCovers: sunny && run && el > 0 && pv >= el,
       share: sunny && el > 0 ? Math.min(100, pv / el * 100) : null,
-      grid: el > 0 ? Math.max(0, el - (pv || 0)) : null,
+      grid: el > 0 && pv !== null ? Math.max(0, el - pv) : null,
       night, pop: m.ui && m.ui.pop ? m.ui.pop : null,
     };
   }
@@ -408,11 +408,13 @@
           + (m.specific.suspect ? " " + F(m.T.area_check, { a: f(m.specific.checkedArea, 0) }) : "")
           + (m.installer ? " " + m.T.installer + ": " + F(m.T.inst[m.installer], { p: (m.peak.diff > 0 ? "+" : "") + f(m.peak.diff, 0) + " %" }) : "");
       case "out": return F(t.p_out, { out: f(L.out, 1), limit: f(b.limit, 1), turn: f(b.turnover, 1), dd: f(m.dd.today, 1) });
-      case "pv":
+      case "pv": {
         if (L.pv === null) return t.p_pv_none;
-        if (!L.sunny) return t.p_pv_dark;
+        const estimatedGrid = L.grid === null ? "" : " " + F(t.p_pv_grid, { g: f(L.grid, 2) });
+        if (!L.sunny) return t.p_pv_dark + estimatedGrid;
         if (!L.run) return F(t.p_pv_off, { pv: f(L.pv, 2) });
-        return F(t.p_pv, { pv: f(L.pv, 2), el: f(L.el, 2), share: f(L.share, 0), grid: L.grid > 0 ? F(t.p_pv_grid, { g: f(L.grid, 2) }) : "" });
+        return F(t.p_pv, { pv: f(L.pv, 2), el: f(L.el, 2), share: f(L.share, 0) }) + estimatedGrid;
+      }
       case "today": {
         const d = L.today;
         if (!d) return "";

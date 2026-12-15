@@ -64,7 +64,8 @@ for (const [name, c] of Object.entries(D.cases)) {
   for (const k of D.keys) pops[k] = P.live.popText(m, Object.assign({}, m.live, { pop: k }), t, f);
   const L = m.live;
   out.cases[name] = { tab: m.tab, html, pops, live: { floor: L.floor, rad: L.rad, fc: L.fc, up: L.up, boiler: L.boiler,
-    solarCovers: L.solarCovers, share: L.share, night: L.night, rps: L.rps, dt: L.dt, heat: L.heat, el: L.el }, ua: m.ua, model: m.model };
+    solarCovers: L.solarCovers, share: L.share, night: L.night, rps: L.rps, dt: L.dt,
+    heat: L.heat, el: L.el, grid: L.grid, pv: L.pv }, ua: m.ua, model: m.model };
 }
 process.stdout.write(JSON.stringify(out));
 """
@@ -93,6 +94,14 @@ for _name, _state, _unit, _explicit_kw in (
     _c["states"][_balance]["attributes"]["heat_pump_kw"] = _explicit_kw
     _c["states"][_thermal]["state"] = _state
     _c["states"][_thermal]["attributes"].update(unit_of_measurement=_unit, input_power_w=1230)
+
+for lang in LANGS:
+    for reading in ("unknown", "unavailable", "0", "400", "1500"):
+        sample = _live(lang, pv=0)
+        sample["states"]["sensor.pv_power"]["state"] = reading
+        thermal = next(k for k, v in sample["entities"].items() if v["translation_key"] == "thermal_power_live")
+        sample["states"][thermal]["attributes"]["input_power_w"] = 1200
+        CASES[f"grid_{lang}_{reading}"] = sample
 
 # #655: radiators, compressor off: the whole house holds the heat (learned from night cooling)
 _hk = CASES["house_keeps"]
@@ -184,6 +193,29 @@ def test_solar_panels(out):
     assert 'class="pnl"' not in cs["underfloor"]["html"]
 
 
+@pytest.mark.parametrize("lang", LANGS)
+def test_grid_estimate_requires_known_solar_power(out, lang):
+    labels = out["T"][lang]
+    samples = (("unknown", None, None), ("unavailable", None, None), ("0", 0, 1.2), ("400", 0.4, 0.8), ("1500", 1.5, 0))
+    for reading, power, estimate in samples:
+        case = out["cases"][f"grid_{lang}_{reading}"]
+        data = case["live"]
+        assert (data["el"], data["pv"]) == (1.2, power)
+        assert data["grid"] == (pytest.approx(estimate) if estimate is not None else None)
+        tile = re.search(r'<div class="tile hot[^"]*" data-pop="pv" role="button" tabindex="0">.*?<div class="ts">(.*?)</div>', case["html"])
+        assert tile
+        popup = case["pops"]["pv"]
+        if estimate is None:
+            assert tile[1] == ""
+            assert popup == labels["p_pv_none"]
+            continue
+        value = f"{estimate:.2f}"
+        if lang != "en":
+            value = value.replace(".", ",")
+        assert tile[1] == f'{labels["grid"]} {value} kW'
+        assert labels["p_pv_grid"].replace("{g}", value) in popup
+
+
 def test_overview_figures_on_the_live_tab(out):
     """The tiles show what the Overview shows: heat loss ± sigma, peak load,
     W/m² with the insulation class; the walls explain the installer check."""
@@ -266,3 +298,50 @@ def test_live_power_state_conversion_preserves_native_attributes(out):
         assert "5.0 kW" in _text(result["html"])
         assert "5,000.0" not in result["html"]
     assert cases["fallback_wrong_unit"]["live"]["heat"] is None
+
+
+GRID_BROWSER = r"""
+const assert = require("node:assert/strict"); const fs = require("node:fs");
+const D = JSON.parse(fs.readFileSync(0, "utf8")); const {chromium} = require("playwright");
+(async () => {
+  const b = await chromium.launch();
+  try {
+    const p = await b.newPage({viewport:{width:390,height:900}});
+    await p.setContent("<html><body></body></html>");
+    await p.addScriptTag({content:"customElements.define('ha-card',class extends HTMLElement {})"});
+    for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+    await p.evaluate(c => {
+      const el = document.createElement("daikin-building-card");
+      el.setConfig(c.config); document.body.append(el);
+      el.hass = {...c, language:c.lang};
+      window.c = c;
+    }, D.case);
+    const card = p.locator("daikin-building-card");
+    const solar = card.locator('.tile[data-pop="pv"]');
+    const popup = card.locator(".lvpop");
+    assert.equal(await solar.locator(".ts").textContent(), "", "unavailable is not fresh zero");
+    await solar.press("Enter");
+    assert.match(await popup.textContent(), /solar power sensor has no value/);
+    assert.doesNotMatch(await popup.textContent(), /grid draw/);
+    for (const [value, estimate] of [["0","1.20"],["400","0.80"],["1500","0.00"]]) {
+      await p.evaluate(state => {
+        const c = window.c, id = "sensor.pv_power";
+        c.states[id] = {...c.states[id], state, last_updated:new Date(1760000000000 + Number(state) * 1000).toISOString()};
+        document.querySelector("daikin-building-card").hass = {...c, language:c.lang};
+      }, value);
+      assert.equal(await solar.locator(".ts").textContent(), `Estimated grid draw: ${estimate} kW`);
+      assert.match(await popup.textContent(), new RegExp(`Estimated grid draw for the heat pump: ${estimate} kW`));
+    }
+  } finally { await b.close(); }
+})().catch(err => {console.error(err); process.exitCode = 1});
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_grid_estimate_and_popup_follow_pv_recovery_in_chromium():
+    result = subprocess.run(
+        ["node", "-e", GRID_BROWSER],
+        input=json.dumps({"files": [str(FRONT / f) for f in FILES], "case": CASES["grid_en_unavailable"]}),
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    assert result.returncode == 0, result.stderr
