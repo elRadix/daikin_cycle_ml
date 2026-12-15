@@ -961,8 +961,13 @@ def _p1p2_discovery(hass: HomeAssistant, resolution: Mapping[str, Any]) -> dict[
     if len(devices) != 1:
         return unknown("ambiguous_binding")
     device = dr.async_get(hass).async_get(next(iter(devices)))
-    if (device is None or device.disabled or device.manufacturer != "Home-CliCK"
-            or device.model != "P1P2MQTT_bridge" or not any(domain == "mqtt" for domain, _ in device.identifiers)):
+    if (
+        not isinstance(device, dr.DeviceEntry)
+        or device.disabled
+        or device.manufacturer != "Home-CliCK"
+        or device.model != "P1P2MQTT_bridge"
+        or not any(domain == "mqtt" for domain, _ in device.identifiers)
+    ):
         return unknown("unverified_metadata")
     version = (device.sw_version or "").strip()
     if not _P1P2_DISCOVERY_VERSION.fullmatch(version):

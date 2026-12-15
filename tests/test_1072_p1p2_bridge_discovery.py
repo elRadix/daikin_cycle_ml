@@ -1,5 +1,6 @@
 """Registry metadata describes a linked MQTT device, not physical equipment."""
 import json
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -91,6 +92,27 @@ async def test_missing_and_disabled_registry_records_are_unknown(hass):
     devs.async_update_device(a.id, disabled_by=None)
     with patch.object(devs, "async_get", return_value=None):
         assert _p1p2_discovery(hass, data) == _unknown("unverified_metadata")
+
+
+@pytest.mark.asyncio
+async def test_child_registry_device_does_not_inherit_bridge_firmware(hass):
+    cfg, parent = _device(hass, "physical-bridge")
+    registry = dr.async_get(hass)
+    create_child = getattr(registry, "async_get_or_create_child", None)
+    eid = "sensor.bridge_mode_compressor_rpm"
+    if create_child is not None:
+        child = create_child(
+            config_entry_id=cfg.entry_id,
+            identifiers={("mqtt", "linked-child")},
+            parent_device_id=parent.id,
+        )
+        rpm = _anchor(hass, cfg, child, eid)
+        assert _p1p2_discovery(hass, _resolution("bridge_", rpm)) == _unknown("unverified_metadata")
+    else:
+        rpm = _anchor(hass, cfg, parent, eid)
+        # Older HA registries have no ChildDeviceEntry; it exposes no version.
+        with patch.object(registry, "async_get", return_value=SimpleNamespace(disabled=False)):
+            assert _p1p2_discovery(hass, _resolution("bridge_", rpm)) == _unknown("unverified_metadata")
 
 
 @pytest.mark.asyncio
