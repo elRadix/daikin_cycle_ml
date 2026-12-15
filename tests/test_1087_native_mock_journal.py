@@ -7,7 +7,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     BindingSnapshot, EndpointRef, MonotonicStamp, QuantityLimits, Role, Unit,
 )
 from tests.native_mock_journal import (
-    AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, Fault, FixtureAuthority, Phase, Readback, RestorePhase, RestoreRequest,
+    ActClaimKey, ActEligibility, ActSelection, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, Fault, FixtureAuthority, Phase, Readback, RestorePhase, RestoreRequest,
     Result, SelectedMockScope, SelectedRestore,
 )
 from tests.test_nc0_fake_reservation import ACTION, BASE, ELIGIBLE, OWNER
@@ -705,3 +705,102 @@ def test_process_interrupt_is_not_swallowed_and_handoff_remains_consumed():
     assert store.with_correlated_dispatch_risk(
         ACTION, 2, ACQUISITION, lambda *_: pytest.fail("unexpected fake invocation"),
     ) == (Result.DENIED, None)
+
+
+ACT = replace(ACTION, action_id="act-A", nonce=None, act_key=ActClaimKey(OWNER.resource, "act-A"))
+ACT_SELECTION = ActSelection(ACT, BINDING, "mock-feature", 14, stamp(9), 2)
+ACT_GATE = ActEligibility(ACT_SELECTION, 0, stamp(10))
+ACT_AUTH = replace(AUTHORITY, act_selections=(ACT_SELECTION,))
+ACT_EVENT = replace(EVENT, action=ACT, admission_id="act-fake-event-A")
+ACT_READING = replace(READING, action=ACT, admission_id=ACT_EVENT.admission_id)
+
+
+def test_act_uses_same_owned_journal_without_borrowing_ask_nonce():
+    authority = replace(ACT_AUTH, admissions=(ACT_EVENT,), readings=(ACT_READING,))
+    store = FakeReservationStore(BASE, authority=authority)
+    assert store.reserve(ACT, ELIGIBLE) == (Result.DENIED, None)
+    status, action_row = store.reserve_act(ACT, ACT_GATE)
+    assert status is Result.PREPARED and action_row.act_selection == ACT_SELECTION
+    assert store.snapshot.act_claims == {ACT.act_key}
+    assert store.snapshot.claims == frozenset()
+    assert store.reserve_act(ACT, ACT_GATE) == (Result.EXISTING, action_row)
+    assert store.mark_correlated_dispatch_risk(ACT, replace(MARK, selected_action=ACT), MARK_SCOPE) == (
+        Result.DENIED, None,
+    )
+    assert store.mark_act_dispatch_risk(ACT, replace(ACT_GATE, expected_revision=1), MARK_SCOPE)[0] is Result.DISPATCH_RISK
+    assert not store.with_current_dispatch_risk(ACT, 2, lambda *_: pytest.fail("uncorrelated Act"))
+    assert store.with_correlated_dispatch_risk(ACT, 2, ACQUISITION, lambda *_: ACT_EVENT)[0] is Result.ADMITTED
+    assert store.record_correlated_outcome(ACT, 3, SETTLE, ACT_READING)[0] is Result.CONFIRMED
+    assert store.snapshot.act_claims == {ACT.act_key}
+    assert store.snapshot.claims == frozenset() and store.snapshot.in_flight == {OWNER.resource}
+
+
+@pytest.mark.parametrize("selection,now,paused", [
+    (replace(ACT_SELECTION, feature="*"), stamp(10), False),
+    (replace(ACT_SELECTION, policy_revision=0), stamp(10), False),
+    (ACT_SELECTION, stamp(11), False),
+    (ACT_SELECTION, stamp(8), False),
+    (ACT_SELECTION, MonotonicStamp("restart", 10), False),
+    (ACT_SELECTION, stamp(10), True),
+])
+def test_act_missing_independent_scope_paused_or_old_clock_retains_no_claim(selection, now, paused):
+    store = FakeReservationStore(BASE, authority=ACT_AUTH)
+    assert store.reserve_act(ACT, ActEligibility(selection, 0, now, paused)) == (Result.DENIED, None)
+    assert store.snapshot is BASE
+
+
+def test_act_rejects_mixed_nonce_and_retains_claim_on_commit_ack_loss():
+    bad = replace(ACT, nonce="borrowed-ask")
+    fake = replace(ACT_SELECTION, action=bad)
+    store = FakeReservationStore(BASE, authority=replace(ACT_AUTH, act_selections=(fake, ACT_SELECTION)))
+    assert store.reserve_act(bad, replace(ACT_GATE, selection=fake)) == (Result.DENIED, None)
+    assert store.reserve_act(ACT, ACT_GATE, Fault.BEFORE_COMMIT) == (Result.BEFORE_COMMIT_FAILURE, None)
+    assert store.snapshot is BASE
+    assert store.reserve_act(ACT, ACT_GATE, Fault.LOSE_ACK) == (Result.UNKNOWN, None)
+    recovered = FakeReservationStore(store.snapshot, authority=ACT_AUTH)
+    assert recovered.read_exact(ACT).phase is Phase.PREPARED
+    assert recovered.reserve_act(ACT, replace(ACT_GATE, now=MonotonicStamp("restart", 10))) == (Result.DENIED, None)
+    assert recovered.snapshot.act_claims == {ACT.act_key}
+    assert not recovered.snapshot.claims
+    for damaged in (replace(store.snapshot, act_claims=frozenset()), replace(store.snapshot, retention_complete=False)):
+        faulty = FakeReservationStore(damaged, authority=ACT_AUTH)
+        assert faulty.read_exact(ACT) is None
+        assert faulty.reserve_act(ACT, ACT_GATE) == (Result.DENIED, None)
+
+
+def test_act_exact_intent_conflict_and_other_resource_can_proceed_separately():
+    changed = replace(ACT, fingerprint="changed")
+    changed_selection = replace(ACT_SELECTION, action=changed)
+    other_owner = replace(OWNER, resource=replace(OWNER.resource, component_id="different-actuator"))
+    other_binding = replace(BINDING, resource=other_owner.resource)
+    other = replace(ACT, action_id="act-B", owner=other_owner, act_key=ActClaimKey(other_owner.resource, "act-B"))
+    other_selection = replace(ACT_SELECTION, action=other, binding=other_binding)
+    authority = replace(ACT_AUTH, act_selections=(ACT_SELECTION, changed_selection, other_selection))
+    store = FakeReservationStore(replace(BASE, current_owners=(OWNER, other_owner)), authority=authority)
+    assert store.reserve_act(ACT, ACT_GATE)[0] is Result.PREPARED
+    assert store.reserve_act(changed, replace(ACT_GATE, selection=changed_selection, expected_revision=1)) == (
+        Result.ACTION_CONFLICT, None,
+    )
+    assert store.reserve_act(other, replace(ACT_GATE, selection=other_selection, expected_revision=1))[0] is Result.PREPARED
+    assert store.snapshot.in_flight == {OWNER.resource, other_owner.resource}
+    assert store.snapshot.act_claims == {ACT.act_key, other.act_key} and not store.snapshot.claims
+
+
+def test_act_marker_stays_fenced_after_permission_change_or_ack_loss():
+    alternate_binding = replace(BINDING, source_revision=8)
+    alt = replace(ACT_SELECTION, binding=alternate_binding)
+    alt_scope = replace(MARK_SCOPE, binding=alternate_binding)
+    authority = replace(ACT_AUTH, act_selections=(ACT_SELECTION, alt), scopes=(*ACT_AUTH.scopes, alt_scope))
+    store = FakeReservationStore(BASE, authority=authority)
+    assert store.reserve_act(ACT, ACT_GATE)[0] is Result.PREPARED
+    gate = replace(ACT_GATE, expected_revision=1)
+    assert store.mark_act_dispatch_risk(ACT, replace(gate, paused=True), MARK_SCOPE) == (Result.DENIED, None)
+    assert store.mark_act_dispatch_risk(ACT, gate, alt_scope) == (Result.DENIED, None)
+    assert store.mark_act_dispatch_risk(ACT, replace(gate, selection=alt), alt_scope) == (Result.DENIED, None)
+    assert store.mark_act_dispatch_risk(ACT, gate, MARK_SCOPE, Fault.LOSE_ACK) == (Result.UNKNOWN, None)
+    assert store.read_exact(ACT).phase is Phase.DISPATCH_RISK
+    recovered = FakeReservationStore(store.snapshot, authority=authority)
+    assert recovered.with_correlated_dispatch_risk(
+        ACT, 2, ACQUISITION, lambda *_: pytest.fail("unexpected fake invocation"),
+    ) == (Result.DENIED, None)
+    assert recovered.snapshot.act_claims == {ACT.act_key}

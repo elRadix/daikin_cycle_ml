@@ -117,3 +117,21 @@ This specifies a scalar path under one process-local fixture lock. A
 reconstructed in-memory snapshot is not a disk-crash, Home Assistant lifecycle,
 device readback, or cross-process locking test. Compound roles, actual backend
 qualification, and Act admission remain outside this slice.
+
+## 10. Explicitly opted-in mock Act admission
+
+The Act fixture uses a separate typed action claim, not an Ask consent or
+restore permit. It reserves the exact prior value, ownership fence, resource,
+and action in the same journal before using the existing fake endpoint. An
+exact retry cannot acquire a second handoff permit. Restoring remains a
+separately permitted action.
+
+This test slice allows only absolute leaving-water temperature. It requires
+fresh readiness and backtest evidence, explicit current opt-in, and evidence
+that the operation fits while preserving the separately protected restore
+reserve. The final guarded check rejects stale evidence and ownership changes.
+A scalar cap value is not proof of safe enablement or restoration of a cap.
+
+No production Act mode, readiness or budget rules, or executable capability
+are enabled by this specification. File-backed restart and lifecycle proof
+remain separate acceptance work.
