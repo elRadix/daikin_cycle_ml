@@ -230,6 +230,22 @@ class Fault(Enum):
     LOSE_ACK = auto()
 
 
+class PersistStatus(Enum):
+    COMMITTED = auto()
+    REFUSED_BEFORE_COMMIT = auto()
+    COMMITTED_ACK_LOST = auto()
+    UNKNOWN = auto()
+
+
+class FixturePersistence(Protocol):
+    """Optional test fixture; never a production storage interface."""
+
+    def current(self, snapshot: Snapshot) -> bool: ...
+
+    def save(self, before: Snapshot, after: Snapshot, fault: Fault) -> PersistStatus: ...
+
+
+
 class Result(Enum):
     PREPARED = auto()
     DISPATCH_RISK = auto()
@@ -253,10 +269,11 @@ class FakeReservationStore:
     """Test-side model only: all rows and indices share one immutable snapshot."""
 
     def __init__(self, snapshot: Snapshot, *, authority: FixtureAuthority = FixtureAuthority(),
-                 source: FixtureSource | None = None):
+                 source: FixtureSource | None = None, persistence: FixturePersistence | None = None):
         self._snapshot = snapshot
         self._authority = authority
         self._source = source
+        self._persistence = persistence
         self._lock = Lock()
         self._handoff_permits: dict[str, int] = {}
         self._restore_handoff_permits: dict[str, int] = {}
@@ -265,6 +282,25 @@ class FakeReservationStore:
     def snapshot(self) -> Snapshot:
         with self._lock:
             return self._snapshot
+
+    def _save(self, before: Snapshot, after: Snapshot, fault: Fault) -> Result | None:
+        if self._persistence is None:
+            status = (PersistStatus.REFUSED_BEFORE_COMMIT if fault is Fault.BEFORE_COMMIT else
+                      PersistStatus.COMMITTED_ACK_LOST if fault is Fault.LOSE_ACK else PersistStatus.COMMITTED)
+        else:
+            status = self._persistence.save(before, after, fault)
+        if status is PersistStatus.REFUSED_BEFORE_COMMIT:
+            return Result.BEFORE_COMMIT_FAILURE
+        if status is PersistStatus.UNKNOWN:
+            self._snapshot = replace(before, lineage_known=False)
+            self._handoff_permits.clear()
+            self._restore_handoff_permits.clear()
+            return Result.UNKNOWN
+        self._snapshot = after
+        return Result.UNKNOWN if status is PersistStatus.COMMITTED_ACK_LOST else None
+
+    def _current_fixture_bytes(self) -> bool:
+        return self._persistence is None or self._persistence.current(self._snapshot)
 
     def reserve(
         self, action: Action, gate: FixtureEligibility, fault: Fault = Fault.NONE,
@@ -316,12 +352,8 @@ class FakeReservationStore:
                 act_claims=state.act_claims | ({action.act_key} if action.act_key is not None else set()),
                 in_flight=state.in_flight | {action.owner.resource},
             )
-            if fault is Fault.BEFORE_COMMIT:
-                return Result.BEFORE_COMMIT_FAILURE, None
-            self._snapshot = pending
-            if fault is Fault.LOSE_ACK:
-                return Result.UNKNOWN, None
-            return Result.PREPARED, prepared
+            error = self._save(state, pending, fault)
+            return (error, None) if error is not None else (Result.PREPARED, prepared)
 
     @staticmethod
     def _claim_text(text: object) -> bool:
@@ -555,13 +587,12 @@ class FakeReservationStore:
     def _commit_row(
         self, state: Snapshot, previous: Reservation, row: Reservation, result: Result, fault: Fault,
     ) -> tuple[Result, Reservation | None]:
-        if fault is Fault.BEFORE_COMMIT:
-            return Result.BEFORE_COMMIT_FAILURE, None
-        self._snapshot = replace(
+        next_snapshot = replace(
             state, revision=state.revision + 1,
             rows=tuple(row if known is previous else known for known in state.rows),
         )
-        return (Result.UNKNOWN, None) if fault is Fault.LOSE_ACK else (result, row)
+        error = self._save(state, next_snapshot, fault)
+        return (error, None) if error is not None else (result, row)
 
     def mark_dispatch_risk(
         self, action: Action, gate: FixtureEligibility, fault: Fault = Fault.NONE,
@@ -627,7 +658,8 @@ class FakeReservationStore:
             state = self._snapshot
             permit = self._handoff_permits.get(action.action_id)
             if (permit is None or permit != expected_revision or state.revision != permit
-                    or not self._lineage_valid(state) or not self._current_owner(state, action)):
+                    or not self._lineage_valid(state) or not self._current_owner(state, action)
+                    or not self._current_fixture_bytes()):
                 return False
             row = next((known for known in state.rows if known.action == action), None)
             if row is None or row.phase is not Phase.DISPATCH_RISK or row.act_selection is not None:
@@ -645,7 +677,8 @@ class FakeReservationStore:
             state = self._snapshot
             permit = self._handoff_permits.get(action.action_id)
             if (permit is None or permit != expected_revision or state.revision != permit
-                    or not self._lineage_valid(state) or not self._current_owner(state, action)):
+                    or not self._lineage_valid(state) or not self._current_owner(state, action)
+                    or not self._current_fixture_bytes()):
                 return Result.DENIED, None
             previous = next((row for row in state.rows if row.action == action), None)
             if previous is None or previous.phase is not Phase.DISPATCH_RISK:
@@ -762,16 +795,15 @@ class FakeReservationStore:
                     or held_reading is None or held_reading.sequence <= row.confirmed_sequence
                     or row.confirmed_at is None or held_reading.observed.seconds <= row.confirmed_at.seconds):
                 return Result.DENIED, None
-            if fault is Fault.BEFORE_COMMIT:
-                return Result.BEFORE_COMMIT_FAILURE, None
             restore = RestorePrepared(request, selected.scope.binding, held_reading.sequence,
                                       held_reading.observed, selected.expires_at, selected.permit_id, selected)
             prepared = replace(row, restore=restore)
-            self._snapshot = replace(
+            next_snapshot = replace(
                 state, revision=state.revision + 1, claims=state.claims | {request.nonce},
                 rows=tuple(prepared if known is row else known for known in state.rows),
             )
-            return (Result.UNKNOWN, None) if fault is Fault.LOSE_ACK else (Result.RESTORE_PREPARED, prepared)
+            error = self._save(state, next_snapshot, fault)
+            return (error, None) if error is not None else (Result.RESTORE_PREPARED, prepared)
 
     def _restore_current(
         self, row: Reservation, selected: SelectedMockScope, reading: CorrelatedMockReadback | None,
@@ -817,7 +849,8 @@ class FakeReservationStore:
             state = self._snapshot
             permit = self._restore_handoff_permits.get(action.action_id)
             if (permit is None or permit != expected_revision or state.revision != permit
-                    or not self._lineage_valid(state) or not self._current_owner(state, action)):
+                    or not self._lineage_valid(state) or not self._current_owner(state, action)
+                    or not self._current_fixture_bytes()):
                 return Result.DENIED, None
             row = next((known for known in state.rows if known.action == action), None)
             if row is None or row.restore is None or row.restore.phase is not RestorePhase.RISK:
@@ -872,20 +905,19 @@ class FakeReservationStore:
                 and sample_fresh(event.observed, MAX_MOCK_EVIDENCE_AGE_S, selected.now)
                 and sample_fresh(reading.observed, MAX_MOCK_EVIDENCE_AGE_S, selected.now)
             )
-            if fault is Fault.BEFORE_COMMIT:
-                return Result.BEFORE_COMMIT_FAILURE, None
-            self._restore_handoff_permits.pop(action.action_id, None)
             outcome = replace(row, restore=replace(
                 saved, phase=RestorePhase.RELEASED if restored else RestorePhase.UNRESOLVED,
                 released_reading=reading if restored else None,
             ))
-            self._snapshot = replace(
+            next_snapshot = replace(
                 state, revision=state.revision + 1, rows=tuple(outcome if known is row else known for known in state.rows),
                 in_flight=(state.in_flight - {action.owner.resource}) if restored else state.in_flight,
             )
-            if fault is Fault.LOSE_ACK:
-                return Result.UNKNOWN, None
-            return (Result.RELEASED if restored else Result.RESTORE_UNRESOLVED), outcome
+            error = self._save(state, next_snapshot, fault)
+            if error is not Result.BEFORE_COMMIT_FAILURE:
+                self._restore_handoff_permits.pop(action.action_id, None)
+            return ((error, None) if error is not None else
+                    (Result.RELEASED if restored else Result.RESTORE_UNRESOLVED, outcome))
 
     def record_outcome(
         self, action: Action, expected_revision: int, proof: Readback | None,
@@ -918,7 +950,8 @@ class FakeReservationStore:
 
     def read_exact(self, action: Action) -> Reservation | None:
         """Reread known durable lineage only, never treat a row as a send permit."""
-        state = self.snapshot
-        if not self._lineage_valid(state):
-            return None
-        return next((row for row in state.rows if row.action == action), None)
+        with self._lock:
+            state = self._snapshot
+            if not self._lineage_valid(state) or not self._current_fixture_bytes():
+                return None
+            return next((row for row in state.rows if row.action == action), None)

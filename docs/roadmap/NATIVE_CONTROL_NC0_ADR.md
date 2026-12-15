@@ -135,3 +135,17 @@ A scalar cap value is not proof of safe enablement or restoration of a cap.
 No production Act mode, readiness or budget rules, or executable capability
 are enabled by this specification. File-backed restart and lifecycle proof
 remain separate acceptance work.
+
+## 11. Temporary-file restart proof
+
+The existing test journal can use a bounded, typed temporary-file snapshot with
+an explicit initialization marker and a cooperative writer lease. The fixture
+writes a temporary sibling, syncs it, replaces the current file, and syncs the
+directory before acknowledging a commit. Its tests distinguish a refused save,
+an uncertain replacement, and a committed state whose acknowledgment was lost.
+Fresh subprocesses read the same bytes without re-creating run-time permits.
+Missing, invalid, or oversized origin and state evidence fences the fixture.
+
+This tests selected process-reopen and injected-failure boundaries. It does not
+prove power-loss durability, non-cooperating writers, the Home Assistant Store
+or lifecycle, or eligibility to dispatch to an actual device.
