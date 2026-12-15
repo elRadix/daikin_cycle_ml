@@ -56,7 +56,9 @@ async def test_totals_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest
     hass.config.currency = "EUR"
     c.energy_setup = {"lines": {"import_price": {"status": "found", "number": 0.25},
                                 "solar": {"status": "found", "entities": ["sensor.pv", 7]},
-                                "grid": {"status": "found", "imports": ["sensor.imp"], "exports": ["sensor.exp"]}}}
+                                # No configured import meter: the documented heat-pump-first
+                                # fallback, not an outage on a configured import meter.
+                                "grid": {"status": "found", "exports": ["sensor.exp"]}}}
     calls: list[tuple[list[str], dt.datetime, dt.datetime]] = []
 
     async def hourly(hass: HomeAssistant, ids: list[str], start: dt.datetime,
@@ -73,7 +75,7 @@ async def test_totals_in_home_assistant(hass: HomeAssistant, monkeypatch: pytest
         "sensor", "daikin_cycle_ml", f"daikin_cycle_ml_{c.entry.entry_id}_electrical_energy_total_today")
     assert tot["meters"] == {"heat_pump": hp_entity, "solar": ["sensor.pv"], "export": ["sensor.exp"]}
     assert [hp_entity, "sensor.pv", "sensor.exp"] in [c[0] for c in calls]
-    assert calls[0][0] == [hp_entity, "sensor.pv", "sensor.imp", "sensor.exp"]   # #641: the solar blocks first
+    assert calls[0][0] == [hp_entity, "sensor.pv", "sensor.exp"]   # #641: the solar blocks first
     rows = {r["day"]: r["data"] for r in await rp.fetch_days(c.db._require(), "2026-01-01", "2026-12-31", "all")}
     final = sorted(d for d in rows if d <= tot["through"])
     saved = [rows[d]["savings"]["saved_kwh"] for d in final

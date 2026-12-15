@@ -5110,7 +5110,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if not isinstance(end_ts, (int, float)):
             return
         try:
-            tz = self._report_zone()
+            tz = _report_sources.report_zone(getattr(self, "hass", None))
             end_day = _report_sources.local_day(float(end_ts), tz)
             await self.db.async_rollup_day(end_day)
             # v1.19.7 #260: cross-midnight — rollup start_day too so the
@@ -5163,7 +5163,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             # the rollup so it is visible on every day it covers (a run
             # crossing midnight shows on both days while still going).
             open_cycle = _open_cycle_from_detector(det)
-            tz = self._report_zone()
+            tz = _report_sources.report_zone(getattr(self, "hass", None))
             for day in _days_covered(open_cycle, now, tz):
                 await db.async_rollup_day(day, open_cycle=open_cycle)
         except Exception:
