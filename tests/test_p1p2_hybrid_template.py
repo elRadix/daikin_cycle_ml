@@ -1,10 +1,12 @@
 """Integration replay of a synthetic P1/P2 Altherma R Hybrid template."""
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
 import pytest
+from freezegun import api as freeze_api
 
 from custom_components.daikin_cycle_ml import async_setup_entry
 from custom_components.daikin_cycle_ml.const import (
@@ -19,12 +21,15 @@ FIXTURE = Path(__file__).parent / "fixtures" / "p1p2" / "template_evlq08cv3_hybr
 
 # Advance only the replay's wall clock; asyncio deadlines must elapse while
 # each manual poll awaits HA and SQLite work.
-@pytest.mark.freeze_time(real_asyncio=True)
 @pytest.mark.asyncio
-async def test_hybrid_template_through_config_entry_and_database(hass, freezer, tmp_path):
+async def test_hybrid_template_through_config_entry_and_database(hass, freezer, tmp_path, monkeypatch):
     """Keep one physical run through assisted defrost, then close on real gas handoff."""
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
     assert fixture["source_type"] == SOURCE_TYPE_P1P2
+    # HA's test framework can supply its own running-loop clock, bypassing
+    # Freezegun's event-loop class override. Patch the actual loop here.
+    loop = asyncio.get_running_loop()
+    monkeypatch.setattr(loop, "time", freeze_api.real_monotonic)
     freezer.move_to(fixture["base_time"])
     await hass.config.async_set_time_zone("UTC")
     (tmp_path / ".storage").mkdir()
