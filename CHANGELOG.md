@@ -19,6 +19,12 @@
   including keyboard navigation and narrow/dark dashboard views. Keep the
   existing charts, measurements and safety controls (#1007).
 
+### Fixed
+
+- Package the existing brand logo at Home Assistant's standard and
+  high-density sizes, and declare the optional blueprint components
+  used by Planner & Control (#1006).
+
 ## [2.0.0-beta.4] - 2026-12-15
 
 ### Added
