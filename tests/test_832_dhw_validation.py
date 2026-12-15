@@ -30,6 +30,29 @@ def test_late_stale_and_switched_source_abstain_without_erasing_evidence():
         assert _advance({}, T0, T0, temp=temp, loss=loss) == {}
 
 
+def test_standing_loss_horizon_uses_observation_time():
+    issued = T0 + 60
+    due = T0 + evidence.HORIZON_S
+    initial = _advance({}, issued, T0)
+    evaluated = _advance(initial, due + 60, due, temp=46.1, loss=None)
+    row = evaluated["rows"][0]
+    assert row["issued"] == issued
+    assert row["due"] == due
+    assert row["observed_at"] == due
+    assert evidence.summarize(evaluated)["matched_temperature_pairs"] == 1
+
+
+def test_fresh_endpoint_is_matched_before_expiring_the_standing_loss_pair():
+    due = T0 + evidence.HORIZON_S
+    initial = _advance({}, T0, T0)
+    end_observed_at = due + evidence.MATCH_S
+    evaluated = _advance(initial, end_observed_at + 60, end_observed_at, temp=46.1, loss=None)
+    assert evaluated["rows"][0]["observed_at"] == end_observed_at
+    assert "unpaired" not in evaluated
+    rejected = _advance(initial, end_observed_at + 60, end_observed_at + 1, loss=None)
+    assert rejected["unpaired"] == 1 and "rows" not in rejected
+
+
 def test_evidence_keeps_a_bounded_window():
     stored = {"rows": [{"old": i} for i in range(evidence.KEEP_ROWS)]}
     pending = _advance(stored, T0, T0)
