@@ -15,6 +15,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     MonotonicStamp,
     Quantity,
     QuantityLimits,
+    RequestedProposalMode,
     ResourceKey,
     Role,
     ScalarCapabilityStatus,
@@ -26,6 +27,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     SelectedUnavailableObservation,
     Unit,
     VersionedScalarCapability,
+    VersionedScalarProposal,
     binding_matches,
     classify_scalar_observation,
     identity_matches,
@@ -33,6 +35,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     sample_fresh,
     scalar_capability_shape,
     scalar_observation_matches,
+    scalar_proposal_matches,
     valid_fence,
     valid_quantity,
     within_window,
@@ -538,3 +541,95 @@ def test_capability_rejects_alternative_valid_unit_or_unsupported_role():
     relay = replace(binding, endpoint=replace(REF, role=Role.RELAY_DEMAND))
     relay_record = replace(watt_record, capability=replace(watt_record.capability, binding=relay))
     assert scalar_capability_shape(relay_record, relay_record) is INVALID_CAPABILITY
+
+
+PROPOSAL = VersionedScalarProposal(
+    1, "proposal-A", CAPABILITY_V1, SCALAR, Quantity(51, Unit.CELSIUS),
+    RequestedProposalMode.ASK, replace(STAMP, seconds=100.15), 0.1,
+)
+PROPOSAL_NOW = replace(STAMP, seconds=100.2)
+
+
+def _matches_proposal(selected, declared, *, capability=CAPABILITY_V1,
+                      prior=SELECTED_SCALAR, now=PROPOSAL_NOW):
+    return scalar_proposal_matches(selected, declared, capability, prior, now)
+
+
+def test_proposal_matching_is_pure_and_not_one_use():
+    with pytest.raises(FrozenInstanceError):
+        replace(PROPOSAL).proposal_id = "other"
+    for mode in RequestedProposalMode:
+        selected = replace(PROPOSAL, mode=mode)
+        declared = replace(selected, requested=Quantity(51.0, Unit.CELSIUS))
+        assert _matches_proposal(selected, declared)
+        assert _matches_proposal(selected, declared)
+
+
+@pytest.mark.parametrize("record", [
+    None, replace(PROPOSAL, schema_version=True), replace(PROPOSAL, schema_version=2),
+    replace(PROPOSAL, schema_version="1"), replace(PROPOSAL, proposal_id=""),
+    replace(PROPOSAL, proposal_id="a" * 129), replace(PROPOSAL, mode="ask"),
+    replace(PROPOSAL, capability=None), replace(PROPOSAL, capability=CAPABILITY_UNSUPPORTED_V1),
+    replace(PROPOSAL, prior=None), replace(PROPOSAL, prior=DECLARED_UNAVAILABLE),
+    replace(PROPOSAL, requested=None), replace(PROPOSAL, requested=Quantity(True, Unit.CELSIUS)),
+    replace(PROPOSAL, requested=Quantity(MAX_COUNTER + 1, Unit.CELSIUS)),
+    replace(PROPOSAL, requested=Quantity(51, Unit.KELVIN_DELTA)),
+    replace(PROPOSAL, requested=Quantity(51.01, Unit.CELSIUS)),
+    replace(PROPOSAL, issued=None), replace(PROPOSAL, issued=replace(STAMP, epoch="other")),
+    replace(PROPOSAL, issued=replace(STAMP, seconds=100.05)),
+    replace(PROPOSAL, issued=replace(STAMP, seconds=100.21)),
+    replace(PROPOSAL, ttl_s=0), replace(PROPOSAL, ttl_s=True),
+    replace(PROPOSAL, ttl_s=nan), replace(PROPOSAL, ttl_s=MAX_COUNTER + 1),
+])
+def test_malformed_proposal_either_side_fails_closed(record):
+    assert not _matches_proposal(PROPOSAL, record)
+    assert not _matches_proposal(record, PROPOSAL)
+
+
+@pytest.mark.parametrize("declared", [
+    replace(PROPOSAL, proposal_id="proposal-B"),
+    replace(PROPOSAL, mode=RequestedProposalMode.ACT),
+    replace(PROPOSAL, requested=Quantity(52, Unit.CELSIUS)),
+    replace(PROPOSAL, issued=replace(STAMP, seconds=100.16)),
+    replace(PROPOSAL, ttl_s=0.11),
+])
+def test_even_individually_valid_changes_do_not_match_selected_proposal(declared):
+    assert _matches_proposal(declared, declared)
+    assert not _matches_proposal(PROPOSAL, declared)
+
+
+def test_same_prior_header_with_different_on_grid_scalar_cannot_rebind_proposal():
+    altered_prior = replace(SCALAR, value=Quantity(49, Unit.CELSIUS))
+    altered = replace(PROPOSAL, prior=altered_prior)
+    assert altered_prior.header == SCALAR.header
+    assert not _matches_proposal(PROPOSAL, altered)
+    assert not _matches_proposal(altered, altered)
+    assert not _matches_proposal(PROPOSAL, PROPOSAL, prior=replace(SELECTED_SCALAR, value=altered_prior.value))
+    assert _matches_proposal(PROPOSAL, replace(PROPOSAL, prior=replace(SCALAR, value=Quantity(50.0, Unit.CELSIUS))))
+
+
+def test_proposal_requires_exact_prior_context_and_expiry():
+    for prior in (None, SELECTED_UNAVAILABLE,
+                  replace(SELECTED_SCALAR, header=replace(SELECTED, sequence=5)),
+                  replace(SELECTED_SCALAR, header=replace(SELECTED, observed_at=replace(STAMP, seconds=100.12)))):
+        assert not _matches_proposal(PROPOSAL, PROPOSAL, prior=prior)
+    assert _matches_proposal(PROPOSAL, PROPOSAL, now=replace(STAMP, seconds=100.249))
+    assert not _matches_proposal(PROPOSAL, PROPOSAL, now=replace(STAMP, seconds=100.25))
+    assert not _matches_proposal(PROPOSAL, PROPOSAL, now=replace(STAMP, seconds=100.31))
+    assert not _matches_proposal(PROPOSAL, PROPOSAL, now=replace(STAMP, epoch="other"))
+
+
+@pytest.mark.parametrize("binding", [
+    replace(BINDING, endpoint=replace(REF, role=Role.LWT_OFFSET)),
+    replace(BINDING, fence=replace(FENCE, owner_revision=3)),
+    replace(BINDING, fence=replace(FENCE, generation=2)),
+])
+def test_proposal_rejects_changed_current_role_or_fence(binding):
+    capability = replace(CAPABILITY_V1, capability=replace(CAPABILITY, binding=binding))
+    assert not _matches_proposal(PROPOSAL, PROPOSAL, capability=capability)
+
+
+def test_current_grid_and_prior_grid_must_match_even_with_same_fingerprint():
+    capability = replace(CAPABILITY_V1, capability=replace(CAPABILITY, limits=replace(LIMITS, step=1)))
+    assert not _matches_proposal(PROPOSAL, PROPOSAL, capability=capability)
+    assert not _matches_proposal(PROPOSAL, PROPOSAL, prior=replace(SELECTED_SCALAR, limits=replace(LIMITS, step=1)))

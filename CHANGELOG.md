@@ -4,6 +4,9 @@
 
 ### Added
 
+- Check native-control scalar proposals against the selected capability,
+  previous observation and deadline without granting execution (#1087).
+
 - Add internal versioned scalar capability consistency checks without
   introducing execution or permissions (#1087).
 
