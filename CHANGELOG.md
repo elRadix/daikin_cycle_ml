@@ -33,6 +33,10 @@
 - Prevent duplicate native-card Settings saves while a save is pending, and
   discard late diagnostic responses after switching heat pumps (#1012).
 
+- Match the Room Start/Stop blueprint at the exact hysteresis threshold in
+  the read-only preview. This changes neither automation control nor trial
+  eligibility (#1004).
+
 - Package the existing brand logo at Home Assistant's standard and
   high-density sizes, and declare the optional blueprint components
   used by Planner & Control (#1006).
