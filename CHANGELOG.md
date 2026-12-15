@@ -13,6 +13,9 @@
 - Test R1T-only bridge recovery through P1/P2 setup, polling and diagnostics
   without borrowing readings from a different bridge (#1072).
 
+- Show read-only measurement evidence blockers for paired COP and active
+  heating in diagnostics, without changing model eligibility (#831).
+
 - Add internal validation for single-endpoint observation headers without
   connecting them to telemetry or control (#1087).
 
