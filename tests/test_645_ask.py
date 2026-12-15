@@ -73,7 +73,7 @@ def test_texts_lines_and_parse() -> None:
     assert aa.texts(object())["apply"] == "Apply"
     lines = aa.advice_lines({"automation": "automation.trim", "action": "Up", "why": "cold", "best_time": "now"},
                             aa.TEXTS["en"])
-    assert lines == ["trim: Up", "When: now", "Why: cold"]
+    assert lines == ["Automation: Up", "When: now", "Why: cold"]
     assert aa.parse_action("DCM_ADVICE_APPLY|automation.trim:5") == ("apply", "automation.trim:5")
     assert aa.parse_action("DCM_ADVICE_DISMISS|x") == ("dismiss", "x")
     for bad in (None, "", "OTHER|x", "DCM_ADVICE_APPLY", "DCM_ADVICE_APPLY|"):
@@ -81,6 +81,15 @@ def test_texts_lines_and_parse() -> None:
     for lang, t in aa.TEXTS.items():
         assert set(t) == set(aa.TEXTS["en"]), lang
         assert t["score"].format(advice=1, followed=1, right=1, scored=1)
+
+
+@pytest.mark.parametrize("language", ["en", "nl", "fr", "it"])
+def test_advice_does_not_show_raw_entity_ids(hass: HomeAssistant, language: str) -> None:
+    hass.states.async_set("automation.room", "on")
+    advice = {"automation": "automation.room", "action": "Start the heating (climate.test_room)"}
+    assert aa.advice_lines(advice, aa.TEXTS[language], hass) == [
+        f"{aa.TEXTS[language]['automation']}: Start the heating"
+    ]
 
 
 # ---------- integration ----------
@@ -93,12 +102,14 @@ async def _entry(hass: HomeAssistant, **opts: Any) -> Any:
 async def test_ask_sends_apply_and_dismiss_actions(hass: HomeAssistant) -> None:
     sent = async_mock_service(hass, "notify", "mobile_app_phone")
     entry = await _entry(hass, notify_service="notify.mobile_app_phone")
+    hass.states.async_set("automation.trim", "on", {"friendly_name": "Comfort trim"})
     res = await hass.services.async_call(DOMAIN, "report_action", {**TRIM_ADVICE, "ask": True},
                                          blocking=True, return_response=True)
     await hass.async_block_till_done()
     rid = res["advice_id"]
     [call] = sent
-    assert call.data["message"].startswith("Daikin Cycle ML - apply this advice?\ntrim: Water offset 0 → 1 K")
+    assert call.data["title"] == "Daikin Cycle ML - apply this advice?"
+    assert call.data["message"].startswith("Comfort trim: Water offset 0 → 1 K")
     assert "Effect: warmer room within about 3.0 h" in call.data["message"]
     assert call.data["data"]["actions"] == [{"action": f"DCM_ADVICE_APPLY|{rid}", "title": "Apply"},
                                             {"action": f"DCM_ADVICE_DISMISS|{rid}", "title": "Dismiss"}]
@@ -155,8 +166,9 @@ async def test_actions_only_for_notify_services(hass: HomeAssistant) -> None:
     sent = async_mock_service(hass, "notify", "send_message")
     hass.states.async_set("notify.telegram_chat", "unknown")
     entry = await _entry(hass)
-    ok = await entry.runtime_data._dispatch_notify("notify.telegram_chat", "hi", data={"actions": [1]})
+    ok = await entry.runtime_data._dispatch_notify("notify.telegram_chat", "hi", data={"actions": [1]}, title="Advice")
     await hass.async_block_till_done()
+    assert sent[0].data["title"] == "Advice"
     assert ok and "data" not in sent[0].data and sent[0].data["entity_id"] == "notify.telegram_chat"
 
 
@@ -193,8 +205,9 @@ async def test_daily_digest(hass: HomeAssistant) -> None:
     coord.options = {**coord.options, aa.OPT_DIGEST: True}
     await aa.async_digest(hass, coord, tracker.state)
     await hass.async_block_till_done()
-    assert sent[-1].data["message"] == ("Daikin Cycle ML - advice today\nThis week: 0 advice, 0 followed, 0 of 0 right."
+    assert sent[-1].data["message"] == ("This week: 0 advice, 0 followed, 0 of 0 right."
                                         "\n\nNo open advice.")
+    assert sent[-1].data["title"] == "Daikin Cycle ML - advice today"
     assert "data" not in sent[-1].data
     await hass.services.async_call(DOMAIN, "report_action", TRIM_ADVICE, blocking=True)
     await hass.services.async_call(DOMAIN, "report_action", {
@@ -208,7 +221,7 @@ async def test_daily_digest(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     assert len(sent) == n + 1
     msg = sent[-1].data["message"]
-    assert "This week: 1 advice, 0 followed" in msg and "trim: Water offset 0 → 1 K" in msg
+    assert "This week: 1 advice, 0 followed" in msg and "Automation: Water offset 0 → 1 K" in msg
     assert not any(line.startswith("room:") for line in msg.splitlines())
     with patch.object(aa.dt_util, "now", return_value=dt_util.now().replace(hour=aa.DIGEST_HOUR - 1)):
         await tracker._on_digest(None)

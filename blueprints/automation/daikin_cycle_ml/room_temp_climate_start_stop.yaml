@@ -18,7 +18,7 @@ blueprint:
     Daikin Cycle ML's Configure.
 
 
-    Version 1.5.4 improves start and stop messages. Reports what it does to Daikin Cycle ML (who controls the
+    Version 1.5.5 improves start and stop messages. Reports what it does to Daikin Cycle ML (who controls the
     heat pump, is it working) and steps back while another official
     blueprint has control. 1.2.0 uses the house settings of Daikin Cycle ML
     (home profile, wider after it kept switching on and off) unless you
@@ -196,7 +196,7 @@ variables:
   ctl: "{{ state_attr(dcm, 'controls') or {} if dcm else {} }}"
   entry_id: "{{ state_attr(dcm, 'configured_entry_id') if dcm else none }}"
   me: "{{ this.entity_id if this is defined and this.entity_id is defined else '' }}"
-  bp_version: "1.5.4"
+  bp_version: "1.5.5"
   control_sensor: "{{ ((state_attr(dcm, 'entity_map') or {}).get('sensor') or {}).get('control', '') if dcm else '' }}"
   me_ctl: "{{ ((state_attr(control_sensor, 'controllers') or {}).get(me) or {}) if control_sensor and me else {} }}"
   me_last: "{{ me_ctl.get('last') or {} }}"
@@ -368,6 +368,15 @@ actions:
                 continue_on_error: true
                 data:
                   entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  category: heating_paused
+                  localize_blueprint: true
+                  notice_readings:
+                    cause: "warm_room"
+                    owner: "{{ notify_alias if notify_alias else '' }}"
+                    room: "{{ room }}"
+                    target: "{{ setpoint }}"
+                    outdoor: "{{ outdoor }}"
                   title: Daikin Cycle ML · Heating paused
                   message: >-
                     {{ notify_identity ~ '\nWhy: The room is warmer than the target.' ~
@@ -402,6 +411,15 @@ actions:
                 continue_on_error: true
                 data:
                   entry_id: "{{ entry_id }}"
+                  automation: "{{ me }}"
+                  category: heating_resumed
+                  localize_blueprint: true
+                  notice_readings:
+                    cause: "{{ 'frost' if cold else 'turnover' if gate and below_turnover else 'cold_room' }}"
+                    owner: "{{ notify_alias if notify_alias else '' }}"
+                    room: "{{ room }}"
+                    target: "{{ setpoint }}"
+                    outdoor: "{{ outdoor }}"
                   title: Daikin Cycle ML · Heating resumed
                   message: >-
                     {%- set cause = 'Frost protection started heating.' if cold else

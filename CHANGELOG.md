@@ -23,6 +23,10 @@
 - Unify the Planner’s six tabs with a shared overview, concise readings, and
   detail sections that remain available on demand (#983).
 
+- Show clearer blueprint notices with named automation, context and
+  localized action details. Keep repeated notifications scoped to their
+  original automation and heat pump (#968, #969).
+
 - Refresh the ESPAltherma compatibility snapshots to upstream `31b6aca`.
   Supported model and entity names are unchanged (#930).
 

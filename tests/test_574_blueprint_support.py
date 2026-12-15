@@ -185,10 +185,10 @@ class _Coord:
     def __init__(self, options: dict[str, Any], ok: bool = True) -> None:
         self.options = options
         self.ok = ok
-        self.sent: list[tuple[str, str, str]] = []
+        self.sent: list[tuple[str, str, str, str]] = []
 
-    async def _dispatch_notify(self, svc: str, msg: str, context: str = "alert") -> bool:
-        self.sent.append((svc, msg, context))
+    async def _dispatch_notify(self, svc: str, msg: str, context: str = "alert", *, title: str = "") -> bool:
+        self.sent.append((svc, msg, context, title))
         return self.ok
 
 
@@ -197,7 +197,7 @@ async def test_notify_sends_like_the_alerts(hass: HomeAssistant, monkeypatch: py
     c = _Coord({"notify_service": "notify.telegram_home"})
     res = await bs.async_notify(hass, c, {"message": "Offset 0 → 1 K", "title": "LWT trim"})
     assert res == {"sent": True, "target": "notify.telegram_home", "persistent": False, "reason": None}
-    assert c.sent == [("notify.telegram_home", "LWT trim\nOffset 0 → 1 K", "blueprint")]
+    assert c.sent == [("notify.telegram_home", "Offset 0 → 1 K", "blueprint", "LWT trim")]
     # failed send -> persistent notification (Configure's persistent_enabled)
     c = _Coord({"notify_service": "notify.gone"}, ok=False)
     res = await bs.async_notify(hass, c, {"message": "m", "title": "T"})
@@ -211,6 +211,19 @@ async def test_notify_sends_like_the_alerts(hass: HomeAssistant, monkeypatch: py
     res = await bs.async_notify(hass, _Coord({"notify_service": "notify.x"}), {"message": "m", "persistent": True})
     await hass.async_block_till_done()
     assert res["sent"] and res["persistent"] and pn[-1].data["title"] == "Daikin Cycle ML"
+
+
+async def test_blueprint_persistent_notifications_are_scoped(hass: HomeAssistant) -> None:
+    created = async_mock_service(hass, "persistent_notification", "create")
+    common = {"message": "Heating stopped", "title": "Heating", "category": "stopped"}
+    for entry, owner in (("unit-a", "automation.a"), ("unit-b", "automation.a"),
+                         ("unit-a", "automation.b"), ("unit-a", "automation.a")):
+        await bs.async_notify(hass, None, {**common, "entry_id": entry, "automation": owner})
+    await hass.async_block_till_done()
+    cards = [call.data["notification_id"] for call in created]
+    assert len(set(cards)) == 3 and cards[0] == cards[3]
+    assert all(call.data["title"] == "Heating" for call in created)
+    assert all("unit-a" not in card and "automation.a" not in card for card in cards)
 
 
 async def test_notify_respects_quiet_hours(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -247,3 +260,119 @@ async def test_blueprint_detection_template_finds_the_real_sensor(hass: HomeAssi
         attr = Template("{{ (state_attr('%s', 'entity_map') or {}).get('sensor', {}).get('heating_curve_advice') }}"
                         % found, hass).async_render(parse_result=False)
         assert attr.startswith("sensor."), path.name
+
+
+@pytest.mark.parametrize(("language", "expected_title", "expected_room"), [
+    ("en", "Heating paused", "Indoor: 20.5 °C"),
+    ("nl", "Verwarming gepauzeerd", "Binnen: 20,5 °C"),
+    ("fr", "Chauffage en pause", "Intérieur: 20,5 °C"),
+    ("it", "Riscaldamento in pausa", "Interno: 20,5 °C"),
+])
+async def test_localized_room_notice_through_service(
+    hass: HomeAssistant, language: str, expected_title: str, expected_room: str,
+) -> None:
+    await _setup(hass, {"compressor_rps_threshold": 3, "notification_language": language})
+    created = async_mock_service(hass, "persistent_notification", "create")
+    hass.states.async_set("automation.room", "on", {"friendly_name": "Living room"})
+    payload = {
+        "title": "Heating paused", "message": "Indoor: 20.5 °C", "automation": "automation.room",
+        "category": "heating_paused", "localize_blueprint": True,
+        "notice_readings": {"room": 20.5, "target": 20.0, "outdoor": None, "cause": "warm_room"},
+    }
+    await hass.services.async_call(DOMAIN, "notify", payload, blocking=True)
+    await hass.async_block_till_done()
+    assert expected_title in created[-1].data["title"]
+    assert expected_room in created[-1].data["message"]
+    assert "automation.room" not in created[-1].data["message"]
+    if language != "en":
+        assert "Living room" in created[-1].data["message"]
+    assert "None" not in created[-1].data["message"]
+    await hass.services.async_call(DOMAIN, "notify", {
+        **payload, "title": "My message", "message": "Keep me 20.5", "localize_blueprint": False,
+    }, blocking=True)
+    await hass.async_block_till_done()
+    assert created[-1].data["title"] == "My message" and created[-1].data["message"] == "Keep me 20.5"
+
+
+async def test_notice_auto_locale_and_unstructured_body_fallback(hass: HomeAssistant) -> None:
+    await _setup(hass, {"compressor_rps_threshold": 3, "notification_language": "auto"})
+    hass.config.language = "fr"
+    created = async_mock_service(hass, "persistent_notification", "create")
+    await hass.services.async_call(DOMAIN, "notify", {
+        "title": "Curve sent", "message": "Cold point: -10 °C → 36 °C",
+        "category": "heating_curve_sent", "localize_blueprint": True,
+    }, blocking=True)
+    await hass.async_block_till_done()
+    assert created[-1].data["title"] == "Daikin Cycle ML · Courbe de chauffe envoyée"
+    assert created[-1].data["message"] == "Cold point: -10 °C → 36 °C"
+
+
+def test_localized_room_resume_has_owner_and_no_savings_claim() -> None:
+    from custom_components.daikin_cycle_ml.blueprint_notice_text import localized_notice
+
+    _, body = localized_notice({
+        "automation": "automation.room", "category": "heating_resumed", "localize_blueprint": True,
+        "notice_readings": {"owner": "Living room", "outdoor": -0.5, "cause": "frost", "room": False},
+    }, "fr", "Heating resumed", "Original")
+    assert "Automatisation: Living room" in body
+    assert "Extérieur: -0,5 °C" in body
+    assert "protection antigel" in body
+    assert "Économies" not in body and "Intérieur" not in body
+
+
+def test_official_notice_body_catalog_has_locale_parity() -> None:
+    from custom_components.daikin_cycle_ml import blueprint_notice_text as notice
+
+    assert notice._DETAIL.keys() == notice._BLUEPRINTS.keys()
+    for category in notice._DETAIL:
+        for locale in ("nl", "fr", "it"):
+            title, message = notice.localized_notice({
+                "category": category, "localize_blueprint": True,
+                "notice_readings": {"owner": "Living room"},
+            }, locale, "English fallback", "Untranslated fallback")
+            assert title != "English fallback"
+            assert message != "Untranslated fallback" and "Living room" in message
+
+
+def test_localized_release_values_and_curve_risk_are_preserved() -> None:
+    from datetime import UTC, datetime, timedelta, timezone
+
+    from custom_components.daikin_cycle_ml.blueprint_notice_text import localized_notice
+
+    def render(category, fields):
+        return localized_notice({
+            "category": category, "localize_blueprint": True, "notice_readings": fields,
+        }, "nl", "Title", "Fallback", zone=timezone(timedelta(hours=1)))[1]
+
+    assert "68,5 °F" in render("solar_boost_ended", {"restored": 68.5, "unit": "°F", "reason": "the grid delivers"})
+    assert "De woning neemt stroom af" in render("solar_boost_ended", {"restored": "off", "reason": "the grid delivers"})
+    assert "Herstelde waarde: uit" in render("hot_water_boost_ended", {"restored": "off", "reason": "window over"})
+    when = datetime(2026, 12, 15, 8, 30, tzinfo=UTC).timestamp()
+    assert "Begin: 09:30" in render("price_shift", {"start": when})
+    assert "Begin: 09:30" in render("good_moment_for_hot_water", {"start": "09:30"})
+    assert "Begin:" not in render("price_shift", {"start": "automation.room"})
+    note = render("heating_curve_sent", {"cold_out": -8, "cold_water": 35, "offset_reset": True})
+    assert "niet door de warmtepomp bevestigd" in note and "35 °C" in note and "0 K" in note
+    assert "meer dan 50" in render("curve_sync_refused", {"problem": "budget", "writes": 30})
+
+
+def test_localized_room_notice_does_not_repeat_owner_id() -> None:
+    from custom_components.daikin_cycle_ml.blueprint_notice_text import localized_notice
+
+    _, body = localized_notice({
+        "automation": "automation.room", "category": "heating_resumed", "localize_blueprint": True,
+        "notice_readings": {"owner": "automation.room", "cause": "cold_room"},
+    }, "it", "Heating resumed", "Original")
+    assert "automation.room" not in body
+    assert "più fredda" in body
+
+
+def test_persistent_warning_locales() -> None:
+    from custom_components.daikin_cycle_ml.blueprint_notice_text import persistent_warnings
+
+    expected = {"trim_fixed_water", "trim_thermostat", "learning_unverified"}
+    for language in ("nl", "fr", "it"):
+        cards = persistent_warnings(language)
+        assert cards.keys() == expected
+        assert all(title and message for title, message in cards.values())
+    assert persistent_warnings("en") == {}

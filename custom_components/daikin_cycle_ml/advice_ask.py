@@ -14,6 +14,7 @@ advice and this week's score in one message, quiet hours respected.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -33,22 +34,22 @@ OPT_DIGEST = "advice_digest_enabled"
 DIGEST_HOUR = 18          # local time; before the usual quiet hours
 
 TEXTS: dict[str, dict[str, str]] = {
-    "en": {"ask": "Daikin Cycle ML - apply this advice?", "apply": "Apply", "dismiss": "Dismiss",
+    "en": {"automation": "Automation", "ask": "Daikin Cycle ML - apply this advice?", "apply": "Apply", "dismiss": "Dismiss",
            "why": "Why", "effect": "Effect", "when": "When",
            "card": "Apply or dismiss it in the Efficiency card (Control → Advice).",
            "digest": "Daikin Cycle ML - advice today", "none": "No open advice.",
            "score": "This week: {advice} advice, {followed} followed, {right} of {scored} right."},
-    "nl": {"ask": "Daikin Cycle ML - dit advies toepassen?", "apply": "Toepassen", "dismiss": "Negeren",
+    "nl": {"automation": "Automatisering", "ask": "Daikin Cycle ML - dit advies toepassen?", "apply": "Toepassen", "dismiss": "Negeren",
            "why": "Waarom", "effect": "Effect", "when": "Wanneer",
            "card": "Pas het toe of negeer het in de Efficiency-kaart (Control → Advice).",
            "digest": "Daikin Cycle ML - advies vandaag", "none": "Geen open advies.",
            "score": "Deze week: {advice} adviezen, {followed} gevolgd, {right} van {scored} juist."},
-    "fr": {"ask": "Daikin Cycle ML - appliquer ce conseil ?", "apply": "Appliquer", "dismiss": "Ignorer",
+    "fr": {"automation": "Automatisation", "ask": "Daikin Cycle ML - appliquer ce conseil ?", "apply": "Appliquer", "dismiss": "Ignorer",
            "why": "Pourquoi", "effect": "Effet", "when": "Quand",
            "card": "Appliquez-le ou ignorez-le dans la carte Efficiency (Control → Advice).",
            "digest": "Daikin Cycle ML - conseils du jour", "none": "Aucun conseil ouvert.",
            "score": "Cette semaine : {advice} conseils, {followed} suivis, {right} sur {scored} justes."},
-    "it": {"ask": "Daikin Cycle ML - applicare questo consiglio?", "apply": "Applica", "dismiss": "Ignora",
+    "it": {"automation": "Automazione", "ask": "Daikin Cycle ML - applicare questo consiglio?", "apply": "Applica", "dismiss": "Ignora",
            "why": "Perché", "effect": "Effetto", "when": "Quando",
            "card": "Applicalo o ignoralo nella scheda Efficiency (Control → Advice).",
            "digest": "Daikin Cycle ML - consigli di oggi", "none": "Nessun consiglio aperto.",
@@ -62,10 +63,12 @@ def texts(coord: Any) -> dict[str, str]:
     return TEXTS.get(lang[:2], TEXTS["en"])
 
 
-def advice_lines(rec: Mapping[str, Any], t: Mapping[str, str]) -> list[str]:
+def advice_lines(rec: Mapping[str, Any], t: Mapping[str, str], hass: HomeAssistant | None = None) -> list[str]:
     """One advice as message lines: what, when, why, effect."""
-    who = str(rec.get("automation") or "").split(".", 1)[-1]
-    lines = [f"{who}: {rec.get('action')}"]
+    entity = hass.states.get(str(rec.get("automation") or "")) if hass is not None else None
+    who = (entity.attributes.get("friendly_name") or t["automation"]) if entity is not None else t["automation"]
+    action = re.sub(r"\s*\((?:climate|number|switch)\.[a-z0-9_]+\)", "", str(rec.get("action") or ""))
+    lines = [f"{who}: {action}"]
     for key, label in (("best_time", "when"), ("why", "why"), ("comfort", "effect")):
         if rec.get(key):
             lines.append(f"{t[label]}: {rec[key]}")
@@ -92,7 +95,7 @@ async def async_send(hass: HomeAssistant, coord: Any, title: str, lines: list[st
     sent = False
     if "." in svc:
         data = {"actions": actions, "tag": tag} if actions else None
-        sent = bool(await coord._dispatch_notify(svc, f"{title}\n{message}", context="advice", data=data))
+        sent = bool(await coord._dispatch_notify(svc, message, context="advice", data=data, title=title))
     if not sent and bool(opts.get("persistent_enabled", True)) and hass.services.has_service(
             "persistent_notification", "create"):
         await hass.services.async_call("persistent_notification", "create", {
@@ -108,16 +111,16 @@ async def async_ask(hass: HomeAssistant, coord: Any, rec: Mapping[str, Any]) -> 
     rid = str(rec["id"])
     actions = [{"action": f"{APPLY}|{rid}", "title": t["apply"]},
                {"action": f"{DISMISS}|{rid}", "title": t["dismiss"]}]
-    return await async_send(hass, coord, t["ask"], [*advice_lines(rec, t), t["card"]], actions,
+    return await async_send(hass, coord, t["ask"], [*advice_lines(rec, t, hass), t["card"]], actions,
                             tag="advice_" + rid.split(":", 1)[0].replace(".", "_"))
 
 
-def digest_lines(state: Mapping[str, Any], now: float, t: Mapping[str, str]) -> list[str]:
+def digest_lines(state: Mapping[str, Any], now: float, t: Mapping[str, str], hass: HomeAssistant | None = None) -> list[str]:
     """The open advice and this week's score."""
     lines: list[str] = []
     for rec in adv.open_advice(state, now):
         if rec.get("action"):
-            lines += ["", *advice_lines(rec, t)]
+            lines += ["", *advice_lines(rec, t, hass)]
     s = adv.score(state, now, 7)
     lines = [t["score"].format(**{k: s.get(k) or 0 for k in ("advice", "followed", "right", "scored")})] + (
         lines or ["", t["none"]])
@@ -128,7 +131,7 @@ async def async_digest(hass: HomeAssistant, coord: Any, state: Mapping[str, Any]
     if not bool((getattr(coord, "options", None) or {}).get(OPT_DIGEST, False)):
         return {"sent": False, "reason": "off"}
     t = texts(coord)
-    return await async_send(hass, coord, t["digest"], digest_lines(state, time.time(), t), tag="advice_digest")
+    return await async_send(hass, coord, t["digest"], digest_lines(state, time.time(), t, hass), tag="advice_digest")
 
 
 def digest_due(last_day: str | None) -> str | None:

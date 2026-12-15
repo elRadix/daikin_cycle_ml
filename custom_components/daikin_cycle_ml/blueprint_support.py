@@ -18,6 +18,7 @@ notification.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import time
@@ -33,6 +34,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .blueprint_notice_text import localized_notice, persistent_warnings
 from .const import (
     ATTR_DEFROST_OPERATION,
     CONF_HEATING_SYSTEM,
@@ -50,6 +52,7 @@ from .engine import price_shift as _price_shift
 from .engine import season as _season
 from .engine import solar_boost as _solar_boost
 from .ha_clock import ha_timezone
+from .engine.alert_texts import resolve_language
 from .temperature_sensor import read_configured_temperature_c
 
 _LOGGER = logging.getLogger(__name__)
@@ -368,6 +371,7 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         "outdoor_c": outdoor,
         "room_c": room,
         "temperature_unit": str(getattr(units, "temperature_unit", "°C")),
+        "persistent_notices": persistent_warnings(resolve_language(opts, lang)),
         "room_setpoint_c": setpoint,
         # #634: entity / controller / profile: the trim follows only a setpoint someone chose
         "room_setpoint_source": sp_src,
@@ -467,6 +471,10 @@ SCHEMA_NOTIFY = vol.Schema({
     vol.Required(ATTR_MESSAGE): vol.All(cv.string, vol.Length(min=1, max=4000)),
     vol.Optional(ATTR_TITLE): vol.All(cv.string, vol.Length(max=200)),
     vol.Optional(ATTR_ENTRY_ID): cv.string,
+    vol.Optional("automation"): vol.Any("", cv.entity_id),
+    vol.Optional("category"): vol.All(cv.string, vol.Length(max=80)),
+    vol.Optional("localize_blueprint"): cv.boolean,
+    vol.Optional("notice_readings"): dict,
     vol.Optional(ATTR_QUIET, default=True): cv.boolean,
     vol.Optional(ATTR_PERSISTENT): cv.boolean,
 })
@@ -486,7 +494,7 @@ def _quiet_now(opts: dict[str, Any], now: float, *, zone: tzinfo | None = None) 
 
 
 def _slug(text: str) -> str:
-    """Stable notification id per title: one card per blueprint, replaced."""
+    """Readable prefix for persistent notification identifiers."""
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:40] or "message"
 
 
@@ -495,21 +503,35 @@ async def async_notify(hass: HomeAssistant, coord: Any, data: dict[str, Any]) ->
     opts = dict(getattr(coord, "options", None) or {})
     title = str(data.get(ATTR_TITLE) or "").strip()
     message = str(data[ATTR_MESSAGE])
-    text = f"{title}\n{message}" if title else message
+    language = resolve_language(opts, hass.config.language)
+    fields = data.get("notice_readings")
+    if fields:
+        owner = hass.states.get(str(data.get("automation") or ""))
+        if owner is not None and (name := owner.attributes.get("friendly_name")):
+            data = {**data, "notice_readings": {**fields, "owner": name}}
+    title, message = localized_notice(data, language, title, message, zone=ha_timezone(hass))
     if data.get(ATTR_QUIET, True) and _quiet_now(opts, time.time(), zone=ha_timezone(hass)):
         return {"sent": False, "persistent": False, "reason": "quiet_hours"}
     svc = str(opts.get("notify_service") or "")
     sent = False
     if "." in svc:
-        sent = bool(await coord._dispatch_notify(svc, text, context="blueprint"))
+        sent = bool(await coord._dispatch_notify(svc, message, context="blueprint", title=title))
     persistent = data.get(ATTR_PERSISTENT)
     if persistent is None:
         persistent = not sent and bool(opts.get("persistent_enabled", True))
     if persistent:
+        entry = data.get(ATTR_ENTRY_ID) or getattr(getattr(coord, "entry", None), "entry_id", "")
+        automation = data.get("automation", "")
+        category = data.get("category") or title
+        card_id = f"{DOMAIN}_blueprint_{_slug(category)}"
+        if entry or automation or data.get("category"):
+            # Separate scopes without exposing raw entry or entity IDs.
+            digest = hashlib.sha256(repr((entry, automation, category)).encode()).hexdigest()[:20]
+            card_id += f"_{digest}"
         await hass.services.async_call(
             "persistent_notification", "create",
             {"title": title or "Daikin Cycle ML", "message": message,
-             "notification_id": f"{DOMAIN}_blueprint_{_slug(title)}"},
+             "notification_id": card_id},
             blocking=False)
     return {"sent": sent, "target": svc or None, "persistent": bool(persistent),
             "reason": None if sent or persistent else "no_target"}

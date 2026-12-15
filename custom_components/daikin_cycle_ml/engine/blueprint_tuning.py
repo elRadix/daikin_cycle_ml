@@ -19,14 +19,14 @@ from typing import Any
 # The versions this release ships (blueprints/*/daikin_cycle_ml/*.yaml;
 # tests/test_625_blueprint_settings.py pins them to the files).
 BLUEPRINT_VERSIONS: dict[str, str] = {
-    "damped_lwt_comfort_trim": "1.9.2",
-    "room_temp_climate_start_stop": "1.5.4",
-    "mild_weather_turnover_guard": "1.7.3",
-    "learning_phase_guard": "1.3.2",
-    "p1p2_curve_sync": "1.3.1",
-    "smart_hot_water": "1.1.4",          # #642 PR 2; beta.2 move mode
-    "solar_boost": "1.0.3",              # #641 PR 4
-    "cheap_hours_preheat": "1.0.4",      # #643 PR 4
+    "damped_lwt_comfort_trim": "1.9.3",
+    "room_temp_climate_start_stop": "1.5.5",
+    "mild_weather_turnover_guard": "1.7.4",
+    "learning_phase_guard": "1.3.3",
+    "p1p2_curve_sync": "1.3.2",
+    "smart_hot_water": "1.1.5",          # #642 PR 2; beta.2 move mode
+    "solar_boost": "1.0.4",              # #641 PR 4
+    "cheap_hours_preheat": "1.0.5",      # #643 PR 4
 }
 BLUEPRINT_DOMAIN: dict[str, str] = dict.fromkeys(BLUEPRINT_VERSIONS, "automation")
 BLUEPRINT_DOMAIN["p1p2_curve_sync"] = "script"

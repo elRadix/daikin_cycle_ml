@@ -61,7 +61,7 @@ async def test_trim_advises_without_writing(hass: HomeAssistant, tmp_path: Path,
     assert not calls["number.set_value"] and not calls["daikin_cycle_ml.notify"]
     [adv] = _advice(calls)
     assert adv["action"] == "Water offset 0 → 1 K" and adv["best_time"] == "now"
-    assert adv["blueprint"] == "damped_lwt_comfort_trim" and adv["version"] == "1.9.2"   # #653; #676 merge: 1.9.1
+    assert adv["blueprint"] == "damped_lwt_comfort_trim" and adv["version"] == "1.9.3"   # #653; #676 merge: 1.9.1
     assert adv["entity"] == "number.hp_leaving_water_offset" and adv["comfort_k"] == 1
     assert adv["comfort"] == "warmer room within about 2.0 h" and adv["expires_h"] == 2
     assert adv["confidence"] == "high" and "Room 20.0 °C" in adv["why"]
@@ -109,7 +109,7 @@ async def test_room_advises_stop_without_switching(hass: HomeAssistant, tmp_path
     await _run(hass)
     assert not calls["climate.set_hvac_mode"] and not calls["daikin_cycle_ml.notify"]
     [adv] = _advice(calls)
-    assert adv["action"] == "Stop the heating (climate.hp_room)" and adv["version"] == "1.5.4"
+    assert adv["action"] == "Stop the heating (climate.hp_room)" and adv["version"] == "1.5.5"
     assert adv["comfort_k"] < 0 and adv["comfort"].startswith("no heat") and adv["confidence"] == "medium"
     assert adv["entity"] == "climate.hp_room" and "room 21.6" in adv["why"]
     # a person switched it off; a frosty night: start
@@ -141,7 +141,7 @@ async def test_guard_advises_hold_and_release(hass: HomeAssistant, tmp_path: Pat
     await _run(hass)
     assert not calls["select.select_option"]
     adv = _advice(calls)[-1]          # the time pattern may run it too: the same advice
-    assert adv["action"] == "Hold the heat pump back (quiet_mode)" and adv["version"] == "1.7.3"
+    assert adv["action"] == "Hold the heat pump back (quiet_mode)" and adv["version"] == "1.7.4"
     assert adv["comfort_k"] < 0 and adv["confidence"] == "high"
     hass.states.async_set("select.hc_quiet_quiet_mode", "Always on")
     attrs["automation"]["outdoor_c"] = 6.5
@@ -168,7 +168,7 @@ async def test_learning_guard_advises_the_pause(hass: HomeAssistant, tmp_path: P
     await _run(hass)
     [adv] = _advice(calls)
     assert adv["action"] == "Pause automation.trim while the heating-curve advice learns"
-    assert adv["version"] == "1.3.2" and "comfort_k" not in adv and adv["expires_h"] == 24
+    assert adv["version"] == "1.3.3" and "comfort_k" not in adv and adv["expires_h"] == 24
     assert hass.states.get("automation.trim").state == "on"
     _open(hass, "automation.bp", adv["action"])
     attrs["automation"].update(curve_learning=False, curve_advice="keep")
@@ -194,11 +194,11 @@ async def test_sync_proposes_the_changed_points_first(hass: HomeAssistant, tmp_p
     assert not calls["number.set_value"]
     [adv] = _advice(calls)
     assert adv["action"] == "Write 1-02 35 → 33, 1-03 25 → 24.5" and adv["best_time"] == "now"
-    assert adv["version"] == "1.3.1" and adv["entity"] == "number.hc_fs_1_00"
+    assert adv["version"] == "1.3.2" and adv["entity"] == "number.hc_fs_1_00"
     assert "water 33 °C at -10 °C outdoor" in adv["why"]
     msg = calls["daikin_cycle_ml.notify"][0].data
     assert msg["title"] == "Daikin Cycle ML - proposed heating curve"
-    assert msg["message"].startswith("Would write 1-02 35 → 33") and "Nothing was written." in msg["message"]
+    assert "Cold point: -10 °C outdoors → 33 °C water" in msg["message"] and "Nothing was written." in msg["message"]
 
 
 async def test_sync_proposal_says_when_it_cannot_write(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -212,5 +212,5 @@ async def test_sync_proposal_says_when_it_cannot_write(hass: HomeAssistant, tmp_
     assert adv["action"] == "" and adv["no_advice_reason"] == "the curve on the unit already matches"
     assert adv["best_time"].startswith("not now: the bridge write budget is 30")
     msg = calls["daikin_cycle_ml.notify"][0].data["message"]
-    assert msg.startswith("The curve on the unit already matches.") and "cannot be now" in msg
+    assert "The curve on the unit already matches." in msg and "cannot be now" in msg
     assert not calls["number.set_value"]

@@ -5,6 +5,12 @@ Blueprints → ⋮ → Re-import blueprint); your automations keep their setting
 With Daikin Cycle ML after 1.38.0 the Efficiency card can also update it
 (Control → Blueprint updates).
 
+## [1.5.5] - 2026-12-15
+
+### Changed
+
+- Identify the automation and keep its blueprint notifications separate (#968, #969).
+
 ## [1.5.4] - 2026-12-15
 
 ### Fixed
