@@ -282,7 +282,6 @@ const ctx = vm.createContext({ window: win, Intl, Date, Math, JSON, Object, Arra
 for (const f of D.files) vm.runInContext(fs.readFileSync(f, 'utf8'), ctx);
 const P = win.DaikinEfficiencyCardParts;
 const f = { fill: (s, o) => String(s).replace(/\{(\w+)\}/g, (_, k) => (o && o[k] !== undefined ? o[k] : "")), time: () => "12:00", n1: (x) => String(x) };
-P.ui = { sec: (ui, id, title, sum, worst, body) => `<sec data-sec="${id}">${sum}${body}</sec>`, status: () => "", saveOpen() {} };
 const out = {};
 for (const lang of ["en", "nl", "fr", "it"]) for (const trim of ["room_thermostat", "fixed_setpoint", "ok"]) {
   const m = { lang, ctl: { state: "manual", names: {}, edit: {}, a: { blueprints: {}, unit_control: { trim } } } };
@@ -302,7 +301,9 @@ TEXT = {"en": {"limited": "Less effect here", "unsuitable": "Not for this unit"}
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_control_tab_warns_and_recommends_room_start_stop() -> None:
-    files = [str(FRONT / n) for n in ("dcm-efficiency-data.js", "dcm-efficiency-ctltext.js", "dcm-efficiency-control.js")]
+    files = [str(FRONT / n) for n in (
+        "dcm-efficiency-data.js", "dcm-efficiency-ui.js", "dcm-efficiency-ctltext.js", "dcm-efficiency-control.js",
+    )]
     res = subprocess.run(["node", "-e", NODE], input=json.dumps({"files": files}), capture_output=True, text=True, check=True)
     html = json.loads(res.stdout)
     for lang in ("en", "nl", "fr", "it"):
