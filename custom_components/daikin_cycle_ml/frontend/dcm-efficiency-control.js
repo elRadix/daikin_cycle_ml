@@ -123,7 +123,7 @@
     }
     return `<li class="bp ${lvl}" data-bp-row="${esc(auto)}"><div class="bph">${ICON[lvl]} <b>${name}</b> <span class="muted">${esc(t.names[bp.blueprint] || bp.blueprint || "")}`
       + `${ctrl.version ? " · " + esc(ctrl.version) : ""}</span> <span class="bpv ${lvl}">${esc(t.vd[bp.verdict] || bp.verdict)}</span></div>`
-      + (why ? `<div class="bpw">${esc(why)}</div>` : "") + (lastTxt ? `<div class="muted">${esc(lastTxt)}</div>` : "") + gainLine(c, auto, bp, t, f)
+      + (why ? `<div class="bpw">${esc(why)}</div>` : "") + (lastTxt ? `<div class="muted">${esc(lastTxt)}</div>` : "") + gainLine(c, auto, bp, t, f) + trial(c.a, bp.blueprint, t, f)
       + trimArrival(ctrl, bp, t, f)
       + (P.safety ? P.safety.ready(c, bp, f) : "")   /* #646 §4 §5 */
       + `<div class="bpb">${btns}</div>` + (P.bpsync ? P.bpsync.badge(c, auto, ui) : "") + links(c, auto, bp.blueprint, t) + `</li>`;   /* #625 */
@@ -211,7 +211,20 @@
   /* #629: room thermostat control / fixed setpoint -> the comfort trim cannot work (fixed) or
      has less effect (#666: room thermostat, the offset is still written) */
   const unitBad = (uc) => (uc && ["room_thermostat", "fixed_setpoint"].includes(uc.trim) ? uc.trim : null);
-  function catalog(bps, t, fresh, uc, missed, f, lang) {
+  function trial(a, id, t, f) {
+    const x = t.trial, preview = a && a.blueprint_trial, item = preview && (preview.candidates || {})[id];
+    if (!item) return "";
+    const esc = P.data.esc, replay = ((a.backtest || {}).blueprints || {})[id];
+    const supported = item.historical_backtest === true && replay && Number.isFinite(replay.kwh_saved);
+    const status = Object.hasOwn(x.status, item.status) ? x.status[item.status] : x.status.waiting;
+    const valid = [item.eligible_days, item.scored_days, preview.need_days].every(Number.isInteger)
+      && item.eligible_days >= item.scored_days && item.scored_days >= 0 && preview.need_days > 0;
+    return `<div class="note" data-bp-trial="${esc(id)}"><b>${esc(x.title)}</b> · ${esc(status)}`
+      + `<div>${esc(supported ? f.fill(x.estimate, { n: replay.kwh_saved }) : x.no_estimate)}</div>`
+      + (valid ? `<div>${esc(f.fill(x.progress, { n: item.eligible_days, s: item.scored_days, goal: preview.need_days }))}</div>` : "")
+      + `<div class="muted">${esc(item.reason === "no_exact_engine" ? x.no_exact : x.preview)} ${esc(x.installed)}</div></div>`;
+  }
+  function catalog(bps, t, fresh, uc, missed, f, lang, attrs) {
     const esc = P.data.esc, x = t.add, bad = unitBad(uc);
     const used = new Set(Object.values(bps || {}).map((b) => b.blueprint));
     const order = bad ? CATALOG.slice(1, 2).concat(CATALOG.slice(2), CATALOG.slice(0, 1)) : CATALOG;
@@ -224,7 +237,7 @@
       + `<div class="bpw">${esc(x.what[id])}</div><div class="muted">${esc(x.needs[id])}</div>`
       + (id === "solar_boost" && missed ? `<div class="note" data-missed="1">☀ ${esc(f.fill(x.missed, { day: new Date(missed.day + "T12:00:00").toLocaleDateString(lang, { day: "numeric", month: "short" }),
         exp: missed.export_kwh, grid: missed.grid_kwh, kwh: missed.could_kwh }))}</div>` : "")
-      + `<div class="bpb">${link(importUrl(id, kind), "➕ " + x.btn, "imp")} ${link(manualUrl(id), "📘 " + t.manual, "go")}</div></li>`).join("");
+      + trial(attrs, id, t, f) + `<div class="bpb">${link(importUrl(id, kind), "➕ " + x.btn, "imp")} ${link(manualUrl(id), "📘 " + t.manual, "go")}</div></li>`).join("");
     return (fresh ? `<div class="note">${esc(x.intro)}</div>` : "")
       + `<ul class="bps">${items}</ul><div class="note">${esc(x.steps)}</div>`
       + `<div class="note">${link(MY_BLUEPRINTS, "📂 " + x.open, "")} · ${link(GUIDE, "📘 " + t.guide, "")}</div>`;
@@ -306,7 +319,7 @@
   function addRow(bps, t, ui, fresh, uc, m, f) {
     const used = new Set(Object.values(bps || {}).map((b) => b.blueprint));
     const n = fresh ? CATALOG.length : CATALOG.filter(([id]) => !used.has(id)).length;
-    const body = catalog(bps, t, fresh, uc, m && m.missed, f, m && m.lang), first = unitBad(uc) ? CATALOG[1][0] : CATALOG[0][0];
+    const body = catalog(bps, t, fresh, uc, m && m.missed, f, m && m.lang, m && m.ctl && m.ctl.a), first = unitBad(uc) ? CATALOG[1][0] : CATALOG[0][0];
     if (!body) return `<div class="note">📘 <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${P.data.esc(t.guide)}</a></div>`;
     const ov = ui.open && typeof ui.open["ctl-add"] === "boolean" ? ui : Object.assign({}, ui, { open: Object.assign({}, ui.open, { "ctl-add": fresh }) });
     return P.ui.sec(ov, "ctl-add", fresh ? t.add.title : t.add.more, fresh ? t.add.rec + ": " + t.names[first] : String(n), "", body);

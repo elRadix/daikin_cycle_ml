@@ -1034,6 +1034,21 @@ The Efficiency card's Control tab shows both under every blueprint:
 *Ready 2 of 4. Missing: ...* with where to set it, and *Backtest, last 30
 days: would have saved ...* or why there is no figure.
 
+### Preview a blueprint before installing
+
+In **Efficiency → Control → Add blueprints**, the read-only preview appears
+on supported catalog entries even before you create an automation. The
+historical potential is an open-loop estimate, not savings measured on your
+heat pump. A negative estimate means the model predicts higher consumption;
+if the data or model cannot produce a figure, the card says so.
+
+The trial also shows days with suitable data and days scored, where available.
+Neither figure counts days since installation. There is no equivalent
+pre-install trial for some blueprints. When the card says *Preview only*, none
+of this evidence transfers to the installed automation's Act checks. Install
+in Advise and let that automation build its own evidence. The preview does
+not install, enable, or run the blueprint.
+
 **The act gate** ([#653](https://github.com/elRadix/daikin_cycle_ml/issues/653)).
 A blueprint that writes to the heat pump (comfort trim 1.9.0, mild-weather
 guard 1.7.0, room start / stop 1.5.0) acts, or asks, only when:

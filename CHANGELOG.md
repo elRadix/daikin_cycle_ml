@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- Preview Room Start/Stop, Turnover Guard and Comfort Trim before installing
+  a blueprint. Efficiency → Control shows modeled historical potential and
+  days with enough new observations. The preview does not authorize control
+  or shorten the installed automation's Act trial (#1004).
+
 ## [2.0.0-beta.4] - 2026-12-15
 
 ### Added
