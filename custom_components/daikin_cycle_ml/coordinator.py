@@ -6364,7 +6364,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         if pending is not None and not pending.done():
             with contextlib.suppress(Exception):
                 await pending
-        names = ("_persist_runtime_acc", "_persist_energy_acc", "_persist_detector_state")
+        names: tuple[str, ...] = ("_persist_runtime_acc", "_persist_energy_acc", "_persist_detector_state")
         if getattr(self, "_hybrid_activity", None) is not None:
             names += ("_persist_hybrid_activity",)
         for _name in names:

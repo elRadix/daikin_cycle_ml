@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypeGuard
 
 PHASES = ("heat_pump_only_s", "combined_s", "boiler_only_s", "defrost_s", "unknown_s")
 ROLES = ("compressor_on", "compressor_hz", "gasboiler_active", "defrost")
@@ -19,6 +19,10 @@ def source_key(mapping: Mapping[str, str]) -> tuple[str, ...] | None:
     return ids if (ids[0] or ids[1]) and ids[2] and len(nonempty) == len(set(nonempty)) else None
 
 
+def _number(raw: Any) -> TypeGuard[float | int]:
+    return type(raw) in (float, int)
+
+
 def evidence(values: Mapping[str, Any]) -> tuple[bool | None, str]:
     def binary(role: str) -> bool | None:
         raw = values.get(role)
@@ -26,7 +30,7 @@ def evidence(values: Mapping[str, Any]) -> tuple[bool | None, str]:
 
     compressor = binary("compressor_on")
     hz = values.get("compressor_hz")
-    if type(hz) in (float, int) and math.isfinite(hz) and hz >= 0:
+    if _number(hz) and math.isfinite(hz) and hz >= 0:
         speed = hz > 0
         if compressor is not None and compressor != speed:
             compressor = None
@@ -100,8 +104,8 @@ class Activity:
 
         day_length = day_end - day_start
 
-        def bounded(raw: Any) -> bool:
-            return type(raw) in (int, float) and 0 <= raw <= day_length
+        def bounded(raw: Any) -> TypeGuard[float | int]:
+            return _number(raw) and 0 <= raw <= day_length
 
         phases = payload.get("phases")
         observed = payload.get("observed_s")
@@ -111,7 +115,7 @@ class Activity:
             or not bounded(observed) or observed + phases["unknown_s"] > day_length
             or sum(phases[k] for k in PHASES[:-1]) > observed
             or (compressor is not None and not bounded(compressor))
-            or (starts is not None and (type(starts) is not int or not bounded(starts)))
+            or (starts is not None and (type(starts) is not int or not 0 <= starts <= day_length))
         ):
             return
         self.phases = {k: float(phases[k]) for k in PHASES}
@@ -119,7 +123,7 @@ class Activity:
         self.compressor_s = float(compressor) if compressor is not None else None
         self.compressor_starts = starts
         last_ts = payload.get("last_ts")
-        if type(last_ts) in (float, int) and day_start <= last_ts < day_end:
+        if _number(last_ts) and day_start <= last_ts < day_end:
             # Keep the elapsed gap visible without restoring the last known
             # compressor/phase; an HA outage never proves a transition.
             self._last_ts = float(last_ts)

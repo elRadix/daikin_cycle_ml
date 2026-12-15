@@ -198,6 +198,7 @@ async def test_real_refresh_publishes_measured_activity_and_isolates_failure(has
     fixture = _load()
     freezer.move_to(fixture["base_time"])
     await hass.config.async_set_time_zone("UTC")
+    (tmp_path / ".storage").mkdir()
     hass.config.config_dir = str(tmp_path)
 
     def publish(on):
@@ -217,7 +218,7 @@ async def test_real_refresh_publishes_measured_activity_and_isolates_failure(has
         for on in (False, True, True):
             freezer.tick(30)
             publish(on)
-            await c.async_refresh()
+            c.async_set_updated_data(await c._async_update_data())
         values = sensor._attrs_daily_summary_recent(c.data, c)["hybrid_activity"]
         assert values["compressor_starts"] == 1 and values["compressor_s"] == 30
         assert c.data.state == "running"
@@ -225,7 +226,14 @@ async def test_real_refresh_publishes_measured_activity_and_isolates_failure(has
             m.setattr(c, "_tick_hybrid_activity", AsyncMock(side_effect=RuntimeError))
             freezer.tick(30)
             publish(True)
-            await c.async_refresh()
+            c.async_set_updated_data(await c._async_update_data())
             assert c.data.state == "running" and c.data.errors_total == 0
     finally:
         await _teardown(hass, entry)
+
+
+async def test_hybrid_save_before_first_observation_is_a_noop():
+    db = SimpleNamespace(async_set_model_state=AsyncMock())
+    c = _coordinator(SimpleNamespace(), db)
+    await c._persist_hybrid_activity()
+    db.async_set_model_state.assert_not_awaited()
