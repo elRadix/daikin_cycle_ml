@@ -64,6 +64,10 @@
 - Withhold the Planner’s current price when its last plan needs an
   update; the previous timeline stays available for reference (#1044).
 
+- Use the Home Assistant clock for Daily Summary run times, show both offsets
+  across clock changes, and label phase dates around midnight without changing
+  measured elapsed time (#1034).
+
 - Prevent duplicate native-card Settings saves while a save is pending, and
   discard late diagnostic responses after switching heat pumps (#1012).
 

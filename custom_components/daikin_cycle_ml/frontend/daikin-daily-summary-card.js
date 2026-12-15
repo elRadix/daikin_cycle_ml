@@ -563,6 +563,40 @@
   /* formatting                                                          */
   /* ------------------------------------------------------------------ */
 
+  function runClock(lang, timeZone, now) {
+    const dateOpts = { year:"numeric", month:"2-digit", day:"2-digit" };
+    const format = (opts) => new Intl.DateTimeFormat(lang, { timeZone, ...opts });
+    let dayKey;
+    try { dayKey = format(dateOpts); }
+    catch { timeZone = undefined; dayKey = format(dateOpts); }
+    const day = (ms) => dayKey.format(ms);
+    const today = day(now), weekday = format({ weekday:"short" });
+    const dateName = format({ month:"short", day:"numeric" });
+    const timeOpts = { hour:"2-digit", minute:"2-digit", hourCycle:"h23" };
+    const minute = format(timeOpts);
+    let exact, offsetClock;
+    try { offsetClock = format({ ...timeOpts, timeZoneName:"shortOffset" }); }
+    catch { offsetClock = null; }
+    const offset = (ms) => offsetClock?.formatToParts(ms).find((p) => p.type === "timeZoneName")?.value;
+    const crossesOffsets = (a, b) => offset(a) !== offset(b);
+    const datePrefix = (ms, show) => show ? dateName.format(ms) + " " : "";
+    const time = (ms, precise, distinguish) => {
+      const shown = precise ? (exact ||= format({ ...timeOpts, second:"2-digit" })) : minute;
+      return shown.format(ms) + (distinguish ? " " + offset(ms) : "");
+    };
+    return {
+      since: (ms) => (day(ms) === today ? "" : weekday.format(ms) + " ")
+        + time(ms, false, crossesOffsets(ms, now)),
+      range: (part) => {
+        const a = part.start * 1000, b = part.end * 1000;
+        const startDay = day(a), crossesDay = startDay !== day(b), distinguish = crossesOffsets(a, b);
+        const precise = part.start % 60 !== 0 || part.end % 60 !== 0;
+        return datePrefix(a, crossesDay || startDay !== today) + time(a, precise, distinguish)
+          + "–" + datePrefix(b, crossesDay) + time(b, precise, distinguish);
+      },
+    };
+  }
+
   function makeFmt(lang) {
     const nf1 = new Intl.NumberFormat(lang, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
     const nf0 = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
@@ -586,18 +620,6 @@
       wd: (day) => wd.format(date(day)),
       dm: (day) => dm.format(date(day)),
       time: (ts) => hm.format(new Date(ts)),
-      /* time today, weekday + time for an earlier day (#435: a run open since yesterday) */
-      since: (ts, nowMs, timeZone) => {
-        if (timeZone) {
-          try {
-            const clock = new Intl.DateTimeFormat(lang, { timeZone, hour: "2-digit", minute: "2-digit" });
-            const day = new Intl.DateTimeFormat(lang, { timeZone, weekday: "short" });
-            return (localDay(ts, timeZone) === localDay(nowMs, timeZone) ? "" : day.format(ts) + " ") + clock.format(ts);
-          } catch { /* use the browser clock when Home Assistant has no valid timezone */ }
-        }
-        const d = new Date(ts), n = new Date(nowMs);
-        return d.toDateString() === n.toDateString() ? hm.format(d) : wd.format(d) + " " + hm.format(d);
-      },
       date,
     };
   }
@@ -820,13 +842,14 @@
     const running = !!(cur && cur.state && !["idle", "unknown", "unavailable", "off"].includes(cur.state));
     const alertsA = at("alerts_today");
     const stamp = now || Date.now();
-    const hybrid = hybridToday(summary.hybrid_activity, stamp, hass?.config?.time_zone);
+    const timeZone = hass?.config?.time_zone;
+    const hybrid = hybridToday(summary.hybrid_activity, stamp, timeZone);
     const last = at("last_cycle");
     const lastEnd = nonnegative(last.end_ts);
     const lastEpisode = hybrid && last.mode === "heating" && lastEnd !== null && lastEnd <= stamp / 1000
       ? nonnegative(last.duration_min) : null;
     return {
-      ids, ok, lang, win, allDays, now: stamp,
+      ids, ok, lang, win, allDays, now: stamp, timeZone,
       model: specs.model ? String(specs.model).toUpperCase() : "",
       meta: [specs.family, num(specs.kw) ? num(specs.kw) + " kW" : "", specs.refrigerant]
         .filter((x) => x && String(x) !== "None").join(" · "),
@@ -931,20 +954,9 @@
     return seconds > 0 && seconds < 60 ? "<1 min" : f.dur(seconds / 60);
   }
 
-  function renderHybridSessions(h, t, f, ui) {
+  function renderHybridSessions(h, t, f, ui, clock) {
     if (h.sessions === null) return "";
     const msg = t.sessions, labels = t.hybrid.phases;
-    const makeClock = (timeZone, seconds) => new Intl.DateTimeFormat(f.lang, {
-      timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(seconds ? { second: "2-digit" } : {}),
-    });
-    let clock, exact;
-    try {
-      clock = makeClock(h.timeZone, false); exact = makeClock(h.timeZone, true);
-    } catch { clock = makeClock(undefined, false); exact = makeClock(undefined, true); }
-    const times = (part) => {
-      const fmt = part.start % 60 !== 0 || part.end % 60 !== 0 ? exact : clock;
-      return fmt.format(part.start * 1000) + "–" + fmt.format(part.end * 1000);
-    };
     const longest = h.sessions.reduce((a, session) => Math.max(a, session.end - session.start), 1);
     const legendPhases = new Set();
     const rows = h.sessions.map((session) => {
@@ -956,13 +968,13 @@
       }).join("");
       const detail = session.parts.map((part) =>
         `<li data-session-phase="${HYBRID_PHASES[part.phase]}"><i aria-hidden="true" class="hybrid-phase p${part.phase}"></i>`
-        + `<span>${esc(labels[part.phase])}</span><span>${esc(times(part))}</span><b>${esc(hybridDuration(part.end - part.start, f))}</b></li>`
+        + `<span>${esc(labels[part.phase])}</span><span>${esc(clock.range(part))}</span><b>${esc(hybridDuration(part.end - part.start, f))}</b></li>`
       ).join("");
       const bar = band ? `<span class="session-track" aria-hidden="true"><span style="width:${100 * duration / longest}%">${band}</span></span>` : "";
       const notes = [session.lastObservedActive ? msg.active : "", session.unknownStart ? msg.unknownStart : "",
         session.unknownEnd ? msg.unknownEnd : ""].filter(Boolean).join(" · ");
       return `<details class="hybrid-session" data-hybrid-session="${session.start}"${open}><summary>`
-        + `<span class="session-line"><b>${esc(times(session))}</b><span>${esc(msg.elapsed)}: ${esc(hybridDuration(duration, f))}</span></span>`
+        + `<span class="session-line"><b>${esc(clock.range(session))}</b><span>${esc(msg.elapsed)}: ${esc(hybridDuration(duration, f))}</span></span>`
         + (notes ? `<span class="muted session-active">${esc(notes)}</span>` : "")
         + bar + "</summary>"
         + (detail ? `<ol class="session-detail">${detail}</ol>` : `<p class="muted">${esc(msg.noPhases)}</p>`) + "</details>";
@@ -975,7 +987,7 @@
         + (key ? `<ul class="session-key">${key}</ul>` : "") + rows : `<p class="muted">${esc(msg.empty)}</p>`) + "</section>";
   }
 
-  function renderHybrid(td, t, f, ui) {
+  function renderHybrid(td, t, f, ui, clock) {
     const h = td.hybrid, msg = t.hybrid;
     const classified = h.observed > 0;
     const knownTimes = h.phases.map((v) => v || 0);
@@ -990,11 +1002,12 @@
       + tile(msg.compressorStarts, f.n0(h.starts)) + `</div>`
       + `<p class="muted hybrid-coverage">${esc(classified ? msg.coverage.replace("{time}", hybridDuration(h.observed, f)) : msg.noCoverage)}</p>`
       + `<ul class="hybrid-phases">${phases}</ul><p class="muted hybrid-evidence">${esc(msg.evidence)}</p></section>`
-      + renderHybridSessions(h, t, f, ui);
+      + renderHybridSessions(h, t, f, ui, clock);
   }
 
   function renderToday(m, t, f, ui) {
     const td = m.today;
+    const clock = td.started_at || td.hybrid?.sessions?.length ? runClock(m.lang, m.timeZone, m.now) : null;
     let s = "";
     const runFor = td.running && td.started_at ? Math.max(0, (m.now / 1000 - td.started_at) / 60) : td.duration_min;
     const hybridHeating = td.hybrid && td.running && td.mode === "heating";
@@ -1003,13 +1016,13 @@
       : (td.hybrid ? t.hybrid.idle : t.idle);
     s += `<div class="banner ${td.running ? "on" : ""}">`
       + `<span class="dot"></span><b>${td.running ? esc(MODE_ICON[td.mode] || "") + " " : ""}${esc(liveTitle)}</b>`
-      + (td.running && runFor !== null ? `<span class="muted">${hybridHeating ? "" : esc(t.run_for) + " "}${esc(f.dur(runFor))}${td.started_at ? " · " + esc(t.since) + " " + esc(f.since(td.started_at * 1000, m.now, td.hybrid?.timeZone)) : ""}</span>` : "")
+      + (td.running && runFor !== null ? `<span class="muted">${hybridHeating ? "" : esc(t.run_for) + " "}${esc(f.dur(runFor))}${td.started_at ? " · " + esc(t.since) + " " + esc(clock.since(td.started_at * 1000)) : ""}</span>` : "")
       + (td.running && td.live_score !== null ? `<span class="pill" style="background:${qColor(td.live_score)}">${esc(t.live_score)} ${esc(f.n0(td.live_score))}</span>` : "")
       + `</div>`;
     if (td.running && !td.last_cycle_known && (td.cycles || 0) === 0) s += `<div class="note">ℹ️ ${esc(t.first_run)}</div>`;
     if (td.hybrid) {
       if (td.lastEpisode !== null) s += `<div class="muted hybrid-last">${esc(t.hybrid.lastEpisode)}: <b>${esc(f.dur(td.lastEpisode))}</b></div>`;
-      s += renderHybrid(td, t, f, ui);
+      s += renderHybrid(td, t, f, ui, clock);
     }
     s += `<div class="tiles">`
       + tile(t.cycles_today, f.n0(td.cycles))
@@ -1281,7 +1294,7 @@
     .hybrid-phase.p2 { background: #e3953a; } .hybrid-phase.p3 { background: #44acaa; }
     .hybrid-phase.p4 { background: repeating-linear-gradient(130deg,var(--divider-color) 0 2px,var(--secondary-text-color) 2px 4px); }
     .session-detail { display: grid; list-style: none; margin: 8px 0 0; padding: 0; gap: 4px; font-size: .78em; }
-    .session-detail li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px;
+    .session-detail li { display: grid; grid-template-columns: auto minmax(3em, 1fr) minmax(0, auto) auto; gap: 4px;
       align-items: baseline; border-top: 1px solid var(--divider-color); padding-top: 4px; }
     .session-detail span { overflow-wrap: anywhere; }
     .session-detail b { white-space: nowrap; text-align: right; }

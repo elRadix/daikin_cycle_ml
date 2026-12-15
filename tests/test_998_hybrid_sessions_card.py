@@ -55,7 +55,7 @@ def test_chronological_sessions_keep_distinct_measurements_and_phase_evidence():
     assert "Boiler phases use demand as a proxy, not a burner measurement." in en
     assert "Start not observed" in en and "End not observed" in en
     assert "Unknown phase or sampling gap 00:23:30–00:24:00 <1 min" in en
-    assert "since Wed 12:30 PM" in en
+    assert "since Wed 12:30" in en and "since Wed 12:30 PM" not in en
 
 
 def test_stale_malformed_or_duplicate_sessions_do_not_invent_detail():
