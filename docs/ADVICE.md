@@ -48,6 +48,18 @@ in, the card says **Collecting** with the minutes it has.
 The top speed is the model profile's maximum (Configure → Model profile),
 else the highest speed learned. Without one the card judges on the gap only.
 
+## Flow and ΔT
+
+ΔT is the temperature difference between the leaving and return water.
+The Efficiency card compares it with a chart reference, not an equipment
+setting. A small ΔT can be normal at low heating output; a large ΔT is not
+proof of restricted flow. Neither alone is a reason to change pump speed.
+Keep the manufacturer’s required circulation. If the readings remain
+unusual during steady space heating, check whether the flow and water-temperature
+sensors are reporting and compare with similar runs. A reported zero during
+operation or a reading below the configured space-heating minimum is a
+separate flow warning, not a ΔT diagnosis.
+
 ## The backup heater
 
 | Situation | Verdict |
