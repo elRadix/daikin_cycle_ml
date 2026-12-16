@@ -3553,6 +3553,7 @@ class CycleDB:
         todo = [d for d in rows if not d.get("cycles") and d.get("runs")]
         for d in rows:
             d["quality_run"] = None
+            d["quality_run_version"] = None
         if not todo:
             return
         bounds: dict[int, tuple[float, float]] = {}
@@ -3562,7 +3563,7 @@ class CycleDB:
         lo = min(b[0] for b in bounds.values())
         hi = max(b[1] for b in bounds.values())
         async with conn.execute(
-            "SELECT start_ts, end_ts, mode, quality_score FROM cycles "
+            "SELECT start_ts, end_ts, mode, quality_score, quality_version FROM cycles "
             "WHERE end_ts IS NOT NULL AND start_ts < ? AND end_ts > ? "
             "AND COALESCE(is_transient, 0) = 0 AND quality_score IS NOT NULL",
             (hi, lo),
@@ -3570,15 +3571,16 @@ class CycleDB:
             runs = [tuple(r) for r in await cur.fetchall()]
         for d in todo:
             d_start, d_end = bounds[id(d)]
-            best: tuple[float, Any] | None = None
-            for r_start, r_end, r_mode, score in runs:
+            best: tuple[float, Any, int] | None = None
+            for r_start, r_end, r_mode, score, version in runs:
                 if (r_mode or "unknown") != (d.get("mode") or "unknown"):
                     continue
                 ov = min(float(r_end), d_end) - max(float(r_start), d_start)
                 if ov > 0 and (best is None or ov > best[0]):
-                    best = (ov, score)
+                    best = (ov, score, version)
             if best is not None:
                 d["quality_run"] = int(best[1])
+                d["quality_run_version"] = best[2]
 
     async def async_update_cycle_cluster(  # pragma: no cover
         self, cycle_id: int, cluster_id: int

@@ -1,5 +1,12 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.5.6] - 2026-12-16
+
+### Fixed
+
+- Keep individual quality scores visible without ranking or drawing a trend
+  across different scoring rules (#1173).
+
 ## [1.5.5] - 2026-12-16
 
 ### Fixed

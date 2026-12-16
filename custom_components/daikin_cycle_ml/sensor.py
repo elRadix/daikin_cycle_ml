@@ -44,6 +44,7 @@ from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, Dat
 from .engine.alert_texts import resolve_language as _resolve_language
 from .engine.attribute_compat import build_compat_view as _build_compat_view
 from .engine.cycle_detector import classify_mode
+from .engine.quality_scorer import LEGACY_QUALITY_VERSION, MIXED_QUALITY_VERSION, quality_version
 from .engine.runtime_source import (
     compressor_starts_today,
     daily_attrs,
@@ -635,13 +636,13 @@ def _compute_quality_today(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> float | None:
     """Average of closed cycle scores + live score for open cycle (#316)."""
-    cycles = c.store.cycles_today(_now())
-    closed = [
-        cy.get("quality_score") for cy in cycles
-        if cy.get("quality_score") is not None
-    ]
+    closed = [cy for cy in c.store.cycles_today(_now()) if cy.get("quality_score") is not None]
+    versions = (cy.get("quality_version", LEGACY_QUALITY_VERSION) for cy in closed)
+    if quality_version(versions) == MIXED_QUALITY_VERSION:
+        return None
+    # The low-ΔT rule change only affects completed cycles.
     live = getattr(s, "quality_live", None)
-    scores = list(closed)
+    scores = [cy["quality_score"] for cy in closed]
     if live is not None:
         scores.append(live)
     return _avg(scores)
