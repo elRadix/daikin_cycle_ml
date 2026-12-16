@@ -10,6 +10,7 @@ from dataclasses import fields, is_dataclass
 from enum import Enum
 from hashlib import sha256
 from pathlib import Path
+from threading import Lock
 from types import UnionType
 from typing import Any, BinaryIO, Self, cast, get_args, get_origin, get_type_hints
 
@@ -141,6 +142,10 @@ class SnapshotFile:
         self.directory = directory
         self._closed = False
         self._poisoned = False
+        self._driver_lock = Lock()
+        self._sync_attached = False
+        self._detached_driver: object | None = None
+        self._saving = False
         self._lease: BinaryIO = (directory / "mock-journal.lock").open("a+b")
         try:
             fcntl.flock(self._lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -162,10 +167,37 @@ class SnapshotFile:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    def close(self) -> None:
+    def attach_sync(self) -> None:
+        with self._driver_lock:
+            if self._closed or self._sync_attached or self._detached_driver is not None or self._saving:
+                raise FixtureUnavailable("fixture already has a driver or is closed")
+            self._sync_attached = True
+
+    def attach_detached(self) -> object:
+        with self._driver_lock:
+            if self._closed or self._sync_attached or self._detached_driver is not None or self._saving:
+                raise FixtureUnavailable("fixture already has a driver or is closed")
+            self._detached_driver = object()
+            return self._detached_driver
+
+    def _close(self) -> None:
+        if self._saving:
+            raise FixtureUnavailable("fixture writer is still draining")
         if not self._closed:
             self._closed = True
             self._lease.close()
+
+    def close(self) -> None:
+        with self._driver_lock:
+            if self._detached_driver is not None:
+                raise FixtureUnavailable("detached driver must close its own fixture")
+            self._close()
+
+    def close_detached(self, driver: object) -> None:
+        with self._driver_lock:
+            if self._detached_driver is None or driver is not self._detached_driver:
+                raise FixtureUnavailable("fixture driver mismatch")
+            self._close()
 
     @classmethod
     def create_pristine(cls, directory: Path, base: Snapshot) -> Self:
@@ -204,6 +236,23 @@ class SnapshotFile:
         return snapshot_io.read_capped(self.path, SIZE_LIMIT)
 
     def current(self, snapshot: Snapshot) -> bool:
+        return self._current_for(None, snapshot)
+
+    def current_detached(self, driver: object, snapshot: Snapshot) -> bool:
+        return driver is not None and self._current_for(driver, snapshot)
+
+    def _current_for(self, driver: object | None, snapshot: Snapshot) -> bool:
+        with self._driver_lock:
+            if self._detached_driver is not driver or self._saving:
+                return False
+            self._saving = True
+        try:
+            return self._current(snapshot)
+        finally:
+            with self._driver_lock:
+                self._saving = False
+
+    def _current(self, snapshot: Snapshot) -> bool:
         if self._closed or self._poisoned:
             return False
         try:
@@ -230,7 +279,26 @@ class SnapshotFile:
         return PersistStatus.COMMITTED_ACK_LOST if fault is Fault.LOSE_ACK else PersistStatus.COMMITTED
 
     def save(self, before: Snapshot, after: Snapshot, fault: Fault) -> PersistStatus:
-        if not self.current(before) or after.revision != before.revision + 1:
+        return self._save_for(None, before, after, fault)
+
+    def save_detached(self, driver: object, before: Snapshot, after: Snapshot) -> PersistStatus:
+        if driver is None:
+            return PersistStatus.UNKNOWN
+        return self._save_for(driver, before, after, Fault.NONE)
+
+    def _save_for(self, driver: object | None, before: Snapshot, after: Snapshot, fault: Fault) -> PersistStatus:
+        with self._driver_lock:
+            if self._detached_driver is not driver or self._saving:
+                return PersistStatus.UNKNOWN
+            self._saving = True
+        try:
+            return self._save(before, after, fault)
+        finally:
+            with self._driver_lock:
+                self._saving = False
+
+    def _save(self, before: Snapshot, after: Snapshot, fault: Fault) -> PersistStatus:
+        if not self._current(before) or after.revision != before.revision + 1:
             return PersistStatus.UNKNOWN
         try:
             blob = _pack(after)

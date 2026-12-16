@@ -80,12 +80,16 @@ class AsyncSnapshotIO:
 
     async def replace(self, payload: bytes) -> CommitDisposition:
         """Return a live byte outcome; never authorize a device operation."""
+        return await self._replace_once(partial(replace_bytes, self._path, payload))
+
+    async def _replace_once(self, work: Callable[[], ByteReplaceResult]) -> CommitDisposition:
+        """Complete one bounded byte operation under the same worker fence."""
         self._check_loop()
         if self._fenced:
             return CommitDisposition.UNKNOWN
         if self._worker is not None:
             return CommitDisposition.BEFORE_COMMIT_FAILURE
-        result = await self._single_operation(partial(replace_bytes, self._path, payload))
+        result = await self._single_operation(work)
         if (
             type(result) is not ByteReplaceResult
             or result.cleanup_ok is not True
