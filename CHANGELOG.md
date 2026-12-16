@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Show low or high ΔT as an observation, not a reason to change pump speed.
+  Explain the configured minimum-flow limit and keep warnings for reported
+  zero flow and heating flow below the configured minimum (#1173).
+
 - Stop treating unchanged P1/P2 readings as a bridge outage. The notification
   identifies P1/P2 and requires confirmed unavailability in Home Assistant;
   measurement freshness checks are unchanged (#1160).

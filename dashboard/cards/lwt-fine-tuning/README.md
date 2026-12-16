@@ -290,7 +290,7 @@ No action needed. Keep current setting. Re-check after significant outdoor swing
 ### Tracking error high (> 2°C)
 
 1. Recent defrost cycle — wait 15-30 minutes
-2. Low water flow — increase pump speed 1 step
+2. Possible restricted flow — verify the flow reading and compare with the system requirements; tracking error alone is not a reason to change pump speed.
 3. Aggressive heating curve — check slope
 4. Sensor lag — normal for small errors
 

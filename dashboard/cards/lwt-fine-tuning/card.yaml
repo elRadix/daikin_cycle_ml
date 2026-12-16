@@ -505,8 +505,8 @@ cards:
               var _okEn = _noTrack ? 'No data yet: there is no target setpoint to compare with.' : 'Very good. The curve tracks the setpoint almost perfectly.';
               if (!_noTrack && Math.abs(track) > 2) {
                 var msg = LANG === 'nl'
-                  ? `<b>Tracking Fout (${nf(track,1)}°C):</b> Dit is vrij hoog. De warmtepomp heeft moeite om het setpoint te bereiken.<br><br><b>Oplossing:</b> Dit komt vaak door een defrost, een te lage waterflow (verhoog de pompstand) of een te agressieve stooklijn.`
-                  : LANG === 'fr' ? `<b>Erreur de suivi (${nf(track,1)}°C) :</b> Ceci est assez élevé. La PAC peine à atteindre la consigne.<br><br><b>Solution :</b> Souvent causé par un cycle de dégivrage, un débit d'eau faible (augmentez la vitesse pompe), ou une loi d'eau trop agressive.` : `<b>Tracking Error (${nf(track,1)}°C):</b> This is quite high. The heat pump struggles to reach the setpoint.<br><br><b>Solution:</b> Often caused by a defrost cycle, low water flow (increase pump speed), or an aggressive heating curve.`;
+                  ? `<b>Tracking Fout (${nf(track,1)}°C):</b> Dit is vrij hoog. De warmtepomp heeft moeite om het setpoint te bereiken.<br><br><b>Oplossing:</b> Dit komt vaak door een defrost, een beperkte waterdoorstroming of een te agressieve stooklijn.`
+                  : LANG === 'fr' ? `<b>Erreur de suivi (${nf(track,1)}°C) :</b> Ceci est assez élevé. La PAC peine à atteindre la consigne.<br><br><b>Solution :</b> Souvent causé par un cycle de dégivrage, un débit d’eau insuffisant, ou une loi d'eau trop agressive.` : `<b>Tracking Error (${nf(track,1)}°C):</b> This is quite high. The heat pump struggles to reach the setpoint.<br><br><b>Solution:</b> Often caused by a defrost cycle, restricted flow, or an aggressive heating curve.`;
                 return warnHelper(msg);
               } else {
                 var msg = LANG === 'nl'
