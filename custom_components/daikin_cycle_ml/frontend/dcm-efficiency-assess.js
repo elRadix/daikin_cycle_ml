@@ -178,7 +178,7 @@
       return v("info", belowFlowLimit ? "w_dt_flow_limit" : "w_dt_low", { ...p, design: r1(design) });
     }
     if (L.dt > DT.high) return v("info", "w_dt_high", p);
-    return v("good", "w_ok", p);
+    return v("info", "w_dt_in_band", p);
   }
 
   function compressor(m) {
@@ -194,21 +194,19 @@
 
   function hydraulics(m) {
     const L = m.live, S = m.specs;
-    const DT = dtLimits(S);
-    const p = { flow: r1(L.flow), min: S.minFlow, dt: r1(L.dt) };
+    const p = { flow: r1(L.flow), min: S.minFlow };
     if (!L.running) return v("info", "h_idle", p);
     if (L.hydraulicsUnavailable || hydraulicInputUnavailable(L, "flow") || L.flow === null || L.flow < 0) return v("info", "h_no_sensor", p);
     /* A still-open cycle is not proof of demand once the compressor
        reports off. Keep measured flow visible without claiming a fault. */
     if (L.compressorOffWithoutAux) return v("info", "h_observed", p);
     if (L.flow === 0) return v("bad", "h_no_flow", p);
-    if (L.mode !== "heating" || L.defrost) return v("info", "h_observed", p);
-    if (S.minFlow !== null && L.flow < S.minFlow) return v("bad", "h_below_min", p);
-    /* An out-of-band ΔT is described once, in the water assessment.
-       It cannot independently establish a hydraulic fault. */
-    if (dtComparisonPaused(L, m.now) || hydraulicInputUnavailable(L, "supply")
-      || hydraulicInputUnavailable(L, "return") || L.dt === null || L.dt < DT.low || L.dt > DT.high) return v("info", "h_observed", p);
-    return v("good", "h_ok", p);
+    if (L.mode === "heating" && !L.defrost && S.minFlow !== null && L.flow < S.minFlow) {
+      return v("bad", "h_below_min", p);
+    }
+    /* The water assessment already describes the ΔT band. A flow value
+       and the same ΔT reading do not independently confirm adequacy. */
+    return v("info", "h_observed", p);
   }
 
   function comfort(m) {

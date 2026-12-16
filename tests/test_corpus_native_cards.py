@@ -204,7 +204,7 @@ def test_corpus_prod1_verdicts(replay):
     # prod-1 on 1.26.0: COP 6.27 at 8.2 °C outdoor / 33 °C water, flow 14.1, ΔT 5.7
     v = replay["epra12eav3_1_26_0_441e207ca5_202611200641"]["v"]
     assert v["cop"] == ["good", "cop_ok"]
-    assert v["water"] == ["good", "w_ok"] and v["hydraulics"] == ["good", "h_ok"]
+    assert v["water"] == ["info", "w_dt_in_band"] and v["hydraulics"] == ["info", "h_observed"]
     assert v["comfort"] == ["good", "r_ok"]
 
 

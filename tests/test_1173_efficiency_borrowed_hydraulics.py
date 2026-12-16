@@ -84,7 +84,7 @@ async def test_auto_marks_only_exact_borrowed_unavailable_hydraulic_inputs(
         if "flow" in expected:
             assert v["hydraulics"] == ["info", "h_no_sensor"], label
         if label == "flow_only":
-            assert v["water"] == ["good", "w_ok"]
+            assert v["water"] == ["info", "w_dt_in_band"]
         if "return" in expected:
             assert v["water"] == ["info", "w_no_dt"], label
         if "supply" in expected:

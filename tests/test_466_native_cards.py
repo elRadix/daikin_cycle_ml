@@ -54,8 +54,8 @@ def test_default_target_is_five_kelvin(out):
 
 
 def test_installer_target_is_used(out):
-    assert out["cases"]["dt3_target3"]["v"]["water"] == ["good", "w_ok"]
-    assert out["cases"]["dt3_target3"]["v"]["hydraulics"] == ["good", "h_ok"]
+    assert out["cases"]["dt3_target3"]["v"]["water"] == ["info", "w_dt_in_band"]
+    assert out["cases"]["dt3_target3"]["v"]["hydraulics"] == ["info", "h_observed"]
     assert out["cases"]["dt6_target3"]["v"]["water"] == ["info", "w_dt_high"]
     assert out["cases"]["dt6_target3"]["v"]["hydraulics"] == ["info", "h_observed"]
 

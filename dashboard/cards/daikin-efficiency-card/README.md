@@ -147,9 +147,9 @@ up a warmer curve is not advised at all.
 | Graph | Good | Watch / act |
 |---|---|---|
 | Tracker | 10-min water mean within ±1 K of the target | 1–2 K off: watch; more than 2 K: act. Not judged during defrost, hot water, the first 10 min of a run, or when heating is off above the "heating off" temperature |
-| Water | ΔT inside the card’s comparison band; water within the unit limits | ΔT outside the band is an observation, not a flow diagnosis. Water above the backup-heater temperature: watch; above the maximum: act. |
+| Water | ΔT relative to the card’s comparison band is informational, even inside the band. It does not confirm adequate flow. | Water above the backup-heater temperature: watch; above the maximum: act. |
 | Compressor | Running without frequent starts | 3 starts in the last hour: watch; 4 or more, or the short-cycling sensors: act |
-| Flow | Reported flow is shown separately from ΔT. | Zero flow reported while running, or space-heating flow below your configured `min_flow`: verify the reading and investigate. |
+| Flow | Reported flow is shown separately, without a second verdict based on ΔT. | Zero flow reported while running, or space-heating flow below your configured `min_flow`: verify the reading and investigate. |
 | Comfort | Room within ±0.5 K of its setpoint | 0.5–1 K below: watch; 1 K or more below: act; more than 1 K above: watch (the curve can go down) |
 | COP | At least 90 % of the datasheet at the current outdoor and water temperature | 75–90 %: watch; below 75 %: act; above 140 %: check the meter. Not judged (info) without a power meter (ESPAltherma's estimate) or below 30 % of the rated output (#569) |
 | Refrigerant (advanced) | Liquid up to 6 K above the leaving water | More: watch (low flow or air) |

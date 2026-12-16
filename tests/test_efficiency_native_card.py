@@ -301,8 +301,8 @@ def test_italian_verdicts_and_advice_are_written_out(out):
 
 def test_real_integration_verdicts(out):
     v = out["cases"]["en"]["v"]
-    assert v["tracker"] == ["good", "trk_on"] and v["water"] == ["good", "w_ok"]
-    assert v["hydraulics"] == ["good", "h_ok"] and v["comfort"] == ["good", "r_ok"]
+    assert v["tracker"] == ["good", "trk_on"] and v["water"] == ["info", "w_dt_in_band"]
+    assert v["hydraulics"] == ["info", "h_observed"] and v["comfort"] == ["good", "r_ok"]
     assert v["cop"] == ["good", "cop_ok"] and v["sheet"] == ["good", "sh_ok"]
     assert v["curveFit"] == ["info", "cv_flat"]  # the simulation keeps the water at 33 °C
     assert v["events"] == ["watch", "ev_buh"]   # 3 min backup heater at 07:00

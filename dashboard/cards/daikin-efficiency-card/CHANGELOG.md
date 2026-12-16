@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.2] - 2026-12-16
+
+### Fixed
+
+- A ΔT inside the comparison band is shown as an observation, not as
+  confirmation of adequate flow. Reported zero and below-configured-minimum
+  flow still warn independently (#1173).
+
 ## [1.17.1] - 2026-12-13
 
 ### Fixed
