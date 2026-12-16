@@ -164,3 +164,72 @@ counts are zero, zero, and one respectively.
 This completes the tested scalar mock crash matrix only. It is not a power-loss
 or Home Assistant runtime proof, a field qualification, or an authorization to
 introduce a native production execution route.
+
+## 13. Future legacy handoff and rollback (NC5 design only)
+
+This contract does not add a service, writer, observer, stored setting, or
+permission. NC0 stays default-off and no existing automation is enabled,
+disabled, migrated, removed, or given to another owner. Explicit authority
+below concerns a future change in **who may write this resource**, not a new
+opt-in for automatic settings migration. Future rollout and physical
+qualification are separate gates.
+
+### Before a handoff
+
+- Define the exact installation, physical actuator, typed role and complete
+  affected alias/operation set. Independently establish their binding and
+  current writer owner/fence. Home Assistant entity identity, state equality,
+  a shared label or bridge receipt does not establish physical identity.
+- Inventory the supported legacy and native writers, including indirect
+  targets, user or external writes, versions, exact relevant input/settings
+  and enabled state, plus queued work, pending holds, reservations and
+  restore obligations. Compare the candidate topology and owner revisions
+  against that inventory. An unrecognized writer, missing observation,
+  unbound alias, incomplete scope, or retained or stale observation makes
+  ownership unknown. A quiet event stream is not proof of exclusivity.
+- While legacy configuration is unchanged, establish quiescence and the
+  absence of overlapping unresolved obligations. Record a scoped, durable
+  before-image: exact configuration and role-specific original, the
+  canonical resource/owner/fence revisions and journal high-water mark.
+  Preserve existing options, enable state, history, and unrelated entries;
+  do not include unnecessary private values in evidence.
+- A future handoff decision and future rollback authority must be explicitly
+  scoped to that installation, role, owner and revision, with expiration
+  and revocation. Neither carries an Ask, Act or restore grant to a different
+  owner. Check the same facts again under the canonical claim and verified
+  legacy exclusion before admitting anything. If the owner, source, scope,
+  or observation changes, or an old writer cannot be excluded, stay off.
+  The mock lease by itself cannot quiesce or exclude a legacy writer.
+
+### Abort or rollback
+
+First withdraw future admission authority, fence the prior generation, and
+drain the worker, or retain its unresolved obligation if the outcome is
+unknown. Reload, unload, partial transition, timeout, and late completion
+do not restore a spent permit. Compare against current scope and state
+before undoing or re-enabling anything.
+
+| Point of failure | Allowed result |
+| --- | --- |
+| Affirmative proof that no send was possible, all relevant work is quiescent, and the same fence applies | Abort without inventing a write or a restore obligation. Preserve the existing legacy configuration and any still-applicable claims or tombstones. |
+| A send was possible, proof is missing, or a worker/result no longer matches the current fence | Keep the exact pending hold and anti-replay evidence across reopen; expose unresolved. Do not retry, release, transfer ownership, restore blindly, or re-enable legacy based on silence. |
+| Fresh independent evidence proves the exact current role/value is still owned and a separate typed restore grant and protected budget remain valid | A future bounded restore may use only the captured exact original and the current resource/owner/fence. Check authority and source again at the actual admission boundary. No generic inverse, inferred original, or use of a neighboring observation. |
+| A newer independently selected causal observation proves the original and the exact durable journal completion was acknowledged | Release only that scoped hold, preserving replay protection. A transport ACK, optimistic value echo, or terminal bytes without the matching completion acknowledgment do not by themselves establish release. |
+
+An authenticated same-value manual or foreign write is ownership evidence,
+not proof the old owner still holds the resource. Rebound, stale, changed,
+ambiguous, unsupported, or externally owned scope remains unresolved rather
+than being automatically restored. Any later legacy reactivation is a
+separate compare-safe transition: current verified ownership, unchanged
+configuration or an authorized exact revision, and no overlapping pending
+hold. If that cannot be shown, leave the original configuration intact and
+report the blocker; do not make a best guess.
+
+The offline evidence exercises a real Home Assistant registry rebind, an
+installed legacy writer and hold, exact versus unrelated authenticated
+manual intent, and guarded mock Act/restore behavior. Registry-to-resource
+associations, the ownership evidence selector, readiness, journal, and
+endpoints are fixtures. The tests do not establish exhaustive recognition
+of custom or indirect writers, an installed observer or writer interlock,
+physical pairing or readback, production storage durability, or a safe
+real handoff or rollback.
