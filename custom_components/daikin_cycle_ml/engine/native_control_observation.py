@@ -13,6 +13,7 @@ from .native_control_shapes import (
     Quantity,
     QuantityLimits,
     ResourceKey,
+    Role,
     _bounded_scalar,
     _exact,
     _header_counter,
@@ -291,3 +292,76 @@ def scalar_capability_shape(
     ):
         return ScalarCapabilityStatus.DECLARED_EXPECTED
     return invalid
+
+
+class OperatingModeSource(Enum):
+    """An independently selected telemetry field, not a control surface."""
+
+    ESPALTHERMA_INDOOR = "espaltherma_indoor"
+
+
+class ReportedOperatingMode(Enum):
+    """Reported controller mode, not proof of compressor run/delivered heat."""
+
+    HEATING = "heating"
+    COOLING = "cooling"
+    DHW = "dhw"
+    UNKNOWN = "unknown"
+
+
+class OperatingModeStatus(Enum):
+    INVALID_OR_UNSELECTED = "invalid_or_unselected"
+    UNSUPPORTED = "unsupported"
+    UNAVAILABLE = "unavailable"
+    UNKNOWN = "unknown"
+    DECLARED_SUPPLIED = "declared_supplied"
+
+
+@dataclass(frozen=True, slots=True)
+class SelectedOperatingMode:
+    header: SelectedEndpointObservation
+    source: OperatingModeSource
+    support: ScalarSupport
+    mode: ReportedOperatingMode | None
+
+
+@dataclass(frozen=True, slots=True)
+class EndpointOperatingMode:
+    header: EndpointObservationHeader
+    source: OperatingModeSource
+    mode: ReportedOperatingMode | None
+
+
+def classify_operating_mode(
+    selected: SelectedOperatingMode | None,
+    declared: EndpointOperatingMode | None,
+    now: MonotonicStamp,
+) -> OperatingModeStatus:
+    """Compare a selected mode and context; never infer or authorize it."""
+    invalid = OperatingModeStatus.INVALID_OR_UNSELECTED
+    if (
+        type(selected) is not SelectedOperatingMode or type(declared) is not EndpointOperatingMode
+        or selected.source is not OperatingModeSource.ESPALTHERMA_INDOOR
+        or declared.source is not selected.source
+        or type(selected.support) is not ScalarSupport
+        or not observation_header_matches(selected.header, declared.header, now)
+        or (selected.mode is not None and type(selected.mode) is not ReportedOperatingMode)
+        or declared.mode is not selected.mode
+    ):
+        return invalid
+    endpoint = selected.header.binding.endpoint
+    # This is the synthetic telemetry namespace, not HA discovery or a
+    # guarantee about any deployed backend, role, or writable endpoint.
+    if (
+        endpoint.backend != "espaltherma"
+        or endpoint.channel != "reported_indoor_mode"
+        or endpoint.role is not Role.HVAC_MODE
+    ):
+        return invalid
+    if selected.support is ScalarSupport.UNSUPPORTED:
+        return OperatingModeStatus.UNSUPPORTED if selected.mode is None else invalid
+    if selected.mode is None:
+        return OperatingModeStatus.UNAVAILABLE
+    if selected.mode is ReportedOperatingMode.UNKNOWN:
+        return OperatingModeStatus.UNKNOWN
+    return OperatingModeStatus.DECLARED_SUPPLIED
