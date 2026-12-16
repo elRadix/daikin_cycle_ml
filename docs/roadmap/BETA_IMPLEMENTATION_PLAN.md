@@ -219,7 +219,7 @@ unchanged.
 
 ### Native Control foundation (NC0)
 
-[#1087](https://github.com/elRadix/daikin_cycle_ml/issues/1087) tracks formal acceptance under #1086. At `eb79d97`, [#1192](https://github.com/elRadix/daikin_cycle_ml/pull/1192) joins synthetic Ask, Act and Apply Once at one offline gateway, exercises separately authorized restoration and read-only recovery, and rejects stale Act confirmation. This is test-harness evidence only. Formal acceptance remains 7/20 and NC0 is **NO-GO**. Reusable integration, lifecycle and legacy ownership evidence, compound restoration, and independent acceptance remain open. No live execution or NC1 migration is enabled.
+[#1087](https://github.com/elRadix/daikin_cycle_ml/issues/1087) tracks formal acceptance under #1086. At `eb79d97`, [#1192](https://github.com/elRadix/daikin_cycle_ml/pull/1192) joins synthetic Ask, Act and Apply Once at one offline gateway, exercises separately authorized restoration and read-only recovery, and rejects stale Act confirmation. [#1194](https://github.com/elRadix/daikin_cycle_ml/pull/1194) adds read-only compound restore evidence. The [NC0 offline review](NC0_OFFLINE_ACCEPTANCE.md) maps all 20 criteria to the integrated tests and records residual risks. Use #1087 for the exact acceptance decision. No live execution or NC1 migration is enabled.
 
 ML v3 (#673) starts with [P0 #820](https://github.com/elRadix/daikin_cycle_ml/issues/820).
 The v2 baseline, training checks, replay ordering and learned-state
