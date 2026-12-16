@@ -18,12 +18,11 @@ from __future__ import annotations
 
 import asyncio
 import time
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator
+from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator, DataSnapshot
 from tests.test_rollup_concurrency import _mk_db
 from tests.test_v1199_cop_gate_wire import _mk_gate_coord
 
@@ -105,7 +104,7 @@ def test_binary_states_returns_key():
     c.store.cycles_in_window_mode.return_value = 0
     c.store.count_short_in_window_mode.return_value = 0
     c._compute_setpoint_oscillating = lambda: False
-    snap = SimpleNamespace(
+    snap = DataSnapshot(
         last_success_ts=time.time(),
         anomaly=None,
         cop_degradation_week_pct=None,

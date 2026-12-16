@@ -163,3 +163,8 @@ def test_previously_usable_missing_source_needs_a_valid_age(hass, freezer):
 def test_explicit_esp_outage_has_qualified_localized_copy(lang):
     parts = message_parts("source_stale", {"source_type": "espaltherma_unavailable"}, lang)
     assert all("ESPAltherma" in parts[key] and "P1/P2" not in parts[key] for key in ("title", "what"))
+
+
+def test_unrecognized_source_keeps_generic_alert_context(hass):
+    c = _coord(hass, "unrecognized")
+    assert c._source_outage_context() is None
