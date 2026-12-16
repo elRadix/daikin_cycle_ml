@@ -1,0 +1,103 @@
+"""Use only injected inert ports at the package-owned sequencing entry point."""
+
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
+    FakeReceipt,
+    FinalDisposition,
+    GatewayPorts,
+    GatewayStatus,
+    Phase,
+    Step,
+    run_mock_gateway,
+)
+
+
+def test_one_same_thread_handoff_and_reentrant_or_delayed_denial():
+    callbacks: list[Callable[[str], FakeReceipt]] = []
+    calls: list[str] = []
+    order: list[str] = []
+
+    def reserve(request: str) -> Step[str]:
+        order.append("reserve")
+        assert request == "request"
+        return Step(Phase.NEW, "reservation")
+
+    def mark(request: str, record: str) -> Step[int]:
+        order.append("mark")
+        assert (request, record) == ("request", "reservation")
+        return Step(Phase.NEW, 1)
+
+    def fake_backend(envelope: str) -> FakeReceipt:
+        order.append("fake")
+        calls.append(envelope)
+        assert callbacks[0]("reentrant") is FakeReceipt.UNKNOWN
+        return FakeReceipt.ACK
+
+    def final(request: str, marker: int, callback: Callable[[str], FakeReceipt]) -> None:
+        order.append("final")
+        assert (request, marker) == ("request", 1)
+        callbacks.append(callback)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            assert pool.submit(callback, "other thread").result(timeout=5) is FakeReceipt.UNKNOWN
+        assert callback("original") is FakeReceipt.ACK
+        assert callback("duplicate") is FakeReceipt.UNKNOWN
+
+    status = run_mock_gateway("request", GatewayPorts(reserve, mark, final, fake_backend))
+    assert status is GatewayStatus.AWAITING_MOCK_READBACK
+    assert callbacks[0]("delayed") is FakeReceipt.UNKNOWN
+    assert calls == ["original"]
+    assert order == ["reserve", "mark", "final", "fake"]
+
+
+def _direct_ports(final, backend):
+    return GatewayPorts(lambda _: Step(Phase.NEW, 1), lambda *_: Step(Phase.NEW, 2), final, backend)
+
+
+@pytest.mark.parametrize(("enter", "claimed", "receipt", "expected"), [
+    (False, FinalDisposition.DENIED, FakeReceipt.ACK, GatewayStatus.DENIED),
+    (False, FinalDisposition.CORRELATED_ADMISSION_RECORDED, FakeReceipt.ACK, GatewayStatus.HANDOFF_OUTCOME_UNKNOWN),
+    (True, FinalDisposition.DENIED, FakeReceipt.ACK, GatewayStatus.HANDOFF_OUTCOME_UNKNOWN),
+    (True, GatewayStatus.EXISTING, FakeReceipt.ACK, GatewayStatus.HANDOFF_OUTCOME_UNKNOWN),
+    (False, GatewayStatus.AWAITING_MOCK_READBACK, FakeReceipt.ACK, GatewayStatus.HANDOFF_OUTCOME_UNKNOWN),
+    (True, FinalDisposition.CORRELATED_ADMISSION_RECORDED, "ACK", GatewayStatus.HANDOFF_OUTCOME_UNKNOWN),
+    (True, FinalDisposition.CORRELATED_ADMISSION_RECORDED, FakeReceipt.UNKNOWN, GatewayStatus.MOCK_ADMISSION_RECORDED),
+    (True, FinalDisposition.UNKNOWN, FakeReceipt.ACK, GatewayStatus.HANDOFF_OUTCOME_UNKNOWN),
+])
+def test_final_claim_must_agree_with_the_counted_attempt(enter, claimed, receipt, expected):
+    calls = []
+
+    def final(_request, _marker, invoke):
+        if enter:
+            invoke("first attempt")
+        return claimed
+
+    def backend(envelope):
+        calls.append(envelope)
+        return receipt
+
+    assert run_mock_gateway("request", _direct_ports(final, backend)) is expected
+    assert calls == (["first attempt"] if enter else [])
+
+
+@pytest.mark.parametrize("enter", [False, True])
+def test_post_marker_exception_is_unknown_and_saved_callback_cannot_retry(enter):
+    calls = []
+    saved = []
+
+    def final(_request, _marker, invoke):
+        saved.append(invoke)
+        if enter:
+            invoke("first attempt")
+        raise ValueError("synthetic adapter failure after marker")
+
+    def backend(envelope):
+        calls.append(envelope)
+        raise ValueError("synthetic endpoint failure after possible handoff")
+
+    assert run_mock_gateway("request", _direct_ports(final, backend)) is GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
+    assert saved[0]("cannot retry") is FakeReceipt.UNKNOWN
+    assert calls == (["first attempt"] if enter else [])
