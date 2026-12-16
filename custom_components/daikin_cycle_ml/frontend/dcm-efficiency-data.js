@@ -330,7 +330,7 @@
     const live = sampleOf(now, tp && tp.state, tp && tp.attributes);
     /* A stale source is a veto, not proof of component freshness when off.
        Unknown computed heat is not itself a missing raw flow reading. */
-    live.hydraulicsUnavailable = isOn("source_stale");
+    live.hydraulicsUnavailable = isOn("source_stale") || tp?.attributes?.hydraulics_source_unavailable === true;
     const adv = at("heating_curve_advice");
     const cur = st("current_cycle");
     const mode = cur && ["heating", "dhw", "cooling"].includes(cur.state) ? cur.state : null;

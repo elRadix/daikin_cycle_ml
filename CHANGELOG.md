@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Ignore cached flow and ΔT for Efficiency advice when the selected
+  composite sensor reports unavailable or unknown (#1173).
+
 - Show low or high ΔT as an observation, not a reason to change pump speed.
   Explain the configured minimum-flow limit and keep warnings for reported
   zero flow and heating flow below the configured minimum (#1173).

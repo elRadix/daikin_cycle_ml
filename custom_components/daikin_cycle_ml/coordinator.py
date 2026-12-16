@@ -345,6 +345,8 @@ class DataSnapshot:
     quality_live: int | None = None
     quality_live_duration_s: float | None = None
     source_entity_ids: tuple[str, ...] | None = None
+    # Explicit availability of the selected composite source, not a freshness proof.
+    hydraulics_source_unavailable: bool = False
 
 
 # --- FEAT-2: live thermal power helpers ---
@@ -2786,9 +2788,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                         await self._report_esp_activity({}, now)
                         return await self._frozen_source_snapshot(snap, sample_present=False)
                     attrs = choice.mono_attrs
-                    await self._report_esp_activity(
-                        attrs if getattr(choice.mono_state, "state", None) not in ("unknown", "unavailable") else {}, now,
+                    snap.hydraulics_source_unavailable = getattr(choice.mono_state, "state", None) in (
+                        STATE_UNKNOWN, STATE_UNAVAILABLE,
                     )
+                    await self._report_esp_activity({} if snap.hydraulics_source_unavailable else attrs, now)
                     snap.attrs = attrs
                     snap.missing_attrs = list(choice.mono_missing)
                     snap.last_success_ts = latest_source_report(self.hass.states, snap.source_entity_ids) or now
@@ -2844,7 +2847,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     or self.entry.data.get("attribute_map")
                 )
                 attrs = read(state, custom_map=custom_map)
-                await self._report_esp_activity(attrs if getattr(state, "state", None) not in ("unknown", "unavailable") else {}, now)
+                snap.hydraulics_source_unavailable = getattr(state, "state", None) in (
+                    STATE_UNKNOWN, STATE_UNAVAILABLE,
+                )
+                await self._report_esp_activity({} if snap.hydraulics_source_unavailable else attrs, now)
                 snap.attrs = attrs
                 snap.missing_attrs = missing_required(attrs)
                 snap.last_success_ts = latest_source_report(self.hass.states, snap.source_entity_ids) or now
