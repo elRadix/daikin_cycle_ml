@@ -40,6 +40,7 @@
     duty_cycle_today: ["duty_cycle_today", "duty_cycle_vandaag", "taux_de_marche_aujourd_hui", "ciclo_di_lavoro_oggi"],
     electrical_energy_total_today: ["electrical_energy_total_today", "elektrische_energie_totaal_vandaag", "electricite_totale_aujourd_hui", "energia_elettrica_totale_oggi"],
     cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi"],
+    source_stale: ["source_stale", "bron_verouderd", "source_muette", "sorgente_obsoleta"],
     compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo"],
     defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo"],
     dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo"],
@@ -53,7 +54,7 @@
     /* #596: forecast trim advice (opt-in, shadow mode) */
     recommended_lwt_trim: ["recommended_lwt_trim", "aanbevolen_lwt_correctie", "correction_lwt_recommandee", "correzione_lwt_consigliata"],
   };
-  const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active", "short_cycling_pattern", "high_cycle_rate"];
+  const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active", "short_cycling_pattern", "high_cycle_rate", "source_stale"];
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];
   /* entities whose history feeds the graphs */
   const HISTORY_ROLES = ["thermal_power_live", "compressor_running", "defrost_active", "dhw_active", "buh_active"];
@@ -123,7 +124,7 @@
 
   /* one sample of thermal_power_live (state + attributes) */
   function sampleOf(t, state, a) {
-    a = a || {};
+    a = state === "unavailable" ? {} : (a || {});
     return {
       t, kw: num(state), power: num(a.input_power_w), cop: num(a.input_cop),
       flow: num(a.input_flow_lmin), dt: num(a.input_dt_k), rps: num(a.input_rps),
@@ -327,6 +328,9 @@
     const specs = at("hp_specs");
     const tp = st("thermal_power_live");
     const live = sampleOf(now, tp && tp.state, tp && tp.attributes);
+    /* A stale source is a veto, not proof of component freshness when off.
+       Unknown computed heat is not itself a missing raw flow reading. */
+    live.hydraulicsUnavailable = isOn("source_stale");
     const adv = at("heating_curve_advice");
     const cur = st("current_cycle");
     const mode = cur && ["heating", "dhw", "cooling"].includes(cur.state) ? cur.state : null;

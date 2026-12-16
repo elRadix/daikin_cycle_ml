@@ -33,7 +33,7 @@ def test_delta_t_is_neutral_without_independent_flow_evidence():
         "665_no_min_flow": _live(2.96, 15, 2.9, None),
         "665_target_above_min": _live(6, 25, 2.9, 11),
         "target_at_min": _live(4.186 * 5 * 11 / 60, 35, 1.57, 11),
-        "unknown_power": _live("unavailable", 15, 1.91, 11),
+        "unknown_power": _live("unknown", 15, 1.91, 11),
         "unknown_flow": _live(2, None, 1.91, 11),
         "unusable_dt": _live(2, 15, None, None),
         "high_delta_t": _live(6, 8, 10.75, None),

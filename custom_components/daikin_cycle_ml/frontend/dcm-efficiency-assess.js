@@ -147,7 +147,7 @@
 
   function water(m) {
     const L = m.live, S = m.specs;
-    if (L.lwt === null) return v("info", "w_no_data");
+    if (L.hydraulicsUnavailable || L.lwt === null) return v("info", "w_no_data");
     const DT = dtLimits(S);
     const design = L.kw !== null && L.kw > 0 ? (L.kw / (4.186 * DT.design)) * 60 : null;
     const belowFlowLimit = L.flow !== null && L.flow > 0 && S.minFlow !== null
@@ -183,7 +183,7 @@
     const DT = dtLimits(S);
     const p = { flow: r1(L.flow), min: S.minFlow, dt: r1(L.dt) };
     if (!L.running) return v("info", "h_idle", p);
-    if (L.flow === null || L.flow < 0) return v("info", "h_no_sensor", p);
+    if (L.hydraulicsUnavailable || L.flow === null || L.flow < 0) return v("info", "h_no_sensor", p);
     if (L.flow === 0) return v("bad", "h_no_flow", p);
     if (L.mode !== "heating" || L.defrost) return v("info", "h_observed", p);
     if (S.minFlow !== null && L.flow < S.minFlow) return v("bad", "h_below_min", p);
