@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Ignore known-unavailable water inputs in the Efficiency card’s heat-balance
+  advice while preserving valid flow warnings (#1173).
+
 - In AUTO source mode, withhold hydraulic advice that uses flow or water
   temperatures borrowed from an unavailable composite sensor (#1173).
 
