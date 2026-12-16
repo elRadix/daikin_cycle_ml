@@ -14,6 +14,10 @@ from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
     Step,
     run_detached_mock_gateway_steps,
 )
+from custom_components.daikin_cycle_ml.engine.native_control_observation import (
+    BindingSnapshot,
+    binding_matches,
+)
 from tests.native_mock_gateway import (
     MockEnvelope,
     MockRequest,
@@ -55,6 +59,7 @@ def _checked_final_envelope(
     select_current: Callable[[], MockSelectedContext],
     *,
     act: ActSelection | None = None,
+    select_final_binding: Callable[[], BindingSnapshot | None] | None = None,
 ) -> MockEnvelope | None:
     row = checked.row
     current = select_current()
@@ -82,6 +87,10 @@ def _checked_final_envelope(
         or marker.now.seconds > scope.now.seconds
     ):
         return None
+    if select_final_binding is not None:
+        selected = select_final_binding()
+        if selected is None or not binding_matches(selected, scope.binding):
+            return None
     return MockEnvelope(row.action, scope.binding, checked.revision)
 
 
@@ -93,6 +102,7 @@ async def run_detached_mock_gateway(
     source: EndpointJournalSource,
     *,
     collect_admission: bool = False,
+    select_final_binding: Callable[[], BindingSnapshot | None] | None = None,
 ) -> GatewayStatus:
     """Use the true detached fixture lease, then hand off synchronously once if allowed."""
     async def reserve(candidate: MockRequest) -> Step[Reservation]:
@@ -122,11 +132,15 @@ async def run_detached_mock_gateway(
         nonlocal event, witness
 
         def transport(checked: CheckedFinal) -> FakeReceipt | None:
-            current_envelope = _checked_final_envelope(candidate, checked, select_current)
+            current_envelope = _checked_final_envelope(
+                candidate, checked, select_current, select_final_binding=select_final_binding,
+            )
             return None if current_envelope is None else invoke(current_envelope)
 
         def collect(checked: CheckedFinal) -> AdmittedEvent | None:
-            current_envelope = _checked_final_envelope(candidate, checked, select_current)
+            current_envelope = _checked_final_envelope(
+                candidate, checked, select_current, select_final_binding=select_final_binding,
+            )
             return None if current_envelope is None else _admitted_event(source, current_envelope, invoke)
 
         # The journal burns this permit before reselecting or invoking anything.
@@ -258,6 +272,8 @@ async def run_detached_mock_act(
     journal: DetachedPrepared,
     select_current: Callable[[], MockSelectedContext],
     source: EndpointJournalSource,
+    *,
+    select_final_binding: Callable[[], BindingSnapshot | None] | None = None,
 ) -> GatewayStatus:
     """Explicit test-only Act lane; never borrow the Ask nonce or restore permit."""
     action = request.action
@@ -298,7 +314,9 @@ async def run_detached_mock_act(
         nonlocal event, witness
 
         def collect(checked: CheckedFinal) -> AdmittedEvent | None:
-            envelope = _checked_final_envelope(candidate, checked, select_current, act=selected_act)
+            envelope = _checked_final_envelope(
+                candidate, checked, select_current, act=selected_act, select_final_binding=select_final_binding,
+            )
             return None if envelope is None else _admitted_event(source, envelope, invoke)
 
         event, witness = journal.consume_act_for_admission_bound(verified, candidate, collect)
