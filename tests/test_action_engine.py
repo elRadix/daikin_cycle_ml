@@ -129,7 +129,7 @@ def test_short_cycle_pattern():
 
 def test_low_dt_pattern():
     out = generate_advice(None, {"dT_max": 2.0}, options={"good_dt_threshold_k": 5.0})
-    assert any(a.code == "low_dt" for a in out)
+    assert out == []
 
 
 # ---------- mode context ----------

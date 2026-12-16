@@ -75,7 +75,7 @@
         "description": "Drempels om een cyclus te scoren op 0-100. Het halen van een drempel voorkomt een strafpunt.\n\n- **Goede run** (standaard 45 min): looptijd ≥ deze waarde scoort volle punten. Lager: -30 punten.\n- **Goede dT** (standaard 5,0 K): minimale dT voor volle punten. Lager: -20 punten.\n- **Goede uit-tijd** (standaard 20 min): minimale uit-tijd voor volle punten. Lager: -20 punten.\n- **Doelcycli/dag** (standaard 8): efficiëntiedoel, gebruikt in ratio-gebaseerd advies.",
         "data_description": {
           "good_run_threshold_min": "Looptijd op of boven deze waarde scoort volle punten. Standaard 45 min. Lager = -30 punten.",
-          "good_dt_threshold_k": "De hoogste ΔT van een cyclus wordt vergeleken met deze referentie (standaard 5,0 K). Daaronder daalt de score evenredig met het verschil, met maximaal 20 punten. Dit is geen minimum voor de installatie en geen reden om de pompsnelheid aan te passen.",
+          "good_dt_threshold_k": "Bij nieuwe verwarmingscycli kost een lage ΔT op zich geen punten. In andere modi wordt de hoogste ΔT vergeleken met deze referentie (standaard 5,0 K). Daaronder daalt de score evenredig met het verschil, met maximaal 20 punten. Dit is geen minimum voor de installatie en geen reden om de pompsnelheid aan te passen.",
           "good_off_threshold_min": "Minimale uit-tijd voor volle punten. Standaard 20 min. Lager = -20 punten.",
           "target_cycles_per_day": "Doelaantal cycli per dag voor efficiënt bedrijf. Standaard 8. Gebruikt voor ratio-gebaseerd advies.",
           "buh_penalty_legionella_waived": "De wekelijkse legionella-desinfectie gebruikt de backup-verwarming bewust: verlaag de kwaliteitsscore van die SWW-runs niet."
@@ -456,7 +456,7 @@
             },
             "data_description": {
               "good_run_threshold_min": "Looptijd >= deze waarde scoort volledig. Standaard 45 min.",
-              "good_dt_threshold_k": "De hoogste ΔT van een cyclus wordt vergeleken met deze referentie (standaard 5,0 K). Daaronder daalt de score evenredig met het verschil, met maximaal 20 punten. Dit is geen minimum voor de installatie en geen reden om de pompsnelheid aan te passen.",
+              "good_dt_threshold_k": "Bij nieuwe verwarmingscycli kost een lage ΔT op zich geen punten. In andere modi wordt de hoogste ΔT vergeleken met deze referentie (standaard 5,0 K). Daaronder daalt de score evenredig met het verschil, met maximaal 20 punten. Dit is geen minimum voor de installatie en geen reden om de pompsnelheid aan te passen.",
               "good_off_threshold_min": "Minimale off-tijd voor volledige score. Standaard 20 min.",
               "target_cycles_per_day": "Efficientiedoel voor ratio-advies. Standaard 8."
             }

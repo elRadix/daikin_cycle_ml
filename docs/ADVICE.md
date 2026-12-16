@@ -60,6 +60,11 @@ sensors are reporting and compare with similar runs. A reported zero during
 operation or a reading below the configured space-heating minimum is a
 separate flow warning, not a ΔT diagnosis.
 
+A low peak alone no longer generates a flow or pressure recommendation.
+A departure from the learned temperature pattern can still prompt a
+comparison with steady runs at similar load. The stored peak alone
+cannot establish that circulation is restricted.
+
 ## The backup heater
 
 | Situation | Verdict |

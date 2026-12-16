@@ -10,10 +10,24 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
+
+# Untagged stored cycles and reports predate the change to heating (#1173).
+LEGACY_QUALITY_VERSION = 2
+CURRENT_QUALITY_VERSION = 3
+MIXED_QUALITY_VERSION = 0
+
+
+def quality_version(versions: Iterable[int]) -> int:
+    """Only scores calculated under the same rules can be compared."""
+    distinct = set(versions)
+    if len(distinct) > 1:
+        return MIXED_QUALITY_VERSION
+    return next(iter(distinct), LEGACY_QUALITY_VERSION)
+
 
 DEFAULT_GOOD_RUN_MIN = 45
 DEFAULT_GOOD_DT_K = 5.0
@@ -96,7 +110,11 @@ def score_breakdown(
     out = dict.fromkeys(PENALTY_KEYS, 0.0)
     if not segment and not running:
         out["short_run"] = _shortfall(duration, good_run_s, PENALTY_SHORT_RUN)
-    if not running:
+    # An absolute peak does not carry signed, settled, load-matched
+    # evidence of poor heat transfer. Retain the rule for historical rows.
+    heating = record.get("mode") == "heating"
+    version = record.get("quality_version", CURRENT_QUALITY_VERSION)
+    if not running and (not heating or version == LEGACY_QUALITY_VERSION):
         out["low_dt"] = _shortfall(_num(record.get("dT_max")), good_dt_k, PENALTY_LOW_DT)
     out["short_off"] = _shortfall(_num(off_time_s), good_off_s, PENALTY_SHORT_OFF)
 

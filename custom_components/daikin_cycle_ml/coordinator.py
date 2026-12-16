@@ -209,7 +209,9 @@ from .engine.notification_engine import (
     evaluate_alerts,
     passes_filters,
 )
-from .engine.quality_scorer import rescore_history, score_breakdown, score_cycle
+from .engine.quality_scorer import (
+    CURRENT_QUALITY_VERSION, rescore_history, score_breakdown, score_cycle,
+)
 from .engine.timer_health import latest_source_report
 from .engine.status_report import KMEANS_ADVICE_BY_REASON  # I2
 from .engine.thermal import (
@@ -662,6 +664,7 @@ def score_and_count(
             "off_time_s": off_s, "short_cycle_ratio": _ratio_pct,
             "segment": _segment,
         }
+        record["quality_version"] = CURRENT_QUALITY_VERSION
         record["quality_penalties"] = score_breakdown(record, options, **_kw)
         record["quality_score"] = score_cycle(record, options, **_kw)
     except Exception:

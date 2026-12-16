@@ -14,6 +14,10 @@
 - Do not apply the Efficiency card's heating flow comparison while its
   selected source reports cooling. Preserve the existing zero-flow warning (#1173).
 
+- Skip the isolated low-ΔT deduction on new space-heating cycles. Keep
+  previous scores and withhold quality comparisons across scoring rules.
+  A low peak alone no longer suggests a flow or pressure fault (#1173).
+
 - Stop reporting unchanged ESPAltherma readings as a confirmed outage. Critical
   notifications require a previously usable source to be missing or unavailable
   in Home Assistant. Old measurements still show as stale (#1104).

@@ -17,6 +17,7 @@ import aiosqlite
 
 from ..const import DAILY_SUMMARY_BACKFILL_KEY, MAX_COP, MAX_THERMAL_KW
 from ..engine.cycle_events import is_run_segment
+from ..engine.quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 from ..engine.physics import COP_FLOOR
 from ..ml.features import VECTOR_LEN, extract_feature_vector
 
@@ -283,6 +284,12 @@ class CycleDB:
         cursor_ds = await conn.execute("PRAGMA table_info(daily_summary)")
         ds_cols = {row[1] for row in await cursor_ds.fetchall()}
         await cursor_ds.close()
+        # Tag historical rows in place without rewriting any scores or reports.
+        for table, columns in (("cycles", existing_cols), ("daily_summary", ds_cols)):
+            if "quality_version" not in columns:
+                await conn.execute(
+                    f"ALTER TABLE {table} ADD COLUMN quality_version INTEGER NOT NULL DEFAULT 2"
+                )
         if "transient_count" not in ds_cols:
             await conn.execute(
                 "ALTER TABLE daily_summary ADD COLUMN "
@@ -365,7 +372,7 @@ class CycleDB:
         cur = await conn.execute(
             "SELECT start_ts, end_ts, duration_s, mode, dT_max, dT_avg, "
             "rps_max, rps_avg, outdoor_temp, buh_used, defrost_used, "
-            "quality_score, label, cluster_id, cop_avg, "
+            "quality_score, quality_version, label, cluster_id, cop_avg, "
             "cop_sample_count, cop_sample_stdev, cop_confidence, "
             "thermal_kw_avg, is_transient, is_run_segment "
             "FROM cycles ORDER BY start_ts DESC LIMIT ?",
@@ -377,7 +384,7 @@ class CycleDB:
         cols = (
             "start_ts", "end_ts", "duration_s", "mode", "dT_max",
             "dT_avg", "rps_max", "rps_avg", "outdoor_temp",
-            "buh_used", "defrost_used", "quality_score", "label",
+            "buh_used", "defrost_used", "quality_score", "quality_version", "label",
             "cluster_id", "cop_avg", "cop_sample_count",
             "cop_sample_stdev", "cop_confidence",
             "thermal_kw_avg", "is_transient", "is_run_segment",
@@ -396,7 +403,7 @@ class CycleDB:
         cur = await conn.execute(
             "SELECT id, start_ts, end_ts, duration_s, mode, dT_max, "
             "dT_avg, rps_max, rps_avg, outdoor_temp, buh_used, "
-            "defrost_used, dhw_tank_temp FROM cycles "
+            "defrost_used, dhw_tank_temp, quality_version FROM cycles "
             "WHERE quality_score IS NULL OR quality_score = 0"
         )
         rows = await cur.fetchall()
@@ -406,7 +413,7 @@ class CycleDB:
         cols = (
             "id", "start_ts", "end_ts", "duration_s", "mode",
             "dT_max", "dT_avg", "rps_max", "rps_avg", "outdoor_temp",
-            "buh_used", "defrost_used", "dhw_tank_temp",
+            "buh_used", "defrost_used", "dhw_tank_temp", "quality_version",
         )
         updates = 0
         for r in rows:
@@ -456,8 +463,8 @@ class CycleDB:
                 cop_confidence, thermal_kw_avg, is_transient,
                 boiler_contribution_samples,
                 boiler_heat_samples, boiler_dhw_samples,
-                dhw_tank_temp, buh_s, defrost_s, is_run_segment)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                dhw_tank_temp, buh_s, defrost_s, is_run_segment, quality_version)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 record.get("start_ts"),
                 record.get("end_ts"),
@@ -485,6 +492,7 @@ class CycleDB:
                 record.get("buh_s"),
                 record.get("defrost_s"),
                 int(is_run_segment(record)),
+                record.get("quality_version", LEGACY_QUALITY_VERSION),
             ),
         )
         try:
@@ -2675,7 +2683,7 @@ class CycleDB:
         async with conn.execute(
             "SELECT id, start_ts, end_ts, duration_s, mode, dT_max, buh_used, "
             "buh_s, defrost_used, defrost_s, dhw_tank_temp, is_transient, "
-            "is_reconstructed, quality_score FROM cycles "
+            "is_reconstructed, quality_score, quality_version FROM cycles "
             "WHERE end_ts IS NOT NULL ORDER BY start_ts"
         ) as cur:
             rows = [dict(r) for r in await cur.fetchall()]
@@ -3060,7 +3068,7 @@ class CycleDB:
         cap_ts = min(time.time(), end_ts)
         sql = (
             "SELECT start_ts, end_ts, duration_s, mode, dT_max, rps_avg, "
-            "quality_score, buh_used, defrost_used, is_transient FROM cycles "
+            "quality_score, quality_version, buh_used, defrost_used, is_transient FROM cycles "
             "WHERE start_ts < ? AND COALESCE(end_ts, ?) > ?"
         )
         params: list[Any] = [end_ts, cap_ts, start_ts]
@@ -3082,6 +3090,7 @@ class CycleDB:
             a = agg.setdefault(mode, {
                 "cycles": 0, "total_duration_s": 0,
                 "duration_min": None, "duration_max": None,
+                "quality_versions": set(),
                 "quality_sum": 0, "dt_max_sum": 0.0, "rps_sum": 0.0,
                 "buh_count": 0, "defrost_count": 0,
                 "transient_count": 0, "runs": 0,
@@ -3129,6 +3138,7 @@ class CycleDB:
             q = r["quality_score"]
             if isinstance(q, (int, float)):
                 a["quality_sum"] += int(q)
+                a["quality_versions"].add(r["quality_version"])
             dt = r["dT_max"]
             if isinstance(dt, (int, float)):
                 a["dt_max_sum"] += float(dt)
@@ -3156,14 +3166,15 @@ class CycleDB:
                        (day, mode, cycles, total_duration_s, duration_min,
                         duration_max, quality_sum, dt_max_sum, rps_sum,
                         buh_count, defrost_count, transient_count, updated_ts,
-                        runs)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                        runs, quality_version)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                        ON CONFLICT(day, mode) DO UPDATE SET
                          cycles = excluded.cycles,
                          total_duration_s = excluded.total_duration_s,
                          duration_min = excluded.duration_min,
                          duration_max = excluded.duration_max,
                          quality_sum = excluded.quality_sum,
+                         quality_version = excluded.quality_version,
                          dt_max_sum = excluded.dt_max_sum,
                          rps_sum = excluded.rps_sum,
                          buh_count = excluded.buh_count,
@@ -3177,6 +3188,7 @@ class CycleDB:
                         a["quality_sum"], a["dt_max_sum"], a["rps_sum"],
                         a["buh_count"], a["defrost_count"],
                         a["transient_count"], now, a["runs"],
+                        quality_version(a["quality_versions"]),
                     ),
                 )
 

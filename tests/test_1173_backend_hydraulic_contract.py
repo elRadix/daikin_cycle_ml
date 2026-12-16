@@ -1,4 +1,4 @@
-"""Characterize the unchanged backend boundary for issue #1173."""
+"""Verify the scoring, advice and notification boundaries for issue #1173."""
 
 from __future__ import annotations
 
@@ -33,11 +33,13 @@ def test_delta_t_action_codes_are_not_alert_types(feature: str, code: str) -> No
         max_abs_z=5.0,
     )
     actions = generate_advice(anomaly, {"mode": "heating", "dT_max": 1.91})
-    assert {action.code for action in actions} == {code, "low_dt"}
+    assert {action.code for action in actions} == {code}
+    assert "similar load" in actions[0].description
+    assert "Critical" not in actions[0].title
 
     now = 100_000.0
     options = {"action_advice_enabled": False, "alert_agg_ml_anomaly_min": 60}
-    action_states = {action.code: True for action in actions}
+    action_states = {"low_dt": True, code: True}
     assert evaluate_alerts(action_states, options, now, {}) == []
     states = {**action_states, "ml_anomaly": True}
     alerts = evaluate_alerts(states, options, now, {})
@@ -70,5 +72,5 @@ def test_cycle_thermal_aggregates_do_not_prove_heat_delivery_direction() -> None
         assert record["dT_max"] == pytest.approx(1.91)
         assert record["dT_avg"] == pytest.approx(1.91)
         assert record["thermal_kw_avg"] == pytest.approx(1.99595)
-        # Characterize existing compatibility, not a threshold for policy.
-        assert score_breakdown(record)["low_dt"] == 12.4
+        assert score_breakdown(record)["low_dt"] == 0
+        assert score_breakdown(dict(record, quality_version=2))["low_dt"] == 12.4

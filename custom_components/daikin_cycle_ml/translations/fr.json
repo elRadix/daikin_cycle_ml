@@ -75,7 +75,7 @@
                 "description": "Seuils utilisés pour noter un cycle de 0 à 100. Atteindre un seuil évite une pénalité.\n\n- **Bon cycle** (45 min par défaut) : durée ≥ ce seuil = note maximale. En dessous : −30 points.\n- **Écart départ/retour** (5,0 K par défaut) : écart minimal pour la note maximale. En dessous : −20 points.\n- **Arrêt minimal** (20 min par défaut) : arrêt minimal pour la note maximale. En dessous : −20 points.\n- **Objectif de cycles/jour** (8 par défaut) : utilisé dans les conseils.",
                 "data_description": {
                     "good_run_threshold_min": "Une durée égale ou supérieure donne la note maximale. 45 min par défaut. En dessous = −30 points.",
-                    "good_dt_threshold_k": "Le ΔT maximal du cycle est comparé à cette référence (5,0 K par défaut). En dessous, la note perd jusqu’à 20 points proportionnellement à l’écart. Ce n’est pas un minimum pour l’installation. N’utilisez pas ce score pour modifier la vitesse de la pompe.",
+                    "good_dt_threshold_k": "Pour les nouveaux cycles de chauffage des locaux, un faible ΔT seul ne coûte aucun point. Pour les autres modes, le ΔT maximal est comparé à cette référence (5,0 K par défaut). En dessous, la note perd jusqu’à 20 points proportionnellement à l’écart. Ce n’est pas un minimum pour l’installation. N’utilisez pas ce score pour modifier la vitesse de la pompe.",
                     "good_off_threshold_min": "Arrêt minimal pour la note maximale. 20 min par défaut. En dessous = −20 points.",
                     "target_cycles_per_day": "Objectif de cycles par jour pour un fonctionnement efficace. 8 par défaut. Utilisé dans les conseils.",
                     "buh_penalty_legionella_waived": "La désinfection hebdomadaire contre la légionelle utilise volontairement l'appoint électrique : ne pas baisser le score de ces cycles ECS."
@@ -456,7 +456,7 @@
                         },
                         "data_description": {
                             "good_run_threshold_min": "Une durée égale ou supérieure donne la note maximale. 45 min par défaut.",
-                            "good_dt_threshold_k": "Le ΔT maximal du cycle est comparé à cette référence (5,0 K par défaut). En dessous, la note perd jusqu’à 20 points proportionnellement à l’écart. Ce n’est pas un minimum pour l’installation. N’utilisez pas ce score pour modifier la vitesse de la pompe.",
+                            "good_dt_threshold_k": "Pour les nouveaux cycles de chauffage des locaux, un faible ΔT seul ne coûte aucun point. Pour les autres modes, le ΔT maximal est comparé à cette référence (5,0 K par défaut). En dessous, la note perd jusqu’à 20 points proportionnellement à l’écart. Ce n’est pas un minimum pour l’installation. N’utilisez pas ce score pour modifier la vitesse de la pompe.",
                             "good_off_threshold_min": "Arrêt minimal pour la note maximale. 20 min par défaut.",
                             "target_cycles_per_day": "Objectif utilisé dans les conseils. 8 par défaut."
                         }

@@ -40,7 +40,7 @@ is from good, up to its maximum; the score is 100 minus the sum, rounded,
 | Penalty | Max | Formula | Example |
 |---|---|---|---|
 | Short run | 30 | 30 × (good_run − run) / good_run | good_run 45 min: 40 min → 3.3, 10 min → 23.3 |
-| Low ΔT | 20 | 20 × (good_ΔT − ΔT_max) / good_ΔT, ΔT = R1T (before the backup heater) − R4T | good_ΔT 5 K: 4 K → 4, 2.5 K → 10 |
+| Low ΔT outside new space-heating cycles | 20 | 20 × (good_ΔT − ΔT_max) / good_ΔT, ΔT = R1T (before the backup heater) − R4T | good_ΔT 5 K: 4 K → 4, 2.5 K → 10 |
 | Short pause | 20 | 20 × (good_off − pause) / good_off | good_off 20 min: 15 min → 5, 2 min → 18 |
 | Short-run ratio | 20 | 0 up to threshold / 2, linear to 20 at 1.5 × threshold | threshold 50 %: 25 % → 0, 50 % → 10, 75 % → 20 |
 | Backup heater | 20 | 1 point per % of the run time; step 2 counts double | 8 of 300 min → 2.7, 30 of 300 min → 10 |
@@ -49,10 +49,16 @@ is from good, up to its maximum; the score is 100 minus the sum, rounded,
 - The thresholds are the options `good_run_threshold_min`,
   `good_dt_threshold_k`, `good_off_threshold_min` and
   `short_cycle_ratio_threshold`.
-- Missing data costs nothing (no ΔT, no ΔT penalty). The ΔT reference is
-  a scoring setting, not a required minimum for the equipment. Low ΔT
-  can be normal at low heating output; a score deduction alone does not
-  establish a hydraulic fault or justify changing pump speed.
+- Missing data costs nothing. New space-heating cycles (score version 3)
+  skip the low-ΔT deduction. Low output can explain a small temperature
+  gap. The stored absolute peak cannot establish heat transfer direction,
+  steady load or a hydraulic fault. Other modes keep the existing rule.
+  The reference is a scoring setting, separate from equipment limits.
+- Existing cycles and untagged reports keep the previous rules (version 2).
+  An upgrade does not rewrite their scores. Daily and period means retain
+  their values. Mixed periods carry version 0. Reports omit quality deltas,
+  verdicts and trends across different or mixed rules. Other metrics keep
+  their own comparisons.
 - The backup heater on a legionella run (tank at 60 °C or more) costs
   nothing when *No backup-heater penalty for legionella runs* is on.
 - **Segments.** A heating ↔ hot-water switch, or the 48 h cap, closes one
