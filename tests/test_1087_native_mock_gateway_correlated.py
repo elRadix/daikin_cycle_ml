@@ -86,12 +86,12 @@ def _confirmed():
     return clock, source, authority, journal, admitted.admission
 
 
-def _restore_contexts(clock, source, admission):
-    contexts = []
+def _restore_contexts(clock, source, admission, **changes):
     for seconds in (13, 14, 15):
         reading = _reading(clock, source, admission, seconds, WANTED)
-        contexts.append(MockRestoreContext(PERMIT, _scope(seconds), reading, BACKEND, 20))
-    return [*contexts, contexts[-1]]
+        context = MockRestoreContext(PERMIT, _scope(seconds), reading, BACKEND, 20)
+        yield changes.get(str(seconds), lambda value: value)(context)
+    yield changes.get("final", lambda value: value)(context)
 
 
 def test_dynamic_ask_ack_lost_can_only_settle_against_separate_source_readback():
@@ -187,14 +187,14 @@ def test_dynamic_restore_marker_failure_never_invokes_and_retains_hold(fault):
 @pytest.mark.parametrize("change", ["writer", "permit", "stopped"])
 def test_dynamic_same_value_restore_denied_after_marker_when_authority_changes(change):
     clock, source, _, journal, admitted = _confirmed()
-    contexts = _restore_contexts(clock, source, admitted)
-    if change == "writer":
-        contexts[-1] = replace(contexts[-1], backend=replace(BACKEND, writers=Writers.EXTERNAL_OWNER))
-    elif change == "permit":
-        contexts[-1] = replace(contexts[-1], permit=None)
-    else:
-        contexts[-1] = replace(contexts[-1], stopped=True)
-    stages = iter(contexts)
+    def final(context):
+        if change == "writer":
+            return replace(context, backend=replace(BACKEND, writers=Writers.EXTERNAL_OWNER))
+        if change == "permit":
+            return replace(context, permit=None)
+        return replace(context, stopped=True)
+
+    stages = _restore_contexts(clock, source, admitted, final=final)
     outcome = run_integrated_mock_restore(RESTORE, journal, lambda: next(stages), source)
     assert outcome is GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
     assert source.endpoint.invocations == 1
@@ -257,24 +257,23 @@ def test_dynamic_fake_callback_error_cannot_promote_matching_or_reinvoke():
 @pytest.mark.parametrize("reason", ["no-permit", "wrong-held-proof", "stopped-before-marker"])
 def test_dynamic_restore_withholds_before_risk_without_exact_live_permit_or_held_value(reason):
     clock, source, _, journal, admitted = _confirmed()
-    contexts = _restore_contexts(clock, source, admitted)
     if reason == "no-permit":
-        contexts[0] = replace(contexts[0], permit=None)
+        changes = {"13": lambda context: replace(context, permit=None)}
     elif reason == "wrong-held-proof":
-        contexts[0] = replace(contexts[0], held_reading=replace(contexts[0].held_reading, value=ORIGINAL))
+        changes = {"13": lambda context: replace(context, held_reading=replace(context.held_reading, value=ORIGINAL))}
     else:
-        contexts[1] = replace(contexts[1], stopped=True)
-    stages = iter(contexts)
+        changes = {"14": lambda context: replace(context, stopped=True)}
+    stages = _restore_contexts(clock, source, admitted, **changes)
     assert run_integrated_mock_restore(RESTORE, journal, lambda: next(stages), source) is GatewayStatus.DENIED
     assert source.endpoint.invocations == 1 and journal.snapshot.in_flight == {ACTION.owner.resource}
 
 
 def test_dynamic_restore_lost_prepare_ack_never_start_marker_and_exact_duplicate_does_not_resume():
     clock, source, _, journal, admitted = _confirmed()
-    contexts = _restore_contexts(clock, source, admitted)
-    assert run_integrated_mock_restore(RESTORE, journal, lambda: contexts[0], source,
+    context = next(_restore_contexts(clock, source, admitted))
+    assert run_integrated_mock_restore(RESTORE, journal, lambda: context, source,
                                        prepare_fault=Fault.LOSE_ACK) is GatewayStatus.PREPARE_UNKNOWN
-    assert run_integrated_mock_restore(RESTORE, journal, lambda: contexts[0], source) is GatewayStatus.EXISTING
+    assert run_integrated_mock_restore(RESTORE, journal, lambda: context, source) is GatewayStatus.EXISTING
     saved = journal.read_exact(ACTION)
     assert saved.restore.phase is RestorePhase.PREPARED
     assert source.endpoint.invocations == 1 and journal.snapshot.claims == {ACTION.nonce, RESTORE.nonce}
@@ -282,15 +281,62 @@ def test_dynamic_restore_lost_prepare_ack_never_start_marker_and_exact_duplicate
 
 def test_dynamic_restore_same_value_with_new_owner_revision_after_marker_does_not_handoff():
     clock, source, _, journal, admitted = _confirmed()
-    contexts = _restore_contexts(clock, source, admitted)
-    old = contexts[-1]
     changed = replace(BINDING, fence=replace(BINDING.fence, owner_revision=6))
-    contexts[-1] = replace(old, scope=replace(old.scope, binding=changed),
-                           backend=replace(BACKEND, binding=changed))
-    stages = iter(contexts)
+
+    def final(context):
+        return replace(context, scope=replace(context.scope, binding=changed),
+                       backend=replace(BACKEND, binding=changed))
+
+    stages = _restore_contexts(clock, source, admitted, final=final)
     assert run_integrated_mock_restore(RESTORE, journal, lambda: next(stages), source) is (
         GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
     )
     assert journal.read_exact(ACTION).restore.phase is RestorePhase.RISK
     assert journal.snapshot.in_flight == {ACTION.owner.resource}
+    assert source.endpoint.invocations == 1
+
+
+def test_stale_matching_outcome_cannot_confirm_against_newer_contradiction():
+    clock, source, _, journal = _scenario()
+    assert _admit(journal, source) is GatewayStatus.MOCK_ADMISSION_RECORDED
+    event = journal.read_exact(ACTION).admission
+    old = _reading(clock, source, event, 11, WANTED)
+    latest = _reading(clock, source, event, 12, ORIGINAL)
+    assert source.select_latest_readback(event) == latest
+    assert journal.record_correlated_outcome(ACTION, 3, _scope(12), old)[0] is Result.UNRESOLVED
+    assert journal.snapshot.in_flight == {ACTION.owner.resource}
+    assert source.endpoint.invocations == 1
+
+
+def test_stale_matching_restore_outcome_cannot_release_against_newer_contradiction():
+    clock, source, _, journal, admitted = _confirmed()
+    stages = _restore_contexts(clock, source, admitted)
+    assert run_integrated_mock_restore(RESTORE, journal, lambda: next(stages), source) is GatewayStatus.MOCK_ADMISSION_RECORDED
+    event = journal.read_exact(ACTION).restore.event
+    old = _reading(clock, source, event, 16, ORIGINAL)
+    latest = _reading(clock, source, event, 17, WANTED)
+    assert source.select_latest_readback(event) == latest
+    assert journal.settle_restore(ACTION, 7, _scope(17), old)[0] is Result.RESTORE_UNRESOLVED
+    assert journal.snapshot.in_flight == {ACTION.owner.resource}
+    assert journal.snapshot.claims == {ACTION.nonce, RESTORE.nonce}
+    assert source.endpoint.invocations == 2
+
+
+def test_stale_held_reading_cannot_reach_restore_final_callback():
+    clock, source, _, journal, admitted = _confirmed()
+    prepared = _reading(clock, source, admitted, 13, WANTED)
+    assert journal.prepare_typed_restore(RESTORE, PERMIT, prepared)[0] is Result.RESTORE_PREPARED
+    marked = _reading(clock, source, admitted, 14, WANTED)
+    assert journal.mark_restore_risk(ACTION, 5, _scope(14), marked)[0] is Result.RESTORE_RISK
+    old = _reading(clock, source, admitted, 15, WANTED)
+    latest = _reading(clock, source, admitted, 16, ORIGINAL)
+    assert source.select_latest_readback(admitted) == latest
+    def callback(*_):
+        pytest.fail("stale held observation must not invoke")
+
+    for reading in (old, latest):
+        assert journal.with_current_restore_risk(ACTION, 6, _scope(16), reading, callback)[0] is Result.DENIED
+    assert journal.read_exact(ACTION).restore.phase is RestorePhase.RISK
+    assert journal.snapshot.in_flight == {ACTION.owner.resource}
+    assert journal.snapshot.claims == {ACTION.nonce, RESTORE.nonce}
     assert source.endpoint.invocations == 1
