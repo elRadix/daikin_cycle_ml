@@ -269,11 +269,63 @@ def _decode(value: Any, expected: Any, *, apply_once: bool = False) -> Any:
     raise FixtureUnavailable("invalid fixture value")
 
 
+def _possible_revisions(snapshot: Snapshot) -> bool:
+    """Check that the retained transitions fit distinct commits, allowing gaps.
+
+    A mark consumes its recorded revision and admission consumes the very next
+    revision. Other owners may advance between reserve, confirmation and restore.
+    Bounded interval matching avoids iterating up to an untrusted revision.
+    """
+    last = snapshot.revision
+    slots: list[tuple[int, int]] = []
+    for row in snapshot.rows:
+        mark = row.marker_revision
+        if mark is None:
+            slots.append((last, 1))
+            continue
+        slots.extend(((mark - 1, 1), (mark, mark)))
+        if row.admission is not None:
+            slots.append((mark + 1, mark + 1))
+        saved = row.restore
+        if row.phase in (Phase.CONFIRMED, Phase.UNRESOLVED):
+            deadline = last if saved is None else saved.authorization.expected_revision
+            if type(deadline) is not int:
+                return False
+            slots.append((deadline, mark + 1 + int(row.admission is not None)))
+        if saved is None:
+            continue
+        prepared = saved.authorization.expected_revision + 1
+        slots.append((prepared, prepared))
+        if (row.confirmed_at is None or saved.checked_at.seconds <= row.confirmed_at.seconds
+                or saved.authorization.scope.limits != row.admission_limits):
+            return False
+        restored = saved.mark_revision
+        if restored is None:
+            continue
+        if restored <= prepared or saved.marked is None or saved.marked.limits != row.admission_limits:
+            return False
+        slots.append((restored, restored))
+        if saved.event is not None:
+            slots.append((restored + 1, restored + 1))
+        if saved.phase in (RestorePhase.RELEASED, RestorePhase.UNRESOLVED):
+            slots.append((last, restored + 1 + int(saved.event is not None)))
+
+    used: set[int] = set()
+    for deadline, first in sorted(slots):
+        while first in used:
+            first += 1
+        if not 1 <= first <= deadline <= last:
+            return False
+        used.add(first)
+    return True
+
+
 def _validate(snapshot: Snapshot) -> None:
     if (
         not 0 <= snapshot.revision <= 2**63 - 1 or not 1 <= snapshot.capacity <= ROWS_LIMIT
         or not len(snapshot.current_owners) <= ROWS_LIMIT
         or not FakeReservationStore._lineage_valid(snapshot)
+        or not _possible_revisions(snapshot)
     ):
         raise FixtureUnavailable("unknown fixture lineage")
 

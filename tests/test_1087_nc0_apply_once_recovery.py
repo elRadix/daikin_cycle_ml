@@ -1,9 +1,13 @@
 """Synthetic DHW lifecycle over a real offline HA executor and scoped file lease."""
 
 import asyncio
+import json
 from dataclasses import replace
+from datetime import datetime
 from functools import partial
+from hashlib import sha256
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -11,12 +15,14 @@ from custom_components.daikin_cycle_ml.engine.native_backend_contract import Wri
 from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
     CommitDisposition,
 )
-from homeassistant.const import EVENT_CALL_SERVICE
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
+from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, callback
 from tests import native_mock_prepared_async as detached
 from tests.native_mock_detached_restore import DetachedRestoreSelection, SelectedRestoreReserve
 from tests.native_mock_endpoint import IndependentMockEndpoint
 from tests.native_mock_endpoint_journal import EndpointJournalSource
+from tests.native_mock_entry_session import MockEntryPolicy, MockEntrySession
 from tests.native_mock_gateway import GatewayStatus, MockEnvelope, MockRestoreContext
 from tests.native_mock_gateway_async import (
     run_detached_mock_apply_once,
@@ -37,11 +43,14 @@ from tests.native_mock_journal_file import (
     AuditReason,
     FixtureUnavailable,
     SnapshotFile,
+    _json,
     _unpack_record,
 )
 from tests.native_mock_prepared_async import DetachedObservation, DetachedPrepared
+from tests.test_1012_card_settings_persistence import _install, real_reload  # noqa: F401
 from tests.test_1087_native_mock_gateway_integration import BACKEND, BINDING, EMPTY, LIMITS, NOW
 from tests.test_1087_nc0_apply_once_gateway import _make
+from tests.test_1087_nc0_selected_gateway import _route
 
 REASONS = (
     None, AuditReason.PREPARED, AuditReason.POSSIBLE_SEND, AuditReason.AWAITING_READBACK,
@@ -50,14 +59,38 @@ REASONS = (
 )
 
 
+CLOCK_CHANGES = {
+    "spring-forward": ("2026-03-29 00:59:59+00:00", "2026-03-29 01:00:00+00:00"),
+    "fall-back": ("2026-10-25 00:59:59+00:00", "2026-10-25 01:00:00+00:00"),
+    "wall-rewind": ("2026-11-02 12:00:00+00:00", "2026-10-01 10:00:00+00:00"),
+}
+LIFECYCLE = ("reload", "unload", "disable", "remove", "stop-event", "pause")
+
+
+@pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize(("fault", "step"), [
+    *((kind, 0) for kind in CLOCK_CHANGES),
+    *((kind, revision) for kind in LIFECYCLE for revision in range(1, 9)),
     *((kind, revision) for kind in ("refused", "lost-ack", "fenced") for revision in range(1, 9)),
     ("exact", 0), ("unknown-transport", 0), ("superseded", 0), ("takeover", 0),
     ("reserve-lost", 0), ("wrong-cause", 0), ("wrong-original", 0), ("owner-changed", 0),
 ])
 async def test_apply_once_recovery_matrix(
     hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str, step: int,
+    request: pytest.FixtureRequest,
 ) -> None:
+    # The fixture owns the binding. Production never registers these callbacks.
+    # Exercise the core stop event separately from config-entry unload.
+    # HA does not normally unload an entry again after firing core shutdown.
+    entry = None
+    if fault in LIFECYCLE and fault != "stop-event":
+        Path(hass.config.path(".storage")).mkdir(exist_ok=True)
+        entry = await _install(hass, "nc0_lifecycle")
+    wall = request.getfixturevalue("freezer") if fault in CLOCK_CHANGES else None
+    if wall is not None:
+        wall.move_to(CLOCK_CHANGES[fault][0])
+    session = MockEntrySession()
+    owner_id = entry.entry_id if entry is not None else "fixture"
     raw, wrapper = _make(18)
     selected, context = _make(18)
     expected = select_mock_apply_once(selected, context, 0)
@@ -72,6 +105,8 @@ async def test_apply_once_recovery_matrix(
     loop = asyncio.get_running_loop()
     save = detached._save_transition
     attempts = []
+    interrupted = []
+    route = replace(_route(wrapper, wrapper.common, wrapper.reserve), max_age_s=10)
     services = []
 
     @callback
@@ -91,7 +126,8 @@ async def test_apply_once_recovery_matrix(
             if fault == "lost-ack":
                 return detached.ByteReplaceResult(CommitDisposition.UNKNOWN, False)
             # Queue the stop on the owning loop before the executor returns.
-            loop.call_soon_threadsafe(journal.fence)
+            if fault == "fenced":
+                loop.call_soon_threadsafe(journal.fence)
         return result
 
     monkeypatch.setattr(detached, "_save_transition", persist)
@@ -134,22 +170,77 @@ async def test_apply_once_recovery_matrix(
         assert live is not None
         return MockRestoreContext(live.permit, live.current_scope, live.held, live.backend, live.backend_max_age_s)
 
+    @callback
+    def stop(_event=None):
+        session.retire(owner_id)
+
+    async def execute(work):
+        result = await hass.async_add_executor_job(work)
+        # Withhold the worker ACK while HA retires the current owner. The bytes
+        # are already durable. No new or old caller may spend the live grant.
+        if fault not in LIFECYCLE or interrupted or not attempts or attempts[-1] != step:
+            return result
+        interrupted.append(step)
+        before = await hass.async_add_executor_job(lease.path.read_bytes)
+        assert _unpack_record(before)[1].revision == step
+        assert journal.busy
+        manager = hass.config_entries
+        if fault == "disable":
+            assert await manager.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
+            assert entry.state is ConfigEntryState.NOT_LOADED
+        elif fault == "remove":
+            assert await manager.async_remove(entry.entry_id) == {"require_restart": False}
+            assert manager.async_get_entry(entry.entry_id) is None
+        elif fault == "reload":
+            prior = entry.runtime_data
+            assert await manager.async_reload(entry.entry_id)
+            assert entry.runtime_data is not prior
+        elif fault == "unload":
+            assert await manager.async_unload(entry.entry_id)
+        elif fault == "stop-event":
+            hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+            await asyncio.sleep(0)
+        else:
+            assert fault == "pause"
+            session.pause()
+            assert session.status(owner_id)["paused"]
+        assert journal.snapshot() is None
+        assert await session.run(owner_id, BINDING, raw, lambda: route) is GatewayStatus.DENIED
+        assert await hass.async_add_executor_job(lease.path.read_bytes) == before
+        return result
+
     journal = DetachedPrepared(
-        lease, EMPTY, hass.async_add_executor_job, lambda: pytest.fail("borrowed Ask authority"),
+        lease, EMPTY, execute, lambda: pytest.fail("borrowed Ask authority"),
         source=source, select_apply_once=select_once, select_apply_once_observation=lambda: observation,
         select_restore=current_restore,
     )
+    facts = wrapper.common.facts
+    policy = MockEntryPolicy(owner_id, BINDING, facts.policy_revision, facts.configured_mode)
+    assert session.attach(owner_id, policy, journal, source)
+    if entry is not None:
+        entry.async_on_unload(stop)
+    unsub_stop = hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, stop)
     inspect = partial(SnapshotFile.inspect_audit, tmp_path, enrollment, action, BINDING, 1_800_000_000,
                       apply_once=expected.eligibility.selection)
 
     async def exercise():
         nonlocal observation, restore, context
-        status = await run_detached_mock_apply_once(raw, journal, lambda: wrapper, source)
+        status = await session.run(owner_id, BINDING, raw, lambda: route)
         if 1 <= step <= 3:
             assert status is not GatewayStatus.MOCK_ADMISSION_RECORDED
             return
         assert status is GatewayStatus.MOCK_ADMISSION_RECORDED
-        assert await run_detached_mock_apply_once(raw, journal, lambda: wrapper, source) is GatewayStatus.EXISTING
+        if wall is not None:
+            zone = ZoneInfo("Europe/Brussels")
+            before_jump = datetime.now(zone)
+            wall.move_to(CLOCK_CHANGES[fault][1])
+            after_jump = datetime.now(zone)
+            if fault == "wall-rewind":
+                assert after_jump.timestamp() < before_jump.timestamp()
+            else:
+                assert after_jump.utcoffset() != before_jump.utcoffset()
+            assert clock == wrapper.common.now and endpoint.invocations == 1
+        assert await session.run(owner_id, BINDING, raw, lambda: route) is GatewayStatus.EXISTING
         admitted, = journal.snapshot().rows
         assert admitted.phase is Phase.ADMITTED and admitted.confirmed_at is None
         assert admitted.apply_once_selection == expected.eligibility.selection
@@ -203,13 +294,20 @@ async def test_apply_once_recovery_matrix(
     try:
         assert await hass.async_add_executor_job(inspect) is None  # Busy lease.
         await exercise()
+        if fault in LIFECYCLE:
+            assert interrupted == [step]
+            assert session.status(owner_id)["unknown"] == 1
+            assert journal.snapshot() is None
         if fault in {"lost-ack", "fenced"}:
             assert journal.snapshot() is None
         journal.fence()
         assert await run_detached_mock_apply_once(raw, journal, lambda: wrapper, source) is GatewayStatus.PREPARE_UNKNOWN
         assert not journal.busy
     finally:
+        unsub_stop()
         await journal.close()
+        if entry is not None and entry.state is ConfigEntryState.LOADED:
+            assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
         unsubscribe()
 
@@ -248,3 +346,26 @@ async def test_apply_once_recovery_matrix(
     with pytest.raises(FixtureUnavailable, match="known fixture"):
         SnapshotFile.reopen_expected(tmp_path)
     assert lease.path.read_bytes() == before
+    if revision:
+        # A self-consistent checksum cannot make a row from the future valid.
+        body = json.loads(before)
+        del body["sha256"]
+        body["snapshot"]["revision"] -= 1
+        with pytest.raises(FixtureUnavailable):
+            _unpack_record(_json({**body, "sha256": sha256(_json(body)).hexdigest()}))
+    if revision == 8:
+        for field in ("early-prepare", "late-prepare", "time-reversal", "reused-mark"):
+            body = json.loads(before)
+            del body["sha256"]
+            row = body["snapshot"]["rows"][0]
+            saved = row["restore"]
+            if field == "early-prepare":
+                saved["authorization"]["expected_revision"] = 3
+            elif field == "late-prepare":
+                saved["authorization"]["expected_revision"] = 6
+            elif field == "time-reversal":
+                saved["checked_at"] = row["confirmed_at"]
+            else:
+                saved["mark_revision"] = saved["event"]["marker_revision"] = row["marker_revision"]
+            with pytest.raises(FixtureUnavailable):
+                _unpack_record(_json({**body, "sha256": sha256(_json(body)).hexdigest()}))

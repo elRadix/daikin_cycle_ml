@@ -1,6 +1,8 @@
 """Existing guarded mock Act refuses actual installed legacy ownership evidence."""
 
+import json
 import shutil
+import time
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
@@ -16,6 +18,7 @@ from custom_components.daikin_cycle_ml.engine.native_backend_contract import (
     Writers,
     derive_mock_writers,
 )
+from custom_components.daikin_cycle_ml.storage.migration import _per_entry_db_path
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
@@ -26,13 +29,13 @@ from tests import test_574_blueprints as blueprint
 from tests.native_mock_detached_act import DetachedActSelection
 from tests.native_mock_endpoint import IndependentMockEndpoint
 from tests.native_mock_endpoint_journal import EndpointJournalSource
+from tests.native_mock_entry_session import MockEntryPolicy, MockEntrySession
 from tests.native_mock_gateway import GatewayStatus, _mock_scope
-from tests.native_mock_gateway_async import run_detached_mock_act
 from tests.native_mock_journal import Phase
 from tests.native_mock_journal_file import SnapshotFile
 from tests.native_mock_prepared_async import DetachedPrepared
 from tests.test_574_control import _eid
-from tests.test_1012_card_settings_persistence import _install, real_reload  # noqa: F401
+from tests.test_1012_card_settings_persistence import FIX, real_reload  # noqa: F401
 from tests.test_1087_native_mock_gateway_act import (
     ACT,
     ACT_BINDING,
@@ -43,6 +46,8 @@ from tests.test_1087_native_mock_gateway_act import (
     NOW,
 )
 from tests.test_1087_nc0_legacy_trim_parity import _ARCHIVED_ROOT, _ARCHIVED_SHA256
+from tests.test_1087_nc0_previous_db_preservation import _rows, _seed
+from tests.test_1087_nc0_selected_gateway import _route
 from tests.test_1087_nc0_writer_coverage import (
     CATALOGUE,
     EXTERNAL,
@@ -60,12 +65,33 @@ async def test_existing_mock_act_refuses_installed_legacy_or_uncertain_writer(
     hass: HomeAssistant, tmp_path: Path, freezer, hass_admin_user, cut: str,
 ) -> None:
     freezer.move_to("2026-12-10 09:01:15+00:00")
+    Path(hass.config.path(".storage")).mkdir(exist_ok=True)
     writes = async_mock_service(hass, "number", "set_value")  # inert before setup through teardown
     dcm = "sensor.nc0_legacy_act_cycle"
     # This pinned HA version may expose only expanded Trim raw_config. Give
     # discovery its exact default as well as the YAML's explicit DCM input.
     hass.states.async_set(dcm, "running", blueprint._automation_attrs())
-    entries = [await _install(hass, f"nc0_legacy_act_{tag}") for tag in ("a", "b")]
+    assert await async_setup_component(hass, "persistent_notification", {})
+    fixture = json.loads(await hass.async_add_executor_job(FIX.read_text))
+    history = []
+    entries = []
+    for index, tag in enumerate(("a", "b")):
+        name = f"nc0_legacy_act_{tag}"
+        sensor = f"sensor.altherma_{name}"
+        hass.states.async_set(sensor, "Online", fixture["source"]["attributes"])
+        item = MockConfigEntry(domain=DOMAIN, title=name, data={"source_sensor": sensor, "model": "erga08evh7"},
+                               options={"compressor_rps_threshold": 3})
+        item.add_to_hass(hass)
+        original = tmp_path / f"prior-{tag}.sqlite"
+        path = _per_entry_db_path(hass, item.entry_id)
+        ts = float(int(time.time()) - 3600 + index * 120)
+        cycle = (42, ts, ts + 900, 900, "heating", 4.5 + index, 3.25)
+        sample = (43, ts + 300, 3.5 + index, 34.0, 7.0, 12.0, "heating")
+        prior = await hass.async_add_executor_job(_seed, original, path, cycle, sample)
+        history.append((original, prior, path, (cycle, sample)))
+        assert await hass.config_entries.async_setup(item.entry_id)
+        await hass.async_block_till_done()
+        entries.append(item)
     entities, devices = er.async_get(hass), dr.async_get(hass)
     auto = "automation.bp"
     manual = Context(user_id=hass_admin_user.id)
@@ -161,7 +187,7 @@ async def test_existing_mock_act_refuses_installed_legacy_or_uncertain_writer(
         lease = await hass.async_add_executor_job(SnapshotFile.create_pristine, tmp_path, ACT_EMPTY)
         start_scope = _mock_scope(ACT_CONTEXT)
 
-        def selected_current():
+        def selected_route():
             # Actual registry identities are selected in the fixture; the shared
             # opaque mock key is declared, not derived from labels or equipment.
             native = entities.async_get(native_alias.entity_id)
@@ -187,7 +213,12 @@ async def test_existing_mock_act_refuses_installed_legacy_or_uncertain_writer(
                 ACT_BINDING, ACT_CONTEXT.facts.policy_revision, catalogue, captures, now=NOW, max_age_s=20,
             )
             found_writer_states.append(writers)
-            return replace(ACT_CONTEXT, backend=replace(ACT_CONTEXT.backend, writers=writers))
+            current = replace(ACT_CONTEXT, backend=replace(ACT_CONTEXT.backend, writers=writers))
+            route = _route(current, current, current.act_evidence.budget)
+            return replace(route, catalogue=catalogue, captures=captures)
+
+        def selected_current():
+            return selected_route().current
 
         def select_act():
             snapshot = driver.snapshot()
@@ -230,7 +261,11 @@ async def test_existing_mock_act_refuses_installed_legacy_or_uncertain_writer(
                                   source=source, select_act=select_act)
         try:
             assert selected_current().backend.writers is Writers.MOCK_EXCLUSIVE
-            status = await run_detached_mock_act(ACT_REQUEST, driver, selected_current, source)
+            session = MockEntrySession()
+            facts = ACT_CONTEXT.facts
+            policy = MockEntryPolicy(entry.entry_id, ACT_BINDING, facts.policy_revision, facts.configured_mode)
+            assert session.attach(entry.entry_id, policy, driver, source)
+            status = await session.run(entry.entry_id, ACT_BINDING, ACT_REQUEST, selected_route)
             expected = {
                 "legacy": Writers.LEGACY_ACTIVE, "manual": Writers.EXTERNAL_OWNER,
                 "ambiguous": Writers.UNKNOWN, "sibling": Writers.MOCK_EXCLUSIVE,
@@ -267,8 +302,13 @@ async def test_existing_mock_act_refuses_installed_legacy_or_uncertain_writer(
             if started:
                 await blueprint._stop(hass)
         finally:
+            await hass.async_block_till_done(wait_background_tasks=True)
             cleanup()
             for item in entries:
                 assert await hass.config_entries.async_unload(item.entry_id)
             await hass.async_block_till_done()
     assert len(writes) == expected_legacy_writes
+    assert sha256((dest / blueprint.TRIM).read_bytes()).hexdigest() == _ARCHIVED_SHA256
+    for original, prior, path, expected_rows in history:
+        assert await hass.async_add_executor_job(original.read_bytes) == prior
+        assert await hass.async_add_executor_job(_rows, path) == expected_rows
