@@ -104,7 +104,7 @@ def day_item(day: str, items: Sequence[Mapping[str, Any]], *, eta: float, eta_so
     base: dict[str, Any] = {"v": COST_VERSION, "day": day, "eta": _r(eta), "eta_source": eta_source}
     if not items:
         return {**base, "reason": "no_data"}
-    out = {**base, "reason": None}
+    out: dict[str, Any] = {**base, "reason": None}
     heat = 0.0
     right = 0.0
     for src in ("heat_pump", "boiler"):
