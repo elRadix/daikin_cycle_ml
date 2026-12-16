@@ -301,3 +301,57 @@ async def test_settled_executor_cannot_substitute_ack_for_actual_refusal(tmp_pat
     assert real_outcomes == [CommitDisposition.BEFORE_COMMIT_FAILURE]
     assert not io.busy and not disk.exists()
     assert await io.replace(b"must not retry") is CommitDisposition.UNKNOWN
+
+
+async def test_explicit_close_waits_for_byte_worker_and_uses_one_injected_disposal(tmp_path: Path) -> None:
+    disk = tmp_path / "snapshot.json"
+    disk.write_bytes(b"held journal bytes")
+    entered, release = asyncio.Event(), asyncio.Event()
+    launches = 0
+    effects: list[str] = []
+
+    async def executor(work: Callable[[], _T]) -> _T:
+        nonlocal launches
+        launches += 1
+        if launches == 1:
+            entered.set()
+            await release.wait()
+        return await asyncio.to_thread(work)
+
+    bridge = async_io.AsyncSnapshotIO(disk, executor)
+    assert launches == 0 and not bridge.busy and not bridge.close_started
+    reading = asyncio.create_task(bridge.read(64))
+    try:
+        await asyncio.wait_for(entered.wait(), 5)
+        with pytest.raises(async_io.SnapshotCloseError, match="still draining"):
+            await bridge.close(lambda: pytest.fail("must not start while bytes are busy"))
+        assert launches == 1 and not bridge.close_started
+    finally:
+        release.set()
+    assert await reading == b"held journal bytes"
+    await asyncio.gather(
+        bridge.close(lambda: effects.append("one disposal")),
+        bridge.close(lambda: pytest.fail("must not replace the first close")),
+    )
+    assert bridge.close_started and not bridge.busy
+    assert launches == 2 and effects == ["one disposal"]
+    assert await bridge.replace(b"must remain fenced") is CommitDisposition.UNKNOWN
+    assert disk.read_bytes() == b"held journal bytes"
+
+
+async def test_close_rejects_substituted_receipt_after_real_disposal(tmp_path: Path) -> None:
+    launches = 0
+    effects: list[str] = []
+
+    async def substitutes_receipt(work: Callable[[], _T]) -> _T:
+        nonlocal launches
+        launches += 1
+        await asyncio.to_thread(work)
+        return cast(_T, object())
+
+    bridge = async_io.AsyncSnapshotIO(tmp_path / "unused.json", substitutes_receipt)
+    for _ in range(2):
+        with pytest.raises(async_io.SnapshotCloseError, match="close was not acknowledged"):
+            await bridge.close(lambda: effects.append("real close"))
+        assert bridge.close_started and not bridge.busy
+    assert launches == 1 and effects == ["real close"]

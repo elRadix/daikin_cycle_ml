@@ -76,6 +76,10 @@ class _WorkTicket:
             return self._phase in (_WorkPhase.FINISHED, _WorkPhase.DROPPED)
 
 
+class SnapshotCloseError(RuntimeError):
+    """The injected close could not be acknowledged by this bridge."""
+
+
 class AsyncSnapshotIO:
     """Loop-local, no queue, no setup hook and no autonomous reopen.
 
@@ -90,6 +94,8 @@ class AsyncSnapshotIO:
         self._path = path
         self._run_sync = run_sync
         self._worker: _WorkTicket | None = None
+        self._closing: asyncio.Task[Exception | None] | None = None
+        self._close_ticket: _WorkTicket | None = None
         self._fenced = False
 
     @property
@@ -99,7 +105,54 @@ class AsyncSnapshotIO:
         worker = self._worker
         if worker is not None and worker.abandoned and worker.task.done() and worker.no_work_left:
             self._worker = None
-        return self._worker is not None
+        closing = self._close_ticket
+        if closing is not None and closing.task.done():
+            # A settled port without a started close cannot enter later.
+            # A started close still occupies the slot until it really exits.
+            closing.drop_if_pending()
+        return self._worker is not None or (
+            closing is not None and (not closing.task.done() or not closing.no_work_left)
+        )
+
+    @property
+    def close_started(self) -> bool:
+        """Whether the one disposal attempt has been selected, even if it failed."""
+        self._check_loop()
+        return self._closing is not None
+
+    async def close(self, close_sync: Callable[[], None]) -> None:
+        """Explicitly dispose the supplied lease once, with a direct receipt only."""
+        self._check_loop()
+        if self._closing is None:
+            if self.busy:
+                raise SnapshotCloseError("snapshot bridge is still draining")
+            self.fence()
+            ticket = _WorkTicket()
+            self._close_ticket = ticket
+            self._closing = self._loop.create_task(self._close_worker(ticket, close_sync))
+            ticket.task = self._closing
+        error = await asyncio.shield(self._closing)
+        if error is not None:
+            raise SnapshotCloseError("snapshot close was not acknowledged") from error
+
+    async def _close_worker(self, ticket: _WorkTicket, close_sync: Callable[[], None]) -> Exception | None:
+        def physical_close() -> object:
+            close_sync()
+            return object()  # Unique receipt only the completed actual body returns.
+
+        try:
+            # Even with an eager loop, acquire a strong task reference before I/O.
+            await asyncio.sleep(0)
+            receipt = await self._run_sync(partial(ticket.run, physical_close))
+            if not ticket.returned(receipt):
+                return SnapshotCloseError("snapshot close outcome is unknown")
+        except Exception as error:
+            # Keep failures as a result so a cancelled observer cannot leave an
+            # unhandled Task exception, and a later waiter never resubmits.
+            return error
+        finally:
+            ticket.drop_if_pending()
+        return None
 
     def _check_loop(self) -> None:
         if asyncio.get_running_loop() is not self._loop:
