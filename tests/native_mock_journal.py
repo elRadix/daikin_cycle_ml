@@ -732,47 +732,19 @@ class FakeReservationStore:
         held_reading: CorrelatedMockReadback | None, fault: Fault = Fault.NONE,
     ) -> tuple[Result, Reservation | None]:
         """Reserve a mock-only typed restore, not permission to invoke or release."""
+        from tests.native_mock_prepared_plan import PlannedSnapshotTransition, plan_restore_prepared
+
         with self._lock:
-            state = self._snapshot
-            held = request.held_action
-            if (not self._lineage_valid(state) or not self._current_owner(state, held)
-                    or type(selected) is not SelectedRestore or selected.request != request
-                    or not self._selected(self._authority.restore_permits, selected)
-                    or not self._scope_valid(held, selected.scope)
-                    or type(selected.permit_id) is not str or not 1 <= len(selected.permit_id) <= 128
-                    or type(selected.expires_at) is not int or not selected.scope.now.seconds < selected.expires_at
-                    or type(request.restore_action_id) is not str or not 1 <= len(request.restore_action_id) <= 128
-                    or type(request.nonce) is not str or not 1 <= len(request.nonce) <= 128):
+            if not self._selected(self._authority.restore_permits, selected):
                 return Result.DENIED, None
-            row = next((known for known in state.rows if known.action == held), None)
-            if row is None or row.phase is not Phase.CONFIRMED or row.confirmed_sequence is None:
+            planned = plan_restore_prepared(self._snapshot, request, selected, held_reading)
+            if not isinstance(planned, PlannedSnapshotTransition):
+                return planned
+            prior = next(row for row in planned.before.rows if row.action == request.held_action)
+            if not self._reading_matches(prior, selected.scope, held_reading):
                 return Result.DENIED, None
-            if row.restore is not None:
-                return (Result.EXISTING, row) if row.restore.request == request else (Result.ACTION_CONFLICT, None)
-            if (request.nonce in state.claims or any(
-                    known.action.action_id == request.restore_action_id
-                    or (known.restore is not None and (
-                        known.restore.request.restore_action_id == request.restore_action_id
-                        or known.restore.permit_id == selected.permit_id
-                    ))
-                    for known in state.rows)):
-                return Result.ACTION_CONFLICT, None
-            if (selected.expected_revision != state.revision or request.value != row.restore_original
-                    or request.value == held.wanted
-                    or not valid_quantity(selected.scope.binding.endpoint.role, request.value, selected.scope.limits)
-                    or not self._reading_matches(row, selected.scope, held_reading)
-                    or held_reading is None or held_reading.sequence <= row.confirmed_sequence
-                    or row.confirmed_at is None or held_reading.observed.seconds <= row.confirmed_at.seconds):
-                return Result.DENIED, None
-            restore = RestorePrepared(request, selected.scope.binding, held_reading.sequence,
-                                      held_reading.observed, selected.expires_at, selected.permit_id, selected)
-            prepared = replace(row, restore=restore)
-            next_snapshot = replace(
-                state, revision=state.revision + 1, claims=state.claims | {request.nonce},
-                rows=tuple(prepared if known is row else known for known in state.rows),
-            )
-            error = self._save(state, next_snapshot, fault)
-            return (error, None) if error is not None else (Result.RESTORE_PREPARED, prepared)
+            error = self._save(planned.before, planned.after, fault)
+            return (error, None) if error is not None else (Result.RESTORE_PREPARED, planned.row)
 
     def _restore_current(
         self, row: Reservation, selected: SelectedMockScope, reading: CorrelatedMockReadback | None,
