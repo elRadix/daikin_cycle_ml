@@ -10,20 +10,21 @@ from dataclasses import fields, is_dataclass
 from enum import Enum
 from hashlib import sha256
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from types import UnionType
 from typing import Any, BinaryIO, Self, cast, get_args, get_origin, get_type_hints
 
 from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     BindingSnapshot, EndpointRef, Fence, MonotonicStamp, Quantity, QuantityLimits, ResourceKey, Role, Unit,
 )
+from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import CommitDisposition
+from custom_components.daikin_cycle_ml.storage import native_control_snapshot_io as snapshot_io
 from tests.native_mock_journal import (
     ActClaimKey, ActSelection, Action, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore,
     Fault, Owner, PersistStatus, Phase, Reservation, RestorePhase, RestorePrepared, RestoreRequest,
     SelectedMockScope, SelectedRestore, Snapshot,
 )
 
-SIZE_LIMIT = 256 * 1024
+SIZE_LIMIT = snapshot_io.MAX_SNAPSHOT_BYTES
 ROWS_LIMIT = 64
 INITIALIZED = b"nc0-mock-journal-v1\n"
 
@@ -197,12 +198,10 @@ class SnapshotFile:
             raise FixtureUnavailable("known fixture cannot be reopened") from err
 
     def _has_origin(self) -> bool:
-        with self._initialized.open("rb") as sentinel:
-            return sentinel.read(len(INITIALIZED) + 1) == INITIALIZED
+        return snapshot_io.read_capped(self._initialized, len(INITIALIZED)) == INITIALIZED
 
     def _read(self) -> bytes:
-        with self.path.open("rb") as state:
-            return state.read(SIZE_LIMIT + 1)
+        return snapshot_io.read_capped(self.path, SIZE_LIMIT)
 
     def current(self, snapshot: Snapshot) -> bool:
         if self._closed or self._poisoned:
@@ -216,36 +215,19 @@ class SnapshotFile:
         return False
 
     def _sync_dir(self) -> None:
-        fd = os.open(self.directory, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        snapshot_io.sync_directory(self.directory)
 
     def _replace(self, blob: bytes, fault: Fault) -> PersistStatus:
-        attempted = False
-        path: Path | None = None
-        try:
-            with NamedTemporaryFile(dir=self.directory, prefix=".mock-journal-", delete=False) as out:
-                path = Path(out.name)
-                out.write(blob)
-                out.flush()
-                os.fsync(out.fileno())
-            if fault is Fault.BEFORE_COMMIT:
-                return PersistStatus.REFUSED_BEFORE_COMMIT
-            attempted = True
-            os.replace(path, self.path)
-            self._sync_dir()
-            return PersistStatus.COMMITTED_ACK_LOST if fault is Fault.LOSE_ACK else PersistStatus.COMMITTED
-        except OSError:
-            self._poisoned = attempted
-            return PersistStatus.UNKNOWN if attempted else PersistStatus.REFUSED_BEFORE_COMMIT
-        finally:
-            if path is not None:
-                try:
-                    path.unlink(missing_ok=True)
-                except OSError:
-                    self._poisoned = True
+        if fault is Fault.BEFORE_COMMIT:
+            return PersistStatus.REFUSED_BEFORE_COMMIT
+        result = snapshot_io.replace_bytes(self.path, blob)
+        if result.disposition is CommitDisposition.UNKNOWN or not result.cleanup_ok:
+            self._poisoned = True
+        if result.disposition is CommitDisposition.BEFORE_COMMIT_FAILURE:
+            return PersistStatus.REFUSED_BEFORE_COMMIT
+        if result.disposition is CommitDisposition.UNKNOWN:
+            return PersistStatus.UNKNOWN
+        return PersistStatus.COMMITTED_ACK_LOST if fault is Fault.LOSE_ACK else PersistStatus.COMMITTED
 
     def save(self, before: Snapshot, after: Snapshot, fault: Fault) -> PersistStatus:
         if not self.current(before) or after.revision != before.revision + 1:
