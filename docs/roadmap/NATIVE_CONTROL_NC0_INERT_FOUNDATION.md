@@ -176,3 +176,113 @@ Unqualified device, backend and firmware combinations stay read-only and
 are tracked under the existing capability and binding issues. NC1 is
 backlog only until formal NC0 acceptance. No physical writes, real
 equipment qualification or cutover are part of these offline fixtures.
+
+## Consolidated NC0.1 architecture decision
+
+This section consolidates the design for the original NC0.1.3 criterion
+in [#1087](https://github.com/elRadix/daikin_cycle_ml/issues/1087),
+with evidence aligned to beta `acc8d4e`. It is not acceptance of the
+implementation or of [#1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086).
+The original checklist and exact-CI evidence matrix remain the acceptance
+record.
+
+### Identity, installation and typed contracts
+
+Key ownership by the verified installation and canonical physical
+component or mutex group, not by an HA entity ID, adapter name, model,
+MQTT prefix, or config entry. Select a separate exact endpoint binding:
+backend, stable registry/config entry/device/channel, role, capability
+fingerprint, and version. Two entries or aliases verified to reach the
+same actuator share one canonical owner. Ambiguous pairing, collision,
+duplicate route or unknown overlap fails closed. Keep coupled plant,
+space heating, tank, and caps in conservative installation interference
+scope until narrower exclusions are proven. Unsupported or incomplete data
+stay read-only, with no cross-installation fallback.
+
+Versioned immutable contracts distinguish absolute LWT from offset, DHW
+target from boost or schedule, cap value from enable, and relay demand
+from compressor observation. Keep requested, observed, exact original and
+restore operations separate. Evidence uses independently selected current
+binding, roles, units and limits, coherent source revision and sequence,
+and monotonic lifecycle epoch/expiry; wall time is audit only. Match
+does not prove provenance or grant permission. The weekly schedule shape
+does not establish dated DST behavior; compound equality is neither an
+atomic actuator command nor hardware qualification. Existing planner
+and ML behavior remain authoritative for physics.
+
+### Authority, scheduler and ownership
+
+The default is detached and read-only. Off and Advise never gain a native
+write path. Ask requires exact one-use consent bound to the current
+proposal, principal and expiry. Act requires separately scoped explicit
+opt-in, qualification, readiness, backtest and current guards. Neither
+substitutes for the other or for independently selected restoration
+permission. A future Apply Once operation must meet the same scoped
+requirements; this decision does not add that route.
+
+One canonical claim and one protected lease participant serialize attempts.
+One bounded off-loop worker slot refuses rather than buffers competing or
+reentrant operations. Do not await under the final ownership guard. The
+mock final reselects exact owner, lifecycle fence, endpoint and capability,
+policy, budget including protected restore reserve, and legacy conflict
+facts. It burns a one-use allowance before calling the inert endpoint
+synchronously. Equal values do not erase ownership change. No automatic
+starts or public service are implied.
+
+### Persistence, lifecycle and recovery
+
+Use a single private stateless byte mechanism: bounded reads, sibling
+temporary write, file fsync, atomic replace, and directory fsync. Combine
+it with one protected cooperative lease and one versioned journal lineage
+per ownership namespace. Do not create a parallel database or replica
+writer. A clean directly correlated response for the expected revision,
+plus exact full row, claim and lease/epoch validation, can acknowledge a
+commit. A reread cannot upgrade a missing acknowledgement or create an
+allowance. HA Store pending reads, deferred saves, and stopping/read-only
+returns are not commit acknowledgements. No authoritative runtime Store
+is qualified by this design or its fixtures.
+
+Persist exact intent and typed undo before marking risk. DISPATCH_RISK
+means possible send, not actual send. Only an independently selected
+causal event can establish admission and a separate, later causal
+observation can confirm state. Transport acknowledgement, optimistic
+value, and same-value external takeover are not confirmation. A restore
+has its own permit, protected reserve, original/held readback and causal
+proof. Only known owned completion may release a hold.
+
+Fence new work at pause, disable, unload, remove and shutdown. Invalidate
+the stale generation, drain the actual worker and shield the single close
+before allowing a new participant. Reopen can inspect but cannot inherit
+an allowance. Missing known state, unknown schema, corruption, exhausted
+bounds, possible write or late reply quarantine rather than reseed or
+replay. Compact terminal audit without dropping durable anti-replay
+fences; unresolved obligations are not evictable. Temporary file and
+child process fixtures establish scoped restart/failure behavior, not
+power-loss guarantees, external writers ignoring the lease, or full
+production HA shutdown.
+
+### Legacy coexistence and trade-offs
+
+Preserve installed blueprints, template inputs, cards, service behavior,
+history and settings. Existing direct, indirect and manual writers do
+not participate in the mock lock; an absence of observed competing calls
+is not evidence of exclusive ownership. A conflicting or unknown legacy
+path blocks native eligibility. Do not silently migrate, disable, or
+retire it. Future handoff and rollback require verified exclusive
+ownership and independent review.
+
+The unregistered package contracts, sequencer and private byte worker
+are reusable. The offline executor adapter, selected authority facts,
+protected fixture lease and fake endpoint are test-side. Actual offline HA
+unload and stop-event delivery improve lifecycle evidence, but are not an
+installed lifecycle participant, full shutdown, qualified authoritative
+storage, hardware qualification, or a physical route. Single-slot refusal,
+conservative grouping and quarantine trade throughput and convenience for
+bounded behavior. If evidence becomes insufficient, preserve user and
+legacy behavior and expose the unresolved hold instead of guessing.
+
+Formal implementation acceptance still requires the original checklist
+crosswalk, exact reviewed tree and CI, legacy parity and effective-input
+replay, model- and role-specific refusal evidence, integrated offline
+lifecycle/restore failure tests, and measured task/queue/byte/resource
+bounds. This decision does not open NC1 or real physical execution.

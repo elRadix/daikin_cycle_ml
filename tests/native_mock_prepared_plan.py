@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 
 from custom_components.daikin_cycle_ml.engine.native_control_contracts import binding_matches, sample_fresh, valid_quantity
 from tests.native_mock_journal import (
-    MAX_MOCK_EVIDENCE_AGE_S, MAX_MOCK_EVENT_SEQ, Action, ActSelection, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, Phase, Reservation, Result, SelectedMockScope, Snapshot,
+    MAX_MOCK_EVIDENCE_AGE_S, MAX_MOCK_EVENT_SEQ, Action, ActSelection, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, Phase, Reservation, RestorePrepared, RestoreRequest, Result, SelectedMockScope, SelectedRestore, Snapshot,
 )
 
 
@@ -153,3 +153,47 @@ def plan_confirmed(
         rows=tuple(row if known is previous else known for known in state.rows),
     )
     return PlannedSnapshotTransition(state, pending, row)
+
+
+def plan_restore_prepared(
+    state: Snapshot, request: RestoreRequest, selected: SelectedRestore, held: CorrelatedMockReadback | None,
+) -> PlannedSnapshotTransition | tuple[Result, Reservation | None]:
+    """Reserve the exact original/nonce under the existing hold, without a marker."""
+    action = request.held_action
+    if (not FakeReservationStore._lineage_valid(state) or not FakeReservationStore._current_owner(state, action)
+            or type(selected) is not SelectedRestore or selected.request != request
+            or not FakeReservationStore._scope_valid(action, selected.scope)
+            or type(selected.permit_id) is not str or not 1 <= len(selected.permit_id) <= 128
+            or type(selected.expires_at) is not int or not selected.scope.now.seconds < selected.expires_at
+            or type(request.restore_action_id) is not str or not 1 <= len(request.restore_action_id) <= 128
+            or type(request.nonce) is not str or not 1 <= len(request.nonce) <= 128):
+        return Result.DENIED, None
+    row = next((known for known in state.rows if known.action == action), None)
+    if row is None or row.phase is not Phase.CONFIRMED or row.confirmed_sequence is None:
+        return Result.DENIED, None
+    if row.restore is not None:
+        return (Result.EXISTING, row) if row.restore.request == request else (Result.ACTION_CONFLICT, None)
+    if (request.nonce in state.claims or any(
+            known.action.action_id == request.restore_action_id
+            or (known.restore is not None and (
+                known.restore.request.restore_action_id == request.restore_action_id
+                or known.restore.permit_id == selected.permit_id
+            ))
+            for known in state.rows)):
+        return Result.ACTION_CONFLICT, None
+    if (selected.expected_revision != state.revision or request.value != row.restore_original
+            or request.value == action.wanted
+            or not valid_quantity(selected.scope.binding.endpoint.role, request.value, selected.scope.limits)
+            or not correlated_reading_matches(row, selected.scope, held)
+            or held is None or held.sequence <= row.confirmed_sequence
+            or row.confirmed_at is None or held.observed.seconds <= row.confirmed_at.seconds):
+        return Result.DENIED, None
+
+    restore = RestorePrepared(request, selected.scope.binding, held.sequence, held.observed,
+                              selected.expires_at, selected.permit_id, selected)
+    prepared = replace(row, restore=restore)
+    pending = replace(
+        state, revision=state.revision + 1, claims=state.claims | {request.nonce},
+        rows=tuple(prepared if known is row else known for known in state.rows),
+    )
+    return PlannedSnapshotTransition(state, pending, prepared)

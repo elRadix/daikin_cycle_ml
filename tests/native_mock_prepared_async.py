@@ -13,13 +13,14 @@ from typing import TypeVar
 from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import CommitDisposition
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import AsyncSnapshotIO, RunSync
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
+from tests.native_mock_detached_restore import DetachedRestoreSelection, restore_prepared_eligibility
 from tests.native_mock_journal import (
     Action, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, FixtureSource, PersistStatus,
-    Phase, Reservation, Result, SelectedMockScope, Snapshot,
+    Phase, Reservation, RestoreRequest, Result, SelectedMockScope, Snapshot,
 )
 from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
 from tests.native_mock_prepared_plan import (
-    PlannedSnapshotTransition, plan_admission, plan_confirmed, plan_mark, plan_prepared,
+    PlannedSnapshotTransition, plan_admission, plan_confirmed, plan_mark, plan_prepared, plan_restore_prepared,
 )
 
 
@@ -75,6 +76,7 @@ class DetachedPrepared:
         select_scope: Callable[[], SelectedMockScope | None] | None = None,
         *,
         source: FixtureSource | None = None,
+        select_restore: Callable[[], DetachedRestoreSelection | None] | None = None,
     ) -> None:
         self._loop = asyncio.get_running_loop()
         self._lease = lease
@@ -85,12 +87,14 @@ class DetachedPrepared:
         self._select = select
         self._select_scope = select_scope
         self._source = source
+        self._select_restore = select_restore
         self._pending = False
         self._fenced = False
         self._allowance: FinalAllowance | None = None
         self._final_phase: _FinalPhase | None = None
         self._admission_witness: AdmissionWitness | None = None
         self._confirmable: tuple[Snapshot, Reservation] | None = None
+        self._restore_basis: tuple[Snapshot, Reservation] | None = None
         self._closing: asyncio.Task[Exception | None] | None = None
 
     @property
@@ -110,6 +114,7 @@ class DetachedPrepared:
         self._clear_allowance()
         self._admission_witness = None
         self._confirmable = None
+        self._restore_basis = None
 
     async def close(self) -> None:
         if not self._on_owner_loop():
@@ -444,8 +449,74 @@ class DetachedPrepared:
             outcome = await self._commit(
                 planned, Result.CONFIRMED, gate, exact_scope=scope, exact_readback=reading,
             )
-            return outcome if outcome[0] is Result.CONFIRMED else (Result.UNKNOWN, None)
+            if outcome[0] is Result.CONFIRMED and outcome[1] is not None:
+                self._restore_basis = (self._snapshot, outcome[1])
+                return outcome
+            return Result.UNKNOWN, None
         except asyncio.CancelledError:
+            raise
+        except Exception:
+            self.fence()
+            return Result.UNKNOWN, None
+        finally:
+            self._pending = False
+
+
+    def _selected_restore(self) -> DetachedRestoreSelection | None:
+        if self._select_restore is None:
+            return None
+        result = self._select_restore()
+        return result if type(result) is DetachedRestoreSelection else None
+
+    def _restore_evidence_matches(
+        self, prior: Reservation, request: RestoreRequest, selection: DetachedRestoreSelection,
+    ) -> bool:
+        permit, held = selection.permit, selection.held
+        if not restore_prepared_eligibility(selection, prior, request) or permit is None or held is None:
+            return False
+        event = self._selected_admission(prior, permit.scope)
+        observed = self._readback(prior, held.sequence)
+        return (
+            type(event) is AdmittedEvent and event == prior.admission
+            and type(observed) is CorrelatedMockReadback and observed == held
+        )
+
+    async def prepare_detached_restore(
+        self, confirmed: Reservation, request: RestoreRequest,
+    ) -> tuple[Result, Reservation | None]:
+        """Record only a separately selected restore claim; never mark or invoke."""
+        if not self._on_owner_loop() or self._fenced or self.busy or self._restore_basis is None:
+            return Result.UNKNOWN, None
+        before, prior = self._restore_basis
+        if (type(request) is not RestoreRequest or prior is not confirmed or before is not self._snapshot
+                or request.held_action != prior.action):
+            return Result.DENIED, None
+
+        self._pending = True
+        try:
+            selection = self._selected_restore()
+            if selection is None or selection.permit is None or not self._restore_evidence_matches(prior, request, selection):
+                return Result.DENIED, None
+            planned = plan_restore_prepared(before, request, selection.permit, selection.held)
+            if not isinstance(planned, PlannedSnapshotTransition):
+                return planned
+            if self._fenced or self._snapshot is not before or self._selected_restore() != selection:
+                return Result.UNKNOWN, None
+            self._restore_basis = None
+            result = await self._bytes._replace_once(partial(_save_transition, self._lease, self._driver, planned))
+            latest = self._selected_restore()
+            if (
+                latest is None or latest != selection or not self._restore_evidence_matches(prior, request, latest)
+                or self._selected_restore() != latest or self._fenced or self._snapshot is not before or result is CommitDisposition.UNKNOWN
+            ):
+                self.fence()
+                return Result.UNKNOWN, None
+            if result is CommitDisposition.BEFORE_COMMIT_FAILURE:
+                return Result.BEFORE_COMMIT_FAILURE, None
+            self._snapshot = planned.after
+            return Result.RESTORE_PREPARED, planned.row
+        except asyncio.CancelledError:
+            self.fence()
             raise
         except Exception:
             self.fence()
