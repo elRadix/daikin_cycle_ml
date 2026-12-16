@@ -1,0 +1,129 @@
+"""Unregistered native-control sequencing for explicitly injected inert ports.
+
+This module supplies neither a backend nor policy, authority, persistence, or
+independently selected readback. A receipt is not a measured outcome.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import Enum, auto
+from threading import get_ident
+
+
+class Phase(Enum):
+    """Result of one local journal step, never a dispatch permission."""
+
+    NEW = auto()
+    EXISTING = auto()
+    DENIED = auto()
+    UNKNOWN = auto()
+
+
+@dataclass(frozen=True)
+class Step[Record]:
+    phase: Phase
+    record: Record | None = None
+
+
+class FakeReceipt(Enum):
+    """A fake transport acknowledgment is not independent device readback."""
+
+    ACK = auto()
+    UNKNOWN = auto()
+
+
+class GatewayStatus(Enum):
+    DENIED = auto()
+    EXISTING = auto()
+    PREPARE_UNKNOWN = auto()
+    MARKER_UNKNOWN = auto()
+    HANDOFF_OUTCOME_UNKNOWN = auto()
+    AWAITING_MOCK_READBACK = auto()
+    MOCK_ADMISSION_RECORDED = auto()
+
+
+class FinalDisposition(Enum):
+    """Report only the guarded final adapter's exact result, never readback."""
+
+    DENIED = auto()
+    UNKNOWN = auto()
+    CORRELATED_ADMISSION_RECORDED = auto()
+
+
+@dataclass(frozen=True)
+class GatewayPorts[Request, Prepared, Marker, Envelope]:
+    """Synchronous injected ports; this module has no built-in adapter.
+
+    final_handoff runs on the invoking thread, without yielding. It must call
+    the supplied callback at most once and only after the
+    exact newly acknowledged marker, current journal-scoped owner/nonce, and
+    independent policy/authority all pass final validation under the same guard.
+    It must not invoke the callback for a restored or prior marker. Its return
+    value is not a readback and cannot be saved as one.
+    """
+
+    reserve: Callable[[Request], Step[Prepared]]
+    mark: Callable[[Request, Prepared], Step[Marker]]
+    final_handoff: Callable[[Request, Marker, Callable[[Envelope], FakeReceipt]], FinalDisposition | None]
+    fake_backend: Callable[[Envelope], FakeReceipt]
+
+
+def run_mock_gateway[Request, Prepared, Marker, Envelope](
+    request: Request,
+    ports: GatewayPorts[Request, Prepared, Marker, Envelope],
+) -> GatewayStatus:
+    """Sequence an isolated fake attempt; no automatic retry or restore."""
+
+    prepared = ports.reserve(request)
+    if prepared.phase is Phase.UNKNOWN:
+        return GatewayStatus.PREPARE_UNKNOWN
+    if prepared.phase is Phase.EXISTING:
+        return GatewayStatus.EXISTING
+    if prepared.phase is not Phase.NEW or prepared.record is None:
+        return GatewayStatus.DENIED
+
+    marked = ports.mark(request, prepared.record)
+    if marked.phase is Phase.UNKNOWN:
+        return GatewayStatus.MARKER_UNKNOWN
+    if marked.phase is Phase.EXISTING:
+        return GatewayStatus.EXISTING
+    if marked.phase is not Phase.NEW or marked.record is None:
+        return GatewayStatus.DENIED
+
+    owner_thread = get_ident()
+    accepting = True
+    entered = False
+    receipt: FakeReceipt | None = None
+
+    def handoff_once(envelope: Envelope) -> FakeReceipt:
+        nonlocal entered, receipt
+        if get_ident() != owner_thread or not accepting or entered:
+            return FakeReceipt.UNKNOWN
+        entered = True
+        receipt = ports.fake_backend(envelope)
+        return receipt
+
+    try:
+        recorded_status = ports.final_handoff(request, marked.record, handoff_once)
+    except Exception:  # noqa: BLE001 - any ordinary post-marker adapter failure leaves outcome unknown.
+        # The marker is already committed and an attempted handoff is not
+        # necessarily distinguishable from a lost synchronous receipt.
+        return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
+    finally:
+        accepting = False
+
+    if recorded_status is FinalDisposition.DENIED:
+        return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN if entered else GatewayStatus.DENIED
+    if recorded_status is FinalDisposition.CORRELATED_ADMISSION_RECORDED:
+        if entered and type(receipt) is FakeReceipt:
+            # Independent correlation belongs to the final adapter. An unknown
+            # transport receipt does not contradict a separate recorded event.
+            return GatewayStatus.MOCK_ADMISSION_RECORDED
+        return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
+    if recorded_status is not None:
+        return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
+    if not entered:
+        return GatewayStatus.DENIED
+    if receipt is FakeReceipt.ACK:
+        return GatewayStatus.AWAITING_MOCK_READBACK
+    return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN

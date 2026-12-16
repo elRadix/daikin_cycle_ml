@@ -43,6 +43,13 @@ admission, evidence and endpoint ports; only test fixtures instantiate the
 endpoint. No default writer, concrete backend, scheduler, configuration,
 startup integration, production caller or arbitrary service payload.
 
+The unregistered package sequencer is exercised through the existing inert
+fixtures. The composition test uses the journal comparison and direct
+receipt at MARK, and the boundary comparison against the locked row at
+FINAL. Reservation and separately authorized restoration retain their
+existing fixture paths. This does not qualify Home Assistant Store
+durability, equipment ownership, authority or physical dispatch.
+
 Reserve PREPARED atomically with the typed original, exact claim and the
 in-flight resource. Persist DISPATCH_RISK before any admitted fake handoff.
 Recheck permissions, exact scope, owner and generation, lifecycle, time and

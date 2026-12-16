@@ -11,8 +11,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, replace
-from enum import Enum, auto
 from typing import TYPE_CHECKING, cast
+
+from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
+    CommitDisposition,
+    JournalCompare,
+    journal_compare_matches,
+)
 
 from custom_components.daikin_cycle_ml.engine.native_backend_contract import (
     BackendEvidence,
@@ -42,6 +47,20 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     scalar_ask_consent_preflight,
     scalar_capability_shape,
 )
+from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
+    FakeReceipt,
+    FinalDisposition,
+    GatewayPorts,
+    GatewayStatus,
+    Phase,
+    Step,
+    run_mock_gateway,
+)
+from tests.native_mock_gateway_contracts import (
+    MockContractProjection,
+    exact_final_boundary,
+    fresh_marker_receipt,
+)
 from tests.native_mock_journal import (
     ActClaimKey,
     ActEligibility,
@@ -64,107 +83,7 @@ if TYPE_CHECKING:
     from tests.native_mock_endpoint_journal import EndpointJournalSource
 
 
-class Phase(Enum):
-    """Result of one local journal step, never a dispatch permission."""
-
-    NEW = auto()
-    EXISTING = auto()
-    DENIED = auto()
-    UNKNOWN = auto()
-
-
-@dataclass(frozen=True)
-class Step[Record]:
-    phase: Phase
-    record: Record | None = None
-
-
-class FakeReceipt(Enum):
-    """A fake transport acknowledgment is not independent device readback."""
-
-    ACK = auto()
-    UNKNOWN = auto()
-
-
-class GatewayStatus(Enum):
-    DENIED = auto()
-    EXISTING = auto()
-    PREPARE_UNKNOWN = auto()
-    MARKER_UNKNOWN = auto()
-    HANDOFF_OUTCOME_UNKNOWN = auto()
-    AWAITING_MOCK_READBACK = auto()
-    MOCK_ADMISSION_RECORDED = auto()
-
-
-@dataclass(frozen=True)
-class GatewayPorts[Request, Prepared, Marker, Envelope]:
-    """Contract skeleton; adapters to the actual test ports remain separate.
-
-    final_handoff must call the supplied callback at most once only after the
-    exact newly acknowledged marker, current journal-scoped owner/nonce, and
-    independent policy/authority all pass final validation under the same guard.
-    It must not invoke the callback for a restored or prior marker. Its return
-    value is not a readback and cannot be saved as one.
-    """
-
-    reserve: Callable[[Request], Step[Prepared]]
-    mark: Callable[[Request, Prepared], Step[Marker]]
-    final_handoff: Callable[[Request, Marker, Callable[[Envelope], FakeReceipt]], GatewayStatus | None]
-    fake_backend: Callable[[Envelope], FakeReceipt]
-
-
-def run_mock_gateway[Request, Prepared, Marker, Envelope](
-    request: Request,
-    ports: GatewayPorts[Request, Prepared, Marker, Envelope],
-) -> GatewayStatus:
-    """Sequence an isolated fake attempt; no automatic retry or restore."""
-
-    prepared = ports.reserve(request)
-    if prepared.phase is Phase.UNKNOWN:
-        return GatewayStatus.PREPARE_UNKNOWN
-    if prepared.phase is Phase.EXISTING:
-        return GatewayStatus.EXISTING
-    if prepared.phase is not Phase.NEW or prepared.record is None:
-        return GatewayStatus.DENIED
-
-    marked = ports.mark(request, prepared.record)
-    if marked.phase is Phase.UNKNOWN:
-        return GatewayStatus.MARKER_UNKNOWN
-    if marked.phase is Phase.EXISTING:
-        return GatewayStatus.EXISTING
-    if marked.phase is not Phase.NEW or marked.record is None:
-        return GatewayStatus.DENIED
-
-    accepting = True
-    entered = False
-    receipt = FakeReceipt.UNKNOWN
-
-    def handoff_once(envelope: Envelope) -> FakeReceipt:
-        nonlocal entered, receipt
-        if not accepting or entered:
-            return FakeReceipt.UNKNOWN
-        entered = True
-        receipt = ports.fake_backend(envelope)
-        return receipt
-
-    try:
-        recorded_status = ports.final_handoff(request, marked.record, handoff_once)
-    except (TimeoutError, CancelledError):
-        # The marker is already committed and an attempted handoff is not
-        # necessarily distinguishable from a lost synchronous receipt.
-        return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
-    finally:
-        accepting = False
-
-    if recorded_status is not None:
-        return recorded_status
-    if not entered:
-        return GatewayStatus.DENIED
-    if receipt is FakeReceipt.ACK:
-        return GatewayStatus.AWAITING_MOCK_READBACK
-    return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
-
-
+__all__ = ["FakeReceipt", "GatewayPorts", "GatewayStatus", "Phase", "Step", "run_mock_gateway"]
 
 type ScopedGrant = ScopedAskGrant | ScopedActGrant
 
@@ -387,6 +306,7 @@ def run_integrated_mock_gateway(
     mark_fault: Fault = Fault.NONE,
     correlation: EndpointJournalSource | None = None,
     admission_fault: Fault = Fault.NONE,
+    contracts: MockContractProjection | None = None,
 ) -> GatewayStatus:
     """Integrate pure Ask and separate opted-in Act admission with the test-only journal.
 
@@ -398,6 +318,10 @@ def run_integrated_mock_gateway(
     prepared_revision = -1
     marker_revision = -1
     reserved_act: ActSelection | None = None
+    selected_marker: JournalCompare | None = None
+    selected_policy_revision = -1
+    if contracts is not None and correlation is None:
+        return GatewayStatus.DENIED
 
     def reserve(candidate: MockRequest) -> Step[Reservation]:
         nonlocal prepared_revision, reserved_act
@@ -418,7 +342,7 @@ def run_integrated_mock_gateway(
         return _step(result, row, Result.PREPARED)
 
     def mark(candidate: MockRequest, prepared: Reservation) -> Step[Reservation]:
-        nonlocal marker_revision
+        nonlocal marker_revision, selected_marker, selected_policy_revision
         current = select_current()
         if not _current_selected(candidate, current, before_reservation=False, allow_act=correlation is not None):
             return Step(Phase.DENIED)
@@ -430,6 +354,14 @@ def run_integrated_mock_gateway(
             result, row = journal.mark_dispatch_risk(candidate.action, gate, mark_fault)
         else:
             scope = _mock_scope(current)
+            if contracts is not None:
+                before = journal.snapshot
+                selected_marker = contracts.select_marker(prepared_revision, prepared, scope.binding, current.now)
+                selected_policy_revision = current.facts.policy_revision
+                if prepared not in before.rows or not journal_compare_matches(
+                    selected_marker, contracts.snapshot(before, prepared, scope.binding),
+                ):
+                    return Step(Phase.DENIED)
             if reserved_act is None:
                 result, row = journal.mark_correlated_dispatch_risk(candidate.action, gate, scope, mark_fault)
             else:
@@ -438,11 +370,20 @@ def run_integrated_mock_gateway(
                 act_gate = ActEligibility(reserved_act, prepared_revision, current.now)
                 result, row = journal.mark_act_dispatch_risk(candidate.action, act_gate, scope, mark_fault)
         marker_revision = prepared_revision + 1
+        if (
+            contracts is not None and result is Result.DISPATCH_RISK
+            and (
+                row is None or selected_marker is None or fresh_marker_receipt(
+                    selected_marker, result, contracts.snapshot(journal.snapshot, row, selected_marker.after.binding),
+                ) is not CommitDisposition.ACKED
+            )
+        ):
+            return Step(Phase.UNKNOWN)
         return _step(result, row, Result.DISPATCH_RISK)
 
     def final(
         candidate: MockRequest, marked: Reservation, invoke: Callable[[MockEnvelope], FakeReceipt],
-    ) -> GatewayStatus | None:
+    ) -> FinalDisposition | None:
         def guarded(snapshot: Snapshot, row: Reservation) -> bool:
             current = select_current()
             if (
@@ -465,7 +406,7 @@ def run_integrated_mock_gateway(
         prechecked = _current_selected(candidate, current, before_reservation=False, allow_act=True)
         scope = _mock_scope(current) if prechecked else marked.marker_scope
         if scope is None:
-            return GatewayStatus.DENIED
+            return FinalDisposition.DENIED
 
         def correlated(snapshot: Snapshot, row: Reservation) -> AdmittedEvent | None:
             latest = select_current()
@@ -480,13 +421,24 @@ def run_integrated_mock_gateway(
                 or _mock_scope(latest) != scope
             ):
                 return None
+            if contracts is not None and (
+                selected_marker is None or not exact_final_boundary(
+                    selected_marker, contracts.snapshot(snapshot, row, scope.binding), row, selected_policy_revision,
+                    latest.facts.policy_revision, latest.now,
+                )
+            ):
+                return None
             envelope = MockEnvelope(row.action, scope.binding, snapshot.revision)
             return _admitted_event(correlation, envelope, invoke)
 
         status, _ = journal.with_correlated_dispatch_risk(
             candidate.action, marker_revision, scope, correlated, admission_fault,
         )
-        return _correlated_status(status, Result.ADMITTED)
+        if status is Result.ADMITTED:
+            return FinalDisposition.CORRELATED_ADMISSION_RECORDED
+        if status is Result.UNKNOWN:
+            return FinalDisposition.UNKNOWN
+        return FinalDisposition.DENIED
 
     # The correlated source and actual fake transport share the same endpoint.
     # A caller cannot attach a different adapter to an independent evidence stream.
