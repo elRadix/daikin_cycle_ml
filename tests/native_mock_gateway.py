@@ -13,12 +13,6 @@ from concurrent.futures import CancelledError
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
-    CommitDisposition,
-    JournalCompare,
-    journal_compare_matches,
-)
-
 from custom_components.daikin_cycle_ml.engine.native_backend_contract import (
     BackendEvidence,
     matches_mock_backend,
@@ -55,6 +49,11 @@ from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
     Phase,
     Step,
     run_mock_gateway,
+)
+from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
+    CommitDisposition,
+    JournalCompare,
+    journal_compare_matches,
 )
 from tests.native_mock_gateway_contracts import (
     MockContractProjection,
@@ -434,11 +433,7 @@ def run_integrated_mock_gateway(
         status, _ = journal.with_correlated_dispatch_risk(
             candidate.action, marker_revision, scope, correlated, admission_fault,
         )
-        if status is Result.ADMITTED:
-            return FinalDisposition.CORRELATED_ADMISSION_RECORDED
-        if status is Result.UNKNOWN:
-            return FinalDisposition.UNKNOWN
-        return FinalDisposition.DENIED
+        return _correlated_disposition(status, Result.ADMITTED)
 
     # The correlated source and actual fake transport share the same endpoint.
     # A caller cannot attach a different adapter to an independent evidence stream.
@@ -467,12 +462,12 @@ def _admitted_event(
     return source.select_admission(envelope.action, envelope.binding, envelope.marker_revision)
 
 
-def _correlated_status(result: Result, expected: Result) -> GatewayStatus:
+def _correlated_disposition(result: Result, expected: Result) -> FinalDisposition:
     if result is expected:
-        return GatewayStatus.MOCK_ADMISSION_RECORDED
+        return FinalDisposition.CORRELATED_ADMISSION_RECORDED
     if result is Result.UNKNOWN:
-        return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
-    return GatewayStatus.DENIED
+        return FinalDisposition.UNKNOWN
+    return FinalDisposition.DENIED
 
 
 @dataclass(frozen=True)
@@ -507,6 +502,13 @@ def _same_restore(
     return current.backend.limits == scope.limits
 
 
+@dataclass(frozen=True)
+class _MarkedRestore:
+    permit: SelectedRestore
+    row: Reservation
+    revision: int
+
+
 def run_integrated_mock_restore(
     request: RestoreRequest,
     journal: FakeReservationStore,
@@ -519,50 +521,61 @@ def run_integrated_mock_restore(
 ) -> GatewayStatus:
     """Prepare a separate typed restore and recheck held evidence under its risk guard."""
 
-    initial = select_current()
-    permit = initial.permit
-    if permit is None or not _same_restore(request, permit, initial):
-        return GatewayStatus.DENIED
-    result, row = journal.prepare_typed_restore(request, permit, initial.held_reading, prepare_fault)
-    if result is Result.UNKNOWN:
-        return GatewayStatus.PREPARE_UNKNOWN
-    if result is Result.EXISTING:
-        return GatewayStatus.EXISTING
-    if result is not Result.RESTORE_PREPARED or row is None:
-        return GatewayStatus.DENIED
+    def reserve(candidate: RestoreRequest) -> Step[SelectedRestore]:
+        initial = select_current()
+        permit = initial.permit
+        if permit is None or not _same_restore(candidate, permit, initial):
+            return Step(Phase.DENIED)
+        result, row = journal.prepare_typed_restore(candidate, permit, initial.held_reading, prepare_fault)
+        prepared = _step(result, row, Result.RESTORE_PREPARED)
+        return Step(prepared.phase, permit if prepared.phase is Phase.NEW and prepared.record is not None else None)
 
-    mark = select_current()
-    if not _same_restore(request, permit, mark):
-        return GatewayStatus.DENIED
-    marker_revision = permit.expected_revision + 2
-    result, marked = journal.mark_restore_risk(
-        request.held_action, marker_revision - 1, mark.scope, mark.held_reading, mark_fault,
-    )
-    if result is Result.UNKNOWN:
-        return GatewayStatus.MARKER_UNKNOWN
-    if result is not Result.RESTORE_RISK or marked is None:
-        return GatewayStatus.DENIED
+    def mark(candidate: RestoreRequest, permit: SelectedRestore) -> Step[_MarkedRestore]:
+        current = select_current()
+        if not _same_restore(candidate, permit, current):
+            return Step(Phase.DENIED)
+        marker_revision = permit.expected_revision + 2
+        result, marked = journal.mark_restore_risk(
+            candidate.held_action, marker_revision - 1, current.scope, current.held_reading, mark_fault,
+        )
+        if result is Result.UNKNOWN:
+            return Step(Phase.UNKNOWN)
+        if result is not Result.RESTORE_RISK or marked is None:
+            return Step(Phase.DENIED)
+        return Step(Phase.NEW, _MarkedRestore(permit, marked, marker_revision))
 
-    final = select_current()
-    prechecked = _same_restore(request, permit, final)
+    def final_handoff(
+        candidate: RestoreRequest, marked: _MarkedRestore, invoke: Callable[[MockEnvelope], FakeReceipt],
+    ) -> FinalDisposition:
+        try:
+            permit = marked.permit
+            final = select_current()
+            prechecked = _same_restore(candidate, permit, final)
 
-    def handoff(snapshot: Snapshot, current_row: Reservation, restore_action: Action) -> AdmittedEvent | None:
-        latest = select_current()
-        if (
-            not prechecked
-            or current_row != marked
-            or restore_action.nonce != request.nonce
-            or restore_action.nonce not in snapshot.claims
-            or restore_action.wanted != request.value
-            or not _same_restore(request, permit, latest)
-            or latest.scope != final.scope
-            or latest.held_reading != final.held_reading
-        ):
-            return None
-        return _admitted_event(source, MockEnvelope(restore_action, latest.scope.binding, snapshot.revision),
-                               source.endpoint.invoke)
+            def handoff(snapshot: Snapshot, current_row: Reservation, restore_action: Action) -> AdmittedEvent | None:
+                latest = select_current()
+                if (
+                    not prechecked
+                    or current_row != marked.row
+                    or restore_action.nonce != candidate.nonce
+                    or restore_action.nonce not in snapshot.claims
+                    or restore_action.wanted != candidate.value
+                    or not _same_restore(candidate, permit, latest)
+                    or latest.scope != final.scope
+                    or latest.held_reading != final.held_reading
+                ):
+                    return None
+                return _admitted_event(
+                    source, MockEnvelope(restore_action, latest.scope.binding, snapshot.revision), invoke,
+                )
 
-    result, _ = journal.with_current_restore_risk(
-        request.held_action, marker_revision, final.scope, final.held_reading, handoff, admission_fault,
-    )
-    return _correlated_status(result, Result.RESTORE_ADMITTED)
+            result, _ = journal.with_current_restore_risk(
+                candidate.held_action, marked.revision, final.scope, final.held_reading, handoff, admission_fault,
+            )
+            return _correlated_disposition(result, Result.RESTORE_ADMITTED)
+        finally:
+            # Even a selector failure before entering the guard must close
+            # this exact volatile permit, without touching durable holds.
+            journal.retire_restore_handoff(candidate.held_action, marked.revision, marked.row)
+
+    return run_mock_gateway(request, GatewayPorts(reserve, mark, final_handoff, source.endpoint.invoke))

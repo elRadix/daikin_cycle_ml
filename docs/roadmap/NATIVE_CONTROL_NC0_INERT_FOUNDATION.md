@@ -94,6 +94,14 @@ drain before another owner can reopen. The offline two-entry test supplies
 generation evidence to fake ports manually; it does not wire native
 behavior into Home Assistant's lifecycle or qualify a deployed store.
 
+An offline PREPARED-only fixture now runs the same reservation planner and
+exact prior-bytes check through Home Assistant's executor under the same
+test-owned lease. Cancellation, changed owner and a lost acknowledgment
+fence the attempt. It creates no marker or handoff permit. Separately
+authorized mock restore also uses the shared sequence; a final-selector
+failure retires that exact volatile permit without changing the durable
+hold. Neither test registers a lifecycle listener or an equipment route.
+
 ## 4. Specify compound roles without enabling them
 
 A tagged union bounded in members and serialized bytes must distinguish

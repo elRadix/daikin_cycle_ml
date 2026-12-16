@@ -7,8 +7,15 @@ from threading import Lock
 from typing import Protocol
 
 from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
-    BindingSnapshot, Fence, MonotonicStamp, Quantity, QuantityLimits, ResourceKey,
-    binding_matches, sample_fresh, valid_quantity,
+    BindingSnapshot,
+    Fence,
+    MonotonicStamp,
+    Quantity,
+    QuantityLimits,
+    ResourceKey,
+    binding_matches,
+    sample_fresh,
+    valid_quantity,
 )
 
 MAX_MOCK_EVIDENCE_AGE_S = 30
@@ -274,6 +281,9 @@ class FakeReservationStore:
         self._authority = authority
         self._source = source
         self._persistence = persistence
+        attach = getattr(persistence, "attach_sync", None)
+        if callable(attach):
+            attach()
         self._lock = Lock()
         self._handoff_permits: dict[str, int] = {}
         self._restore_handoff_permits: dict[str, int] = {}
@@ -320,40 +330,15 @@ class FakeReservationStore:
     def _reserve(
         self, action: Action, gate: FixtureEligibility, fault: Fault, act: ActSelection | None,
     ) -> tuple[Result, Reservation | None]:
+        # Import here because the shared fixture planner uses our immutable types.
+        from tests.native_mock_prepared_plan import PlannedPrepared, plan_prepared
+
         with self._lock:
-            state = self._snapshot
-            owners = tuple(owner for owner in state.current_owners if owner.resource == action.owner.resource)
-            if (not self._lineage_valid(state)
-                    or owners != (action.owner,) or gate.current_owner != action.owner
-                    or gate.selected_action != action
-                    or type(gate.now) is not int or type(gate.expires_at) is not int
-                    or not 0 <= gate.now < gate.expires_at):
-                return Result.DENIED, None
-
-            for existing in state.rows:
-                if existing.restore is not None and existing.restore.request.restore_action_id == action.action_id:
-                    return Result.ACTION_CONFLICT, None
-                if existing.action.action_id == action.action_id:
-                    if existing.action == action and existing.act_selection == act:
-                        return Result.EXISTING, existing
-                    return Result.ACTION_CONFLICT, None
-            if action.nonce in state.claims or action.act_key in state.act_claims:
-                return Result.CLAIMED, None
-            if (gate.expected_revision != state.revision
-                    or action.owner.resource in state.in_flight or len(state.rows) >= state.capacity):
-                return Result.DENIED, None
-
-            prepared = Reservation(action, action.original, gate.now, gate.expires_at, act_selection=act)
-            pending = replace(
-                state,
-                revision=state.revision + 1,
-                rows=(*state.rows, prepared),
-                claims=state.claims | ({action.nonce} if action.nonce is not None else set()),
-                act_claims=state.act_claims | ({action.act_key} if action.act_key is not None else set()),
-                in_flight=state.in_flight | {action.owner.resource},
-            )
-            error = self._save(state, pending, fault)
-            return (error, None) if error is not None else (Result.PREPARED, prepared)
+            planned = plan_prepared(self._snapshot, action, gate, act)
+            if not isinstance(planned, PlannedPrepared):
+                return planned
+            error = self._save(planned.before, planned.after, fault)
+            return (error, None) if error is not None else (Result.PREPARED, planned.row)
 
     @staticmethod
     def _claim_text(text: object) -> bool:
@@ -837,6 +822,20 @@ class FakeReservationStore:
             if status is Result.RESTORE_RISK:
                 self._restore_handoff_permits[action.action_id] = self._snapshot.revision
             return status, recorded
+
+    def retire_restore_handoff(self, action: Action, revision: int, marked: Reservation) -> None:
+        """Retire only this exact volatile restore attempt, without storage I/O."""
+        with self._lock:
+            if (
+                type(revision) is int
+                and marked.action == action
+                and marked.restore is not None
+                and marked.restore.phase is RestorePhase.RISK
+                and marked.restore.mark_revision == revision
+                and self._restore_handoff_permits.get(action.action_id) == revision
+                and marked in self._snapshot.rows
+            ):
+                del self._restore_handoff_permits[action.action_id]
 
     def with_current_restore_risk(
         self, action: Action, expected_revision: int, selected: SelectedMockScope,
