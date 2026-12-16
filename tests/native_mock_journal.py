@@ -331,11 +331,11 @@ class FakeReservationStore:
         self, action: Action, gate: FixtureEligibility, fault: Fault, act: ActSelection | None,
     ) -> tuple[Result, Reservation | None]:
         # Import here because the shared fixture planner uses our immutable types.
-        from tests.native_mock_prepared_plan import PlannedPrepared, plan_prepared
+        from tests.native_mock_prepared_plan import PlannedSnapshotTransition, plan_prepared
 
         with self._lock:
             planned = plan_prepared(self._snapshot, action, gate, act)
-            if not isinstance(planned, PlannedPrepared):
+            if not isinstance(planned, PlannedSnapshotTransition):
                 return planned
             error = self._save(planned.before, planned.after, fault)
             return (error, None) if error is not None else (Result.PREPARED, planned.row)
@@ -608,27 +608,17 @@ class FakeReservationStore:
         self, action: Action, gate: FixtureEligibility, fault: Fault, selected: SelectedMockScope | None,
         act: ActSelection | None,
     ) -> tuple[Result, Reservation | None]:
+        from tests.native_mock_prepared_plan import PlannedSnapshotTransition, plan_mark
+
         with self._lock:
-            state = self._snapshot
-            if (not self._lineage_valid(state) or not self._current_owner(state, action)
-                    or gate.current_owner != action.owner or gate.selected_action != action
-                    or type(gate.now) is not int or type(gate.expires_at) is not int
-                    or not 0 <= gate.now < gate.expires_at):
-                return Result.DENIED, None
-            previous = next((row for row in state.rows if row.action == action), None)
-            if previous is None or previous.act_selection != act:
-                return Result.DENIED, None
-            if previous.phase is not Phase.PREPARED:
-                return Result.EXISTING, previous
-            if (gate.expected_revision != state.revision or gate.expires_at != previous.expires_at
-                    or not previous.reserved_at <= gate.now < previous.expires_at):
-                return Result.DENIED, None
-            row = replace(previous, phase=Phase.DISPATCH_RISK, marked_at=gate.now, marker_revision=state.revision + 1,
-                          marker_scope=selected)
-            result = self._commit_row(state, previous, row, Result.DISPATCH_RISK, fault)
-            if result[0] is Result.DISPATCH_RISK:
-                self._handoff_permits[action.action_id] = self._snapshot.revision
-            return result
+            planned = plan_mark(self._snapshot, action, gate, selected, act)
+            if not isinstance(planned, PlannedSnapshotTransition):
+                return planned
+            error = self._save(planned.before, planned.after, fault)
+            if error is not None:
+                return error, None
+            self._handoff_permits[action.action_id] = self._snapshot.revision
+            return Result.DISPATCH_RISK, planned.row
 
     def with_current_dispatch_risk(
         self, action: Action, expected_revision: int, callback: Callable[[Snapshot, Reservation], bool],

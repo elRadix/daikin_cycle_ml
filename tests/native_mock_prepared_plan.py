@@ -1,16 +1,16 @@
-"""One pure PREPARED transition shared by the NC0 test fixtures."""
+"""Pure PREPARED and MARK transitions shared by the NC0 test fixtures."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
 from tests.native_mock_journal import (
-    Action, ActSelection, FakeReservationStore, FixtureEligibility, Reservation, Result, Snapshot,
+    Action, ActSelection, FakeReservationStore, FixtureEligibility, Phase, Reservation, Result, SelectedMockScope, Snapshot,
 )
 
 
 @dataclass(frozen=True, slots=True)
-class PlannedPrepared:
+class PlannedSnapshotTransition:
     """Exact immutable before/after pair; planning does not reserve anything."""
 
     before: Snapshot
@@ -20,7 +20,7 @@ class PlannedPrepared:
 
 def plan_prepared(
     state: Snapshot, action: Action, gate: FixtureEligibility, act: ActSelection | None,
-) -> PlannedPrepared | tuple[Result, Reservation | None]:
+) -> PlannedSnapshotTransition | tuple[Result, Reservation | None]:
     """Apply the existing reservation guards without persistence or permits.
 
     The caller first validates the Ask or Act authority using the existing
@@ -56,4 +56,32 @@ def plan_prepared(
         act_claims=state.act_claims | ({action.act_key} if action.act_key is not None else set()),
         in_flight=state.in_flight | {action.owner.resource},
     )
-    return PlannedPrepared(state, pending, prepared)
+    return PlannedSnapshotTransition(state, pending, prepared)
+
+
+def plan_mark(
+    state: Snapshot, action: Action, gate: FixtureEligibility,
+    selected: SelectedMockScope | None, act: ActSelection | None,
+) -> PlannedSnapshotTransition | tuple[Result, Reservation | None]:
+    """Pin the exact MARK row without persisting it or granting a permit."""
+    if (not FakeReservationStore._lineage_valid(state) or not FakeReservationStore._current_owner(state, action)
+            or gate.current_owner != action.owner or gate.selected_action != action
+            or type(gate.now) is not int or type(gate.expires_at) is not int
+            or not 0 <= gate.now < gate.expires_at):
+        return Result.DENIED, None
+    previous = next((row for row in state.rows if row.action == action), None)
+    if previous is None or previous.act_selection != act:
+        return Result.DENIED, None
+    if previous.phase is not Phase.PREPARED:
+        return Result.EXISTING, previous
+    if (gate.expected_revision != state.revision or gate.expires_at != previous.expires_at
+            or not previous.reserved_at <= gate.now < previous.expires_at):
+        return Result.DENIED, None
+
+    row = replace(previous, phase=Phase.DISPATCH_RISK, marked_at=gate.now, marker_revision=state.revision + 1,
+                  marker_scope=selected)
+    pending = replace(
+        state, revision=state.revision + 1,
+        rows=tuple(row if known is previous else known for known in state.rows),
+    )
+    return PlannedSnapshotTransition(state, pending, row)
