@@ -10,28 +10,13 @@ from functools import partial
 from inspect import isawaitable, iscoroutine
 from typing import TypeVar
 
+from tests.native_mock_detached_act import DetachedActSelection, selected_act_gate
 from tests.native_mock_detached_restore import (
     DetachedRestoreSelection,
     renewed_restore_selection,
     restore_eligibility,
 )
 from tests.native_mock_gateway import MockRequest
-from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
-
-from custom_components.daikin_cycle_ml.engine.native_backend_contract import (
-    BackendEvidence,
-    matches_mock_backend,
-)
-from custom_components.daikin_cycle_ml.engine.native_control_contracts import Role
-from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
-    CommitDisposition,
-)
-from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import (
-    AsyncSnapshotIO,
-    RunSync,
-)
-from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
-from tests.native_mock_detached_act import DetachedActSelection, selected_act_gate
 from tests.native_mock_journal import (
     MAX_MOCK_EVIDENCE_AGE_S,
     Action,
@@ -50,6 +35,7 @@ from tests.native_mock_journal import (
     SelectedMockScope,
     Snapshot,
 )
+from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
 from tests.native_mock_prepared_plan import (
     PlannedSnapshotTransition,
     correlated_reading_matches,
@@ -63,6 +49,20 @@ from tests.native_mock_prepared_plan import (
     plan_restore_released,
     restore_readback_matches,
 )
+
+from custom_components.daikin_cycle_ml.engine.native_backend_contract import (
+    BackendEvidence,
+    matches_mock_backend,
+)
+from custom_components.daikin_cycle_ml.engine.native_control_contracts import Role
+from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
+    CommitDisposition,
+)
+from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import (
+    AsyncSnapshotIO,
+    RunSync,
+)
+from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
 
 _T = TypeVar("_T")
 
@@ -645,8 +645,9 @@ class DetachedPrepared:
                 exact_act_observation=observation,
             )
             if outcome[0] is Result.CONFIRMED and outcome[1] is not None:
-                if not act:
-                    self._restore_basis = (self._snapshot, outcome[1])
+                # This is only an exact live confirmed fact. Both origins
+                # still need the same separately selected restore authority.
+                self._restore_basis = (self._snapshot, outcome[1])
                 return outcome
             return Result.UNKNOWN, None
         except asyncio.CancelledError:
