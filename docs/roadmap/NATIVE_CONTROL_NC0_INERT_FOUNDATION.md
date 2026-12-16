@@ -301,3 +301,17 @@ tests an authenticated same-value event on one exact entity: it retires
 only that entry's hold and does not send an additional restore call.
 This does not prove indirect writer detection, an actual shared hardware
 alias, a deployed control path or the broader legacy criterion.
+
+The completed *scalar test fixture* releases its hold only after the latest
+independently selected observation of the exact admitted restore sees the
+typed original value. It does not call the endpoint again. A lost
+acknowledgement may leave a terminal row on disk; that result is unknown
+to the old participant, and reopen quarantines that resource from new
+authority. The relevant claims remain recorded.
+
+The inert entry scope comparison can only stop evaluation or defer to the
+existing policy. Missing entry data defaults off when global running is
+known, an independently selected global pause wins, and stale or missing
+pause evidence cannot enable work. Its enum-only hold inspection neither
+scopes nor releases a hold. This does not wire runtime settings, diagnostic
+export, or pause and release into Home Assistant.

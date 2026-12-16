@@ -247,3 +247,40 @@ def plan_restore_admission(
         rows=tuple(admitted if known is row else known for known in state.rows),
     )
     return PlannedSnapshotTransition(state, pending, admitted)
+
+
+def restore_readback_matches(
+    row: Reservation, selected: SelectedMockScope, reading: CorrelatedMockReadback | None,
+) -> bool:
+    """Check exact strictly later reading of the restore event, not the held event."""
+    saved = row.restore
+    return (
+        saved is not None and saved.phase is RestorePhase.ADMITTED and saved.event is not None
+        and saved.marked is not None and FakeReservationStore._scope_valid(saved.action, selected)
+        and binding_matches(saved.binding, selected.binding) and saved.marked.limits == selected.limits
+        and type(reading) is CorrelatedMockReadback and reading.independently_observed is True
+        and reading.value == row.restore_original
+        and FakeReservationStore._value_links_to_event(saved.event, reading, selected.limits)
+        and sample_fresh(saved.event.observed, MAX_MOCK_EVIDENCE_AGE_S, selected.now)
+        and sample_fresh(reading.observed, MAX_MOCK_EVIDENCE_AGE_S, selected.now)
+    )
+
+
+def plan_restore_released(
+    state: Snapshot, row: Reservation, selected: SelectedMockScope, reading: CorrelatedMockReadback | None,
+) -> PlannedSnapshotTransition | None:
+    """Release only the exact current hold and retain every consumed claim."""
+    saved = row.restore
+    if (
+        saved is None or row.phase is not Phase.CONFIRMED or not any(known is row for known in state.rows)
+        or not FakeReservationStore._lineage_valid(state) or not FakeReservationStore._current_owner(state, row.action)
+        or row.action.owner.resource not in state.in_flight or not restore_readback_matches(row, selected, reading)
+    ):
+        return None
+    outcome = replace(row, restore=replace(saved, phase=RestorePhase.RELEASED, released_reading=reading))
+    pending = replace(
+        state, revision=state.revision + 1,
+        rows=tuple(outcome if known is row else known for known in state.rows),
+        in_flight=state.in_flight - {row.action.owner.resource},
+    )
+    return PlannedSnapshotTransition(state, pending, outcome)

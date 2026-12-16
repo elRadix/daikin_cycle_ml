@@ -20,7 +20,8 @@ from tests.native_mock_journal import (
 )
 from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
 from tests.native_mock_prepared_plan import (
-    PlannedSnapshotTransition, correlated_reading_matches, plan_admission, plan_confirmed, plan_mark, plan_prepared, plan_restore_admission, plan_restore_mark, plan_restore_prepared,
+    PlannedSnapshotTransition, correlated_reading_matches, plan_admission, plan_confirmed, plan_mark, plan_prepared, plan_restore_admission, plan_restore_mark, plan_restore_prepared, plan_restore_released,
+    restore_readback_matches,
 )
 
 
@@ -115,6 +116,13 @@ class DetachedPrepared:
         self._confirmable: tuple[Snapshot, Reservation] | None = None
         self._restore_basis: tuple[Snapshot, Reservation] | None = None
         self._restore_prepared_basis: tuple[Snapshot, Reservation, DetachedRestoreSelection] | None = None
+        self._restore_admitted_basis: tuple[Snapshot, Reservation, DetachedRestoreSelection] | None = None
+        # A recovered terminal audit row does not establish a newly exclusive
+        # writer or certify that any waiter saw the original release ACK.
+        self._recovered_releases = frozenset(
+            row.action.owner.resource for row in before.rows
+            if row.restore is not None and row.restore.phase is RestorePhase.RELEASED
+        )
         self._closing: asyncio.Task[Exception | None] | None = None
 
     @property
@@ -136,6 +144,7 @@ class DetachedPrepared:
         self._confirmable = None
         self._restore_basis = None
         self._restore_prepared_basis = None
+        self._restore_admitted_basis = None
 
     async def close(self) -> None:
         if not self._on_owner_loop():
@@ -171,7 +180,8 @@ class DetachedPrepared:
     async def reserve(self, action: Action) -> tuple[Result, Reservation | None]:
         if self._fenced:
             return Result.UNKNOWN, None
-        if self.busy or action.act_key is not None or not FakeReservationStore._claim_text(action.nonce):
+        if (self.busy or action.owner.resource in self._recovered_releases
+                or action.act_key is not None or not FakeReservationStore._claim_text(action.nonce)):
             return Result.DENIED, None
         selected = self._selected()
         if selected is None:
@@ -559,13 +569,18 @@ class DetachedPrepared:
     async def _commit_restore(
         self, planned: PlannedSnapshotTransition, prior: Reservation, request: RestoreRequest,
         selection: DetachedRestoreSelection, success: Result, *, restore_event: AdmittedEvent | None = None,
+        release_readback: CorrelatedMockReadback | None = None,
     ) -> tuple[Result, Reservation | None]:
         result = await self._bytes._replace_once(partial(_save_transition, self._lease, self._driver, planned))
         observed = self._selected_restore_event(prior, selection) if restore_event is not None else None
         latest = self._selected_restore()
+        exact_evidence = latest is not None and (
+            self._restore_evidence_matches(prior, request, latest) if release_readback is None
+            else self._restore_release_evidence(prior, request, latest, release_readback)
+        )
         if (
             (restore_event is not None and (type(observed) is not AdmittedEvent or observed != restore_event))
-            or latest is None or latest != selection or not self._restore_evidence_matches(prior, request, latest)
+            or not exact_evidence or latest != selection
             or self._selected_restore() != latest or self._fenced or self._snapshot is not planned.before
             or result is CommitDisposition.UNKNOWN
         ):
@@ -707,7 +722,70 @@ class DetachedPrepared:
                 return Result.UNKNOWN, None
             outcome = await self._commit_restore(planned, row, saved.request, selection, Result.RESTORE_ADMITTED,
                                                  restore_event=event)
-            return outcome if outcome[0] is Result.RESTORE_ADMITTED else (Result.UNKNOWN, None)
+            if outcome[0] is Result.RESTORE_ADMITTED and outcome[1] is not None:
+                self._restore_admitted_basis = (self._snapshot, outcome[1], selection)
+                return outcome
+            return Result.UNKNOWN, None
+        except asyncio.CancelledError:
+            self.fence()
+            raise
+        except Exception:
+            self.fence()
+            return Result.UNKNOWN, None
+        finally:
+            self._pending = False
+
+
+    def _restore_release_evidence(
+        self, prior: Reservation, request: RestoreRequest, selection: DetachedRestoreSelection,
+        reading: CorrelatedMockReadback,
+    ) -> bool:
+        scope, saved = selection.scope, prior.restore
+        if (
+            self._source is None or scope is None or saved is None or saved.event is None
+            # At release this slot carries the latest independently selected
+            # restore observation, not the pre-invocation held-value sample.
+            or type(selection.held) is not CorrelatedMockReadback or selection.held != reading
+            or not restore_eligibility(selection, prior, request)
+            or not restore_readback_matches(prior, scope, reading)
+        ):
+            return False
+        event = self._selected_restore_event(prior, selection)
+        exact = self._source.select_readback(saved.event, reading.sequence)
+        return (
+            type(event) is AdmittedEvent and event == saved.event
+            and type(exact) is CorrelatedMockReadback and exact == reading
+        )
+
+    async def settle_detached_restore(
+        self, admitted: Reservation, declared: CorrelatedMockReadback | None,
+    ) -> tuple[Result, Reservation | None]:
+        """Save terminal release only from independent later restore evidence; never invoke."""
+        if not self._on_owner_loop() or self._fenced or self.busy or self._restore_admitted_basis is None:
+            return Result.UNKNOWN, None
+        before, prior, previous_selection = self._restore_admitted_basis
+        if prior is not admitted or before is not self._snapshot or prior.restore is None:
+            return Result.UNKNOWN, None
+        self._restore_admitted_basis = None
+        if type(declared) is not CorrelatedMockReadback:
+            return Result.UNKNOWN, None
+        self._pending = True
+        try:
+            request = prior.restore.request
+            selection = self._selected_restore()
+            if (
+                selection is None or selection.scope is None or selection.permit != prior.restore.authorization
+                or not renewed_restore_selection(previous_selection, selection, revision=before.revision)
+                or not self._restore_release_evidence(prior, request, selection, declared)
+                or self._fenced or self._snapshot is not before or self._selected_restore() != selection
+            ):
+                return Result.UNKNOWN, None
+            planned = plan_restore_released(before, prior, selection.scope, declared)
+            if planned is None:
+                return Result.UNKNOWN, None
+            outcome = await self._commit_restore(planned, prior, request, selection, Result.RELEASED,
+                                                 release_readback=declared)
+            return outcome if outcome[0] is Result.RELEASED else (Result.UNKNOWN, None)
         except asyncio.CancelledError:
             self.fence()
             raise
