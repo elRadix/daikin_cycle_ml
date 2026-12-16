@@ -17,14 +17,15 @@ from tests.native_mock_gateway import (
     MockEnvelope,
     MockRequest,
     MockSelectedContext,
+    _admitted_event,
     _current_selected,
     _mock_scope,
 )
-from tests.native_mock_journal import Reservation, Result, SelectedMockScope
+from tests.native_mock_journal import AdmittedEvent, Reservation, Result, SelectedMockScope
 
 if TYPE_CHECKING:
     from tests.native_mock_endpoint_journal import EndpointJournalSource
-    from tests.native_mock_prepared_async import DetachedPrepared, FinalAllowance
+    from tests.native_mock_prepared_async import AdmissionWitness, DetachedPrepared, FinalAllowance
 
 
 async def run_detached_mock_gateway(
@@ -33,6 +34,8 @@ async def run_detached_mock_gateway(
     declared_marker: SelectedMockScope,
     select_current: Callable[[], MockSelectedContext],
     source: EndpointJournalSource,
+    *,
+    collect_admission: bool = False,
 ) -> GatewayStatus:
     """Use the true detached fixture lease, then hand off synchronously once if allowed."""
     action = request.action
@@ -57,10 +60,15 @@ async def run_detached_mock_gateway(
     if allowance is None or not await journal.verify_final(allowance):
         return GatewayStatus.MARKER_UNKNOWN
 
+    event: AdmittedEvent | None = None
+    witness: AdmissionWitness | None = None
+
     def final(
         candidate: MockRequest, verified: FinalAllowance, invoke: Callable[[MockEnvelope], FakeReceipt],
     ) -> FinalDisposition | None:
-        def guarded(locked: Reservation) -> FakeReceipt | None:
+        nonlocal event, witness
+
+        def envelope(locked: Reservation) -> MockEnvelope | None:
             latest = select_current()
             if (
                 not _current_selected(candidate, latest, before_reservation=False)
@@ -78,13 +86,30 @@ async def run_detached_mock_gateway(
                 or marker_scope.now.seconds > current_scope.now.seconds
             ):
                 return None
-            return invoke(MockEnvelope(locked.action, current_scope.binding, locked.marker_revision))
+            return MockEnvelope(locked.action, current_scope.binding, locked.marker_revision)
 
-        # The journal owns this one-use permit and burns it before the
-        # independent selection above. No await or persistence inside FINAL.
-        transported = journal.consume_final(verified, candidate.action, guarded)
+        def transport(locked: Reservation) -> FakeReceipt | None:
+            current_envelope = envelope(locked)
+            return None if current_envelope is None else invoke(current_envelope)
+
+        def collect(locked: Reservation) -> AdmittedEvent | None:
+            current_envelope = envelope(locked)
+            return None if current_envelope is None else _admitted_event(source, current_envelope, invoke)
+
+        # The journal burns this permit before reselecting or invoking anything.
+        # Neither the transport receipt nor the consumed permit is an event.
+        if collect_admission is True:
+            event, witness = journal.consume_for_admission(verified, candidate.action, collect)
+            return FinalDisposition.UNKNOWN if event is None or witness is None else None
+        transported = journal.consume_final(verified, candidate.action, transport)
         return FinalDisposition.DENIED if transported is None else None
 
-    # No intervening await: only the verified original task may attempt FINAL.
-    # An endpoint receipt does not settle the risk journal or confirm state.
-    return complete_mock_gateway(request, Step(Phase.NEW, allowance), final, source.endpoint.invoke)
+    # FINAL is still synchronous and never persists. A separate worker may
+    # settle only the exact independently selected admission from this task.
+    status = complete_mock_gateway(request, Step(Phase.NEW, allowance), final, source.endpoint.invoke)
+    if event is None or witness is None:
+        return status
+    result, persisted = await journal.record_detached_admission(witness, event)
+    if result is Result.ADMITTED and persisted is not None and persisted.admission == event:
+        return GatewayStatus.MOCK_ADMISSION_RECORDED
+    return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN

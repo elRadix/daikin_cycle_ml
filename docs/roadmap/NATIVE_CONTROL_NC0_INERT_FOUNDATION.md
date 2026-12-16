@@ -123,6 +123,15 @@ These callbacks are not part of integration setup or proof of full HA
 shutdown. One shielded fixture close remains tracked through caller
 cancellation; the lease is not released merely because a waiter leaves.
 
+With explicit opt-in, the offline Ask fixture can persist an admission
+event from the independent synthetic endpoint after its one counted call.
+The exact spent attempt is verified separately from the transport result:
+an acknowledgment alone leaves DISPATCH_RISK, and loss of durable
+acknowledgment cannot authorize a retry. ADMITTED is not CONFIRMED, does
+not release the hold, and cannot authorize restore. An offline registry
+test separately verifies that a missing selected role is not borrowed
+from a sibling bridge and that routing is not physical pairing.
+
 ## 4. Specify compound roles without enabling them
 
 A tagged union bounded in members and serialized bytes must distinguish

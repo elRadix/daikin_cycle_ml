@@ -14,10 +14,11 @@ from custom_components.daikin_cycle_ml.engine.native_control_journal_contract im
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import AsyncSnapshotIO, RunSync
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
 from tests.native_mock_journal import (
-    Action, FakeReservationStore, FixtureEligibility, PersistStatus, Phase, Reservation, Result, SelectedMockScope, Snapshot,
+    Action, AdmittedEvent, FakeReservationStore, FixtureEligibility, FixtureSource, PersistStatus,
+    Phase, Reservation, Result, SelectedMockScope, Snapshot,
 )
 from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
-from tests.native_mock_prepared_plan import PlannedSnapshotTransition, plan_mark, plan_prepared
+from tests.native_mock_prepared_plan import PlannedSnapshotTransition, plan_admission, plan_mark, plan_prepared
 
 
 _T = TypeVar("_T")
@@ -31,6 +32,19 @@ class FinalAllowance:
     _snapshot: Snapshot
     _driver: object
     _task: object
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class AdmissionWitness:
+    """Exact spent-attempt evidence; it cannot start or confirm anything."""
+
+    _allowance: FinalAllowance
+    _gate: FixtureEligibility
+    _scope: SelectedMockScope
+
+    @property
+    def row(self) -> Reservation:
+        return self._allowance.row
 
 
 class _FinalPhase(Enum):
@@ -57,6 +71,8 @@ class DetachedPrepared:
         self, lease: SnapshotFile, before: Snapshot, run_sync: RunSync,
         select: Callable[[], FixtureEligibility],
         select_scope: Callable[[], SelectedMockScope | None] | None = None,
+        *,
+        source: FixtureSource | None = None,
     ) -> None:
         self._loop = asyncio.get_running_loop()
         self._lease = lease
@@ -66,16 +82,18 @@ class DetachedPrepared:
         self._snapshot = before
         self._select = select
         self._select_scope = select_scope
+        self._source = source
         self._pending = False
         self._fenced = False
         self._allowance: FinalAllowance | None = None
         self._final_phase: _FinalPhase | None = None
+        self._admission_witness: AdmissionWitness | None = None
         self._closing: asyncio.Task[Exception | None] | None = None
 
     @property
     def busy(self) -> bool:
         return (
-            self._bytes.busy or self._pending or self._allowance is not None
+            self._bytes.busy or self._pending or self._allowance is not None or self._admission_witness is not None
             or (self._closing is not None and not self._closing.done())
         )
 
@@ -87,6 +105,7 @@ class DetachedPrepared:
         self._bytes.fence()
         self._fenced = True
         self._clear_allowance()
+        self._admission_witness = None
 
     async def close(self) -> None:
         if not self._on_owner_loop():
@@ -163,14 +182,18 @@ class DetachedPrepared:
 
     async def _commit(
         self, planned: PlannedSnapshotTransition, success: Result, selected: FixtureEligibility,
+        *, exact_scope: SelectedMockScope | None = None,
     ) -> tuple[Result, Reservation | None]:
         self._pending = True
         try:
             result = await self._bytes._replace_once(partial(_save_transition, self._lease, self._driver, planned))
             current = self._selected()
-            scope = planned.row.marker_scope
+            scope = exact_scope if exact_scope is not None else planned.row.marker_scope
             latest_scope = self._selected_scope() if scope is not None else None
-            if (result is CommitDisposition.UNKNOWN or self._fenced or current is None
+            claimed_event = planned.row.admission
+            latest_event = self._selected_admission(planned.row, scope) if scope is not None and claimed_event is not None else None
+            still_observed = claimed_event is None or (type(latest_event) is AdmittedEvent and latest_event == claimed_event)
+            if (not still_observed or result is CommitDisposition.UNKNOWN or self._fenced or current is None
                     or current.current_owner != selected.current_owner or current.selected_action != planned.row.action
                     or current.expected_revision != planned.before.revision or current.expires_at != selected.expires_at
                     or type(current.now) is not int or not selected.now <= current.now < selected.expires_at
@@ -258,19 +281,33 @@ class DetachedPrepared:
     def consume_final(
         self, allowance: FinalAllowance, action: Action, invoke: Callable[[Reservation], _T],
     ) -> _T | None:
+        result, _ = self._consume(allowance, action, invoke, admission_requested=False)
+        return result
+
+    def consume_for_admission(
+        self, allowance: FinalAllowance, action: Action, invoke: Callable[[Reservation], _T],
+    ) -> tuple[_T | None, AdmissionWitness | None]:
+        """Run the inert callback at most once and return a distinct settlement witness."""
+        return self._consume(allowance, action, invoke, admission_requested=True)
+
+    def _consume(
+        self, allowance: FinalAllowance, action: Action, invoke: Callable[[Reservation], _T],
+        *, admission_requested: bool,
+    ) -> tuple[_T | None, AdmissionWitness | None]:
         """Consume before fallible checks; one synchronous inert callback, no I/O."""
         if not self._on_owner_loop() or self._allowance is not allowance:
-            return None
+            return None, None
         phase = self._final_phase
         self._clear_allowance()
-        if phase is not _FinalPhase.VERIFIED or not self._same_final_owner(allowance):
-            return None
+        if (phase is not _FinalPhase.VERIFIED or not self._same_final_owner(allowance)
+                or (admission_requested and self._source is None)):
+            return None, None
         row = allowance.row
         if (
             type(action) is not Action or row.action != action or row.phase is not Phase.DISPATCH_RISK
             or row.marker_revision != allowance._snapshot.revision or row.marker_scope is None or row.marked_at is None
         ):
-            return None
+            return None, None
         self._pending = True
         try:
             gate = self._selected()
@@ -284,14 +321,68 @@ class DetachedPrepared:
                 or not FakeReservationStore._scope_valid(action, scope) or scope.now.seconds != gate.now
                 or scope.binding != row.marker_scope.binding or scope.limits != row.marker_scope.limits
             ):
-                return None
+                return None, None
+            if admission_requested and self._selected_admission(row, scope) is not None:
+                # A pre-existing event cannot be adopted by a new callback.
+                return None, None
+            if not self._same_final_owner(allowance):
+                return None, None
             result = invoke(row)
             if isawaitable(result):
                 if iscoroutine(result):
                     result.close()
-                return None
-            return result if self._same_final_owner(allowance) else None
+                return None, None
+            if not self._same_final_owner(allowance):
+                return None, None
+            if result is None or not admission_requested:
+                return result, None
+            witness = AdmissionWitness(allowance, gate, scope)
+            self._admission_witness = witness
+            self._loop.call_soon(self._expire_admission, witness)
+            return result, witness
         except Exception:
+            return None, None
+        finally:
+            self._pending = False
+
+    def _selected_admission(self, row: Reservation, scope: SelectedMockScope) -> AdmittedEvent | None:
+        if self._source is None or row.marker_revision is None:
             return None
+        return self._source.select_admission(row.action, scope.binding, row.marker_revision)
+
+    def _expire_admission(self, witness: AdmissionWitness) -> None:
+        if self._admission_witness is witness:
+            self._admission_witness = None
+
+    async def record_detached_admission(
+        self, witness: AdmissionWitness, event: AdmittedEvent | None,
+    ) -> tuple[Result, Reservation | None]:
+        """Persist only the exact independently selected event for a spent attempt."""
+        if not self._on_owner_loop() or type(witness) is not AdmissionWitness or self._admission_witness is not witness:
+            return Result.UNKNOWN, None
+        self._admission_witness = None
+        if not self._same_final_owner(witness._allowance):
+            return Result.UNKNOWN, None
+        self._pending = True
+        try:
+            if type(event) is not AdmittedEvent or self._source is None:
+                return Result.UNKNOWN, None
+            selected = self._selected_admission(witness.row, witness._scope)
+            if (type(selected) is not AdmittedEvent or selected != event
+                    or self._selected() != witness._gate or self._selected_scope() != witness._scope
+                    or not self._same_final_owner(witness._allowance)):
+                return Result.UNKNOWN, None
+            planned = plan_admission(self._snapshot, witness.row, witness._scope, event)
+            if planned is None:
+                return Result.UNKNOWN, None
+            outcome = await self._commit(planned, Result.ADMITTED, witness._gate, exact_scope=witness._scope)
+            # No retry of event persistence after a possible callback, even
+            # when the worker proves it failed before replacing the snapshot.
+            return outcome if outcome[0] is Result.ADMITTED else (Result.UNKNOWN, None)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            self.fence()
+            return Result.UNKNOWN, None
         finally:
             self._pending = False

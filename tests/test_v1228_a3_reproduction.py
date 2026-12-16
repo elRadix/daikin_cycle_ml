@@ -7,8 +7,10 @@ Three categories:
 """
 import inspect
 import time
+from datetime import datetime
 
 import pytest
+from homeassistant.core import HomeAssistant
 
 from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator
 from custom_components.daikin_cycle_ml.diagnostics import _sampling_snapshot
@@ -79,16 +81,27 @@ def _make_coord(db=None):
 
 
 @pytest.mark.asyncio
-async def test_a3b_fixed_throttle_active():
-    """300s span / 60s throttle = 5 windows × 2 queries = 10 (fixed)."""
+@pytest.mark.parametrize(
+    ("local_start", "expected_windows"),
+    [
+        pytest.param("2026-01-15T12:00:00-08:00", 5, id="same-day"),
+        pytest.param("2026-01-15T23:58:30-08:00", 6, id="local-midnight"),
+    ],
+)
+async def test_a3b_fixed_throttle_active(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    local_start: str,
+    expected_windows: int,
+) -> None:
+    """Throttle within a local day, but refresh on the first new-day poll."""
+    monkeypatch.setattr(hass.config, "time_zone", "America/Los_Angeles")
     coord = _make_coord()
-    now = time.time()
+    coord.hass = hass
+    now = datetime.fromisoformat(local_start).timestamp()
     for i in range(10):
         await coord._refresh_cop_today(now + i * 30)
-    n = len(coord.db.fetch_cop_samples_calls)
-    assert n == 10, f"expected 10 queries over 5 throttle windows, got {n}"
-    assert coord.db.fetch_cop_samples_calls.count(1) == 5
-    assert coord.db.fetch_cop_samples_calls.count(7) == 5
+    assert coord.db.fetch_cop_samples_calls == [1, 7] * expected_windows
 
 
 @pytest.mark.asyncio

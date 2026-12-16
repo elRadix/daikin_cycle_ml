@@ -648,6 +648,8 @@ class FakeReservationStore:
         fault: Fault = Fault.NONE,
     ) -> tuple[Result, Reservation | None]:
         """Run the test-only callback once; persist its exact independently issued event."""
+        from tests.native_mock_prepared_plan import plan_admission
+
         with self._lock:
             state = self._snapshot
             permit = self._handoff_permits.get(action.action_id)
@@ -671,19 +673,15 @@ class FakeReservationStore:
                 event = callback(state, previous)
             except Exception:
                 return Result.UNKNOWN, None
-            if (type(event) is not AdmittedEvent or not self._selected_event(event)
-                    or not binding_matches(selected.binding, event.binding)
-                    or event.marker_revision != expected_revision
-                    or not sample_fresh(event.observed, 0, selected.now)
-                    or event.admission_id in self._admission_ids(state)):
+            if type(event) is not AdmittedEvent or not self._selected_event(event):
                 return Result.UNKNOWN, None
-            row = replace(previous, phase=Phase.ADMITTED, admission=event, admission_limits=selected.limits)
-            if not self._admission_valid(row):
+            planned = plan_admission(state, previous, selected, event)
+            if planned is None:
                 return Result.UNKNOWN, None
-            committed = self._commit_row(state, previous, row, Result.ADMITTED, fault)
+            error = self._save(planned.before, planned.after, fault)
             # Even a definitely failed admission-event save is ambiguous
             # after the actual mock callback may have run.
-            return (Result.UNKNOWN, None) if committed[0] is Result.BEFORE_COMMIT_FAILURE else committed
+            return (Result.UNKNOWN, None) if error is not None else (Result.ADMITTED, planned.row)
 
     def _reading_matches(
         self, row: Reservation, selected: SelectedMockScope, reading: CorrelatedMockReadback | None,
