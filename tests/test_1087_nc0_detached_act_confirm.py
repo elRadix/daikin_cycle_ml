@@ -6,9 +6,11 @@ from pathlib import Path
 from threading import Event
 
 import pytest
+from tests.native_mock_detached_act import DetachedActSelection
 from tests.native_mock_endpoint import IndependentMockEndpoint
 from tests.native_mock_endpoint_journal import EndpointJournalSource
 from tests.native_mock_gateway import MockEnvelope
+from tests.native_mock_journal import Phase, RestoreRequest, Result
 from tests.native_mock_journal_file import SnapshotFile
 from tests.test_1087_native_mock_gateway_act import (
     ACT,
@@ -26,8 +28,6 @@ from tests.test_nc0_fake_reservation import ELIGIBLE
 from custom_components.daikin_cycle_ml.engine.native_backend_contract import Writers
 from homeassistant.core import HomeAssistant
 from tests import native_mock_prepared_async as detached
-from tests.native_mock_detached_act import DetachedActSelection
-from tests.native_mock_journal import Phase, RestoreRequest, Result
 from tests.native_mock_prepared_async import DetachedActObservation, DetachedPrepared
 
 
@@ -149,7 +149,7 @@ async def test_exact_act_confirmation_uses_observation_not_fresh_command_authori
             assert confirmed is not None and confirmed.confirmed_at == independent.observed
             assert confirmed.confirmed_sequence == independent.sequence and confirmed.restore is None
             restore = RestoreRequest(ACT, "not-an-act", "not-a-permit", ACT.original)
-            assert await fixture.prepare_detached_restore(confirmed, restore) == (Result.UNKNOWN, None)
+            assert await fixture.prepare_detached_restore(confirmed, restore) == (Result.DENIED, None)
         else:
             assert confirmed is None
         if cut != "copied-row":
