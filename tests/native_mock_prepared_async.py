@@ -61,6 +61,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_journal_contract im
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import (
     AsyncSnapshotIO,
     RunSync,
+    _WorkTicket,
 )
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
 
@@ -199,12 +200,19 @@ class DetachedPrepared:
             if row.restore is not None and row.restore.phase is RestorePhase.RELEASED
         )
         self._closing: asyncio.Task[Exception | None] | None = None
+        self._close_ticket: _WorkTicket | None = None
 
     @property
     def busy(self) -> bool:
+        byte_busy = self._bytes.busy  # Enforce existing loop ownership before touching the close ticket.
+        ticket = self._close_ticket
+        if ticket is not None and ticket.task.done():
+            # A task cancelled before first execution never had a body;
+            # a started body instead retains this slot until it really exits.
+            ticket.drop_if_pending()
         return (
-            self._bytes.busy or self._pending or self._allowance is not None or self._admission_witness is not None
-            or (self._closing is not None and not self._closing.done())
+            byte_busy or self._pending or self._allowance is not None or self._admission_witness is not None
+            or (ticket is not None and (not ticket.task.done() or not ticket.no_work_left))
         )
 
     def snapshot(self) -> Snapshot | None:
@@ -229,20 +237,31 @@ class DetachedPrepared:
                 raise FixtureUnavailable("detached driver is still draining")
             # No new byte operation can start as soon as closure is submitted.
             self.fence()
-            self._closing = self._loop.create_task(self._close_worker())
+            ticket = _WorkTicket()
+            self._close_ticket = ticket
+            self._closing = self._loop.create_task(self._close_worker(ticket))
+            ticket.task = self._closing
         error = await asyncio.shield(self._closing)
         if error is not None:
             raise FixtureUnavailable("detached lease close was not acknowledged") from error
 
-    async def _close_worker(self) -> Exception | None:
-        # Even with an eager loop, acquire a strong task reference before I/O.
-        await asyncio.sleep(0)
+    def _physical_close(self) -> object:
+        self._lease.close_detached(self._driver)
+        return object()  # Unique receipt only the completed actual body returns.
+
+    async def _close_worker(self, ticket: _WorkTicket) -> Exception | None:
         try:
-            await self._run_sync(partial(self._lease.close_detached, self._driver))
+            # Even with an eager loop, acquire a strong task reference before I/O.
+            await asyncio.sleep(0)
+            receipt = await self._run_sync(partial(ticket.run, self._physical_close))
+            if not ticket.returned(receipt):
+                return FixtureUnavailable("detached close outcome is unknown")
         except Exception as error:
             # Keep failures as a result so a cancelled observer cannot leave an
             # unhandled Task exception, and a later waiter never resubmits.
             return error
+        finally:
+            ticket.drop_if_pending()
         return None
 
     def _selected(self) -> FixtureEligibility | None:
