@@ -4,7 +4,7 @@ This module supplies neither a backend nor policy, authority, persistence, or
 independently selected readback. A receipt is not a measured outcome.
 """
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import Enum, auto
 from threading import get_ident
@@ -98,6 +98,26 @@ def run_mock_gateway[Request, Prepared, Marker, Envelope](
 
     return complete_mock_gateway(
         request, ports.mark(request, prepared.record), ports.final_handoff, ports.fake_backend,
+    )
+
+
+async def run_detached_mock_gateway_steps[Request, Prepared, Marker, Envelope](
+    request: Request,
+    reserve: Callable[[Request], Awaitable[Step[Prepared]]],
+    mark: Callable[[Request, Prepared], Awaitable[Step[Marker]]],
+    final_handoff: Callable[[Request, Marker, Callable[[Envelope], FakeReceipt]], FinalDisposition | None],
+    fake_backend: Callable[[Envelope], FakeReceipt],
+) -> GatewayStatus:
+    """Await injected preparation and verification, then finish in the same task.
+
+    The adapters still own exact scope, mode, fresh allowances and durability.
+    No extra scheduling boundary is inserted between MARK and synchronous FINAL.
+    """
+    prepared = classify_mock_prepare(await reserve(request))
+    if isinstance(prepared, GatewayStatus):
+        return prepared
+    return complete_mock_gateway(
+        request, await mark(request, prepared.record), final_handoff, fake_backend,
     )
 
 

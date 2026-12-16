@@ -1,5 +1,6 @@
 """Use only injected inert ports at the package-owned sequencing entry point."""
 
+import asyncio
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
@@ -15,6 +16,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
     Step,
     classify_mock_prepare,
     complete_mock_gateway,
+    run_detached_mock_gateway_steps,
     run_mock_gateway,
 )
 
@@ -145,3 +147,68 @@ def test_new_record_is_carried_by_a_distinct_tag_even_if_payload_looks_like_a_st
     record = GatewayStatus.EXISTING
     answer = classify_mock_prepare(Step(Phase.NEW, record))
     assert type(answer) is PreparedRecord and answer.record is record
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("prepare_step", "mark_step", "expected", "ordered"),
+    [
+        (Step(Phase.UNKNOWN), Step(Phase.NEW, 1), GatewayStatus.PREPARE_UNKNOWN, ("reserve",)),
+        (Step(Phase.EXISTING), Step(Phase.NEW, 1), GatewayStatus.EXISTING, ("reserve",)),
+        (Step(Phase.DENIED), Step(Phase.NEW, 1), GatewayStatus.DENIED, ("reserve",)),
+        (Step(Phase.NEW), Step(Phase.NEW, 1), GatewayStatus.DENIED, ("reserve",)),
+        (Step(Phase.NEW, "row"), Step(Phase.UNKNOWN), GatewayStatus.MARKER_UNKNOWN, ("reserve", "mark")),
+        (Step(Phase.NEW, "row"), Step(Phase.EXISTING), GatewayStatus.EXISTING, ("reserve", "mark")),
+        (Step(Phase.NEW, "row"), Step(Phase.DENIED), GatewayStatus.DENIED, ("reserve", "mark")),
+        (Step(Phase.NEW, "row"), Step(Phase.NEW), GatewayStatus.DENIED, ("reserve", "mark")),
+        (Step(Phase.NEW, "row"), Step(Phase.NEW, 1), GatewayStatus.AWAITING_MOCK_READBACK,
+         ("reserve", "mark", "final", "fake")),
+    ],
+)
+async def test_detached_sequence_preserves_status_and_final_in_same_task(
+    prepare_step: Step[str], mark_step: Step[int], expected: GatewayStatus, ordered: tuple[str, ...],
+) -> None:
+    trace: list[str] = []
+    callbacks: list[Callable[[str], FakeReceipt]] = []
+    task = asyncio.current_task()
+    loop = asyncio.get_running_loop()
+    marker_live = False
+
+    def expire() -> None:
+        nonlocal marker_live
+        marker_live = False
+
+    async def reserve(request: str) -> Step[str]:
+        assert request == "request"
+        trace.append("reserve")
+        await asyncio.sleep(0)
+        return prepare_step
+
+    async def mark(request: str, record: str) -> Step[int]:
+        nonlocal marker_live
+        trace.append("mark")
+        assert (request, record) == ("request", "row")
+        await asyncio.sleep(0)
+        marker_live = True
+        loop.call_soon(expire)
+        return mark_step
+
+    def final(request: str, marker: int, invoke: Callable[[str], FakeReceipt]) -> None:
+        trace.append("final")
+        assert (request, marker, asyncio.current_task(), marker_live) == ("request", 1, task, True)
+        callbacks.append(invoke)
+        assert invoke("inert") is FakeReceipt.ACK
+
+    def fake_backend(envelope: str) -> FakeReceipt:
+        trace.append("fake")
+        assert envelope == "inert"
+        assert callbacks[0]("reentrant") is FakeReceipt.UNKNOWN
+        return FakeReceipt.ACK
+
+    assert await run_detached_mock_gateway_steps(request="request", reserve=reserve, mark=mark,
+                                                final_handoff=final, fake_backend=fake_backend) is expected
+    await asyncio.sleep(0)
+    assert not marker_live
+    if callbacks:
+        assert callbacks[0]("late") is FakeReceipt.UNKNOWN
+    assert tuple(trace) == ordered

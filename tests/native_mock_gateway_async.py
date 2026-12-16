@@ -32,8 +32,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
     GatewayStatus,
     Phase,
     Step,
-    classify_mock_prepare,
-    complete_mock_gateway,
+    run_detached_mock_gateway_steps,
 )
 
 if TYPE_CHECKING:
@@ -59,24 +58,23 @@ async def run_detached_mock_gateway(
     collect_admission: bool = False,
 ) -> GatewayStatus:
     """Use the true detached fixture lease, then hand off synchronously once if allowed."""
-    action = request.action
-    if not _current_selected(request, select_current(), before_reservation=True):
-        return GatewayStatus.DENIED
-    result, row = await journal.reserve(action)
-    prepared = classify_mock_prepare(_step(result, row, Result.PREPARED))
-    if isinstance(prepared, GatewayStatus):
-        return prepared
+    async def reserve(candidate: MockRequest) -> Step[Reservation]:
+        if not _current_selected(candidate, select_current(), before_reservation=True):
+            return Step(Phase.DENIED)
+        result, row = await journal.reserve(candidate.action)
+        return _step(result, row, Result.PREPARED)
 
-    current = select_current()
-    if (
-        not _current_selected(request, current, before_reservation=False)
-        or _mock_scope(current) != declared_marker
-    ):
-        return GatewayStatus.DENIED
-
-    allowance = await journal.mark_for_final(action, declared_marker)
-    if allowance is None or not await journal.verify_final(allowance):
-        return GatewayStatus.MARKER_UNKNOWN
+    async def mark(candidate: MockRequest, _prepared: Reservation) -> Step[FinalAllowance]:
+        current = select_current()
+        if (
+            not _current_selected(candidate, current, before_reservation=False)
+            or _mock_scope(current) != declared_marker
+        ):
+            return Step(Phase.DENIED)
+        allowance = await journal.mark_for_final(candidate.action, declared_marker)
+        if allowance is None or not await journal.verify_final(allowance):
+            return Step(Phase.UNKNOWN)
+        return Step(Phase.NEW, allowance)
 
     event: AdmittedEvent | None = None
     witness: AdmissionWitness | None = None
@@ -124,7 +122,7 @@ async def run_detached_mock_gateway(
 
     # FINAL is still synchronous and never persists. A separate worker may
     # settle only the exact independently selected admission from this task.
-    status = complete_mock_gateway(request, Step(Phase.NEW, allowance), final, source.endpoint.invoke)
+    status = await run_detached_mock_gateway_steps(request, reserve, mark, final, source.endpoint.invoke)
     if event is None or witness is None:
         return status
     result, persisted = await journal.record_detached_admission(witness, event)
@@ -164,16 +162,19 @@ async def run_detached_mock_restore_admission(
     permit = initial.permit
     if permit is None or not _same_restore(request, permit, initial):
         return DetachedMockRestoreOutcome(GatewayStatus.DENIED)
-    result, row = await journal.prepare_detached_restore(confirmed, request)
-    prepared = classify_mock_prepare(_step(result, row, Result.RESTORE_PREPARED))
-    if isinstance(prepared, GatewayStatus):
-        return DetachedMockRestoreOutcome(prepared)
+    selected_permit = permit
 
-    if not _same_restore(request, permit, select_current()):
-        return DetachedMockRestoreOutcome(GatewayStatus.DENIED)
-    allowance = await journal.mark_restore_for_final(prepared.record)
-    if allowance is None or not await journal.verify_restore_final(allowance):
-        return DetachedMockRestoreOutcome(GatewayStatus.MARKER_UNKNOWN)
+    async def reserve(candidate: RestoreRequest) -> Step[Reservation]:
+        result, row = await journal.prepare_detached_restore(confirmed, candidate)
+        return _step(result, row, Result.RESTORE_PREPARED)
+
+    async def mark(candidate: RestoreRequest, prepared: Reservation) -> Step[RestoreFinalAllowance]:
+        if not _same_restore(candidate, selected_permit, select_current()):
+            return Step(Phase.DENIED)
+        allowance = await journal.mark_restore_for_final(prepared)
+        if allowance is None or not await journal.verify_restore_final(allowance):
+            return Step(Phase.UNKNOWN)
+        return Step(Phase.NEW, allowance)
 
     event: AdmittedEvent | None = None
     witness: RestoreAdmissionWitness | None = None
@@ -199,7 +200,7 @@ async def run_detached_mock_restore_admission(
         event, witness = journal.consume_restore_for_admission(verified, candidate, collect)
         return FinalDisposition.UNKNOWN
 
-    status = complete_mock_gateway(request, Step(Phase.NEW, allowance), final, source.endpoint.invoke)
+    status = await run_detached_mock_gateway_steps(request, reserve, mark, final, source.endpoint.invoke)
     if event is None or witness is None:
         return DetachedMockRestoreOutcome(status)
     result, persisted = await journal.record_detached_restore_admission(witness, event)
@@ -252,23 +253,24 @@ async def run_detached_mock_act(
         return GatewayStatus.DENIED
     selected_act = evidence.selection
 
-    result, row = await journal.reserve_detached_act(request)
-    prepared = classify_mock_prepare(_step(result, row, Result.PREPARED))
-    if isinstance(prepared, GatewayStatus):
-        return prepared
-    if prepared.record.act_selection != selected_act:
-        return GatewayStatus.DENIED
+    async def reserve(candidate: MockRequest) -> Step[Reservation]:
+        result, row = await journal.reserve_detached_act(candidate)
+        return _step(result, row, Result.PREPARED)
 
-    current = select_current()
-    if (
-        not _current_selected(request, current, before_reservation=False, allow_act=True)
-        or current.act_evidence is None or current.act_evidence.selection != selected_act
-    ):
-        return GatewayStatus.DENIED
-    scope = _mock_scope(current)
-    allowance = await journal.mark_detached_act_for_final(request, scope)
-    if allowance is None or not await journal.verify_act_final(allowance):
-        return GatewayStatus.MARKER_UNKNOWN
+    async def mark(candidate: MockRequest, prepared: Reservation) -> Step[ActFinalAllowance]:
+        if prepared.act_selection != selected_act:
+            return Step(Phase.DENIED)
+        current = select_current()
+        if (
+            not _current_selected(candidate, current, before_reservation=False, allow_act=True)
+            or current.act_evidence is None or current.act_evidence.selection != selected_act
+        ):
+            return Step(Phase.DENIED)
+        scope = _mock_scope(current)
+        allowance = await journal.mark_detached_act_for_final(candidate, scope)
+        if allowance is None or not await journal.verify_act_final(allowance):
+            return Step(Phase.UNKNOWN)
+        return Step(Phase.NEW, allowance)
 
     event: AdmittedEvent | None = None
     witness: ActAdmissionWitness | None = None
@@ -301,7 +303,7 @@ async def run_detached_mock_act(
         event, witness = journal.consume_act_for_admission(verified, candidate, collect)
         return FinalDisposition.UNKNOWN
 
-    status = complete_mock_gateway(request, Step(Phase.NEW, allowance), final, source.endpoint.invoke)
+    status = await run_detached_mock_gateway_steps(request, reserve, mark, final, source.endpoint.invoke)
     if event is None or witness is None:
         return status
     result, persisted = await journal.record_detached_act_admission(witness, event)
