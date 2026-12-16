@@ -315,3 +315,44 @@ known, an independently selected global pause wins, and stale or missing
 pause evidence cannot enable work. Its enum-only hold inspection neither
 scopes nor releases a hold. This does not wire runtime settings, diagnostic
 export, or pause and release into Home Assistant.
+
+### Pure precedence and bounds (NC0.2.3)
+
+The entry veto depends on the admission-mode enum and observation/shape
+checks. The admission policy uses the compatibility facade to reach intent,
+observation and shape checks. Intent depends on observation and shapes;
+observation and compound checks depend on shapes; the mock backend check
+depends on observation and shapes. Those pure leaves use standard-library
+types and math, explicitly selected data, and injected monotonic stamps.
+They do not read HA, a global clock, storage, hardware, Planner or ML.
+The existing Planner and ML own the physics; this evidence does not
+introduce a dependency, optimizer, or second policy implementation.
+
+A current global pause vetoes any entry. An unavailable, stale or
+mismatched global state cannot permit further checks. A matched current
+entry only defers to the existing policy. Exact binding and known
+exclusive mock ownership are independent checks; a matching grant does
+not override them or any failed guard. Within scalar policy, malformed
+context is rejected and OFF exits before proposal checks. After exact
+proposal and mode checks, ADVISE remains non-executable. Ask or Act
+requires seven distinct typed guards. The canonical reporting order is
+pairing, exclusivity, readiness, comfort, OEM safety, dwell and budget.
+Within each guard, an invalid binding or revision precedes staleness;
+then unknown or blocked evidence vetoes. This order chooses the first
+reported reason, not which veto to obey, and never enables a mode
+fallback.
+
+Guard length is checked before walking seven members. Compound shapes
+cap bindings at two role endpoints, curves at 2–16 knots and weekly DHW
+at seven days and 56 total slots. Cap legs retain explicit units and
+enable; relay demand remains distinct from compressor state. Unknown
+or inconsistent observations do not acquire capability. Scalar
+identity, quantity and time inputs have bounded shape checks.
+
+The pure precedence matrix uses the published projections under
+pause, stale or unknown state, writer conflict and competing guards.
+For both Ask and Act it checks every pair of distinct guard kinds under
+conflicting blocked, unknown and stale evidence and reverses the input
+order. Dedicated scalar and compound suites cover shape bounds and
+refusal. This does not establish qualified hardware, truth of the
+selected evidence, a runtime scheduling order or physical permission.
