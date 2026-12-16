@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Stop reporting unchanged ESPAltherma readings as a confirmed outage. Critical
+  notifications require a previously usable source to be missing or unavailable
+  in Home Assistant. Old measurements still show as stale (#1104).
+
 - Hide the Curve heat-balance difference when it depends on known-unavailable
   water readings, while retaining the separately reported heat estimate (#1173).
 

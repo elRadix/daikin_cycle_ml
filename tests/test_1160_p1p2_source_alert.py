@@ -196,16 +196,18 @@ async def test_all_same_id_entities_rebound_mid_run_do_not_gain_outage_authority
     assert not _sent(c) and c._p1p2_outage_scope == pinned
 
 
-async def test_monolithic_outage_is_unchanged(hass, freezer):
+async def test_monolithic_outage_still_notifies_for_explicit_unavailability(hass, freezer):
     c, ids = _setup(hass)
     c.source_type = SOURCE_TYPE_MONOLITHIC
     c.source_entity = ids[0]
     _stage(hass, ids[:1], "0")
     snap = DataSnapshot(last_success_ts=_clock(), source_entity_ids=(ids[0],))
+    await c._async_dispatch_alerts(snap, source_only=True)
+    _stage(hass, ids[:1], STATE_UNAVAILABLE)
     freezer.tick(121)
     await c._async_dispatch_alerts(snap, source_only=True)
     [alert] = _sent(c)
-    assert "No data from ESPAltherma" in alert.message
+    assert "ESPAltherma source unavailable in Home Assistant" in alert.message
 
 
 async def test_p1p2_send_test_alert_uses_selected_source_copy(hass):

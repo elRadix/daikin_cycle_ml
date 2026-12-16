@@ -7020,11 +7020,53 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return None
         return device_id, config_entry_id, tuple(sorted(routes))
 
+    _esp_outage_scope: tuple[tuple[str, str | None, str | None], tuple[str, ...]] | None = None
+
+    def _esp_outage_alert(self, snap: DataSnapshot, threshold: float) -> bool:
+        """Require missing or unavailable entities on the last usable ESP source."""
+        binding = (self.source_type, getattr(self, "source_entity", None), self.individual_prefix)
+        known = self._esp_outage_scope
+        if known is not None and known[0] != binding:
+            self._esp_outage_scope = known = None
+        ids = snap.source_entity_ids or ()
+        states = tuple(self.hass.states.get(entity_id) for entity_id in ids)
+        usable = tuple(
+            state is not None and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+            for state in states
+        )
+        if any(usable):
+            if all(usable) and not snap.missing_attrs:
+                self._esp_outage_scope = (binding, ids)
+            elif known is not None and not set(ids).issubset(known[1]):
+                self._esp_outage_scope = None
+            return False
+        if known is None:
+            return False
+        unavailable_since = []
+        for entity_id in known[1]:
+            state = self.hass.states.get(entity_id)
+            if state is None:
+                # A formerly usable entity no longer in HA is also unavailable.
+                last_ok = snap.last_success_ts
+                if not math.isfinite(last_ok) or last_ok <= 0:
+                    return False
+                unavailable_since.append(last_ok)
+            elif state.state == STATE_UNAVAILABLE:
+                unavailable_since.append(state.last_changed.timestamp())
+            else:
+                return False
+        return time.time() - max(unavailable_since) > threshold
+
     def _source_stale_alert(self, snap: DataSnapshot) -> bool:
         """Keep measurement freshness separate from an outage notification."""
         from .binary_sensor import SOURCE_STALE_FACTOR, _is_source_stale
 
-        if getattr(self, "source_type", None) != SOURCE_TYPE_P1P2:
+        source_type = getattr(self, "source_type", None)
+        if source_type in (SOURCE_TYPE_AUTO, SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_INDIVIDUAL):
+            return DaikinCycleMLCoordinator._esp_outage_alert(
+                self, snap, SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS,
+            )
+        if source_type != SOURCE_TYPE_P1P2:
             return _is_source_stale(snap, self)
         last_ok = snap.last_success_ts
         if not isinstance(last_ok, (int, float)) or not last_ok > 0:
@@ -7048,6 +7090,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 return False  # Silence, retained online, missing and mixed states are unknown.
             unavailable_since.append(state.last_changed.timestamp())
         return now - max(unavailable_since) > threshold
+
+    def _source_outage_context(self) -> dict[str, str] | None:
+        source_type = getattr(self, "source_type", None)
+        if source_type == SOURCE_TYPE_P1P2:
+            return {"source_type": SOURCE_TYPE_P1P2}
+        if source_type in (SOURCE_TYPE_AUTO, SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_INDIVIDUAL):
+            return {"source_type": "espaltherma_unavailable"}
+        return None
 
     def _alert_binary_states(self, snap: DataSnapshot) -> dict[str, bool]:
         """Snapshot the 4 alert-relevant binary states."""
@@ -7735,8 +7785,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 "outdoor": _f(out_t),
                 "advice": advice_text,
             },
-            "source_stale": {"source_type": SOURCE_TYPE_P1P2}
-            if getattr(self, "source_type", None) == SOURCE_TYPE_P1P2 else {
+            "source_stale": {
+                **(DaikinCycleMLCoordinator._source_outage_context(self) or {}),
                 "age_s": _f(round(now - float(getattr(snap, "last_success_ts", 0.0) or 0.0), 1)) if getattr(snap, "last_success_ts", 0) else 0.0,
                 "threshold_s": 60.0,
                 "source_sensor": (_ce.data.get("source_sensor", "?") if _ce else "?"),
@@ -8084,8 +8134,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 from .binary_sensor import SOURCE_STALE_FACTOR
 
                 states = {"source_stale": DaikinCycleMLCoordinator._source_stale_alert(self, snap)}
-                ctx = {"source_stale": {"source_type": SOURCE_TYPE_P1P2}
-                       if getattr(self, "source_type", None) == SOURCE_TYPE_P1P2 else {
+                ctx = {"source_stale": DaikinCycleMLCoordinator._source_outage_context(self) or {
                     "age_s": round(now - snap.last_success_ts, 1),
                     "threshold_s": SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS,
                     "source_sensor": self.source_entity,

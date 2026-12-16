@@ -240,13 +240,13 @@ def test_binary_states_buh_excessive_false() -> None:
     assert c._alert_binary_states(DataSnapshot())["buh_excessive"] is False
 
 
-def test_binary_states_source_stale_true() -> None:
+def test_binary_states_source_stale_age_alone_is_not_outage() -> None:
     c = _bare_coord(store=_mk_store())
     snap = DataSnapshot()
     import time as _t
 
     snap.last_success_ts = _t.time() - 999
-    assert c._alert_binary_states(snap)["source_stale"] is True
+    assert c._alert_binary_states(snap)["source_stale"] is False
 
 
 def test_binary_states_source_stale_false() -> None:
