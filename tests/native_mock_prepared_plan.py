@@ -1,11 +1,12 @@
-"""Pure PREPARED and MARK transitions shared by the NC0 test fixtures."""
+"""Pure PREPARED, MARK and ADMITTED transitions shared by the NC0 test fixtures."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from custom_components.daikin_cycle_ml.engine.native_control_contracts import binding_matches, sample_fresh
 from tests.native_mock_journal import (
-    Action, ActSelection, FakeReservationStore, FixtureEligibility, Phase, Reservation, Result, SelectedMockScope, Snapshot,
+    Action, ActSelection, AdmittedEvent, FakeReservationStore, FixtureEligibility, Phase, Reservation, Result, SelectedMockScope, Snapshot,
 )
 
 
@@ -80,6 +81,30 @@ def plan_mark(
 
     row = replace(previous, phase=Phase.DISPATCH_RISK, marked_at=gate.now, marker_revision=state.revision + 1,
                   marker_scope=selected)
+    pending = replace(
+        state, revision=state.revision + 1,
+        rows=tuple(row if known is previous else known for known in state.rows),
+    )
+    return PlannedSnapshotTransition(state, pending, row)
+
+
+def plan_admission(
+    state: Snapshot, previous: Reservation, selected: SelectedMockScope, event: AdmittedEvent,
+) -> PlannedSnapshotTransition | None:
+    """Check exact event lineage after the caller corroborates its independent source."""
+    if (
+        previous.phase is not Phase.DISPATCH_RISK or previous.marker_revision != state.revision
+        or not any(known is previous for known in state.rows)
+        or not FakeReservationStore._lineage_valid(state)
+        or not FakeReservationStore._current_owner(state, previous.action)
+        or not binding_matches(selected.binding, event.binding)
+        or event.marker_revision != state.revision or not sample_fresh(event.observed, 0, selected.now)
+        or event.admission_id in FakeReservationStore._admission_ids(state)
+    ):
+        return None
+    row = replace(previous, phase=Phase.ADMITTED, admission=event, admission_limits=selected.limits)
+    if not FakeReservationStore._admission_valid(row):
+        return None
     pending = replace(
         state, revision=state.revision + 1,
         rows=tuple(row if known is previous else known for known in state.rows),
