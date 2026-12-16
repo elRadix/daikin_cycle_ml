@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.3] - 2026-12-16
+
+### Fixed
+
+- A flow reading just below the configured minimum no longer appears as
+  “7 l/min is below 7 l/min” due to rounding. The exact warning threshold
+  is unchanged (#1173).
+
 ## [1.17.2] - 2026-12-16
 
 ### Fixed

@@ -33,11 +33,18 @@
     };
   }
 
+  function verdictTemplate(x, V, f) {
+    // The exact flow comparison already selected the warning. Do not print
+    // "7 is below 7" when both values round to the same displayed number.
+    if (x.k === "h_below_min" && f.n2(x.p.flow) === f.n2(x.p.min)) return V.h_below_min_rounded;
+    return V[x.k] || V.none;
+  }
+
   function verdict(a, key, V, t, f) {
     const x = a[key];
     if (!x) return "";
     return `<div class="vd ${x.lvl}" data-vd="${key}" data-k="${x.k}"><span class="vi" role="img" aria-label="${P.data.esc(t["lvl_" + x.lvl])}" title="${P.data.esc(t["lvl_" + x.lvl])}">${LVL_ICON[x.lvl]}</span>`
-      + `<span>${P.data.esc(f.fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}</span></div>`;
+      + `<span>${P.data.esc(f.fill(verdictTemplate(x, V, f), x.p, SIGNED[x.k]))}</span></div>`;
   }
 
   /* the worst level of the given checks, for a row's dot ("" when all good) */
@@ -258,7 +265,7 @@
     /* alt: the diagnosis' own wording of a check; a held curve advice says so */
     const item = (x, alt) => `<li class="vd ${x.lvl}" data-todo="${x.key}"><span class="vi">${LVL_ICON[x.lvl]}</span>`
       + `<span>${x.key === "advice" && hold ? esc(D.dx_held) + " " : ""}`
-      + `${esc(f.fill(alt && alt[x.key] ? D[alt[x.key]] : V[x.k] || V.none, x.p, SIGNED[x.k]))}`
+      + `${esc(f.fill(alt && alt[x.key] ? D[alt[x.key]] : verdictTemplate(x, V, f), x.p, SIGNED[x.k]))}`
       + (x.tab !== "advice" ? ` <button class="go" data-act="tab" data-tab="${x.tab}">${esc(t.todo_see)} ${esc(t["tab_" + x.tab])} ›</button>` : "")
       + `</span></li>`;
     const list = (keys, alt) => keys.map((k) => byKey[k]).filter(Boolean).map((x) => item(x, alt)).join("");
@@ -368,7 +375,7 @@
 
   function renderHelp(m, a, V, t, f, tab, open) {
     const esc = P.data.esc, keys = a.tabs[tab] || [];
-    const now = keys.map((k) => a[k]).filter(Boolean).map((x) => `<li class="${x.lvl}">${LVL_ICON[x.lvl]} ${esc(f.fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}</li>`).join("");
+    const now = keys.map((k) => a[k]).filter(Boolean).map((x) => `<li class="${x.lvl}">${LVL_ICON[x.lvl]} ${esc(f.fill(verdictTemplate(x, V, f), x.p, SIGNED[x.k]))}</li>`).join("");
     return `<div class="help"><button class="hh" data-act="help" aria-expanded="${open}">💡 ${esc(t.help_title)} <span>${open ? "▾" : "▸"}</span></button>`
       + (open ? `<div class="hb">` + (now ? `<div class="tl">${esc(t.help_now)}</div><ul>${now}</ul>` : "")
         + (t["h_" + tab] || []).map((p) => `<p>${esc(f.fill(p, helpVals(m)))}</p>`).join("") + `</div>` : "") + `</div>`;

@@ -7,6 +7,9 @@
 - Ignore known-unavailable water inputs in the Efficiency card’s heat-balance
   advice while preserving valid flow warnings (#1173).
 
+- Keep Efficiency flow warnings clear when the reading and configured
+  minimum appear equal after rounding, without changing the threshold (#1173).
+
 - In AUTO source mode, withhold hydraulic advice that uses flow or water
   temperatures borrowed from an unavailable composite sensor (#1173).
 
