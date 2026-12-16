@@ -292,7 +292,12 @@ class DetachedPrepared:
             scope = exact_scope if exact_scope is not None else planned.row.marker_scope
             claimed_event = planned.row.admission
             latest_event = self._selected_admission(planned.row, scope) if scope is not None and claimed_event is not None else None
-            latest_reading = self._readback(planned.row, exact_readback.sequence) if exact_readback is not None else None
+            latest_reading = None
+            if exact_readback is not None:
+                latest_reading = (
+                    self._readback(planned.row, exact_readback.sequence) if exact_act_observation is not None
+                    else self._latest_readback(planned.row)
+                )
             if exact_act_observation is not None:
                 latest_act_observation = self._selected_act_observation()
                 current = (
@@ -536,6 +541,11 @@ class DetachedPrepared:
             return None
         return self._source.select_readback(row.admission, sequence)
 
+    def _latest_readback(self, row: Reservation) -> CorrelatedMockReadback | None:
+        if self._source is None or row.admission is None:
+            return None
+        return self._source.select_latest_readback(row.admission)
+
     async def confirm_detached(
         self, admitted: Reservation, reading: CorrelatedMockReadback | None,
     ) -> tuple[Result, Reservation | None]:
@@ -618,7 +628,7 @@ class DetachedPrepared:
             if planned is None:
                 return Result.UNKNOWN, None
             selected_event = self._selected_admission(row, scope)
-            selected_reading = self._readback(row, reading.sequence)
+            selected_reading = self._readback(row, reading.sequence) if act else self._latest_readback(row)
             if (
                 type(selected_event) is not AdmittedEvent or selected_event != row.admission
                 or type(selected_reading) is not CorrelatedMockReadback or selected_reading != reading

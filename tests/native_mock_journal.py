@@ -156,6 +156,8 @@ class FixtureSource(Protocol):
 
     def select_readback(self, admission: AdmittedEvent, sequence: int) -> CorrelatedMockReadback | None: ...
 
+    def select_latest_readback(self, admission: AdmittedEvent) -> CorrelatedMockReadback | None: ...
+
 
 class RestorePhase(Enum):
     PREPARED = auto()

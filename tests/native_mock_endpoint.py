@@ -171,3 +171,11 @@ class IndependentMockEndpoint:
         if observation is None or observation.admission is not admitted:
             return None
         return observation
+
+    def select_latest_observation(self, admitted: EndpointAdmission) -> EndpointObservation | None:
+        """Latest source-issued sample for this exact admission, even if contradictory."""
+        if type(admitted) is not EndpointAdmission or self._admissions.get(admitted.action.action_id) is not admitted:
+            return None
+        # The stream publishes monotonically sequenced observations. Reuse
+        # its existing insertion order rather than caching another view.
+        return next((sample for sample in reversed(self._observations.values()) if sample.admission is admitted), None)
