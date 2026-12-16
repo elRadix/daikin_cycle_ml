@@ -190,7 +190,9 @@
     if (L.mode === "dhw") return v("info", "w_dhw", p);
     if (S.buhAbove !== null && L.lwt > S.buhAbove) return v("watch", "w_buh_zone", p);
     if (L.dt === null || hydraulicInputUnavailable(L, "return")) return v("info", "w_no_dt", p);
-    if (L.mode !== "heating" || L.compressorOffWithoutAux || dtComparisonPaused(L, m.now)) return v("info", "w_dt_observed", p);
+    /* Cooling or an explicit stop overrides a lagging heating label for ΔT. */
+    if (L.mode !== "heating" || L.inputOperationMode === "cooling" || L.hydraulicsFrozenStopObserved
+      || L.compressorOffWithoutAux || dtComparisonPaused(L, m.now)) return v("info", "w_dt_observed", p);
     if (L.dt < DT.low) {
       const design = L.kw !== null && L.kw > 0 ? (L.kw / (4.186 * DT.design)) * 60 : null;
       const belowFlowLimit = !hydraulicInputUnavailable(L, "flow") && L.flow !== null && L.flow > 0 && S.minFlow !== null

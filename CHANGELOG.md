@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Show water ΔT without a heating reference when the selected source reports
+  cooling or an explicit stop despite an open heating cycle (#1173).
+
 - Keep an open cycle from generating a false Efficiency flow warning when the
   selected composite reports the compressor and circulation pump off, with
   defrost and auxiliary activity off (#1173).

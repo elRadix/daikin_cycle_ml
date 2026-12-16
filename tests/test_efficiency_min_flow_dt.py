@@ -83,3 +83,27 @@ def test_localized_read_only_guidance(lang, low_load, configured_min):
     })["cases"]
     assert low_load in _text(out["unknown"]["html"]["live"])
     assert configured_min in _text(out["known"]["html"]["live"])
+
+
+def test_delta_t_reference_does_not_follow_frozen_heating_label():
+    cases = {
+        "heating": _live(2, 15, 1.91, 11),
+        "selected_cooling": _set(
+            _live(2, 15, 1.91, 11), "thermal_power_live", input_operation_mode="cooling",
+        ),
+        "explicit_composite_stop": _set(
+            _live(2, 4, 1.91, 11), "thermal_power_live", hydraulics_frozen_stop_observed=True,
+        ),
+        "ambiguous_stop": _set(
+            _live(2, 4, 1.91, 11), "thermal_power_live", hydraulics_frozen_stop_observed="true",
+        ),
+        "real_zero_during_cooling": _set(
+            _live(2, 0, 1.91, 11), "thermal_power_live", input_operation_mode="cooling",
+        ),
+    }
+    out = _run(cases)["cases"]
+    for name in ("selected_cooling", "explicit_composite_stop", "real_zero_during_cooling"):
+        assert out[name]["v"]["water"] == ["info", "w_dt_observed"], name
+    for name in ("heating", "ambiguous_stop"):
+        assert out[name]["v"]["water"] == ["info", "w_dt_flow_limit"], name
+    assert out["real_zero_during_cooling"]["v"]["hydraulics"] == ["bad", "h_no_flow"]

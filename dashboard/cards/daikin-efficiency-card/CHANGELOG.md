@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.8] - 2026-12-16
+
+### Fixed
+
+- Keep water ΔT visible without a heating comparison after cooling or an
+  explicit composite stop is reported while the heating cycle is still open (#1173).
+
 ## [1.17.7] - 2026-12-16
 
 ### Fixed
