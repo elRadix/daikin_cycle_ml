@@ -10,22 +10,59 @@ from functools import partial
 from inspect import isawaitable, iscoroutine
 from typing import TypeVar
 
-from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import CommitDisposition
-from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import AsyncSnapshotIO, RunSync
+from tests.native_mock_detached_restore import (
+    DetachedRestoreSelection,
+    renewed_restore_selection,
+    restore_eligibility,
+)
+from tests.native_mock_gateway import MockRequest
+from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
+
+from custom_components.daikin_cycle_ml.engine.native_backend_contract import (
+    BackendEvidence,
+    matches_mock_backend,
+)
+from custom_components.daikin_cycle_ml.engine.native_control_contracts import Role
+from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
+    CommitDisposition,
+)
+from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import (
+    AsyncSnapshotIO,
+    RunSync,
+)
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
 from tests.native_mock_detached_act import DetachedActSelection, selected_act_gate
-from tests.native_mock_detached_restore import DetachedRestoreSelection, renewed_restore_selection, restore_eligibility
-from tests.native_mock_gateway import MockRequest
 from tests.native_mock_journal import (
-    Action, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, FixtureSource, PersistStatus,
-    Phase, Reservation, RestorePhase, RestoreRequest, Result, SelectedMockScope, Snapshot,
+    MAX_MOCK_EVIDENCE_AGE_S,
+    Action,
+    AdmittedEvent,
+    CorrelatedMockReadback,
+    FakeReservationStore,
+    FixtureEligibility,
+    FixtureSource,
+    Owner,
+    PersistStatus,
+    Phase,
+    Reservation,
+    RestorePhase,
+    RestoreRequest,
+    Result,
+    SelectedMockScope,
+    Snapshot,
 )
-from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
 from tests.native_mock_prepared_plan import (
-    PlannedSnapshotTransition, correlated_reading_matches, plan_admission, plan_confirmed, plan_mark, plan_prepared, plan_restore_admission, plan_restore_mark, plan_restore_prepared, plan_restore_released,
+    PlannedSnapshotTransition,
+    correlated_reading_matches,
+    plan_admission,
+    plan_confirmed,
+    plan_mark,
+    plan_prepared,
+    plan_restore_admission,
+    plan_restore_mark,
+    plan_restore_prepared,
+    plan_restore_released,
     restore_readback_matches,
 )
-
 
 _T = TypeVar("_T")
 
@@ -91,6 +128,19 @@ class RestoreAdmissionWitness:
         return self._allowance.row
 
 
+@dataclass(frozen=True, slots=True)
+class DetachedActObservation:
+    """Independent post-handoff facts, never a new Act grant or permit."""
+
+    action: Action
+    current_owner: Owner
+    scope: SelectedMockScope
+    expected_revision: int
+    backend: BackendEvidence
+    backend_max_age_s: int
+    latest_reading: CorrelatedMockReadback
+
+
 class _FinalPhase(Enum):
     ARMED = auto()
     VERIFYING = auto()
@@ -119,6 +169,7 @@ class DetachedPrepared:
         source: FixtureSource | None = None,
         select_restore: Callable[[], DetachedRestoreSelection | None] | None = None,
         select_act: Callable[[], DetachedActSelection | None] | None = None,
+        select_act_observation: Callable[[], DetachedActObservation | None] | None = None,
     ) -> None:
         self._loop = asyncio.get_running_loop()
         self._lease = lease
@@ -131,6 +182,7 @@ class DetachedPrepared:
         self._source = source
         self._select_restore = select_restore
         self._select_act = select_act
+        self._select_act_observation = select_act_observation
         self._pending = False
         self._fenced = False
         self._allowance: FinalAllowance | None = None
@@ -247,6 +299,7 @@ class DetachedPrepared:
         self, planned: PlannedSnapshotTransition, success: Result, selected: FixtureEligibility,
         *, exact_scope: SelectedMockScope | None = None, exact_readback: CorrelatedMockReadback | None = None,
         exact_act: DetachedActSelection | None = None,
+        exact_act_observation: DetachedActObservation | None = None,
     ) -> tuple[Result, Reservation | None]:
         self._pending = True
         try:
@@ -255,7 +308,15 @@ class DetachedPrepared:
             claimed_event = planned.row.admission
             latest_event = self._selected_admission(planned.row, scope) if scope is not None and claimed_event is not None else None
             latest_reading = self._readback(planned.row, exact_readback.sequence) if exact_readback is not None else None
-            if exact_act is None:
+            if exact_act_observation is not None:
+                latest_act_observation = self._selected_act_observation()
+                current = (
+                    self._act_observation_gate(planned.row, latest_act_observation)
+                    if latest_act_observation == exact_act_observation
+                    and exact_act_observation.latest_reading == exact_readback else None
+                )
+                latest_scope = exact_act_observation.scope if current is not None else None
+            elif exact_act is None:
                 current = self._selected()
                 latest_scope = self._selected_scope() if scope is not None else None
             else:
@@ -493,19 +554,67 @@ class DetachedPrepared:
     async def confirm_detached(
         self, admitted: Reservation, reading: CorrelatedMockReadback | None,
     ) -> tuple[Result, Reservation | None]:
-        """Record strictly later independent evidence for a live acknowledged admission."""
+        """Ask-only strictly later evidence for a live acknowledged admission."""
+        return await self._confirm_admitted(admitted, reading, act=False)
+
+    async def confirm_detached_act(
+        self, admitted: Reservation, reading: CorrelatedMockReadback | None,
+    ) -> tuple[Result, Reservation | None]:
+        """Act-only observation; no fresh grant, invocation, or restore authority."""
+        return await self._confirm_admitted(admitted, reading, act=True)
+
+    def _selected_act_observation(self) -> DetachedActObservation | None:
+        if self._select_act_observation is None:
+            return None
+        selected = self._select_act_observation()
+        return selected if type(selected) is DetachedActObservation else None
+
+    def _act_observation_gate(
+        self, row: Reservation, selected: DetachedActObservation | None,
+    ) -> FixtureEligibility | None:
+        if selected is None:
+            return None
+        action, scope = row.action, selected.scope
+        if (
+            row.act_selection is None or action.act_key is None or action.nonce is not None
+            or action.act_key not in self._snapshot.act_claims
+            or not FakeReservationStore._current_owner(self._snapshot, action)
+            or selected.action != action or selected.current_owner != action.owner
+            or type(selected.expected_revision) is not int or selected.expected_revision != self._snapshot.revision
+            or not FakeReservationStore._scope_valid(action, scope)
+            or scope.binding.endpoint.role is not Role.LWT_ABSOLUTE
+            or row.marker_scope is None or scope.binding != row.marker_scope.binding
+            or scope.limits != row.marker_scope.limits or scope.limits != row.admission_limits
+            or type(scope.now.seconds) is not int
+            or type(selected.backend_max_age_s) is not int
+            or not 0 <= selected.backend_max_age_s <= MAX_MOCK_EVIDENCE_AGE_S
+            or not matches_mock_backend(scope.binding, selected.backend, action.wanted,
+                                        now=scope.now, max_age_s=selected.backend_max_age_s)
+            or selected.backend.limits != scope.limits
+        ):
+            return None
+        return FixtureEligibility(action, selected.current_owner, selected.expected_revision,
+                                  scope.now.seconds, row.expires_at)
+
+    async def _confirm_admitted(
+        self, admitted: Reservation, reading: CorrelatedMockReadback | None, *, act: bool,
+    ) -> tuple[Result, Reservation | None]:
         if not self._on_owner_loop() or self._fenced or self.busy or self._confirmable is None:
             return Result.UNKNOWN, None
         before, row = self._confirmable
-        if row is not admitted:
+        if (
+            row is not admitted or act != (row.act_selection is not None)
+            or act != (row.action.act_key is not None)
+        ):
             return Result.UNKNOWN, None
         self._confirmable = None
         if before is not self._snapshot or type(reading) is not CorrelatedMockReadback or type(reading.sequence) is not int:
             return Result.UNKNOWN, None
         self._pending = True
         try:
-            gate = self._selected()
-            scope = self._selected_scope()
+            observation = self._selected_act_observation() if act else None
+            gate = self._act_observation_gate(row, observation) if act else self._selected()
+            scope = (observation.scope if observation is not None else None) if act else self._selected_scope()
             if (
                 gate is None or scope is None or self._fenced
                 or gate.selected_action != row.action or gate.current_owner != row.action.owner
@@ -513,6 +622,11 @@ class DetachedPrepared:
                 or type(gate.expires_at) is not int or gate.expires_at != row.expires_at
                 or type(gate.now) is not int or not FakeReservationStore._scope_valid(row.action, scope)
                 or gate.now != scope.now.seconds
+            ):
+                return Result.UNKNOWN, None
+            if act and (
+                observation is None or type(observation.latest_reading) is not CorrelatedMockReadback
+                or observation.latest_reading != reading
             ):
                 return Result.UNKNOWN, None
             planned = plan_confirmed(before, row, scope, reading)
@@ -528,9 +642,11 @@ class DetachedPrepared:
                 return Result.UNKNOWN, None
             outcome = await self._commit(
                 planned, Result.CONFIRMED, gate, exact_scope=scope, exact_readback=reading,
+                exact_act_observation=observation,
             )
             if outcome[0] is Result.CONFIRMED and outcome[1] is not None:
-                self._restore_basis = (self._snapshot, outcome[1])
+                if not act:
+                    self._restore_basis = (self._snapshot, outcome[1])
                 return outcome
             return Result.UNKNOWN, None
         except asyncio.CancelledError:
@@ -999,7 +1115,10 @@ class DetachedPrepared:
             if planned is None:
                 return Result.UNKNOWN, None
             outcome = await self._commit(planned, Result.ADMITTED, gate.eligible, exact_act=choice)
-            return outcome if outcome[0] is Result.ADMITTED else (Result.UNKNOWN, None)
+            if outcome[0] is Result.ADMITTED and outcome[1] is not None:
+                self._confirmable = (self._snapshot, outcome[1])
+                return outcome
+            return Result.UNKNOWN, None
         except asyncio.CancelledError:
             raise
         except Exception:
