@@ -5,6 +5,7 @@ from copy import deepcopy
 
 import pytest
 from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.daikin_cycle_ml import control
@@ -13,8 +14,9 @@ from tests.test_1012_card_settings_persistence import _install, real_reload  # n
 
 
 @pytest.mark.usefixtures("real_reload")
+@pytest.mark.parametrize("shared_owner", [False, True], ids=["distinct-owners", "same-reported-owner"])
 async def test_scoped_schedule_release_preserves_numeric_and_sibling_holds(
-    hass: HomeAssistant, hass_admin_user,
+    hass: HomeAssistant, hass_admin_user, shared_owner: bool,
 ) -> None:
     async def unload(entry_id: str) -> None:
         assert await hass.config_entries.async_unload(entry_id)
@@ -36,7 +38,9 @@ async def test_scoped_schedule_release_preserves_numeric_and_sibling_holds(
         numeric = "number.nc0_schedule_a_target"
         schedule_owner = "automation.nc0_schedule_a"
         target_owner = "automation.nc0_numeric_a"
-        sibling_owner = "automation.nc0_schedule_b"
+        # This is the legacy reported owner string, not an assertion that
+        # one installed automation is physically bound to both entries.
+        sibling_owner = schedule_owner if shared_owner else "automation.nc0_schedule_b"
         schedules = {"heating": {"weekly": {
             "actions": {"monday": {
                 "11:00:00": {"domesticHotWaterTemperature": "comfort"},
@@ -67,6 +71,20 @@ async def test_scoped_schedule_release_preserves_numeric_and_sibling_holds(
         sibling_holds = deepcopy(tracker_b.state["held"])
         calls = async_mock_service(hass, "daikin_onecta", "set_schedule_data")
         numeric_calls = async_mock_service(hass, "number", "set_value")
+
+        if shared_owner:
+            # Even an exact matching owner cannot replace an explicit entry
+            # when two coordinators exist.
+            with pytest.raises(ServiceValidationError) as ambiguous:
+                await hass.services.async_call(
+                    DOMAIN, "release_control", {"automation": schedule_owner},
+                    blocking=True, return_response=True,
+                    context=Context(user_id=hass_admin_user.id),
+                )
+            assert ambiguous.value.translation_key == "multiple_entries"
+            assert not calls and not numeric_calls
+            assert set(tracker_a.state["held"]) == {key_a, numeric}
+            assert tracker_b.state["held"] == sibling_holds
 
         result = await hass.services.async_call(
             DOMAIN, "release_control", {
