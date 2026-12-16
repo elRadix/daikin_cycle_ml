@@ -217,6 +217,10 @@ unchanged.
 
 ## Next beta work
 
+### Native Control foundation (NC0)
+
+[#1087](https://github.com/elRadix/daikin_cycle_ml/issues/1087) tracks formal acceptance under #1086. At `eb79d97`, [#1192](https://github.com/elRadix/daikin_cycle_ml/pull/1192) joins synthetic Ask, Act and Apply Once at one offline gateway, exercises separately authorized restoration and read-only recovery, and rejects stale Act confirmation. This is test-harness evidence only. Formal acceptance remains 7/20 and NC0 is **NO-GO**. Reusable integration, lifecycle and legacy ownership evidence, compound restoration, and independent acceptance remain open. No live execution or NC1 migration is enabled.
+
 ML v3 (#673) starts with [P0 #820](https://github.com/elRadix/daikin_cycle_ml/issues/820).
 The v2 baseline, training checks, replay ordering and learned-state
 checkpoints are merged. [#853](https://github.com/elRadix/daikin_cycle_ml/issues/853)
@@ -487,3 +491,4 @@ tests under xdist (pass alone).
 | 4a3d195 | #1009 / #1006: Planner & Control 2.14.0 adds scoped automation inventory, read-only version review and a Home Assistant editor handoff. Efficiency retains diagnostics and a compatibility fallback. Exact beta tree matches tested CI; HACS and Hassfest passed. Bulk writes, direct saves and one-tap creation remain open. |
 | 21c6e04 | #1013 / #1007: align all six Efficiency tabs with the Planner design, preserving existing charts and control behavior. Full CI, HACS and Hassfest passed on the same tree. Graph interactions and shared Settings remain separate. |
 | 96b8e67 | #1015 / #1008: retain all five Efficiency Live graphs and add linked zoom, drag, recorded-event jumps and sample inspection. Today bars and Curve details are selectable. Full CI, HACS and Hassfest passed on the same tree. |
+| eb79d97 | #1192 / #1087: exercise selected Ask, Act and Apply Once, separate restoration, read-only recovery and stale confirmation regressions in the offline test harness. [Hosted CI](https://github.com/elRadix/daikin_cycle_ml/actions/runs/49925564781), HACS and Hassfest passed. No original NC0 acceptance change or runtime control. |
