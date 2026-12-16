@@ -183,11 +183,12 @@ def test_file_gateway_same_value_external_takeover_after_restore_marker_retains_
         assert row is not None and row.admission is not None
         evidence = _reading(clock, source, row.admission, 11, WANTED)
         assert journal.record_correlated_outcome(ACTION, 3, _scope(12), evidence)[0] is Result.CONFIRMED
-        contexts = _restore_contexts(clock, source, row.admission)
-        owning_same_value = contexts[-1]
-        assert owning_same_value.held_reading is not None and owning_same_value.held_reading.value == WANTED
-        contexts[-1] = replace(owning_same_value, backend=replace(owning_same_value.backend, writers=Writers.EXTERNAL_OWNER))
-        selector = iter(contexts).__next__
+        def external_current(owning_same_value):
+            assert owning_same_value.held_reading is not None and owning_same_value.held_reading.value == WANTED
+            return replace(owning_same_value, backend=replace(owning_same_value.backend, writers=Writers.EXTERNAL_OWNER))
+
+        contexts = _restore_contexts(clock, source, row.admission, final=external_current)
+        selector = contexts.__next__
         assert run_integrated_mock_restore(RESTORE, journal, selector, source) is GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
         assert source.endpoint.invocations == 1  # only original Ask invocation
         assert lease.current(journal.snapshot)

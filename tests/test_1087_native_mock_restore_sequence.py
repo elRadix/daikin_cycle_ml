@@ -40,14 +40,18 @@ def test_restore_delegates_to_shared_sequencer_and_awaits_its_own_readback(monke
 
 def test_final_restore_selector_exception_is_unknown_without_retry_or_release():
     clock, source, _, journal, original_admission = _confirmed()
-    contexts = _restore_contexts(clock, source, original_admission)
-    stages = iter(contexts[:2])
+    stages = _restore_contexts(clock, source, original_admission)
+    start = next(stages)
+    calls = 0
 
     def select():
-        current = next(stages, None)
-        if current is None:
-            raise ValueError("synthetic post-marker failure")
-        return current
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return start
+        if calls == 2:
+            return next(stages)
+        raise ValueError("synthetic post-marker failure")
 
     assert fixture.run_integrated_mock_restore(RESTORE, journal, select, source) is (
         fixture.GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
@@ -64,12 +68,12 @@ def test_final_restore_selector_exception_is_unknown_without_retry_or_release():
 
     # Check the capability under the authoritative journal guard, not just
     # the public duplicate return: an armed marker would run forbidden.
-    exact_current = contexts[-1]
+    exact_current = next(stages)
     result, _ = journal.with_current_restore_risk(
         ACTION, journal.snapshot.revision, exact_current.scope, exact_current.held_reading, forbidden,
     )
     assert result is Result.DENIED and called == []
-    assert fixture.run_integrated_mock_restore(RESTORE, journal, lambda: contexts[0], source) is (
+    assert fixture.run_integrated_mock_restore(RESTORE, journal, lambda: start, source) is (
         fixture.GatewayStatus.EXISTING
     )
     assert source.endpoint.invocations == 1
@@ -80,8 +84,9 @@ def test_final_restore_selector_exception_is_unknown_without_retry_or_release():
 def test_wrong_marker_revision_cannot_retire_the_only_current_restore_permit():
     clock, source, _, journal, original_admission = _confirmed()
     contexts = _restore_contexts(clock, source, original_admission)
-    start, mark, current = contexts[:3]
+    start = next(contexts)
     assert journal.prepare_typed_restore(RESTORE, start.permit, start.held_reading)[0] is Result.RESTORE_PREPARED
+    mark = next(contexts)
     status, marked = journal.mark_restore_risk(ACTION, 5, mark.scope, mark.held_reading)
     assert status is Result.RESTORE_RISK and marked is not None
     journal.retire_restore_handoff(ACTION, 7, marked)
@@ -91,6 +96,7 @@ def test_wrong_marker_revision_cannot_retire_the_only_current_restore_permit():
     def sentinel(*args):
         calls.append(args)
 
+    current = next(contexts)
     assert journal.with_current_restore_risk(ACTION, 6, current.scope, current.held_reading, sentinel)[0] is (
         Result.UNKNOWN
     )
