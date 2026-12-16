@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.6] - 2026-12-16
+
+### Fixed
+
+- Withhold a settled temperature-gap verdict when recorded operating states
+  are interrupted or missing, including after reconnects and defrost (#1173).
+
 ## [1.17.5] - 2026-12-16
 
 ### Fixed

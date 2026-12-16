@@ -56,12 +56,21 @@ const out = { defined, tags: Object.keys(ctx.customElements._d), picker: win.cus
 for (const [name, c] of Object.entries(D.cases)) {
   const hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang }, config: c.hass_config };
   const ids = P.data.resolveEntities(hass, c.config || {});
-  const buf = P.data.parseHistory(c.history || {}, ids, (c.config || {}).room_entity);
+  let buf = P.data.parseHistory(c.history || {}, ids, (c.config || {}).room_entity);
   const now = Date.parse(c.now) / 1000;
+  if (c.append_live) P.data.appendLive(buf, hass, ids, now + 1);
+  if (c.replace_history) {
+    const parsed = P.data.parseHistory(c.history || {}, ids);
+    P.assess.retainLivePhases(parsed, buf);
+    P.data.appendLive(parsed, hass, ids, now + 1);
+    P.data.appendLive(parsed, hass, ids, now + 1);
+    buf = parsed;
+  }
   const m = P.data.buildModel(hass, c.config || {}, buf, now, c.range || '3h'); m.buf = buf;
   const a = P.assess.assess(m);
   const r = { ids, lang: m.lang, ok: m.ok, samples: buf.samples.length, live: m.live, fit: m.curve.fit, html: {}, v: {} };
   for (const k of Object.keys(a)) if (a[k] && a[k].lvl && k !== 'overall') r.v[k] = [a[k].lvl, a[k].k];
+  if (c.append_live) r.phases = buf.spans;
   r.overall = a.overall.lvl;
   for (const tab of P.render.TABS) {
     r.html[tab] = P.render.render(m, a, c.config || {}, Object.assign({ tab, range: '3h', adv: true, help: true, bucket: '2-4' }, c.ui || {}));
@@ -414,7 +423,9 @@ def test_pure_helpers(out):
     assert u["spans"] == [{"from": 10, "to": 20}, {"from": 30, "to": 50}]
     p = u["parsed"]
     assert [s["lwt"] for s in p["samples"]] == [33, 33] and p["samples"][1]["kw"] == 6
-    assert p["spans"]["defrost_active"] == [{"t": 120, "on": True}, {"t": 130, "on": False}]
+    assert p["spans"]["defrost_active"] == [
+        {"t": 120, "on": True, "recorded": True}, {"t": 130, "on": False, "recorded": True},
+    ]
     assert u["append"] == [True, False, 1, 1]
     assert u["carnot"][0] == pytest.approx((37 + 273.15) / (37 - 1)) and u["carnot"][1] is None
     assert u["fill"] == ["5,3 · 4,92 · 34 · — · x", "+7 %", "-7 %"]

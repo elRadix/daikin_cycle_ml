@@ -55,25 +55,45 @@
   const RANK = { bad: 3, watch: 2, good: 1, info: 0 };
   const worst = (list) => list.filter(Boolean).reduce((a, b) => (RANK[b.lvl] > RANK[a.lvl] ? b : a), v("info", "none"));
 
+  function appendLivePhases(target, hass, ids, now) {
+    for (const role of ["compressor_running", "defrost_active", "dhw_active", "buh_active"]) {
+      const entity = hass.states[ids[role]];
+      if (!entity) continue;
+      const list = target.spans[role] ||= [], prev = list.at(-1), state = entity.state;
+      const stamp = Date.parse(entity.last_changed || "") / 1000;
+      const prevState = prev?.state ?? (prev?.recorded ? (prev.on ? "on" : "off") : null);
+      if (prev && (stamp < prev.t || (state === prevState && (!Number.isFinite(stamp) || stamp === prev.t)))) continue;
+      P.data.appendPhaseObservation(list, { t: Number.isFinite(stamp) ? stamp : now, on: P.data.on(state), state });
+    }
+  }
+
+  function retainLivePhases(parsed, previous) {
+    for (const [role, rows] of Object.entries(previous.spans)) {
+      const list = parsed.spans[role] ||= [], newest = list.at(-1)?.t ?? -Infinity;
+      for (const row of rows) if (!row.recorded && row.t > newest) P.data.appendPhaseObservation(list, row);
+    }
+  }
+
   /* #623: one reading cannot tell a shortfall. The last hour of history,
      only its settled heating (no hot water, backup heater or defrost, 30
      min into the run and 20 min after a defrost): time-weighted mean of
      leaving water minus target and compressor speed, and its minutes. */
   function settledWindow(buf, now) {
     const from = now - LIMITS.window_min * 60, sp = (buf && buf.spans) || {};
-    const spans = (role) => P.data.toSpans(sp[role], now);
-    const runs = spans("compressor_running"), dhw = spans("dhw_active"), buh = spans("buh_active"), dfr = spans("defrost_active");
-    const inside = (list, t, pre, post) => list.some((x) => t >= x.from - pre && t < x.to + post);
-    const runOf = (t) => runs.find((x) => t >= x.from && t <= x.to);
+    // A live fallback may be useful for the chart, but cannot fill a
+    // missing Recorder interval. An unavailable state is not recorded off.
+    const recordedSpans = (role, on) => P.data.toSpans((sp[role] || [])
+      .filter((x) => x.t <= now).map((x) => ({ t: x.t, on: x.recorded === true && x.on === on })), now);
+    const runs = recordedSpans("compressor_running", true);
+    const quiet = ["dhw_active", "buh_active", "defrost_active"].map((role) => recordedSpans(role, false));
+    const covers = (list, t0, end, wait = 0) => list.some((x) => t0 >= x.from + wait && end <= x.to);
     const smp = ((buf && buf.samples) || []).filter((x) => x.t <= now);
     let dur = 0, gap = 0, rps = 0, rdur = 0;
     smp.forEach((x, i) => {
       const end = Math.min(i + 1 < smp.length ? smp[i + 1].t : now, x.t + 120);
       const t0 = Math.max(x.t, from);
       if (end <= t0 || !(x.kw > 0) || x.lwt === null || x.sp === null || !isFinite(x.lwt) || !isFinite(x.sp)) return;
-      const run = runOf(t0);
-      if (runs.length && (!run || t0 - run.from < LIMITS.settle_run_min * 60)) return;
-      if (inside(dhw, t0, 0, 0) || inside(buh, t0, 0, 0) || inside(dfr, t0, 0, LIMITS.recover_min * 60)) return;
+      if (!covers(runs, t0, end, LIMITS.settle_run_min * 60) || !quiet.every((list, i) => covers(list, t0, end, i === 2 ? LIMITS.recover_min * 60 : 0))) return;
       const d = end - t0;
       dur += d; gap += (x.lwt - x.sp) * d;
       if (x.rps !== null && isFinite(x.rps)) { rps += x.rps * d; rdur += d; }
@@ -471,6 +491,6 @@
     return a;
   }
 
-  Object.assign(P, { assess: { LIMITS, RANK, assess, worst, heatingSteady, dtLimits, settledWindow, curveEvidence, heatBalanceDemand } });
+  Object.assign(P, { assess: { LIMITS, RANK, assess, worst, heatingSteady, dtLimits, settledWindow, curveEvidence, appendLivePhases, retainLivePhases, heatBalanceDemand } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

@@ -158,13 +158,12 @@
     }
     for (const role of ["compressor_running", "defrost_active", "dhw_active", "buh_active"]) {
       const rows = ids[role] && hist[ids[role]];
-      out.spans[role] = Array.isArray(rows) ? rows.map((r) => ({ t: num(r.lu !== undefined ? r.lu : r.lc), on: on(r.s) }))
-        .filter((r) => r.t !== null) : [];
+      out.spans[role] = Array.isArray(rows) ? rows.filter(Boolean).map((r) =>
+        ({ t: num(r.lu ?? r.lc), on: on(r.s), recorded: r.s === "on" || r.s === "off" })).filter((r) => r.t !== null) : [];
     }
     return out;
   }
 
-  /* on/off change list -> [{from, to}] spans (open span ends at ``now``) */
   function toSpans(changes, now) {
     const spans = [];
     let start = null;
@@ -310,7 +309,6 @@
     return 1 - DEFROST_DIP * share;
   }
 
-  /* Carnot COP of heating at (condensing ~ LWT + 2 K, evaporating ~ outdoor - 6 K) */
   function carnot(lwt, outdoor) {
     if (lwt === null || outdoor === null) return null;
     const tc = lwt + 2 + 273.15, te = outdoor - 6 + 273.15;
@@ -468,21 +466,22 @@
     };
   }
 
-  /* live buffer: append the current thermal_power_live state (once per update) */
+  function appendPhaseObservation(list, row) {
+    const prev = list.at(-1);
+    // A changed timestamp with the same state implies missing transitions.
+    if (prev?.recorded && row.t > prev.t && row.state === (prev.on ? "on" : "off"))
+      list.push({ t: prev.t, on: prev.on });
+    list.push(row);
+  }
+
   function appendLive(buf, hass, ids, now) {
+    P.assess.appendLivePhases(buf, hass, ids, now);
     const id = ids.thermal_power_live, st = id && hass.states[id];
     if (!st) return false;
     const t = Date.parse(st.last_updated || "") / 1000 || now;
     const last = buf.samples[buf.samples.length - 1];
     if (last && last.t >= t) return false;
     buf.samples.push(sampleOf(t, st.state, st.attributes));
-    for (const role of ["compressor_running", "defrost_active", "dhw_active", "buh_active"]) {
-      const b = ids[role] && hass.states[ids[role]];
-      if (!b) continue;
-      const list = buf.spans[role] = buf.spans[role] || [];
-      const v = on(b.state), prev = list[list.length - 1];
-      if (!prev || prev.on !== v) list.push({ t: Date.parse(b.last_changed || "") / 1000 || t, on: v });
-    }
     const keep = now - RANGES["24h"] - 600;
     while (buf.samples.length && buf.samples[0].t < keep) buf.samples.shift();
     return true;
@@ -492,7 +491,7 @@
     data: {
       DOMAIN, LANGS, SUFFIX, BINARY, REQUIRED_ROLES, HISTORY_ROLES, RANGES,
       esc, num, on, mean, pickLang, resolveEntities, sampleOf, parseHistory, toSpans, windowed,
-      mean10, motion, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive,
+      mean10, motion, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive, appendPhaseObservation,
     },
   });
   if (window.__dcmEffBoot) window.__dcmEffBoot();

@@ -148,7 +148,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.17.5";
+  const CARD_VERSION = "1.17.6";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
   const PARTS = ["data", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync"];
@@ -340,6 +340,7 @@
           const parsed = D.parseHistory(res, this._ids, room);
           const live = this._buf.samples.filter((s) => !parsed.samples.length || s.t > parsed.samples[parsed.samples.length - 1].t);
           parsed.samples = parsed.samples.concat(live);
+          P.assess.retainLivePhases(parsed, this._buf); D.appendLive(parsed, this._hass, this._ids, Date.now() / 1000);
           this._buf = parsed;
         } catch (err) {
           this._ui.historyFailed = true;

@@ -159,6 +159,10 @@ up a warmer curve is not advised at all.
 | Carnot | 40–80 % of the physical maximum (typical 40–70 %) (condensing = water + 2 K, evaporating = outdoor − 6 K) | 30–40 %: watch; below 30 %: act; above 80 %: check the meter |
 | Heat balance | Heat in the water (flow × ΔT) within 15 % of power × COP | 15–30 %: watch; more: act (a sensor is off) |
 
+The tracker needs recorded compressor-on and transition-off coverage to
+judge a sustained target gap. Missing or unavailable phase history
+does not count as settled operation.
+
 Flow warnings use the unrounded reading. A graph may round close values
 to the same number without changing whether the warning applies.
 

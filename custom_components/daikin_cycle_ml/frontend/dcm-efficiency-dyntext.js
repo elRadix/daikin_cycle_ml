@@ -10,8 +10,8 @@
   const T = {
     en: {
       trk_far_above_cold: "Far above the target ({abs} K) over the last {win} min of settled heating, while the room stays cold: the heat does not get from the water into the room. Not a lower demand: see Main advice.",
-      trk_above_wait: "{abs} K above the target {target} °: collecting settled heating before judging ({win} of {need} min in the last hour). Often the water is still hot from a hot-water run or the compressor sits at its lowest speed.",
-      trk_collecting: "{abs} K below the target {target} °: collecting settled heating before judging ({win} of {need} min in the last hour; warm-ups, defrosts and hot water do not count).",
+      trk_above_wait: "{abs} K above the target {target} °: not enough recorded settled heating to judge ({win} of {need} min in the last hour). Often the water is still hot from a hot-water run or the compressor sits at its lowest speed.",
+      trk_collecting: "{abs} K below the target {target} °: not enough recorded settled heating to judge ({win} of {need} min in the last hour; warm-ups, defrosts and hot water do not count).",
       cl_below_wait: "The water now is {abs} K below the fitted curve ({lwt} ° vs {exp} °) while it is still on its way (see the target tracker): judged once it levels off.",
       trk_rising: "Warming up: {abs} K below the target {target} ° and rising {rise} K per 10 min, on target in about {eta} min. Normal after a start, a hot-water run or a higher target; judged once the water levels off.",
       trk_raised: "The target went up {step} K in the last 30 minutes: the water follows it ({abs} K below). Judged once it levels off.",
@@ -22,8 +22,8 @@
     },
     nl: {
       trk_far_above_cold: "Ver boven het doel ({abs} K) over de laatste {win} min stabiel verwarmen, terwijl de kamer koud blijft: de warmte komt niet van het water in de kamer. Geen lagere vraag: zie Belangrijkste advies.",
-      trk_above_wait: "{abs} K boven het doel {target} °: eerst stabiel verwarmen verzamelen voor een oordeel ({win} van {need} min in het laatste uur). Vaak is het water nog warm van een warmwaterbeurt of draait de compressor op zijn laagste toerental.",
-      trk_collecting: "{abs} K onder het doel {target} °: eerst stabiel verwarmen verzamelen voor een oordeel ({win} van {need} min in het laatste uur; opwarmen, ontdooien en warm water tellen niet).",
+      trk_above_wait: "{abs} K boven het doel {target} °: te weinig stabiele verwarmingshistorie voor een oordeel ({win} van {need} min in het laatste uur). Vaak is het water nog warm van een warmwaterbeurt of draait de compressor op zijn laagste toerental.",
+      trk_collecting: "{abs} K onder het doel {target} °: te weinig stabiele verwarmingshistorie voor een oordeel ({win} van {need} min in het laatste uur; opwarmen, ontdooien en warm water tellen niet).",
       cl_below_wait: "Het water nu ligt {abs} K onder de berekende lijn ({lwt} ° vs {exp} °) terwijl het nog onderweg is (zie het doel volgen): beoordeeld zodra het stabiel is.",
       trk_rising: "Opwarmen: {abs} K onder het doel {target} ° en stijgend met {rise} K per 10 min, over ongeveer {eta} min op doel. Normaal na een start, warm water of een hoger doel; beoordeeld zodra het water stabiel is.",
       trk_raised: "Het doel ging de laatste 30 minuten {step} K omhoog: het water volgt ({abs} K eronder). Beoordeeld zodra het stabiel is.",
@@ -34,8 +34,8 @@
     },
     fr: {
       trk_far_above_cold: "Loin au-dessus de la cible ({abs} K) sur les dernières {win} min de chauffage stable, alors que la pièce reste froide : la chaleur ne passe pas de l'eau à la pièce. Pas un besoin plus faible : voir Conseil principal.",
-      trk_above_wait: "{abs} K au-dessus de la cible {target} ° : collecte de chauffage stable avant de juger ({win} sur {need} min dans la dernière heure). Souvent l'eau est encore chaude après l'eau chaude sanitaire ou le compresseur est à sa vitesse minimale.",
-      trk_collecting: "{abs} K sous la cible {target} ° : collecte de chauffage stable avant de juger ({win} sur {need} min dans la dernière heure ; montées en température, dégivrages et eau chaude ne comptent pas).",
+      trk_above_wait: "{abs} K au-dessus de la cible {target} ° : historique de chauffage stable insuffisant pour conclure ({win} sur {need} min dans la dernière heure). Souvent l'eau est encore chaude après l'eau chaude sanitaire ou le compresseur est à sa vitesse minimale.",
+      trk_collecting: "{abs} K sous la cible {target} ° : historique de chauffage stable insuffisant pour conclure ({win} sur {need} min dans la dernière heure ; montées en température, dégivrages et eau chaude ne comptent pas).",
       cl_below_wait: "L'eau est {abs} K sous la courbe calculée ({lwt} ° contre {exp} °) alors qu'elle monte encore (voir le suivi de la cible) : jugé quand elle se stabilise.",
       trk_rising: "Montée en température : {abs} K sous la cible {target} ° et en hausse de {rise} K par 10 min, sur la cible dans environ {eta} min. Normal après un démarrage, de l'eau chaude ou une cible plus haute ; jugé quand l'eau se stabilise.",
       trk_raised: "La cible a monté de {step} K ces 30 dernières minutes : l'eau la suit ({abs} K en dessous). Jugé quand elle se stabilise.",
@@ -46,8 +46,8 @@
     },
     it: {
       trk_far_above_cold: "Molto sopra l'obiettivo ({abs} K) negli ultimi {win} min di riscaldamento stabile, mentre la stanza resta fredda: il calore non passa dall'acqua alla stanza. Non un fabbisogno minore: vedi Consiglio principale.",
-      trk_above_wait: "{abs} K sopra l'obiettivo {target} °: raccolta di riscaldamento stabile prima del giudizio ({win} di {need} min nell'ultima ora). Spesso l'acqua è ancora calda dopo l'acqua sanitaria o il compressore è alla velocità minima.",
-      trk_collecting: "{abs} K sotto l'obiettivo {target} °: raccolta di riscaldamento stabile prima del giudizio ({win} di {need} min nell'ultima ora; avvii, sbrinamenti e acqua calda non contano).",
+      trk_above_wait: "{abs} K sopra l'obiettivo {target} °: storico di riscaldamento stabile insufficiente per una valutazione ({win} di {need} min nell'ultima ora). Spesso l'acqua è ancora calda dopo l'acqua sanitaria o il compressore è alla velocità minima.",
+      trk_collecting: "{abs} K sotto l'obiettivo {target} °: storico di riscaldamento stabile insufficiente per una valutazione ({win} di {need} min nell'ultima ora; avvii, sbrinamenti e acqua calda non contano).",
       cl_below_wait: "L'acqua è {abs} K sotto la curva calcolata ({lwt} ° contro {exp} °) mentre sta ancora salendo (vedi il monitoraggio dell'obiettivo): giudicato quando si stabilizza.",
       trk_rising: "In riscaldamento: {abs} K sotto l'obiettivo {target} ° e in salita di {rise} K ogni 10 min, all'obiettivo tra circa {eta} min. Normale dopo un avvio, l'acqua calda o un obiettivo più alto; giudicato quando l'acqua si stabilizza.",
       trk_raised: "L'obiettivo è salito di {step} K negli ultimi 30 minuti: l'acqua lo segue ({abs} K sotto). Giudicato quando si stabilizza.",
