@@ -1,12 +1,12 @@
-"""Pure PREPARED, MARK and ADMITTED transitions shared by the NC0 test fixtures."""
+"""Pure PREPARED, MARK, ADMITTED and CONFIRMED transitions shared by the NC0 test fixtures."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from custom_components.daikin_cycle_ml.engine.native_control_contracts import binding_matches, sample_fresh
+from custom_components.daikin_cycle_ml.engine.native_control_contracts import binding_matches, sample_fresh, valid_quantity
 from tests.native_mock_journal import (
-    Action, ActSelection, AdmittedEvent, FakeReservationStore, FixtureEligibility, Phase, Reservation, Result, SelectedMockScope, Snapshot,
+    MAX_MOCK_EVIDENCE_AGE_S, MAX_MOCK_EVENT_SEQ, Action, ActSelection, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, Phase, Reservation, Result, SelectedMockScope, Snapshot,
 )
 
 
@@ -105,6 +105,49 @@ def plan_admission(
     row = replace(previous, phase=Phase.ADMITTED, admission=event, admission_limits=selected.limits)
     if not FakeReservationStore._admission_valid(row):
         return None
+    pending = replace(
+        state, revision=state.revision + 1,
+        rows=tuple(row if known is previous else known for known in state.rows),
+    )
+    return PlannedSnapshotTransition(state, pending, row)
+
+
+def correlated_reading_matches(
+    row: Reservation, selected: SelectedMockScope, reading: CorrelatedMockReadback | None,
+) -> bool:
+    """Check exact causal linkage and chronology, not independent source authority."""
+    event = row.admission
+    return (
+        event is not None and type(reading) is CorrelatedMockReadback and reading.independently_observed is True
+        and FakeReservationStore._scope_valid(row.action, selected)
+        and row.admission_limits == selected.limits
+        and reading.action == row.action and binding_matches(selected.binding, event.binding)
+        and binding_matches(selected.binding, reading.binding)
+        and reading.admission_id == event.admission_id and type(reading.admitted_sequence) is int
+        and reading.admitted_sequence == event.sequence and type(reading.sequence) is int
+        and event.sequence < reading.sequence <= MAX_MOCK_EVENT_SEQ
+        and selected.now.epoch == row.action.owner.fence.epoch
+        and sample_fresh(event.observed, MAX_MOCK_EVIDENCE_AGE_S, selected.now)
+        and sample_fresh(reading.observed, MAX_MOCK_EVIDENCE_AGE_S, selected.now)
+        and reading.observed.seconds > event.observed.seconds
+        and valid_quantity(selected.binding.endpoint.role, reading.value, selected.limits)
+        and reading.value == row.action.wanted
+    )
+
+
+def plan_confirmed(
+    state: Snapshot, previous: Reservation, selected: SelectedMockScope, reading: CorrelatedMockReadback | None,
+) -> PlannedSnapshotTransition | None:
+    """Plan one exact confirmation without changing the existing hold."""
+    if (
+        previous.phase is not Phase.ADMITTED or not any(known is previous for known in state.rows)
+        or not FakeReservationStore._lineage_valid(state)
+        or not FakeReservationStore._current_owner(state, previous.action)
+        or not correlated_reading_matches(previous, selected, reading)
+    ):
+        return None
+    assert reading is not None
+    row = replace(previous, phase=Phase.CONFIRMED, confirmed_sequence=reading.sequence, confirmed_at=reading.observed)
     pending = replace(
         state, revision=state.revision + 1,
         rows=tuple(row if known is previous else known for known in state.rows),

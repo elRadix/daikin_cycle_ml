@@ -14,11 +14,13 @@ from custom_components.daikin_cycle_ml.engine.native_control_journal_contract im
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import AsyncSnapshotIO, RunSync
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
 from tests.native_mock_journal import (
-    Action, AdmittedEvent, FakeReservationStore, FixtureEligibility, FixtureSource, PersistStatus,
+    Action, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, FixtureSource, PersistStatus,
     Phase, Reservation, Result, SelectedMockScope, Snapshot,
 )
 from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
-from tests.native_mock_prepared_plan import PlannedSnapshotTransition, plan_admission, plan_mark, plan_prepared
+from tests.native_mock_prepared_plan import (
+    PlannedSnapshotTransition, plan_admission, plan_confirmed, plan_mark, plan_prepared,
+)
 
 
 _T = TypeVar("_T")
@@ -88,6 +90,7 @@ class DetachedPrepared:
         self._allowance: FinalAllowance | None = None
         self._final_phase: _FinalPhase | None = None
         self._admission_witness: AdmissionWitness | None = None
+        self._confirmable: tuple[Snapshot, Reservation] | None = None
         self._closing: asyncio.Task[Exception | None] | None = None
 
     @property
@@ -106,6 +109,7 @@ class DetachedPrepared:
         self._fenced = True
         self._clear_allowance()
         self._admission_witness = None
+        self._confirmable = None
 
     async def close(self) -> None:
         if not self._on_owner_loop():
@@ -182,21 +186,26 @@ class DetachedPrepared:
 
     async def _commit(
         self, planned: PlannedSnapshotTransition, success: Result, selected: FixtureEligibility,
-        *, exact_scope: SelectedMockScope | None = None,
+        *, exact_scope: SelectedMockScope | None = None, exact_readback: CorrelatedMockReadback | None = None,
     ) -> tuple[Result, Reservation | None]:
         self._pending = True
         try:
             result = await self._bytes._replace_once(partial(_save_transition, self._lease, self._driver, planned))
-            current = self._selected()
             scope = exact_scope if exact_scope is not None else planned.row.marker_scope
-            latest_scope = self._selected_scope() if scope is not None else None
             claimed_event = planned.row.admission
             latest_event = self._selected_admission(planned.row, scope) if scope is not None and claimed_event is not None else None
+            latest_reading = self._readback(planned.row, exact_readback.sequence) if exact_readback is not None else None
+            current = self._selected()
+            latest_scope = self._selected_scope() if scope is not None else None
             still_observed = claimed_event is None or (type(latest_event) is AdmittedEvent and latest_event == claimed_event)
-            if (not still_observed or result is CommitDisposition.UNKNOWN or self._fenced or current is None
+            still_corroborated = exact_readback is None or (
+                type(latest_reading) is CorrelatedMockReadback and latest_reading == exact_readback
+            )
+            if (not still_observed or not still_corroborated or result is CommitDisposition.UNKNOWN or self._fenced or current is None
                     or current.current_owner != selected.current_owner or current.selected_action != planned.row.action
                     or current.expected_revision != planned.before.revision or current.expires_at != selected.expires_at
-                    or type(current.now) is not int or not selected.now <= current.now < selected.expires_at
+                    or type(current.now) is not int or current.now < selected.now
+                    or (exact_readback is None and current.now >= selected.expires_at)
                     or (scope is not None and (
                         current.now != scope.now.seconds or latest_scope is None or latest_scope != scope
                         or not FakeReservationStore._scope_valid(planned.row.action, latest_scope)
@@ -378,7 +387,64 @@ class DetachedPrepared:
             outcome = await self._commit(planned, Result.ADMITTED, witness._gate, exact_scope=witness._scope)
             # No retry of event persistence after a possible callback, even
             # when the worker proves it failed before replacing the snapshot.
-            return outcome if outcome[0] is Result.ADMITTED else (Result.UNKNOWN, None)
+            if outcome[0] is Result.ADMITTED and outcome[1] is not None:
+                self._confirmable = (self._snapshot, outcome[1])
+                return outcome
+            return Result.UNKNOWN, None
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            self.fence()
+            return Result.UNKNOWN, None
+        finally:
+            self._pending = False
+
+
+    def _readback(self, row: Reservation, sequence: int) -> CorrelatedMockReadback | None:
+        if self._source is None or row.admission is None:
+            return None
+        return self._source.select_readback(row.admission, sequence)
+
+    async def confirm_detached(
+        self, admitted: Reservation, reading: CorrelatedMockReadback | None,
+    ) -> tuple[Result, Reservation | None]:
+        """Record strictly later independent evidence for a live acknowledged admission."""
+        if not self._on_owner_loop() or self._fenced or self.busy or self._confirmable is None:
+            return Result.UNKNOWN, None
+        before, row = self._confirmable
+        if row is not admitted:
+            return Result.UNKNOWN, None
+        self._confirmable = None
+        if before is not self._snapshot or type(reading) is not CorrelatedMockReadback or type(reading.sequence) is not int:
+            return Result.UNKNOWN, None
+        self._pending = True
+        try:
+            gate = self._selected()
+            scope = self._selected_scope()
+            if (
+                gate is None or scope is None or self._fenced
+                or gate.selected_action != row.action or gate.current_owner != row.action.owner
+                or type(gate.expected_revision) is not int or gate.expected_revision != before.revision
+                or type(gate.expires_at) is not int or gate.expires_at != row.expires_at
+                or type(gate.now) is not int or not FakeReservationStore._scope_valid(row.action, scope)
+                or gate.now != scope.now.seconds
+            ):
+                return Result.UNKNOWN, None
+            planned = plan_confirmed(before, row, scope, reading)
+            if planned is None:
+                return Result.UNKNOWN, None
+            selected_event = self._selected_admission(row, scope)
+            selected_reading = self._readback(row, reading.sequence)
+            if (
+                type(selected_event) is not AdmittedEvent or selected_event != row.admission
+                or type(selected_reading) is not CorrelatedMockReadback or selected_reading != reading
+                or self._fenced or self._snapshot is not before
+            ):
+                return Result.UNKNOWN, None
+            outcome = await self._commit(
+                planned, Result.CONFIRMED, gate, exact_scope=scope, exact_readback=reading,
+            )
+            return outcome if outcome[0] is Result.CONFIRMED else (Result.UNKNOWN, None)
         except asyncio.CancelledError:
             raise
         except Exception:

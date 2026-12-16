@@ -132,6 +132,14 @@ not release the hold, and cannot authorize restore. An offline registry
 test separately verifies that a missing selected role is not borrowed
 from a sibling bridge and that routing is not physical pairing.
 
+Detached confirmation requires a later independently issued observation
+with the same causal admission, binding, owner and live lease, typed value
+and limits, and both a strictly later sequence and time. Confirmation
+retains the hold; it does not issue, release or authorize any command.
+A bounded fixture stress case verifies one active worker across sixteen
+contenders, with no eviction of unresolved rows when capacity is reached.
+This is a deterministic offline bound, not a production resource benchmark.
+
 ## 4. Specify compound roles without enabling them
 
 A tagged union bounded in members and serialized bytes must distinguish
