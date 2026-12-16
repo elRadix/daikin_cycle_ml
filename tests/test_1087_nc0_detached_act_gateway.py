@@ -4,10 +4,16 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+
+from homeassistant.core import HomeAssistant
+from tests.native_mock_detached_act import DetachedActSelection
 from tests.native_mock_endpoint import IndependentMockEndpoint
 from tests.native_mock_endpoint_journal import EndpointJournalSource
 from tests.native_mock_gateway import GatewayStatus, _mock_scope
+from tests.native_mock_gateway_async import run_detached_mock_act, run_detached_mock_gateway
+from tests.native_mock_journal import Phase
 from tests.native_mock_journal_file import SnapshotFile
+from tests.native_mock_prepared_async import DetachedPrepared
 from tests.test_1087_native_mock_gateway_act import (
     ACT,
     ACT_BINDING,
@@ -23,16 +29,10 @@ from tests.test_1087_native_mock_gateway_act import (
 from tests.test_1087_native_mock_gateway_integration import CONTEXT, REQUEST
 from tests.test_nc0_fake_reservation import ELIGIBLE
 
-from homeassistant.core import HomeAssistant
-from tests.native_mock_detached_act import DetachedActSelection
-from tests.native_mock_gateway_async import run_detached_mock_act, run_detached_mock_gateway
-from tests.native_mock_journal import Phase
-from tests.native_mock_prepared_async import DetachedPrepared
-
 
 @pytest.mark.parametrize("cut", [
     "exact", "lost-transport", "unready", "stale-backtest", "low-headroom", "unavailable-selection", "late-headroom",
-    "ask-is-not-act",
+    "late-clock", "ask-is-not-act",
 ])
 async def test_detached_act_gateway_only_uses_exact_independently_ready_grant(
     hass: HomeAssistant, tmp_path: Path, cut: str,
@@ -66,6 +66,8 @@ async def test_detached_act_gateway_only_uses_exact_independently_ready_grant(
         assert state is not None
         if cut == "late-headroom" and state.revision == 2:
             return replace(current, act_evidence=replace(EVIDENCE, budget=replace(BUDGET, available=4)))
+        if cut == "late-clock" and state.revision == 2:
+            return replace(current, now=replace(current.now, seconds=current.now.seconds + 1))
         return current
 
     try:
@@ -78,7 +80,7 @@ async def test_detached_act_gateway_only_uses_exact_independently_ready_grant(
         else:
             result = await run_detached_mock_act(ACT_REQUEST, fixture, select_wrapper, source)
         admitted = cut in {"exact", "lost-transport"}
-        late = cut == "late-headroom"
+        late = cut in {"late-headroom", "late-clock"}
         expected = (
             GatewayStatus.MOCK_ADMISSION_RECORDED if admitted else
             GatewayStatus.HANDOFF_OUTCOME_UNKNOWN if late else GatewayStatus.DENIED

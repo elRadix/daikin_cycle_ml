@@ -6,6 +6,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
+    FakeReceipt,
+    FinalDisposition,
+    GatewayStatus,
+    Phase,
+    Step,
+    run_detached_mock_gateway_steps,
+)
 from tests.native_mock_gateway import (
     MockEnvelope,
     MockRequest,
@@ -19,20 +27,12 @@ from tests.native_mock_gateway import (
 )
 from tests.native_mock_journal import (
     Action,
+    ActSelection,
     AdmittedEvent,
     Reservation,
     RestoreRequest,
     Result,
     SelectedMockScope,
-)
-
-from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
-    FakeReceipt,
-    FinalDisposition,
-    GatewayStatus,
-    Phase,
-    Step,
-    run_detached_mock_gateway_steps,
 )
 
 if TYPE_CHECKING:
@@ -41,11 +41,48 @@ if TYPE_CHECKING:
         ActAdmissionWitness,
         ActFinalAllowance,
         AdmissionWitness,
+        CheckedFinal,
         DetachedPrepared,
         FinalAllowance,
         RestoreAdmissionWitness,
         RestoreFinalAllowance,
     )
+
+
+def _checked_final_envelope(
+    request: MockRequest,
+    checked: CheckedFinal,
+    select_current: Callable[[], MockSelectedContext],
+    *,
+    act: ActSelection | None = None,
+) -> MockEnvelope | None:
+    row = checked.row
+    current = select_current()
+    marker = row.marker_scope
+    is_act = act is not None
+    if (
+        row.action != request.action
+        or checked.owner != row.action.owner
+        or type(checked.revision) is not int
+        or row.marker_revision != checked.revision
+        or marker is None
+        or row.expires_at != current.expires_at
+        or row.act_selection != act
+        or not _current_selected(request, current, before_reservation=False, allow_act=is_act)
+    ):
+        return None
+    if is_act and (current.act_evidence is None or current.act_evidence.selection != act):
+        return None
+    scope = _mock_scope(current)
+    if (
+        scope != checked.scope
+        or marker.binding != scope.binding
+        or marker.limits != scope.limits
+        or marker.now.epoch != scope.now.epoch
+        or marker.now.seconds > scope.now.seconds
+    ):
+        return None
+    return MockEnvelope(row.action, scope.binding, checked.revision)
 
 
 async def run_detached_mock_gateway(
@@ -84,40 +121,20 @@ async def run_detached_mock_gateway(
     ) -> FinalDisposition | None:
         nonlocal event, witness
 
-        def envelope(locked: Reservation) -> MockEnvelope | None:
-            latest = select_current()
-            if (
-                not _current_selected(candidate, latest, before_reservation=False)
-                or locked.action != candidate.action
-                or locked.expires_at != latest.expires_at
-                or type(locked.marker_revision) is not int
-            ):
-                return None
-            current_scope = _mock_scope(latest)
-            marker_scope = locked.marker_scope
-            if (
-                marker_scope is None
-                or marker_scope.binding != current_scope.binding
-                or marker_scope.limits != current_scope.limits
-                or marker_scope.now.seconds > current_scope.now.seconds
-            ):
-                return None
-            return MockEnvelope(locked.action, current_scope.binding, locked.marker_revision)
-
-        def transport(locked: Reservation) -> FakeReceipt | None:
-            current_envelope = envelope(locked)
+        def transport(checked: CheckedFinal) -> FakeReceipt | None:
+            current_envelope = _checked_final_envelope(candidate, checked, select_current)
             return None if current_envelope is None else invoke(current_envelope)
 
-        def collect(locked: Reservation) -> AdmittedEvent | None:
-            current_envelope = envelope(locked)
+        def collect(checked: CheckedFinal) -> AdmittedEvent | None:
+            current_envelope = _checked_final_envelope(candidate, checked, select_current)
             return None if current_envelope is None else _admitted_event(source, current_envelope, invoke)
 
         # The journal burns this permit before reselecting or invoking anything.
         # Neither the transport receipt nor the consumed permit is an event.
         if collect_admission is True:
-            event, witness = journal.consume_for_admission(verified, candidate.action, collect)
+            event, witness = journal.consume_for_admission_bound(verified, candidate.action, collect)
             return FinalDisposition.UNKNOWN if event is None or witness is None else None
-        transported = journal.consume_final(verified, candidate.action, transport)
+        transported = journal.consume_final_bound(verified, candidate.action, transport)
         return FinalDisposition.DENIED if transported is None else None
 
     # FINAL is still synchronous and never persists. A separate worker may
@@ -280,27 +297,11 @@ async def run_detached_mock_act(
     ) -> FinalDisposition:
         nonlocal event, witness
 
-        def collect(locked: Reservation) -> AdmittedEvent | None:
-            latest = select_current()
-            if (
-                locked.action != candidate.action or locked.act_selection != selected_act
-                or locked.expires_at != latest.expires_at or type(locked.marker_revision) is not int
-                or not _current_selected(candidate, latest, before_reservation=False, allow_act=True)
-                or latest.act_evidence is None or latest.act_evidence.selection != selected_act
-            ):
-                return None
-            current_scope = _mock_scope(latest)
-            if (
-                locked.marker_scope is None or locked.marker_scope.binding != current_scope.binding
-                or locked.marker_scope.limits != current_scope.limits
-                or locked.marker_scope.now.seconds > current_scope.now.seconds
-            ):
-                return None
-            return _admitted_event(
-                source, MockEnvelope(locked.action, current_scope.binding, locked.marker_revision), invoke,
-            )
+        def collect(checked: CheckedFinal) -> AdmittedEvent | None:
+            envelope = _checked_final_envelope(candidate, checked, select_current, act=selected_act)
+            return None if envelope is None else _admitted_event(source, envelope, invoke)
 
-        event, witness = journal.consume_act_for_admission(verified, candidate, collect)
+        event, witness = journal.consume_act_for_admission_bound(verified, candidate, collect)
         return FinalDisposition.UNKNOWN
 
     status = await run_detached_mock_gateway_steps(request, reserve, mark, final, source.endpoint.invoke)

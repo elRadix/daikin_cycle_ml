@@ -10,6 +10,20 @@ from functools import partial
 from inspect import isawaitable, iscoroutine
 from typing import TypeVar
 
+from custom_components.daikin_cycle_ml.engine.native_backend_contract import (
+    BackendEvidence,
+    matches_mock_backend,
+)
+from custom_components.daikin_cycle_ml.engine.native_control_contracts import Role
+from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
+    CommitDisposition,
+)
+from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import (
+    AsyncSnapshotIO,
+    RunSync,
+    SnapshotCloseError,
+)
+from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
 from tests.native_mock_detached_act import DetachedActSelection, selected_act_gate
 from tests.native_mock_detached_restore import (
     DetachedRestoreSelection,
@@ -50,21 +64,6 @@ from tests.native_mock_prepared_plan import (
     restore_readback_matches,
 )
 
-from custom_components.daikin_cycle_ml.engine.native_backend_contract import (
-    BackendEvidence,
-    matches_mock_backend,
-)
-from custom_components.daikin_cycle_ml.engine.native_control_contracts import Role
-from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
-    CommitDisposition,
-)
-from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import (
-    AsyncSnapshotIO,
-    RunSync,
-    SnapshotCloseError,
-)
-from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
-
 _T = TypeVar("_T")
 
 
@@ -76,6 +75,16 @@ class FinalAllowance:
     _snapshot: Snapshot
     _driver: object
     _task: object
+
+
+@dataclass(frozen=True, slots=True)
+class CheckedFinal:
+    """Current facts within the already verified live lease; not an allowance."""
+
+    row: Reservation
+    owner: Owner
+    revision: int
+    scope: SelectedMockScope
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -430,6 +439,11 @@ class DetachedPrepared:
     def consume_final(
         self, allowance: FinalAllowance, action: Action, invoke: Callable[[Reservation], _T],
     ) -> _T | None:
+        return self.consume_final_bound(allowance, action, lambda checked: invoke(checked.row))
+
+    def consume_final_bound(
+        self, allowance: FinalAllowance, action: Action, invoke: Callable[[CheckedFinal], _T],
+    ) -> _T | None:
         result, _ = self._consume(allowance, action, invoke, admission_requested=False)
         return result
 
@@ -437,10 +451,15 @@ class DetachedPrepared:
         self, allowance: FinalAllowance, action: Action, invoke: Callable[[Reservation], _T],
     ) -> tuple[_T | None, AdmissionWitness | None]:
         """Run the inert callback at most once and return a distinct settlement witness."""
+        return self.consume_for_admission_bound(allowance, action, lambda checked: invoke(checked.row))
+
+    def consume_for_admission_bound(
+        self, allowance: FinalAllowance, action: Action, invoke: Callable[[CheckedFinal], _T],
+    ) -> tuple[_T | None, AdmissionWitness | None]:
         return self._consume(allowance, action, invoke, admission_requested=True)
 
     def _consume(
-        self, allowance: FinalAllowance, action: Action, invoke: Callable[[Reservation], _T],
+        self, allowance: FinalAllowance, action: Action, invoke: Callable[[CheckedFinal], _T],
         *, admission_requested: bool,
     ) -> tuple[_T | None, AdmissionWitness | None]:
         """Consume before fallible checks; one synchronous inert callback, no I/O."""
@@ -472,7 +491,7 @@ class DetachedPrepared:
                 return None, None
             if not self._same_final_owner(allowance):
                 return None, None
-            result = invoke(row)
+            result = invoke(CheckedFinal(row, gate.current_owner, gate.expected_revision, scope))
             if isawaitable(result):
                 if iscoroutine(result):
                     result.close()
@@ -1053,6 +1072,11 @@ class DetachedPrepared:
         self, allowance: ActFinalAllowance, request: MockRequest, invoke: Callable[[Reservation], _T],
     ) -> tuple[_T | None, ActAdmissionWitness | None]:
         """Spend the direct Act allowance before any fallible check or fake invocation."""
+        return self.consume_act_for_admission_bound(allowance, request, lambda checked: invoke(checked.row))
+
+    def consume_act_for_admission_bound(
+        self, allowance: ActFinalAllowance, request: MockRequest, invoke: Callable[[CheckedFinal], _T],
+    ) -> tuple[_T | None, ActAdmissionWitness | None]:
         if (type(allowance) is not ActFinalAllowance or not self._consume_allowance(allowance)
                 or type(request) is not MockRequest or request != allowance._request or self._source is None):
             return None, None
@@ -1066,7 +1090,9 @@ class DetachedPrepared:
                     or self._current_act_allowance(allowance) != choice
                     or not self._same_final_owner(allowance)):
                 return None, None
-            result = invoke(allowance.row)
+            result = invoke(CheckedFinal(
+                allowance.row, gate.eligible.current_owner, gate.eligible.expected_revision, gate.scope,
+            ))
             if isawaitable(result):
                 if iscoroutine(result):
                     result.close()
