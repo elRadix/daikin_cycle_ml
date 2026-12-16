@@ -4,7 +4,7 @@ import asyncio
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypeVar
+from typing import TypeVar, cast
 
 import pytest
 
@@ -103,8 +103,8 @@ async def test_stalled_executor_never_queues_retry_or_yields_late_ack(
     if interrupt == "stop":
         assert await request is CommitDisposition.UNKNOWN
     else:
-        # Worker returned; let the independently owned task's done callback
-        # release its slot, which may be one event-loop turn later.
+        # Worker returned; the loop can now observe actual worker completion
+        # and retire the abandoned slot.
         async with asyncio.timeout(5):
             while io.busy:
                 await asyncio.sleep(0)
@@ -208,3 +208,96 @@ async def test_worker_return_cannot_open_slot_before_unknown_result_is_consumed(
     assert contender is not None
     assert await contender in (CommitDisposition.BEFORE_COMMIT_FAILURE, CommitDisposition.UNKNOWN)
     assert submissions == 1 and not io.busy
+
+
+async def test_cancel_pending_ticket_refuses_late_executor_entry(tmp_path: Path) -> None:
+    disk = tmp_path / "snapshot.json"
+    submitted, release, returned = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    entered_wrapper: list[object] = []
+
+    async def run(work: Callable[[], _T]) -> _T:
+        submitted.set()
+        await release.wait()
+
+        def late_call() -> _T:
+            entered_wrapper.append(work())
+            return cast(_T, entered_wrapper[-1])
+
+        try:
+            return await asyncio.to_thread(late_call)
+        finally:
+            returned.set()
+
+    io = async_io.AsyncSnapshotIO(disk, run)
+    task = asyncio.create_task(io.replace(b"must not touch disk"))
+    await asyncio.wait_for(submitted.wait(), 5)
+    assert await io._single_operation(lambda: pytest.fail("second protected body")) is None
+    task.cancel()
+    try:
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert io.busy and not disk.exists()
+        assert await io.replace(b"must not retry") is CommitDisposition.UNKNOWN
+    finally:
+        release.set()
+        await asyncio.wait_for(returned.wait(), 5)
+    async with asyncio.timeout(5):
+        while io.busy:
+            await asyncio.sleep(0)
+    assert entered_wrapper == [None] and not disk.exists()
+
+
+async def test_premature_executor_ack_before_true_worker_completion_is_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    disk = tmp_path / "snapshot.json"
+    entered = asyncio.Event()
+    release = threading.Event()
+    loop = asyncio.get_running_loop()
+    background: list[asyncio.Task[object]] = []
+    original = async_io.replace_bytes
+
+    def blocked(path: Path, payload: bytes) -> ByteReplaceResult:
+        loop.call_soon_threadsafe(entered.set)
+        assert release.wait(5)
+        return original(path, payload)
+
+    async def violates_port_contract(work: Callable[[], _T]) -> _T:
+        async def untracked_work() -> object:
+            return await asyncio.to_thread(work)
+
+        background.append(asyncio.create_task(untracked_work()))
+        await entered.wait()
+        return cast(_T, ByteReplaceResult(CommitDisposition.ACKED, True))
+
+    monkeypatch.setattr(async_io, "replace_bytes", blocked)
+    io = async_io.AsyncSnapshotIO(disk, violates_port_contract)
+    try:
+        assert await asyncio.wait_for(io.replace(b"one write"), 5) is CommitDisposition.UNKNOWN
+        assert io.busy and not disk.exists()
+        assert await io._single_operation(lambda: pytest.fail("fenced protected body")) is None
+        assert await io.replace(b"must not retry") is CommitDisposition.UNKNOWN
+    finally:
+        release.set()
+        await asyncio.wait_for(background[0], 5)
+    assert not io.busy and disk.read_bytes() == b"one write"
+    assert await io.read(64) is None  # The old live scope stays fenced.
+    assert await async_io.AsyncSnapshotIO(disk, asyncio.to_thread).read(64) == b"one write"
+
+
+async def test_settled_executor_cannot_substitute_ack_for_actual_refusal(tmp_path: Path) -> None:
+    disk = tmp_path / "snapshot.json"
+    real_outcomes: list[CommitDisposition] = []
+
+    async def substitutes_ack(work: Callable[[], _T]) -> _T:
+        actual = await asyncio.to_thread(work)
+        assert isinstance(actual, ByteReplaceResult)
+        real_outcomes.append(actual.disposition)
+        return cast(_T, ByteReplaceResult(CommitDisposition.ACKED, True))
+
+    io = async_io.AsyncSnapshotIO(disk, substitutes_ack)
+    # The worker has fully returned before the port reports its forged ACK.
+    assert await io.replace(b"x" * (MAX_SNAPSHOT_BYTES + 1)) is CommitDisposition.UNKNOWN
+    assert real_outcomes == [CommitDisposition.BEFORE_COMMIT_FAILURE]
+    assert not io.busy and not disk.exists()
+    assert await io.replace(b"must not retry") is CommitDisposition.UNKNOWN
