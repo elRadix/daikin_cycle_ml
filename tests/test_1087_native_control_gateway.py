@@ -11,7 +11,9 @@ from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
     GatewayPorts,
     GatewayStatus,
     Phase,
+    PreparedRecord,
     Step,
+    classify_mock_prepare,
     complete_mock_gateway,
     run_mock_gateway,
 )
@@ -120,3 +122,26 @@ def test_detached_marker_is_not_an_authority_and_uses_same_final_guard():
     assert called == []
     assert complete_mock_gateway("request", Step(Phase.NEW, attempted), final, fake_backend) is GatewayStatus.DENIED
     assert called == [attempted]
+
+
+@pytest.mark.parametrize(("phase", "record", "expected"), [
+    (Phase.UNKNOWN, None, GatewayStatus.PREPARE_UNKNOWN),
+    (Phase.UNKNOWN, object(), GatewayStatus.PREPARE_UNKNOWN),
+    (Phase.EXISTING, None, GatewayStatus.EXISTING),
+    (Phase.EXISTING, object(), GatewayStatus.EXISTING),
+    (Phase.DENIED, object(), GatewayStatus.DENIED),
+    (Phase.NEW, None, GatewayStatus.DENIED),
+])
+def test_shared_prepare_refusal_never_reaches_mark_or_final(phase, record, expected):
+    def forbidden(*_args):
+        pytest.fail("A non-new or incomplete PREPARE reached a later port")
+
+    prepared = Step(phase, record)
+    assert classify_mock_prepare(prepared) is expected
+    assert run_mock_gateway("request", GatewayPorts(lambda _: prepared, forbidden, forbidden, forbidden)) is expected
+
+
+def test_new_record_is_carried_by_a_distinct_tag_even_if_payload_looks_like_a_status():
+    record = GatewayStatus.EXISTING
+    answer = classify_mock_prepare(Step(Phase.NEW, record))
+    assert type(answer) is PreparedRecord and answer.record is record
