@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.4] - 2026-12-16
+
+### Fixed
+
+- The Curve tab no longer calculates a heat-balance difference from known
+  unavailable flow or water temperatures. Its separate produced-heat
+  estimate stays visible (#1173).
+
 ## [1.17.3] - 2026-12-16
 
 ### Fixed

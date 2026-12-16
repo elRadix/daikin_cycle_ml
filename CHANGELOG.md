@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Hide the Curve heat-balance difference when it depends on known-unavailable
+  water readings, while retaining the separately reported heat estimate (#1173).
+
 - Ignore known-unavailable water inputs in the Efficiency card’s heat-balance
   advice while preserving valid flow warnings (#1173).
 

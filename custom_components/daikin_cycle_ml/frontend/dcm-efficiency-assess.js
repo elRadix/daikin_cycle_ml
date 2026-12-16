@@ -386,13 +386,17 @@
     return v("bad", "ca_low", p);
   }
 
+  function heatBalanceDemand(L) {
+    if (L.flow === null || L.dt === null || L.hydraulicsUnavailable
+      || ["flow", "supply", "return"].some((role) => hydraulicInputUnavailable(L, role))) return null;
+    return (L.flow / 60) * 4.186 * L.dt;
+  }
+
   function balance(m) {
     const L = m.live;
-    if (!heatingSteady(L, m.now) || L.flow === null || L.dt === null || L.power === null || L.cop === null) return v("info", "ba_none");
-    if (L.hydraulicsUnavailable || ["flow", "supply", "return"].some((role) => hydraulicInputUnavailable(L, role))) {
-      return v("info", "ba_none");
-    }
-    const demand = (L.flow / 60) * 4.186 * L.dt, supply = (L.power * L.cop) / 1000;
+    if (!heatingSteady(L, m.now) || L.power === null || L.cop === null) return v("info", "ba_none");
+    const demand = heatBalanceDemand(L), supply = (L.power * L.cop) / 1000;
+    if (demand === null) return v("info", "ba_none");
     const pct = (Math.abs(demand - supply) / Math.max(demand, supply, 0.01)) * 100;
     const p = { demand: r1(demand), supply: r1(supply), pct: Math.round(pct) };
     if (pct <= LIMITS.balance_ok_pct) return v("good", "ba_ok", p);
@@ -467,6 +471,6 @@
     return a;
   }
 
-  Object.assign(P, { assess: { LIMITS, RANK, assess, worst, heatingSteady, dtLimits, settledWindow, curveEvidence } });
+  Object.assign(P, { assess: { LIMITS, RANK, assess, worst, heatingSteady, dtLimits, settledWindow, curveEvidence, heatBalanceDemand } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();
