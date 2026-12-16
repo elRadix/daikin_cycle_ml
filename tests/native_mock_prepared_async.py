@@ -1,19 +1,42 @@
-"""Detached, PREPARED/MARK-only replay against the existing single fixture lease."""
+"""Detached test replay against one existing protected fixture lease."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import dataclass
+from enum import Enum, auto
 from functools import partial
+from inspect import isawaitable, iscoroutine
+from typing import TypeVar
 
 from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import CommitDisposition
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import AsyncSnapshotIO, RunSync
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
 from tests.native_mock_journal import (
-    Action, FakeReservationStore, FixtureEligibility, PersistStatus, Reservation, Result, SelectedMockScope, Snapshot,
+    Action, FakeReservationStore, FixtureEligibility, PersistStatus, Phase, Reservation, Result, SelectedMockScope, Snapshot,
 )
 from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
 from tests.native_mock_prepared_plan import PlannedSnapshotTransition, plan_mark, plan_prepared
+
+
+_T = TypeVar("_T")
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class FinalAllowance:
+    """Identity-bound, volatile record of this fixture's original MARK reply."""
+
+    row: Reservation
+    _snapshot: Snapshot
+    _driver: object
+    _task: object
+
+
+class _FinalPhase(Enum):
+    ARMED = auto()
+    VERIFYING = auto()
+    VERIFIED = auto()
 
 
 def _save_transition(lease: SnapshotFile, driver: object, plan: PlannedSnapshotTransition) -> ByteReplaceResult:
@@ -28,13 +51,14 @@ def _save_transition(lease: SnapshotFile, driver: object, plan: PlannedSnapshotT
 
 
 class DetachedPrepared:
-    """One fixture-loop owner over an existing held lease. No dispatch methods."""
+    """One fixture-loop owner over a held lease; any final count is synthetic."""
 
     def __init__(
         self, lease: SnapshotFile, before: Snapshot, run_sync: RunSync,
         select: Callable[[], FixtureEligibility],
         select_scope: Callable[[], SelectedMockScope | None] | None = None,
     ) -> None:
+        self._loop = asyncio.get_running_loop()
         self._lease = lease
         self._bytes = AsyncSnapshotIO(lease.path, run_sync)
         self._driver = lease.attach_detached()
@@ -44,10 +68,12 @@ class DetachedPrepared:
         self._select_scope = select_scope
         self._pending = False
         self._fenced = False
+        self._allowance: FinalAllowance | None = None
+        self._final_phase: _FinalPhase | None = None
 
     @property
     def busy(self) -> bool:
-        return self._bytes.busy or self._pending
+        return self._bytes.busy or self._pending or self._allowance is not None
 
     def snapshot(self) -> Snapshot | None:
         """Current loop-visible view only, not a byte reload or authorization."""
@@ -56,6 +82,7 @@ class DetachedPrepared:
     def fence(self) -> None:
         self._bytes.fence()
         self._fenced = True
+        self._clear_allowance()
 
     async def close(self) -> None:
         if self.busy:
@@ -138,5 +165,111 @@ class DetachedPrepared:
         except (Exception, asyncio.CancelledError):
             self.fence()
             raise
+        finally:
+            self._pending = False
+
+
+    def _clear_allowance(self) -> None:
+        self._allowance = None
+        self._final_phase = None
+
+    def _expire(self, allowance: FinalAllowance, phase: _FinalPhase) -> None:
+        if self._allowance is allowance and self._final_phase is phase:
+            self._clear_allowance()
+
+    def _on_owner_loop(self) -> bool:
+        try:
+            return asyncio.get_running_loop() is self._loop
+        except RuntimeError:
+            return False
+
+    def _same_final_owner(self, allowance: FinalAllowance) -> bool:
+        return (
+            allowance._task is asyncio.current_task()
+            and allowance._driver is self._driver
+            and allowance._snapshot is self._snapshot
+            and not self._fenced
+        )
+
+    async def mark_for_final(self, action: Action, declared: SelectedMockScope) -> FinalAllowance | None:
+        """Opt in to one same-task experiment, only after an original live MARK ACK."""
+        if not self._on_owner_loop():
+            return None
+        task = asyncio.current_task()
+        if task is None:
+            return None
+        status, row = await self.mark(action, declared)
+        if (status is not Result.DISPATCH_RISK or row is None
+                or not any(known is row for known in self._snapshot.rows)):
+            return None
+        allowance = FinalAllowance(row, self._snapshot, self._driver, task)
+        self._allowance = allowance
+        self._final_phase = _FinalPhase.ARMED
+        asyncio.get_running_loop().call_soon(self._expire, allowance, _FinalPhase.ARMED)
+        return allowance
+
+    async def verify_final(self, allowance: FinalAllowance) -> bool:
+        """Verify exact durable bytes once, only for the existing live allowance."""
+        if not self._on_owner_loop() or self._allowance is not allowance:
+            return False
+        if self._final_phase is not _FinalPhase.ARMED or not self._same_final_owner(allowance):
+            self._clear_allowance()
+            return False
+        self._final_phase = _FinalPhase.VERIFYING
+        self._pending = True
+        try:
+            verified = await self._bytes._single_operation(partial(
+                self._lease.current_detached, self._driver, allowance._snapshot,
+            ))
+            if verified is not True or self._allowance is not allowance or not self._same_final_owner(allowance):
+                self.fence()
+                return False
+            self._final_phase = _FinalPhase.VERIFIED
+            asyncio.get_running_loop().call_soon(self._expire, allowance, _FinalPhase.VERIFIED)
+            return True
+        except (Exception, asyncio.CancelledError):
+            self.fence()
+            raise
+        finally:
+            self._pending = False
+
+    def consume_final(
+        self, allowance: FinalAllowance, action: Action, invoke: Callable[[Reservation], _T],
+    ) -> _T | None:
+        """Consume before fallible checks; one synchronous inert callback, no I/O."""
+        if not self._on_owner_loop() or self._allowance is not allowance:
+            return None
+        phase = self._final_phase
+        self._clear_allowance()
+        if phase is not _FinalPhase.VERIFIED or not self._same_final_owner(allowance):
+            return None
+        row = allowance.row
+        if (
+            type(action) is not Action or row.action != action or row.phase is not Phase.DISPATCH_RISK
+            or row.marker_revision != allowance._snapshot.revision or row.marker_scope is None or row.marked_at is None
+        ):
+            return None
+        self._pending = True
+        try:
+            gate = self._selected()
+            scope = self._selected_scope()
+            if (
+                gate is None or scope is None or not self._same_final_owner(allowance)
+                or gate.selected_action != action or gate.current_owner != action.owner
+                or type(gate.expected_revision) is not int or gate.expected_revision != row.marker_revision
+                or type(gate.expires_at) is not int or gate.expires_at != row.expires_at
+                or type(gate.now) is not int or not row.marked_at <= gate.now < row.expires_at
+                or not FakeReservationStore._scope_valid(action, scope) or scope.now.seconds != gate.now
+                or scope.binding != row.marker_scope.binding or scope.limits != row.marker_scope.limits
+            ):
+                return None
+            result = invoke(row)
+            if isawaitable(result):
+                if iscoroutine(result):
+                    result.close()
+                return None
+            return result if self._same_final_owner(allowance) else None
+        except Exception:
+            return None
         finally:
             self._pending = False
