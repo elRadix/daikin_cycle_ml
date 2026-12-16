@@ -12,6 +12,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
     GatewayStatus,
     Phase,
     Step,
+    complete_mock_gateway,
     run_mock_gateway,
 )
 
@@ -101,3 +102,21 @@ def test_post_marker_exception_is_unknown_and_saved_callback_cannot_retry(enter)
     assert run_mock_gateway("request", _direct_ports(final, backend)) is GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
     assert saved[0]("cannot retry") is FakeReceipt.UNKNOWN
     assert calls == (["first attempt"] if enter else [])
+
+
+def test_detached_marker_is_not_an_authority_and_uses_same_final_guard():
+    attempted = object()
+    called = []
+
+    def final(_request, marker, _invoke):
+        assert marker is attempted
+        called.append(marker)
+        return FinalDisposition.DENIED
+
+    def fake_backend(_envelope):
+        pytest.fail("A marker is not a fake handoff entitlement")
+
+    assert complete_mock_gateway("request", Step(Phase.EXISTING, attempted), final, fake_backend) is GatewayStatus.EXISTING
+    assert called == []
+    assert complete_mock_gateway("request", Step(Phase.NEW, attempted), final, fake_backend) is GatewayStatus.DENIED
+    assert called == [attempted]

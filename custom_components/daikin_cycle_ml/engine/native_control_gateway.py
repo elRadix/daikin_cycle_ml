@@ -82,7 +82,22 @@ def run_mock_gateway[Request, Prepared, Marker, Envelope](
     if prepared.phase is not Phase.NEW or prepared.record is None:
         return GatewayStatus.DENIED
 
-    marked = ports.mark(request, prepared.record)
+    return complete_mock_gateway(
+        request, ports.mark(request, prepared.record), ports.final_handoff, ports.fake_backend,
+    )
+
+
+def complete_mock_gateway[Request, Marker, Envelope](
+    request: Request,
+    marked: Step[Marker],
+    final_handoff: Callable[[Request, Marker, Callable[[Envelope], FakeReceipt]], FinalDisposition | None],
+    fake_backend: Callable[[Envelope], FakeReceipt],
+) -> GatewayStatus:
+    """Finish an injected inert attempt; a NEW step is not authority.
+
+    Only the final adapter can consume its exact eligible fresh allowance.
+    This helper does not establish a durable marker or consult recovered state.
+    """
     if marked.phase is Phase.UNKNOWN:
         return GatewayStatus.MARKER_UNKNOWN
     if marked.phase is Phase.EXISTING:
@@ -100,12 +115,12 @@ def run_mock_gateway[Request, Prepared, Marker, Envelope](
         if get_ident() != owner_thread or not accepting or entered:
             return FakeReceipt.UNKNOWN
         entered = True
-        receipt = ports.fake_backend(envelope)
+        receipt = fake_backend(envelope)
         return receipt
 
     try:
-        recorded_status = ports.final_handoff(request, marked.record, handoff_once)
-    except Exception:  # noqa: BLE001 - any ordinary post-marker adapter failure leaves outcome unknown.
+        recorded_status = final_handoff(request, marked.record, handoff_once)
+    except Exception:
         # The marker is already committed and an attempted handoff is not
         # necessarily distinguishable from a lost synchronous receipt.
         return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN

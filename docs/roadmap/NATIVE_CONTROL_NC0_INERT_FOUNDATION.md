@@ -107,6 +107,15 @@ lease, worker and extracted transition planner. The exact risk row can
 persist despite an uncertain result, and reopening it still cannot grant
 an allowance. The MARK-only fixture does not call an endpoint.
 
+A separate Ask-only composition invokes the existing fake endpoint once,
+using a live direct MARK acknowledgment and exact bytes from the same
+protected lease. The allowance is bound to the owning loop and task and is
+consumed before final synchronous reselection. Lost acknowledgment,
+cancellation and offline HA reload with an explicitly injected fence
+produce no fake call. Freshly reopened risk rows remain unresolved and
+obtain no allowance. Transport receipt still is not readback; this test
+does not persist admission or wire a native lifecycle listener.
+
 ## 4. Specify compound roles without enabling them
 
 A tagged union bounded in members and serialized bytes must distinguish
