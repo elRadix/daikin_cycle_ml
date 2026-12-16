@@ -286,3 +286,18 @@ crosswalk, exact reviewed tree and CI, legacy parity and effective-input
 replay, model- and role-specific refusal evidence, integrated offline
 lifecycle/restore failure tests, and measured task/queue/byte/resource
 bounds. This decision does not open NC1 or real physical execution.
+
+### Additional offline restore and takeover evidence
+
+The detached scalar restore fixture reselects an independently earmarked
+mock reserve, exact restore permission and a newer held-state observation
+before recording risk under the same lease. Only the original successful
+marker can create the distinct one-use restore allowance. It is burned
+before a synchronous fake handoff. A separate exact independent event can
+record restore admission; admission still does not release the existing
+hold or prove restoration. A matching scalar with a changed owner is not
+evidence of continued ownership. The offline HA legacy fixture separately
+tests an authenticated same-value event on one exact entity: it retires
+only that entry's hold and does not send an additional restore call.
+This does not prove indirect writer detection, an actual shared hardware
+alias, a deployed control path or the broader legacy criterion.

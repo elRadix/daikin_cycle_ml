@@ -763,6 +763,8 @@ class FakeReservationStore:
         held_reading: CorrelatedMockReadback | None, fault: Fault = Fault.NONE,
     ) -> tuple[Result, Reservation | None]:
         """Risk is durable but grants only a volatile, single test handoff on ACK."""
+        from tests.native_mock_prepared_plan import plan_restore_mark
+
         with self._lock:
             state = self._snapshot
             if (not self._lineage_valid(state) or not self._current_owner(state, action)
@@ -772,12 +774,14 @@ class FakeReservationStore:
             if (row is None or row.restore is None or row.restore.phase is not RestorePhase.PREPARED
                     or not self._restore_current(row, selected, held_reading)):
                 return Result.DENIED, None
-            next_row = replace(row, restore=replace(row.restore, phase=RestorePhase.RISK,
-                                                   marked=selected, mark_revision=state.revision + 1))
-            status, recorded = self._commit_row(state, row, next_row, Result.RESTORE_RISK, fault)
-            if status is Result.RESTORE_RISK:
-                self._restore_handoff_permits[action.action_id] = self._snapshot.revision
-            return status, recorded
+            planned = plan_restore_mark(state, row, expected_revision, selected, held_reading)
+            if planned is None:
+                return Result.DENIED, None
+            error = self._save(planned.before, planned.after, fault)
+            if error is not None:
+                return error, None
+            self._restore_handoff_permits[action.action_id] = self._snapshot.revision
+            return Result.RESTORE_RISK, planned.row
 
     def retire_restore_handoff(self, action: Action, revision: int, marked: Reservation) -> None:
         """Retire only this exact volatile restore attempt, without storage I/O."""
@@ -800,6 +804,8 @@ class FakeReservationStore:
         fault: Fault = Fault.NONE,
     ) -> tuple[Result, Reservation | None]:
         """Use the same injected mock endpoint, after fresh under-lock held-state validation."""
+        from tests.native_mock_prepared_plan import plan_restore_admission
+
         with self._lock:
             state = self._snapshot
             permit = self._restore_handoff_permits.get(action.action_id)
@@ -820,18 +826,13 @@ class FakeReservationStore:
                 event = callback(state, row, saved.action)
             except Exception:
                 return Result.UNKNOWN, None
-            if (
-                type(event) is not AdmittedEvent or event.action != saved.action
-                or not binding_matches(event.binding, saved.binding) or event.marker_revision != expected_revision
-                or type(event.sequence) is not int or not held_reading.sequence < event.sequence <= MAX_MOCK_EVENT_SEQ
-                or type(event.admission_id) is not str or not 1 <= len(event.admission_id) <= 128
-                or not sample_fresh(event.observed, 0, selected.now) or not self._selected_event(event)
-                or event.admission_id in self._admission_ids(state)
-            ):
+            if type(event) is not AdmittedEvent or not self._selected_event(event):
                 return Result.UNKNOWN, None
-            admitted = replace(row, restore=replace(saved, phase=RestorePhase.ADMITTED, event=event))
-            status, result = self._commit_row(state, row, admitted, Result.RESTORE_ADMITTED, fault)
-            return (Result.UNKNOWN, None) if status is Result.BEFORE_COMMIT_FAILURE else (status, result)
+            planned = plan_restore_admission(state, row, selected, held_reading, event)
+            if planned is None:
+                return Result.UNKNOWN, None
+            error = self._save(planned.before, planned.after, fault)
+            return (Result.UNKNOWN, None) if error is not None else (Result.RESTORE_ADMITTED, planned.row)
 
     def settle_restore(
         self, action: Action, expected_revision: int, selected: SelectedMockScope,

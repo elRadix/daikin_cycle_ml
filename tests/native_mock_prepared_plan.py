@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 
 from custom_components.daikin_cycle_ml.engine.native_control_contracts import binding_matches, sample_fresh, valid_quantity
 from tests.native_mock_journal import (
-    MAX_MOCK_EVIDENCE_AGE_S, MAX_MOCK_EVENT_SEQ, Action, ActSelection, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, Phase, Reservation, RestorePrepared, RestoreRequest, Result, SelectedMockScope, SelectedRestore, Snapshot,
+    MAX_MOCK_EVIDENCE_AGE_S, MAX_MOCK_EVENT_SEQ, Action, ActSelection, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, Phase, Reservation, RestorePhase, RestorePrepared, RestoreRequest, Result, SelectedMockScope, SelectedRestore, Snapshot,
 )
 
 
@@ -197,3 +197,53 @@ def plan_restore_prepared(
         rows=tuple(prepared if known is row else known for known in state.rows),
     )
     return PlannedSnapshotTransition(state, pending, prepared)
+
+
+def plan_restore_mark(
+    state: Snapshot, row: Reservation, expected_revision: int, selected: SelectedMockScope,
+    held: CorrelatedMockReadback | None,
+) -> PlannedSnapshotTransition | None:
+    """Persist risk for a prepared restore; this does not arm a handoff."""
+    saved = row.restore
+    if (
+        saved is None or saved.phase is not RestorePhase.PREPARED or row.phase is not Phase.CONFIRMED
+        or not any(known is row for known in state.rows)
+        or not FakeReservationStore._lineage_valid(state) or not FakeReservationStore._current_owner(state, row.action)
+        or state.revision != expected_revision or not correlated_reading_matches(row, selected, held)
+        or held is None or held.sequence <= saved.independent_sequence or held.observed.seconds <= saved.checked_at.seconds
+        or not selected.now.seconds < saved.expires_at
+    ):
+        return None
+
+    marked = replace(row, restore=replace(saved, phase=RestorePhase.RISK, marked=selected, mark_revision=state.revision + 1))
+    pending = replace(
+        state, revision=state.revision + 1,
+        rows=tuple(marked if known is row else known for known in state.rows),
+    )
+    return PlannedSnapshotTransition(state, pending, marked)
+
+
+def plan_restore_admission(
+    state: Snapshot, row: Reservation, selected: SelectedMockScope, held: CorrelatedMockReadback,
+    event: AdmittedEvent,
+) -> PlannedSnapshotTransition | None:
+    """Pin independently selected restore-event lineage without releasing the hold."""
+    saved = row.restore
+    if (
+        saved is None or saved.phase is not RestorePhase.RISK or saved.marked is None
+        or saved.mark_revision != state.revision or not any(known is row for known in state.rows)
+        or not FakeReservationStore._lineage_valid(state) or not FakeReservationStore._current_owner(state, row.action)
+        or type(event) is not AdmittedEvent or event.action != saved.action
+        or not binding_matches(event.binding, saved.binding) or event.marker_revision != state.revision
+        or type(event.sequence) is not int or not held.sequence < event.sequence <= MAX_MOCK_EVENT_SEQ
+        or type(event.admission_id) is not str or not 1 <= len(event.admission_id) <= 128
+        or not sample_fresh(event.observed, 0, selected.now)
+        or event.admission_id in FakeReservationStore._admission_ids(state)
+    ):
+        return None
+    admitted = replace(row, restore=replace(saved, phase=RestorePhase.ADMITTED, event=event))
+    pending = replace(
+        state, revision=state.revision + 1,
+        rows=tuple(admitted if known is row else known for known in state.rows),
+    )
+    return PlannedSnapshotTransition(state, pending, admitted)

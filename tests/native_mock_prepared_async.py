@@ -13,14 +13,14 @@ from typing import TypeVar
 from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import CommitDisposition
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import AsyncSnapshotIO, RunSync
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
-from tests.native_mock_detached_restore import DetachedRestoreSelection, restore_prepared_eligibility
+from tests.native_mock_detached_restore import DetachedRestoreSelection, renewed_restore_selection, restore_eligibility
 from tests.native_mock_journal import (
     Action, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, FixtureSource, PersistStatus,
-    Phase, Reservation, RestoreRequest, Result, SelectedMockScope, Snapshot,
+    Phase, Reservation, RestorePhase, RestoreRequest, Result, SelectedMockScope, Snapshot,
 )
 from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
 from tests.native_mock_prepared_plan import (
-    PlannedSnapshotTransition, plan_admission, plan_confirmed, plan_mark, plan_prepared, plan_restore_prepared,
+    PlannedSnapshotTransition, correlated_reading_matches, plan_admission, plan_confirmed, plan_mark, plan_prepared, plan_restore_admission, plan_restore_mark, plan_restore_prepared,
 )
 
 
@@ -44,6 +44,25 @@ class AdmissionWitness:
     _allowance: FinalAllowance
     _gate: FixtureEligibility
     _scope: SelectedMockScope
+
+    @property
+    def row(self) -> Reservation:
+        return self._allowance.row
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class RestoreFinalAllowance(FinalAllowance):
+    """Only this original restore-risk ACK can nominate a restore final check."""
+
+    _selection: DetachedRestoreSelection
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class RestoreAdmissionWitness:
+    """Exact spent restore attempt; never an execution or release permit."""
+
+    _allowance: RestoreFinalAllowance
+    _selection: DetachedRestoreSelection
 
     @property
     def row(self) -> Reservation:
@@ -92,9 +111,10 @@ class DetachedPrepared:
         self._fenced = False
         self._allowance: FinalAllowance | None = None
         self._final_phase: _FinalPhase | None = None
-        self._admission_witness: AdmissionWitness | None = None
+        self._admission_witness: AdmissionWitness | RestoreAdmissionWitness | None = None
         self._confirmable: tuple[Snapshot, Reservation] | None = None
         self._restore_basis: tuple[Snapshot, Reservation] | None = None
+        self._restore_prepared_basis: tuple[Snapshot, Reservation, DetachedRestoreSelection] | None = None
         self._closing: asyncio.Task[Exception | None] | None = None
 
     @property
@@ -115,6 +135,7 @@ class DetachedPrepared:
         self._admission_witness = None
         self._confirmable = None
         self._restore_basis = None
+        self._restore_prepared_basis = None
 
     async def close(self) -> None:
         if not self._on_owner_loop():
@@ -262,12 +283,25 @@ class DetachedPrepared:
                 or not any(known is row for known in self._snapshot.rows)):
             return None
         allowance = FinalAllowance(row, self._snapshot, self._driver, task)
-        self._allowance = allowance
-        self._final_phase = _FinalPhase.ARMED
-        asyncio.get_running_loop().call_soon(self._expire, allowance, _FinalPhase.ARMED)
+        self._arm_allowance(allowance)
         return allowance
 
+    def _arm_allowance(self, allowance: FinalAllowance) -> None:
+        self._allowance = allowance
+        self._final_phase = _FinalPhase.ARMED
+        self._loop.call_soon(self._expire, allowance, _FinalPhase.ARMED)
+
     async def verify_final(self, allowance: FinalAllowance) -> bool:
+        if type(allowance) is not FinalAllowance:
+            return False
+        return await self._verify_allowance(allowance)
+
+    async def verify_restore_final(self, allowance: RestoreFinalAllowance) -> bool:
+        if type(allowance) is not RestoreFinalAllowance:
+            return False
+        return await self._verify_allowance(allowance)
+
+    async def _verify_allowance(self, allowance: FinalAllowance) -> bool:
         """Verify exact durable bytes once, only for the existing live allowance."""
         if not self._on_owner_loop() or self._allowance is not allowance:
             return False
@@ -292,6 +326,13 @@ class DetachedPrepared:
         finally:
             self._pending = False
 
+    def _consume_allowance(self, allowance: FinalAllowance) -> bool:
+        if not self._on_owner_loop() or self._allowance is not allowance:
+            return False
+        phase = self._final_phase
+        self._clear_allowance()
+        return phase is _FinalPhase.VERIFIED and self._same_final_owner(allowance)
+
     def consume_final(
         self, allowance: FinalAllowance, action: Action, invoke: Callable[[Reservation], _T],
     ) -> _T | None:
@@ -309,11 +350,7 @@ class DetachedPrepared:
         *, admission_requested: bool,
     ) -> tuple[_T | None, AdmissionWitness | None]:
         """Consume before fallible checks; one synchronous inert callback, no I/O."""
-        if not self._on_owner_loop() or self._allowance is not allowance:
-            return None, None
-        phase = self._final_phase
-        self._clear_allowance()
-        if (phase is not _FinalPhase.VERIFIED or not self._same_final_owner(allowance)
+        if (type(allowance) is not FinalAllowance or not self._consume_allowance(allowance)
                 or (admission_requested and self._source is None)):
             return None, None
         row = allowance.row
@@ -364,7 +401,7 @@ class DetachedPrepared:
             return None
         return self._source.select_admission(row.action, scope.binding, row.marker_revision)
 
-    def _expire_admission(self, witness: AdmissionWitness) -> None:
+    def _expire_admission(self, witness: AdmissionWitness | RestoreAdmissionWitness) -> None:
         if self._admission_witness is witness:
             self._admission_witness = None
 
@@ -471,10 +508,10 @@ class DetachedPrepared:
     def _restore_evidence_matches(
         self, prior: Reservation, request: RestoreRequest, selection: DetachedRestoreSelection,
     ) -> bool:
-        permit, held = selection.permit, selection.held
-        if not restore_prepared_eligibility(selection, prior, request) or permit is None or held is None:
+        scope, held = selection.current_scope, selection.held
+        if not restore_eligibility(selection, prior, request) or scope is None or held is None:
             return False
-        event = self._selected_admission(prior, permit.scope)
+        event = self._selected_admission(prior, scope)
         observed = self._readback(prior, held.sequence)
         return (
             type(event) is AdmittedEvent and event == prior.admission
@@ -495,7 +532,10 @@ class DetachedPrepared:
         self._pending = True
         try:
             selection = self._selected_restore()
-            if selection is None or selection.permit is None or not self._restore_evidence_matches(prior, request, selection):
+            if (
+                selection is None or selection.permit is None or selection.current_scope != selection.permit.scope
+                or not self._restore_evidence_matches(prior, request, selection)
+            ):
                 return Result.DENIED, None
             planned = plan_restore_prepared(before, request, selection.permit, selection.held)
             if not isinstance(planned, PlannedSnapshotTransition):
@@ -503,18 +543,171 @@ class DetachedPrepared:
             if self._fenced or self._snapshot is not before or self._selected_restore() != selection:
                 return Result.UNKNOWN, None
             self._restore_basis = None
-            result = await self._bytes._replace_once(partial(_save_transition, self._lease, self._driver, planned))
-            latest = self._selected_restore()
+            outcome = await self._commit_restore(planned, prior, request, selection, Result.RESTORE_PREPARED)
+            if outcome[0] is Result.RESTORE_PREPARED and outcome[1] is not None:
+                self._restore_prepared_basis = (self._snapshot, outcome[1], selection)
+            return outcome
+        except asyncio.CancelledError:
+            self.fence()
+            raise
+        except Exception:
+            self.fence()
+            return Result.UNKNOWN, None
+        finally:
+            self._pending = False
+
+    async def _commit_restore(
+        self, planned: PlannedSnapshotTransition, prior: Reservation, request: RestoreRequest,
+        selection: DetachedRestoreSelection, success: Result, *, restore_event: AdmittedEvent | None = None,
+    ) -> tuple[Result, Reservation | None]:
+        result = await self._bytes._replace_once(partial(_save_transition, self._lease, self._driver, planned))
+        observed = self._selected_restore_event(prior, selection) if restore_event is not None else None
+        latest = self._selected_restore()
+        if (
+            (restore_event is not None and (type(observed) is not AdmittedEvent or observed != restore_event))
+            or latest is None or latest != selection or not self._restore_evidence_matches(prior, request, latest)
+            or self._selected_restore() != latest or self._fenced or self._snapshot is not planned.before
+            or result is CommitDisposition.UNKNOWN
+        ):
+            self.fence()
+            return Result.UNKNOWN, None
+        if result is CommitDisposition.BEFORE_COMMIT_FAILURE:
+            return Result.BEFORE_COMMIT_FAILURE, None
+        self._snapshot = planned.after
+        return success, planned.row
+
+    async def mark_detached_restore(self, prepared: Reservation) -> tuple[Result, Reservation | None]:
+        """Record restore risk only after a renewed independent current hold and earmark."""
+        return await self._mark_restore(prepared, arm_task=None)
+
+    async def mark_restore_for_final(self, prepared: Reservation) -> RestoreFinalAllowance | None:
+        """Arm only after this driver's original, direct restore-risk ACK."""
+        if not self._on_owner_loop() or (task := asyncio.current_task()) is None:
+            return None
+        status, _ = await self._mark_restore(prepared, arm_task=task)
+        return self._allowance if status is Result.RESTORE_RISK and type(self._allowance) is RestoreFinalAllowance else None
+
+    async def _mark_restore(
+        self, prepared: Reservation, *, arm_task: object | None,
+    ) -> tuple[Result, Reservation | None]:
+        if not self._on_owner_loop() or self._fenced or self.busy or self._restore_prepared_basis is None:
+            return Result.UNKNOWN, None
+        before, prior, previous_selection = self._restore_prepared_basis
+        if prior is not prepared or before is not self._snapshot or prior.restore is None:
+            return Result.DENIED, None
+        request = prior.restore.request
+
+        self._pending = True
+        try:
+            selection = self._selected_restore()
             if (
-                latest is None or latest != selection or not self._restore_evidence_matches(prior, request, latest)
-                or self._selected_restore() != latest or self._fenced or self._snapshot is not before or result is CommitDisposition.UNKNOWN
+                selection is None or selection.scope is None or selection.permit != prior.restore.authorization
+                or not self._restore_evidence_matches(prior, request, selection)
+                or not renewed_restore_selection(previous_selection, selection, revision=before.revision)
             ):
-                self.fence()
+                return Result.DENIED, None
+            planned = plan_restore_mark(before, prior, before.revision, selection.scope, selection.held)
+            if planned is None:
+                return Result.DENIED, None
+            if self._fenced or self._snapshot is not before or self._selected_restore() != selection:
                 return Result.UNKNOWN, None
-            if result is CommitDisposition.BEFORE_COMMIT_FAILURE:
-                return Result.BEFORE_COMMIT_FAILURE, None
-            self._snapshot = planned.after
-            return Result.RESTORE_PREPARED, planned.row
+            self._restore_prepared_basis = None
+            outcome = await self._commit_restore(planned, prior, request, selection, Result.RESTORE_RISK)
+            if arm_task is not None and outcome[0] is Result.RESTORE_RISK and outcome[1] is not None:
+                self._arm_allowance(RestoreFinalAllowance(outcome[1], self._snapshot, self._driver, arm_task, selection))
+            return outcome
+        except asyncio.CancelledError:
+            self.fence()
+            raise
+        except Exception:
+            self.fence()
+            return Result.UNKNOWN, None
+        finally:
+            self._pending = False
+
+
+    def _selected_restore_event(
+        self, row: Reservation, selection: DetachedRestoreSelection,
+    ) -> AdmittedEvent | None:
+        saved, scope = row.restore, selection.scope
+        if self._source is None or saved is None or saved.mark_revision is None or scope is None:
+            return None
+        return self._source.select_admission(saved.action, scope.binding, saved.mark_revision)
+
+    def consume_restore_for_admission(
+        self, allowance: RestoreFinalAllowance, request: RestoreRequest, invoke: Callable[[Reservation, Action], _T],
+    ) -> tuple[_T | None, RestoreAdmissionWitness | None]:
+        """One inert restore callback after a new held sample and reselected authority."""
+        if type(allowance) is not RestoreFinalAllowance or not self._consume_allowance(allowance) or self._source is None:
+            return None, None
+        row, previous = allowance.row, allowance._selection
+        saved = row.restore
+        if (
+            type(request) is not RestoreRequest or saved is None or saved.request != request
+            or saved.phase is not RestorePhase.RISK or saved.marked is None
+            or saved.mark_revision != self._snapshot.revision or previous.held is None
+        ):
+            return None, None
+        self._pending = True
+        try:
+            current = self._selected_restore()
+            if (
+                current is None or current.permit != saved.authorization or current.scope is None or current.held is None
+                or not renewed_restore_selection(previous, current, revision=self._snapshot.revision)
+                or not self._restore_evidence_matches(row, request, current)
+                or not correlated_reading_matches(row, current.scope, current.held)
+                or current.held.sequence <= previous.held.sequence
+                or current.held.observed.seconds <= saved.marked.now.seconds
+                or self._selected_restore_event(row, current) is not None
+                or not self._same_final_owner(allowance) or self._selected_restore() != current or self._fenced
+            ):
+                return None, None
+            result = invoke(row, saved.action)
+            if isawaitable(result):
+                if iscoroutine(result):
+                    result.close()
+                return None, None
+            if result is None or not self._same_final_owner(allowance) or self._selected_restore() != current or self._fenced:
+                return None, None
+            witness = RestoreAdmissionWitness(allowance, current)
+            self._admission_witness = witness
+            self._loop.call_soon(self._expire_admission, witness)
+            return result, witness
+        except Exception:
+            return None, None
+        finally:
+            self._pending = False
+
+    async def record_detached_restore_admission(
+        self, witness: RestoreAdmissionWitness, event: AdmittedEvent | None,
+    ) -> tuple[Result, Reservation | None]:
+        """Record only a source-issued causal restore event, not an outcome or release."""
+        if (not self._on_owner_loop() or type(witness) is not RestoreAdmissionWitness
+                or self._admission_witness is not witness):
+            return Result.UNKNOWN, None
+        self._admission_witness = None
+        row, selection = witness.row, witness._selection
+        saved, scope, held = row.restore, selection.scope, selection.held
+        if (
+            not self._same_final_owner(witness._allowance) or saved is None or scope is None or held is None
+            or type(event) is not AdmittedEvent
+        ):
+            return Result.UNKNOWN, None
+        self._pending = True
+        try:
+            exact = self._selected_restore_event(row, selection)
+            if (
+                type(exact) is not AdmittedEvent or exact != event
+                or not self._restore_evidence_matches(row, saved.request, selection)
+                or self._selected_restore() != selection or not self._same_final_owner(witness._allowance)
+            ):
+                return Result.UNKNOWN, None
+            planned = plan_restore_admission(self._snapshot, row, scope, held, event)
+            if planned is None:
+                return Result.UNKNOWN, None
+            outcome = await self._commit_restore(planned, row, saved.request, selection, Result.RESTORE_ADMITTED,
+                                                 restore_event=event)
+            return outcome if outcome[0] is Result.RESTORE_ADMITTED else (Result.UNKNOWN, None)
         except asyncio.CancelledError:
             self.fence()
             raise

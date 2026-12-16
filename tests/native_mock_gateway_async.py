@@ -5,6 +5,17 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from tests.native_mock_gateway import (
+    MockEnvelope,
+    MockRequest,
+    MockRestoreContext,
+    MockSelectedContext,
+    _admitted_event,
+    _current_selected,
+    _mock_scope,
+    _same_restore,
+)
+
 from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
     FakeReceipt,
     FinalDisposition,
@@ -13,19 +24,25 @@ from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
     Step,
     complete_mock_gateway,
 )
-from tests.native_mock_gateway import (
-    MockEnvelope,
-    MockRequest,
-    MockSelectedContext,
-    _admitted_event,
-    _current_selected,
-    _mock_scope,
+from tests.native_mock_journal import (
+    Action,
+    AdmittedEvent,
+    Reservation,
+    RestoreRequest,
+    Result,
+    SelectedMockScope,
 )
-from tests.native_mock_journal import AdmittedEvent, Reservation, Result, SelectedMockScope
 
 if TYPE_CHECKING:
     from tests.native_mock_endpoint_journal import EndpointJournalSource
-    from tests.native_mock_prepared_async import AdmissionWitness, DetachedPrepared, FinalAllowance
+
+    from tests.native_mock_prepared_async import (
+        AdmissionWitness,
+        DetachedPrepared,
+        FinalAllowance,
+        RestoreAdmissionWitness,
+        RestoreFinalAllowance,
+    )
 
 
 async def run_detached_mock_gateway(
@@ -111,5 +128,67 @@ async def run_detached_mock_gateway(
         return status
     result, persisted = await journal.record_detached_admission(witness, event)
     if result is Result.ADMITTED and persisted is not None and persisted.admission == event:
+        return GatewayStatus.MOCK_ADMISSION_RECORDED
+    return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
+
+
+async def run_detached_mock_restore(
+    confirmed: Reservation,
+    request: RestoreRequest,
+    journal: DetachedPrepared,
+    select_current: Callable[[], MockRestoreContext],
+    source: EndpointJournalSource,
+) -> GatewayStatus:
+    """Use a separate scoped restore permission and the same inert FINAL entry point."""
+    initial = select_current()
+    permit = initial.permit
+    if permit is None or not _same_restore(request, permit, initial):
+        return GatewayStatus.DENIED
+    result, prepared = await journal.prepare_detached_restore(confirmed, request)
+    if result is Result.EXISTING:
+        return GatewayStatus.EXISTING
+    if result is Result.UNKNOWN:
+        return GatewayStatus.PREPARE_UNKNOWN
+    if result is not Result.RESTORE_PREPARED or prepared is None:
+        return GatewayStatus.DENIED
+
+    if not _same_restore(request, permit, select_current()):
+        return GatewayStatus.DENIED
+    allowance = await journal.mark_restore_for_final(prepared)
+    if allowance is None or not await journal.verify_restore_final(allowance):
+        return GatewayStatus.MARKER_UNKNOWN
+
+    event: AdmittedEvent | None = None
+    witness: RestoreAdmissionWitness | None = None
+
+    def final(
+        candidate: RestoreRequest, verified: RestoreFinalAllowance, invoke: Callable[[MockEnvelope], FakeReceipt],
+    ) -> FinalDisposition:
+        nonlocal event, witness
+
+        def collect(locked: Reservation, restore_action: Action) -> AdmittedEvent | None:
+            current = select_current()
+            saved = locked.restore
+            if (
+                saved is None or locked.action != candidate.held_action
+                or saved.authorization != permit or saved.action != restore_action
+                or type(saved.mark_revision) is not int
+                or not _same_restore(candidate, permit, current)
+            ):
+                return None
+            return _admitted_event(source, MockEnvelope(restore_action, current.scope.binding, saved.mark_revision), invoke)
+
+        # Only the distinct, consumed restore allowance may reach this callback.
+        event, witness = journal.consume_restore_for_admission(verified, candidate, collect)
+        return FinalDisposition.UNKNOWN
+
+    status = complete_mock_gateway(request, Step(Phase.NEW, allowance), final, source.endpoint.invoke)
+    if event is None or witness is None:
+        return status
+    result, persisted = await journal.record_detached_restore_admission(witness, event)
+    if (
+        result is Result.RESTORE_ADMITTED and persisted is not None
+        and persisted.restore is not None and persisted.restore.event == event
+    ):
         return GatewayStatus.MOCK_ADMISSION_RECORDED
     return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
