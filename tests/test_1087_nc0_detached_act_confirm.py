@@ -6,12 +6,17 @@ from pathlib import Path
 from threading import Event
 
 import pytest
+
+from custom_components.daikin_cycle_ml.engine.native_backend_contract import Writers
+from homeassistant.core import HomeAssistant
+from tests import native_mock_prepared_async as detached
 from tests.native_mock_detached_act import DetachedActSelection
 from tests.native_mock_endpoint import IndependentMockEndpoint
 from tests.native_mock_endpoint_journal import EndpointJournalSource
 from tests.native_mock_gateway import MockEnvelope
 from tests.native_mock_journal import Phase, RestoreRequest, Result
 from tests.native_mock_journal_file import SnapshotFile
+from tests.native_mock_prepared_async import DetachedActObservation, DetachedPrepared
 from tests.test_1087_native_mock_gateway_act import (
     ACT,
     ACT_BACKEND,
@@ -25,16 +30,11 @@ from tests.test_1087_native_mock_gateway_act import (
 )
 from tests.test_nc0_fake_reservation import ELIGIBLE
 
-from custom_components.daikin_cycle_ml.engine.native_backend_contract import Writers
-from homeassistant.core import HomeAssistant
-from tests import native_mock_prepared_async as detached
-from tests.native_mock_prepared_async import DetachedActObservation, DetachedPrepared
-
 
 @pytest.mark.parametrize("cut", [
     "exact-post-expiry", "copied-row", "missing", "same-sequence", "other-cause", "wrong-value",
     "external", "owner-change", "wrong-revision", "stale-backend", "unselected", "owner-during-ack", "superseded",
-    "superseded-during-ack",
+    "superseded-during-ack", "stale-selector", "stale-selector-during-ack",
 ])
 async def test_exact_act_confirmation_uses_observation_not_fresh_command_authority(
     hass: HomeAssistant, tmp_path: Path, cut: str, monkeypatch: pytest.MonkeyPatch,
@@ -96,6 +96,9 @@ async def test_exact_act_confirmation_uses_observation_not_fresh_command_authori
             current = replace(current, expected_revision=4)
         elif cut == "stale-backend":
             current = replace(current, backend=replace(current.backend, observed=NOW))
+        elif cut == "stale-selector":
+            # A stale selector still declares the old observation at the same tick.
+            assert endpoint.observe(endpoint_event, ACT.original) is not None
         elif cut == "superseded":
             clock[0] = replace(clock[0], seconds=clock[0].seconds + 1)
             newer = endpoint.observe(endpoint_event, ACT.original)
@@ -137,7 +140,8 @@ async def test_exact_act_confirmation_uses_observation_not_fresh_command_authori
                     latest = source.select_readback(event, newer.sequence)
                     assert latest is not None and latest.sequence > independent.sequence
                     assert latest.observed == independent.observed and latest.value != independent.value
-                    chosen_observation[0] = replace(current, latest_reading=latest)
+                    if cut != "stale-selector-during-ack":
+                        chosen_observation[0] = replace(current, latest_reading=latest)
             finally:
                 allow_return.set()
                 result, confirmed = await task

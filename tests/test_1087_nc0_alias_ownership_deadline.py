@@ -1,5 +1,6 @@
 """One offline mock lease for independently selected HA aliases and Ask deadlines."""
 
+import asyncio
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -48,7 +49,7 @@ from tests.test_1087_native_mock_gateway_integration import (
 )
 
 
-@pytest.mark.parametrize("cut", ["competing", "fresh", "expired", "missing-after-mark", "sibling-after-mark"])
+@pytest.mark.parametrize("cut", ["competing", "simultaneous", "fresh", "expired", "missing-after-mark", "sibling-after-mark"])
 async def test_selected_alias_contest_uses_one_durable_mock_lease(
     hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cut: str,
 ) -> None:
@@ -94,7 +95,7 @@ async def test_selected_alias_contest_uses_one_durable_mock_lease(
     assert a[2].binding.resource == b[2].binding.resource == ACTION.owner.resource
     assert a[0].action.owner == b[0].action.owner == ACTION.owner
 
-    active = a if cut in {"competing", "sibling-after-mark"} else b
+    active = a if cut in {"competing", "simultaneous", "sibling-after-mark"} else b
     entries = (a[2], b[2])
     lease = await hass.async_add_executor_job(SnapshotFile.create_pristine, tmp_path, EMPTY)
     sources = {i[2].entry_id: EndpointJournalSource(i[3]) for i in (a, b)}
@@ -123,8 +124,16 @@ async def test_selected_alias_contest_uses_one_durable_mock_lease(
             assert selected != a[2].binding and selected.resource == a[2].binding.resource
         return selected
 
+    started, resume = asyncio.Event(), asyncio.Event()
+
+    async def execute(work):
+        if cut == "simultaneous" and not started.is_set():
+            started.set()
+            await resume.wait()
+        return await hass.async_add_executor_job(work)
+
     driver = DetachedPrepared(
-        lease, EMPTY, hass.async_add_executor_job, gate, select_scope, source=sources[active[2].entry_id],
+        lease, EMPTY, execute, gate, select_scope, source=sources[active[2].entry_id],
     )
     marked_bytes = []
     real_mark = driver.mark_for_final
@@ -159,7 +168,20 @@ async def test_selected_alias_contest_uses_one_durable_mock_lease(
     unsubscribe = hass.bus.async_listen(EVENT_CALL_SERVICE, observe_service)
     try:
         initial = lease.path.read_bytes()
-        first = await run()
+        if cut == "simultaneous":
+            winner = asyncio.create_task(run())
+            try:
+                await asyncio.wait_for(started.wait(), 5)
+                active = b
+                assert await run() is GatewayStatus.DENIED
+                assert driver.busy and lease.path.read_bytes() == initial
+                assert a[3].invocations == b[3].invocations == 0
+            finally:
+                active = a
+                resume.set()
+                first = await winner
+        else:
+            first = await run()
         if cut == "expired":
             assert first is GatewayStatus.DENIED and reserve.await_count == mark.await_count == 0
             assert lease.path.read_bytes() == initial and b[3].invocations == 0
@@ -175,12 +197,12 @@ async def test_selected_alias_contest_uses_one_durable_mock_lease(
             assert marked_bytes == [lease.path.read_bytes()]
         else:
             assert first is GatewayStatus.MOCK_ADMISSION_RECORDED and active[3].invocations == 1
-            assert reserve.await_count == mark.await_count == 1
-        if cut == "competing":
+            assert reserve.await_count == 1 + int(cut == "simultaneous") and mark.await_count == 1
+        if cut in {"competing", "simultaneous"}:
             owned = lease.path.read_bytes()
             active = b
             assert await run() is GatewayStatus.DENIED
-            assert reserve.await_count == 2 and mark.await_count == 1
+            assert reserve.await_count == 2 + int(cut == "simultaneous") and mark.await_count == 1
             assert lease.path.read_bytes() == owned and a[3].invocations == 1 and b[3].invocations == 0
         live = driver.snapshot()
         assert live is not None
@@ -188,7 +210,7 @@ async def test_selected_alias_contest_uses_one_durable_mock_lease(
             assert live == EMPTY
         else:
             (row,) = live.rows
-            assert row.action == (a if cut in {"competing", "sibling-after-mark"} else b)[0].action
+            assert row.action == (a if cut in {"competing", "simultaneous", "sibling-after-mark"} else b)[0].action
             if cut in {"missing-after-mark", "sibling-after-mark"}:
                 assert row.phase is Phase.DISPATCH_RISK
                 assert row.admission is None and row.confirmed_at is None and row.restore is None
