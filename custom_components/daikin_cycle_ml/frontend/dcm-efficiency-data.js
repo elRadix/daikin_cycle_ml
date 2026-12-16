@@ -338,6 +338,7 @@
     live.mode = isOn("dhw_active") ? "dhw" : mode;
     live.defrost = isOn("defrost_active");
     live.buh = isOn("buh_active");
+    live.compressorOffWithoutAux = st("compressor_running")?.state === "off" && !live.defrost && !isOn("dhw_active") && !live.buh;
     /* the unit runs the backup heater during a defrost and while it wins the
        water temperature back: part of the defrost, nothing to act on */
     const lastDefrost = num(at("defrost_count_today").last_defrost_ts);

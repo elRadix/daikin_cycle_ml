@@ -166,7 +166,7 @@
     if (L.mode === "dhw") return v("info", "w_dhw", p);
     if (S.buhAbove !== null && L.lwt > S.buhAbove) return v("watch", "w_buh_zone", p);
     if (L.dt === null) return v("info", "w_no_dt", p);
-    if (L.mode !== "heating" || dtComparisonPaused(L, m.now)) return v("info", "w_dt_observed", p);
+    if (L.mode !== "heating" || L.compressorOffWithoutAux || dtComparisonPaused(L, m.now)) return v("info", "w_dt_observed", p);
     if (L.dt < DT.low) {
       const design = L.kw !== null && L.kw > 0 ? (L.kw / (4.186 * DT.design)) * 60 : null;
       const belowFlowLimit = L.flow !== null && L.flow > 0 && S.minFlow !== null
@@ -194,6 +194,9 @@
     const p = { flow: r1(L.flow), min: S.minFlow, dt: r1(L.dt) };
     if (!L.running) return v("info", "h_idle", p);
     if (L.hydraulicsUnavailable || L.flow === null || L.flow < 0) return v("info", "h_no_sensor", p);
+    /* A still-open cycle is not proof of demand once the compressor
+       reports off. Keep measured flow visible without claiming a fault. */
+    if (L.compressorOffWithoutAux) return v("info", "h_observed", p);
     if (L.flow === 0) return v("bad", "h_no_flow", p);
     if (L.mode !== "heating" || L.defrost) return v("info", "h_observed", p);
     if (S.minFlow !== null && L.flow < S.minFlow) return v("bad", "h_below_min", p);

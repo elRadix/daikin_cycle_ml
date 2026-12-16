@@ -18,6 +18,9 @@
   hybrid heating session. Diagnostics show report age and eligibility for each
   mapped phase input; missing time stays unknown (#1138).
 
+- Suppress Efficiency card flow warnings when the compressor reports off and
+  the open cycle has no reported auxiliary activity (#1173).
+
 ## [1.41.0] - 2026-12-15
 
 ### Added
