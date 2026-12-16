@@ -49,7 +49,10 @@ is from good, up to its maximum; the score is 100 minus the sum, rounded,
 - The thresholds are the options `good_run_threshold_min`,
   `good_dt_threshold_k`, `good_off_threshold_min` and
   `short_cycle_ratio_threshold`.
-- Missing data costs nothing (no ΔT, no ΔT penalty).
+- Missing data costs nothing (no ΔT, no ΔT penalty). The ΔT reference is
+  a scoring setting, not a required minimum for the equipment. Low ΔT
+  can be normal at low heating output; a score deduction alone does not
+  establish a hydraulic fault or justify changing pump speed.
 - The backup heater on a legionella run (tank at 60 °C or more) costs
   nothing when *No backup-heater penalty for legionella runs* is on.
 - **Segments.** A heating ↔ hot-water switch, or the 48 h cap, closes one
