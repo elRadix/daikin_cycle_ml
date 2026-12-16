@@ -839,6 +839,8 @@ class FakeReservationStore:
         reading: CorrelatedMockReadback | None, fault: Fault = Fault.NONE,
     ) -> tuple[Result, Reservation | None]:
         """Clear only the exact active fence and keep all consumed keys as tombstones."""
+        from tests.native_mock_prepared_plan import plan_restore_released
+
         with self._lock:
             state = self._snapshot
             if not self._lineage_valid(state) or state.revision != expected_revision:
@@ -850,30 +852,23 @@ class FakeReservationStore:
             if saved.phase in (RestorePhase.RELEASED, RestorePhase.UNRESOLVED):
                 return Result.EXISTING, row
             event = saved.event
-            restored = (
-                saved.phase is RestorePhase.ADMITTED and event is not None
-                and self._current_owner(state, action) and self._scope_valid(saved.action, selected)
-                and self._selected(self._authority.scopes, selected)
-                and binding_matches(saved.binding, selected.binding) and saved.marked is not None
-                and saved.marked.limits == selected.limits
-                and type(reading) is CorrelatedMockReadback and reading.independently_observed is True
-                and self._selected_reading(event, reading) and self._value_links_to_event(event, reading, selected.limits)
-                and sample_fresh(event.observed, MAX_MOCK_EVIDENCE_AGE_S, selected.now)
-                and sample_fresh(reading.observed, MAX_MOCK_EVIDENCE_AGE_S, selected.now)
+            planned = (
+                plan_restore_released(state, row, selected, reading)
+                if event is not None and self._selected(self._authority.scopes, selected)
+                and type(reading) is CorrelatedMockReadback and self._selected_reading(event, reading)
+                else None
             )
-            outcome = replace(row, restore=replace(
-                saved, phase=RestorePhase.RELEASED if restored else RestorePhase.UNRESOLVED,
-                released_reading=reading if restored else None,
-            ))
-            next_snapshot = replace(
-                state, revision=state.revision + 1, rows=tuple(outcome if known is row else known for known in state.rows),
-                in_flight=(state.in_flight - {action.owner.resource}) if restored else state.in_flight,
-            )
-            error = self._save(state, next_snapshot, fault)
-            if error is not Result.BEFORE_COMMIT_FAILURE:
+            if planned is not None:
+                error = self._save(planned.before, planned.after, fault)
+                if error is not Result.BEFORE_COMMIT_FAILURE:
+                    self._restore_handoff_permits.pop(action.action_id, None)
+                return (error, None) if error is not None else (Result.RELEASED, planned.row)
+
+            outcome = replace(row, restore=replace(saved, phase=RestorePhase.UNRESOLVED, released_reading=None))
+            committed = self._commit_row(state, row, outcome, Result.RESTORE_UNRESOLVED, fault)
+            if committed[0] is not Result.BEFORE_COMMIT_FAILURE:
                 self._restore_handoff_permits.pop(action.action_id, None)
-            return ((error, None) if error is not None else
-                    (Result.RELEASED if restored else Result.RESTORE_UNRESOLVED, outcome))
+            return committed
 
     def record_outcome(
         self, action: Action, expected_revision: int, proof: Readback | None,

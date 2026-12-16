@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from tests.native_mock_gateway import (
@@ -132,6 +133,14 @@ async def run_detached_mock_gateway(
     return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
 
 
+@dataclass(frozen=True, slots=True)
+class DetachedMockRestoreOutcome:
+    """A direct fixture result, not a reconstruction from a recovered store."""
+
+    status: GatewayStatus
+    admitted: Reservation | None = None
+
+
 async def run_detached_mock_restore(
     confirmed: Reservation,
     request: RestoreRequest,
@@ -139,24 +148,35 @@ async def run_detached_mock_restore(
     select_current: Callable[[], MockRestoreContext],
     source: EndpointJournalSource,
 ) -> GatewayStatus:
+    """Preserve the status-only fixture interface."""
+    return (await run_detached_mock_restore_admission(confirmed, request, journal, select_current, source)).status
+
+
+async def run_detached_mock_restore_admission(
+    confirmed: Reservation,
+    request: RestoreRequest,
+    journal: DetachedPrepared,
+    select_current: Callable[[], MockRestoreContext],
+    source: EndpointJournalSource,
+) -> DetachedMockRestoreOutcome:
     """Use a separate scoped restore permission and the same inert FINAL entry point."""
     initial = select_current()
     permit = initial.permit
     if permit is None or not _same_restore(request, permit, initial):
-        return GatewayStatus.DENIED
+        return DetachedMockRestoreOutcome(GatewayStatus.DENIED)
     result, prepared = await journal.prepare_detached_restore(confirmed, request)
     if result is Result.EXISTING:
-        return GatewayStatus.EXISTING
+        return DetachedMockRestoreOutcome(GatewayStatus.EXISTING)
     if result is Result.UNKNOWN:
-        return GatewayStatus.PREPARE_UNKNOWN
+        return DetachedMockRestoreOutcome(GatewayStatus.PREPARE_UNKNOWN)
     if result is not Result.RESTORE_PREPARED or prepared is None:
-        return GatewayStatus.DENIED
+        return DetachedMockRestoreOutcome(GatewayStatus.DENIED)
 
     if not _same_restore(request, permit, select_current()):
-        return GatewayStatus.DENIED
+        return DetachedMockRestoreOutcome(GatewayStatus.DENIED)
     allowance = await journal.mark_restore_for_final(prepared)
     if allowance is None or not await journal.verify_restore_final(allowance):
-        return GatewayStatus.MARKER_UNKNOWN
+        return DetachedMockRestoreOutcome(GatewayStatus.MARKER_UNKNOWN)
 
     event: AdmittedEvent | None = None
     witness: RestoreAdmissionWitness | None = None
@@ -184,11 +204,35 @@ async def run_detached_mock_restore(
 
     status = complete_mock_gateway(request, Step(Phase.NEW, allowance), final, source.endpoint.invoke)
     if event is None or witness is None:
-        return status
+        return DetachedMockRestoreOutcome(status)
     result, persisted = await journal.record_detached_restore_admission(witness, event)
     if (
         result is Result.RESTORE_ADMITTED and persisted is not None
         and persisted.restore is not None and persisted.restore.event == event
     ):
-        return GatewayStatus.MOCK_ADMISSION_RECORDED
-    return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
+        return DetachedMockRestoreOutcome(GatewayStatus.MOCK_ADMISSION_RECORDED, persisted)
+    return DetachedMockRestoreOutcome(GatewayStatus.HANDOFF_OUTCOME_UNKNOWN)
+
+
+async def settle_detached_mock_restore(
+    outcome: DetachedMockRestoreOutcome,
+    selected_sequence: int,
+    journal: DetachedPrepared,
+    source: EndpointJournalSource,
+) -> tuple[Result, Reservation | None]:
+    """Select later independent observation and attempt release without a fake callback."""
+    admitted = outcome.admitted
+    if (
+        outcome.status is not GatewayStatus.MOCK_ADMISSION_RECORDED or admitted is None
+        or admitted.restore is None or admitted.restore.event is None
+    ):
+        return Result.UNKNOWN, None
+
+    reading = None
+    if type(selected_sequence) is int:
+        try:
+            reading = source.select_readback(admitted.restore.event, selected_sequence)
+        except Exception:
+            # Treat selector failure as missing evidence; the journal keeps the hold.
+            pass
+    return await journal.settle_detached_restore(admitted, reading)
