@@ -145,11 +145,11 @@
     return { design, low: Math.round(design * 6) / 10, high: design + 3 };
   }
 
-  /* Reuse the tracker’s existing transition windows only to withhold
-     a comparison. Their absence does not prove a stable hydraulic sample. */
+  /* Reuse the tracker’s transition windows and a reported reverse ΔT
+     only as vetoes. Their absence does not prove a stable, fresh sample. */
   function dtComparisonPaused(L, now) {
     const runAge = now - L.started;
-    return L.buh
+    return L.buh || L.dtSigned < 0
       || (Number.isFinite(L.started) && L.started > 0 && runAge >= 0 && runAge < LIMITS.settle_min * 60)
       || (Number.isFinite(L.sinceDefrost) && L.sinceDefrost >= 0 && L.sinceDefrost < LIMITS.recover_min * 60);
   }

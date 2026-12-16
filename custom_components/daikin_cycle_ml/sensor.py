@@ -58,6 +58,9 @@ from .engine.thermal import (
     dt_from_attrs as _dt_from_attrs,
 )
 from .engine.thermal import (
+    dt_signed_from_attrs as _dt_signed_from_attrs,
+)
+from .engine.thermal import (
     flow_from_attrs as _flow_from_attrs,
 )
 from .engine.thermal import (
@@ -368,7 +371,8 @@ def _attrs_thermal_power_live(
     power_w = s.power_w
     cop = s.cop
     flow_lmin = _flow_from_attrs(s.attrs)
-    dt_k = _dt_from_attrs(s.attrs)
+    dt_signed_k = _dt_signed_from_attrs(s.attrs)
+    dt_k = abs(dt_signed_k) if dt_signed_k is not None else None
     rps = _rps_from_attrs(s.attrs)
     _, source = _compute_thermal_power_live(
         power_w=power_w, cop=cop, flow_lmin=flow_lmin,
@@ -381,6 +385,7 @@ def _attrs_thermal_power_live(
         "input_cop": cop,
         "input_flow_lmin": flow_lmin,
         "input_dt_k": dt_k,
+        "input_dt_signed_k": dt_signed_k,
         "input_rps": rps,
         "calculation_source": source,
         **_live_temps(s, c),

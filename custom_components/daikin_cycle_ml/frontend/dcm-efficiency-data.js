@@ -127,7 +127,7 @@
     a = state === "unavailable" ? {} : (a || {});
     return {
       t, kw: num(state), power: num(a.input_power_w), cop: num(a.input_cop),
-      flow: num(a.input_flow_lmin), dt: num(a.input_dt_k), rps: num(a.input_rps),
+      flow: num(a.input_flow_lmin), dt: num(a.input_dt_k), dtSigned: num(a.input_dt_signed_k), rps: num(a.input_rps),
       lwt: num(a.lwt_c), ret: num(a.return_c), out: num(a.outdoor_c),
       sp: num(a.lw_setpoint_c), room: num(a.room_c), roomSp: num(a.room_setpoint_c),
       liquid: num(a.refrigerant_liquid_c),
