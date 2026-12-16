@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- In AUTO source mode, withhold hydraulic advice that uses flow or water
+  temperatures borrowed from an unavailable composite sensor (#1173).
+
 - Ignore cached flow and ΔT for Efficiency advice when the selected
   composite sensor reports unavailable or unknown (#1173).
 

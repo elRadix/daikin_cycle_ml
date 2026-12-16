@@ -47,6 +47,7 @@ from .const import (
     ATTR_DHW_TANK_TEMP,
     ATTR_FLOW_SENSOR,
     ATTR_INDOOR_AMBIENT_R1T,
+    ATTR_INLET_WATER_R4T,
     ATTR_INV_FREQUENCY_RPS,
     ATTR_LEAVING_WATER_AFTER_BUH,
     ATTR_LEAVING_WATER_BEFORE_BUH,
@@ -225,6 +226,7 @@ from .engine.thermal import (
     boiler_signals_trusted as _boiler_signals_trusted,
 )
 from .engine.thermal import compute_thermal_power_live as _compute_thermal_power_live
+from .engine.thermal import dt_supply_input
 from .engine.thermal import dhw_tank_temp_from_attrs as _dhw_tank_temp_from_attrs
 from .engine.thermal import dt_from_attrs as _dt_from_attrs
 from .engine.thermal import flow_reversed as _flow_reversed
@@ -347,6 +349,7 @@ class DataSnapshot:
     source_entity_ids: tuple[str, ...] | None = None
     # Explicit availability of the selected composite source, not a freshness proof.
     hydraulics_source_unavailable: bool = False
+    unavailable_hydraulic_inputs: tuple[str, ...] = ()
 
 
 # --- FEAT-2: live thermal power helpers ---
@@ -945,6 +948,7 @@ class _AutoSourceChoice:
     ind_cov: int
     reason: str
     ind_attribute_entities: dict[str, str] = field(default_factory=dict)
+    unavailable_hydraulic_inputs: tuple[str, ...] = ()
 
 
 def _instrument_tick(  # MYPY-FIX-V1224
@@ -2636,10 +2640,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # be the same unit. An unregistered or separate device cannot
         # supplement the individual source, even on a coverage tie.
         supplemented = 0
+        unavailable_hydraulic_inputs: list[str] = []
         if chosen == "individual" and mono_attrs and self._same_telemetry_device(ind_entity_ids):
             extra = {k: v for k, v in mono_attrs.items() if k not in ind_attrs}
             supplemented = len(extra)
             ind_attrs = {**extra, **ind_attrs}
+            # Keep raw fallback telemetry and the detector unchanged. Mark
+            # only the actual hydraulic inputs borrowed from this unavailable
+            # source, not a split reading or an unused composite alias.
+            if getattr(mono_state, "state", None) in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+                if ATTR_FLOW_SENSOR in extra:
+                    unavailable_hydraulic_inputs.append("flow")
+                if ATTR_INLET_WATER_R4T in extra:
+                    unavailable_hydraulic_inputs.append("return")
+                if (supply := dt_supply_input(ind_attrs)) is not None and supply[0] in extra:
+                    unavailable_hydraulic_inputs.append("supply")
 
         if chosen != self._auto_last_chosen:
             if self._auto_last_chosen:
@@ -2667,6 +2682,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ind_missing=ind_missing, ind_entity_ids=ind_entity_ids,
             mono_cov=mono_cov, ind_cov=ind_cov, reason=reason,
             ind_attribute_entities=dict(getattr(ind, "entity_ids", {})),
+            unavailable_hydraulic_inputs=tuple(unavailable_hydraulic_inputs),
         )
 
     async def _resolve_dhw_present(self) -> bool:
@@ -2778,6 +2794,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     snap.attrs = attrs
                     snap.missing_attrs = list(choice.ind_missing)
                     snap.source_entity_ids = choice.ind_entity_ids
+                    snap.unavailable_hydraulic_inputs = choice.unavailable_hydraulic_inputs
                     report = latest_source_report(self.hass.states, snap.source_entity_ids)
                     if report:
                         snap.last_success_ts = report
