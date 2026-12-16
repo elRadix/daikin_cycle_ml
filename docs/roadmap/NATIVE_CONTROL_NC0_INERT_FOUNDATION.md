@@ -86,6 +86,14 @@ read-only reconciliation and never reissue a permit. Prefer existing
 repository storage/lifecycle primitives where they can prove the contract.
 Do not add a competing database architecture or claim power-loss guarantees.
 
+The mock file journal uses the same private bounded atomic byte helper as
+the unregistered snapshot-worker candidate. The worker tests establish
+single-operation fencing, no queuing, and no late acknowledgment after
+stop or cancellation. The injected worker and its external lease must
+drain before another owner can reopen. The offline two-entry test supplies
+generation evidence to fake ports manually; it does not wire native
+behavior into Home Assistant's lifecycle or qualify a deployed store.
+
 ## 4. Specify compound roles without enabling them
 
 A tagged union bounded in members and serialized bytes must distinguish

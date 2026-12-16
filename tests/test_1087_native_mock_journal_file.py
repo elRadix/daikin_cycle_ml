@@ -7,6 +7,8 @@ import subprocess
 import sys
 
 import pytest
+from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import CommitDisposition
+from custom_components.daikin_cycle_ml.storage import native_control_snapshot_io as snapshot_io
 
 from tests.native_mock_journal import FakeReservationStore, Fault, Phase, RestorePhase, Result
 from tests.native_mock_journal_file import FixtureUnavailable, SIZE_LIMIT, SnapshotFile
@@ -152,10 +154,10 @@ def test_uncertain_after_replace_never_grants_live_marker_permit(tmp_path, monke
         journal = FakeReservationStore(BASE, authority=AUTHORITY, persistence=lease)
         assert journal.reserve(ACTION, ELIGIBLE)[0] is Result.PREPARED
 
-        def uncertain():
+        def uncertain(_directory):
             raise OSError("injected post-replace failure")
 
-        monkeypatch.setattr(lease, "_sync_dir", uncertain)
+        monkeypatch.setattr(snapshot_io, "sync_directory", uncertain)
         assert journal.mark_correlated_dispatch_risk(ACTION, MARK, MARK_SCOPE) == (Result.UNKNOWN, None)
         assert journal.read_exact(ACTION) is None
         assert journal.with_correlated_dispatch_risk(
@@ -284,3 +286,60 @@ def test_live_lost_or_invalid_origin_fences_even_with_unchanged_snapshot(tmp_pat
         sentinel.write_bytes(expected_origin)
         assert journal.with_correlated_dispatch_risk(ACTION, 2, ACQUISITION, unexpected) == (Result.DENIED, None)
         assert lease.path.read_bytes() == saved_snapshot
+
+
+def test_snapshot_byte_bound_checked_before_disk_and_read_is_capped(tmp_path):
+    disk = tmp_path / "snapshot.json"
+    assert snapshot_io.replace_bytes(disk, b"x" * (SIZE_LIMIT + 1)).disposition is (
+        CommitDisposition.BEFORE_COMMIT_FAILURE
+    )
+    assert not disk.exists()
+    disk.write_bytes(b"0123456789")
+    assert snapshot_io.read_capped(disk, 4) == b"01234"
+    with pytest.raises(ValueError, match="byte bound"):
+        snapshot_io.read_capped(disk, SIZE_LIMIT + 1)
+
+
+@pytest.mark.parametrize(("cut", "disposition", "observed"), [
+    ("temp-open", CommitDisposition.BEFORE_COMMIT_FAILURE, b"old"),
+    ("file-sync", CommitDisposition.BEFORE_COMMIT_FAILURE, b"old"),
+    ("replace", CommitDisposition.UNKNOWN, b"old"),
+    ("directory-sync", CommitDisposition.UNKNOWN, b"new"),
+    ("none", CommitDisposition.ACKED, b"new"),
+])
+def test_atomic_bytes_at_real_io_boundaries(tmp_path, monkeypatch, cut, disposition, observed):
+    disk = tmp_path / "snapshot.json"
+    disk.write_bytes(b"old")
+    sync, replace_file = os.fsync, os.replace
+    milestones = []
+
+    def tracked_sync(fd):
+        stage = "directory-sync" if milestones else "file-sync"
+        milestones.append(stage)
+        assert disk.read_bytes() == (b"new" if stage == "directory-sync" else b"old")
+        if cut == stage:
+            raise OSError("injected fixture sync failure")
+        sync(fd)
+
+    def tracked_replace(source, destination):
+        milestones.append("replace")
+        assert source.parent == destination.parent == tmp_path
+        assert disk.read_bytes() == b"old" and source.read_bytes() == b"new"
+        if cut == "replace":
+            raise OSError("injected fixture replace failure")
+        replace_file(source, destination)
+
+    def unavailable_temp(*_args, **_kwargs):
+        raise OSError("injected fixture open failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", tracked_sync)
+        patch.setattr(os, "replace", tracked_replace)
+        if cut == "temp-open":
+            patch.setattr(snapshot_io, "NamedTemporaryFile", unavailable_temp)
+        assert snapshot_io.replace_bytes(disk, b"new") == snapshot_io.ByteReplaceResult(disposition, True)
+    phases = ["file-sync", "replace", "directory-sync"]
+    expected = [] if cut == "temp-open" else phases if cut == "none" else phases[:phases.index(cut) + 1]
+    assert milestones == expected
+    assert disk.read_bytes() == observed
+    assert list(tmp_path.iterdir()) == [disk]
