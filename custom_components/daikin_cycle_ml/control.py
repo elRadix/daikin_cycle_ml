@@ -867,8 +867,9 @@ class ControlTracker:
         self._save()
         auto = str(rec["automation"])
         if auto.startswith("automation.") and self.hass.services.has_service("automation", "trigger"):
+            # Let the caller publish approval before the automation reads the control sensor.
             self.hass.async_create_task(self.hass.services.async_call(
-                "automation", "trigger", {"entity_id": auto}, blocking=False))
+                "automation", "trigger", {"entity_id": auto}, blocking=False), eager_start=False)
         return rec
 
     async def _on_digest(self, _now: Any) -> None:
