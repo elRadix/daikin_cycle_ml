@@ -7124,7 +7124,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         ))
         _buh_7d_ratio = float(getattr(self, "_buh_7d_ratio", 0.0) or 0.0)
         is_buh_excessive = _buh_7d_ratio > _buh_thr
-        is_source_stale = self._source_stale_alert(snap)
+        is_source_stale = DaikinCycleMLCoordinator._source_stale_alert(self, snap)
         _ = SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS  # keep import used
         is_missing_attributes = len(getattr(snap, "missing_attrs", []) or []) > 0
         # PR F: P2 alert triggers (v1.9.0)
@@ -8060,7 +8060,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             if source_only:
                 from .binary_sensor import SOURCE_STALE_FACTOR
 
-                states = {"source_stale": self._source_stale_alert(snap)}
+                states = {"source_stale": DaikinCycleMLCoordinator._source_stale_alert(self, snap)}
                 ctx = {"source_stale": {"source_type": SOURCE_TYPE_P1P2}
                        if getattr(self, "source_type", None) == SOURCE_TYPE_P1P2 else {
                     "age_s": round(now - snap.last_success_ts, 1),
