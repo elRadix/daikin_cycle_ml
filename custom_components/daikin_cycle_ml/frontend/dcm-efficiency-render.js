@@ -232,9 +232,10 @@
       + tile(t.tile_save, f.n1(m.advice.saving) + " %") + tile(t.tile_trend, m.eff.trend === null ? "—" : f.n1(m.eff.trend) + " %") + `</div>`;
     s += P.ui.sec(ui, "curve-24h", t.strip24, "", "", P.charts.strip24(m.day, t, (ms) => f.time(ms)));
     const cop = L.cop10 !== null ? L.cop10 : L.cop, car = P.data.carnot(L.lwt, L.out);
-    const eta = cop !== null && car ? cop / car : null;
+    const hpRunning = L.running && !L.compressorOffWithoutAux;
+    const eta = hpRunning && cop !== null && car ? cop / car : null;
     const demand = P.assess.heatBalanceDemand(L);
-    const supply = !L.compressorOffWithoutAux && L.power !== null && L.cop !== null ? (L.power * L.cop) / 1000 : null;
+    const supply = hpRunning && L.power !== null && L.cop !== null ? (L.power * L.cop) / 1000 : null;
     const T = m.today, share = T.runtime_s > 0 && T.defrost_s !== null ? (T.defrost_s / T.runtime_s) * 100 : null;
     let e = `<div class="panels"><div class="panel"><div class="tl">${esc(t.carnot)}</div><div class="tv">${esc(eta === null ? "—" : f.n0(eta * 100) + " %")}</div>`
       + P.charts.gauge(eta === null ? null : eta * 100, 100, "#8E2463") + `<div class="ts">max COP ${esc(f.n1(car))}</div></div>`

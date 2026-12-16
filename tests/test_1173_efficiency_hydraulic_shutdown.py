@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+from datetime import datetime
 
 import pytest
 
@@ -82,3 +83,35 @@ def test_compressor_off_does_not_hide_reported_heat_or_explain_conflicting_speed
     assert out["conflicting_speed"]["v"]["compressor"] == ["info", "c_unconfirmed"]
     assert out["conflicting_speed"]["v"]["hydraulics"] == ["info", "h_observed"]
     assert out["unavailable"]["v"]["hydraulics"] == ["info", "h_no_sensor"]
+
+
+def test_curve_withholds_old_heat_pump_cop_after_stop_but_keeps_open_cycle_water_heat():
+    def case(*, frozen: bool, active: bool = False) -> dict:
+        sample = _live(12, "on" if frozen or active else "off")
+        _set(sample, "thermal_power_live", state="3.21", input_dt_k=6,
+             input_rps=24 if active else 0, lwt_c=34, return_c=28, outdoor_c=5,
+             input_power_w=800 if frozen or active else None,
+             input_cop=4 if frozen or active else None,
+             hydraulics_frozen_stop_observed=frozen)
+        entity = next(key for key, entry in sample["entities"].items()
+                      if entry["translation_key"] == "thermal_power_live")
+        now = int(datetime.fromisoformat(sample["now"]).timestamp())
+        sample["history"][entity] = [{"s": "4", "lu": now - 300, "a": {"input_cop": 4}}]
+        return sample
+
+    out = _run({
+        "open_without_compressor": case(frozen=False),
+        "frozen_stop_with_stale_values": case(frozen=True),
+        "running": case(frozen=False, active=True),
+    })["cases"]
+    for name in ("open_without_compressor", "frozen_stop_with_stale_values"):
+        row = out[name]
+        assert row["live"]["cop10"] == 4
+        assert row["v"]["carnot"] == ["info", "ca_none"]
+        curve = _text(row["html"]["curve"])
+        assert "Carnot efficiency —" in curve
+        assert "produced — kW" in curve
+    assert "in the water 5.02" in _text(out["open_without_compressor"]["html"]["curve"])
+    active = _text(out["running"]["html"]["curve"])
+    assert "Carnot efficiency 48 %" in active
+    assert "produced 3.20 kW" in active
