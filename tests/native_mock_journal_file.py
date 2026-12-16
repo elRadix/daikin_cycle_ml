@@ -32,6 +32,7 @@ from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     Unit,
     VersionedScalarCapability,
     VersionedScalarProposal,
+    binding_matches,
 )
 from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
     JOURNAL_SCHEMA_VERSION,
@@ -129,6 +130,47 @@ class ScopedPendingRow:
     claim: PendingAskClaim | PendingActClaim
 
 
+class AuditReason(Enum):
+    """What the stored bytes establish. No state recovers a live permit."""
+
+    PREPARED = "prepared"
+    POSSIBLE_SEND = "possible_send"
+    AWAITING_READBACK = "awaiting_readback"
+    HELD = "held"
+    RESTORE_PREPARED = "restore_prepared"
+    POSSIBLE_RESTORE = "possible_restore"
+    AWAITING_ORIGINAL = "awaiting_original"
+    RELEASE_RECORDED = "release_recorded"
+    UNRESOLVED = "unresolved"
+
+
+@dataclass(frozen=True, slots=True)
+class ColdAuditV1:
+    """Private evidence for review. Even terminal bytes cannot prove receipt of an ACK."""
+
+    schema_version: int
+    audit_utc_s: int
+    revision: int
+    reason: AuditReason
+    row: Reservation = field(repr=False)
+
+
+_AUDIT_PHASE = {
+    Phase.PREPARED: AuditReason.PREPARED,
+    Phase.DISPATCH_RISK: AuditReason.POSSIBLE_SEND,
+    Phase.ADMITTED: AuditReason.AWAITING_READBACK,
+    Phase.CONFIRMED: AuditReason.HELD,
+    Phase.UNRESOLVED: AuditReason.UNRESOLVED,
+}
+_AUDIT_RESTORE = {
+    RestorePhase.PREPARED: AuditReason.RESTORE_PREPARED,
+    RestorePhase.RISK: AuditReason.POSSIBLE_RESTORE,
+    RestorePhase.ADMITTED: AuditReason.AWAITING_ORIGINAL,
+    RestorePhase.RELEASED: AuditReason.RELEASE_RECORDED,
+    RestorePhase.UNRESOLVED: AuditReason.UNRESOLVED,
+}
+
+
 def _valid_lineage(lineage: object) -> bool:
     return type(lineage) is str and len(lineage) == _LINEAGE_LEN and all(
         char in "0123456789abcdef" for char in lineage
@@ -153,7 +195,7 @@ _ALLOWED = (
 _HINTS = {cls: get_type_hints(cls) for cls in _ALLOWED if is_dataclass(cls)}
 
 
-_V3_FIELDS = {
+_V3_FIELDS: dict[type, dict[str, object]] = {
     Action: {"apply_once_key": None},
     Reservation: {"apply_once_selection": None},
     Snapshot: {"apply_once_claims": frozenset()},
@@ -219,9 +261,9 @@ def _decode(value: Any, expected: Any, *, apply_once: bool = False) -> Any:
         return expected[value]
     if type(value) is expected and (
         value is None or type(value) is bool
-        or type(value) is str and len(value) <= 512
-        or type(value) is int and abs(value) <= 2**63 - 1
-        or type(value) is float and math.isfinite(value) and abs(value) <= 2**63 - 1
+        or (type(value) is str and len(value) <= 512)
+        or (type(value) is int and abs(value) <= 2**63 - 1)
+        or (type(value) is float and math.isfinite(value) and abs(value) <= 2**63 - 1)
     ):
         return value
     raise FixtureUnavailable("invalid fixture value")
@@ -412,6 +454,52 @@ class SnapshotFile:
         except (FixtureUnavailable, OSError) as err:
             store.close()
             raise FixtureUnavailable("known fixture cannot be reopened") from err
+
+    @staticmethod
+    def inspect_audit(
+        directory: Path, enrollment: ScopedEnrollment, expected: Action, binding: BindingSnapshot,
+        audit_utc_s: int, *, apply_once: ApplyOnceSelection | None = None,
+    ) -> ColdAuditV1 | None:
+        """Read a scoped V2 or V3 record without opening a writer or adopting its claims.
+
+        The clock dates this inspection only. A matching record, including a
+        recorded release, never proves the original worker returned an ACK.
+        """
+        if (type(enrollment) is not ScopedEnrollment or not _valid_lineage(enrollment.lineage)
+                or type(expected) is not Action or type(binding) is not BindingSnapshot
+                or type(audit_utc_s) is not int or not 0 <= audit_utc_s <= 2**63 - 1
+                or (expected.apply_once_key is None) != (apply_once is None)
+                or (apply_once is not None and not FakeReservationStore._apply_once_selection_valid(expected, apply_once))):
+            return None
+        once = apply_once is not None
+        try:
+            with _cooperative_lock(directory, create=False):
+                origin = snapshot_io.read_capped(directory / _ORIGIN_NAME, _ORIGIN_LIMIT)
+                if origin != _origin_bytes(enrollment.lineage, apply_once=once):
+                    return None
+                blob = snapshot_io.read_capped(directory / _DATA_NAME, SIZE_LIMIT)
+                observed, state = _unpack_record(blob, allow_apply_once=once)
+                if observed != enrollment.lineage:
+                    return None
+                row = next((item for item in state.rows if item.action == expected), None)
+                if (row is None or row.apply_once_selection != apply_once
+                        or not FakeReservationStore._current_owner(state, row.action)):
+                    return None
+                # Ask PREPARED has no saved binding. Never supply it from the caller.
+                if row.marker_scope is not None:
+                    recorded = row.marker_scope.binding
+                elif row.apply_once_selection is not None:
+                    recorded = row.apply_once_selection.binding
+                elif row.act_selection is not None:
+                    recorded = row.act_selection.binding
+                else:
+                    return None
+                if not binding_matches(recorded, binding):
+                    return None
+                reason = _AUDIT_PHASE[row.phase] if row.restore is None else _AUDIT_RESTORE[row.restore.phase]
+                return ColdAuditV1(1, audit_utc_s, state.revision, reason, row)
+        except (FixtureUnavailable, OSError):
+            return None
 
     @staticmethod
     def inspect_scoped(

@@ -158,17 +158,19 @@ async def test_common_apply_once_gateway_only_spends_exact_current_one_shot(
         status = await run_detached_mock_apply_once(raw, fixture, lambda: wrapper_current, source)
         calls = int(cut in {"exact", "transport-unknown"})
         if calls or late:
-            assert status is GatewayStatus.HANDOFF_OUTCOME_UNKNOWN and submissions == 3
+            assert status is (GatewayStatus.MOCK_ADMISSION_RECORDED if calls else GatewayStatus.HANDOFF_OUTCOME_UNKNOWN)
+            assert submissions == 3 + calls
             marked = fixture.snapshot()
-            assert marked is not None and marked.revision == 2 and len(marked.rows) == 1
+            assert marked is not None and marked.revision == 2 + calls and len(marked.rows) == 1
             row, = marked.rows
-            assert row.phase is Phase.DISPATCH_RISK and row.admission is None and row.restore is None
+            assert row.phase is (Phase.ADMITTED if calls else Phase.DISPATCH_RISK)
+            assert row.marker_revision == 2 and row.restore is None and row.confirmed_sequence is None
             assert row.apply_once_selection is not None and row.expires_at == 19
             assert marked.apply_once_claims == {raw.action.apply_once_key}
             assert not marked.claims and not marked.act_claims
             assert marked.in_flight == {ACTION.owner.resource}
             event = source.select_admission(raw.action, BINDING, 2)
-            assert (event is not None) == bool(calls)
+            assert row.admission == event and (event is not None) == bool(calls)
             if event is not None:
                 assert event.observed.seconds == 18
             previous = await hass.async_add_executor_job(lease.path.read_bytes)
@@ -177,7 +179,7 @@ async def test_common_apply_once_gateway_only_spends_exact_current_one_shot(
                 GatewayStatus.EXISTING
             )
             assert await hass.async_add_executor_job(lease.path.read_bytes) == previous
-            assert submissions == 3
+            assert submissions == 3 + calls
         else:
             assert status is GatewayStatus.DENIED and submissions == 0
             assert fixture.snapshot() == EMPTY

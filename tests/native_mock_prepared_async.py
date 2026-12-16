@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from functools import partial
 from inspect import isawaitable, iscoroutine
-from typing import TypeVar
+from typing import TypeVar, cast
 
 from custom_components.daikin_cycle_ml.engine.native_backend_contract import (
     BackendEvidence,
@@ -96,6 +96,8 @@ class AdmissionWitness:
     _allowance: FinalAllowance
     _gate: FixtureEligibility
     _scope: SelectedMockScope
+    _once: DetachedApplyOnceSelection | None = None
+    _event: AdmittedEvent | None = None
 
     @property
     def row(self) -> Reservation:
@@ -154,8 +156,8 @@ class ApplyOnceFinalAllowance(FinalAllowance):
 
 
 @dataclass(frozen=True, slots=True)
-class DetachedActObservation:
-    """Independent post-handoff facts, never a new Act grant or permit."""
+class DetachedObservation:
+    """Independent post-handoff facts, never a new command grant or permit."""
 
     action: Action
     current_owner: Owner
@@ -164,6 +166,10 @@ class DetachedActObservation:
     backend: BackendEvidence
     backend_max_age_s: int
     latest_reading: CorrelatedMockReadback
+
+
+# Keep the original Act fixture API while sharing the observational checks.
+DetachedActObservation = DetachedObservation
 
 
 class _FinalPhase(Enum):
@@ -196,6 +202,7 @@ class DetachedPrepared:
         select_act: Callable[[], DetachedActSelection | None] | None = None,
         select_act_observation: Callable[[], DetachedActObservation | None] | None = None,
         select_apply_once: Callable[[], DetachedApplyOnceSelection | None] | None = None,
+        select_apply_once_observation: Callable[[], DetachedObservation | None] | None = None,
     ) -> None:
         self._loop = asyncio.get_running_loop()
         self._lease = lease
@@ -209,6 +216,7 @@ class DetachedPrepared:
         self._select_act = select_act
         self._select_act_observation = select_act_observation
         self._select_apply_once = select_apply_once
+        self._select_apply_once_observation = select_apply_once_observation
         self._pending = False
         self._fenced = False
         self._allowance: FinalAllowance | None = None
@@ -229,6 +237,10 @@ class DetachedPrepared:
     @property
     def busy(self) -> bool:
         return self._bytes.busy or self._pending or self._allowance is not None or self._admission_witness is not None
+
+    def owns_source(self, source: FixtureSource) -> bool:
+        """Only the live lease's independently selected stream can supply admission."""
+        return self._on_owner_loop() and not self._fenced and self._source is source
 
     def snapshot(self) -> Snapshot | None:
         """Current loop-visible view only, not a byte reload or authorization."""
@@ -311,7 +323,7 @@ class DetachedPrepared:
         self, planned: PlannedSnapshotTransition, success: Result, selected: FixtureEligibility,
         *, exact_scope: SelectedMockScope | None = None, exact_readback: CorrelatedMockReadback | None = None,
         exact_act: DetachedActSelection | None = None,
-        exact_act_observation: DetachedActObservation | None = None,
+        exact_observation: DetachedObservation | None = None,
         exact_apply_once: DetachedApplyOnceSelection | None = None,
     ) -> tuple[Result, Reservation | None]:
         self._pending = True
@@ -322,18 +334,15 @@ class DetachedPrepared:
             latest_event = self._selected_admission(planned.row, scope) if scope is not None and claimed_event is not None else None
             latest_reading = None
             if exact_readback is not None:
-                latest_reading = (
-                    self._readback(planned.row, exact_readback.sequence) if exact_act_observation is not None
-                    else self._latest_readback(planned.row)
-                )
-            if exact_act_observation is not None:
-                latest_act_observation = self._selected_act_observation()
+                latest_reading = self._latest_readback(planned.row)
+            if exact_observation is not None:
+                latest_observation = self._selected_observation(planned.row)
                 current = (
-                    self._act_observation_gate(planned.row, latest_act_observation)
-                    if latest_act_observation == exact_act_observation
-                    and exact_act_observation.latest_reading == exact_readback else None
+                    self._observation_gate(planned.row, latest_observation)
+                    if latest_observation == exact_observation
+                    and exact_observation.latest_reading == exact_readback else None
                 )
-                latest_scope = exact_act_observation.scope if current is not None else None
+                latest_scope = exact_observation.scope if current is not None else None
             elif exact_apply_once is not None:
                 current_once = self._selected_apply_once()
                 current = (
@@ -560,14 +569,22 @@ class DetachedPrepared:
             if type(event) is not AdmittedEvent or self._source is None:
                 return Result.UNKNOWN, None
             selected = self._selected_admission(witness.row, witness._scope)
-            if (type(selected) is not AdmittedEvent or selected != event
-                    or self._selected() != witness._gate or self._selected_scope() != witness._scope
+            once = witness._once
+            if once is None:
+                current = (type(witness._allowance) is FinalAllowance and witness.row.apply_once_selection is None
+                           and self._selected() == witness._gate and self._selected_scope() == witness._scope)
+            else:
+                current = (type(witness._allowance) is ApplyOnceFinalAllowance and witness._event == event
+                           and self._current_apply_once_allowance(witness._allowance) == once)
+            if (type(selected) is not AdmittedEvent or selected != event or not current
                     or not self._same_final_owner(witness._allowance)):
                 return Result.UNKNOWN, None
-            planned = plan_admission(self._snapshot, witness.row, witness._scope, event)
+            planned = plan_admission(self._snapshot, witness.row, witness._scope, event,
+                                     apply_once=once.eligibility.selection if once is not None else None)
             if planned is None:
                 return Result.UNKNOWN, None
-            outcome = await self._commit(planned, Result.ADMITTED, witness._gate, exact_scope=witness._scope)
+            outcome = await self._commit(planned, Result.ADMITTED, witness._gate, exact_scope=witness._scope,
+                                         exact_apply_once=once)
             # No retry of event persistence after a possible callback, even
             # when the worker proves it failed before replacing the snapshot.
             if outcome[0] is Result.ADMITTED and outcome[1] is not None:
@@ -582,11 +599,6 @@ class DetachedPrepared:
         finally:
             self._pending = False
 
-
-    def _readback(self, row: Reservation, sequence: int) -> CorrelatedMockReadback | None:
-        if self._source is None or row.admission is None:
-            return None
-        return self._source.select_readback(row.admission, sequence)
 
     def _latest_readback(self, row: Reservation) -> CorrelatedMockReadback | None:
         if self._source is None or row.admission is None:
@@ -605,26 +617,37 @@ class DetachedPrepared:
         """Act-only observation; no fresh grant, invocation, or restore authority."""
         return await self._confirm_admitted(admitted, reading, act=True)
 
-    def _selected_act_observation(self) -> DetachedActObservation | None:
-        if self._select_act_observation is None:
-            return None
-        selected = self._select_act_observation()
-        return selected if type(selected) is DetachedActObservation else None
+    async def confirm_detached_apply_once(
+        self, admitted: Reservation, reading: CorrelatedMockReadback | None,
+    ) -> tuple[Result, Reservation | None]:
+        """Observe after expiry without consulting or renewing the spent manual grant."""
+        return await self._confirm_admitted(admitted, reading, act=False, once=True)
 
-    def _act_observation_gate(
-        self, row: Reservation, selected: DetachedActObservation | None,
+    def _selected_observation(self, row: Reservation) -> DetachedObservation | None:
+        selector = self._select_apply_once_observation if row.apply_once_selection is not None else self._select_act_observation
+        selected = selector() if selector is not None else None
+        return selected if type(selected) is DetachedObservation else None
+
+    def _observation_gate(
+        self, row: Reservation, selected: DetachedObservation | None,
     ) -> FixtureEligibility | None:
         if selected is None:
             return None
         action, scope = row.action, selected.scope
+        if row.apply_once_selection is not None:
+            if action.apply_once_key is None or action.apply_once_key not in self._snapshot.apply_once_claims:
+                return None
+            role = Role.DHW_TARGET
+        else:
+            if row.act_selection is None or action.act_key is None or action.act_key not in self._snapshot.act_claims:
+                return None
+            role = Role.LWT_ABSOLUTE
         if (
-            row.act_selection is None or action.act_key is None or action.nonce is not None
-            or action.act_key not in self._snapshot.act_claims
-            or not FakeReservationStore._current_owner(self._snapshot, action)
+            action.nonce is not None or not FakeReservationStore._current_owner(self._snapshot, action)
             or selected.action != action or selected.current_owner != action.owner
             or type(selected.expected_revision) is not int or selected.expected_revision != self._snapshot.revision
             or not FakeReservationStore._scope_valid(action, scope)
-            or scope.binding.endpoint.role is not Role.LWT_ABSOLUTE
+            or scope.binding.endpoint.role is not role
             or row.marker_scope is None or scope.binding != row.marker_scope.binding
             or scope.limits != row.marker_scope.limits or scope.limits != row.admission_limits
             or type(scope.now.seconds) is not int
@@ -639,7 +662,7 @@ class DetachedPrepared:
                                   scope.now.seconds, row.expires_at)
 
     async def _confirm_admitted(
-        self, admitted: Reservation, reading: CorrelatedMockReadback | None, *, act: bool,
+        self, admitted: Reservation, reading: CorrelatedMockReadback | None, *, act: bool, once: bool = False,
     ) -> tuple[Result, Reservation | None]:
         if not self._on_owner_loop() or self._fenced or self.busy or self._confirmable is None:
             return Result.UNKNOWN, None
@@ -647,6 +670,8 @@ class DetachedPrepared:
         if (
             row is not admitted or act != (row.act_selection is not None)
             or act != (row.action.act_key is not None)
+            or once != (row.apply_once_selection is not None)
+            or once != (row.action.apply_once_key is not None)
         ):
             return Result.UNKNOWN, None
         self._confirmable = None
@@ -654,9 +679,12 @@ class DetachedPrepared:
             return Result.UNKNOWN, None
         self._pending = True
         try:
-            observation = self._selected_act_observation() if act else None
-            gate = self._act_observation_gate(row, observation) if act else self._selected()
-            scope = (observation.scope if observation is not None else None) if act else self._selected_scope()
+            observation = self._selected_observation(row) if act or once else None
+            if act or once:
+                gate = self._observation_gate(row, observation)
+                scope = observation.scope if observation is not None else None
+            else:
+                gate, scope = self._selected(), self._selected_scope()
             if (
                 gate is None or scope is None or self._fenced
                 or gate.selected_action != row.action or gate.current_owner != row.action.owner
@@ -666,7 +694,7 @@ class DetachedPrepared:
                 or gate.now != scope.now.seconds
             ):
                 return Result.UNKNOWN, None
-            if act and (
+            if (act or once) and (
                 observation is None or type(observation.latest_reading) is not CorrelatedMockReadback
                 or observation.latest_reading != reading
             ):
@@ -675,7 +703,7 @@ class DetachedPrepared:
             if planned is None:
                 return Result.UNKNOWN, None
             selected_event = self._selected_admission(row, scope)
-            selected_reading = self._readback(row, reading.sequence) if act else self._latest_readback(row)
+            selected_reading = self._latest_readback(row)
             if (
                 type(selected_event) is not AdmittedEvent or selected_event != row.admission
                 or type(selected_reading) is not CorrelatedMockReadback or selected_reading != reading
@@ -684,10 +712,10 @@ class DetachedPrepared:
                 return Result.UNKNOWN, None
             outcome = await self._commit(
                 planned, Result.CONFIRMED, gate, exact_scope=scope, exact_readback=reading,
-                exact_act_observation=observation,
+                exact_observation=observation,
             )
             if outcome[0] is Result.CONFIRMED and outcome[1] is not None:
-                # This is only an exact live confirmed fact. Both origins
+                # This is only an exact live confirmed fact. All origins
                 # still need the same separately selected restore authority.
                 self._restore_basis = (self._snapshot, outcome[1])
                 return outcome
@@ -1120,7 +1148,24 @@ class DetachedPrepared:
     def consume_apply_once_for_admission_bound(
         self, allowance: ApplyOnceFinalAllowance, action: Action, invoke: Callable[[CheckedFinal], _T],
     ) -> _T | None:
-        """Spend one inert callback; this tranche cannot settle or imply ADMITTED."""
+        """Receipt-only compatibility path. No durable admission from a receipt."""
+        return self._consume_apply_once(allowance, action, invoke, collect=False)
+
+    def collect_apply_once_admission(
+        self, allowance: ApplyOnceFinalAllowance, action: Action,
+        invoke: Callable[[CheckedFinal], AdmittedEvent | None],
+    ) -> tuple[AdmittedEvent | None, AdmissionWitness | None]:
+        """Return a same-task witness only for the independently observed attempt."""
+        event = self._consume_apply_once(allowance, action, invoke, collect=True)
+        witness = self._admission_witness
+        if event is None or type(witness) is not AdmissionWitness or witness._allowance is not allowance:
+            return None, None
+        return event, witness
+
+    def _consume_apply_once(
+        self, allowance: ApplyOnceFinalAllowance, action: Action, invoke: Callable[[CheckedFinal], _T],
+        *, collect: bool,
+    ) -> _T | None:
         verified_now = self._apply_once_verified_now
         if (
             type(allowance) is not ApplyOnceFinalAllowance or not self._consume_allowance(allowance)
@@ -1144,8 +1189,17 @@ class DetachedPrepared:
                 if iscoroutine(result):
                     result.close()
                 return None
-            if not self._same_final_owner(allowance) or self._current_apply_once_allowance(allowance) != choice:
+            if collect and (type(result) is not AdmittedEvent or self._selected_admission(row, choice.scope) != result):
                 return None
+            if self._current_apply_once_allowance(allowance) != choice or not self._same_final_owner(allowance):
+                return None
+            if collect and type(result) is AdmittedEvent:
+                gate = apply_once_fixture_eligibility(action, choice.eligibility)
+                if gate is None:
+                    return None
+                witness = AdmissionWitness(allowance, gate, choice.scope, choice, cast(AdmittedEvent, result))
+                self._admission_witness = witness
+                self._loop.call_soon(self._expire_admission, witness)
             return result
         except Exception:
             return None

@@ -133,10 +133,15 @@ def plan_mark(
 
 def plan_admission(
     state: Snapshot, previous: Reservation, selected: SelectedMockScope, event: AdmittedEvent,
+    *, apply_once: ApplyOnceSelection | None = None,
 ) -> PlannedSnapshotTransition | None:
     """Check exact event lineage after the caller corroborates its independent source."""
     if (
-        previous.phase is not Phase.DISPATCH_RISK or previous.action.apply_once_key is not None
+        previous.phase is not Phase.DISPATCH_RISK or previous.apply_once_selection != apply_once
+        or (apply_once is not None and (
+            selected.binding != apply_once.binding or selected.limits != apply_once.limits
+            or previous.action.apply_once_key not in state.apply_once_claims
+        ))
         or previous.marker_revision != state.revision
         or not any(known is previous for known in state.rows)
         or not FakeReservationStore._lineage_valid(state)

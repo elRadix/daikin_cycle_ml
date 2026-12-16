@@ -1,7 +1,8 @@
-"""One offline detached Ask fixture; no real service, transport or authority."""
+"""Offline detached gateways sharing one journal and inert sequencing boundary."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
@@ -68,6 +69,17 @@ if TYPE_CHECKING:
         RestoreAdmissionWitness,
         RestoreFinalAllowance,
     )
+
+
+def _live_sender(journal: DetachedPrepared, source: EndpointJournalSource) -> Callable[[MockEnvelope], FakeReceipt]:
+    """A synchronous selector may have fenced the lease during FINAL."""
+    def send(envelope: MockEnvelope) -> FakeReceipt:
+        task = asyncio.current_task()
+        if journal.snapshot() is None or task is None or task.cancelling():
+            return FakeReceipt.UNKNOWN
+        return source.endpoint.invoke(envelope)
+
+    return send
 
 
 def _checked_final_envelope(
@@ -170,7 +182,13 @@ async def run_detached_mock_gateway(
 
     # FINAL is still synchronous and never persists. A separate worker may
     # settle only the exact independently selected admission from this task.
-    status = await run_detached_mock_gateway_steps(request, reserve, mark, final, source.endpoint.invoke)
+    status = await run_detached_mock_gateway_steps(request, reserve, mark, final, _live_sender(journal, source))
+    return await _settle_admission(status, journal, witness, event)
+
+
+async def _settle_admission(
+    status: GatewayStatus, journal: DetachedPrepared, witness: AdmissionWitness | None, event: AdmittedEvent | None,
+) -> GatewayStatus:
     if event is None or witness is None:
         return status
     result, persisted = await journal.record_detached_admission(witness, event)
@@ -248,7 +266,7 @@ async def run_detached_mock_restore_admission(
         event, witness = journal.consume_restore_for_admission(verified, candidate, collect)
         return FinalDisposition.UNKNOWN
 
-    status = await run_detached_mock_gateway_steps(request, reserve, mark, final, source.endpoint.invoke)
+    status = await run_detached_mock_gateway_steps(request, reserve, mark, final, _live_sender(journal, source))
     if event is None or witness is None:
         return DetachedMockRestoreOutcome(status)
     result, persisted = await journal.record_detached_restore_admission(witness, event)
@@ -339,7 +357,7 @@ async def run_detached_mock_act(
         event, witness = journal.consume_act_for_admission_bound(verified, candidate, collect)
         return FinalDisposition.UNKNOWN
 
-    status = await run_detached_mock_gateway_steps(request, reserve, mark, final, source.endpoint.invoke)
+    status = await run_detached_mock_gateway_steps(request, reserve, mark, final, _live_sender(journal, source))
     if event is None or witness is None:
         return status
     result, persisted = await journal.record_detached_act_admission(witness, event)
@@ -429,8 +447,13 @@ async def run_detached_mock_apply_once(
             return Step(Phase.UNKNOWN)
         return Step(Phase.NEW, allowance)
 
+    event: AdmittedEvent | None = None
+    witness: AdmissionWitness | None = None
+
     def final(candidate: Action, allowance: ApplyOnceFinalAllowance,
               invoke: Callable[[MockEnvelope], FakeReceipt]) -> FinalDisposition:
+        nonlocal event, witness
+
         def collect(checked: CheckedFinal) -> AdmittedEvent | None:
             selected = select_once(checked.revision)
             row, scope = checked.row, checked.scope
@@ -445,7 +468,8 @@ async def run_detached_mock_apply_once(
                 return None
             return _admitted_event(source, MockEnvelope(candidate, scope.binding, checked.revision), invoke)
 
-        journal.consume_apply_once_for_admission_bound(allowance, candidate, collect)
-        return FinalDisposition.UNKNOWN  # No durable settlement in this tranche.
+        event, witness = journal.collect_apply_once_admission(allowance, candidate, collect)
+        return FinalDisposition.UNKNOWN
 
-    return await run_detached_mock_gateway_steps(raw.action, reserve, mark, final, source.endpoint.invoke)
+    status = await run_detached_mock_gateway_steps(raw.action, reserve, mark, final, _live_sender(journal, source))
+    return await _settle_admission(status, journal, witness, event)

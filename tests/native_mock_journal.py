@@ -490,8 +490,12 @@ class FakeReservationStore:
         selected = row.apply_once_selection
         if selected is not None:
             return (
-                row.act_selection is None and row.restore is None
-                and row.phase in (Phase.PREPARED, Phase.DISPATCH_RISK)
+                row.act_selection is None
+                and row.phase in (Phase.PREPARED, Phase.DISPATCH_RISK, Phase.ADMITTED, Phase.CONFIRMED)
+                and (row.admission is None or (
+                    row.marker_revision is not None and row.admission_limits == selected.limits
+                    and row.admission.binding == selected.binding
+                ))
                 and (row.phase is Phase.PREPARED or (
                     row.marker_scope is not None and row.marker_scope.binding == selected.binding
                     and row.marker_scope.limits == selected.limits
@@ -875,6 +879,10 @@ class FakeReservationStore:
         """Reserve a mock-only typed restore, not permission to invoke or release."""
         from tests.native_mock_prepared_plan import PlannedSnapshotTransition, plan_restore_prepared
 
+        # Scoped Apply Once rows never acquire restore authority through
+        # a reconstructed synchronous fixture. Only the live detached basis can.
+        if request.held_action.apply_once_key is not None:
+            return Result.DENIED, None
         with self._lock:
             if not self._selected(self._authority.restore_permits, selected):
                 return Result.DENIED, None
@@ -906,6 +914,8 @@ class FakeReservationStore:
         """Risk is durable but grants only a volatile, single test handoff on ACK."""
         from tests.native_mock_prepared_plan import plan_restore_mark
 
+        if action.apply_once_key is not None:
+            return Result.DENIED, None
         with self._lock:
             state = self._snapshot
             if (not self._lineage_valid(state) or not self._current_owner(state, action)
@@ -982,6 +992,8 @@ class FakeReservationStore:
         """Clear only the exact active fence and keep all consumed keys as tombstones."""
         from tests.native_mock_prepared_plan import plan_restore_released
 
+        if action.apply_once_key is not None:
+            return Result.DENIED, None
         with self._lock:
             state = self._snapshot
             if not self._lineage_valid(state) or state.revision != expected_revision:

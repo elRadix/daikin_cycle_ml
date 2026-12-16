@@ -92,7 +92,9 @@ const d = JSON.parse(fs.readFileSync(0, 'utf8'));
       el.hass = { states: c.states, entities: c.entities, language: 'en', config: c.hass_config,
         callWS: async () => c.history || ({}), callService: async (...args) => calls.push(args) };
       await new Promise(resolve => setTimeout(resolve, 100));
-      const button = el.shadowRoot.querySelectorAll('.ctl:not(.apply)')[c.direction];
+      // The curve navigation link also uses .ctl. Select the manual step itself.
+      const direction = c.direction === 0 ? -1 : 1;
+      const button = el.shadowRoot.querySelector(`[data-act="set-lwt"][data-lwt-direction="${direction}"]`);
       if (c.staleValue !== undefined) button.setAttribute('data-v', c.staleValue);
       // A stale event must not bypass an unavailable/disabled or off-grid target.
       if (button.disabled) button.dispatchEvent(new Event('click', { bubbles: true }));
