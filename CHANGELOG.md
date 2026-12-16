@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Stop treating unchanged P1/P2 readings as a bridge outage. The notification
+  identifies P1/P2 and requires confirmed unavailability in Home Assistant;
+  measurement freshness checks are unchanged (#1160).
+
 - Explain when incomplete P1/P2 phase observations prevent confirmation of a
   hybrid heating session. Diagnostics show report age and eligibility for each
   mapped phase input; missing time stays unknown (#1138).

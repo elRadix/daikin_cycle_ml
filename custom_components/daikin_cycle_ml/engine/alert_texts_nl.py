@@ -20,6 +20,13 @@ GRAPHS = {
     "comfort": "Comfort", "strip": "Backup-heater en ontdooien", "balance": "Warmtebalans",
 }
 
+P1P2_SOURCE_STALE = {
+    "title": "P1/P2-bron niet beschikbaar in Home Assistant",
+    "what": "De geselecteerde P1/P2-metingen staan op niet beschikbaar in Home Assistant.",
+    "what_plain": "De geselecteerde P1/P2-metingen staan op niet beschikbaar in Home Assistant.",
+    "todo": "Controleer de MQTT-beschikbaarheid van de geselecteerde bridge en of de sensoren in Home Assistant rapporteren. Deze melding betekent niet dat de warmtepomp is gestopt.",
+}
+
 ALERTS = {
     "pendulum_hourly": {
         "title": "Veel starts dit uur",

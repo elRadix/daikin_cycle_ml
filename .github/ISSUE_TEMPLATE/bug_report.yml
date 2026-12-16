@@ -127,6 +127,7 @@ body:
       options:
         - "Monolithic entity (sensor.althermasensors)"
         - "Individual entities (ESPAltherma v2, sensor.espaltherma_*)"
+        - "P1/P2 MQTT bridge (P1P2MQTT)"
         - "Auto-detect"
         - "Not sure"
     validations:

@@ -1,0 +1,108 @@
+{
+ "corpus_format": 1,
+ "home_assistant": {
+  "version": "2026.12.2",
+  "installation_type": null,
+  "arch": null,
+  "python_version": null
+ },
+ "integration_version": "1.41.0",
+ "generated_at": null,
+ "utc_offset_s": null,
+ "entry": {
+  "data": {
+   "source_type": "p1p2",
+   "model": "edla04ev3"
+  },
+  "options": {}
+ },
+ "source": {
+  "state": null,
+  "available": true,
+  "attribute_count": null,
+  "age_s": null,
+  "attributes": {}
+ },
+ "source_resolution": {
+  "mode": "p1p2",
+  "chosen": "p1p2",
+  "saved_map": true,
+  "roles": 35,
+  "mapping": {
+   "buh1": "sensor.user_1",
+   "buh2": "sensor.user_2",
+   "buh_power": "sensor.user_3",
+   "compressor_hours_heating": "sensor.user_4",
+   "compressor_hz": "sensor.user_5",
+   "compressor_on": "sensor.user_6",
+   "compressor_starts": "sensor.user_7",
+   "cop_realtime": "sensor.user_8",
+   "defrost": "sensor.user_9",
+   "dhw_tank": "sensor.user_10",
+   "dhw_tank_installed": "sensor.user_11",
+   "discharge": "sensor.user_12",
+   "energy_consumed_total": "sensor.user_13",
+   "energy_produced_total": "sensor.user_14",
+   "external_backup": "sensor.user_15",
+   "flow": "sensor.user_16",
+   "gas_consumed": "sensor.user_17",
+   "gas_power": "sensor.user_18",
+   "gasboiler_active": "sensor.user_19",
+   "gasboiler_hours_heating": "sensor.user_20",
+   "heat_power": "sensor.user_21",
+   "hp_power": "sensor.user_22",
+   "inlet_r4t": "sensor.user_23",
+   "inv_current": "sensor.user_24",
+   "leaving_r1t": "sensor.user_25",
+   "leaving_r2t": "sensor.user_26",
+   "lw_setpoint": "sensor.user_27",
+   "op_cooling": "sensor.user_28",
+   "op_heating": "sensor.user_29",
+   "outdoor": "sensor.user_30",
+   "pump": "sensor.user_31",
+   "refrigerant_r3t": "sensor.user_32",
+   "room_temp": "sensor.user_33",
+   "threeway_valve": "sensor.user_34",
+   "water_pressure": "sensor.user_35"
+  },
+  "rejected": {
+   "leaving_r2t": "not fitted (-128 °C sentinel)"
+  }
+ },
+ "coordinator": {
+  "state": "idle",
+  "attrs_sample": {
+   "Compressor on (P1/P2)": "OFF",
+   "INV frequency (rps)": 0,
+   "Operation Mode": "Heating",
+   "Leaving water temp. before BUH (R1T)": 30.0,
+   "Inlet water temp.(R4T)": 29.0
+  }
+ },
+ "detector": null,
+ "store": null,
+ "baseline": null,
+ "adaptive": null,
+ "clusters": null,
+ "cop_analysis": null,
+ "period_reports": null,
+ "database": {
+  "counts": null,
+  "integrity_ok": null,
+  "daily_summary": null,
+  "model_state": {},
+  "per_entry_counts": []
+ },
+ "alerts": null,
+ "bivalent": {
+  "is_hybrid": false,
+  "is_bivalent": false
+ },
+ "defrost": null,
+ "buh": null,
+ "sampling": null,
+ "coordinator_timing": null,
+ "entities": {},
+ "repairs": null,
+ "anon_id": "ccf5f8e161"
+}

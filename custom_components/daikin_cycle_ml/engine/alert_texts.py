@@ -150,7 +150,8 @@ def message_parts(alert_type: str, ctx: Mapping[str, Any], language: str) -> dic
     """Title, level, what happened, what to do, see-line and the fields used."""
     lang = language if language in TEXTS else "en"
     mod = TEXTS[lang]
-    text = mod.ALERTS.get(alert_type)
+    text = (mod.P1P2_SOURCE_STALE if alert_type == "source_stale" and ctx.get("source_type") == "p1p2"
+            else mod.ALERTS.get(alert_type))
     if text is None:
         return {"title": alert_type, "level": LEVEL_INFO, "level_text": mod.LEVELS[LEVEL_INFO],
                 "what": "", "todo": "", "see": None, "used": set()}

@@ -513,6 +513,25 @@
   "generated_at": "2026-12-10T13:01:43.764848+01:00"
  },
  {
+  "file": "edla04ev3_1_41_0_ccf5f8e161_undated.json",
+  "anon_id": "ccf5f8e161",
+  "origin": "user",
+  "note": "#1160 P1/P2 non-hybrid source role schema; reduced diagnostic. Entity IDs and idle telemetry are synthetic; historical report times, original readings and household data are omitted.",
+  "model": "edla04ev3",
+  "unit_model": null,
+  "integration_version": "1.41.0",
+  "ha_version": "2026.12.2",
+  "source_type": "p1p2",
+  "source_chosen": "p1p2",
+  "is_hybrid": false,
+  "is_bivalent": false,
+  "dhw_present": null,
+  "power_meter": false,
+  "cycles": null,
+  "cop_samples": null,
+  "generated_at": null
+ },
+ {
   "file": "edla04ev3_1_33_0_d5616d23b3_202611282326.json",
   "anon_id": "d5616d23b3",
   "origin": "user",
