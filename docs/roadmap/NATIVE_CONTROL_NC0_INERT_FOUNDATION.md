@@ -116,6 +116,13 @@ produce no fake call. Freshly reopened risk rows remain unresolved and
 obtain no allowance. Transport receipt still is not readback; this test
 does not persist admission or wire a native lifecycle listener.
 
+Additional offline tests register test-owned callbacks on actual HA entry
+unload and stop-event delivery. They fence before the blocked executor
+returns, without disturbing another entry or allowing another fake call.
+These callbacks are not part of integration setup or proof of full HA
+shutdown. One shielded fixture close remains tracked through caller
+cancellation; the lease is not released merely because a waiter leaves.
+
 ## 4. Specify compound roles without enabling them
 
 A tagged union bounded in members and serialized bytes must distinguish

@@ -70,10 +70,14 @@ class DetachedPrepared:
         self._fenced = False
         self._allowance: FinalAllowance | None = None
         self._final_phase: _FinalPhase | None = None
+        self._closing: asyncio.Task[Exception | None] | None = None
 
     @property
     def busy(self) -> bool:
-        return self._bytes.busy or self._pending or self._allowance is not None
+        return (
+            self._bytes.busy or self._pending or self._allowance is not None
+            or (self._closing is not None and not self._closing.done())
+        )
 
     def snapshot(self) -> Snapshot | None:
         """Current loop-visible view only, not a byte reload or authorization."""
@@ -85,10 +89,28 @@ class DetachedPrepared:
         self._clear_allowance()
 
     async def close(self) -> None:
-        if self.busy:
-            raise FixtureUnavailable("detached driver is still draining")
-        self.fence()
-        await self._run_sync(partial(self._lease.close_detached, self._driver))
+        if not self._on_owner_loop():
+            raise FixtureUnavailable("detached driver belongs to another event loop")
+        if self._closing is None:
+            if self.busy:
+                raise FixtureUnavailable("detached driver is still draining")
+            # No new byte operation can start as soon as closure is submitted.
+            self.fence()
+            self._closing = self._loop.create_task(self._close_worker())
+        error = await asyncio.shield(self._closing)
+        if error is not None:
+            raise FixtureUnavailable("detached lease close was not acknowledged") from error
+
+    async def _close_worker(self) -> Exception | None:
+        # Even with an eager loop, acquire a strong task reference before I/O.
+        await asyncio.sleep(0)
+        try:
+            await self._run_sync(partial(self._lease.close_detached, self._driver))
+        except Exception as error:
+            # Keep failures as a result so a cancelled observer cannot leave an
+            # unhandled Task exception, and a later waiter never resubmits.
+            return error
+        return None
 
     def _selected(self) -> FixtureEligibility | None:
         try:
