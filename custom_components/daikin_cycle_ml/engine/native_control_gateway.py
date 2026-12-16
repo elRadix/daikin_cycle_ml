@@ -68,19 +68,33 @@ class GatewayPorts[Request, Prepared, Marker, Envelope]:
     fake_backend: Callable[[Envelope], FakeReceipt]
 
 
+@dataclass(frozen=True, slots=True)
+class PreparedRecord[Record]:
+    """A phase result to pass to MARK, not a durable permit."""
+
+    record: Record
+
+
+def classify_mock_prepare[Record](step: Step[Record]) -> PreparedRecord[Record] | GatewayStatus:
+    """Interpret PREPARE once; detached and synchronous adapters share it."""
+    if step.phase is Phase.UNKNOWN:
+        return GatewayStatus.PREPARE_UNKNOWN
+    if step.phase is Phase.EXISTING:
+        return GatewayStatus.EXISTING
+    if step.phase is not Phase.NEW or step.record is None:
+        return GatewayStatus.DENIED
+    return PreparedRecord(step.record)
+
+
 def run_mock_gateway[Request, Prepared, Marker, Envelope](
     request: Request,
     ports: GatewayPorts[Request, Prepared, Marker, Envelope],
 ) -> GatewayStatus:
     """Sequence an isolated fake attempt; no automatic retry or restore."""
 
-    prepared = ports.reserve(request)
-    if prepared.phase is Phase.UNKNOWN:
-        return GatewayStatus.PREPARE_UNKNOWN
-    if prepared.phase is Phase.EXISTING:
-        return GatewayStatus.EXISTING
-    if prepared.phase is not Phase.NEW or prepared.record is None:
-        return GatewayStatus.DENIED
+    prepared = classify_mock_prepare(ports.reserve(request))
+    if isinstance(prepared, GatewayStatus):
+        return prepared
 
     return complete_mock_gateway(
         request, ports.mark(request, prepared.record), ports.final_handoff, ports.fake_backend,

@@ -15,15 +15,7 @@ from tests.native_mock_gateway import (
     _current_selected,
     _mock_scope,
     _same_restore,
-)
-
-from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
-    FakeReceipt,
-    FinalDisposition,
-    GatewayStatus,
-    Phase,
-    Step,
-    complete_mock_gateway,
+    _step,
 )
 from tests.native_mock_journal import (
     Action,
@@ -34,9 +26,18 @@ from tests.native_mock_journal import (
     SelectedMockScope,
 )
 
+from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
+    FakeReceipt,
+    FinalDisposition,
+    GatewayStatus,
+    Phase,
+    Step,
+    classify_mock_prepare,
+    complete_mock_gateway,
+)
+
 if TYPE_CHECKING:
     from tests.native_mock_endpoint_journal import EndpointJournalSource
-
     from tests.native_mock_prepared_async import (
         ActAdmissionWitness,
         ActFinalAllowance,
@@ -62,12 +63,9 @@ async def run_detached_mock_gateway(
     if not _current_selected(request, select_current(), before_reservation=True):
         return GatewayStatus.DENIED
     result, row = await journal.reserve(action)
-    if result is Result.EXISTING:
-        return GatewayStatus.EXISTING
-    if result is Result.UNKNOWN:
-        return GatewayStatus.PREPARE_UNKNOWN
-    if result is not Result.PREPARED or row is None:
-        return GatewayStatus.DENIED
+    prepared = classify_mock_prepare(_step(result, row, Result.PREPARED))
+    if isinstance(prepared, GatewayStatus):
+        return prepared
 
     current = select_current()
     if (
@@ -166,17 +164,14 @@ async def run_detached_mock_restore_admission(
     permit = initial.permit
     if permit is None or not _same_restore(request, permit, initial):
         return DetachedMockRestoreOutcome(GatewayStatus.DENIED)
-    result, prepared = await journal.prepare_detached_restore(confirmed, request)
-    if result is Result.EXISTING:
-        return DetachedMockRestoreOutcome(GatewayStatus.EXISTING)
-    if result is Result.UNKNOWN:
-        return DetachedMockRestoreOutcome(GatewayStatus.PREPARE_UNKNOWN)
-    if result is not Result.RESTORE_PREPARED or prepared is None:
-        return DetachedMockRestoreOutcome(GatewayStatus.DENIED)
+    result, row = await journal.prepare_detached_restore(confirmed, request)
+    prepared = classify_mock_prepare(_step(result, row, Result.RESTORE_PREPARED))
+    if isinstance(prepared, GatewayStatus):
+        return DetachedMockRestoreOutcome(prepared)
 
     if not _same_restore(request, permit, select_current()):
         return DetachedMockRestoreOutcome(GatewayStatus.DENIED)
-    allowance = await journal.mark_restore_for_final(prepared)
+    allowance = await journal.mark_restore_for_final(prepared.record)
     if allowance is None or not await journal.verify_restore_final(allowance):
         return DetachedMockRestoreOutcome(GatewayStatus.MARKER_UNKNOWN)
 
@@ -258,11 +253,10 @@ async def run_detached_mock_act(
     selected_act = evidence.selection
 
     result, row = await journal.reserve_detached_act(request)
-    if result is Result.EXISTING:
-        return GatewayStatus.EXISTING
-    if result is Result.UNKNOWN:
-        return GatewayStatus.PREPARE_UNKNOWN
-    if result is not Result.PREPARED or row is None or row.act_selection != selected_act:
+    prepared = classify_mock_prepare(_step(result, row, Result.PREPARED))
+    if isinstance(prepared, GatewayStatus):
+        return prepared
+    if prepared.record.act_selection != selected_act:
         return GatewayStatus.DENIED
 
     current = select_current()
