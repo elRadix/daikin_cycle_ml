@@ -6,7 +6,7 @@ import fcntl
 import json
 import math
 import os
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
 from hashlib import sha256
 from pathlib import Path
@@ -52,6 +52,43 @@ class ScopedEnrollment:
     """The test harness retains this at original enrollment, never at reopen."""
 
     lineage: str
+
+
+@dataclass(frozen=True, slots=True)
+class PendingAdmission:
+    admission_id: str
+    sequence: int
+    observed: MonotonicStamp
+
+
+@dataclass(frozen=True, slots=True)
+class PendingAskClaim:
+    """Persisted mock replay identity; not consent or a live nonce claim."""
+
+    nonce: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class PendingActClaim:
+    """Persisted mock replay identity; not an Act grant or a live claim."""
+
+    key: ActClaimKey
+
+
+@dataclass(frozen=True, slots=True)
+class ScopedPendingRow:
+    """Read-only held marker/admission facts; never a live attempt or receipt."""
+
+    snapshot: JournalSnapshot
+    phase: Phase
+    action_fingerprint: str
+    owner: Owner
+    original: Quantity
+    wanted: Quantity
+    limits: QuantityLimits
+    expires_at: int
+    admission: PendingAdmission | None
+    claim: PendingAskClaim | PendingActClaim
 
 
 def _valid_lineage(lineage: object) -> bool:
@@ -307,39 +344,52 @@ class SnapshotFile:
         directory: Path, enrollment: ScopedEnrollment, resource: ResourceKey, action_id: str,
     ) -> ReadResult:
         """Cold observation only: no store/lease handle, bootstrap, ACK or permit."""
+        return SnapshotFile._inspect_scoped(directory, enrollment, resource, action_id, include_pending=False)[0]
+
+    @staticmethod
+    def inspect_scoped_pending(
+        directory: Path, enrollment: ScopedEnrollment, resource: ResourceKey, action_id: str,
+    ) -> ScopedPendingRow | None:
+        """Project the exact held row, not enough authority to send or resolve it."""
+        return SnapshotFile._inspect_scoped(directory, enrollment, resource, action_id, include_pending=True)[1]
+
+    @staticmethod
+    def _inspect_scoped(
+        directory: Path, enrollment: ScopedEnrollment, resource: ResourceKey, action_id: str, *, include_pending: bool,
+    ) -> tuple[ReadResult, ScopedPendingRow | None]:
         unknown = ReadResult(ReadDisposition.UNKNOWN)
         if (
             type(enrollment) is not ScopedEnrollment or not _valid_lineage(enrollment.lineage)
             or type(resource) is not ResourceKey or type(action_id) is not str
         ):
-            return unknown
+            return unknown, None
         try:
             with _cooperative_lock(directory, create=False):
                 origin = snapshot_io.read_capped(directory / _ORIGIN_NAME, _ORIGIN_LIMIT)
                 if origin != _origin_bytes(enrollment.lineage):
-                    return unknown
+                    return unknown, None
                 try:
                     blob = snapshot_io.read_capped(directory / _DATA_NAME, SIZE_LIMIT)
                 except FileNotFoundError:
-                    return ReadResult(ReadDisposition.MISSING)
+                    return ReadResult(ReadDisposition.MISSING), None
                 try:
                     observed, snapshot = _unpack_record(blob)
                 except _UnsupportedFixtureFormat:
-                    return unknown
+                    return unknown, None
                 except FixtureUnavailable:
-                    return ReadResult(ReadDisposition.CORRUPT)
+                    return ReadResult(ReadDisposition.CORRUPT), None
                 if observed is None or origin != _origin_bytes(observed):
-                    return unknown
+                    return unknown, None
                 rows = tuple(row for row in snapshot.rows if row.action.action_id == action_id)
                 if len(rows) != 1:
-                    return unknown
+                    return unknown, None
                 row, = rows
                 if (
                     row.action.owner.resource != resource
                     or not FakeReservationStore._current_owner(snapshot, row.action)
                     or row.marker_scope is None or row.marker_revision is None
                 ):
-                    return unknown
+                    return unknown, None
                 # A scope and marker must be persisted. Do not copy the expected
                 # resource, action identity or lineage into a recovered row.
                 projection = JournalSnapshot(
@@ -347,9 +397,38 @@ class SnapshotFile:
                     row.action.action_id, JournalMarker(row.marker_revision, row.marker_scope.now),
                 )
                 result = ReadResult(ReadDisposition.PRESENT, projection)
-                return result if read_status(enrollment.lineage, resource, result) is ReadDisposition.PRESENT else unknown
+                if read_status(enrollment.lineage, resource, result) is not ReadDisposition.PRESENT:
+                    return unknown, None
+                if (
+                    not include_pending
+                    or row.phase not in (Phase.DISPATCH_RISK, Phase.ADMITTED)
+                    or row.restore is not None
+                    or row.action.owner.resource not in snapshot.in_flight
+                    or not FakeReservationStore._claim_text(row.action.fingerprint)
+                    or not FakeReservationStore._claim_text(row.action.owner.principal_scope)
+                ):
+                    return result, None
+                # Select only the recorded exact typed identity in its own
+                # replay namespace. The projection is not a new claim/grant.
+                nonce, act_key = row.action.nonce, row.action.act_key
+                claim: PendingAskClaim | PendingActClaim
+                if row.act_selection is None and act_key is None and type(nonce) is str and nonce in snapshot.claims:
+                    claim = PendingAskClaim(nonce)
+                elif row.act_selection is not None and type(act_key) is ActClaimKey and nonce is None and act_key in snapshot.act_claims:
+                    claim = PendingActClaim(act_key)
+                else:
+                    return result, None
+                # Canonical decoding already validated ownership, exact action,
+                # marker and any admitted event together, under this read lock.
+                event = row.admission
+                return result, ScopedPendingRow(
+                    projection, row.phase, row.action.fingerprint, row.action.owner,
+                    row.restore_original, row.action.wanted, row.marker_scope.limits, row.expires_at,
+                    PendingAdmission(event.admission_id, event.sequence, event.observed) if event is not None else None,
+                    claim,
+                )
         except (FixtureUnavailable, OSError):
-            return unknown
+            return unknown, None
 
     def _has_origin(self) -> bool:
         expected = _origin_bytes(self._lineage)
