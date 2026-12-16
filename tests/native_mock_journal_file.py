@@ -6,18 +6,21 @@ import fcntl
 import json
 import math
 import os
-from dataclasses import fields, is_dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from hashlib import sha256
 from pathlib import Path
 from threading import Lock
 from types import UnionType
 from typing import Any, BinaryIO, Self, cast, get_args, get_origin, get_type_hints
+from uuid import uuid4
 
 from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     BindingSnapshot, EndpointRef, Fence, MonotonicStamp, Quantity, QuantityLimits, ResourceKey, Role, Unit,
 )
-from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import CommitDisposition
+from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
+    JOURNAL_SCHEMA_VERSION, CommitDisposition, JournalMarker, JournalSnapshot, ReadDisposition, ReadResult, read_status,
+)
 from custom_components.daikin_cycle_ml.storage import native_control_snapshot_io as snapshot_io
 from tests.native_mock_journal import (
     ActClaimKey, ActSelection, Action, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore,
@@ -28,10 +31,37 @@ from tests.native_mock_journal import (
 SIZE_LIMIT = snapshot_io.MAX_SNAPSHOT_BYTES
 ROWS_LIMIT = 64
 INITIALIZED = b"nc0-mock-journal-v1\n"
+_SCOPED_ORIGIN_PREFIX = b"nc0-mock-journal-v2:"
+_LINEAGE_LEN = 32
+_ORIGIN_LIMIT = len(_SCOPED_ORIGIN_PREFIX) + _LINEAGE_LEN + 1
+_DATA_NAME = "mock-journal.json"
+_ORIGIN_NAME = "mock-journal.initialized"
+_LOCK_NAME = "mock-journal.lock"
 
 
 class FixtureUnavailable(ValueError):
     """Known missing, corrupt, busy, or unsafe fixture; not a new empty journal."""
+
+
+class _UnsupportedFixtureFormat(FixtureUnavailable):
+    """Recognized absence of support for this on-disk fixture version."""
+
+
+@dataclass(frozen=True, slots=True)
+class ScopedEnrollment:
+    """The test harness retains this at original enrollment, never at reopen."""
+
+    lineage: str
+
+
+def _valid_lineage(lineage: object) -> bool:
+    return type(lineage) is str and len(lineage) == _LINEAGE_LEN and all(
+        char in "0123456789abcdef" for char in lineage
+    )
+
+
+def _origin_bytes(lineage: str | None) -> bytes:
+    return INITIALIZED if lineage is None else _SCOPED_ORIGIN_PREFIX + lineage.encode("ascii") + b"\n"
 
 
 # No imports, constructors or type identities are chosen by file content.
@@ -109,30 +139,67 @@ def _validate(snapshot: Snapshot) -> None:
         raise FixtureUnavailable("unknown fixture lineage")
 
 
-def _pack(snapshot: Snapshot) -> bytes:
+def _pack(snapshot: Snapshot, *, lineage: str | None = None) -> bytes:
     _validate(snapshot)
     payload = _encode(snapshot)
     # Round-trip shape validation, not just validation of the assembled row indexes.
     _decode(payload, Snapshot)
-    blob = _json({"version": 1, "sha256": sha256(_json(payload)).hexdigest(), "snapshot": payload})
+    if lineage is None:
+        envelope = {"version": 1, "sha256": sha256(_json(payload)).hexdigest(), "snapshot": payload}
+    else:
+        if not _valid_lineage(lineage):
+            raise FixtureUnavailable("invalid scoped fixture lineage")
+        body = {"version": 2, "lineage": lineage, "snapshot": payload}
+        envelope = {**body, "sha256": sha256(_json(body)).hexdigest()}
+    blob = _json(envelope)
     if len(blob) > SIZE_LIMIT:
         raise FixtureUnavailable("fixture exceeds byte bound")
     return blob
 
 
-def _unpack(blob: bytes) -> Snapshot:
+def _unpack_record(blob: bytes) -> tuple[str | None, Snapshot]:
     if len(blob) > SIZE_LIMIT:
         raise FixtureUnavailable("fixture exceeds byte bound")
     try:
         envelope = json.loads(blob)
-        if type(envelope) is not dict or set(envelope) != {"version", "sha256", "snapshot"} or envelope["version"] != 1:
-            raise FixtureUnavailable("unknown fixture format")
-        snapshot = _decode(envelope["snapshot"], Snapshot)
-        if _pack(snapshot) != blob:
+        if type(envelope) is not dict or type(version := envelope.get("version")) is not int:
+            raise FixtureUnavailable("invalid fixture envelope")
+        lineage: str | None = None
+        keys = {"version", "sha256", "snapshot"}
+        if version == 2:
+            keys.add("lineage")
+            lineage = envelope.get("lineage")
+            if not _valid_lineage(lineage):
+                raise FixtureUnavailable("invalid scoped fixture lineage")
+        elif version != 1:
+            raise _UnsupportedFixtureFormat("unsupported fixture version")
+        if set(envelope) != keys:
+            raise FixtureUnavailable("invalid fixture fields")
+        snapshot = cast(Snapshot, _decode(envelope["snapshot"], Snapshot))
+        if _pack(snapshot, lineage=lineage) != blob:
             raise FixtureUnavailable("corrupt or noncanonical fixture")
+    except _UnsupportedFixtureFormat:
+        raise
     except (UnicodeError, RecursionError, TypeError, ValueError) as err:
         raise FixtureUnavailable("invalid fixture bytes") from err
-    return cast(Snapshot, snapshot)
+    return lineage, snapshot
+
+
+def _unpack(blob: bytes) -> Snapshot:
+    lineage, snapshot = _unpack_record(blob)
+    if lineage is not None:
+        raise _UnsupportedFixtureFormat("scoped fixture has no writer reopen")
+    return snapshot
+
+
+def _cooperative_lock(directory: Path, *, create: bool) -> BinaryIO:
+    lock: BinaryIO = (directory / _LOCK_NAME).open("a+b" if create else "rb")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as err:
+        lock.close()
+        raise FixtureUnavailable("fixture already has a writer") from err
+    return lock
 
 
 class SnapshotFile:
@@ -140,26 +207,22 @@ class SnapshotFile:
 
     def __init__(self, directory: Path) -> None:
         self.directory = directory
+        self._lineage: str | None = None
         self._closed = False
         self._poisoned = False
         self._driver_lock = Lock()
         self._sync_attached = False
         self._detached_driver: object | None = None
         self._saving = False
-        self._lease: BinaryIO = (directory / "mock-journal.lock").open("a+b")
-        try:
-            fcntl.flock(self._lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as err:
-            self._lease.close()
-            raise FixtureUnavailable("fixture already has a writer") from err
+        self._lease = _cooperative_lock(directory, create=True)
 
     @property
     def path(self) -> Path:
-        return self.directory / "mock-journal.json"
+        return self.directory / _DATA_NAME
 
     @property
     def _initialized(self) -> Path:
-        return self.directory / "mock-journal.initialized"
+        return self.directory / _ORIGIN_NAME
 
     def __enter__(self) -> Self:
         return self
@@ -201,13 +264,23 @@ class SnapshotFile:
 
     @classmethod
     def create_pristine(cls, directory: Path, base: Snapshot) -> Self:
+        return cls._create_pristine(directory, base, lineage=None)
+
+    @classmethod
+    def enroll_scoped_pristine(cls, directory: Path, base: Snapshot) -> tuple[Self, ScopedEnrollment]:
+        enrollment = ScopedEnrollment(uuid4().hex)
+        return cls._create_pristine(directory, base, lineage=enrollment.lineage), enrollment
+
+    @classmethod
+    def _create_pristine(cls, directory: Path, base: Snapshot, *, lineage: str | None) -> Self:
         store = cls(directory)
+        store._lineage = lineage
         try:
             if base.revision != 0 or base.rows or store.path.exists():
                 raise FixtureUnavailable("pristine fixture requires an unused slot")
-            payload = _pack(base)
+            payload = _pack(base, lineage=lineage)
             with store._initialized.open("xb") as sentinel:
-                sentinel.write(INITIALIZED)
+                sentinel.write(_origin_bytes(lineage))
                 sentinel.flush()
                 os.fsync(sentinel.fileno())
             store._sync_dir()
@@ -229,8 +302,58 @@ class SnapshotFile:
             store.close()
             raise FixtureUnavailable("known fixture cannot be reopened") from err
 
+    @staticmethod
+    def inspect_scoped(
+        directory: Path, enrollment: ScopedEnrollment, resource: ResourceKey, action_id: str,
+    ) -> ReadResult:
+        """Cold observation only: no store/lease handle, bootstrap, ACK or permit."""
+        unknown = ReadResult(ReadDisposition.UNKNOWN)
+        if (
+            type(enrollment) is not ScopedEnrollment or not _valid_lineage(enrollment.lineage)
+            or type(resource) is not ResourceKey or type(action_id) is not str
+        ):
+            return unknown
+        try:
+            with _cooperative_lock(directory, create=False):
+                origin = snapshot_io.read_capped(directory / _ORIGIN_NAME, _ORIGIN_LIMIT)
+                if origin != _origin_bytes(enrollment.lineage):
+                    return unknown
+                try:
+                    blob = snapshot_io.read_capped(directory / _DATA_NAME, SIZE_LIMIT)
+                except FileNotFoundError:
+                    return ReadResult(ReadDisposition.MISSING)
+                try:
+                    observed, snapshot = _unpack_record(blob)
+                except _UnsupportedFixtureFormat:
+                    return unknown
+                except FixtureUnavailable:
+                    return ReadResult(ReadDisposition.CORRUPT)
+                if observed is None or origin != _origin_bytes(observed):
+                    return unknown
+                rows = tuple(row for row in snapshot.rows if row.action.action_id == action_id)
+                if len(rows) != 1:
+                    return unknown
+                row, = rows
+                if (
+                    row.action.owner.resource != resource
+                    or not FakeReservationStore._current_owner(snapshot, row.action)
+                    or row.marker_scope is None or row.marker_revision is None
+                ):
+                    return unknown
+                # A scope and marker must be persisted. Do not copy the expected
+                # resource, action identity or lineage into a recovered row.
+                projection = JournalSnapshot(
+                    JOURNAL_SCHEMA_VERSION, observed, snapshot.revision, row.marker_scope.binding,
+                    row.action.action_id, JournalMarker(row.marker_revision, row.marker_scope.now),
+                )
+                result = ReadResult(ReadDisposition.PRESENT, projection)
+                return result if read_status(enrollment.lineage, resource, result) is ReadDisposition.PRESENT else unknown
+        except (FixtureUnavailable, OSError):
+            return unknown
+
     def _has_origin(self) -> bool:
-        return snapshot_io.read_capped(self._initialized, len(INITIALIZED)) == INITIALIZED
+        expected = _origin_bytes(self._lineage)
+        return snapshot_io.read_capped(self._initialized, len(expected)) == expected
 
     def _read(self) -> bytes:
         return snapshot_io.read_capped(self.path, SIZE_LIMIT)
@@ -256,7 +379,7 @@ class SnapshotFile:
         if self._closed or self._poisoned:
             return False
         try:
-            if self._has_origin() and self._read() == _pack(snapshot):
+            if self._has_origin() and self._read() == _pack(snapshot, lineage=self._lineage):
                 return True
         except (FixtureUnavailable, OSError):
             pass
@@ -301,7 +424,7 @@ class SnapshotFile:
         if not self._current(before) or after.revision != before.revision + 1:
             return PersistStatus.UNKNOWN
         try:
-            blob = _pack(after)
+            blob = _pack(after, lineage=self._lineage)
         except (FixtureUnavailable, ValueError, TypeError):
             return PersistStatus.REFUSED_BEFORE_COMMIT
         return self._replace(blob, fault)
