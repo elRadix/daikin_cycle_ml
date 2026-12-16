@@ -71,7 +71,7 @@ arrives.
 | `tabs` | all | list of tabs | Tabs to show, in this order |
 | `language` | auto | `en`, `nl`, `fr`, `it` | Card language; auto = Home Assistant language, then the integration language |
 | `show_help` | `true` | `true`, `false` | Help section at the bottom of each tab |
-| `min_flow` | none | l/min | Minimum water flow of your unit, from its installation manual. Shown as a line in the flow graph; a flow below it is flagged |
+| `min_flow` | none | l/min | Optional comparison for space heating. Use a documented limit that applies during space heating. A defrost or backup-heater limit may apply only in that mode. |
 | `target_dt` | the integration's **ΔT scoring reference**, else 5 | K | Comparison reference for leaving minus return temperature in the card, 2 to 15 K. The chart marks a band from 60% of the reference to 3 K above it. This setting does not change the heat pump or establish a minimum flow. |
 | `climate_entity` | none | a `climate`, `number` or `input_number` entity | Your Daikin entity of the leaving water temperature or its offset (for example from the Daikin Onecta integration; Onecta 6.2+ has a `number` entity for the offset, [#661](https://github.com/elRadix/daikin_cycle_ml/issues/661)). The Advice tab then shows its value with − / + one step and, when the advice says so, **Apply the advice** (for example +2 °C). Without it the Advice tab asks for it (#491) |
 | `room_entity` | none | a `sensor` or `climate` entity | Your room sensor or room thermostat. A sensor gives the room temperature; a thermostat also gives the room setpoint. The comfort check and the advice then follow your room; without a room the Advice tab asks for it (#491) |
@@ -148,7 +148,7 @@ up a warmer curve is not advised at all.
 |---|---|---|
 | Tracker | 10-min water mean within ±1 K of the target | 1–2 K off: watch; more than 2 K: act. Not judged during defrost, hot water, the first 10 min of a run, or when heating is off above the "heating off" temperature |
 | Water | ΔT relative to the card’s comparison band is informational, even inside the band. It does not confirm adequate flow. | Water above the backup-heater temperature: watch; above the maximum: act. |
-| Compressor | Running without frequent starts | 3 starts in the last hour: watch; 4 or more, or the short-cycling sensors: act |
+| Compressor | Positive speed without frequent starts. An open cycle alone cannot confirm modulation. | 3 starts in the last hour: watch; 4 or more, or the short-cycling sensors: act |
 | Flow | Reported flow is shown separately, without a second verdict based on ΔT. | Zero flow reported while running, or space-heating flow below your configured `min_flow`: verify the reading and investigate. |
 | Comfort | Room within ±0.5 K of its setpoint | 0.5–1 K below: watch; 1 K or more below: act; more than 1 K above: watch (the curve can go down) |
 | COP | At least 90 % of the datasheet at the current outdoor and water temperature | 75–90 %: watch; below 75 %: act; above 140 %: check the meter. Not judged (info) without a power meter (ESPAltherma's estimate) or below 30 % of the rated output (#569) |

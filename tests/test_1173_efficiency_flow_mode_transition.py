@@ -7,8 +7,10 @@ import pytest
 
 from custom_components.daikin_cycle_ml.const import (
     ATTR_FLOW_SENSOR,
+    ATTR_INLET_WATER_R4T,
     ATTR_INV_FREQUENCY_RPS,
     ATTR_IU_OPERATION_MODE,
+    ATTR_LEAVING_WATER_BEFORE_BUH,
     ATTR_OPERATION_MODE,
 )
 from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
@@ -23,6 +25,8 @@ def test_heating_flow_limit_does_not_follow_debounced_cycle_into_cooling():
     rows = {
         "transition": (4, "Cooling", "Cooling", (), "heating", "cooling", "h_observed"),
         "zero": (0, "Cooling", "Cooling", (), "heating", "cooling", "h_no_flow"),
+        "dhw": (4, "DHW", "DHW", (), "heating", "dhw", "h_observed"),
+        "dhw_zero": (0, "DHW", "DHW", (), "heating", "dhw", "h_no_flow"),
         "heating": (4, "Heating", "Heating", (), "heating", "heating", "h_below_min"),
         "unknown": (4, "Unknown", "Unknown", (), "heating", "unknown", "h_below_min"),
         "established": (4, "Cooling", "Cooling", (), "cooling", "cooling", "h_observed"),
@@ -33,7 +37,10 @@ def test_heating_flow_limit_does_not_follow_debounced_cycle_into_cooling():
     }
     cases, modes = {}, {}
     for name, (flow, iu, ou, missing, cycle, _, _) in rows.items():
-        attrs = {ATTR_FLOW_SENSOR: flow, ATTR_INV_FREQUENCY_RPS: 24, indoor: iu, outdoor: ou}
+        attrs = {
+            ATTR_FLOW_SENSOR: flow, ATTR_INV_FREQUENCY_RPS: 24, indoor: iu, outdoor: ou,
+            ATTR_LEAVING_WATER_BEFORE_BUH: 31.91, ATTR_INLET_WATER_R4T: 30,
+        }
         if name == "transition":
             detector = _mk_running("heating")
             detector.update(attrs, now=1060)
@@ -48,4 +55,6 @@ def test_heating_flow_limit_does_not_follow_debounced_cycle_into_cooling():
     out = _run(cases)["cases"]
     for name, (*_, mode, verdict) in rows.items():
         assert out[name]["v"]["hydraulics"][1] == verdict, name
+        expected = "w_dt_observed" if mode in {"dhw", "cooling"} else "w_dt_flow_limit"
+        assert out[name]["v"]["water"] == ["info", expected], name
         assert modes[name] == mode, name

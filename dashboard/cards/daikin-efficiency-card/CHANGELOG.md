@@ -1,5 +1,15 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.8] - 2026-12-16
+
+### Fixed
+
+- Show a reported stop consistently in the running status, compressor,
+  water and flow panels. A cycle that stays open after a stop no longer
+  triggers a heating ΔT comparison. Active defrost, hot water or backup
+  heat keeps the zero-flow check active. An off compressor does not hide
+  reported heat output while a cycle remains open (#1173).
+
 ## [1.17.7] - 2026-12-16
 
 ### Fixed
