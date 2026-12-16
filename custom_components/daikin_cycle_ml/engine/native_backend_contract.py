@@ -11,6 +11,7 @@ from .native_control_shapes import (
     Quantity,
     QuantityLimits,
     ResourceKey,
+    Role,
     _header_counter,
     _header_seconds,
     _identifier,
@@ -315,7 +316,9 @@ def assess_mock_restore(
     ):
         return RestoreVerdict.PRESERVE_EXTERNAL
     if (
-        type(hold) is not ScalarRestoreEvidence
+        # A numeric limit alone omits the independently held enable switch.
+        selected.endpoint.role is Role.CAP_VALUE
+        or type(hold) is not ScalarRestoreEvidence
         or not binding_matches(selected, hold.binding)
         or not valid_quantity(selected.endpoint.role, hold.original, evidence.limits)
         or hold.original == hold.held
