@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Keep an open cycle from generating a false Efficiency flow warning when the
+  selected composite reports the compressor and circulation pump off, with
+  defrost and auxiliary activity off (#1173).
+
 - Keep the Efficiency tracker from diagnosing a settled temperature gap
   across missing compressor, transition, or defrost recovery history (#1173).
 

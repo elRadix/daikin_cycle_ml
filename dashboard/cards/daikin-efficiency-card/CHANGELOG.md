@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.7] - 2026-12-16
+
+### Fixed
+
+- Show the flow reading without a fault when a frozen cycle stays open while
+  the selected source reports the compressor and circulation pump off, with
+  defrost and auxiliary activity off (#1173).
+
 ## [1.17.6] - 2026-12-16
 
 ### Fixed

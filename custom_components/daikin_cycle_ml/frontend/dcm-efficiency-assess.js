@@ -219,7 +219,7 @@
     if (L.hydraulicsUnavailable || hydraulicInputUnavailable(L, "flow") || L.flow === null || L.flow < 0) return v("info", "h_no_sensor", p);
     /* A still-open cycle is not proof of demand once the compressor
        reports off. Keep measured flow visible without claiming a fault. */
-    if (L.compressorOffWithoutAux) return v("info", "h_observed", p);
+    if (L.compressorOffWithoutAux || L.hydraulicsFrozenStopObserved) return v("info", "h_observed", p);
     if (L.flow === 0) return v("bad", "h_no_flow", p);
     if (L.mode === "heating" && L.inputOperationMode !== "cooling" && !L.defrost && S.minFlow !== null && L.flow < S.minFlow) {
       return v("bad", "h_below_min", { ...p, flow: L.flow });

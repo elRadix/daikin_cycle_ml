@@ -41,6 +41,7 @@ from .const import (
     ATTR_3WAY_VALVE,
     DETECTION_CRITICAL_ATTRIBUTES,
     ATTR_BOILER_DHW_DEMAND,
+    ATTR_BOILER_OPERATION_DEMAND,
     ATTR_BUH_STEP1,
     ATTR_BUH_STEP2,
     ATTR_DEFROST_OPERATION,
@@ -54,6 +55,7 @@ from .const import (
     ATTR_LW_SETPOINT,
     ATTR_OUTDOOR_AIR_R1T,
     ATTR_TARGET_COND_TEMP,
+    ATTR_WATER_PUMP_OPERATION,
     BUH_7D_RATIO_THRESHOLD_DEFAULT,
     CONF_DHW_PRESENT,
     CONF_INDIVIDUAL_PREFIX,
@@ -179,7 +181,7 @@ from .engine import lwt_trim_forecast as _lwt_trim
 from .engine import heat_loss as _heat_loss_engine
 from .storage import building_history as _building_history
 from .storage import building_query as _building_query
-from .engine.cycle_detector import CycleDetector
+from .engine.cycle_detector import CycleDetector, classify_mode
 from .engine.espaltherma_v2.resolver import resolve_attrs
 from .engine.model_datasheets import (
     UserDatasheetError,
@@ -349,6 +351,7 @@ class DataSnapshot:
     source_entity_ids: tuple[str, ...] | None = None
     # Explicit availability of the selected composite source, not a freshness proof.
     hydraulics_source_unavailable: bool = False
+    hydraulics_frozen_stop_observed: bool = False
     unavailable_hydraulic_inputs: tuple[str, ...] = ()
 
 
@@ -2740,6 +2743,25 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self, snap: DataSnapshot, *, sample_present: bool = True,
     ) -> DataSnapshot:
         """Keep the live cycle and evaluate source health without a detector tick."""
+        # An open cycle can persist while an unrelated critical role is absent.
+        # Only an explicitly stopped, unassisted selected composite can veto
+        # the card's live flow warning; unknown and borrowed signals cannot.
+        def explicitly_off(value: Any) -> bool:
+            return value is False or isinstance(value, str) and value.strip().upper() == "OFF"
+
+        # Older and partial composites may not supply all of these roles.
+        snap.hydraulics_frozen_stop_observed = (
+            sample_present
+            and getattr(self, "source_type", None) in (SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_AUTO)
+            and snap.source_entity_ids == (getattr(self, "source_entity", None),)
+            and not snap.hydraulics_source_unavailable
+            and _rps_from_attrs(snap.attrs) == 0
+            and classify_mode(snap.attrs) == "heating"
+            and all(explicitly_off(snap.attrs.get(key)) for key in (
+                ATTR_WATER_PUMP_OPERATION, ATTR_3WAY_VALVE, ATTR_DEFROST_OPERATION,
+                ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_BOILER_OPERATION_DEMAND, ATTR_BOILER_DHW_DEMAND,
+            ))
+        )
         frozen = self.detector.snapshot()
         snap.state = self.detector.state
         snap.mode = frozen.get("mode", "unknown")
