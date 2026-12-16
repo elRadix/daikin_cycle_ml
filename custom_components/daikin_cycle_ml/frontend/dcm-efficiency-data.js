@@ -327,7 +327,7 @@
     const ok = REQUIRED_ROLES.every((r) => ids[r]);
     const specs = at("hp_specs");
     const tp = st("thermal_power_live");
-    const live = sampleOf(now, tp && tp.state, tp && tp.attributes);
+    const live = { ...sampleOf(now, tp && tp.state, tp && tp.attributes), inputOperationMode: tp?.attributes?.input_operation_mode };
     /* Source flags can veto published input, not prove freshness in their absence. */
     live.hydraulicsUnavailable = isOn("source_stale") || tp?.attributes?.hydraulics_source_unavailable === true;
     live.unavailableHydraulicInputs = Array.isArray(tp?.attributes?.unavailable_hydraulic_inputs) ? tp.attributes.unavailable_hydraulic_inputs : [];

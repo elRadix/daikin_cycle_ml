@@ -32,6 +32,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .blueprint_support import automation_attrs
 from .const import (
+    ATTR_IU_OPERATION_MODE,
+    ATTR_OPERATION_MODE,
     DEFAULT_GOOD_DT_K,
     DOMAIN,
     UPDATE_INTERVAL_SECONDS,
@@ -41,6 +43,7 @@ from .control import control_summary
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot
 from .engine.alert_texts import resolve_language as _resolve_language
 from .engine.attribute_compat import build_compat_view as _build_compat_view
+from .engine.cycle_detector import classify_mode
 from .engine.runtime_source import (
     compressor_starts_today,
     daily_attrs,
@@ -374,6 +377,13 @@ def _attrs_thermal_power_live(
     dt_signed_k = _dt_signed_from_attrs(s.attrs)
     dt_k = abs(dt_signed_k) if dt_signed_k is not None else None
     rps = _rps_from_attrs(s.attrs)
+    # AUTO may supplement missing values; only use the selected source's mode.
+    missing = getattr(s, "missing_attrs", ()) or ()
+    input_operation_mode = classify_mode({
+        key: s.attrs.get(key)
+        for key in (ATTR_IU_OPERATION_MODE, ATTR_OPERATION_MODE)
+        if key not in missing
+    })
     _, source = _compute_thermal_power_live(
         power_w=power_w, cop=cop, flow_lmin=flow_lmin,
         dt_k=dt_k, rps=rps,
@@ -387,6 +397,7 @@ def _attrs_thermal_power_live(
         "input_dt_k": dt_k,
         "input_dt_signed_k": dt_signed_k,
         "input_rps": rps,
+        "input_operation_mode": input_operation_mode,
         "calculation_source": source,
         **_live_temps(s, c),
         # #623: the last hour of settled heating (Performance card "at its limit")

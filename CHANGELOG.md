@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Do not apply the Efficiency card's heating flow comparison while its
+  selected source reports cooling. Preserve the existing zero-flow warning (#1173).
+
 - Stop reporting unchanged ESPAltherma readings as a confirmed outage. Critical
   notifications require a previously usable source to be missing or unavailable
   in Home Assistant. Old measurements still show as stale (#1104).

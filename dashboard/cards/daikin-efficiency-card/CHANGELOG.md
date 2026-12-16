@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.5] - 2026-12-16
+
+### Fixed
+
+- Do not apply the heating flow limit while the selected source reports
+  cooling. The existing zero-flow warning is unchanged (#1173).
+
 ## [1.17.4] - 2026-12-16
 
 ### Fixed

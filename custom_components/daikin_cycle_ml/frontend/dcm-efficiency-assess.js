@@ -201,7 +201,7 @@
        reports off. Keep measured flow visible without claiming a fault. */
     if (L.compressorOffWithoutAux) return v("info", "h_observed", p);
     if (L.flow === 0) return v("bad", "h_no_flow", p);
-    if (L.mode === "heating" && !L.defrost && S.minFlow !== null && L.flow < S.minFlow) {
+    if (L.mode === "heating" && L.inputOperationMode !== "cooling" && !L.defrost && S.minFlow !== null && L.flow < S.minFlow) {
       return v("bad", "h_below_min", { ...p, flow: L.flow });
     }
     /* The water assessment already describes the ΔT band. A flow value
