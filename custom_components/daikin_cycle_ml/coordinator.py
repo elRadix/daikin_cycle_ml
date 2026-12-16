@@ -7091,7 +7091,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             unavailable_since.append(state.last_changed.timestamp())
         return now - max(unavailable_since) > threshold
 
-    def _source_outage_context(self) -> dict[str, str] | None:
+    def _source_outage_context(self) -> dict[str, str | float] | None:
         source_type = getattr(self, "source_type", None)
         if source_type == SOURCE_TYPE_P1P2:
             return {"source_type": SOURCE_TYPE_P1P2}
