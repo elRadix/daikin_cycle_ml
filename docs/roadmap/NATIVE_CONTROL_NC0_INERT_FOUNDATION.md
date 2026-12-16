@@ -102,6 +102,11 @@ authorized mock restore also uses the shared sequence; a final-selector
 failure retires that exact volatile permit without changing the durable
 hold. Neither test registers a lifecycle listener or an equipment route.
 
+The detached executor fixture also exercises MARK through the existing
+lease, worker and extracted transition planner. The exact risk row can
+persist despite an uncertain result, and reopening it still cannot grant
+an allowance. The MARK-only fixture does not call an endpoint.
+
 ## 4. Specify compound roles without enabling them
 
 A tagged union bounded in members and serialized bytes must distinguish
@@ -116,6 +121,10 @@ can apply it atomically. For any future qualified adapter, a failed or
 partially observed compound change requires a retained restoration
 obligation, not a generic inverse write. There are no compound dispatches
 at this stage.
+
+The pure compound comparator now checks exact requested and original
+shapes, including explicit false, zero and empty values. It cannot confirm
+physical endpoint pairing, hardware limits, dated DST behavior or execution.
 
 ## 5. Acceptance checklist evidence
 

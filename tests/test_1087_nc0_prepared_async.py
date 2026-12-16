@@ -57,9 +57,9 @@ async def test_pending_prepared_never_publishes_after_lifecycle_or_owner_change(
     main = threading.get_ident()
     started = asyncio.Event()
     release = threading.Event()
-    original = prepared_async._save_prepared
+    original = prepared_async._save_transition
 
-    def blocked(held: SnapshotFile, driver: object, plan: prepared_async.PlannedPrepared) -> prepared_async.ByteReplaceResult:
+    def blocked(held: SnapshotFile, driver: object, plan: prepared_async.PlannedSnapshotTransition) -> prepared_async.ByteReplaceResult:
         assert threading.get_ident() != main  # Actual HA executor call, not simulated await.
         if cut == "after-byte-work":
             result = original(held, driver, plan)
@@ -68,7 +68,7 @@ async def test_pending_prepared_never_publishes_after_lifecycle_or_owner_change(
             pytest.fail("fixture failed to release blocked worker")
         return original(held, driver, plan) if cut == "before-byte-work" else result
 
-    monkeypatch.setattr(prepared_async, "_save_prepared", blocked)
+    monkeypatch.setattr(prepared_async, "_save_transition", blocked)
     fixture = DetachedPrepared(lease, BASE, hass.async_add_executor_job, lambda: selected)
     request = asyncio.create_task(fixture.reserve(ACTION))
     try:
