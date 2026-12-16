@@ -686,23 +686,14 @@ class FakeReservationStore:
     def _reading_matches(
         self, row: Reservation, selected: SelectedMockScope, reading: CorrelatedMockReadback | None,
     ) -> bool:
+        from tests.native_mock_prepared_plan import correlated_reading_matches
+
         event = row.admission
         return (
-            event is not None and type(reading) is CorrelatedMockReadback and reading.independently_observed is True
-            and self._scope_valid(row.action, selected) and self._selected(self._authority.scopes, selected)
+            event is not None and type(reading) is CorrelatedMockReadback
+            and correlated_reading_matches(row, selected, reading)
+            and self._selected(self._authority.scopes, selected)
             and self._selected_reading(event, reading)
-            and row.admission_limits == selected.limits
-            and reading.action == row.action and binding_matches(selected.binding, event.binding)
-            and binding_matches(selected.binding, reading.binding)
-            and reading.admission_id == event.admission_id and type(reading.admitted_sequence) is int
-            and reading.admitted_sequence == event.sequence and type(reading.sequence) is int
-            and event.sequence < reading.sequence <= MAX_MOCK_EVENT_SEQ
-            and selected.now.epoch == row.action.owner.fence.epoch
-            and sample_fresh(event.observed, MAX_MOCK_EVIDENCE_AGE_S, selected.now)
-            and sample_fresh(reading.observed, MAX_MOCK_EVIDENCE_AGE_S, selected.now)
-            and reading.observed.seconds > event.observed.seconds
-            and valid_quantity(selected.binding.endpoint.role, reading.value, selected.limits)
-            and reading.value == row.action.wanted
         )
 
     def record_correlated_outcome(
@@ -710,6 +701,8 @@ class FakeReservationStore:
         reading: CorrelatedMockReadback | None, fault: Fault = Fault.NONE,
     ) -> tuple[Result, Reservation | None]:
         """Confirmation describes admitted/event-linked mock observation only."""
+        from tests.native_mock_prepared_plan import plan_confirmed
+
         with self._lock:
             state = self._snapshot
             if not self._lineage_valid(state):
@@ -719,14 +712,17 @@ class FakeReservationStore:
                 return Result.DENIED, None
             if row.phase in (Phase.UNRESOLVED, Phase.CONFIRMED):
                 return Result.EXISTING, row
-            if row.phase is Phase.ADMITTED and self._current_owner(state, action) and self._reading_matches(row, selected, reading):
-                assert reading is not None
-                next_row = replace(row, phase=Phase.CONFIRMED, confirmed_sequence=reading.sequence,
-                                   confirmed_at=reading.observed)
-                result = Result.CONFIRMED
+            planned = (
+                plan_confirmed(state, row, selected, reading)
+                if row.phase is Phase.ADMITTED and self._current_owner(state, action)
+                and self._reading_matches(row, selected, reading) else None
+            )
+            committed: tuple[Result, Reservation | None]
+            if planned is not None:
+                error = self._save(planned.before, planned.after, fault)
+                committed = (error, None) if error is not None else (Result.CONFIRMED, planned.row)
             else:
-                next_row, result = replace(row, phase=Phase.UNRESOLVED), Result.UNRESOLVED
-            committed = self._commit_row(state, row, next_row, result, fault)
+                committed = self._commit_row(state, row, replace(row, phase=Phase.UNRESOLVED), Result.UNRESOLVED, fault)
             if committed[0] is not Result.BEFORE_COMMIT_FAILURE:
                 self._handoff_permits.pop(action.action_id, None)
             return committed
