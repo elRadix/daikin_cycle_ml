@@ -1,5 +1,12 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.5.5] - 2026-12-16
+
+### Fixed
+
+- The hybrid Today view explains that missing phase observations do not mean
+  heating stopped (#1138).
+
 ## [1.5.4] - 2026-12-15
 
 ### Added

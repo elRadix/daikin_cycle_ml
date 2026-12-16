@@ -139,7 +139,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.5.4";
+  const CARD_VERSION = "1.5.5";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -185,6 +185,7 @@
         elapsed: "Elapsed",
         active: "Last observed active",
         empty: "No recorded sessions yet",
+        unconfirmed: "No heating session could be confirmed from the available readings. This does not mean heating stopped. Unchanged MQTT readings may not receive a new timestamp in Home Assistant.",
         noPhases: "No phase breakdown recorded",
         unknownStart: "Start not observed", unknownEnd: "End not observed",
         basis: "Bars show elapsed session time, not measured compressor-on time.",
@@ -200,6 +201,7 @@
         lastEpisode: "Last recorded heating episode",
         coverage: "Classified time: {time}",
         noCoverage: "No timed coverage yet",
+        minimum: "Compressor time is a confirmed minimum, not the full heating period.",
         evidence: "Only confirmed samples are counted. Phase durations are not compressor runtime.",
         phases: ["Heat pump only", "Heat pump + boiler", "Boiler only", "Defrost", "Unknown phase or sampling gap"],
       },
@@ -241,6 +243,7 @@
         elapsed: "Verstreken",
         active: "Laatst actief gemeten",
         empty: "Nog geen sessies vastgelegd",
+        unconfirmed: "Met de beschikbare metingen kon geen verwarmingssessie worden bevestigd. Dit betekent niet dat de verwarming stopte. Ongewijzigde MQTT-metingen krijgen in Home Assistant niet altijd een nieuw tijdstempel.",
         noPhases: "Geen faseverdeling vastgelegd",
         unknownStart: "Start niet gemeten", unknownEnd: "Einde niet gemeten",
         basis: "De balken tonen verstreken sessietijd, niet de gemeten compressorbedrijfstijd.",
@@ -256,6 +259,7 @@
         lastEpisode: "Laatst vastgelegde verwarmingsperiode",
         coverage: "Geclassificeerde tijd: {time}",
         noCoverage: "Nog geen gemeten tijd",
+        minimum: "De gemeten compressortijd is een minimum, niet de duur van de hele verwarmingsperiode.",
         evidence: "Alleen bevestigde metingen tellen mee. Faseduren zijn geen compressorbedrijfstijd.",
         phases: ["Alleen warmtepomp", "Warmtepomp + ketel", "Alleen ketel", "Ontdooien", "Onbekende fase of meetgat"],
       },
@@ -297,6 +301,7 @@
         elapsed: "Durée écoulée",
         active: "Dernière observation : active",
         empty: "Aucune session enregistrée",
+        unconfirmed: "Les mesures disponibles ne permettent pas de confirmer une session de chauffage. Cela ne signifie pas que le chauffage s’est arrêté. Home Assistant ne renouvelle pas toujours l’horodatage des valeurs MQTT inchangées.",
         noPhases: "Aucun détail des phases enregistré",
         unknownStart: "Début non observé", unknownEnd: "Fin non observée",
         basis: "Les barres montrent le temps écoulé de la session, pas le temps de marche mesuré du compresseur.",
@@ -312,6 +317,7 @@
         lastEpisode: "Dernier épisode de chauffage enregistré",
         coverage: "Temps classé : {time}",
         noCoverage: "Pas encore de mesure de durée",
+        minimum: "Le temps mesuré du compresseur est un minimum, pas la durée totale de l’épisode.",
         evidence: "Seules les mesures confirmées sont comptées. Les durées des phases ne sont pas le temps de marche du compresseur.",
         phases: ["Pompe à chaleur seule", "Pompe à chaleur + chaudière", "Chaudière seule", "Dégivrage", "Phase inconnue ou mesure manquante"],
       },
@@ -353,6 +359,7 @@
         elapsed: "Tempo trascorso",
         active: "Ultima osservazione: attiva",
         empty: "Nessuna sessione registrata",
+        unconfirmed: "Le misure disponibili non permettono di confermare una sessione di riscaldamento. Non significa che il riscaldamento si sia fermato. Home Assistant non aggiorna sempre l’orario delle misure MQTT rimaste invariate.",
         noPhases: "Nessun dettaglio delle fasi registrato",
         unknownStart: "Inizio non osservato", unknownEnd: "Fine non osservata",
         basis: "Le barre mostrano il tempo trascorso della sessione, non quello misurato del compressore.",
@@ -368,6 +375,7 @@
         lastEpisode: "Ultimo episodio di riscaldamento registrato",
         coverage: "Tempo classificato: {time}",
         noCoverage: "Nessuna durata misurata per ora",
+        minimum: "Il tempo misurato del compressore è un minimo, non la durata dell’intero episodio.",
         evidence: "Si contano solo le misure confermate. La durata delle fasi non è il tempo di funzionamento del compressore.",
         phases: ["Solo pompa di calore", "Pompa di calore + caldaia", "Solo caldaia", "Sbrinamento", "Fase sconosciuta o misura mancante"],
       },
@@ -923,7 +931,7 @@
     const evidence = h.boilerEvidence === "bridge_status" ? msg.bridge : h.boilerEvidence === "demand_proxy" ? msg.proxy : "";
     return `<section class="hybrid-sessions" aria-label="${esc(msg.title)}"><div class="sect">${esc(msg.title)}</div>`
       + (rows ? `<p class="muted session-basis">${esc(msg.basis)}${evidence ? " " + esc(evidence) : ""}</p>`
-        + (key ? `<ul class="session-key">${key}</ul>` : "") + rows : `<p class="muted">${esc(msg.empty)}</p>`) + "</section>";
+        + (key ? `<ul class="session-key">${key}</ul>` : "") + rows : `<p class="muted">${esc(h.boilerEvidence === "bridge_status" && h.phases.at(-1) > 0 ? msg.unconfirmed : msg.empty)}</p>`) + "</section>";
   }
 
   function renderHybrid(td, t, f, ui) {
@@ -939,6 +947,8 @@
     return `<section class="hybrid-activity" aria-label="${esc(msg.title)}"><div class="sect">${esc(msg.title)}</div>`
       + `<div class="tiles hybrid-counters">${tile(msg.compressorTime, hybridDuration(h.compressor_s, f))}`
       + tile(msg.compressorStarts, f.n0(h.starts)) + `</div>`
+      + (h.boilerEvidence === "bridge_status" && h.compressor_s !== null && knownTimes.at(-1) > 0
+        ? `<p class="muted hybrid-coverage">${esc(msg.minimum)}</p>` : "")
       + `<p class="muted hybrid-coverage">${esc(classified ? msg.coverage.replace("{time}", hybridDuration(h.observed, f)) : msg.noCoverage)}</p>`
       + `<ul class="hybrid-phases">${phases}</ul><p class="muted hybrid-evidence">${esc(msg.evidence)}</p></section>`
       + renderHybridSessions(h, t, f, ui);

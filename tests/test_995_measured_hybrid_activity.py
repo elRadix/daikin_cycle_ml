@@ -32,6 +32,7 @@ def _coordinator(hass, db=None, model="EVLQ08CV3"):
     c.hass = hass
     c.db = db
     c._daily_summary_recent = {"state": 1}
+    c._source_resolution = {}
     c.entry = SimpleNamespace(data={"model": model})
     return c
 
@@ -221,6 +222,9 @@ async def test_real_refresh_publishes_measured_activity_and_isolates_failure(has
             c.async_set_updated_data(await c._async_update_data())
         values = sensor._attrs_daily_summary_recent(c.data, c)["hybrid_activity"]
         assert values["compressor_starts"] == 1 and values["compressor_s"] == 30
+        evidence = c._source_resolution["hybrid_phase_evidence"]
+        assert evidence["phase"] == "heat_pump_only_s"
+        assert evidence["roles"]["gasboiler_active"]["status"] == "fresh"
         assert c.data.state == "running"
         with monkeypatch.context() as m:
             m.setattr(c, "_tick_hybrid_activity", AsyncMock(side_effect=RuntimeError))
@@ -237,3 +241,71 @@ async def test_hybrid_save_before_first_observation_is_a_noop():
     c = _coordinator(SimpleNamespace(), db)
     await c._persist_hybrid_activity()
     db.async_set_model_state.assert_not_awaited()
+
+
+@pytest.mark.parametrize("stale_role", [None, "gasboiler_active", "defrost"])
+async def test_hybrid_phase_reports_age_without_inventing_sessions(hass, stale_role):
+    fixture = _load()
+    mapping = _mapping(fixture)
+    resolved = _resolve(fixture, mapping, {"compressor_on": "on", "compressor_hz": "20",
+                                           "gasboiler_active": "off", "defrost": "off",
+                                           "op_heating": "on", "op_cooling": "off",
+                                           "threeway_valve": "off"})
+    now = datetime.fromisoformat(fixture["base_time"]).timestamp()
+    c = _coordinator(hass)
+    for elapsed in range(0, 181, 30):
+        for role, value in resolved.values.items():
+            if role == stale_role and elapsed:
+                continue
+            stamp = now - 120 if role == stale_role else now + elapsed
+            hass.states.async_set(mapping[role], str(value).lower(), timestamp=stamp)
+        await c._tick_hybrid_activity(resolved, mapping, now + elapsed)
+    summary = c._hybrid_activity.summary()
+    assert summary["compressor_s"] == 180 and summary["compressor_starts"] == 0
+    report = c._source_resolution["hybrid_phase_evidence"]
+    assert report["compressor_verified"] and report["poll_ts"] == now + 180
+    assert report["roles"]["compressor_hz"] == {
+        "status": "fresh", "last_reported_ts": now + 180, "age_s": 0.0,
+    }
+    if stale_role is None:
+        assert report["phase"] == "heat_pump_only_s"
+        assert summary["phases"]["heat_pump_only_s"] == 180
+        assert summary["sessions"][0]["active"]
+        assert summary["sessions"][0]["unknown_start"]
+    else:
+        assert report["roles"][stale_role] == {
+            "status": "stale", "last_reported_ts": now - 120, "age_s": 300.0,
+        }
+        assert report["phase"] == "unknown_s"
+        assert summary["phases"]["unknown_s"] == 180 and summary["sessions"] == []
+
+
+async def test_hybrid_phase_reports_missing_invalid_and_future_reports(hass):
+    now = datetime.fromisoformat(_load()["base_time"]).timestamp()
+    mapping = {
+        "compressor_hz": "sensor.bridge_speed",
+        "gasboiler_active": "binary_sensor.bridge_boiler",
+        "defrost": "binary_sensor.bridge_defrost",
+        "op_heating": "binary_sensor.bridge_heat",
+        "op_cooling": "binary_sensor.bridge_cooling",
+    }
+    hass.states.async_set(mapping["defrost"], "nonsense", timestamp=now)
+    hass.states.async_set(mapping["op_cooling"], "unknown", timestamp=now)
+    hass.states.async_set(mapping["gasboiler_active"], "off", timestamp=now + 5)
+    resolved = p1p2.Resolved(values={"compressor_hz": 20.0, "gasboiler_active": "OFF"},
+                            rejected={"defrost": "invalid"})
+    c = _coordinator(hass)
+    await c._tick_hybrid_activity(resolved, mapping, now)
+    out = c._source_resolution["hybrid_phase_evidence"]
+    statuses = {role: row["status"] for role, row in out["roles"].items()}
+    assert statuses == {
+        "compressor_on": "not_mapped", "compressor_hz": "no_report",
+        "gasboiler_active": "future_report", "defrost": "invalid_value",
+        "op_heating": "no_value", "op_cooling": "no_value", "threeway_valve": "not_mapped",
+    }
+    assert not out["compressor_verified"]
+    assert out["phase"] == "unknown_s"
+    assert out["roles"]["gasboiler_active"]["age_s"] == -5.0
+    await c._tick_hybrid_activity(resolved, {"compressor_hz": mapping["compressor_hz"]}, now)
+    assert c._hybrid_activity is None
+    assert c._source_resolution["hybrid_phase_evidence"]["status"] == "incomplete_or_ambiguous_source"

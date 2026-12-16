@@ -311,3 +311,17 @@ so a normal refresh is enough.
 - The live run duration refreshes every minute.
 - Screenshots are rendered from the states of a real integration (tests
   `tests/test_daily_summary_native_card.py`).
+
+### P1/P2 phase observations
+
+The active heating episode is not the measured compressor-on counter.
+Compressor time covers verified samples and may be lower than actual running
+time. Hybrid phases need recent readings for each required P1/P2 signal.
+Unchanged values may not get a fresh timestamp in Home Assistant, and some
+bridge output modes may publish only when values change. Missing intervals
+stay unknown rather than being counted as off. Diagnostics show each
+mapped input's report age and eligibility at the last phase sample.
+
+See [Home Assistant's MQTT documentation](https://www.home-assistant.io/integrations/mqtt/)
+and the [P1/P2 MQTT output filter](https://github.com/Arnold-n/P1P2MQTT/blob/56fa520/doc/P1P2MQTT.md#commands-to-be-executed).
+No bridge or MQTT setting change is required for the card.

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Explain when incomplete P1/P2 phase observations prevent confirmation of a
+  hybrid heating session. Diagnostics show report age and eligibility for each
+  mapped phase input; missing time stays unknown (#1138).
+
 ## [1.41.0] - 2026-12-15
 
 ### Added
