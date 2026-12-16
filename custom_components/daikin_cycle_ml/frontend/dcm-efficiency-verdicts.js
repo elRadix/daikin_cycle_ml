@@ -1,8 +1,4 @@
-/*
- * Daikin Cycle ML — Efficiency card: verdict texts (EN / NL / FR).
- * Part of custom:daikin-efficiency-card. {name} = a value of the verdict
- * (formatted in the card language). Keys: dcm-efficiency-assess.js.
- */
+/* Efficiency card verdict texts for dcm-efficiency-assess.js (EN / NL / FR / IT). */
 (function () {
   "use strict";
 
@@ -38,6 +34,7 @@
       c_short: "Short cycling: {n} starts in the last hour. Every start costs efficiency and wear; aim for long runs.",
       c_starts: "{n} starts in the last hour: on the high side. Watch whether it continues.",
       c_off: "Compressor off.",
+      c_unconfirmed: "The cycle is open, but the speed reading does not confirm that the compressor is running.",
       c_defrost: "Defrost in progress: the compressor reverses the cycle for a few minutes.",
       c_ok: "Good: the compressor modulates at {rps} rps ({power} W) without frequent starts.",
       h_idle: "Pump idle or compressor off.",
@@ -159,6 +156,7 @@
       c_short: "Pendelen: {n} starts in het laatste uur. Elke start kost rendement en slijtage; streef naar lange runs.",
       c_starts: "{n} starts in het laatste uur: aan de hoge kant. Kijk of het aanhoudt.",
       c_off: "Compressor uit.",
+      c_unconfirmed: "De cyclus is nog open, maar het gemeten toerental bevestigt niet dat de compressor draait.",
       c_defrost: "Ontdooien bezig: de compressor draait de kringloop een paar minuten om.",
       c_ok: "Goed: de compressor moduleert op {rps} rps ({power} W) zonder vaak te starten.",
       h_idle: "Pomp stil of compressor uit.",
@@ -280,6 +278,7 @@
       c_short: "Cycles courts : {n} démarrages dans la dernière heure. Chaque démarrage coûte du rendement et de l'usure ; visez de longs cycles.",
       c_starts: "{n} démarrages dans la dernière heure : plutôt élevé. Surveillez si cela continue.",
       c_off: "Compresseur arrêté.",
+      c_unconfirmed: "Le cycle est encore ouvert, mais la vitesse mesurée ne confirme pas que le compresseur tourne.",
       c_defrost: "Dégivrage en cours : le compresseur inverse le cycle pendant quelques minutes.",
       c_ok: "Bien : le compresseur module à {rps} tr/s ({power} W) sans démarrages fréquents.",
       h_idle: "Circulateur arrêté ou compresseur arrêté.",
@@ -400,6 +399,7 @@
       c_short: "Cicli brevi: {n} avvii nell'ultima ora. Ogni avvio costa efficienza e usura; punta a cicli lunghi.",
       c_starts: "{n} avvii nell'ultima ora: piuttosto alto. Controlla se continua.",
       c_off: "Compressore spento.",
+      c_unconfirmed: "Il ciclo è ancora aperto, ma la velocità rilevata non conferma che il compressore sia in funzione.",
       c_defrost: "Sbrinamento in corso: il compressore inverte il ciclo per qualche minuto.",
       c_ok: "Buono: il compressore modula a {rps} rps ({power} W) senza avvii frequenti.",
       h_idle: "Pompa di circolazione o compressore spenti.",

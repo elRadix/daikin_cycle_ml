@@ -34,7 +34,28 @@ def test_compressor_off_does_not_make_an_open_cycle_proof_of_flow_demand():
     for name in ("open_off_zero", "open_off_below"):
         assert out[name]["v"]["hydraulics"] == ["info", "h_observed"], name
         assert out[name]["v"]["water"] == ["info", "w_dt_observed"], name
+        assert out[name]["v"]["compressor"] == ["info", "c_off"], name
+        assert out[name]["live"]["running"] is False
         assert all('data-dx="no_flow"' not in tab for tab in out[name]["html"].values()), name
     for name in ("open_on_zero", "open_uncertain", "actual_defrost", "actual_dhw", "actual_backup"):
         assert out[name]["v"]["hydraulics"] == ["bad", "h_no_flow"], name
     assert out["open_on_below"]["v"]["hydraulics"] == ["bad", "h_below_min"]
+
+
+def test_frozen_stop_cannot_override_new_activity_or_unavailable_data():
+    def frozen():
+        return _set(_live(0, "on"), "thermal_power_live", input_rps=0, hydraulics_frozen_stop_observed=True)
+
+    out = _run({
+        "defrost": _set(frozen(), "defrost_active", state="on"),
+        "dhw": _set(frozen(), "dhw_active", state="on"),
+        "backup": _set(frozen(), "buh_active", state="on"),
+        "running": _set(frozen(), "thermal_power_live", input_rps=24),
+        "stale": _set(frozen(), "source_stale", state="on"),
+        "unavailable": _set(frozen(), "thermal_power_live", state="unavailable"),
+        "invalid_flag": _set(frozen(), "thermal_power_live", hydraulics_frozen_stop_observed="false"),
+    })["cases"]
+    for name, result in out.items():
+        assert result["live"]["running"] is True, name
+        expected = "h_no_sensor" if name in {"stale", "unavailable"} else "h_no_flow"
+        assert result["v"]["hydraulics"][1] == expected, name

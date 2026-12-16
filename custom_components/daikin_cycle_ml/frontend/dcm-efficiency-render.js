@@ -71,7 +71,7 @@
       + `${esc(L.running ? t.running + (mode ? " · " + mode : "") : t.idle)}</div>`
       + `<div class="big">${esc(L.running ? f.n1(cop) : "—")}</div><div class="muted">${esc(t.cop10)}</div></div>`
       + `<div class="hr"><div class="pw"><b>${esc(f.n0(L.power10 !== null ? L.power10 : L.power))} W</b> <span class="muted">${esc(t.elec)}</span></div>`
-      + `<div class="pw">→ <b style="color:${C.lwt}">${esc(f.n2(L.kw10 !== null ? L.kw10 : L.kw))} kW</b> <span class="muted">${esc(t.heat_out)}</span></div>`
+      + `<div class="pw">→ <b style="color:${C.lwt}">${esc(L.running ? f.n2(L.kw10 !== null ? L.kw10 : L.kw) : "—")} kW</b> <span class="muted">${esc(t.heat_out)}</span></div>`
       + `<button class="chip ${a.overall.lvl}" data-act="todo" title="${esc(t.todo_open)}">${LVL_ICON[a.overall.lvl]} ${esc(t["lvl_" + a.overall.lvl])}`
       + `${a.actions.length ? ` · ${a.actions.length}` : ""}</button></div>`
       + `<div class="note-s">${esc(t.heat_note)}</div></div>`;

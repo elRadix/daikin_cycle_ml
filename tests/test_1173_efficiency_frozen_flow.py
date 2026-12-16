@@ -15,8 +15,10 @@ from custom_components.daikin_cycle_ml.const import (
     ATTR_BUH_STEP2,
     ATTR_DEFROST_OPERATION,
     ATTR_FLOW_SENSOR,
+    ATTR_INLET_WATER_R4T,
     ATTR_INV_FREQUENCY_RPS,
     ATTR_IU_OPERATION_MODE,
+    ATTR_LEAVING_WATER_BEFORE_BUH,
     ATTR_OPERATION_MODE,
     ATTR_OUTDOOR_AIR_R1T,
     ATTR_WATER_PUMP_OPERATION,
@@ -30,18 +32,19 @@ from custom_components.daikin_cycle_ml.coordinator import (
     DataSnapshot,
     _detection_blocked,
 )
-from custom_components.daikin_cycle_ml.sensor import _attrs_thermal_power_live
-from tests.test_efficiency_native_card import _case, _run, _set
+from custom_components.daikin_cycle_ml.sensor import _attrs_thermal_power_live, _value_thermal_power_live
+from tests.test_efficiency_native_card import _case, _run, _set, _text
 from tests.test_v1125_144_reverse_split import _mk_running
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 async def test_frozen_heating_flow_warning_requires_more_than_the_old_cycle_label():
-    # The first three cases qualify only because all stop evidence is explicit
-    # and belongs to the selected composite source.
+    # A stop needs explicit evidence from the selected composite source.
     rows = {
         "stop_zero": ({}, "h_observed"),
         "stop_residual": ({"flow": 4}, "h_observed"),
+        "stop_high_dt": ({"dt": 10}, "h_observed"),
+        "stop_in_band": ({"dt": 5}, "h_observed"),
         "auto_composite": ({"source_type": SOURCE_TYPE_AUTO}, "h_observed"),
         "active_compressor": ({"rps": 25}, "h_no_flow"),
         "active_positive_low": ({"rps": 25, "pump": "ON", "flow": 4}, "h_below_min"),
@@ -72,6 +75,8 @@ async def test_frozen_heating_flow_warning_requires_more_than_the_old_cycle_labe
     for name, (opts, _) in rows.items():
         phase = opts.get("phase", "Heating")
         attrs = {
+            ATTR_LEAVING_WATER_BEFORE_BUH: 30 + opts.get("dt", 1.91),
+            ATTR_INLET_WATER_R4T: 30,
             ATTR_FLOW_SENSOR: float(opts.get("flow", 0)),
             ATTR_INV_FREQUENCY_RPS: opts.get("rps", 0),
             ATTR_OPERATION_MODE: phase,
@@ -113,11 +118,27 @@ async def test_frozen_heating_flow_warning_requires_more_than_the_old_cycle_labe
             coord._async_dispatch_alerts.assert_awaited_once_with(snap, source_only=True)
         wire = _attrs_thermal_power_live(snap, SimpleNamespace())
         case = _case(history={}, config={"target_dt": 5, "min_flow": 11})
-        _set(case, "current_cycle", state=snap.mode if snap.state == "running" else "idle")
+        _set(case, "current_cycle", state=snap.mode if snap.state == "running" else "idle",
+             started_at=snap.cycle_start_ts)
         for spec in BINARY_SENSOR_DEFS:
             if spec["key"] in roles:
                 _set(case, spec["key"], state="on" if spec["state_fn"](snap, coord) else "off")
-        cases[name] = _set(case, "thermal_power_live", state="unknown", **wire)
+        kw = _value_thermal_power_live(snap, SimpleNamespace())
+        cases[name] = _set(case, "thermal_power_live", state="unknown" if kw is None else str(kw), **wire)
     actual = _run(cases)["cases"]
     for name, (_, expected) in rows.items():
         assert actual[name]["v"]["hydraulics"][1] == expected, name
+        if expected == "h_observed":
+            case = actual[name]
+            assert case["v"]["water"] == ["info", "w_dt_observed"], name
+            assert case["v"]["compressor"] == ["info", "c_off"], name
+            assert case["v"]["cop"] == ["info", "cop_idle"], name
+            assert not case["live"]["running"], name
+            assert "modulates at 0 rps" not in _text(case["html"]["live"]), name
+            assert "Running · Heating" not in _text(case["html"]["live"]), name
+    assert actual["active_positive_low"]["v"]["water"] == ["info", "w_dt_flow_limit"]
+    assert actual["active_compressor"]["v"]["compressor"] == ["good", "c_ok"]
+    assert actual["pump_only_positive_low"]["v"]["compressor"] == ["info", "c_unconfirmed"]
+    assert actual["rps_missing"]["v"]["compressor"] == ["info", "c_unconfirmed"]
+    assert "0.53 kW" not in _text(actual["stop_residual"]["html"]["live"])
+    assert "Reported water flow: 4 l/min" in _text(actual["stop_residual"]["html"]["live"])

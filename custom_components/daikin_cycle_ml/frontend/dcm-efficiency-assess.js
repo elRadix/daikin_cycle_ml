@@ -1,12 +1,6 @@
-/*
- * Daikin Cycle ML — Efficiency card: assessment of the current state.
- * Part of custom:daikin-efficiency-card (see daikin-efficiency-card.js).
- *
- * Every graph and tab gets a verdict {lvl, k, p}: lvl = good | watch |
- * bad | info, k = text key (I18N.v[k]), p = values for the text. The
- * limits come from the datasheet of the configured model (hp_specs) and
- * the rules below (LIMITS, also shown in the help section).
- */
+/* Daikin Cycle ML — Efficiency card assessments.
+   Each verdict carries a level, a translation key and its parameters.
+   Limits come from hp_specs and the rules shown in Help. */
 (function () {
   "use strict";
 
@@ -101,8 +95,14 @@
     return { min: Math.round(dur / 60), gap: dur ? gap / dur : null, rps: rdur ? rps / rdur : null };
   }
 
-  function heatingSteady(L, now) {
+  /* The cycle label can lag a reported mode change. */
+  function spaceHeating(L) {
     return L.running && L.mode === "heating" && !L.defrost
+      && L.inputOperationMode !== "cooling" && L.inputOperationMode !== "dhw";
+  }
+
+  function heatingSteady(L, now) {
+    return spaceHeating(L)
       && !(L.started && now - L.started < LIMITS.settle_min * 60);
   }
 
@@ -185,12 +185,12 @@
     const p = { lwt: r1(L.lwt), ret: r1(L.ret), dt: r1(L.dt), max: S.lwtMax, min: S.lwtMin, buh: S.buhAbove,
       target: DT.design, low: DT.low, high: DT.high, minFlow: S.minFlow };
     if (S.lwtMax !== null && L.lwt > S.lwtMax) return v("bad", "w_over_max", p);
-    if (!L.running) return v("info", "w_idle", p);
+    if (!L.cycleOpen) return v("info", "w_idle", p);
     if (L.defrost) return v("info", "w_defrost", p);
     if (L.mode === "dhw") return v("info", "w_dhw", p);
-    if (S.buhAbove !== null && L.lwt > S.buhAbove) return v("watch", "w_buh_zone", p);
+    if (spaceHeating(L) && S.buhAbove !== null && L.lwt > S.buhAbove) return v("watch", "w_buh_zone", p);
     if (L.dt === null || hydraulicInputUnavailable(L, "return")) return v("info", "w_no_dt", p);
-    if (L.mode !== "heating" || L.compressorOffWithoutAux || dtComparisonPaused(L, m.now)) return v("info", "w_dt_observed", p);
+    if (!spaceHeating(L) || L.rps === 0 || dtComparisonPaused(L, m.now)) return v("info", "w_dt_observed", p);
     if (L.dt < DT.low) {
       const design = L.kw !== null && L.kw > 0 ? (L.kw / (4.186 * DT.design)) * 60 : null;
       const belowFlowLimit = !hydraulicInputUnavailable(L, "flow") && L.flow !== null && L.flow > 0 && S.minFlow !== null
@@ -209,19 +209,20 @@
     if (n !== null && n >= LIMITS.starts_watch_h) return v("watch", "c_starts", p);
     if (!L.running) return v("info", "c_off", p);
     if (L.defrost) return v("info", "c_defrost", p);
+    if (L.rps === null || L.rps <= 0) return v("info", "c_unconfirmed", p);
     return v("good", "c_ok", p);
   }
 
   function hydraulics(m) {
     const L = m.live, S = m.specs;
     const p = { flow: r1(L.flow), min: S.minFlow };
-    if (!L.running) return v("info", "h_idle", p);
+    if (!L.cycleOpen) return v("info", "h_idle", p);
     if (L.hydraulicsUnavailable || hydraulicInputUnavailable(L, "flow") || L.flow === null || L.flow < 0) return v("info", "h_no_sensor", p);
     /* A still-open cycle is not proof of demand once the compressor
        reports off. Keep measured flow visible without claiming a fault. */
-    if (L.compressorOffWithoutAux || L.hydraulicsFrozenStopObserved) return v("info", "h_observed", p);
+    if (!L.running) return v("info", "h_observed", p);
     if (L.flow === 0) return v("bad", "h_no_flow", p);
-    if (L.mode === "heating" && L.inputOperationMode !== "cooling" && !L.defrost && S.minFlow !== null && L.flow < S.minFlow) {
+    if (spaceHeating(L) && S.minFlow !== null && L.flow < S.minFlow) {
       return v("bad", "h_below_min", { ...p, flow: L.flow });
     }
     /* The water assessment already describes the ΔT band. A flow value
@@ -407,7 +408,7 @@
   }
 
   function heatBalanceDemand(L) {
-    if (L.flow === null || L.dt === null || L.hydraulicsUnavailable
+    if (!L.running || L.flow === null || L.dt === null || L.hydraulicsUnavailable
       || ["flow", "supply", "return"].some((role) => hydraulicInputUnavailable(L, role))) return null;
     return (L.flow / 60) * 4.186 * L.dt;
   }

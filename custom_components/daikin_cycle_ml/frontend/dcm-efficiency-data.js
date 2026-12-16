@@ -1,8 +1,4 @@
-/*
- * Daikin Cycle ML — Efficiency card: entities, history and view model.
- * Part of custom:daikin-efficiency-card (see daikin-efficiency-card.js).
- * Pure functions, no DOM: tested under Node.
- */
+/* Daikin Cycle ML — Efficiency card entities, history and view model. */
 (function () {
   "use strict";
 
@@ -12,9 +8,7 @@
   /* BUH within this long after a defrost belongs to it (integration: DEFROST_BUH_RECOVERY_S) */
   const DEFROST_BUH_RECOVERY_S = 900;
 
-  /* role -> object-id suffixes in en / nl / fr (fallback when the entity
-     registry is not available). Checked against translations/*.json by
-     tests/test_efficiency_native_card.py. */
+  /* Localized suffixes for the fallback without an entity registry. */
   const SUFFIX = {
     thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea"],
     hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
@@ -325,18 +319,25 @@
     const ok = REQUIRED_ROLES.every((r) => ids[r]);
     const specs = at("hp_specs");
     const tp = st("thermal_power_live");
-    const live = { ...sampleOf(now, tp && tp.state, tp && tp.attributes), inputOperationMode: tp?.attributes?.input_operation_mode, hydraulicsFrozenStopObserved: tp?.attributes?.hydraulics_frozen_stop_observed === true };
+    const live = sampleOf(now, tp && tp.state, tp && tp.attributes);
+    live.inputOperationMode = tp?.attributes?.input_operation_mode;
     /* Source flags can veto published input, not prove freshness in their absence. */
     live.hydraulicsUnavailable = isOn("source_stale") || tp?.attributes?.hydraulics_source_unavailable === true;
     live.unavailableHydraulicInputs = Array.isArray(tp?.attributes?.unavailable_hydraulic_inputs) ? tp.attributes.unavailable_hydraulic_inputs : [];
     const adv = at("heating_curve_advice");
     const cur = st("current_cycle");
     const mode = cur && ["heating", "dhw", "cooling"].includes(cur.state) ? cur.state : null;
-    live.running = isOn("compressor_running") || !!mode;
+    live.cycleOpen = isOn("compressor_running") || !!mode;
     live.mode = isOn("dhw_active") ? "dhw" : mode;
     live.defrost = isOn("defrost_active");
     live.buh = isOn("buh_active");
-    live.compressorOffWithoutAux = st("compressor_running")?.state === "off" && !live.defrost && !isOn("dhw_active") && !live.buh;
+    /* A retained cycle can outlive a stop. Never suppress flow warnings
+       on zero speed alone or in conflict with current activity. */
+    const frozenStop = tp?.attributes?.hydraulics_frozen_stop_observed === true
+      && !live.hydraulicsUnavailable && tp.state !== "unavailable" && tp.attributes.input_rps === 0;
+    const stopped = (st("compressor_running")?.state === "off" || frozenStop)
+      && !live.defrost && !isOn("dhw_active") && !live.buh;
+    live.running = live.cycleOpen && !stopped;
     /* the unit runs the backup heater during a defrost and while it wins the
        water temperature back: part of the defrost, nothing to act on */
     const lastDefrost = num(at("defrost_count_today").last_defrost_ts);
@@ -404,8 +405,7 @@
         /* #623: top compressor speed (model profile, else learned from the runs) */
         rpsMax: num(specs.rps_max) !== null ? num(specs.rps_max) : num((specs.rps_learned || {}).rps_max),
         minFlow: num(config && config.min_flow),
-        /* #466: target ΔT of this installation (card option target_dt, 2-15 K) */
-        /* #492: else the ΔT target set in the integration (good dT threshold) */
+        /* Card reference, integration reference, then the 5 K default. */
         dtTarget: (() => {
           for (const d of [num(config && config.target_dt), num(specs.target_dt_k)]) if (d !== null && d >= 2 && d <= 15) return d;
           return 5;

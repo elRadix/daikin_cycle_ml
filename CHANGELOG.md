@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Show a reported compressor stop consistently across the Efficiency card.
+  Keep flow readings visible and pause heating comparisons when the selected
+  source reports a stop, cooling or hot water (#1173).
+
 - Keep an open cycle from generating a false Efficiency flow warning when the
   selected composite reports the compressor and circulation pump off, with
   defrost and auxiliary activity off (#1173).
