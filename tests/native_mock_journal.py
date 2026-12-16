@@ -399,7 +399,7 @@ class FakeReservationStore:
         if self._source is None:
             return self._selected(self._authority.readings, reading)
         try:
-            return self._source.select_readback(event, reading.sequence) == reading
+            return self._source.select_latest_readback(event) == reading
         except Exception:
             return False
 
