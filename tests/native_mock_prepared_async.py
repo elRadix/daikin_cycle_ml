@@ -667,7 +667,7 @@ class DetachedPrepared:
         if not restore_eligibility(selection, prior, request) or scope is None or held is None:
             return False
         event = self._selected_admission(prior, scope)
-        observed = self._readback(prior, held.sequence)
+        observed = self._latest_readback(prior)
         return (
             type(event) is AdmittedEvent and event == prior.admission
             and type(observed) is CorrelatedMockReadback and observed == held
@@ -896,7 +896,7 @@ class DetachedPrepared:
         ):
             return False
         event = self._selected_restore_event(prior, selection)
-        exact = self._source.select_readback(saved.event, reading.sequence)
+        exact = self._source.select_latest_readback(saved.event)
         return (
             type(event) is AdmittedEvent and event == saved.event
             and type(exact) is CorrelatedMockReadback and exact == reading

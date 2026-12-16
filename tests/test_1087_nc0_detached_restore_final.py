@@ -234,3 +234,27 @@ async def test_possible_durable_restore_admission_without_live_ack_never_release
         assert restored is not None and restored.phase is RestorePhase.ADMITTED and restored.released_reading is None
     finally:
         await hass.async_add_executor_job(lease.close)
+
+async def test_stale_selected_held_reading_cannot_reach_detached_final(
+    hass: HomeAssistant, tmp_path: Path,
+) -> None:
+    async with opened(hass, tmp_path) as (fixture, live, endpoint, source, confirmed):
+        allowance = await _verified(fixture, live, endpoint, source, confirmed)
+        selection = live.restore
+        assert selection is not None and selection.held is not None and confirmed.admission is not None
+        live.at(15)
+        event = endpoint.select_admission(ENVELOPE)
+        assert event is not None and endpoint.observe(event, ACTION.original) is not None
+        latest = source.select_latest_readback(confirmed.admission)
+        assert latest is not None and latest.value == ACTION.original and latest.sequence > selection.held.sequence
+        live.restore = replace(selection, scope=live.scope)
+
+        def invoke(*_):
+            pytest.fail("stale held observation must not invoke")
+
+        for _ in range(2):
+            assert fixture.consume_restore_for_admission(allowance, REQUEST, invoke) == (None, None)
+        current = fixture.snapshot()
+        assert current is not None and current.rows == (allowance.row,)
+        assert current.in_flight == {ACTION.owner.resource}
+        assert current.claims == {ACTION.nonce, REQUEST.nonce} and endpoint.invocations == 1

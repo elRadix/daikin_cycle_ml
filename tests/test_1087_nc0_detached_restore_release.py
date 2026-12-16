@@ -64,6 +64,17 @@ def _readback(
     return reading
 
 
+def _publish_contrary_restore_observation(live, endpoint, source, admitted, old):
+    saved = admitted.restore
+    assert saved is not None and saved.event is not None and saved.mark_revision is not None
+    event = endpoint.select_admission(MockEnvelope(saved.action, BINDING, saved.mark_revision))
+    assert event is not None
+    live.at(16)
+    assert endpoint.observe(event, ACTION.wanted) is not None
+    latest = source.select_latest_readback(saved.event)
+    assert latest is not None and latest.sequence > old.sequence and latest.value == ACTION.wanted
+
+
 async def test_exact_restore_issued_later_readback_releases_only_hold_retaining_both_claims(
     hass: HomeAssistant, tmp_path: Path,
 ) -> None:
@@ -94,7 +105,7 @@ async def test_exact_restore_issued_later_readback_releases_only_hold_retaining_
 
 
 @pytest.mark.parametrize("cut", [
-    "missing", "same-value-sibling", "other-event", "same-sequence", "same-time", "wrong-value", "superseded",
+    "missing", "same-value-sibling", "other-event", "same-sequence", "same-time", "wrong-value", "superseded", "stale-source-selector",
     "external", "wrong-permit", "missing-earmark", "owner-revision", "expiry",
 ])
 async def test_missing_stale_or_external_readback_preserves_the_existing_hold(
@@ -131,6 +142,9 @@ async def test_missing_stale_or_external_readback_preserves_the_existing_hold(
             latest = source.select_readback(admitted.restore.event, newer.sequence)
             assert latest is not None and latest.sequence > genuine.sequence and latest.observed.seconds > genuine.observed.seconds
             live.restore = replace(selection, scope=live.scope, held=latest)
+        elif cut == "stale-source-selector":
+            _publish_contrary_restore_observation(live, endpoint, source, admitted, genuine)
+            live.restore = replace(selection, scope=live.scope)
         elif cut == "external":
             assert genuine.value == ACTION.original
             live.restore = replace(selection, backend=replace(selection.backend, writers=Writers.EXTERNAL_OWNER))
@@ -177,7 +191,7 @@ async def test_known_failed_before_release_keeps_admitted_hold(
         await hass.async_add_executor_job(lease.close)
 
 
-@pytest.mark.parametrize("gap", ["ack-lost", "takeover", "cancel"])
+@pytest.mark.parametrize("gap", ["ack-lost", "takeover", "cancel", "stale-source-selector"])
 async def test_late_unknown_may_leave_terminal_bytes_but_reopen_cannot_authorize_new_work(
     hass: HomeAssistant, tmp_path: Path, gap: str,
 ) -> None:
@@ -214,6 +228,9 @@ async def test_late_unknown_may_leave_terminal_bytes_but_reopen_cannot_authorize
             if gap == "takeover":
                 assert live.restore is not None
                 live.restore = replace(live.restore, backend=replace(live.restore.backend, writers=Writers.EXTERNAL_OWNER))
+            elif gap == "stale-source-selector":
+                _publish_contrary_restore_observation(live, endpoint, source, admitted, reading)
+                assert live.restore == original_selection
             elif gap == "cancel":
                 task.cancel()
                 with pytest.raises(asyncio.CancelledError):
