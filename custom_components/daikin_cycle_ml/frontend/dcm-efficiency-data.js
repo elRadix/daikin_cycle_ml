@@ -331,13 +331,13 @@
     live.mode = isOn("dhw_active") ? "dhw" : mode;
     live.defrost = isOn("defrost_active");
     live.buh = isOn("buh_active");
-    /* A retained cycle can outlive a stop. Never suppress flow warnings
-       on zero speed alone or in conflict with current activity. */
+    const auxiliaryActive = live.defrost || isOn("dhw_active") || live.buh;
+    live.compressorOff = st("compressor_running")?.state === "off";
+    live.compressorOffWithoutAux = live.compressorOff && !auxiliaryActive;
+    // Compressor off does not exclude other heat (e.g. hybrid gas operation).
     const frozenStop = tp?.attributes?.hydraulics_frozen_stop_observed === true
       && !live.hydraulicsUnavailable && tp.state !== "unavailable" && tp.attributes.input_rps === 0;
-    const stopped = (st("compressor_running")?.state === "off" || frozenStop)
-      && !live.defrost && !isOn("dhw_active") && !live.buh;
-    live.running = live.cycleOpen && !stopped;
+    live.running = live.cycleOpen && !(frozenStop && !auxiliaryActive);
     /* the unit runs the backup heater during a defrost and while it wins the
        water temperature back: part of the defrost, nothing to act on */
     const lastDefrost = num(at("defrost_count_today").last_defrost_ts);

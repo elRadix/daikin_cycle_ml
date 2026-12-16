@@ -97,7 +97,7 @@
 
   /* The cycle label can lag a reported mode change. */
   function spaceHeating(L) {
-    return L.running && L.mode === "heating" && !L.defrost
+    return L.running && !L.compressorOffWithoutAux && L.mode === "heating" && !L.defrost
       && L.inputOperationMode !== "cooling" && L.inputOperationMode !== "dhw";
   }
 
@@ -209,7 +209,8 @@
     if (n !== null && n >= LIMITS.starts_watch_h) return v("watch", "c_starts", p);
     if (!L.running) return v("info", "c_off", p);
     if (L.defrost) return v("info", "c_defrost", p);
-    if (L.rps === null || L.rps <= 0) return v("info", "c_unconfirmed", p);
+    if (L.compressorOffWithoutAux && !(L.rps > 0)) return v("info", "c_off", p);
+    if (L.compressorOff || L.rps === null || L.rps <= 0) return v("info", "c_unconfirmed", p);
     return v("good", "c_ok", p);
   }
 
@@ -220,7 +221,7 @@
     if (L.hydraulicsUnavailable || hydraulicInputUnavailable(L, "flow") || L.flow === null || L.flow < 0) return v("info", "h_no_sensor", p);
     /* A still-open cycle is not proof of demand once the compressor
        reports off. Keep measured flow visible without claiming a fault. */
-    if (!L.running) return v("info", "h_observed", p);
+    if (!L.running || L.compressorOffWithoutAux) return v("info", "h_observed", p);
     if (L.flow === 0) return v("bad", "h_no_flow", p);
     if (spaceHeating(L) && S.minFlow !== null && L.flow < S.minFlow) {
       return v("bad", "h_below_min", { ...p, flow: L.flow });
@@ -247,7 +248,7 @@
 
   function copLive(m) {
     const L = m.live, S = m.specs;
-    if (!L.running || L.mode !== "heating") return v("info", "cop_idle");
+    if (!L.running || L.compressorOffWithoutAux || L.mode !== "heating") return v("info", "cop_idle");
     if (L.defrost) return v("info", "cop_defrost");
     const cop = L.cop10 !== null ? L.cop10 : L.cop;
     if (cop === null) return v("info", "cop_none");

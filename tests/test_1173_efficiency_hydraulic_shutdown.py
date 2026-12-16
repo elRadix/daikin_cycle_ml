@@ -6,14 +6,15 @@ import shutil
 
 import pytest
 
-from tests.test_efficiency_native_card import _case, _run, _set
+from tests.test_efficiency_native_card import _case, _run, _set, _text
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 
 
 def _live(flow: float, compressor_state: str) -> dict:
     case = _case(history={}, config={"target_dt": 5, "min_flow": 11})
-    _set(case, "thermal_power_live", state="unknown", input_flow_lmin=flow, input_dt_k=1.91)
+    _set(case, "thermal_power_live", state="unknown", input_flow_lmin=flow, input_dt_k=1.91,
+         input_rps=0 if compressor_state == "off" else 32)
     return _set(case, "compressor_running", state=compressor_state)
 
 
@@ -35,7 +36,6 @@ def test_compressor_off_does_not_make_an_open_cycle_proof_of_flow_demand():
         assert out[name]["v"]["hydraulics"] == ["info", "h_observed"], name
         assert out[name]["v"]["water"] == ["info", "w_dt_observed"], name
         assert out[name]["v"]["compressor"] == ["info", "c_off"], name
-        assert out[name]["live"]["running"] is False
         assert all('data-dx="no_flow"' not in tab for tab in out[name]["html"].values()), name
     for name in ("open_on_zero", "open_uncertain", "actual_defrost", "actual_dhw", "actual_backup"):
         assert out[name]["v"]["hydraulics"] == ["bad", "h_no_flow"], name
@@ -59,3 +59,26 @@ def test_frozen_stop_cannot_override_new_activity_or_unavailable_data():
         assert result["live"]["running"] is True, name
         expected = "h_no_sensor" if name in {"stale", "unavailable"} else "h_no_flow"
         assert result["v"]["hydraulics"][1] == expected, name
+
+
+def test_compressor_off_does_not_hide_reported_heat_or_explain_conflicting_speed():
+    # Synthetic open session with water-side heat; the card cannot tell
+    # whether the heat came from a boiler. Do not silently hide that input.
+    gas_heat = _set(
+        _live(12, "off"), "thermal_power_live", state="3.21", input_dt_k=6,
+        lwt_c=34, return_c=28, calculation_source="flow_dt",
+    )
+    out = _run({
+        "gas_heat": gas_heat,
+        "conflicting_speed": _set(_live(0, "off"), "thermal_power_live", input_rps=24),
+        "unavailable": _set(_live(0, "off"), "thermal_power_live", state="unavailable"),
+    })["cases"]
+    gas = out["gas_heat"]
+    assert gas["v"]["compressor"] == ["info", "c_off"]
+    assert gas["v"]["water"] == ["info", "w_dt_observed"]
+    assert gas["v"]["cop"] == ["info", "cop_idle"]
+    assert "3.21 kW" in _text(gas["html"]["live"])
+    assert "Running · Heating" not in _text(gas["html"]["live"])
+    assert out["conflicting_speed"]["v"]["compressor"] == ["info", "c_unconfirmed"]
+    assert out["conflicting_speed"]["v"]["hydraulics"] == ["info", "h_observed"]
+    assert out["unavailable"]["v"]["hydraulics"] == ["info", "h_no_sensor"]

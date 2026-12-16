@@ -67,9 +67,10 @@
     const L = m.live, C = P.charts.C, esc = P.data.esc;
     const mode = L.defrost ? t.defrost : L.buh ? t.buh : L.mode ? t[L.mode] : null;
     const cop = L.cop10 !== null ? L.cop10 : L.cop;
-    return `<div class="hero"><div class="hl"><div class="st ${L.running ? "on" : ""}"><span class="dot"></span>`
-      + `${esc(L.running ? t.running + (mode ? " · " + mode : "") : t.idle)}</div>`
-      + `<div class="big">${esc(L.running ? f.n1(cop) : "—")}</div><div class="muted">${esc(t.cop10)}</div></div>`
+    const compressorShownRunning = L.running && !L.compressorOffWithoutAux;
+    return `<div class="hero"><div class="hl"><div class="st ${compressorShownRunning ? "on" : ""}"><span class="dot"></span>`
+      + `${esc(compressorShownRunning ? t.running + (mode ? " · " + mode : "") : a.compressor.k === "c_unconfirmed" ? "—" : t.idle)}</div>`
+      + `<div class="big">${esc(compressorShownRunning ? f.n1(cop) : "—")}</div><div class="muted">${esc(t.cop10)}</div></div>`
       + `<div class="hr"><div class="pw"><b>${esc(f.n0(L.power10 !== null ? L.power10 : L.power))} W</b> <span class="muted">${esc(t.elec)}</span></div>`
       + `<div class="pw">→ <b style="color:${C.lwt}">${esc(L.running ? f.n2(L.kw10 !== null ? L.kw10 : L.kw) : "—")} kW</b> <span class="muted">${esc(t.heat_out)}</span></div>`
       + `<button class="chip ${a.overall.lvl}" data-act="todo" title="${esc(t.todo_open)}">${LVL_ICON[a.overall.lvl]} ${esc(t["lvl_" + a.overall.lvl])}`
@@ -233,7 +234,7 @@
     const cop = L.cop10 !== null ? L.cop10 : L.cop, car = P.data.carnot(L.lwt, L.out);
     const eta = cop !== null && car ? cop / car : null;
     const demand = P.assess.heatBalanceDemand(L);
-    const supply = L.power !== null && L.cop !== null ? (L.power * L.cop) / 1000 : null;
+    const supply = !L.compressorOffWithoutAux && L.power !== null && L.cop !== null ? (L.power * L.cop) / 1000 : null;
     const T = m.today, share = T.runtime_s > 0 && T.defrost_s !== null ? (T.defrost_s / T.runtime_s) * 100 : null;
     let e = `<div class="panels"><div class="panel"><div class="tl">${esc(t.carnot)}</div><div class="tv">${esc(eta === null ? "—" : f.n0(eta * 100) + " %")}</div>`
       + P.charts.gauge(eta === null ? null : eta * 100, 100, "#8E2463") + `<div class="ts">max COP ${esc(f.n1(car))}</div></div>`
