@@ -16,22 +16,60 @@ from typing import Any, BinaryIO, Self, cast, get_args, get_origin, get_type_hin
 from uuid import uuid4
 
 from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
-    BindingSnapshot, EndpointRef, Fence, MonotonicStamp, Quantity, QuantityLimits, ResourceKey, Role, Unit,
+    BindingSnapshot,
+    EndpointObservationHeader,
+    EndpointRef,
+    EndpointScalarObservation,
+    Fence,
+    MonotonicStamp,
+    Quantity,
+    QuantityLimits,
+    RequestedProposalMode,
+    ResourceKey,
+    Role,
+    ScalarSupport,
+    SelectedScalarCapability,
+    Unit,
+    VersionedScalarCapability,
+    VersionedScalarProposal,
 )
 from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
-    JOURNAL_SCHEMA_VERSION, CommitDisposition, JournalMarker, JournalSnapshot, ReadDisposition, ReadResult, read_status,
+    JOURNAL_SCHEMA_VERSION,
+    CommitDisposition,
+    JournalMarker,
+    JournalSnapshot,
+    ReadDisposition,
+    ReadResult,
+    read_status,
 )
 from custom_components.daikin_cycle_ml.storage import native_control_snapshot_io as snapshot_io
+from tests.native_mock_apply_once_policy import ApplyOnceKey, ApplyOnceRequest
 from tests.native_mock_journal import (
-    ActClaimKey, ActSelection, Action, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore,
-    Fault, Owner, PersistStatus, Phase, Reservation, RestorePhase, RestorePrepared, RestoreRequest,
-    SelectedMockScope, SelectedRestore, Snapshot,
+    ActClaimKey,
+    Action,
+    ActSelection,
+    AdmittedEvent,
+    ApplyOnceSelection,
+    CorrelatedMockReadback,
+    FakeReservationStore,
+    Fault,
+    Owner,
+    PersistStatus,
+    Phase,
+    Reservation,
+    RestorePhase,
+    RestorePrepared,
+    RestoreRequest,
+    SelectedMockScope,
+    SelectedRestore,
+    Snapshot,
 )
 
 SIZE_LIMIT = snapshot_io.MAX_SNAPSHOT_BYTES
 ROWS_LIMIT = 64
 INITIALIZED = b"nc0-mock-journal-v1\n"
 _SCOPED_ORIGIN_PREFIX = b"nc0-mock-journal-v2:"
+_APPLY_ONCE_ORIGIN_PREFIX = b"nc0-mock-journal-v3:"
 _LINEAGE_LEN = 32
 _ORIGIN_LIMIT = len(_SCOPED_ORIGIN_PREFIX) + _LINEAGE_LEN + 1
 _DATA_NAME = "mock-journal.json"
@@ -97,29 +135,47 @@ def _valid_lineage(lineage: object) -> bool:
     )
 
 
-def _origin_bytes(lineage: str | None) -> bytes:
-    return INITIALIZED if lineage is None else _SCOPED_ORIGIN_PREFIX + lineage.encode("ascii") + b"\n"
+def _origin_bytes(lineage: str | None, *, apply_once: bool = False) -> bytes:
+    if lineage is None:
+        return INITIALIZED
+    prefix = _APPLY_ONCE_ORIGIN_PREFIX if apply_once else _SCOPED_ORIGIN_PREFIX
+    return prefix + lineage.encode("ascii") + b"\n"
 
 
 # No imports, constructors or type identities are chosen by file content.
 _ALLOWED = (
-    ActClaimKey, ActSelection, Action, AdmittedEvent, BindingSnapshot, CorrelatedMockReadback, EndpointRef,
+    ActClaimKey, ActSelection, Action, AdmittedEvent, ApplyOnceKey, ApplyOnceSelection, BindingSnapshot, CorrelatedMockReadback, EndpointRef,
     Fence, MonotonicStamp, Owner, Phase, Quantity, QuantityLimits, Reservation, ResourceKey, RestorePhase,
     RestorePrepared, RestoreRequest, Role, SelectedMockScope, SelectedRestore, Snapshot, Unit,
+    ApplyOnceRequest, VersionedScalarProposal, RequestedProposalMode, VersionedScalarCapability,
+    SelectedScalarCapability, ScalarSupport, EndpointScalarObservation, EndpointObservationHeader,
 )
 _HINTS = {cls: get_type_hints(cls) for cls in _ALLOWED if is_dataclass(cls)}
 
 
-def _encode(value: Any) -> Any:
+_V3_FIELDS = {
+    Action: {"apply_once_key": None},
+    Reservation: {"apply_once_selection": None},
+    Snapshot: {"apply_once_claims": frozenset()},
+}
+
+
+def _encode(value: Any, *, apply_once: bool = False) -> Any:
     cls = type(value)
     if cls in _HINTS:
-        return {field.name: _encode(getattr(value, field.name)) for field in fields(value)}
+        hidden = {} if apply_once else _V3_FIELDS.get(cls, {})
+        if any(getattr(value, key) != default for key, default in hidden.items()):
+            raise FixtureUnavailable("Apply Once requires scoped fixture version 3")
+        return {
+            field.name: _encode(getattr(value, field.name), apply_once=apply_once)
+            for field in fields(value) if field.name not in hidden
+        }
     if isinstance(value, Enum) and cls in _ALLOWED:
         return value.name
     if isinstance(value, tuple):
-        return [_encode(item) for item in value]
+        return [_encode(item, apply_once=apply_once) for item in value]
     if isinstance(value, frozenset):
-        return sorted((_encode(item) for item in value), key=_json)
+        return sorted((_encode(item, apply_once=apply_once) for item in value), key=_json)
     if value is None or cls in (int, float, str, bool):
         return value
     raise FixtureUnavailable("unknown fixture field")
@@ -129,19 +185,19 @@ def _json(data: Any) -> bytes:
     return json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
 
 
-def _decode(value: Any, expected: Any) -> Any:
+def _decode(value: Any, expected: Any, *, apply_once: bool = False) -> Any:
     origin, args = get_origin(expected), get_args(expected)
     if origin is UnionType:
         for option in args:
             try:
-                return _decode(value, option)
+                return _decode(value, option, apply_once=apply_once)
             except FixtureUnavailable:
                 pass
         raise FixtureUnavailable("invalid fixture alternative")
     if origin in (tuple, frozenset):
         if type(value) is not list or len(value) > 2 * ROWS_LIMIT:
             raise FixtureUnavailable("invalid fixture collection")
-        items = [_decode(item, args[0]) for item in value]
+        items = [_decode(item, args[0], apply_once=apply_once) for item in value]
         if origin is frozenset:
             unique = frozenset(items)
             if len(unique) != len(items):
@@ -149,10 +205,14 @@ def _decode(value: Any, expected: Any) -> Any:
             return unique
         return tuple(items)
     if expected in _HINTS:
-        hints = _HINTS[expected]
+        hidden = {} if apply_once else _V3_FIELDS.get(expected, {})
+        hints = {key: annotation for key, annotation in _HINTS[expected].items() if key not in hidden}
         if type(value) is not dict or set(value) != set(hints):
             raise FixtureUnavailable("invalid fixture record")
-        return expected(**{field: _decode(value[field], annotation) for field, annotation in hints.items()})
+        return expected(**{
+            field: _decode(value[field], annotation, apply_once=apply_once)
+            for field, annotation in hints.items()
+        })
     if type(expected) is type(Enum) and issubclass(expected, Enum) and expected in _ALLOWED:
         if type(value) is not str or value not in expected.__members__:
             raise FixtureUnavailable("invalid fixture phase")
@@ -176,17 +236,19 @@ def _validate(snapshot: Snapshot) -> None:
         raise FixtureUnavailable("unknown fixture lineage")
 
 
-def _pack(snapshot: Snapshot, *, lineage: str | None = None) -> bytes:
+def _pack(snapshot: Snapshot, *, lineage: str | None = None, apply_once: bool = False) -> bytes:
+    if apply_once and not _valid_lineage(lineage):
+        raise FixtureUnavailable("Apply Once requires scoped fixture version 3")
     _validate(snapshot)
-    payload = _encode(snapshot)
+    payload = _encode(snapshot, apply_once=apply_once)
     # Round-trip shape validation, not just validation of the assembled row indexes.
-    _decode(payload, Snapshot)
+    _decode(payload, Snapshot, apply_once=apply_once)
     if lineage is None:
         envelope = {"version": 1, "sha256": sha256(_json(payload)).hexdigest(), "snapshot": payload}
     else:
         if not _valid_lineage(lineage):
             raise FixtureUnavailable("invalid scoped fixture lineage")
-        body = {"version": 2, "lineage": lineage, "snapshot": payload}
+        body = {"version": 3 if apply_once else 2, "lineage": lineage, "snapshot": payload}
         envelope = {**body, "sha256": sha256(_json(body)).hexdigest()}
     blob = _json(envelope)
     if len(blob) > SIZE_LIMIT:
@@ -194,7 +256,7 @@ def _pack(snapshot: Snapshot, *, lineage: str | None = None) -> bytes:
     return blob
 
 
-def _unpack_record(blob: bytes) -> tuple[str | None, Snapshot]:
+def _unpack_record(blob: bytes, *, allow_apply_once: bool = True) -> tuple[str | None, Snapshot]:
     if len(blob) > SIZE_LIMIT:
         raise FixtureUnavailable("fixture exceeds byte bound")
     try:
@@ -203,7 +265,9 @@ def _unpack_record(blob: bytes) -> tuple[str | None, Snapshot]:
             raise FixtureUnavailable("invalid fixture envelope")
         lineage: str | None = None
         keys = {"version", "sha256", "snapshot"}
-        if version == 2:
+        if version == 3 and not allow_apply_once:
+            raise _UnsupportedFixtureFormat("no scoped read for Apply Once fixtures")
+        if version in (2, 3):
             keys.add("lineage")
             lineage = envelope.get("lineage")
             if not _valid_lineage(lineage):
@@ -212,8 +276,8 @@ def _unpack_record(blob: bytes) -> tuple[str | None, Snapshot]:
             raise _UnsupportedFixtureFormat("unsupported fixture version")
         if set(envelope) != keys:
             raise FixtureUnavailable("invalid fixture fields")
-        snapshot = cast(Snapshot, _decode(envelope["snapshot"], Snapshot))
-        if _pack(snapshot, lineage=lineage) != blob:
+        snapshot = cast(Snapshot, _decode(envelope["snapshot"], Snapshot, apply_once=version == 3))
+        if _pack(snapshot, lineage=lineage, apply_once=version == 3) != blob:
             raise FixtureUnavailable("corrupt or noncanonical fixture")
     except _UnsupportedFixtureFormat:
         raise
@@ -245,6 +309,7 @@ class SnapshotFile:
     def __init__(self, directory: Path) -> None:
         self.directory = directory
         self._lineage: str | None = None
+        self._apply_once = False
         self._closed = False
         self._poisoned = False
         self._driver_lock = Lock()
@@ -309,15 +374,24 @@ class SnapshotFile:
         return cls._create_pristine(directory, base, lineage=enrollment.lineage), enrollment
 
     @classmethod
-    def _create_pristine(cls, directory: Path, base: Snapshot, *, lineage: str | None) -> Self:
+    def enroll_apply_once_pristine(cls, directory: Path, base: Snapshot) -> tuple[Self, ScopedEnrollment]:
+        """Opt into a new scoped v3 fixture; no legacy migration or cold writer."""
+        enrollment = ScopedEnrollment(uuid4().hex)
+        return cls._create_pristine(directory, base, lineage=enrollment.lineage, apply_once=True), enrollment
+
+    @classmethod
+    def _create_pristine(
+        cls, directory: Path, base: Snapshot, *, lineage: str | None, apply_once: bool = False,
+    ) -> Self:
         store = cls(directory)
         store._lineage = lineage
+        store._apply_once = apply_once
         try:
             if base.revision != 0 or base.rows or store.path.exists():
                 raise FixtureUnavailable("pristine fixture requires an unused slot")
-            payload = _pack(base, lineage=lineage)
+            payload = _pack(base, lineage=lineage, apply_once=apply_once)
             with store._initialized.open("xb") as sentinel:
-                sentinel.write(_origin_bytes(lineage))
+                sentinel.write(_origin_bytes(lineage, apply_once=apply_once))
                 sentinel.flush()
                 os.fsync(sentinel.fileno())
             store._sync_dir()
@@ -373,7 +447,7 @@ class SnapshotFile:
                 except FileNotFoundError:
                     return ReadResult(ReadDisposition.MISSING), None
                 try:
-                    observed, snapshot = _unpack_record(blob)
+                    observed, snapshot = _unpack_record(blob, allow_apply_once=False)
                 except _UnsupportedFixtureFormat:
                     return unknown, None
                 except FixtureUnavailable:
@@ -431,7 +505,7 @@ class SnapshotFile:
             return unknown, None
 
     def _has_origin(self) -> bool:
-        expected = _origin_bytes(self._lineage)
+        expected = _origin_bytes(self._lineage, apply_once=self._apply_once)
         return snapshot_io.read_capped(self._initialized, len(expected)) == expected
 
     def _read(self) -> bytes:
@@ -458,7 +532,7 @@ class SnapshotFile:
         if self._closed or self._poisoned:
             return False
         try:
-            if self._has_origin() and self._read() == _pack(snapshot, lineage=self._lineage):
+            if self._has_origin() and self._read() == _pack(snapshot, lineage=self._lineage, apply_once=self._apply_once):
                 return True
         except (FixtureUnavailable, OSError):
             pass
@@ -503,7 +577,7 @@ class SnapshotFile:
         if not self._current(before) or after.revision != before.revision + 1:
             return PersistStatus.UNKNOWN
         try:
-            blob = _pack(after, lineage=self._lineage)
+            blob = _pack(after, lineage=self._lineage, apply_once=self._apply_once)
         except (FixtureUnavailable, ValueError, TypeError):
             return PersistStatus.REFUSED_BEFORE_COMMIT
         return self._replace(blob, fault)

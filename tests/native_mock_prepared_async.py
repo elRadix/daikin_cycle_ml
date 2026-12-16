@@ -14,7 +14,7 @@ from custom_components.daikin_cycle_ml.engine.native_backend_contract import (
     BackendEvidence,
     matches_mock_backend,
 )
-from custom_components.daikin_cycle_ml.engine.native_control_contracts import Role
+from custom_components.daikin_cycle_ml.engine.native_control_contracts import MonotonicStamp, Role
 from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import (
     CommitDisposition,
 )
@@ -35,6 +35,7 @@ from tests.native_mock_journal import (
     MAX_MOCK_EVIDENCE_AGE_S,
     Action,
     AdmittedEvent,
+    ApplyOnceEligibility,
     CorrelatedMockReadback,
     FakeReservationStore,
     FixtureEligibility,
@@ -52,6 +53,7 @@ from tests.native_mock_journal import (
 from tests.native_mock_journal_file import FixtureUnavailable, SnapshotFile
 from tests.native_mock_prepared_plan import (
     PlannedSnapshotTransition,
+    apply_once_fixture_eligibility,
     correlated_reading_matches,
     plan_admission,
     plan_confirmed,
@@ -139,6 +141,19 @@ class RestoreAdmissionWitness:
 
 
 @dataclass(frozen=True, slots=True)
+class DetachedApplyOnceSelection:
+    """Independently selected mock policy/ownership scope, not a live execution permit."""
+
+    eligibility: ApplyOnceEligibility
+    scope: SelectedMockScope
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class ApplyOnceFinalAllowance(FinalAllowance):
+    """Only the live direct Apply Once ACK may nominate this inert attempt."""
+
+
+@dataclass(frozen=True, slots=True)
 class DetachedActObservation:
     """Independent post-handoff facts, never a new Act grant or permit."""
 
@@ -180,6 +195,7 @@ class DetachedPrepared:
         select_restore: Callable[[], DetachedRestoreSelection | None] | None = None,
         select_act: Callable[[], DetachedActSelection | None] | None = None,
         select_act_observation: Callable[[], DetachedActObservation | None] | None = None,
+        select_apply_once: Callable[[], DetachedApplyOnceSelection | None] | None = None,
     ) -> None:
         self._loop = asyncio.get_running_loop()
         self._lease = lease
@@ -192,10 +208,12 @@ class DetachedPrepared:
         self._select_restore = select_restore
         self._select_act = select_act
         self._select_act_observation = select_act_observation
+        self._select_apply_once = select_apply_once
         self._pending = False
         self._fenced = False
         self._allowance: FinalAllowance | None = None
         self._final_phase: _FinalPhase | None = None
+        self._apply_once_verified_now: MonotonicStamp | None = None
         self._admission_witness: AdmissionWitness | ActAdmissionWitness | RestoreAdmissionWitness | None = None
         self._confirmable: tuple[Snapshot, Reservation] | None = None
         self._restore_basis: tuple[Snapshot, Reservation] | None = None
@@ -294,6 +312,7 @@ class DetachedPrepared:
         *, exact_scope: SelectedMockScope | None = None, exact_readback: CorrelatedMockReadback | None = None,
         exact_act: DetachedActSelection | None = None,
         exact_act_observation: DetachedActObservation | None = None,
+        exact_apply_once: DetachedApplyOnceSelection | None = None,
     ) -> tuple[Result, Reservation | None]:
         self._pending = True
         try:
@@ -315,6 +334,13 @@ class DetachedPrepared:
                     and exact_act_observation.latest_reading == exact_readback else None
                 )
                 latest_scope = exact_act_observation.scope if current is not None else None
+            elif exact_apply_once is not None:
+                current_once = self._selected_apply_once()
+                current = (
+                    apply_once_fixture_eligibility(planned.row.action, current_once.eligibility)
+                    if current_once is not None and current_once == exact_apply_once else None
+                )
+                latest_scope = exact_apply_once.scope if current is not None else None
             elif exact_act is None:
                 current = self._selected()
                 latest_scope = self._selected_scope() if scope is not None else None
@@ -355,6 +381,7 @@ class DetachedPrepared:
     def _clear_allowance(self) -> None:
         self._allowance = None
         self._final_phase = None
+        self._apply_once_verified_now = None
 
     def _expire(self, allowance: FinalAllowance, phase: _FinalPhase) -> None:
         if self._allowance is allowance and self._final_phase is phase:
@@ -390,6 +417,7 @@ class DetachedPrepared:
         return allowance
 
     def _arm_allowance(self, allowance: FinalAllowance) -> None:
+        self._apply_once_verified_now = None
         self._allowance = allowance
         self._final_phase = _FinalPhase.ARMED
         self._loop.call_soon(self._expire, allowance, _FinalPhase.ARMED)
@@ -959,6 +987,170 @@ class DetachedPrepared:
         finally:
             self._pending = False
 
+
+    def _selected_apply_once(self) -> DetachedApplyOnceSelection | None:
+        try:
+            choice = None if self._select_apply_once is None else self._select_apply_once()
+        except Exception:
+            return None
+        return choice if type(choice) is DetachedApplyOnceSelection else None
+
+    async def reserve_detached_apply_once(
+        self, action: Action, *, declared: DetachedApplyOnceSelection | None = None,
+    ) -> tuple[Result, Reservation | None]:
+        """Reserve an exact current mock Apply Once claim, without a marker."""
+        return await self._apply_once_transition(action, declared=None, expected=declared)
+
+    async def mark_detached_apply_once(
+        self, action: Action, declared: SelectedMockScope,
+    ) -> tuple[Result, Reservation | None]:
+        """Commit a held V3 MARK but never arm an allowance or invoke anything."""
+        if type(declared) is not SelectedMockScope:
+            return Result.DENIED, None
+        return await self._apply_once_transition(action, declared=declared)
+
+    async def _apply_once_transition(
+        self, action: Action, *, declared: SelectedMockScope | None,
+        expected: DetachedApplyOnceSelection | None = None,
+    ) -> tuple[Result, Reservation | None]:
+        if not self._on_owner_loop() or self._fenced:
+            return Result.UNKNOWN, None
+        if self.busy or type(action) is not Action:
+            return Result.DENIED, None
+        choice = self._selected_apply_once()
+        if choice is None:
+            return Result.DENIED, None
+        eligibility, scope = choice.eligibility, choice.scope
+        gate = apply_once_fixture_eligibility(action, eligibility)
+        if expected is not None and (
+            type(expected) is not DetachedApplyOnceSelection
+            or apply_once_fixture_eligibility(action, expected.eligibility) is None
+            or not FakeReservationStore._scope_valid(action, expected.scope)
+            or choice != expected
+        ):
+            return Result.DENIED, None
+        if (
+            gate is None or action.owner.resource in self._recovered_releases
+            or not FakeReservationStore._scope_valid(action, scope)
+            or scope.binding != eligibility.selection.binding or scope.limits != eligibility.selection.limits
+            or scope.now != eligibility.now or (declared is not None and declared != scope)
+        ):
+            return Result.DENIED, None
+        if declared is None:
+            planned = plan_prepared(self._snapshot, action, gate, None, apply_once=eligibility.selection)
+            success = Result.PREPARED
+        else:
+            planned = plan_mark(self._snapshot, action, gate, scope, None, apply_once=eligibility.selection)
+            success = Result.DISPATCH_RISK
+        if not isinstance(planned, PlannedSnapshotTransition):
+            return planned
+        try:
+            return await self._commit(planned, success, gate, exact_scope=scope, exact_apply_once=choice)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            self.fence()
+            return Result.UNKNOWN, None
+
+    async def mark_detached_apply_once_for_final(
+        self, action: Action, declared: SelectedMockScope,
+    ) -> ApplyOnceFinalAllowance | None:
+        """Nominate one inert same-task attempt only from the direct owned MARK reply."""
+        if not self._on_owner_loop() or (task := asyncio.current_task()) is None:
+            return None
+        status, row = await self.mark_detached_apply_once(action, declared)
+        if (
+            status is not Result.DISPATCH_RISK or row is None or self._fenced
+            or self._snapshot.revision != row.marker_revision or not any(known is row for known in self._snapshot.rows)
+        ):
+            return None
+        allowance = ApplyOnceFinalAllowance(row, self._snapshot, self._driver, task)
+        self._arm_allowance(allowance)
+        return allowance
+
+    def _current_apply_once_allowance(
+        self, allowance: ApplyOnceFinalAllowance,
+    ) -> DetachedApplyOnceSelection | None:
+        row = allowance.row
+        choice = self._selected_apply_once()
+        if choice is None:
+            return None
+        eligibility, scope = choice.eligibility, choice.scope
+        gate = apply_once_fixture_eligibility(row.action, eligibility)
+        marker = row.marker_scope
+        if (
+            gate is None or row.phase is not Phase.DISPATCH_RISK or marker is None or row.admission is not None
+            or row.apply_once_selection != eligibility.selection
+            or row.action.apply_once_key not in self._snapshot.apply_once_claims
+            or row.action.owner.resource not in self._snapshot.in_flight
+            or not FakeReservationStore._current_owner(self._snapshot, row.action)
+            or not FakeReservationStore._scope_valid(row.action, scope) or scope.now != eligibility.now
+            or scope.binding != marker.binding or scope.limits != marker.limits
+            or scope.now.seconds < marker.now.seconds
+            or row.marker_revision != self._snapshot.revision or gate.expected_revision != row.marker_revision
+            or gate.expires_at != row.expires_at
+        ):
+            return None
+        return choice
+
+    async def verify_apply_once_final(self, allowance: ApplyOnceFinalAllowance) -> bool:
+        """Verify exact held bytes without turning a reread into new permission."""
+        if not self._on_owner_loop() or type(allowance) is not ApplyOnceFinalAllowance or self._allowance is not allowance:
+            return False
+        if not self._same_final_owner(allowance) or self._final_phase is not _FinalPhase.ARMED:
+            self._clear_allowance()
+            return False
+        try:
+            first = self._current_apply_once_allowance(allowance)
+            if first is None or not await self._verify_allowance(allowance):
+                self._clear_allowance()
+                return False
+            if self._current_apply_once_allowance(allowance) != first or not self._same_final_owner(allowance):
+                self.fence()
+                return False
+            self._apply_once_verified_now = first.scope.now
+            return True
+        except asyncio.CancelledError:
+            self.fence()
+            raise
+        except Exception:
+            self.fence()
+            return False
+
+    def consume_apply_once_for_admission_bound(
+        self, allowance: ApplyOnceFinalAllowance, action: Action, invoke: Callable[[CheckedFinal], _T],
+    ) -> _T | None:
+        """Spend one inert callback; this tranche cannot settle or imply ADMITTED."""
+        verified_now = self._apply_once_verified_now
+        if (
+            type(allowance) is not ApplyOnceFinalAllowance or not self._consume_allowance(allowance)
+            or verified_now is None or type(action) is not Action
+            or action != allowance.row.action or self._source is None
+        ):
+            return None
+        self._pending = True
+        try:
+            row = allowance.row
+            choice = self._current_apply_once_allowance(allowance)
+            if (
+                choice is None or choice.scope.now.epoch != verified_now.epoch
+                or choice.scope.now.seconds < verified_now.seconds
+                or self._selected_admission(row, choice.scope) is not None
+                or self._current_apply_once_allowance(allowance) != choice or not self._same_final_owner(allowance)
+            ):
+                return None
+            result = invoke(CheckedFinal(row, row.action.owner, choice.eligibility.expected_revision, choice.scope))
+            if isawaitable(result):
+                if iscoroutine(result):
+                    result.close()
+                return None
+            if not self._same_final_owner(allowance) or self._current_apply_once_allowance(allowance) != choice:
+                return None
+            return result
+        except Exception:
+            return None
+        finally:
+            self._pending = False
 
     def _selected_act(self) -> DetachedActSelection | None:
         if self._select_act is None:

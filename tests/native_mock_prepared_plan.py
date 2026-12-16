@@ -4,9 +4,33 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from custom_components.daikin_cycle_ml.engine.native_control_contracts import MonotonicStamp, binding_matches, sample_fresh, valid_quantity
+from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
+    MonotonicStamp,
+    binding_matches,
+    sample_fresh,
+    valid_quantity,
+)
 from tests.native_mock_journal import (
-    MAX_MOCK_EVIDENCE_AGE_S, MAX_MOCK_EVENT_SEQ, Action, ActEligibility, ActSelection, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, Phase, Reservation, RestorePhase, RestorePrepared, RestoreRequest, Result, SelectedMockScope, SelectedRestore, Snapshot,
+    MAX_MOCK_EVENT_SEQ,
+    MAX_MOCK_EVIDENCE_AGE_S,
+    ActEligibility,
+    Action,
+    ActSelection,
+    AdmittedEvent,
+    ApplyOnceEligibility,
+    ApplyOnceSelection,
+    CorrelatedMockReadback,
+    FakeReservationStore,
+    FixtureEligibility,
+    Phase,
+    Reservation,
+    RestorePhase,
+    RestorePrepared,
+    RestoreRequest,
+    Result,
+    SelectedMockScope,
+    SelectedRestore,
+    Snapshot,
 )
 
 
@@ -21,6 +45,7 @@ class PlannedSnapshotTransition:
 
 def plan_prepared(
     state: Snapshot, action: Action, gate: FixtureEligibility, act: ActSelection | None,
+    *, apply_once: ApplyOnceSelection | None = None,
 ) -> PlannedSnapshotTransition | tuple[Result, Reservation | None]:
     """Apply the existing reservation guards without persistence or permits.
 
@@ -32,6 +57,9 @@ def plan_prepared(
             or owners != (action.owner,) or gate.current_owner != action.owner
             or gate.selected_action != action
             or type(gate.now) is not int or type(gate.expires_at) is not int
+            or (action.apply_once_key is None) != (apply_once is None)
+            or (apply_once is not None and (act is not None or not FakeReservationStore._apply_once_selection_valid(action, apply_once)
+                or gate.expires_at != apply_once.expires_at or gate.now < apply_once.approved_at.seconds))
             or not 0 <= gate.now < gate.expires_at):
         return Result.DENIED, None
 
@@ -39,22 +67,28 @@ def plan_prepared(
         if existing.restore is not None and existing.restore.request.restore_action_id == action.action_id:
             return Result.ACTION_CONFLICT, None
         if existing.action.action_id == action.action_id:
-            if existing.action == action and existing.act_selection == act:
+            if (existing.action == action and existing.act_selection == act
+                    and existing.apply_once_selection == apply_once):
                 return Result.EXISTING, existing
             return Result.ACTION_CONFLICT, None
-    if action.nonce in state.claims or action.act_key in state.act_claims:
+    if (action.nonce in state.claims or action.act_key in state.act_claims
+            or action.apply_once_key in state.apply_once_claims):
         return Result.CLAIMED, None
     if (gate.expected_revision != state.revision
             or action.owner.resource in state.in_flight or len(state.rows) >= state.capacity):
         return Result.DENIED, None
 
-    prepared = Reservation(action, action.original, gate.now, gate.expires_at, act_selection=act)
+    prepared = Reservation(action, action.original, gate.now, gate.expires_at, act_selection=act,
+                           apply_once_selection=apply_once)
     pending = replace(
         state,
         revision=state.revision + 1,
         rows=(*state.rows, prepared),
         claims=state.claims | ({action.nonce} if action.nonce is not None else set()),
         act_claims=state.act_claims | ({action.act_key} if action.act_key is not None else set()),
+        apply_once_claims=state.apply_once_claims | (
+            {action.apply_once_key} if action.apply_once_key is not None else set()
+        ),
         in_flight=state.in_flight | {action.owner.resource},
     )
     return PlannedSnapshotTransition(state, pending, prepared)
@@ -63,15 +97,24 @@ def plan_prepared(
 def plan_mark(
     state: Snapshot, action: Action, gate: FixtureEligibility,
     selected: SelectedMockScope | None, act: ActSelection | None,
+    *, apply_once: ApplyOnceSelection | None = None,
 ) -> PlannedSnapshotTransition | tuple[Result, Reservation | None]:
     """Pin the exact MARK row without persisting it or granting a permit."""
-    if (not FakeReservationStore._lineage_valid(state) or not FakeReservationStore._current_owner(state, action)
+    if ((action.apply_once_key is None) != (apply_once is None)
+            or not FakeReservationStore._lineage_valid(state) or not FakeReservationStore._current_owner(state, action)
             or gate.current_owner != action.owner or gate.selected_action != action
             or type(gate.now) is not int or type(gate.expires_at) is not int
             or not 0 <= gate.now < gate.expires_at):
         return Result.DENIED, None
     previous = next((row for row in state.rows if row.action == action), None)
-    if previous is None or previous.act_selection != act:
+    if previous is None or previous.act_selection != act or previous.apply_once_selection != apply_once:
+        return Result.DENIED, None
+    if apply_once is not None and (
+        act is not None or not FakeReservationStore._apply_once_selection_valid(action, apply_once)
+        or type(selected) is not SelectedMockScope or not FakeReservationStore._scope_valid(action, selected)
+        or selected.binding != apply_once.binding or selected.limits != apply_once.limits
+        or selected.now.seconds != gate.now or gate.expires_at != apply_once.expires_at
+    ):
         return Result.DENIED, None
     if previous.phase is not Phase.PREPARED:
         return Result.EXISTING, previous
@@ -93,7 +136,8 @@ def plan_admission(
 ) -> PlannedSnapshotTransition | None:
     """Check exact event lineage after the caller corroborates its independent source."""
     if (
-        previous.phase is not Phase.DISPATCH_RISK or previous.marker_revision != state.revision
+        previous.phase is not Phase.DISPATCH_RISK or previous.action.apply_once_key is not None
+        or previous.marker_revision != state.revision
         or not any(known is previous for known in state.rows)
         or not FakeReservationStore._lineage_valid(state)
         or not FakeReservationStore._current_owner(state, previous.action)
@@ -299,3 +343,15 @@ def act_fixture_eligibility(action: Action, gate: ActEligibility) -> FixtureElig
     if gate.now.seconds >= expiry:
         return None
     return FixtureEligibility(action, action.owner, gate.expected_revision, gate.now.seconds, expiry)
+
+
+def apply_once_fixture_eligibility(action: Action, gate: ApplyOnceEligibility) -> FixtureEligibility | None:
+    """Shared bounded projection of checked mock-only reservation and MARK facts."""
+    if (type(gate) is not ApplyOnceEligibility or gate.paused is not False
+            or type(gate.expected_revision) is not int or gate.expected_revision < 0
+            or not FakeReservationStore._apply_once_selection_valid(action, gate.selection)
+            or type(gate.now) is not MonotonicStamp or type(gate.now.seconds) is not int
+            or gate.now.epoch != gate.selection.approved_at.epoch
+            or not gate.selection.approved_at.seconds <= gate.now.seconds < gate.selection.expires_at):
+        return None
+    return FixtureEligibility(action, action.owner, gate.expected_revision, gate.now.seconds, gate.selection.expires_at)
