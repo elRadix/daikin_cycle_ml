@@ -363,18 +363,12 @@ class FakeReservationStore:
         )
 
     def _act_gate(self, action: Action, gate: ActEligibility) -> FixtureEligibility | None:
-        if (
-            type(gate) is not ActEligibility or gate.paused is not False
-            or not self._act_selection_valid(action, gate.selection)
-            or not self._selected(self._authority.act_selections, gate.selection)
-            or type(gate.now) is not MonotonicStamp or type(gate.now.seconds) is not int
-            or not sample_fresh(gate.selection.issued, gate.selection.ttl_s, gate.now)
-        ):
+        from tests.native_mock_prepared_plan import act_fixture_eligibility
+
+        eligible = act_fixture_eligibility(action, gate)
+        if eligible is None or not self._selected(self._authority.act_selections, gate.selection):
             return None
-        expiry = int(gate.selection.issued.seconds) + gate.selection.ttl_s
-        if gate.now.seconds >= expiry:
-            return None
-        return FixtureEligibility(action, action.owner, gate.expected_revision, gate.now.seconds, expiry)
+        return eligible
 
     @staticmethod
     def _scope_valid(action: Action, selected: SelectedMockScope) -> bool:

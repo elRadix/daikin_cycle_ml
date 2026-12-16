@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from custom_components.daikin_cycle_ml.engine.native_control_contracts import binding_matches, sample_fresh, valid_quantity
+from custom_components.daikin_cycle_ml.engine.native_control_contracts import MonotonicStamp, binding_matches, sample_fresh, valid_quantity
 from tests.native_mock_journal import (
-    MAX_MOCK_EVIDENCE_AGE_S, MAX_MOCK_EVENT_SEQ, Action, ActSelection, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, Phase, Reservation, RestorePhase, RestorePrepared, RestoreRequest, Result, SelectedMockScope, SelectedRestore, Snapshot,
+    MAX_MOCK_EVIDENCE_AGE_S, MAX_MOCK_EVENT_SEQ, Action, ActEligibility, ActSelection, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, Phase, Reservation, RestorePhase, RestorePrepared, RestoreRequest, Result, SelectedMockScope, SelectedRestore, Snapshot,
 )
 
 
@@ -284,3 +284,18 @@ def plan_restore_released(
         in_flight=state.in_flight - {row.action.owner.resource},
     )
     return PlannedSnapshotTransition(state, pending, outcome)
+
+
+def act_fixture_eligibility(action: Action, gate: ActEligibility) -> FixtureEligibility | None:
+    """Project typed Act selection into the shared planner, without granting authority."""
+    if (
+        type(gate) is not ActEligibility or gate.paused is not False
+        or not FakeReservationStore._act_selection_valid(action, gate.selection)
+        or type(gate.now) is not MonotonicStamp or type(gate.now.seconds) is not int
+        or not sample_fresh(gate.selection.issued, gate.selection.ttl_s, gate.now)
+    ):
+        return None
+    expiry = int(gate.selection.issued.seconds) + gate.selection.ttl_s
+    if gate.now.seconds >= expiry:
+        return None
+    return FixtureEligibility(action, action.owner, gate.expected_revision, gate.now.seconds, expiry)

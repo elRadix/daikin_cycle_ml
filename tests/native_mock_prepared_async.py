@@ -13,7 +13,9 @@ from typing import TypeVar
 from custom_components.daikin_cycle_ml.engine.native_control_journal_contract import CommitDisposition
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_async import AsyncSnapshotIO, RunSync
 from custom_components.daikin_cycle_ml.storage.native_control_snapshot_io import ByteReplaceResult
+from tests.native_mock_detached_act import DetachedActSelection, selected_act_gate
 from tests.native_mock_detached_restore import DetachedRestoreSelection, renewed_restore_selection, restore_eligibility
+from tests.native_mock_gateway import MockRequest
 from tests.native_mock_journal import (
     Action, AdmittedEvent, CorrelatedMockReadback, FakeReservationStore, FixtureEligibility, FixtureSource, PersistStatus,
     Phase, Reservation, RestorePhase, RestoreRequest, Result, SelectedMockScope, Snapshot,
@@ -45,6 +47,25 @@ class AdmissionWitness:
     _allowance: FinalAllowance
     _gate: FixtureEligibility
     _scope: SelectedMockScope
+
+    @property
+    def row(self) -> Reservation:
+        return self._allowance.row
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class ActFinalAllowance(FinalAllowance):
+    """Only this original Act marker ACK; not an Ask or restore permit."""
+
+    _request: MockRequest
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class ActAdmissionWitness:
+    """One exact spent Act attempt; not a new allowance or confirmation."""
+
+    _allowance: ActFinalAllowance
+    _selection: DetachedActSelection
 
     @property
     def row(self) -> Reservation:
@@ -97,6 +118,7 @@ class DetachedPrepared:
         *,
         source: FixtureSource | None = None,
         select_restore: Callable[[], DetachedRestoreSelection | None] | None = None,
+        select_act: Callable[[], DetachedActSelection | None] | None = None,
     ) -> None:
         self._loop = asyncio.get_running_loop()
         self._lease = lease
@@ -108,11 +130,12 @@ class DetachedPrepared:
         self._select_scope = select_scope
         self._source = source
         self._select_restore = select_restore
+        self._select_act = select_act
         self._pending = False
         self._fenced = False
         self._allowance: FinalAllowance | None = None
         self._final_phase: _FinalPhase | None = None
-        self._admission_witness: AdmissionWitness | RestoreAdmissionWitness | None = None
+        self._admission_witness: AdmissionWitness | ActAdmissionWitness | RestoreAdmissionWitness | None = None
         self._confirmable: tuple[Snapshot, Reservation] | None = None
         self._restore_basis: tuple[Snapshot, Reservation] | None = None
         self._restore_prepared_basis: tuple[Snapshot, Reservation, DetachedRestoreSelection] | None = None
@@ -223,6 +246,7 @@ class DetachedPrepared:
     async def _commit(
         self, planned: PlannedSnapshotTransition, success: Result, selected: FixtureEligibility,
         *, exact_scope: SelectedMockScope | None = None, exact_readback: CorrelatedMockReadback | None = None,
+        exact_act: DetachedActSelection | None = None,
     ) -> tuple[Result, Reservation | None]:
         self._pending = True
         try:
@@ -231,8 +255,17 @@ class DetachedPrepared:
             claimed_event = planned.row.admission
             latest_event = self._selected_admission(planned.row, scope) if scope is not None and claimed_event is not None else None
             latest_reading = self._readback(planned.row, exact_readback.sequence) if exact_readback is not None else None
-            current = self._selected()
-            latest_scope = self._selected_scope() if scope is not None else None
+            if exact_act is None:
+                current = self._selected()
+                latest_scope = self._selected_scope() if scope is not None else None
+            else:
+                current_act = self._selected_act()
+                act_gate = (
+                    selected_act_gate(exact_act.request, current_act, planned.before.revision)
+                    if current_act is not None and current_act == exact_act else None
+                )
+                current = act_gate.eligible if act_gate is not None else None
+                latest_scope = act_gate.scope if act_gate is not None else None
             still_observed = claimed_event is None or (type(latest_event) is AdmittedEvent and latest_event == claimed_event)
             still_corroborated = exact_readback is None or (
                 type(latest_reading) is CorrelatedMockReadback and latest_reading == exact_readback
@@ -411,7 +444,7 @@ class DetachedPrepared:
             return None
         return self._source.select_admission(row.action, scope.binding, row.marker_revision)
 
-    def _expire_admission(self, witness: AdmissionWitness | RestoreAdmissionWitness) -> None:
+    def _expire_admission(self, witness: AdmissionWitness | ActAdmissionWitness | RestoreAdmissionWitness) -> None:
         if self._admission_witness is witness:
             self._admission_witness = None
 
@@ -788,6 +821,186 @@ class DetachedPrepared:
             return outcome if outcome[0] is Result.RELEASED else (Result.UNKNOWN, None)
         except asyncio.CancelledError:
             self.fence()
+            raise
+        except Exception:
+            self.fence()
+            return Result.UNKNOWN, None
+        finally:
+            self._pending = False
+
+
+    def _selected_act(self) -> DetachedActSelection | None:
+        if self._select_act is None:
+            return None
+        choice = self._select_act()
+        return choice if type(choice) is DetachedActSelection else None
+
+    async def reserve_detached_act(self, request: MockRequest) -> tuple[Result, Reservation | None]:
+        """Reserve only an independently authorized, typed Act claim."""
+        return await self._act_transition(request, declared_scope=None, arm_task=None)
+
+    async def mark_detached_act_for_final(
+        self, request: MockRequest, declared_scope: SelectedMockScope,
+    ) -> ActFinalAllowance | None:
+        """Mark direct Act risk and nominate one inert allowance; do not invoke."""
+        if not self._on_owner_loop() or type(declared_scope) is not SelectedMockScope or (task := asyncio.current_task()) is None:
+            return None
+        status, _ = await self._act_transition(request, declared_scope=declared_scope, arm_task=task)
+        return self._allowance if status is Result.DISPATCH_RISK and type(self._allowance) is ActFinalAllowance else None
+
+    async def _act_transition(
+        self, request: MockRequest, *, declared_scope: SelectedMockScope | None, arm_task: object | None,
+    ) -> tuple[Result, Reservation | None]:
+        if not self._on_owner_loop() or self._fenced:
+            return Result.UNKNOWN, None
+        if self.busy or type(request) is not MockRequest or type(request.action) is not Action:
+            return Result.DENIED, None
+        action = request.action
+        if action.owner.resource in self._recovered_releases:
+            return Result.DENIED, None
+
+        self._pending = True
+        try:
+            before = self._snapshot
+            choice = self._selected_act()
+            gate = selected_act_gate(request, choice, before.revision) if choice is not None else None
+            if (
+                choice is None or gate is None
+                or (declared_scope is not None and (
+                    not FakeReservationStore._scope_valid(action, declared_scope) or declared_scope != gate.scope
+                ))
+            ):
+                return Result.DENIED, None
+            if declared_scope is None:
+                planned = plan_prepared(before, action, gate.eligible, gate.selected)
+                success = Result.PREPARED
+            else:
+                planned = plan_mark(before, action, gate.eligible, gate.scope, gate.selected)
+                success = Result.DISPATCH_RISK
+            if not isinstance(planned, PlannedSnapshotTransition):
+                return planned
+
+            if self._selected_act() != choice or self._fenced or self._snapshot is not before:
+                return Result.UNKNOWN, None
+            outcome = await self._commit(planned, success, gate.eligible, exact_act=choice)
+            if arm_task is not None and outcome[0] is Result.DISPATCH_RISK and outcome[1] is not None:
+                self._arm_allowance(ActFinalAllowance(outcome[1], self._snapshot, self._driver, arm_task, request))
+            return outcome
+        except asyncio.CancelledError:
+            self.fence()
+            raise
+        except Exception:
+            self.fence()
+            return Result.UNKNOWN, None
+        finally:
+            self._pending = False
+
+    def _current_act_allowance(self, allowance: ActFinalAllowance) -> DetachedActSelection | None:
+        selection = self._selected_act()
+        row = allowance.row
+        gate = (
+            selected_act_gate(allowance._request, selection, self._snapshot.revision)
+            if selection is not None else None
+        )
+        if (
+            gate is None or row.phase is not Phase.DISPATCH_RISK or row.action.nonce is not None
+            or row.action.act_key not in self._snapshot.act_claims
+            or row.act_selection != gate.selected or row.marker_scope is None
+            or row.marker_revision != self._snapshot.revision
+            or gate.scope.binding != row.marker_scope.binding or gate.scope.limits != row.marker_scope.limits
+            or gate.scope.now.seconds < row.marker_scope.now.seconds
+        ):
+            return None
+        return selection
+
+    async def verify_act_final(self, allowance: ActFinalAllowance) -> bool:
+        """Verify this exact Act marker and fresh independent authority; never consume it."""
+        if not self._on_owner_loop() or type(allowance) is not ActFinalAllowance or self._allowance is not allowance:
+            return False
+        if not self._same_final_owner(allowance) or self._final_phase is not _FinalPhase.ARMED:
+            self._clear_allowance()
+            return False
+        try:
+            first = self._current_act_allowance(allowance)
+            if first is None or not await self._verify_allowance(allowance):
+                self._clear_allowance()
+                return False
+            if self._current_act_allowance(allowance) != first or not self._same_final_owner(allowance):
+                self.fence()
+                return False
+            return True
+        except asyncio.CancelledError:
+            self.fence()
+            raise
+        except Exception:
+            self.fence()
+            return False
+
+
+    def consume_act_for_admission(
+        self, allowance: ActFinalAllowance, request: MockRequest, invoke: Callable[[Reservation], _T],
+    ) -> tuple[_T | None, ActAdmissionWitness | None]:
+        """Spend the direct Act allowance before any fallible check or fake invocation."""
+        if (type(allowance) is not ActFinalAllowance or not self._consume_allowance(allowance)
+                or type(request) is not MockRequest or request != allowance._request or self._source is None):
+            return None, None
+        self._pending = True
+        try:
+            choice = self._current_act_allowance(allowance)
+            gate = selected_act_gate(request, choice, self._snapshot.revision) if choice is not None else None
+            if (choice is None or gate is None
+                    or self._selected_admission(allowance.row, gate.scope) is not None
+                    or not self._same_final_owner(allowance)
+                    or self._current_act_allowance(allowance) != choice
+                    or not self._same_final_owner(allowance)):
+                return None, None
+            result = invoke(allowance.row)
+            if isawaitable(result):
+                if iscoroutine(result):
+                    result.close()
+                return None, None
+            if result is None or not self._same_final_owner(allowance):
+                return None, None
+            witness = ActAdmissionWitness(allowance, choice)
+            self._admission_witness = witness
+            self._loop.call_soon(self._expire_admission, witness)
+            return result, witness
+        except Exception:
+            return None, None
+        finally:
+            self._pending = False
+
+    async def record_detached_act_admission(
+        self, witness: ActAdmissionWitness, event: AdmittedEvent | None,
+    ) -> tuple[Result, Reservation | None]:
+        """Settle only the independently selected exact event for a spent Act attempt."""
+        if (not self._on_owner_loop() or type(witness) is not ActAdmissionWitness
+                or self._admission_witness is not witness):
+            return Result.UNKNOWN, None
+        self._admission_witness = None
+        if not self._same_final_owner(witness._allowance):
+            return Result.UNKNOWN, None
+        self._pending = True
+        try:
+            if type(event) is not AdmittedEvent or self._source is None:
+                return Result.UNKNOWN, None
+            choice = self._current_act_allowance(witness._allowance)
+            if choice is None or choice != witness._selection:
+                return Result.UNKNOWN, None
+            gate = selected_act_gate(choice.request, choice, self._snapshot.revision)
+            if gate is None:
+                return Result.UNKNOWN, None
+            selected = self._selected_admission(witness.row, gate.scope)
+            if (type(selected) is not AdmittedEvent or selected != event
+                    or self._current_act_allowance(witness._allowance) != choice
+                    or not self._same_final_owner(witness._allowance)):
+                return Result.UNKNOWN, None
+            planned = plan_admission(self._snapshot, witness.row, gate.scope, event)
+            if planned is None:
+                return Result.UNKNOWN, None
+            outcome = await self._commit(planned, Result.ADMITTED, gate.eligible, exact_act=choice)
+            return outcome if outcome[0] is Result.ADMITTED else (Result.UNKNOWN, None)
+        except asyncio.CancelledError:
             raise
         except Exception:
             self.fence()
