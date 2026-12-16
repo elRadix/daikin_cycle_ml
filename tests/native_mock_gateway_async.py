@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
+from custom_components.daikin_cycle_ml.engine.native_control_admission_policy import (
+    AuthorityMatch,
+    DecisionStatus,
+)
 from custom_components.daikin_cycle_ml.engine.native_control_gateway import (
     FakeReceipt,
     FinalDisposition,
@@ -18,14 +22,23 @@ from custom_components.daikin_cycle_ml.engine.native_control_observation import 
     BindingSnapshot,
     binding_matches,
 )
+from tests.native_mock_apply_once_policy import (
+    ApplyOnceKey,
+    ApplyOnceRequest,
+    SelectedApplyOnceGrant,
+    match_apply_once_authority,
+)
 from tests.native_mock_gateway import (
+    MockActBudget,
     MockEnvelope,
     MockRequest,
     MockRestoreContext,
     MockSelectedContext,
     _admitted_event,
+    _common_selected_decision,
     _current_selected,
     _mock_scope,
+    _protected_reserve_matches,
     _same_restore,
     _step,
 )
@@ -33,11 +46,14 @@ from tests.native_mock_journal import (
     Action,
     ActSelection,
     AdmittedEvent,
+    ApplyOnceEligibility,
+    ApplyOnceSelection,
     Reservation,
     RestoreRequest,
     Result,
     SelectedMockScope,
 )
+from tests.native_mock_prepared_async import DetachedApplyOnceSelection
 
 if TYPE_CHECKING:
     from tests.native_mock_endpoint_journal import EndpointJournalSource
@@ -45,6 +61,7 @@ if TYPE_CHECKING:
         ActAdmissionWitness,
         ActFinalAllowance,
         AdmissionWitness,
+        ApplyOnceFinalAllowance,
         CheckedFinal,
         DetachedPrepared,
         FinalAllowance,
@@ -329,3 +346,106 @@ async def run_detached_mock_act(
     if result is Result.ADMITTED and persisted is not None and persisted.admission == event:
         return GatewayStatus.MOCK_ADMISSION_RECORDED
     return GatewayStatus.HANDOFF_OUTCOME_UNKNOWN
+
+
+@dataclass(frozen=True, slots=True)
+class MockApplyOnceRequest:
+    action: Action
+    request: ApplyOnceRequest
+    grant: SelectedApplyOnceGrant
+
+
+@dataclass(frozen=True, slots=True)
+class MockApplyOnceContext:
+    common: MockSelectedContext
+    grant: SelectedApplyOnceGrant
+    reserve: MockActBudget
+
+
+def select_mock_apply_once(
+    raw: MockApplyOnceRequest, current: MockApplyOnceContext | None, revision: int,
+) -> DetachedApplyOnceSelection | None:
+    if (type(raw) is not MockApplyOnceRequest or type(raw.request) is not ApplyOnceRequest
+            or type(current) is not MockApplyOnceContext or type(current.common) is not MockSelectedContext
+            or type(revision) is not int or revision < 0 or type(raw.action) is not Action):
+        return None
+    action, common = raw.action, current.common
+    if (action.nonce is not None or action.act_key is not None or type(action.apply_once_key) is not ApplyOnceKey
+            or common.grant is not None or common.replay is not None or common.act_evidence is not None
+            or _common_selected_decision(action, raw.request.intent, common) is not DecisionStatus.ASK_ELIGIBLE):
+        return None
+    facts, selected, now = common.facts, common.proposal, common.now
+    if (match_apply_once_authority(facts, selected, raw.request, current.grant, raw.grant, now)
+            is not AuthorityMatch.EXACT_SCOPE_MATCH or current.grant.key != action.apply_once_key
+            or not _protected_reserve_matches(current.reserve, action, common)):
+        return None
+    grant = current.grant
+    if any(type(n) is not int for n in (grant.approved_at.seconds, grant.ttl_s, selected.issued.seconds, selected.ttl_s)):
+        return None
+    grant_end = cast(int, grant.approved_at.seconds) + cast(int, grant.ttl_s)
+    proposal_end = cast(int, selected.issued.seconds) + cast(int, selected.ttl_s)
+    if not (now.seconds < common.expires_at <= min(grant_end, proposal_end)
+            and max(grant_end, proposal_end) <= 2**63 - 1):
+        return None
+    scope = _mock_scope(common)
+    exact = ApplyOnceSelection(
+        action=action, binding=scope.binding, limits=scope.limits, feature=facts.feature,
+        principal_scope=facts.principal_scope, policy_revision=facts.policy_revision, approved_at=grant.approved_at,
+        expires_at=common.expires_at, grant_expires_at=grant_end, proposal_expires_at=proposal_end, request=grant.request,
+    )
+    return DetachedApplyOnceSelection(ApplyOnceEligibility(exact, revision, now), scope)
+
+
+async def run_detached_mock_apply_once(
+    raw: MockApplyOnceRequest, journal: DetachedPrepared,
+    select_current: Callable[[], MockApplyOnceContext | None], source: EndpointJournalSource,
+) -> GatewayStatus:
+    if type(raw) is not MockApplyOnceRequest:
+        return GatewayStatus.DENIED
+
+    def select_once(revision: int) -> DetachedApplyOnceSelection | None:
+        return select_mock_apply_once(raw, select_current(), revision)
+
+    async def reserve(candidate: Action) -> Step[Reservation]:
+        live = journal.snapshot()
+        if live is None:
+            return Step(Phase.UNKNOWN)
+        checked = select_once(live.revision)
+        if checked is None or checked.eligibility.selection.action != candidate:
+            return Step(Phase.DENIED)
+        result, row = await journal.reserve_detached_apply_once(candidate, declared=checked)
+        return _step(result, row, Result.PREPARED)
+
+    async def mark(candidate: Action, prepared: Reservation) -> Step[ApplyOnceFinalAllowance]:
+        live = journal.snapshot()
+        if live is None:
+            return Step(Phase.UNKNOWN)
+        checked = select_once(live.revision)
+        if (checked is None or checked.eligibility.selection.action != candidate
+                or checked.eligibility.selection != prepared.apply_once_selection):
+            return Step(Phase.DENIED)
+        allowance = await journal.mark_detached_apply_once_for_final(candidate, checked.scope)
+        if allowance is None or not await journal.verify_apply_once_final(allowance):
+            return Step(Phase.UNKNOWN)
+        return Step(Phase.NEW, allowance)
+
+    def final(candidate: Action, allowance: ApplyOnceFinalAllowance,
+              invoke: Callable[[MockEnvelope], FakeReceipt]) -> FinalDisposition:
+        def collect(checked: CheckedFinal) -> AdmittedEvent | None:
+            selected = select_once(checked.revision)
+            row, scope = checked.row, checked.scope
+            marker = row.marker_scope
+            if (selected is None or selected.eligibility.selection.action != candidate
+                    or selected.eligibility.selection != row.apply_once_selection
+                    or selected.eligibility.expected_revision != checked.revision
+                    or selected.scope != scope or row.action != candidate
+                    or row.action.owner != checked.owner or row.marker_revision != checked.revision
+                    or marker is None or marker.binding != scope.binding or marker.limits != scope.limits
+                    or marker.now.epoch != scope.now.epoch or marker.now.seconds > scope.now.seconds):
+                return None
+            return _admitted_event(source, MockEnvelope(candidate, scope.binding, checked.revision), invoke)
+
+        journal.consume_apply_once_for_admission_bound(allowance, candidate, collect)
+        return FinalDisposition.UNKNOWN  # No durable settlement in this tranche.
+
+    return await run_detached_mock_gateway_steps(raw.action, reserve, mark, final, source.endpoint.invoke)

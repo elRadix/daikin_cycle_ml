@@ -8,15 +8,24 @@ from typing import Protocol
 
 from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     BindingSnapshot,
+    EndpointObservationHeader,
+    EndpointScalarObservation,
     Fence,
     MonotonicStamp,
     Quantity,
     QuantityLimits,
+    RequestedProposalMode,
     ResourceKey,
+    Role,
+    ScalarSupport,
+    SelectedScalarCapability,
+    VersionedScalarCapability,
+    VersionedScalarProposal,
     binding_matches,
     sample_fresh,
     valid_quantity,
 )
+from tests.native_mock_apply_once_policy import ApplyOnceKey, ApplyOnceRequest
 
 MAX_MOCK_EVIDENCE_AGE_S = 30
 MAX_MOCK_EVENT_SEQ = 2**63 - 1
@@ -43,6 +52,7 @@ class Action:
     original: Quantity
     wanted: Quantity
     act_key: ActClaimKey | None = None
+    apply_once_key: ApplyOnceKey | None = None
 
 
 @dataclass(frozen=True)
@@ -60,6 +70,31 @@ class ActSelection:
 @dataclass(frozen=True)
 class ActEligibility:
     selection: ActSelection
+    expected_revision: int
+    now: MonotonicStamp
+    paused: bool = False
+
+
+@dataclass(frozen=True)
+class ApplyOnceSelection:
+    """Normalized exact fixture selection after the independent authority check."""
+
+    action: Action
+    binding: BindingSnapshot
+    limits: QuantityLimits
+    feature: str
+    principal_scope: str
+    policy_revision: int
+    approved_at: MonotonicStamp
+    expires_at: int
+    grant_expires_at: int
+    proposal_expires_at: int
+    request: ApplyOnceRequest
+
+
+@dataclass(frozen=True)
+class ApplyOnceEligibility:
+    selection: ApplyOnceSelection
     expected_revision: int
     now: MonotonicStamp
     paused: bool = False
@@ -146,6 +181,7 @@ class FixtureAuthority:
     readings: tuple[CorrelatedMockReadback, ...] = ()
     restore_permits: tuple[SelectedRestore, ...] = ()
     act_selections: tuple[ActSelection, ...] = ()
+    apply_once_selections: tuple[ApplyOnceSelection, ...] = ()
 
 
 class FixtureSource(Protocol):
@@ -207,6 +243,7 @@ class Reservation:
     confirmed_at: MonotonicStamp | None = None
     restore: RestorePrepared | None = None
     act_selection: ActSelection | None = None
+    apply_once_selection: ApplyOnceSelection | None = None
 
 
 @dataclass(frozen=True)
@@ -220,6 +257,7 @@ class Snapshot:
     retention_complete: bool = True
     capacity: int = 1
     act_claims: frozenset[ActClaimKey] = frozenset()
+    apply_once_claims: frozenset[ApplyOnceKey] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -317,7 +355,7 @@ class FakeReservationStore:
     def reserve(
         self, action: Action, gate: FixtureEligibility, fault: Fault = Fault.NONE,
     ) -> tuple[Result, Reservation | None]:
-        if action.act_key is not None or not self._claim_text(action.nonce):
+        if action.act_key is not None or action.apply_once_key is not None or not self._claim_text(action.nonce):
             return Result.DENIED, None
         return self._reserve(action, gate, fault, None)
 
@@ -329,14 +367,28 @@ class FakeReservationStore:
             return Result.DENIED, None
         return self._reserve(action, legacy_gate, fault, gate.selection)
 
+    def reserve_apply_once(
+        self, action: Action, gate: ApplyOnceEligibility, fault: Fault = Fault.NONE,
+    ) -> tuple[Result, Reservation | None]:
+        """Reserve one typed mock claim; this tranche cannot mark or invoke it."""
+        from tests.native_mock_prepared_plan import apply_once_fixture_eligibility
+
+        eligible = apply_once_fixture_eligibility(action, gate)
+        if eligible is None:
+            return Result.DENIED, None
+        return self._reserve(action, eligible, fault, None, apply_once=gate.selection)
+
     def _reserve(
         self, action: Action, gate: FixtureEligibility, fault: Fault, act: ActSelection | None,
+        *, apply_once: ApplyOnceSelection | None = None,
     ) -> tuple[Result, Reservation | None]:
         # Import here because the shared fixture planner uses our immutable types.
         from tests.native_mock_prepared_plan import PlannedSnapshotTransition, plan_prepared
 
         with self._lock:
-            planned = plan_prepared(self._snapshot, action, gate, act)
+            if apply_once is not None and not self._selected(self._authority.apply_once_selections, apply_once):
+                return Result.DENIED, None
+            planned = plan_prepared(self._snapshot, action, gate, act, apply_once=apply_once)
             if not isinstance(planned, PlannedSnapshotTransition):
                 return planned
             error = self._save(planned.before, planned.after, fault)
@@ -350,7 +402,7 @@ class FakeReservationStore:
     def _act_selection_valid(action: Action, selected: ActSelection) -> bool:
         key = action.act_key
         return (
-            type(key) is ActClaimKey and action.nonce is None
+            type(key) is ActClaimKey and action.nonce is None and action.apply_once_key is None
             and FakeReservationStore._claim_text(key.server_action_id)
             and key.server_action_id == action.action_id and key.resource == action.owner.resource
             and type(selected) is ActSelection and selected.action == action
@@ -362,6 +414,100 @@ class FakeReservationStore:
             and selected.issued.epoch == action.owner.fence.epoch
             and 0 <= selected.issued.seconds <= MAX_MOCK_EVENT_SEQ
             and type(selected.ttl_s) is int and 0 < selected.ttl_s <= MAX_MOCK_EVIDENCE_AGE_S
+        )
+
+    @staticmethod
+    def _apply_once_request_valid(selected: ApplyOnceSelection) -> bool:
+        # Stored proposal shape only. It cannot select current authority or recover an allowance.
+        request = selected.request
+        if (
+            type(request) is not ApplyOnceRequest
+            or not FakeReservationStore._claim_text(request.manual_request_id)
+            or type(request.intent) is not VersionedScalarProposal
+        ):
+            return False
+        intent = request.intent
+        capability, prior = intent.capability, intent.prior
+        return (
+            type(intent.schema_version) is int and intent.schema_version == 1
+            and FakeReservationStore._claim_text(intent.proposal_id)
+            and intent.mode is RequestedProposalMode.ASK
+            and type(capability) is VersionedScalarCapability
+            and type(capability.schema_version) is int and capability.schema_version == 1
+            and type(capability.capability) is SelectedScalarCapability
+            and capability.capability.support is ScalarSupport.EXPECTED
+            and capability.capability.binding == selected.binding
+            and capability.capability.limits == selected.limits
+            and type(prior) is EndpointScalarObservation
+            and type(prior.header) is EndpointObservationHeader
+            and prior.header.binding == selected.binding
+            and type(prior.header.sequence) is int and 0 <= prior.header.sequence <= MAX_MOCK_EVENT_SEQ
+            and type(prior.header.observed_at) is MonotonicStamp
+            and prior.header.observed_at.epoch == selected.approved_at.epoch
+            and type(prior.header.observed_at.seconds) in (int, float)
+            and type(prior.value) is Quantity and prior.value == selected.action.original
+            and type(intent.requested) is Quantity and intent.requested == selected.action.wanted
+            and type(intent.issued) is MonotonicStamp and intent.issued.epoch == selected.approved_at.epoch
+            and type(intent.issued.seconds) is int and type(intent.ttl_s) is int and intent.ttl_s > 0
+            and 0 <= prior.header.observed_at.seconds <= intent.issued.seconds <= selected.approved_at.seconds
+            and intent.issued.seconds + intent.ttl_s == selected.proposal_expires_at
+        )
+
+    @staticmethod
+    def _apply_once_selection_valid(action: Action, selected: ApplyOnceSelection) -> bool:
+        if (
+            type(action) is not Action or type(action.owner) is not Owner
+            or type(action.owner.resource) is not ResourceKey or type(action.owner.fence) is not Fence
+            or type(selected) is not ApplyOnceSelection
+        ):
+            return False
+        key = action.apply_once_key
+        return (
+            type(key) is ApplyOnceKey and action.nonce is None and action.act_key is None
+            and FakeReservationStore._claim_text(key.issuer_scope)
+            and FakeReservationStore._claim_text(key.grant_id)
+            and "*" not in (key.issuer_scope, key.grant_id)
+            and selected.action == action and selected.principal_scope == action.owner.principal_scope
+            and FakeReservationStore._claim_text(selected.principal_scope) and selected.principal_scope != "*"
+            and FakeReservationStore._claim_text(selected.feature) and selected.feature != "*"
+            and type(selected.policy_revision) is int and 0 <= selected.policy_revision <= MAX_MOCK_EVENT_SEQ
+            and type(selected.approved_at) is MonotonicStamp and type(selected.approved_at.seconds) is int
+            and all(type(value) is int and 0 < value <= MAX_MOCK_EVENT_SEQ
+                    for value in (selected.expires_at, selected.grant_expires_at, selected.proposal_expires_at))
+            and 0 <= selected.approved_at.seconds < selected.expires_at
+            <= min(selected.grant_expires_at, selected.proposal_expires_at)
+            and selected.expires_at - selected.approved_at.seconds <= MAX_MOCK_EVIDENCE_AGE_S
+            and FakeReservationStore._scope_valid(action, SelectedMockScope(
+                selected.binding, selected.limits, selected.approved_at,
+            ))
+            and selected.binding.endpoint.role is Role.DHW_TARGET
+            and FakeReservationStore._apply_once_request_valid(selected)
+        )
+
+    @staticmethod
+    def _reservation_claim_valid(row: Reservation) -> bool:
+        action = row.action
+        selected = row.apply_once_selection
+        if selected is not None:
+            return (
+                row.act_selection is None and row.restore is None
+                and row.phase in (Phase.PREPARED, Phase.DISPATCH_RISK)
+                and (row.phase is Phase.PREPARED or (
+                    row.marker_scope is not None and row.marker_scope.binding == selected.binding
+                    and row.marker_scope.limits == selected.limits
+                ))
+                and FakeReservationStore._apply_once_selection_valid(action, selected)
+                and selected.approved_at.seconds <= row.reserved_at and row.expires_at == selected.expires_at
+            )
+        if action.apply_once_key is not None:
+            return False
+        if row.act_selection is None:
+            return FakeReservationStore._claim_text(action.nonce) and action.act_key is None
+        act = row.act_selection
+        return (
+            FakeReservationStore._act_selection_valid(action, act)
+            and row.reserved_at >= act.issued.seconds and row.expires_at == act.issued.seconds + act.ttl_s
+            and (row.marker_scope is None or binding_matches(act.binding, row.marker_scope.binding))
         )
 
     def _act_gate(self, action: Action, gate: ActEligibility) -> FixtureEligibility | None:
@@ -458,6 +604,7 @@ class FakeReservationStore:
         restores = [row.restore for row in state.rows if row.restore is not None]
         keys = {row.action.action_id for row in state.rows} | {r.request.restore_action_id for r in restores}
         act_keys = [row.action.act_key for row in state.rows if row.action.act_key is not None]
+        once_keys = [row.action.apply_once_key for row in state.rows if row.action.apply_once_key is not None]
         nonces = {row.action.nonce for row in state.rows if row.action.nonce is not None} | {r.request.nonce for r in restores}
         active_rows = [row for row in state.rows
                        if row.restore is None or row.restore.phase is not RestorePhase.RELEASED]
@@ -465,20 +612,15 @@ class FakeReservationStore:
         permits = {restore.permit_id for restore in restores}
         return (
             len(permits) == len(restores) and len(keys) == len(state.rows) + len(restores)
-            and len(nonces) + len(act_keys) == len(keys) and len(resources) == len(active_rows)
+            and len(nonces) + len(act_keys) + len(once_keys) == len(keys) and len(resources) == len(active_rows)
             and nonces == state.claims and resources == state.in_flight
             and len(set(act_keys)) == len(act_keys) and set(act_keys) == state.act_claims
+            and len(set(once_keys)) == len(once_keys) and set(once_keys) == state.apply_once_claims
             and all(row.restore_original == row.action.original
                     and type(row.reserved_at) is int and type(row.expires_at) is int
                     and 0 <= row.reserved_at < row.expires_at
                     and isinstance(row.phase, Phase) and FakeReservationStore._admission_valid(row)
-                    and (FakeReservationStore._claim_text(row.action.nonce) and row.action.act_key is None
-                         if row.act_selection is None else (
-                             FakeReservationStore._act_selection_valid(row.action, row.act_selection)
-                             and row.reserved_at >= row.act_selection.issued.seconds
-                             and row.expires_at == row.act_selection.issued.seconds + row.act_selection.ttl_s
-                             and (row.marker_scope is None or binding_matches(row.act_selection.binding, row.marker_scope.binding))
-                         ))
+                    and FakeReservationStore._reservation_claim_valid(row)
                     and (row.restore is None or (
                         row.phase is Phase.CONFIRMED and row.admission is not None and row.confirmed_sequence is not None
                         and row.restore.independent_sequence > row.confirmed_sequence
@@ -699,6 +841,9 @@ class FakeReservationStore:
         """Confirmation describes admitted/event-linked mock observation only."""
         from tests.native_mock_prepared_plan import plan_confirmed
 
+        if action.apply_once_key is not None:
+            return Result.DENIED, None
+
         with self._lock:
             state = self._snapshot
             if not self._lineage_valid(state):
@@ -876,6 +1021,8 @@ class FakeReservationStore:
         or trusted bounded clock in this tranche, even after a fake handoff.
         Keep the proof parameter so callers can exercise the fail-closed seam.
         """
+        if action.apply_once_key is not None:
+            return Result.DENIED, None
         del proof
         with self._lock:
             state = self._snapshot

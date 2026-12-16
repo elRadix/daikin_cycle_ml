@@ -29,9 +29,11 @@ from custom_components.daikin_cycle_ml.engine.native_control_admission_policy im
 from custom_components.daikin_cycle_ml.engine.native_control_contracts import (
     AskConsentPreflight,
     BindingSnapshot,
+    Fence,
     MonotonicStamp,
     Quantity,
     QuantityLimits,
+    ResourceKey,
     Role,
     ScalarCapabilityStatus,
     SelectedAskReplaySnapshot,
@@ -70,6 +72,7 @@ from tests.native_mock_journal import (
     FakeReservationStore,
     Fault,
     FixtureEligibility,
+    Owner,
     Reservation,
     RestoreRequest,
     Result,
@@ -202,6 +205,14 @@ def _act_evidence_matches(action: Action, current: MockSelectedContext, binding:
         and type(readiness.max_age_s) is int and 0 <= readiness.max_age_s <= 2**63 - 1
         and sample_fresh(readiness.readiness_observed, readiness.max_age_s, now)
         and sample_fresh(readiness.backtest_observed, readiness.max_age_s, now)
+        and _protected_reserve_matches(budget, action, current)
+    )
+
+
+def _protected_reserve_matches(budget: MockActBudget, action: Action, current: MockSelectedContext) -> bool:
+    facts, now = current.facts, current.now
+    return (
+        type(budget) is MockActBudget
         and budget.action == action
         and type(budget.policy_revision) is int
         and budget.policy_revision == facts.policy_revision
@@ -213,39 +224,36 @@ def _act_evidence_matches(action: Action, current: MockSelectedContext, binding:
         and budget.available - budget.operation_cost >= budget.restore_reserve
     )
 
-
 def _claim_owned(action: Action, snapshot: Snapshot) -> bool:
     if action.act_key is not None:
         return action.act_key in snapshot.act_claims
     return action.nonce in snapshot.claims
 
 
-def _current_selected(
-    request: MockRequest,
-    current: MockSelectedContext,
-    *,
-    before_reservation: bool,
-    allow_act: bool = False,
-) -> bool:
+def _common_selected_decision(
+    action: Action, declared: VersionedScalarProposal, current: MockSelectedContext,
+) -> DecisionStatus | None:
     if (
-        current.stopped is not False
-        or request.action != current.action
+        type(current) is not MockSelectedContext
+        or type(action) is not Action or type(action.owner) is not Owner
+        or type(action.owner.resource) is not ResourceKey or type(action.owner.fence) is not Fence
+        or type(current.now) is not MonotonicStamp or type(current.backend) is not BackendEvidence
+        or type(current.action) is not Action or type(current.action.owner) is not Owner
+        or type(current.action.owner.resource) is not ResourceKey or type(current.action.owner.fence) is not Fence
+        or current.stopped is not False or action != current.action
         or type(current.now.seconds) is not int
         or type(current.expires_at) is not int
         or type(current.backend_max_age_s) not in (int, float)
         or not 0 <= current.backend_max_age_s <= 2**63 - 1
         or not 0 <= current.now.seconds < current.expires_at <= 2**63 - 1
     ):
-        return False
+        return None
 
     facts = current.facts
     selected = current.proposal
-    declared = request.proposal
     decision = evaluate_effective_decision(facts, selected, declared, current.now).status
-    is_act = decision is DecisionStatus.ACT_ELIGIBLE
-    if decision is not DecisionStatus.ASK_ELIGIBLE and not (allow_act and is_act):
-        return False
-    action = request.action
+    if decision not in (DecisionStatus.ASK_ELIGIBLE, DecisionStatus.ACT_ELIGIBLE):
+        return None
     selected_capability = facts.capability
     binding = selected_capability.capability.binding
     if (
@@ -258,13 +266,31 @@ def _current_selected(
         or not matches_mock_backend(binding, current.backend, action.wanted, now=current.now,
                                     max_age_s=current.backend_max_age_s)
     ):
-        return False
+        return None
     backend_capability = replace(selected_capability, capability=replace(
         selected_capability.capability, limits=current.backend.limits,
     ))
     if scalar_capability_shape(selected_capability, backend_capability) is not ScalarCapabilityStatus.DECLARED_EXPECTED:
+        return None
+    return decision
+
+
+def _current_selected(
+    request: MockRequest,
+    current: MockSelectedContext,
+    *,
+    before_reservation: bool,
+    allow_act: bool = False,
+) -> bool:
+    action, declared = request.action, request.proposal
+    decision = _common_selected_decision(action, declared, current)
+    is_act = decision is DecisionStatus.ACT_ELIGIBLE
+    if (decision is not DecisionStatus.ASK_ELIGIBLE and not (allow_act and is_act)) or action.apply_once_key is not None:
         return False
 
+    facts, selected = current.facts, current.proposal
+    selected_capability = facts.capability
+    binding = selected_capability.capability.binding
     if is_act:
         if not _act_evidence_matches(action, current, binding):
             return False
