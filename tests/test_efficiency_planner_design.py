@@ -153,6 +153,17 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           await card.screenshot({path:path.join(D.shots, "efficiency-" + label + "-" + id + ".png")});
         }
       }
+      await card.evaluate(el => {
+        const room = "climate.living";
+        const hass = el.hass;
+        el.setConfig({tabs:["advice"], room_entity:room});
+        el.hass = {...hass, config:{...hass.config, unit_system:{temperature:"°F"}},
+          states:{...hass.states, [room]:{state:"heat", attributes:{current_temperature:68, temperature:70}}}};
+      });
+      const advicePanel = card.locator('[data-eff-panel="advice"]');
+      assert.equal(await advicePanel.locator('button[data-tab="curve"]').count(), 0);
+      assert.match(await advicePanel.innerText(), /20[.,]0 °C/);
+      assert.match(await advicePanel.innerText(), /21[.,]1 °C/);
       await card.evaluate(el => el.setConfig({tabs:["live", "today"]}));
       assert.equal(await advice.count(), 0);
       assert.equal(await card.locator("footer.eff-footer span.chip").count(), 1);
