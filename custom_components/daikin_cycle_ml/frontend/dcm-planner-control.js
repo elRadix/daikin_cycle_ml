@@ -740,16 +740,32 @@
   }
 
   const fieldLabels = {
-    en: ["Field acceptance","Supervised","Autonomous","Managed removal","No paired route","Two fresh signed readings","Field window or permission","Resolve pending work","Verify configuration owner","Recreation and handback","Concurrent edit refusal","Act mode","Two verified cycles","Manual override","Outage","Restart","Stop","Check protections and binding","Evidence expired","Completed cycles","Evidence only. No actions are triggered.","Write reserve","Verified return","No current evidence"],
-    nl: ["Praktijktest","Onder toezicht","Autonoom","Beheerd verwijderen","Geen gekoppelde route","Twee actuele ondertekende metingen","Testperiode of toestemming","Openstaande actie oplossen","Configuratiebeheer verifiëren","Herstel en teruggave","Gelijktijdige wijziging geweigerd","Act-modus","Twee bevestigde cycli","Handmatige ingreep","Uitval","Herstart","Stop","Controleer beveiliging en koppeling","Bewijs verlopen","Voltooide cycli","Alleen bewijs. Er wordt niets uitgevoerd.","Schrijfreserve","Terugkeer bevestigd","Geen actueel bewijs"],
-    fr: ["Validation sur site","Supervisé","Autonome","Suppression gérée","Aucune liaison","Deux relevés signés récents","Période ou autorisation","Action en attente","Vérifier le gestionnaire","Recréation et restitution","Refus de modification simultanée","Mode Act","Deux cycles vérifiés","Intervention manuelle","Panne","Redémarrage","Arrêt","Vérifier protections et liaison","Preuve expirée","Cycles terminés","Consultation seule. Aucune action déclenchée.","Réserve d’écriture","Retour vérifié","Aucune preuve récente"],
-    it: ["Verifica sul campo","Supervisione","Autonomia","Rimozione gestita","Nessun collegamento","Due letture firmate recenti","Periodo o permessi","Azione in sospeso","Verificare il gestore","Ripristino e restituzione","Rifiuto modifica simultanea","Modalità Act","Due cicli verificati","Intervento manuale","Guasto","Riavvio","Arresto","Verificare protezioni e collegamento","Prova scaduta","Cicli completati","Sola lettura. Nessuna azione avviata.","Riserva di scrittura","Ritorno verificato","Nessuna prova recente"]
+    en: ["Field acceptance","Supervised","Autonomous","Managed removal","No paired route","Two fresh signed readings","Field window or permission","Resolve pending work","Verify configuration owner","Recreation and handback","Concurrent edit refusal","Act mode","Two verified cycles","Safe manual override not verified","Safe outage recovery not verified","Safe restart not verified","Safe stop not verified","Check protections and binding","Evidence expired","Completed cycles","Evidence only. No actions are triggered.","Write reserve","Verified return","No current evidence"],
+    nl: ["Praktijktest","Onder toezicht","Autonoom","Beheerd verwijderen","Geen gekoppelde route","Twee actuele ondertekende metingen","Testperiode of toestemming","Openstaande actie oplossen","Configuratiebeheer verifiëren","Herstel en teruggave","Gelijktijdige wijziging geweigerd","Act-modus","Twee bevestigde cycli","Veilige handmatige overname nog niet bevestigd","Veilig herstel na uitval nog niet bevestigd","Veilige herstart nog niet bevestigd","Veilig stoppen nog niet bevestigd","Controleer beveiliging en koppeling","Bewijs verlopen","Voltooide cycli","Alleen bewijs. Er wordt niets uitgevoerd.","Schrijfreserve","Terugkeer bevestigd","Geen actueel bewijs"],
+    fr: ["Validation sur site","Supervisé","Autonome","Suppression gérée","Aucune liaison","Deux relevés signés récents","Période ou autorisation","Action en attente","Vérifier le gestionnaire","Recréation et restitution","Refus de modification simultanée","Mode Act","Deux cycles vérifiés","Reprise manuelle sûre non vérifiée","Récupération après panne non vérifiée","Redémarrage sûr non vérifié","Arrêt sûr non vérifié","Vérifier protections et liaison","Preuve expirée","Cycles terminés","Consultation seule. Aucune action déclenchée.","Réserve d’écriture","Retour vérifié","Aucune preuve récente"],
+    it: ["Verifica sul campo","Supervisione","Autonomia","Rimozione gestita","Nessun collegamento","Due letture firmate recenti","Periodo o permessi","Azione in sospeso","Verificare il gestore","Ripristino e restituzione","Rifiuto modifica simultanea","Modalità Act","Due cicli verificati","Intervento manuale sicuro non verificato","Ripristino dopo guasto non verificato","Riavvio sicuro non verificato","Arresto sicuro non verificato","Verificare protezioni e collegamento","Prova scaduta","Cicli completati","Sola lettura. Nessuna azione avviata.","Riserva di scrittura","Ritorno verificato","Nessuna prova recente"]
+  };
+
+  const fieldCopy = {
+    en: ["Control readiness","Supervised Comfort Trim","Automatic Comfort Trim","Legacy automation recovery",
+      "Available","Not available yet","Verified","Not verified yet","No recent results for this installation.",
+      "No linked connection was found for this installation.","Other connections","Not in use here","What still needs to be checked"],
+    nl: ["Gereedheid voor regeling","Comfortbijsturing onder toezicht","Automatische comfortbijsturing","Herstel van bestaande automatisering",
+      "Beschikbaar","Nog niet beschikbaar","Bevestigd","Nog niet bevestigd","Geen actuele resultaten voor deze installatie.",
+      "Geen gekoppelde verbinding gevonden voor deze installatie.","Andere verbindingen","Hier niet in gebruik","Wat nog gecontroleerd moet worden"],
+    fr: ["État de préparation","Ajustement confort supervisé","Ajustement confort automatique","Restauration de l’automatisation existante",
+      "Disponible","Pas encore disponible","Vérifiée","Pas encore vérifiée","Aucun résultat récent pour cette installation.",
+      "Aucune connexion associée à cette installation.","Autres connexions","Non utilisée ici","Vérifications restantes"],
+    it: ["Preparazione al controllo","Regolazione comfort supervisionata","Regolazione comfort automatica","Ripristino dell’automazione esistente",
+      "Disponibile","Non ancora disponibile","Verificato","Non ancora verificato","Nessun risultato recente per questa installazione.",
+      "Nessuna connessione associata a questa installazione.","Altre connessioni","Non in uso qui","Controlli ancora da completare"]
   };
 
   function fieldPanel(m, t, open) {
     const pc = m.pc;
     if (!pc?.admin || !nativeStatus(m) || m.control.attributes.native_control.field_api !== 1) return "";
     const l = fieldLabels[m.lang] || fieldLabels.en, esc = P.model.esc;
+    const c = fieldCopy[m.lang] || fieldCopy.en;
     const reasons = ["route","reports","invalid_window","pending","owner","recovery","edit_refused","act","cycles","override","outage","restart","stop"];
     const blocks = {
       en:["Check readiness or manual override","Heating protection active","Insufficient write budget","Waiting for independent confirmation","Verify removal and recovery"],
@@ -763,16 +779,24 @@
     const data = age >= 0 && age < 30000 && pc.field?.entry === pc.entry ? pc.field : null;
     const when = ts => esc(new Date(ts*1000).toLocaleString(m.lang));
     const unit = key => ({kelvin_delta:"K",celsius:"°C"})[key] || "";
-    let count = 0;
-    const rows = [["p1p2","P1/P2"],["espaltherma_v2","ESPAltherma v2"],["onecta","Onecta"]].map(([key,title]) => {
+    const rows = [], unused = [];
+    for (const [key,title] of [["p1p2","P1/P2"],["espaltherma_v2","ESPAltherma v2"],["onecta","Onecta"]]) {
       const row = data?.backends?.[key];
+      if (!row) continue;
+      const linked = Object.keys(row.originals || {}).length
+        || [row.supervised, row.autonomous].some(g => Array.isArray(g?.missing) && !g.missing.includes("route"));
+      if (!linked) {
+        unused.push(`<li>${title} · ${c[11]}</li>`);
+        continue;
+      }
       const gates = ["supervised","autonomous","removal"].map((gate,i) => {
         const item = row?.[gate];
         const fresh = item?.expires > data?.checked + age/1000;
         const ok = fresh && item?.status === "GO" && item.missing?.length === 0;
-        if (ok) count++;
-        const notes = item?.missing?.map(label) || [l[23]];
-        if (!ok && !notes.length) notes.push(l[18]);
+        const missing = item?.missing?.map(label) || [];
+        if (!ok && !missing.length) missing.push(item ? l[18] : l[23]);
+        const notes = missing.length ? [`${c[12]}: ${missing.join(", ")}`] : [];
+        const status = i === 2 ? c[ok ? 6 : 7] : c[ok ? 4 : 5];
         if (Number.isFinite(item?.reading)) notes.push(esc(item.reading)+" "+unit(item.unit));
         if (item?.measured) notes.push(when(item.measured), l[21]+" "+esc(item.reserve));
         if (item?.events) {
@@ -783,11 +807,13 @@
         if (i===2) for (const [id,f] of Object.entries(row?.originals || {})) {
           notes.push(esc(get(t.names,id) || id)+" · "+(f.restored ? l[22]+" "+when(f.restored) : f.missing.map(label).join(", ")));
         }
-        return `<div data-field-gate="${gate}" style="display:grid;grid-template-columns:1fr auto;gap:4px;padding:8px 0;overflow-wrap:anywhere"><b>${l[i+1]}</b><strong style="color:var(--${ok?"success":"warning"}-color)">${ok?"GO":"NO-GO"}</strong><small style="grid-column:1/-1">${notes.join(" · ")}</small></div>`;
+        return `<div data-field-gate="${gate}" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:4px;padding:8px 0;overflow-wrap:anywhere"><b>${c[i+1]}</b><strong style="color:var(--${ok?"success":"secondary-text"}-color)">${status}</strong><small style="grid-column:1/-1">${notes.join(" · ")}</small></div>`;
       }).join("");
-      return `<section class="pc-hero" data-field-backend="${key}"><h3>${title}</h3>${gates}</section>`;
-    }).join("");
-    return `<details class="pc-more" data-pc-disclosure="field"${open("field")}><summary><b>${l[0]} · ${count}/9 GO</b></summary><p>${l[20]}</p><div class="pc-hub">${rows}</div></details>`;
+      rows.push(`<section class="pc-hero" data-field-backend="${key}"><h3>${title}</h3>${gates}</section>`);
+    }
+    const empty = !data ? `<p>${c[8]}</p>` : !rows.length ? `<p>${c[9]}</p>` : "";
+    const others = unused.length ? `<details class="pc-more" data-pc-disclosure="field-other"${open("field-other")}><summary>${c[10]}</summary><ul>${unused.join("")}</ul></details>` : "";
+    return `<details class="pc-more" data-pc-disclosure="field"${open("field")}><summary><b>${c[0]}</b></summary><p>${l[20]}</p>${empty}<div class="pc-hub">${rows.join("")}${others}</div></details>`;
   }
 
   function render(m) {

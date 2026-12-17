@@ -126,13 +126,13 @@ cannot provide fresh evidence.
 
 ## Field acceptance in Planner & Control
 
-Open **Control → Field acceptance** as an administrator. The nine decisions
-apply to the selected installation. Each backend has its own row for
-supervised Comfort Trim, unattended Comfort Trim and managed removal.
-The panel refreshes every 15 seconds while Control is open. An absent
-route, a failed request or expired evidence yields NO-GO. A site with
-one backend need only review that backend. A GO for one route cannot
-qualify another.
+Open **Control → Control readiness** as an administrator. The panel shows
+whether supervised or automatic Comfort Trim is available, and whether
+recovery of an existing automation was verified for each linked connection.
+It explains outstanding checks and groups unbound connections under **Other
+connections**. The panel refreshes every 15 seconds while Control is open.
+A failed request or expired evidence never shows as available. Evidence
+for one connection cannot qualify another.
 
 The panel reads the admin-only `field_status` action. It cannot grant
 permission, change mode, trigger a test, simulate a fault or edit a

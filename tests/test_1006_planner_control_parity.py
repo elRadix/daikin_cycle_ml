@@ -339,10 +339,14 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         el.hass={...h,language,connected,user:{id:"a",is_admin:admin},callWS:async m=>{
           if(m.type!=="daikin_cycle_ml/native_commission") return {};
           ctx.calls.push(m);
-          if(m.action==="field_status") return {entry,checked:100,backends:{p1p2:{
+          if(m.action==="field_status") {
+            const unlinked={supervised:{status:"NO-GO",missing:["route"]},
+              autonomous:{status:"NO-GO",missing:["route"]},removal:{status:"NO-GO",missing:["owner"]},originals:{}};
+            return {entry,checked:100,backends:{espaltherma_v2:unlinked,onecta:unlinked,p1p2:{
             supervised:{status:"GO",missing:[],expires:220,measured:100,reserve:20},
             autonomous:{status:"NO-GO",missing:["stop"],events:[],drills:{restart:98},cycles:1},
             removal:{status:"GO",missing:[],expires:99},originals:{solar_boost:{restored:98}}}}};
+          }
           if(m.action==="planner_status") return {entry,mode:"off",state:ctx.stage,configured:"ask",
             feedback:"sensor.report_"+entry,target:"number.target_"+entry,baseline:0,requested:1,
             room:19,setpoint:21,ticket:"a".repeat(32),unit:"kelvin_delta",
@@ -362,12 +366,27 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     await p.locator('[data-pc-native="decline"]').waitFor();
     assert.match(await check.innerText(),/number.target_first/);
     const field=p.locator('[data-pc-disclosure="field"]');
-    await field.locator("summary").click();
-    assert.match(await field.innerText(),/1\/9 GO/);
-    assert.equal(await field.locator("[data-field-gate]").count(),9);
-    assert.equal(await field.locator("strong").filter({hasText:/^NO-GO$/}).count(),8);
+    await field.locator(":scope > summary").click();
+    const [available, unavailable, notVerified, safeStop, unused] = {
+      en:["Available","Not available yet","Not verified yet","Safe stop not verified","Not in use here"],
+      nl:["Beschikbaar","Nog niet beschikbaar","Nog niet bevestigd","Veilig stoppen nog niet bevestigd","Hier niet in gebruik"],
+      fr:["Disponible","Pas encore disponible","Pas encore vérifiée","Arrêt sûr non vérifié","Non utilisée ici"],
+      it:["Disponibile","Non ancora disponibile","Non ancora verificato","Arresto sicuro non verificato","Non in uso qui"]
+    }[language];
+    const gate = k => field.locator('[data-field-gate="'+k+'"]');
+    await gate("supervised").waitFor();
+    assert.doesNotMatch(await field.innerText(),/\b(?:NO-)?GO\b|\d\/9/);
+    assert.equal(await field.locator("[data-field-gate]").count(),3);
+    assert.equal(await gate("supervised").locator("strong").innerText(),available);
+    assert.equal(await gate("autonomous").locator("strong").innerText(),unavailable);
+    assert.ok((await gate("autonomous").innerText()).includes(safeStop));
+    assert.equal(await gate("removal").locator("strong").innerText(),notVerified);
+    const others=field.locator('[data-pc-disclosure="field-other"]');
+    assert.equal(await others.locator("li").first().isVisible(),false);
+    await others.locator("summary").click();
+    assert.deepEqual(await others.locator("li").allInnerTexts(),["ESPAltherma v2 · "+unused,"Onecta · "+unused]);
     assert.equal(await field.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
-    await field.locator("summary").click();
+    await field.locator(":scope > summary").click();
     await p.evaluate(()=>ctx.el._set({tab:"settings"}));
     await editor.locator("form select").selectOption("advise");
     await editor.locator("form button").first().click();

@@ -4,8 +4,8 @@
 
 ### Added
 
-- Control displays nine read-only field acceptance decisions for administrators.
-  Each result shows current evidence or outstanding checks for this installation.
+- Control shows availability and outstanding checks in plain language.
+  It highlights linked connections and groups other connections separately.
 
 ## [2.22.0] - 2026-12-17
 

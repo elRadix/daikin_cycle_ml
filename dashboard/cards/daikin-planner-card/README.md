@@ -15,9 +15,9 @@ See what the heat pump did, what the Planner recommends next, and why.
   outcomes.
 - **Control** shows who is in charge, built-in blueprint replacements
   and per-function preferences, including what was copied or deferred.
-  Administrators can expand [Field acceptance](../../../docs/roadmap/NC_DEVICE_REPORTS.md#field-acceptance-in-planner--control)
-  to see which routes have evidence for supervision, autonomy and managed removal.
-  Unconfigured routes show NO-GO. Results apply only to the selected installation.
+  Administrators can expand [Control readiness](../../../docs/roadmap/NC_DEVICE_REPORTS.md#field-acceptance-in-planner--control)
+  to see what’s available and what still needs checking for their installation.
+  Connections without a linked route are grouped separately.
 - **Settings** is a regular tab for inputs, preferences, diagnostics
   and the [commissioning guide](../../../docs/roadmap/NC_COMMISSIONING.md).
 
