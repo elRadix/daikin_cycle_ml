@@ -63,11 +63,14 @@ async def test_control(
     hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, evidence, caplog
 ):
     # Isolate native writes from the legacy ten-minute timer during simulated clock jumps.
+    from freezegun.api import real_monotonic
     from homeassistant.components.homeassistant.triggers import time_pattern
 
     async def inert_timer(*args, **kw):
         return lambda: None
 
+    # Keep asyncio timers (including a busy SQLite retry) independent of device time.
+    monkeypatch.setattr(hass.loop, "time", real_monotonic)
     monkeypatch.setattr(time_pattern, "async_attach_trigger", inert_timer)
     (tmp_path / ".storage").mkdir(exist_ok=True)
     device = await hass.async_add_executor_job(DEVICES[backend], tmp_path)
