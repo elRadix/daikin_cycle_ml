@@ -76,9 +76,11 @@ aggregation window ([#605](https://github.com/elRadix/daikin_cycle_ml/issues/605
 from the heat pump’s usual behaviour in similar weather. A settings change,
 hot-water run or defrost can explain it. There is no dedicated low-ΔT
 notification: the card’s ΔT observation, the cycle’s quality score and
-internal advice codes are not alert IDs. Removing the standalone
-low-ΔT advice leaves the ML notification cooldown unchanged. A ΔT outlier can contribute to the
-general ML alert without proving a hydraulic fault. See [ML](ML.md#8-reading-the-results).
+internal advice codes are not alert IDs. A positive average heating ΔT below its learned
+mean still trains the model. It cannot start or extend the alert streak
+or displace an outlier on another dimension. A higher average ΔT can
+still contribute to the general alert. The cooldown stays unchanged.
+See [ML](ML.md#8-reading-the-results).
 
 **`cop_vs_datasheet_low`.** The reference is the datasheet COP at the
 live outdoor and water temperature (the nearest datasheet points, bridged

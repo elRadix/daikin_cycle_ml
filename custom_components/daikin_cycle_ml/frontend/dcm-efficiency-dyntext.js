@@ -9,6 +9,9 @@
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const T = {
     en: {
+      w_low_load: "ΔT stayed low for {minutes} min at low output ({kw} kW now). This can be normal. Keep the required circulation.",
+      w_steady_low: "ΔT stayed below {low} K for {minutes} min at similar output. Check both temperature readings against similar heating runs. This alone does not establish excessive flow.",
+      w_steady_high: "ΔT stayed above {high} K for {minutes} min at similar output. Check the readings and reported flow. If rooms stay cold, ask the installer to check circulation.",
       trk_far_above_cold: "Far above the target ({abs} K) over the last {win} min of settled heating, while the room stays cold: the heat does not get from the water into the room. Not a lower demand: see Main advice.",
       trk_above_wait: "{abs} K above the target {target} °: not enough recorded settled heating to judge ({win} of {need} min in the last hour). Often the water is still hot from a hot-water run or the compressor sits at its lowest speed.",
       trk_collecting: "{abs} K below the target {target} °: not enough recorded settled heating to judge ({win} of {need} min in the last hour; warm-ups, defrosts and hot water do not count).",
@@ -21,6 +24,9 @@
       trk_buh: "The backup heater helps: the water stays {abs} K below the target, no longer rising, with the compressor near its top speed ({rps} rps). The heat pump alone cannot reach the curve in this weather.",
     },
     nl: {
+      w_low_load: "De ΔT bleef {minutes} min laag bij een laag verwarmingsvermogen (nu {kw} kW). Dat kan normaal zijn. Houd de vereiste circulatie aan.",
+      w_steady_low: "De ΔT bleef {minutes} min onder {low} K bij vergelijkbaar vermogen. Vergelijk beide temperatuurmetingen met soortgelijke verwarmingscycli. Dit bewijst geen te hoog debiet.",
+      w_steady_high: "De ΔT bleef {minutes} min boven {high} K bij vergelijkbaar vermogen. Controleer de metingen en het debiet. Blijven de kamers koud, laat de installateur de circulatie controleren.",
       trk_far_above_cold: "Ver boven het doel ({abs} K) over de laatste {win} min stabiel verwarmen, terwijl de kamer koud blijft: de warmte komt niet van het water in de kamer. Geen lagere vraag: zie Belangrijkste advies.",
       trk_above_wait: "{abs} K boven het doel {target} °: te weinig stabiele verwarmingshistorie voor een oordeel ({win} van {need} min in het laatste uur). Vaak is het water nog warm van een warmwaterbeurt of draait de compressor op zijn laagste toerental.",
       trk_collecting: "{abs} K onder het doel {target} °: te weinig stabiele verwarmingshistorie voor een oordeel ({win} van {need} min in het laatste uur; opwarmen, ontdooien en warm water tellen niet).",
@@ -33,6 +39,9 @@
       trk_buh: "De bijverwarming helpt mee: het water blijft {abs} K onder het doel, stijgt niet meer, terwijl de compressor bijna op topsnelheid draait ({rps} rps). De warmtepomp alleen haalt de stooklijn bij dit weer niet.",
     },
     fr: {
+      w_low_load: "Le ΔT est resté faible pendant {minutes} min à faible puissance ({kw} kW actuellement). Cela peut être normal. Maintenez la circulation requise.",
+      w_steady_low: "Le ΔT est resté sous {low} K pendant {minutes} min à puissance comparable. Comparez les deux températures avec celles de cycles similaires. Cela ne prouve pas un débit excessif.",
+      w_steady_high: "Le ΔT est resté au-dessus de {high} K pendant {minutes} min à puissance comparable. Vérifiez les mesures et le débit. Si les pièces restent froides, faites contrôler la circulation par votre installateur.",
       trk_far_above_cold: "Loin au-dessus de la cible ({abs} K) sur les dernières {win} min de chauffage stable, alors que la pièce reste froide : la chaleur ne passe pas de l'eau à la pièce. Pas un besoin plus faible : voir Conseil principal.",
       trk_above_wait: "{abs} K au-dessus de la cible {target} ° : historique de chauffage stable insuffisant pour conclure ({win} sur {need} min dans la dernière heure). Souvent l'eau est encore chaude après l'eau chaude sanitaire ou le compresseur est à sa vitesse minimale.",
       trk_collecting: "{abs} K sous la cible {target} ° : historique de chauffage stable insuffisant pour conclure ({win} sur {need} min dans la dernière heure ; montées en température, dégivrages et eau chaude ne comptent pas).",
@@ -45,6 +54,9 @@
       trk_buh: "L'appoint aide : l'eau reste {abs} K sous la cible, ne monte plus, avec le compresseur presque à sa vitesse maximale ({rps} rps). La pompe à chaleur seule n'atteint pas la loi d'eau par ce temps.",
     },
     it: {
+      w_low_load: "Il ΔT è rimasto basso per {minutes} min a bassa potenza (ora {kw} kW). Può essere normale. Mantieni la circolazione richiesta.",
+      w_steady_low: "Il ΔT è rimasto sotto {low} K per {minutes} min a potenza simile. Confronta le due temperature con quelle di cicli simili. Questo non dimostra una portata eccessiva.",
+      w_steady_high: "Il ΔT è rimasto sopra {high} K per {minutes} min a potenza simile. Verifica le letture e la portata. Se gli ambienti restano freddi, chiedi all’installatore di controllare la circolazione.",
       trk_far_above_cold: "Molto sopra l'obiettivo ({abs} K) negli ultimi {win} min di riscaldamento stabile, mentre la stanza resta fredda: il calore non passa dall'acqua alla stanza. Non un fabbisogno minore: vedi Consiglio principale.",
       trk_above_wait: "{abs} K sopra l'obiettivo {target} °: storico di riscaldamento stabile insufficiente per una valutazione ({win} di {need} min nell'ultima ora). Spesso l'acqua è ancora calda dopo l'acqua sanitaria o il compressore è alla velocità minima.",
       trk_collecting: "{abs} K sotto l'obiettivo {target} °: storico di riscaldamento stabile insufficiente per una valutazione ({win} di {need} min nell'ultima ora; avvii, sbrinamenti e acqua calda non contano).",

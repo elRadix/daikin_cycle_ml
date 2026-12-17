@@ -60,6 +60,13 @@ sensors are reporting and compare with similar runs. A reported zero during
 operation or a reading below the configured space-heating minimum is a
 separate flow warning, not a ΔT diagnosis.
 
+The card describes sustained ΔT only with fresh, synchronized measurements
+throughout a comparable heating interval. The [measurement requirements](../dashboard/cards/daikin-efficiency-card/README.md#timed-heating-observations)
+include a separate heat meter. A calculated target flow below your configured
+minimum would require crossing that limit at the current output. Equality
+leaves no margin. Neither tells you the lowest speed the pump can reach.
+A maximum-speed setting cannot establish that speed either.
+
 A low peak alone no longer generates a flow or pressure recommendation.
 A departure from the learned temperature pattern can still prompt a
 comparison with steady runs at similar load. The stored peak alone

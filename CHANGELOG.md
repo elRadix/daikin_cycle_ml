@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- Distinguish low output from sustained heating ΔT deviations when the
+  selected source supplies timed readings and independent heat metering.
+  Expire individual readings separately and keep valid flow warnings.
+  A lower average heating ΔT alone no longer triggers or prolongs the
+  general ML alert. Other outliers remain eligible (#1173).
+
 - Show a reported compressor stop consistently across the Efficiency card.
   Keep flow readings visible and pause heating comparisons when the selected
   source reports a stop, cooling or hot water. Compressor-off evidence alone

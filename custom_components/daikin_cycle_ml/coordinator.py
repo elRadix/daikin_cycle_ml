@@ -150,7 +150,7 @@ from .engine.action_engine import generate_advice
 from .engine.anomaly_engine import AnomalyResult, evaluate_behaviour
 from .engine.attribute_compat import build_compat_view
 from .engine.attribute_reader import missing_required, read
-from .engine import defrost_limit
+from .engine import defrost_limit, hydraulic_evidence
 from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
@@ -355,6 +355,7 @@ class DataSnapshot:
     hydraulics_source_unavailable: bool = False
     hydraulics_frozen_stop_observed: bool = False
     unavailable_hydraulic_inputs: tuple[str, ...] = ()
+    hydraulic_observation: dict[str, Any] = field(default_factory=dict)
 
 
 # --- FEAT-2: live thermal power helpers ---
@@ -2785,6 +2786,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     async def _async_update_data(self) -> DataSnapshot:
         now = time.time()
         previous = getattr(self, "data", None)
+        # A failed, missing or frozen sample breaks the acquisition interval.
+        window = getattr(self, "_hydraulic_window", None)
+        self._hydraulic_window: hydraulic_evidence.Window | None = None
         snap = DataSnapshot(
             last_sample_ts=now,
             last_success_ts=getattr(previous, "last_success_ts", 0.0),
@@ -2831,6 +2835,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     if choice.mono_state is None:
                         await self._report_esp_activity({}, now)
                         return await self._frozen_source_snapshot(snap, sample_present=False)
+                    state = choice.mono_state
                     attrs = choice.mono_attrs
                     snap.hydraulics_source_unavailable = getattr(choice.mono_state, "state", None) in (
                         STATE_UNKNOWN, STATE_UNAVAILABLE,
@@ -2905,7 +2910,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "missing_required": len(snap.missing_attrs),
                 }
 
+            raw = getattr(state, "attributes", None)
+            metadata = raw.get(hydraulic_evidence.KEY) if isinstance(raw, Mapping) else None
             if _should_freeze:
+                if metadata is not None:
+                    snap.hydraulic_observation = hydraulic_evidence.Window().update(snap, self.source_entity, metadata)
                 # v1.12.1 (#109): freeze detector when source publishes
                 # partial attrs. Post-restart ESPAltherma may not be ready;
                 # advancing detector with empty rps treats the compressor
@@ -3066,6 +3075,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 self.hass, self.entry.entry_id, snap, self
             )
             self._tick_mark("repairs")
+            if metadata is not None:
+                window = window or hydraulic_evidence.Window()
+                snap.hydraulic_observation = window.update(snap, self.source_entity, metadata)
+                self._hydraulic_window = window
         except Exception as err:
             snap.errors = 1
             self._errors_total += 1

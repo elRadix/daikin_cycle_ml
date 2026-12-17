@@ -83,3 +83,23 @@ def test_localized_read_only_guidance(lang, low_load, configured_min):
     })["cases"]
     assert low_load in _text(out["unknown"]["html"]["live"])
     assert configured_min in _text(out["known"]["html"]["live"])
+
+
+@pytest.mark.parametrize("pump", ["automatic", "fixed", "maximum_only", None])
+def test_control_capability_never_follows_from_an_isolated_sample(pump):
+    cases = {}
+    for name, kw, flow, dt, minimum in [
+        ("modulation", 2, 15, 1.91, None), ("equal", 4.186 * 5 * 11 / 60, 35, 1.57, 11),
+        ("below", 2.96, 15, 2.9, 11), ("above", 6, 25, 2.9, 11),
+        ("sensor_noise", "unknown", 15, None, 11), ("direct", 2, 6.5, 1.6, 7),
+    ]:
+        cases[name] = _set(_live(kw, flow, dt, minimum), "hp_specs", pump_control=pump)
+    for name, case in _run(cases)["cases"].items():
+        assert case["v"]["water"][0] == "info"
+        assert case["v"]["hydraulics"][1] == ("h_below_min" if name == "direct" else "h_observed")
+        assert case["html"]["advice"].count('data-dx="no_flow"') == int(name == "direct")
+        for tab in case["html"].values():
+            assert 'data-dx="flow_high"' not in tab
+            copy = _text(tab).lower()
+            assert not any(action in copy for action in ("lower the pump speed", "raise the pump speed",
+                                                         "reduce pump speed", "increase pump speed"))

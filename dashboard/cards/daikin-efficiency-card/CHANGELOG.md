@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.17.9] - 2026-12-17
+
+### Fixed
+
+- Compare heating ΔT only after a sustained period at similar measured
+  output and compressor speed. Treat low-load readings as information
+  and keep fresh flow warnings visible when a temperature is stale (#1173).
+
 ## [1.17.8] - 2026-12-16
 
 ### Fixed

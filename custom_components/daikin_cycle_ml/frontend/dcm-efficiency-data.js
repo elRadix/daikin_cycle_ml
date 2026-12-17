@@ -1,13 +1,11 @@
 /* Daikin Cycle ML — Efficiency card entities, history and view model. */
 (function () {
   "use strict";
-
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr", "it"];
   /* BUH within this long after a defrost belongs to it (integration: DEFROST_BUH_RECOVERY_S) */
   const DEFROST_BUH_RECOVERY_S = 900;
-
   /* Localized suffixes for the fallback without an entity registry. */
   const SUFFIX = {
     thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea"],
@@ -54,11 +52,9 @@
   const HISTORY_ROLES = ["thermal_power_live", "compressor_running", "defrost_active", "dhw_active", "buh_active"];
   const RANGES = { "30m": 1800, "3h": 10800, "6h": 21600, "12h": 43200, "24h": 86400 };
   const SPANS = Object.assign({ "10m": 600, "1h": 3600 }, RANGES);
-
   const esc = (s) => String(s === undefined || s === null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
   const num = (v) => {
     if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
     const s = String(v);
@@ -66,9 +62,7 @@
     const x = parseFloat(s);
     return isFinite(x) ? x : null;
   };
-
   const on = (v) => ["on", "true", "1", "yes"].includes(String(v).toLowerCase());
-
   function pickLang(hass, config, csAttrs) {
     const ov = String((config && config.language) || "").toLowerCase();
     if (LANGS.includes(ov)) return ov;
@@ -78,7 +72,6 @@
     const cl = String((csAttrs && csAttrs.configured_language) || "").toLowerCase();
     return LANGS.includes(cl) ? cl : "en";
   }
-
   /* role -> entity_id. Registry first (translation_key, any language,
      optional device_id), then the object-id suffix fallback. */
   function resolveEntities(hass, config) {
@@ -324,6 +317,13 @@
     /* Source flags can veto published input, not prove freshness in their absence. */
     live.hydraulicsUnavailable = isOn("source_stale") || tp?.attributes?.hydraulics_source_unavailable === true;
     live.unavailableHydraulicInputs = Array.isArray(tp?.attributes?.unavailable_hydraulic_inputs) ? tp.attributes.unavailable_hydraulic_inputs : [];
+    const obs = tp?.attributes?.hydraulic_observation;
+    const valid = obs?.valid_until;
+    const fresh = k => Number.isFinite(valid?.[k]) && now < valid[k] && valid[k] <= now + 90;
+    if (valid) live.unavailableHydraulicInputs = live.unavailableHydraulicInputs.concat(
+      ["flow", "supply", "return"].filter(k => !fresh(k)));
+    live.pauseWater = tp?.attributes?.hydraulics_assisted === true || (valid && !fresh("operation"));
+    if (["flow", "supply", "return", "operation", "meter"].every(fresh)) live.steady = obs.steady;
     const adv = at("heating_curve_advice");
     const cur = st("current_cycle");
     const mode = cur && ["heating", "dhw", "cooling"].includes(cur.state) ? cur.state : null;

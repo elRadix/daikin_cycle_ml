@@ -3,9 +3,7 @@
    Limits come from hp_specs and the rules shown in Help. */
 (function () {
   "use strict";
-
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
-
   const LIMITS = {
     track_ok_k: 1.0,        /* 10-min mean within ±1 K of the target */
     track_bad_k: 2.0,       /* more than 2 K off = not following the curve */
@@ -43,12 +41,10 @@
     design_out_c: -10,      /* outdoor used to check the curve end */
     avg_run_watch_min: 30,
   };
-
   const v = (lvl, k, p) => ({ lvl, k, p: p || {} });
   const r1 = (x) => (x === null || x === undefined ? null : Math.round(x * 10) / 10);
   const RANK = { bad: 3, watch: 2, good: 1, info: 0 };
   const worst = (list) => list.filter(Boolean).reduce((a, b) => (RANK[b.lvl] > RANK[a.lvl] ? b : a), v("info", "none"));
-
   function appendLivePhases(target, hass, ids, now) {
     for (const role of ["compressor_running", "defrost_active", "dhw_active", "buh_active"]) {
       const entity = hass.states[ids[role]];
@@ -60,14 +56,12 @@
       P.data.appendPhaseObservation(list, { t: Number.isFinite(stamp) ? stamp : now, on: P.data.on(state), state });
     }
   }
-
   function retainLivePhases(parsed, previous) {
     for (const [role, rows] of Object.entries(previous.spans)) {
       const list = parsed.spans[role] ||= [], newest = list.at(-1)?.t ?? -Infinity;
       for (const row of rows) if (!row.recorded && row.t > newest) P.data.appendPhaseObservation(list, row);
     }
   }
-
   /* #623: one reading cannot tell a shortfall. The last hour of history,
      only its settled heating (no hot water, backup heater or defrost, 30
      min into the run and 20 min after a defrost): time-weighted mean of
@@ -94,18 +88,15 @@
     });
     return { min: Math.round(dur / 60), gap: dur ? gap / dur : null, rps: rdur ? rps / rdur : null };
   }
-
   /* The cycle label can lag a reported mode change. */
   function spaceHeating(L) {
     return L.running && !L.compressorOffWithoutAux && L.mode === "heating" && !L.defrost
       && L.inputOperationMode !== "cooling" && L.inputOperationMode !== "dhw";
   }
-
   function heatingSteady(L, now) {
     return spaceHeating(L)
       && !(L.started && now - L.started < LIMITS.settle_min * 60);
   }
-
   function tracker(m) {
     const L = m.live, S = m.specs;
     if (!L.running) {
@@ -156,7 +147,6 @@
     const coldRoom = rm !== null && L.roomSp !== null && rm - L.roomSp < -LIMITS.room_ok_k;
     return v("bad", wg > 0 ? (coldRoom ? "trk_far_above_cold" : "trk_far_above") : "trk_far_below", p);
   }
-
   /* #466: the installer sets the target ΔT (card option target_dt, default
      5 K). Low = 60 % of it, high = 3 K above. These bands describe
      a temperature difference, not flow adequacy or pump authority. */
@@ -164,12 +154,11 @@
     const design = S && S.dtTarget ? S.dtTarget : LIMITS.dt_design_k;
     return { design, low: Math.round(design * 6) / 10, high: design + 3 };
   }
-
   /* Reuse the tracker’s transition windows and a reported reverse ΔT
      only as vetoes. Their absence does not prove a stable, fresh sample. */
   function dtComparisonPaused(L, now) {
     const runAge = now - L.started;
-    return L.buh || L.dtSigned < 0
+    return L.pauseWater || L.buh || L.dtSigned < 0
       || (Number.isFinite(L.started) && L.started > 0 && runAge >= 0 && runAge < LIMITS.settle_min * 60)
       || (Number.isFinite(L.sinceDefrost) && L.sinceDefrost >= 0 && L.sinceDefrost < LIMITS.recover_min * 60);
   }
@@ -191,13 +180,23 @@
     if (spaceHeating(L) && S.buhAbove !== null && L.lwt > S.buhAbove) return v("watch", "w_buh_zone", p);
     if (L.dt === null || hydraulicInputUnavailable(L, "return")) return v("info", "w_no_dt", p);
     if (!spaceHeating(L) || L.rps === 0 || dtComparisonPaused(L, m.now)) return v("info", "w_dt_observed", p);
+    const W = L.steady;
+    const steady = W && W.minutes >= 10 && L.rps > 0 && L.dtSigned === L.dt && L.flow > 0
+      && !hydraulicInputUnavailable(L, "flow") && L.inputOperationMode === "heating"
+      && [W.kw, W.max_kw, W.minutes, W.low_k, W.high_k].every(Number.isFinite)
+      && W.kw > 0 && W.max_kw >= W.kw && W.low_k <= L.dt && W.high_k >= L.dt;
+    if (steady) Object.assign(p, { minutes: W.minutes, kw: r1(W.kw) });
     if (L.dt < DT.low) {
-      const design = L.kw !== null && L.kw > 0 ? (L.kw / (4.186 * DT.design)) * 60 : null;
+      const kw = steady ? W.kw : L.kw;
+      const design = kw > 0 ? (kw / (4.186 * DT.design)) * 60 : null;
       const belowFlowLimit = !hydraulicInputUnavailable(L, "flow") && L.flow !== null && L.flow > 0 && S.minFlow !== null
         && design !== null && design <= S.minFlow;
+      if (steady && !belowFlowLimit && W.high_k < DT.low && S.kw > 0) {
+        return v("info", W.max_kw < LIMITS.low_output_share * S.kw ? "w_low_load" : "w_steady_low", p);
+      }
       return v("info", belowFlowLimit ? "w_dt_flow_limit" : "w_dt_low", { ...p, design: r1(design) });
     }
-    if (L.dt > DT.high) return v("info", "w_dt_high", p);
+    if (L.dt > DT.high) return v("info", steady && W.low_k > DT.high ? "w_steady_high" : "w_dt_high", p);
     return v("info", "w_dt_in_band", p);
   }
 
@@ -223,7 +222,7 @@
        reports off. Keep measured flow visible without claiming a fault. */
     if (!L.running || L.compressorOffWithoutAux) return v("info", "h_observed", p);
     if (L.flow === 0) return v("bad", "h_no_flow", p);
-    if (spaceHeating(L) && S.minFlow !== null && L.flow < S.minFlow) {
+    if (spaceHeating(L) && !L.pauseWater && S.minFlow !== null && L.flow < S.minFlow) {
       return v("bad", "h_below_min", { ...p, flow: L.flow });
     }
     /* The water assessment already describes the ΔT band. A flow value

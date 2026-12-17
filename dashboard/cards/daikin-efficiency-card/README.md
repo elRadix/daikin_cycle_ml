@@ -195,6 +195,55 @@ ESPAltherma (v1 monolithic or v2 entities, any names).
 
 ---
 
+### Timed heating observations
+
+Most sources only support a snapshot. The card can describe the measured
+gap and compare a calculated target flow with your optional heating
+reference. It cannot infer an adjustable pump speed or certify the
+manufacturer’s required flow. A limit for backup heat or defrost does
+not automatically apply during ordinary heating.
+
+A selected composite with acquisition times and a separate heat meter
+can also show when ΔT stays outside the chart band at comparable load.
+The card calls low output possible when the entire interval remains
+below 30% of the model rating. It keeps both low and high ΔT observations
+informational. A direct zero or low flow reading has its own warning.
+A stale flow reading is ineligible for that warning. Expiry of a water
+temperature alone leaves an independent flow reading usable.
+
+**Optional source format for bridge developers.** No new setup is required.
+Stock fixtures do not supply this metadata. The integration reads
+`hydraulic_observations_v1` from the exact selected composite entity,
+including when Auto selects it. Individual entities, P1/P2 and recorder
+history cannot supply this comparison. The source must provide all readings
+for the same unit in the same update. Do not generate times from Home
+Assistant delivery, coordinator polls or a template clock.
+
+| Field | Source meaning |
+|---|---|
+| `source`, `epoch` | Exact composite entity ID and a nonempty string that changes on remapping, device replacement or acquisition restart |
+| `flow_ts`, `supply_ts`, `return_ts` | Unix acquisition seconds for the reported L/min, supply °C and R4T return °C |
+| `supply_key`, `dt_error_k` | Exact normalized supply attribute used for signed ΔT and positive uncertainty in K for the difference |
+| `operation_ts` | Unix acquisition seconds for the compressor speed, mode, pump, diverter, defrost, backup and boiler states together |
+| `origin`, `meter`, `meter_ts`, `meter_kw` | Literal `independent_heat_meter`, stable meter identifier, Unix acquisition seconds and positive measured space-heating output in thermal kW |
+
+The bridge is responsible for physical pairing and timestamp accuracy.
+Do not label flow × ΔT or a COP estimate as a separate meter.
+Each role expires after 90 seconds. Samples must be within 10 seconds
+of each other. Only forward acquisitions count. A change of source,
+epoch, meter, supply input or cycle starts a new interval. The integration
+requires explicit heating and circulation with auxiliaries off. Hybrid
+and bivalent installations cannot qualify for this comparison.
+
+After 20 uninterrupted minutes, the card needs another 10 minutes with
+heat and compressor speed each varying by at most 15% above their
+respective minima. Water-side heat must agree with the meter within 30%.
+The whole ΔT range must clear the band by the declared uncertainty or
+0.6 K, whichever is larger. These are comparison criteria, not equipment
+settings. The integration keeps at most 64 readings in memory and exposes
+only expiry times and a short summary on `thermal_power_live`.
+Reloading starts a new interval. No pump settings are written.
+
 ## Setup tab
 
 **⚙ Setup** under the card (next to the card version) opens the card's

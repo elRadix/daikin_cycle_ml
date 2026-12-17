@@ -99,6 +99,10 @@ usual cycles at that outdoor temperature stands out.
 - **Not scored:** transients, boiler co-fire cycles; short runs and split
   segments drop their run length.
 - **Alert:** z ≥ 4 on two consecutive cycles of the mode, or z ≥ 6 once.
+  During space heating, a positive average ΔT below its learned mean is
+  excluded before choosing the largest deviation and counting consecutive
+  cycles. The baseline continues to learn it. A higher ΔT, an outlying COP
+  or a change in another eligible dimension can still trigger the alert.
   The alert names the dimension that stood out (`top_dim_name`) and the
   group.
 

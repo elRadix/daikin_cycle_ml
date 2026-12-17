@@ -403,6 +403,8 @@ def _attrs_thermal_power_live(
         **_live_temps(s, c),
         # #623: the last hour of settled heating (Performance card "at its limit")
         "lwt_tracking": _lwt_tracking(c),
+        "hydraulic_observation": getattr(s, "hydraulic_observation", {}),
+        "hydraulics_assisted": getattr(s, "boiler_active", False) is True,
         "hydraulics_source_unavailable": getattr(s, "hydraulics_source_unavailable", False),
         "hydraulics_frozen_stop_observed": getattr(s, "hydraulics_frozen_stop_observed", False),
         "unavailable_hydraulic_inputs": list(getattr(s, "unavailable_hydraulic_inputs", ())),
