@@ -11,7 +11,7 @@
   const I18N = {
     en: {
       title: "Efficiency", subtitle: "Water temperature · COP · heating curve",
-      tab_live: "Live", tab_today: "Today", tab_eff: "Efficiency", tab_curve: "Curve", tab_advice: "Advice", tab_control: "Control",
+      tab_live: "Live", tab_today: "Today", tab_today_short: "Today", tab_eff: "Efficiency", tab_curve: "Curve", tab_advice: "Advice", tab_control: "Control",
       running: "Running", idle: "Compressor off", heating: "Heating", dhw: "Hot water", cooling: "Cooling",
       defrost: "Defrost", buh: "Backup heater", cop10: "COP · 10-min mean", elec: "electric", heat_out: "heat",
       heat_note: "Heat from flow × (R1T − R4T); backup heater not counted.",
@@ -96,7 +96,7 @@
     },
     nl: {
       title: "Rendement", subtitle: "Watertemperatuur · COP · stooklijn",
-      tab_live: "Live", tab_today: "Vandaag", tab_eff: "Rendement", tab_curve: "Stooklijn", tab_advice: "Advies", tab_control: "Regeling",
+      tab_live: "Live", tab_today: "Vandaag", tab_today_short: "Vandaag", tab_eff: "Rendement", tab_curve: "Stooklijn", tab_advice: "Advies", tab_control: "Regeling",
       running: "In bedrijf", idle: "Compressor uit", heating: "Verwarmen", dhw: "Warm water", cooling: "Koelen",
       defrost: "Ontdooien", buh: "Backup-heater", cop10: "COP · 10-min gemiddelde", elec: "elektrisch", heat_out: "warmte",
       heat_note: "Warmte uit debiet × (R1T − R4T); backup-heater niet meegeteld.",
@@ -181,7 +181,7 @@
     },
     fr: {
       title: "Rendement", subtitle: "Température d'eau · COP · loi d'eau",
-      tab_live: "Direct", tab_today: "Aujourd'hui", tab_eff: "Rendement", tab_curve: "Loi d'eau", tab_advice: "Conseil", tab_control: "Pilotage",
+      tab_live: "Direct", tab_today: "Aujourd'hui", tab_today_short: "Ce jour", tab_eff: "Rendement", tab_curve: "Loi d'eau", tab_advice: "Conseil", tab_control: "Pilotage",
       running: "En marche", idle: "Compresseur arrêté", heating: "Chauffage", dhw: "Eau chaude", cooling: "Rafraîchissement",
       defrost: "Dégivrage", buh: "Appoint", cop10: "COP · moyenne 10 min", elec: "électrique", heat_out: "chaleur",
       heat_note: "Chaleur = débit × (R1T − R4T) ; appoint non compté.",
@@ -266,7 +266,7 @@
     },
     it: {
       title: "Efficienza", subtitle: "Temperatura acqua · COP · curva climatica",
-      tab_live: "Live", tab_today: "Oggi", tab_eff: "Efficienza", tab_curve: "Curva", tab_advice: "Consigli", tab_control: "Controllo",
+      tab_live: "Live", tab_today: "Oggi", tab_today_short: "Oggi", tab_eff: "Efficienza", tab_curve: "Curva", tab_advice: "Consigli", tab_control: "Controllo",
       running: "In funzione", idle: "Compressore spento", heating: "Riscaldamento", dhw: "Acqua calda", cooling: "Raffrescamento",
       defrost: "Sbrinamento", buh: "Resistenza ausiliaria", cop10: "COP · media 10 min", elec: "elettrico", heat_out: "calore",
       heat_note: "Calore = portata × (R1T − R4T); resistenza ausiliaria esclusa.",

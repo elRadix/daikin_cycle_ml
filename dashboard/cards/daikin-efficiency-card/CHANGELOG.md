@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.27.5] - 2026-12-17
+
+### Fixed
+
+- Keep Efficiency tab labels readable on narrow cards. Use compact labels
+  with full accessible names and unchanged keyboard navigation (#1050).
+
 ## [1.27.4] - 2026-12-17
 
 ### Fixed

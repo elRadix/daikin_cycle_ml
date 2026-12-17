@@ -94,6 +94,18 @@
     saveOpen(card._ui.open);
   }
 
+  const TAB_ICON = { live: "↯", today: "☀", eff: "▥", curve: "↗", advice: "◇", control: "⚙" };
+  function tabButton(k, selected, t, lv) {
+    const esc = P.data.esc;
+    const full = t["tab_" + k], compact = k === "eff" ? "COP" : t["tab_" + k + "_short"];
+    const short = compact && compact !== full ? compact : "";
+    const status = lv === "bad" || lv === "watch" ? t["lvl_" + lv] : "";
+    const accessible = short ? ` aria-label="${esc(full + (status ? " · " + status : ""))}"` : "";
+    return `<button type="button" role="tab" id="eff-tab-${k}" class="tab${k === selected ? " on" : ""}" aria-selected="${k === selected}" title="${esc(full)}"${accessible} aria-controls="eff-panel" tabindex="${k === selected ? 0 : -1}" data-act="tab" data-tab="${k}">`
+      + `<span class="ti" aria-hidden="true">${TAB_ICON[k]}</span><span class="tn">${short ? `<span class="eff-long-name">${esc(full)}</span><span class="eff-short-name">${esc(short)}</span>` : esc(full)}`
+      + (status ? `<i class="tdot ${lv}" role="img" aria-label="${esc(status)}"></i>` : "") + `</span></button>`;
+  }
+
   /* The active tab is the single tab stop; arrow/Home/End selects a tab. */
   function onTabKey(card, ev) {
     const current = ev.composedPath()[0];
@@ -212,10 +224,12 @@
     @container (max-width: 599px) {
       .body[data-eff-panel="today"] > .tiles, .cells, .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    @container (max-width: 359px) {
-      .tab { font-size: .73em; }
+    @container (max-width: 399px) {
       .eff-short-name { display: inline; }
       .eff-long-name { display: none; }
+    }
+    @container (max-width: 359px) {
+      .tab { font-size: .73em; }
       .eff-metrics .tile { padding-inline: 6px; }
       .hr .pw { overflow-wrap: anywhere; }
     }
@@ -245,6 +259,6 @@
     @media (prefers-reduced-motion: reduce) { details.sec > summary::after { transition: none; } .st.on .dot { animation: none; } }
   `;
 
-  Object.assign(P, { ui: { sec, isOpen, onToggle, onTabKey, loadOpen, saveOpen, status, stats, summarize, design, lead, frame, STYLE, KEY } });
+  Object.assign(P, { ui: { sec, isOpen, onToggle, tabButton, onTabKey, loadOpen, saveOpen, status, stats, summarize, design, lead, frame, STYLE, KEY } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

@@ -8,7 +8,6 @@
 
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const TABS = ["live", "today", "eff", "curve", "advice", "control"];
-  const TAB_ICON = { live: "↯", today: "☀", eff: "▥", curve: "↗", advice: "◇", control: "⚙" };
   const SETTINGS = { en: "Settings and diagnostics", nl: "Instellingen en diagnose",
     fr: "Réglages et diagnostic", it: "Impostazioni e diagnostica" };
   const GEAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 4v7m0 4v5m7-16v2m0 4v10m7-16v11m0 4v1M3 11h4m3-5h4m3 9h4"/></svg>';
@@ -479,9 +478,7 @@
       + (window.DcmSetup ? `<button type="button" class="eff-settings" data-act="settings" data-card-settings title="${label}" aria-label="${label}" aria-expanded="${setupOpen}"><span aria-hidden="true">${GEAR}</span></button>` : "") + "</div>";
     if (!m.ok) return head + `<div class="body"><div class="note warn">⚠️ ${esc(t.not_found)}</div></div>`;
     let s = head + `<div class="tabs n${tabs.length}" style="--eff-tab-count:${tabs.length}" role="tablist" aria-labelledby="eff-title">`
-      + tabs.map((k, i, all, lv = k === "control" ? P.control.level(m) : a.tabLvl[k]) => `<button type="button" role="tab" id="eff-tab-${k}" class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" title="${esc(t["tab_" + k])}"${k === "eff" ? ` aria-label="${esc(t.tab_eff + (lv === "bad" || lv === "watch" ? " · " + t["lvl_" + lv] : ""))}"` : ""} aria-controls="eff-panel" tabindex="${k === tab ? 0 : -1}" data-act="tab" data-tab="${k}">`
-        + `<span class="ti" aria-hidden="true">${TAB_ICON[k]}</span><span class="tn">${k === "eff" ? `<span class="eff-long-name">${esc(t.tab_eff)}</span><span class="eff-short-name">COP</span>` : esc(t["tab_" + k])}`
-        + (lv === "bad" || lv === "watch" ? `<i class="tdot ${lv}" role="img" aria-label="${esc(t["lvl_" + lv])}"></i>` : "") + `</span></button>`).join("")
+      + tabs.map(k => P.ui.tabButton(k, tab, t, k === "control" ? P.control.level(m) : a.tabLvl[k])).join("")
       + `</div><div class="body" id="eff-panel" role="tabpanel" aria-labelledby="eff-tab-${tab}" data-eff-panel="${tab}">`;
     if (tab === "live") s += hero(m, a, t, f) + renderLive(m, a, V, t, f, ui, config);
     else if (tab === "today") s += renderToday(m, a, V, t, f, ui);
