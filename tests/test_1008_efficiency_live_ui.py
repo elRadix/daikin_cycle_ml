@@ -22,7 +22,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       p.setDefaultTimeout(5000);
       const errs = []; p.on("pageerror", e => errs.push(e.message));
       await p.setContent('<style>body{margin:0;font:15px sans-serif;background:'+(dark?'#101418':'#f5f7fb')+'}ha-card{display:block}</style>');
-      await p.addScriptTag({ content:"customElements.define('ha-card',class extends HTMLElement{});customElements.define('ha-form',class extends HTMLElement{});" });
+      await p.addScriptTag({ content:"customElements.define('ha-card',class extends HTMLElement{connectedCallback(){this.style.background='var(--card-background-color)';}});customElements.define('ha-form',class extends HTMLElement{});" });
       for (const file of D.files) await p.addScriptTag({ content:fs.readFileSync(file,"utf8") });
       await p.evaluate(({c,dark}) => {
         const N = Date.parse(c.now)/1000, S = c.states;
@@ -95,6 +95,31 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await p.locator(".live-events summary").click();
       assert.equal(await p.locator('[data-act="live-event"]').count(),1);
       await p.locator('[data-act="live-event"]').click();
+      if (dark) await p.setViewportSize({width:320,height:1100});
+      const contrast = await p.locator('[data-live-plot="liquid"]').evaluate(hit => {
+        const chart = hit.closest("svg");
+        const line = chart.querySelector("polyline");
+        const eventBand = chart.querySelector('rect[opacity="0.16"]');
+        const rgb = color => color.match(/\d+(?:\.\d+)?/g).map(Number);
+        const lum = color => color.reduce((sum, channel, i) => {
+          const s = channel / 255;
+          return sum + [.2126,.7152,.0722][i] * (s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4);
+        }, 0);
+        const ratio = (a,b) => (Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+        const surface = rgb(getComputedStyle(chart.getRootNode().querySelector("ha-card")).backgroundColor);
+        const band = getComputedStyle(eventBand);
+        const highlight = rgb(band.fill).map((c,i) => c * Number(band.opacity) + surface[i] * (1-Number(band.opacity)));
+        const stroke = rgb(getComputedStyle(line).stroke);
+        return {normal:ratio(stroke,surface),event:ratio(stroke,highlight),
+          solid: getComputedStyle(line).strokeDasharray === "none",
+          threshold:!!chart.querySelector('line[stroke-dasharray="5 3"]')};
+      });
+      assert(contrast.normal >= 3 && contrast.event >= 3, JSON.stringify(contrast));
+      assert(contrast.solid && contrast.threshold, "measured line and reference keep different patterns");
+      if (dark) {
+        await p.screenshot({path:D.dir+"/liquid-320-contrast.png",fullPage:true});
+        await p.setViewportSize({width,height:1100});
+      }
       const comfort = p.locator('svg[aria-label="Comfort"]');
       assert.equal(await comfort.count(),1);
       const effectiveStats = await p.locator(".stats td").first().evaluate(el => getComputedStyle(el).color);

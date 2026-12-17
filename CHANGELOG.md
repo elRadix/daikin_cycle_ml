@@ -128,6 +128,8 @@
   cycles were recorded, without adding cycle history (#1035).
 - Performance Model Profile handles a pending Add point when the panel
   closes or the selected heat pump changes, without clearing a newer draft (#1059).
+- Improve the Efficiency Live refrigerant trace contrast on dark chart
+  backgrounds and highlighted events (#1050).
 
 - Reports → Events shows localized alert types and readable fallback labels
   without changing recorded alerts or their counts (#1045).
