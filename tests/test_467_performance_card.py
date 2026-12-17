@@ -486,6 +486,112 @@ def _playwright() -> bool:
     return subprocess.run(["node", "-e", "require('playwright')"], capture_output=True, check=False).returncode == 0
 
 
+PROFILE_RACE = r"""
+const assert = require("node:assert/strict"), fs = require("node:fs");
+const { chromium } = require("playwright");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch();
+  try {
+    const p = await b.newPage({viewport: {width: 390, height: 900}});
+    const errors = [];
+    p.on("pageerror", e => errors.push(e.message));
+    await p.setContent("<main></main>");
+    for (const f of D.files) await p.addScriptTag({content: fs.readFileSync(f, "utf8")});
+    const result = await p.evaluate(async c => {
+      const el = document.createElement("daikin-performance-card");
+      const requests = [], rejected = [];
+      window.addEventListener("unhandledrejection", ev => rejected.push(String(ev.reason)));
+      const entities = {}, states = {};
+      for (const [id, e] of Object.entries(c.entities)) {
+        for (const d of ["a", "b"]) {
+          const key = id.replace(".", "." + d + "_");
+          entities[key] = {...e, device_id: d};
+          states[key] = {...c.states[id], entity_id: key};
+        }
+      }
+      const devices = {a: {config_entries: ["entry_a"]}, b: {config_entries: ["entry_b"]}};
+      el.setConfig({device_id: "a"});
+      document.querySelector("main").append(el);
+      el.hass = {entities, states, devices, language: "en", locale: {language: "en"},
+        callService: (domain, service, data) => new Promise((resolve, reject) =>
+          requests.push({domain, service, data, resolve, reject}))};
+      const root = el.shadowRoot, q = s => root.querySelector(s), ids = ["new-t","new-w","new-hc","new-cop"];
+      const toggle = () => q('[data-act="prof"]').click(), submit = () => q('[data-act="add-point"]').click();
+      const fill = values => ids.forEach((id, i) => {
+        const input = q("#" + id);
+        input.value = values[i];
+        input.dispatchEvent(new Event("input", {bubbles: true, composed: true}));
+      });
+      const values = () => ids.map(id => q("#" + id).value);
+      const msg = () => q(".pmsg")?.textContent || "";
+      const tick = () => new Promise(r => setTimeout(r, 10));
+      const first = ["2", "45", "10.1", ""], next = ["3", "46", "", "2.5"];
+      toggle(); fill(first); submit(); toggle();
+      requests[0].resolve(); await tick();
+      const closed = !q(".prof");
+      toggle(); fill(first); submit(); toggle(); toggle(); fill(first);
+      requests[1].resolve(); await tick();
+      const reopened = [values(), msg()];
+      fill(first); submit(); fill(next); fill(first);
+      requests[2].resolve(); await tick();
+      const editedBack = [values(), msg()];
+      fill(first); submit(); el.setConfig({device_id: "b"}); fill(next); submit();
+      requests[3].resolve(); await tick();
+      const otherEntry = [values(), msg()];
+      requests[4].reject(new Error("deliberate save failure")); await tick();
+      const failed = [values(), msg()];
+      el.setConfig({device_id: "a"}); fill(first); submit(); submit();
+      requests[5].resolve(); await tick();
+      const older = [values(), msg()];
+      requests[6].resolve(); await tick();
+      const saved = [values(), msg()];
+      fill(first); submit(); fill(next);
+      // The service may publish its new point before the frontend receives the reply.
+      const specsId = Object.keys(entities).find(id => entities[id].device_id === "a"
+        && entities[id].translation_key === "hp_specs");
+      const specs = states[specsId];
+      el.hass = {...el.hass, states: {...states, [specsId]: {...specs,
+        last_updated: "2026-11-19T13:00:01Z",
+        attributes: {...specs.attributes, points: [...specs.attributes.points, {t_out:2,t_lwc:45,hmax:10.1}]}}}};
+      const afterStatePush = values();
+      requests[7].resolve(); await tick();
+      const afterStateReply = values();
+      return {closed, reopened, editedBack, otherEntry, failed, older, saved, rejected, afterStatePush, afterStateReply,
+        requests: requests.map(({domain, service, data}) => [domain, service, data])};
+    }, D.c);
+    const first = ["2","45","10.1",""], next = ["3","46","","2.5"];
+    assert.deepEqual(errors, []);
+    assert.deepEqual(result.rejected, []);
+    assert.equal(result.closed, true);
+    assert.deepEqual(result.reopened, [first, ""]);
+    assert.deepEqual(result.editedBack[0], first);
+    assert.deepEqual(result.otherEntry, [next, ""]);
+    assert.deepEqual(result.failed[0], next);
+    assert.match(result.failed[1], /deliberate save failure/);
+    assert.deepEqual(result.older, [first, ""]);
+    assert.deepEqual(result.saved[0], ["","","",""]);
+    assert.match(result.saved[1], /Saved/);
+    assert.deepEqual(result.afterStatePush, next, "a published saved point must not replace the new draft row");
+    assert.deepEqual(result.afterStateReply, next, "the older reply must not clear the new draft");
+    assert.deepEqual(result.requests.map(r => [r[0], r[1], r[2].entry_id]), [...Array(8)].map((_, i) =>
+      ["daikin_cycle_ml", "set_model_profile", i === 4 ? "entry_b" : "entry_a"]));
+    assert.deepEqual(result.requests[0][2].points, [{t_out:2,t_lwc:45,hmax:10.1}]);
+    assert.deepEqual(result.requests[4][2].points, [{t_out:3,t_lwc:46,cop:2.5}]);
+  } finally { await b.close(); }
+})().catch(err => { console.error(err); process.exit(1); });
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
+def test_pending_add_point_cannot_clear_a_different_profile_draft() -> None:
+    proc = subprocess.run(
+        ["node", "-e", PROFILE_RACE], capture_output=True, text=True, timeout=40, check=False,
+        input=json.dumps({"files": [str(FRONT / f) for f in FILES], "c": _with_profile(_case("en"))}),
+    )
+    assert proc.returncode == 0, proc.stderr
+
+
 @pytest.mark.skipif(not _playwright(), reason="playwright (node) not installed")
 def test_card_on_phone_tablet_and_desktop():
     SHOTS.mkdir(exist_ok=True)
