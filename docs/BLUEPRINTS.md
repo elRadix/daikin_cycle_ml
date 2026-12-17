@@ -215,8 +215,9 @@ state. Native control stays Off. No learned value or hardware limit is
 applied to the preview.
 
 The preview requires one recognized automation (1.5.3 or 1.9.3), the
-unchanged original saved at startup or reload, and the same available
-P1/P2 channels. Use **Planner → Review settings** to check the original.
+unchanged original and the same available P1/P2 channels. DCM checks on
+startup and reload, and retries the backup when a selected P1/P2 channel
+comes online. Use **Planner → Review settings** to check the original.
 An unavailable climate entity cannot be replaced by a readable offset
 sensor. If another editor saved first, reopen the preview to see the
 current revision.
