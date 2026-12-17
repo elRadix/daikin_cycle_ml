@@ -98,6 +98,7 @@ Blocked-by links from #653: #645 <- #646; #639 <- #646;
 | 4 | #658 | Energy dashboard reader, price adapters, battery SOC, P1 peak, weather, tank volume from model code; Configure Energy step; diagnostics | `engine/energy_detect.py`, `energy_setup.py`, `config_flow` step, translations | fixture setups: none / solar / solar+battery+dynamic / hybrid gas | CONFIGURATION.md Energy | done (see log) | fixtures follow HA's Energy TypedDicts and the providers' documented price lists, not real installs: blocked-hw (real Energy prefs + price sensors from users to ingest; Nord Pool core integration has no price-list attribute, only a service: TE VERIFIEREN). Setup card section + re-scan button: with the M3 card step |
 | 5 | #651 ph1 | Tank sample series, draw detection, standby loss kW, HP max tank temp without BSH, recorder backfill, `dhw_usage` sensor | `engine/dhw_tank.py`, `storage/dhw_samples.py` (v36), `dhw_usage.py`, `sensor.py` | migration on the prod-1 DB; draw detection replay | ENTITIES.md, DATABASE.md, DIAGNOSTICS.md | done | R5T lag per tank type: blocked-hw for calibration |
 | 6 | #642 PR1 | Onecta schedule reader, DHW pattern from own runs, slot scoring | `engine/dhw_schedule.py`, `dhw_usage.py` (`schedule` attribute) | parser, pattern, COP model, judge, Onecta service mock | ENTITIES.md, DIAGNOSTICS.md | done | Format confirmed on a real Onecta install (2026-12-12): `schedules` -> mode -> schedule id, no current schedule, values wrapped with `requiresReboot`; the parser read nothing before the fix (replay test `REAL`). Legionella check from the #642 PR1 checklist added in M4 (missed in M1): last tank sample at 60 °C+, overdue after 8 days; field settings 2-00..2-04 meaning per Daikin installer manual TE VERIFIEREN on a P1/P2 install |
+| 6a | #646 §6 / #653 | Read the selected Onecta heating-zone schedule and veto conflicting heating windows | `onecta_heating.py`, `engine/heating_schedule.py`, plan builder and blueprint signals | service replay, wrong-zone isolation, DST, sensor and mobile card | [Planner setup](../../dashboard/cards/daikin-planner-card/README.md#onecta-room-schedules) | beta | Numeric room targets for the configured thermostat. No write permission or physical validation inferred. |
 | 7 | #644 PR1 | Gas meter detection, gas kWh per boiler run, learned boiler efficiency | `engine/boiler_gas.py`, `boiler_meter.py`, sensor `boiler_gas_efficiency`, option `gas_calorific_kwh_m3` | engine (DSMR 5 min, hourly meter, no meter), hybrid replay through the coordinator | ENTITIES.md, CONFIGURATION.md, DIAGNOSTICS.md | done | real hybrid gas data: blocked-hw |
 | 7a | #660 | Two-point curve advice `curve_2pt` | `engine/curve_2pt.py`, `curve_advice.py`, `heating_curve_advice.curve_2pt` | prod-1 DB replay: 38 / 25 (fan coils, ±1), radiators flatter | ENTITIES.md, DIAGNOSTICS.md | done | Card and the one-per-change notification: done in 15c (g) (bd13040). Anchors from P1/P2 [1-00]/[1-01] wired (bd13040); a real P1/P2 install to confirm the field values: blocked-hw. Verified low-load tracking across complete days corrects the advice; trim evidence is reported separately (#811). Real P1/P2 and split-feed confirmation remain open |
 
@@ -290,6 +291,15 @@ these complete on the strength of simulated tests.
 | #660 curve | prod-1 numbers from the issue | none |
 | #657 planner | EMHASS documented examples | none |
 | #656 EMHASS | export sensor, official 0.20.0 compiler, offline plan-to-meter tests | paired evidence on a real EMHASS installation (#877) |
+
+### Onecta heating-zone checks
+
+The replay for #653 step 6 follows the [Onecta service response test](https://github.com/jwillemsen/daikin_onecta/blob/3a54f66ac4db77c9ffeb740f8b461da583f80303/tests/test_climate.py#L1392-L1411)
+and the two daily room temperatures in the upstream [schedule fixture](https://github.com/jwillemsen/daikin_onecta/blob/3a54f66ac4db77c9ffeb740f8b461da583f80303/tests/fixtures/nomodel_id.json).
+The schedule service returns the definitions. The matching schedule
+selector identifies which one is active. Tests use synthetic registry
+identities and no cloud credentials. A live, multi-zone handoff remains
+outside this check.
 
 ### Hardware simulation for #1086 and #653
 

@@ -58,6 +58,10 @@
   separate P1/P2 preview under Configure. Native control stays Off. Existing
   automations keep their own settings and enabled state (#1086).
 
+- Respect the selected Onecta room schedule in the Planner and live
+  heating advice. Withhold conflicting boosts, price shifts and upward
+  Comfort Trim. Show the current block and time in Planner 2.17.0 (#653).
+
 ### Changed
 
 - Pilot parallel pytest runners on beta while keeping the exact 100% combined coverage gate (#1055).

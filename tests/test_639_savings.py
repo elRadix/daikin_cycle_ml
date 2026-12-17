@@ -6,6 +6,7 @@ import json
 import sqlite3
 import time
 from collections import defaultdict
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -25,14 +26,14 @@ UTC = dt.UTC
 
 
 def _fixture() -> tuple[dict[str, dict[str, dict[str, Any]]], dict[str, list[Any]]]:
-    conn = load(DB)
-    by_day: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
-    for d, m, j, ch, f in conn.execute("SELECT day, mode, data_json, checks, finalised FROM daily_stats"):
-        by_day[d][m] = {"data": json.loads(j), "checks": [c for c in ch.split(",") if c], "finalised": bool(f)}
-    hourly: dict[str, list[Any]] = defaultdict(list)
-    for ts, t, cop, n in conn.execute("SELECT ts_hour, outdoor_mean, cop_mean, n_samples FROM cop_hourly "
-                                      "WHERE mode = 'heating' AND cop_mean IS NOT NULL AND outdoor_mean IS NOT NULL"):
-        hourly[time.strftime("%Y-%m-%d", time.localtime(ts * 3600))].append((t, cop, n))
+    with closing(load(DB)) as conn:
+        by_day: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+        for d, m, j, ch, f in conn.execute("SELECT day, mode, data_json, checks, finalised FROM daily_stats"):
+            by_day[d][m] = {"data": json.loads(j), "checks": [c for c in ch.split(",") if c], "finalised": bool(f)}
+        hourly: dict[str, list[Any]] = defaultdict(list)
+        for ts, t, cop, n in conn.execute("SELECT ts_hour, outdoor_mean, cop_mean, n_samples FROM cop_hourly "
+                                          "WHERE mode = 'heating' AND cop_mean IS NOT NULL AND outdoor_mean IS NOT NULL"):
+            hourly[time.strftime("%Y-%m-%d", time.localtime(ts * 3600))].append((t, cop, n))
     return by_day, hourly
 
 
@@ -238,10 +239,10 @@ async def _with_history(hass: HomeAssistant) -> Any:
             await conn.execute("INSERT OR REPLACE INTO daily_stats (day, mode, data_json, checks, finalised, updated_ts) "
                                "VALUES (?, ?, ?, ?, ?, 0)", (d, m, json.dumps(r["data"]), ",".join(r["checks"]),
                                                              int(r["finalised"])))
-    src = load(DB)                                                # the hourly COP bands too (#547)
-    cols = [r[1] for r in src.execute("PRAGMA table_info(cop_hourly)")]
-    await conn.executemany(f"INSERT OR REPLACE INTO cop_hourly ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
-                           src.execute(f"SELECT {','.join(cols)} FROM cop_hourly").fetchall())
+    with closing(load(DB)) as src:
+        cols = [r[1] for r in src.execute("PRAGMA table_info(cop_hourly)")]
+        await conn.executemany(f"INSERT OR REPLACE INTO cop_hourly ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
+                               src.execute(f"SELECT {','.join(cols)} FROM cop_hourly").fetchall())
     await conn.commit()
     return c
 

@@ -280,6 +280,15 @@
     m.hours = tl.price.map((r) => ({ i: r.i, ts: r.ts, label: hhmm(r.ts) }));
     const now = num(a.now);
     m.inputFreshness = inputFreshness(a.input_freshness, hass, lang, Math.max(now ?? 0, m.waterClock));
+    const zone = a.heating_schedule;
+    if (zone) {
+      const current = ["eco", "comfort"].includes(zone.block) && Number.isFinite(zone.target_c)
+        && Number.isFinite(zone.until) && Number.isFinite(zone.expires)
+        && zone.until > m.waterClock && zone.until < 8640000000000 && zone.expires > m.waterClock;
+      m.heatingSchedule = current ? fill(T.heatingSchedule[zone.block], {
+        target: zone.target_c.toLocaleString(lang), until: hhmm(zone.until),
+      }) : T.heatingSchedule.unknown;
+    }
     const band = (a.house || {}).band_k;
     const acts = (Array.isArray(a.actions) ? a.actions : []).map((ac) => actionView(ac, T, hhmm, cash, now, lang, band, a.price_kind, tl.price));
     m.planned = acts.filter((ac) => ac.planned);
@@ -301,7 +310,7 @@
     if (a.solar_plan_reason === "native_dhw_overlap") m.notes.push({ cls: "warn", text: T.solar_dhw_overlap });
     const house = a.house || null;
     if (!house) m.notes.push({ cls: "", text: T.no_house });
-    else if (house.ok === false) m.notes.push({ cls: "warn", text: T.infeasible });
+    else if (house.ok === false && house.reason !== "heating_schedule") m.notes.push({ cls: "warn", text: T.infeasible });
     else if (num(house.flat_cost) !== null && num(house.plan_cost) !== null && m.planned.some((p) => p.kind !== "dhw_reheat")) {
       m.notes.push({ cls: "", text: fill(T.flat_vs_plan, { flat: cash(num(house.flat_cost)), plan: cash(num(house.plan_cost)) }) });
     }

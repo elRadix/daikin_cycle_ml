@@ -46,6 +46,7 @@ from .const import (
     MODE_HEATING,
     SOURCE_TYPE_P1P2,
 )
+from . import onecta_heating
 from .engine import lwt_trim_forecast as _lwt_trim
 from .engine import p1p2_writes as _p1p2_writes
 from .engine import price_shift as _price_shift
@@ -360,14 +361,21 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
     config = getattr(hass, "config", None)
     units = getattr(config, "units", None)
     lang = str(getattr(config, "language", None) or "en")[:2]
-    sboost = _solar_boost.decide(solar.get("plan"), now=time.time(), defrost=defrost,
+    now = time.time()
+    sboost = _solar_boost.decide(solar.get("plan"), now=now, defrost=defrost,
                                  size_factor=float(solar.get("size_factor") or 1.0),
                                  tz=dt_util.get_default_time_zone(), lang=lang)
     sboost["soc"] = solar.get("soc")
     # #643 PR 4: today's pre-heat / coast window, live; solar wins
-    pshift = _price_shift.decide(getattr(c, "day_plan", None), now=time.time(), defrost=defrost,
+    pshift = _price_shift.decide(getattr(c, "day_plan", None), now=now, defrost=defrost,
                                  solar_want=bool(sboost.get("want")), tz=dt_util.get_default_time_zone(), lang=lang)
+    schedule = onecta_heating.live(c, now)
+    block = None
+    if schedule is not None:
+        block = schedule.block(now)
+        onecta_heating.protect(schedule, sboost, pshift)
     return {
+        **({"heating_schedule": block} if block else {}),
         "outdoor_c": outdoor,
         "room_c": room,
         "temperature_unit": str(getattr(units, "temperature_unit", "°C")),
@@ -383,7 +391,8 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         "heating": heating,
         "defrost": defrost,
         "run_min": run_min,
-        "safe_to_adjust": heating and not defrost and run_min >= SAFE_RUN_MIN,
+        "safe_to_adjust": heating and not defrost and run_min >= SAFE_RUN_MIN
+        and (block is None or block["block"] == "comfort"),
         "curve_advice": curve,
         # "unknown" = not computed yet (just after a restart), not learning
         "curve_learning": curve == "no_data",

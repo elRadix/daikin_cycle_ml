@@ -81,6 +81,38 @@ are left out.
 (measured or forecast), tank, planned heat pump power, planned room
 temperature, runs and plan. Tap again or × to close.
 
+### Onecta room schedules
+
+In **Configure → Device → Room setpoint**, select the Onecta room
+thermostat for this heat pump. Leave the schedule selector enabled in
+Home Assistant. Today and Plan show the current scheduled temperature
+and the end of the block in Home Assistant local time. No schedule is
+written. Turning the Onecta schedule selector off removes this constraint.
+
+DCM matches the thermostat and schedule selector on the same Onecta
+device and zone. It reads the selected numeric room-temperature schedule
+during the regular 15-minute plan refresh and when the selection changes.
+It treats the highest weekly temperature as **Comfort** and lower levels
+as **Eco**. These labels describe the relative targets. For example, a
+schedule of 21 °C at 08:00 and 19 °C at 22:00 protects the cooler night
+until 08:00 the following day.
+
+- Eco blocks extra heat requests from Solar Boost, cheap-hours preheat
+  and upward Comfort Trim. Comfort blocks planned coasting.
+- A heating window must fit within one block. If either part of a paired
+  preheat and coast conflicts, DCM drops the pair and its estimated
+  savings. Solar Boost uses a shared signal across its target types.
+  Regular domestic hot-water scheduling stays separate.
+- A changed, ambiguous or unreadable active schedule, or a reading older
+  than 20 minutes, withholds these adjustments. Clock changes with no
+  unique execution time wait for the next unambiguous action. Existing
+  holds still follow their blueprint’s minimum duration and release rules.
+
+This requires an Onecta room-temperature schedule. DCM does not substitute
+a water-temperature program, a hot-water selector or another room. With
+no matching configured thermostat and selector, the original planner
+behavior remains available.
+
 ## Pick a blueprint
 
 The **Plan** tab links to the blueprint that matches its recommendation.
