@@ -23,6 +23,7 @@ from .native_execution import FEATURE
 from .native_journal import Journal, Record, encode
 from .native_planning import horizon, opportunities
 from .native_feedback import SensorCommission
+from .native_provider import Provider
 from .native_migration import Editor, Transfer
 from .native_trim_discovery import InstalledTrim
 from .storage.migration import _per_entry_db_path
@@ -96,6 +97,7 @@ class NativeRuntime:
         self.hass, self.entry, self.tracker = hass, entry, tracker
         self.journal = Journal(hass, _per_entry_db_path(hass, entry.entry_id), entry.entry_id)
         self.lock: asyncio.Lock = hass.data.setdefault("daikin_cycle_ml.native_lock", asyncio.Lock())
+        self.provider: Provider | None = None
         self.transfer: Transfer | None = None
         self.status: dict[str, Any] = {"mode": "off", "phase": "starting"}
         self.task: asyncio.Task[None] | None = None

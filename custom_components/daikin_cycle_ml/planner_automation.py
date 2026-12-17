@@ -446,4 +446,6 @@ async def _command(
 
 def async_register_planner_automation(hass: HomeAssistant) -> None:
     """Register the read-only, administrator-only Planner WebSocket command."""
+    from .native_commission import commission
     async_register_command(hass, _command)
+    async_register_command(hass, commission)

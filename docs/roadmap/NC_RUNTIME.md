@@ -2,9 +2,9 @@
 
 Part of [#1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086).
 The installed integration starts with native control **Off**. It discovers
-blueprints, records an eligible original and evaluates advice. A stock
-installation has no field authority provider. It will leave the existing
-automation enabled and will never send an equipment command on its own.
+blueprints, records an eligible original and evaluates advice. An administrator can
+[commission one supervised adjustment](NC_COMMISSIONING.md) when the
+installation supplies all required controls, evidence and approvals.
 
 ## Reading the Control sensor
 
@@ -63,12 +63,11 @@ evidence yields until a new event or scheduled review.
 
 ## Commissioning and verification
 
-NativeRuntime.commission accepts a trusted in-process SensorCommission
-for one load. A qualified adapter must independently select the route,
-supply current permissions and limits, attest the actual sensor packet,
-and schedule review on new approval, release or rollback evidence. The
-sensor listener also schedules review on feedback. No service payload,
-registry match, test fixture or saved mode can enroll a device.
+The administrator-only daikin_cycle_ml/native_commission command binds
+a live SensorCommission to NativeRuntime.commission for one supervised
+trial. Approval is specific to the administrator, entry, registered device,
+reviewed value and current load. A changed feedback sensor and independent
+physical reading are required. No saved mode or test fixture grants access.
 
 Run the entry and failure tests with
 

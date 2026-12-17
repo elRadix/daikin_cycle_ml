@@ -1,0 +1,107 @@
+"""HA administrator interface for one supervised native adjustment and verified return."""
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import replace
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.components.websocket_api.connection import ActiveConnection
+from homeassistant.components.websocket_api.decorators import async_response, require_admin, websocket_command
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+
+from .const import DOMAIN
+from .native_execution import ReturnPermit
+from .native_provider import Blocked, Provider, require
+from .native_runtime import NativeRuntime
+
+COMMAND = f"{DOMAIN}/native_commission"
+ACTIONS = ("review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status")
+
+
+async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> dict[str, Any]:
+    action = msg["action"]
+    async with runtime.lock:
+        row = await runtime.journal.read()
+        if row is None or not runtime.current():
+            raise Blocked("no_verified_original")
+        if action == "review":
+            require(row.phase in ("shadow", "restored") and not row.command and msg.get("feedback"),
+                    "feedback_required_or_busy")
+            previous = runtime.provider
+            require(not (previous and previous.approval and row.phase == "shadow" and not previous.undo),
+                    "approval_pending")
+            candidate = Provider(runtime, row, user, msg["feedback"])
+            runtime.provider = candidate
+            return {"phase": "review", "ticket": candidate.token, "backend": candidate.backend,
+                    "mode": candidate.mode.value, "automation": candidate.selected.automation_id,
+                    "target": candidate.target, "feedback": candidate.route.feedback.entity,
+                    "original": candidate.before.offset.magnitude, "unit": candidate.route.limits.unit.value,
+                    "requested": candidate.wanted.magnitude, "expires_in": 90}
+        site = runtime.provider
+        if not site or site.user != user or (action != "status" and msg.get("ticket") != site.token):
+            raise Blocked("wrong_session")
+        if action == "status":
+            return {"phase": row.phase, "mode": runtime.status["mode"], "pending": bool(row.command),
+                    "ticket": site.token, "target": site.target, "feedback": site.route.feedback.entity,
+                    "original": site.before.offset.magnitude, "requested": site.wanted.magnitude,
+                    "backend": site.backend, "unit": site.route.limits.unit.value}
+        if action.startswith("approve_"):
+            require(action == "approve_" + site.mode.value and row.phase in ("shadow", "restored")
+                    and site.original == row.original and msg.get("verified_pairing_and_limits") is True
+                    and msg.get("measured") == site.before.offset.magnitude, "approval_mismatch")
+            evidence = site.approve()
+            if row.phase == "restored":
+                await runtime.journal.advance(row, "shadow", route="", mode="off")
+            runtime.commission(evidence)
+        elif action == "cancel":
+            require(not row.command, "return_required")
+            site.undo = True
+        elif action == "restore":
+            packet = site.reading()
+            if not packet or row.phase != "held" or msg.get("measured") != packet.value.magnitude:
+                raise Blocked("owned_value_required")
+            site.check_return()
+            # A renewed human observation still requires the exact same HA state.
+            now = site.now()
+            site.packet = replace(packet, observed=now)
+            site.permit = ReturnPermit(site.binding, site.token, packet.sequence, now, 15, True)
+        else:
+            site.confirm(row, msg.get("measured"), action == "confirm_return")
+        runtime.schedule()
+        return {"phase": "queued"}
+
+
+def _measured(value: Any) -> float:
+    if type(value) not in (int, float) or not -100 <= value <= 100:
+        raise vol.Invalid("A physical reading is required")
+    return float(value)
+
+
+@websocket_command({
+    vol.Required("type"): COMMAND,
+    vol.Required("entry_id"): vol.All(str, vol.Length(min=1, max=128)),
+    vol.Required("action"): vol.In(ACTIONS),
+    vol.Optional("feedback"): cv.entity_id,
+    vol.Optional("ticket"): vol.All(str, vol.Length(min=32, max=32)),
+    vol.Optional("verified_pairing_and_limits"): bool,
+    vol.Optional("measured"): _measured,
+})
+@require_admin
+@async_response
+async def commission(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    try:
+        entry = hass.config_entries.async_get_entry(msg["entry_id"])
+        if not entry or entry.domain != DOMAIN or not connection.user.is_active:
+            raise Blocked("unknown_installation")
+        runtime = getattr(getattr(entry.runtime_data, "control", None), "native", None)
+        if not isinstance(runtime, NativeRuntime):
+            raise Blocked("runtime_offline")
+        result = await administer(runtime, connection.user.id, msg)
+    except Blocked as exc:
+        connection.send_error(msg["id"], "commission_blocked", str(exc))
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error):
+        connection.send_error(msg["id"], "commission_blocked", "incomplete_evidence")
+    else:
+        connection.send_result(msg["id"], result)
