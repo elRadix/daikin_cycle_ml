@@ -120,6 +120,9 @@
 
 ### Fixed
 
+- Performance Model Profile handles a pending Add point when the panel
+  closes or the selected heat pump changes, without clearing a newer draft (#1059).
+
 - Reports → Events shows localized alert types and readable fallback labels
   without changing recorded alerts or their counts (#1045).
 
