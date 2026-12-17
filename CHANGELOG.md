@@ -4,6 +4,10 @@
 
 ### Added
 
+- Estimate the turnover point for EVLQ05CAV3 and EVLQ08CAV3 hybrids from
+  Daikin’s minimum heat pump output until measurements qualify. Existing
+  control thresholds and boiler operation stay unchanged (#631, #653).
+
 - Check native-control Ask consent scope, expiry and replay-state consistency
   without granting permission or consuming consent (#1087).
 

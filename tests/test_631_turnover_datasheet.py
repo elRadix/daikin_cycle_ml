@@ -104,8 +104,9 @@ def test_card_labels_estimate_and_only_until_measured():
 @pytest.mark.parametrize(("model", "plate"), [
     ("edlq05cv3", "EDLQ05CAV3"), ("edlq07cv3", "EDLQ07CAV3"),
     ("eblq05cv3", "EBLQ05CAV3"), ("eblq07cv3", "EBLQ07CAV3"),
+    ("evlq05cv3", "EVLQ05CAV3"), ("evlq08cv3", "EVLQ08CAV3"),
 ])
-def test_monobloc_turnover_model_keys_are_exact_aliases(model, plate):
+def test_outdoor_turnover_model_keys_are_exact_aliases(model, plate):
     assert resolve_setup_text(plate).key == model
     expected = {"source": "datasheet", "temperature_c": 7.0, "capacity_kw": 1.8,
                 "rating_outdoor_c": 7, "rating_lwt_c": 35}
@@ -124,9 +125,14 @@ def test_nearby_or_nominal_only_ratings_do_not_supply_minimum(model):
     assert heat_loss.turnover_advice(FIT, model) == {"source": "fallback", "temperature_c": None}
 
 
-async def test_exact_monobloc_sensor_and_diagnostics_never_change_controls():
+@pytest.mark.parametrize(("model", "plate", "other"), [
+    ("eblq05cv3", "EBLQ05CAV3", "RBLQ05CAV3"),
+    ("evlq05cv3", "EVLQ05CAV3", "EHYHBH05AV32"),
+    ("evlq08cv3", "EVLQ08CAV3", "EHYHBX08AV3"),
+])
+async def test_exact_outdoor_sensor_and_diagnostics_never_change_controls(model, plate, other):
     c = _coord()
-    c.entry = SimpleNamespace(data={"model": "eblq05cv3", "model_code": "EBLQ05CAV3"})
+    c.entry = SimpleNamespace(data={"model": model, "model_code": plate})
     c._heat_loss = {**FIT, "turnover_c": None}
     attrs = _attrs_heat_loss(None, c)
     assert attrs["turnover_c"] is None
@@ -134,7 +140,7 @@ async def test_exact_monobloc_sensor_and_diagnostics_never_change_controls():
     assert (await _reports_summary(c))["turnover_advice"] == attrs["turnover_advice"]
     assert control_tracker.suggestions({}, attrs["turnover_c"])["turnover_c"] == 6.0
     assert season.heating_limit(attrs["turnover_c"]) == (16.0, "default")
-    c.entry.data["model_code"] = "RBLQ05CAV3"
+    c.entry.data["model_code"] = other
     assert _attrs_heat_loss(None, c)["turnover_advice"]["source"] == "fallback"
     c._heat_loss["turnover_c"] = 5.7
     assert _attrs_heat_loss(None, c)["turnover_advice"] == {"source": "measured", "temperature_c": 5.7}
@@ -157,3 +163,19 @@ def test_monobloc_reference_renders_in_building_card():
     battery = _text(rendered["cases"]["monobloc"]["battery"])
     assert "Estimated turnover near 7.0" in battery
     assert rendered["i18n"]["en"]["battery"]["turnover_datasheet"] in battery
+
+
+@pytest.mark.parametrize(("code", "model"), [
+    ("EHYHBH05AV32", "evlq05cv3"), ("EHYHBX08AV3", "evlq08cv3"),
+    ("EHYHBH08AV32", "evlq08cv3"),
+])
+def test_hybrid_indoor_profile_match_is_insufficient_for_minimum_output(code, model):
+    assert resolve_setup_text(code).key == model
+    assert heat_loss.turnover_advice(FIT, model, model_code=code)["source"] == "fallback"
+    assert heat_loss.turnover_advice(FIT, code)["source"] == "fallback"
+
+
+def test_hybrid_size_mismatch_and_unreliable_fit_suppress_advice():
+    assert heat_loss.turnover_advice(FIT, "evlq05cv3", model_code="EVLQ08CAV3")["source"] == "fallback"
+    for fit in ({"scatter": True}, {"published": False}, {"t_out_range": [8, 15]}):
+        assert heat_loss.turnover_advice({**FIT, **fit}, "evlq08cv3")["source"] == "fallback"

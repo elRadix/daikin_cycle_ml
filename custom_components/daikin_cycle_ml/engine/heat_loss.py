@@ -418,13 +418,17 @@ def turnover(res: Mapping[str, Any], pmin: Mapping[str, Any] | None) -> float | 
 # outdoor model IDs (at A7/W35 and A7/W45 with their listed indoor units).
 _DATASHEET_MIN_HEAT_KW = {"erlq004cav3": 1.8, "erlq006cav3": 1.8, "erlq008cav3": 1.8}
 # Daikin 4PEN405544-1A, §14.7.1, p.107: 1.80 kW minimum at
-# A7 DB / A6 WB, W35, water ΔT 5 K for these four exact nameplates.
+# A7 DB / A6 WB, W35, water ΔT 5 K for the four monobloc nameplates below.
 # The CV3 keys are the existing selectable app IDs for those nameplates.
-_MONOBLOC_MIN_MODELS = {
+_MIN_1800W_OUTDOOR_MODELS = {
     "edlq05cv3": "edlq05cav3",
     "edlq07cv3": "edlq07cav3",
     "eblq05cv3": "eblq05cav3",
     "eblq07cv3": "eblq07cav3",
+    # Daikin 4PNL355634-1A, §15.7.1, p.118, condition 1(a).
+    # Hybrid heat pump only, boiler bypassed (ECPEN14-729, p.10).
+    "evlq05cv3": "evlq05cav3",
+    "evlq08cv3": "evlq08cav3",
 }
 
 
@@ -437,7 +441,7 @@ def _datasheet_minimum(model: Any, model_code: Any) -> float | None:
     # The wizard can also map broader indoor/family codes to a profile.
     # An explicitly supplied code must match the verified nameplate or
     # its exact stored key, not just map to the same monitoring family.
-    for stored, nameplate in _MONOBLOC_MIN_MODELS.items():
+    for stored, nameplate in _MIN_1800W_OUTDOOR_MODELS.items():
         exact = (stored, nameplate)
         if key in exact:
             if model_code is None or (isinstance(model_code, str) and model_code.strip().lower() in exact):
