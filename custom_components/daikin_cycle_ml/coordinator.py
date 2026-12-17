@@ -3370,9 +3370,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 events = ev
         except Exception:
             _LOGGER.warning("runtime events by day failed", exc_info=True)
-        self._daily_summary_recent = _compute_daily_summary_recent(
-            rows, events
+        payload = _compute_daily_summary_recent(rows, events)
+        today = datetime.date.fromisoformat(self._report_day(time.time()))
+        # Match the Daily Summary card's largest window: today plus 29 prior
+        # report-calendar days, independently of when the oldest cycle began.
+        payload["_event_window"] = (
+            (today - timedelta(days=29)).isoformat(), today.isoformat()
         )
+        self._daily_summary_recent = payload
 
     @property
     def runtime_snapshot(self) -> dict[str, float]:
