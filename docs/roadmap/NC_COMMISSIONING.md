@@ -1,0 +1,104 @@
+# Commission one native Comfort Trim adjustment
+
+[Tracker #1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086) ·
+[Runtime states](NC_RUNTIME.md) · [Capture limits](NC_OFFLINE_VALIDATION.md)
+
+**An approved trial can change the heat pump.** The installed integration
+starts Off. An administrator can review one proposed adjustment, verify its
+effect on the equipment, authorize its return and confirm that the original
+automation is back on. Stay with the equipment for the entire trial. A lost
+connection, rejected confirmation or timeout can leave the adjusted value
+in place and legacy control disabled. No timer blindly overwrites the unit.
+
+The provider supports explicit Ask and Act configurations for commissioning.
+Both require approval of this specific trial. Neither creates continuing
+permission to run autonomously. The dashboard can resume an in-memory
+session for the same administrator. An integration reload or HA restart
+discards approval and keeps the durable recovery record.
+
+## Before opening the card
+
+Use a verified main-zone Comfort Trim 1.9.3 installation with its original
+enabled and saved. The installed automation must select its DCM cycle
+sensor, backend, target and run mode explicitly. It must use fixed limits
+and a manual room target. House settings, following the room setpoint,
+following advice and unresolved helper inputs prevent commissioning.
+An existing NC1 preference revision requires migration review.
+
+The provider requires the Control readiness gate, backtest and scored
+advice period. Grandfathered legacy permissions do not transfer. It checks
+fresh heating telemetry, dwell time, competing writers, holds, current
+device limits and available writes. Verify that there are no other
+controllers outside HA, that the selected hardware supports the operation,
+and that you can restore the original value locally. Leave control Off if
+you cannot verify any of these conditions.
+
+| Backend | Live target and checks | Independent feedback |
+| --- | --- | --- |
+| P1/P2 | Registered main heating deviation climate in heat mode, paired setpoint mapping and bridge budget. Two writes must remain above the configured minimum. | The corresponding deviation sensor on that MQTT device, in K. The supplied EPRA capture has an unavailable climate control. |
+| ESPAltherma v2 | Paired MQTT LWT target number in °C with verified working-memory-only behavior. The proposed absolute value is constrained by the installed curve. | Separate target readback in °C. Water temperature or a copied command does not prove a RAM target. The supplied capture alone lacks the required writable role. |
+| Onecta | One registered weather-dependent leaving-water offset number with delta-temperature metadata. Check the account allowance and local budget. | Separate measured offset in K from the same registered device. The captured number alone is insufficient. |
+
+The feedback sensor must be distinct, on the same backend device and
+configuration entry, current and independently sourced. An administrator
+must verify the physical association and data path. A template mirroring a
+command, optimistic state or copied diagnostic file cannot establish this.
+The recorded fixtures are never read by the running integration. If a
+backend exposes no independent measurement, commissioning remains blocked.
+ESPAltherma v1 has no supported writable role.
+
+## Add the administrator card
+
+In a Home Assistant dashboard, use a manual card. Replace both example
+entity IDs with the actual cycle and independent feedback sensors for the
+same unit. The integration registers the card module at setup.
+
+```yaml
+type: custom:dcm-native-commission
+entity: sensor.example_cycle_state
+feedback: sensor.bridge0_lwt_deviation_heating
+```
+
+1. Select **Review without writing**. Check the backend, target, original
+   value, one-step proposal, unit and return value against the equipment.
+   Review leaves the existing automation running.
+2. Enter the original reading from the equipment. Only approve after
+   checking the pairing, independent feedback, exclusive control and
+   operating limits. Review expires after 90 seconds. Dispatch requires
+   fresh admission within another 30 seconds. An accepted request is
+   queued. Use **Refresh or resume this session** to inspect progress.
+3. When the phase is **sending**, check the equipment independently.
+   Enter its adjusted reading and confirm. The registered feedback sensor
+   must have changed after dispatch. The provider also checks the current
+   actuator, unit and a recent sensor report. An HA service response alone
+   cannot move the trial to **held**.
+4. In **held**, verify the value is still owned and enter it again. Select
+   **Return to the original value**. A separate 15-second permit, live
+   protections, unchanged feedback and remaining budget are required.
+5. In **returning**, measure the restored value and confirm the return.
+   Check **restored** and the enabled state of the original automation.
+
+## If progress stops
+
+Before dispatch, cancel a reviewed proposal or a transfer without an
+outstanding command. During an unresolved adjustment or return, inspect the
+actual device, the automation and the Control sensor. Never repeat a write
+to see whether it worked. A reported failure can follow a successful
+device change. A manual takeover, replaced sensor or lost authority can
+require manual recovery. Keep competing writers stopped, reconcile local
+control with the equipment operator and verify the original value before
+re-enabling legacy control. Preserve the journal for recovery.
+
+## Verification without equipment
+
+Run the Python tests in the repository test environment and the card smoke
+test with Node and Playwright Chromium installed.
+
+    python -m pytest --no-cov tests/test_1086_live_provider.py tests/test_1086_nc_runtime.py
+    node tests/native_commission_card.cjs
+
+The matrix uses captured installation data and simulated missing device
+channels, current telemetry, readiness, service effects and operator
+observations. The dashboard test uses a simulated WebSocket. These checks
+exercise software behavior only. They cannot establish firmware behavior,
+physical independence of measurements or field rollout approval.

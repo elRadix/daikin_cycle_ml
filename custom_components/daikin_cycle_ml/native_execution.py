@@ -123,6 +123,9 @@ class Execution:
         target = self.plan.selection.target
         domain = target.split(".")[0]
         service, key = ("set_temperature", "temperature") if domain == "climate" else ("set_value", "value")
+        signal = getattr(self.source, "dispatching", None)
+        if signal is not None:
+            signal()
         async with asyncio.timeout(10):
             await self.hass.services.async_call(domain, service, {"entity_id": target, key: amount}, blocking=True)
 

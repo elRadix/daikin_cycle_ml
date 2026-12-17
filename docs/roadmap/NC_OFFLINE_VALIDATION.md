@@ -40,8 +40,9 @@ replaced channel invalidates the comparison. The preview keeps the original
 source separate from the user's saved overrides. Hardware and learned limits
 must refer to that same binding and zone.
 
-Only tests supply this independent association. There is no production
-attestation provider. Never synthesize one from MQTT prefixes, entity names
+The offline matrix supplies a simulated association. The separate
+[supervised provider](NC_COMMISSIONING.md) checks live HA registration
+and requires physical verification by an administrator. Never synthesize one from MQTT prefixes, entity names
 or a common broker. Real installation evidence must identify the physical
 installation, zone, endpoint and any shared helpers before widening eligibility.
 The test that changes a registry ID uses synthetic MQTT entities.
