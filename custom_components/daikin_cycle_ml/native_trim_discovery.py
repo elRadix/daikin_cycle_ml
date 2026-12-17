@@ -17,8 +17,8 @@ import voluptuous as vol
 from homeassistant.components.automation import DATA_COMPONENT, automations_with_blueprint
 from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
 from homeassistant.components.automation.helpers import async_get_blueprints
-from homeassistant.components.blueprint.models import BlueprintInputs
 from homeassistant.components.blueprint.errors import BlueprintException
+from homeassistant.components.blueprint.models import BlueprintInputs
 from homeassistant.config import async_hass_config_yaml, config_per_platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -41,6 +41,7 @@ class InstalledTrim:
     unique_id: str
     source: TrimSource = field(repr=False)
     inventory: TrimInventory
+    original: dict[str, Any] = field(repr=False)
 
 
 def _read(directory: Path) -> bytes:
@@ -118,6 +119,8 @@ async def async_discover_trim(
         inputs = _select(config, uid, sensor, other_sensors)
         if isinstance(inputs, PreviewBlock):
             return inputs
+        # _select already verified a unique ID, allowed fields and exact path.
+        original = next(dict(row) for _, row in config_per_platform(config, "automation") if row.get("id") == uid)
         manager = async_get_blueprints(hass)
         artifact = await hass.async_add_executor_job(_read, manager.blueprint_folder)
         source = TrimSource(automation, state.state == "on", TRIM_PATH, artifact, inputs)
@@ -137,6 +140,11 @@ async def async_discover_trim(
         raw = getattr(entity, "raw_config", None)
         if not isinstance(raw, Mapping):
             return PreviewBlock.SOURCE
+        for name in ("id", "alias", "description"):
+            if ((name in original) != (name in raw)
+                    or (name in original and (not isinstance(original[name], str)
+                                              or len(original[name]) > 4096 or original[name] != raw.get(name)))):
+                return PreviewBlock.SOURCE
         expanded = {k: v for k, v in raw.items() if k not in ("id", "alias", "description")}
         if expanded != instance.async_substitute():
             return PreviewBlock.SOURCE
@@ -148,4 +156,4 @@ async def async_discover_trim(
             or hass.data.get(DATA_COMPONENT) is not component or component.get_entity(automation) is not entity
             or registry.async_get_entity_id("automation", "automation", uid) != automation):
         return PreviewBlock.IDENTITY
-    return InstalledTrim(str(uid), source, inventory)
+    return InstalledTrim(str(uid), source, inventory, original)

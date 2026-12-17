@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.16.0] - 2026-12-17
+
+### Added
+
+- The Comfort Trim preview shows whether the P1/P2 installation matches
+  its first saved copy. Reviewing settings leaves that copy unchanged.
+
 ## [2.15.0] - 2026-12-17
 
 ### Added

@@ -7,6 +7,13 @@
   const T = {
     en: {
       trim: {
+        snapshot: {
+          saved: "Current settings match the first copy.",
+          changed: "Settings or device details differ. The first copy was kept.",
+          missing: "No copy saved yet.",
+          unavailable: "The saved copy could not be checked.",
+          unverified: "The bridge or a linked entity could not be verified.",
+        },
         off: "Native control stays off.",
         binding_pending: "Version {version} · {saved} saved · {defaults} defaults. Device verification is pending.",
         conflicting_instances: "Several automations could control this heat pump.",
@@ -52,6 +59,13 @@
     },
     nl: {
       trim: {
+        snapshot: {
+          saved: "De instellingen komen overeen met de eerste kopie.",
+          changed: "De instellingen of apparaatgegevens verschillen. De eerste kopie is bewaard.",
+          missing: "Er is nog geen kopie opgeslagen.",
+          unavailable: "De opgeslagen kopie kon niet worden gecontroleerd.",
+          unverified: "De bridge of een gekoppelde entiteit kon niet worden geverifieerd.",
+        },
         off: "De ingebouwde regeling blijft uit.",
         binding_pending: "Versie {version} · {saved} opgeslagen · {defaults} standaardwaarden. Het apparaat moet nog worden geverifieerd.",
         conflicting_instances: "Meerdere automatiseringen kunnen deze warmtepomp regelen.",
@@ -97,6 +111,13 @@
     },
     fr: {
       trim: {
+        snapshot: {
+          saved: "Les paramètres correspondent à la première copie.",
+          changed: "Les paramètres ou l’appareil ont changé. La première copie a été conservée.",
+          missing: "Aucune copie enregistrée pour le moment.",
+          unavailable: "Impossible de vérifier la copie enregistrée.",
+          unverified: "Impossible de vérifier la passerelle ou une entité liée.",
+        },
         off: "La régulation intégrée reste désactivée.",
         binding_pending: "Version {version} · {saved} valeurs enregistrées · {defaults} par défaut. La vérification de l’appareil reste à faire.",
         conflicting_instances: "Plusieurs automatisations pourraient piloter cette pompe à chaleur.",
@@ -142,6 +163,13 @@
     },
     it: {
       trim: {
+        snapshot: {
+          saved: "Le impostazioni corrispondono alla prima copia.",
+          changed: "Le impostazioni o i dati del dispositivo sono cambiati. La prima copia è stata conservata.",
+          missing: "Nessuna copia salvata.",
+          unavailable: "Impossibile verificare la copia salvata.",
+          unverified: "Impossibile verificare il bridge o un’entità collegata.",
+        },
         off: "Il controllo integrato resta disattivato.",
         binding_pending: "Versione {version} · {saved} valori salvati · {defaults} predefiniti. Il dispositivo è ancora da verificare.",
         conflicting_instances: "Più automazioni potrebbero controllare questa pompa di calore.",
@@ -258,8 +286,10 @@
       const valid = Number.isInteger(row.explicit) && row.explicit >= 0 && row.explicit <= row.total
         && ((row.version === "1.5.3" && row.total === 27) || (row.version === "1.9.3" && row.total === 28));
       const message = row.reason === "binding_pending" && !valid ? t.readFailed : get(t.trim, row.reason) || t.readFailed;
-      const text = fill(message, {version: row.version, saved: row.explicit, defaults: row.total - row.explicit});
-      return `<p class="pc-note" data-trim-preview><b>${esc(t.trim.off)}</b> ${esc(text)}</p>`;
+      const text = fill(typeof message === "string" ? message : t.readFailed, {version: row.version, saved: row.explicit, defaults: row.total - row.explicit});
+      const snapshot = valid && row.reason === "binding_pending" && get(t.trim.snapshot, row.snapshot);
+      return `<p class="pc-note" data-trim-preview><b>${esc(t.trim.off)}</b> ${esc(text)}`
+        + (snapshot ? ` <span data-trim-copy>${esc(snapshot)}</span>` : "") + "</p>";
     };
     const individual = (key) => {
       if (pc.request?.key !== key) return "";

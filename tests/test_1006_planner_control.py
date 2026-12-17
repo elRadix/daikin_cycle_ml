@@ -139,7 +139,7 @@ function render(lang, row) {
   return html.match(/data-trim-preview>(.*?)<\/p>/)?.[1] || "";
 }
 const valid = {effective:"off", reason:"binding_pending", version:"1.9.3", total:28, explicit:3};
-const rows = [valid, {...valid, version:"1.5.3", total:27}, {...valid, reason:"conflicting_instances"},
+const rows = [{...valid, snapshot:"saved"}, {...valid, snapshot:"changed", version:"1.5.3", total:27}, {...valid, reason:"conflicting_instances"},
               {...valid, version:"<script>"}, {...valid, effective:"act"}, undefined];
 process.stdout.write(JSON.stringify(D.langs.map(lang => rows.map(row => render(lang,row)))));
 """
@@ -151,6 +151,7 @@ process.stdout.write(JSON.stringify(D.langs.map(lang => rows.map(row => render(l
     assert len({row[0] for row in localized}) == 4
     for current, older, conflict, invalid, unsafe, missing in localized:
         assert "1.9.3" in current and "25" in current
+        assert "data-trim-copy" in current and "data-trim-copy" in older and "data-trim-copy" not in conflict
         assert "1.5.3" in older and "24" in older
         assert conflict and "1.9.3" not in conflict and conflict != invalid
         assert "<script>" not in invalid and "{" not in current
