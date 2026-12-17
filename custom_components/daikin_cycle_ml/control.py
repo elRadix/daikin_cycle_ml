@@ -235,9 +235,13 @@ def _blueprint_inputs(entity: Any, path: str) -> dict[str, Any] | None:
     raw = getattr(entity, "raw_config", None)
     use = raw.get("use_blueprint") if isinstance(raw, Mapping) else None
     if use is None:
-        # HA 2026.9 replaces raw_config during substitution for automations
-        # and scripts. Its original inputs retain the selected DCM sensor.
-        original = getattr(entity, "_blueprint_inputs", None)
+        # HA expands raw_config for automations and scripts. Newer releases
+        # retain the original selectors in raw_blueprint_inputs; older ones
+        # use _blueprint_inputs. Do not recover from a malformed newer record
+        # with an older snapshot that may select another installation.
+        original = getattr(entity, "raw_blueprint_inputs", None)
+        if original is None:
+            original = getattr(entity, "_blueprint_inputs", None)
         use = original.get("use_blueprint") if isinstance(original, Mapping) else None
         if not isinstance(use, Mapping) or use.get("path") != path:
             return None
