@@ -8,7 +8,7 @@ qualified by the [offline tests](NC_OFFLINE_VALIDATION.md).
 ## Qualify one installation
 
 Follow the [commissioning guide](NC_COMMISSIONING.md), including readiness,
-write limits, the administrator card and local recovery checks. Choose Act.
+write limits and local recovery checks.
 Ask always requires operator approval. Check the actual data path for the
 registered feedback sensor on the same device before starting.
 
@@ -22,6 +22,12 @@ The supplied diagnostics alone qualify none of these. HA cannot prove that
 a sensor measures the equipment independently. Leave unattended operation
 off if the sensor echoes commands, only reports changes or lacks a known
 association with this unit. ESPAltherma v1 remains read-only.
+
+Use **Control** in Planner & Control to review automatic checks and
+select Act. The first permitted adjustment checks readback as part of
+normal operation. No test adjustment or separate card is required.
+
+## Optional supervised enrollment through the older card
 
 1. Complete a supervised Act adjustment and return. For **each** change,
    wait for a separate report of the same reading at least one second

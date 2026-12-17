@@ -320,6 +320,138 @@
   const get = (o, key) => o && Object.hasOwn(o, key) ? o[key] : undefined;
   const manager = () => window.DCMBlueprintManager;
 
+  const commissioning = {
+    en: {
+      title: "Automatic checks",
+      ready: "Pairing, feedback and ownership checked. No test command sent.",
+      verifying: "Checking the equipment response. Further changes are on hold.",
+      verified: "The independent reading confirmed the adjustment.",
+      monitoring: "DCM is monitoring Comfort Trim.",
+      waiting: "No new adjustment is needed or allowed now.",
+      blocked: "Control blocked",
+      pair: "Check the paired device and its independent feedback sensor.",
+      ownership: "Another writer or an unverified owner prevents control.",
+      failed: "The equipment response could not be verified. Further writes are blocked. Check the device before recovery.",
+      consent: "Choose Act to allow automatic Comfort Trim adjustments and returns. DCM takes over from the linked automation.",
+      act: "Use Act",
+      ask: "Approve change",
+      restore: "Approve return to",
+      stop: "Stop automatic control",
+      error: "The request could not be applied. Review the current status.",
+      safety: "Waiting for a fresh reading or a safe heating window.",
+      owner: "DCM owns Comfort Trim",
+      sent: "Request sent. Waiting for the next update.",
+      source: "Check the enabled Comfort Trim automation, its saved configuration and fixed target.",
+      source: "Controleer de ingeschakelde Comfort Trim-automatisering, de opgeslagen instellingen en het vaste doel.",
+      source: "Vérifiez que Comfort Trim est actif, puis contrôlez les réglages enregistrés et la consigne fixe.",
+      source: "Verifica che Comfort Trim sia attivo, la configurazione salvata e il valore fisso.",
+      readonly: "No equipment changes in this mode.",
+    },
+    nl: {
+      title: "Automatische controle",
+      ready: "Koppeling, terugmelding en beheer gecontroleerd. Geen testopdracht verstuurd.",
+      verifying: "De reactie van het toestel wordt gecontroleerd. Verdere wijzigingen zijn gepauzeerd.",
+      verified: "De onafhankelijke meting bevestigt de aanpassing.",
+      monitoring: "DCM bewaakt Comfort Trim.",
+      waiting: "Er is nu geen aanpassing nodig of toegestaan.",
+      blocked: "Regeling geblokkeerd",
+      pair: "Controleer het gekoppelde toestel en de onafhankelijke terugmeldsensor.",
+      ownership: "Een andere regeling of onduidelijk beheer verhindert de overname.",
+      failed: "De reactie kon niet worden bevestigd. Verdere opdrachten zijn geblokkeerd. Controleer het toestel voor herstel.",
+      consent: "Kies Uitvoeren voor automatische aanpassingen en herstel met Comfort Trim. DCM neemt de gekoppelde automatisering over.",
+      act: "Uitvoeren inschakelen",
+      ask: "Wijziging toestaan",
+      restore: "Herstel toestaan naar",
+      stop: "Automatische regeling stoppen",
+      error: "De aanvraag is niet uitgevoerd. Controleer de huidige status.",
+      safety: "Wachten op een recente meting of veilige verwarming.",
+      owner: "DCM beheert Comfort Trim",
+      sent: "Aanvraag verzonden. Wachten op de volgende update.",
+      readonly: "In deze modus wijzigt DCM niets aan het toestel.",
+    },
+    fr: {
+      title: "Contrôle automatique",
+      ready: "Appairage, mesure et pilotage vérifiés. Aucune commande de test envoyée.",
+      verifying: "Vérification de la réponse de l’appareil. Les autres modifications sont suspendues.",
+      verified: "La mesure indépendante confirme le réglage.",
+      monitoring: "DCM surveille Comfort Trim.",
+      waiting: "Aucun réglage nécessaire ou permis pour le moment.",
+      blocked: "Pilotage bloqué",
+      pair: "Vérifiez l’appareil associé et son capteur de retour indépendant.",
+      ownership: "Un autre pilote ou une commande non identifiée empêche la prise en charge.",
+      failed: "Réponse non vérifiée. Les commandes sont bloquées. Vérifiez l’appareil avant la reprise.",
+      consent: "Choisissez Agir pour autoriser les réglages et retours automatiques. DCM remplace l’automatisation liée pour Comfort Trim.",
+      act: "Activer Agir",
+      ask: "Autoriser le réglage",
+      restore: "Autoriser le retour à",
+      stop: "Arrêter le pilotage automatique",
+      error: "Échec de la demande. Vérifiez l’état actuel.",
+      safety: "En attente d’une mesure récente ou de conditions de chauffe sûres.",
+      owner: "DCM pilote Comfort Trim",
+      sent: "Demande envoyée. Mise à jour en attente.",
+      readonly: "Ce mode ne modifie aucun réglage de l’appareil.",
+    },
+    it: {
+      title: "Controllo automatico",
+      ready: "Associazione, riscontro e gestione verificati. Nessun comando di prova inviato.",
+      verifying: "Verifica della risposta del dispositivo. Modifiche sospese.",
+      verified: "La misura indipendente conferma la regolazione.",
+      monitoring: "DCM monitora Comfort Trim.",
+      waiting: "Nessuna regolazione necessaria o consentita ora.",
+      blocked: "Controllo bloccato",
+      pair: "Verifica il dispositivo associato e il sensore di riscontro indipendente.",
+      ownership: "Un altro controllo o una gestione incerta impedisce il passaggio.",
+      failed: "Risposta non verificata. Ulteriori comandi bloccati. Controlla il dispositivo prima del ripristino.",
+      consent: "Scegli Agisci per autorizzare regolazioni e ripristini automatici. DCM sostituisce l’automazione collegata per Comfort Trim.",
+      act: "Attiva Agisci",
+      ask: "Autorizza modifica",
+      restore: "Autorizza ripristino a",
+      stop: "Ferma controllo automatico",
+      error: "Richiesta non riuscita. Controlla lo stato attuale.",
+      safety: "In attesa di una misura recente o di condizioni sicure.",
+      owner: "DCM gestisce Comfort Trim",
+      sent: "Richiesta inviata. Aggiornamento in attesa.",
+      readonly: "Questa modalità non modifica il dispositivo.",
+    },
+  };
+
+  function background(m, check) {
+    const t = commissioning[m.lang] || commissioning.en, esc = P.model.esc;
+    const valid = ["ready", "waiting", "verifying", "monitoring", "verified", "blocked"];
+    const phase = valid.includes(check.state) ? check.state : "blocked";
+    const reason = check.reason;
+    let text = t[phase];
+    if (phase === "blocked") {
+      const why = ["unverified_source", "unsupported_preferences", "explicit_mode_and_target"].includes(reason) ? t.source
+        : ["uncertain_command", "interrupted_handoff", "feedback_mismatch", "manual_takeover"].includes(reason) ? t.failed
+        : ["other_writer", "competing_or_unknown_owner", "owner_lost"].includes(reason) ? t.ownership
+        : ["no_safe_step", "heating_protection", "readiness_or_override", "write_budget"].includes(reason) ? t.safety : t.pair;
+      text += ". " + why;
+    }
+    const pc = m.pc;
+    const button = (action, label) => `<button class="pc-action pc-action-primary" data-pc-native="${action}"`
+      + ` data-revision="${esc(check.ticket || "")}"${pc.pendingNative ? " disabled" : ""}>${esc(label)}</button>`;
+    let action = "";
+    if (pc?.admin && pc.entry) {
+      const unit = {kelvin_delta:"K", celsius:"°C"}[check.unit];
+      const offer = unit && Number.isFinite(check.baseline) && /^[a-f0-9]{32}$/.test(check.ticket);
+      if (check.enrolled) {
+        if (check.configured === "ask" && phase === "verified" && offer)
+          action = button("ask_return", t.restore + " " + check.baseline + " " + unit);
+        else if (check.configured === "act") action = button("stop_unattended", t.stop);
+      } else if (phase === "ready" && offer) {
+        if (check.configured === "act") action = `<p>${esc(t.consent)}</p>` + button("select_act", t.act);
+        if (check.configured === "ask" && Number.isFinite(check.requested))
+          action = button("select_ask", t.ask + " " + check.baseline + " → " + check.requested + " " + unit);
+      }
+    }
+    if (["off", "advise"].includes(check.configured)) text += " " + t.readonly;
+    const feedback = pc?.responseFor === check && pc.response;
+    return `<section class="pc-hero" data-pc-check="${phase}"><small>${esc(t.title)} · Comfort Trim</small>`
+      + `<p role="status">${esc(text)}</p>${action}` + (feedback ? `<p role="status">${esc(t[feedback])}</p>` : "") + "</section>";
+  }
+
+
   function nativeStatus(m) {
     // The redacted runtime payload carries no identifiers. Read it only from
     // the same registered installation and device as the selected cycle.
@@ -343,6 +475,7 @@
     if (!raw || typeof raw !== "object" || !["off", "ask", "act"].includes(raw.mode)
       || (raw.mode !== "off" && !ACTIVE_PHASES.includes(raw.phase))) return null;
     return {
+      check: raw.commissioning?.state && raw.commissioning.state !== "supervised" ? raw.commissioning : null,
       mode: raw.mode, starting: ["starting", "no_source"].includes(raw.phase),
       recovery: raw.recovery_pending === true || raw.phase === "recovery_required",
       qualification: ["unverified", "requires_current_evidence"].includes(raw.qualification) ? raw.qualification : null,
@@ -353,14 +486,15 @@
   function renderNative(m, t, installed, open) {
     const n = nativeText[m.lang] || nativeText.en, {esc, fill} = P.model, state = nativeStatus(m);
     const mode = state?.mode || "unknown";
-    const note = !state ? n.missing : state.mode !== "off" ? n.active : n.off;
-    const qualification = state?.recovery ? n.recover : state?.starting ? n.pending
+    const check = state?.check, labels = commissioning[m.lang] || commissioning.en;
+    const note = check?.enrolled ? labels.monitoring : !state ? n.missing : state.mode !== "off" ? n.active : n.off;
+    const qualification = check ? "" : state?.recovery ? n.recover : state?.starting ? n.pending
       : state?.qualification === "unverified" ? n.unqualified
         : state?.qualification === "requires_current_evidence" ? n.current : "";
     const enabled = id => installed.filter(([, bp]) => bp.blueprint === id && bp.enabled === true).length;
     const row = id => {
       const confirmed = state !== null && state.mode !== "off" && id === TRIM;
-      const owner = confirmed ? n.nativeOwner : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
+      const owner = confirmed ? (check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
       const effective = confirmed ? mode : mode === "off" ? "off" : "unknown";
       const featureNote = !confirmed && id !== TRIM && state ? n.notQualified : "";
@@ -374,8 +508,8 @@
     return `<section class="pc-hero" data-pc-native-status><small>${esc(n.title)} · ${esc(n.mode)}</small>`
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
-      + `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`
-      + `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`
+      + (check ? "</section>" : `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`)
+      + (check ? background(m, check) : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`)
       + `<section><h4>${esc(n.features)}</h4>${seen.length ? rows(seen) : `<p class="pc-note">${esc(n.noFunctions)}</p>`}`
       + (other.length ? `<details class="pc-more" data-pc-disclosure="native-other"${open("native-other")}><summary><b>${esc(n.other)}</b></summary>${rows(other)}</details>` : "")
       + "</section>";
@@ -492,6 +626,22 @@
     return `<footer class="pc-footer"><button class="pc-link" type="button" data-pc-diagnostics>${P.model.esc(label)} <span aria-hidden="true">↗</span></button></footer>`;
   }
   function click(card, el) {
+    if (el.hasAttribute("data-pc-native")) {
+      const pc = card._pc, hass = card._hass, action = el.getAttribute("data-pc-native");
+      const check = nativeStatus(card._m)?.check;
+      if (!pc?.admin || !pc.entry || pc.pendingNative || hass.user?.is_admin !== true || !check
+          || !["select_act", "select_ask", "ask_return", "stop_unattended"].includes(action)
+          || el.getAttribute("data-revision") !== (check.ticket || "")) return true;
+      pc.pendingNative = true;
+      pc.responseFor = check;
+      pc.response = null;
+      card._draw(true);
+      Promise.resolve().then(() => hass.callWS({type:"daikin_cycle_ml/native_commission",
+        entry_id:pc.entry, action, ...(check.ticket ? {ticket:check.ticket} : {})}))
+        .then(() => { pc.response = "sent"; }, () => { pc.response = "error"; })
+        .finally(() => { pc.pendingNative = false; if (card._pc === pc) card._draw(true); });
+      return true;
+    }
     if (el.hasAttribute("data-pc-diagnostics") && card._m.ids.control) {
       card.dispatchEvent(new CustomEvent("hass-more-info", {bubbles: true, composed: true, detail: {entityId: card._m.ids.control}}));
       return true;

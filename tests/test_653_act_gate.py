@@ -145,6 +145,8 @@ def _gate(hass: HomeAssistant, allowed: bool | None) -> None:
 
 @HASS
 async def test_trim_in_act_advises_until_the_gate_opens(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    # Keep the scheduled ten-minute trigger separate from the manual gate check.
+    freezer.move_to("2026-12-14T12:01:15+00:00")
     hass.states.async_set("number.hp_leaving_water_offset", "0")
     freezer.tick(7200)
     _gate(hass, False)
@@ -162,6 +164,8 @@ async def test_trim_in_act_advises_until_the_gate_opens(hass: HomeAssistant, tmp
 @HASS
 async def test_trim_without_a_published_gate_acts_as_before(hass: HomeAssistant, tmp_path: Path,
                                                            freezer: Any) -> None:
+    # Keep the scheduled ten-minute trigger separate from the manual gate check.
+    freezer.move_to("2026-12-14T12:01:15+00:00")
     hass.states.async_set("number.hp_leaving_water_offset", "0")
     freezer.tick(7200)
     _gate(hass, None)                     # an older Daikin Cycle ML: no act_gate
@@ -173,6 +177,8 @@ async def test_trim_without_a_published_gate_acts_as_before(hass: HomeAssistant,
 
 @HASS
 async def test_trim_ask_is_advise_until_allowed(hass: HomeAssistant, tmp_path: Path, freezer: Any) -> None:
+    # Keep the scheduled ten-minute trigger separate from the manual gate check.
+    freezer.move_to("2026-12-14T12:01:15+00:00")
     hass.states.async_set("number.hp_leaving_water_offset", "0")
     freezer.tick(7200)
     hass.states.async_set(CONTROL, "blueprint", {"controllers": {}, "advice": [], "act_gate": {}})  # not listed yet

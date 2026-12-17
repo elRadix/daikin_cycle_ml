@@ -30,9 +30,15 @@ class Mandate:
     since: float
     stopping: bool = False
     stopped_at: float = 0
+    automatic: bool = False
+    ask: float | None = None
+    generation: str = ""
 
     def dump(self) -> str:
-        return encode(asdict(self))
+        data = asdict(self)
+        if not self.automatic:
+            del data["automatic"], data["ask"], data["generation"]
+        return encode(data)
 
     @classmethod
     def load(cls, row: Record) -> Mandate:
@@ -70,11 +76,12 @@ async def enable(runtime: NativeRuntime, site: Provider, row: Record, msg: dict[
     runtime.schedule()
 
 
-async def disable(runtime: NativeRuntime, row: Record) -> None:
+async def disable(runtime: NativeRuntime, row: Record) -> Record:
     require(row.autonomy, "not_enrolled")
     stopping = replace(Mandate.load(row), stopping=True, stopped_at=time.time())
-    await runtime.journal.advance(row, row.phase, autonomy=stopping.dump())
+    saved = await runtime.journal.advance(row, row.phase, autonomy=stopping.dump())
     runtime.schedule()
+    return saved
 
 
 class Autonomous(Provider):
@@ -87,12 +94,16 @@ class Autonomous(Provider):
         self.edge: State | None = None
         self.conflict = False
         self.returning = False
-        self.sent_mono = 0.0
+        self.sent_mono = self.allow_return_until = 0.0
         self.verified()
 
     def verified(self) -> None:
         self.verify()
-        require(self.mode is ConfiguredMode.ACT and scope(self) == self.mandate.scope, "commission_changed")
+        expected = ConfiguredMode.ASK if self.mandate.ask is not None else ConfiguredMode.ACT
+        if self.mandate.automatic:
+            from .native_background import feedback
+            require(feedback(self.runtime, self.backend, self.target) == self.mandate.sensor, "binding_changed")
+        require(self.mode is expected and scope(self) == self.mandate.scope, "commission_changed")
 
     def stopping(self) -> bool:
         return (self.runtime.inhibit or self.mandate.stopping or not self.admin
@@ -149,6 +160,9 @@ class Autonomous(Provider):
                 if self.edge is not None or _num(old.state) != prior.magnitude:
                     self.conflict = True
                 self.edge = new
+                expected = self.before.offset if self.returning else self.wanted
+                if _num(new.state) != expected.magnitude:
+                    self.conflict = True
         self.runtime.schedule()
 
     def observe(self, row: Record) -> None:
@@ -176,7 +190,10 @@ class Autonomous(Provider):
             direction = self.wanted.magnitude - self.before.offset.magnitude
             due = time.monotonic() - self.sent_mono >= limits["cooldown_hours"] * 3600
             self.permit = None
-            if self.stopping() or due or direction * error <= limits["deadband"]:
+            release = self.stopping() or due or direction * error <= limits["deadband"]
+            if self.mandate.ask is not None:
+                release = time.monotonic() < self.allow_return_until
+            if release:
                 self.permit = ReturnPermit(self.binding, self.token, row.sequence, self.now(), 15, True)
 
     def propose(self) -> None:
@@ -188,6 +205,9 @@ class Autonomous(Provider):
         require(self.before.offset.magnitude == self.mandate.baseline, "baseline_changed")
         if reason := self.veto():
             raise Blocked(reason)
+        if self.mandate.ask is not None:
+            require(self.mandate.ask == self.wanted.magnitude and 0 <= time.time() - self.mandate.since < 30,
+                    "stale_proposal")
         self.approve()
 
 
@@ -195,7 +215,9 @@ async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> 
     mandate = Mandate.load(row)
     status["autonomous"] = "stopping" if mandate.stopping else "waiting"
     admin = await runtime.hass.auth.async_get_user(mandate.user)
-    if not mandate.stopping and (runtime.inhibit or not admin or not admin.is_admin or not admin.is_active):
+    expired = (mandate.ask is not None and not row.command and
+               (mandate.generation != runtime.generation or not 0 <= time.time() - mandate.since < 30))
+    if not mandate.stopping and (expired or runtime.inhibit or not admin or not admin.is_admin or not admin.is_active):
         mandate = replace(mandate, stopping=True, stopped_at=time.time())
         row = await runtime.journal.advance(row, row.phase, autonomy=mandate.dump())
     if mandate.stopping and row.phase in ("shadow", "restored"):
@@ -221,7 +243,13 @@ async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> 
         row = await runtime.journal.advance(row, "restored", mode="off")
         return await finish(runtime, row, status)
     if row.command:
-        site.observe(row)
+        try:
+            site.observe(row)
+        except Blocked as error:
+            if str(error) in ("feedback_disagrees_or_stale", "feedback_mismatch", "missing_measurement",
+                              "unavailable_or_optimistic"):
+                site.conflict = True
+            raise
     elif row.phase in ("shadow", "active") and not site.stopping():
         try:
             site.propose()
@@ -234,6 +262,8 @@ async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> 
                 status.update(mode=row.mode, autonomous="idle")
             return row
     updated = await transfer.advance(row)
+    if mandate.ask is not None and updated.phase == "active" and row.phase == "returning":
+        return await disable(runtime, updated)
     if updated.phase == "restored":
         return await finish(runtime, updated, status)
     if transfer.owns(updated):

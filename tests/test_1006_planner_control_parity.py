@@ -237,3 +237,70 @@ process.stdout.write(JSON.stringify(results));
                              text=True, capture_output=True, check=False)
     assert process.returncode == 0, process.stderr
     assert json.loads(process.stdout) == {"en": "Off", "nl": "Uit", "fr": "Désactivé", "it": "Disattivato"}
+
+
+@pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
+def test_background_check_and_planner_choices(tmp_path):
+    fixture, _ = _control_home()
+    recorded = json.loads((Path(__file__).parent / "fixtures/card_states_427.json").read_text())
+    for entity in (CONTROL, SENSOR):
+        fixture["states"][entity]["attributes"] = {**recorded["states"][entity]["attributes"],
+                                                     **fixture["states"][entity]["attributes"]}
+    fixture["states"] = {**recorded["states"], **fixture["states"]}
+    data = {"fixture": fixture, "control": CONTROL, "out": os.environ.get("DCM_BG_SHOTS", str(tmp_path)),
+            "files": [str(card.FRONT / n) for n in card.FILES]}
+    script = r"""
+const {chromium} = require("playwright"), fs = require("fs"), assert = require("node:assert/strict");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch();
+  for (const language of ["en", "nl", "fr", "it"]) {
+    const p = await b.newPage({viewport:{width:360,height:900}});
+    await p.setContent('<body style="font:15px Arial"><daikin-planner-card></daikin-planner-card></body>');
+    for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+    await p.evaluate(async ({D, language}) => {
+      const el = document.querySelector("daikin-planner-card"), calls = [];
+      el.setConfig({default_tab:"control"});
+      const refresh = async (check, admin=true) => {
+        const h = structuredClone(D.fixture);
+        h.states[D.control].attributes.native_control.commissioning = check;
+        el.hass = {...h, language, user:{is_admin:admin,id:"u"}, callWS:async m=>{
+          if(m.type==="daikin_cycle_ml/native_commission") calls.push(m);
+          return {};
+        }};
+        el._draw(true);
+        await new Promise(resolve=>setTimeout(resolve,70));
+      };
+      window.bg={refresh,calls};
+      await refresh({state:"ready",configured:"act",baseline:0,unit:"kelvin_delta",ticket:"a".repeat(32)});
+    },{D,language});
+    const area = p.locator("[data-pc-check]"), action = area.locator("button");
+    await area.waitFor({timeout:4000});
+    assert.equal(await p.evaluate(()=>bg.calls.length),0);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
+    await area.screenshot({path:D.out+"/"+language+".png"});
+    await action.click({timeout:3000});
+    assert.equal(await p.evaluate(()=>bg.calls[0].action),"select_act");
+    for (const [mode, state, enrolled, admin, expected] of [
+        ["ask","ready",false,true,"select_ask"], ["ask","verified",true,true,"ask_return"],
+        ["act","monitoring",true,true,"stop_unattended"], ["act","ready",false,false,null],
+        ["advise","ready",false,true,null], ["act","blocked",false,true,null]]) {
+      await p.evaluate(([configured,state,enrolled,admin])=>bg.refresh({configured,state,enrolled,
+        requested:1,baseline:0,unit:"kelvin_delta",ticket:"b".repeat(32),reason:"uncertain_command"},admin),
+        [mode,state,enrolled,admin]);
+      assert.equal(await action.count(),expected?1:0);
+      if (expected) {
+        await action.click({timeout:3000});
+        const m = await p.evaluate(()=>bg.calls.at(-1));
+        assert.deepEqual([m.action,m.entry_id],[expected,"dcm-entry"]);
+      }
+    }
+    assert.equal(await p.evaluate(()=>bg.calls.length),4);
+    await p.close();
+  }
+  await b.close();
+})().catch(err=>{console.error(err);process.exit(1)});
+"""
+    proc = subprocess.run(["node", "-e", script], input=json.dumps(data), timeout=80,
+                          text=True, capture_output=True, check=False)
+    assert proc.returncode == 0, proc.stderr

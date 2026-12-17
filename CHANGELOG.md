@@ -4,6 +4,10 @@
 
 ### Added
 
+- Planner & Control 2.19.0 reports background Comfort Trim checks.
+  Ask offers a specific change and return. Act verifies the first
+  authorized adjustment without a separate commissioning trial (#1086).
+
 - Native Advice card 1.1.0 shows settings eligibility and Comfort Trim
   ownership separately. Import checks device and helper bindings, saves
   verified policies for recovery and reports handoff or rollback separately

@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -22,7 +23,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_profiles as profiles, native_decisions, native_notice
+from . import native_profiles as profiles, native_decisions, native_notice, native_background
 from .native_journal import Journal, Record, encode
 from .native_planning import horizon, opportunities
 from .native_feedback import SensorCommission
@@ -101,6 +102,7 @@ class NativeRuntime:
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, tracker: Any) -> None:
         self.hass, self.entry, self.tracker = hass, entry, tracker
+        self.generation = uuid4().hex
         self.journal = Journal(hass, _per_entry_db_path(hass, entry.entry_id), entry.entry_id)
         self.lock: asyncio.Lock = hass.data.setdefault("daikin_cycle_ml.native_lock", asyncio.Lock())
         self.provider: Provider | None = None
@@ -233,6 +235,7 @@ class NativeRuntime:
         status: dict[str, Any] = {"mode": "off", "phase": "recovery_required" if row else "no_source"}
         cycles = _cycle_states(self.hass)
         cycle = cycles.get(self.entry.entry_id)
+        status["commissioning"] = {"state": "blocked", "reason": "unverified_source"}
         if cycle is None:
             return status
         items, instances = await self.inventory(cycle)
@@ -240,7 +243,7 @@ class NativeRuntime:
         status["unverified"] = len(instances) - len(items)
         transfer = self.transfer
         if (row is None and any(i.feature == FEATURE for i in items)) or (
-                row and (transfer or row.autonomy) and not row.removed and row.phase != "deleting"):
+                row and not row.removed and row.phase != "deleting"):
             capture = await async_trim_inventory(self.hass, cycles, cycle, None)
             if isinstance(capture, InstalledTrim) and self.current():
                 original = encode(dict(entity=capture.source.automation_id, enabled=capture.source.enabled,
@@ -273,10 +276,11 @@ class NativeRuntime:
                 if transfer.owns(row):
                     status["mode"] = row.mode
             status["phase"] = row.phase
+            status["commissioning"] = native_background.report(self, row, status)
             status["recovery_pending"] = bool(row.command or (row.phase == "active" and status["mode"] == "off") or row.phase not in ("shadow", "restored", "active"))
             status["qualification"] = "unverified" if not self.transfer else "requires_current_evidence"
             if row.autonomy:
-                status["qualification"] = "commissioned_act"
+                status["qualification"] = "background" if json.loads(row.autonomy).get("automatic") else "commissioned_act"
         if items:
             status.update(self.evaluate(cycles, cycle, items))
         # Run the advisory pass after equipment obligations. It cannot grant or revoke a handoff.

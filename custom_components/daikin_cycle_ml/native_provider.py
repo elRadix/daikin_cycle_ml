@@ -133,7 +133,7 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
 class Provider:
     """An authenticated operator witnesses a single independent device change and return."""
 
-    def __init__(self, runtime: NativeRuntime, row: Record, user: str, sensor: str, *, standby: bool = False) -> None:
+    def __init__(self, runtime: NativeRuntime, row: Record, user: str, sensor: str, *, standby: bool = False, passive: bool = False) -> None:
         self.runtime, self.hass = runtime, runtime.hass
         self.original, self.user = row.original, user
         self.epoch = uuid4().hex
@@ -143,7 +143,7 @@ class Provider:
         self.backend = inputs.get("backend")
         self.cycle_id = inputs["dcm_sensor"]
         self.target = inputs.get("esp_target_entity" if self.backend == "espaltherma_v2" else "offset_entity")
-        require(data["enabled"] and inputs.get("run_mode") in ("ask", "act") and self.target, "explicit_mode_and_target")
+        require(data["enabled"] and (inputs.get("run_mode") in ("ask", "act") or (passive and standby)) and self.target, "explicit_mode_and_target")
         self.mode = policy.ConfiguredMode(inputs["run_mode"])
         require(row.entry == runtime.entry.entry_id, "foreign_record")
         self.route = resolve(runtime, self.backend, self.target, sensor, self.cycle())

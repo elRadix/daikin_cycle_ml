@@ -14,9 +14,14 @@ equipment confirmation.
 legacy blueprint management accessible. The header gear opens
 **Settings**, including sources, preferences, diagnostics and the
 [commissioning guide](../../../docs/roadmap/NC_COMMISSIONING.md).
-Viewing these screens does not commission an installation, transfer
-ownership or change equipment settings. The card ships with the
-integration; there is no separate install.
+DCM checks pairing, feedback and ownership in the background. Opening
+the card never grants permission. Off and Advise make no native equipment
+changes. For an eligible Comfort Trim installation, an administrator can
+approve the exact Ask change and later approve its return, or select Act
+for ongoing automatic adjustments and returns. Act checks the first
+authorized adjustment without a test write. Use **Stop automatic control**
+to end Act. Check the unit locally if verification fails. The card ships
+with the integration.
 
 **[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
 
