@@ -19,7 +19,8 @@ from .native_provider import Blocked, Provider, require
 from .native_runtime import NativeRuntime
 
 COMMAND = f"{DOMAIN}/native_commission"
-ACTIONS = ("review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
+PROFILE_ACTIONS = ("read_profiles", "save_profile", "undo_profile", "reset_profile")
+ACTIONS = (*PROFILE_ACTIONS, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
 
 
 async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> dict[str, Any]:
@@ -28,6 +29,8 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
         # Set the veto before waiting for a pending journal transaction.
         runtime.inhibit = True
     async with runtime.lock:
+        if action in PROFILE_ACTIONS:
+            return await runtime.preferences(msg)
         row = await runtime.journal.read()
         if row is None or not runtime.current():
             raise Blocked("no_verified_original")
@@ -107,6 +110,11 @@ def _measured(value: Any) -> float:
     vol.Required("type"): COMMAND,
     vol.Required("entry_id"): vol.All(str, vol.Length(min=1, max=128)),
     vol.Required("action"): vol.In(ACTIONS),
+    vol.Optional("revision"): vol.All(int, vol.Range(min=0)),
+    vol.Optional("feature"): str,
+    vol.Optional("scope"): str,
+    vol.Optional("mode"): vol.In(("off", "advise")),
+    vol.Optional("values"): dict,
     vol.Optional("feedback"): cv.entity_id,
     vol.Optional("ticket"): vol.All(str, vol.Length(min=32, max=32)),
     vol.Optional("verified_pairing_and_limits"): bool,

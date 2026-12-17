@@ -1,0 +1,332 @@
+"""Private, revisioned advisory settings. Never an equipment or automation writer."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from contextlib import closing
+from dataclasses import asdict, dataclass, field, replace
+from typing import Any
+
+from homeassistant.config import async_hass_config_yaml, config_per_platform
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
+
+from .engine.native_feature_inventory import FeatureCopy, _ARTIFACTS, validated
+from .native_journal import Journal, digest, encode
+from .native_provider import require
+
+KEY = "native.runtime.profiles.1"
+# Only current, pinned schemas may create independent profiles.
+CATALOG = {name: key for key, (_, name, version, _) in _ARTIFACTS.items()
+           if version == max(data[2] for data in _ARTIFACTS.values() if data[1] == name)}
+TRIM = "damped_lwt_comfort_trim"
+GUARD = "learning_phase_guard"
+CURVE = "p1p2_curve_sync"
+ROOM = "room_temp_climate_start_stop"
+MILD = "mild_weather_turnover_guard"
+HOT = "smart_hot_water"
+SUN = "solar_boost"
+PRICE = "cheap_hours_preheat"
+
+
+def fields(name: str) -> dict[str, Any]:
+    """Actuator routing, notifications and physical approvals never come from the form."""
+    return {f.name: f for f in _ARTIFACTS[CATALOG[name]][3]
+            if not f.domains and f.name not in ("run_mode", "backend", "esp_working_memory",
+                                                "reset_offset", "force_unit_type", "control_mode")
+            and not f.name.startswith("notify")}
+
+
+def identity(hass: HomeAssistant, entity: str) -> tuple[Any, ...] | None:
+    row = er.async_get(hass).async_get(entity)
+    if row and not row.disabled_by:
+        return (entity, row.id, row.unique_id, row.platform, row.config_entry_id, row.device_id)
+    return None
+
+
+def references(hass: HomeAssistant, entry: ConfigEntry, cycle: State) -> dict[str, str]:
+    """Only accept independently configured sensors. Never infer links from an input label."""
+    bridge = (cycle.attributes.get("controls") or {}).get("p1p2") or {}
+    indoor = getattr(entry.runtime_data, "indoor_temp_entity", None)
+    mapped = entry.data.get("p1p2_map") or {}
+    refs = {"room_sensor": indoor or mapped.get("room_temp"),
+            "write_budget_entity": bridge.get("write_budget")}
+    refs.update({f"fs_1_0{i}": value for i, value in enumerate(curve_channels(cycle))})
+    owners = (identity(hass, str(mapped.get("lw_setpoint") or "")), identity(hass, str(bridge.get("lwt_offset") or "")))
+    verified = {}
+    for key, entity in refs.items():
+        channel = identity(hass, entity) if entity else None
+        if not channel or not entity:
+            continue
+        if key == "room_sensor" and entity == indoor:
+            verified[key] = entity
+        elif (channel[3] == "mqtt" and channel[4] and channel[5] and
+              all(row and row[3:] == channel[3:] for row in owners)):
+            verified[key] = entity
+    return verified
+
+
+@dataclass(frozen=True)
+class Source:
+    entry: str
+    sensor: str
+    scope: str
+    copy: FeatureCopy | None = field(repr=False)
+    reason: str = ""
+    original: str = field(default="", repr=False)
+
+
+def sources(hass: HomeAssistant, journal: Journal, cycle: State, items: tuple[FeatureCopy, ...],
+            instances: dict[str, dict[str, Any]]) -> dict[str, Source]:
+    """Pin the source and all relevant registry identities, including implicit targets."""
+    entry = hass.config_entries.async_get_entry(journal.entry)
+    sensor = identity(hass, cycle.entity_id)
+    require(entry and sensor and sensor[4] == journal.entry, "cycle_unverified")
+    assert entry is not None
+    controls = cycle.attributes.get("controls") or {}
+    facts = [entry.entry_id, entry.unique_id, entry.data.get("source_type"), entry.data.get("model"),
+             entry.data.get("p1p2_prefix"), dict(entry.data.get("p1p2_map") or {}), sensor, "main"]
+    # A stable DCM cycle entity can outlive a replaced MQTT source or room sensor.
+    mapping = entry.data.get("p1p2_map") or {}
+    for ref in (entry.data.get("source_sensor"), mapping.get("lw_setpoint"), mapping.get("room_temp"),
+                getattr(entry.runtime_data, "indoor_temp_entity", None)):
+        if ref:
+            facts.append((ref, identity(hass, ref)))
+    out = {}
+    for name in CATALOG:
+        names = [key for key, info in instances.items() if info["blueprint"] == name]
+        copy = next((i for i in items if i.feature == name), None)
+        reason = ""
+        if names and (len(names) != 1 or not copy or copy.digest != CATALOG[name]):
+            reason = "ambiguous_or_unverified"
+        refs: list[Any] = []
+        if name in (PRICE, HOT, SUN, ROOM, MILD, TRIM):
+            roles = ({"lwt_offset", "room_climate", "lwt_target", "write_budget", "heat_pump_switch",
+                      "quiet_mode", "power_limit"} if name != HOT else {"write_budget"})
+            if name in (HOT, SUN):
+                roles.update(("dhw_target", "dhw_boost"))
+            for backend in ("p1p2", "onecta", "espaltherma_v2"):
+                for role, entity in sorted((controls.get(backend) or {}).items()):
+                    if role in roles and entity:
+                        refs.append((backend, role, identity(hass, entity)))
+        if name == CURVE:
+            refs.extend(identity(hass, ref) for ref in curve_channels(cycle) if ref)
+        if copy:
+            info = instances[copy.instance]
+            target = info["target"]
+            linked = {ref for _, ref in copy.references} | {copy.instance}
+            if target:
+                linked.add(target)
+                if info["target_unique_entry"] != journal.entry or any(
+                    key != copy.instance and info["targets"].intersection(other["targets"]) for key, other in instances.items()
+                ):
+                    reason = "shared_target"
+            refs.extend(identity(hass, ref) for ref in sorted(linked))
+            if None in refs:
+                reason = "missing_identity"
+            refs.extend([copy.digest, sorted(copy.explicit), copy.inputs])
+        out[name] = Source(journal.entry, cycle.entity_id, digest(encode([facts, name, refs])), copy, reason)
+    return out
+
+
+def defaults(name: str, source: Source) -> dict[str, Any]:
+    item = source.copy
+    values = {k: spec.default for k, spec in fields(name).items()}
+    if item:
+        values.update({k: v for k, v in item.inputs if k in values})
+    else:
+        for key in ("house_settings", "follow_room_setpoint", "follow_advice"):
+            if key in values:
+                values[key] = False
+    return {"mode": "advise" if item and item.enabled and dict(item.inputs).get("run_mode") == "advise"
+            else "off", "values": values}
+
+
+def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureCopy:
+    values = settings["values"]
+    require(settings["mode"] in ("off", "advise") and type(values) is dict
+            and values.keys() == fields(name).keys(), "invalid_preferences")
+    domain = _ARTIFACTS[CATALOG[name]][0]
+    copy = source.copy
+    inputs = json.loads(encode(dict(copy.inputs))) if copy else {"dcm_sensor": source.sensor}
+    inputs.update(values, run_mode="advise")
+    result = validated(source.entry, copy.instance if copy else f"{domain}.native_{name}",
+                       f"daikin_cycle_ml/{name}.yaml", CATALOG[name], settings["mode"] == "advise", inputs)
+    if result is None or (name == CURVE and values["low_amb_lwt"] < values["high_amb_lwt"]):
+        raise ValueError("Invalid native settings")
+    associated = result.associate(source.entry, "main", frozenset(result.references))
+    assert associated is not None
+    return associated
+
+
+def initial(name: str, src: Source) -> dict[str, Any]:
+    item = src.copy
+    original = None if not item else {
+        "version": item.version, "digest": item.digest, "enabled": item.enabled, "config": src.original,
+        "instance": item.instance, "explicit": sorted(item.explicit), "inputs": dict(item.inputs)}
+    return {"scope": src.scope, "original": original, "current": defaults(name, src), "previous": None}
+
+
+def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]) -> dict[str, Any]:
+    """One per-entry transaction. Keep the initial source and each administrator revision."""
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (KEY,)).fetchone()
+        data: dict[str, Any] = {"entry": journal.entry, "profiles": {}, "revision": 0}
+        if row:
+            checksum, payload = json.loads(row[0])
+            data = json.loads(payload)
+            require(digest(payload) == checksum and data["entry"] == journal.entry, "profile_recovery")
+        records = data["profiles"]
+        changed = False
+        for name, src in found.items():
+            if src.copy and not src.reason and name not in records:
+                records[name] = initial(name, src)
+                changed = True
+        action = request.get("action")
+        if action in ("save_profile", "undo_profile", "reset_profile"):
+            key = request.get("feature", "")
+            require(key in found and request.get("revision") == data["revision"] and not changed,
+                    "stale_preferences")
+            src = found[key]
+            require(not src.reason and (not src.copy or src.copy.enabled)
+                    and src.scope == request.get("scope"), "binding_changed")
+            record = records.setdefault(key, initial(key, src))
+            if action == "reset_profile":
+                require(src.scope != record["scope"], "unchanged_binding")
+                records[key] = initial(key, src)
+                records[key]["current"]["mode"] = "off"
+            else:
+                require(src.scope == record["scope"], "binding_changed")
+                setting = (record["previous"] if action == "undo_profile" else
+                           {"mode": request.get("mode"), "values": request.get("values")})
+                require(setting is not None, "no_previous_settings")
+                materialize(key, src, setting)
+                record["previous"], record["current"] = record["current"], setting
+            changed = True
+        if changed:
+            data["revision"] += 1
+            payload = encode(data)
+            value = encode([digest(payload), payload])
+            now = time.time()
+            db.execute("INSERT INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                       (KEY+".revision."+str(data["revision"]), value, now))
+            db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                       (KEY, value, now))
+    return data
+
+
+def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, Any], tuple[FeatureCopy, ...]]:
+    rows: dict[str, Any] = {}
+    enabled = []
+    for name, source in found.items():
+        saved = data["profiles"].get(name)
+        reason = source.reason
+        if saved and not reason and saved["scope"] != source.scope:
+            reason = "binding_changed"
+        current = saved["current"] if saved else defaults(name, source)
+        if source.copy and not source.copy.enabled and not source.reason:
+            reason = "original_disabled"
+        if saved and not reason and current["mode"] == "advise":
+            enabled.append(materialize(name, source, current))
+        rows[name] = {**current, "scope": source.scope, "reason": reason, "undo": bool(saved and saved["previous"]),
+                      "source": "imported" if saved and saved["original"] else "native",
+                      "effective": "off" if reason or not saved else current["mode"],
+                      "fields": {k: asdict(v) for k, v in fields(name).items()}}
+    return {"revision": data["revision"], "profiles": rows}, tuple(enabled)
+
+
+def curve_channels(cycle: State) -> tuple[str, ...]:
+    bridge = (cycle.attributes.get("controls") or {}).get("p1p2") or {}
+    return tuple(bridge.get(f"curve_1_0{i}", "") for i in range(4))
+
+
+def curve_values(hass: HomeAssistant, cycle: State, cycles: dict[str, State], now: float) -> tuple[float, ...]:
+    """Accept only four fresh measurements from a single mapped main-zone bridge."""
+    from .blueprint_support import _num
+
+    ids = curve_channels(cycle)
+    if (not all(ids) or len(set(ids)) != 4 or any(
+            set(ids).intersection(curve_channels(other)) for other in cycles.values() if other is not cycle)):
+        return ()
+    bridge = cycle.attributes["controls"]["p1p2"]
+    owner = identity(hass, bridge.get("lwt_offset", ""))
+    if not owner or not owner[5] or owner[3] != "mqtt":
+        return ()
+    readings = []
+    for entity in ids:
+        state, bound = hass.states.get(entity), identity(hass, entity)
+        if (not bound or bound[3:] != owner[3:] or not state or state.attributes.get("unit_of_measurement") != "°C"
+                or state.attributes.get("assumed_state") or state.attributes.get("restored")
+                or not 0 <= now - state.last_reported.timestamp() <= 120 or (v := _num(state.state)) is None):
+            return ()
+        readings.append(v)
+    return tuple(readings)
+
+
+def notice(hass: HomeAssistant, entry: str, previous: str | None, state: str) -> None:
+    from homeassistant.components import persistent_notification
+
+    if previous != state and (state != "ready" or previous in ("deferred", "recovery")):
+        messages = {
+            "deferred": "Some native settings are deferred. Check source identities and duplicate controls.",
+            "recovery": "Native settings could not be verified. Check storage and the installation before editing.",
+            "imported": "Advisory settings copied. Original automations retain their existing permissions.",
+            "ready": "Native advice settings are available again.",
+        }
+        persistent_notification.async_create(hass, messages[state], title="Daikin Cycle ML · Native preferences",
+                                             notification_id=f"dcm_preferences_{entry}")
+
+
+def saved_config(config: dict[str, Any], item: FeatureCopy, uid: str) -> str:
+    """Accept an exact, uniquely identified HA original with no extra behavior."""
+    path = f"daikin_cycle_ml/{item.feature}.yaml"
+    if item.feature == CURVE:
+        original = (config.get("script") or {}).get(uid)
+    else:
+        matches = [row for _, row in config_per_platform(config, "automation")
+                   if isinstance(row, dict) and row.get("id") == uid]
+        original = matches[0] if len(matches) == 1 else None
+    if not isinstance(original, dict) or original.keys() - {"id", "alias", "description", "use_blueprint"}:
+        return ""
+    expected = {"path": path, "input": {k: v for k, v in item.inputs if k in item.explicit}}
+    if encode(original.get("use_blueprint")) != encode(expected):
+        return ""
+    return encode(original)
+
+
+async def update(journal: Journal, cycle: State, items: tuple[FeatureCopy, ...], instances: dict[str, Any],
+                 request: dict[str, Any]) -> tuple[dict[str, Any], tuple[FeatureCopy, ...]]:
+    found = sources(journal.hass, journal, cycle, items, instances)
+    before = found.copy()
+    if items:
+        config = await async_hass_config_yaml(journal.hass)
+        for key, src in before.items():
+            if src.copy and not src.reason:
+                row = er.async_get(journal.hass).async_get(src.copy.instance)
+                original = saved_config(config, src.copy, row.unique_id) if row else ""
+                found[key] = replace(src, original=original, scope=digest(src.scope + original),
+                                     reason="" if original else "saved_source_mismatch")
+    stored = await journal.hass.async_add_executor_job(transact, journal, found, request)
+    require(sources(journal.hass, journal, cycle, items, instances) == before, "binding_changed")
+    return present(found, stored)
+
+
+def score(journal: Journal, scope: str, now: float, observed: float, room: float,
+          interval: dict[str, Any] | None, clear: bool) -> dict[str, Any]:
+    from .native_decisions import match_interval
+
+    key = KEY + ".forecast"
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
+        prior = json.loads(row[0]) if row else {}
+        record = match_interval(prior, scope, now, observed, room, interval, clear)
+        if record != prior:
+            db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                       (key, encode(record), now))
+    count = record["matched"]
+    return {"matched": count, "inside": record["inside"], "missed": record["missed"],
+            "midpoint_mae_c": round(record["absolute_error"] / count, 3) if count else None}
