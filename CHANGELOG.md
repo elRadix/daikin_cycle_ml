@@ -120,6 +120,9 @@
 
 ### Fixed
 
+- Improve the Efficiency Live refrigerant trace contrast on dark chart
+  backgrounds and highlighted events (#1050).
+
 - Reports → Events shows localized alert types and readable fallback labels
   without changing recorded alerts or their counts (#1045).
 
