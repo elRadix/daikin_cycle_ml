@@ -11,16 +11,19 @@
 
   /* history/history_during_period (compressed) -> samples + on/off spans.
      ``hist`` = {entity_id: [{s, a?, lu}]}; times in seconds. */
-  function parseHistory(hist, ids, roomId) {
-    const { num, sampleOf } = P.data;
+  function parseHistory(hist, ids, roomId, haTempUnit) {
+    const { num, roomC, sampleOf } = P.data;
     const out = { samples: [], spans: {} };
     if (!hist || typeof hist !== "object") return out;
     /* #623: the card's own room entity (sensor or thermostat) over time */
     const rr = roomId && hist[roomId];
     if (Array.isArray(rr)) {
       const th = roomId.startsWith("climate.");
-      out.room = rr.filter(Boolean).map((r) => ({ t: num(r.lu !== undefined ? r.lu : r.lc),
-        room: th ? num((r.a || {}).current_temperature) : num(r.s) })).filter((r) => r.t !== null);
+      let unit = th ? haTempUnit : undefined;
+      out.room = rr.filter(Boolean).map((r) => {
+        if (r.a) unit = th ? r.a.temperature_unit ?? haTempUnit : r.a.unit_of_measurement;
+        return { t: num(r.lu !== undefined ? r.lu : r.lc), room: roomC(th ? r.a?.current_temperature : r.s, unit) };
+      }).filter((r) => r.t !== null);
     }
     const tp = ids.thermal_power_live && hist[ids.thermal_power_live];
     if (Array.isArray(tp)) {
@@ -139,7 +142,7 @@
       _prepareHistory() {
         const ids = P.data.resolveEntities(this._hass, this._config);
         const room = typeof this._config.room_entity === "string" ? this._config.room_entity : null;
-        const key = JSON.stringify([this._config.device_id, room, ...P.data.HISTORY_ROLES.map(r => ids[r])]);
+        const key = JSON.stringify([this._config.device_id, room, this._hass.config?.unit_system?.temperature, ...P.data.HISTORY_ROLES.map(r => ids[r])]);
         if (key !== this._historyKey) {
           this._historyKey = key;
           this._historyGeneration = (this._historyGeneration || 0) + 1;
@@ -167,7 +170,7 @@
             minimal_response: false, no_attributes: false, significant_changes_only: false, include_start_time_state: false,
           });
           if (generation !== this._historyGeneration) return;
-          const parsed = P.data.parseHistory(res, entities, room);
+          const parsed = P.data.parseHistory(res, entities, room, hass.config?.unit_system?.temperature);
           const live = this._buf.samples.filter(s => !parsed.samples.length || s.t > parsed.samples.at(-1).t);
           parsed.samples = parsed.samples.concat(live);
           P.assess.retainLivePhases(parsed, this._buf);

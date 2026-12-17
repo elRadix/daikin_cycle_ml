@@ -131,7 +131,15 @@
     };
   }
 
-  const parseHistory = (hist, ids, roomId) => P.liveUI.parseHistory(hist, ids, roomId);
+  // All room readings reaching the verdicts and Advice renderer must be Celsius.
+  function roomC(value, unit) {
+    const n = num(value);
+    if (n === null) return null;
+    if (unit === "°F") return (n - 32) * 5 / 9;
+    if (unit === "K") return n - 273.15;
+    return unit === "°C" || unit == null ? n : null;   // legacy unitless room helpers
+  }
+  const parseHistory = (hist, ids, roomId, haTempUnit) => P.liveUI.parseHistory(hist, ids, roomId, haTempUnit);
 
   function toSpans(changes, now) {
     const spans = [];
@@ -351,21 +359,23 @@
        Daikin climate entity of the leaving water or its offset (climate_entity) */
     const ent = (id) => (typeof id === "string" && hass.states[id]) || null;
     const roomE = ent(config && config.room_entity), clE = ent(config && config.climate_entity);
+    const units = hass.config && hass.config.unit_system;
     if (roomE) {
       const ra = roomE.attributes || {}, th = config.room_entity.startsWith("climate.");
-      const rt = th ? num(ra.current_temperature) : num(roomE.state);
+      const roomUnit = th ? ra.temperature_unit ?? units?.temperature : ra.unit_of_measurement;
+      const rt = roomC(th ? ra.current_temperature : roomE.state, roomUnit);
       if (rt !== null) live.room = rt;
       /* #623: the hour of this entity, never the integration's other sensor */
       const rs = (buf.room || []).slice(), ru = Date.parse(roomE.last_updated || "") / 1000 || now;
       if (rt !== null && (!rs.length || ru > rs[rs.length - 1].t)) rs.push({ t: ru, room: rt });
       live.room1h = buf.room ? mean10({ samples: rs, spans: {} }, now, "room", "1h", true, 1800) : null;
-      if (th && num(ra.temperature) !== null) { live.roomSp = num(ra.temperature); live.roomSpSrc = "card"; }
+      const roomTarget = th ? roomC(ra.temperature, roomUnit) : null;
+      if (roomTarget !== null) { live.roomSp = roomTarget; live.roomSpSrc = "card"; }
     }
     const ca = (clE && clE.attributes) || {};
     /* #661: a number entity (Onecta v6.2+ leaving water offset) or an
        input_number holds its value in the state and min / max / step */
     const isNum = clE && /^(input_)?number\./.test(config.climate_entity);
-    const units = hass.config && hass.config.unit_system;
     // Number services use the entity's state unit; climate uses HA's displayed unit.
     // Legacy offsets and unitless helpers use Celsius, regardless of the HA system unit.
     const unit = isNum ? ca.unit_of_measurement || "°C" : ca.temperature_unit || (units && units.temperature) || "°C";
@@ -476,7 +486,7 @@
   Object.assign(P, {
     data: {
       DOMAIN, LANGS, SUFFIX, BINARY, REQUIRED_ROLES, HISTORY_ROLES, RANGES,
-      esc, num, on, mean, pickLang, resolveEntities, sampleOf, parseHistory, toSpans, windowed,
+      esc, num, on, mean, pickLang, resolveEntities, sampleOf, roomC, parseHistory, toSpans, windowed,
       mean10, motion, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive, appendPhaseObservation,
     },
   });
