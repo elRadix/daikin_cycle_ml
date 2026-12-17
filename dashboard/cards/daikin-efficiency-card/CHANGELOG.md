@@ -1,5 +1,13 @@
 # Changelog · Efficiency card (native)
 
+## [1.27.3] - 2026-12-17
+
+### Fixed
+
+- Hide the Advice shortcut when the Curve tab is disabled (#1018).
+- Convert Fahrenheit room and target readings to Celsius before rendering or
+  comparing them in Advice (#1019).
+
 ## [1.27.2] - 2026-12-17
 
 ### Fixed

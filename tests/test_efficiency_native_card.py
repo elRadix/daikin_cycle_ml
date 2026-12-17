@@ -56,7 +56,7 @@ const out = { defined, tags: Object.keys(ctx.customElements._d), picker: win.cus
 for (const [name, c] of Object.entries(D.cases)) {
   const hass = { states: c.states, entities: c.entities, language: c.lang, locale: { language: c.lang }, user: c.user, config: c.hass_config };
   const ids = P.data.resolveEntities(hass, c.config || {});
-  let buf = P.data.parseHistory(c.history || {}, ids, (c.config || {}).room_entity);
+  let buf = P.data.parseHistory(c.history || {}, ids, (c.config || {}).room_entity, c.hass_config?.unit_system?.temperature);
   const now = Date.parse(c.now) / 1000;
   if (c.append_live) P.data.appendLive(buf, hass, ids, now + 1);
   if (c.replace_history) {
