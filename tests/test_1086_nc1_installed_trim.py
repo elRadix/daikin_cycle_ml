@@ -241,20 +241,26 @@ async def test_two_loaded_trim_automations_defer_shared_cooldown_helper(hass, tm
     original = {**ROW, "use_blueprint": {"path": TRIM_PATH, "input": inputs}}
     hass.states.async_set(second, "running", blueprint._automation_attrs(configured_entry_id="E2"))
 
-    async def load(second_helper):
+    async def load(second_helper, *, reload=True):
         sibling = {"id": "second", "alias": "second", "use_blueprint": {"path": TRIM_PATH, "input": {
             "dcm_sensor": second, "last_step_helper": second_helper, "room_sensor": "sensor.room"}}}
         config = tmp_path / "automations.yaml"
         await hass.async_add_executor_job(config.write_text, yaml.safe_dump([original, sibling]))
-        await hass.services.async_call("automation", "reload", blocking=True)
-        await hass.async_block_till_done()
+        if reload:
+            await hass.services.async_call("automation", "reload", blocking=True)
+            await hass.async_block_till_done()
         assert discover_instances(hass)["automation.second"]["source_entry_id"] == "E2"
 
     try:
         await load(helper)
         result = await discovery.async_discover_trim(hass, AUTO, SENSOR, frozenset({second}), inputs)
         assert result is PreviewBlock.DEPENDENCIES
-        await load("input_datetime.separate_trim_step")
+        separate = "input_datetime.separate_trim_step"
+        await load(separate, reload=False)
+        # Editing the sibling's YAML did not stop the running old writer.
+        result = await discovery.async_discover_trim(hass, AUTO, SENSOR, frozenset({second}), inputs)
+        assert result is PreviewBlock.DEPENDENCIES
+        await load(separate)
         result = await discovery.async_discover_trim(hass, AUTO, SENSOR, frozenset({second}), inputs)
         assert isinstance(result, discovery.InstalledTrim)
         assert result.source.inputs == inputs

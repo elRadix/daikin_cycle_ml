@@ -223,6 +223,8 @@ unchanged.
 
 [#1087](https://github.com/elRadix/daikin_cycle_ml/issues/1087) tracks formal acceptance under #1086. At `eb79d97`, [#1192](https://github.com/elRadix/daikin_cycle_ml/pull/1192) joins synthetic Ask, Act and Apply Once at one offline gateway, exercises separately authorized restoration and read-only recovery, and rejects stale Act confirmation. [#1194](https://github.com/elRadix/daikin_cycle_ml/pull/1194) adds read-only compound restore evidence. The [NC0 offline review](NC0_OFFLINE_ACCEPTANCE.md) maps all 20 criteria to the integrated tests and records residual risks. Use #1087 for the exact acceptance decision. No live execution or NC1 migration is enabled.
 
+[#1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086) tracks NC1 separately. [#1207](https://github.com/elRadix/daikin_cycle_ml/pull/1207) retries the inert Comfort Trim backup when a selected P1/P2 channel reconnects. It rechecks entry and Home Assistant lifecycle state before submitting a snapshot write. The original automation stays unchanged, native control stays Off, and physical binding remains unqualified.
+
 ML v3 (#673) starts with [P0 #820](https://github.com/elRadix/daikin_cycle_ml/issues/820).
 The v2 baseline, training checks, replay ordering and learned-state
 checkpoints are merged. [#853](https://github.com/elRadix/daikin_cycle_ml/issues/853)

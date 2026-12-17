@@ -7,7 +7,7 @@ import hashlib
 import logging
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -21,15 +21,16 @@ from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA, async_validate_config_item
 from homeassistant.components.automation.helpers import async_get_blueprints
 from homeassistant.components.blueprint.errors import BlueprintException
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.core import CoreState, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util.yaml import dump, load_yaml_dict
 
-from .const import CONF_SOURCE_TYPE, DOMAIN, SOURCE_TYPE_P1P2
+from .const import CONF_P1P2_MAP, CONF_P1P2_PREFIX, CONF_SOURCE_TYPE, DOMAIN, SOURCE_TYPE_P1P2
 from .engine import blueprint_tuning as bt
 from .engine.native_trim_preferences import TRIM_PATH, PreviewBlock
 from .loaded_blueprint import original_inputs
@@ -210,6 +211,10 @@ async def _trim_status(
         if ({k: s.entity_id for k, s in fresh.items()} != {k: s.entity_id for k, s in cycles.items()}
                 or fresh.get(entry.entry_id) is not cycle or (capture is not None and capture is not entry)):
             return {"reason": PreviewBlock.IDENTITY.value}
+        # Inventory performs file I/O. Stop or unload may begin after the
+        # watcher started but before a SQLite worker is submitted.
+        if capture is not None and (hass.state is not CoreState.running or entry.state is not ConfigEntryState.LOADED):
+            return {"reason": PreviewBlock.IDENTITY.value}
         extra["snapshot"] = await async_shadow_status(hass, entry, cycle, result, save=capture is entry)
     return {**extra, "reason": "binding_pending", "version": inventory.version,
             "explicit": sum(pref.explicit for pref in inventory.preferences),
@@ -217,29 +222,78 @@ async def _trim_status(
             "requested": inventory.requested_mode.value if inventory.requested_mode else None}
 
 
+def _trim_wake_entities(hass: HomeAssistant, entry: ConfigEntry) -> set[str]:
+    """Bound connection hints to this entry; none of them prove ownership."""
+    mapping = _map(entry.data.get(CONF_P1P2_MAP))
+    cycle = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{entry.entry_id}_cycle_state")
+    entities = {entity for entity in (cycle, mapping.get("lw_setpoint"), mapping.get("room_temp"))
+                if isinstance(entity, str) and entity.startswith("sensor.")}
+    prefix = entry.data.get(CONF_P1P2_PREFIX)
+    if isinstance(prefix, str):
+        prefix = prefix.split(".", 1)[-1]
+        entities.update((f"climate.{prefix}lwt_deviation_heating", f"number.{prefix}bridge_write_budget"))
+    return entities
+
+
 def async_watch_trim(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Inspect installed inputs at startup and after reload, outside setup's critical path."""
+    """Capture once at startup, reload or when an exact source becomes available."""
     if entry.data.get(CONF_SOURCE_TYPE) != SOURCE_TYPE_P1P2:
         return
     pending: asyncio.Task[None] | None = None
+    state_unsub: Callable[[], None] | None = None
+    rerun = False
+    stopped = False
+
+    @callback
+    def detach_state_watch() -> None:
+        nonlocal state_unsub
+        if state_unsub is not None:
+            state_unsub()
+            state_unsub = None
 
     async def scan() -> None:
-        try:
-            cycles = _cycle_states(hass)
-            if (cycle := cycles.get(entry.entry_id)) is not None:
-                await _trim_status(hass, cycles, cycle, None, capture=entry)
-        except Exception:
-            # Keep HA running and do not log automation contents or paths.
-            logging.getLogger(__name__).warning("Comfort Trim settings capture deferred")
+        nonlocal rerun
+        while rerun and not stopped and hass.state is CoreState.running:
+            rerun = False
+            try:
+                cycles = _cycle_states(hass)
+                if (cycle := cycles.get(entry.entry_id)) is not None:
+                    result = await _trim_status(hass, cycles, cycle, None, capture=entry)
+                    if result.get("snapshot") == "saved":
+                        detach_state_watch()
+                        return
+            except Exception:
+                # Keep HA running and do not log automation contents or paths.
+                logging.getLogger(__name__).warning("Comfort Trim settings capture deferred")
 
     @callback
     def schedule(_: HomeAssistant | Event[Any]) -> None:
-        nonlocal pending
+        nonlocal pending, rerun
+        if stopped or hass.state is not CoreState.running:
+            return
+        rerun = True
         if pending is None or pending.done():
             pending = entry.async_create_background_task(hass, scan(), "Comfort Trim inventory")
 
+    @callback
+    def source_available(event: Event[EventStateChangedData]) -> None:
+        old, new = event.data["old_state"], event.data["new_state"]
+        if (old is None or old.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)) and (
+            new is not None and new.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+        ):
+            schedule(event)
+
+    @callback
+    def stop() -> None:
+        nonlocal stopped
+        stopped = True
+        detach_state_watch()
+        # The entry cancels and drains its outstanding background task.
+
+    state_unsub = async_track_state_change_event(hass, _trim_wake_entities(hass, entry), source_available)
     entry.async_on_unload(async_at_started(hass, schedule))
     entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, schedule))
+    entry.async_on_unload(stop)
 
 
 def _target(

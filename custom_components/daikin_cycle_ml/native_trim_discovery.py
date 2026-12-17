@@ -32,6 +32,7 @@ from .engine.native_trim_preferences import (
     TrimSource,
     inspect_trim,
 )
+from .loaded_blueprint import original_inputs
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,4 +168,14 @@ async def async_discover_trim(
             or hass.data.get(DATA_COMPONENT) is not component or component.get_entity(automation) is not entity
             or registry.async_get_entity_id("automation", "automation", uid) != automation):
         return PreviewBlock.IDENTITY
+    helper = inputs.get("last_step_helper")
+    if helper:
+        # A saved change does not replace a running sibling until HA reloads.
+        # Check the currently loaded inputs after all async file operations.
+        for other in automations_with_blueprint(hass, TRIM_PATH):
+            if other == automation:
+                continue
+            live = original_inputs(component.get_entity(other), TRIM_PATH)
+            if live is None or live.get("last_step_helper") == helper:
+                return PreviewBlock.DEPENDENCIES
     return InstalledTrim(str(uid), source, inventory, original)
