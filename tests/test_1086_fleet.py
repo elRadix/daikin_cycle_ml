@@ -170,7 +170,7 @@ async def test_cutover_and_return(hass, tmp_path, name):
         assert await s.run() == "confirmed"
     assert s.live.conditions.readings == initial
     assert await s.run() == "recreating"
-    assert await s.run() == "native"
+    assert await s.run() == "handback_pending"
     assert await s.run() == "enabling"
     assert await s.run() == "restored"
     assert await s.run() == "restored"
