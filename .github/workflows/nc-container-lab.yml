@@ -14,7 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Record exact lab commit and tree
+        run: git log -1 --format='Lab commit %H%nLab tree %T'
       - uses: actions/checkout@v4
         with:
           repository: Arnold-n/P1P2MQTT
