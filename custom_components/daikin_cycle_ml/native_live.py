@@ -120,6 +120,8 @@ class Live:
 
     def review(self, runtime: Any, cycle: State, stored: dict[str, Any], rows: dict[str, Any],
                local: set[str], ports: dict[str, Port]) -> dict[str, str]:
+        for name in self.routes:
+            self.field.roles.pop(name, None)
         self.routes.clear()
         self.cleanup.clear()
         self.adapters.clear()
@@ -210,7 +212,10 @@ class Adapter:
         values, observed = observe(self.hass, route, now)
         mode = dict(item.inputs)["run_mode"]
         require(mode in ("act", "ask") and "run_mode" in self.config["use_blueprint"]["input"], "advisory_only")
+        self.owner.field.roles[name] = item.instance, mode
         self.owner.field.refresh(runtime, name)
+        sample = self.owner.field.samples.get(name)
+        observed_device = sample.report.measured if sample and sample.report.measured else observed
         proof = (self.owner.field.issue(self, route, observed, values, now) if name in self.owner.field.samples
                  else self.owner.proofs.get(route.binding))
         require(proof and proof.binding == route.binding and now < proof.expires <= now+300
@@ -241,7 +246,7 @@ class Adapter:
         frame = frame_for(tracker, self.cycle, item, now)
         if name == GUARD:
             observed = frame.observed
-        frame = replace(frame, observed=min(frame.observed, observed))
+        frame = replace(frame, observed=min(frame.observed, observed, observed_device))
         c = Conditions(frame, route.backend, route.role, route.targets, values,
                        day=getattr(coordinator, "day_plan", None) or {}, settled=proof.settled,
                        disinfection_clear=proof.disinfection_clear, split_hybrid=proof.split_hybrid,

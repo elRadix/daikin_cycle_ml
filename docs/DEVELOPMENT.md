@@ -168,7 +168,7 @@ claimed rules in the code (see 8.5).
 | `config-flow-test-coverage` | ✅ | All steps tested |
 | `action-setup` | ✅ | Services registered in `async_setup` |
 | `appropriate-polling` | ✅ | 30 s coordinator |
-| `dependency-transparency` | ✅ | `aiosqlite` declared in `requirements` |
+| `dependency-transparency` | ✅ | `aiosqlite` declared in `requirements`. Tests verify HA pins `cryptography` for report signatures |
 | `runtime-data` | ✅ | Typed `DaikinCycleMLConfigEntry` (`ConfigEntry[DaikinCycleMLCoordinator]`) |
 | `entity-unique-id` | ✅ | Stable UIDs |
 | `has-entity-name` | ✅ | All entities named by `translation_key` |
@@ -211,7 +211,7 @@ claimed rules in the code (see 8.5).
 | Rule | Status | Notes |
 |---|---|---|
 | `strict-typing` | ✅ | `mypy --strict` in CI (HA pin), `py.typed` included |
-| `async-dependency` | ✅ | The only library, `aiosqlite`, is async |
+| `async-dependency` | ✅ | The integration-specific library `aiosqlite` is async |
 | `inject-websession` | ⚪ | Exempt — no HTTP calls |
 
 ### 8.5 Maintaining IQS status

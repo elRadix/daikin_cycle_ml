@@ -4,6 +4,12 @@
 
 ### Added
 
+- Native Control can receive signed independent measurements from
+  provisioned P1/P2, ESPAltherma v2 and Onecta gateways. Enrolled
+  Comfort Trim sessions require fresh evidence for adjustment and
+  return. Physical qualification and removal permissions remain
+  specific to each installation (#1086).
+
 - Native Control checks fresh installation reports against device
   identity, authority and readiness. Supported configuration owners
   can retire disabled originals and restore them before handback.

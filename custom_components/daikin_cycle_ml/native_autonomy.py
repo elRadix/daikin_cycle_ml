@@ -12,6 +12,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .blueprint_support import _num
 from .engine.native_control_admission_policy import ConfiguredMode
+from .native_device import discover_trim, enroll_trim, verify_trim
 from .native_execution import Feedback, ReturnPermit, Selection, route_id
 from .native_journal import Record, digest, encode
 from .native_prediction import defer
@@ -33,9 +34,12 @@ class Mandate:
     automatic: bool = False
     ask: float | None = None
     generation: str = ""
+    signed: bool = False
 
     def dump(self) -> str:
         data = asdict(self)
+        if not self.signed:
+            del data["signed"]
         if not self.automatic:
             del data["automatic"], data["ask"], data["generation"]
         return encode(data)
@@ -69,7 +73,9 @@ async def enable(runtime: NativeRuntime, site: Provider, row: Record, msg: dict[
     site.verify()
     require(site.value() == site.before.offset and site.reading() is not None
             and runtime.hass.states.is_state(site.selected.automation_id, "on"), "trial_changed")
-    mandate = Mandate(site.user, site.route.feedback.entity, scope(site), site.before.offset.magnitude, time.time())
+    binding = scope(site)
+    mandate = Mandate(site.user, site.route.feedback.entity, binding, site.before.offset.magnitude, time.time(),
+                      signed=await enroll_trim(site, binding))
     await runtime.journal.advance(row, "shadow", autonomy=mandate.dump(), route="", mode="off")
     runtime.inhibit = False
     runtime.detach()
@@ -104,6 +110,7 @@ class Autonomous(Provider):
             from .native_background import feedback
             require(feedback(self.runtime, self.backend, self.target) == self.mandate.sensor, "binding_changed")
         require(self.mode is expected and scope(self) == self.mandate.scope, "commission_changed")
+        discover_trim(self, self.mandate.scope)
 
     def stopping(self) -> bool:
         return (self.runtime.inhibit or self.mandate.stopping or not self.admin
@@ -142,6 +149,8 @@ class Autonomous(Provider):
     def dispatching(self, context_id: str) -> None:
         self.returning = self.permit is not None
         require(not self.conflict and (self.returning or not self.stopping()), "dispatch_fenced")
+        if self.mandate.signed:
+            verify_trim(self, self.sent_at)
         self.sent_mono = time.monotonic()
         self.edge = None
         super().dispatching(context_id)
@@ -180,6 +189,8 @@ class Autonomous(Provider):
                 "waiting_for_independent_report")
         expected = self.before.offset if self.returning else self.wanted
         require(self.edge and self.value() == expected and number(self.edge.state) == expected.magnitude, "feedback_mismatch")
+        if self.mandate.signed:
+            verify_trim(self, self.sent_at)
         self.witness = state
         self.packet = Feedback(self.binding, self.token, row.sequence + int(sending), self.now(), expected, True)
         if not sending:
@@ -201,6 +212,8 @@ class Autonomous(Provider):
         require(not self.conflict, "other_writer")
         self.approval = self.permit = self.packet = self.witness = None
         self.sent_at = 0
+        if self.mandate.signed:
+            verify_trim(self)
         self.prepare()
         require(self.before.offset.magnitude == self.mandate.baseline, "baseline_changed")
         if reason := self.veto():

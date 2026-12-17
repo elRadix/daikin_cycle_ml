@@ -10,6 +10,10 @@ equipment by these tests.
 
 ## How qualification works
 
+For P1/P2, ESPAltherma v2 and Onecta, see the
+[signed device report setup](NC_DEVICE_REPORTS.md) for the gateway
+protocol, permission boundaries and release decisions.
+
 A trusted installation transport can attach a report reader through
 `runtime.live.field.attach(runtime, name, reader, owner)` after discovery.
 The provider subscribes to state changes and recurring reports and

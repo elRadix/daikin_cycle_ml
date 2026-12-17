@@ -9,6 +9,7 @@ from typing import Any, TYPE_CHECKING
 from homeassistant.helpers import entity_registry as er
 
 from .native_autonomy import Autonomous, Mandate, scope
+from .native_device import discover_trim, enroll_trim
 from .native_journal import Record, digest, encode
 from .native_provider import Blocked, Provider, require
 
@@ -69,6 +70,7 @@ def check(runtime: NativeRuntime, row: Record) -> tuple[Provider, dict[str, Any]
     # Public revision for stale-view protection. Only an authenticated admin
     # can grant authority, and the backend recomputes the entire offer.
     if mode in ("ask", "act"):
+        discover_trim(site, scope(site))
         summary["ticket"] = offer(runtime, digest(encode([row.revision, scope(site), summary])))
         if not summary["ticket"]:
             summary.update(state="waiting", reason="declined")
@@ -148,7 +150,9 @@ async def choose(runtime: NativeRuntime, row: Record, user: str, msg: dict[str, 
         candidate, view = check(runtime, row)
         require(view.get("ticket") and view["ticket"] == msg.get("ticket")
                 and action == "select_" + candidate.mode.value, "stale_proposal")
-        mandate = Mandate(user, candidate.route.feedback.entity, scope(candidate), view["baseline"], time.time(),
+        binding = scope(candidate)
+        signed = await enroll_trim(candidate, binding)
+        mandate = Mandate(user, candidate.route.feedback.entity, binding, view["baseline"], time.time(), signed=signed,
                           ask=view.get("requested"), automatic=True, generation=runtime.generation)
         await runtime.journal.advance(row, "shadow", autonomy=mandate.dump(), route="", mode="off")
         runtime.inhibit = False

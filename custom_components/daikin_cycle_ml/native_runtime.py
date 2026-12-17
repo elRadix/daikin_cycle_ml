@@ -262,6 +262,9 @@ class NativeRuntime:
     async def scan(self) -> dict[str, Any]:
         from .planner_automation import _cycle_states, async_trim_inventory
 
+        if self.live.field.pins:
+            from .native_device import refresh
+            await refresh(self)
         row = await self.journal.read()
         status: dict[str, Any] = {"mode": "off", "phase": "recovery_required" if row else "no_source"}
         cycles = _cycle_states(self.hass)
