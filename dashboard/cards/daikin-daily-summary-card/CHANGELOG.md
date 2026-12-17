@@ -1,5 +1,12 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.7.5] - 2026-12-17
+
+### Fixed
+
+- Honor Home Assistant duration units for the Today runtime and backup-heater
+  tiles (#1048).
+
 ## [1.7.4] - 2026-12-17
 
 ### Fixed
