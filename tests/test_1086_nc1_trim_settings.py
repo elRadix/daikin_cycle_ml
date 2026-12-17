@@ -61,7 +61,7 @@ async def test_settings_real_flow_and_reload(hass, tmp_path):
         await hass.async_block_till_done(wait_background_tasks=True)
         original = await hass.async_add_executor_job(read_row, db)
         first = await form(hass, entry)
-        assert first["description_placeholders"] == {"version": "1.9.3", "revision": "0", "legacy_mode": "Advise (configured)"}
+        assert {k: v for k, v in first["description_placeholders"].items() if not k.startswith("preview_")} == {"version": "1.9.3", "revision": "0", "legacy_mode": "Advise (configured)"}
         values = first["data_schema"]({})
         assert set(values) == ns.EDITABLE and values["min_offset"] == 0
         assert values["notify_steps"] is False and values["house_settings"] is True
@@ -221,6 +221,7 @@ def test_settings_translation(language):
     step = options["step"]["trim_settings"]
     assert step["data"].keys() == ns.EDITABLE
     assert all(f"{{{name}}}" in step["description"] for name in ("version", "revision", "legacy_mode"))
+    assert step["description"].count("{preview_") == 6
     common = json.loads((base / "translations" / f"{language}.json").read_text())["common"]
     assert all(isinstance(value, str) for value in common.values())
     mode_labels = {key.removeprefix("trim_legacy_mode_"): value for key, value in common.items()
@@ -228,3 +229,79 @@ def test_settings_translation(language):
     assert mode_labels.keys() == {"undeclared", "act_default", "act", "advise", "ask"}
     assert len(set(mode_labels.values())) == 5 and all(mode_labels.values())
     assert options["abort"]["trim_changed"] and options["abort"]["trim_unavailable"]
+
+
+def history_rows(path, *, remove=False):
+    with closing(sqlite3.connect(path)) as db, db:
+        rows = db.execute("SELECT value_json FROM model_state WHERE key GLOB ? ORDER BY key",
+                          (ns.HISTORY + "*",)).fetchall()
+        if remove:
+            db.execute("DELETE FROM model_state WHERE key GLOB ?", (ns.HISTORY + "*",))
+        return [r[0] for r in rows]
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_profile_only_tightens_within_selected_entry_and_revisions_are_durable(hass, tmp_path, monkeypatch):
+    entry, _, _ = await prepare(hass, tmp_path)
+    try:
+        hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        db = Path(entry.runtime_data.db.path)
+        base = await ns.async_settings(hass, entry)
+        sensor = ns.er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{entry.entry_id}_control")
+        assert sensor
+        hass.states.async_set(sensor, "ready", {"tuned": {
+            "automation.other": {"max_offset_k": 0},
+            AUTO: {"max_offset_k": 2, "min_offset_k": -1, "min_lwt_c": 27, "max_lwt_c": 55,
+                   "cooldown_h": 5, "deadband_k": 0.41},
+        }})
+        preview = (await form(hass, entry))["description_placeholders"]
+        assert {k: v for k, v in preview.items() if k.startswith("preview_")} == {
+            "preview_min_offset": "0 → 0", "preview_max_offset": "3 → 2",
+            "preview_min_lwt": "25 → 27", "preview_max_lwt": "50 → 50",
+            "preview_deadband": "0.3 → —", "preview_cooldown_hours": "3 → 5",
+        }
+        hass.states.async_set(sensor, "ready", {"tuned": {}, "suggestions": {"min_lwt_c": 40, "max_lwt_c": 30}})
+        assert ns.preview(hass, entry, base)["preview_min_lwt"] == "25 → —"
+        hass.states.async_set(sensor, "unavailable")
+        assert ns.preview(hass, entry, base)["preview_max_offset"] == "3 → —"
+        manual = {**base.values, "house_settings": False}
+        assert await ns.async_save_settings(hass, entry, base, manual)
+        first = await ns.async_settings(hass, entry)
+        assert ns.preview(hass, entry, first)["preview_max_offset"] == "3 → 3"
+        # Simulate the upgrade from the previous single-row beta storage.
+        assert await hass.async_add_executor_job(lambda: history_rows(db, remove=True)) == [first.saved]
+        for broken in ("not json", first.encode(manual, 0), first.saved + " "):
+            await hass.async_add_executor_job(replace_row, db, ns.KEY, broken)
+            assert await ns.async_settings(hass, entry) is None
+        await hass.async_add_executor_job(replace_row, db, ns.KEY, first.saved)
+        assert await ns.async_settings(hass, entry) == first
+        assert await ns.async_save_settings(hass, entry, first, base.values)
+        second = await ns.async_settings(hass, entry)
+        assert await hass.async_add_executor_job(history_rows, db) == [first.saved, second.saved]
+        await hass.async_add_executor_job(replace_row, db, ns.KEY, first.saved)
+        assert await ns.async_settings(hass, entry) is None
+        assert not await hass.async_add_executor_job(ns._save, db, first, manual)
+        await hass.async_add_executor_job(replace_row, db, ns.KEY, second.saved)
+        assert await ns.async_settings(hass, entry) == second
+        installed = ns.async_trim_inventory
+        cycles = ns._cycle_states(hass)
+        item = await installed(hass, cycles, cycles[entry.entry_id], None)
+        real_load = ns._load
+
+        def changed(*args):
+            hass.loop.call_soon_threadsafe(hass.states.async_set, AUTO, "off")
+            return real_load(*args)
+
+        with monkeypatch.context() as m:
+            m.setattr(ns, "_load", changed)
+            assert await ns.async_settings(hass, entry) is None
+        assert hass.states.get(AUTO).state == "off"
+        with monkeypatch.context() as m:
+            async def previous(*args):
+                return item
+            m.setattr(ns, "async_trim_inventory", previous)
+            assert await ns.async_settings(hass, entry) is None
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)

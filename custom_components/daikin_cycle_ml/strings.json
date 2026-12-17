@@ -1198,7 +1198,7 @@
       },
       "trim_settings": {
         "title": "Comfort Trim preferences (preview)",
-        "description": "Legacy blueprint mode: {legacy_mode}. Native control is off. These values do not change your automation or heat pump. Revision {revision} · Blueprint {version}. Revision 0 shows the original settings and defaults. Later revisions show your saved preferences. No learned or hardware limits are applied in this preview.",
+        "description": "Legacy blueprint mode: {legacy_mode}. Native control is off. These values do not change your automation or heat pump. Revision {revision} · Blueprint {version}. Revision 0 shows the original settings and defaults. Later revisions show your saved preferences.\n\n**Configured → preview**\n\n- Min offset {preview_min_offset} K\n- Max offset {preview_max_offset} K\n- Min water {preview_min_lwt} °C\n- Max water {preview_max_lwt} °C\n- Deadband {preview_deadband} K\n- Cooldown {preview_cooldown_hours} h\n\nWhen enabled, the home profile can only tighten limits. A dash means missing or invalid data. Equipment limits are unverified.",
         "data": {
           "target_temp": "Fixed room target",
           "follow_room_setpoint": "Follow room setpoint when available",
