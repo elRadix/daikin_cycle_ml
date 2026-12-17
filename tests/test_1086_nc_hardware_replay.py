@@ -323,12 +323,12 @@ def test_present_public_blueprint_inputs_cannot_fall_back_to_private_snapshot():
     """Conflicting or malformed newer inputs cannot revive an older selection."""
     from types import SimpleNamespace
 
-    from custom_components.daikin_cycle_ml.control import _blueprint_inputs
+    from custom_components.daikin_cycle_ml.loaded_blueprint import original_inputs
 
     path = "daikin_cycle_ml/room_temp_climate_start_stop.yaml"
     private = {"use_blueprint": {"path": path, "input": {"dcm_sensor": "sensor.first"}}}
     public = {"use_blueprint": {"path": path, "input": {"dcm_sensor": "sensor.second"}}}
     entity = SimpleNamespace(raw_config={}, raw_blueprint_inputs=public, _blueprint_inputs=private)
-    assert _blueprint_inputs(entity, path) == {"dcm_sensor": "sensor.second"}
+    assert original_inputs(entity, path) == {"dcm_sensor": "sensor.second"}
     entity.raw_blueprint_inputs = {"use_blueprint": {"path": "unrelated.yaml"}}
-    assert _blueprint_inputs(entity, path) is None
+    assert original_inputs(entity, path) is None

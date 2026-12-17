@@ -32,6 +32,7 @@ from homeassistant.util.yaml import dump, load_yaml_dict
 from .const import CONF_SOURCE_TYPE, DOMAIN, SOURCE_TYPE_P1P2
 from .engine import blueprint_tuning as bt
 from .engine.native_trim_preferences import TRIM_PATH, PreviewBlock
+from .loaded_blueprint import original_inputs
 from .native_trim_discovery import InstalledTrim, async_discover_trim
 from .native_trim_shadow import async_shadow_status
 
@@ -100,11 +101,8 @@ def _use(entity: Any) -> tuple[str, Mapping[str, Any]] | None:
     path = getattr(entity, "referenced_blueprint", None)
     if not isinstance(path, str):
         return None
-    for attr in ("raw_config", "_blueprint_inputs"):
-        use = _map(_map(getattr(entity, attr, None)).get("use_blueprint"))
-        if use.get("path") == path and isinstance(use.get("input", {}), Mapping):
-            return path, _map(use.get("input"))
-    return None
+    inputs = original_inputs(entity, path)
+    return (path, inputs) if inputs is not None else None
 
 
 def _sources(bp: str) -> tuple[str, ...]:

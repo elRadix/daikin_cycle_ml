@@ -20,6 +20,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
 from custom_components.daikin_cycle_ml.control import discover_instances
+from custom_components.daikin_cycle_ml.native_trim_discovery import InstalledTrim, async_discover_trim
+from custom_components.daikin_cycle_ml.planner_automation import _existing, _loaded_trim
 
 ROOT = Path(__file__).resolve().parents[1]
 BLUEPRINTS = {
@@ -67,17 +69,26 @@ async def check(domain: str, reverse: bool) -> None:
             domain: {"probe": use}}
         entity_id = f"{domain}.probe"
 
-        def assert_binding() -> None:
+        async def assert_binding() -> None:
             row = discover_instances(hass)[entity_id]
             assert row["inputs"] == inputs, row
             assert row["source_entry_id"] == "second", row
             if domain == "automation":
                 assert row["target"] == "number.second" and row["target_unique_entry"] == "second", row
+                first = hass.states.get("sensor.first")
+                second = hass.states.get("sensor.second")
+                assert first is not None and second is not None
+                assert _existing(hass, {"first": first, "second": second}, second, entity_id)["inputs"] == inputs
+                assert _loaded_trim(hass, frozenset({first.entity_id})) == (entity_id, inputs)
+                source = await async_discover_trim(hass, entity_id, second.entity_id, frozenset({first.entity_id}), inputs)
+                assert isinstance(source, InstalledTrim), source
 
         try:
+            yaml_file = config_dir / "configuration.yaml"
+            await hass.async_add_executor_job(yaml_file.write_text, yaml.safe_dump(config), "utf-8")
             assert await async_setup_component(hass, domain, config)
             await hass.async_block_till_done()
-            assert_binding()
+            await assert_binding()
             component = hass.data[domain]
             previous = component.get_entity(entity_id)
             # Changing a description forces both domains to replace the loaded
@@ -85,12 +96,11 @@ async def check(domain: str, reverse: bool) -> None:
             use["description"] = "Updated description"
             if domain == "automation":
                 config[domain][0]["description"] = "Updated description"
-            yaml_file = config_dir / "configuration.yaml"
             await hass.async_add_executor_job(yaml_file.write_text, yaml.safe_dump(config), "utf-8")
             await hass.services.async_call(domain, "reload", blocking=True)
             await hass.async_block_till_done()
             assert previous is not None and component.get_entity(entity_id) is not previous
-            assert_binding()
+            await assert_binding()
             assert observed == [(domain, "reload")], observed
         finally:
             unsub()

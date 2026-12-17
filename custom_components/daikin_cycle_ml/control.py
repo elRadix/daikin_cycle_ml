@@ -59,6 +59,7 @@ from .engine import control_tracker as ct
 from .engine import readiness as rd
 from .engine import trim_arrival_shadow as tas
 from .engine import trim_response as tr
+from .loaded_blueprint import original_inputs
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -230,29 +231,6 @@ def _offset_aliases(controls: Mapping[str, Any]) -> set[str]:
             and role in ("lwt_offset", "lwt_offset_climate")}
 
 
-def _blueprint_inputs(entity: Any, path: str) -> dict[str, Any] | None:
-    """Distinguish a defaulted selector from lost or inconsistent HA inputs."""
-    raw = getattr(entity, "raw_config", None)
-    use = raw.get("use_blueprint") if isinstance(raw, Mapping) else None
-    if use is None:
-        # HA expands raw_config for automations and scripts. Newer releases
-        # retain the original selectors in raw_blueprint_inputs; older ones
-        # use _blueprint_inputs. Do not recover from a malformed newer record
-        # with an older snapshot that may select another installation.
-        original = getattr(entity, "raw_blueprint_inputs", None)
-        if original is None:
-            original = getattr(entity, "_blueprint_inputs", None)
-        use = original.get("use_blueprint") if isinstance(original, Mapping) else None
-        if not isinstance(use, Mapping) or use.get("path") != path:
-            return None
-    if not isinstance(use, Mapping) or use.get("path", path) != path:
-        return None
-    inputs = use.get("input", {})
-    if not isinstance(inputs, Mapping) or not isinstance(inputs.get("dcm_sensor", ""), str):
-        return None
-    return dict(inputs)
-
-
 def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
     """Resolve official blueprint instances to their entry and known actuator aliases."""
     out: dict[str, dict[str, Any]] = {}
@@ -282,7 +260,7 @@ def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
                 continue
             st = hass.states.get(ent.entity_id)
             enabled = st is not None and (domain == "script" or st.state == "on")
-            supplied = _blueprint_inputs(ent, path)
+            supplied = original_inputs(ent, path, allow_missing_raw_path=True)
             inputs = supplied or {}
             # Only a verified omission allows the same default as the YAML.
             sensor = (inputs.get("dcm_sensor") or default_sensor) if supplied is not None else ""
