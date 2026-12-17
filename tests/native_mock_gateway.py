@@ -163,13 +163,18 @@ def _quantity_matches(left: Quantity, right: Quantity) -> bool:
     )
 
 
+def _trim_channel(binding: BindingSnapshot, feature: str) -> bool:
+    """Only the fake Onecta offset for the NC2 replay. No generic scalar fallback."""
+    return (feature == "damped_lwt_comfort_trim" and binding.endpoint.backend == "onecta"
+            and binding.endpoint.role is Role.LWT_OFFSET and binding.resource.mutex_group == "lwt"
+            and binding.endpoint.channel == "number.hp_leaving_water_offset")
+
+
 def _act_evidence_matches(action: Action, current: MockSelectedContext, binding: BindingSnapshot) -> bool:
     evidence = current.act_evidence
     key = action.act_key
     if (
-        # This fixture proves only a separately selected absolute LWT
-        # scalar. Numeric cap values do not prove cap enable or typed undo.
-        binding.endpoint.role is not Role.LWT_ABSOLUTE
+        (binding.endpoint.role is not Role.LWT_ABSOLUTE and not _trim_channel(binding, current.facts.feature))
         or type(key) is not ActClaimKey
         or key.resource != action.owner.resource
         or key.server_action_id != action.action_id

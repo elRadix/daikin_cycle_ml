@@ -641,7 +641,9 @@ class DetachedPrepared:
         else:
             if row.act_selection is None or action.act_key is None or action.act_key not in self._snapshot.act_claims:
                 return None
-            role = Role.LWT_ABSOLUTE
+            from tests.native_mock_gateway import _trim_channel
+            role = (Role.LWT_OFFSET if _trim_channel(row.act_selection.binding, row.act_selection.feature)
+                    else Role.LWT_ABSOLUTE)
         if (
             action.nonce is not None or not FakeReservationStore._current_owner(self._snapshot, action)
             or selected.action != action or selected.current_owner != action.owner

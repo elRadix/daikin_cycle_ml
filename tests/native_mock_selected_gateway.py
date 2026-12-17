@@ -33,6 +33,7 @@ from tests.native_mock_gateway import (
     MockRequest,
     MockSelectedContext,
     _current_selected,
+    _trim_channel,
     _mock_scope,
     _protected_reserve_matches,
 )
@@ -80,7 +81,8 @@ def _eligible(
     act = facts.configured_mode is ConfiguredMode.ACT
     if (
         facts.configured_mode not in (ConfiguredMode.ASK, ConfiguredMode.ACT)
-        or binding.endpoint.role is not (Role.LWT_ABSOLUTE if act else Role.DHW_TARGET)
+        or (binding.endpoint.role is not (Role.LWT_ABSOLUTE if act else Role.DHW_TARGET)
+            and (once or not _trim_channel(binding, facts.feature)))
         or type(route.max_age_s) is not int or not 0 < route.max_age_s <= MAX_MOCK_EVIDENCE_AGE_S
         or entry_scope_status(
             EntryScope(binding, facts.policy_revision, facts.configured_mode), route.entry, route.pause,
