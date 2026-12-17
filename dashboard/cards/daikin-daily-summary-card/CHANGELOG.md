@@ -1,5 +1,12 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.7.6] - 2026-12-17
+
+### Fixed
+
+- Explain missing hybrid phase observations without claiming that heating
+  stopped. Show measured compressor time as a confirmed minimum (#1138).
+
 ## [1.7.5] - 2026-12-17
 
 ### Fixed

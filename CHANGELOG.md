@@ -151,6 +151,8 @@
   Comfort Trim honors release and rollback requests while preserving Ask
   approval and write limits. Managed removal pauses when its configuration
   owner changes (#1086).
+- Explain unconfirmed P1/P2 hybrid phases and report per-role source
+  freshness in diagnostics, without inferring missing activity (#1138).
 
 - Daily Summary shows dates with defrost or backup heat even when no
   cycles were recorded, without adding cycle history (#1035).

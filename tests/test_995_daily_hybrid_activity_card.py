@@ -138,3 +138,28 @@ def test_hybrid_activity_card_fits_dark_mobile_dashboard():
         capture_output=True, text=True, timeout=60, check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_empty_hybrid_sessions_explain_unknown_observations_without_claiming_heating_stopped():
+    phases = {"unknown_s": 8 * 3600 + 46 * 60}
+    cases = {
+        language: case(language, observed_s=0, compressor_s=420, sessions=[],
+                       boiler_evidence="bridge_status", phases=phases)
+        for language in LABELS
+    }
+    cases["idle"] = case(observed_s=300, sessions=[], boiler_evidence="bridge_status", phases={})
+    cases["old"] = case(day="2026-11-18", observed_s=0, sessions=[], boiler_evidence="bridge_status", phases=phases)
+    cases["proxy"] = case(observed_s=0, sessions=[], boiler_evidence="demand_proxy", phases=phases)
+    out = _run(cases)["cases"]
+    for language, explanation in {
+        "en": "This does not mean heating stopped.",
+        "nl": "Dit betekent niet dat de verwarming stopte.",
+        "fr": "Cela ne signifie pas que le chauffage s’est arrêté.",
+        "it": "Non significa che il riscaldamento si sia fermato.",
+    }.items():
+        shown = text(out[language]["html"]["today"])
+        assert explanation in shown and "8 h 46" in shown
+    en = text(out["en"]["html"]["today"])
+    assert "confirmed minimum" in en and "new timestamp in Home Assistant" in en
+    for name in ("idle", "old", "proxy"):
+        assert "No recorded sessions yet" in text(out[name]["html"]["today"])
