@@ -299,14 +299,21 @@
     /* BUH during a defrost and its recovery protects the water: part of a
        normal defrost, never a reason to act (only the rest is) */
     const out = T.buhOut === null || T.buhOut === undefined ? T.buh_s : T.buhOut;
-    const p = { n: T.defrosts || 0, pct: share === null ? null : Math.round(share), buh: out === null ? 0 : Math.round(out / 60),
-      buhd: T.buhDefrost ? Math.round(T.buhDefrost / 60) : 0, below: S.defrostBelow };
-    /* no data for today at all (sensors unknown, or none found): no verdict */
-    if (T.defrosts === null && T.defrost_s === null && T.buh_s === null && T.runtime_s === null) return v("info", "ev_none", p);
+    const defrostMissing = T.defrosts === null && T.defrost_s === null;
+    const backupMissing = T.buh_s === null && !(out > 0) && !(T.buhDefrost > 0);
+    const p = { n: T.defrosts, pct: share === null ? null : Math.round(share), buh: Math.round(out / 60),
+      buhd: T.buhDefrost ? Math.round(T.buhDefrost / 60) : 0, below: S.defrostBelow, defrostMissing, backupMissing };
     if (share !== null && share > LIMITS.defrost_bad_pct) return v("bad", "ev_defrost_bad", p);
     if (p.buh > 0) return v("watch", "ev_buh", p);
     if (share !== null && share > LIMITS.defrost_watch_pct) return v("watch", "ev_defrost_watch", p);
-    return v("good", p.n ? (p.buhd > 0 ? "ev_ok_defrost_buh" : "ev_ok_defrost") : "ev_ok", p);
+    if (defrostMissing && backupMissing) return v("info", "ev_none", p);
+    if (defrostMissing || backupMissing) return v("info", "ev_partial", p);
+    if (T.defrosts > 0 || T.defrost_s > 0 || T.buhDefrost > 0 || T.buh_s > 0) {
+      // A reported duration alone cannot establish the count or an exact share.
+      if (!(T.defrosts > 0) || share === null || ((T.buh_s > 0 || T.buhDefrost > 0) && !p.buhd)) return v("info", "ev_observed", p);
+      return v("good", p.buhd > 0 ? "ev_ok_defrost_buh" : "ev_ok_defrost", p);
+    }
+    return v("good", "ev_ok", p);
   }
 
   function cycles(m) {
