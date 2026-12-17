@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.41.1] - 2026-12-17
+
 ### Fixed
 
 - Distinguish low output from sustained heating ΔT deviations when the
@@ -6097,7 +6099,8 @@ Versioning: https://semver.org/spec/v2.0.0.html
 - DOCUMENTATION.md: AdaptiveBaseline + MultiBaseline details
 ## Batch 11b-1-fix2 - 2026-09-25
 - db.py: maintenance deletes features before cycles (FK-safe)
-[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.41.0...HEAD
+[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.41.1...HEAD
+[1.41.1]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.41.0...v1.41.1
 [1.41.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.40.4...v1.41.0
 [1.10.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.9.1...v1.9.2
