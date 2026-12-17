@@ -4,6 +4,12 @@
 
 ### Added
 
+- Native Control checks fresh installation reports against device
+  identity, authority and readiness. Supported configuration owners
+  can retire disabled originals and restore them before handback.
+  The backend reports pending cleanup and recovery. No field rollout
+  or automatic editing of user YAML is enabled (#1086).
+
 - Native Control reviews seven additional blueprint functions and
   supports automatic handoff, verified return and rollback with
   simulated endpoints (#1086).

@@ -69,23 +69,13 @@ Sensor discovery can match a dedicated feedback unique ID, a P1/P2
 companion sensor or the Onecta offset role. A matching name alone
 cannot establish that the sensor measures the equipment independently.
 
-The trusted installation backend delivers short-lived, route-specific
-evidence through `NativeRuntime.field_evidence`. The current load,
-binding, independent feedback, readiness, equivalent authority,
-exclusive ownership, applicable write reserve and rollout permission
-must all agree. RAM-only water targets and split-hybrid curve writes
-need additional evidence. The deployment must renew the evidence
-within five minutes. Restart reloads the durable journal and discards
-previous permissions. An upgrade, a dashboard or a blueprint input
-cannot issue this proof.
-
-No field proof issuer or managed site editor is enabled by default.
-Without proof the adapter reports `qualification_required` or a more
-specific discovery failure. The original owner remains responsible.
-A script requires a managed fence. Removal and recreation require a
-supported editor that can confirm absence and restore the archived
-original disabled. The rollout tests model that editor in isolation.
-The integration does not use administrator credentials to edit YAML.
+The [field provider and recovery guide](NC_FIELD_RECOVERY.md) describes
+how the backend evaluates independently attested reports. Discovery runs
+in the background. The provider cannot grant itself access to a device
+or a configuration store. With no trusted transport the adapter reports
+`qualification_required` or a more specific discovery failure. The
+original owner stays in control. Managed deletion requires verified
+recreation support. DCM leaves user YAML and shared templates alone.
 
 ## Forecasts and approvals
 
