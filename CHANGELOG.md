@@ -4,6 +4,11 @@
 
 ### Added
 
+- Planner & Control 2.23.0 displays read-only field acceptance results for
+  P1/P2, ESPAltherma v2 and Onecta. Administrators can review signed device
+  reports, verified returns and managed recovery evidence per installation
+  without starting a trial or changing an automation (#1086).
+
 - Planner & Control applies one responsive design across Today, Plan,
   Hot water, Savings, Logbook, Control and Settings. The plan combines
   tariff, PV, outside weather and activity on a shared time axis; the

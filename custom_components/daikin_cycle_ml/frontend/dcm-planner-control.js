@@ -468,6 +468,7 @@
     it: ["Rifiuta","Ambiente e obiettivo","Ripristino dopo conferma indipendente. In modalità Chiedi occorre approvare anche il ripristino.","Verifica ripristino locale","A comandi conclusi inserisci il valore originale misurato sul dispositivo. La verifica può riattivare l’automazione originale.","Impianto","Destinazione","Riscontro","Rifiutato. Nessuna modifica inviata.","Ferma le regolazioni e controlla il dispositivo. Non ripetere comandi incerti.","Salvato","Effettivo","Aggiorna controlli","Nessuna autorizzazione attiva. Controlla l’automazione originale e le impostazioni."]
   };
   function resetPanel(card) {
+    clearTimeout(card._fieldExpiry);
     clearTimeout(card._nativeTimer);
     card._nativeTimer = null;
     card._nativeRead = null;
@@ -475,7 +476,7 @@
     card._nativePanel = null;
     card._profileFooter?.remove();
     card._profileFooter = null;
-    if (card._pc) card._pc.detail = null;
+    if (card._pc) card._pc.detail = card._pc.field = null;
     card._nativeKey = null;
   }
 
@@ -491,6 +492,28 @@
     if (m.tab === "control" && m.control.attributes.native_control.planner_api === 1
         && !pc.pendingNative && !card._nativeRead && !card._nativeTimer) {
       const token = card._nativeRead = {};
+      if (m.control.attributes.native_control.field_api === 1) {
+        const started = performance.now();
+        card._hass.callWS({type:"daikin_cycle_ml/native_commission", entry_id:pc.entry, action:"field_status"})
+          .catch(() => null).then(data => {
+            if (card._nativeKey !== key || card._pc !== pc || pc.fieldRequest !== token) return;
+            pc.field = data?.entry === pc.entry ? data : null;
+            pc.fieldAt = started;
+            clearTimeout(card._fieldExpiry);
+            const deadlines = Object.values(pc.field?.backends || {}).flatMap(row =>
+              [row.supervised, row.autonomous, row.removal].filter(g => g?.status === "GO" && g.expires > data.checked)
+                .map(g => (g.expires - data.checked)*1000));
+            const remaining = Math.min(30000,...deadlines) - (performance.now()-started);
+            if (deadlines.length) card._fieldExpiry = setTimeout(() => {
+              if (card._pc === pc && pc.fieldRequest === token) {
+                pc.field = null;
+                card._draw(true);
+              }
+            }, Math.max(0, remaining));
+            card._draw(true);
+          });
+        pc.fieldRequest = token;
+      }
       card._hass.callWS({type:"daikin_cycle_ml/native_commission", entry_id:pc.entry, action:"planner_status"})
         .then(data => {
           if (card._nativeRead === token && data?.entry === pc.entry) pc.detail = data;
@@ -716,6 +739,57 @@
     }).finally(() => { pc.loading = false; if (card._pc === pc) card._draw(true); });
   }
 
+  const fieldLabels = {
+    en: ["Field acceptance","Supervised","Autonomous","Managed removal","No paired route","Two fresh signed readings","Field window or permission","Resolve pending work","Verify configuration owner","Recreation and handback","Concurrent edit refusal","Act mode","Two verified cycles","Manual override","Outage","Restart","Stop","Check protections and binding","Evidence expired","Completed cycles","Evidence only. No actions are triggered.","Write reserve","Verified return","No current evidence"],
+    nl: ["Praktijktest","Onder toezicht","Autonoom","Beheerd verwijderen","Geen gekoppelde route","Twee actuele ondertekende metingen","Testperiode of toestemming","Openstaande actie oplossen","Configuratiebeheer verifiëren","Herstel en teruggave","Gelijktijdige wijziging geweigerd","Act-modus","Twee bevestigde cycli","Handmatige ingreep","Uitval","Herstart","Stop","Controleer beveiliging en koppeling","Bewijs verlopen","Voltooide cycli","Alleen bewijs. Er wordt niets uitgevoerd.","Schrijfreserve","Terugkeer bevestigd","Geen actueel bewijs"],
+    fr: ["Validation sur site","Supervisé","Autonome","Suppression gérée","Aucune liaison","Deux relevés signés récents","Période ou autorisation","Action en attente","Vérifier le gestionnaire","Recréation et restitution","Refus de modification simultanée","Mode Act","Deux cycles vérifiés","Intervention manuelle","Panne","Redémarrage","Arrêt","Vérifier protections et liaison","Preuve expirée","Cycles terminés","Consultation seule. Aucune action déclenchée.","Réserve d’écriture","Retour vérifié","Aucune preuve récente"],
+    it: ["Verifica sul campo","Supervisione","Autonomia","Rimozione gestita","Nessun collegamento","Due letture firmate recenti","Periodo o permessi","Azione in sospeso","Verificare il gestore","Ripristino e restituzione","Rifiuto modifica simultanea","Modalità Act","Due cicli verificati","Intervento manuale","Guasto","Riavvio","Arresto","Verificare protezioni e collegamento","Prova scaduta","Cicli completati","Sola lettura. Nessuna azione avviata.","Riserva di scrittura","Ritorno verificato","Nessuna prova recente"]
+  };
+
+  function fieldPanel(m, t, open) {
+    const pc = m.pc;
+    if (!pc?.admin || !nativeStatus(m) || m.control.attributes.native_control.field_api !== 1) return "";
+    const l = fieldLabels[m.lang] || fieldLabels.en, esc = P.model.esc;
+    const reasons = ["route","reports","invalid_window","pending","owner","recovery","edit_refused","act","cycles","override","outage","restart","stop"];
+    const blocks = {
+      en:["Check readiness or manual override","Heating protection active","Insufficient write budget","Waiting for independent confirmation","Verify removal and recovery"],
+      nl:["Controleer gereedheid of handmatige ingreep","Verwarmingsbeveiliging actief","Onvoldoende schrijfbudget","Wacht op onafhankelijke bevestiging","Controleer verwijdering en herstel"],
+      fr:["Vérifier disponibilité ou intervention","Protection chauffage active","Budget d’écriture insuffisant","Attente de confirmation indépendante","Vérifier suppression et récupération"],
+      it:["Verificare disponibilità o intervento","Protezione riscaldamento attiva","Scritture insufficienti","In attesa di conferma indipendente","Verificare rimozione e ripristino"]
+    };
+    const label = k => (blocks[m.lang] || blocks.en)[["readiness_or_override","heating_protection","write_budget","waiting_for_independent_report","recovery"].indexOf(k)]
+      || l[reasons.includes(k) ? reasons.indexOf(k)+4 : 17];
+    const age = performance.now() - pc.fieldAt;
+    const data = age >= 0 && age < 30000 && pc.field?.entry === pc.entry ? pc.field : null;
+    const when = ts => esc(new Date(ts*1000).toLocaleString(m.lang));
+    const unit = key => ({kelvin_delta:"K",celsius:"°C"})[key] || "";
+    let count = 0;
+    const rows = [["p1p2","P1/P2"],["espaltherma_v2","ESPAltherma v2"],["onecta","Onecta"]].map(([key,title]) => {
+      const row = data?.backends?.[key];
+      const gates = ["supervised","autonomous","removal"].map((gate,i) => {
+        const item = row?.[gate];
+        const fresh = item?.expires > data?.checked + age/1000;
+        const ok = fresh && item?.status === "GO" && item.missing?.length === 0;
+        if (ok) count++;
+        const notes = item?.missing?.map(label) || [l[23]];
+        if (!ok && !notes.length) notes.push(l[18]);
+        if (Number.isFinite(item?.reading)) notes.push(esc(item.reading)+" "+unit(item.unit));
+        if (item?.measured) notes.push(when(item.measured), l[21]+" "+esc(item.reserve));
+        if (item?.events) {
+          notes.push(l[19]+" "+esc(item.cycles)+"/2");
+          for (const e of item.events.slice(-2)) notes.push(when(e.measured)+" · "+esc([e.before,e.requested,e.restored].join(" → "))+" "+unit(e.unit));
+          for (const [k,v] of Object.entries(item.drills)) notes.push(label(k)+" · "+when(v));
+        }
+        if (i===2) for (const [id,f] of Object.entries(row?.originals || {})) {
+          notes.push(esc(get(t.names,id) || id)+" · "+(f.restored ? l[22]+" "+when(f.restored) : f.missing.map(label).join(", ")));
+        }
+        return `<div data-field-gate="${gate}" style="display:grid;grid-template-columns:1fr auto;gap:4px;padding:8px 0;overflow-wrap:anywhere"><b>${l[i+1]}</b><strong style="color:var(--${ok?"success":"warning"}-color)">${ok?"GO":"NO-GO"}</strong><small style="grid-column:1/-1">${notes.join(" · ")}</small></div>`;
+      }).join("");
+      return `<section class="pc-hero" data-field-backend="${key}"><h3>${title}</h3>${gates}</section>`;
+    }).join("");
+    return `<details class="pc-more" data-pc-disclosure="field"${open("field")}><summary><b>${l[0]} · ${count}/9 GO</b></summary><p>${l[20]}</p><div class="pc-hub">${rows}</div></details>`;
+  }
+
   function render(m) {
     const t = T[m.lang] || T.en, {esc, fill} = P.model, attrs = m.control?.attributes || {}, all = attrs.blueprints || {};
     const [manage, reviewAll, one, collapsed, disabled, history, reviewHeading, metadata, configured, nativeLink] = parity[m.lang] || parity.en;
@@ -796,7 +870,7 @@
       return `<div class="pc-hub">${setupStyle}<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button></div>`;
     }
     const native = renderNative(m, t, nativeStatus(m) ? installed : []);
-    return `<div class="pc-hub">${native}<details class="pc-more" data-pc-disclosure="legacy"${open("legacy")}>`
+    return `<div class="pc-hub">${native}${fieldPanel(m,t,open)}<details class="pc-more" data-pc-disclosure="legacy"${open("legacy")}>`
       + `<summary><b>${esc(legacy)}</b><small>${esc(fill(t.summary, {n: installed.length}))} ›</small></summary>`
       + `<div class="pc-hub"><section class="pc-hero"><small>${esc(t.title)}</small><h3>${esc(fill(t.summary, {n: installed.length}))}`
       + (updates ? " · " + esc(fill(t.updates, {n: updates})) : "") + `</h3><p title="${esc(status)}">${esc(manage)} ${esc(t.ha)}</p>`

@@ -107,6 +107,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         user: { is_admin: false }, callWS: async () => ({}) };
     }, D);
     const region = page.getByRole("region", { name: "Prévisions et tarifs" });
+    await page.locator("[data-planner-context] > summary").focus();
+    await page.keyboard.press("Enter");
     await region.waitFor();
     assert.equal(await region.count(), 1);
     const rates = page.getByRole("img", { name: /^Prix publiés .*tarifs en cache$/ });
@@ -219,7 +221,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     }, D.stale);
     await p.locator('summary[data-act="tl"]').click();
     const tile = p.locator('.today-detail-kpis .c-price');
-    assert.match(await p.locator(".today-summary").innerText(),/Plan needs an update/);
+    assert.match(await p.locator(".today-summary").innerText(),/Plan needs an update/i);
     assert.equal(await tile.locator(".tv").innerText(),"—");
     assert.match(await tile.locator(".ts").innerText(),/Waiting for an updated plan/);
     await p.evaluate(fresh => {
@@ -227,7 +229,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       Object.values(fresh.states)[0].last_updated = "recovered";
       c.hass = fresh;
     }, D.fresh);
-    assert.doesNotMatch(await p.locator(".today-summary").innerText(),/Plan needs an update/);
+    assert.doesNotMatch(await p.locator(".today-summary").innerText(),/Plan needs an update/i);
     assert.equal(await tile.locator(".tv").innerText(),"€0.25/kWh");
     assert.equal(await tile.locator(".ts").innerText(),"fixed price");
   } finally { await b.close(); }

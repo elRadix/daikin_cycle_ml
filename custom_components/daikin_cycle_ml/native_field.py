@@ -57,6 +57,7 @@ class Report:
     release: bool = False
     rollback: bool = False
     measured: float = 0
+    drills: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,7 @@ class Sample:
 class FieldProvider:
     """Per-load packet history. New evidence replaces permission immediately."""
     def __init__(self) -> None:
+        self.audit_failed = False
         self.trim: Route | None = None
         self.pins: dict[str, tuple[str, str]] = {}
         self.measured: dict[str, float] = {}

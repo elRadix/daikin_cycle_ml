@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.23.0] - 2026-12-17
+
+### Added
+
+- Control displays nine read-only field acceptance decisions for administrators.
+  Each result shows current evidence or outstanding checks for this installation.
+
 ## [2.22.0] - 2026-12-17
 
 ### Changed

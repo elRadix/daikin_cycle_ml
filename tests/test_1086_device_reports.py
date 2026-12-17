@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
+from custom_components.daikin_cycle_ml.native_acceptance import review, history, completed
 from custom_components.daikin_cycle_ml.native_device import COMMAND, DOMAIN
 from custom_components.daikin_cycle_ml.native_execution import FEATURE
 from custom_components.daikin_cycle_ml.native_runtime import NativeRuntime
@@ -115,28 +116,29 @@ async def test_denials(hass, tmp_path, freezer):
     await s.call(first, "invalid_device_report", Ed25519PrivateKey.generate())
     await s.call(first)
     await s.call(first, "replayed_report")
-    await s.call(await s.packet(2), "stale_measurement")
+    await s.call(await s.packet(2, drills={"stop": True}), "invalid_drills")
+    await s.call(await s.packet(3), "stale_measurement")
     tick(s, freezer)
     await s.call(first, "wrong_channel")
-    await s.call(await s.packet(3, cached=True), "invalid_report")
-    await s.call(await s.packet(4, rows=[["K",51]]), "invalid_measurement")
+    await s.call(await s.packet(4, cached=True), "invalid_report")
+    await s.call(await s.packet(5, rows=[["K",51]]), "invalid_measurement")
     tick(s, freezer)
-    await s.call(await s.packet(5, 53), "packet_mismatch")
+    await s.call(await s.packet(6, 53), "packet_mismatch")
     tick(s, freezer)
     s.pin["ram_only"] = False
     s.save()
-    await s.call(await s.packet(6), "invalid_limits")
+    await s.call(await s.packet(7), "invalid_limits")
     tick(s, freezer)
     s.pin["ram_only"] = True
     s.save()
-    await s.call(await s.packet(7))
+    await s.call(await s.packet(8))
     tick(s, freezer)
-    await s.call(await s.packet(8, exclusive=False), "field_authority_missing")
+    await s.call(await s.packet(9, exclusive=False), "field_authority_missing")
     assert await s.scan() == "qualification_required"
     tick(s, freezer)
-    await s.call(await s.packet(9))
+    await s.call(await s.packet(10))
     s.path.write_text("invalid")
-    await s.call(error="untrusted_route", packet=await s.packet(10))
+    await s.call(error="untrusted_route", packet=await s.packet(12))
     assert not s.owner.field.samples
     s.save()
     tick(s, freezer)
@@ -147,16 +149,25 @@ async def test_denials(hass, tmp_path, freezer):
 
 
 @pytest.mark.parametrize("name", [MILD, HOT, SUN])
-async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name):
+async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkeypatch):
     from dataclasses import replace
     s = await reporter(hass, tmp_path, freezer, name)
+    # Executor threads do not inherit the fixture clock.
+    from custom_components.daikin_cycle_ml import native_fleet
+    monkeypatch.setattr(native_fleet, "time", NS(time=Mock(return_value=time.time())))
     owner = Owner(s)
     s.owner.field.owners[s.scope["binding"]] = owner
     s.pin["retirement"] = True
+    s.pin["field_since"] = time.time()-2
+    backend = s.scope["backend"]
+
+    async def retirement():
+        return (await review(s.runtime))["backends"][backend]["removal"]
     s.save()
     await s.call(await s.packet(1))
     tick(s, freezer)
     await s.call(await s.packet(2))
+    assert (await retirement())["status"] == "NO-GO"
     await disable(s, owner)
     del s.owner.field.owners[s.scope["binding"]]
     assert await s.scan() == "configuration_owner_changed"
@@ -174,6 +185,14 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name):
     owner.doc = replace(owner.doc, state="enabled")
     assert await s.scan() == "restored"
     assert len(calls) == 1 and len(owner.operations) == 2
+    tick(s, freezer)
+    await s.call(await s.packet(4))
+    assert (await retirement())["missing"] == ["edit_refused"]
+    tick(s, freezer)
+    await s.call(await s.packet(5, drills={"edit_refused": time.time()}))
+    assert (await retirement())["status"] == "GO"
+    del s.owner.field.owners[s.scope["binding"]]
+    assert (await retirement())["missing"] == ["owner"]
 
 
 @blueprint.HASS
@@ -190,7 +209,15 @@ async def test_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backe
         await hass.async_block_till_done(wait_background_tasks=True)
         s = await wire(hass, tmp_path, NS(), FEATURE, entry.entry_id)
         s.pin["ram_only"] = backend == V2
-        s.pin["expires"] = time.time() + 3600
+        s.pin["expires"] = time.time() + 5000
+        s.pin["field_since"] = time.time()
+        async def panel():
+            data = await call(hass, entry, "field_status", user=hass_admin_user.id)
+            assert data["entry"] == entry.entry_id and len(data["backends"]) == 3
+            assert "public_key" not in str(data) and sensor not in str(data)
+            return data["backends"][backend]
+
+        assert (await panel())["supervised"]["status"] == "NO-GO"
         s.save()
         view = runtime.status["commissioning"]
         baseline = view["baseline"]
@@ -212,7 +239,11 @@ async def test_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backe
         s.save()
         await sample(2, baseline)
         await sample(3, baseline)
+        check = await panel()
+        assert check["supervised"]["status"] == "GO", check
+        assert check["autonomous"]["status"] == "NO-GO" and not writes
         await command("select_" + mode)
+        assert (await panel())["supervised"]["missing"] == ["pending"]
         assert len(writes) == 1, runtime.status
         wanted = runtime.provider.wanted.magnitude
         await sample(4, wanted)
@@ -255,9 +286,30 @@ async def test_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backe
             await sample(12, wanted)
             await sample(13, wanted)
             assert runtime.status["phase"] == "held"
-            await command("stop_unattended")
-            await sample(14, baseline)
+            await sample(14, wanted, release=True)
             await sample(15, baseline)
+            await sample(16, baseline)
+            # Let the observed bridge changes age out. Keep the room in the deadband.
+            freezer.tick(1801)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            publish(baseline)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            attrs = dict(cycle.attributes)
+            attrs["automation"] = dict(attrs["automation"], room_c=21)
+            hass.states.async_set(cycle.entity_id, cycle.state, attrs)
+            entry.runtime_data.data.last_sample_ts = entry.runtime_data.data.last_success_ts = time.time()
+            hass.states.async_set(BUDGET, "80")
+            await runtime.tracker._on_hold_check()
+            await sample(17, baseline)
+            drills = {k: time.time() for k in ("override", "outage", "restart", "stop")}
+            await sample(18, baseline, drills=drills)
+            check = await panel()
+            assert check["autonomous"]["status"] == "GO", check
+            assert check["autonomous"]["cycles"] == 2
+            assert len(check["autonomous"]["events"]) == 2
+            s.path.unlink()
+            assert (await panel())["autonomous"]["status"] == "NO-GO"
+            await command("stop_unattended")
             assert len(writes) == 4
         assert not (await runtime.journal.read()).autonomy
     finally:
@@ -287,7 +339,19 @@ async def test_gateway_sender(hass, tmp_path, freezer, name):
     event.update(binding=s.scope["binding"], source=s.scope["source"])
     with pytest.raises(ValueError):
         await client.publish(dict(event, cached=True))
+    binding = s.scope["binding"]
+    now = time.time()
+    with pytest.raises(ValueError, match="invalid incident"):
+        client.observe_incident("other", "stop", now)
+    with pytest.raises(ValueError, match="unmatched"):
+        client.observe_incident(binding, "restart", now, resolved=True, safe=True)
+    for kind in ("stop", "outage", "override", "restart", "edit_refused"):
+        client.observe_incident(binding, kind, now-2)
+        client.observe_incident(binding, kind, now-1, resolved=True, safe=kind != "outage")
+    client.observe_incident(binding, "override", now)
     assert await client.publish(event) == {"received": 1}
+    received = dict(s.owner.field.samples[name].report.drills)
+    assert received == {"stop": now-1, "restart": now-1, "edit_refused": now-1}
     assert await s.scan() == "fresh_reports_required"
 
 
@@ -352,3 +416,41 @@ async def test_supervised_signed_trial(hass, tmp_path, monkeypatch, freezer, bac
         assert runtime.status["phase"] == "restored" and len(writes) == 2
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_cycle_evidence_is_bounded_and_scoped(hass, tmp_path, freezer):
+    from unittest.mock import AsyncMock
+    from custom_components.daikin_cycle_ml.native_journal import Record
+    from custom_components.daikin_cycle_ml.native_provider import Blocked
+
+    s = await reporter(hass, tmp_path, freezer, HOT)
+    for n in range(12):
+        await hass.async_add_executor_job(history, s.journal, "a", {"revision": n})
+    rows = await hass.async_add_executor_job(history, s.journal, "a", {"revision": 11})
+    assert [r["revision"] for r in rows] == list(range(2, 12))
+    assert not await hass.async_add_executor_job(history, s.journal, "b")
+    row = Record("one", "original", command=json.dumps(dict(before=1, wanted=2, unit="K")))
+    field = s.owner.field
+    runtime = NS(live=s.owner, provider=NS(signed_trial=False), journal=s.journal,
+                 hass=NS(async_add_executor_job=AsyncMock(side_effect=OSError)))
+    await completed(runtime, row)
+    runtime.hass.async_add_executor_job.assert_not_called()
+    runtime.provider.signed_trial = True
+    field.samples[FEATURE] = NS(report=NS(measured=1, readings=(1,)))
+    field.pins[FEATURE] = "route", "pin"
+    await completed(runtime, row)
+    assert field.audit_failed
+    s.runtime.current = lambda: False
+    with pytest.raises(Blocked, match="runtime_offline"):
+        await review(s.runtime)
+
+
+async def test_unqualified_and_local_only_routes(hass, tmp_path, freezer):
+    s = await reporter(hass, tmp_path, freezer, HOT)
+    s.owner.routes["local"] = NS(backend="ha")
+    s.save()
+    assert (await review(s.runtime))["backends"]["espaltherma_v2"]["removal"]["missing"] == ["reports"]
+    await s.call(await s.packet(1))
+    tick(s, freezer)
+    await s.call(await s.packet(2))
+    assert (await review(s.runtime))["backends"]["espaltherma_v2"]["removal"]["missing"] == ["invalid_window"]

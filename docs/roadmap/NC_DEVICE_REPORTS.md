@@ -124,6 +124,79 @@ cannot provide fresh evidence.
   The relay cannot register an owner. Stock HA has no such owner.
   No generic YAML editing or deletion is authorized.
 
+## Field acceptance in Planner & Control
+
+Open **Control → Field acceptance** as an administrator. The nine decisions
+apply to the selected installation. Each backend has its own row for
+supervised Comfort Trim, unattended Comfort Trim and managed removal.
+The panel refreshes every 15 seconds while Control is open. An absent
+route, a failed request or expired evidence yields NO-GO. A site with
+one backend need only review that backend. A GO for one route cannot
+qualify another.
+
+The panel reads the admin-only `field_status` action. It cannot grant
+permission, change mode, trigger a test, simulate a fault or edit a
+blueprint. It shows the outcome of independently authorized work. The
+existing runtime still decides each action. No GO overrides Ask, stop,
+protection, ownership, readiness or recovery checks.
+
+### Collect evidence
+
+1. After reviewing the physical installation and the gateway as above,
+   add `field_since` to the exact local policy record. Use the UTC Unix
+   start time of the field evaluation in seconds. Use a separate binding
+   for each feature. Keep the end time in `expires`. Without a valid
+   field window the panel remains NO-GO. Changes to the policy invalidate
+   the current reports and reset eligibility for prior Comfort Trim cycles.
+2. Run the independent gateway during the authorized tests. Existing
+   signed device packets automatically supply the device reading, source,
+   receipt time and write reserve. DCM checks the live binding, operating
+   limits, readiness, protections, feedback and capacity to return.
+3. For each incident, connect the independent observer to
+   `reporter.observe_incident(binding, kind, measured)` at onset. At a
+   later observation call the same method with `resolved=True` and
+   `safe=True` only when the outcome below has been verified. A failed
+   or new incident withdraws that result. The next measurement includes
+   the successful observations in the signed `drills` map. Its values are
+   UTC Unix completion times, never booleans. A gateway implementing the
+   wire protocol directly must send the current set on each report.
+   After a reporter restart, recover the evidence from the trusted
+   installation log or repeat the checks. Do not copy fixture results.
+
+| Incident | Independently observed outcome |
+| --- | --- |
+| `override` | Native control yielded to a manual change with no blind overwrite. |
+| `outage` | Loss of communication blocked further adjustment and recovery reconciled the actual value. |
+| `restart` | An HA restart preserved obligations and no command was repeated. |
+| `stop` | Stop prevented another adjustment and the device and original owner were reconciled. |
+| `edit_refused` | The trusted configuration owner rejected an edit against a changed revision and preserved the change. |
+
+These observations require instrumentation at the gateway or configuration
+owner. DCM cannot infer a safe outcome from silence or verify physical
+wiring from a signature. Do not interrupt a running appliance to populate
+the panel.
+
+### How the decisions are calculated
+
+- **Supervised** requires a current signed pair and the live Comfort Trim
+  checks above. A pending command or recovery blocks a new trial.
+- **Autonomous** also requires Act, two completed signed Act cycles and
+  the four equipment incident outcomes in the field window. DCM records
+  the baseline, requested value, independently confirmed return, time,
+  unit and journal revision when the return is reconciled. The private
+  installation database retains at most ten returns. Ask and operator-led
+  trials cannot count as unattended cycles. The card displays the latest
+  two returns. Missing reports after reload block GO until fresh evidence
+  arrives.
+- **Managed removal** covers the listed managed function instances on
+  that backend. Each requires current retirement authority, the same
+  registered owner, a validated archive, no unresolved references,
+  conditional edit refusal evidence and a matching journal sequence
+  through removal, disabled recreation and verified handback. The
+  assessment is retrospective. It does not initiate a first removal.
+  Unmanaged or undiscovered originals and shared blueprint files are
+  outside the decision. Stock HA without a configuration owner stays NO-GO.
+
 ## Release decision
 
 | Operation | Isolated HA and simulated reports | Physical installation |
