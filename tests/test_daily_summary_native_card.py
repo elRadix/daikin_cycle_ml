@@ -241,6 +241,52 @@ def test_card_version_matches_changelog(out):
 
 # ---------- Chromium: the real custom element ----------
 
+def _event_only_case(rows: list | None = None, events: dict | None = None) -> dict:
+    case = _fixture("en")
+    sid = "sensor.daikin_cycle_ml_daily_summary_recent"
+    case["states"][sid]["attributes"].update({
+        "days": rows or [],
+        "events_by_day": events if events is not None else {
+            "2026-11-18": {"defrost_events": 2, "buh_min": 12},
+        },
+    })
+    return case
+
+
+def test_events_without_cycle_rows_do_not_create_cycle_history() -> None:
+    row = {"day": "2026-11-19", "mode": "heating", "cycles": 2,
+           "runs": 2, "dur_min": 60, "dur_max": 32, "quality_avg": 90, "defrost": 1}
+    cases = {
+        "events_only": _event_only_case(),
+        "defrost_only": _event_only_case([], {"2026-11-18": {"defrost_events": 2}}),
+        "cycle_only": _event_only_case([row], {}),
+        "mixed": _event_only_case([row], {
+            "2026-11-18": {"defrost_events": 2, "buh_min": 12},
+            "2026-11-19": {"defrost_events": 3, "buh_min": 5},
+            "2026-11-17": {"defrost_events": 0, "buh_min": 0},
+            "invalid": {"defrost_events": 12},
+        }),
+        "empty": _event_only_case([], {}),
+    }
+    out = _run(cases)["cases"]
+    only = out["events_only"]
+    assert only["stats"]["defrosts"] == 2 and only["stats"]["buh_min"] == 12
+    assert only["stats"]["days"] == 0 and only["stats"]["quality"] is None
+    assert only["html"]["events"].count('data-day="2026-11-18"') == 2
+    assert "No daily data yet" in only["html"]["cycles"] and "<svg viewBox" not in only["html"]["cycles"]
+    assert "No daily data yet" in only["html"]["duration"]
+    assert "No daily data yet" in only["html"]["quality"]
+    assert out["defrost_only"]["stats"]["buh_known"] is False
+    mixed = out["mixed"]
+    assert mixed["stats"]["defrosts"] == 5 and mixed["stats"]["buh_min"] == 17
+    for key in ("cycles", "minutes", "quality", "days", "avg_run", "cycles_per_day"):
+        assert mixed["stats"][key] == out["cycle_only"]["stats"][key], key
+    assert 'data-day="2026-11-18"' in mixed["html"]["events"]
+    assert 'data-day="2026-11-18"' not in mixed["html"]["cycles"]
+    assert 'data-day="2026-11-17"' not in mixed["html"]["events"]
+    assert "No daily data yet" in out["empty"]["html"]["events"]
+
+
 BROWSER = r"""
 const { chromium } = require('playwright'); const fs = require('fs');
 const D = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -251,7 +297,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
   await p.addScriptTag({ content: "customElements.define('ha-card', class extends HTMLElement {});"
     + "customElements.define('ha-form', class extends HTMLElement { set data(v){ this._d = v; } get data(){ return this._d; } });" });
   await p.addScriptTag({ content: fs.readFileSync(D.card, 'utf8') });
-  const res = await p.evaluate(async (s) => {
+  const res = await p.evaluate(async ([s, events]) => {
     const out = {};
     const el = document.createElement('daikin-daily-summary-card');
     try { el.setConfig({ default_tab: 'nope' }); out.badTab = 'no error'; } catch (e) { out.badTab = e.message; }
@@ -289,8 +335,14 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
     out.schema = form.schema.map((x) => x.name); out.formWin = form.data.window;
     form.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { window: '30', title: '', tabs: [], default_tab: 'quality' } } }));
     out.changed = changed;
+    el.hass = {...el.hass, states: events.states, entities: events.entities};
+    R().querySelector('[data-tab="events"]').click();
+    R().querySelector('.hit[data-day="2026-11-18"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    out.eventTiles = [...R().querySelectorAll('.detail .tile')].map(e => [e.querySelector('.tl').textContent, e.querySelector('.tv').textContent]);
+    R().querySelector('[data-tab="duration"]').click();
+    out.noCycleChart = !R().querySelector('.chart');
     return out;
-  }, D.states);
+  }, [D.states, D.events]);
   res.errors = errors;
   process.stdout.write(JSON.stringify(res)); await b.close();
 })().catch((e) => { process.stderr.write(String(e)); process.exit(1); });
@@ -306,7 +358,7 @@ def _playwright() -> bool:
 def test_card_in_chromium():
     proc = subprocess.run(
         ["node", "-e", BROWSER], capture_output=True, text=True, timeout=180, check=False,
-        input=json.dumps({"card": str(CARD), "states": _fixture("en")}),
+        input=json.dumps({"card": str(CARD), "states": _fixture("en"), "events": _event_only_case()}),
     )
     assert proc.returncode == 0, proc.stderr
     r = json.loads(proc.stdout)
@@ -315,6 +367,8 @@ def test_card_in_chromium():
     assert r["first"] == "today" and r["afterClick"] == "cycles" and r["win"] == "15"
     assert r["detail"] is True and r["closed"] is True
     assert r["bwTab"] == "quality" and r["bwDetail"] is True
+    assert r["eventTiles"] == [["Backup heater (min)", "12"], ["Defrosts", "2"]]
+    assert r["noCycleChart"]
     assert r["durationFits"]
     assert "Avg run segment" in r["durationText"] and "Longest run segment" in r["durationText"]
     assert "not full runs" in r["durationText"]

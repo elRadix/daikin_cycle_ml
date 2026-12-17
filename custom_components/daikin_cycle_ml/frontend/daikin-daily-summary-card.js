@@ -493,15 +493,17 @@
   function buildDays(attrs) {
     const rows = Array.isArray(attrs && attrs.days) ? attrs.days : [];
     const ev = (attrs && attrs.events_by_day) || {};
-    const by = {};
+    const by = new Map();
+    const dayRow = (day, eventsOnly) => ({
+      day, eventsOnly, cycles: 0, runs: 0, dur_min: 0, dur_max: 0,
+      q_sum: 0, q_w: 0, quality: null, q_run: null, q_versions: new Set(), run_versions: new Set(), buh: 0, defrost: 0,
+      buh_min: null, defrost_events: null,
+      modes: { heating: null, dhw: null, cooling: null },
+    });
     for (const r of rows) {
       if (!r || !r.day) continue;
-      const d = by[r.day] || (by[r.day] = {
-        day: r.day, cycles: 0, runs: 0, dur_min: 0, dur_max: 0,
-        q_sum: 0, q_w: 0, quality: null, q_run: null, q_versions: new Set(), run_versions: new Set(), buh: 0, defrost: 0,
-        buh_min: null, defrost_events: null,
-        modes: { heating: null, dhw: null, cooling: null },
-      });
+      if (!by.has(r.day)) by.set(r.day, dayRow(r.day, false));
+      const d = by.get(r.day);
       const cyc = num(r.cycles) || 0;
       const runs = num(r.runs) !== null ? num(r.runs) : cyc;
       const dur = num(r.dur_min) || 0;
@@ -523,7 +525,14 @@
       const m = MODES.includes(r.mode) ? r.mode : null;
       if (m) d.modes[m] = { cycles: cyc, runs, dur_min: dur, quality: q, dur_max: num(r.dur_max) || 0 };
     }
-    return Object.values(by).map((d) => {
+    // Recorder can have real events on a day without any cycle data.
+    for (const [day, e] of Object.entries(ev)) {
+      if (!by.has(day) && /^\d{4}-\d{2}-\d{2}$/.test(day)
+          && (nonnegative(e?.buh_min) > 0 || nonnegative(e?.defrost_events) > 0)) {
+        by.set(day, dayRow(day, true));
+      }
+    }
+    return Array.from(by.values()).map((d) => {
       d.quality = d.q_w > 0 ? d.q_sum / d.q_w : null;
       if (d.quality !== null) d.q_run = null;
       const versions = d.quality !== null ? d.q_versions : d.run_versions;
@@ -531,8 +540,8 @@
       d.avg_run = d.runs > 0 ? d.dur_min / d.runs : null;
       const e = ev[d.day];
       if (e) {
-        d.buh_min = num(e.buh_min);
-        d.defrost_events = num(e.defrost_events);
+        d.buh_min = d.eventsOnly ? nonnegative(e.buh_min) : num(e.buh_min);
+        d.defrost_events = d.eventsOnly ? nonnegative(e.defrost_events) : num(e.defrost_events);
       }
       d.defrosts = Math.max(d.defrost, d.defrost_events || 0);
       return d;
@@ -542,14 +551,16 @@
   /* period statistics over the window (#436: quality = all cycles) */
   function periodStats(days) {
     const s = {
-      days: days.length, cycles: 0, runs: 0, minutes: 0, q_sum: 0, q_w: 0,
-      buh_min: 0, buh_days: 0, defrosts: 0, longest: 0,
+      days: days.filter((d) => !d.eventsOnly).length, cycles: 0, runs: 0, minutes: 0, q_sum: 0, q_w: 0,
+      buh_min: 0, buh_days: 0, defrosts: 0, longest: 0, buh_known: false, defrost_known: false,
       mode_min: { heating: 0, dhw: 0, cooling: 0 }, mode_cycles: { heating: 0, dhw: 0, cooling: 0 },
       good: 0, mid: 0, low: 0, best: null, worst: null, quality_mixed: false,
     };
     for (const d of days) {
       s.cycles += d.cycles; s.runs += d.runs; s.minutes += d.dur_min;
       s.q_sum += d.q_sum; s.q_w += d.q_w;
+      s.buh_known ||= !d.eventsOnly || d.buh_min !== null;
+      s.defrost_known ||= !d.eventsOnly || d.defrost_events !== null;
       s.buh_min += d.buh_min || 0;
       if ((d.buh_min || 0) > 0 || d.buh > 0) s.buh_days += 1;
       s.defrosts += d.defrosts; s.longest = Math.max(s.longest, d.dur_max);
@@ -939,15 +950,18 @@
     return `<div class="detail" role="dialog"><div class="dh"><b>${esc(f.wd(d.day))} ${esc(f.dm(d.day))}</b>`
       + `<button class="x" data-act="close" aria-label="${esc(t.close)}">✕</button></div>`
       + `<div class="tiles">`
-      + (d.quality === null && d.q_run !== null
-        ? tile(t.quality, f.n0(d.q_run), qColor(d.q_run), t.carried)
-        : tile(t.quality, d.quality === null ? "—" : f.n0(d.quality), qColor(d.quality)))
-      + tile(t.cycles, f.n0(d.cycles))
-      + tile(t.runtime, f.dur(d.dur_min))
-      + tile(t.avg_run, f.dur(d.avg_run), null, open ? t.day_open : "")
-      + tile(t.longest, f.dur(d.dur_max))
-      + tile(t.buh_min, d.buh_min === null ? f.n0(d.buh) + " ×" : f.n0(d.buh_min), (d.buh_min || d.buh) ? C.buh : null)
-      + tile(t.defrost_events, f.n0(d.defrosts), d.defrosts ? C.defrost : null)
+      + (d.eventsOnly ? "" :
+        (d.quality === null && d.q_run !== null
+          ? tile(t.quality, f.n0(d.q_run), qColor(d.q_run), t.carried)
+          : tile(t.quality, d.quality === null ? "—" : f.n0(d.quality), qColor(d.quality)))
+        + tile(t.cycles, f.n0(d.cycles))
+        + tile(t.runtime, f.dur(d.dur_min))
+        + tile(t.avg_run, f.dur(d.avg_run), null, open ? t.day_open : "")
+        + tile(t.longest, f.dur(d.dur_max)))
+      + (d.eventsOnly && d.buh_min === null ? "" : tile(t.buh_min,
+        d.buh_min === null ? f.n0(d.buh) + " ×" : f.n0(d.buh_min), (d.buh_min || d.buh) ? C.buh : null))
+      + (d.eventsOnly && d.defrost_events === null ? "" :
+        tile(t.defrost_events, f.n0(d.defrosts), d.defrosts ? C.defrost : null))
       + `</div>${modes ? `<div class="modes">${modes}</div>` : ""}</div>`;
   }
 
@@ -1077,11 +1091,11 @@
   function renderOverview(days, ps, m, t, f, ui) {
     let s = `<div class="tiles">`
       + tile(t.avg_quality, ps.quality === null ? "—" : f.n0(ps.quality), qColor(ps.quality))
-      + tile(t.cycles, f.n0(ps.cycles), null, f.n1(ps.cycles_per_day) + " " + t.per_day)
-      + tile(t.runtime, f.hours(ps.minutes))
+      + tile(t.cycles, ps.days ? f.n0(ps.cycles) : "—", null, ps.days ? f.n1(ps.cycles_per_day) + " " + t.per_day : "")
+      + tile(t.runtime, f.hours(ps.days ? ps.minutes : null))
       + tile(t.avg_run, f.dur(ps.avg_run))
-      + tile(t.buh_min, f.n0(ps.buh_min), ps.buh_min ? C.buh : null)
-      + tile(t.defrost_events, f.n0(ps.defrosts), ps.defrosts ? C.defrost : null)
+      + tile(t.buh_min, f.n0(ps.buh_known ? ps.buh_min : null), ps.buh_min ? C.buh : null)
+      + tile(t.defrost_events, f.n0(ps.defrost_known ? ps.defrosts : null), ps.defrosts ? C.defrost : null)
       + `</div>`;
     const tot = MODES.reduce((a, k) => a + ps.mode_min[k], 0);
     if (tot > 0) {
@@ -1139,7 +1153,8 @@
   }
 
   function renderEvents(days, ps, t, f, ui) {
-    const perCycle = (x) => (ps.cycles > 0 ? f.n1(x / ps.cycles) : "—");
+    const defrostPerCycle = ps.cycles > 0 && !days.some((d) => d.eventsOnly && d.defrosts > 0)
+      ? f.n1(ps.defrosts / ps.cycles) : "—";
     return `<div class="sect">${esc(t.events_chart)}</div>`
       + barChart(days, [
         { key: "defrost", color: C.defrost, get: (d) => d.defrosts },
@@ -1149,8 +1164,8 @@
         { key: "buh", color: C.buh, get: (d) => d.buh_min || 0 },
       ], { tick: (v) => f.n0(v), label: (v) => f.n0(v), avg: null }, f, ui.day)
       + legend([{ c: C.buh, l: t.buh_min }])
-      + `<div class="tiles">` + tile(t.defrost_events, f.n0(ps.defrosts), ps.defrosts ? C.defrost : null, perCycle(ps.defrosts) + " " + t.per_cycle)
-      + tile(t.buh_min, f.n0(ps.buh_min), ps.buh_min ? C.buh : null, f.n0(ps.buh_days) + " " + t.days) + `</div>`;
+      + `<div class="tiles">` + tile(t.defrost_events, f.n0(ps.defrost_known ? ps.defrosts : null), ps.defrosts ? C.defrost : null, defrostPerCycle + " " + t.per_cycle)
+      + tile(t.buh_min, f.n0(ps.buh_known ? ps.buh_min : null), ps.buh_min ? C.buh : null, f.n0(ps.buh_days) + " " + t.days) + `</div>`;
   }
 
   function render(m, config, ui) {
@@ -1172,6 +1187,8 @@
     if (!m.ok) return head + `<div class="body"><div class="note warn">⚠️ ${esc(t.not_found)}</div></div>`;
     const days = m.allDays.slice(-ui.win);
     const ps = periodStats(days);
+    const cycleDays = days.filter((d) => !d.eventsOnly);
+    const shownDays = tab === "events" || tab === "overview" ? days : cycleDays;
     const showWin = tab !== "today";
     let s = head + `<div class="tabs n${tabs.length}" role="tablist">`
       + tabs.map((k) => `<button role="tab" class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" data-act="tab" data-tab="${k}">${esc(t["tab_" + k])}</button>`).join("")
@@ -1181,20 +1198,20 @@
         + `<span class="muted">${days.length ? esc(f.dm(days[0].day)) + " → " + esc(f.dm(days[days.length - 1].day)) : ""}</span></div>`;
     }
     if (tab === "today") s += renderToday(m, t, f, ui);
-    else if (!days.length) s += `<div class="note">ℹ️ ${esc(t.no_data)}</div>`;
-    else if (tab === "overview") s += renderOverview(days, ps, m, t, f, ui);
-    else if (tab === "quality") s += renderQuality(days, ps, t, f, ui);
-    else if (tab === "cycles") s += renderCycles(days, ps, t, f, ui);
-    else if (tab === "duration") s += renderDuration(days, ps, t, f, ui);
+    else if (!shownDays.length) s += `<div class="note">ℹ️ ${esc(t.no_data)}</div>`;
+    else if (tab === "overview") s += renderOverview(cycleDays, ps, m, t, f, ui);
+    else if (tab === "quality") s += renderQuality(cycleDays, ps, t, f, ui);
+    else if (tab === "cycles") s += renderCycles(cycleDays, ps, t, f, ui);
+    else if (tab === "duration") s += renderDuration(cycleDays, ps, t, f, ui);
     else if (tab === "events") s += renderEvents(days, ps, t, f, ui);
-    const selectedDay = showWin && days.find((d) => d.day === ui.day);
-    if (showWin && days.length) {
+    const selectedDay = showWin && shownDays.find((d) => d.day === ui.day);
+    if (showWin && shownDays.length) {
       s += dayDetail(selectedDay || null, t, f);
       if (!ui.day && tab !== "overview") s += `<div class="hint">👆 ${esc(t.tap_day)}</div>`;
     }
     if (config.show_help !== false) {
       const help = [t["h_" + tab]];
-      if (days.length && (selectedDay || ["overview", "cycles", "duration"].includes(tab))) help.push(t.run_segment_help);
+      if (cycleDays.length && ((selectedDay && !selectedDay.eventsOnly) || ["overview", "cycles", "duration"].includes(tab))) help.push(t.run_segment_help);
       if (help.some(Boolean)) s += `<div class="help">💡 ${esc(help.filter(Boolean).join(" "))}</div>`;
     }
     return s + `</div>`;
