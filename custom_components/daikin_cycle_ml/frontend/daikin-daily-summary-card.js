@@ -1196,9 +1196,11 @@
     const cycleDays = days.filter((d) => !d.eventsOnly);
     const shownDays = tab === "events" || tab === "overview" ? days : cycleDays;
     const showWin = tab !== "today";
-    let s = head + `<div class="tabs n${tabs.length}" role="tablist">`
-      + tabs.map((k) => `<button role="tab" class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" data-act="tab" data-tab="${k}">${esc(t["tab_" + k])}</button>`).join("")
-      + `</div><div class="body">`;
+    let s = head + `<div class="tabs n${tabs.length}" role="tablist" aria-label="${esc(t.title)}">`
+      + tabs.map((k) => `<button type="button" role="tab" id="ds-tab-${k}" aria-controls="ds-panel"`
+        + ` class="tab${k === tab ? " on" : ""}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}"`
+        + ` data-act="tab" data-tab="${k}">${esc(t["tab_" + k])}</button>`).join("")
+      + `</div><div class="body" id="ds-panel" role="tabpanel" aria-labelledby="ds-tab-${tab}" tabindex="0">`;
     if (showWin) {
       s += `<div class="wins">` + WINDOWS.map((w) => `<button class="win${w === ui.win ? " on" : ""}" data-act="win" data-win="${w}">${w} ${esc(t.d)}</button>`).join("")
         + `<span class="muted">${days.length ? esc(f.dm(days[0].day)) + " → " + esc(f.dm(days[days.length - 1].day)) : ""}</span></div>`;
@@ -1225,7 +1227,7 @@
 
   const STYLE = `
     :host { display: block; }
-    ha-card { overflow: hidden; }
+    ha-card { display: block; overflow: hidden; }
     .head { display:flex; gap:12px; align-items:center; padding:14px 14px 12px; }
     .ic { width:42px; height:42px; border-radius:12px; background:#08779e; color:white; display:grid; place-items:center; flex:none; }
     .hm { min-width:0; flex:1; }
@@ -1241,13 +1243,19 @@
     .tabs.n5 { grid-template-columns: repeat(5, 1fr); } .tabs.n4 { grid-template-columns: repeat(4, 1fr); }
     .tabs.n3 { grid-template-columns: repeat(3, 1fr); } .tabs.n2 { grid-template-columns: repeat(2, 1fr); }
     .tabs.n1 { grid-template-columns: 1fr; }
-    @container (max-width: 540px) { .tabs, .tabs.n5, .tabs.n4 { grid-template-columns: repeat(3, 1fr); } }
+    @container (max-width: 540px) {
+      .tabs, .tabs.n5, .tabs.n4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .tabs .tab { padding-inline: 3px; }
+    }
+    @container (max-width: 17em) {
+      .tabs, .tabs.n5, .tabs.n4, .tabs.n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     .tab { min-width: 0; overflow: hidden; text-overflow: ellipsis; border: 0; background: none; padding: 8px 10px; cursor: pointer; font: inherit;
       font-size: .86em; font-weight: 700; color: var(--secondary-text-color); border-bottom: 3px solid transparent;
       border-radius: 8px 8px 0 0; min-height: 40px; }
     .tab.on { color: var(--primary-text-color); border-bottom-color: var(--dcm-accent, #0097E0);
       background: var(--secondary-background-color); }
-    .tab:focus-visible, .win:focus-visible, .alert:focus-visible, .bw:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); }
+    .tab:focus-visible, .win:focus-visible, .alert:focus-visible, .bw:focus-visible, #ds-panel:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); }
     .body { padding: 12px 14px 14px; }
     .wins { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
     .win { border: 1px solid var(--divider-color); background: none; border-radius: 14px; padding: 4px 12px;
@@ -1420,6 +1428,7 @@
         if (window.addEventListener) window.addEventListener("dcm-setup-ready", () => { this._sig = null; this._draw(); }, { once: true });
         this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
         this.shadowRoot.addEventListener("keydown", (ev) => {
+          if (this._onTabKey(ev)) return;
           if ((ev.key === "Enter" || ev.key === " ") && ev.target && ev.target.getAttribute && ev.target.getAttribute("role") === "button") {
             ev.preventDefault(); this._onClick(ev);
           }
@@ -1439,6 +1448,28 @@
         root, diagBox: this._diagBox, headerSettings: true, info: () => this._diagInfo, entry: dcmDiagEntry });
     }
     if (this._setup) this._setup.draw();
+    }
+
+    _onTabKey(ev) {
+      const current = ev.target;
+      const list = current?.closest?.('[role="tablist"]');
+      if (!list || current.getAttribute("role") !== "tab"
+          || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key)
+          || ev.altKey || ev.ctrlKey || ev.metaKey) return false;
+      const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+      const i = tabs.indexOf(current);
+      if (i < 0) return false;
+      const next = ev.key === "Home" ? 0 : ev.key === "End" ? tabs.length - 1
+        : (i + (ev.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      ev.preventDefault();
+      const tab = tabs[next].dataset.tab;
+      if (tab !== current.dataset.tab) {
+        this._ui.tab = tab;
+        this._ui.day = null;
+        this._draw();
+        this.shadowRoot.getElementById("ds-tab-" + tab)?.focus();
+      }
+      return true;
     }
 
     _onClick(ev) {
