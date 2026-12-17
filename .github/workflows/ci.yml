@@ -213,6 +213,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docs_only == 'false' && needs.changes.outputs.shard_count != '0'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -239,7 +240,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ci-shard"
           python -m pytest -q --no-header -o addopts='' --timeout=120 \
-            -n auto --dist loadfile -p scripts.ci_shards \
+            -n auto --dist loadfile --durations=15 -p scripts.ci_shards \
             --cov --cov-branch --cov-fail-under=0 --cov-report=
           test -s "$DCM_SHARD_MANIFEST" && test -s "$COVERAGE_FILE"
       - uses: actions/upload-artifact@v4

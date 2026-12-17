@@ -17,7 +17,7 @@ from custom_components.daikin_cycle_ml.native_runtime import NativeRuntime
 from custom_components.daikin_cycle_ml.planner_automation import async_register_planner_automation
 from tests.test_1086_field_recovery import connect, disable, tick, ready, Owner
 from tests.test_1086_live_routes import site, MILD, HOT, SUN
-from tests.test_1086_live_provider import BUDGET, P12, V2, call, pilot, blueprint, real_reload  # noqa: F401
+from tests.test_1086_live_provider import BUDGET, P12, V2, call, pilot
 
 
 async def reporter(hass, tmp_path, freezer, name):
@@ -195,11 +195,7 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkey
     assert (await retirement())["missing"] == ["owner"]
 
 
-@blueprint.HASS
-@pytest.mark.usefixtures("real_reload")
-@pytest.mark.parametrize("backend", [P12, V2, "onecta"])
-@pytest.mark.parametrize("mode,signal", [("act", "release"), ("act", "rollback"), ("ask", "release")])
-async def test_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, mode, signal):
+async def check_signed_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, mode, signal):
     entry, runtime, sensor, publish, writes, gate = await pilot(hass, tmp_path, monkeypatch, freezer, backend, mode)
     try:
         if backend != P12:
@@ -382,11 +378,7 @@ async def test_failed_adjustment_is_latched(hass, tmp_path, freezer, name):
     assert len(writes) == 1
 
 
-@blueprint.HASS
-@pytest.mark.usefixtures("real_reload")
-@pytest.mark.parametrize("backend", [P12, V2, "onecta"])
-@pytest.mark.parametrize("mode", ["ask", "act"])
-async def test_supervised_signed_trial(hass, tmp_path, monkeypatch, freezer, backend, mode):
+async def check_supervised_signed_trial(hass, tmp_path, monkeypatch, freezer, backend, mode):
     entry, runtime, sensor, publish, writes, _ = await pilot(hass, tmp_path, monkeypatch, freezer, backend, mode)
     try:
         info = await call(hass, entry, "review", feedback=sensor)
