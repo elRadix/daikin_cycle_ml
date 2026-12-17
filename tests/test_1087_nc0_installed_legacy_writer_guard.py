@@ -81,7 +81,13 @@ async def test_installed_legacy_tank_hold_fences_mock_final(
     )
     entity = reg.entity_id
     hass.states.async_set(entity, "40", {"min": 35, "max": 60, "step": 1, "unit_of_measurement": "°C"})
+    # #646: a matching target name does not pair the tank to this installation.
+    telemetry = er.async_get(hass).async_get_or_create(
+        "sensor", "mqtt", "nc0-legacy-tank-source", config_entry=mqtt, device_id=device.id,
+        suggested_object_id="altherma_nc0_installed_competing_tank",
+    )
     entry = await _install(hass, "nc0_installed_competing_tank")
+    assert entry.runtime_data.data.source_entity_ids == (telemetry.entity_id,)
     coord = entry.runtime_data
     attrs = blueprint._automation_attrs(automation={"dhw_boost": {"want": True, "target_c": 45}})
     attrs["configured_entry_id"] = entry.entry_id

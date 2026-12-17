@@ -89,6 +89,13 @@
 
 ### Fixed
 
+- Recheck that Comfort Trim is still enabled in Ask mode for the same
+  installation before accepting and triggering an approval (#1159).
+
+- Match ESPAltherma controls to the heat pump supplying the current readings.
+  Planner and hot-water starts recheck the selected device. Missing, offline
+  or ambiguous controls are withheld, including after a source change (#646).
+
 - Stop sending a critical outage alert when Home Assistant has no new
   ESPAltherma or P1/P2 readings but the source is still available. Keep
   stale data protections and identify the affected source in the alert

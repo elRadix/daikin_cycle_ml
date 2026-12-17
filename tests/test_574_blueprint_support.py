@@ -138,7 +138,10 @@ async def test_controls_cache_and_p1p2_source_first(hass: HomeAssistant, monkeyp
     assert bs.controls_cached(hass, entry) is first             # cached
     now = time.monotonic()
     monkeypatch.setattr(bs.time, "monotonic", lambda: now + bs.CONTROLS_TTL_S + 1)
-    assert "espaltherma_v2" in bs.controls_cached(hass, entry)["backends"]
+    # #646: expiring the cache must not attach an unrelated ESP to a bridge.
+    refreshed = bs.controls_cached(hass, entry)
+    assert refreshed is not first and refreshed["espaltherma_v2"] == {}
+    assert refreshed["backends"] == ["p1p2", "onecta"]
 
 
 def _snap(**kw: Any) -> SimpleNamespace:
