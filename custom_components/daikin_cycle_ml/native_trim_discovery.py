@@ -32,6 +32,7 @@ from .engine.native_trim_preferences import (
     TrimSource,
     inspect_trim,
 )
+from .loaded_blueprint import original_inputs
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +72,7 @@ def _select(
     config: dict[str, Any], uid: str, sensor: str, other_sensors: frozenset[str],
 ) -> dict[str, Any] | PreviewBlock:
     selected = None
+    sibling_helpers: set[str] = set()
     for _, row in config_per_platform(config, "automation"):
         if not isinstance(row, Mapping):
             return PreviewBlock.SOURCE
@@ -87,6 +89,11 @@ def _select(
             return PreviewBlock.INPUT
         owner = inputs.get("dcm_sensor", "")
         if not same and isinstance(owner, str) and owner in other_sensors:
+            # Both supported versions write this cooldown helper. An explicit
+            # sibling sensor isolates telemetry, not a shared writable helper.
+            helper = inputs.get("last_step_helper")
+            if isinstance(helper, str) and helper:
+                sibling_helpers.add(helper)
             continue
         if not same or selected is not None:
             return PreviewBlock.CONFLICT
@@ -95,7 +102,12 @@ def _select(
         if row.keys() - {"id", "alias", "description", "use_blueprint"}:
             return PreviewBlock.SOURCE
         selected = inputs
-    return selected if selected is not None else PreviewBlock.NO_MATCH
+    if selected is None:
+        return PreviewBlock.NO_MATCH
+    helper = selected.get("last_step_helper")
+    if isinstance(helper, str) and helper in sibling_helpers:
+        return PreviewBlock.DEPENDENCIES
+    return selected
 
 
 async def async_discover_trim(
@@ -156,4 +168,14 @@ async def async_discover_trim(
             or hass.data.get(DATA_COMPONENT) is not component or component.get_entity(automation) is not entity
             or registry.async_get_entity_id("automation", "automation", uid) != automation):
         return PreviewBlock.IDENTITY
+    helper = inputs.get("last_step_helper")
+    if helper:
+        # A saved change does not replace a running sibling until HA reloads.
+        # Check the currently loaded inputs after all async file operations.
+        for other in automations_with_blueprint(hass, TRIM_PATH):
+            if other == automation:
+                continue
+            live = original_inputs(component.get_entity(other), TRIM_PATH)
+            if live is None or live.get("last_step_helper") == helper:
+                return PreviewBlock.DEPENDENCIES
     return InstalledTrim(str(uid), source, inventory, original)
