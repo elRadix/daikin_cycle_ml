@@ -152,7 +152,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.7.4";
+  const CARD_VERSION = "1.7.5";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -443,6 +443,12 @@
     return isFinite(x) ? x : null;
   };
 
+
+  const durationSeconds = (entity) => {
+    const n = num(entity?.state), unit = entity?.attributes?.unit_of_measurement ?? "s";
+    const seconds = n * { __proto__: null, "μs": 0.000001, ms: 0.001, s: 1, min: 60, h: 3600, d: 86400, w: 604800 }[unit];
+    return n !== null && seconds >= 0 && Number.isFinite(seconds) ? seconds : null;
+  };
   function pickLang(hass, config, csAttrs) {
     const ov = String((config && config.language) || "").toLowerCase();
     if (LANGS.includes(ov)) return ov;
@@ -889,9 +895,9 @@
         quality: num(st("quality_today") && st("quality_today").state),
         cycles: num(st("cycles_today") && st("cycles_today").state),
         starts: num(st("compressor_starts_today") && st("compressor_starts_today").state),
-        runtime_s: num(st("runtime_compressor_today") && st("runtime_compressor_today").state),
+        runtime_s: durationSeconds(st("runtime_compressor_today")),
         cop: num(st("cop_combined_today") && st("cop_combined_today").state),
-        buh_s: num(st("runtime_buh_today") && st("runtime_buh_today").state),
+        buh_s: durationSeconds(st("runtime_buh_today")),
         defrosts: num(st("defrost_count_today") && st("defrost_count_today").state),
         last_cycle_known: num(st("last_cycle") && st("last_cycle").state) !== null,
         alerts: Array.isArray(alertsA.alerts) ? alertsA.alerts : [],
