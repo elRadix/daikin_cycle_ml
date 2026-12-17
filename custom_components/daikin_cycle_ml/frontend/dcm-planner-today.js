@@ -68,7 +68,10 @@
     const win = windows(m, a.price_kind, M.num(a.hours), now);
     const ready = house.ok === true && tl.price.some((r) => r.v !== null && r.ts + 3600 > now);
     const decision = stale ? "stale" : nx ? "advice" : win.flat !== null || ready ? "quiet" : "uncertain";
-    const hero = decision === "advice" ? { kind: nx.kind, when: hhmm(nx.start) + "–" + hhmm(nx.end), title: nx.title, why: nx.why, saving: nx.saving,
+    const classification = nx ? P.views?.planStatus(m, nx, nr) : null;
+    const evidence = classification === "forecast" || classification === "scheduled" ? P.views.labelsFor(m)[classification] : null;
+    const hero = decision === "advice" ? { kind: nx.kind, when: hhmm(nx.start) + "–" + hhmm(nx.end),
+      title: nx.title, why: classification === "forecast" ? null : nx.why, saving: nx.saving, evidence,
       basis: nx.basis, comfort: comfort(nx.kind, nr, house, T, lang) } : null;
     const room = M.num(house.room_c), target = M.num(house.target_c);
     const band = Array.isArray(house.band_k) ? house.band_k.map(M.num) : null;
@@ -282,9 +285,11 @@
 
   function render(m) {
     const M = P.model, R = P.render, td = m.today, T = m.T, esc = M.esc;
-    let h = "";
+    const native = R.nativePresentation(m);
+    let h = `<div class="planner-today-authority"><div><b>${esc(native.label)}</b><small>${esc(native.advice)}</small></div>`
+      + (m.tabs.includes("control") ? `<button class="btn" type="button" data-tab="control">${esc(native.owner)}</button>` : "") + "</div>";
     if (td.hero) {
-      h += `<section class="hero today-summary k-${td.hero.kind}" aria-label="${esc(T.td.next_head)}"><div class="hk">${esc(T.td.next_head)} · ${esc(td.hero.when)}</div>`
+      h += `<section class="hero today-summary k-${td.hero.kind}" aria-label="${esc(T.td.next_head)}"><div class="hk">${esc(td.hero.evidence || T.td.next_head)} · ${esc(td.hero.when)}</div>`
         + `<h3 class="hv">${esc(td.hero.title)}</h3>` + (td.hero.why ? `<div class="hw">${esc(td.hero.why)}</div>` : "")
         + `<div class="hm2">` + (td.hero.saving ? `<span class="sv">${esc(td.hero.saving)}${td.hero.basis ? " · " + esc(td.hero.basis) : ""}</span>` : "")
         + (td.hero.comfort ? `<span class="cf">${esc(td.hero.comfort)}</span>` : "") + `</div></section>`;

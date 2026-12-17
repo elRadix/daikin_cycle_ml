@@ -52,6 +52,32 @@
       timeline: "Cronologia", upcoming: "Fasce in arrivo", scheduled: "Acqua calda programmata", scheduleKept: "Il programma abituale dell’acqua calda rimane invariato." },
   };
 
+  const VIEW_TEXT = {
+    en: { recorded: "Recorded activity", forecast: "Forecast or estimate", proposed: "Proposed · not scheduled",
+      hourly: "Inspect an hour", scheduled: "Existing schedule", prior: "Earlier proposal", cannotConfirm: "An automation report is not equipment confirmation.",
+      log: "Advice, actions and outcomes", missingActor: "Source not identified", reported: "Reported by automation", priced: "Priced days",
+      energyMissing: "Not available", blocked: "Blocked", approved: "Approved · not confirmed", outcome: "Outcome" },
+    nl: { recorded: "Waargenomen activiteit", forecast: "Verwachting of schatting", proposed: "Voorstel · niet ingepland",
+      hourly: "Bekijk een uur", scheduled: "Bestaand schema", prior: "Eerder voorstel", cannotConfirm: "Een melding van een automatisering bevestigt niet wat het toestel heeft gedaan.",
+      log: "Adviezen, acties en uitkomsten", missingActor: "Bron niet bekend", reported: "Automation meldt opvolging", priced: "Dagen met tarief",
+      energyMissing: "Niet beschikbaar", blocked: "Geblokkeerd", approved: "Goedgekeurd · niet bevestigd", outcome: "Uitkomst" },
+    fr: { recorded: "Activité observée", forecast: "Prévision ou estimation", proposed: "Proposition · non programmée",
+      hourly: "Consulter une heure", scheduled: "Programme existant", prior: "Proposition antérieure", cannotConfirm: "Le signalement d’une automatisation ne confirme pas l’action de l’équipement.",
+      log: "Conseils, actions et résultats", missingActor: "Source non identifiée", reported: "Signalé par l’automatisation", priced: "Jours avec tarif",
+      energyMissing: "Non disponible", blocked: "Bloqué", approved: "Approuvé · non confirmé", outcome: "Résultat" },
+    it: { recorded: "Attività osservata", forecast: "Previsione o stima", proposed: "Proposta · non programmata",
+      hourly: "Vedi un’ora", scheduled: "Programma esistente", prior: "Proposta precedente", cannotConfirm: "Una segnalazione dell’automazione non conferma l’azione dell’apparecchio.",
+      log: "Consigli, azioni e risultati", missingActor: "Fonte non identificata", reported: "Segnalato dall’automazione", priced: "Giorni con tariffa",
+      energyMissing: "Non disponibile", blocked: "Bloccato", approved: "Approvato · non confermato", outcome: "Esito" },
+  };
+  const labelsFor = (m) => VIEW_TEXT[m.lang] || VIEW_TEXT.en;
+  function planStatus(m, row, raw = row.raw) {
+    if (row.kind !== "dhw_reheat" || raw?.moved !== false) return "proposal";
+    // A reheat the optimizer did not move can come from learned usage.
+    // Only the independently reported, fresh next Daikin reheat proves a schedule.
+    return m.waterComfort?.normal?.start === row.start ? "scheduled" : "forecast";
+  }
+
   const JOINT_REASONS = [
     "telemetry_stale", "heating_protection_active", "reheat_in_progress", "tank_reserve_unverified",
     "disinfection_not_cleared", "native_schedule_unverified", "draw_profile_unverified", "joint_model_unverified",
@@ -104,8 +130,10 @@
       const lv = pr.map((r) => r.level).filter(Boolean);
       out.push([T.d_price, m.cash(mp) + "/kWh" + (lv.length ? " · " + m.T.levels[lv[0]] : "")]);
     }
-    const mt = mean(to.map((r) => r.v));
-    if (mt !== null) out.push([T.d_out, M.fmt(mt, 1, lang) + " °C · " + m.T.src[to.some((r) => r.src === "forecast") ? "forecast" : "measured"]]);
+    for (const source of ["measured", "forecast"]) {
+      const mt = mean(to.filter((r) => r.src === source).map((r) => r.v));
+      if (mt !== null) out.push([T.d_out, M.fmt(mt, 1, lang) + " °C · " + m.T.src[source]]);
+    }
     const ms = mean(sun.map((r) => r.kw));
     if (ms !== null && ms > 0) out.push([T.d_sun, M.fmt(ms, 1, lang) + " kW · " + m.T.src.forecast]);
     if (p.raw && p.raw.planned && p.raw.moved) out.push([T.d_usual, m.hhmm(p.raw.planned)]);
@@ -126,29 +154,37 @@
     });
   }
 
-  function planRail(m, rows, text) {
-    const { start, end, x } = m.tl, E = P.model.esc;
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !rows.length) return "";
-    const marks = [0, .25, .5, .75, 1].map((share) => m.hhmm(start + (end - start) * share));
+  function planTimeline(m, text, labels) {
+    const { start, end } = m.tl, E = P.model.esc;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return "";
+    const hours = m.hours || [], counts = new Map(), seen = new Map();
+    for (const hour of hours) counts.set(hour.label, (counts.get(hour.label) || 0) + 1);
+    const options = hours.map(({i, label}) => {
+      const n = (seen.get(label) || 0) + 1;
+      seen.set(label, n);
+      return `<option value="${i}"${m.hour?.i === i ? " selected" : ""}>${E(label)}${counts.get(label) > 1 ? " (" + n + ")" : ""}</option>`;
+    }).join("");
+    const picker = options ? `<label class="hour-picker"><span>${E(labels.hourly)}</span><select data-plan-hour>
+      <option value="">${E(m.T.none)}</option>${options}</select></label>` : "";
+    const guide = [labels.recorded, labels.forecast, labels.proposed];
+    if (m.plan?.some((p) => planStatus(m, p) === "scheduled")) guide.push(labels.scheduled);
     return `<section class="sect plan-overview-rail" aria-label="${E(text.timeline)}"><h4>${E(text.timeline)}</h4><div class="note">`
-      + `<div class="plan-rail" aria-hidden="true">` + rows.map((row) => {
-        const a = x(row.start), b = x(row.end);
-        return b > a ? `<span class="k-${E(row.kind)}" title="${E(row.when)}" style="left:${(a * 100).toFixed(2)}%;width:${((b - a) * 100).toFixed(2)}%"></span>` : "";
-      }).join("") + `</div><div class="plan-rail-hours" aria-hidden="true">`
-      + marks.map((mark) => `<span>${E(mark)}</span>`).join("") + `</div></div></section>`;
+      + `<div class="chart">${P.render.timelineSvg(m)}</div>${P.render.legend(m)}`
+      + `<div class="muted" data-plan-basis>${guide.map(E).join(" · ")}</div>${picker}${P.render.hourBox(m)}</div></section>`;
   }
 
   function renderPlan(m) {
-    const M = P.model, T = m.T, esc = M.esc;
+    const M = P.model, T = m.T, esc = M.esc, labels = labelsFor(m);
     const items = m.plan || [];
-    const stale = m.today && m.today.stale;
+    const stale = !!m.today?.stale;
     const upcoming = stale ? [] : items.filter((p) => !p.past);
     const earlier = stale ? items : items.filter((p) => p.past);
-    const cards = (rows) => `<div class="acts">` + rows.map((p) => `<article class="act k-${p.kind}${p.past ? " past" : ""}">`
+    const basisFor = (p) => ({scheduled: labels.scheduled, forecast: labels.forecast, proposal: labels.proposed})[planStatus(m, p)];
+    const cards = (rows) => `<div class="acts">` + rows.map((p) => `<article class="act k-${esc(p.kind)}${p.past ? " past" : ""}" data-plan-kind="${planStatus(m, p)}">`
       + `<div class="ah"><b><span aria-hidden="true">${ICON[p.kind] || "•"}</span> ${esc(p.when)} · ${esc(T.td.kind[p.kind] || p.kind)}</b>`
-      + `<span class="bs">${esc(stale ? T.td.previous_plan : p.past ? T.pl.done : p.basis || T.basis.modelled)}</span></div>`
+      + `<span class="bs">${esc(stale ? T.td.previous_plan : p.past ? labels.prior : basisFor(p))}</span></div>`
       + (p.kind === "preheat" || p.kind === "coast" ? "" : `<div class="aw"><b>${esc(p.title)}</b></div>`)
-      + (p.why ? `<div class="aw">${esc(T.pl.why)} ${esc(p.why)}</div>` : "")
+      + (p.why && planStatus(m, p) !== "forecast" ? `<div class="aw">${esc(T.pl.why)} ${esc(p.why)}</div>` : "")
       + `<div class="hm2">` + (p.saving ? `<span class="sv${p.cost !== null && p.cost < 0 ? " neg" : ""}">${esc(p.saving)}</span>` : "")
       + (p.comfort ? `<span class="cf">${esc(p.comfort)}</span>` : "") + `</div>`
       + (!stale && !p.past ? blueprintHint(m, p.recommendation) : "")
@@ -160,13 +196,13 @@
     const title = stale ? T.td.stale_title : uncertain ? T.td.unknown_title : text.quiet;
     const explain = stale ? T.td.stale_explain : uncertain ? T.td.unknown_explain : text.keep;
     const first = upcoming[0];
-    const native = first?.kind === "dhw_reheat" && first.raw?.moved === false;
+    const native = first && planStatus(m, first) === "scheduled";
     const heading = first ? `${first.when} · ${native ? text.scheduled : T.td.kind[first.kind] || first.kind}` : title;
-    const sub = first ? native ? text.scheduleKept : first.why || first.title : explain;
-    let h = `<section class="planner-overview plan-summary"><span class="bs">${esc(first ? text.upcoming : T.tabs.plan)}</span>`
+    const sub = first ? native ? text.scheduleKept : planStatus(m, first) === "forecast" ? "" : first.why || first.title : explain;
+    let h = `<section class="planner-overview plan-summary"><span class="bs">${esc(first ? basisFor(first) : T.tabs.plan)}</span>`
       + `<h3>${esc(heading)}</h3><p>${esc(sub)}</p></section>`
-      + planRail(m, upcoming, text)
-      + (upcoming.length ? `<section class="sect"><h4>${esc(text.upcoming)}</h4>${cards(upcoming)}</section>` : "");
+      + (stale ? "" : planTimeline(m, text, labels))
+      + (upcoming.length ? `<section class="sect"><h4>${esc(T.pl.windows)}</h4>${cards(upcoming)}</section>` : "");
     if (!stale && m.jointSolar) {
       h += `<section class="sect" data-joint-solar-status><div class="sh"><h4>${esc(m.jointSolar.title)}</h4></div>`
         + `<p class="muted">${esc(m.jointSolar.reason)}</p></section>`;
@@ -189,6 +225,7 @@
   }
 
   function adviceModel(hass, ids, lang) {
+    if (hass.states[ids.control]?.state === "unknown") return [];
     const rows = attrs(hass, ids.control).advice_log;
     if (!Array.isArray(rows)) return [];
     let date;
@@ -227,7 +264,7 @@
   }
 
   function renderAdvice(m) {
-    const M = P.model, T = m.T.al, esc = M.esc;
+    const M = P.model, T = m.T.al, esc = M.esc, labels = labelsFor(m);
     const amount = (e) => {
       if (!e) return "";
       const kwh = M.num(e.kwh), cost = M.num(e.cost);
@@ -237,7 +274,7 @@
     const nameFor = (kind) => {
       const known = Object.keys(BLUEPRINTS).find((key) => BLUEPRINTS[key] === kind);
       if (known) return (BPTEXT[m.lang] || BPTEXT.en)[known];
-      return kind === "other" ? T.other : kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+      return Object.hasOwn(m.T.s2.blueprints, kind) ? m.T.s2.blueprints[kind] : T.other;
     };
     const filters = `<div class="advice-controls"><label>${esc(T.blueprint)} <select data-advice-kind>`
       + `<option value="">${esc(T.allKinds)}</option>`
@@ -251,11 +288,16 @@
       + `<span aria-live="polite">${esc(M.fill(T.page, { n: v.page + 1, total: v.pages }))}</span>`
       + `<button type="button" class="btn" data-advice-page="${v.page + 1}"${v.page === v.pages - 1 ? " disabled" : ""}>${esc(T.next)}</button></div>` : "";
     return `<section class="sect"><div class="planner-overview"><span class="bs">${esc(m.T.td.advice)}</span>`
-      + `<h3>${esc(T.title)}</h3><p>${esc(T.help)}</p></div>${filters}<div class="acts">`
+      + `<h3>${esc(labels.log)}</h3><p>${esc(T.help)} ${esc(labels.cannotConfirm)}</p></div>${filters}<div class="acts">`
       + (v.rows.length ? v.rows.map((r) => {
-        const name = m.hass.states[r.automation]?.attributes?.friendly_name || r.blueprint || r.automation;
+        const fn = typeof r.automation === "string" && Object.hasOwn(m.hass.states, r.automation)
+          ? m.hass.states[r.automation]?.attributes?.friendly_name : null;
+        const kind = adviceKind(r), feature = nameFor(kind);
+        const name = typeof fn === "string" && fn.trim() && fn !== r.automation ? fn : feature === T.other ? labels.missingActor : feature;
+        const actor = feature !== T.other && feature !== name ? name + " · " + feature : name;
         const expected = amount(r.expected), lost = amount(r.lost);
-        const status = Object.hasOwn(T.status, r.status) ? T.status[r.status] : T.status.unknown;
+        const status = r.status === "blocked" ? labels.blocked : Object.hasOwn(T.status, r.status) ? T.status[r.status] : T.status.unknown;
+        const verification = r.status === "followed" ? labels.reported : r.status === "approved" ? labels.approved : "";
         const right = r.outcome && r.outcome.right;
         const result = right === true ? T.yes : right === false ? T.no : r.outcome ? T.unscored : T.pending;
         const outcome = r.outcome || {};
@@ -269,7 +311,9 @@
         const parts = [status, result, expected ? M.fill(T.expected, { v: expected }) : "",
           lost ? M.fill(T.lost, { v: lost }) : ""].filter(Boolean);
         return `<article class="act"><div class="ah"><b>${esc(r.action)}</b><span class="bs">${esc(r.when)}</span></div>`
-          + `<div class="muted">${esc(name)}</div><div class="aw">${parts.map(esc).join(" · ")}</div>`
+          + `<div class="muted" data-log-actor>${esc(actor)}</div>`
+          + (verification ? `<div class="muted" data-log-verification>${esc(verification)}</div>` : "")
+          + `<div class="aw" aria-label="${esc(labels.outcome)}">${parts.map(esc).join(" · ")}</div>`
           + (readings.length ? `<div class="muted">${readings.map(esc).join(" · ")}</div>` : "")
           + (r.why ? `<div class="muted">${esc(r.why)}</div>` : "") + `</article>`;
       }).join("") : `<div class="note">${esc(T.noneShown)}</div>`) + `</div>${pages}</section>`;
@@ -288,16 +332,16 @@
   function savingsModel(m, a, ui) {
     const M = P.model, T = m.T.s2;
     const st = m.ids.heat_cost_total && m.hass.states[m.ids.heat_cost_total];
-    const periods = ((st && st.attributes && st.attributes.tariff) || {}).periods || {};
-    const have = PERIODS.filter((k) => periods[k] && M.num(periods[k].cost) !== null);
-    const want = ui && PERIODS.includes(ui.sp) ? ui.sp : "month";
-    const sp = have.includes(want) ? want : have[0] || want;
-    const per = periods[sp] || null;
+    const periods = st && !["unavailable", "unknown"].includes(st.state) ? st.attributes?.tariff?.periods || {} : {};
+    const known = (per) => per && M.num(per.cost) !== null && (M.num(per.days) ?? 0) > 0;
+    const hasSelection = ui && PERIODS.includes(ui.sp);
+    const sp = hasSelection ? ui.sp : known(periods.month) ? "month" : PERIODS.find((k) => known(periods[k])) || "month";
+    const per = periods[sp];
     let measured = null;
-    if (per && M.num(per.cost) !== null) {
+    if (known(per)) {
       const cost = M.num(per.cost), normal = M.num(per.normal_cost), saved = M.num(per.saved);
-      measured = { cost, normal, saved, days: per.days || 0, partial: per.days_partial || 0, compared: per.days_saved || 0, key: per.key || "",
-        kwh: M.num(per.kwh), paid: M.num(per.price_paid) };
+      measured = { cost, normal, saved, days: M.num(per.days), partial: M.num(per.days_partial) || 0,
+        compared: M.num(per.days_saved) || 0, key: per.key || "", kwh: M.num(per.kwh), paid: M.num(per.price_paid) };
     }
     const house = a.house || {};
     const hs = house.ok ? M.num(house.saving_cost) : null;
@@ -306,7 +350,7 @@
     const stale = !!m.today?.stale;
     if (!stale && hs !== null && Math.abs(hs) >= 0.005) modelled.push({ kind: "house", label: T.m_house, delta: hs });
     if (!stale && Math.abs(dhw) >= 0.005) modelled.push({ kind: "dhw", label: T.m_dhw, delta: dhw });
-    return { periods: have, sp, measured, modelled, stale, total: M.num(a.saving_cost) };
+    return { periods: PERIODS, sp, measured, modelled, stale, total: M.num(a.saving_cost) };
   }
 
   function controllerLabel(m, key) {
@@ -317,7 +361,7 @@
   }
 
   function renderSavings(m) {
-    const M = P.model, T = m.T, S = T.s2, esc = M.esc, sv = m.sv;
+    const M = P.model, T = m.T, S = T.s2, esc = M.esc, sv = m.sv, labels = labelsFor(m);
     let h = `<section class="sect"><div class="sh"><h4>${esc(S.measured_head)}</h4>`;
     if (sv.periods.length > 1) {
       h += `<div class="seg" role="group" aria-label="${esc(S.period)}">` + sv.periods.map((k) => `<button type="button" data-sp="${k}"`
@@ -330,9 +374,11 @@
       h += `<div class="savings-hero" data-savings="measured"><span class="bs">${esc(S.actual)} · ${esc(S.per[sv.sp])}</span>`
         + `<strong>${esc(m.cash(ms.cost))}</strong><div>${esc(S.hp_cost)}</div>`
         + `<div class="muted">${esc(M.fill(S.coverage, { n: ms.days }))}</div></div>`
-        + `<div class="savings-meters">`
-        + (ms.kwh !== null ? `<div class="note"><span>${esc(S.kwh)}</span><b>${esc(M.fmt(ms.kwh, 1, m.lang))} kWh</b></div>` : "")
-        + (ms.paid !== null ? `<div class="note"><span>${esc(S.paid)}</span><b>${esc(m.cash(ms.paid))}/kWh</b></div>` : "") + `</div>`;
+        + `<div class="savings-meters" style="grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr))">`
+        + `<div class="note"><span>${esc(S.kwh)}</span><b>${esc(ms.kwh === null ? labels.energyMissing : M.fmt(ms.kwh, 1, m.lang) + " kWh")}</b></div>`
+        + `<div class="note"><span>${esc(S.paid)}</span><b>${esc(ms.paid === null ? labels.energyMissing : m.cash(ms.paid) + "/kWh")}</b></div>`
+        + `<div class="note"><span>${esc(labels.priced)}</span><b>${esc(M.fmt(ms.days, 0, m.lang))}</b></div>`
+        + `</div>`;
       if (ms.compared > 0 && ms.normal !== null && ms.saved !== null) {
         const actual = ms.compared >= ms.days ? ms.cost : ms.normal - ms.saved;
         h += `<div class="note savings-comparison"><strong>${esc(M.fill(ms.saved >= 0 ? S.diff_saved : S.diff_more, { v: m.cash(Math.abs(ms.saved)) }))}</strong>`
@@ -364,6 +410,6 @@
     return h + `</section>` + renderPotential(m);
   }
 
-  P.views = { planModel, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, renderAdvice, potentialModel, details, PERIODS };
+  P.views = { planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, renderAdvice, potentialModel, details, PERIODS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

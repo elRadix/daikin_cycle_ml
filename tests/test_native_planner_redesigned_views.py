@@ -1,0 +1,126 @@
+"""The Planner keeps reports, projections and authority separate in all its views."""
+from __future__ import annotations
+
+import json
+import subprocess
+from copy import deepcopy
+from typing import Any
+
+import pytest
+
+from tests import test_652_planner_card as card
+from tests.test_672_planner_card import _base, _plan_id
+from tests.test_native_cards_responsive import _playwright
+
+
+def _entity(base: dict[str, Any], key: str) -> str:
+    return next(eid for eid, row in base["entities"].items() if row["translation_key"] == key)
+
+
+async def test_plan_proposal_is_not_the_existing_schedule(hass, monkeypatch) -> None:
+    base = await _base(hass, monkeypatch)
+    plan = _plan_id(base)
+    timestamp = base["states"][plan]["attributes"]["ts"]
+    scheduled = deepcopy(base)
+    native = next(
+        action for action in scheduled["states"][plan]["attributes"]["actions"] if action["kind"] == "dhw_reheat"
+    )
+    native["moved"] = False
+    learned = deepcopy(scheduled)
+    tank = scheduled["states"][_entity(scheduled, "dhw_usage")]["attributes"]
+    tank["comfort_plan"] = {
+        "mode": "advice", "estimated": True, "status": "enough", "as_of": timestamp,
+        "tank_sample_ts": timestamp, "tank_c": 48,
+        "scheduled_reheat": {"as_of": timestamp, "start_ts": native["start"], "target_c": 50},
+    }
+    cases = card._node({
+        "learned": {**learned, "lang": "en"},
+        **{lang: {**scheduled, "lang": lang} for lang in card.LANGS},
+        "forecast": {**base, "lang": "en"},
+        "stale": {**base, "lang": "en", "clock": timestamp + 7200},
+    })["cases"]
+    for lang in card.LANGS:
+        html = cases[lang]["html"]["plan"]
+        assert 'data-plan-kind="scheduled"' in html
+        assert 'data-plan-kind="proposal"' in html
+        assert 'class="tl"' in html and "data-plan-hour" in html and "data-plan-basis" in html
+    html = cases["forecast"]["html"]["plan"]
+    assert 'data-plan-kind="scheduled"' not in html
+    assert "Proposed · not scheduled" in html
+    learned_plan = cases["learned"]["html"]["plan"]
+    assert 'data-plan-kind="scheduled"' not in learned_plan
+    assert 'data-plan-kind="forecast"' in learned_plan and "Forecast or estimate" in learned_plan
+    assert '<div class="hk">Forecast or estimate' in cases["learned"]["html"]["today"]
+    stale = cases["stale"]["html"]["plan"]
+    assert "Plan needs an update" in stale and "data-plan-hour" not in stale
+    assert "Proposed · not scheduled" not in stale
+
+
+async def test_log_labels_actor_and_report_without_claiming_confirmation(hass, monkeypatch) -> None:
+    base = await _base(hass, monkeypatch)
+    timestamp = base["states"][_plan_id(base)]["attributes"]["ts"]
+    control = _entity(base, "control")
+    base["states"][control].update(state="manual", attributes={"advice_log": [
+        {"ts": timestamp, "action": "Trim flow", "automation": "automation.raw_test",
+         "blueprint": "damped_lwt_comfort_trim", "status": "followed", "outcome": {"right": True}},
+        {"ts": timestamp - 1, "action": "Heat tank earlier", "automation": "automation.secret_name",
+         "blueprint": "smart_hot_water", "status": "approved"},
+    ]})
+    cases = card._node({lang: {**base, "lang": lang} for lang in card.LANGS})["cases"]
+    for lang in card.LANGS:
+        html = cases[lang]["html"]["advice"]
+        assert "data-log-actor" in html and html.count("data-log-verification") == 2
+        assert not any(raw in html for raw in ("automation.raw_test", "automation.secret_name", ">damped_lwt_comfort_trim<"))
+    html = card._text(cases["en"]["html"]["advice"])
+    assert "Water Temperature Comfort Trim" in html and "Smart Hot Water" in html
+    assert "Reported by automation" in html and "Approved · not confirmed" in html
+
+
+_BROWSER = r"""
+const {chromium} = require("playwright"), fs = require("node:fs");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({viewport:{width:360,height:850}});
+  const errors = [];
+  p.on("pageerror", e => errors.push(e.message));
+  await p.clock.setFixedTime(new Date(D.clock * 1000));
+  await p.setContent("<html><body></body></html>");
+  for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+  const result = await p.evaluate(async (D) => {
+    const el = document.createElement("daikin-planner-card"); el.setConfig({ default_tab: "plan" });
+    document.body.append(el);
+    const hass = {...D.base, language:"en", callWS:() => { throw Error("Must stay read-only"); }};
+    el.hass = hass;
+    const q = s => el.shadowRoot.querySelector(s);
+    const picker = q("[data-plan-hour]");
+    picker.value = "13"; picker.dispatchEvent(new Event("change",{bubbles:true}));
+    const hour = q(".hour")?.textContent.includes("13:00\u201314:00");
+    q('[data-tab="savings"]').click();
+    const priced = !!q('[data-savings="measured"]');
+    q('[data-sp="year"]').click();
+    const missing = !q('[data-savings="measured"]') && q('[data-sp="year"]').getAttribute("aria-pressed") === "true"
+      && q('#root').textContent.includes("No measured cost yet");
+    q('[data-sp="week"]').click();
+    const zero = q('[data-savings="measured"]')?.textContent.includes("€0.00");
+    return {hour, priced, missing, zero, fits:document.documentElement.scrollWidth <= innerWidth+1};
+  }, D);
+  await b.close(); process.stdout.write(JSON.stringify({...result,errors}));
+})().catch(err => { console.error(err); process.exit(1); });
+"""
+
+
+@pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
+async def test_live_tab_markup_supports_hour_and_unknown_cost_selection(hass, monkeypatch) -> None:
+    base = await _base(hass, monkeypatch)
+    cost = _entity(base, "heat_cost_total")
+    periods = base["states"][cost]["attributes"]["tariff"]["periods"]
+    periods["year"] = {"cost": 0.0, "days": 0}
+    periods["week"] = {"cost": 0.0, "days": 1, "kwh": 0.0}
+    result = subprocess.run(
+        ["node", "-e", _BROWSER],
+        input=json.dumps({"files": [str(card.FRONT / f) for f in card.FILES], "base": base, "clock": card._clock(base)}),
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"hour": True, "priced": True, "missing": True, "zero": True, "fits": True, "errors": []}

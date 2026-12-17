@@ -45,8 +45,8 @@ CHECK = r"""
     };
     const card = P.model.buildModel(hass, {device_id: "right"}, {});
     if (options.renderRail) {
-      const rail = P.water.render(card).match(/<ol class="hw-rail[^"]*"[^>]*>.*?<\/ol>/s);
-      return {display: card.waterComfort.next.time, html: rail && rail[0]};
+      const html = P.water.render(card);
+      return {display: card.waterComfort.next.time, html};
     }
     if (options.renderTank) return { comfort: card.waterComfort,
       html: P.water.render(card).match(/<section class="hw-summary".*?<\/section>/s)?.[0] };
@@ -357,7 +357,7 @@ const assert = require("node:assert/strict");
     assert.equal(geometry.display, mobile ? 1 : 2);
     assert.ok(geometry.scroll <= geometry.client + 1);
     assert.equal(await card.locator(".hw-stats dd").count(),3);
-    assert.equal(await card.locator(".hw-timeline time").count(),3);
+    assert.equal(await card.locator(".hw-rail time").count(),3);
     const setupLink = card.locator(".hw-blueprint a");
     const importer = new URL(await setupLink.getAttribute("href"));
     assert.equal(importer.origin, "https://my.home-assistant.io");
@@ -403,7 +403,8 @@ const assert = require("node:assert/strict");
     assert.equal(await card.locator(".hw-timeline svg").count(),0);
     const stopTimes = await card.locator(".hw-stop-time").allTextContents();
     assert.deepEqual(stopTimes.slice(0, 2), ["11:00","12:00"]);
-    assert.match(stopTimes[2], /(?:Mon|lun\.).*13:00/i);
+    assert.match(stopTimes[2], /(?:Tue|mar\.).*12:00/i);
+    assert.match(await card.locator(".hw-reason").innerText(), /13:00/);
     for (const stop of await card.locator(".hw-stop").all()) {
       assert.ok(await stop.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
     }
@@ -436,6 +437,7 @@ const assert = require("node:assert/strict");
     await page.evaluate(() => window.setSecondProbe(true));
     const companion = card.locator('[data-tank-probe="lower"]');
     assert.doesNotMatch(await companion.getAttribute("class"), /probe-older/);
+    assert.match(await card.locator('[data-tank-probe="top"] .readout').textContent(), /52[.,]0 °C/);
     const caption = card.locator(".hw-status .hw-measure").last();
     const before = await caption.innerText();
     assert.match(before, mobile ? /Second probe last reported/ : /Dernier relevé de la seconde sonde/);
@@ -453,7 +455,7 @@ const assert = require("node:assert/strict");
     await page.evaluate(() => window.shiftLegacyPlan(900));
     assert.equal(await forecast.count(),0);
     assert.equal(await measured.count(),1);
-    assert.equal(await card.locator(".hw-timeline time").count(),3);
+    assert.equal(await card.locator(".hw-rail time").count(),3);
     assert.doesNotMatch(await card.locator(".hw-legend").innerText(),/Dashed|Pointillés/);
     await page.evaluate(() => window.shiftLegacyPlan(0));
     assert.equal(await forecast.count(),1);
@@ -486,8 +488,8 @@ const assert = require("node:assert/strict");
     assert.equal(await tank.getAttribute("style"),null);
     assert.match(await tank.getAttribute("aria-label"),mobile ? /Last measured/ : /Dernière mesure/);
     assert.match(await card.locator(".hw-reserve-label").innerText(), mobile ? /last reading/ : /dernière mesure/);
-    assert.match(await card.locator(".hw-reason").innerText(), mobile ? /Scheduled reheat.*12:00/s : /Chauffe programmée.*12:00/s);
-    assert.equal(await card.locator(".hw-timeline time").count(),3);
+    assert.match(await card.locator(".hw-native-schedule").innerText(), mobile ? /Scheduled reheat.*12:00/s : /Chauffe programmée.*12:00/s);
+    assert.equal(await card.locator(".hw-rail time").count(),3);
     await page.evaluate(() => window.setShowerDay());
     assert.match(await readout.textContent(), /27[.,]3 °C/);
     assert.match(await tank.getAttribute("class"), /reserve-low historical/);

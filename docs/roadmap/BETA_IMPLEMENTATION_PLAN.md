@@ -225,6 +225,13 @@ unchanged.
 
 [#1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086) tracks NC1 separately. [#1207](https://github.com/elRadix/daikin_cycle_ml/pull/1207) retries the inert Comfort Trim backup when a selected P1/P2 channel reconnects. It rechecks entry and Home Assistant lifecycle state before submitting a snapshot write. The original automation stays unchanged, native control stays Off, and physical binding remains unqualified.
 
+[Supervised commissioning guide](NC_COMMISSIONING.md): #1227 adds the
+supported Comfort Trim commissioning path for P1/P2, ESPAltherma v2 and
+Onecta. Commissioning still requires installation-specific evidence and
+explicit operator authority. The stock path does not enroll equipment;
+ESPAltherma v1 remains read-only. This is not a general blueprint cutover.
+
+
 ML v3 (#673) starts with [P0 #820](https://github.com/elRadix/daikin_cycle_ml/issues/820).
 The v2 baseline, training checks, replay ordering and learned-state
 checkpoints are merged. [#853](https://github.com/elRadix/daikin_cycle_ml/issues/853)
@@ -547,3 +554,4 @@ tests under xdist (pass alone).
 | 21c6e04 | #1013 / #1007: align all six Efficiency tabs with the Planner design, preserving existing charts and control behavior. Full CI, HACS and Hassfest passed on the same tree. Graph interactions and shared Settings remain separate. |
 | 96b8e67 | #1015 / #1008: retain all five Efficiency Live graphs and add linked zoom, drag, recorded-event jumps and sample inspection. Today bars and Curve details are selectable. Full CI, HACS and Hassfest passed on the same tree. |
 | eb79d97 | #1192 / #1087: exercise selected Ask, Act and Apply Once, separate restoration, read-only recovery and stale confirmation regressions in the offline test harness. [Hosted CI](https://github.com/elRadix/daikin_cycle_ml/actions/runs/49925564781), HACS and Hassfest passed. No original NC0 acceptance change or runtime control. |
+| 8e9dfe8 | #1227 / #1086: add the supervised Comfort Trim commissioning path for P1/P2, ESPAltherma v2 and Onecta. [Exact merged-tree CI](https://github.com/elRadix/daikin_cycle_ml/actions/runs/50070805832) passed with 100% statement and branch coverage, both HA binding smoke jobs, HACS and Hassfest. No field qualification or automatic migration claimed. |

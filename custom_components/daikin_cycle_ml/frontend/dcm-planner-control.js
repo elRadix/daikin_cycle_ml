@@ -228,6 +228,81 @@
     it: ["Vedi cosa è attivo e cosa resta in modalità Consiglio.", "Vedi tutti gli aggiornamenti ({n})", "1 suggerimento", "Compresso",
       "Questa automazione è disattivata", "Rendimento mostra prestazioni e cronologia", "Controlla le versioni", "Solo metadati", "Modalità configurata", "Apri in Home Assistant"],
   };
+  const COMMISSIONING_GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/8e9dfe8e7a2e531fdb7836cf61609826c1e41bf1/docs/roadmap/NC_COMMISSIONING.md";
+  const TRIM = "damped_lwt_comfort_trim";
+  const ACTIVE_PHASES = ["active", "sending", "held", "returning"];
+  const FUNCTIONS = [TRIM, "smart_hot_water", "solar_boost", "cheap_hours_preheat", "room_temp_climate_start_stop",
+    "mild_weather_turnover_guard", "learning_phase_guard", "p1p2_curve_sync"];
+  const nativeText = {
+    en: {
+      title: "Native control", mode: "Effective mode", unknown: "Not verified",
+      off: "DCM is not issuing native commands. Existing automations keep their own settings.",
+      active: "A supervised Comfort Trim trial is attached. This does not grant automatic control.",
+      missing: "The Control sensor has no verified native status for this installation.",
+      recover: "A control transition or recovery still needs confirmation. Do not retry blindly.",
+      unqualified: "The connection and safe return have not been independently confirmed.",
+      current: "This trial still requires fresh evidence for each step.",
+      pending: "Live installation data is not available yet.",
+      approvals: "Approvals", noApproval: "No native approval available from Planner.",
+      externalApproval: "Review and confirm in the commissioning card. Pending requests are not reported here.",
+      features: "Functions", noFunctions: "No function has a verified native or linked status yet.",
+      nativeOwner: "Control: supervised DCM trial", sourceUnknown: "Control owner not verified",
+      legacyOwner: "Linked blueprint · {n} enabled", matched: "Installed function recognized",
+      legacy: "Blueprints and transition", guide: "Read the commissioning guide ↗",
+      other: "Other functions", notQualified: "Not available for native control",
+    },
+    nl: {
+      title: "Native regeling", mode: "Effectieve modus", unknown: "Niet geverifieerd",
+      off: "DCM stuurt geen native opdrachten. Bestaande automatiseringen behouden hun instellingen.",
+      active: "Er loopt een begeleide Comfortcorrectie-proef. Dit geeft geen toestemming voor automatische regeling.",
+      missing: "De regelsensor heeft geen geverifieerde native status voor deze installatie.",
+      recover: "Een overdracht of herstel moet nog worden bevestigd. Probeer niet blind opnieuw.",
+      unqualified: "De koppeling en het veilig terugzetten zijn niet onafhankelijk bevestigd.",
+      current: "Voor elke stap van deze proef blijft actuele bevestiging nodig.",
+      pending: "Actuele installatiegegevens zijn nog niet beschikbaar.",
+      approvals: "Goedkeuringen", noApproval: "Vanuit Planner is geen native goedkeuring beschikbaar.",
+      externalApproval: "Gebruik de inbedrijfstellingskaart voor controle en bevestiging. Openstaande aanvragen staan hier niet.",
+      features: "Functies", noFunctions: "Er is nog geen functie met een geverifieerde native of gekoppelde status.",
+      nativeOwner: "Regeling: begeleide DCM-proef", sourceUnknown: "Eigenaar niet geverifieerd",
+      legacyOwner: "Gekoppelde blueprint · {n} ingeschakeld", matched: "Geïnstalleerde functie herkend",
+      legacy: "Blueprints en overdracht", guide: "Lees de gids voor inbedrijfstelling ↗",
+      other: "Overige functies", notQualified: "Niet beschikbaar voor native regeling",
+    },
+    fr: {
+      title: "Pilotage intégré", mode: "Mode effectif", unknown: "Non vérifié",
+      off: "DCM n’envoie pas de commande intégrée. Les automatisations existantes conservent leurs réglages.",
+      active: "Un essai supervisé de correction du confort est rattaché. Cela n’autorise pas le pilotage automatique.",
+      missing: "Le capteur de pilotage ne fournit pas de statut intégré vérifié pour cette installation.",
+      recover: "Un transfert ou une restauration reste à confirmer. Ne relancez pas la commande à l’aveugle.",
+      unqualified: "Le lien et la restauration sûre n’ont pas été confirmés indépendamment.",
+      current: "Chaque étape de cet essai exige des données récentes.",
+      pending: "Les données actuelles de l’installation ne sont pas encore disponibles.",
+      approvals: "Approbations", noApproval: "Aucune approbation du pilotage intégré disponible dans le Planificateur.",
+      externalApproval: "Vérifiez et confirmez dans la carte de mise en service. Les demandes en attente ne sont pas affichées ici.",
+      features: "Fonctions", noFunctions: "Aucune fonction n’a encore un statut intégré ou associé vérifié.",
+      nativeOwner: "Pilotage : essai DCM supervisé", sourceUnknown: "Responsable du pilotage non vérifié",
+      legacyOwner: "Blueprint associé · {n} activé(s)", matched: "Fonction installée reconnue",
+      legacy: "Blueprints et transfert", guide: "Lire le guide de mise en service ↗",
+      other: "Autres fonctions", notQualified: "Non disponible pour le pilotage intégré",
+    },
+    it: {
+      title: "Controllo integrato", mode: "Modalità effettiva", unknown: "Non verificato",
+      off: "DCM non invia comandi integrati. Le automazioni esistenti conservano le proprie impostazioni.",
+      active: "È collegata una prova supervisionata di correzione comfort. Questo non autorizza il controllo automatico.",
+      missing: "Il sensore di controllo non fornisce uno stato integrato verificato per questa installazione.",
+      recover: "Un passaggio di controllo o un ripristino attende conferma. Non ripetere il comando alla cieca.",
+      unqualified: "Il collegamento e il ripristino sicuro non sono stati confermati in modo indipendente.",
+      current: "Per ogni fase della prova servono riscontri aggiornati.",
+      pending: "I dati attuali dell’installazione non sono ancora disponibili.",
+      approvals: "Approvazioni", noApproval: "Nessuna approvazione del controllo integrato disponibile nel Pianificatore.",
+      externalApproval: "Controlla e conferma nella scheda di messa in servizio. Le richieste in sospeso non sono visibili qui.",
+      features: "Funzioni", noFunctions: "Nessuna funzione ha ancora uno stato integrato o associato verificato.",
+      nativeOwner: "Controllo: prova DCM supervisionata", sourceUnknown: "Titolare del controllo non verificato",
+      legacyOwner: "Blueprint associato · {n} attivo/i", matched: "Funzione installata riconosciuta",
+      legacy: "Blueprint e passaggio di controllo", guide: "Leggi la guida alla messa in servizio ↗",
+      other: "Altre funzioni", notQualified: "Non disponibile per il controllo integrato",
+    },
+  };
   const GLYPH = {
     house: "M3 10l9-7 9 7v10H3z m6 10v-6h6v6",
     water: "M12 2C10 6 6 10 6 15a6 6 0 0 0 12 0c0-5-4-9-6-13zm-3 13c0 1 1 3 2 3",
@@ -244,6 +319,67 @@
     && !/[\\\u0000-\u0020]/.test(url) ? url : null;
   const get = (o, key) => o && Object.hasOwn(o, key) ? o[key] : undefined;
   const manager = () => window.DCMBlueprintManager;
+
+  function nativeStatus(m) {
+    // The redacted runtime payload carries no identifiers. Read it only from
+    // the same registered installation and device as the selected cycle.
+    const hass = m.hass;
+    const cycleId = m.ids?.cycle_state, controlId = m.ids?.control;
+    const cycle = hass?.entities?.[cycleId], control = hass?.entities?.[controlId];
+    const cycleState = hass?.states?.[cycleId], controlState = hass?.states?.[controlId];
+    const entry = cycleState?.attributes?.configured_entry_id;
+    if (typeof entry !== "string" || !entry || !cycle?.device_id
+      || cycle.device_id !== control?.device_id
+      || cycle.platform !== "daikin_cycle_ml" || cycle.translation_key !== "cycle_state"
+      || control.platform !== "daikin_cycle_ml" || control.translation_key !== "control"
+      || statusOf(controlState?.state) === "unknown"
+      || ["unknown", "unavailable"].includes(cycleState.state)) return null;
+    const device = hass.devices?.[cycle.device_id];
+    const fallback = device?.config_entry_id
+      || (device?.config_entries?.length === 1 ? device.config_entries[0] : null);
+    if ((cycle.config_entry_id || fallback) !== entry || (control.config_entry_id || fallback) !== entry
+      || (m.pc?.entry && m.pc.entry !== entry)) return null;
+    const raw = controlState.attributes?.native_control;
+    if (!raw || typeof raw !== "object" || !["off", "ask", "act"].includes(raw.mode)
+      || (raw.mode !== "off" && !ACTIVE_PHASES.includes(raw.phase))) return null;
+    return {
+      mode: raw.mode, starting: ["starting", "no_source"].includes(raw.phase),
+      recovery: raw.recovery_pending === true || raw.phase === "recovery_required",
+      qualification: ["unverified", "requires_current_evidence"].includes(raw.qualification) ? raw.qualification : null,
+      features: new Set(Array.isArray(raw.features) ? raw.features.filter(id => FUNCTIONS.includes(id)) : []),
+    };
+  }
+
+  function renderNative(m, t, installed, open) {
+    const n = nativeText[m.lang] || nativeText.en, {esc, fill} = P.model, state = nativeStatus(m);
+    const mode = state?.mode || "unknown";
+    const note = !state ? n.missing : state.mode !== "off" ? n.active : n.off;
+    const qualification = state?.recovery ? n.recover : state?.starting ? n.pending
+      : state?.qualification === "unverified" ? n.unqualified
+        : state?.qualification === "requires_current_evidence" ? n.current : "";
+    const enabled = id => installed.filter(([, bp]) => bp.blueprint === id && bp.enabled === true).length;
+    const row = id => {
+      const confirmed = state !== null && state.mode !== "off" && id === TRIM;
+      const owner = confirmed ? n.nativeOwner : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
+        : state?.features.has(id) ? n.matched : n.sourceUnknown;
+      const effective = confirmed ? mode : mode === "off" ? "off" : "unknown";
+      const featureNote = !confirmed && id !== TRIM && state ? n.notQualified : "";
+      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(owner)}</small>`
+        + (featureNote ? `<small>${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
+        + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span></li>`;
+    };
+    const seen = FUNCTIONS.filter(id => state?.features.has(id) || enabled(id) || (id === TRIM && state && mode !== "off"));
+    const other = FUNCTIONS.filter(id => !seen.includes(id));
+    const rows = ids => `<ul class="pc-versions">${ids.map(row).join("")}</ul>`;
+    return `<section class="pc-hero" data-pc-native-status><small>${esc(n.title)} · ${esc(n.mode)}</small>`
+      + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
+      + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
+      + `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`
+      + `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`
+      + `<section><h4>${esc(n.features)}</h4>${seen.length ? rows(seen) : `<p class="pc-note">${esc(n.noFunctions)}</p>`}`
+      + (other.length ? `<details class="pc-more" data-pc-disclosure="native-other"${open("native-other")}><summary><b>${esc(n.other)}</b></summary>${rows(other)}</details>` : "")
+      + "</section>";
+  }
 
   function sync(card, m, entry) {
     const hass = card._hass, attributes = m.control?.attributes || {}, catalog = attributes.blueprint_catalog || {};
@@ -335,7 +471,11 @@
         + `<span class="pc-chip" data-pc-mode="${r.status === "update_available" ? "preview" : "off"}">${esc(get(t.version, r.status) || t.version.unavailable)}</span></li>`).join("")}</ul>` : "";
     const inventory = !m.control ? t.sensorMissing : !pc.admin ? t.admin : pc.loading ? t.loading : t.readFailed;
     const more = candidates.filter((id) => id !== pick);
-    return `<div class="pc-hub"><section class="pc-hero"><small>${esc(t.title)}</small><h3>${esc(fill(t.summary, {n: installed.length}))}`
+    const legacy = (nativeText[m.lang] || nativeText.en).legacy;
+    const native = renderNative(m, t, nativeStatus(m) ? installed : [], open);
+    return `<div class="pc-hub">${native}<details class="pc-more" data-pc-disclosure="legacy"${open("legacy")}>`
+      + `<summary><b>${esc(legacy)}</b><small>${esc(fill(t.summary, {n: installed.length}))} ›</small></summary>`
+      + `<div class="pc-hub"><section class="pc-hero"><small>${esc(t.title)}</small><h3>${esc(fill(t.summary, {n: installed.length}))}`
       + (updates ? " · " + esc(fill(t.updates, {n: updates})) : "") + `</h3><p title="${esc(status)}">${esc(manage)} ${esc(t.ha)}</p>`
       + `<details class="pc-update" data-pc-disclosure="updates"${open("updates")}><summary class="pc-action pc-action-primary">${esc(updates ? fill(reviewAll, {n: updates}) : t.review)} <span aria-hidden="true">→</span></summary>`
       + `<div class="pc-update-panel"><div class="pc-update-head"><small>${esc(metadata)}</small><b>${esc(reviewHeading)}</b></div>${versions || esc(inventory)}<p>${esc(t.noApply)}</p></div></details></section>`
@@ -343,7 +483,7 @@
       + (pick ? `<section><h4>${esc(t.next)}<small>${esc(one)}</small></h4>${candidate(pick)}</section>` : "")
       + (more.length ? `<details class="pc-more" data-pc-disclosure="more"${open("more")}><summary><b>${esc(t.more)}</b><small>${esc(collapsed)} ›</small></summary>${more.map(candidate).join("")}</details>` : "")
       + `<p class="pc-note">${esc(t.previewFooter)}</p>`
-      + `<footer class="pc-footer"><small>${esc(history)}</small></footer></div>`;
+      + `</div></details><footer class="pc-footer"><small>${esc(history)}</small></footer></div>`;
   }
 
   function diagnostics(m) {
@@ -372,6 +512,6 @@
     });
     return true;
   }
-  P.control = {sync, render, click, diagnostics};
+  P.control = {sync, render, click, diagnostics, nativeStatus, commissioningGuide: COMMISSIONING_GUIDE};
   window.__dcmPlannerBoot?.();
 })();
