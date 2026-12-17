@@ -1,0 +1,188 @@
+"""Receive independent gateway observations. The relay has no enrollment authority."""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+import voluptuous as vol
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from homeassistant.components.websocket_api.connection import ActiveConnection
+from homeassistant.components.websocket_api.decorators import async_response, require_admin, websocket_command
+from homeassistant.core import HomeAssistant
+
+from .const import DOMAIN
+from .native_execution import FEATURE
+from .native_field import Authority, Report
+from .native_journal import digest, encode
+from .native_provider import Blocked, require
+from .native_routes import Route, observe
+
+COMMAND = f"{DOMAIN}/native_device"
+SOURCES = {"p1p2": "bus_receive", "espaltherma_v2": "ram_readback", "onecta": "gateway_poll"}
+FLAGS = {"exclusive", "permitted", "disinfection_clear", "settled", "release", "rollback"}
+
+
+def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj = dict(pairs)
+    require(len(obj) == len(pairs), "duplicate_field")
+    return obj
+
+
+def policy(path: str) -> dict[str, Any]:
+    try:
+        with Path(path).open("rb") as stream:
+            raw = stream.read(65537)
+        data = json.loads(raw, object_pairs_hook=unique)
+        require(len(raw) <= 65536 and isinstance(data, dict), "invalid_policy")
+        encode(data)
+        return dict(data)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, RecursionError):
+        return {"invalid": True}
+
+
+async def refresh(runtime: Any) -> dict[str, Any]:
+    """Invalidate live samples on local policy removal, replacement or read error."""
+    field = runtime.live.field
+    path = runtime.hass.config.path("daikin_cycle_ml_field.json")
+    pins: dict[str, Any] = await runtime.hass.async_add_executor_job(policy, path)
+    for name, (binding, fingerprint) in list(field.pins.items()):
+        if digest(encode(pins.get(binding))) != fingerprint:
+            field.detach(name)
+    return pins
+
+
+def context(runtime: Any, name: str, route: Route) -> dict[str, Any]:
+    instance, mode = runtime.live.field.roles[name]
+    require(runtime.current() and route.backend in SOURCES and mode in ("act", "ask")
+            and name not in runtime.live.field.sources, "route_unavailable")
+    return dict(version=1, entry=runtime.entry.entry_id, feature=name, binding=route.binding,
+                instance=instance, mode=mode, backend=route.backend, role=route.role,
+                targets=list(route.targets), sensors=list(route.sensors), source=SOURCES[route.backend])
+
+
+def unpack(route: Route, rows: list[Any]) -> tuple[Any, ...]:
+    values = []
+    for target, row in zip(route.targets, rows, strict=True):
+        unit, value = row
+        if route.role in ("offset", "room", "target", "curve"):
+            offset = route.role == "offset" or (route.role == "curve" and target.startswith("climate."))
+            require(unit == ("K" if offset else "°C") and type(value) in (float, int), "invalid_measurement")
+            value = float(value)
+        else:
+            require(unit == "state" and isinstance(value, (str, dict)), "invalid_state")
+        values.append(value)
+    return tuple(values)
+
+
+def discover_trim(site: Any, binding: str) -> None:
+    field = site.runtime.live.field
+    role = "target" if site.backend == "espaltherma_v2" else "offset"
+    field.trim = Route(site.backend, role, (site.target,), (site.route.feedback.entity,), "", binding)
+    field.roles[FEATURE] = site.selected.automation_id, site.mode.value
+
+
+async def enroll_trim(site: Any, binding: str) -> bool:
+    runtime = site.runtime
+    pins = await refresh(runtime)
+    require("invalid" not in pins, "invalid_policy")
+    site.verify()
+    signed = binding in pins or FEATURE in runtime.live.field.measured
+    if signed:
+        discover_trim(site, binding)
+        verify_trim(site)
+    return signed
+
+
+def verify_trim(site: Any, after: float = 0) -> None:
+    """A signed mandate also requires current, independent evidence at each effect."""
+    field = site.runtime.live.field
+    sample = field.samples.get(FEATURE)
+    require(sample and sample.repeated and FEATURE in field.pins, "waiting_for_independent_report")
+    report = sample.report
+    now = time.time()
+    values, observed = observe(site.hass, field.trim, now)
+    require(report.authority.binding == field.trim.binding and report.authority.mode == site.mode.value
+            and report.permitted and not report.rollback and report.reserve >= (1 if after else 2)
+            and now < report.authority.expires and 0 <= now-report.measured < 120
+            and report.measured > after and observed == report.received and encode(values) == sample.values,
+            "waiting_for_independent_report")
+
+
+def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -> dict[str, Any]:
+    field = runtime.live.field
+    route = field.trim if name == FEATURE else runtime.live.routes[name]
+    scope = context(runtime, name, route)
+    _, observed = observe(runtime.hass, route, time.time())
+    channel = dict(scope=scope, generation=runtime.generation, observed=observed)
+    if "packet" not in msg:
+        return channel
+
+    pin = pins.get(route.binding)
+    require(isinstance(pin, dict) and encode(pin["scope"]) == encode(scope), "untrusted_route")
+    assert isinstance(pin, dict)
+    raw = msg["packet"].encode("utf-8")
+    key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(pin["public_key"]))
+    key.verify(bytes.fromhex(msg["signature"]), b"DCM-device-v1\0" + raw)
+    packet = json.loads(raw, object_pairs_hook=unique)
+    require(encode(packet["channel"]) == encode(channel), "wrong_channel")
+    sequence = packet["sequence"]
+    require(type(sequence) is int and sequence > field.high.get(name, 0), "replayed_report")
+    # A newer authenticated contradiction must invalidate the previous authorization.
+    try:
+        require(set(packet) == FLAGS | {"channel", "sequence", "measured", "rows", "reserve",
+                                        "curve_request", "last_sync", "cached"}
+                and packet["cached"] is False and all(type(packet[k]) is bool for k in FLAGS),
+                "invalid_report")
+        measured = packet["measured"]
+        require(type(measured) in (float, int) and 0 <= time.time()-measured <= 120
+                and measured > field.measured.get(name, 0), "stale_measurement")
+        field.measured[name] = measured
+        require(type(pin["expires"]) in (int, float) and type(pin["reserve"]) is int
+                and type(packet["reserve"]) is int and type(packet["last_sync"]) in (int, float)
+                and 0 <= packet["last_sync"] <= measured and isinstance(packet["curve_request"], str)
+                and (route.backend != "espaltherma_v2" or pin.get("ram_only") is True), "invalid_limits")
+        auth = Authority(scope["entry"], runtime.generation, route.binding, scope["instance"], scope["mode"],
+                         pin["expires"], pin["continuity"], pin["independent"], pin["local_restore"],
+                         pin["rollout"], ram_only=pin.get("ram_only") is True,
+                         split_hybrid=pin.get("split_hybrid") is True, retirement=pin.get("retirement") is True)
+        report = Report(auth, sequence, observed, route.sensors, unpack(route, packet["rows"]),
+                        reserve=min(pin["reserve"], packet["reserve"]), measured=measured,
+                        curve_request=packet["curve_request"], last_sync=packet["last_sync"],
+                        **{k: packet[k] for k in FLAGS})
+        field.pins[name] = route.binding, digest(encode(pin))
+        runtime.field_report(name, report, field.owners.get(route.binding))
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        field.high[name] = sequence
+        field.samples.pop(name, None)
+        raise
+    return {"received": sequence}
+
+
+@websocket_command({
+    vol.Required("type"): COMMAND,
+    vol.Required("entry_id"): vol.All(str, vol.Length(min=1, max=128)),
+    vol.Required("feature"): vol.All(str, vol.Length(min=1, max=128)),
+    vol.Inclusive("packet", "signed"): vol.All(str, vol.Length(max=32768)),
+    vol.Inclusive("signature", "signed"): vol.All(str, vol.Length(min=128, max=128)),
+})
+@require_admin
+@async_response
+async def device(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    try:
+        entry = hass.config_entries.async_get_entry(msg["entry_id"])
+        require(entry and entry.domain == DOMAIN and connection.user.is_active, "unknown_installation")
+        assert entry
+        runtime = entry.runtime_data.control.native
+        async with runtime.lock:
+            result = ingest(runtime, msg["feature"], msg, await refresh(runtime))
+    except Blocked as exc:
+        connection.send_error(msg["id"], "device_blocked", str(exc))
+    except (InvalidSignature, ValueError, KeyError, AttributeError, TypeError, OverflowError, RecursionError):
+        connection.send_error(msg["id"], "device_blocked", "invalid_device_report")
+    else:
+        connection.send_result(msg["id"], result)

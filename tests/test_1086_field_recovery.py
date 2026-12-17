@@ -322,12 +322,7 @@ async def managed_reload(hass, runtime, tmp_path, trim, room, freezer):
         assert (await runtime.scan())["migration_phases"][ROOM] == "restored"
 
 
-@pytest.mark.parametrize("name", [ROOM, HOT, SUN, PRICE, MILD, CURVE, GUARD])
-async def test_field_to_first_verified_adjustment(hass, tmp_path, freezer, name):
-    """Issue a role-specific qualification without supplying a finished proof."""
-    s = await site(hass, tmp_path, freezer, name)
-    auth = replace(connect(s), ram_only=name == HOT, retirement=False)
-    owner = Owner(s) if name == CURVE else None
+def ready(s, name):
     s.coordinator.backtest = {"history_days": 60}
     s.coordinator._heat_loss = {"published":True}
     s.coordinator.solar_plan = {"learning":{"skill":.8}}
@@ -337,6 +332,15 @@ async def test_field_to_first_verified_adjustment(hass, tmp_path, freezer, name)
     if name in (HOT, SUN, PRICE):
         s.runtime.tracker.state["advise"][s.item.instance] = {
             "blueprint":name, "done":time.time()-1, "dynamic_tariff_verified":True}
+
+
+@pytest.mark.parametrize("name", [ROOM, HOT, SUN, PRICE, MILD, CURVE, GUARD])
+async def test_field_to_first_verified_adjustment(hass, tmp_path, freezer, name):
+    """Issue a role-specific qualification without supplying a finished proof."""
+    s = await site(hass, tmp_path, freezer, name)
+    auth = replace(connect(s), ram_only=name == HOT, retirement=False)
+    owner = Owner(s) if name == CURVE else None
+    ready(s, name)
 
     def send(n):
         submit(s, packet(s, n, auth, disinfection_clear=True, curve_request="request",

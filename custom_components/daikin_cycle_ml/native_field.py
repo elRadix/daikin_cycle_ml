@@ -12,6 +12,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from . import backtest_runner
 from .engine import readiness
 from .native_journal import encode
+from .native_execution import FEATURE
 from .native_managed import ConfigurationOwner, Managed
 from .native_provider import require
 from .native_routes import Route, observe
@@ -55,6 +56,7 @@ class Report:
     last_sync: float = 0
     release: bool = False
     rollback: bool = False
+    measured: float = 0
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,11 @@ class Sample:
 class FieldProvider:
     """Per-load packet history. New evidence replaces permission immediately."""
     def __init__(self) -> None:
+        self.trim: Route | None = None
+        self.pins: dict[str, tuple[str, str]] = {}
+        self.measured: dict[str, float] = {}
+        self.roles: dict[str, tuple[str, str]] = {}
+        self.owners: dict[str, ConfigurationOwner] = {}
         self.samples: dict[str, Sample] = {}
         self.high: dict[str, int] = {}
         self.sources: dict[str, tuple[Callable[[], Report | None], ConfigurationOwner | None]] = {}
@@ -87,6 +94,7 @@ class FieldProvider:
         runtime.schedule()
 
     def detach(self, name: str) -> None:
+        self.pins.pop(name, None)
         self.samples.pop(name, None)
         self.sources.pop(name, None)
         for unsubscribe in self.listeners.pop(name, ()):
@@ -106,7 +114,7 @@ class FieldProvider:
 
     def receive(self, runtime: Any, name: str, report: Report, owner: ConfigurationOwner | None) -> None:
         prior = self.samples.pop(name, None)
-        route = runtime.live.routes.get(name)
+        route = self.trim if name == FEATURE else runtime.live.routes.get(name)
         auth, now = report.authority, time.time()
         require(runtime.current() and auth.generation == runtime.generation and auth.entry == runtime.entry.entry_id
                 and route and auth.binding == route.binding and auth.mode in ("ask", "act"), "field_binding_changed")
@@ -132,7 +140,7 @@ class FieldProvider:
         runtime, item = adapter.runtime, adapter.item
         sample = self.samples[adapter.name]
         report, auth = sample.report, sample.report.authority
-        expires = min(auth.expires, report.received+120)
+        expires = min(auth.expires, report.received+120, (report.measured or report.received)+120)
         require(sample.repeated and 0 <= now-report.received and now < expires, "fresh_reports_required")
         require(runtime.current() and runtime.generation == auth.generation and auth.binding == route.binding
                 and auth.instance == item.instance and auth.mode == dict(item.inputs)["run_mode"]
