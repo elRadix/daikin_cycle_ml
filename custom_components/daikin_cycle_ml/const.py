@@ -892,6 +892,12 @@ def buh_step_kw_for_model(model: str | None) -> tuple[float, float]:
         return BUH_STEP_KW_DEFAULT
     return BUH_STEP_KW_BY_MODEL.get(str(model).upper(), BUH_STEP_KW_DEFAULT)
 
+
+def configured_buh_kw(value: Any, default: float) -> float:
+    """A configured zero is a valid rating. Only a missing value takes the model default."""
+    return default if value is None else float(value)
+
+
 DEFAULT_COMFORT_MAX_C = 24.0
 K_EMIT_DEFAULT = 0.20
 LWT_STEP_MIN = 1.0

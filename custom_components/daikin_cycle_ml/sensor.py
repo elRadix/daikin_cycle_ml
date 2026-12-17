@@ -38,7 +38,7 @@ from .const import (
     DOMAIN,
     UPDATE_INTERVAL_SECONDS,
 )
-from .const import buh_step_kw_for_model as _buh_step_kw_for_model
+from .const import buh_step_kw_for_model as _buh_step_kw_for_model, configured_buh_kw
 from .control import control_summary, dhw_changes
 from .coordinator import DaikinCycleMLConfigEntry, DaikinCycleMLCoordinator, DataSnapshot
 from .espaltherma_power_limit import power_limit_observation
@@ -1271,8 +1271,8 @@ def _buh_energy_kwh_est(
         # #515: the step powers set in Configure win over the model's default
         opts = getattr(c, "options", None)
         if isinstance(opts, dict):
-            s1_kw = float(opts.get("buh_step1_kw") or s1_kw)
-            s2_kw = float(opts.get("buh_step2_kw") or s2_kw)
+            s1_kw = configured_buh_kw(opts.get("buh_step1_kw"), s1_kw)
+            s2_kw = configured_buh_kw(opts.get("buh_step2_kw"), s2_kw)
         return round(step1_s * s1_kw / 3600.0 + step2_s * s2_kw / 3600.0, 3)
     except Exception:
         return None

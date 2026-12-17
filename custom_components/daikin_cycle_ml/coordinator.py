@@ -135,6 +135,7 @@ from .const import (
     P1P2_REDETECT_S,
     V2_STATS_HEAT_KEY,
     V2_STATS_KEY,
+    V2_STATS_KEY_TYPO,
     SOURCE_TYPE_MONOLITHIC,
     STEADY_RUN_S,
     STOOKLIJN_MIN_CONFIDENCE,
@@ -354,6 +355,7 @@ class DataSnapshot:
     inv_freq_secondary: float | None = None
     quality_live: int | None = None
     quality_live_duration_s: float | None = None
+    retained_individual: bool = False
     source_entity_ids: tuple[str, ...] | None = None
     # Explicit availability of the selected composite source, not a freshness proof.
     hydraulics_source_unavailable: bool = False
@@ -2520,7 +2522,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             meter = self._power_from_buh_meter()
             if meter is not None:
                 return meter
-        from .const import buh_step_kw_for_model
+        from .const import buh_step_kw_for_model, configured_buh_kw
         a = attrs or {}
         on1, on2 = tolerant_on(a.get(ATTR_BUH_STEP1)), tolerant_on(a.get(ATTR_BUH_STEP2))
         if not (on1 or on2):
@@ -2530,8 +2532,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         model = data.get("model") if isinstance(data, Mapping) else None
         d1, d2 = buh_step_kw_for_model(model if isinstance(model, str) else None)
         opts = getattr(self, "options", None) or {}
-        kw = (float(opts.get("buh_step1_kw") or d1) if on1 else 0.0) + (
-            float(opts.get("buh_step2_kw") or d2) if on2 else 0.0)
+        kw = (configured_buh_kw(opts.get("buh_step1_kw"), d1) if on1 else 0.0) + (
+            configured_buh_kw(opts.get("buh_step2_kw"), d2) if on2 else 0.0)
         return kw * 1000.0
 
     def _power_from_v2_stats(
@@ -2856,6 +2858,53 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             phases[phase] = phases.get(phase, 0.0) + (t - last) * 1000
         self._tick_mark_t = t
 
+    _individual_reports: dict[str, float] | None = None
+
+    def _break_individual_interval(self, now: float) -> None:
+        self._individual_reports = None
+        self._last_runtime_tick_ts = self._last_energy_tick_ts = now
+        self._energy_evidence_previous = None
+        self.detector.interrupt_interval()
+
+    def _accept_individual_sample(
+        self, snap: DataSnapshot, entities: Mapping[str, str],
+    ) -> bool:
+        """One observation per set of HA reports. Never reuse a retained hydraulic input."""
+        now = snap.last_sample_ts
+        previous = self._individual_reports
+        # A fresh stop must still reach the detector if production sensors go quiet.
+        roles = [ATTR_INV_FREQUENCY_RPS]
+        if _rps_from_attrs(snap.attrs) != 0 or _buh_running(snap.attrs):
+            roles.extend((ATTR_FLOW_SENSOR, ATTR_INLET_WATER_R4T, V2_STATS_KEY, V2_STATS_KEY_TYPO))
+            roles.append(ATTR_LEAVING_WATER_BEFORE_BUH if ATTR_LEAVING_WATER_BEFORE_BUH in entities
+                         else ATTR_LEAVING_WATER_AFTER_BUH)
+            roles.extend(k for k in (ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION)
+                         if tolerant_on(snap.attrs.get(k)))
+        reports = {eid: latest_source_report(self.hass.states, (eid,))
+                   for role in roles if (eid := entities.get(role))}
+        if not reports:
+            self._break_individual_interval(now)
+            snap.retained_individual = True
+            return False
+        # Bound both endpoints, even when there were no intervening polls.
+        age_limit = 4 * UPDATE_INTERVAL_SECONDS
+        valid = all(0 <= now - t <= age_limit for t in reports.values())
+        if (previous is None or previous.keys() != reports.keys() or not valid
+                or any(not 0 <= now - t <= age_limit for t in previous.values())):
+            self._break_individual_interval(now)
+        if not valid or (previous and any(t <= previous.get(eid, 0) for eid, t in reports.items())):
+            # A second poll of the same recent report can still display its
+            # power and COP. Never carry them across a gap or mixed update.
+            prior = getattr(self, "data", None)
+            if valid and reports == previous and isinstance(prior, DataSnapshot) and prior.attrs == snap.attrs:
+                snap.power_w, snap.cop, snap.cop_source = prior.power_w, prior.cop, prior.cop_source
+                snap.electrical_power_w = prior.electrical_power_w
+                snap.electrical_power_source = prior.electrical_power_source
+            snap.retained_individual = True
+            return False
+        self._individual_reports = reports
+        return True
+
     async def _frozen_source_snapshot(
         self, snap: DataSnapshot, *, sample_present: bool = True,
     ) -> DataSnapshot:
@@ -2889,7 +2938,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # not counted across the outage.
         if sample_present:
             self._tick_buh_and_defrost(snap.attrs, snap.last_sample_ts)
-        else:
+        elif not snap.retained_individual:
+            if self._individual_reports is not None:
+                self._break_individual_interval(snap.last_sample_ts)
             self._last_runtime_tick_ts = snap.last_sample_ts
         await self._async_dispatch_alerts(snap, source_only=True)
         return snap
@@ -2928,12 +2979,14 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             state: Any = None
             attrs: dict[str, Any] = {}
             p1p2_run_signal_lost = False
+            individual: Mapping[str, str] = {}
 
             if self.source_type == SOURCE_TYPE_AUTO:
                 # v1.20.0 #281 T8b: coverage-based AUTO selection.
                 choice = self._resolve_auto_source()
                 if choice.chosen == "individual":
                     attrs = choice.ind_attrs
+                    individual = choice.ind_attribute_entities
                     await self._report_esp_activity(attrs, now, individual=choice.ind_attribute_entities)
                     snap.attrs = attrs
                     snap.missing_attrs = list(choice.ind_missing)
@@ -2963,6 +3016,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 result = resolve_attrs(self.hass, prefix=self.individual_prefix)
                 attrs = dict(result.attrs)
                 entities = getattr(result, "entity_ids", {})
+                individual = dict(entities)
                 await self._report_esp_activity(attrs, now, individual=entities)
                 snap.attrs = attrs
                 snap.missing_attrs = list(result.missing_required)
@@ -3030,6 +3084,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "attributes": len(attrs), "custom_map": bool(custom_map),
                     "missing_required": len(snap.missing_attrs),
                 }
+            if individual:
+                if not self._accept_individual_sample(snap, individual):
+                    return await self._frozen_source_snapshot(snap, sample_present=False)
+            elif self._individual_reports is not None:
+                self._break_individual_interval(now)
 
             raw = getattr(state, "attributes", None)
             metadata = raw.get(hydraulic_evidence.KEY) if isinstance(raw, Mapping) else None

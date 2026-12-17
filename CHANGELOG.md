@@ -101,6 +101,12 @@
   stale data protections and identify the affected source in the alert
   (#1104, #1160).
 
+- Stop counting retained ESPAltherma individual readings as new cycle
+  samples, energy or backup-heater time. Resume from fresh reports without
+  charging the first reading for an outage (#674).
+- Respect a configured backup-heater step rating of 0 kW in power and daily
+  energy estimates. A dedicated meter still takes precedence (#674).
+
 - Retry the private Comfort Trim preview backup when the selected P1/P2
   channels come online after Home Assistant startup. Native control stays Off
   and the original automation is unchanged (#1086).
