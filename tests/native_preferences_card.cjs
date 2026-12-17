@@ -20,8 +20,8 @@ const path = require("node:path");
           if (msg.action === "undo_profile") throw Error("stale_preferences");
           const saved = msg.action === "save_profile";
           const mode = saved ? "advise" : "off";
-          return {revision:saved ? 2 : 1,profiles:{room_temp_climate_start_stop:{
-            source:"native",effective:mode,mode,scope:"original",undo:saved,
+          return {ownership:"unclaimed",revision:saved ? 2 : 1,profiles:{room_temp_climate_start_stop:{
+            eligibility:saved?"verified_settings":"available",source:"native",effective:mode,mode,scope:"original",undo:saved,
             fields:{setpoint:{grid:[15,26,.5],choices:[],unit:"°C"},
               house_settings:{group:"boolean",choices:[]},setpoint_unit:{choices:["auto","celsius"]}},
             values:msg.values||{setpoint:21,house_settings:false,setpoint_unit:"auto"}}},
@@ -37,6 +37,8 @@ const path = require("node:path");
       await page.locator('input[type="number"]').fill("21.5");
       await page.locator("form button").first().click();
       await page.getByText(/consider start/).waitFor();
+      await page.getByText(/Settings verified|Instellingen gecontroleerd|Réglages vérifiés/).waitFor();
+      await page.getByText(/No native owner|Geen eigen bediening|Commande native inactive/).waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       if (language === "en" && process.env.SCREENSHOT) await page.screenshot({path:process.env.SCREENSHOT});
       await page.locator("form button").last().click();

@@ -172,18 +172,18 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.0.0";
+  const CARD_VERSION = "1.1.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
       "These settings affect advice only. Equipment control and automations are unchanged.",
-      "Settings saved", "Administrator access and a cycle sensor are required.", "Priority"],
+      "Settings saved", "Administrator access and a cycle sensor are required.", "Priority", "Settings verified", "Available for advice", "No native owner"],
     nl: ["Eigen advies", "Uit", "Advies", "Opslaan", "Laatste wijziging herstellen", "Vernieuwen",
       "Alleen het advies verandert. De bediening en automatiseringen blijven hetzelfde.",
-      "Instellingen opgeslagen", "Beheerderstoegang en een cyclussensor zijn vereist.", "Prioriteit"],
+      "Instellingen opgeslagen", "Beheerderstoegang en een cyclussensor zijn vereist.", "Prioriteit", "Instellingen gecontroleerd", "Beschikbaar voor advies", "Geen eigen bediening"],
     fr: ["Conseils natifs", "Désactivé", "Conseiller", "Enregistrer", "Annuler la modification", "Actualiser",
       "Ces réglages concernent uniquement les conseils. La commande et les automatisations restent inchangées.",
-      "Réglages enregistrés", "Un accès administrateur et un capteur de cycle sont requis.", "Priorité"]
+      "Réglages enregistrés", "Un accès administrateur et un capteur de cycle sont requis.", "Priorité", "Réglages vérifiés", "Conseil disponible", "Commande native inactive"]
   };
   const display = text => String(text).replaceAll("_", " ");
   class Preferences extends HTMLElement {
@@ -259,6 +259,12 @@
         menu.onchange = () => { this.selected = menu.value; this.render(); };
         const row = profiles[feature];
         const summary = review.coordination || {};
+        if (this.view.ownership) {
+          const owner = this.view.ownership;
+          add(card, "span", "Comfort Trim · " + (owner === "unclaimed" ? w[12] : display(owner)));
+        }
+        if (row.eligibility && !row.reason)
+          add(card, "span", row.eligibility === "verified_settings" ? w[10] : w[11]);
         add(card, "span", [row.source, row.effective, "v" + revision, row.reason,
           summary.decisions?.[feature]].filter(Boolean).map(display).join(" · "));
         if (summary.priority) add(card, "span", w[9] + " · " + display(summary.priority));

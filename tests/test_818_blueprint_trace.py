@@ -16,7 +16,7 @@ from tests.test_643_preheat_bp import BP, OFFSET, _attrs, _ctrl, _shift
 @pytest.mark.freeze_time("2026-12-15 01:23:15+00:00")
 @HASS
 async def test_native_trace_never_reports_shadow_as_advice(
-    hass: HomeAssistant, tmp_path: Path, mode: str, scenario: str,
+    hass: HomeAssistant, tmp_path: Path, mode: str, scenario: str, freezer,
 ) -> None:
     await _ctrl(hass)
     if scenario == "preheat":
@@ -27,9 +27,10 @@ async def test_native_trace_never_reports_shadow_as_advice(
         call = "number.set_value"
     else:
         hass.states.async_set("climate.hp_room", "heat")
+        freezer.tick(601)  # Satisfy the supported ten-minute minimum before enabling periodic triggers.
         attrs = _automation_attrs(controls=ROOM_CTL, automation={"outdoor_c": 18.0, "room_c": 25.0})
         calls = await _setup(hass, tmp_path, ROOM, {
-            "run_mode": mode, "min_on_minutes": 0,
+            "run_mode": mode, "min_on_minutes": 10,
         }, attrs)
         reason = "no_verified_restart_dispatch"
         call = "climate.set_hvac_mode"

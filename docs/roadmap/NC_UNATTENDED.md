@@ -81,3 +81,17 @@ storage or turn on competing controllers.
 4. If verification fails, keep control stopped and investigate the binding,
    saved automation, measurement and outstanding commands. Check the
    original automation in HA before leaving the installation.
+
+## When a new step can wait
+
+Before proposing a new adjustment and again at selection, the controller
+checks fresh tank reserve and scheduled or planned reheating during the
+cooldown window. Low reserve or an overlap defers the adjustment. A valid
+measured heat arrival forecast can also defer it if even the conservative
+end of the room temperature range reaches the target deadband within that
+window. The next evaluation checks permission and limits again.
+
+Without a usable forecast the measured control path still applies.
+A forecast cannot grant control, raise a limit or delay a required return.
+The simulated tests establish decision behavior only. Measuring comfort
+and energy outcomes requires observations from the installation.

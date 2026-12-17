@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 
 from .engine.native_feature_inventory import FeatureCopy, _ARTIFACTS, validated
+from .native_archive import preserve
 from .native_journal import Journal, digest, encode
 from .native_provider import require
 
@@ -51,7 +52,9 @@ def references(hass: HomeAssistant, entry: ConfigEntry, cycle: State) -> dict[st
     bridge = (cycle.attributes.get("controls") or {}).get("p1p2") or {}
     indoor = getattr(entry.runtime_data, "indoor_temp_entity", None)
     mapped = entry.data.get("p1p2_map") or {}
+    setpoint = entry.options.get("room_setpoint_entity")
     refs = {"room_sensor": indoor or mapped.get("room_temp"),
+            "target_entity": setpoint, "setpoint_entity": setpoint,
             "write_budget_entity": bridge.get("write_budget")}
     refs.update({f"fs_1_0{i}": value for i, value in enumerate(curve_channels(cycle))})
     owners = (identity(hass, str(mapped.get("lw_setpoint") or "")), identity(hass, str(bridge.get("lwt_offset") or "")))
@@ -60,7 +63,7 @@ def references(hass: HomeAssistant, entry: ConfigEntry, cycle: State) -> dict[st
         channel = identity(hass, entity) if entity else None
         if not channel or not entity:
             continue
-        if key == "room_sensor" and entity == indoor:
+        if (key == "room_sensor" and entity == indoor) or key in ("target_entity", "setpoint_entity"):
             verified[key] = entity
         elif (channel[3] == "mqtt" and channel[4] and channel[5] and
               all(row and row[3:] == channel[3:] for row in owners)):
@@ -76,6 +79,29 @@ class Source:
     copy: FeatureCopy | None = field(repr=False)
     reason: str = ""
     original: str = field(default="", repr=False)
+    artifact: bytes = field(default=b"", repr=False)
+    binding: str = field(default="", repr=False)
+
+
+def competing(key: str, discovered: dict[str, dict[str, Any]]) -> bool:
+    """Check all discovered instances before filtering by entry or explicitly selected sensor."""
+    own = discovered[key]
+    refs = {"last_step_helper", "paused_helper", "last_sync_helper", "temp_entity"}
+    claimed = set(own["targets"]) | {own["inputs"][r] for r in refs if isinstance(own["inputs"].get(r), str) and own["inputs"][r]}
+    for name, other in discovered.items():
+        if key != name and (claimed.intersection(other["targets"]) or any(
+                isinstance(other["inputs"].get(r), str) and other["inputs"][r] in claimed for r in refs)):
+            return True
+    return False
+
+
+def paired(hass: HomeAssistant, entry: ConfigEntry, target: str) -> bool:
+    """A matching entity label or integration alone cannot link split hardware."""
+    mapped = entry.data.get("p1p2_map") or {}
+    source = mapped.get("lw_setpoint") or entry.data.get("source_sensor")
+    endpoint = identity(hass, target)
+    origin = identity(hass, source) if source else None
+    return bool(endpoint and origin and endpoint[4] and endpoint[5] and origin[3:] == endpoint[3:])
 
 
 def sources(hass: HomeAssistant, journal: Journal, cycle: State, items: tuple[FeatureCopy, ...],
@@ -117,8 +143,12 @@ def sources(hass: HomeAssistant, journal: Journal, cycle: State, items: tuple[Fe
             info = instances[copy.instance]
             target = info["target"]
             linked = {ref for _, ref in copy.references} | {copy.instance}
+            if info.get("competing"):
+                reason = "competing_reference"
             if target:
                 linked.add(target)
+                if not paired(hass, entry, target):
+                    reason = "unverified_device_link"
                 if info["target_unique_entry"] != journal.entry or any(
                     key != copy.instance and info["targets"].intersection(other["targets"]) for key, other in instances.items()
                 ):
@@ -127,7 +157,8 @@ def sources(hass: HomeAssistant, journal: Journal, cycle: State, items: tuple[Fe
             if None in refs:
                 reason = "missing_identity"
             refs.extend([copy.digest, sorted(copy.explicit), copy.inputs])
-        out[name] = Source(journal.entry, cycle.entity_id, digest(encode([facts, name, refs])), copy, reason)
+        binding = encode([facts, name, refs])
+        out[name] = Source(journal.entry, cycle.entity_id, digest(binding), copy, reason, binding=binding)
     return out
 
 
@@ -166,7 +197,7 @@ def initial(name: str, src: Source) -> dict[str, Any]:
     original = None if not item else {
         "version": item.version, "digest": item.digest, "enabled": item.enabled, "config": src.original,
         "instance": item.instance, "explicit": sorted(item.explicit), "inputs": dict(item.inputs)}
-    return {"scope": src.scope, "original": original, "current": defaults(name, src), "previous": None}
+    return {"scope": src.scope, "binding": src.binding, "original": original, "current": defaults(name, src), "previous": None}
 
 
 def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]) -> dict[str, Any]:
@@ -182,9 +213,19 @@ def transact(journal: Journal, found: dict[str, Source], request: dict[str, Any]
         records = data["profiles"]
         changed = False
         for name, src in found.items():
-            if src.copy and not src.reason and name not in records:
-                records[name] = initial(name, src)
-                changed = True
+            if src.copy and not src.reason:
+                preserve(db, journal.entry, src.scope, src.copy.instance, json.loads(src.original),
+                         src.artifact, src.copy.enabled)
+                if name not in records:
+                    records[name] = initial(name, src)
+                    changed = True
+            saved = records.get(name)
+            if saved and saved["scope"] == src.scope and not src.reason:
+                # Earlier beta records only held the digest. Backfill solely on exact agreement.
+                if "binding" not in saved:
+                    saved["binding"] = src.binding
+                    changed = True
+                require(saved["binding"] == src.binding, "binding_changed")
         action = request.get("action")
         if action in ("save_profile", "undo_profile", "reset_profile"):
             key = request.get("feature", "")
@@ -231,7 +272,8 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
             reason = "original_disabled"
         if saved and not reason and current["mode"] == "advise":
             enabled.append(materialize(name, source, current))
-        rows[name] = {**current, "scope": source.scope, "reason": reason, "undo": bool(saved and saved["previous"]),
+        rows[name] = {"eligibility": reason or ("verified_settings" if saved else "available"),
+                      **current, "scope": source.scope, "reason": reason, "undo": bool(saved and saved["previous"]),
                       "source": "imported" if saved and saved["original"] else "native",
                       "effective": "off" if reason or not saved else current["mode"],
                       "fields": {k: asdict(v) for k, v in fields(name).items()}}
@@ -307,7 +349,8 @@ async def update(journal: Journal, cycle: State, items: tuple[FeatureCopy, ...],
             if src.copy and not src.reason:
                 row = er.async_get(journal.hass).async_get(src.copy.instance)
                 original = saved_config(config, src.copy, row.unique_id) if row else ""
-                found[key] = replace(src, original=original, scope=digest(src.scope + original),
+                found[key] = replace(src, original=original, artifact=instances[src.copy.instance]["pinned_artifact"],
+                                     scope=digest(src.scope + original),
                                      reason="" if original else "saved_source_mismatch")
     stored = await journal.hass.async_add_executor_job(transact, journal, found, request)
     require(sources(journal.hass, journal, cycle, items, instances) == before, "binding_changed")

@@ -92,10 +92,36 @@ revision stays in private history and cannot be applied to a different
 binding. For storage recovery, check database access and integrity before
 editing. Never erase a journal to resolve a pending command.
 
+## Check a migration
+
+Native Advice 1.1.0 shows the selected profile's eligibility alongside
+Comfort Trim ownership. A verified profile can still have no native owner.
+On import and reload, check for other automations that claim a writer or
+helper, including copies associated with another entry. A shared MQTT
+broker alone cannot establish that the target belongs to this unit.
+Split device records without a verified link need review.
+
+On successful import, the private database keeps the pinned blueprint
+text, saved instance configuration and original enabled state together.
+A later disable leaves that first state intact. Treat database backups
+as private. Recovery checks the entry, scope, checksum, artifact and
+input selectors before expanding the saved policy. Keep your own HA
+backup for recovery of the rest of the installation.
+
+The isolated HA tests reopen the database and expand each saved policy
+into a regular automation or script. They repeat trigger, service, guard
+and restoration assertions with simulated services and no installed
+blueprint file. These tests exercise the original policy logic. They
+do not qualify independent native equipment writers. Only a separate
+Comfort Trim ownership notification confirms a verified handoff or
+rollback. If recovery is required, review the original and pending
+commands before enabling either writer.
+
 ## Reproduce the checks
 
 ```sh
 python -m pytest --no-cov tests/test_1086_profiles.py tests/test_1086_nc4_horizon.py
+python -m pytest --no-cov tests/test_1086_closeout.py tests/test_1086_detached.py
 node tests/native_preferences_card.cjs
 node tests/native_commission_card.cjs
 bash scripts/check-nc-hardware.sh
