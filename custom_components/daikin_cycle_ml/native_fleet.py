@@ -229,7 +229,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     if not state.changes:
         steps = plan(item, c, now)
         if not steps:
-            return "idle"
+            return c.veto or "idle"
         state.changes = [asdict(step) for step in steps]
         state.until = c.slot.end if c.slot else 0
         if name == HOT and c.role == "schedule":
@@ -267,7 +267,7 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
     index = state.count - 1 if state.returning else state.count
     command = Change(**state.changes[index])
     ticket = digest(encode([state.binding, state.revision, state.changes, index, state.returning,
-                            c.frame.revision, c.curve_request]))
+                            c.frame.revision, c.frame.forecast, state.until, c.curve_request]))
     if live.mode == "ask" and (live.approved != ticket or not 0 <= now - live.approved_at <= 30):
         port.offer(ticket, command, state.returning)
         return "ask:" + ticket
