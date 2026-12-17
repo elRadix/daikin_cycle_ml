@@ -22,6 +22,20 @@
         "period_reports": 248
       },
       "entities_replaced": 6
+    },
+    {
+      "file": "prod1_beta_measurement_replay.sql.gz",
+      "origin": "field_timestamps_synthetic_values",
+      "days": 1,
+      "note": "Synthetic Prod 1 beta replay: separate COP provenance, excluded transition and hourly roll-up repair.",
+      "first_day": "2026-12-17",
+      "last_day": "2026-12-17",
+      "newest_ts": 1797502036.0507808,
+      "utc_offset_h": 0.0,
+      "rows": {
+        "cop_hourly": 1,
+        "cop_samples": 4
+      }
     }
   ]
 }
