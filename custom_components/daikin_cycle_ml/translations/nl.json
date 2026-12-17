@@ -761,9 +761,9 @@
       },
       "home_profile": {
         "title": "Woningprofiel",
-        "description": "Je woning, alles optioneel. Het warmteverlies zelf wordt altijd gemeten; met deze waarden krijg je de piekvraag bij de ontwerptemperatuur, W/m² en een vergelijking met de berekening van de installateur. 0 of Onbekend = niet ingesteld.",
+        "description": "{area_check}Controleer of alle verdiepingen binnen de geïsoleerde schil meetellen. Vul de oppervlakte met vloerverwarmingsbuizen apart in. Koelere kamers kunnen de W/K en W/m² lager doen lijken als de warmere woonkamer de referentie is. Vergelijk woningen bij vergelijkbare kamertemperaturen.",
         "data": {
-          "floor_area_m2": "Verwarmde vloeroppervlakte",
+          "floor_area_m2": "Verwarmde vloeroppervlakte van de hele woning",
           "home_type": "Type woning",
           "build_period": "Bouwperiode",
           "heating_system": "Afgifte",
@@ -778,7 +778,7 @@
           "lwt_trim_forecast": "Voorspellend correctie-advies"
         },
         "data_description": {
-          "floor_area_m2": "Verwarmde oppervlakte in m². Nodig voor W/m² en de isolatieklasse. 0 = niet ingesteld.",
+          "floor_area_m2": "Tel slaapkamers op 15 °C, hal, trap, overloop en toilet mee, ook zonder radiator. Laat een onverwarmde garage, schuur, kruipruimte, koude zolder boven een geïsoleerde vloer en serre buiten de isolatie weg. Laat 0 staan als je dit niet weet.",
           "home_type": "Getoond op de Gebouw-kaart; niet gebruikt in de berekening.",
           "build_period": "Getoond op de Gebouw-kaart; niet gebruikt in de berekening.",
           "heating_system": "Vloerverwarming slaat warmte op in de dekvloer (tab Vloerbatterij).",

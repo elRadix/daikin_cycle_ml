@@ -761,9 +761,9 @@
       },
       "home_profile": {
         "title": "Profilo abitazione",
-        "description": "La tua casa, tutto facoltativo. La dispersione termica è sempre misurata; questi valori forniscono il carico di picco alla temperatura di progetto, i W/m² e un confronto con il calcolo dell'installatore. 0 o Sconosciuto = non impostato.",
+        "description": "{area_check}Verifica che la superficie includa tutti i piani dentro l’involucro isolato. Indica a parte la superficie con riscaldamento a pavimento. Se il soggiorno più caldo è il riferimento, le stanze più fresche possono ridurre i valori apparenti in W/K e W/m². Confronta case con temperature interne simili.",
         "data": {
-          "floor_area_m2": "Superficie riscaldata",
+          "floor_area_m2": "Superficie riscaldata di tutta la casa",
           "home_type": "Tipo di abitazione",
           "build_period": "Periodo di costruzione",
           "heating_system": "Terminali di riscaldamento",
@@ -778,7 +778,7 @@
           "lwt_trim_forecast": "Consiglio di correzione previsionale"
         },
         "data_description": {
-          "floor_area_m2": "Superficie riscaldata in m². Necessaria per i W/m² e la classe di isolamento. 0 = non impostato.",
+          "floor_area_m2": "Includi camere a 15 °C, ingresso, scale, pianerottoli e bagno, anche senza radiatori. Escludi garage non riscaldato, capanno, vespaio, sottotetto freddo sopra un solaio isolato e veranda fuori dall’involucro isolato. Lascia 0 se non conosci la superficie.",
           "home_type": "Mostrato nella scheda Edificio; non usato nel calcolo.",
           "build_period": "Mostrato nella scheda Edificio; non usato nel calcolo.",
           "heating_system": "Il riscaldamento a pavimento accumula calore nel massetto (scheda Batteria termica).",

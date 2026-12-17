@@ -1,5 +1,12 @@
 # Changelog · Building card (native)
 
+## [1.12.0] - 2026-12-17
+
+### Added
+
+- Profile explains which rooms count towards whole-home floor area and
+  how cooler rooms affect comparisons between homes (#632).
+
 ## [1.11.1] - 2026-12-15
 
 ### Changed

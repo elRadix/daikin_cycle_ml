@@ -1109,9 +1109,9 @@
       },
       "home_profile": {
         "title": "Home profile",
-        "description": "Your house, all optional. The heat loss itself is always measured; these values give the peak load at the design temperature, W/m² and a comparison with the installer's calculation. 0 or Unknown = not set.",
+        "description": "{area_check}Check that the area covers every floor inside the insulation. Enter the area with heating pipes separately. Cooler rooms can lower the apparent W/K and W/m² when the warmer living room is the reference. Compare homes at similar room temperatures.",
         "data": {
-          "floor_area_m2": "Heated floor area",
+          "floor_area_m2": "Whole-home heated floor area",
           "home_type": "Type of home",
           "build_period": "Build period",
           "heating_system": "Heat emitters",
@@ -1126,7 +1126,7 @@
           "lwt_trim_forecast": "Forecast trim advice"
         },
         "data_description": {
-          "floor_area_m2": "Heated floor area in m². Needed for W/m² and the insulation class. 0 = not set.",
+          "floor_area_m2": "Include bedrooms kept at 15 °C, the hall, stairs, landings and toilet, even without radiators. Exclude an unheated garage, shed, crawl space, cold attic above an insulated floor and conservatory outside the insulation. Leave at 0 if unknown.",
           "home_type": "Shown on the Building card; not used in the calculation.",
           "build_period": "Shown on the Building card; not used in the calculation.",
           "heating_system": "Underfloor heating stores heat in the screed (Floor battery tab).",

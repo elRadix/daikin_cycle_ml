@@ -139,7 +139,11 @@ how far the learning is), the peak load with W/m² and the insulation class.
 - The Overview lists the heated floor area used for W/m². Enter all heated
   rooms, not just the area with underfloor heating pipes. If the area or
   resulting W/m² looks implausible, the card hides the insulation class
-  and links to the Profile tab so you can check the area.
+  and links to the Profile tab so you can check the area. Profile lists
+  examples inside and outside the insulated shell and explains how cooler
+  rooms affect comparisons. Configure → Home profile also flags a saved
+  area below 30 m² or a specific load above 250 W/m². You can still save
+  the correct area of a small home.
 
 The Performance card shows the same heat loss as one line: what the house
 needs at today's outdoor temperature next to what the heat pump gives.
