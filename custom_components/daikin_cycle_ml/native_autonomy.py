@@ -14,6 +14,7 @@ from .blueprint_support import _num
 from .engine.native_control_admission_policy import ConfiguredMode
 from .native_execution import Feedback, ReturnPermit, Selection, route_id
 from .native_journal import Record, digest, encode
+from .native_prediction import defer
 from .native_provider import Blocked, Provider, number, require
 
 if TYPE_CHECKING:
@@ -104,8 +105,17 @@ class Autonomous(Provider):
     def rollback(self) -> bool:
         return self.stopping()
 
+    def veto(self) -> str | None:
+        coordinator = self.runtime.tracker.coordinator
+        day = getattr(coordinator, "day_plan", None) or {}
+        water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
+        prefs = {p.spec.name: p.value for p in self.plan.preferences}
+        limits = {limit.name: limit.value for limit in self.plan.limits}
+        return defer(day, water, time.time(), float(prefs["target_temp"]), limits["deadband"],
+                     limits["cooldown_hours"] * 3600, self.wanted.magnitude - self.before.offset.magnitude)
+
     def select(self) -> Selection | None:
-        if self.stopping() or self.conflict:
+        if self.stopping() or self.conflict or self.veto():
             return None
         return super().select()
 
@@ -176,6 +186,8 @@ class Autonomous(Provider):
         self.sent_at = 0
         self.prepare()
         require(self.before.offset.magnitude == self.mandate.baseline, "baseline_changed")
+        if reason := self.veto():
+            raise Blocked(reason)
         self.approve()
 
 
@@ -214,7 +226,8 @@ async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> 
         try:
             site.propose()
         except Blocked as error:
-            if str(error) not in ("no_safe_step", "readiness_or_override", "heating_protection"):
+            if str(error) not in ("no_safe_step", "readiness_or_override", "heating_protection",
+                                  "predicted_comfort_recovery", "scheduled_reheat_overlap", "protect_tank_reserve"):
                 raise
             status["reason"] = str(error)
             if transfer.owns(row):

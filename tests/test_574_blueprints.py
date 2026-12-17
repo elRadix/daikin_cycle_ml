@@ -84,12 +84,16 @@ def _automation_attrs(**over: Any) -> dict[str, Any]:
     return attrs
 
 
+_offline_config: Any = None
+
+
 async def _setup(hass: HomeAssistant, tmp_path: Path, name: str, inputs: dict[str, Any],
                  attrs: dict[str, Any], domain: str = "automation") -> dict[str, list[Any]]:
     hass.config.config_dir = str(tmp_path)
     dest = tmp_path / "blueprints" / domain / "daikin_cycle_ml"
     dest.mkdir(parents=True, exist_ok=True)
-    shutil.copy(BP_ROOT / domain / "daikin_cycle_ml" / name, dest / name)
+    if _offline_config is None:
+        shutil.copy(BP_ROOT / domain / "daikin_cycle_ml" / name, dest / name)
     reg = er.async_get(hass)
     reg.async_get_or_create("sensor", "daikin_cycle_ml", "dcm_E1_cycle_state",
                             suggested_object_id="daikin_cycle_ml_cycle_state")
@@ -131,6 +135,9 @@ async def _setup(hass: HomeAssistant, tmp_path: Path, name: str, inputs: dict[st
         hass.services.async_register("daikin_cycle_ml", "write_dhw_control", mock_dhw_dispatch,
                                      supports_response=SupportsResponse.ONLY)
     use = {"use_blueprint": {"path": f"daikin_cycle_ml/{name}", "input": inputs}}
+    if _offline_config is not None:
+        use = await hass.async_add_executor_job(_offline_config, tmp_path, domain, name, inputs)
+        assert "use_blueprint" not in use and not (dest / name).exists()
     if domain == "script":
         assert await async_setup_component(hass, "script", {"script": {"bp": use}})
     else:

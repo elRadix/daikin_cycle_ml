@@ -22,7 +22,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_profiles as profiles, native_decisions
+from . import native_profiles as profiles, native_decisions, native_notice
 from .native_journal import Journal, Record, encode
 from .native_planning import horizon, opportunities
 from .native_feedback import SensorCommission
@@ -49,6 +49,7 @@ def _installed(root: Path, entry: str, sensor: str, instances: dict[str, dict[st
             raw = stream.read(262145)
         item = inventory(entry, name, path, raw, info["enabled"], json.loads(encode(info["inputs"])))
         if item is not None:
+            info["pinned_artifact"] = raw
             if item.feature == "learning_phase_guard":
                 guards.append(item)
                 continue
@@ -108,6 +109,7 @@ class NativeRuntime:
         self.task: asyncio.Task[None] | None = None
         self.unsubscribe: Callable[[], None] | None = None
         self.migration: str | None = None
+        self.ownership = "unclaimed"
         self.stopped = self.dirty = self.inhibit = False
 
     @callback
@@ -191,17 +193,21 @@ class NativeRuntime:
                         _LOGGER.warning("Native control paused for recovery (%s)", type(error).__name__)
                     self.status = {"mode": "off", "phase": "recovery_required"}
 
+                self.ownership = native_notice.report(self.hass, self.entry.entry_id, self.ownership, self.status)
+
     async def inventory(self, cycle: Any) -> tuple[tuple[FeatureCopy, ...], dict[str, Any]]:
         from .control import discover_instances
 
-        instances = {name: info for name, info in discover_instances(self.hass).items()
+        discovered = discover_instances(self.hass)
+        instances = {name: info for name, info in discovered.items()
                      if info["source_entry_id"] == self.entry.entry_id
                      and info["inputs"].get("dcm_sensor") == cycle.entity_id
                      and getattr(self.hass.data[info["domain"]].get_entity(name), "referenced_blueprint", None)
                      == f"daikin_cycle_ml/{info['blueprint']}.yaml"}
         confirmed = profiles.references(self.hass, self.entry, cycle)
-        for instance in instances.values():
+        for key, instance in instances.items():
             instance["confirmed_refs"] = confirmed
+            instance["competing"] = profiles.competing(key, discovered)
         items = await self.hass.async_add_executor_job(
             _installed, Path(self.hass.config.path("blueprints")), self.entry.entry_id, cycle.entity_id, instances)
         return items, instances
@@ -216,6 +222,7 @@ class NativeRuntime:
         items, instances = await self.inventory(cycle)
         view, enabled = await profiles.update(self.journal, cycle, items, instances, request)
         self.schedule()
+        view["ownership"] = native_notice.ownership(self.status)
         view["review"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"] if enabled else {}
         return view
 

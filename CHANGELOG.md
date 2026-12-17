@@ -4,6 +4,12 @@
 
 ### Added
 
+- Native Advice card 1.1.0 shows settings eligibility and Comfort Trim
+  ownership separately. Import checks device and helper bindings, saves
+  verified policies for recovery and reports handoff or rollback separately
+  from settings import. Unattended Comfort Trim can defer new steps for
+  predicted recovery or hot water demand (#1086).
+
 - Add the Native Advice card 1.0.0 with per-installation Off and Advise
   profiles, automatic settings import, revision rollback and room forecast
   checks. Existing equipment permissions stay unchanged (#1086).
