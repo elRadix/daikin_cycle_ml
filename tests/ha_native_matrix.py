@@ -13,6 +13,7 @@ from custom_components.daikin_cycle_ml import native_fleet
 from custom_components.daikin_cycle_ml.native_execution import FEATURE
 from homeassistant.helpers import entity_registry as er
 from tests.ha_upstream_devices import Bus, Cloud, Ram
+from tests.ha_container_trace import emit
 from tests.test_1086_device_reports import gateway, reporter, wire
 from tests.test_1086_field_recovery import Owner, disable, tick
 from tests.test_1086_live_provider import BUDGET, P12, V2, blueprint, call, pilot, real_reload  # noqa: F401
@@ -33,16 +34,20 @@ class Monitor:
     @contextmanager
     def incident(self, kind):
         binding = self.site.scope["binding"]
+        emit(self.site.scope["backend"], "incident_started", kind=kind)
         self.client.observe_incident(binding, kind, time.time())
         yield
         self.freezer.tick(1)
         self.client.observe_incident(binding, kind, time.time(), resolved=True, safe=True)
+        emit(self.site.scope["backend"], "incident_verified", kind=kind)
 
     async def send(self, value, **flags):
         event = await self.site.packet(next(self.sequence), value, **flags)
         del event["channel"]
         event.update(binding=self.site.scope["binding"], source=self.site.scope["source"])
         await self.client.publish(event)
+        emit(self.site.scope["backend"], "signed_readback", source=event["source"],
+             measured=event["measured"], sequence=event["sequence"], readings=event["rows"], flags=flags)
 
 
 @pytest.fixture
@@ -84,7 +89,10 @@ async def test_control(
         await hass.async_block_till_done(wait_background_tasks=True)
 
     async def panel():
-        return (await call(hass, entry, "field_status", user=user))["backends"][backend]
+        status = (await call(hass, entry, "field_status", user=user))["backends"][backend]
+        emit(backend, "readiness", gates={g: status[g] for g in ("supervised", "autonomous")},
+             device_value=await device.read(), writes=len(writes), phase=runtime.status.get("phase"))
+        return status
 
     async def pair(**flags):
         for _ in range(2):
@@ -117,6 +125,7 @@ async def test_control(
         await flush()
         attrs = dict(cycle.attributes)
         attrs["automation"] = dict(attrs["automation"], room_c=room)
+        emit(backend, "room_input", room_c=room, sample_at=time.time())
         hass.states.async_set(cycle.entity_id, cycle.state, attrs)
         entry.runtime_data.data.last_sample_ts = entry.runtime_data.data.last_success_ts = (
             time.time()
@@ -213,6 +222,9 @@ async def test_control(
         assert result["autonomous"].get("cycles") == 2, result
         assert len(writes) == 4
         evidence(backend, supervised=first["supervised"], autonomous=result["autonomous"])
+        emit(backend, "equipment_commands", commands=[{"domain": w.domain, "service": w.service,
+             "value": w.data.get("temperature", w.data.get("value"))} for w in writes],
+             final_reading=await device.read())
         freezer.tick(121)
         assert (await panel())["autonomous"]["status"] == "NO-GO"
     finally:
@@ -289,5 +301,6 @@ async def test_removal(hass, tmp_path, freezer, name, monkeypatch, evidence):
         edit_refused=monitor.client.drills["edit_refused"],
     )
     evidence(backend, removal=removal)
+    emit(backend, "managed_recovery", result=removal)
     del site.owner.field.owners[binding]
     assert (await status())["status"] == "NO-GO"

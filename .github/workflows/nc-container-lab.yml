@@ -36,39 +36,50 @@ jobs:
       - name: Pull the official Home Assistant 2026.12.2 container
         run: docker pull ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
       - name: Install test dependencies inside the official image
+        id: build
         run: |
           mkdir -p "$RUNNER_TEMP/nc-build"
           cp tests/ha-native-overrides.txt "$RUNNER_TEMP/nc-build/"
           cp tests/nc-container-lab.Dockerfile "$RUNNER_TEMP/nc-build/Dockerfile"
-          docker build --tag nc-ha-lab "$RUNNER_TEMP/nc-build"
+          mkdir -p "$RUNNER_TEMP/nc-report"
+          set -o pipefail
+          docker build --progress plain --tag nc-ha-lab "$RUNNER_TEMP/nc-build" 2>&1 | tee "$RUNNER_TEMP/nc-report/build.log"
       - name: Exercise upstream bridge and Onecta code with no network
         run: |
           mkdir -p "$RUNNER_TEMP/nc-report"
+          set -o pipefail
           docker run --rm --network none \
             --user "$(id -u):$(id -g)" \
             --volume "$GITHUB_WORKSPACE:/repo:ro" \
             --volume "$RUNNER_TEMP/nc-report:/out" \
             --workdir /repo \
             --env NCO_UPSTREAM=/repo/upstream \
+            --env NCO_LAB_TRACE=/out/telemetry.ndjson \
             --env PYTHONDONTWRITEBYTECODE=1 \
-            --env PYTEST_ADDOPTS="-p no:cacheprovider" \
+            --env PYTEST_ADDOPTS="-p no:cacheprovider --log-cli-level=INFO" \
             --entrypoint /opt/nc-lab/bin/python nc-ha-lab \
-            -m tests.run_ha_native_matrix /out/nco-simulation.json
-      - name: Run planning, safety and feedback edge cases offline
+            -m tests.run_ha_native_matrix /out/nco-simulation.json 2>&1 | tee "$RUNNER_TEMP/nc-report/matrix.log"
+      - name: Replay seven days and planning, safety and feedback edge cases offline
+        if: always() && steps.build.outcome == 'success'
         run: |
+          set -o pipefail
           docker run --rm --network none \
             --user "$(id -u):$(id -g)" \
             --volume "$GITHUB_WORKSPACE:/repo:ro" \
+            --volume "$RUNNER_TEMP/nc-report:/out" \
             --workdir /repo \
+            --env NCO_UPSTREAM=/repo/upstream \
+            --env NCO_LAB_TRACE=/out/telemetry.ndjson \
             --env PYTHONDONTWRITEBYTECODE=1 \
             --entrypoint /opt/nc-lab/bin/python nc-ha-lab \
-            -m pytest -o addopts= -q -p no:cacheprovider \
-            tests/test_nco_combined_edges_lab.py tests/test_1086_device_reports.py \
+            -m pytest -o addopts= -q -p no:cacheprovider --log-cli-level=INFO \
+            tests/test_nco_multiday_container_lab.py tests/test_nco_combined_edges_lab.py tests/test_1086_device_reports.py \
             tests/test_1086_nc4_plan.py tests/test_272_defrost_gate.py \
-            tests/test_1086_nc_hardware_replay.py::test_recorded_history_on_roadmap_models
+            tests/test_1086_nc_hardware_replay.py::test_recorded_history_on_roadmap_models \
+            2>&1 | tee "$RUNNER_TEMP/nc-report/scenarios.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: official-ha-container-nco-simulation
-          path: ${{ runner.temp }}/nc-report/nco-simulation.json
+          name: official-ha-container-validation
+          path: ${{ runner.temp }}/nc-report/
           if-no-files-found: warn
