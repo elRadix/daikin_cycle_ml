@@ -1,0 +1,74 @@
+name: Official Home Assistant container lab
+on:
+  pull_request:
+    branches: [beta]
+    paths:
+      - ".github/workflows/nc-container-lab.yml"
+permissions:
+  contents: read
+jobs:
+  isolated-ha-container:
+    if: github.event.pull_request.head.ref == 'test/official-ha-container-matrix' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Arnold-n/P1P2MQTT
+          ref: 56fa520da628e480125ab091a955b59ac53c95c3
+          path: upstream/P1P2MQTT
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: raomin/ESPAltherma
+          ref: 8370a461fb41dc92ab72918554c180c334b0de25
+          path: upstream/ESPAltherma
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jwillemsen/daikin_onecta
+          ref: dc31c53823226a28fa588366d0af4187f7c32e50
+          path: upstream/daikin_onecta
+          persist-credentials: false
+      - name: Pull the official Home Assistant 2026.12.2 container
+        run: docker pull ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
+      - name: Install test dependencies inside the official image
+        run: |
+          mkdir -p "$RUNNER_TEMP/nc-build"
+          cp tests/ha-native-overrides.txt "$RUNNER_TEMP/nc-build/"
+          cp tests/nc-container-lab.Dockerfile "$RUNNER_TEMP/nc-build/Dockerfile"
+          docker build --tag nc-ha-lab "$RUNNER_TEMP/nc-build"
+      - name: Exercise upstream bridge and Onecta code with no network
+        run: |
+          mkdir -p "$RUNNER_TEMP/nc-report"
+          docker run --rm --network none \
+            --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE:/repo:ro" \
+            --volume "$RUNNER_TEMP/nc-report:/out" \
+            --workdir /repo \
+            --env NCO_UPSTREAM=/repo/upstream \
+            --env PYTHONDONTWRITEBYTECODE=1 \
+            --env PYTEST_ADDOPTS="-p no:cacheprovider" \
+            --entrypoint /opt/nc-lab/bin/python nc-ha-lab \
+            -m tests.run_ha_native_matrix /out/nco-simulation.json
+      - name: Run planning, safety and feedback edge cases offline
+        run: |
+          docker run --rm --network none \
+            --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE:/repo:ro" \
+            --workdir /repo \
+            --env PYTHONDONTWRITEBYTECODE=1 \
+            --entrypoint /opt/nc-lab/bin/python nc-ha-lab \
+            -m pytest -o addopts= -q -p no:cacheprovider \
+            tests/test_nco_combined_edges_lab.py tests/test_1086_device_reports.py \
+            tests/test_1086_nc4_plan.py tests/test_272_defrost_gate.py \
+            tests/test_1086_nc_hardware_replay.py::test_recorded_history_on_roadmap_models
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: official-ha-container-nco-simulation
+          path: ${{ runner.temp }}/nc-report/nco-simulation.json
+          if-no-files-found: warn
