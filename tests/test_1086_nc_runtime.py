@@ -556,3 +556,72 @@ async def test_uncertain_transport_never_retried(hass, tmp_path, freezer, return
             assert hass.states.is_state("automation.bp", "off")
     finally:
         await bp._stop(hass)
+
+
+@bp.HASS
+@pytest.mark.usefixtures("real_reload")
+@pytest.mark.parametrize("backend", ["p1p2", "espaltherma_v2", "onecta"])
+async def test_trim_managed_reload(hass, tmp_path, freezer, backend):
+    """Only the temporary configuration has an exclusive, reversible editor."""
+    import yaml
+    from custom_components.daikin_cycle_ml.native_managed import Managed, REMOVE, Snapshot
+
+    freezer.move_to("2026-12-14T12:01:30+00:00")
+    site, _, log, row, writes = await site_fixture(hass, tmp_path, backend, "act")
+    saved = json.loads(row.original)
+    entity = saved["entity"]
+    identity = er.async_get(hass).async_get(entity).id
+    file = tmp_path / "configuration.yaml"
+    sibling = {"id": "neighbor", "alias": "Neighbor", "triggers": [], "actions": []}
+    initial = {"automation": [saved["config"], sibling]}
+    await hass.async_add_executor_job(file.write_text, yaml.safe_dump(initial))
+
+    class TemporaryOwner:
+        revision = 0
+
+        def inspect(self, instance):
+            assert instance == entity
+            absent = hass.data["automation"].get_entity(entity) is None
+            state = "absent" if absent else "enabled" if hass.states.is_state(entity, "on") else "disabled"
+            return Snapshot(row.entry, entity, editor.scope, str(self.revision), state,
+                            "" if absent else editor.config, editor.source, REMOVE, (), True, True)
+
+        async def compare_and_apply(self, expected, operation, original, transaction):
+            assert expected == self.inspect(entity)
+            assert json.loads(original) == saved["config"]
+            assert operation == ("remove_disabled", "recreate_disabled")[self.revision]
+            remaining = {"automation": [sibling]}
+
+            def update():
+                assert yaml.safe_load(file.read_text()) == (initial if not self.revision else remaining)
+                file.write_text(yaml.safe_dump(remaining if not self.revision else initial))
+
+            await hass.async_add_executor_job(update)
+            self.revision += 1
+            await hass.services.async_call("automation", "reload", {}, blocking=True)
+            assert hass.states.is_state("automation.neighbor", "on")
+
+    owner = TemporaryOwner()
+    editor = Managed.trim(owner, row)
+
+    async def step(phase):
+        transfer = Transfer(hass, log, lambda: True, site, editor)
+        updated = await transfer.advance(await log.read())
+        assert updated.phase == phase
+
+    try:
+        for phase in ("disabling", "disabled", "active", "deleting", "active"):
+            await step(phase)
+        assert (await log.read()).removed and hass.data["automation"].get_entity(entity) is None
+        site.undo = True
+        await step("fenced")
+        await step("recreating")
+        assert hass.states.is_state(entity, "off")
+        assert er.async_get(hass).async_get(entity).id == identity
+        for phase in ("fenced", "enabling", "restored", "restored"):
+            await step(phase)
+        assert hass.states.is_state(entity, "on")
+        assert owner.revision == 2 and not writes
+        assert yaml.safe_load(await hass.async_add_executor_job(file.read_text)) == initial
+    finally:
+        await bp._stop(hass)

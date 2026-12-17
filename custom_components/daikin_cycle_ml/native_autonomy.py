@@ -13,7 +13,7 @@ from homeassistant.helpers import device_registry as dr
 from .blueprint_support import _num
 from .engine.native_control_admission_policy import ConfiguredMode
 from .native_device import discover_trim, enroll_trim, verify_trim
-from .native_execution import Feedback, ReturnPermit, Selection, route_id
+from .native_execution import FEATURE, Feedback, ReturnPermit, Selection, route_id
 from .native_journal import Record, digest, encode
 from .native_prediction import defer
 from .native_provider import Blocked, Provider, number, require
@@ -189,8 +189,10 @@ class Autonomous(Provider):
                 "waiting_for_independent_report")
         expected = self.before.offset if self.returning else self.wanted
         require(self.edge and self.value() == expected and number(self.edge.state) == expected.magnitude, "feedback_mismatch")
+        requested = False
         if self.mandate.signed:
-            verify_trim(self, self.sent_at)
+            evidence = verify_trim(self, self.sent_at, confirmed_return=self.returning)
+            requested = evidence.release or evidence.rollback
         self.witness = state
         self.packet = Feedback(self.binding, self.token, row.sequence + int(sending), self.now(), expected, True)
         if not sending:
@@ -201,7 +203,7 @@ class Autonomous(Provider):
             direction = self.wanted.magnitude - self.before.offset.magnitude
             due = time.monotonic() - self.sent_mono >= limits["cooldown_hours"] * 3600
             self.permit = None
-            release = self.stopping() or due or direction * error <= limits["deadband"]
+            release = requested or self.stopping() or due or direction * error <= limits["deadband"]
             if self.mandate.ask is not None:
                 release = time.monotonic() < self.allow_return_until
             if release:
@@ -230,7 +232,9 @@ async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> 
     admin = await runtime.hass.auth.async_get_user(mandate.user)
     expired = (mandate.ask is not None and not row.command and
                (mandate.generation != runtime.generation or not 0 <= time.time() - mandate.since < 30))
-    if not mandate.stopping and (expired or runtime.inhibit or not admin or not admin.is_admin or not admin.is_active):
+    sample = runtime.live.field.samples.get(FEATURE) if mandate.signed else None
+    rollback = (sample and sample.report.authority.binding == mandate.scope and sample.report.rollback)
+    if not mandate.stopping and (rollback or expired or runtime.inhibit or not admin or not admin.is_admin or not admin.is_active):
         mandate = replace(mandate, stopping=True, stopped_at=time.time())
         row = await runtime.journal.advance(row, row.phase, autonomy=mandate.dump())
     if mandate.stopping and row.phase in ("shadow", "restored"):

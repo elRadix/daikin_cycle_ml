@@ -147,6 +147,11 @@
 
 ### Fixed
 
+- Native Control checks signed device reports during supervised trials.
+  Comfort Trim honors release and rollback requests while preserving Ask
+  approval and write limits. Managed removal pauses when its configuration
+  owner changes (#1086).
+
 - Daily Summary shows dates with defrost or backup heat even when no
   cycles were recorded, without adding cycle history (#1035).
 - Performance Model Profile handles a pending Add point when the panel

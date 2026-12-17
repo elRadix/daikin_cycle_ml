@@ -14,7 +14,8 @@ from homeassistant.helpers import config_validation as cv
 from .const import DOMAIN
 from .native_execution import ReturnPermit
 from .native_background import choose, details
-from .native_autonomy import Mandate, disable, eligible, enable, reconcile_stopped
+from .native_device import discover_trim, enroll_trim
+from .native_autonomy import scope, Mandate, disable, eligible, enable, reconcile_stopped
 from .native_journal import digest
 from .native_provider import Blocked, Provider, require
 from .native_runtime import NativeRuntime
@@ -67,6 +68,7 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             require(not (previous and previous.approval and row.phase == "shadow" and not previous.undo),
                     "approval_pending")
             candidate = Provider(runtime, row, user, msg["feedback"])
+            discover_trim(candidate, scope(candidate))
             runtime.provider = candidate
             return {"phase": "review", "ticket": candidate.token, "backend": candidate.backend,
                     "mode": candidate.mode.value, "automation": candidate.selected.automation_id,
@@ -91,6 +93,7 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
             require(action == "approve_" + site.mode.value and row.phase in ("shadow", "restored")
                     and site.original == row.original and msg.get("verified_pairing_and_limits") is True
                     and msg.get("measured") == site.before.offset.magnitude, "approval_mismatch")
+            site.signed_trial = await enroll_trim(site, scope(site))
             evidence = site.approve()
             if row.phase == "restored":
                 await runtime.journal.advance(row, "shadow", route="", mode="off")
