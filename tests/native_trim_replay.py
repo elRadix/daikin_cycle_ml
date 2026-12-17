@@ -103,7 +103,7 @@ def consent(plan, sample, mode):
     return MockRequest(action, proposal, grant), route
 
 
-async def replay(hass, folder, mode, cut="exact", *, installation_data=None):
+async def replay(hass, folder, mode, cut="exact", *, installation_data=None, recheck=None):
     """Return the number of fake requests and the durable state after reopening."""
     installed, selected, sample = installation_data or installation(mode)
     plan = preview_trim((installed,), selected)
@@ -121,6 +121,8 @@ async def replay(hass, folder, mode, cut="exact", *, installation_data=None):
     scope = _mock_scope(common)
 
     def select():
+        if recheck is not None and not recheck():
+            return None
         readiness = act_allowed({"complete": cut != "incomplete"}, cut != "backtest",
                                 13 if cut == "early" else 14, cut != "unscored")
         if not readiness["allowed"]:
@@ -162,7 +164,7 @@ async def replay(hass, folder, mode, cut="exact", *, installation_data=None):
     try:
         status = await run_selected_mock_gateway(request, journal, select, source_port)
         if cut in ("manual", "legacy", "sibling", "reserve", "off", "pause", "stale", "defrost",
-                   "incomplete", "backtest", "early", "unscored", "expired"):
+                   "incomplete", "backtest", "early", "unscored", "expired", "rebind"):
             assert status is not GatewayStatus.MOCK_ADMISSION_RECORDED and endpoint.invocations == 0
             return 0, journal.snapshot()
         assert status is GatewayStatus.MOCK_ADMISSION_RECORDED, status
@@ -171,6 +173,8 @@ async def replay(hass, folder, mode, cut="exact", *, installation_data=None):
         event = endpoint.select_admission(MockEnvelope(action, binding, row.marker_revision))
         clock = replace(clock, seconds=clock.seconds + 1)
         scope = replace(scope, now=clock)
+        if cut == "no_feedback":
+            return endpoint.invocations, journal.snapshot()
         result = endpoint.observe(event, action.original if cut == "contrary" else action.wanted)
         reading = source_port.select_readback(row.admission, result.sequence)
         observation = DetachedActObservation(action, action.owner, scope, 3,
