@@ -158,7 +158,13 @@ and `setpointmode` sensors settle the rest.
 
 Every entity field in a blueprint is optional: empty means "use what was
 found". Fill one in to override. With two heat pumps, pick the right
-**Cycle state** sensor in the first section of each blueprint.
+**Cycle state** sensor in the first section of each blueprint. Leaving
+that choice blank uses the first matching sensor. Control reads the
+original selection even after Home Assistant expands the blueprint.
+If the original inputs cannot be verified or the selected sensor has
+disappeared, Control does not substitute another pump. An explicit
+actuator shared by two automations can still cause a conflict. Check the
+automation itself before enabling it. This check does not rewrite its YAML.
 
 Check what was found: **Developer tools → States**, search *cycle state*,
 and look at `controls` and `automation`.

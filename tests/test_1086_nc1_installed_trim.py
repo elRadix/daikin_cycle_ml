@@ -10,6 +10,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.daikin_cycle_ml import native_trim_discovery as discovery
 from custom_components.daikin_cycle_ml import planner_automation as pa
 from custom_components.daikin_cycle_ml.const import DOMAIN
+from custom_components.daikin_cycle_ml.control import discover_instances
 from custom_components.daikin_cycle_ml.engine.native_trim_preferences import TRIM_PATH, PreviewBlock
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import callback
@@ -45,6 +46,8 @@ async def discover(hass, inputs=INPUTS):
 async def test_real_loaded_and_saved_inputs(hass, tmp_path, monkeypatch, archived):
     if archived:
         monkeypatch.setattr(blueprint, "BP_ROOT", _ARCHIVED_ROOT)
+    hass.states.async_set("sensor.other_cycle", "running", blueprint._automation_attrs(
+        configured_entry_id="E2", controls={"backends": ["onecta"], "onecta": {"lwt_offset": "number.other"}}))
     calls = await setup(hass, tmp_path)
     if archived:
         await blueprint._stop(hass)
@@ -57,6 +60,10 @@ async def test_real_loaded_and_saved_inputs(hass, tmp_path, monkeypatch, archive
     unsubscribe = hass.bus.async_listen(EVENT_CALL_SERVICE, track)
     try:
         state = hass.states.get(AUTO)
+        instance = discover_instances(hass)[AUTO]
+        assert instance["inputs"] == INPUTS
+        assert instance["source_entry_id"] == instance["target_unique_entry"] == "E1"
+        assert instance["target"] == "number.hp_leaving_water_offset"
         result = await discover(hass)
         assert isinstance(result, discovery.InstalledTrim)
         assert result.source.inputs == INPUTS and result.source.enabled is not archived

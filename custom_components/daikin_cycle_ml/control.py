@@ -230,6 +230,25 @@ def _offset_aliases(controls: Mapping[str, Any]) -> set[str]:
             and role in ("lwt_offset", "lwt_offset_climate")}
 
 
+def _blueprint_inputs(entity: Any, path: str) -> dict[str, Any] | None:
+    """Distinguish a defaulted selector from lost or inconsistent HA inputs."""
+    raw = getattr(entity, "raw_config", None)
+    use = raw.get("use_blueprint") if isinstance(raw, Mapping) else None
+    if use is None:
+        # HA 2026.9 replaces raw_config during substitution for automations
+        # and scripts. Its original inputs retain the selected DCM sensor.
+        original = getattr(entity, "_blueprint_inputs", None)
+        use = original.get("use_blueprint") if isinstance(original, Mapping) else None
+        if not isinstance(use, Mapping) or use.get("path") != path:
+            return None
+    if not isinstance(use, Mapping) or use.get("path", path) != path:
+        return None
+    inputs = use.get("input", {})
+    if not isinstance(inputs, Mapping) or not isinstance(inputs.get("dcm_sensor", ""), str):
+        return None
+    return dict(inputs)
+
+
 def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
     """Resolve official blueprint instances to their entry and known actuator aliases."""
     out: dict[str, dict[str, Any]] = {}
@@ -259,16 +278,11 @@ def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
                 continue
             st = hass.states.get(ent.entity_id)
             enabled = st is not None and (domain == "script" or st.state == "on")
-            raw = getattr(ent, "raw_config", None)
-            use = raw.get("use_blueprint") if isinstance(raw, Mapping) else None
-            if use is None and name in da.BLUEPRINTS:
-                # HA 2026.9 may expose the expanded config as raw_config;
-                # the original use_blueprint inputs remain on its entity.
-                original = getattr(ent, "_blueprint_inputs", None)
-                use = original.get("use_blueprint") if isinstance(original, Mapping) else None
-            raw_inputs = use.get("input") if isinstance(use, Mapping) else None
-            inputs = dict(raw_inputs) if isinstance(raw_inputs, Mapping) else {}
-            attrs = sensors.get(inputs.get("dcm_sensor") or default_sensor, {})
+            supplied = _blueprint_inputs(ent, path)
+            inputs = supplied or {}
+            # Only a verified omission allows the same default as the YAML.
+            sensor = (inputs.get("dcm_sensor") or default_sensor) if supplied is not None else ""
+            attrs = sensors.get(sensor, {})
             target = _target(name, inputs, attrs.get("controls") or {})
             physical_units = units.get(target) or set()
             entry_id = attrs.get("configured_entry_id")
