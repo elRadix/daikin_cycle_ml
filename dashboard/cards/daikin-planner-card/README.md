@@ -23,7 +23,7 @@ authorized adjustment without a test write. Use **Stop automatic control**
 to end Act. Check the unit locally if verification fails. The card ships
 with the integration.
 
-### Tour
+## Tour
 
 On first use, the Planner offers a short, skippable tour of the available
 tabs (up to seven).
