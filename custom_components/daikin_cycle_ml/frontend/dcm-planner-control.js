@@ -6,6 +6,16 @@
     "cheap_hours_preheat", "smart_hot_water", "solar_boost", "learning_phase_guard", "p1p2_curve_sync"];
   const T = {
     en: {
+      trim: {
+        off: "Native control stays off.",
+        binding_pending: "Version {version} · {saved} saved · {defaults} defaults. Device verification is pending.",
+        conflicting_instances: "Several automations could control this heat pump.",
+        no_match: "The saved automation could not be found.",
+        unrecognized_source: "The installed blueprint could not be verified.",
+        unverified_identity: "The automation or heat pump could not be verified.",
+        unsupported_input: "The saved inputs are unsupported or differ from the loaded settings.",
+        inconsistent_limits: "Check the temperature limits.",
+      },
       title: "Your automations",
       summary: "{n} linked",
       updates: "{n} updates",
@@ -41,6 +51,16 @@
       fixedHint: "Plan around better heat-pump efficiency, not a cheaper tariff.",
     },
     nl: {
+      trim: {
+        off: "De ingebouwde regeling blijft uit.",
+        binding_pending: "Versie {version} · {saved} opgeslagen · {defaults} standaardwaarden. Het apparaat moet nog worden geverifieerd.",
+        conflicting_instances: "Meerdere automatiseringen kunnen deze warmtepomp regelen.",
+        no_match: "De opgeslagen automatisering is niet gevonden.",
+        unrecognized_source: "De geïnstalleerde blueprint kon niet worden gecontroleerd.",
+        unverified_identity: "De automatisering of warmtepomp kon niet worden geverifieerd.",
+        unsupported_input: "De opgeslagen invoer wordt niet ondersteund of wijkt af van de geladen instellingen.",
+        inconsistent_limits: "Controleer de temperatuurgrenzen.",
+      },
       title: "Jouw automatiseringen",
       summary: "{n} gekoppeld",
       updates: "{n} updates",
@@ -76,6 +96,16 @@
       fixedHint: "Plan op rendement, niet op een goedkoper tarief.",
     },
     fr: {
+      trim: {
+        off: "La régulation intégrée reste désactivée.",
+        binding_pending: "Version {version} · {saved} valeurs enregistrées · {defaults} par défaut. La vérification de l’appareil reste à faire.",
+        conflicting_instances: "Plusieurs automatisations pourraient piloter cette pompe à chaleur.",
+        no_match: "L’automatisation enregistrée est introuvable.",
+        unrecognized_source: "Impossible de vérifier le blueprint installé.",
+        unverified_identity: "Impossible de vérifier l’automatisation ou la pompe à chaleur.",
+        unsupported_input: "Les paramètres enregistrés sont incompatibles ou diffèrent des paramètres chargés.",
+        inconsistent_limits: "Vérifiez les limites de température.",
+      },
       title: "Vos automatisations",
       summary: "{n} liées",
       updates: "{n} mises à jour",
@@ -111,6 +141,16 @@
       fixedHint: "Planifiez selon le rendement, pas selon un tarif moins cher.",
     },
     it: {
+      trim: {
+        off: "Il controllo integrato resta disattivato.",
+        binding_pending: "Versione {version} · {saved} valori salvati · {defaults} predefiniti. Il dispositivo è ancora da verificare.",
+        conflicting_instances: "Più automazioni potrebbero controllare questa pompa di calore.",
+        no_match: "Automazione salvata non trovata.",
+        unrecognized_source: "Impossibile verificare il blueprint installato.",
+        unverified_identity: "Impossibile verificare l’automazione o la pompa di calore.",
+        unsupported_input: "I valori salvati non sono supportati o differiscono dalle impostazioni caricate.",
+        inconsistent_limits: "Controlla i limiti di temperatura.",
+      },
       title: "Le tue automazioni",
       summary: "{n} collegate",
       updates: "{n} aggiornamenti",
@@ -212,6 +252,15 @@
         ? fill(t.trialDays, {n: row.eligible_days, s: row.scored_days}) : "";
       return `<p class="pc-note">${esc(n)} ${esc(days)} ${esc(t.trialOnly)}</p>`;
     };
+    const trimStatus = (data) => {
+      const row = data.trim_preview;
+      if (data.kind !== "existing" || data.blueprint !== "damped_lwt_comfort_trim" || row?.effective !== "off") return "";
+      const valid = Number.isInteger(row.explicit) && row.explicit >= 0 && row.explicit <= row.total
+        && ((row.version === "1.5.3" && row.total === 27) || (row.version === "1.9.3" && row.total === 28));
+      const message = row.reason === "binding_pending" && !valid ? t.readFailed : get(t.trim, row.reason) || t.readFailed;
+      const text = fill(message, {version: row.version, saved: row.explicit, defaults: row.total - row.explicit});
+      return `<p class="pc-note" data-trim-preview><b>${esc(t.trim.off)}</b> ${esc(text)}</p>`;
+    };
     const individual = (key) => {
       if (pc.request?.key !== key) return "";
       const data = pc.request.data, href = managedURL(data?.editor_url);
@@ -227,7 +276,7 @@
       const label = data.kind === "existing" ? friendly(key) || t.otherName : t.makeDraft;
       return `<div class="pc-native" role="status"><div class="pc-native-head"><small>${esc(data.kind === "draft" ? t.preview : configured)}</small>
         <div><b>${esc(label)}</b>${modeLabel ? ` <span class="pc-chip" data-pc-mode="${esc(data.mode || "advise")}">${esc(modeLabel)}</span>` : ""}</div></div>
-        <p>${esc(data.kind === "draft" ? t.draft : t.native)}</p>${inputs}`
+        <p>${esc(data.kind === "draft" ? t.draft : t.native)}</p>${trimStatus(data)}${inputs}`
         + (href ? `<a class="pc-action" href="${esc(href)}">${esc(nativeLink)} <span aria-hidden="true">↗</span></a>` : "") + "</div>";
     };
     const friendly = (id) => m.hass?.states?.[id]?.attributes?.friendly_name;

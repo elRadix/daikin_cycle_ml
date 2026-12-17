@@ -237,16 +237,18 @@ def _limits(
     return tuple(effective.values())
 
 
-def preview_trim(
-    instances: tuple[TrimSource, ...], selection: TrimSelection | None,
-    *, bounds: tuple[TrimBound, ...] = (),
-) -> TrimPreview | PreviewBlock:
-    """Resolve a single known instance, retaining both explicit and default provenance."""
-    if type(instances) is not tuple or not instances:
-        return PreviewBlock.NO_MATCH
-    if len(instances) != 1:
-        return PreviewBlock.CONFLICT
-    source = instances[0]
+@dataclass(frozen=True, slots=True)
+class TrimInventory:
+    """Versioned input facts only. No device association or authorization."""
+
+    version: str
+    source_sha256: str
+    requested_mode: ConfiguredMode | None
+    preferences: tuple[TrimPreference, ...] = field(repr=False)
+
+
+def inspect_trim(source: TrimSource) -> TrimInventory | PreviewBlock:
+    """Resolve the installed schema even when no physical binding is available."""
     if (
         type(source) is not TrimSource or type(source.path) is not str or source.path != TRIM_PATH
         or type(source.blueprint) is not bytes or not 0 < len(source.blueprint) <= 256 * 1024
@@ -256,13 +258,7 @@ def preview_trim(
     version = _VERSIONS.get(digest)
     if version is None:
         return PreviewBlock.SOURCE
-    if (
-        type(selection) is not TrimSelection or type(source.enabled) is not bool
-        or not _entity(source.automation_id, ("automation",))
-        or type(selection.automation_id) is not str or source.automation_id != selection.automation_id
-        or not _identifier(selection.entry_id, 128) or not _identifier(selection.zone_id, 128)
-        or not _entity(selection.dcm_sensor, ("sensor",))
-    ):
+    if type(source.enabled) is not bool or not _entity(source.automation_id, ("automation",)):
         return PreviewBlock.IDENTITY
     fields = _SCHEMAS[version]
     inputs = source.inputs
@@ -276,8 +272,36 @@ def preview_trim(
         if not _valid(spec, value):
             return PreviewBlock.INPUT
         values[spec.name] = value
-    if float(values["curve_low_amb"]) >= float(values["curve_high_amb"]):
+    if (float(values["curve_low_amb"]) >= float(values["curve_high_amb"])
+            or float(values["min_lwt"]) > float(values["max_lwt"])):
         return PreviewBlock.LIMITS
+    requested = ConfiguredMode(values["run_mode"]) if "run_mode" in values else None
+    preferences = tuple(TrimPreference(spec, values[spec.name], spec.name in inputs) for spec in fields)
+    return TrimInventory(version, digest, requested, preferences)
+
+
+def preview_trim(
+    instances: tuple[TrimSource, ...], selection: TrimSelection | None,
+    *, bounds: tuple[TrimBound, ...] = (),
+) -> TrimPreview | PreviewBlock:
+    """Resolve a single known instance, retaining both explicit and default provenance."""
+    if type(instances) is not tuple or not instances:
+        return PreviewBlock.NO_MATCH
+    if len(instances) != 1:
+        return PreviewBlock.CONFLICT
+    source = instances[0]
+    inventory = inspect_trim(source)
+    if isinstance(inventory, PreviewBlock):
+        return inventory
+    if (
+        type(selection) is not TrimSelection
+        or type(selection.automation_id) is not str or source.automation_id != selection.automation_id
+        or not _identifier(selection.entry_id, 128) or not _identifier(selection.zone_id, 128)
+        or not _entity(selection.dcm_sensor, ("sensor",))
+    ):
+        return PreviewBlock.IDENTITY
+    fields = _SCHEMAS[inventory.version]
+    values = {p.spec.name: p.value for p in inventory.preferences}
     if not _matches(selection, values):
         return PreviewBlock.BINDING
     # Each non-empty helper/sensor was resolved by the caller in this entry.
@@ -297,6 +321,5 @@ def preview_trim(
     limits = _limits(selection, values, bounds)
     if limits is None:
         return PreviewBlock.LIMITS
-    requested = ConfiguredMode(values["run_mode"]) if "run_mode" in values else None
-    preferences = tuple(TrimPreference(spec, values[spec.name], spec.name in inputs) for spec in fields)
-    return TrimPreview(selection, version, digest, source.enabled, requested, preferences, limits)
+    return TrimPreview(selection, inventory.version, inventory.source_sha256, source.enabled,
+                       inventory.requested_mode, inventory.preferences, limits)

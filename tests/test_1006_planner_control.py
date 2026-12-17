@@ -123,3 +123,35 @@ def test_planner_control_entry_path_and_legacy_settings_in_chromium(tmp_path):
                                "sensor": SENSOR, "automation": LINK},
                               {"type": "daikin_cycle_ml/planner_automation", "entry_id": "dcm-entry",
                                "sensor": SENSOR, "blueprint": "smart_hot_water"}]
+
+
+def test_trim_inventory_is_localized_and_never_renders_unverified_values():
+    script = r"""
+const fs = require("fs"), D = JSON.parse(fs.readFileSync(0, "utf8"));
+global.window = global;
+for (const file of D.files) require(file);
+const key = "automation.trim", blueprint = "damped_lwt_comfort_trim";
+const attrs = {blueprints: {[key]: {blueprint, enabled:false}}};
+function render(lang, row) {
+  const data = {kind:"existing", automation:key, blueprint, trim_preview:row};
+  const pc = {admin:true, entry:"E1", sensor:"sensor.dcm", request:{key, data}};
+  const html = DaikinPlannerCardParts.control.render({lang, pc, control:{attributes:attrs}});
+  return html.match(/data-trim-preview>(.*?)<\/p>/)?.[1] || "";
+}
+const valid = {effective:"off", reason:"binding_pending", version:"1.9.3", total:28, explicit:3};
+const rows = [valid, {...valid, version:"1.5.3", total:27}, {...valid, reason:"conflicting_instances"},
+              {...valid, version:"<script>"}, {...valid, effective:"act"}, undefined];
+process.stdout.write(JSON.stringify(D.langs.map(lang => rows.map(row => render(lang,row)))));
+"""
+    payload = {"files": [str(card.FRONT / f) for f in ("dcm-planner-model.js", "dcm-planner-control.js")],
+               "langs": card.LANGS}
+    proc = subprocess.run(["node", "-e", script], input=json.dumps(payload),
+                          capture_output=True, text=True, timeout=15, check=True)
+    localized = json.loads(proc.stdout)
+    assert len({row[0] for row in localized}) == 4
+    for current, older, conflict, invalid, unsafe, missing in localized:
+        assert "1.9.3" in current and "25" in current
+        assert "1.5.3" in older and "24" in older
+        assert conflict and "1.9.3" not in conflict and conflict != invalid
+        assert "<script>" not in invalid and "{" not in current
+        assert not unsafe and not missing

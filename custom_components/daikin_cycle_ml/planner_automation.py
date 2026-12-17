@@ -26,6 +26,8 @@ from homeassistant.util.yaml import dump, load_yaml_dict
 
 from .const import DOMAIN
 from .engine import blueprint_tuning as bt
+from .engine.native_trim_preferences import TRIM_PATH, PreviewBlock
+from .native_trim_discovery import async_discover_trim
 
 COMMAND = f"{DOMAIN}/planner_automation"
 AUTOMATION_OVERVIEW = "/config/automation"
@@ -149,6 +151,48 @@ def _existing(
             "inputs": _public_inputs(inputs), "editor_url": _editor_url(hass, entity, state)}
 
 
+def _loaded_trim(
+    hass: HomeAssistant, automation: str, others: frozenset[str],
+) -> dict[str, Any] | PreviewBlock:
+    """Take a copy so a reload or a second writer during disk I/O is visible."""
+    matches = []
+    for entity in _entities(hass):
+        path = getattr(entity, "referenced_blueprint", None)
+        if not isinstance(path, str) or Path(path).stem != Path(TRIM_PATH).stem:
+            continue
+        use = _use(entity)
+        if use is None or path != TRIM_PATH:
+            return PreviewBlock.SOURCE
+        owner = use[1].get("dcm_sensor")
+        if not isinstance(owner, str) or owner not in others:
+            matches.append((entity.entity_id, use[1]))
+    if len(matches) != 1 or matches[0][0] != automation:
+        return PreviewBlock.CONFLICT
+    return dict(matches[0][1])
+
+
+async def _trim_status(
+    hass: HomeAssistant, cycles: Mapping[str, State], cycle: State, automation: str,
+) -> dict[str, Any]:
+    """Admin-only status. Do not expose configuration, unique IDs or file paths."""
+    others = frozenset(s.entity_id for s in cycles.values() if s.entity_id != cycle.entity_id)
+    if len(cycles) != len(hass.config_entries.async_entries(DOMAIN)):
+        return {"reason": PreviewBlock.IDENTITY.value}
+    inputs = _loaded_trim(hass, automation, others)
+    if isinstance(inputs, PreviewBlock):
+        return {"reason": inputs.value}
+    result = await async_discover_trim(hass, automation, cycle.entity_id, others, inputs)
+    if _loaded_trim(hass, automation, others) != inputs:
+        return {"reason": PreviewBlock.CONFLICT.value}
+    if isinstance(result, PreviewBlock):
+        return {"reason": result.value}
+    inventory = result.inventory
+    return {"reason": "binding_pending", "version": inventory.version,
+            "explicit": sum(pref.explicit for pref in inventory.preferences),
+            "total": len(inventory.preferences),
+            "requested": inventory.requested_mode.value if inventory.requested_mode else None}
+
+
 def _target(
     hass: HomeAssistant, all_cycles: Mapping[str, State], cycle: State, bp: str,
 ) -> tuple[str, str] | None:
@@ -270,7 +314,15 @@ async def _command(
         if cycle is None or cycle.entity_id != msg["sensor"]:
             raise PlannerAutomationError("The Planner could not verify the selected heat pump.")
         if "automation" in msg:
-            result = _existing(hass, cycles, cycle, msg["automation"])
+            automation = msg["automation"]
+            result = _existing(hass, cycles, cycle, automation)
+            if result["blueprint"] == Path(TRIM_PATH).stem:
+                status = await _trim_status(hass, cycles, cycle, automation)
+                fresh = _cycle_states(hass)
+                if ({k: s.entity_id for k, s in fresh.items()} != {k: s.entity_id for k, s in cycles.items()}
+                        or _existing(hass, fresh, fresh[entry_id], automation) != result):
+                    raise PlannerAutomationError("Automation or installation changed. Refresh the Planner.")
+                result["trim_preview"] = {"effective": "off", **status}
         elif "blueprint" in msg:
             result = await _draft(hass, entry_id, cycle, msg["blueprint"])
         else:
