@@ -120,6 +120,9 @@
 
 ### Fixed
 
+- Daily Summary shows dates with defrost or backup heat even when no
+  cycles were recorded, without adding cycle history (#1035).
+
 - Reports → Events shows localized alert types and readable fallback labels
   without changing recorded alerts or their counts (#1045).
 
