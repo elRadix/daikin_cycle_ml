@@ -80,8 +80,12 @@
   }
 
   function release(card) {
-    const tour = card._tour;
-    if (tour?.record?.owner === card) tour.record.owner = null;
+    const tour = card._tour, record = tour?.record;
+    tour?.cancelOffer?.();
+    if (record?.owner === card) {
+      record.owner = null;
+      if (record.phase === "offered") record.phase = "new";
+    }
     card._tour = null;
   }
 
@@ -90,22 +94,70 @@
     return now?.connection === owner.connection && now.user === owner.user;
   }
 
-  async function load(card, owner, record) {
+  async function load(card, owner, record, retry = true) {
     try {
       const result = await owner.hass.callWS({ type: "frontend/get_user_data", key: KEY });
       record.phase = result?.value === null || result?.value === false ? "new" : "closed";
-    } catch { record.phase = "closed"; }
+    } catch {
+      if (retry && current(card, owner)) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        if (current(card, owner)) return load(card, owner, record, false);
+      }
+      record.phase = "closed";
+    }
     if (current(card, owner)) card._draw(true);
   }
 
-  async function offer(card, owner, record) {
-    record.phase = "saving";
-    try {
-      await owner.hass.callWS({ type: "frontend/set_user_data", key: KEY, value: true });
-      if (current(card, owner) && !record.participated) record.owner = card;
-    } catch { /* Replay is available without persistent preferences. */ }
+  async function persist(card, owner, record) {
+    if (!current(card, owner) || !["new", "offered"].includes(record.phase)) return;
     record.phase = "closed";
-    if (current(card, owner)) card._draw(true);
+    card._tour?.cancelOffer?.();
+    // Closing the card after the invitation was visible does not wait on a network acknowledgement.
+    try { await owner.hass.callWS({ type: "frontend/set_user_data", key: KEY, value: true }); }
+    catch { /* Keep replay available, and do not reopen in this connection. */ }
+  }
+
+  function offer(card, owner, record) {
+    record.phase = "offered";
+    record.owner = card;
+    // The draw is synchronous; observe the rendered invitation, not an off-screen card.
+    queueMicrotask(() => {
+      if (!current(card, owner) || record.owner !== card || record.phase !== "offered") return;
+      const panel = card.shadowRoot?.querySelector(".dcm-planner-tour");
+      if (!panel) return;
+      const doc = panel.ownerDocument;
+      let firstFrame, secondFrame, observer, visible = false;
+      const afterPaint = () => {
+        if (!visible || doc.visibilityState === "hidden" || firstFrame !== undefined || secondFrame !== undefined) return;
+        firstFrame = requestAnimationFrame(() => {
+          firstFrame = undefined;
+          secondFrame = requestAnimationFrame(() => {
+            secondFrame = undefined;
+            if (visible && doc.visibilityState !== "hidden" && panel.isConnected && record.owner === card) {
+              void persist(card, owner, record);
+            }
+          });
+        });
+      };
+      card._tour.cancelOffer = () => {
+        observer?.disconnect();
+        doc.removeEventListener("visibilitychange", afterPaint);
+        cancelAnimationFrame(firstFrame);
+        cancelAnimationFrame(secondFrame);
+      };
+      doc.addEventListener("visibilitychange", afterPaint);
+      if (typeof IntersectionObserver === "function") {
+        observer = new IntersectionObserver(([entry]) => {
+          visible = entry.isIntersecting && entry.intersectionRatio > 0;
+          if (visible) afterPaint();
+        });
+        observer.observe(panel);
+      } else {
+        const rect = panel.getBoundingClientRect();
+        visible = rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth;
+        if (visible) afterPaint();
+      }
+    });
   }
 
   function route(m) { return tabs.filter((tab) => tab === "settings" || m.tabs.includes(tab)); }
@@ -119,7 +171,11 @@
       tour = null;
     }
     if (tour?.step !== undefined && tour.step !== card._m.tab) leave(card);
-    if (!owner) return card.preview ? null : tour;
+    if (card.preview || card._m.status !== "ok") {
+      release(card);
+      return null;
+    }
+    if (!owner) return tour;
     if (!tour?.owner) {
       let users = sessions.get(owner.connection);
       if (!users) { users = new Map(); sessions.set(owner.connection, users); }
@@ -132,7 +188,10 @@
       if (tour?.participated) record.participated = true;
       tour = card._tour = { ...tour, owner, record, invited: false };
     }
-    if (tour.record.phase === "new") void offer(card, owner, tour.record);
+    if (tour.record.phase === "new") {
+      if (tour.record.participated) void persist(card, owner, tour.record);
+      else offer(card, owner, tour.record);
+    }
     tour.invited = tour.record.owner === card;
     return tour;
   }
@@ -163,8 +222,10 @@
   function focus(card, selector) { card.shadowRoot?.querySelector(selector)?.focus(); }
 
   function dismiss(card) {
-    if (card._tour?.record?.owner === card) card._tour.record.owner = null;
     if (card._tour) {
+      const { owner, record } = card._tour;
+      if (owner && record) void persist(card, owner, record);
+      if (record?.owner === card) record.owner = null;
       card._tour.participated = true;
       card._tour.invited = false;
       if (card._tour.record) card._tour.record.participated = true;

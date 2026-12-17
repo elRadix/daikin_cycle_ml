@@ -40,9 +40,15 @@
     return [...found.values()].filter((row) => !duplicate.has(row.ts)).sort((a, b) => a.ts - b.ts);
   }
 
+  // Retry an individual failed feed, not the whole provider. Repeated card
+  // redraws (including Today/Plan navigation) share one finite retry budget.
+  const RETRY_DELAYS = [1000, 4000, 16000];
+  const PERMANENT_ERRORS = new Set(["forecast_not_supported", "unauthorized", "invalid_format", "unknown_command"]);
+
   function release(card) {
     const prior = card._planWeather;
     card._planWeather = null;
+    for (const timer of prior?.timers || []) clearTimeout(timer);
     for (const unsub of prior?.unsubs || []) Promise.resolve().then(() => unsub()).catch(() => {});
   }
 
@@ -57,23 +63,36 @@
     if (!identity) return null;
     let current = card._planWeather;
     if (!current) {
-      current = card._planWeather = { connection, identity, unsubs: [], hourly: [], daily: [] };
+      current = card._planWeather = { connection, identity, timers: new Set(), unsubs: [], hourly: [], daily: [] };
       const features = number(state.attributes?.supported_features);
       for (const [type, bit] of [["daily", 1], ["hourly", 2]]) {
         if (features !== null && !(features & bit)) continue;
-        const handle = (event) => {
+        const subscribe = (attempt) => {
           if (card._planWeather !== current) return;
-          current[type] = normalize(event?.type === type ? event.forecast : null, unit);
-          card._draw(true);
+          let active = true;
+          const handle = (event) => {
+            if (!active || card._planWeather !== current) return;
+            current[type] = normalize(event?.type === type ? event.forecast : null, unit);
+            card._draw(true);
+          };
+          Promise.resolve().then(() => {
+            if (card._planWeather !== current) return null;
+            return connection.subscribeMessage(handle, { type: "weather/subscribe_forecast", entity_id: entity, forecast_type: type });
+          }).then((unsub) => {
+            if (typeof unsub !== "function") return;
+            if (card._planWeather !== current) return unsub();
+            current.unsubs.push(unsub);
+          }).catch((error) => {
+            active = false;
+            if (card._planWeather !== current || PERMANENT_ERRORS.has(error?.code) || attempt >= RETRY_DELAYS.length) return;
+            const timer = setTimeout(() => {
+              current.timers.delete(timer);
+              subscribe(attempt + 1);
+            }, RETRY_DELAYS[attempt]);
+            current.timers.add(timer);
+          });
         };
-        Promise.resolve().then(() => {
-          if (card._planWeather !== current) return null;
-          return connection.subscribeMessage(handle, { type: "weather/subscribe_forecast", entity_id: entity, forecast_type: type });
-        }).then((unsub) => {
-          if (typeof unsub !== "function") return;
-          if (card._planWeather !== current) return unsub();
-          current.unsubs.push(unsub);
-        }).catch(() => {});
+        subscribe(0);
       }
     }
     const start = number(attrs.start), end = number(attrs.end), next = number(attrs.outlook?.end);

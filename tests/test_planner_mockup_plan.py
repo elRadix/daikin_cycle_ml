@@ -69,7 +69,7 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
     const p = await b.newPage({ viewport: { width: 360, height: 900 } });
     const internal = [];
     p.on("pageerror", error => internal.push(error.message));
-    await p.clock.setFixedTime(new Date(d.now * 1000));
+    await p.clock.install({time: new Date(d.now * 1000)});
     await p.setContent("<html><body style='margin:0;font:15px Arial'></body></html>");
     for (const f of d.files) await p.addScriptTag({path:f});
     await p.evaluate(({base, pid, now}) => {
@@ -97,6 +97,15 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
       const iso = (ts) => new Date(ts * 1000).toISOString();
       const provide = (cb, cmd) => {
         window.calls.push(cmd);
+        if (cmd.forecast_type === "hourly") {
+          if (cmd.entity_id === "weather.test_two") {
+            if (window.transientTwo) throw new Error("temporary provider failure");
+            throw {code:"forecast_not_supported"};
+          }
+          if (window.calls.filter(q => q.entity_id === cmd.entity_id && q.forecast_type === "hourly").length === 1) {
+            throw new Error("temporary provider failure");
+          }
+        }
         if (cmd.entity_id === "weather.test_one") {
           cb({type:cmd.forecast_type, forecast:cmd.forecast_type === "daily" ?
             [{datetime:iso(t.start),temperature:9.7,templow:7.9,condition:"rainy",precipitation_probability:100},
@@ -120,6 +129,11 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
     await el.locator(".plan-daily").getByText("7,9–9,7 °C", {exact:false}).waitFor();
     assert.equal(await el.locator(".plan-daily").getByText("24%", {exact:false}).count(), 1);
     assert.ok(await el.locator(".plan-plot").getByText("Geen uurdata").count());
+    await el.locator("[role=tab][data-tab=today]").click();
+    await el.locator("[role=tab][data-tab=plan]").click();
+    await p.clock.runFor(1500);
+    const subscribed = await p.evaluate(() => window.calls.filter(c => c.type === "weather/subscribe_forecast").map(c => c.forecast_type));
+    assert.deepEqual(subscribed, ["daily", "hourly", "hourly"]);
     assert.ok(await el.locator(".plan-table button").count() > 0);
     assert.match(await el.locator(".plan-table tr").filter({hasText:"Comfortbijsturing"}).textContent(), /14:30.*Toestemming nodig/);
     assert.equal(await el.locator(".plan-table tr").filter({hasText:"Oud verzoek"}).count(), 0);
@@ -156,10 +170,24 @@ const d = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.ok(!inspect.calls.some((q) => q.type === "call_service"));
     await p.evaluate((pid) => {
       const el = document.querySelector("daikin-planner-card"), state = {...el.hass.states};
+      window.retryPlan = state[pid];
       delete state[pid];
       el.hass = {...el.hass,states:state};
     },d.pid);
     assert.equal(await el.locator(".plan-page").count(), 0);
+    await p.clock.runFor(60000);
+    assert.equal(await p.evaluate(() => window.calls.filter(c => c.entity_id === "weather.test_two" && c.forecast_type === "hourly").length), 1);
+    await p.evaluate((pid) => {
+      const el = document.querySelector("daikin-planner-card");
+      window.transientTwo = true;
+      el.hass = {...el.hass, connection:{...el.hass.connection},
+        states:{...el.hass.states, [pid]:window.retryPlan}};
+    },d.pid);
+    await el.getByText("Replacement forecast", {exact:false}).waitFor();
+    await p.waitForFunction(() => window.calls.filter(c => c.entity_id === "weather.test_two" && c.forecast_type === "hourly").length === 2);
+    await el.locator("[role=tab][data-tab=settings]").click();
+    await p.clock.runFor(25000);
+    assert.equal(await p.evaluate(() => window.calls.filter(c => c.entity_id === "weather.test_two" && c.forecast_type === "hourly").length), 2);
     assert.deepEqual(internal, []);
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exit(1); });
