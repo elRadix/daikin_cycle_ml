@@ -151,7 +151,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.12.0";
+  const CARD_VERSION = "1.12.1";
   const TAG = "daikin-building-card";
   const EDITOR_TAG = "daikin-building-card-editor";
   const PARTS = ["model", "i18n", "render", "live"];
@@ -348,9 +348,8 @@
 
       getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
-      _sigOf() {
+      _sigOf(ids) {
         /* redraw only when one of the card's own entities changed */
-        const ids = M.resolveEntities(this._hass, this._config);
         const lang = (this._hass.locale && this._hass.locale.language) || this._hass.language || "";
         const extra = [this._config.pv_entity, "sun.sun"].map((id) => (id && this._hass.states[id] && this._hass.states[id].last_updated) || "-");
         return JSON.stringify(this._ui) + "#" + lang + "#" + Object.values(ids).concat(extra)
@@ -378,11 +377,20 @@
             }
           });
         }
-        const sig = this._sigOf();
+        const ids = M.resolveEntities(this._hass, this._config);
+        const scope = JSON.stringify([M.entryOf(this._hass, ids), this._config.device_id, ids.building_heat_loss]);
+        const root = this.shadowRoot.getElementById("root");
+        if (scope !== this._profileScope) {
+          this._profileScope = scope;
+          delete this._ui.form;
+          this._sig = null;
+          // Do not preserve an edited input when the selected installation changes.
+          root.replaceChildren();
+        }
+        const sig = this._sigOf(ids);
         if (sig === this._sig) return;
         this._sig = sig;
         this._m = M.buildModel(this._hass, this._config, this._ui);
-        const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
         dcmPatch(root, R.render(this._m, this._config));
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
@@ -395,6 +403,7 @@
       }
 
       async _saveProfile() {
+        if (this._ui.form?.busy) return;
         const T = (P.i18n[this._m.lang] || P.i18n.en).form;
         const values = {};
         for (const el of this.shadowRoot.querySelectorAll("[data-pf]")) values[el.getAttribute("data-pf")] = el.value;
@@ -404,14 +413,18 @@
           this._draw();
           return;
         }
-        this._ui.form = { busy: true };
+        const pending = { busy: true };
+        this._ui.form = pending;
         this._draw();
+        let reply;
         try {
           await this._hass.callService(M.DOMAIN, "set_home_profile", req.data);
-          this._ui.form = { msg: T.saved };
+          reply = { msg: T.saved };
         } catch (err) {
-          this._ui.form = { msg: M.fill(T.failed, { msg: (err && (err.message || (err.body && err.body.message))) || String(err) }), err: true };
+          reply = { msg: M.fill(T.failed, { msg: (err && (err.message || (err.body && err.body.message))) || String(err) }), err: true };
         }
+        if (this._ui.form !== pending) return;
+        this._ui.form = reply;
         this._draw();
       }
 
