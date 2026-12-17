@@ -708,7 +708,7 @@
                     "alert_enabled_cop_degradation": "Se déclenche quand le COP baisse de plus de 15 % d'une semaine sur l'autre.",
                     "alert_enabled_defrost_excessive": "Se déclenche quand le nombre de dégivrages sur 7 jours dépasse le seuil.",
                     "alert_enabled_buh_excessive": "Se déclenche quand la part de cycles avec appoint sur 7 jours dépasse le seuil.",
-                    "alert_enabled_source_stale": "Se déclenche quand la source ne se met plus à jour (critique).",
+                    "alert_enabled_source_stale": "Alerte critique si la source choisie est indisponible pendant plus de deux minutes. Des valeurs inchangées ne suffisent pas à la déclencher.",
                     "alert_enabled_missing_attributes": "Se déclenche quand des valeurs obligatoires manquent.",
                     "alert_enabled_dhw_pendulum": "Se déclenche quand les cycles d'eau chaude par heure atteignent l'objectif.",
                     "alert_enabled_high_cycle_rate": "Se déclenche quand la fréquence dépasse 1,5 × l'objectif horaire.",
@@ -1184,7 +1184,7 @@
     "issues": {
         "source_stale": {
             "title": "ESPAltherma ne répond plus",
-            "description": "La source ESPAltherma n'envoie plus de données récentes. Vérifier le module ESP et sa connexion Wi-Fi."
+            "description": "Home Assistant ne dispose pas de mesures récentes. Les valeurs sont peut-être restées identiques. Vérifiez les entités choisies et les messages MQTT."
         },
         "missing_attrs": {
             "title": "Valeurs obligatoires manquantes",

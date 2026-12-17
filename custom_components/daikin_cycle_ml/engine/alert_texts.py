@@ -151,6 +151,11 @@ def message_parts(alert_type: str, ctx: Mapping[str, Any], language: str) -> dic
     lang = language if language in TEXTS else "en"
     mod = TEXTS[lang]
     text = mod.ALERTS.get(alert_type)
+    if alert_type == "source_stale":
+        if ctx.get("source_type") == "p1p2":
+            text = mod.P1P2_SOURCE_STALE
+        elif ctx.get("source_type") == "espaltherma_unavailable":
+            text = {key: value.replace("P1/P2", "ESPAltherma") for key, value in mod.P1P2_SOURCE_STALE.items()}
     if text is None:
         return {"title": alert_type, "level": LEVEL_INFO, "level_text": mod.LEVELS[LEVEL_INFO],
                 "what": "", "todo": "", "see": None, "used": set()}

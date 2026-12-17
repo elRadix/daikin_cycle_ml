@@ -92,7 +92,7 @@ logger:
 | Only in the sidebar | The `notify_failed` repair names the error; test the notify entity on its own |
 | Too many alerts | Raise the thresholds (Configure → Pendulum), lengthen the repeat window, or switch the group off |
 | Wrong language | Configure → Notifications → Content → *Notification language* |
-| Woken at night | Only `source_stale` passes quiet hours: check the ESP's Wi-Fi |
+| Woken at night | Only `source_stale` passes quiet hours. Check the named source in Home Assistant and the bridge logs. |
 | The "send all" test shows one fewer in the sidebar | Home Assistant merges sidebar notifications in a burst; the notify target gets all |
 
 Details: [Alerts](ALERTS.md).

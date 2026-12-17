@@ -458,7 +458,7 @@ handling, not these sensors.
 | `dhw_pendulum` | problem | Hot-water cycles per hour at or above the threshold |
 | `setpoint_oscillating` | problem | The water setpoint keeps reversing |
 | `cop_physically_impossible` | problem | COP samples above the physical limit were rejected today |
-| `source_stale` | problem | The source has not updated for 60 s (critical: passes quiet hours) |
+| `source_stale` | problem | No fresh report for over 120 s. The [critical alert](ALERTS.md) also requires evidence of unavailability. |
 | `missing_attrs` | problem | Required values are missing from the source (id `..._missing_attributes`) |
 | `dhw_installed` | | A hot-water tank is detected (diagnostic, off by default) |
 | `boiler_operation_demand` | running | Boiler heating (hybrid, diagnostic, off by default) |
@@ -517,7 +517,7 @@ can be called with *Return response* in Developer tools.
 
 | Issue | Raised when | What to do |
 |---|---|---|
-| `source_stale` | The source has not updated for 60 s | Check the ESP board, Wi-Fi and MQTT; clears by itself |
+| `source_stale` | The source has not updated for 60 s | Check the selected entities and MQTT. Unchanged values can also cause this. Clears on a fresh report. |
 | `missing_attrs` | Required values are missing from a v1 source | Enable them in the ESPAltherma definition ([Getting started §1](GETTING_STARTED.md#1-before-you-start)) |
 | `espaltherma_v2_missing_attrs` | Required ESPAltherma v2 entities are missing | Enable them in the ESPAltherma v2 web UI, restart ESPAltherma |
 | `dhw_missing_suspect` | No hot-water tank is detected, but the history has hot-water cycles | Ignore without a tank; otherwise check the source, or set *Hot-water tank* to *always* (Configure → Advanced) |
