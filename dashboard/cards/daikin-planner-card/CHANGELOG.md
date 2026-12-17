@@ -1,5 +1,14 @@
 # Changelog · Planner card (native)
 
+## [2.20.0] - 2026-12-17
+
+### Added
+
+- Review per-installation native advice settings under Settings. Control
+  shows the target, feedback, room comparison and return conditions.
+  Administrators can decline an Ask step, resume a session and verify
+  local recovery. Opening the dashboard grants no equipment access (#1233).
+
 ## [2.19.0] - 2026-12-17
 
 ### Changed

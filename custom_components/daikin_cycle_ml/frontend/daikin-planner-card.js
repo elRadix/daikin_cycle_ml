@@ -146,7 +146,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.19.0";
+  const CARD_VERSION = "2.20.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control"];
@@ -205,6 +205,7 @@
       }
 
       disconnectedCallback() {
+        P.control.resetPanel(this);
         window.removeEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
         clearTimeout(this._hwExpiry);
         if (this._ro) { this._ro.disconnect(); this._ro = null; }
@@ -255,7 +256,7 @@
         const hwReg = ids.dhw_usage && this._hass.entities && this._hass.entities[ids.dhw_usage];
         const hwEntry = hwReg && (hwReg.config_entry_id || dcmDiagEntry(this._hass, { dhw_usage: ids.dhw_usage }));
         const boostEntry = user && user.is_admin === true && typeof hwEntry === "string" && hwEntry ? hwEntry : null;
-        const sig = JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
+        const sig = JSON.stringify([this._hass.connected, ids.cycle_state, ids.control, this._hass.states[ids.cycle_state]?.state, this._hass.entities?.[ids.control]?.config_entry_id]) + JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
         if (!force && sig === this._sig) return;
@@ -304,6 +305,7 @@
         const ctlReg = this._hass.entities?.[ids.cycle_state];
         P.control.sync(this, this._m, ctlReg?.config_entry_id || dcmDiagEntry(this._hass, { cycle_state: ids.cycle_state }));
         dcmPatch(root, R.render(this._m));
+        P.control.mount(this);
         const hourPicker = root.querySelector("[data-plan-hour]");
         if (hourPicker) hourPicker.value = this._ui.hour == null ? "" : String(this._ui.hour);
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };

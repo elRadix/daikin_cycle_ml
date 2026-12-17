@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import time
+from uuid import uuid4
 from typing import Any, TYPE_CHECKING
 
 from homeassistant.helpers import entity_registry as er
@@ -32,6 +33,16 @@ def feedback(runtime: NativeRuntime, backend: str, target: str) -> str:
     return candidates[0]
 
 
+def offer(runtime: NativeRuntime, key: str) -> str:
+    """A declined action stays suppressed until the next window or a different proposal."""
+    previous, ticket, until = runtime.offer
+    now = time.monotonic()
+    if previous != key or now >= until:
+        ticket = uuid4().hex
+        runtime.offer = (key, ticket, now + 90)
+    return ticket
+
+
 def check(runtime: NativeRuntime, row: Record) -> tuple[Provider, dict[str, Any]]:
     data = json.loads(row.original)
     inputs = data["config"]["use_blueprint"].get("input", {})
@@ -58,7 +69,9 @@ def check(runtime: NativeRuntime, row: Record) -> tuple[Provider, dict[str, Any]
     # Public revision for stale-view protection. Only an authenticated admin
     # can grant authority, and the backend recomputes the entire offer.
     if mode in ("ask", "act"):
-        summary["ticket"] = digest(encode([row.revision, scope(site), summary, runtime.generation]))[:32]
+        summary["ticket"] = offer(runtime, digest(encode([row.revision, scope(site), summary])))
+        if not summary["ticket"]:
+            summary.update(state="waiting", reason="declined")
     return site, summary
 
 
@@ -75,7 +88,7 @@ def report(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> dict[
         elif row.phase == "held":
             result.update(state="verified")
             if mandate.ask is not None and isinstance(runtime.provider, Autonomous):
-                result.update(ticket=digest(row.bytestring())[:32], baseline=mandate.baseline,
+                result.update(ticket=offer(runtime, digest(row.bytestring())), baseline=mandate.baseline,
                               unit=runtime.provider.route.limits.unit.value)
         return result
     if row.phase not in ("shadow", "restored") or runtime.provider:
@@ -86,14 +99,48 @@ def report(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> dict[
         return {"state": "blocked", "reason": str(error) if isinstance(error, Blocked) else "incomplete_evidence"}
 
 
+def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
+    """Admin-only identifiers stay out of public sensor history."""
+    public = runtime.status
+    require(public.get("commissioning", {}).get("reason") != "unverified_source", "unverified_source")
+    result = report(runtime, row, public)
+    saved = json.loads(row.original)
+    inputs = saved["config"]["use_blueprint"].get("input", {})
+    result.update(entry=runtime.entry.entry_id, phase=row.phase, mode=public["mode"],
+                  target=inputs.get("esp_target_entity") or inputs.get("offset_entity"),
+                  automation=saved["entity"], backend=inputs.get("backend"), pending=bool(row.command))
+    if row.autonomy:
+        mandate = Mandate.load(row)
+        result.update(feedback=mandate.sensor, stopping=mandate.stopping, baseline=mandate.baseline,
+                      recovery=digest(row.bytestring())[:32])
+        if mandate.user != user:
+            result.pop("ticket", None)
+    elif runtime.provider:
+        require(runtime.provider.user == user, "wrong_session")
+        result["feedback"] = runtime.provider.route.feedback.entity
+    elif result["state"] == "ready":
+        site, _ = check(runtime, row)
+        result["feedback"] = site.route.feedback.entity
+        if result["configured"] == "ask":
+            prefs = {p.spec.name: p.value for p in site.plan.preferences}
+            result.update(room=site.before.room_c, setpoint=prefs["target_temp"])
+    return result
+
+
 async def choose(runtime: NativeRuntime, row: Record, user: str, msg: dict[str, Any]) -> None:
     action = msg["action"]
-    if action == "ask_return":
+    if action == "decline":
+        proposal = details(runtime, row, user)
+        require(proposal.get("configured") == "ask" and proposal.get("ticket")
+                and proposal["ticket"] == msg.get("ticket"), "stale_proposal")
+        runtime.offer = (runtime.offer[0], "", time.monotonic() + 90)
+    elif action == "ask_return":
         site = runtime.provider
         require(isinstance(site, Autonomous) and site.mandate.ask is not None and site.user == user
-                and row.phase == "held" and msg.get("ticket") == digest(row.bytestring())[:32], "stale_proposal")
+                and row.phase == "held" and msg.get("ticket") and msg["ticket"] == offer(runtime, digest(row.bytestring())), "stale_proposal")
         assert isinstance(site, Autonomous)
         site.observe(row)
+        runtime.offer = (runtime.offer[0], "", time.monotonic() + 90)
         site.allow_return_until = time.monotonic() + 30
     else:
         require(not row.autonomy and not runtime.provider and row.phase in ("shadow", "restored")

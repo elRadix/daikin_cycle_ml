@@ -4,6 +4,10 @@
 
 ### Added
 
+- Planner & Control 2.20.0 includes native advice settings, private
+  approval details, decline and recovery in one dashboard. Existing
+  standalone controls remain available at 1.2.0 (#1233).
+
 - Planner & Control 2.19.0 reports background Comfort Trim checks.
   Ask offers a specific change and return. Act verifies the first
   authorized adjustment without a separate commissioning trial (#1086).

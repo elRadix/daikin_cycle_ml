@@ -5,7 +5,16 @@ Use these profiles to compare decisions without handing equipment control
 to a new writer. The profiles run in Home Assistant even when the dashboard
 is closed. Each installation has its own settings and revision history.
 
-## Add the administrator card
+## Planner & Control
+
+Use a single `custom:daikin-planner-card`. Administrators can open the
+gear and select Native advice in Settings. The editor uses the same
+per-installation revision as the standalone card. Control handles
+automatic checks, approvals, stop and recovery. A newly opened view
+never initiates handoff. If the connection drops, wait for the selected
+installation and its current status before editing.
+
+## Optional standalone administrator card
 
 Use a manual dashboard card. Replace the example with the cycle state
 sensor of the unit you want to review. This card needs no blueprint,

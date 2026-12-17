@@ -35,6 +35,7 @@ async def test_planner(hass, tmp_path, monkeypatch, freezer, hass_admin_user, ba
                 "lwt_target_feedback" if backend == V2 else "leaving_water_offset"))
         await flush()
         view = report()
+        assert (await command("planner_status", "0"*32))["feedback"] == sensor
         assert view["state"] == "ready" and view["configured"] == mode, view
         assert not writes and runtime.status["mode"] == "off"
         await command("select_act", "0"*32, "stale_proposal")
@@ -93,6 +94,19 @@ async def test_failed_first_readback(hass, tmp_path, monkeypatch, freezer, hass_
         check = runtime.status["commissioning"]
         assert check["state"] == "blocked" and check["reason"] in ("uncertain_command", "interrupted_handoff")
         assert len(writes) == 1 and (await runtime.journal.read()).command
+        if failure == "interrupted":
+            admin = hass_admin_user.id
+            await call(hass, entry, "stop_unattended", user=admin)
+            stopped = await call(hass, entry, "planner_status", user=admin)
+            assert stopped["stopping"] and stopped["pending"]
+            recovery = dict(ticket=stopped["recovery"], user=admin, measured=view["baseline"],
+                            verified_local_restore=True)
+            await call(hass, entry, "reconcile_stopped", **recovery, error="original_not_confirmed")
+            freezer.tick(2)
+            publish(view["baseline"])
+            await call(hass, entry, "reconcile_stopped", **recovery)
+            assert len(writes) == 1 and hass.states.is_state("automation.nc1", "on")
+            assert (await runtime.journal.read()).phase == "restored"
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
 
@@ -118,5 +132,56 @@ async def test_ask_expires_without_a_write(hass, tmp_path, monkeypatch, freezer,
         await hass.async_block_till_done(wait_background_tasks=True)
         assert not writes and not (await runtime.journal.read()).autonomy, (runtime.status.get("phase"), runtime.status.get("commissioning"), runtime.status.get("reason"))
         await call(hass, entry, "select_ask", ticket=ticket, user=hass_admin_user.id, error="stale_proposal")
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_planner_only(hass, tmp_path, monkeypatch, freezer, hass_admin_user):
+    import time
+    entry, runtime, sensor, publish, writes, gate = await pilot(hass, tmp_path, monkeypatch, freezer, P12, "ask")
+
+    async def cmd(action="planner_status", **kw):
+        return await call(hass, entry, action, user=hass_admin_user.id, **kw)
+
+    try:
+        view = await cmd("read_profiles")
+        assert len(view["profiles"]) == 8
+        name, profile = next((k, v) for k, v in view["profiles"].items() if not v["reason"])
+        await cmd("save_profile", feature=name, scope=profile["scope"], values=profile["values"],
+                  mode="off", revision=view["revision"])
+        assert (await cmd("read_profiles"))["profiles"][name]["effective"] == "off"
+        proposal = await cmd()
+        assert proposal["entry"] == entry.entry_id and proposal["feedback"] == sensor
+        assert proposal["room"] < proposal["setpoint"] and proposal["target"].startswith("climate.")
+        ticket = proposal["ticket"]
+        with monkeypatch.context() as patch:
+            patch.setattr(runtime, "offer", ("expired", ticket, time.monotonic() - 1))
+            await cmd("select_ask", ticket=ticket, error="stale_proposal")
+        await cmd("decline", ticket=ticket)
+        assert (await cmd())["reason"] == "declined" and not writes
+        await cmd("select_ask", ticket=ticket, error="stale_proposal")
+        runtime.offer = ("", "", 0)
+        new = await cmd()
+        assert new["ticket"] != ticket
+        await cmd("select_ask", ticket=new["ticket"])
+        assert (await cmd())["pending"] and len(writes) == 1
+        for value in (proposal["requested"], proposal["baseline"]):
+            for _ in range(2):
+                freezer.tick(2)
+                publish(value)
+                await hass.async_block_till_done(wait_background_tasks=True)
+            if value == proposal["requested"]:
+                held = await cmd()
+                assert held["state"] == "verified"
+                assert "ticket" not in await call(hass, entry, "planner_status", user="other")
+                await cmd("decline", ticket=held["ticket"])
+                await cmd("ask_return", ticket=held["ticket"], error="stale_proposal")
+                assert len(writes) == 1
+                runtime.offer = ("", "", 0)
+                await cmd("ask_return", ticket=(await cmd())["ticket"])
+        assert len(writes) == 2 and (await cmd())["phase"] == "restored"
+        assert hass.states.is_state("automation.nc1", "on")
     finally:
         await hass.config_entries.async_unload(entry.entry_id)

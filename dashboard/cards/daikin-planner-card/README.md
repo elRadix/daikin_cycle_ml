@@ -23,6 +23,24 @@ authorized adjustment without a test write. Use **Stop automatic control**
 to end Act. Check the unit locally if verification fails. The card ships
 with the integration.
 
+## Native control from a single card
+
+    type: custom:daikin-planner-card
+
+Choose the intended installation. Open the gear and scroll to **Native
+advice** in Settings. Select a function and compare saved and effective
+modes. Save the changes, refresh and check the new revision. Control
+permission stays separate. Open **Control** for current readiness,
+the actuator and the feedback sensor. An administrator can decline a
+proposal or approve the displayed values for the selected installation.
+A declined return leaves the adjustment in place. Monitor the device
+until the original value and controller are confirmed.
+
+If verification fails, stop new adjustments, inspect the unit and
+resolve outstanding commands locally. Only use **Verify local recovery**
+after restoring the original reading. DCM checks fresh feedback before
+restoring the original automation. See the [recovery steps](../../../docs/roadmap/NC_UNATTENDED.md).
+
 **[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
 
 The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).

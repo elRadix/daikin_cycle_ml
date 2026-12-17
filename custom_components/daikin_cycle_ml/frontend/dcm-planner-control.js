@@ -415,7 +415,71 @@
     },
   };
 
+  const detailText = {
+    en: ["Decline","Room and target","Return to the original setting after independent confirmation. Ask requires a second decision for the return.","Verify local recovery","Enter the original value measured on the unit after all commands have finished. This verifies recovery and can re-enable the original automation.","Installation","Target","Feedback","Declined. No change was sent.","Stop new adjustments and check the unit locally. Do not retry an uncertain command.","Saved","Effective","Refresh checks","No active permission. Confirm the original automation and its settings."],
+    nl: ["Weigeren","Kamer en doel","Terug naar de oorspronkelijke waarde na onafhankelijke bevestiging. Vraag vereist opnieuw toestemming voor herstel.","Lokaal herstel controleren","Voer na alle opdrachten de oorspronkelijke waarde in die u op het toestel meet. Dit kan de oorspronkelijke automatisering weer inschakelen.","Installatie","Doel","Terugmelding","Geweigerd. Geen wijziging verstuurd.","Stop nieuwe aanpassingen en controleer het toestel. Herhaal geen onzekere opdracht.","Opgeslagen","Effectief","Opnieuw controleren","Geen actieve toestemming. Controleer de oorspronkelijke automatisering en instellingen."],
+    fr: ["Refuser","Pièce et consigne","Retour au réglage initial après confirmation indépendante. Le mode Demander exige une nouvelle décision pour le retour.","Vérifier la reprise locale","Une fois les commandes terminées, saisissez la valeur initiale mesurée sur l’appareil. Cette vérification peut réactiver l’automatisation initiale.","Installation","Cible","Retour de mesure","Refusé. Aucune modification envoyée.","Arrêtez les réglages et vérifiez l’appareil. Ne répétez pas une commande incertaine.","Enregistré","Effectif","Actualiser les contrôles","Aucune autorisation active. Vérifiez l’automatisation d’origine et ses réglages."],
+    it: ["Rifiuta","Ambiente e obiettivo","Ripristino dopo conferma indipendente. In modalità Chiedi occorre approvare anche il ripristino.","Verifica ripristino locale","A comandi conclusi inserisci il valore originale misurato sul dispositivo. La verifica può riattivare l’automazione originale.","Impianto","Destinazione","Riscontro","Rifiutato. Nessuna modifica inviata.","Ferma le regolazioni e controlla il dispositivo. Non ripetere comandi incerti.","Salvato","Effettivo","Aggiorna controlli","Nessuna autorizzazione attiva. Controlla l’automazione originale e le impostazioni."]
+  };
+  function resetPanel(card) {
+    clearTimeout(card._nativeTimer);
+    card._nativeTimer = null;
+    card._nativeRead = null;
+    card._nativePanel?.remove();
+    card._nativePanel = null;
+    if (card._pc) card._pc.detail = null;
+    card._nativeKey = null;
+  }
+
+  function mount(card) {
+    const m = card._m, pc = m.pc;
+    const valid = pc.admin && pc.entry && nativeStatus(m) && card._hass.connected !== false;
+    const key = valid && JSON.stringify([pc.key, m.lang, m.tab]);
+    if (key !== card._nativeKey) {
+      resetPanel(card);
+      card._nativeKey = key;
+    }
+    if (!valid) return;
+    if (m.tab === "control" && m.control.attributes.native_control.planner_api === 1
+        && !pc.pendingNative && !card._nativeRead && !card._nativeTimer) {
+      const token = card._nativeRead = {};
+      card._hass.callWS({type:"daikin_cycle_ml/native_commission", entry_id:pc.entry, action:"planner_status"})
+        .then(data => {
+          if (card._nativeRead === token && data?.entry === pc.entry) pc.detail = data;
+        }, () => { if (card._nativeRead === token) pc.detail = null; })
+        .finally(() => {
+          if (card._nativeRead !== token || card._pc !== pc) return;
+          card._nativeRead = null;
+          card._nativeTimer = setTimeout(() => {
+            card._nativeTimer = null;
+            if (card.isConnected) card._draw(true);
+          }, 15000);
+          card._draw(true);
+        });
+    }
+    const resume = m.tab === "control" && pc.detail?.state === "supervised" && pc.detail.feedback;
+    const name = m.tab === "settings" ? "dcm-native-preferences" : resume ? "dcm-native-commission" : null;
+    if (!name) {
+      card._nativePanel?.remove();
+      card._nativePanel = null;
+      return;
+    }
+    if (!customElements.get(name)) {
+      customElements.whenDefined(name).then(() => { if (card._nativeKey === key) card._draw(true); });
+      return;
+    }
+    if (!card._nativePanel) {
+      const panel = card._nativePanel = document.createElement(name);
+      panel.dataset.plannerEmbedded = "true";
+      panel.setConfig({entity:pc.sensor, feedback:resume});
+      card.shadowRoot.querySelector("ha-card").append(panel);
+    }
+    card._nativePanel.hass = card._hass;
+  }
+
+
   function background(m, check) {
+    const words = detailText[m.lang] || detailText.en;
     const t = commissioning[m.lang] || commissioning.en, esc = P.model.esc;
     const valid = ["ready", "waiting", "verifying", "monitoring", "verified", "blocked"];
     const phase = valid.includes(check.state) ? check.state : "blocked";
@@ -445,6 +509,19 @@
           action = button("select_ask", t.ask + " " + check.baseline + " → " + check.requested + " " + unit);
       }
     }
+    if (check.entry && pc?.admin) {
+      if (check.configured === "ask" && check.ticket && action)
+        action += button("decline", words[0]);
+      if (check.enrolled && check.configured === "ask" && phase === "blocked") action = button("stop_unattended", t.stop);
+      if (check.stopping) action = check.pending ? button("reconcile_stopped", words[3]) : "";
+      if (check.reason === "declined" || (check.configured === "ask" && check.ticket === "")) text = words[8];
+      if (check.pending && phase === "blocked") text += " " + words[9];
+      const lines = [[words[5], check.entry], [words[6], check.target], [words[7], check.feedback]]
+        .filter(([, value]) => value).map(([label, value]) => label + " · " + value);
+      if (Number.isFinite(check.room)) lines.push(words[1] + " · " + check.room + " → " + check.setpoint + " °C");
+      if (check.configured === "ask") lines.push(words[2]);
+      action = lines.map(line => `<p style="overflow-wrap:anywhere">${esc(line)}</p>`).join("") + action;
+    }
     if (["off", "advise"].includes(check.configured)) text += " " + t.readonly;
     const feedback = pc?.responseFor === check && pc.response;
     return `<section class="pc-hero" data-pc-check="${phase}"><small>${esc(t.title)} · Comfort Trim</small>`
@@ -456,6 +533,7 @@
     // The redacted runtime payload carries no identifiers. Read it only from
     // the same registered installation and device as the selected cycle.
     const hass = m.hass;
+    if (hass?.connected === false) return null;
     const cycleId = m.ids?.cycle_state, controlId = m.ids?.control;
     const cycle = hass?.entities?.[cycleId], control = hass?.entities?.[controlId];
     const cycleState = hass?.states?.[cycleId], controlState = hass?.states?.[controlId];
@@ -474,9 +552,12 @@
     const raw = controlState.attributes?.native_control;
     if (!raw || typeof raw !== "object" || !["off", "ask", "act"].includes(raw.mode)
       || (raw.mode !== "off" && !ACTIVE_PHASES.includes(raw.phase))) return null;
+    const managed = raw.planner_api === 1 && m.pc?.admin && m.tab === "control";
+    const detail = managed && m.pc.detail;
+    const check = managed ? detail || {...raw.commissioning, ticket:null, enrolled:false} : raw.commissioning;
     return {
-      check: raw.commissioning?.state && raw.commissioning.state !== "supervised" ? raw.commissioning : null,
-      mode: raw.mode, starting: ["starting", "no_source"].includes(raw.phase),
+      check: check?.state && check.state !== "supervised" ? check : null,
+      mode: detail?.mode || raw.mode, starting: ["starting", "no_source"].includes(raw.phase),
       recovery: raw.recovery_pending === true || raw.phase === "recovery_required",
       qualification: ["unverified", "requires_current_evidence"].includes(raw.qualification) ? raw.qualification : null,
       features: new Set(Array.isArray(raw.features) ? raw.features.filter(id => FUNCTIONS.includes(id)) : []),
@@ -517,12 +598,14 @@
 
   function sync(card, m, entry) {
     const hass = card._hass, attributes = m.control?.attributes || {}, catalog = attributes.blueprint_catalog || {};
-    const admin = hass?.user?.is_admin === true;
+    const admin = hass?.user?.is_admin === true && hass.connected !== false;
     const user = hass?.user?.id ?? null;
     const key = JSON.stringify([entry, m.ids.cycle_state, m.ids.control, user, admin, catalog]);
     if (card._pc?.key !== key) card._pc = { key, entry, admin, sensor: m.ids.cycle_state, inventory: null, request: null };
     const pc = card._pc, api = manager();
     m.pc = pc;
+    if (pc.tab !== m.tab && m.tab === "control" && pc.inventory?.status === "unavailable") pc.inventory = null;
+    pc.tab = m.tab;
     if (api && pc.inventory) m.pcReview = api.review(pc.inventory, catalog, attributes.blueprints || {}, {held: attributes.held});
     if (m.tab !== "control" || !api || !admin || !entry || !pc.sensor || !Object.keys(catalog).length || pc.inventory || pc.loading) return;
     pc.loading = true;
@@ -630,16 +713,25 @@
       const pc = card._pc, hass = card._hass, action = el.getAttribute("data-pc-native");
       const check = nativeStatus(card._m)?.check;
       if (!pc?.admin || !pc.entry || pc.pendingNative || hass.user?.is_admin !== true || !check
-          || !["select_act", "select_ask", "ask_return", "stop_unattended"].includes(action)
+          || !["select_act", "select_ask", "ask_return", "stop_unattended", "decline", "reconcile_stopped"].includes(action)
           || el.getAttribute("data-revision") !== (check.ticket || "")) return true;
+      const extra = {};
+      if (action === "reconcile_stopped") {
+        const words = detailText[card._m.lang] || detailText.en;
+        const reading = window.prompt(words[4]);
+        if (!check.stopping || !reading?.trim() || !Number.isFinite(Number(reading))) return true;
+        Object.assign(extra, {verified_local_restore:true, measured:Number(reading), ticket:check.recovery});
+      }
+      clearTimeout(card._nativeTimer);
+      card._nativeRead = card._nativeTimer = null;
       pc.pendingNative = true;
       pc.responseFor = check;
       pc.response = null;
       card._draw(true);
       Promise.resolve().then(() => hass.callWS({type:"daikin_cycle_ml/native_commission",
-        entry_id:pc.entry, action, ...(check.ticket ? {ticket:check.ticket} : {})}))
+        entry_id:pc.entry, action, ...(check.ticket ? {ticket:check.ticket} : {}), ...extra}))
         .then(() => { pc.response = "sent"; }, () => { pc.response = "error"; })
-        .finally(() => { pc.pendingNative = false; if (card._pc === pc) card._draw(true); });
+        .finally(() => { pc.pendingNative = false; pc.detail = null; if (card._pc === pc) card._draw(true); });
       return true;
     }
     if (el.hasAttribute("data-pc-diagnostics") && card._m.ids.control) {
@@ -662,6 +754,6 @@
     });
     return true;
   }
-  P.control = {sync, render, click, diagnostics, nativeStatus, commissioningGuide: COMMISSIONING_GUIDE};
+  P.control = {mount, resetPanel, detailText, sync, render, click, diagnostics, nativeStatus, commissioningGuide: COMMISSIONING_GUIDE};
   window.__dcmPlannerBoot?.();
 })();

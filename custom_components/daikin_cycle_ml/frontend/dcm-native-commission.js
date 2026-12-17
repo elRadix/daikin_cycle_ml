@@ -1,7 +1,7 @@
 // Commissioning and explicitly enrolled unattended operation. HA checks the current administrator on every command.
 (() => {
   const name = "dcm-native-commission";
-  const CARD_VERSION = "1.1.0";
+  const CARD_VERSION = "1.2.0";
   if (customElements.get(name)) return;
   class Commission extends HTMLElement {
     static get version() { return CARD_VERSION; }
@@ -172,7 +172,7 @@
 // A separate read-only control surface needs only the installation's cycle sensor.
 (() => {
   const name = "dcm-native-preferences";
-  const CARD_VERSION = "1.1.0";
+  const CARD_VERSION = "1.2.0";
   if (customElements.get(name)) return;
   const labels = {
     en: ["Native advice", "Off", "Advise", "Save", "Undo last change", "Refresh",
@@ -181,6 +181,10 @@
     nl: ["Eigen advies", "Uit", "Advies", "Opslaan", "Laatste wijziging herstellen", "Vernieuwen",
       "Alleen het advies verandert. De bediening en automatiseringen blijven hetzelfde.",
       "Instellingen opgeslagen", "Beheerderstoegang en een cyclussensor zijn vereist.", "Prioriteit", "Instellingen gecontroleerd", "Beschikbaar voor advies", "Geen eigen bediening"],
+    it: ["Consigli nativi", "Off", "Consiglia", "Salva", "Annulla modifica", "Aggiorna",
+      "Queste impostazioni modificano solo i consigli. I comandi e le automazioni restano invariati.",
+      "Impostazioni salvate", "Sono necessari un amministratore e un sensore di ciclo.", "Priorità",
+      "Impostazioni verificate", "Disponibile per consigli", "Nessun controllo nativo"],
     fr: ["Conseils natifs", "Désactivé", "Conseiller", "Enregistrer", "Annuler la modification", "Actualiser",
       "Ces réglages concernent uniquement les conseils. La commande et les automatisations restent inchangées.",
       "Réglages enregistrés", "Un accès administrateur et un capteur de cycle sont requis.", "Priorité", "Réglages vérifiés", "Conseil disponible", "Commande native inactive"]
@@ -259,6 +263,10 @@
         menu.onchange = () => { this.selected = menu.value; this.render(); };
         const row = profiles[feature];
         const summary = review.coordination || {};
+        const words = window.DaikinPlannerCardParts?.control?.detailText;
+        const l = words?.[this.ha.language] || words?.en;
+        if (l) add(card, "span", this.entry + " · " + l[10] + " " + (row.mode === "advise" ? w[2] : w[1])
+          + " · " + l[11] + " " + (row.effective === "advise" ? w[2] : w[1]));
         if (this.view.ownership) {
           const owner = this.view.ownership;
           add(card, "span", "Comfort Trim · " + (owner === "unclaimed" ? w[12] : display(owner)));
