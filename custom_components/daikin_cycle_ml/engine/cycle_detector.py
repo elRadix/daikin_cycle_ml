@@ -311,6 +311,10 @@ class CycleDetector:
     def state(self) -> str:
         return self._state
 
+    def interrupt_interval(self) -> None:
+        """Keep the open run but assign no BUH/defrost time across a source gap."""
+        self._previous_tick_ts = None
+
     def snapshot(self) -> dict[str, Any]:
         return {
             "state": self._state,

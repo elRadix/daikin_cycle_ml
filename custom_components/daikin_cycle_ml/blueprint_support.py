@@ -447,6 +447,7 @@ def live_flags(s: Any, c: Any) -> dict[str, Any]:
         "defrost": defrost,
         "run_min": run_min,
         "safe_to_adjust": heating and not defrost and run_min >= SAFE_RUN_MIN
+        and not getattr(s, "retained_individual", False)
         and (block is None or block["block"] == "comfort"),
         "curve_advice": curve,
         # "unknown" = not computed yet (just after a restart), not learning
