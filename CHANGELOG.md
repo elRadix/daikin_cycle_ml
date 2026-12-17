@@ -89,6 +89,10 @@
 
 ### Fixed
 
+- Keep the selected Cycle state sensor when Home Assistant expands a
+  blueprint. Control now distinguishes independent thermostats on two
+  pumps and still flags an explicitly shared target (#653, #646).
+
 - Identify P1/P2 bridge-calculated heat correctly in COP diagnostics without
   changing the COP calculation or field eligibility (#1072).
 

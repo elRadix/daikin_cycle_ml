@@ -225,3 +225,94 @@ def test_recorded_history_on_roadmap_models():
         stepped = heat_model.tank_next(temp, litres=200, draw_kwh=0.5)
         assert stepped < temp
         assert heat_model.tank_next(stepped, litres=200, heat_kwh=0.5) == pytest.approx(temp)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_expanded_room_blueprints_keep_two_bridges_separate(hass, silent_bus, reverse):
+    """HA substitutes the YAML in raw_config. Only the original carries the chosen sensor."""
+    from custom_components.daikin_cycle_ml.control import discover_instances
+    from custom_components.daikin_cycle_ml.engine.control_tracker import arbitrate, to_turn_off
+    from tests.test_574_blueprint_support import _reg
+    from tests.test_574_control import _fake_component
+
+    bridges = [("epra12eav3_bridge0", "bridge0_"), ("evlq08cv3_hybrid_hc", "hc_")]
+    if reverse:
+        bridges.reverse()
+    path = "daikin_cycle_ml/room_temp_climate_start_stop.yaml"
+    automations = {}
+    for name, prefix in bridges:
+        states = json.loads((FIX / "p1p2" / f"{name}.json").read_text())["states"]
+        for entity in states:
+            if entity.startswith("climate."):
+                assert _reg(hass, "climate", "mqtt", entity.split(".")[1]) == entity
+        load_bridge(hass, name)
+        sensor = f"sensor.{prefix}cycles"
+        controls = bs.detect_controls(hass, prefix)
+        assert controls["p1p2"]["room_climate"] == f"climate.{prefix}room_room_heating"
+        hass.states.async_set(sensor, "running", {"configured_entry_id": name, "entity_map": {},
+                                                 "automation": {}, "controls": controls})
+        automations[f"automation.{prefix}room"] = {"dcm_sensor": sensor, "house_settings": False}
+
+    _fake_component(hass, "automation", dict.fromkeys(automations, path))
+    for entity in hass.data["automation"].entities:
+        entity.raw_config = {"actions": []}
+        entity._blueprint_inputs = {"use_blueprint": {"path": path, "input": automations[entity.entity_id]}}
+        hass.states.async_set(entity.entity_id, "on")
+    instances = discover_instances(hass)
+    for name, prefix in bridges:
+        auto = f"automation.{prefix}room"
+        row = instances[auto]
+        assert row["inputs"] == automations[auto]
+        assert row["source_entry_id"] == row["target_unique_entry"] == name
+        assert row["target"] == f"climate.{prefix}room_room_heating"
+        assert not to_turn_off(instances, auto)
+        assert arbitrate(instances, {})[auto]["allowed"]
+
+    # Explicitly sharing a thermostat must still surface a conflict across entries.
+    first, second = automations
+    automations[second]["climate_entity"] = instances[first]["target"]
+    assert to_turn_off(discover_instances(hass), second) == [first]
+    del automations[second]["climate_entity"]
+    hass.states.async_remove(automations[second]["dcm_sensor"])
+    missing = discover_instances(hass)[second]
+    assert missing["target"] is None and missing["source_entry_id"] is None
+
+
+@pytest.mark.parametrize("original", [
+    None, {"use_blueprint": {}}, {"use_blueprint": {"path": "unrelated.yaml"}},
+    {"use_blueprint": {"path": "room_temp_climate_start_stop.yaml", "input": 1}},
+    {"use_blueprint": {"path": "room_temp_climate_start_stop.yaml", "input": {"dcm_sensor": ["bad"]}}},
+])
+async def test_expanded_unverified_inputs_cannot_borrow_first_pump(hass, silent_bus, original):
+    from custom_components.daikin_cycle_ml.control import discover_instances
+    from tests.test_574_control import _fake_component
+
+    hass.states.async_set("sensor.first", "running", {"configured_entry_id": "first", "entity_map": {},
+                          "automation": {}, "controls": {"p1p2": {"room_climate": "climate.first"}}})
+    auto = "automation.room"
+    _fake_component(hass, "automation", {auto: "room_temp_climate_start_stop.yaml"})
+    entity = hass.data["automation"].entities[0]
+    entity.raw_config = {}
+    entity._blueprint_inputs = original
+    row = discover_instances(hass)[auto]
+    assert row["source_entry_id"] is None and row["target"] is None
+
+
+async def test_script_source_and_verified_default_survive_expansion(hass, silent_bus):
+    from custom_components.daikin_cycle_ml.control import discover_instances
+    from tests.test_574_control import _fake_component
+
+    for name in ("first", "second"):
+        hass.states.async_set(f"sensor.{name}", "running", {
+            "configured_entry_id": name, "entity_map": {}, "automation": {}, "controls": {}})
+    auto = "script.sync"
+    path = "daikin_cycle_ml/p1p2_curve_sync.yaml"
+    _fake_component(hass, "script", {auto: path})
+    script = hass.data["script"].entities[0]
+    script.raw_config = {"sequence": []}
+    script._blueprint_inputs = {"use_blueprint": {"path": path, "input": {"dcm_sensor": "sensor.second"}}}
+    assert discover_instances(hass)[auto]["source_entry_id"] == "second"
+    script._blueprint_inputs = {"use_blueprint": {"path": path}}
+    assert discover_instances(hass)[auto]["source_entry_id"] == "first"
+    script.raw_config = {"use_blueprint": {"path": "wrong.yaml"}}
+    assert discover_instances(hass)[auto]["source_entry_id"] is None
