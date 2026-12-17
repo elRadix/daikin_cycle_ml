@@ -19,7 +19,8 @@
   const C = {
     lwt: "#E53935", ret: "#FB8C00", target: "#8E24AA", rps: "#1E88E5", power: "#43A047",
     flow: "#0097A7", dt: "#F4511E", room: "#E53935", roomSp: "#8E24AA", out: "#1E88E5",
-    liquid: "#6D4C41", cop: "#2E7D32", defrost: "#42A5F5", dhw: "#29B6F6", buh: "#FB8C00",
+    /* The solid liquid trace must stay readable over tinted event bands. */
+    liquid: "var(--primary-text-color, #6D4C41)", cop: "#2E7D32", defrost: "#42A5F5", dhw: "#29B6F6", buh: "#FB8C00",
     good: "#43A047", watch: "#FB8C00", bad: "#E53935", info: "#1E88E5",
   };
 
