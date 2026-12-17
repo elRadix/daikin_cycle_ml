@@ -340,7 +340,8 @@ def saved_config(config: dict[str, Any], item: FeatureCopy, uid: str) -> str:
 
 
 async def update(journal: Journal, cycle: State, items: tuple[FeatureCopy, ...], instances: dict[str, Any],
-                 request: dict[str, Any]) -> tuple[dict[str, Any], tuple[FeatureCopy, ...]]:
+                 request: dict[str, Any], *, archive: dict[str, Any] | None = None
+                 ) -> tuple[dict[str, Any], tuple[FeatureCopy, ...]]:
     found = sources(journal.hass, journal, cycle, items, instances)
     before = found.copy()
     if items:
@@ -354,6 +355,8 @@ async def update(journal: Journal, cycle: State, items: tuple[FeatureCopy, ...],
                                      reason="" if original else "saved_source_mismatch")
     stored = await journal.hass.async_add_executor_job(transact, journal, found, request)
     require(sources(journal.hass, journal, cycle, items, instances) == before, "binding_changed")
+    if archive is not None:
+        archive.update(stored["profiles"])
     return present(found, stored)
 
 

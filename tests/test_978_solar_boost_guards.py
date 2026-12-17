@@ -20,8 +20,10 @@ from tests.test_574_blueprints import DCM, HASS, _run, _setup, _stop
     (73.0, False, []),
 ])
 async def test_solar_room_boost_uses_fahrenheit_delta(
-    hass: HomeAssistant, tmp_path: Path, normal: float, explicit_unit: bool, wanted: list[float],
+    hass: HomeAssistant, tmp_path: Path, freezer: Any, normal: float, explicit_unit: bool, wanted: list[float],
 ) -> None:
+    # Exercise one manual trigger without racing the blueprint's two-minute timer.
+    freezer.move_to("2026-12-10 09:01:15+00:00")
     room_attrs: dict[str, Any] = {"temperature": normal}
     if explicit_unit:
         room_attrs["temperature_unit"] = "°F"
