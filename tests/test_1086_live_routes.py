@@ -228,7 +228,7 @@ async def test_live_recovery_and_fences(hass, tmp_path, freezer):
     s.certify(rollback=True)
     assert await s.scan() == "removed"
     assert await s.scan() == "recreating"
-    assert await s.scan() == "native"
+    assert await s.scan() == "handback_pending"
     log = async_mock_service(hass, "automation", "turn_on")
     assert await s.scan() == "enabling"
     assert len(log) == 1
@@ -346,7 +346,8 @@ async def test_legacy_conflict_revokes_proof(hass, tmp_path, freezer):
 
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
-async def test_runtime_import_and_automatic_handoff(hass, tmp_path, freezer):
+@pytest.mark.parametrize("retire", [False, True])
+async def test_runtime_import_and_automatic_handoff(hass, tmp_path, freezer, retire):
     """Use HA's actual automation loader and runtime scan, without injecting a port."""
     import yaml
     entry, cycle, trim = await prepare(hass, tmp_path)
@@ -385,6 +386,10 @@ async def test_runtime_import_and_automatic_handoff(hass, tmp_path, freezer):
         assert status["functions"][ROOM] == "qualification_required", status
         assert hass.states.is_state("automation.testroom","on")
         assert not runtime.function_ports
+        if retire:
+            from tests.test_1086_field_recovery import managed_reload
+            await managed_reload(hass, runtime, tmp_path, trim, room, freezer)
+            return
         grant = Qualification(runtime.live.routes[ROOM].binding, time.time()+180, True, True, True, True, True,
                               100, readiness=True)
         async with runtime.lock:

@@ -27,10 +27,11 @@ Native mode stays Off. The maintainer delegated the review.
   ESP curve and working-memory inputs do not control a P1/P2 offset.
 - Preserve the existing enabled state and requested mode separately.
   Never infer Act permission from installation, a default or an old hold.
-- No integration-side permission to delete or recreate a managed automation
-  has been established. Treat both YAML and managed automation removal as
-  unsupported. Keep the existing automation untouched. A simulated deletion
-  or a simulated disabled copy cannot establish real HA permissions.
+- Stock HA editor access does not establish integration permission to
+  delete or recreate an automation. The [managed recovery checks](NC_FIELD_RECOVERY.md)
+  cover conditional edits with a simulated configuration owner and an
+  isolated HA reload. Production installations still require an owner
+  with independently verified permissions and identity preservation.
 
 The offline checks do not qualify physical association, a field adapter,
 automatic cutover or rollback on the user's system. These require separate
