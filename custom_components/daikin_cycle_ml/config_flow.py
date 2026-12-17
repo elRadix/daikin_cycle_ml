@@ -1451,7 +1451,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         """Edit an inert, source-bound copy only. Do not reload or change the entry."""
         from homeassistant.helpers.translation import async_get_translations
 
-        from .native_trim_settings import async_save_settings, async_settings  # noqa: PLC0415
+        from .native_trim_settings import async_save_settings, async_settings, preview  # noqa: PLC0415
 
         entry = self.config_entry
         errors = {}
@@ -1478,6 +1478,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             step_id="trim_settings", data_schema=vol.Schema(schema), errors=errors,
             description_placeholders={
                 "version": current.version, "revision": str(current.revision), "legacy_mode": legacy_mode,
+                **preview(self.hass, entry, current),
             },
         )
 

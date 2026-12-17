@@ -4,6 +4,10 @@
 
 ### Added
 
+- Compare saved Comfort Trim limits with a read-only home profile preview
+  in Configure. Preserve each new revision and detect stale copies. The
+  original automation stays in control and native mode stays Off (#1086).
+
 - Estimate the turnover point for EVLQ05CAV3 and EVLQ08CAV3 hybrids from
   Daikin’s minimum heat pump output until measurements qualify. Existing
   control thresholds and boiler operation stay unchanged (#631, #653).

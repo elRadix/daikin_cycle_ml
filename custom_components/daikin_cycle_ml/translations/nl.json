@@ -850,7 +850,7 @@
       },
       "trim_settings": {
         "title": "Comfortcorrectie (voorbeeld)",
-        "description": "Modus van de bestaande blauwdruk: {legacy_mode}. De ingebouwde regeling staat uit. Deze waarden veranderen je automatisering of warmtepomp niet. Revisie {revision} · Blueprint {version}. Revisie 0 toont de oorspronkelijke instellingen en standaardwaarden. Latere revisies tonen je opgeslagen voorkeuren. Dit voorbeeld past geen geleerde grenzen of apparaatlimieten toe.",
+        "description": "Modus van de bestaande blauwdruk: {legacy_mode}. De ingebouwde regeling staat uit. Deze waarden veranderen je automatisering of warmtepomp niet. Revisie {revision} · Blueprint {version}. Revisie 0 toont de oorspronkelijke instellingen en standaardwaarden. Latere revisies tonen je opgeslagen voorkeuren.\n\n**Ingesteld → voorbeeld**\n\n- Ondergrens offset {preview_min_offset} K\n- Bovengrens offset {preview_max_offset} K\n- Min. watertemperatuur {preview_min_lwt} °C\n- Max. watertemperatuur {preview_max_lwt} °C\n- Dode band {preview_deadband} K\n- Wachttijd {preview_cooldown_hours} h\n\nHet woningprofiel kan grenzen alleen aanscherpen als de optie aanstaat. Een streepje betekent dat de waarde ontbreekt of ongeldig is. Apparaatlimieten zijn onbevestigd.",
         "data": {
           "target_temp": "Vaste kamertemperatuur",
           "follow_room_setpoint": "Volg de ingestelde kamertemperatuur indien beschikbaar",

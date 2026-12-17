@@ -8,6 +8,7 @@ changes an automation or transfers an approval.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from fractions import Fraction
@@ -202,6 +203,33 @@ _CEILINGS = ("max_lwt", "max_offset")
 _LIMITS = {spec.name: spec for spec in _COMMON if spec.name in (*_FLOORS, *_CEILINGS)}
 
 
+def _narrows(name: str, candidate: float, current: float) -> bool:
+    return candidate > current if name in _FLOORS else candidate < current
+
+
+_PROFILE = {"min_offset": "min_offset_k", "max_offset": "max_offset_k",
+            "min_lwt": "min_lwt_c", "max_lwt": "max_lwt_c",
+            "deadband": "deadband_k", "cooldown_hours": "cooldown_h"}
+
+
+def profile_preview(values: dict[str, Value], profile: object) -> dict[str, str]:
+    """Display configured → constrained values only. Never supply an execution binding."""
+    configured = {key: float(values[key]) for key in _PROFILE}
+    effective = dict(configured)
+    if values["house_settings"]:
+        for name, key in _PROFILE.items():
+            value = profile.get(key) if isinstance(profile, Mapping) else None
+            if value is None or not _valid(_LIMITS[name], value):
+                effective.pop(name)
+            elif _narrows(name, value, configured[name]):
+                effective[name] = value
+        if effective.get("min_lwt", configured["min_lwt"]) > effective.get("max_lwt", configured["max_lwt"]):
+            effective.pop("min_lwt", None)
+            effective.pop("max_lwt", None)
+    return {f"preview_{key}": f"{number:g} → " + (f"{effective[key]:g}" if key in effective else "—")
+            for key, number in configured.items()}
+
+
 def _limits(
     selection: TrimSelection, values: dict[str, Value], bounds: tuple[TrimBound, ...],
 ) -> tuple[EffectiveLimit, ...] | None:
@@ -230,7 +258,7 @@ def _limits(
             if bound.source is not source:
                 continue
             current = effective[bound.name].value
-            if (bound.value > current if bound.name in _FLOORS else bound.value < current):
+            if _narrows(bound.name, bound.value, current):
                 effective[bound.name] = EffectiveLimit(bound.name, bound.value, source)
     if effective["min_lwt"].value > effective["max_lwt"].value:
         return None
