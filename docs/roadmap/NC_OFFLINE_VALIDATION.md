@@ -80,6 +80,44 @@ original, including the helper, ID, Unicode alias and explicit zero and false.
 | NC4 | Withhold unsupported extra hot water, room-only solar allocation to a tank, invalid residual energy and malformed held-out comparisons. | Representative matched outcomes, including actual comfort, tank reserve and recovery. No field savings claim. |
 | NC5 | Persist an outstanding proposal before mock dispatch. Discard in-memory hold state on restart and still prevent a second writer. Report deferred, paused, cleanup, return and rollback status separately. | Supported migration APIs, equivalent authority, hardware matrix and release review. |
 
+## P0 and P1 backend validation
+
+These tests use Home Assistant's test environment, temporary SQLite databases
+and a detached mock gateway. The reference blueprint calls fake services.
+No replay grants control, changes the live mode or migrates a real automation.
+
+| Source fixture | P0 lifecycle | P1 control and recovery |
+| --- | --- | --- |
+| ESPAltherma v1 standby | Monitor through setup, repeated updates, reload and unload. Refuse a borrowed v2 binding. | Reject Ask and Act migration. Keep the original automation. |
+| ESPAltherma v2 ETVX12S23 | Read 31.4 °C from telemetry. Register a separate simulated RAM target. | Compare the absolute target with the configured weather curve. Request 28.4 → 29.4 °C and verify return to 28.4 °C. Refuse missing RAM evidence or invalid outdoor data. |
+| P1/P2 EPRA12EAV3 bridge0 | Read 33 °C and reject the unavailable climate entity in the capture. | Substitute a test climate entity for the successful path. Request −1 → 0 K and verify return to −1 K. The bridge budget must exceed the configured minimum. |
+
+All six setup orders share one MQTT configuration. Each installation keeps
+its own source and database. Moving the selected device to a different
+installation during admission must prevent the mock call. The companion
+runner includes the individual sensor lifecycle and source outage tests.
+
+For each simulated target, compare upward and downward steps with the
+installed Comfort Trim blueprint. Run Ask and Act through the journal.
+A lost transport acknowledgement can be resolved by independent feedback.
+Missing or contradictory feedback, manual takeover or failed restoration
+leaves the obligation open. Reopen the upgrade journal after interruption
+and check that the legacy writer cannot resume with an unresolved return.
+
+### Predictive comparisons
+
+The 34 diagnostic exports provide starting snapshots. Fourteen permit a
+matched comparison with simulated future conditions. The others have
+missing inputs, insufficient reserve or enough stored heat to skip a start.
+The named v1 and v2 samples have too little reserve. The P1/P2 sample has
+enough for the 3 kWh draw. Raising the assumed draw to 3.1 kWh exercises
+the comparison path.
+
+Both schedules use the same assumed 200 L cylinder, 40 °C floor, 55 °C
+target, weather, tariff and demand. Compare starts, energy, cost and reserve.
+Reject an early draw that invalidates the comparison. Measured comfort,
+energy savings and physical readback remain unverified.
+
 ## Reproduce
 
 From the repository root in the test environment run

@@ -164,10 +164,14 @@ def _quantity_matches(left: Quantity, right: Quantity) -> bool:
 
 
 def _trim_channel(binding: BindingSnapshot, feature: str) -> bool:
-    """Only the fake Onecta offset for the NC2 replay. No generic scalar fallback."""
-    return (feature == "damped_lwt_comfort_trim" and binding.endpoint.backend == "onecta"
-            and binding.endpoint.role is Role.LWT_OFFSET and binding.resource.mutex_group == "lwt"
-            and binding.endpoint.channel == "number.hp_leaving_water_offset")
+    """Exact test channels only. No generic scalar fallback."""
+    endpoint = binding.endpoint
+    return (feature == "damped_lwt_comfort_trim" and binding.resource.mutex_group == "lwt"
+            and (endpoint.backend, endpoint.role, endpoint.channel) in {
+                ("onecta", Role.LWT_OFFSET, "number.hp_leaving_water_offset"),
+                ("p1p2", Role.LWT_OFFSET, "climate.bridge0_lwt_deviation_heating"),
+                ("espaltherma_v2", Role.LWT_ABSOLUTE, "number.espaltherma_e2e_lwt_target"),
+            })
 
 
 def _act_evidence_matches(action: Action, current: MockSelectedContext, binding: BindingSnapshot) -> bool:

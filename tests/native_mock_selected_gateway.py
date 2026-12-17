@@ -81,6 +81,7 @@ def _eligible(
     act = facts.configured_mode is ConfiguredMode.ACT
     if (
         facts.configured_mode not in (ConfiguredMode.ASK, ConfiguredMode.ACT)
+        or (facts.feature == "damped_lwt_comfort_trim" and not _trim_channel(binding, facts.feature))
         or (binding.endpoint.role is not (Role.LWT_ABSOLUTE if act else Role.DHW_TARGET)
             and (once or not _trim_channel(binding, facts.feature)))
         or type(route.max_age_s) is not int or not 0 < route.max_age_s <= MAX_MOCK_EVIDENCE_AGE_S
