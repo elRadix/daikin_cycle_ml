@@ -13,6 +13,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
 from .native_execution import ReturnPermit
+from .native_background import choose
 from .native_autonomy import Mandate, disable, eligible, enable, reconcile_stopped
 from .native_journal import digest
 from .native_provider import Blocked, Provider, require
@@ -20,7 +21,8 @@ from .native_runtime import NativeRuntime
 
 COMMAND = f"{DOMAIN}/native_commission"
 PROFILE_ACTIONS = ("read_profiles", "save_profile", "undo_profile", "reset_profile")
-ACTIONS = (*PROFILE_ACTIONS, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
+PLANNER = ("select_act", "select_ask", "ask_return")
+ACTIONS = (*PROFILE_ACTIONS, *PLANNER, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
 
 
 async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> dict[str, Any]:
@@ -34,6 +36,9 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
         row = await runtime.journal.read()
         if row is None or not runtime.current():
             raise Blocked("no_verified_original")
+        if action in PLANNER:
+            await choose(runtime, row, user, msg)
+            return {"phase": "queued"}
         if action == "stop_unattended":
             await disable(runtime, row)
             return {"phase": "queued"}

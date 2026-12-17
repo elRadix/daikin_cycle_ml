@@ -1,7 +1,47 @@
-# Commission one native Comfort Trim adjustment
+# Comfort Trim commissioning
 
 [Tracker #1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086) ·
 [Runtime states](NC_RUNTIME.md) · [Capture limits](NC_OFFLINE_VALIDATION.md)
+
+## Automatic checks in Planner & Control
+
+Open **Control** for the selected installation. DCM checks the loaded
+and saved Comfort Trim 1.9.3 source, actuator, feedback and competing
+owners in the background. The result appears on the next Control sensor
+refresh. These checks require no dashboard session or commissioning
+approval. Off and Advise never issue native equipment commands. Existing
+automations keep their own permissions.
+
+A separate sensor must provide recurring measurements on the same
+integration entry and device as the actuator. P1/P2 uses the matching
+main heating deviation sensor in K. ESPAltherma v2 requires a RAM target
+and LWT target feedback in °C. Onecta requires weather-dependent offset
+feedback in K. For these last two backends DCM accepts a unique sensor
+with the registry translation key `lwt_target` or `leaving_water_offset`
+respectively, optionally suffixed with `_feedback`, or the actuator's
+registry unique ID with that suffix. Display names and coincident values
+cannot establish the association. Missing or ambiguous feedback blocks
+automatic selection. Software cannot establish physical independence
+from registry data alone. ESPAltherma v1 stays read-only.
+
+The available action follows the linked configuration. Import itself
+does not transfer permission. Only a Home Assistant administrator can
+choose native control.
+
+- **Ask** shows the specific change. Approval expires after 30 seconds.
+  After verified readback, approve the return separately. Keep monitoring
+  the unit until the original value and legacy owner are restored.
+- **Act** authorizes ongoing adjustments and returns. DCM checks readback
+  on the first permitted adjustment. There is no separate test write or
+  second approval. The existing heating, ownership, budget and timing
+  guards apply. Use **Stop automatic control** to stop new adjustments
+  and request a verified return.
+- **Blocked** means DCM cannot proceed. Check the source, paired device,
+  independent feedback or competing writer indicated in Control.
+  If a command is uncertain, check the device locally. Do not retry or
+  enable a second controller. See [recovery](NC_UNATTENDED.md).
+
+## Optional supervised trial for existing installations
 
 **An approved trial can change the heat pump.** The installed integration
 starts Off. An administrator can review one proposed adjustment, verify its

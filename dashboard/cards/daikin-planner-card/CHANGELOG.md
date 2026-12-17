@@ -1,5 +1,14 @@
 # Changelog · Planner card (native)
 
+## [2.19.0] - 2026-12-17
+
+### Changed
+
+- Control displays automatic device, feedback and ownership checks for
+  Comfort Trim. Administrators can approve each Ask change or select Act
+  for ongoing adjustments. The first adjustment verifies readback without
+  a test write. Failed verification blocks further writes (#1086).
+
 ## [2.18.0] - 2026-12-17
 
 ### Changed
