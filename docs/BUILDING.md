@@ -267,11 +267,13 @@ estimate** for these exact outdoor models:
 |---|---:|---|
 | ERLQ004CAV3, ERLQ006CAV3, ERLQ008CAV3 | 1.80 kW | [Installer reference guide 4PEN384973-1A, §14.7.1, p. 101](https://www.daikin.eu/content/dam/document-library/Installer-reference-guide/heat/air-to-water-heat-pump-low-temperature/ERLQ004-008CV3-CW1%2C%20EHVH-CB%2C%20EHVX-CB_4PEN384973-1A_Installer%20reference%20guide_English.pdf#page=101), with listed EHBH/X or EHVH/X indoor units |
 | EDLQ05CAV3, EDLQ07CAV3, EBLQ05CAV3, EBLQ07CAV3 | 1.80 kW | [Installer reference guide 4PEN405544-1A, §14.7.1, p. 107](https://www.daikin.co.uk/content/dam/document-library/installation-manuals/heat/air-to-water-heat-pump-low-temperature/eblq-cv3/EBLQ-CV3_EDLQ-CV3_4PEN405544-1A_Installation%20Manuals_English.pdf#page=107), Condition 1(a) |
+| EVLQ05CAV3, EVLQ08CAV3 | 1.80 kW | [Hybrid installer guide 4PNL355634-1A, §15.7.1, p. 118](https://www.daikin.eu/content/dam/document-library/Installer-reference-guide/heat/hybrid-heat-pump/EVLQ-CV3%2CEHYHBH-AV32%2CEHYHBX-AV3_EHYKOMB-AA_4PNL355634-1A_Installer%20reference%20guide_Dutch.pdf#page=118), Condition 1(a), [heat pump with boiler bypassed](https://www.daikin.eu/content/dam/document-library/catalogues/heat/hybrid-heat-pump/ehyhbh-av3/Daikin%20Altherma%20hybrid%20heat%20pump_ECPEN14-729_Catalogues_English.pdf#page=10) |
 
 A7/W35 here is 7 °C outdoor dry bulb / 6 °C wet bulb and 35 °C leaving
-water, with a 5 K water temperature difference. The new monobloc entries use
+water, with a 5 K water temperature difference. The monobloc and hybrid entries use
 the matching CV3 app model keys when the outdoor unit was selected
-directly. A conflicting typed code, another size, a phase variant, or a
+directly. A hybrid indoor code alone cannot establish the outdoor rating.
+The estimate has no role in boiler switching. A conflicting typed code, another size, a phase variant, or a
 size inferred from a family name is not a match. Nominal and maximum
 heating output, cooling output and minimum flow are not substitutes.
 The estimate treats the minimum rating as constant and is shown only
