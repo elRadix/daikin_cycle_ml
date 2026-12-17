@@ -219,6 +219,12 @@
     return h;
   }
 
+  function alertLabel(T, key) {
+    if (Object.hasOwn(T.alert_types, key)) return T.alert_types[key];
+    const label = key.replace(/[_-]+/g, " ").trim();
+    return label ? label[0].toLocaleUpperCase() + label.slice(1) : T.alert_unknown;
+  }
+
   function events(m, f) {
     const T = m.T, E = P.model.esc, d = m.data, der = (m.resp && m.resp.derived) || {};
     const kv = (k, v, dec, u) => `<div class="kv"><span>${E(T.m[k])}</span><b>${E(f(v, dec))}${u ? " " + E(u) : ""}</b></div>`;
@@ -235,7 +241,7 @@
     }
     h += `<h4>${E(T.alerts_by_type)}</h4>`;
     h += m.alerts.length
-      ? `<div class="tw"><table>${m.alerts.map(([k, n]) => `<tr><td>${E(k)}</td><td class="r">${E(n)}</td></tr>`).join("")}</table></div>`
+      ? `<div class="tw"><table class="alert-types" aria-label="${E(T.alerts_by_type)}">${m.alerts.map(([k, n]) => `<tr><th scope="row">${E(alertLabel(T, k))}</th><td class="r">${E(n)}</td></tr>`).join("")}</table></div>`
       : `<div class="muted">${E(T.no_alerts)}</div>`;
     return h;
   }

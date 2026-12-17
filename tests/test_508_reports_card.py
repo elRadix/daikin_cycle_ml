@@ -212,7 +212,7 @@ def test_reports_card_under_node(reports):
             assert re.search(r'aria-selected="true"[^>]*data-tab="' + tab + '"|data-tab="' + tab + '"[^>]*aria-selected="true"', html)
         assert "<svg" in c["energy"] and "<svg" in c["temps"] and "<svg" in c["cycling"]
         assert T["by_mode"] in _text(c["energy"]) and T["modes"]["dhw"] in _text(c["energy"])
-        assert "short_cycling" in c["events"]
+        assert T["alert_types"]["short_cycling"] in _text(c["events"])
         # BUH in defrosts on its own line; the graded share leaves it out
         assert T["m"]["buh_defrost_min"] in _text(c["events"]) and "(" in T["m"]["buh_share_pct"]
         assert T["m"]["el_per_dd"] in _text(c["compare"])
@@ -243,6 +243,39 @@ def test_partial_period_shows_no_verdict(reports):
     out = _run({"p": {**_card_case("en", reports["summary"]), "resp": resp}})
     html = out["cases"]["p"]["overview"]
     assert "the comparison is shown but not judged" in _text(html) and "Incomplete" in _text(html)
+
+
+def test_report_alert_rows_are_localized_without_changing_counts() -> None:
+    cases = {}
+    for lang in ("en", "nl", "fr", "it"):
+        cases[lang] = {
+            **_card_case("en", {"cop": 3}), "lang": lang,
+            "resp": {
+                "found": True, "key": "2026-01",
+                "data": {"alerts": {
+                    "source_stale": 3, "future_reading-warning": 1,
+                    "short_cycling": 9, "short_cycling_pattern": 5,
+                    "future_<label>": 0, "constructor": 2,
+                }},
+                "derived": {"alerts_total": 20},
+            },
+        }
+    expected = {
+        "en": ("Short cycling", "Repeated short runs", "Heat pump data unavailable"),
+        "nl": ("Pendelen", "Herhaalde korte runs", "Warmtepompgegevens niet beschikbaar"),
+        "fr": ("Fonctionnement en cycles courts", "Cycles courts répétés", "Données de la pompe à chaleur indisponibles"),
+        "it": ("Cicli brevi", "Cicli brevi ripetuti", "Dati della pompa di calore non disponibili"),
+    }
+    out = _run(cases)["cases"]
+    for lang, (legacy, cycling, source) in expected.items():
+        html = out[lang]["events"]
+        rows = re.findall(r'<tr><th scope="row">([^<]+)</th><td class="r">(\d+)</td></tr>', html)
+        assert [(_html.unescape(label), count) for label, count in rows] == [
+            (legacy, "9"), (cycling, "5"), (source, "3"), ("Constructor", "2"),
+            ("Future reading warning", "1"), ("Future <label>", "0"),
+        ]
+        assert all(code not in html for code in ("short_cycling", "source_stale", "future_reading-warning", "<label>"))
+        assert re.search(r'<span>[^<]+</span><b>20</b>', html)
 
 
 BROWSER = r"""
@@ -279,7 +312,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       q('[data-act="prev"]').click(); await wait(200);
       res.afterPrev = calls[calls.length - 1].service_data.period;
       res.labelPrev = q('.hs').textContent;
-      for (const t of D.tabs) { q(`[data-tab="${t}"]`).click(); await wait(30); res.tabs[t] = q('.panel').textContent.length; res.overflow[t] = fits(); }
+      for (const t of D.tabs) { q(`[data-tab="${t}"]`).click(); await wait(30); res.tabs[t] = q('.panel').textContent.length; if (t === "events") res.alertRows = [...R.querySelectorAll('.alert-types tr')].map(tr => [...tr.cells].map(cell => cell.textContent)); res.overflow[t] = fits(); }
       const sel = q('select[data-ctl="type"]'); sel.value = 'week'; sel.dispatchEvent(new Event('change', { bubbles: true })); await wait(200);
       res.afterType = calls[calls.length - 1].service_data;
       const md = q('select[data-ctl="mode"]'); md.value = 'heating'; md.dispatchEvent(new Event('change', { bubbles: true })); await wait(200);
@@ -328,6 +361,7 @@ def test_reports_card_in_chromium(reports):
         assert r["label"] != r["labelPrev"]
         assert r["selKey"] == month["key"]                     # the drop-down shows the period shown
         assert all(v > 20 for v in r["tabs"].values()), r["tabs"]
+        assert r["alertRows"] == [["Short cycling", str(month["data"]["alerts"]["short_cycling"])]]
         assert all(r["overflow"].values()), (name, r["overflow"])       # no horizontal scroll
         assert r["afterType"]["period_type"] == "week" and "period" not in r["afterType"]
         assert r["afterMode"] == "heating"
