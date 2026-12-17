@@ -37,7 +37,23 @@
       background:color-mix(in srgb, var(--dcm-accent, #0097e0) 9%, var(--card-background-color,#fff)); }
     .planner-today-authority small { display:block; color:var(--secondary-text-color); }
     .planner-today-authority .btn { min-height:44px; }
-    .planner-footer { border-top:1px solid var(--divider-color); padding-top:7px; }
+    .planner-footer { border-top:1px solid var(--divider-color); padding-top:7px; display:flex;
+      flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; }
+    .dcm-planner-tour { margin:10px 12px 0; padding:10px 11px; border:1px solid var(--divider-color);
+      border-inline-start:3px solid var(--dcm-accent, #0097e0); border-radius:10px;
+      background:color-mix(in srgb,var(--dcm-accent,#0097e0) 9%,var(--card-background-color,#fff));
+      color:var(--primary-text-color); overflow-wrap:anywhere; }
+    .dcm-planner-tour h3, .dcm-planner-tour p { margin:0; color:inherit; }
+    .dcm-planner-tour h3 { font-size:1em; }
+    .dcm-planner-tour small { font-size:.8em; }
+    .dcm-planner-tour p { margin-block:5px 7px; font-size:.87em; }
+    .dcm-tour-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:5px; }
+    .dcm-tour-btn { cursor:pointer; font:inherit; font-size:.83em; font-weight:700; min-height:44px;
+      padding:5px 9px; border:1px solid var(--divider-color); border-radius:8px;
+      background:var(--card-background-color,#fff); color:var(--primary-text-color); }
+    .planner-footer .dcm-tour-btn { margin-inline-start:auto; border-radius:999px; }
+    .dcm-tour-primary { color:#fff; background:#046c91; border-color:#046c91; }
+    .dcm-tour-btn:focus-visible, .dcm-planner-tour h3:focus { outline:2px solid var(--dcm-accent,#0097e0); outline-offset:1px; }
     .control-head { padding: 14px 14px 12px; }
     .control-head .ic { width: 42px; height: 42px; border-radius: 12px; color: white; background: #08779e; }
     .control-head .ht { letter-spacing: -.025em; }

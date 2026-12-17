@@ -277,7 +277,8 @@
     let h = header(m);
     if (m.status === "no_entity") return h + `<div class="body"><div class="note warn">${esc(T.no_entity)}</div></div>`;
     if (m.status === "waiting") return h + `<div class="body"><div class="note">${esc(T.waiting)}</div></div>`;
-    h += tabBar(m) + `<div class="body" role="tabpanel" aria-label="${esc(T.tabs[m.tab])}"${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
+    // The slot stays mounted so an asynchronous invitation cannot replace a focused tab panel.
+    h += tabBar(m) + `<div class="dcm-tour-slot">${P.tour?.render(m) || ""}</div><div class="body" role="tabpanel" aria-label="${esc(T.tabs[m.tab])}"${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
     if (["today", "plan", "water"].includes(m.tab)) h += inputFreshness(m);
     if (m.heatingSchedule && ["today", "plan"].includes(m.tab)) {
       h += `<div class="note" data-heating-schedule>${esc(m.heatingSchedule)}</div>`;
@@ -292,7 +293,7 @@
     else if (m.tab === "advice") h += P.views.renderAdvice(m);
     else if (m.tab === "control") h += P.control.render(m);
     else h += P.settings.render(m) + P.control.diagnostics(m);
-    return h + `<div class="muted ro planner-footer">${esc(T.read_only)}</div></div>`;
+    return h + `<div class="muted ro planner-footer"><span>${esc(T.read_only)}</span>${P.tour?.footer(m) || ""}</div></div>`;
   }
 
   P.render = { render, header, tabBar, nativePresentation, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };

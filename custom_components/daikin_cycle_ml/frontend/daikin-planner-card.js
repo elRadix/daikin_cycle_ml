@@ -146,10 +146,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.20.0";
+  const CARD_VERSION = "2.21.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control"];
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour"];
   const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
@@ -205,6 +205,8 @@
       }
 
       disconnectedCallback() {
+        P.tour.leave(this);
+        P.tour.release(this);
         P.control.resetPanel(this);
         window.removeEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
         clearTimeout(this._hwExpiry);
@@ -224,6 +226,7 @@
           /* #588: the Setup tab (dcm-setup.js) mounts on the next redraw once loaded */
           if (window.addEventListener) window.addEventListener("dcm-setup-ready", () => { this._sig = null; this._draw(); }, { once: true });
           this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
+          this.shadowRoot.addEventListener("keydown", (ev) => P.tour.keydown(this, ev));
           /* #672: the Settings draft follows typing; a change redraws (dirty mark, band preview) */
           const typed = (ev, redraw) => { const t = ev.composedPath ? ev.composedPath()[0] : ev.target; if (t && t.getAttribute) P.settings.input(this, t, redraw); };
           this.shadowRoot.addEventListener("input", (ev) => typed(ev, false));
@@ -304,6 +307,8 @@
           (node) => node.getAttribute("data-pc-disclosure")));
         const ctlReg = this._hass.entities?.[ids.cycle_state];
         P.control.sync(this, this._m, ctlReg?.config_entry_id || dcmDiagEntry(this._hass, { cycle_state: ids.cycle_state }));
+        this._m.tourAvailable = !this.preview && this._m.status === "ok";
+        this._m.tour = P.tour.sync(this);
         dcmPatch(root, R.render(this._m));
         P.control.mount(this);
         const hourPicker = root.querySelector("[data-plan-hour]");
@@ -328,6 +333,7 @@
       }
 
       _set(patch) {
+        if (patch.tab && this._tour?.step !== patch.tab) P.tour.leave(this);
         if (patch.tab === "settings" && this._m?.tab !== "settings") this._previousPlannerTab = this._m?.tab;
         Object.assign(this._ui, patch);
         this._draw(true);
@@ -368,6 +374,8 @@
         const path = ev.composedPath ? ev.composedPath() : [ev.target];
         for (const el of path) {
           if (!el || !el.getAttribute) continue;
+          const tourAction = el.getAttribute("data-tour-action");
+          if (tourAction) { P.tour.click(this, tourAction); return; }
           if ((el.getAttribute("data-st") !== null || el.getAttribute("data-stp") !== null) && P.settings.click(this, el)) return;
           if (el.hasAttribute("data-planner-settings")) {
             this._set({ tab: this._m.tab === "settings" ? this._previousPlannerTab || "today" : "settings" });

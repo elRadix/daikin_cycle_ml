@@ -1,0 +1,229 @@
+/*
+ * First-use Planner tour. All tour navigation is local to the card.
+ * HA's authenticated frontend store keeps one presentation flag per user.
+ */
+(function () {
+  "use strict";
+
+  const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
+  const KEY = "daikin_cycle_ml/planner_tour_seen";
+  const sessions = new WeakMap(); // also prevents duplicates across cards on one dashboard
+  const tabs = ["today", "plan", "water", "savings", "advice", "control", "settings"];
+  const copy = {
+    en: {
+      badge: "Take a tour", title: "Get to know Planner & Control", start: "Start tour", skip: "Skip",
+      prev: "Previous", next: "Next", stop: "Stop tour", finish: "Finish", progress: "Step {n} of {total}",
+      intro: "Visit the available tabs to see what the Planner knows and suggests. The tour makes no changes to your heat pump.",
+      steps: [
+        "See what the heat pump is doing now and what the Planner suggests next. A suggestion is not an instruction.",
+        "Select a time slot to see prices, available weather and the reason for a proposal.",
+        "Check the measured tank temperature or temperatures. The Daikin schedule and observed tank heating are shown separately when available.",
+        "Compare measured costs with estimates. A proposed or confirmed action does not by itself prove a saving.",
+        "Check what was proposed, blocked or confirmed and who took the action.",
+        "Open a function to see its mode and preferences, such as a target or comfort band where supported.",
+        "Find your data sources, blueprint handoff status and diagnostics. The tour does not change any settings.",
+      ],
+    },
+    nl: {
+      badge: "Rondleiding", title: "Leer Planner & regeling kennen", start: "Start rondleiding", skip: "Overslaan",
+      prev: "Vorige", next: "Volgende", stop: "Stoppen", finish: "Afronden", progress: "Stap {n} van {total}",
+      intro: "Ontdek in de beschikbare tabbladen wat Planner weet en voorstelt. De rondleiding verandert niets aan je warmtepomp.",
+      steps: [
+        "Zie wat je warmtepomp nu doet en wat Planner hierna voorstelt. Een voorstel is geen opdracht.",
+        "Kies een tijdvak voor het tarief, de beschikbare weersverwachting en de reden achter een voorstel.",
+        "Bekijk de gemeten tanktemperatuur. Bij twee sensoren zie je beide waarden. Het Daikin-schema en de gemeten opwarming staan apart als die gegevens beschikbaar zijn.",
+        "Vergelijk gemeten kosten met schattingen. Een voorstel of bevestigde actie bewijst op zichzelf geen besparing.",
+        "Zie wat werd voorgesteld, geblokkeerd of bevestigd, en wie de actie uitvoerde.",
+        "Open een functie voor de modus en voorkeuren, zoals setpunt en comfortmarge als de functie die ondersteunt.",
+        "Hier vind je bronnen, de status van de blueprint-overgang en diagnose. De rondleiding verandert geen instellingen.",
+      ],
+    },
+    fr: {
+      badge: "Visite guidée", title: "Découvrez Planification et régulation", start: "Démarrer la visite", skip: "Passer",
+      prev: "Précédent", next: "Suivant", stop: "Arrêter la visite", finish: "Terminer", progress: "Étape {n} sur {total}",
+      intro: "Découvrez dans les onglets disponibles les informations et les propositions du planificateur. La visite ne change rien à votre pompe à chaleur.",
+      steps: [
+        "Voyez ce que fait la pompe à chaleur et ce que le planificateur propose ensuite. Une proposition n’est pas une commande.",
+        "Sélectionnez un créneau pour voir le tarif, la météo disponible et la raison d’une proposition.",
+        "Consultez la ou les températures mesurées du ballon. Le programme Daikin et la chauffe observée sont distincts lorsque ces données sont disponibles.",
+        "Comparez les coûts mesurés aux estimations. Une proposition ou une action confirmée ne prouve pas une économie.",
+        "Voyez ce qui a été proposé, bloqué ou confirmé, et qui a effectué l’action.",
+        "Ouvrez une fonction pour voir son mode et ses préférences, comme la consigne et la marge de confort si elles sont prises en charge.",
+        "Retrouvez vos sources, l’état de la transition des blueprints et les diagnostics. La visite ne change aucun réglage.",
+      ],
+    },
+    it: {
+      badge: "Tour guidato", title: "Scopri Pianificazione e controllo", start: "Avvia il tour", skip: "Salta",
+      prev: "Indietro", next: "Avanti", stop: "Interrompi", finish: "Fine", progress: "Passaggio {n} di {total}",
+      intro: "Scopri cosa sa e cosa propone il Planner nelle schede disponibili. Il tour non modifica la pompa di calore.",
+      steps: [
+        "Vedi cosa sta facendo la pompa di calore e cosa propone il Planner. Una proposta non è un comando.",
+        "Seleziona una fascia oraria per vedere la tariffa, le previsioni meteo disponibili e il motivo della proposta.",
+        "Controlla la temperatura o le temperature misurate dell’accumulo. Il programma Daikin e il riscaldamento osservato sono separati, se disponibili.",
+        "Confronta i costi misurati con le stime. Una proposta o un’azione confermata non dimostra da sola un risparmio.",
+        "Vedi cosa è stato proposto, bloccato o confermato e chi ha eseguito l’azione.",
+        "Apri una funzione per vedere modalità e preferenze, come temperatura obiettivo e margine di comfort, se supportati.",
+        "Trova le fonti, lo stato della transizione dei blueprint e la diagnostica. Il tour non modifica le impostazioni.",
+      ],
+    },
+  };
+
+  function identity(card) {
+    return { user: card._hass?.user?.id, connection: card._hass?.connection ?? card };
+  }
+
+  function scope(card) {
+    const hass = card._hass, owner = identity(card);
+    if (!card.isConnected || card.preview || card._m?.status !== "ok"
+        || hass?.connected === false || !owner.user || typeof hass?.callWS !== "function") return null;
+    return { ...owner, hass };
+  }
+
+  function release(card) {
+    const tour = card._tour;
+    if (tour?.record?.owner === card) tour.record.owner = null;
+    card._tour = null;
+  }
+
+  function current(card, owner) {
+    const now = scope(card);
+    return now?.connection === owner.connection && now.user === owner.user;
+  }
+
+  async function load(card, owner, record) {
+    try {
+      const result = await owner.hass.callWS({ type: "frontend/get_user_data", key: KEY });
+      record.phase = result?.value === null || result?.value === false ? "new" : "closed";
+    } catch { record.phase = "closed"; }
+    if (current(card, owner)) card._draw(true);
+  }
+
+  async function offer(card, owner, record) {
+    record.phase = "saving";
+    try {
+      await owner.hass.callWS({ type: "frontend/set_user_data", key: KEY, value: true });
+      if (current(card, owner) && !record.participated) record.owner = card;
+    } catch { /* Replay is available without persistent preferences. */ }
+    record.phase = "closed";
+    if (current(card, owner)) card._draw(true);
+  }
+
+  function route(m) { return tabs.filter((tab) => tab === "settings" || m.tabs.includes(tab)); }
+
+  function sync(card) {
+    const owner = scope(card);
+    let tour = card._tour;
+    const who = identity(card);
+    if (tour?.owner && (who.user !== tour.owner.user || who.connection !== tour.owner.connection)) {
+      release(card);
+      tour = null;
+    }
+    if (tour?.step !== undefined && tour.step !== card._m.tab) leave(card);
+    if (!owner) return card.preview ? null : tour;
+    if (!tour?.owner) {
+      let users = sessions.get(owner.connection);
+      if (!users) { users = new Map(); sessions.set(owner.connection, users); }
+      let record = users.get(owner.user);
+      if (!record) {
+        record = { phase: "loading", owner: null };
+        users.set(owner.user, record);
+        void load(card, owner, record);
+      }
+      if (tour?.participated) record.participated = true;
+      tour = card._tour = { ...tour, owner, record, invited: false };
+    }
+    if (tour.record.phase === "new") void offer(card, owner, tour.record);
+    tour.invited = tour.record.owner === card;
+    return tour;
+  }
+
+  function button(action, label, primary = false) {
+    return `<button type="button" class="dcm-tour-btn${primary ? " dcm-tour-primary" : ""}" data-tour-action="${action}">${action === "replay" ? '<span aria-hidden="true">ⓘ </span>' : ""}${P.model.esc(label)}</button>`;
+  }
+
+  function render(m) {
+    const state = m.tour, t = copy[m.lang] || copy.en, esc = P.model.esc;
+    if (!state || (!state.invited && state.step === undefined)) return "";
+    if (state.step === undefined) {
+      return `<section class="dcm-planner-tour" aria-label="${esc(t.title)}"><h3>${esc(t.title)}</h3><p>${esc(t.intro)}</p>`
+        + `<div class="dcm-tour-actions">${button("skip", t.skip)}${button("start", t.start, true)}</div></section>`;
+    }
+    const available = route(m), step = available.indexOf(state.step), title = m.T.tabs[state.step];
+    const progress = t.progress.replace("{n}", String(step + 1)).replace("{total}", String(available.length));
+    return `<section class="dcm-planner-tour" data-tour-step="${step}" aria-label="${esc(t.badge)}">`
+      + `<h3 tabindex="-1" data-tour-focus><small>${esc(progress)} · </small>${esc(title)}</h3><p>${esc(t.steps[tabs.indexOf(state.step)])}</p>`
+      + `<div class="dcm-tour-actions">${button("stop", t.stop)}${step ? button("prev", t.prev) : ""}`
+      + `${step === available.length - 1 ? button("finish", t.finish, true) : button("next", t.next, true)}</div></section>`;
+  }
+
+  function footer(m) {
+    return m.tourAvailable ? button("replay", (copy[m.lang] || copy.en).badge) : "";
+  }
+
+  function focus(card, selector) { card.shadowRoot?.querySelector(selector)?.focus(); }
+
+  function dismiss(card) {
+    if (card._tour?.record?.owner === card) card._tour.record.owner = null;
+    if (card._tour) {
+      card._tour.participated = true;
+      card._tour.invited = false;
+      if (card._tour.record) card._tour.record.participated = true;
+    }
+  }
+
+  function leave(card) {
+    const state = card._tour;
+    if (state?.step === undefined) return;
+    card._previousPlannerTab = state.origin.previousSettingsTab;
+    state.step = state.origin = undefined;
+  }
+
+  function close(card) {
+    const origin = card._tour?.origin;
+    leave(card);
+    if (origin) {
+      card._set({ tab: origin.tab, hour: origin.hour });
+      card._previousPlannerTab = origin.previousSettingsTab;
+    } else card._draw(true);
+    focus(card, '[data-tour-action="replay"]');
+  }
+
+  function click(card, action) {
+    if (!card._m?.tourAvailable) return;
+    const available = route(card._m);
+    if (action === "start" || action === "replay") {
+      const state = card._tour ??= { invited: false };
+      if (state.step !== undefined) return;
+      dismiss(card);
+      state.origin = { tab: card._m.tab, hour: card._ui.hour, previousSettingsTab: card._previousPlannerTab };
+      state.step = available[0];
+    } else if (action === "skip" && card._tour?.invited) {
+      dismiss(card);
+      close(card);
+      return;
+    } else if (card._tour?.step !== undefined) {
+      const state = card._tour;
+      const index = available.indexOf(state.step);
+      if (action === "stop" || (action === "finish" && index === available.length - 1)) {
+        close(card);
+        return;
+      }
+      if (action === "next" && index >= 0 && index < available.length - 1) state.step = available[index + 1];
+      else if (action === "prev" && index > 0) state.step = available[index - 1];
+      else return;
+    } else return;
+    card._set({ tab: card._tour.step, hour: null });
+    focus(card, "[data-tour-focus]");
+  }
+
+  function keydown(card, event) {
+    if (event.key !== "Escape" || !event.target?.closest?.(".dcm-planner-tour")) return;
+    if (card._tour?.step === undefined && !card._tour?.invited) return;
+    event.preventDefault();
+    event.stopPropagation();
+    click(card, card._tour.step === undefined ? "skip" : "stop");
+  }
+
+  P.tour = { sync, render, footer, click, keydown, leave, release };
+  if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
+})();
