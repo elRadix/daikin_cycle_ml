@@ -179,3 +179,47 @@ async def test_wake_set_ignores_invalid_or_unrelated_mapping(hass):
         "other_role": "sensor.not_a_trim_input",
     }})
     assert pa._trim_wake_entities(hass, entry) == set()
+
+
+@blueprint.HASS
+@pytest.mark.parametrize("stop", ["ha", "entry"])
+async def test_capture_is_not_submitted_after_lifecycle_changes(hass, tmp_path, monkeypatch, stop):
+    from homeassistant.config_entries import ConfigEntryState
+
+    (tmp_path / ".storage").mkdir()
+    entry, _, _ = await prepare(hass, tmp_path)
+    assert entry.state is ConfigEntryState.LOADED
+    original = pa.async_trim_inventory
+    checked = asyncio.Event()
+    release = asyncio.Event()
+    captures = []
+
+    async def inventory(*args, **kwargs):
+        result = await original(*args, **kwargs)
+        checked.set()
+        await release.wait()
+        return result
+
+    async def captured(result):
+        captures.append(result.get("snapshot"))
+
+    monkeypatch.setattr(pa, "async_trim_inventory", inventory)
+    capture_spy(monkeypatch, captured)
+    try:
+        hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+        await asyncio.wait_for(checked.wait(), 5)
+        if stop == "ha":
+            hass.state = CoreState.stopping
+        else:
+            entry._async_set_state(hass, ConfigEntryState.UNLOAD_IN_PROGRESS, None)
+        release.set()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert captures == [None]
+        assert not await hass.async_add_executor_job(read_row, entry.runtime_data.db.path)
+    finally:
+        release.set()
+        hass.state = CoreState.running
+        if stop == "entry":
+            entry._async_set_state(hass, ConfigEntryState.LOADED, None)
+        await hass.services.async_call("automation", "turn_off", {"entity_id": AUTO}, blocking=True)
+        await hass.config_entries.async_unload(entry.entry_id)

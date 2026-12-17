@@ -245,7 +245,10 @@ class Rehearsal:
                 target = "paused"
             elif intact:
                 target = "original_present"
-            elif (absent and "removed" in phases and w.managed and w.can_recreate
+            # A rollback can fence native ownership while deletion is still
+            # in verify_removed, before the forward path records "removed".
+            # Recreating still requires independent persisted absence now.
+            elif (absent and "verify_removed" in phases and w.managed and w.can_recreate
                   and w.persisted_absent and w.references_clear and (not self.was_enabled or w.can_enable)):
                 return self._effect("recreate", cut)
             else:

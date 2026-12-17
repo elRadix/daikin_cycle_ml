@@ -21,7 +21,7 @@ from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA, async_validate_config_item
 from homeassistant.components.automation.helpers import async_get_blueprints
 from homeassistant.components.blueprint.errors import BlueprintException
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CoreState, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -210,6 +210,10 @@ async def _trim_status(
         fresh = _cycle_states(hass)
         if ({k: s.entity_id for k, s in fresh.items()} != {k: s.entity_id for k, s in cycles.items()}
                 or fresh.get(entry.entry_id) is not cycle or (capture is not None and capture is not entry)):
+            return {"reason": PreviewBlock.IDENTITY.value}
+        # Inventory performs file I/O. Stop or unload may begin after the
+        # watcher started but before a SQLite worker is submitted.
+        if capture is not None and (hass.state is not CoreState.running or entry.state is not ConfigEntryState.LOADED):
             return {"reason": PreviewBlock.IDENTITY.value}
         extra["snapshot"] = await async_shadow_status(hass, entry, cycle, result, save=capture is entry)
     return {**extra, "reason": "binding_pending", "version": inventory.version,
