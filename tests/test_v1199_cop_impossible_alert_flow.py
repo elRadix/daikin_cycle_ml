@@ -21,11 +21,11 @@ from __future__ import annotations
 
 import asyncio
 import time
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 
+from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
 from custom_components.daikin_cycle_ml.engine.notification_engine import BINARY_ALERT_MAP
 from custom_components.daikin_cycle_ml.engine.status_report import build_rich_alert
 from tests.test_rollup_concurrency import _mk_db
@@ -80,7 +80,7 @@ async def test_full_reject_chain_produces_alert_and_message(
         c._db_retention_stale = {"fired": False}
         c._kmeans_stale = {"fired": False}
         c._energy_daily_anomaly = {"fired": False}
-        snap = SimpleNamespace(
+        snap = DataSnapshot(
             last_success_ts=now,
             anomaly=None,
             cop_degradation_week_pct=None,
@@ -177,7 +177,7 @@ async def test_full_accept_chain_produces_no_alert(tmp_path, patched_compat):
         c._db_retention_stale = {"fired": False}
         c._kmeans_stale = {"fired": False}
         c._energy_daily_anomaly = {"fired": False}
-        snap = SimpleNamespace(
+        snap = DataSnapshot(
             last_success_ts=time.time(),
             anomaly=None,
             cop_degradation_week_pct=None,

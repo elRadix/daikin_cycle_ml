@@ -708,7 +708,7 @@
           "alert_enabled_cop_degradation": "Si attiva quando il COP settimanale scende sotto il -15%.",
           "alert_enabled_defrost_excessive": "Si attiva quando il conteggio sbrinamenti su 7g supera la soglia.",
           "alert_enabled_buh_excessive": "Si attiva quando il rapporto cicli con resistenza ausiliaria su 7g supera la soglia.",
-          "alert_enabled_source_stale": "Si attiva quando il sensore sorgente smette di aggiornarsi (critico).",
+          "alert_enabled_source_stale": "Avviso critico se la sorgente selezionata non è disponibile per oltre due minuti. I soli valori invariati non attivano l’avviso.",
           "alert_enabled_missing_attributes": "Si attiva quando mancano attributi sorgente richiesti.",
           "alert_enabled_dhw_pendulum": "Si attiva quando i cicli ACS all'ora raggiungono l'obiettivo.",
           "alert_enabled_high_cycle_rate": "Si attiva quando la frequenza cicli supera 1,5× l'obiettivo orario.",
@@ -1184,7 +1184,7 @@
   "issues": {
     "source_stale": {
       "title": "Il sensore sorgente è obsoleto",
-      "description": "Il sensore sorgente ESPAltherma non ha prodotto dati aggiornati. Controlla il dispositivo ESP e la connessione Wi-Fi."
+      "description": "Home Assistant non ha letture recenti. I valori potrebbero essere rimasti invariati. Controlla le entità selezionate e i messaggi MQTT."
     },
     "missing_attrs": {
       "title": "Attributi richiesti mancanti",

@@ -644,7 +644,7 @@
       "title": "Notify service failing"
     },
     "source_stale": {
-      "description": "The ESPAltherma source sensor has not produced fresh data. Check the ESP device and Wi-Fi connection.",
+      "description": "Home Assistant has no fresh source readings. Values may be unchanged. Check the selected entities and MQTT messages.",
       "title": "Source sensor is stale"
     },
     "espaltherma_v2_missing_attrs": {
@@ -939,7 +939,7 @@
           "alert_enabled_high_cycle_rate": "Fires when cycle rate exceeds 1.5× the hourly target.",
           "alert_enabled_kmeans_retrain_stale": "Enable k-means retrain stale alert",
           "alert_enabled_missing_attributes": "Fires when required source attributes are absent.",
-          "alert_enabled_source_stale": "Fires when the source sensor stops updating (critical)."
+          "alert_enabled_source_stale": "Critical alert when the selected source is unavailable for over two minutes. Unchanged readings alone do not trigger it."
         },
         "description": "Enable or disable individual alerts. Disabled alerts still respect group and quiet-hours gating.",
         "title": "Per-alert enable"

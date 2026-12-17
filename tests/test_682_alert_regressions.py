@@ -288,16 +288,20 @@ async def test_outage_cancels_stale_retry_on_recovery_without_retrying_other_ale
     monkeypatch.setattr(time, "time", lambda: now[0])
     c = _bare_coord({"persistent_enabled": False, "notify_service": "notify.test"})
     c.source_entity = "sensor.test"
-    c.hass.states.get.return_value = None
+    online = MagicMock(state="Online")
+    c.hass.states.get.return_value = online
     c._rollups_7d_ts = clock
     c._dispatch_notify = AsyncMock(return_value=False)
     c.store.add_cycle({"start_ts": clock - 300, "end_ts": clock, "duration_s": 300, "mode": "heating"})
-    await c._async_dispatch_alerts(co.DataSnapshot())
+    source_ids = (c.source_entity,)
+    await c._async_dispatch_alerts(co.DataSnapshot(last_success_ts=clock, source_entity_ids=source_ids))
+    c.hass.states.get.return_value = None
     now[0] += 125
     await c._async_dispatch_alerts(co.DataSnapshot(last_success_ts=clock), source_only=True)
     assert c._dispatch_notify.await_count == 2  # initial short run + initial stale only
 
     now[0] += 60
-    await c._async_dispatch_alerts(co.DataSnapshot(last_success_ts=now[0]))
+    c.hass.states.get.return_value = online
+    await c._async_dispatch_alerts(co.DataSnapshot(last_success_ts=now[0], source_entity_ids=source_ids))
     assert "source_stale" not in c._alert_retries
     assert c._dispatch_notify.await_count == 3  # short run retry only, no stale notification
