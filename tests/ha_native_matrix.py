@@ -64,6 +64,7 @@ async def test_control(
 ):
     # Isolate native writes from the legacy ten-minute timer during simulated clock jumps.
     from freezegun.api import real_monotonic
+
     from homeassistant.components.homeassistant.triggers import time_pattern
 
     async def inert_timer(*args, **kw):
