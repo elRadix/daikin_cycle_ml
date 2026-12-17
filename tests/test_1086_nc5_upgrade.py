@@ -21,10 +21,10 @@ from tests.test_894_joint_heat_advice import OPTIONS, W
 class Upgrade:
     """Reconstruct the journal at every boundary. No access to HA configuration."""
 
-    def __init__(self, path, mode, *, managed=True, qualified=True, continuity=True, backend="onecta"):
+    def __init__(self, path, mode, *, managed=True, qualified=True, continuity=True, backend="onecta", original=None):
         self.path = path
         self.installed, self.selected, self.sample = installation(mode) if backend == "onecta" else channel(backend, mode)
-        self.original = {"id": "bp", "alias": "Example", "description": "Original",
+        self.original = original or {"id": "bp", "alias": "Example", "description": "Original",
                          "use_blueprint": {"path": self.installed.path, "input": self.installed.inputs}}
         self.world = FakeOwners(_json(self.original), True, managed=managed,
                                 qualified=qualified, continuity=continuity)
@@ -83,7 +83,7 @@ class Upgrade:
             changed = db.execute("UPDATE proposals SET released=1 WHERE token=? AND released=0", (self.token(mode),))
             assert changed.rowcount == 1
 
-    async def tick(self, hass, folder, mode, fault):
+    async def tick(self, hass, folder, mode, fault, **ports):
         """Refuse an unqualified writer even if the simulator has a valid grant."""
         world = self.world
         phase = self.restart().history()[-1]
@@ -118,7 +118,7 @@ class Upgrade:
         if not await hass.async_add_executor_job(self.claim, mode):
             return 0
         world.native_hold = True
-        calls, state = await replay(hass, folder, mode, fault, installation_data=(installed, self.selected, sample))
+        calls, state = await replay(hass, folder, mode, fault, installation_data=(installed, self.selected, sample), **ports)
         if calls == 2 and not state.in_flight:
             await hass.async_add_executor_job(self.release, mode)
             world.native_hold = False
