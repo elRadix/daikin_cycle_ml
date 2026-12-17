@@ -1,0 +1,215 @@
+"""Resolve main-zone HA channels and planner windows. No authorization from entity names."""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import Any
+
+from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from .engine import dhw_move
+from .engine.native_feature_advice import Opportunity
+from .engine.native_feature_inventory import FeatureCopy
+from .engine.native_heat_plan import Frame
+from .native_actions import Conditions
+from .native_decisions import finite, forecast, idle_room
+from .native_journal import digest, encode
+from .native_prediction import defer
+from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, curve_channels, identity
+from .native_provider import require
+
+
+@dataclass(frozen=True)
+class Route:
+    backend: str
+    role: str
+    targets: tuple[str, ...]
+    sensors: tuple[str, ...]
+    budget: str
+    binding: str
+
+
+def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, str, tuple[str, ...]]:
+    p, name = dict(item.inputs), item.feature
+    controls = cycle.attributes["controls"]
+    if name == GUARD:
+        return "ha", "pause", tuple(p["automations"])
+    if name == CURVE:
+        extra = (controls["p1p2"]["lwt_offset"],) if p["reset_offset"] else ()
+        return "p1p2", "curve", curve_channels(cycle) + extra
+    if name == HOT:
+        if p["strategy"] == "move":
+            schedules = dhw_move.entity_schedules(coordinator.dhw_tank.schedule_raw)
+            require(schedules, "schedule_unavailable")
+            assert schedules
+            return "onecta", "schedule", (schedules[0],)
+        return "espaltherma_v2", "target", (controls["espaltherma_v2"]["dhw_target"],)
+    roles = {"offset": "lwt_offset", "room": "room_climate"}
+    if name == ROOM:
+        roles = {"climate": "room_climate", "switch": "heat_pump_switch"}
+    if name == MILD:
+        roles = {"quiet_mode": "quiet_mode"}
+    method = p.get("control_mode", p.get("method"))
+    choices = [(backend, role, (mapping[key],)) for backend, mapping in controls.items()
+               if backend in ("onecta", "p1p2", "espaltherma_v2") and isinstance(mapping, dict)
+               for role, key in roles.items() if mapping.get(key) and method in ("auto", role)
+               and p.get("backend", "auto") in ("auto", backend)
+               and p.get(role+"_entity", "") in ("", mapping[key])]
+    require(len(choices) == 1, "ambiguous_target")
+    return choices[0]
+
+
+def bind(hass: HomeAssistant, entry: Any, cycle: State, item: FeatureCopy, scope: str,
+         coordinator: Any, local: set[str]) -> Route:
+    backend, role, targets = channels(item, cycle, coordinator)
+    require(dict(item.inputs)["dcm_sensor"] == cycle.entity_id, "cycle_mismatch")
+    require(item.entry == entry.entry_id == cycle.attributes["configured_entry_id"] and item.zone == "main"
+            and targets and all(targets) and len(set(targets)) == len(targets), "invalid_binding")
+    bridge = cycle.attributes["controls"].get("p1p2") or {}
+    budget = bridge.get("write_budget", "") if backend == "p1p2" else ""
+    source = (entry.data.get("p1p2_map") or {}).get("lw_setpoint") or entry.data.get("source_sensor")
+    sources = getattr(coordinator.data, "source_entity_ids", ()) or ()
+    source = source or next(iter(sources), "")
+    origin = identity(hass, source) if source else None
+    require(origin and origin[4] and origin[5], "missing_source")
+    assert origin
+    linked = [identity(hass, ref) for ref in sorted(sources)]
+    require(all(row and row[3:] == origin[3:] for row in linked), "ambiguous_source")
+    registry = er.async_get(hass)
+    sensors: list[str] = []
+    if backend == "ha":
+        require(set(targets) <= local and all(t.startswith("automation.") for t in targets), "foreign_automation")
+        sensors.extend(targets)
+    else:
+        require(backend != "p1p2" or budget, "missing_budget")
+        for target in targets:
+            endpoint = identity(hass, target)
+            require(endpoint and endpoint[3:] == origin[3:] and
+                    endpoint[3] == ("daikin_onecta" if backend == "onecta" else "mqtt"), "device_mismatch")
+            assert endpoint
+            matches = [r.entity_id for r in er.async_entries_for_device(registry, endpoint[5])
+                       if r.domain == "sensor" and r.config_entry_id == endpoint[4] and r.platform == endpoint[3]
+                       and (r.unique_id == endpoint[2] + "_feedback" or
+                            (backend == "p1p2" and r.entity_id == "sensor." + target.split(".")[1]) or
+                            (backend == "onecta" and role == "offset" and
+                             r.translation_key in ("leaving_water_offset", "leaving_water_offset_feedback")))]
+            require(len(matches) == 1 and matches[0] != source, "missing_or_ambiguous_feedback")
+            sensors.append(matches[0])
+    if budget:
+        owner = identity(hass, budget)
+        require(owner and owner[3:] == origin[3:], "foreign_budget")
+    refs = [identity(hass, t) for t in (cycle.entity_id, *targets, *sensors, *(v for _, v in item.references))]
+    require(all(refs) and len(set(sensors)) == len(targets), "unverified_reference")
+    binding = digest(encode([entry.entry_id, item.zone, scope, item.instance, origin, linked, backend, role,
+                             refs, identity(hass, budget) if budget else None]))
+    return Route(backend, role, targets, tuple(sensors), budget, binding)
+
+
+def fresh(hass: HomeAssistant, entity: str, now: float) -> State:
+    state = hass.states.get(entity)
+    require(state and state.state not in ("unknown", "unavailable") and
+            not any(state.attributes.get(k) for k in ("retained", "assumed_state", "restored"))
+            and not state.context.user_id and not state.context.parent_id
+            and 0 <= now - state.last_reported.timestamp() <= 120, "untrusted_feedback")
+    assert state
+    return state
+
+
+def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, ...], float]:
+    values: list[Any] = []
+    times = []
+    for target, sensor in zip(route.targets, route.sensors, strict=True):
+        feedback = hass.states.get(sensor) if route.role == "pause" else fresh(hass, sensor, now)
+        require(feedback and (route.role != "pause" or feedback.state in ("on", "off")), "invalid_readback")
+        assert feedback
+        state = hass.states.get(target)
+        require(state and state.state not in ("unknown", "unavailable"), "target_offline")
+        assert state
+        times.append(feedback.last_reported.timestamp())
+        if route.role == "schedule":
+            value: Any = feedback.attributes["schedules"]
+        elif route.role in ("offset", "room", "target", "curve"):
+            offset = route.role == "offset" or (route.role == "curve" and target.startswith("climate."))
+            unit = feedback.attributes.get("unit_of_measurement")
+            value = float(feedback.state)
+            actual = state.attributes["temperature"] if target.startswith("climate.") else state.state
+            require(unit == ("K" if offset else "°C") and finite(value) and value == float(actual),
+                    "feedback_disagrees")
+        else:
+            value = feedback.state
+            require(value == state.state, "feedback_disagrees")
+        values.append(value)
+    return tuple(values), min(times)
+
+
+def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State, now: float,
+           budget: int, coordinator: Any) -> Conditions:
+    name = item.feature
+    water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
+    peak = not (c.day.get("house") or {}).get("cap")
+    if name == ROOM:
+        prefs = dict(item.inputs)
+        veto = defer(c.day, water, now, prefs["setpoint"], prefs["hysteresis"],
+                     60 * prefs["min_on_minutes"], -1 if c.frame.running else 1)
+        return replace(c, veto=veto or "")
+    if name not in (HOT, SUN, PRICE):
+        return c
+    if name == HOT:
+        sample: Any = water.get("tank_sample_ts")
+        c = replace(c, reserve_clear=peak and water.get("status") == "enough" and finite(sample)
+                    and 0 <= now - sample <= 120)
+        if c.role == "schedule":
+            sched = coordinator.dhw_schedule
+            boost = (sched.get("move_plan") or {}).get("boost")
+            day = None
+            if boost:
+                local = dt_util.as_local(dt_util.utc_from_timestamp(float(boost["reheat_ts"])))
+                day = dt_util.start_of_local_day(local).timestamp()
+            tank = coordinator.dhw_tank
+            cur = sched.get("current") or {}
+            return replace(c, move=dict(raw=tank.schedule_raw, read_ts=tank.schedule_ts, mode=cur.get("mode"),
+                                        sched_id=cur.get("id"), boost=boost, day_start=day, held=None))
+    solar = auto.get("solar_boost") or {}
+    signal = {HOT: auto.get("dhw_boost"), SUN: solar, PRICE: auto.get("price_shift")}[name] or {}
+    kind: Any = {HOT: "boost", SUN: "solar", PRICE: signal.get("want")}[name]
+    slot = signal.get("window" if name == PRICE else "boost") or {}
+    if not slot or (kind not in ("coast", "preheat") if name == PRICE else signal.get("want") is not True):
+        return c
+    temp = target.domain == "climate"
+    limits = ("min_temp", "max_temp") if temp else ("min", "max")
+    low, high = (float(target.attributes[key]) for key in limits)
+    start, end = ("start_ts", "end_ts") if name == HOT else ("start", "end")
+    battery = ((getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}).get("battery")
+    soc: Any = solar.get("soc") if battery else 100
+    chance = Opportunity(c.backend, c.role, c.readings[0], low, high, slot[start], slot[end], kind, True, peak,
+                         finite(soc) and 0 <= soc <= 100, slot.get("window_spare_kwh", 0), slot.get("boost_kwh", 0),
+                         slot.get("heat_kwh", 0), slot.get("extra_k", 0), water.get("tank_c"), name == HOT,
+                         budget, solar.get("want") is True)
+    veto = ""
+    if name in (SUN, PRICE):
+        veto = defer(c.day, water, now, dict(item.inputs)["max_room_c"], 0, chance.end-now, 1) or ""
+        if name == PRICE and c.day.get("delayed_heat_advice"):
+            prediction = forecast(c.day, now, dict(item.inputs))
+            if not prediction:
+                veto = "unverified_prediction"
+            elif (prediction["heat_kw"] > 0) != (kind == "preheat"):
+                veto = "forecast_conflict"
+        if (auto.get("dhw_boost") or {}).get("want") or (auto.get("dhw_move") or {}).get("active"):
+            veto = "hot_water_priority"
+    return replace(c, slot=chance, battery_soc=soc, veto=veto)
+
+
+def frame_for(tracker: Any, cycle: State, item: FeatureCopy, now: float) -> Frame:
+    auto, snap = cycle.attributes["automation"], tracker.coordinator.data
+    day = getattr(tracker.coordinator, "day_plan", None) or {}
+    held = bool(tracker.state.get("held"))
+    frame = Frame(item.entry, "main", int(cycle.last_updated.timestamp()*1000),
+                  int(day.get("now") or cycle.last_updated.timestamp()), snap.last_sample_ts,
+                  auto.get("room_c"), auto.get("outdoor_c"), auto.get("running"), auto.get("run_min"),
+                  auto.get("defrost"), auto.get("curve_learning"),
+                  any(now-change["ts"] <= 1800 for change in tracker.state["changes"]),
+                  auto.get("safe_to_adjust") is True and not held)
+    if item.feature == ROOM and idle_room(frame, now, (item,), auto, snap, held) is not None:
+        return replace(frame, protections_clear=True, elapsed_minutes=(snap.last_sample_ts-snap.last_record["end_ts"])/60)
+    return frame

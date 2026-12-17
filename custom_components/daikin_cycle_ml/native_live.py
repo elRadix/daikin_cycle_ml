@@ -1,0 +1,249 @@
+"""Automatic Home Assistant ports. Discovery and field rollout have separate trust boundaries."""
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, replace
+from typing import Any, Protocol
+from uuid import uuid4
+
+from homeassistant.components import persistent_notification
+from homeassistant.core import HomeAssistant, State
+from homeassistant.exceptions import HomeAssistantError
+
+from .engine.native_feature_inventory import FeatureCopy, validated
+from .engine.native_heat_plan import _fresh
+from .loaded_blueprint import original_inputs
+from .native_actions import Change, Conditions, ORDER, supported
+from .native_fleet import Evidence, Port, Services
+from .native_journal import encode
+from .native_profiles import GUARD, HOT, PRICE, SUN, ROOM, MILD
+from .native_provider import Blocked, require
+from .native_routes import Route, bind, frame_for, fresh, observe, window
+
+
+class Editor(Protocol):
+    """Managed owner must attest the exact disabled script or removed source."""
+    def state(self, instance: str, scope: str) -> str: ...
+    async def edit(self, operation: str, archive: dict[str, Any]) -> None: ...
+
+
+@dataclass(frozen=True)
+class Qualification:
+    """Short-lived field proof from a trusted backend, never from HA state or a dashboard."""
+    binding: str
+    expires: float
+    independent: bool
+    continuity: bool
+    exclusive: bool
+    rollout: bool
+    permitted: bool
+    reserve: int
+    readiness: bool = False
+    ram_only: bool = False
+    disinfection_clear: bool = False
+    split_hybrid: bool = False
+    curve_request: str = ""
+    last_sync: float = 0
+    settled: bool = False
+    release: bool = False
+    rollback: bool = False
+    retire: bool = False
+    editor: Editor | None = None
+
+
+@dataclass(frozen=True)
+class Offer:
+    key: str
+    ticket: str
+    change: Change
+    returning: bool
+    expires: float
+
+
+class Live:
+    def __init__(self) -> None:
+        self.proofs: dict[str, Qualification] = {}
+        self.adapters: dict[str, Services] = {}
+        self.declined: dict[str, tuple[str, float]] = {}
+        self.notified: dict[str, str] = {}
+        self.offers: dict[str, Offer] = {}
+        self.answers: dict[str, tuple[str, float]] = {}
+        self.routes: dict[str, Route] = {}
+
+    def certify(self, proof: Qualification) -> None:
+        """Trusted backend only. A deployment cannot authorize a different or undiscovered route."""
+        require(any(route.binding == proof.binding for route in self.routes.values()), "unknown_route")
+        self.proofs[proof.binding] = proof
+
+    def notify(self, hass: HomeAssistant, entry: str, results: dict[str, str]) -> None:
+        messages = {"native": "Handoff verified. The original is disabled.",
+                    "removed": "Retirement verified. The original is archived.",
+                    "restored": "Rollback verified. The original is enabled.",
+                    "recovery": "Check feedback and ownership before intervening."}
+        for name, result in results.items():
+            phase = "recovery" if result in ("manual_takeover", "recovery_required", "readback_timeout") else result
+            if phase in messages and self.notified.get(name) != phase:
+                persistent_notification.async_create(hass, messages[phase], title="Daikin Cycle ML · "+name,
+                                                     notification_id=f"dcm_native_{entry}_{name}")
+                self.notified[name] = phase
+
+    def offer(self, name: str, key: str, change: Change, returning: bool) -> None:
+        old = self.offers.get(name)
+        now = time.time()
+        rejected, until = self.declined.get(name, ("", 0.))
+        require(rejected != key or now >= until, "declined")
+        if not old or old.key != key or old.expires <= now:
+            self.offers[name] = Offer(key, uuid4().hex, change, returning, now+30)
+
+    def answer(self, msg: dict[str, Any]) -> dict[str, Any]:
+        name, now = msg["feature"], time.time()
+        proposal = self.offers.get(name)
+        require(proposal and now < proposal.expires, "no_current_proposal")
+        assert proposal
+        if msg["action"] == "function_status":
+            service, payload = proposal.change.service(proposal.returning)
+            return dict(ticket=proposal.ticket, service=service, payload=payload,
+                        returning=proposal.returning, expires=proposal.expires, feature=name)
+        require(msg["ticket"] == proposal.ticket, "stale_proposal")
+        if msg["action"] == "function_approve":
+            self.answers[name] = (proposal.key, now)
+        else:
+            self.answers.pop(name, None)
+            self.declined[name] = proposal.key, proposal.expires
+        del self.offers[name]
+        return {"decision_recorded": True}
+
+    def review(self, runtime: Any, cycle: State, stored: dict[str, Any], rows: dict[str, Any],
+               local: set[str], ports: dict[str, Port]) -> dict[str, str]:
+        self.routes.clear()
+        self.adapters.clear()
+        errors = {}
+        for name in ORDER:
+            saved = stored.get(name)
+            if not saved or not saved["original"] or name in ports:
+                continue
+            try:
+                adapter = Adapter(self, runtime, cycle, name, saved, rows[name], local)
+                self.adapters[name] = Services(runtime.hass, adapter.read, adapter.edit, adapter.offer)
+                adapter.read()
+                ports[name] = self.adapters[name]
+            except Blocked as error:
+                errors[name] = str(error)
+            except (ValueError, KeyError, TypeError, AttributeError, IndexError, HomeAssistantError):
+                errors[name] = "incomplete_evidence"
+        # Include discovered but unqualified legacy writers in the collision check.
+        for name, route in self.routes.items():
+            if any(other != name and (set(route.targets).intersection(peer.targets)
+                   or {name, other} == {ROOM, MILD}) for other, peer in self.routes.items()):
+                ports.pop(name, None)
+                errors[name] = "resource_in_use"
+            if errors.get(name) in ("feedback_disagrees", "untrusted_feedback", "competing_owner",
+                                   "resource_in_use", "source_changed_or_busy", "loaded_source_changed"):
+                self.proofs.pop(route.binding, None)
+        for key in list(self.proofs):
+            if self.proofs[key].expires <= time.time() or not any(r.binding == key for r in self.routes.values()):
+                del self.proofs[key]
+        return errors
+
+    def finish(self, results: dict[str, str]) -> None:
+        for name in list(self.offers):
+            if not results.get(name, "").startswith("ask:"):
+                del self.offers[name]
+        self.answers.clear()
+
+
+class Adapter:
+    def __init__(self, owner: Live, runtime: Any, cycle: State, name: str, saved: dict[str, Any],
+                 profile: dict[str, Any], local: set[str]) -> None:
+        self.owner, self.runtime, self.cycle, self.local = owner, runtime, cycle, local
+        self.hass: HomeAssistant = runtime.hass
+        self.name, self.scope = name, saved["scope"]
+        original = saved["original"]
+        self.config = json.loads(original["config"])
+        use = self.config["use_blueprint"]
+        item = validated(runtime.entry.entry_id, original["instance"], use["path"], original["digest"],
+                         original["enabled"], use.get("input", {}))
+        require(item and item.feature == name and item.enabled and saved["previous"] is None, "profile_changed")
+        assert item
+        self.item = replace(item, zone="main")
+        self.profile = profile
+        self.editor: Editor | None = None
+
+    def legacy(self, editor: Editor | None) -> str:
+        instance = self.item.instance
+        state = self.hass.states.get(instance)
+        if state is None:
+            require(editor and editor.state(instance, self.scope) == "absent", "original_missing")
+            return "absent"
+        require(self.profile["scope"] == self.scope and self.profile["reason"] in ("", "original_disabled")
+                and state.attributes.get("current") == 0, "source_changed_or_busy")
+        entity = self.hass.data[state.domain].get_entity(instance)
+        use = self.config["use_blueprint"]
+        require(encode(original_inputs(entity, use["path"])) == encode(use.get("input", {})), "loaded_source_changed")
+        if state.domain == "script":
+            require(editor, "script_fence_required")
+            assert editor
+            return editor.state(instance, self.scope)
+        require(state.attributes.get("id") == self.config["id"] and state.state in ("on", "off"), "owner_unknown")
+        return "enabled" if state.state == "on" else "disabled"
+
+    def read(self) -> Evidence:
+        now = time.time()
+        runtime, item, name = self.runtime, self.item, self.name
+        tracker = runtime.tracker
+        coordinator = tracker.coordinator
+        require(self.hass.states.get(self.cycle.entity_id) is self.cycle, "cycle_changed")
+        route = bind(self.hass, runtime.entry, self.cycle, item, self.scope, coordinator, self.local)
+        self.owner.routes[name] = route
+        values, observed = observe(self.hass, route, now)
+        mode = dict(item.inputs)["run_mode"]
+        require(mode in ("act", "ask") and "run_mode" in self.config["use_blueprint"]["input"], "advisory_only")
+        proof = self.owner.proofs.get(route.binding)
+        require(proof and proof.binding == route.binding and now < proof.expires <= now+300
+                and all(v is True for v in (proof.independent, proof.continuity, proof.exclusive,
+                                                proof.rollout, proof.readiness)) and type(proof.reserve) is int,
+                "qualification_required")
+        assert proof
+        require(item.instance not in tracker.blocked() and not tracker.state.get("held"), "competing_owner")
+        require(proof.permitted is True or proof.rollback is True, "protected")
+        self.editor = proof.editor
+        legacy = self.legacy(self.editor)
+        reserve = proof.reserve
+        if route.budget:
+            reserve = min(reserve, int(fresh(self.hass, route.budget, now).state))
+        frame = frame_for(tracker, self.cycle, item, now)
+        if name == GUARD:
+            observed = frame.observed
+        frame = replace(frame, observed=min(frame.observed, observed))
+        c = Conditions(frame, route.backend, route.role, route.targets, values,
+                       day=getattr(coordinator, "day_plan", None) or {}, settled=proof.settled,
+                       disinfection_clear=proof.disinfection_clear, split_hybrid=proof.split_hybrid,
+                       curve_request=proof.curve_request, days_since_sync=int((now-proof.last_sync)/86400))
+        require(supported(item, c) and (route.role != "target" or proof.ram_only), "unsupported_mapping")
+        target = self.hass.states.get(route.targets[0])
+        assert target
+        c = window(item, c, self.cycle.attributes["automation"], target, now, reserve, coordinator)
+        key, approved = self.owner.answers.get(name, ("", 0.))
+        ready = _fresh(replace(frame, learning=False) if name == GUARD else frame, now)
+        if legacy == "enabled" and not proof.rollback:
+            require(name != HOT or proof.disinfection_clear is True, "disinfection_unverified")
+            require(ready and reserve >= 2*len(values)+int(dict(item.inputs).get("min_write_budget", 0)), "not_ready")
+        cancelled = name in (SUN, PRICE, HOT) and route.role != "schedule" and (
+            not c.slot or not c.slot.peak_clear or bool(c.veto) or (name == PRICE and c.slot.solar_active))
+        protected = name == HOT and proof.disinfection_clear is not True
+        return Evidence(item.entry, self.scope, route.binding, item.instance, dict(item.inputs)["run_mode"],
+                        legacy, c, references=item.references, qualified=True, rollout=proof.rollout,
+                        continuity=proof.continuity, exclusive=proof.exclusive, independent=proof.independent,
+                        drained=True, permitted=proof.permitted is True and ready and not protected, reserve=reserve,
+                        generation=int(observed*1000000), approved=key, approved_at=approved,
+                        return_due=proof.release or cancelled, rollback=proof.rollback,
+                        cleanup=proof.retire and self.editor is not None)
+
+    def offer(self, key: str, change: Change, returning: bool) -> None:
+        self.owner.offer(self.name, key, change, returning)
+
+    async def edit(self, operation: str, archive: dict[str, Any]) -> None:
+        require(self.editor and archive["scope"] == self.scope, "managed_editor_required")
+        assert self.editor
+        await self.editor.edit(operation, archive)
