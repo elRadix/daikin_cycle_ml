@@ -89,6 +89,10 @@
 
 ### Fixed
 
+- Retry the private Comfort Trim preview backup when the selected P1/P2
+  channels come online after Home Assistant startup. Native control stays Off
+  and the original automation is unchanged (#1086).
+
 - Keep the selected Cycle state sensor when Home Assistant expands or
   reloads a blueprint. Control recognizes both Home Assistant layouts for
   saved automation and script inputs, distinguishes independent thermostats
