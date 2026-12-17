@@ -31,7 +31,7 @@ class SensorCommission:
     device_id: str
     config_entry_id: str
     attest: Callable[[State], Feedback | None]
-    dispatching: Callable[[], None] | None = None
+    dispatching: Callable[[str], None] | None = None
 
     def _live(self) -> State | None:
         row = er.async_get(self.hass).async_get(self.sensor)

@@ -13,7 +13,8 @@ from typing import Any
 from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.const import EVENT_CALL_SERVICE
+from homeassistant.helpers.event import async_track_state_change_event, async_track_state_report_event
 from homeassistant.helpers.start import async_at_started
 
 from .engine.native_feature_advice import Opportunity, comparison, learning_changes
@@ -23,7 +24,8 @@ from .native_execution import FEATURE
 from .native_journal import Journal, Record, encode
 from .native_planning import horizon, opportunities
 from .native_feedback import SensorCommission
-from .native_provider import Provider
+from .native_provider import Blocked, Provider
+from .native_autonomy import Autonomous, drive
 from .native_migration import Editor, Transfer
 from .native_trim_discovery import InstalledTrim
 from .storage.migration import _per_entry_db_path
@@ -102,7 +104,14 @@ class NativeRuntime:
         self.status: dict[str, Any] = {"mode": "off", "phase": "starting"}
         self.task: asyncio.Task[None] | None = None
         self.unsubscribe: Callable[[], None] | None = None
-        self.stopped = self.dirty = False
+        self.stopped = self.dirty = self.inhibit = False
+
+    @callback
+    def detach(self) -> None:
+        self.provider = self.transfer = None
+        if self.unsubscribe:
+            self.unsubscribe()
+            self.unsubscribe = None
 
     @callback
     def commission(self, site: SensorCommission, editor: Editor | None = None) -> None:
@@ -125,7 +134,26 @@ class NativeRuntime:
             raise ValueError("Invalid native entry")
         if self.unsubscribe:
             self.unsubscribe()
-        self.unsubscribe = async_track_state_change_event(self.hass, [site.sensor], self.schedule)
+        if isinstance(site.authority, Autonomous):
+            changed = async_track_state_change_event(self.hass, [site.sensor], site.authority.changed)
+            writer = self.hass.bus.async_listen(EVENT_CALL_SERVICE, site.authority.writer)
+
+            def unsubscribe() -> None:
+                changed()
+                writer()
+
+            self.unsubscribe = unsubscribe
+        else:
+            self.unsubscribe = async_track_state_change_event(self.hass, [site.sensor], self.schedule)
+        if isinstance(site.authority, Provider):
+            previous = self.unsubscribe
+            reported = async_track_state_report_event(self.hass, [site.sensor], site.authority.reported)
+
+            def remove_all() -> None:
+                previous()
+                reported()
+
+            self.unsubscribe = remove_all
         transfer = Transfer(self.hass, self.journal, attached, site, editor)
         self.transfer = transfer
         self.schedule()
@@ -137,8 +165,7 @@ class NativeRuntime:
     @callback
     def stop(self) -> None:
         self.stopped = True
-        if self.unsubscribe:
-            self.unsubscribe()
+        self.detach()
 
     @callback
     def schedule(self, _: Any = None) -> None:
@@ -181,7 +208,7 @@ class NativeRuntime:
         status["unverified"] = len(instances) - len(items)
         transfer = self.transfer
         if (row is None and any(i.feature == FEATURE for i in items)) or (
-                transfer and row and not row.removed and row.phase != "deleting"):
+                row and (transfer or row.autonomy) and not row.removed and row.phase != "deleting"):
             capture = await async_trim_inventory(self.hass, cycles, cycle, None)
             if isinstance(capture, InstalledTrim) and self.current():
                 original = encode(dict(entity=capture.source.automation_id, enabled=capture.source.enabled,
@@ -196,7 +223,15 @@ class NativeRuntime:
             return status
         status["phase"] = "monitoring"
         if row:
-            if transfer and transfer is self.transfer:
+            if row.autonomy:
+                before = row.phase
+                try:
+                    row = await drive(self, row, status)
+                except Blocked as error:
+                    status.update(reason=str(error), autonomous="blocked")
+                if row.phase != before:
+                    self.dirty = True
+            elif transfer and transfer is self.transfer:
                 before = row.phase
                 row = await transfer.advance(row)
                 # Re-read storage, inventory and authority between transitions. A
@@ -208,6 +243,8 @@ class NativeRuntime:
             status["phase"] = row.phase
             status["recovery_pending"] = bool(row.command or (row.phase == "active" and status["mode"] == "off") or row.phase not in ("shadow", "restored", "active"))
             status["qualification"] = "unverified" if not self.transfer else "requires_current_evidence"
+            if row.autonomy:
+                status["qualification"] = "commissioned_act"
         if items:
             status.update(self.evaluate(cycles, cycle, items))
         return status

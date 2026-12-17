@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .engine.native_control_admission_policy import (
@@ -123,11 +123,12 @@ class Execution:
         target = self.plan.selection.target
         domain = target.split(".")[0]
         service, key = ("set_temperature", "temperature") if domain == "climate" else ("set_value", "value")
+        context = Context()
         signal = getattr(self.source, "dispatching", None)
         if signal is not None:
-            signal()
+            signal(context.id)
         async with asyncio.timeout(10):
-            await self.hass.services.async_call(domain, service, {"entity_id": target, key: amount}, blocking=True)
+            await self.hass.services.async_call(domain, service, {"entity_id": target, key: amount}, blocking=True, context=context)
 
     async def start(self, row: Record, request: Request) -> Record:
         if (row.phase != "active" or not self._bound(row)

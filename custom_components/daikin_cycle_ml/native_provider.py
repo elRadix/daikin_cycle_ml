@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, TYPE_CHECKING
 from uuid import uuid4
 
-from homeassistant.core import HomeAssistant, State
+from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .blueprint_support import _num, _setpoint_of, paired_esp_controls
@@ -133,10 +133,9 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
 class Provider:
     """An authenticated operator witnesses a single independent device change and return."""
 
-    def __init__(self, runtime: NativeRuntime, row: Record, user: str, sensor: str) -> None:
+    def __init__(self, runtime: NativeRuntime, row: Record, user: str, sensor: str, *, standby: bool = False) -> None:
         self.runtime, self.hass = runtime, runtime.hass
         self.original, self.user = row.original, user
-        self.token = uuid4().hex
         self.epoch = uuid4().hex
         data = json.loads(row.original)
         use = data["config"]["use_blueprint"]
@@ -162,19 +161,27 @@ class Provider:
             raise Blocked("unsupported_preferences")
         self.plan = plan
         self.minimum = int(inputs.get("min_write_budget", 20))
-        self.issued = self.now()
-        self.before = self.measure()
-        self.initial = self.states()
-        wanted = offset_advice(plan, self.before, self.now())
-        if wanted is None:
-            raise Blocked("no_safe_step")
-        self.wanted = wanted
         self.approval: Selection | None = None
         self.packet: Feedback | None = None
         self.witness: State | None = None
         self.permit: ReturnPermit | None = None
         self.undo = False
         self.sent_at = 0.0
+        self.confirmed_at = self.reported_at = 0.0
+        self.context_id = ""
+        self.repeated: set[bool] = set()
+        if not standby:
+            self.prepare()
+
+    def prepare(self) -> None:
+        self.token = uuid4().hex
+        self.issued = self.now()
+        self.before = self.measure()
+        self.initial = self.states()
+        wanted = offset_advice(self.plan, self.before, self.now())
+        if wanted is None:
+            raise Blocked("no_safe_step")
+        self.wanted = wanted
 
     def now(self) -> nc.MonotonicStamp:
         return nc.MonotonicStamp(self.epoch, time.monotonic())
@@ -285,15 +292,37 @@ class Provider:
         else:
             grant = policy.ScopedActGrant(FEATURE, 1, self.user, capability, policy.ActOptIn.EXPLICIT, now, 30)
         self.approval = Selection(Request(proposal, grant), facts, replay, sample, True)
+        return self.sensor_commission()
+
+    def sensor_commission(self) -> SensorCommission:
         s = self.route.feedback
         return SensorCommission(self.hass, self, s.entity, s.registry, s.device, s.config, self.attest, self.dispatching)
 
-    def dispatching(self) -> None:
+    def dispatching(self, context_id: str) -> None:
+        self.context_id = context_id
+        self.reported_at = 0.0
         self.sent_at = time.time()
         tracker = self.runtime.tracker
         cb.note(tracker.state, now=self.sent_at, backend=self.backend, automation=self.selected.automation_id)
         tracker._save()
         self.packet = self.witness = None
+
+    @callback
+    def reported(self, event: Any) -> None:
+        """A separate report must follow the transition on the commissioned channel."""
+        state = event.data["new_state"]
+        context = event.context
+        if (self.sent_at and not context.user_id and not context.parent_id
+                and context.id not in (self.context_id, state.context.id)):
+            self.reported_at = event.data["last_reported"].timestamp()
+            self.runtime.schedule()
+
+    def repeated_reading(self, state: State) -> bool:
+        return (self.reported_at == state.last_reported.timestamp()
+                and self.reported_at >= state.last_changed.timestamp() + 1
+                and state.last_changed.timestamp() > self.sent_at
+                and not state.context.parent_id and state.context.id != self.context_id
+                and not state.attributes.get("retained") and not state.context.user_id)
 
     def selection(self) -> TrimSelection:
         return self.selected
@@ -348,6 +377,10 @@ class Provider:
                 and state.last_changed.timestamp() > self.sent_at and 0 <= age < 30
                 and not state.context.user_id and actual.magnitude == observed
                 and actual == (self.before.offset if returning else self.wanted), "unconfirmed_device_change")
+        if self.repeated_reading(state) and state.context.id != self.states()[0].context.id:
+            self.repeated.add(returning)
         self.witness = state
         self.packet = Feedback(self.binding, self.token, row.sequence + 1, self.now(), actual, True)
         self.undo = returning
+        if returning:
+            self.confirmed_at = time.monotonic()

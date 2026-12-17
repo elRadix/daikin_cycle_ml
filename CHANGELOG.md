@@ -4,6 +4,11 @@
 
 ### Added
 
+- The native commissioning card 1.1.0 can enable and stop unattended
+  Comfort Trim after a supervised Act trial on P1/P2, ESPAltherma v2 RAM
+  or Onecta. Each adjustment and return requires independent recurring
+  feedback. The default remains Off (#1086).
+
 - Compare saved Comfort Trim limits with a read-only home profile preview
   in Configure. Preserve each new revision and detect stale copies. The
   original automation stays in control and native mode stays Off (#1086).

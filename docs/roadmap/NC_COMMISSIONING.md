@@ -12,7 +12,9 @@ in place and legacy control disabled. No timer blindly overwrites the unit.
 
 The provider supports explicit Ask and Act configurations for commissioning.
 Both require approval of this specific trial. Neither creates continuing
-permission to run autonomously. The dashboard can resume an in-memory
+permission to run autonomously. For optional [unattended Act](NC_UNATTENDED.md),
+read the reporting requirements before starting the trial.
+The dashboard can resume an in-memory
 session for the same administrator. An integration reload or HA restart
 discards approval and keeps the durable recovery record.
 
