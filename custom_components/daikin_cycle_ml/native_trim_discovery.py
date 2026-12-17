@@ -71,6 +71,7 @@ def _select(
     config: dict[str, Any], uid: str, sensor: str, other_sensors: frozenset[str],
 ) -> dict[str, Any] | PreviewBlock:
     selected = None
+    sibling_helpers: set[str] = set()
     for _, row in config_per_platform(config, "automation"):
         if not isinstance(row, Mapping):
             return PreviewBlock.SOURCE
@@ -87,6 +88,11 @@ def _select(
             return PreviewBlock.INPUT
         owner = inputs.get("dcm_sensor", "")
         if not same and isinstance(owner, str) and owner in other_sensors:
+            # Both supported versions write this cooldown helper. An explicit
+            # sibling sensor isolates telemetry, not a shared writable helper.
+            helper = inputs.get("last_step_helper")
+            if isinstance(helper, str) and helper:
+                sibling_helpers.add(helper)
             continue
         if not same or selected is not None:
             return PreviewBlock.CONFLICT
@@ -95,7 +101,12 @@ def _select(
         if row.keys() - {"id", "alias", "description", "use_blueprint"}:
             return PreviewBlock.SOURCE
         selected = inputs
-    return selected if selected is not None else PreviewBlock.NO_MATCH
+    if selected is None:
+        return PreviewBlock.NO_MATCH
+    helper = selected.get("last_step_helper")
+    if isinstance(helper, str) and helper in sibling_helpers:
+        return PreviewBlock.DEPENDENCIES
+    return selected
 
 
 async def async_discover_trim(

@@ -49,7 +49,7 @@ BROWSER = r"""
 const {chromium} = require("playwright"), fs = require("fs");
 const D = JSON.parse(fs.readFileSync(0, "utf8"));
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch(process.env.DCM_TEST_CHROMIUM ? {executablePath:process.env.DCM_TEST_CHROMIUM} : {});
   const p = await b.newPage({ viewport: {width: 375, height: 900}, colorScheme: "dark" });
   const errors = []; p.on("pageerror", e => errors.push(e.message));
   await p.setContent("<html><body style='margin:0;font:14px Arial,sans-serif;color:#ddd;background:#1a1a1a;--primary-text-color:#eee;--secondary-text-color:#bbb;--divider-color:#444;--card-background-color:#222;--secondary-background-color:#333'><div id='c'></div></body></html>");
@@ -63,7 +63,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       callService(...args){writes.push(args);}, callWS:async (msg) => {
         read.push(msg);
         if (msg.type === "daikin_cycle_ml/planner_automation") {
-          if (msg.automation) return {kind:"existing", automation:D.link, editor_url:"/config/automation/edit/linked", inputs:{target:"<not HTML>"}};
+          if (msg.automation) return {kind:"existing", automation:D.link, blueprint:"damped_lwt_comfort_trim", trim_preview:{effective:"off", reason:"binding_pending", version:"1.9.3", total:28, explicit:3, snapshot:"saved"}, editor_url:"/config/automation/edit/linked", inputs:{target:"<not HTML>"}};
           return {kind:"draft", blueprint:msg.blueprint, target:"water_heater.dhw", editor_url:"/config/blueprint/dashboard",
             draft:{alias:"Potential hot water", initial_state:false, use_blueprint:{input:{run_mode:"advise"}}}, yaml:"DO NOT OFFER"};
         }
@@ -82,6 +82,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     q('[data-pc-disclosure="' + D.link + '"] summary').click(); await wait();
     q("[data-pc-automation]").click(); await wait();
     const native = q(".pc-native a")?.getAttribute("href");
+    const trimStatus = q("[data-trim-preview][role=status]")?.textContent;
     q('[data-pc-disclosure="more"] > summary').click(); await wait();
     q('[data-pc-disclosure="candidate-smart_hot_water"] > summary').click(); await wait();
     q('[data-pc-blueprint="smart_hot_water"]').click(); await wait();
@@ -94,7 +95,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     el.hass = {...hass,user:{is_admin:false,id:"read-only"}}; await wait();
     const hidden = !q("[data-pc-automation]") && !q(".pc-native a");
     el.hass = hass; await wait();
-    return {read:read.filter(m => m.type === "daikin_cycle_ml/planner_automation"), writes, uiStates, mismatched, matched, focus, native, draft, noYAML, chosen, fits, back, hidden};
+    return {read:read.filter(m => m.type === "daikin_cycle_ml/planner_automation"), writes, uiStates, mismatched, matched, focus, native, trimStatus, draft, noYAML, chosen, fits, back, hidden};
   }, D);
   await p.locator("daikin-planner-card").screenshot({path:D.shot});
   await b.close(); process.stdout.write(JSON.stringify({...result,errors}));
@@ -118,6 +119,9 @@ def test_planner_control_entry_path_and_legacy_settings_in_chromium(tmp_path):
     assert result["focus"] and result["fits"] and result["hidden"]
     assert result["native"] == "/config/automation/edit/linked"
     assert result["draft"] == "/config/blueprint/dashboard" and result["noYAML"]
+    assert "Native control stays off." in result["trimStatus"]
+    assert "Current settings match the first copy." in result["trimStatus"]
+    assert "Your Home Assistant automation was not changed." in result["trimStatus"]
     assert result["chosen"] == result["back"] == "control"
     assert result["read"] == [{"type": "daikin_cycle_ml/planner_automation", "entry_id": "dcm-entry",
                                "sensor": SENSOR, "automation": LINK},
@@ -136,7 +140,7 @@ function render(lang, row) {
   const data = {kind:"existing", automation:key, blueprint, trim_preview:row};
   const pc = {admin:true, entry:"E1", sensor:"sensor.dcm", request:{key, data}};
   const html = DaikinPlannerCardParts.control.render({lang, pc, control:{attributes:attrs}});
-  return html.match(/data-trim-preview>(.*?)<\/p>/)?.[1] || "";
+  return html.match(/data-trim-preview role="status">(.*?)<\/p>/)?.[1] || "";
 }
 const valid = {effective:"off", reason:"binding_pending", version:"1.9.3", total:28, explicit:3};
 const rows = [{...valid, snapshot:"saved"}, {...valid, snapshot:"changed", version:"1.5.3", total:27}, {...valid, reason:"conflicting_instances"},
@@ -155,4 +159,8 @@ process.stdout.write(JSON.stringify(D.langs.map(lang => rows.map(row => render(l
         assert "1.5.3" in older and "24" in older
         assert conflict and "1.9.3" not in conflict and conflict != invalid
         assert "<script>" not in invalid and "{" not in current
+        for preview in (current, older, conflict, invalid):
+            assert "data-trim-unchanged" in preview
+        assert "not changed" in localized[0][0]
+        assert "migration complete" not in localized[0][0].lower()
         assert not unsafe and not missing

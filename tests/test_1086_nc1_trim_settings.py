@@ -6,15 +6,28 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+import yaml
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml import native_trim_settings as ns
+from custom_components.daikin_cycle_ml.const import DOMAIN
+from custom_components.daikin_cycle_ml.engine import p1p2
 from custom_components.daikin_cycle_ml.native_trim_shadow import SHADOW_KEY
 from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 from tests import test_574_blueprints as blueprint
 from tests.test_588_card_setup import real_reload  # noqa: F401
-from tests.test_1086_nc1_trim_shadow import AUTO, TARGET, prepare, read_row
+from tests.test_1086_nc1_trim_shadow import (
+    AUTO,
+    BUDGET,
+    SETPOINT,
+    TARGET,
+    prepare,
+    read_row,
+    register,
+)
 
 
 def replace_row(path, key, value):
@@ -115,6 +128,90 @@ async def test_settings_require_stable_route(hass, tmp_path, monkeypatch):
         assert (await form(hass, entry))["reason"] == "trim_unavailable"
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_settings_real_flow_keeps_two_entry_edits_separate(hass, tmp_path):
+    entry_a, _, row_a = await prepare(hass, tmp_path)
+    mqtt_b = MockConfigEntry(domain="mqtt")
+    mqtt_b.add_to_hass(hass)
+    device_b = dr.async_get(hass).async_get_or_create(
+        config_entry_id=mqtt_b.entry_id, identifiers={("mqtt", "second-example-bridge")})
+    data = json.loads(Path("tests/fixtures/p1p2/epra12eav3_bridge0.json").read_text())["states"]
+    prefix = "bridge1_"
+    renamed = {entity_id.replace("bridge0_", prefix): item for entity_id, item in data.items()}
+    for entity_id in (SETPOINT, TARGET, BUDGET):
+        sibling_id = entity_id.replace("bridge0_", prefix)
+        assert register(hass, mqtt_b, device_b, sibling_id).entity_id == sibling_id
+    for entity_id, item in renamed.items():
+        hass.states.async_set(entity_id, item["state"],
+                              {"unit_of_measurement": item["unit"]} if item.get("unit") else {})
+    target_b = TARGET.replace("bridge0_", prefix)
+    hass.states.async_set(target_b, "heat", {"temperature": -2})
+    mapping = p1p2.detect(renamed, prefix).mapping
+    assert mapping["lw_setpoint"] == SETPOINT.replace("bridge0_", prefix)
+    entry_b = MockConfigEntry(domain=DOMAIN, entry_id="testnc1sibling", data={
+        "model": "epra12eav3", "source_type": "p1p2", "p1p2_prefix": prefix, "p1p2_map": mapping})
+    entry_b.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry_b.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    inputs_a = row_a["use_blueprint"]["input"]
+    row_b = {"id": "nc1_sibling", "alias": "NC1 Sibling", "use_blueprint": {
+        "path": row_a["use_blueprint"]["path"], "input": {
+            **inputs_a, "dcm_sensor": ns._cycle_states(hass)[entry_b.entry_id].entity_id,
+            "offset_entity": target_b, "target_temp": 20.5,
+        },
+    }}
+    config = tmp_path / "configuration.yaml"
+    payload = yaml.safe_dump({"automation": [row_a, row_b]})
+    await hass.async_add_executor_job(config.write_text, payload)
+    await hass.services.async_call("automation", "reload", {}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    db_a = Path(entry_a.runtime_data.db.path)
+    db_b = Path(entry_b.runtime_data.db.path)
+    assert db_a != db_b
+    events = []
+
+    @callback
+    def track(event):
+        events.append(event.data)
+
+    unsubscribe = hass.bus.async_listen(EVENT_CALL_SERVICE, track)
+    try:
+        original_a = await hass.async_add_executor_job(read_row, db_a)
+        original_b = await hass.async_add_executor_job(read_row, db_b)
+        assert original_a and original_b and original_a != original_b
+        form_a, form_b = await form(hass, entry_a), await form(hass, entry_b)
+        assert form_a["description_placeholders"]["revision"] == form_b["description_placeholders"]["revision"] == "0"
+        values_a, values_b = form_a["data_schema"]({}), form_b["data_schema"]({})
+        assert values_b["target_temp"] == 20.5
+        changes_a, changes_b = {**values_a, "target_temp": 19.5}, {**values_b, "target_temp": 21.5}
+        options_a, options_b = dict(entry_a.options), dict(entry_b.options)
+        options_flow = hass.config_entries.options
+        result_a = await options_flow.async_configure(form_a["flow_id"], user_input=changes_a)
+        assert result_a["type"] == "create_entry"
+        untouched_b = await form(hass, entry_b)
+        assert untouched_b["description_placeholders"]["revision"] == "0"
+        assert untouched_b["data_schema"]({}) == values_b
+        # The editor opened for B before A's save remains valid.
+        result_b = await options_flow.async_configure(form_b["flow_id"], user_input=changes_b)
+        assert result_b["type"] == "create_entry"
+        for entry, changes in ((entry_a, changes_a), (entry_b, changes_b)):
+            current = await form(hass, entry)
+            assert current["description_placeholders"]["revision"] == "1"
+            assert current["data_schema"]({}) == changes
+        assert (dict(entry_a.options), dict(entry_b.options)) == (options_a, options_b)
+        assert await hass.async_add_executor_job(read_row, db_a) == original_a
+        assert await hass.async_add_executor_job(read_row, db_b) == original_b
+        assert hass.states.get(AUTO).state == hass.states.get("automation.nc1_sibling").state == "on"
+        assert await hass.async_add_executor_job(config.read_text) == payload
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert not events
+    finally:
+        unsubscribe()
+        for entry in (entry_a, entry_b):
+            await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("language", ["en", "nl", "fr", "it"])
