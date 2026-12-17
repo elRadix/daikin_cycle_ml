@@ -17,6 +17,7 @@ import logging
 import math
 import time
 from collections.abc import Callable, Mapping
+from datetime import date
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -1526,13 +1527,27 @@ def _attrs_daily_summary_recent(
     """v1.7.1: attribute payload for the daily_summary_recent sensor.
 
     #427: ``events_by_day`` (real BUH minutes + defrost events per day,
-    #400) was built by the coordinator but never exposed, so the event
-    charts of the cards fell back to cycle counts. Only the days of the
-    summary window are exposed (runtime_acc keeps one key per day).
+    #400) comes from separate daily accumulators, not cycle rows.
+    Keep the retained cycle window and also expose event-only dates in the
+    card's recent reporting horizon, without creating any cycle rows.
     """
     payload = c.daily_summary_recent or {}
     oldest = payload.get("oldest_day")
     events = payload.get("events_by_day") or {}
+    window = payload.get("_event_window")
+
+    def include_event_day(day: str) -> bool:
+        if window is None:
+            return oldest is None or day >= oldest
+        start, today = window
+        if day > today or (oldest is not None and day < min(oldest, start)):
+            return False
+        # Compare canonical dates only; e.g. an impossible month-end is not a day.
+        try:
+            return date.fromisoformat(day).isoformat() == day
+        except ValueError:
+            return False
+
     return {
         "days_available": payload.get("days_available", 0),
         "days_count": payload.get("days_count", 0),
@@ -1543,7 +1558,7 @@ def _attrs_daily_summary_recent(
         **({"hybrid_activity": payload["hybrid_activity"]} if "hybrid_activity" in payload else {}),
         "events_by_day": {
             day: ev for day, ev in sorted(events.items())
-            if oldest is None or str(day) >= str(oldest)
+            if include_event_day(day)
         },
     }
 
