@@ -32,7 +32,25 @@ class Upgrade:
     def restart(self):
         return Rehearsal(self.path, self.backup, self.world)
 
+    def unresolved(self):
+        """A missing in-memory hold cannot cancel a committed proposal."""
+        with closing(sqlite3.connect(self.path)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='proposals'").fetchone():
+                return False
+            return bool(db.execute("SELECT 1 FROM proposals WHERE released IS NOT 1").fetchone())
+
+    def status(self):
+        """Derive one stable mock notification from verified history after restart."""
+        phase = self.restart().history()[-1]
+        if self.unresolved():
+            return "return_unconfirmed"
+        return {"deferred": "migration_deferred", "paused": "recovery_required",
+                "cleanup_pending": "disabled_copy_retained", "removed": "migration_completed",
+                "restored": "rollback_completed"}.get(phase)
+
     def advance(self, *, rollback=False, crash=None):
+        if self.unresolved():
+            self.world.native_hold = True
         for _ in range(24):
             before = self.restart().history()
             try:
@@ -51,10 +69,18 @@ class Upgrade:
 
     def claim(self, mode):
         """One synthetic proposal per upgrade. A restart cannot re-mint it."""
-        token = sha256(f"{self.backup.digest}:{mode}:proposal-A".encode()).hexdigest()
+        token = self.token(mode)
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute("CREATE TABLE IF NOT EXISTS proposals(token TEXT PRIMARY KEY)")
-            return db.execute("INSERT OR IGNORE INTO proposals VALUES (?)", (token,)).rowcount == 1
+            db.execute("CREATE TABLE IF NOT EXISTS proposals(token TEXT PRIMARY KEY, released INTEGER DEFAULT 0)")
+            return db.execute("INSERT OR IGNORE INTO proposals(token) VALUES (?)", (token,)).rowcount == 1
+
+    def token(self, mode):
+        return sha256(f"{self.backup.digest}:{mode}:proposal-A".encode()).hexdigest()
+
+    def release(self, mode):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            changed = db.execute("UPDATE proposals SET released=1 WHERE token=? AND released=0", (self.token(mode),))
+            assert changed.rowcount == 1
 
     async def tick(self, hass, folder, mode, fault):
         """Refuse an unqualified writer even if the simulator has a valid grant."""
@@ -91,7 +117,9 @@ class Upgrade:
             return 0
         world.native_hold = True
         calls, state = await replay(hass, folder, mode, fault, installation_data=(installed, self.selected, sample))
-        world.native_hold = bool(state.in_flight)
+        if calls == 2 and not state.in_flight:
+            await hass.async_add_executor_job(self.release, mode)
+            world.native_hold = False
         return calls
 
 
@@ -143,3 +171,41 @@ def test_unqualified_transfer_leaves_original_untouched(tmp_path, flag):
     trial.restart().prepare()
     assert trial.advance() == "deferred"
     assert not trial.world.calls and trial.world.enabled and trial.world.original == _json(trial.original)
+
+
+@pytest.mark.parametrize("managed", [True, False])
+@pytest.mark.parametrize("fault", ["after_claim", "unrestored", "expired_return", "contrary", "lost"])
+@pytest.mark.usefixtures("silent_bus")
+async def test_restart_discards_volatile_hold_without_losing_restore_obligation(hass, tmp_path, managed, fault):
+    path = tmp_path / "restart.sqlite"
+    trial = Upgrade(path, "ask", managed=managed)
+    trial.restart().prepare()
+    assert trial.status() is None
+    trial.advance()
+    assert trial.status() == ("migration_completed" if managed else "disabled_copy_retained")
+    if fault == "after_claim":
+        assert trial.claim("ask")
+    else:
+        assert await trial.tick(hass, tmp_path, "ask", fault) in (1, 2)
+    cold = Upgrade(path, "ask", managed=managed)
+    cold.world = replace(trial.world, native_hold=False)
+    if fault == "lost":
+        assert cold.advance(rollback=True) == "restored"
+        assert cold.status() == "rollback_completed"
+        assert cold.world.enabled
+    else:
+        assert cold.status() == "return_unconfirmed"
+        assert cold.advance(rollback=True) == "paused"
+        assert cold.status() == "return_unconfirmed"
+        assert cold.world.fenced and not cold.world.enabled
+        assert "enable" not in cold.world.calls
+    assert not await cold.tick(hass, tmp_path, "ask", "exact")
+
+
+def test_deferred_and_interrupted_handoff_are_distinct(tmp_path):
+    trial = Upgrade(tmp_path / "deferred.sqlite", "act", continuity=False)
+    trial.restart().prepare()
+    assert trial.advance() == "deferred" and trial.status() == "migration_deferred"
+    trial = Upgrade(tmp_path / "paused.sqlite", "ask")
+    trial.restart().prepare()
+    assert trial.advance(crash="before_activate") == "paused" and trial.status() == "recovery_required"
