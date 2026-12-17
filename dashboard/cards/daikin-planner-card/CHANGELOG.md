@@ -1,5 +1,15 @@
 # Changelog · Planner card (native)
 
+## [2.23.1] - 2026-12-18
+
+### Fixed
+
+- Planner & Control retries failed blueprint inventory reads on request
+  or when Control reopens, keeping successful results (#1025).
+- Hour details show measured and forecast tank temperatures separately,
+  label solar forecasts and identify saved inputs (#1051). UTC offsets
+  distinguish repeated and skipped local hours (#1052).
+
 ## [2.23.0] - 2026-12-17
 
 ### Added

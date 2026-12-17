@@ -82,7 +82,13 @@
     let f;
     try { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz || undefined }); }
     catch (e) { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false }); }
-    return (ts) => f.format(new Date(ts * 1000)).replace(/^24/, "00");
+    const hhmm = (ts) => f.format(new Date(ts * 1000)).replace(/^24/, "00");
+    let offset;
+    hhmm.offset = (ts) => {
+      offset ??= new Intl.DateTimeFormat("en-GB", { timeZone: f.resolvedOptions().timeZone, timeZoneName: "shortOffset" });
+      return offset.formatToParts(ts * 1000).find(part => part.type === "timeZoneName").value.replace("GMT", "UTC");
+    };
+    return hhmm;
   }
 
   /* Status comes from the plan, not from the rendered or measured rows. */
@@ -171,7 +177,7 @@
     const temps = t_out.map((r) => r.v).filter((v) => v !== null);
     const tv = tank.concat(tankPlan).map((p) => p.v);
     return {
-      start, end, now, nowX: now === null ? null : x(now), n: price.length || t_out.length, x,
+      start, end, now, freshness: a.input_freshness, nowX: now === null ? null : x(now), n: price.length || t_out.length, x,
       price, priceMin: pv.length ? Math.min(...pv) : null, priceMax: pv.length ? Math.max(...pv) : null,
       solar, solarMax: Math.max(0, ...solar.map((r) => r.kw || 0)),
       t_out, tMin: temps.length ? Math.min(...temps) : null, tMax: temps.length ? Math.max(...temps) : null,
@@ -203,19 +209,49 @@
       past: num(ac.end) !== null && now !== null && num(ac.end) <= now, planned: PLANNED.includes(ac.kind) };
   }
 
+  // The slot is always one elapsed hour. The second occurrence of a folded
+  // hour needs an offset even though both of its endpoints use standard time.
+  function hourWindow(ts, hhmm) {
+    const end = ts + 3600, from = hhmm(ts), to = hhmm(end);
+    if (!hhmm.offset) return { from, to };
+    const startOffset = hhmm.offset(ts), endOffset = hhmm.offset(end);
+    if (startOffset === endOffset && hhmm(ts - 3600) !== from) return { from, to };
+    return { from: from + " " + startOffset, to: to + " " + endOffset };
+  }
+
+  function cacheNote(tl, ts, kind, T) {
+    const input = tl.freshness?.[kind];
+    if (!input || ts + 3600 <= tl.now) return "";
+    if (input.status === "cached") return " · " + T.inputFreshness.status.cached;
+    // Partial coverage does not identify which particular slots came from cache.
+    if (input.status === "partial" && input.cached_hours > 0) return " · " + T.inputFreshness.partlyCached;
+    return "";
+  }
+
+  function tankRows(tl, ts, T, hhmm, lang) {
+    const rows = [];
+    for (const [points, source] of [[tl.tank, T.src.measured], [tl.tankPlan, T.src.forecast]]) {
+      let latest = null;
+      for (const point of points) {
+        if (point.ts >= ts && point.ts < ts + 3600 && (!latest || point.ts > latest.ts)) latest = point;
+      }
+      if (latest) rows.push([T.hv.tank + " · " + source, fmt(latest.v, 1, lang) + " °C · " + hhmm(latest.ts)]);
+    }
+    return rows;
+  }
+
   /* the selected hour's values (the tap row under the timeline) */
   function hourView(tl, i, a, T, hhmm, cash, lang) {
-    const p = tl.price[i], s = tl.solar[i], t = tl.t_out[i];
-    const ts = (p && p.ts) || (t && t.ts);
+    const p = tl.price[i], ts = p?.ts ?? tl.t_out[i]?.ts;
     if (ts === undefined || ts === null) return null;
+    const s = tl.solar.find(r => r.ts === ts), t = tl.t_out.find(r => r.ts === ts);
     const end = ts + 3600, rows = [];
-    if (p && p.v !== null) rows.push([T.hv.price, cash(p.v) + "/kWh" + (p.level ? " · " + T.levels[p.level] : "")]);
-    if (s && s.kw !== null) rows.push([T.hv.solar, fmt(s.kw, 1, lang) + " kW"]);
+    if (p && p.v !== null) rows.push([T.hv.price, cash(p.v) + "/kWh" + (p.level ? " · " + T.levels[p.level] : "") + cacheNote(tl, ts, "price", T)]);
+    if (s && s.kw !== null) rows.push([T.inputFreshness.sources.pv, fmt(s.kw, 1, lang) + " kW" + cacheNote(tl, ts, "pv", T)]);
     if (s && s.spare) rows.push([T.hv.spare, fmt(s.spare, 1, lang) + " kW"]);
-    if (t && t.v !== null) rows.push([T.hv.t_out, fmt(t.v, 1, lang) + " °C" + (t.src ? " · " + T.src[t.src] : "")]);
-    const near = (list) => list.filter((q) => q.ts >= ts && q.ts < end);
-    const tk = near(tl.tank.concat(tl.tankPlan));
-    if (tk.length) rows.push([T.hv.tank, fmt(tk[tk.length - 1].v, 1, lang) + " °C"]);
+    if (t && t.v !== null) rows.push([T.hv.t_out, fmt(t.v, 1, lang) + " °C" + (T.src[t.src] ? " · " + T.src[t.src] : "")
+      + (t.src === "forecast" ? cacheNote(tl, ts, "weather", T) : "")]);
+    rows.push(...tankRows(tl, ts, T, hhmm, lang));
     const hp = tl.hp.find((r) => r.ts === ts);
     if (hp) rows.push([T.hv.hp, fmt(hp.kw, 2, lang) + " kW"]);
     const rm = tl.room.find((r) => r.ts === end);
@@ -224,7 +260,7 @@
     if (runs.length) rows.push([T.hv.runs, runs.map((r) => (T.legend[r.mode] || r.mode) + " " + hhmm(r.start) + "–" + hhmm(r.end)).join(", ")]);
     const acts = (a.actions || []).filter((ac) => PLANNED.includes(ac.kind) && ac.start < end && ac.end > ts);
     if (acts.length) rows.push([T.hv.actions, acts.map((ac) => T.legend[ac.kind]).join(", ")]);
-    return { i, title: fill(T.hour_title, { from: hhmm(ts), to: hhmm(end) }), rows };
+    return { i, title: fill(T.hour_title, hourWindow(ts, hhmm)), rows };
   }
 
   function savingsRows(attrs) {
@@ -329,7 +365,7 @@
     return m;
   }
 
-  P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, timeline, actionView, hourView,
+  P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
     savingsRows, buildModel, clock, money, costView };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();
