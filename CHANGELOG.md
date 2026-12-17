@@ -120,6 +120,8 @@
 
 ### Fixed
 
+- Daily Summary shows dates with defrost or backup heat even when no
+  cycles were recorded, without adding cycle history (#1035).
 - Improve the Efficiency Live refrigerant trace contrast on dark chart
   backgrounds and highlighted events (#1050).
 
