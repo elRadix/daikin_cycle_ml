@@ -405,7 +405,7 @@
       + (c.off ? `<div class="note">${esc(t.ctl_off)}</div>` : "");
   }
 
-  function renderAdvice(m, a, V, t, f, ui) {
+  function renderAdvice(m, a, V, t, f, ui, curveEnabled) {
     const A = m.advice, esc = P.data.esc, L = m.live, lang = m.lang in P.i18n ? m.lang : "en";
     /* #42: on hold (no apply) while the main advice says a curve change will not help */
     const hold = P.diagnose.held(a), x = hold ? Object.assign({}, a.advice, { lvl: "info" }) : a.advice;
@@ -415,7 +415,7 @@
       main ? f.fill(D[main.id + "_a"], main.p) : "")
       + measures(tile(t.room, unit(L.room, f.n1, "°C")) + tile(W.roomTarget, unit(L.roomSp, f.n1, "°C"))
         + tile(t.setpoint_now, unit(A.setpoint, f.n1, "°C")) + tile(t.confidence, unit(A.confidence === null ? null : A.confidence * 100, f.n0, "%")))
-      + `<div class="eff-link-row"><b>${esc(W.review)}</b><button type="button" class="ctl" data-act="tab" data-tab="curve">${esc(t.tab_curve)} →</button></div>`
+      + (curveEnabled ? `<div class="eff-link-row"><b>${esc(W.review)}</b><button type="button" class="ctl" data-act="tab" data-tab="curve">${esc(t.tab_curve)} →</button></div>` : "")
       + U.sec(ui, "advice-evidence", D.dx_title, String(a.actions.length), main?.lvl, renderTodo(a, V, t, f, lang))
       + `<div class="adv ${x.lvl}"${hold ? ' data-held="1"' : ""}><div class="tl">${esc(t.advice_title)}</div>`
       + `<div class="at">${hold ? esc(P.diagnose.T[lang].dx_held) + " " : ""}${esc(f.fill(V[x.k], x.p))}</div>`
@@ -478,7 +478,7 @@
     else if (tab === "today") s += renderToday(m, a, V, t, f, ui);
     else if (tab === "eff") s += renderEff(m, a, V, t, f, ui);
     else if (tab === "curve") s += renderCurve(m, a, V, t, f, ui);
-    else if (tab === "advice") s += renderAdvice(m, a, V, t, f, ui);
+    else if (tab === "advice") s += renderAdvice(m, a, V, t, f, ui, tabs.includes("curve"));
     else if (tab === "control") s += P.control.render(m, t, f, ui);
     if (config.show_help !== false) s += renderHelp(m, a, V, t, f, tab, ui.help !== false);
     return s + `</div>` + adviceFooter(a, t, esc, tabs.includes("advice"));
