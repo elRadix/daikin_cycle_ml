@@ -1,4 +1,13 @@
 {
+  "common": {
+    "trim_legacy_mode": {
+      "undeclared": "Non dichiarata in questa versione del blueprint",
+      "act_default": "Agisci (predefinita per questa versione)",
+      "act": "Agisci (configurata)",
+      "advise": "Consiglia (configurata)",
+      "ask": "Chiedi (configurata)"
+    }
+  },
   "config": {
     "step": {
       "model_custom": {
@@ -843,7 +852,7 @@
       },
       "trim_settings": {
         "title": "Preferenze comfort (anteprima)",
-        "description": "Controllo integrato disattivato. Questi valori non modificano l’automazione o la pompa di calore. Revisione {revision} · Blueprint {version}. La revisione 0 mostra le impostazioni originali e i valori predefiniti. Le successive mostrano le preferenze salvate. L’anteprima non applica limiti appresi o hardware.",
+        "description": "Modalità del blueprint esistente: {legacy_mode}. Controllo integrato disattivato. Questi valori non modificano l’automazione o la pompa di calore. Revisione {revision} · Blueprint {version}. La revisione 0 mostra le impostazioni originali e i valori predefiniti. Le successive mostrano le preferenze salvate. L’anteprima non applica limiti appresi o hardware.",
         "data": {
           "target_temp": "Temperatura ambiente fissa",
           "follow_room_setpoint": "Segui il setpoint ambiente se disponibile",

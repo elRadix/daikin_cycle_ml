@@ -61,7 +61,7 @@ async def test_settings_real_flow_and_reload(hass, tmp_path):
         await hass.async_block_till_done(wait_background_tasks=True)
         original = await hass.async_add_executor_job(read_row, db)
         first = await form(hass, entry)
-        assert first["description_placeholders"] == {"version": "1.9.3", "revision": "0"}
+        assert first["description_placeholders"] == {"version": "1.9.3", "revision": "0", "legacy_mode": "Advise (configured)"}
         values = first["data_schema"]({})
         assert set(values) == ns.EDITABLE and values["min_offset"] == 0
         assert values["notify_steps"] is False and values["house_settings"] is True
@@ -220,5 +220,8 @@ def test_settings_translation(language):
     options = json.loads((base / "translations" / f"{language}.json").read_text())["options"]
     step = options["step"]["trim_settings"]
     assert step["data"].keys() == ns.EDITABLE
-    assert "{version}" in step["description"] and "{revision}" in step["description"]
+    assert all(f"{{{name}}}" in step["description"] for name in ("version", "revision", "legacy_mode"))
+    mode_labels = json.loads((base / "translations" / f"{language}.json").read_text())["common"]["trim_legacy_mode"]
+    assert mode_labels.keys() == {"undeclared", "act_default", "act", "advise", "ask"}
+    assert len(set(mode_labels.values())) == 5 and all(mode_labels.values())
     assert options["abort"]["trim_changed"] and options["abort"]["trim_unavailable"]

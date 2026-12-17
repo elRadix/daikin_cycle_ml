@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -144,12 +144,16 @@ async def async_shadow_status(
     route = _registry_route(hass, entry, cycle, item)
     if route is None:
         return "unverified"
+    automation = hass.states.get(item.source.automation_id)
+    if automation is None or automation.state != (STATE_ON if item.source.enabled else STATE_OFF):
+        return "changed"
     path = _per_entry_db_path(hass, entry.entry_id)
     try:
         status = await hass.async_add_executor_job(_compare, path, _record(route, item), save)
     except (sqlite3.Error, OSError, ValueError):
         return "unavailable"
     if (hass.states.get(cycle.entity_id) is not cycle
+            or hass.states.get(item.source.automation_id) is not automation
             or _registry_route(hass, entry, cycle, item) != route):
         return "changed"
     return status

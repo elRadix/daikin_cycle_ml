@@ -8,7 +8,7 @@
     en: {
       trim: {
         snapshot: {
-          saved: "Current settings match the first copy.",
+          saved: "Current settings match the first private copy. This does not confirm migration.",
           changed: "Settings or device details differ. The first copy was kept.",
           missing: "No copy saved yet.",
           unavailable: "The saved copy could not be checked.",
@@ -16,7 +16,7 @@
         },
         off: "Native control stays off.",
         unchanged: "Your Home Assistant automation was not changed.",
-        binding_pending: "Version {version} · {saved} saved · {defaults} defaults. Device verification is pending.",
+        binding_pending: "Version {version} · {saved} saved · {defaults} defaults. This preview does not confirm the device connection.",
         conflicting_instances: "Several automations could control this heat pump.",
         no_match: "The saved automation could not be found.",
         unrecognized_source: "The installed blueprint could not be verified.",
@@ -61,7 +61,7 @@
     nl: {
       trim: {
         snapshot: {
-          saved: "De instellingen komen overeen met de eerste kopie.",
+          saved: "De instellingen komen overeen met de eerste privékopie. Dit bevestigt geen migratie.",
           changed: "De instellingen of apparaatgegevens verschillen. De eerste kopie is bewaard.",
           missing: "Er is nog geen kopie opgeslagen.",
           unavailable: "De opgeslagen kopie kon niet worden gecontroleerd.",
@@ -69,7 +69,7 @@
         },
         off: "De ingebouwde regeling blijft uit.",
         unchanged: "Je Home Assistant-automatisering is niet gewijzigd.",
-        binding_pending: "Versie {version} · {saved} opgeslagen · {defaults} standaardwaarden. Het apparaat moet nog worden geverifieerd.",
+        binding_pending: "Versie {version} · {saved} opgeslagen · {defaults} standaardwaarden. Dit voorbeeld bevestigt de apparaatkoppeling niet.",
         conflicting_instances: "Meerdere automatiseringen kunnen deze warmtepomp regelen.",
         no_match: "De opgeslagen automatisering is niet gevonden.",
         unrecognized_source: "De geïnstalleerde blueprint kon niet worden gecontroleerd.",
@@ -114,7 +114,7 @@
     fr: {
       trim: {
         snapshot: {
-          saved: "Les paramètres correspondent à la première copie.",
+          saved: "Les paramètres correspondent à la première copie privée. Cela ne confirme pas une migration.",
           changed: "Les paramètres ou l’appareil ont changé. La première copie a été conservée.",
           missing: "Aucune copie enregistrée pour le moment.",
           unavailable: "Impossible de vérifier la copie enregistrée.",
@@ -122,7 +122,7 @@
         },
         off: "La régulation intégrée reste désactivée.",
         unchanged: "Votre automatisation Home Assistant n’a pas été modifiée.",
-        binding_pending: "Version {version} · {saved} valeurs enregistrées · {defaults} par défaut. La vérification de l’appareil reste à faire.",
+        binding_pending: "Version {version} · {saved} valeurs enregistrées · {defaults} par défaut. Cet aperçu ne confirme pas la liaison avec l’appareil.",
         conflicting_instances: "Plusieurs automatisations pourraient piloter cette pompe à chaleur.",
         no_match: "L’automatisation enregistrée est introuvable.",
         unrecognized_source: "Impossible de vérifier le blueprint installé.",
@@ -167,7 +167,7 @@
     it: {
       trim: {
         snapshot: {
-          saved: "Le impostazioni corrispondono alla prima copia.",
+          saved: "Le impostazioni corrispondono alla prima copia privata. Questo non conferma la migrazione.",
           changed: "Le impostazioni o i dati del dispositivo sono cambiati. La prima copia è stata conservata.",
           missing: "Nessuna copia salvata.",
           unavailable: "Impossibile verificare la copia salvata.",
@@ -175,7 +175,7 @@
         },
         off: "Il controllo integrato resta disattivato.",
         unchanged: "La tua automazione Home Assistant non è stata modificata.",
-        binding_pending: "Versione {version} · {saved} valori salvati · {defaults} predefiniti. Il dispositivo è ancora da verificare.",
+        binding_pending: "Versione {version} · {saved} valori salvati · {defaults} predefiniti. Questa anteprima non conferma il collegamento al dispositivo.",
         conflicting_instances: "Più automazioni potrebbero controllare questa pompa di calore.",
         no_match: "Automazione salvata non trovata.",
         unrecognized_source: "Impossibile verificare il blueprint installato.",

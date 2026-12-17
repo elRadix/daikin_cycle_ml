@@ -1,4 +1,13 @@
 {
+  "common": {
+    "trim_legacy_mode": {
+      "undeclared": "Niet opgegeven in deze blauwdrukversie",
+      "act_default": "Uitvoeren (standaard voor deze versie)",
+      "act": "Uitvoeren (ingesteld)",
+      "advise": "Adviseren (ingesteld)",
+      "ask": "Vragen (ingesteld)"
+    }
+  },
   "config": {
     "step": {
       "model_custom": {
@@ -843,7 +852,7 @@
       },
       "trim_settings": {
         "title": "Comfortcorrectie (voorbeeld)",
-        "description": "De ingebouwde regeling staat uit. Deze waarden veranderen je automatisering of warmtepomp niet. Revisie {revision} · Blueprint {version}. Revisie 0 toont de oorspronkelijke instellingen en standaardwaarden. Latere revisies tonen je opgeslagen voorkeuren. Dit voorbeeld past geen geleerde grenzen of apparaatlimieten toe.",
+        "description": "Modus van de bestaande blauwdruk: {legacy_mode}. De ingebouwde regeling staat uit. Deze waarden veranderen je automatisering of warmtepomp niet. Revisie {revision} · Blueprint {version}. Revisie 0 toont de oorspronkelijke instellingen en standaardwaarden. Latere revisies tonen je opgeslagen voorkeuren. Dit voorbeeld past geen geleerde grenzen of apparaatlimieten toe.",
         "data": {
           "target_temp": "Vaste kamertemperatuur",
           "follow_room_setpoint": "Volg de ingestelde kamertemperatuur indien beschikbaar",

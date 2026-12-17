@@ -68,22 +68,31 @@ def preference_row(db):
         return conn.execute("SELECT value_json,updated_ts FROM model_state WHERE key=?", (ns.KEY,)).fetchone()
 
 
-def install_archived(tmp_path, row):
-    artifact = (_ARCHIVED_ROOT / "automation" / TRIM_PATH).read_bytes()
-    (tmp_path / "blueprints" / "automation" / TRIM_PATH).write_bytes(artifact)
+def install_without_explicit_mode(tmp_path, row, archived):
+    if archived:
+        artifact = (_ARCHIVED_ROOT / "automation" / TRIM_PATH).read_bytes()
+        (tmp_path / "blueprints" / "automation" / TRIM_PATH).write_bytes(artifact)
     row["use_blueprint"]["input"].pop("run_mode")
     (tmp_path / "configuration.yaml").write_text(yaml.safe_dump({"automation": [row]}))
 
 
 @blueprint.HASS
-@pytest.mark.parametrize("archived", [False, True])
-async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_path, archived):
+@pytest.mark.parametrize(("installed", "language", "legacy_mode"), [
+    ("current_explicit", "en", "Advise (configured)"),
+    ("current_explicit", "it", "Consiglia (configurata)"),
+    ("archived", "fr", "Non déclaré dans cette version du blueprint"),
+    ("current_default", "nl", "Uitvoeren (standaard voor deze versie)"),
+])
+async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_path, installed, language, legacy_mode):
+    archived = installed == "archived"
+    version = "1.5.3" if archived else "1.9.3"
     (tmp_path / "custom_components").symlink_to(Path("custom_components").resolve(), target_is_directory=True)
     (tmp_path / ".storage").mkdir()
     async with offline_context(tmp_path) as first:
         entry, cycle, row = await prepare(first, tmp_path)
-        if archived:
-            await first.async_add_executor_job(install_archived, tmp_path, row)
+        first.config.language = language
+        if installed != "current_explicit":
+            await first.async_add_executor_job(install_without_explicit_mode, tmp_path, row, archived)
             await first.services.async_call("automation", "reload", {}, blocking=True)
             await first.async_block_till_done(wait_background_tasks=True)
         # MockConfigEntry setup is synthetic on first boot only; this genuine HA
@@ -93,9 +102,10 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
         await first.async_block_till_done(wait_background_tasks=True)
         edit = await form(first, entry)
         displayed = edit["data_schema"]({})
+        assert set(displayed) == ns.EDITABLE
         assert displayed["min_offset"] == 0 and displayed["notify_steps"] is False
         assert displayed["deadband"] == 0.3
-        assert edit["description_placeholders"] == {"version": "1.5.3" if archived else "1.9.3", "revision": "0"}
+        assert edit["description_placeholders"] == {"version": version, "revision": "0", "legacy_mode": legacy_mode}
         changes = {**displayed, "target_temp": 19.5}
         result = await first.config_entries.options.async_configure(edit["flow_id"], user_input=changes)
         assert result["type"] == "create_entry"
@@ -105,7 +115,7 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
         saved_original = await first.async_add_executor_job(read_row, db)
         ((raw_original, _),) = saved_original
         original = json.loads(raw_original)["record"]
-        assert original["requested"] == (None if archived else "advise")
+        assert original["requested"] == {"archived": None, "current_explicit": "advise", "current_default": "act"}[installed]
         assert original["settings"]["deadband"] == {"value": 0.3, "unit": "K", "explicit": False}
         assert original["settings"]["notify_steps"] == {"value": False, "unit": None, "explicit": True}
         saved_preference = await first.async_add_executor_job(preference_row, db)
@@ -122,6 +132,7 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
         assert (tmp_path / ".storage" / name).is_file()
     async with offline_context(tmp_path) as second:
         assert second is not first
+        second.config.language = language
         restored = second.config_entries.async_get_entry(entry_id)
         assert restored is not None and restored is not entry
         # Only the external telemetry is supplied again. HA restores entries
@@ -143,7 +154,7 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
             assert await async_setup_component(second, "automation", yaml.safe_load(config))
             await second.async_block_till_done(wait_background_tasks=True)
             reopened = await form(second, restored)
-            assert reopened["description_placeholders"] == {"version": "1.5.3" if archived else "1.9.3", "revision": "1"}
+            assert reopened["description_placeholders"] == {"version": version, "revision": "1", "legacy_mode": legacy_mode}
             assert reopened["data_schema"]({}) == changes
             assert Path(restored.runtime_data.db.path) == db
             assert await second.async_add_executor_job(read_row, db) == saved_original
