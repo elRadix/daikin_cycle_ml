@@ -56,10 +56,14 @@ def _selected(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> dict
     if not _fresh(frame, now):
         return {}
     selected = {}
+    seen: set[str] = set()
     for item in copies:
-        if item.entry != frame.entry or item.zone != frame.zone or item.feature in selected:
+        if item.entry != frame.entry or item.zone != frame.zone or item.instance in seen:
             return {}
+        seen.add(item.instance)
         if item.enabled:
+            if item.feature in selected:
+                return {}
             selected[item.feature] = dict(item.inputs)
     return selected
 
@@ -117,7 +121,8 @@ def coordinate(
     if not hot and not heat:
         return None
     if (room_advice(frame, copies, now) != "keep_native"
-            or (hot and hot["peak_limit_kw"]) or (heat and heat["peak_limit_kw"])):
+            or (hot and (hot["peak_limit_kw"] or hot["strategy"] != "move"))
+            or (heat and heat["peak_limit_kw"])):
         return None
     if not heat or (space and (space.room_peak_c > heat["max_room_c"] or frame.room_c < heat["min_room_c"])):
         space = None
@@ -128,7 +133,8 @@ def coordinate(
                         rest_s=rest_s, min_run_s=min_run_s, room_hold_until=room_hold_until)
     solar = selected.get("solar_boost")
     spare = 0.0
-    if advice.next is not None and solar and not solar["peak_limit_kw"]:
+    if (advice.next is not None and solar and not solar["peak_limit_kw"]
+            and solar["method"] not in ("offset", "room")):
         spare = next((w.spare_kwh or 0.0 for w in windows if w.start == advice.next.start), 0.0)
     return Schedule(frame, advice, spare, float(solar["dhw_up_k"]) if solar else 0.0, tank, windows, now)
 
@@ -149,7 +155,8 @@ def surplus_available(
     """Annotate an already selected action. Never schedule a second use of its energy."""
     step = recheck(schedule, live, now)
     if (step is None or step.kind != "dhw" or schedule.spare_kwh < step.electrical_kwh or battery_ready is not True
-            or peak_clear is not True or not isfinite(residual_kwh) or residual_kwh < step.electrical_kwh
+            or peak_clear is not True or type(residual_kwh) not in (int, float)
+            or not isfinite(residual_kwh) or residual_kwh < step.electrical_kwh
             or boost.get("start") != step.start or boost.get("end") != step.end
             or boost.get("boost_kwh") != step.electrical_kwh):
         return False
@@ -178,8 +185,12 @@ def matched_replay(
             or windows[0].start != now or windows[-1].end != schedule.tank.through_ts
             or any(a.end != b.start for a, b in zip(windows, windows[1:]))):
         return None
-    results = joint.replay(now=now, tank=schedule.tank, actual_draws=actual_draws, windows=windows,
-                           advice=schedule.advice, native=reference)
+    try:
+        results = joint.replay(now=now, tank=schedule.tank, actual_draws=actual_draws, windows=windows,
+                               advice=schedule.advice, native=reference)
+    except ValueError:
+        # Out-of-horizon draws and invalid baselines cannot support a comparison.
+        return None
     tank = replace(schedule.tank, draws=actual_draws)
     ends: list[tuple[float, Bounds]] = []
     for name, actions in (("native", reference), ("joint", schedule.advice.ordered)):

@@ -109,6 +109,9 @@ async def replay(hass, folder, mode, cut="exact", *, installation_data=None):
     plan = preview_trim((installed,), selected)
     request, route = consent(plan, sample, mode)
     action, common = request.action, route.current
+    if cut == "expired":
+        common = replace(common, now=replace(common.now, seconds=common.expires_at))
+        route = replace(route, current=common)
     binding, clock = sample.binding, common.now
     endpoint = IndependentMockEndpoint(binding, "trim-replay", lambda: clock, lose_transport_ack=cut == "lost")
     source_port = EndpointJournalSource(endpoint)
@@ -159,7 +162,7 @@ async def replay(hass, folder, mode, cut="exact", *, installation_data=None):
     try:
         status = await run_selected_mock_gateway(request, journal, select, source_port)
         if cut in ("manual", "legacy", "sibling", "reserve", "off", "pause", "stale", "defrost",
-                   "incomplete", "backtest", "early", "unscored"):
+                   "incomplete", "backtest", "early", "unscored", "expired"):
             assert status is not GatewayStatus.MOCK_ADMISSION_RECORDED and endpoint.invocations == 0
             return 0, journal.snapshot()
         assert status is GatewayStatus.MOCK_ADMISSION_RECORDED, status
@@ -183,14 +186,14 @@ async def replay(hass, folder, mode, cut="exact", *, installation_data=None):
         update = endpoint.observe(event, action.original if cut == "takeover" else action.wanted)
         held = source_port.select_readback(row.admission, update.sequence)
         undo = RestoreRequest(action, "return-trim", "separate-nonce", action.original)
-        permit = SelectedRestore(undo, scope, 4, clock.seconds + 6, "separate-permit")
+        permit = SelectedRestore(undo, scope, 4, clock.seconds + (0 if cut == "expired_return" else 6), "separate-permit")
         reserve = SelectedRestoreReserve(undo, permit.permit_id, binding, row.admission.admission_id,
                                          confirmed.confirmed_sequence, confirmed.confirmed_at, 1, 5,
                                          clock, 5, protected_ticks=2, required_ticks=2, earmarked=cut != "spent")
         restore = DetachedRestoreSelection(permit, held, action.owner, replace(common.backend, observed=clock),
                                            5, 1, 5, reserve)
         admission = await run_detached_mock_restore_admission(confirmed, undo, journal, wrapper, source_port)
-        if cut in ("takeover", "spent"):
+        if cut in ("takeover", "spent", "expired_return"):
             assert admission.admitted is None
             return endpoint.invocations, journal.snapshot()
         assert admission.status is GatewayStatus.MOCK_ADMISSION_RECORDED, admission

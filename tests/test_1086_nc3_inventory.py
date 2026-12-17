@@ -68,5 +68,7 @@ def test_independent_source_and_default_check(file):
         assert not read(explicit) and not read({"automations": [instance]})
     if "quiet_on_option" in fields:
         assert not read({"quiet_on_option": "{{ bad }}"})
+    if "curve_low_amb" in fields:
+        assert read({"curve_low_amb": 5, "curve_high_amb": 5}) is None
     if "min_lwt" in fields:
         assert not read({"min_lwt": 43, "max_lwt": 30})

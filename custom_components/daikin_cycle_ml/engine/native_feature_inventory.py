@@ -337,5 +337,7 @@ def inventory(entry: str, instance: str, path: str, artifact: bytes,
                       ("curve_low_amb", "curve_high_amb")):
         if low in values and values[low] > values[high]:
             return None
+    if ("curve_low_amb" in values and values["curve_low_amb"] == values["curve_high_amb"]):
+        return None
     return FeatureCopy(entry, instance, feature, version, digest, enabled, frozenset(inputs),
                        tuple(values.items()), tuple(refs))

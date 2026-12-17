@@ -50,6 +50,11 @@ def test_room_and_turnover_isolation():
                                    setpoint_unit="fahrenheit"),), 0) == "keep_native"
     assert not schedule(WATER, WATER) and not schedule(replace(WATER, entry="two"))
     assert not schedule(replace(WATER, enabled=False))
+    assert not schedule(WATER, replace(WATER, instance="automation.other"))
+    assert not schedule(WATER, replace(HEAT, instance=WATER.instance))
+    inactive = replace(WATER, instance="automation.old", enabled=False)
+    assert schedule(inactive, WATER) == schedule(WATER, inactive) == schedule(WATER)
+    assert not schedule(copy("smart_hot_water", strategy="extra"))
     assert not schedule(replace(WATER, zone="other")) and not schedule(replace(WATER, zone=None))
     assert WATER.associate("one", "other", frozenset()) is None
     assert not schedule(WATER, ROOM, GUARD) and not schedule(copy("smart_hot_water", peak_limit_kw=3))
@@ -72,6 +77,10 @@ def test_replan_on_change_and_no_double_solar_allocation():
                 boost=dict(ok=True, start=step.start, end=step.end, boost_kwh=step.electrical_kwh,
                            heat_kwh=step.tank_added_kwh, window_spare_kwh=step.electrical_kwh, extra_k=2))
     assert surplus_available(proposal, FRAME, 0, **args)
+    for method in ("offset", "room"):
+        other = schedule(HEAT, WATER, copy("solar_boost", method=method), windows=proposal.windows)
+        assert not surplus_available(other, FRAME, 0, **args)
+    assert not surplus_available(proposal, FRAME, 0, **(args | {"residual_kwh": True}))
     for update in ({"peak_clear": False}, {"battery_ready": False}, {"residual_kwh": 0},
                    {"boost": {**args["boost"], "heat_kwh": None}}):
         assert not surplus_available(proposal, FRAME, 0, **(args | update))
@@ -98,7 +107,8 @@ def test_held_out_draws_and_recovery_cannot_influence_selection():
     results = matched_replay(proposal, **parameters)
     assert results["joint"].cost < results["native"].cost
     assert results["joint"].backup_heat_kwh is None
-    for changes in ({"reference": ()}, {"actual_draws": ((H, 2),)},
+    for changes in ({"actual_draws": ((7*H, 1),)}, {"reference": (replace(original, end=3*H),)},
+                    {"reference": ()}, {"actual_draws": ((H, 2),)},
                     {"weather": tuple(replace(w, duration_h=.5) for w in weather)},
                     {"weather": tuple(replace(w, floor_c=22) for w in weather)},
                     {"reference": (replace(original, tank_added_kwh=1.1),)},
