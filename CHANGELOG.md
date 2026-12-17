@@ -54,6 +54,10 @@
   days with enough new observations. The preview does not authorize control
   or shorten the installed automation's Act trial (#1004).
 
+- Review the original Comfort Trim settings at startup or reload and edit a
+  separate P1/P2 preview under Configure. Native control stays Off. Existing
+  automations keep their own settings and enabled state (#1086).
+
 ### Changed
 
 - Pilot parallel pytest runners on beta while keeping the exact 100% combined coverage gate (#1055).

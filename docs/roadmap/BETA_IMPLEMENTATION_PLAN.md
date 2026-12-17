@@ -291,6 +291,48 @@ these complete on the strength of simulated tests.
 | #657 planner | EMHASS documented examples | none |
 | #656 EMHASS | export sensor, official 0.20.0 compiler, offline plan-to-meter tests | paired evidence on a real EMHASS installation (#877) |
 
+### Hardware simulation for #1086 and #653
+
+Run `bash scripts/check-nc-hardware.sh` from the test environment with
+Home Assistant, Node and Chromium installed. This focused replay runs
+offline. The separate full suite still enforces 100% coverage.
+
+The replay uses all 54 data files under `tests/fixtures` on this revision.
+The 34 indexed diagnostics include the reduced EDLA04EV3 P1/P2 schema
+from main (synthetic idle values). They are snapshots, sometimes from the
+same installation. Each runs in isolation. Index files and READMEs describe
+the inputs. Simulated identities, clocks, acknowledgements and faults stay
+in tests. No archive can confer control authority.
+
+| Inputs | Checks | Remaining evidence |
+|---|---|---|
+| 34 diagnostics, one shutdown trace, two card datasets | Replay telemetry, model resolution, cards, missing sources and legacy release. Some exports omit recent daily summaries. | Continuous room and actuator history |
+| Three Onecta dumps | Select absolute or offset roles, exclude the AC and rehearse a change and restore on fake endpoints. | Heating-zone actions, actual readback and zone ownership |
+| Two P1/P2 bridges and a hybrid template | Isolate the two pumps on loss and return, exercise hybrid mapping and withhold the NC1 editor on the unavailable climate entity. | Independent device binding and metered dual-unit behavior |
+| Five state fixtures | Replay ESPAltherma v1/v2 indoor modes, a DHW target, the Onecta water heater and its schedule. | Firmware behavior and physical restoration |
+| Five legacy blueprint files | Exercise archived defaults, compatible behavior, conflicts and release alongside the NC0 gateway and NC1 migration tests. | Live handoff, deletion permissions and rollback |
+| One EPRA12EAV3 database | Replay 350 cycles and 13,237 samples through storage and thermal tests. | Paired draws, tank temperatures, tariffs, room response and metered outcomes |
+
+The four simulated number controls use the recorded values, steps and
+limits. Tests inject normal operation, lost acknowledgement, a changed
+source revision, stale feedback, an optimistic echo and manual takeover.
+Only corroborated feedback with mock ownership permits a simulated restore.
+No command is sent to equipment.
+
+**Thermal replay.** Of 13,237 samples, 6,059 were reconstructed, transitional
+or had unknown mode. The COP check uses 6,555 heating and 623 hot-water
+points. For 3,377 heating points with positive thermal power, a hypothetical
+one-minute step compares heat on and off in a 150 W/K, 10 kWh/K house.
+The 32 tank readings each start an independent 0.5 kWh draw and recharge
+in a simulated 200 litre store. These are model checks only.
+
+**Hot-water COP holdout.** In order of cycle start, select unreconstructed
+DHW cycles with outdoor temperature and COP strictly between 0.8 and 8.
+Fit the existing schedule model to the first 38, using equal weights.
+On the final 20 the mean absolute COP error was **0.7969**, worse than
+**0.6142** for the training mean. This comparison gives no reason to
+promote the model. It does not evaluate draw forecasts, comfort or savings.
+
 ## Progress log
 
 Append the actual first-parent `beta` SHA and item for each landed change.

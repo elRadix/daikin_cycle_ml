@@ -1439,11 +1439,40 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 "advanced",
                 "cop_calc",
                 "model_profile",
+                *(["trim_settings"] if self.config_entry.data.get(CONF_SOURCE_TYPE) == SOURCE_TYPE_P1P2 else []),
                 "home_profile",
                 "energy",
                 "test_notification",
                 "test_all_notifications",
             ],
+        )
+
+    async def async_step_trim_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Edit an inert, source-bound copy only. Do not reload or change the entry."""
+        from .native_trim_settings import async_save_settings, async_settings  # noqa: PLC0415
+
+        entry = self.config_entry
+        errors = {}
+        if user_input is None:
+            self._trim = await async_settings(self.hass, entry)
+        current = self._trim
+        if current is None:
+            return self.async_abort(reason="trim_unavailable")
+        if user_input is not None:
+            if not current.valid(user_input):
+                errors["base"] = "trim_limits"
+            elif await async_save_settings(self.hass, entry, current, user_input):
+                return self.async_create_entry(data=dict(entry.options))
+            else:
+                return self.async_abort(reason="trim_changed")
+        schema = {
+            vol.Required(spec.name, default=current.values[spec.name]):
+                _num(*spec.grid, unit=spec.unit) if spec.grid else selector.BooleanSelector()
+            for spec in current.specs
+        }
+        return self.async_show_form(
+            step_id="trim_settings", data_schema=vol.Schema(schema), errors=errors,
+            description_placeholders={"version": current.version, "revision": str(current.revision)},
         )
 
     async def async_step_model_profile(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

@@ -199,6 +199,22 @@ room is outside *target ± deadband*, then waits the **cooldown** so the
 floor or radiators can react before it judges again. It checks every 10
 minutes.
 
+**P1/P2 preview in beta.** Under **Configure → Comfort Trim preferences
+(preview)** you can edit a separate copy of the room target, limits, waiting
+time, write budget, adaptive settings and notifications. Revision 0 uses
+your original inputs and that blueprint version’s defaults. Saving creates
+a new revision in this entry’s local database. Removing the entry deletes
+the copies. The original automation keeps its own settings and enabled
+state. Native control stays Off. No learned value or hardware limit is
+applied to the preview.
+
+The preview requires one recognized automation (1.5.3 or 1.9.3), the
+unchanged original saved at startup or reload, and the same available
+P1/P2 channels. Use **Planner → Review settings** to check the original.
+An unavailable climate entity cannot be replaced by a readable offset
+sensor. If another editor saved first, reopen the preview to see the
+current revision.
+
 The Efficiency card's **Control** tab can show a read-only estimate of
 heat reaching the room beside a recent, unambiguous offset change in Home
 Assistant. The setting observation is not physical confirmation. The

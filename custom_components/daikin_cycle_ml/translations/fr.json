@@ -332,7 +332,8 @@
                     "test_all_notifications": "Envoyer TOUTES les notifications de test",
                     "model_profile": "Profil du modèle",
                     "home_profile": "Profil du logement",
-                    "energy": "Énergie"
+                    "energy": "Énergie",
+                    "trim_settings": "Préférences de confort (aperçu)"
                 },
                 "menu_option_descriptions": {
                     "device": "Capteurs, seuils de détection et confort",
@@ -345,7 +346,8 @@
                     "test_all_notifications": "Un clic — envoie un exemple de chaque alerte (sans filtres)",
                     "model_profile": "Vos valeurs de fiche technique et la plage compresseur apprise",
                     "home_profile": "Surface, type de logement, émetteurs, température de base",
-                    "energy": "Solaire, prix, batterie, gaz et pointe P1, trouvés automatiquement"
+                    "energy": "Solaire, prix, batterie, gaz et pointe P1, trouvés automatiquement",
+                    "trim_settings": "Consultez la copie P1/P2 séparée. La commande intégrée reste désactivée."
                 }
             },
             "device": {
@@ -838,10 +840,51 @@
                     "gas_calorific_kwh_m3": "kWh par m³ de votre gaz (sur la facture ; environ 10,5-11,5 en Belgique et aux Pays-Bas). Vide = 11,0. Sert au rendement mesuré de la chaudière.",
                     "gas_price_kwh": "Ce que vous coûte un kWh de gaz, transport et taxes compris (hybrides). Vide = le prix du gaz du tableau Énergie."
                 }
+            },
+            "trim_settings": {
+                "title": "Préférences de confort (aperçu)",
+                "description": "Commande intégrée désactivée. Ces valeurs ne modifient ni votre automatisation ni votre pompe à chaleur. Révision {revision} · Blueprint {version}. La révision 0 indique les réglages initiaux et les valeurs par défaut. Les suivantes indiquent vos préférences enregistrées. Aucune limite apprise ou matérielle ne s’applique à cet aperçu.",
+                "data": {
+                    "target_temp": "Consigne ambiante fixe",
+                    "follow_room_setpoint": "Suivre la consigne ambiante si disponible",
+                    "deadband": "Bande morte de température ambiante",
+                    "house_settings": "Utiliser les réglages adaptatifs du logement",
+                    "min_offset": "Décalage minimal",
+                    "max_offset": "Décalage maximal",
+                    "min_lwt": "Température minimale de départ",
+                    "max_lwt": "Température maximale de départ",
+                    "cooldown_hours": "Intervalle minimal entre les changements",
+                    "min_write_budget": "Budget d’écriture minimal restant",
+                    "follow_advice": "Suivre les conseils",
+                    "pause_while_learning": "Suspendre pendant l’apprentissage",
+                    "notify_steps": "Signaler les réglages",
+                    "notify_problems": "Signaler les problèmes"
+                },
+                "data_description": {
+                    "target_temp": "Valeur de repli sans consigne ambiante disponible.",
+                    "follow_room_setpoint": "Privilégier la consigne du thermostat ou de DCM.",
+                    "deadband": "Écart toléré de chaque côté de la consigne.",
+                    "house_settings": "Privilégier les limites adaptatives du profil du logement. Désactiver pour le réglage manuel.",
+                    "min_offset": "Baisse maximale autorisée.",
+                    "max_offset": "Hausse maximale autorisée.",
+                    "min_lwt": "Limite basse de la température de départ.",
+                    "max_lwt": "Limite haute de la température de départ.",
+                    "cooldown_hours": "Temps à respecter entre deux réglages.",
+                    "min_write_budget": "Nombre minimal d’écritures disponibles sur la passerelle avant une modification.",
+                    "follow_advice": "Privilégier les prévisions si elles sont activées et disponibles.",
+                    "pause_while_learning": "Éviter les réglages pendant l’apprentissage initial de la loi d’eau.",
+                    "notify_steps": "Préférence pour les messages relatifs à chaque réglage.",
+                    "notify_problems": "Préférence pour les alertes en cas d’échec de la correction."
+                }
             }
         },
         "error": {
-            "invalid_profile": "Ces valeurs n'ont pas été enregistrées : {problem}"
+            "invalid_profile": "Ces valeurs n'ont pas été enregistrées : {problem}",
+            "trim_limits": "Vérifiez les pas de réglage. La température minimale de départ ne peut pas dépasser le maximum."
+        },
+        "abort": {
+            "trim_unavailable": "Aucune copie P1/P2 correspondante. Consultez le réglage de confort dans Planner et vérifiez que l’automatisation et la passerelle d’origine restent accessibles et inchangées.",
+            "trim_changed": "Impossible de vérifier ou d’enregistrer cette copie. Rouvrez les préférences et vérifiez les réglages actuels."
         }
     },
     "entity": {

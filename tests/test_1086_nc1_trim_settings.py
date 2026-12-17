@@ -1,0 +1,127 @@
+"""NC1 preferences never become automation inputs, a mode change or a write."""
+
+import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+
+from custom_components.daikin_cycle_ml import native_trim_settings as ns
+from custom_components.daikin_cycle_ml.native_trim_shadow import SHADOW_KEY
+from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
+from homeassistant.const import EVENT_CALL_SERVICE
+from homeassistant.core import callback
+from tests import test_574_blueprints as blueprint
+from tests.test_588_card_setup import real_reload  # noqa: F401
+from tests.test_1086_nc1_trim_shadow import AUTO, TARGET, prepare, read_row
+
+
+def replace_row(path, key, value):
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE model_state SET value_json=? WHERE key=?", (value, key))
+
+
+async def form(hass, entry):
+    flow = hass.config_entries.options
+    menu = await flow.async_init(entry.entry_id)
+    assert "trim_settings" in menu["menu_options"]
+    return await flow.async_configure(menu["flow_id"], user_input={"next_step_id": "trim_settings"})
+
+
+@blueprint.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_settings_real_flow_and_reload(hass, tmp_path):
+    entry, _, row = await prepare(hass, tmp_path)
+    flow = hass.config_entries.options
+    db = Path(entry.runtime_data.db.path)
+    events = []
+
+    @callback
+    def track(event):
+        events.append(event.data)
+
+    unsubscribe = hass.bus.async_listen(EVENT_CALL_SERVICE, track)
+    try:
+        assert (await form(hass, entry))["reason"] == "trim_unavailable"
+        hass.bus.async_fire(EVENT_AUTOMATION_RELOADED)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        original = await hass.async_add_executor_job(read_row, db)
+        first = await form(hass, entry)
+        assert first["description_placeholders"] == {"version": "1.9.3", "revision": "0"}
+        values = first["data_schema"]({})
+        assert set(values) == ns.EDITABLE and values["min_offset"] == 0
+        assert values["notify_steps"] is False and values["house_settings"] is True
+        bad = await flow.async_configure(first["flow_id"], user_input={**values, "min_lwt": 43, "max_lwt": 32})
+        assert bad["errors"] == {"base": "trim_limits"}
+        changes = {**values, "target_temp": 19.5, "house_settings": False, "min_lwt": 26}
+        before = dict(entry.options)
+        result = await flow.async_configure(first["flow_id"], user_input=changes)
+        assert result["type"] == "create_entry" and dict(entry.options) == before
+        assert not events and hass.states.get(AUTO).state == "on"
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        second = await form(hass, entry)
+        assert second["description_placeholders"]["revision"] == "1"
+        assert second["data_schema"]({}) == changes
+        current = await ns.async_settings(hass, entry)
+        assert json.loads(current.saved)["data"]["effective"] == "off"
+        assert json.loads(current.original)["record"]["original"] == row
+        assert not await ns.async_save_settings(hass, entry, current, {**values, "run_mode": "act"})
+        assert not current.valid({**values, "deadband": 0.31})
+        assert not current.valid({**values, "target_temp": True})
+        assert await ns.async_save_settings(hass, entry, current, values)
+        # Another editor already saved. No stale overwrite, even if values revert.
+        stale = await flow.async_configure(second["flow_id"], user_input=changes)
+        assert stale["reason"] == "trim_changed"
+        assert (await ns.async_settings(hass, entry)).revision == 2
+        assert await hass.async_add_executor_job(read_row, db) == original
+        assert not await hass.async_add_executor_job(ns._save, db, current, changes)
+        assert not await hass.async_add_executor_job(ns._save, tmp_path / "missing", current, changes)
+        for raw in ("{}", "no json", current.encode(values, 0), current.saved + " "):
+            await hass.async_add_executor_job(replace_row, db, ns.KEY, raw)
+            assert await ns.async_settings(hass, entry) is None
+        await hass.async_add_executor_job(replace_row, db, ns.KEY, current.saved)
+        await hass.async_add_executor_job(replace_row, db, SHADOW_KEY, "different")
+        assert not await hass.async_add_executor_job(ns._save, db, current, changes)
+        assert await ns.async_settings(hass, entry) is None
+    finally:
+        unsubscribe()
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@blueprint.HASS
+async def test_settings_require_stable_route(hass, tmp_path, monkeypatch):
+    entry, _, _ = await prepare(hass, tmp_path)
+    try:
+        with monkeypatch.context() as change:
+            change.setattr(ns, "_cycle_states", lambda _: {})
+            assert await ns.async_settings(hass, entry) is None
+        with monkeypatch.context() as change:
+            async def conflict(*_):
+                return ns.PreviewBlock.CONFLICT
+            change.setattr(ns, "async_trim_inventory", conflict)
+            assert await ns.async_settings(hass, entry) is None
+        with monkeypatch.context() as change:
+            routes = iter([{"test": "old"}, {"test": "new"}])
+            change.setattr(ns, "_registry_route", lambda *_: next(routes))
+            assert await ns.async_settings(hass, entry) is None
+        # The real captured bridge had a readable offset sensor but its
+        # climate entity was unavailable. Never substitute the sensor.
+        fixture = json.loads(Path("tests/fixtures/p1p2/epra12eav3_bridge0.json").read_text())
+        states = next(v for v in fixture.values() if isinstance(v, dict) and TARGET in v)
+        assert states["sensor.bridge0_lwt_deviation_heating"]["state"] == "-1"
+        hass.states.async_set(TARGET, states[TARGET]["state"])
+        assert (await form(hass, entry))["reason"] == "trim_unavailable"
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("language", ["en", "nl", "fr", "it"])
+def test_settings_translation(language):
+    base = Path("custom_components/daikin_cycle_ml")
+    options = json.loads((base / "translations" / f"{language}.json").read_text())["options"]
+    step = options["step"]["trim_settings"]
+    assert step["data"].keys() == ns.EDITABLE
+    assert "{version}" in step["description"] and "{revision}" in step["description"]
+    assert options["abort"]["trim_changed"] and options["abort"]["trim_unavailable"]

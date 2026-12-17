@@ -32,7 +32,7 @@ from homeassistant.util.yaml import dump, load_yaml_dict
 from .const import CONF_SOURCE_TYPE, DOMAIN, SOURCE_TYPE_P1P2
 from .engine import blueprint_tuning as bt
 from .engine.native_trim_preferences import TRIM_PATH, PreviewBlock
-from .native_trim_discovery import async_discover_trim
+from .native_trim_discovery import InstalledTrim, async_discover_trim
 from .native_trim_shadow import async_shadow_status
 
 COMMAND = f"{DOMAIN}/planner_automation"
@@ -177,23 +177,31 @@ def _loaded_trim(
     return matches[0][0], dict(matches[0][1])
 
 
+async def async_trim_inventory(
+    hass: HomeAssistant, cycles: Mapping[str, State], cycle: State, automation: str | None,
+) -> InstalledTrim | PreviewBlock:
+    """Share the exact loaded/saved agreement check with the private options flow."""
+    others = frozenset(s.entity_id for s in cycles.values() if s.entity_id != cycle.entity_id)
+    if len(cycles) != len(hass.config_entries.async_entries(DOMAIN)):
+        return PreviewBlock.IDENTITY
+    candidate = _loaded_trim(hass, others)
+    if isinstance(candidate, PreviewBlock):
+        return candidate
+    selected, inputs = candidate
+    if automation is not None and automation != selected:
+        return PreviewBlock.CONFLICT
+    result = await async_discover_trim(hass, selected, cycle.entity_id, others, inputs)
+    if _loaded_trim(hass, others) != candidate:
+        return PreviewBlock.CONFLICT
+    return result
+
+
 async def _trim_status(
     hass: HomeAssistant, cycles: Mapping[str, State], cycle: State, automation: str | None,
     *, capture: ConfigEntry | None = None,
 ) -> dict[str, Any]:
     """Admin-only status. Do not expose configuration, unique IDs or file paths."""
-    others = frozenset(s.entity_id for s in cycles.values() if s.entity_id != cycle.entity_id)
-    if len(cycles) != len(hass.config_entries.async_entries(DOMAIN)):
-        return {"reason": PreviewBlock.IDENTITY.value}
-    candidate = _loaded_trim(hass, others)
-    if isinstance(candidate, PreviewBlock):
-        return {"reason": candidate.value}
-    selected, inputs = candidate
-    if automation is not None and automation != selected:
-        return {"reason": PreviewBlock.CONFLICT.value}
-    result = await async_discover_trim(hass, selected, cycle.entity_id, others, inputs)
-    if _loaded_trim(hass, others) != candidate:
-        return {"reason": PreviewBlock.CONFLICT.value}
+    result = await async_trim_inventory(hass, cycles, cycle, automation)
     if isinstance(result, PreviewBlock):
         return {"reason": result.value}
     inventory = result.inventory

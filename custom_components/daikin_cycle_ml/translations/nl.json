@@ -332,7 +332,8 @@
           "test_all_notifications": "Verstuur ALLE testmeldingen",
           "model_profile": "Modelprofiel",
           "home_profile": "Woningprofiel",
-          "energy": "Energie"
+          "energy": "Energie",
+          "trim_settings": "Comfortcorrectie (voorbeeld)"
         },
         "menu_option_descriptions": {
           "device": "Sensoren en cyclusdetectie-drempels",
@@ -345,7 +346,8 @@
           "test_all_notifications": "Eén klik — stuurt elk alert-type in één keer (filters omzeild)",
           "model_profile": "Eigen datasheetwaarden en het geleerde compressorbereik",
           "home_profile": "Vloeroppervlakte, type woning, afgifte, ontwerptemperatuur",
-          "energy": "Zonnepanelen, prijzen, thuisbatterij, gas en P1-piek, automatisch gevonden"
+          "energy": "Zonnepanelen, prijzen, thuisbatterij, gas en P1-piek, automatisch gevonden",
+          "trim_settings": "Bekijk de aparte P1/P2-kopie. De ingebouwde regeling blijft uit."
         }
       },
       "device": {
@@ -838,10 +840,51 @@
           "gas_calorific_kwh_m3": "kWh per m³ van je gas (op de factuur; ongeveer 10,5-11,5 in België en Nederland). Leeg = 11,0. Gebruikt voor het gemeten rendement van de ketel.",
           "gas_price_kwh": "Wat een kWh gas je kost, met transport en taksen (hybrides). Leeg = de gasprijs van het Energie-dashboard."
         }
+      },
+      "trim_settings": {
+        "title": "Comfortcorrectie (voorbeeld)",
+        "description": "De ingebouwde regeling staat uit. Deze waarden veranderen je automatisering of warmtepomp niet. Revisie {revision} · Blueprint {version}. Revisie 0 toont de oorspronkelijke instellingen en standaardwaarden. Latere revisies tonen je opgeslagen voorkeuren. Dit voorbeeld past geen geleerde grenzen of apparaatlimieten toe.",
+        "data": {
+          "target_temp": "Vaste kamertemperatuur",
+          "follow_room_setpoint": "Volg de ingestelde kamertemperatuur indien beschikbaar",
+          "deadband": "Dode band kamertemperatuur",
+          "house_settings": "Adaptieve woninginstellingen gebruiken",
+          "min_offset": "Minimale correctie",
+          "max_offset": "Maximale correctie",
+          "min_lwt": "Minimale aanvoertemperatuur",
+          "max_lwt": "Maximale aanvoertemperatuur",
+          "cooldown_hours": "Minimale tijd tussen wijzigingen",
+          "min_write_budget": "Minimaal resterend schrijfbudget",
+          "follow_advice": "Advies volgen",
+          "pause_while_learning": "Pauzeren tijdens het leren",
+          "notify_steps": "Melding bij aanpassingen",
+          "notify_problems": "Melding bij problemen"
+        },
+        "data_description": {
+          "target_temp": "Terugvalwaarde als er geen kamersetpunt beschikbaar is.",
+          "follow_room_setpoint": "Gebruik bij voorkeur het setpunt van de thermostaat of DCM.",
+          "deadband": "Toegestane afwijking aan beide kanten van het doel.",
+          "house_settings": "Geef de voorkeur aan adaptieve grenzen uit het woningprofiel. Zet uit voor handmatige instellingen.",
+          "min_offset": "Grootste toegestane verlaging.",
+          "max_offset": "Grootste toegestane verhoging.",
+          "min_lwt": "Ondergrens voor de aanvoertemperatuur.",
+          "max_lwt": "Bovengrens voor de aanvoertemperatuur.",
+          "cooldown_hours": "Wachttijd tussen twee aanpassingen.",
+          "min_write_budget": "Minimaal aantal resterende schrijfacties op de bridge vóór een wijziging.",
+          "follow_advice": "Gebruik het voorspellingsadvies als het is ingeschakeld en beschikbaar is.",
+          "pause_while_learning": "Vermijd aanpassingen tijdens het inleren van de stooklijn.",
+          "notify_steps": "Voorkeur voor meldingen over afzonderlijke stappen.",
+          "notify_problems": "Voorkeur voor waarschuwingen bij mislukte correcties."
+        }
       }
     },
     "error": {
-      "invalid_profile": "Deze waarden zijn niet opgeslagen: {problem}"
+      "invalid_profile": "Deze waarden zijn niet opgeslagen: {problem}",
+      "trim_limits": "Controleer de stapgrootte en zorg dat de minimale aanvoertemperatuur niet hoger is dan de maximale."
+    },
+    "abort": {
+      "trim_unavailable": "Geen overeenkomende P1/P2-kopie beschikbaar. Bekijk de comfortcorrectie in Planner en controleer of de oorspronkelijke automatisering en de bridge nog beschikbaar en ongewijzigd zijn.",
+      "trim_changed": "De kopie kon niet worden gecontroleerd of opgeslagen. Open de voorkeuren opnieuw en controleer de huidige instellingen."
     }
   },
   "entity": {
