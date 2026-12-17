@@ -120,6 +120,8 @@
 
 ### Fixed
 
+- Daily Summary shows dates with defrost or backup heat even when no
+  cycles were recorded, without adding cycle history (#1035).
 - Performance Model Profile handles a pending Add point when the panel
   closes or the selected heat pump changes, without clearing a newer draft (#1059).
 
