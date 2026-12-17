@@ -120,6 +120,9 @@
 
 ### Fixed
 
+- Reports → Events shows localized alert types and readable fallback labels
+  without changing recorded alerts or their counts (#1045).
+
 - Recheck that Comfort Trim is still enabled in Ask mode for the same
   installation before accepting and triggering an approval (#1159).
 
