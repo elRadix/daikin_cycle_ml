@@ -1,0 +1,322 @@
+"""Automatic per-function migration and native execution behind a qualified installation port.
+
+One observed transition per pass. The installation provides independent evidence,
+never a caller-supplied HA service, target override or implicit permission.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import sqlite3
+import time
+from contextlib import closing
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict, dataclass, field, replace
+from typing import Any, Protocol
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+
+from .engine.native_feature_inventory import FeatureCopy, inventory
+from .engine.native_heat_plan import _fresh, room_advice
+from .native_actions import Change, Conditions, ORDER, plan, supported
+from .native_archive import recover
+from .native_journal import Journal, digest, encode
+from .native_profiles import CATALOG, CURVE, GUARD, HOT, KEY, MILD, ROOM
+from .native_provider import Blocked, require
+
+PREFIX = "native.runtime.functions.1."
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """Snapshot from the installation adapter. No field adapter is qualified by default."""
+    entry: str
+    scope: str
+    device: str
+    instance: str
+    mode: str
+    legacy: str
+    conditions: Conditions
+    references: tuple[tuple[str, str], ...] = ()
+    qualified: bool = False
+    rollout: bool = False
+    continuity: bool = False
+    exclusive: bool = False
+    drained: bool = False
+    independent: bool = False
+    permitted: bool = False
+    reserve: int = 0
+    generation: int = 0
+    approved: str = ""
+    approved_at: float = 0
+    return_due: bool = False
+    rollback: bool = False
+    cleanup: bool = False
+
+
+class Port(Protocol):
+    def read(self) -> Evidence: ...
+    def offer(self, ticket: str, change: Change, returning: bool) -> None: ...
+    async def legacy(self, operation: str, original: dict[str, Any]) -> None: ...
+    async def send(self, service: str, payload: dict[str, Any]) -> None: ...
+
+
+@dataclass(frozen=True)
+class Services:
+    """HA transport. Only the trusted installation may supply a reader and a managed editor."""
+    hass: HomeAssistant
+    read: Callable[[], Evidence]
+    edit: Callable[[str, dict[str, Any]], Awaitable[None]]
+    offer: Callable[[str, Change, bool], None]
+
+    async def legacy(self, operation: str, original: dict[str, Any]) -> None:
+        entity = original["instance"]
+        if operation in ("disable", "enable") and entity.startswith("automation."):
+            action = "turn_off" if operation == "disable" else "turn_on"
+            await self.send("automation." + action, {"entity_id": entity})
+        else:
+            # Scripts have no persistent turn_off. Only a supported editor can fence them.
+            await self.edit(operation, original)
+
+    async def send(self, service: str, payload: dict[str, Any]) -> None:
+        domain, operation = service.split(".")
+        async with asyncio.timeout(10):
+            await self.hass.services.async_call(domain, operation, payload, blocking=True)
+
+
+@dataclass
+class State:
+    binding: str
+    phase: str = "legacy"
+    revision: int = 0
+    changes: list[dict[str, Any]] = field(default_factory=list)
+    count: int = 0
+    pending: int = 0
+    sent: float = 0
+    generation: int = 0
+    last: str = ""
+    held_since: float = 0
+    until: float = 0
+    returning: bool = False
+
+
+def record(journal: Journal, name: str, live: Evidence) -> tuple[FeatureCopy, dict[str, Any], State]:
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True)) as db:
+        data = recover(db, journal.entry, live.scope)
+        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (KEY,)).fetchone()
+        checksum, text = json.loads(row[0])
+        profiles = json.loads(text)
+        require(checksum == digest(text) and profiles["entry"] == journal.entry
+                and profiles["profiles"][name]["scope"] == live.scope
+                and profiles["profiles"][name]["previous"] is None, "profile_changed")
+        saved = db.execute("SELECT value_json FROM model_state WHERE key=?", (PREFIX+name,)).fetchone()
+    use = data["original"]["use_blueprint"]
+    item = inventory(journal.entry, data["instance"], use["path"], data["artifact"].encode(),
+                     data["enabled"], use.get("input", {}))
+    require(item and item.digest == CATALOG[name] and item.enabled and live.instance == item.instance,
+            "original_changed")
+    assert item
+    item = item.associate(journal.entry, "main", frozenset(live.references))
+    require(item is not None, "reference_changed")
+    assert item
+    inputs = dict(item.inputs)
+    require(live.entry == journal.entry and live.mode == inputs["run_mode"] and live.device
+            and live.mode in ("advise", "act", "ask"), "authority_changed")
+    c = live.conditions
+    binding = digest(encode([name, live.entry, live.device, live.scope, c.targets, c.role, c.backend]))
+    require(supported(item, c), "unsupported_mapping")
+    state = State(binding)
+    if saved:
+        checksum, text = json.loads(saved[0])
+        state = State(**json.loads(text))
+        require(checksum == digest(text) and state.binding == binding, "route_changed")
+    return item, data, state
+
+
+def save(journal: Journal, name: str, previous: str, state: State) -> None:
+    key = PREFIX+name
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (key,)).fetchone()
+        require((row and row[0] == encode([digest(previous), previous])) or (not row and not state.revision),
+                "stale_transition")
+        state.revision += 1
+        payload = encode(asdict(state))
+        db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                   (key, encode([digest(payload), payload]), time.time()))
+
+
+async def advance(journal: Journal, name: str, port: Port, now: float, live: Evidence,
+                  profile: dict[str, Any], current: Callable[[], None]) -> str:
+    c = live.conditions
+    require(live.qualified and live.rollout and live.continuity and live.exclusive and live.independent
+            and c.frame.entry == journal.entry and c.frame.zone == "main" and live.generation > 0
+            and 0 <= now - c.frame.observed <= 120, "unqualified")
+    item, original, state = await journal.hass.async_add_executor_job(record, journal, name, live)
+    previous = encode(asdict(state))
+
+    async def persist() -> None:
+        current()
+        await journal.hass.async_add_executor_job(save, journal, name, previous, state)
+        current()
+
+    async def lifecycle(action: str, phase: str) -> str:
+        state.phase = phase
+        await persist()
+        await port.legacy(action, original)
+        return phase
+
+    current()
+    phase = state.phase
+    require(phase != "recovery", "recovery_required")
+    if phase == "restored":
+        return "restored"
+    if phase == "legacy":
+        require(profile["source"] == "imported" and not profile["reason"]
+                and profile["scope"] == live.scope, "profile_changed")
+        require(live.mode == "advise" or live.permitted, "protected")
+        require(live.legacy == "enabled" and live.drained and not live.rollback, "legacy_busy")
+        return await lifecycle("disable", "disabling")
+    if phase in ("disabling", "deleting", "recreating", "enabling"):
+        expected, after = {"disabling": ("disabled", "native"), "deleting": ("absent", "removed"),
+                           "recreating": ("disabled", "native"), "enabling": ("enabled", "restored")}[phase]
+        require(live.legacy == expected and live.drained, "handoff_unconfirmed")
+        state.phase = after
+        await persist()
+        return after
+    require(live.drained and live.legacy == ("absent" if phase == "removed" else "disabled"),
+            "conflicting_owner")
+    if not state.changes:
+        if live.rollback:
+            if phase == "removed":
+                return await lifecycle("recreate_disabled", "recreating")
+            return await lifecycle("enable", "enabling")
+        if live.cleanup and phase == "native":
+            return await lifecycle("remove_disabled", "deleting")
+        if live.mode == "advise":
+            return "advisory"
+    return await execute(live, item, state, port, now, persist)
+
+
+async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, now: float,
+                  persist: Callable[[], Awaitable[None]]) -> str:
+    c, name = live.conditions, item.feature
+    values = dict(zip(c.targets, c.readings, strict=True))
+    prefs = dict(item.inputs)
+    if state.pending:
+        if live.generation <= state.generation or c.frame.observed <= state.sent:
+            if now - state.sent > 120:
+                state.phase = "recovery"
+                await persist()
+                return "readback_timeout"
+            return "waiting_readback"
+        state.count += state.pending
+        state.pending = 0
+        if now - state.sent > 120 or not matches(values, state):
+            state.phase = "recovery"
+        elif not state.count:
+            state.changes = []
+            state.returning = False
+        elif state.count == len(state.changes):
+            state.held_since = now
+        await persist()
+        return state.phase if state.phase == "recovery" else "confirmed"
+    if not matches(values, state):
+        state.phase = "recovery"
+        await persist()
+        return "manual_takeover"
+    if not state.changes:
+        steps = plan(item, c, now)
+        if not steps:
+            return "idle"
+        state.changes = [asdict(step) for step in steps]
+        state.until = c.slot.end if c.slot else 0
+        if name == HOT and c.role == "schedule":
+            from .engine import dhw_move
+            state.until = dhw_move.decide(now=now, **c.move)["move"]["until_ts"]
+    if state.count == len(state.changes):
+        release = live.return_due or (state.until > 0 and now >= state.until)
+        if name == GUARD:
+            release = not c.frame.learning and c.settled
+        if name == ROOM:
+            stopped = state.changes[0]["after"] == "off"
+            dwell = prefs["min_off_minutes" if stopped else "min_on_minutes"]
+            opposite = "consider_start" if stopped else "consider_stop"
+            release = now - state.held_since >= dwell * 60 and room_advice(c.frame, (item,), now) == opposite
+        if name == MILD:
+            release = (now - state.held_since >= prefs["min_hold_minutes"] * 60 and
+                       (c.frame.outdoor_c <= prefs["turnover_fallback"] or c.frame.room_c <= prefs["target_temp"]))
+        if not release and not live.rollback:
+            return "holding"
+        state.returning = True
+    if live.rollback or (name == GUARD and state.count and not c.frame.learning and c.settled):
+        state.returning = True
+    require(live.permitted and _fresh(replace(c.frame, learning=False) if name == GUARD else c.frame, now),
+            "protected")
+    if not state.returning:
+        require(live.reserve >= 2 * len(state.changes) - state.count + int(prefs.get("min_write_budget", 0)),
+                "write_reserve")
+        if state.count:
+            initial = {s["entity"]: s["before"] for s in state.changes}
+            before = replace(c, readings=tuple(initial.get(t, v) for t, v in values.items()))
+            require([asdict(step) for step in plan(item, before, now)] == state.changes,
+                    "plan_changed")
+    else:
+        require(live.reserve >= state.count, "return_reserve")
+    index = state.count - 1 if state.returning else state.count
+    command = Change(**state.changes[index])
+    ticket = digest(encode([state.binding, state.revision, state.changes, index, state.returning,
+                            c.frame.revision, c.curve_request]))
+    if live.mode == "ask" and (live.approved != ticket or not 0 <= now - live.approved_at <= 30):
+        port.offer(ticket, command, state.returning)
+        return "ask:" + ticket
+    if name == CURVE and not state.returning:
+        require(live.reserve > 50, "curve_budget")
+    if name == CURVE and not state.count:
+        require(c.curve_request != state.last, "already_applied")
+        state.last = c.curve_request
+    state.pending = -1 if state.returning else 1
+    state.sent, state.generation = now, live.generation
+    await persist()
+    await port.send(*command.service(state.returning))
+    return "returning" if state.returning else "sending"
+
+
+def matches(values: dict[str, Any], state: State) -> bool:
+    return all(values[step["entity"]] == (step["after"] if i < state.count else step["before"])
+               for i, step in enumerate(state.changes))
+
+
+async def sweep(journal: Journal, profiles: dict[str, Any], ports: dict[str, Port], now: float,
+                active: Callable[[], bool] | None = None) -> dict[str, str]:
+    """Run on startup and subsequent native scans. A missing adapter cannot grant control."""
+    result: dict[str, str] = {}
+    by_target: dict[str, list[str]] = {}
+    snapshots: dict[str, Evidence] = {}
+    routes = ports.copy()
+    for key, port in routes.items():
+        snapshots[key] = port.read()
+        for target in snapshots[key].conditions.targets:
+            by_target.setdefault(target, []).append(key)
+    fingerprints = {key: encode(asdict(value)) for key, value in snapshots.items()}
+
+    def current() -> None:
+        require((active is None or active()) and routes == ports and all(
+            encode(asdict(port.read())) == fingerprints[key] for key, port in routes.items()), "installation_changed")
+
+    for name in ORDER:
+        if name not in routes:
+            row = profiles[name]
+            result[name] = row["reason"] or ("qualification_required" if row["source"] == "imported" else "no_original")
+            continue
+        try:
+            live = snapshots[name]
+            require(all(len(by_target[t]) == 1 for t in live.conditions.targets),
+                    "resource_in_use")
+            result[name] = await advance(journal, name, routes[name], now, live, profiles[name], current)
+        except Blocked as error:
+            result[name] = str(error)
+        except (ValueError, IndexError, KeyError, TypeError, sqlite3.Error, OSError, HomeAssistantError):
+            result[name] = "recovery_required"
+    return result

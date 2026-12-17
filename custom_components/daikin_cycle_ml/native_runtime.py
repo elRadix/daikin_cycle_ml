@@ -24,6 +24,7 @@ from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
 from . import native_profiles as profiles, native_decisions, native_notice, native_background
+from .native_fleet import Port, sweep
 from .native_journal import Journal, Record, encode
 from .native_planning import horizon, opportunities
 from .native_feedback import SensorCommission
@@ -102,6 +103,9 @@ class NativeRuntime:
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, tracker: Any) -> None:
         self.hass, self.entry, self.tracker = hass, entry, tracker
+        # Only installation adapters with independent role evidence may register.
+        # No HA setting, blueprint input or dashboard request can populate this map.
+        self.function_ports: dict[str, Port] = {}
         self.generation = uuid4().hex
         self.offer = ("", "", 0.0)
         self.journal = Journal(hass, _per_entry_db_path(hass, entry.entry_id), entry.entry_id)
@@ -174,6 +178,7 @@ class NativeRuntime:
     @callback
     def stop(self) -> None:
         self.stopped = True
+        self.function_ports.clear()
         self.detach()
 
     @callback
@@ -289,6 +294,11 @@ class NativeRuntime:
         try:
             view, enabled = await profiles.update(self.journal, cycle, items, instances, {})
             rows = view["profiles"]
+            ports = self.function_ports
+            outcomes = await sweep(self.journal, rows, ports, time.time(),
+                                   lambda: self.current() and self.function_ports is ports
+                                   and not self.transfer and not (row and row.autonomy))
+            status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
             deferred = {k: v["reason"] for k, v in rows.items() if v["reason"]}
             imported = sum(v["source"] == "imported" for v in rows.values())
             state = "deferred" if deferred else "imported" if imported else "ready"
