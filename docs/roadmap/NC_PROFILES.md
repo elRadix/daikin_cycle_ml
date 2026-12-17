@@ -126,6 +126,10 @@ Comfort Trim ownership notification confirms a verified handoff or
 rollback. If recovery is required, review the original and pending
 commands before enabling either writer.
 
+See [native execution and migration](NC_FUNCTIONS.md) for the seven
+additional roles tested with simulated endpoints and the remaining
+field qualification requirements.
+
 ## Reproduce the checks
 
 ```sh

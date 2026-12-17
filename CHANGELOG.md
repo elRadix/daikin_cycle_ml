@@ -4,6 +4,10 @@
 
 ### Added
 
+- Native Control reviews seven additional blueprint functions and
+  supports automatic handoff, verified return and rollback with
+  simulated endpoints. Field adapters remain disabled (#1086).
+
 - Planner & Control 2.20.0 includes native advice settings, private
   approval details, decline and recovery in one dashboard. Existing
   standalone controls remain available at 1.2.0 (#1233).
