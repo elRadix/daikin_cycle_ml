@@ -207,7 +207,8 @@ minutes.
 
 **P1/P2 preview in beta.** Under **Configure → Comfort Trim preferences
 (preview)** you can edit a separate copy of the room target, limits, waiting
-time, write budget, adaptive settings and notifications. Revision 0 uses
+time, write budget, adaptive settings and notifications. The legacy blueprint mode is shown separately from
+**Native control: Off** and cannot be changed here. Revision 0 uses
 your original inputs and that blueprint version’s defaults. Saving creates
 a new revision in this entry’s local database. Removing the entry deletes
 the copies. The original automation keeps its own settings and enabled

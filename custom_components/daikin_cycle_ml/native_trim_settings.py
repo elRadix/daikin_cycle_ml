@@ -31,6 +31,7 @@ EDITABLE = frozenset({
 @dataclass(frozen=True)
 class Settings:
     version: str
+    legacy_mode_key: str
     specs: tuple[InputSpec, ...]
     values: dict[str, Any] = field(repr=False)
     original: str = field(repr=False)
@@ -65,7 +66,7 @@ def _load(path: Path, base: Settings) -> Settings | None:
     if (type(revision) is not int or revision < 1 or not base.valid(values)
             or raw != base.encode(values, revision)):
         return None
-    return Settings(base.version, base.specs, values, base.original, raw)
+    return Settings(base.version, base.legacy_mode_key, base.specs, values, base.original, raw)
 
 
 async def async_settings(hass: HomeAssistant, entry: ConfigEntry) -> Settings | None:
@@ -80,9 +81,17 @@ async def async_settings(hass: HomeAssistant, entry: ConfigEntry) -> Settings | 
     route = _registry_route(hass, entry, cycle, item)
     if route is None:
         return None
-    prefs = [p for p in item.inventory.preferences if p.spec.name in EDITABLE]
+    inventory = item.inventory
+    prefs = [p for p in inventory.preferences if p.spec.name in EDITABLE]
+    mode = next((p for p in inventory.preferences if p.spec.name == "run_mode"), None)
+    if mode is None:
+        legacy_mode_key = "undeclared"
+    elif mode.explicit:
+        legacy_mode_key = str(mode.value)
+    else:
+        legacy_mode_key = f"{mode.value}_default"
     try:
-        base = Settings(item.inventory.version, tuple(p.spec for p in prefs),
+        base = Settings(inventory.version, legacy_mode_key, tuple(p.spec for p in prefs),
                         {p.spec.name: p.value for p in prefs}, _record(route, item), None)
         current = await hass.async_add_executor_job(_load, _per_entry_db_path(hass, entry.entry_id), base)
     except (sqlite3.Error, OSError, TypeError, ValueError, KeyError, RecursionError):

@@ -1449,6 +1449,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
 
     async def async_step_trim_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Edit an inert, source-bound copy only. Do not reload or change the entry."""
+        from homeassistant.helpers.translation import async_get_translations
+
         from .native_trim_settings import async_save_settings, async_settings  # noqa: PLC0415
 
         entry = self.config_entry
@@ -1470,9 +1472,13 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 _num(*spec.grid, unit=spec.unit) if spec.grid else selector.BooleanSelector()
             for spec in current.specs
         }
+        messages = await async_get_translations(self.hass, self.hass.config.language, "common", [DOMAIN])
+        legacy_mode = messages[f"component.{DOMAIN}.common.trim_legacy_mode_{current.legacy_mode_key}"]
         return self.async_show_form(
             step_id="trim_settings", data_schema=vol.Schema(schema), errors=errors,
-            description_placeholders={"version": current.version, "revision": str(current.revision)},
+            description_placeholders={
+                "version": current.version, "revision": str(current.revision), "legacy_mode": legacy_mode,
+            },
         )
 
     async def async_step_model_profile(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

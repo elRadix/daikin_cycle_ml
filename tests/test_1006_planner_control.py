@@ -120,7 +120,7 @@ def test_planner_control_entry_path_and_legacy_settings_in_chromium(tmp_path):
     assert result["native"] == "/config/automation/edit/linked"
     assert result["draft"] == "/config/blueprint/dashboard" and result["noYAML"]
     assert "Native control stays off." in result["trimStatus"]
-    assert "Current settings match the first copy." in result["trimStatus"]
+    assert "Current settings match the first private copy. This does not confirm migration." in result["trimStatus"]
     assert "Your Home Assistant automation was not changed." in result["trimStatus"]
     assert result["chosen"] == result["back"] == "control"
     assert result["read"] == [{"type": "daikin_cycle_ml/planner_automation", "entry_id": "dcm-entry",
@@ -144,7 +144,7 @@ function render(lang, row) {
 }
 const valid = {effective:"off", reason:"binding_pending", version:"1.9.3", total:28, explicit:3};
 const rows = [{...valid, snapshot:"saved"}, {...valid, snapshot:"changed", version:"1.5.3", total:27}, {...valid, reason:"conflicting_instances"},
-              {...valid, version:"<script>"}, {...valid, effective:"act"}, undefined];
+              {...valid, version:"<script>"}, {...valid, effective:"act"}, undefined, {...valid, snapshot:"unverified"}];
 process.stdout.write(JSON.stringify(D.langs.map(lang => rows.map(row => render(lang,row)))));
 """
     payload = {"files": [str(card.FRONT / f) for f in ("dcm-planner-model.js", "dcm-planner-control.js")],
@@ -153,7 +153,7 @@ process.stdout.write(JSON.stringify(D.langs.map(lang => rows.map(row => render(l
                           capture_output=True, text=True, timeout=15, check=True)
     localized = json.loads(proc.stdout)
     assert len({row[0] for row in localized}) == 4
-    for current, older, conflict, invalid, unsafe, missing in localized:
+    for current, older, conflict, invalid, unsafe, missing, unverified in localized:
         assert "1.9.3" in current and "25" in current
         assert "data-trim-copy" in current and "data-trim-copy" in older and "data-trim-copy" not in conflict
         assert "1.5.3" in older and "24" in older
@@ -164,3 +164,6 @@ process.stdout.write(JSON.stringify(D.langs.map(lang => rows.map(row => render(l
         assert "not changed" in localized[0][0]
         assert "migration complete" not in localized[0][0].lower()
         assert not unsafe and not missing
+        assert "data-trim-copy" in unverified and unverified != current
+    assert "could not be verified" in localized[0][-1]
+    assert "does not confirm migration" in localized[0][0]

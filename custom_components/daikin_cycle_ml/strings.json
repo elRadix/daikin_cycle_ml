@@ -1,4 +1,11 @@
 {
+  "common": {
+    "trim_legacy_mode_undeclared": "Not declared by this blueprint version",
+    "trim_legacy_mode_act_default": "Act (version default)",
+    "trim_legacy_mode_act": "Act (configured)",
+    "trim_legacy_mode_advise": "Advise (configured)",
+    "trim_legacy_mode_ask": "Ask (configured)"
+  },
   "config": {
     "abort": {
       "already_configured": "Already configured",
@@ -1191,7 +1198,7 @@
       },
       "trim_settings": {
         "title": "Comfort Trim preferences (preview)",
-        "description": "Native control is off. These values do not change your automation or heat pump. Revision {revision} · Blueprint {version}. Revision 0 shows the original settings and defaults. Later revisions show your saved preferences. No learned or hardware limits are applied in this preview.",
+        "description": "Legacy blueprint mode: {legacy_mode}. Native control is off. These values do not change your automation or heat pump. Revision {revision} · Blueprint {version}. Revision 0 shows the original settings and defaults. Later revisions show your saved preferences. No learned or hardware limits are applied in this preview.",
         "data": {
           "target_temp": "Fixed room target",
           "follow_room_setpoint": "Follow room setpoint when available",
