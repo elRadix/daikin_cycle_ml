@@ -304,3 +304,84 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     proc = subprocess.run(["node", "-e", script], input=json.dumps(data), timeout=80,
                           text=True, capture_output=True, check=False)
     assert proc.returncode == 0, proc.stderr
+
+
+@pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
+def test_planner_only_sessions(tmp_path):
+    fixture, _ = _control_home()
+    recorded = json.loads((Path(__file__).parent / "fixtures/card_states_427.json").read_text())
+    for entity in (CONTROL, SENSOR):
+        fixture["states"][entity]["attributes"] = {**recorded["states"][entity]["attributes"],
+                                                    **fixture["states"][entity]["attributes"]}
+    fixture["states"] = {**recorded["states"], **fixture["states"]}
+    fixture["states"][CONTROL]["attributes"]["native_control"]["planner_api"] = 1
+    data = {"fixture": fixture, "cycle": SENSOR, "out": os.environ.get("DCM_BG_SHOTS", str(tmp_path)),
+            "files": [str(card.FRONT / n) for n in [*card.FILES, "dcm-native-commission.js"]]}
+    script = r"""
+const {chromium} = require("playwright"), fs = require("fs"), assert = require("node:assert/strict");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch();
+  for (const language of ["en","nl","fr","it"]) for (const width of [360,1040]) {
+    const p = await b.newPage({viewport:{width,height:960}});
+    p.setDefaultTimeout(4000);
+    const errors=[];
+    p.on("pageerror", e=>errors.push(e.message));
+    for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+    await p.evaluate(({D,language})=>{
+      const el = document.body.appendChild(document.createElement("daikin-planner-card"));
+      el.setConfig({default_tab:"control"});
+      const ctx = window.ctx={el,mode:"off",calls:[],stage:"ready"};
+      ctx.render = (entry,connected=true,admin=true) => {
+        const h=structuredClone(D.fixture);
+        h.devices.dcm.config_entry_id=h.states[D.cycle].attributes.configured_entry_id=entry;
+        el.hass={...h,language,connected,user:{id:"a",is_admin:admin},callWS:async m=>{
+          if(m.type!=="daikin_cycle_ml/native_commission") return {};
+          ctx.calls.push(m);
+          if(m.action==="planner_status") return {entry,mode:"off",state:ctx.stage,configured:"ask",
+            feedback:"sensor.report_"+entry,target:"number.target_"+entry,baseline:0,requested:1,
+            room:19,setpoint:21,ticket:"a".repeat(32),unit:"kelvin_delta",
+            ...(ctx.stage==="verified"?{enrolled:true,mode:"ask"}:{}),
+            ...(ctx.stage==="blocked"?{enrolled:true,reason:"uncertain_command",pending:true,stopping:true,recovery:"b".repeat(32)}:{})};
+          if(m.action==="save_profile") ctx.mode=m.mode;
+          if(m.action==="select_ask") ctx.stage="verified";
+          if(m.action==="ask_return") ctx.stage="blocked";
+          return {revision:1,profiles:{solar_boost:{mode:ctx.mode,effective:ctx.mode,
+            source:"native",scope:"solar",fields:{},values:{}}},review:{}};
+        }};
+        el._draw(true);
+      };
+      ctx.render("first");
+    },{D,language});
+    const editor=p.locator("dcm-native-preferences"), check=p.locator("[data-pc-check]");
+    await p.locator('[data-pc-native="decline"]').waitFor();
+    assert.match(await check.innerText(),/number.target_first/);
+    await p.evaluate(()=>ctx.el._set({tab:"settings"}));
+    await editor.locator("form select").selectOption("advise");
+    await editor.locator("form button").first().click();
+    await editor.locator('[role="status"]').waitFor();
+    await p.evaluate(()=>ctx.el._draw(true));
+    assert.equal(await editor.locator("form select").inputValue(),"advise");
+    await p.evaluate(()=>ctx.el._set({tab:"control"}));
+    await p.locator('[data-pc-native="decline"]').waitFor();
+    if(width===360) await check.screenshot({path:D.out+"/planner-"+language+".png"});
+    await p.evaluate(()=>ctx.render("first",false));
+    assert.equal(await check.count(),0);
+    await p.evaluate(()=>ctx.render("second",true,false));
+    assert.equal(await p.locator("[data-pc-native]").count(),0);
+    await p.evaluate(()=>ctx.render("second"));
+    await p.locator('[data-pc-native="select_ask"]').waitFor();
+    assert.doesNotMatch(await check.innerText(),/number.target_first/);
+    for(const action of ["select_ask","ask_return"]) await p.locator('[data-pc-native="'+action+'"]').click();
+    await p.locator('[data-pc-native="reconcile_stopped"]').waitFor();
+    assert.deepEqual(await p.evaluate(()=>ctx.calls.filter(c=>!["planner_status","read_profiles"].includes(c.action))
+      .map(c=>[c.action,c.entry_id])),[["save_profile","first"],["select_ask","second"],["ask_return","second"]]);
+    assert.deepEqual(errors,[]);
+    await p.close();
+  }
+  await b.close();
+})().catch(err=>{console.error(err);process.exit(1)});
+"""
+    proc = subprocess.run(["node", "-e", script], input=json.dumps(data), timeout=100,
+                          text=True, capture_output=True, check=False)
+    assert proc.returncode == 0, proc.stderr

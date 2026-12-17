@@ -41,6 +41,17 @@ choose native control.
   If a command is uncertain, check the device locally. Do not retry or
   enable a second controller. See [recovery](NC_UNATTENDED.md).
 
+## Reviewing a request in Planner
+
+Control refreshes private details for administrators while open. Verify
+the installation, target, measured feedback channel, proposed change and
+return conditions. A displayed offer expires after 90 seconds. Declining
+suppresses the unchanged offer for 90 seconds and sends no equipment
+command. Declining a return leaves the current adjustment in place.
+A later return needs fresh feedback and a new decision. An accepted Ask
+step must start within 30 seconds. Changing installation or disconnecting
+clears the displayed session. On reconnect, review the current status.
+
 ## Optional supervised trial for existing installations
 
 **An approved trial can change the heat pump.** The installed integration

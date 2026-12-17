@@ -107,6 +107,7 @@ async def test_live_commission(hass, tmp_path, monkeypatch, freezer, backend, mo
         if mode == "act":
             await runtime.journal.advance(await runtime.journal.read(), "restored")
         info = await call(hass, entry, "review", feedback=sensor)
+        assert (await call(hass, entry, "planner_status"))["feedback"] == sensor
         assert info["backend"] == backend and info["mode"] == mode and not writes
         assert hass.states.is_state("automation.nc1", "on")
         before, wanted = info["original"], info["requested"]
@@ -229,6 +230,7 @@ async def test_budget_and_manual_takeover(hass, tmp_path, monkeypatch, freezer):
     entry, runtime, sensor, publish, writes, gate = await pilot(hass, tmp_path, monkeypatch, freezer, "onecta", "act")
     try:
         info = await call(hass, entry, "review", feedback=sensor)
+        assert (await call(hass, entry, "planner_status"))["feedback"] == sensor
         site = runtime.provider
         cycle = site.cycle()
         quota = "sensor.onecta_quota"

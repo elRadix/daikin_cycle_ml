@@ -103,6 +103,7 @@ class NativeRuntime:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, tracker: Any) -> None:
         self.hass, self.entry, self.tracker = hass, entry, tracker
         self.generation = uuid4().hex
+        self.offer = ("", "", 0.0)
         self.journal = Journal(hass, _per_entry_db_path(hass, entry.entry_id), entry.entry_id)
         self.lock: asyncio.Lock = hass.data.setdefault("daikin_cycle_ml.native_lock", asyncio.Lock())
         self.provider: Provider | None = None
@@ -235,6 +236,7 @@ class NativeRuntime:
         status: dict[str, Any] = {"mode": "off", "phase": "recovery_required" if row else "no_source"}
         cycles = _cycle_states(self.hass)
         cycle = cycles.get(self.entry.entry_id)
+        status["planner_api"] = 1
         status["commissioning"] = {"state": "blocked", "reason": "unverified_source"}
         if cycle is None:
             return status

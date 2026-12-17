@@ -64,7 +64,7 @@ requires confirmation before starting another cycle.
 
 ## Stop and recovery
 
-Select **Stop unattended control** to prevent new adjustments. Loss of
+Select **Stop automatic control** in Planner or **Stop unattended control** on the older card to prevent new adjustments. Loss of
 administrator rights also initiates stopping. Verify the physical baseline,
 the absence of pending commands and the restored original automation.
 Enabling again requires another supervised trial.
@@ -80,7 +80,8 @@ storage or turn on competing controllers.
 2. If automatic return is blocked, reconcile the value locally. Verify on
    the equipment that the original value is stable. Keep the original
    automation off while a command remains open.
-3. For an open command, select **Verify an already completed local return**
+3. For an open command, select **Verify local recovery** in Planner or
+   **Verify an already completed local return** on the older card
    and enter the measured original value. This records the manual recovery
    without writing to equipment. HA requires matching readings and fresh
    feedback after stop. It rechecks ownership before restoring the original.
