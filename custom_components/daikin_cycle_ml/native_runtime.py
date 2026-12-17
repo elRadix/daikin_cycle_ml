@@ -1,0 +1,246 @@
+"""One HA entry's native lifecycle. Discovery never enrolls hardware."""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.start import async_at_started
+
+from .engine.native_feature_advice import Opportunity, comparison, learning_changes
+from .engine.native_feature_inventory import FeatureCopy, inventory
+from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
+from .native_execution import FEATURE
+from .native_journal import Journal, Record, encode
+from .native_planning import horizon, opportunities
+from .native_feedback import SensorCommission
+from .native_migration import Editor, Transfer
+from .native_trim_discovery import InstalledTrim
+from .storage.migration import _per_entry_db_path
+
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _installed(root: Path, entry: str, sensor: str, instances: dict[str, dict[str, Any]]) -> tuple[FeatureCopy, ...]:
+    """Read only fixed official paths. Never render templates from a capture."""
+    result = []
+    guards: list[FeatureCopy] = []
+    for name, info in instances.items():
+        path = f"daikin_cycle_ml/{info['blueprint']}.yaml"
+        file = root / info["domain"] / path
+        if file.resolve() != file or not file.is_file():
+            continue
+        with file.open("rb") as stream:
+            raw = stream.read(262145)
+        item = inventory(entry, name, path, raw, info["enabled"], json.loads(encode(info["inputs"])))
+        if item is not None:
+            if item.feature == "learning_phase_guard":
+                guards.append(item)
+                continue
+            refs = frozenset((key, ref) for key, ref in item.references if
+                             (key == "dcm_sensor" and ref == sensor) or
+                             (key in ("offset_entity", "esp_target_entity", "control_entity", "climate_entity")
+                              and ref == info["target"] and info["target_unique_entry"] == entry))
+            associated = item.associate(entry, "main", refs)
+            if associated is not None:
+                result.append(associated)
+    # Resolve guard membership only against verified local automations.
+    local = {item.instance for item in result}
+    for guard in guards:
+        refs = frozenset((key, ref) for key, ref in guard.references if
+                         (key == "dcm_sensor" and ref == sensor) or (key == "automations" and ref in local))
+        associated = guard.associate(entry, "main", refs)
+        if associated is not None:
+            result.append(associated)
+    return tuple(result)
+
+
+def _advice(frame: Frame, items: tuple[FeatureCopy, ...], now: float, blocked: frozenset[str],
+            signals: dict[str, Opportunity], horizon: Horizon | None) -> dict[str, Any]:
+    selected = tuple(i for i in items if i.instance not in blocked)
+    result: dict[str, Any] = {"room": room_advice(frame, selected, now)}
+    for item in selected:
+        if item.feature == "learning_phase_guard":
+            running = frozenset(i.instance for i in selected if i.enabled)
+            result["learning_pause_count"] = len(learning_changes(
+                frame, item, now, running=running, paused_here=frozenset(), settled=False))
+        slot = signals.get(item.instance)
+        if slot and sum(i.enabled and i.feature == item.feature for i in items) == 1:
+            value = comparison(frame, item, slot, now)
+            if value is not None:
+                result[item.feature] = value
+    if horizon is not None and horizon.frame == frame and horizon.copies == items:
+        live = replace(horizon, blocked_instances=horizon.blocked_instances | blocked)
+        review = review_horizon(live, now)
+        action = review.current(live, now)
+        if action is not None:
+            result["next"] = {"kind": action.kind, "start": action.start, "end": action.end}
+        result["joint"] = review.reason
+    return result
+
+
+class NativeRuntime:
+    """A load generation owns its own callbacks. Recovered records grant no permission."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, tracker: Any) -> None:
+        self.hass, self.entry, self.tracker = hass, entry, tracker
+        self.journal = Journal(hass, _per_entry_db_path(hass, entry.entry_id), entry.entry_id)
+        self.lock: asyncio.Lock = hass.data.setdefault("daikin_cycle_ml.native_lock", asyncio.Lock())
+        self.transfer: Transfer | None = None
+        self.status: dict[str, Any] = {"mode": "off", "phase": "starting"}
+        self.task: asyncio.Task[None] | None = None
+        self.unsubscribe: Callable[[], None] | None = None
+        self.stopped = self.dirty = False
+
+    @callback
+    def commission(self, site: SensorCommission, editor: Editor | None = None) -> None:
+        """Attach independently verified evidence for this load only."""
+        def attached() -> bool:
+            from .control import discover_instances
+
+            selected = site.selection()
+            inventory = discover_instances(self.hass)
+            original = inventory.get(selected.automation_id, {})
+            aliases = original.get("targets", {selected.target})
+            return (self.current() and self.transfer is transfer
+                    and selected.automation_id not in self.tracker.blocked()
+                    and (not original or (original["target_unique_entry"] == self.entry.entry_id
+                                          and original["target"] == selected.target))
+                    and not any(i["enabled"] and name != selected.automation_id and i["targets"] & aliases
+                                for name, i in inventory.items()))
+
+        if self.stopped or site.hass is not self.hass:
+            raise ValueError("Invalid native entry")
+        if self.unsubscribe:
+            self.unsubscribe()
+        self.unsubscribe = async_track_state_change_event(self.hass, [site.sensor], self.schedule)
+        transfer = Transfer(self.hass, self.journal, attached, site, editor)
+        self.transfer = transfer
+        self.schedule()
+
+    def current(self) -> bool:
+        return (not self.stopped and self.hass.is_running and self.entry.state is ConfigEntryState.LOADED
+                and self.tracker is getattr(self.entry.runtime_data, "control", None))
+
+    @callback
+    def stop(self) -> None:
+        self.stopped = True
+        if self.unsubscribe:
+            self.unsubscribe()
+
+    @callback
+    def schedule(self, _: Any = None) -> None:
+        if self.current():
+            self.dirty = True
+            if self.task is None or self.task.done():
+                self.task = self.entry.async_create_background_task(self.hass, self.refresh(), "Native control review")
+
+    async def refresh(self) -> None:
+        async with self.lock:
+            while self.dirty and self.current():
+                self.dirty = False
+                try:
+                    self.status = await self.scan()
+                except Exception as error:
+                    # DB loss, cancellation of a device call or ambiguous ownership
+                    # must never enable a second writer or leak private configuration.
+                    if self.status["phase"] != "recovery_required":
+                        _LOGGER.warning("Native control paused for recovery (%s)", type(error).__name__)
+                    self.status = {"mode": "off", "phase": "recovery_required"}
+
+    async def scan(self) -> dict[str, Any]:
+        from .control import discover_instances
+        from .planner_automation import _cycle_states, async_trim_inventory
+
+        row = await self.journal.read()
+        status: dict[str, Any] = {"mode": "off", "phase": "recovery_required" if row else "no_source"}
+        cycles = _cycle_states(self.hass)
+        cycle = cycles.get(self.entry.entry_id)
+        if cycle is None:
+            return status
+        instances = {name: info for name, info in discover_instances(self.hass).items()
+                     if info["source_entry_id"] == self.entry.entry_id
+                     and info["inputs"].get("dcm_sensor") == cycle.entity_id
+                     and getattr(self.hass.data[info["domain"]].get_entity(name), "referenced_blueprint", None)
+                     == f"daikin_cycle_ml/{info['blueprint']}.yaml"}
+        items = await self.hass.async_add_executor_job(
+            _installed, Path(self.hass.config.path("blueprints")), self.entry.entry_id, cycle.entity_id, instances)
+        status["features"] = sorted(i.feature for i in items)
+        status["unverified"] = len(instances) - len(items)
+        transfer = self.transfer
+        if (row is None and any(i.feature == FEATURE for i in items)) or (
+                transfer and row and not row.removed and row.phase != "deleting"):
+            capture = await async_trim_inventory(self.hass, cycles, cycle, None)
+            if isinstance(capture, InstalledTrim) and self.current():
+                original = encode(dict(entity=capture.source.automation_id, enabled=capture.source.enabled,
+                                       config=capture.original, artifact=capture.source.blueprint.decode()))
+                if row is None:
+                    row = await self.journal.advance(Record(self.entry.entry_id, original), "shadow")
+                elif row.original != encode(dict(json.loads(original), enabled=json.loads(row.original)["enabled"])):
+                    return status
+            elif row:
+                return status
+        if not self.current() or self.hass.states.get(cycle.entity_id) is not cycle:
+            return status
+        status["phase"] = "monitoring"
+        if row:
+            if transfer and transfer is self.transfer:
+                before = row.phase
+                row = await transfer.advance(row)
+                # Re-read storage, inventory and authority between transitions. A
+                # pending observation without progress must yield to the event loop.
+                if row.phase != before:
+                    self.dirty = True
+                if transfer.owns(row):
+                    status["mode"] = row.mode
+            status["phase"] = row.phase
+            status["recovery_pending"] = bool(row.command or (row.phase == "active" and status["mode"] == "off") or row.phase not in ("shadow", "restored", "active"))
+            status["qualification"] = "unverified" if not self.transfer else "requires_current_evidence"
+        if items:
+            status.update(self.evaluate(cycles, cycle, items))
+        return status
+
+    def evaluate(self, cycles: dict[str, Any], cycle: Any, items: tuple[FeatureCopy, ...]) -> dict[str, Any]:
+        from .plan_builder import _joint_heat_reason
+
+        now = time.time()
+        coordinator = self.tracker.coordinator
+        auto = cycle.attributes["automation"]
+        snap = coordinator.data
+        day = getattr(coordinator, "day_plan", None) or {}
+        manual = any(now - change["ts"] <= 1800 for change in self.tracker.state["changes"])
+        frame = Frame(self.entry.entry_id, "main", int(cycle.last_updated.timestamp()*1000),
+                      int(day.get("now") or cycle.last_updated.timestamp()), snap.last_sample_ts,
+                      auto.get("room_c"), auto.get("outdoor_c"), auto.get("running"), auto.get("run_min"),
+                      auto.get("defrost"), auto.get("curve_learning"), manual,
+                      auto.get("safe_to_adjust") is True and not self.tracker.state.get("held"))
+        blocked = frozenset(self.tracker.blocked())
+        reason = _joint_heat_reason(coordinator, now)
+        forecast = None
+        if reason == "joint_model_unverified":
+            model = self.transfer.site.delivery(frame, now) if self.transfer else None
+            forecast = horizon(self.hass, coordinator, frame, items, now, model)
+        lines = (getattr(coordinator, "energy_setup", None) or {}).get("lines") or {}
+        signals = opportunities(self.hass, cycles, cycle, items, battery_clear=not lines.get("battery"),
+                                peak_clear=not (day.get("house") or {}).get("cap"))
+        result = _advice(frame, items, now, blocked, signals, forecast)
+        result.setdefault("joint", reason)
+        return {"advisory": result, "blocked": sum(i.instance in blocked for i in items)}
+
+
+def watch(hass: HomeAssistant, entry: ConfigEntry, tracker: Any) -> None:
+    runtime = NativeRuntime(hass, entry, tracker)
+    tracker.native = runtime
+    entry.async_on_unload(runtime.stop)
+    entry.async_on_unload(async_at_started(hass, runtime.schedule))
+    entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, runtime.schedule))

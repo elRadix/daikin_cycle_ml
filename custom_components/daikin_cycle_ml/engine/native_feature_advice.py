@@ -45,7 +45,7 @@ def comparison(frame: Frame, item: FeatureCopy, slot: Opportunity, now: float) -
             or not _finite(slot.start, slot.end, slot.current, slot.minimum, slot.maximum)
             or not 0 <= slot.start <= now < slot.end <= 253402300799 or not slot.minimum <= slot.current <= slot.maximum
             or prefs.get("method") not in ("auto", slot.role) or prefs.get("peak_limit_kw")
-            or item.references):
+            or any(key != "dcm_sensor" for key, _ in item.references)):
         return None
     if slot.backend == "p1p2" and (type(slot.bridge_budget) is not int
                                    or not prefs["min_write_budget"] < slot.bridge_budget <= 100):

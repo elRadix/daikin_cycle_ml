@@ -105,7 +105,7 @@ FILTERS: dict[str, tuple[str, str]] = {
     "daily_stats": ("day >= :day", "day, mode"),
     "period_reports": ("last_day >= :day", "period_type, period_key, mode"),
     "alerts": ("ts >= :cut", "ts"),
-    "model_state": ("1", "key"),
+    "model_state": ("key NOT LIKE 'native.runtime.%' AND key NOT LIKE 'nc1.comfort_trim.%'", "key"),
 }
 
 

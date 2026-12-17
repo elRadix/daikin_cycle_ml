@@ -60,6 +60,7 @@ from .engine import readiness as rd
 from .engine import trim_arrival_shadow as tas
 from .engine import trim_response as tr
 from .loaded_blueprint import original_inputs
+from .native_runtime import NativeRuntime
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -423,6 +424,8 @@ async def _restore_entities(hass: HomeAssistant, state: dict[str, Any], entities
 
 class ControlTracker:
     """One per config entry; set as coordinator.control."""
+
+    native: NativeRuntime | None = None
 
     def __init__(self, hass: HomeAssistant, coordinator: Any, entry_id: str) -> None:
         self.hass = hass
@@ -1020,6 +1023,8 @@ class ControlTracker:
         now = time.time()
         inst = self._instances()
         out = ct.summary(self.state, now, opts, hl.get("turnover_c"), inst, self._backends(), self._live())
+        if self.native:
+            out["native_control"] = self.native.status
         self._trim_arrival(now, inst, out)
         out["season"] = self.state.get("season")      # #646 §8
         # #625: per automation the house settings (wider after hunting), whether
@@ -1157,6 +1162,8 @@ class ControlTracker:
             self._save()
 
     async def _on_hold_check(self, _now: Any = None) -> None:
+        if self.native:
+            self.native.schedule()
         if self.hass.is_running:
             self._update_season()
             self._advise_held_back(time.time())
