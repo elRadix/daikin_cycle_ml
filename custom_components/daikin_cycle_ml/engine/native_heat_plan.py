@@ -1,0 +1,227 @@
+"""NC3/NC4 read-only comparisons. No services, authority or command translation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from math import isfinite
+from typing import Any
+
+from . import hybrid_cost, joint_heat_advice as joint, solar_boost
+from .native_feature_inventory import FeatureCopy
+from . import blueprint_heat_shadow as shadow
+from .delayed_house_plan import Bounds, Physics
+
+
+@dataclass(frozen=True, slots=True)
+class Frame:
+    entry: str
+    zone: str
+    revision: int
+    forecast: int
+    observed: float
+    room_c: float
+    outdoor_c: float
+    running: bool
+    elapsed_minutes: float
+    defrost: bool
+    learning: bool
+    manual: bool
+    protections_clear: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Schedule:
+    frame: Frame
+    advice: joint.Advice
+    spare_kwh: float
+    solar_max_k: float
+    tank: joint.Tank
+    windows: tuple[joint.Window, ...]
+    planned_at: float
+
+
+def _fresh(frame: Frame, now: float) -> bool:
+    return (bool(frame.entry and frame.zone) and type(frame.revision) is int and frame.revision > 0
+            and type(frame.forecast) is int and frame.forecast > 0
+            and all(type(x) in (int, float) and isfinite(x) for x in (
+                now, frame.observed, frame.room_c, frame.outdoor_c, frame.elapsed_minutes))
+            and 0 <= now - frame.observed <= 120 and frame.elapsed_minutes >= 0
+            and 5 <= frame.room_c <= 40 and -50 <= frame.outdoor_c <= 60
+            and type(frame.running) is bool and frame.defrost is False and frame.learning is False
+            and frame.manual is False and frame.protections_clear is True)
+
+
+def _selected(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> dict[str, dict[str, Any]]:
+    """Only for offline replay of already associated inputs within a single zone."""
+    if not _fresh(frame, now):
+        return {}
+    selected = {}
+    for item in copies:
+        if item.entry != frame.entry or item.zone != frame.zone or item.feature in selected:
+            return {}
+        if item.enabled:
+            selected[item.feature] = dict(item.inputs)
+    return selected
+
+
+def room_advice(frame: Frame, copies: tuple[FeatureCopy, ...], now: float) -> str:
+    """Fixed, manual thermostat and turnover paths. Never infer control of a cap."""
+    features = _selected(frame, copies, now)
+    room = features.get("room_temp_climate_start_stop")
+    guard = features.get("mild_weather_turnover_guard")
+    if room and guard:
+        return "conflicting_controllers"
+    if room and not (room["house_settings"] or room["setpoint_entity"] or room.get("setpoint_unit") not in ("auto", "celsius")):
+        target, delta = room["setpoint"], room["hysteresis"]
+        outdoor, threshold = frame.outdoor_c, room["turnover_fallback"]
+        gate = room["only_above_turnover"]
+        if outdoor <= room["frost_guard"]:
+            return "defer_to_frost_protection"
+        if frame.running and frame.elapsed_minutes >= room["min_on_minutes"] and (
+            frame.room_c > target + delta and (not gate or outdoor > threshold)
+        ):
+            return "consider_stop"
+        if not frame.running and frame.elapsed_minutes >= room["min_off_minutes"] and (
+            frame.room_c < target - delta or (gate and outdoor <= threshold - .5)
+        ):
+            return "consider_start"
+    if (guard and not guard["house_settings"] and guard.get("forecast_hold") is False
+            and frame.elapsed_minutes >= guard["min_hold_minutes"] and frame.running
+            and frame.outdoor_c > guard["turnover_fallback"]
+            and frame.room_c > guard["target_temp"] + guard["hysteresis"]):
+        return "turnover_risk"
+    return "keep_native"
+
+
+def source_advice(frame: Frame, now: float, *, electricity: float, gas: float, efficiency: float,
+                  cop: float, verified: bool) -> str | None:
+    """Like-for-like fuel costs only. Neither co-fire nor an unverified tariff qualifies."""
+    if (verified is not True or not _fresh(frame, now)
+            or not all(type(v) in (float, int) and isfinite(v) for v in (electricity, gas, efficiency, cop))
+            or not 0 < efficiency <= 1):
+        return None
+    cheaper: str | None = hybrid_cost.compare(electricity, gas, efficiency, cop)["cheaper"]
+    return cheaper
+
+
+def coordinate(
+    frame: Frame, copies: tuple[FeatureCopy, ...], *, now: float, tank: joint.Tank,
+    windows: tuple[joint.Window, ...], options: tuple[joint.TankOption, ...],
+    space: joint.Space | None, active_dhw: bool, rest_s: float, min_run_s: float,
+    room_hold_until: float | None = None,
+) -> Schedule | None:
+    """Share one horizon and residual PV allocation. Preserve all native tank slots."""
+    selected = _selected(frame, copies, now)
+    hot = selected.get("smart_hot_water")
+    heat = selected.get("cheap_hours_preheat")
+    if not hot and not heat:
+        return None
+    if (room_advice(frame, copies, now) != "keep_native"
+            or (hot and hot["peak_limit_kw"]) or (heat and heat["peak_limit_kw"])):
+        return None
+    if not heat or (space and (space.room_peak_c > heat["max_room_c"] or frame.room_c < heat["min_room_c"])):
+        space = None
+    if not hot:
+        options = tuple(opt for opt in options if opt.native)
+    advice = joint.plan(now=now, tank=tank, windows=windows, tank_options=options, space=space,
+                        protections_clear=frame.protections_clear, active_dhw=active_dhw,
+                        rest_s=rest_s, min_run_s=min_run_s, room_hold_until=room_hold_until)
+    solar = selected.get("solar_boost")
+    spare = 0.0
+    if advice.next is not None and solar and not solar["peak_limit_kw"]:
+        spare = next((w.spare_kwh or 0.0 for w in windows if w.start == advice.next.start), 0.0)
+    return Schedule(frame, advice, spare, float(solar["dhw_up_k"]) if solar else 0.0, tank, windows, now)
+
+
+def recheck(schedule: Schedule, live: Frame, now: float) -> joint.Action | None:
+    """Never reuse a plan across a changed observation, owner, forecast or policy."""
+    step = schedule.advice.next
+    if (now < schedule.planned_at or live != schedule.frame or not _fresh(live, now) or step is None
+            or not step.start <= now < step.end):
+        return None
+    return step
+
+
+def surplus_available(
+    schedule: Schedule, live: Frame, now: float, *, battery_ready: bool, peak_clear: bool,
+    residual_kwh: float, boost: dict[str, Any],
+) -> bool:
+    """Annotate an already selected action. Never schedule a second use of its energy."""
+    step = recheck(schedule, live, now)
+    if (step is None or step.kind != "dhw" or schedule.spare_kwh < step.electrical_kwh or battery_ready is not True
+            or peak_clear is not True or not isfinite(residual_kwh) or residual_kwh < step.electrical_kwh
+            or boost.get("start") != step.start or boost.get("end") != step.end
+            or boost.get("boost_kwh") != step.electrical_kwh):
+        return False
+    for key in ("heat_kwh", "window_spare_kwh", "extra_k"):
+        number = boost.get(key)
+        if number is None or type(number) not in (int, float) or not isfinite(number) or number <= 0:
+            return False
+    return bool(boost.get("ok") is True and boost["extra_k"] <= schedule.solar_max_k
+                and boost["heat_kwh"] == step.tank_added_kwh
+                and boost["window_spare_kwh"] >= step.electrical_kwh
+                and solar_boost.decide(boost, now=now, defrost=live.defrost)["want"])
+
+
+def matched_replay(
+    schedule: Schedule, *, actual_draws: tuple[tuple[float, float], ...],
+    reference: tuple[joint.Action, ...], physics: Physics, initial: Bounds,
+    weather: tuple[shadow.Window, ...],
+) -> dict[str, joint.Estimate] | None:
+    """Compare two synthetic trajectories on one clock through recovery.
+
+    No savings estimate if either path misses reserve, temperature or terminal
+    constraints. Use held-out draws only for scoring, never to select a plan.
+    """
+    now, windows = schedule.planned_at, schedule.windows
+    if (not reference or not schedule.advice.ordered or not windows or len(weather) != len(windows)
+            or windows[0].start != now or windows[-1].end != schedule.tank.through_ts
+            or any(a.end != b.start for a, b in zip(windows, windows[1:]))):
+        return None
+    results = joint.replay(now=now, tank=schedule.tank, actual_draws=actual_draws, windows=windows,
+                           advice=schedule.advice, native=reference)
+    tank = replace(schedule.tank, draws=actual_draws)
+    ends: list[tuple[float, Bounds]] = []
+    for name, actions in (("native", reference), ("joint", schedule.advice.ordered)):
+        estimate = results[name]
+        if estimate.cost is None or estimate.reserve_shortfall_kwh > joint.EPS:
+            return None
+        water = next((a for a in actions if a.kind in ("dhw", "native")), None)
+        terminal = joint.reserve_outcome(tank, now, water)[1]
+        dispatch = []
+        for slot, interval in zip(windows, weather, strict=True):
+            if (interval.duration_h <= 0 or interval.duration_h * 3600 != slot.end - slot.start or interval.cop is None
+                    or interval.price != slot.import_rate):
+                return None
+            electricity = sum(a.electrical_kwh for a in actions
+                              if a.start == slot.start and a.kind in ("space", "deferred_space"))
+            dispatch.append(electricity * interval.cop / interval.duration_h)
+        result = shadow._evaluate(physics, initial, weather, dispatch, price=True)
+        if result is None or not result.safe:
+            return None
+        ends.append((terminal, result.end))
+    (fuel_a, room_a), (fuel_b, room_b) = ends
+    if (results["native"].starts != results["joint"].starts or abs(fuel_a - fuel_b) > .05 or any(
+        abs(a.room_c - b.room_c) > .05 or abs(a.arriving_kw - b.arriving_kw) * physics.tau_h > .1
+        for a, b in ((room_a.low, room_b.low), (room_a.high, room_b.high))
+    )):
+        return None
+    return {"native": results["native"], "joint": results["joint"]}
+
+
+def curve_difference(
+    script: FeatureCopy, frame: Frame, now: float, *,
+    measured: tuple[float, ...], verified: bool,
+) -> tuple[str, ...] | None:
+    """Compare four ordered P1/P2 main-zone fields in °C. Never infer write support."""
+    if (verified is not True or not _fresh(frame, now) or script.entry != frame.entry
+            or script.zone != frame.zone or script.feature != "p1p2_curve_sync"
+            or not script.enabled or len(measured) != 4
+            or any(type(v) not in (int, float) or not isfinite(v) for v in measured)):
+        return None
+    saved = dict(script.inputs)
+    names = ("low_amb", "high_amb", "low_amb_lwt", "high_amb_lwt")
+    if (measured[0] >= measured[1] or measured[2] < measured[3]
+            or saved["low_amb_lwt"] < saved["high_amb_lwt"] or saved["force_unit_type"]):
+        return None
+    return tuple(name for name, actual in zip(names, measured, strict=True) if saved[name] != actual)

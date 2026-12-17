@@ -100,7 +100,11 @@ def _window_ok(w: Window, now: float, through: float) -> bool:
 
 
 def _reserve_replay(tank: Tank, now: float, action: Action | None) -> float:
-    """Estimated cumulative unserved draw energy plus largest buffer deficit."""
+    return reserve_outcome(tank, now, action)[0]
+
+
+def reserve_outcome(tank: Tank, now: float, action: Action | None) -> tuple[float, float]:
+    """Return cumulative unmet draw plus buffer gap, and terminal usable energy."""
     reserve, last, unmet = tank.reserve_kwh, now, 0.0
     events = [(ts, 2, demand) for ts, demand in tank.draws]
     events.append((tank.through_ts, 2, 0.0))
@@ -118,7 +122,7 @@ def _reserve_replay(tank: Tank, now: float, action: Action | None) -> float:
             reserve = max(0.0, reserve - value)
         buffer_gap = max(buffer_gap, tank.buffer_kwh - reserve)
         last = ts
-    return unmet + buffer_gap
+    return unmet + buffer_gap, reserve
 
 
 def _option(tank: Tank, now: float, w: Window, opt: TankOption) -> Action | None:
