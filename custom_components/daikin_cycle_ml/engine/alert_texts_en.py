@@ -20,6 +20,13 @@ GRAPHS = {
     "comfort": "Comfort", "strip": "Backup heater and defrost", "balance": "Heat balance",
 }
 
+P1P2_SOURCE_STALE = {
+    "title": "P1/P2 source unavailable in Home Assistant",
+    "what": "The selected P1/P2 measurements are marked unavailable in Home Assistant.",
+    "what_plain": "The selected P1/P2 measurements are marked unavailable in Home Assistant.",
+    "todo": "Check the selected bridge's MQTT availability and that its sensors are reporting in Home Assistant. This alert does not indicate that the heat pump stopped.",
+}
+
 ALERTS = {
     "pendulum_hourly": {
         "title": "Many starts this hour",

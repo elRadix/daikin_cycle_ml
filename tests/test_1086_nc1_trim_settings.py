@@ -221,7 +221,10 @@ def test_settings_translation(language):
     step = options["step"]["trim_settings"]
     assert step["data"].keys() == ns.EDITABLE
     assert all(f"{{{name}}}" in step["description"] for name in ("version", "revision", "legacy_mode"))
-    mode_labels = json.loads((base / "translations" / f"{language}.json").read_text())["common"]["trim_legacy_mode"]
+    common = json.loads((base / "translations" / f"{language}.json").read_text())["common"]
+    assert all(isinstance(value, str) for value in common.values())
+    mode_labels = {key.removeprefix("trim_legacy_mode_"): value for key, value in common.items()
+                   if key.startswith("trim_legacy_mode_")}
     assert mode_labels.keys() == {"undeclared", "act_default", "act", "advise", "ask"}
     assert len(set(mode_labels.values())) == 5 and all(mode_labels.values())
     assert options["abort"]["trim_changed"] and options["abort"]["trim_unavailable"]

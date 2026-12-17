@@ -20,6 +20,13 @@ GRAPHS = {
     "comfort": "Comfort", "strip": "Resistenza ausiliaria e sbrinamento", "balance": "Bilancio termico",
 }
 
+P1P2_SOURCE_STALE = {
+    "title": "Sorgente P1/P2 non disponibile in Home Assistant",
+    "what": "Le misure P1/P2 selezionate non sono disponibili in Home Assistant.",
+    "what_plain": "Le misure P1/P2 selezionate non sono disponibili in Home Assistant.",
+    "todo": "Controlla la disponibilità MQTT del bridge selezionato e che i suoi sensori trasmettano misure in Home Assistant. Questo avviso non indica che la pompa di calore si sia fermata.",
+}
+
 ALERTS = {
     "pendulum_hourly": {
         "title": "Molti avvii in quest'ora",

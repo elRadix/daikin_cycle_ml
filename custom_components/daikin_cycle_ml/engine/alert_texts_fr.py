@@ -20,6 +20,13 @@ GRAPHS = {
     "comfort": "Confort", "strip": "Appoint et dégivrage", "balance": "Bilan thermique",
 }
 
+P1P2_SOURCE_STALE = {
+    "title": "Source P1/P2 indisponible dans Home Assistant",
+    "what": "Les mesures P1/P2 sélectionnées sont indisponibles dans Home Assistant.",
+    "what_plain": "Les mesures P1/P2 sélectionnées sont indisponibles dans Home Assistant.",
+    "todo": "Vérifiez la disponibilité MQTT de la passerelle sélectionnée et si ses capteurs transmettent des mesures dans Home Assistant. Cette alerte ne signifie pas que la pompe à chaleur s'est arrêtée.",
+}
+
 ALERTS = {
     "pendulum_hourly": {
         "title": "Beaucoup de démarrages cette heure",

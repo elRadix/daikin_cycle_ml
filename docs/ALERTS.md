@@ -52,7 +52,7 @@ it. Settings are under **Configure → Notifications**.
 | `defrost_excessive` | ⚠️ | component_health | 24 h | More defrosts in 7 days than the weather allows (below) |
 | `buh_excessive` | ⚠️ | component_health | 24 h | Backup heater outside defrosts more than 15 % of the compressor time over 7 days |
 | `db_retention_warning` | ⚠️ | component_health | 24 h | More than 100 rows older than the retention period (cleanup not running) |
-| `source_stale` | ⛔ | data_quality | 60 min | No update from ESPAltherma for 60 s |
+| `source_stale` | ⛔ | data_quality | 60 min | Previously working source unavailable in Home Assistant for over two minutes |
 | `missing_attributes` | ⚠️ | data_quality | 24 h | Required values missing from the source |
 | `cop_physically_impossible` | ⚠️ | data_quality | 24 h | COP samples above the physical limit were rejected |
 
@@ -126,9 +126,16 @@ defrost, which has its own alert (`defrost_excessive`). A high share of
 the rest points at an undersized heat pump, very cold weather below its
 range, or a backup heater that switches on too early.
 
-**`source_stale`.** Without data nothing else works, so this alert passes
-quiet hours. Check the ESP board, Wi-Fi and MQTT; a short reboot clears
-it by itself.
+**`source_stale`.** This critical alert passes quiet hours. For ESPAltherma,
+the previously usable entities must be missing or unavailable. For P1/P2,
+all mapped entities on the same verified MQTT bridge must explicitly
+report unavailable. Check the selected entities and the bridge or broker
+logs around the time of the alert.
+
+MQTT can keep receiving identical readings without Home Assistant reporting
+a new value. The freshness sensor and Repair can still flag old readings.
+Those checks protect calculations and control even when there is too little
+evidence to send an outage notification.
 
 **`missing_attributes`.** Lists the missing values. Enable them in the
 ESPAltherma definition ([Getting started §1](GETTING_STARTED.md#1-before-you-start)).

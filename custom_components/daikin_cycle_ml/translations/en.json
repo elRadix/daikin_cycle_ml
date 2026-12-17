@@ -1,12 +1,10 @@
 {
   "common": {
-    "trim_legacy_mode": {
-      "undeclared": "Not declared by this blueprint version",
-      "act_default": "Act (version default)",
-      "act": "Act (configured)",
-      "advise": "Advise (configured)",
-      "ask": "Ask (configured)"
-    }
+    "trim_legacy_mode_undeclared": "Not declared by this blueprint version",
+    "trim_legacy_mode_act_default": "Act (version default)",
+    "trim_legacy_mode_act": "Act (configured)",
+    "trim_legacy_mode_advise": "Advise (configured)",
+    "trim_legacy_mode_ask": "Ask (configured)"
   },
   "config": {
     "step": {
@@ -717,7 +715,7 @@
           "alert_enabled_cop_degradation": "Fires when week-over-week COP drops below -15%.",
           "alert_enabled_defrost_excessive": "Fires when 7d defrost count exceeds the threshold.",
           "alert_enabled_buh_excessive": "Fires when 7d backup-heater cycle ratio exceeds the threshold.",
-          "alert_enabled_source_stale": "Fires when the source sensor stops updating (critical).",
+          "alert_enabled_source_stale": "Critical alert when the selected source is unavailable for over two minutes. Unchanged readings alone do not trigger it.",
           "alert_enabled_missing_attributes": "Fires when required source attributes are absent.",
           "alert_enabled_dhw_pendulum": "Fires when DHW cycles per hour reach the target.",
           "alert_enabled_high_cycle_rate": "Fires when cycle rate exceeds 1.5× the hourly target.",
@@ -1193,7 +1191,7 @@
   "issues": {
     "source_stale": {
       "title": "Source sensor is stale",
-      "description": "The ESPAltherma source sensor has not produced fresh data. Check the ESP device and Wi-Fi connection."
+      "description": "Home Assistant has no fresh source readings. Values may be unchanged. Check the selected entities and MQTT messages."
     },
     "missing_attrs": {
       "title": "Missing required attributes",

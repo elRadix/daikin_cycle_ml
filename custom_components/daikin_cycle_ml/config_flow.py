@@ -1473,7 +1473,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             for spec in current.specs
         }
         messages = await async_get_translations(self.hass, self.hass.config.language, "common", [DOMAIN])
-        legacy_mode = messages[f"component.{DOMAIN}.common.trim_legacy_mode.{current.legacy_mode_key}"]
+        legacy_mode = messages[f"component.{DOMAIN}.common.trim_legacy_mode_{current.legacy_mode_key}"]
         return self.async_show_form(
             step_id="trim_settings", data_schema=vol.Schema(schema), errors=errors,
             description_placeholders={
