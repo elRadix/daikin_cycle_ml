@@ -261,3 +261,74 @@ def test_record_failure_blocks_first_effect_and_stale_removal_proof(tmp_path):
     walk(restart, "verify_removed")
     assert restart().advance() == "verify_removed"
     assert not world.persisted_absent
+
+
+@pytest.mark.parametrize("confirmed_removed", [True, False])
+def test_rollback_between_verified_delete_and_completion(tmp_path, confirmed_removed):
+    restart, world = fixture(tmp_path, qualified=True, mode="act", continuity=True)
+    restart().prepare()
+    walk(restart, "verify_removed")
+    assert world.calls == ["disable", "activate", "delete"]
+    assert world.original is None and not world.enabled
+    # The next process may receive rollback before it records the completed
+    # deletion. Only independent, persisted absence authorizes recreation.
+    world.persisted_absent = confirmed_removed
+    model = restart()
+    model.advance(rollback=True)
+    assert world.fenced and not world.enabled
+    if confirmed_removed:
+        walk(restart, "restored")
+        assert world.calls == list(EFFECTS)
+        assert world.fenced and world.enabled and world.native == "off"
+        assert world.original == model.original
+    else:
+        walk(restart, "paused")
+        assert world.calls == ["disable", "activate", "delete", "fence"]
+        assert world.fenced and not world.enabled and world.native == "off"
+        assert world.original is None
+
+
+def test_mock_delete_rollback_survives_abrupt_process_exit(tmp_path):
+    """The journal and independently simulated configuration survive process loss."""
+    import subprocess
+    import sys
+
+    child = r"""
+import json
+import os
+import sys
+from pathlib import Path
+from tests.native_mock_trim_migration import FakeOwners, Interrupted, Rehearsal
+from tests.test_1086_nc1_mock_trim_migration import fixture, walk
+
+root, operation = Path(sys.argv[1]), sys.argv[2]
+restart, owners = fixture(root, qualified=True, mode="act", continuity=True)
+case = root / "fake_config.json"
+if operation == "delete":
+    restart().prepare()
+    walk(restart, "active")
+    try:
+        restart().advance(cut="after_delete")
+    except Interrupted:
+        # The external fake store acknowledges the disappearance, independently
+        # of the phase journal. Production deletion is never invoked.
+        owners.persisted_absent = True
+        case.write_text(json.dumps(vars(owners)), encoding="utf-8")
+        os._exit(73)
+    raise AssertionError("Delete interrupt was not reached")
+
+owners = FakeOwners(**json.loads(case.read_text(encoding="utf-8")))
+seed = restart()
+def reopen():
+    return Rehearsal(seed.path, seed.backup, owners)
+assert reopen().history()[-1] == "pending_delete"
+assert reopen().advance() == "verify_removed"
+reopen().advance(rollback=True)
+walk(reopen, "restored")
+assert owners.original == seed.original and owners.enabled and owners.native == "off"
+assert owners.fenced
+assert owners.calls == ["disable", "activate", "delete", "fence", "recreate", "enable"]
+"""
+    ended = subprocess.run([sys.executable, "-c", child, str(tmp_path), "delete"], check=False, timeout=30)
+    assert ended.returncode == 73
+    subprocess.run([sys.executable, "-c", child, str(tmp_path), "rollback"], check=True, timeout=30)
