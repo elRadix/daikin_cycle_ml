@@ -3,8 +3,8 @@
 Part of [#1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086).
 The beta runs a per-function review from the Native Control backend.
 The seven routes below have been exercised with simulated equipment.
-No field adapters are registered for these roles. Upgrading leaves existing
-automations and scripts in place. Opening Planner or saving an advice
+The backend now builds Home Assistant adapters for imported originals
+during its normal scan. Upgrading alone leaves the original owner in place. Opening Planner or saving an advice
 profile cannot enable a writer.
 
 ## Supported decisions in simulation
@@ -50,18 +50,72 @@ targets must stay with their existing owner until individually qualified.
    from the archive, observe it disabled, then enable and verify handback.
    The integration never edits arbitrary Home Assistant YAML.
 
-The backend exposes a per-function result under `functions`. A missing
-adapter reports the discovery reason, `no_original` or
-`qualification_required`. The public result hides approval tickets.
-A trusted installer adapter must supply independent evidence, approval
-delivery and a supported editor for any managed changes. The test adapter
-models these operations. No field rollout, physical response or durable
-site-specific editor has been certified.
+## Device binding and field evidence
+
+The backend exposes a result for each function under `functions`.
+It resolves the configured cycle sensor, main zone, active telemetry
+sources, local helpers, targets, independent reports and bridge write
+budget through the entity registry. The fingerprint includes the
+profile scope and registry identities. Replacing a device while keeping
+its name cannot reuse the previous proof. A shared target or competing
+room and turnover controllers block the handoff.
+
+P1/P2 and ESPAltherma v2 use MQTT device identities. Onecta uses the
+Daikin Onecta integration. The current mappings require a common
+source and actuator device. A separate gateway with no verified link
+stays blocked. The learning guard accepts only recognized local
+automations. Schedule moves require an independent schedule report.
+Sensor discovery can match a dedicated feedback unique ID, a P1/P2
+companion sensor or the Onecta offset role. A matching name alone
+cannot establish that the sensor measures the equipment independently.
+
+The trusted installation backend delivers short-lived, route-specific
+evidence through `NativeRuntime.field_evidence`. The current load,
+binding, independent feedback, readiness, equivalent authority,
+exclusive ownership, applicable write reserve and rollout permission
+must all agree. RAM-only water targets and split-hybrid curve writes
+need additional evidence. The deployment must renew the evidence
+within five minutes. Restart reloads the durable journal and discards
+previous permissions. An upgrade, a dashboard or a blueprint input
+cannot issue this proof.
+
+No field proof issuer or managed site editor is enabled by default.
+Without proof the adapter reports `qualification_required` or a more
+specific discovery failure. The original owner remains responsible.
+A script requires a managed fence. Removal and recreation require a
+supported editor that can confirm absence and restore the archived
+original disabled. The rollout tests model that editor in isolation.
+The integration does not use administrator credentials to edit YAML.
+
+## Forecasts and approvals
+
+The backend evaluates the current solar and tariff windows, battery
+state, household cap, tank reserve, reheat overlap and thermal forecast.
+Room control can defer a new step if the measured heat-arrival forecast
+predicts recovery. When a price plan includes a prediction, its comfort
+bounds, feasible reference and heat demand must agree with the step.
+The planner can veto an adjustment or end a held window. A prediction
+cannot grant permission or prevent an otherwise safe return.
+Physical comfort and savings still require measured outcomes.
+
+The existing administrator WebSocket command `daikin_cycle_ml/native_commission`
+accepts `function_status`, `function_approve` and `function_decline`
+with `entry_id` and `feature`. Status returns the pending service,
+payload, direction, expiry and one-time ticket. Approval and decline
+require the ticket. An acknowledgement records a decision. A separate
+runtime observation verifies execution. The public sensor exposes
+only `ask_pending` for a proposal. Ownership notifications identify
+verified handoff, retirement, rollback and recovery.
 
 ## Reproduce
 
-Run `python -m pytest --no-cov tests/test_1086_fleet.py` in the project
-test environment. The tests use Home Assistant service handlers, SQLite,
+Run both suites in the project test environment.
+
+```sh
+python -m pytest --no-cov tests/test_1086_fleet.py tests/test_1086_live_routes.py
+```
+
+The tests use Home Assistant service handlers, SQLite,
 pinned blueprint files and simulated observations. They reopen the
 journal between steps and expand the archived policies with Home
 Assistant during recreation. See [native profiles](NC_PROFILES.md)

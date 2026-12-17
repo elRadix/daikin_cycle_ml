@@ -33,6 +33,7 @@ class Conditions:
     split_hybrid: bool = False
     days_since_sync: float = 0
     settled: bool = False
+    veto: str = ""
     day: dict[str, Any] = field(default_factory=dict)
     move: dict[str, Any] = field(default_factory=dict)
 
@@ -59,7 +60,7 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
     p = dict(item.inputs)
     f, name = state.frame, item.feature
     targets, values = state.targets, state.readings
-    if (item.entry != f.entry or f.zone != item.zone or not item.enabled or not targets
+    if (state.veto or item.entry != f.entry or f.zone != item.zone or not item.enabled or not targets
             or len(set(targets)) != len(targets) or len(targets) != len(values)
             or not _fresh(replace(f, learning=False) if name == GUARD else f, now)):
         return ()

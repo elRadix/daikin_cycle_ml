@@ -24,6 +24,7 @@ from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
 from . import native_profiles as profiles, native_decisions, native_notice, native_background
+from .native_live import Live, Qualification
 from .native_fleet import Port, sweep
 from .native_journal import Journal, Record, encode
 from .native_planning import horizon, opportunities
@@ -105,6 +106,7 @@ class NativeRuntime:
         self.hass, self.entry, self.tracker = hass, entry, tracker
         # Only installation adapters with independent role evidence may register.
         # No HA setting, blueprint input or dashboard request can populate this map.
+        self.live = Live()
         self.function_ports: dict[str, Port] = {}
         self.generation = uuid4().hex
         self.offer = ("", "", 0.0)
@@ -118,6 +120,14 @@ class NativeRuntime:
         self.migration: str | None = None
         self.ownership = "unclaimed"
         self.stopped = self.dirty = self.inhibit = False
+
+    @callback
+    def field_evidence(self, generation: str, proof: Qualification) -> None:
+        """Receive a reviewed role from the installation backend for this load only."""
+        if not self.current() or generation != self.generation:
+            raise Blocked("installation_changed")
+        self.live.certify(proof)
+        self.schedule()
 
     @callback
     def detach(self) -> None:
@@ -178,6 +188,7 @@ class NativeRuntime:
     @callback
     def stop(self) -> None:
         self.stopped = True
+        self.live = Live()
         self.function_ports.clear()
         self.detach()
 
@@ -292,12 +303,18 @@ class NativeRuntime:
             status.update(self.evaluate(cycles, cycle, items))
         # Run the advisory pass after equipment obligations. It cannot grant or revoke a handoff.
         try:
-            view, enabled = await profiles.update(self.journal, cycle, items, instances, {})
+            archive: dict[str, Any] = {}
+            view, enabled = await profiles.update(self.journal, cycle, items, instances, {}, archive=archive)
             rows = view["profiles"]
-            ports = self.function_ports
+            manual = self.function_ports.copy()
+            ports = manual.copy()
+            errors = self.live.review(self, cycle, archive, rows, {i.instance for i in items}, ports)
             outcomes = await sweep(self.journal, rows, ports, time.time(),
-                                   lambda: self.current() and self.function_ports is ports
+                                   lambda: self.current() and self.function_ports == manual and not self.inhibit
                                    and not self.transfer and not (row and row.autonomy))
+            outcomes.update(errors)
+            self.live.finish(outcomes)
+            self.live.notify(self.hass, self.entry.entry_id, outcomes)
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
             deferred = {k: v["reason"] for k, v in rows.items() if v["reason"]}
             imported = sum(v["source"] == "imported" for v in rows.values())

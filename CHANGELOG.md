@@ -6,7 +6,11 @@
 
 - Native Control reviews seven additional blueprint functions and
   supports automatic handoff, verified return and rollback with
-  simulated endpoints. Field adapters remain disabled (#1086).
+  simulated endpoints (#1086).
+- The seven native adapters now resolve Home Assistant device and
+  feedback identities and check current planner windows. Migration
+  requires verified authority and field evidence. No installation
+  receives new permissions on upgrade (#1086).
 
 - Planner & Control 2.20.0 includes native advice settings, private
   approval details, decline and recovery in one dashboard. Existing
