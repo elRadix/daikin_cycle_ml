@@ -79,6 +79,23 @@ values (#571).
 The room sensor itself is chosen in the setup (Configure → Device → *Indoor
 temperature sensor*). A sensor in the main living space works best.
 
+### Which floor area counts?
+
+Include all floors inside the insulated shell, even rooms without their own
+heater. A house with 120 m² inside the insulation and 9 m² of kitchen floor
+heating has a whole-home area of **120 m²** and a floor heating area of
+**9 m²**. The usable area on the energy label can help if it covers the
+same spaces. Configure flags a saved area below 30 m² or a matching load
+above 250 W/m². Check the figure and keep it if it is correct.
+
+**EN** Include bedrooms kept at 15 °C, the hall, stairs, landings and toilet, even without radiators. Exclude an unheated garage, shed, crawl space, cold attic above an insulated floor and conservatory outside the insulation. Cooler rooms can lower the apparent W/K and W/m² when the warmer living room is the reference. Compare homes at similar room temperatures.
+
+**NL** Tel slaapkamers op 15 °C, hal, trap, overloop en toilet mee, ook zonder radiator. Laat een onverwarmde garage, schuur, kruipruimte, koude zolder boven een geïsoleerde vloer en serre buiten de isolatie weg. Koelere kamers kunnen de W/K en W/m² lager doen lijken als de warmere woonkamer de referentie is. Vergelijk woningen bij vergelijkbare kamertemperaturen.
+
+**FR** Comptez les chambres à 15 °C, le hall, les escaliers, les paliers et les toilettes, même sans radiateur. Excluez le garage non chauffé, la remise, le vide sanitaire, les combles froids au-dessus d’un plancher isolé et la véranda hors de l’enveloppe isolée. Si le séjour plus chaud sert de référence, des pièces plus fraîches peuvent réduire les valeurs apparentes en W/K et W/m². Comparez les logements à températures intérieures similaires.
+
+**IT** Includi camere a 15 °C, ingresso, scale, pianerottoli e bagno, anche senza radiatori. Escludi garage non riscaldato, capanno, vespaio, sottotetto freddo sopra un solaio isolato e veranda fuori dall’involucro isolato. Se il soggiorno più caldo è il riferimento, le stanze più fresche possono ridurre i valori apparenti in W/K e W/m². Confronta case con temperature interne simili.
+
 ## 4. How the heat loss (UA) is measured
 
 **One point per day.** Each day gives:

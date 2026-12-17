@@ -761,9 +761,9 @@
             },
             "home_profile": {
                 "title": "Profil du logement",
-                "description": "Votre logement, tout est facultatif. La déperdition elle-même est toujours mesurée ; ces valeurs donnent la puissance de pointe à la température de base, les W/m² et une comparaison avec le calcul de l'installateur. 0 ou Inconnu = non défini.",
+                "description": "{area_check}Vérifiez que la surface couvre tous les niveaux dans l’enveloppe isolée. Indiquez séparément la surface du plancher chauffant. Si le séjour plus chaud sert de référence, des pièces plus fraîches peuvent réduire les valeurs apparentes en W/K et W/m². Comparez les logements à températures intérieures similaires.",
                 "data": {
-                    "floor_area_m2": "Surface chauffée",
+                    "floor_area_m2": "Surface chauffée de tout le logement",
                     "home_type": "Type de logement",
                     "build_period": "Période de construction",
                     "heating_system": "Émetteurs",
@@ -778,7 +778,7 @@
                     "lwt_trim_forecast": "Conseil de correction prévisionnel"
                 },
                 "data_description": {
-                    "floor_area_m2": "Surface chauffée en m². Nécessaire pour les W/m² et la classe d'isolation. 0 = non défini.",
+                    "floor_area_m2": "Comptez les chambres à 15 °C, le hall, les escaliers, les paliers et les toilettes, même sans radiateur. Excluez le garage non chauffé, la remise, le vide sanitaire, les combles froids au-dessus d’un plancher isolé et la véranda hors de l’enveloppe isolée. Laissez 0 si la surface est inconnue.",
                     "home_type": "Affiché sur la carte Bâtiment ; non utilisé dans le calcul.",
                     "build_period": "Affiché sur la carte Bâtiment ; non utilisé dans le calcul.",
                     "heating_system": "Le plancher chauffant stocke la chaleur dans la chape (onglet Batterie du sol).",

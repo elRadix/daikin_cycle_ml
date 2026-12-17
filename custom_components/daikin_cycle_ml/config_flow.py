@@ -5,6 +5,7 @@ from .model_metadata import effective_supply_phases
 
 import json
 import logging
+import math
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -224,6 +225,20 @@ _DEGREE_DAY_SELECTOR = selector.SelectSelector(
     )
 )
 
+
+def _area_check(entry: ConfigEntry) -> str:
+    """Mirror the Building card for the saved area, without blocking small homes."""
+    area = entry.options.get(CONF_FLOOR_AREA_M2)
+    if not isinstance(area, (int, float)) or isinstance(area, bool) or not math.isfinite(area) or area <= 0:
+        return ""
+    heat_loss = getattr(getattr(entry, "runtime_data", None), "heat_loss", None) or {}
+    specific = heat_loss.get("specific") or {}
+    load = specific.get("w_m2")
+    # Ignore a cached result from a different profile after a settings change.
+    if (specific.get("floor_area_m2") == area and isinstance(load, (int, float)) and not isinstance(load, bool)
+            and math.isfinite(load) and load > 250):
+        return f"**⚠ {area:g} m² · {load:g} W/m²**\n\n"
+    return f"**⚠ {area:g} m²**\n\n" if area < 30 else ""
 
 
 def _profile_select(options: tuple[str, ...], key: str) -> selector.SelectSelector:
@@ -2093,7 +2108,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
             vol.Required(CONF_LWT_TRIM_FORECAST, default=c.get(CONF_LWT_TRIM_FORECAST, "off")):
                 _profile_select(LWT_TRIM_FORECAST_MODES, "lwt_trim_forecast"),
         })
-        return self.async_show_form(step_id="home_profile", data_schema=schema)
+        return self.async_show_form(step_id="home_profile", data_schema=schema,
+                                    description_placeholders={"area_check": _area_check(self.config_entry)})
 
     async def async_step_energy(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """#658: what was found for solar, prices, battery, gas and the P1
