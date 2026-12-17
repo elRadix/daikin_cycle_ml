@@ -54,17 +54,45 @@ async def test_planner_keeps_schedule_proposal_and_activity_visible(hass, monkey
     cases = _node({name: {**fixture, "lang": "en", "clock": _clock(base)}
                    for name, fixture in (("layout", base), ("stale", stale))})["cases"]
     html = cases["layout"]["html"]["water"]
-    schedule = html.index('class="hw-native-schedule"')
-    activity = html.index('class="hw-boiler-activity"')
+    schedule = html.index('data-water-lane="schedule"')
+    activity = html.index('data-water-lane="observed"')
     proposal = html.index("Suggested, not scheduled")
     controls = html.index('class="tlx hw-details')
     assert schedule < activity < proposal < controls
     assert "Scheduled reheat" in html and "Tank setting: 50.0 °C" in html
     assert "Not heating now" in html and html.count("Heating with electric backup observed") == 1
-    visible_schedule = html[schedule:activity]
+    visible_schedule = html.split('class="hw-native-schedule"')[1].split("</ul>")[0]
     assert "<b>06:00</b> · 50 °C" in visible_schedule
     assert "<b>09:00</b> · Off" in visible_schedule
     assert "<b>16:30</b> · 48.5 °C" in visible_schedule
     assert "29:00" not in visible_schedule
-    stale_html = cases["stale"]["html"]["water"].split('class="hw-boiler-activity"')[0]
+    assert html[schedule:activity].count('class="hw-schedule-point"') == 3
+    assert html[activity:proposal].count('class="hw-observed-bar"') == 1
+    stale_html = cases["stale"]["html"]["water"]
     assert "<b>06:00</b>" not in stale_html and "Scheduled reheat" in stale_html
+    assert 'class="hw-schedule-point"' not in stale_html
+
+async def test_timeline_preserves_gaps_and_folds_on_dst_days(hass, monkeypatch):
+    base = await _states(hass, monkeypatch)
+    eid = next(k for k, v in base["entities"].items() if v["translation_key"] == "dhw_usage")
+    base["states"][eid].update(state="0")
+    zone = ZoneInfo("Europe/Brussels")
+    cases = {}
+    for name, month, day in (("skipped", 3, 29), ("repeated", 10, 25)):
+        dt = datetime(2026, month, day, 12, 0, tzinfo=zone)
+        now = dt.timestamp()
+        case = deepcopy(base)
+        attrs = case["states"][eid]["attributes"]
+        attrs["comfort_plan"] = {
+            "mode": "advice", "estimated": True, "status": "enough", "heating": False,
+            "as_of": now, "tank_sample_ts": now, "tank_c": 48,
+        }
+        attrs["schedule"] = {"source": "schedule", "ts": now, "current": {"enabled": True, "days": {
+            "sunday": [{"time": "02:30", "action": 50.0}, {"time": "06:00", "action": 48.0}],
+        }}}
+        cases[name] = {**case, "lang": "en", "clock": now}
+    results = _node(cases)["cases"]
+    for name, expected in (("skipped", 0), ("repeated", 2)):
+        html = results[name]["html"]["water"]
+        assert html.count('title="02:30 · 50 °C"') == expected
+        assert html.count('title="06:00 · 48 °C"') == 1

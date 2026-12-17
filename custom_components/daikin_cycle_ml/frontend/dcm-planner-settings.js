@@ -32,7 +32,7 @@
 
   const I18N = {
     en: {
-      eyebrow: "Planner · Configuration", title: "Everything in one place", sources: "Energy sources", sources_edit: "Source settings", water_storage: "Hot water and storage", advanced: "Advanced settings and diagnostics", weather: "Weather source", source_auto: "Automatic selection", forecast_available: "Forecast available",
+      eyebrow: "Installation and diagnostics", title: "Settings", sources: "Energy sources", sources_edit: "Source settings", water_storage: "Hot water and storage", advanced: "Advanced settings and diagnostics", weather: "Weather source", source_auto: "Automatic selection", forecast_available: "Forecast available",
       intro: "What the planner may assume when it plans your day. Saved in the integration (Configure → Energy); nothing here switches the heat pump.",
       g: { band: "Comfort or savings", prices: "Electricity price", solar: "Solar and battery", grid: "Grid peak", water: "Hot water", sensors: "Sensors" },
       prof: { comfort: ["Maximum comfort", "The room stays close to the target: a little pre-heat, no coasting."],
@@ -48,10 +48,10 @@
       admin: "Only an administrator can change these settings; you see the values in use.", loading: "Loading…",
       noentry: "No Daikin Cycle ML entry found for this card.", err: "Not available: {msg}", retry: "Try again", e: { num: "Enter a number.", range: "Between {min} and {max}.", step: "In steps of {step}.", entity: "A {d}.… entity id.", unknown: "{v} is not in Home Assistant.", choice: "Pick one of the options." },
       fix: "Not saved: correct the marked fields first.", reloading: "Saved; waiting for the integration to reload…", unconfirmed: "Saved, but the reloaded values could not be read yet. Open this tab again in a minute to check.",
-      more: "Inputs the card uses, documentation and diagnostics: the ⚙ Checks and diagnostics button under the card.",
+      more: "Review checks, documentation and download diagnostics at the end of this tab.",
     },
     nl: {
-      eyebrow: "Planner · Configuratie", title: "Alles op één plek", sources: "Energiebronnen", sources_edit: "Broninstellingen", water_storage: "Warm water en opslag", advanced: "Geavanceerde instellingen en diagnose", weather: "Weerbron", source_auto: "Automatische selectie", forecast_available: "Voorspelling beschikbaar",
+      eyebrow: "Installatie en diagnose", title: "Instellingen", sources: "Energiebronnen", sources_edit: "Broninstellingen", water_storage: "Warm water en opslag", advanced: "Geavanceerde instellingen en diagnose", weather: "Weerbron", source_auto: "Automatische selectie", forecast_available: "Voorspelling beschikbaar",
       intro: "Wat de planner mag aannemen bij het plannen van je dag. Opgeslagen in de integratie (Configureren → Energie); hier wordt niets aan de warmtepomp geschakeld.",
       g: { band: "Comfort of besparing", prices: "Stroomprijs", solar: "Zon en batterij", grid: "Netpiek", water: "Warm water", sensors: "Sensoren" },
       prof: { comfort: ["Maximaal comfort", "De kamer blijft dicht bij het doel: weinig voorstoken, niet uitrollen."],
@@ -67,10 +67,10 @@
       admin: "Alleen een beheerder kan deze instellingen wijzigen; je ziet de waarden die in gebruik zijn.", loading: "Laden…",
       noentry: "Geen Daikin Cycle ML-installatie gevonden voor deze kaart.", err: "Niet beschikbaar: {msg}", retry: "Opnieuw", e: { num: "Vul een getal in.", range: "Tussen {min} en {max}.", step: "In stappen van {step}.", entity: "Een {d}.…-entiteit.", unknown: "{v} bestaat niet in Home Assistant.", choice: "Kies een van de opties." },
       fix: "Niet opgeslagen: verbeter eerst de gemarkeerde velden.", reloading: "Opgeslagen; wachten tot de integratie herladen is…", unconfirmed: "Opgeslagen, maar de herladen waarden zijn nog niet gelezen. Open dit tabblad over een minuut opnieuw om te controleren.",
-      more: "Gegevens die de kaart gebruikt, documentatie en diagnose: de knop ⚙ Controle en diagnose onder de kaart.",
+      more: "Controles, documentatie en diagnose downloaden staan onderaan dit tabblad.",
     },
     fr: {
-      eyebrow: "Planificateur · Configuration", title: "Tout au même endroit", sources: "Sources d’énergie", sources_edit: "Réglages des sources", water_storage: "Eau chaude et stockage", advanced: "Réglages avancés et diagnostic", weather: "Source météo", source_auto: "Sélection automatique", forecast_available: "Prévision disponible",
+      eyebrow: "Installation et diagnostic", title: "Réglages", sources: "Sources d’énergie", sources_edit: "Réglages des sources", water_storage: "Eau chaude et stockage", advanced: "Réglages avancés et diagnostic", weather: "Source météo", source_auto: "Sélection automatique", forecast_available: "Prévision disponible",
       intro: "Ce que le planificateur peut supposer pour planifier votre journée. Enregistré dans l'intégration (Configurer → Énergie) ; rien ici ne pilote la pompe à chaleur.",
       g: { band: "Confort ou économies", prices: "Prix de l'électricité", solar: "Soleil et batterie", grid: "Pointe réseau", water: "Eau chaude", sensors: "Capteurs" },
       prof: { comfort: ["Confort maximal", "La pièce reste proche de la consigne : un peu de préchauffe, pas de roue libre."],
@@ -86,10 +86,10 @@
       admin: "Seul un administrateur peut modifier ces réglages ; vous voyez les valeurs utilisées.", loading: "Chargement…",
       noentry: "Aucune installation Daikin Cycle ML trouvée pour cette carte.", err: "Indisponible : {msg}", retry: "Réessayer", e: { num: "Saisissez un nombre.", range: "Entre {min} et {max}.", step: "Par pas de {step}.", entity: "Une entité {d}.…", unknown: "{v} n'existe pas dans Home Assistant.", choice: "Choisissez une des options." },
       fix: "Non enregistré : corrigez d'abord les champs signalés.", reloading: "Enregistré ; en attente du rechargement de l'intégration…", unconfirmed: "Enregistré, mais les valeurs rechargées ne sont pas encore lisibles. Rouvrez cet onglet dans une minute pour vérifier.",
-      more: "Données utilisées, documentation et diagnostic : le bouton ⚙ Vérifications et diagnostic sous la carte.",
+      more: "Les vérifications, la documentation et le téléchargement du diagnostic se trouvent en bas de cet onglet.",
     },
     it: {
-      eyebrow: "Pianificatore · Configurazione", title: "Tutto in un unico posto", sources: "Fonti di energia", sources_edit: "Impostazioni delle fonti", water_storage: "Acqua calda e accumulo", advanced: "Impostazioni avanzate e diagnostica", weather: "Fonte meteo", source_auto: "Selezione automatica", forecast_available: "Previsione disponibile",
+      eyebrow: "Installazione e diagnostica", title: "Impostazioni", sources: "Fonti di energia", sources_edit: "Impostazioni delle fonti", water_storage: "Acqua calda e accumulo", advanced: "Impostazioni avanzate e diagnostica", weather: "Fonte meteo", source_auto: "Selezione automatica", forecast_available: "Previsione disponibile",
       intro: "Cosa può supporre il pianificatore quando pianifica la giornata. Salvato nell'integrazione (Configura → Energia); qui nulla comanda la pompa di calore.",
       g: { band: "Comfort o risparmio", prices: "Prezzo dell'elettricità", solar: "Sole e batteria", grid: "Picco di rete", water: "Acqua calda", sensors: "Sensori" },
       prof: { comfort: ["Massimo comfort", "La stanza resta vicina all'obiettivo: poco preriscaldamento, niente inerzia."],
@@ -105,7 +105,7 @@
       admin: "Solo un amministratore può modificare queste impostazioni; vedi i valori in uso.", loading: "Caricamento…",
       noentry: "Nessuna installazione di Daikin Cycle ML trovata per questa scheda.", err: "Non disponibile: {msg}", retry: "Riprova", e: { num: "Inserisci un numero.", range: "Tra {min} e {max}.", step: "A passi di {step}.", entity: "Un'entità {d}.…", unknown: "{v} non esiste in Home Assistant.", choice: "Scegli una delle opzioni." },
       fix: "Non salvato: correggi prima i campi segnalati.", reloading: "Salvato; in attesa che l'integrazione si ricarichi…", unconfirmed: "Salvato, ma i valori ricaricati non sono ancora leggibili. Riapri questa scheda tra un minuto per controllare.",
-      more: "Dati usati dalla scheda, documentazione e diagnostica: il pulsante ⚙ Controlli e diagnostica sotto la scheda.",
+      more: "Controlli, documentazione e download della diagnostica sono in fondo a questa scheda.",
     },
   };
 
@@ -304,10 +304,11 @@
     const rows = [
       ...(v.by.energy_import_price ? [[T.g.prices, sourceStatus("price") || price]] : []),
       ...(inputs ? [[inputs.sources.pv, sourceStatus("pv") || (solar ? T.forecast_available : "—")]] : []),
-      ...(v.by.weather_entity ? [[T.weather, sourceStatus("weather") || sourceName("weather_entity")]] : []),
+      ...(v.by.weather_entity ? [[T.weather, sourceName("weather_entity"), sourceStatus("weather")]] : []),
     ];
-    const overview = rows.length ? `<dl class="st-summary">` + rows.map(([label, value]) =>
-      `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("") + `</dl>` : "";
+    const overview = rows.length ? `<dl class="st-summary">` + rows.map(([label, value, status]) =>
+      `<div><dt>${esc(label)}</dt><dd>${esc(value)}${status && value !== status
+        ? ` <span class="settings-source-status">${esc(status)}</span>` : ""}</dd></div>`).join("") + `</dl>` : "";
     const sourceKeys = [...groups.prices, "weather_entity"];
     const comfortSensorKeys = groups.sensors.filter((k) => k !== "weather_entity");
     let h = `<section class="hero settings-hero"><div class="hk">${esc(T.eyebrow)}</div>`
@@ -336,6 +337,7 @@
     if (P.control?.commissioningGuide) {
       h += `<section class="sg"><h4>${esc(status.heading)}</h4><div class="planner-today-authority">`
         + `<div><b>${esc(status.label)}</b><small>${esc(status.advice)}</small></div>`
+        + `<button type="button" class="btn" data-tab="control">${esc(status.owner)}</button>`
         + `<a class="pc-action" href="${P.control.commissioningGuide}" target="_blank" rel="noopener noreferrer">${esc(status.guide)} ↗</a></div></section>`;
     }
     return h;

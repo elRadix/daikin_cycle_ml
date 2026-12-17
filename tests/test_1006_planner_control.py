@@ -37,7 +37,7 @@ def test_control_preview_has_no_attachment_dependency_and_localized_tabs():
     for lang in card.LANGS:
         html = cases[lang]["html"]["control"]
         assert 'data-control-panel' in html and 'data-planner-settings' in html
-        assert 'data-tab="settings"' not in html and 'data-tab="control"' in html
+        assert 'data-tab="settings"' in html and 'data-tab="control"' in html
         assert 'data-pc-disclosure="candidate-cheap_hours_preheat"' in html
         assert 'data-pc-blueprint=' not in html and '&lt;Room control&gt;' in html
         assert 'data-pc-mode="advise"' in html
@@ -72,8 +72,8 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     el.hass = hass;
     const q = s => el.shadowRoot.querySelector(s), wait = () => new Promise(r=>setTimeout(r,60));
     await wait();
-    uiStates.push(q("[data-planner-settings]").getAttribute("aria-pressed"));
-    q("[data-planner-settings]").focus(); q("[data-planner-settings]").click();
+    uiStates.push(q("[data-planner-settings]").getAttribute("aria-selected"));
+    q("[data-planner-settings]").focus(); q('[data-tab="today"]').click();
     uiStates.push(q(".tab.on").dataset.tab);
     const go = entry => window.dispatchEvent(new CustomEvent("dcm-open-planner-control", {cancelable:true,detail:{entry}}));
     const mismatched = go("sensor.other_cycle_state"), matched = go(D.sensor);
@@ -91,7 +91,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     const noYAML = !q(".pc-native").textContent.includes("DO NOT OFFER");
     const chosen = q(".tab.on")?.dataset.tab;
     const fits = document.documentElement.scrollWidth <= window.innerWidth + 1;
-    q("[data-planner-settings]").click(); q("[data-planner-settings]").click(); await wait();
+    q("[data-planner-settings]").click(); q('[data-tab="control"]').click(); await wait();
     const back = q(".tab.on")?.dataset.tab;
     el.hass = {...hass,user:{is_admin:false,id:"read-only"}}; await wait();
     const hidden = !q("[data-pc-automation]") && !q(".pc-native a");

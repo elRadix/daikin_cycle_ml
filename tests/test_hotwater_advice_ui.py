@@ -49,7 +49,7 @@ CHECK = r"""
       return {display: card.waterComfort.next.time, html};
     }
     if (options.renderTank) return { comfort: card.waterComfort,
-      html: P.water.render(card).match(/<section class="hw-summary".*?<\/section>/s)?.[0] };
+      html: P.water.render(card).match(/<section class="hw-summary hw-tank-panel".*?<\/section>/s)?.[0] };
     if (options.renderTarget) return {target:card.waterComfort.next.target,
       text:card.waterComfort.next.targetText, html:P.water.render(card)};
     return options.emptyCache ? card.tabs : card.waterComfort;
@@ -354,7 +354,7 @@ const assert = require("node:assert/strict");
       display:getComputedStyle(el).gridTemplateColumns.split(" ").length,
       scroll:el.scrollWidth, client:el.clientWidth
     }));
-    assert.equal(geometry.display, mobile ? 1 : 2);
+    assert.equal(geometry.display, 2);
     assert.ok(geometry.scroll <= geometry.client + 1);
     assert.equal(await card.locator(".hw-stats dd").count(),3);
     assert.equal(await card.locator(".hw-rail time").count(),3);
@@ -377,22 +377,22 @@ const assert = require("node:assert/strict");
     assert.match(await card.locator(".hw-reason").innerText(),/50 °C/);
     const initialReserve = mobile ? "high" : "medium";
     assert.match(await tank.getAttribute("class"), new RegExp("reserve-" + initialReserve));
-    const visibleFill = await tank.locator(".band.base").getAttribute("d");
+    const artworkGeometry = await tank.locator(".temp-zone-alone").getAttribute("height");
     const color = () => tank.evaluate(el=>getComputedStyle(el).color);
-    const stops = () => tank.locator(".water-light,.water-deep").evaluateAll(els=>els.map(el=>getComputedStyle(el).stopColor));
-    let coldStops;
+    const paint = () => tank.locator(".temp-zone-alone").evaluate(el=>getComputedStyle(el).fill);
+    let coldPaint;
     for (const [t, expected] of [[4,"rgb(38, 117, 246)"],[10,"rgb(38, 117, 246)"],
              [35,"rgb(139, 156, 95)"],[60,"rgb(224, 56, 70)"],[80,"rgb(224, 56, 70)"]]) {
       await page.evaluate(({level,t}) => window.setReserve(level,t), {level:initialReserve,t});
       assert.equal(await color(),expected);
-      assert.equal(await tank.locator(".band.base").getAttribute("d"),visibleFill);
-      if (t===10) coldStops=await stops();
-      if (t===60) assert.notDeepEqual(await stops(),coldStops);
+      assert.equal(await tank.locator(".temp-zone-alone").getAttribute("height"),artworkGeometry);
+      if (t===10) coldPaint=await paint();
+      if (t===60) assert.notEqual(await paint(),coldPaint);
     }
     await page.evaluate(() => window.setReserve("low", 36.2));
     assert.match(await tank.getAttribute("class"), /reserve-low/);
     assert.equal(await readout.textContent(), mobile ? "36.2 °C" : "36,2 °C");
-    assert.notEqual(await tank.locator(".band.base").getAttribute("d"),visibleFill);
+    assert.equal(await tank.locator(".temp-zone-alone").getAttribute("height"),artworkGeometry);
     assert.match(await card.locator(".hw-reserve-label").innerText(), mobile ? /Estimated reserve.*low/ : /Réserve estimée.*basse/);
     await page.evaluate(() => window.setReserve(null, 47.3));
     assert.match(await tank.getAttribute("class"), /reserve-unknown/);
@@ -405,26 +405,28 @@ const assert = require("node:assert/strict");
     assert.deepEqual(stopTimes.slice(0, 2), ["11:00","12:00"]);
     assert.match(stopTimes[2], /(?:Tue|mar\.).*12:00/i);
     assert.match(await card.locator(".hw-reason").innerText(), /13:00/);
+    await card.locator(".hw-activity-detail summary").click();
     for (const stop of await card.locator(".hw-stop").all()) {
       assert.ok(await stop.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
     }
+    await card.locator(".hw-activity-detail summary").click();
     const artwork = await tank.evaluate(el=>{
       const body=el.querySelector(".shell").getBoundingClientRect();
       const svg=el.getBoundingClientRect();
       const text=el.querySelector(".readout");
       const plate=el.querySelector(".readout-bg");
       const t=text.getBoundingClientRect(), p=plate.getBoundingClientRect();
-      const lum = element => getComputedStyle(element).fill.match(/[\d.]+/g).slice(0,3)
-        .map(val=>Number(val)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+      const lum = element => getComputedStyle(element).fill.replace("srgb","").match(/[\d.]+/g).slice(0,3)
+        .map((val,_,a)=>Number(val)/(a.some(n=>Number(n)>1) ? 255 : 1)).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
         .reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*v,0);
-      const l1=lum(text), l2=lum(plate);
+      const l1=lum(text), l2=lum(plate.parentElement.querySelector(".temp-zone-alone"));
       return { w:body.width, h:body.height, svgW:svg.width, font:parseFloat(getComputedStyle(text).fontSize),
         inside:t.left>=p.left&&t.right<=p.right&&t.top>=p.top&&t.bottom<=p.bottom,
         contrast:(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05) };
     });
-    assert.ok(artwork.w >= (mobile ? 110 : 130) && artwork.h >= (mobile ? 145 : 170));
+    assert.ok(artwork.w >= (mobile ? 110 : 130) && artwork.h >= (mobile ? 125 : 170), JSON.stringify(artwork));
     assert.ok(artwork.w / artwork.svgW > .9, "actual tank body should use the viewBox");
-    assert.ok(artwork.inside && artwork.font >= 18 && artwork.contrast >= 4.5);
+    assert.ok(artwork.inside && artwork.font >= 18 && artwork.contrast >= 4.5, JSON.stringify(artwork));
     const more = card.locator(".hw-details summary").first();
     if (mobile) await more.tap();
     else { await more.focus(); await page.keyboard.press("Space"); }
@@ -488,7 +490,7 @@ const assert = require("node:assert/strict");
     assert.equal(await tank.getAttribute("style"),null);
     assert.match(await tank.getAttribute("aria-label"),mobile ? /Last measured/ : /Dernière mesure/);
     assert.match(await card.locator(".hw-reserve-label").innerText(), mobile ? /last reading/ : /dernière mesure/);
-    assert.match(await card.locator(".hw-native-schedule").innerText(), mobile ? /Scheduled reheat.*12:00/s : /Chauffe programmée.*12:00/s);
+    assert.match(await card.locator(".hw-native-schedule").textContent(), mobile ? /Scheduled reheat.*12:00/s : /Chauffe programmée.*12:00/s);
     assert.equal(await card.locator(".hw-rail time").count(),3);
     await page.evaluate(() => window.setShowerDay());
     assert.match(await readout.textContent(), /27[.,]3 °C/);

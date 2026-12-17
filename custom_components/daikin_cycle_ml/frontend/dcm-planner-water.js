@@ -450,6 +450,116 @@
       + `</div></section>`;
   }
 
+  const HOT_WATER_DESIGN_COPY = {
+    en: ["Hot water tank", "Boiler activity today", "Measured heating", "Last measured", "Next Daikin time", "Planner suggestion", "Points indicate scheduled settings, not heating duration.", "The higher reading is shown at the top.", "Hot water", "Tank, Daikin schedule and measured activity"],
+    nl: ["Warmwatertank", "Boileractiviteit vandaag", "Gemeten opwarming", "Laatst gemeten", "Volgend Daikin-tijdvak", "Voorstel van Planner", "Punten tonen schematijden, geen opwarmduur.", "De hoogste meting staat bovenaan.", "Warm water", "Tank, Daikin-schema en gemeten activiteit"],
+    fr: ["Ballon d’eau chaude", "Activité du ballon aujourd’hui", "Chauffe mesurée", "Dernière mesure", "Prochain horaire Daikin", "Suggestion du planificateur", "Les repères indiquent les heures du programme, pas la durée de chauffe.", "La valeur la plus élevée apparaît en haut.", "Eau chaude", "Ballon, programme Daikin et chauffe mesurée"],
+    it: ["Serbatoio dell’acqua calda", "Attività del bollitore oggi", "Riscaldamento misurato", "Ultima misura", "Prossimo orario Daikin", "Suggerimento del Planner", "I marcatori indicano gli orari programmati, non la durata del riscaldamento.", "Il valore più alto appare in alto.", "Acqua calda", "Serbatoio, programma Daikin e attività misurata"],
+  };
+
+  const HOT_WATER_DESIGN_STYLE = `
+    .hw-design-heading{display:flex;align-items:start;justify-content:space-between;gap:6px;min-width:0}
+    .hw-design-heading h2{margin:0;font-size:1.28em}
+    .hw-design-heading p{margin:3px 0 0;color:var(--secondary-text-color);font-size:.86em}
+    .hw-design-heading .hw-kicker{background:color-mix(in srgb,var(--dcm-accent,#097cb1) 11%,var(--secondary-background-color));color:var(--primary-text-color);border-radius:20px;padding:4px 8px;white-space:nowrap;font-weight:650}
+    .hw-design.hw-layout,:host(.hw-wide) .hw-design.hw-layout{grid-template-columns:minmax(0,.78fr) minmax(0,1.35fr);grid-template-areas:"tank side";align-items:stretch;gap:12px}
+    .hw-design .hw-tank-panel{grid-area:tank;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0;padding:12px}
+    .hw-design .hw-water-side{grid-area:side;display:grid;align-content:start;gap:9px;min-width:0}
+    .hw-design .hw-tank-panel h3,.hw-design .hw-boiler-activity h3{margin:0 0 4px;font-size:1.04em}
+    .hw-design .hw-summary,.hw-design .hw-boiler-activity,.hw-design .hw-reason{border:1px solid var(--divider-color);border-radius:13px}
+    .hw-design .hw-tank-panel{background:color-mix(in srgb,var(--dcm-accent,#097cb1) 5%,var(--card-background-color,var(--primary-background-color,#fff)))}
+    .hw-design .hw-tank,:host(.hw-wide) .hw-design .hw-tank{width:100%;height:auto;max-width:250px;flex:none;align-self:center;margin:10px auto 4px}
+    .hw-design .hw-tank .shell{stroke:color-mix(in srgb,var(--primary-text-color,#22384a) 50%,var(--card-background-color,var(--primary-background-color,#fff)))}
+    .hw-design .hw-tank .temp-zone-warm{fill:color-mix(in srgb,#ffba50 30%,var(--card-background-color,var(--primary-background-color,#fff)))}
+    .hw-design .hw-tank .temp-zone-cool{fill:color-mix(in srgb,#4c9bd7 29%,var(--card-background-color,var(--primary-background-color,#fff)))}
+    .hw-design .hw-tank .temp-zone-alone{fill:color-mix(in srgb,var(--hw-temperature-color,#5f9ec4) 24%,var(--card-background-color,var(--primary-background-color,#fff)))}
+    .hw-design .hw-tank .readout-bg{fill:transparent;stroke:none}
+    .hw-design .hw-tank .probe-caption{font-size:15px;fill:var(--primary-text-color,#152637)}
+    .hw-design .hw-tank .readout{font-size:26px}
+    .hw-design .hw-tank .probe-older .probe-readout{font-size:22px}
+    .hw-design .hw-tank .probe-older .readout-bg{stroke:var(--secondary-text-color,#516779);stroke-dasharray:3 2}
+    .hw-design .hw-status{border-top:1px solid var(--divider-color);padding-top:6px;min-width:0}
+    .hw-design .hw-status h4{margin:2px 0;font-size:.95em}
+    .hw-design .hw-boiler-activity{margin:0;padding:11px;background:var(--card-background-color,var(--primary-background-color,#fff))}
+    .hw-design .hw-card-head{display:flex;justify-content:space-between;align-items:start;gap:4px 8px;flex-wrap:wrap}
+    .hw-design .hw-boiler-activity .hw-basis{padding:3px 7px;border-radius:20px;background:var(--secondary-background-color)}
+    .hw-design .hw-track-grid{display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);gap:4px 8px;align-items:center;margin:9px 0}
+    .hw-design .hw-track-label{font-size:.83em;font-weight:650}
+    .hw-design .hw-track{height:20px;background:var(--secondary-background-color,#edf3f8);border-radius:4px;position:relative;min-width:0}
+    .hw-design .hw-track i,.hw-design .hw-track small{position:absolute}
+    .hw-design .hw-track i{height:12px;top:4px;border-radius:3px;min-width:3px}
+    .hw-design .hw-track .hw-schedule-point{width:6px;transform:translateX(-1px);background:#9876d1}
+    .hw-design .hw-track .hw-observed-bar{background:#349a67}
+    .hw-design .hw-track small{height:100%;border-left:1px solid var(--divider-color)}
+    .hw-design .hw-track-ticks{position:relative;height:1.2em;font-size:.71em;color:var(--secondary-text-color)}
+    .hw-design .hw-track-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap;overflow-wrap:normal}
+    .hw-design .hw-track-ticks span:first-child{transform:none}
+    .hw-design .hw-track-ticks span:last-child{transform:translateX(-100%)}
+    .hw-design .hw-track-note{display:block;color:var(--secondary-text-color);font-size:.73em;padding:0 0 4px}
+    .hw-design .hw-activity-summary{display:grid;gap:3px;margin:6px 0 1px}
+    .hw-design .hw-activity-summary div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 6px;border-top:1px solid var(--divider-color);padding:5px 0;font-size:.85em}
+    .hw-design .hw-activity-summary dt{color:var(--secondary-text-color)}
+    .hw-design .hw-activity-summary dd{margin:0;font-weight:750}
+    .hw-design .hw-reason,:host(.hw-wide) .hw-design .hw-reason{grid-area:auto;margin:0;align-items:start;background:var(--card-background-color,var(--primary-background-color,#fff))}
+    .hw-design .hw-reason h3{margin:0 0 3px;font-size:1em}
+    .hw-design details.hw-activity-detail>summary{font-size:.78em;color:var(--secondary-text-color);cursor:pointer;padding:7px 0 1px}
+    .hw-design .hw-activity-detail .hw-native-schedule{margin-top:5px}
+    .hw-design.hw-layout.hw-narrow{grid-template-columns:minmax(136px,.86fr) minmax(0,1.14fr);gap:6px}
+    .hw-design.hw-narrow .hw-tank-panel,.hw-design.hw-narrow .hw-boiler-activity,.hw-design.hw-narrow .hw-reason{padding:7px}
+    .hw-design.hw-narrow .hw-tank{margin:7px auto 3px}
+    .hw-design.hw-narrow .hw-track-grid{grid-template-columns:minmax(0,1fr);gap:3px;margin:6px 0}
+    .hw-design.hw-narrow .hw-track-grid .hw-track-spacer{display:none}
+    .hw-design.hw-narrow .hw-track{height:16px}
+    .hw-design.hw-narrow .hw-track i{height:8px}
+    .hw-design.hw-narrow .hw-tank-panel h3,.hw-design.hw-narrow .hw-boiler-activity h3{font-size:.93em}
+    .hw-design.hw-narrow .hw-status,.hw-design.hw-narrow .hw-reason{font-size:.86em}
+    .hw-design.hw-narrow .hw-rail{grid-template-columns:1fr;gap:7px}
+    .hw-design.hw-narrow .hw-stop{grid-template-rows:auto;justify-items:start;text-align:start}
+    .hw-design.hw-narrow .hw-rail::before,.hw-design.hw-narrow .hw-rail::after,.hw-design.hw-narrow .hw-stop-marker{display:none}`;
+
+  let lastDay;
+  function dayAxis(now, dayFormat) {
+    const day = dayFormat.format(now * 1000), zone = dayFormat.resolvedOptions().timeZone;
+    if (lastDay?.day === day && lastDay.zone === zone) return lastDay;
+    const match = (ts) => dayFormat.format(ts * 1000) === day;
+    const first = (lo, hi, seekInside) => {
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (match(mid) === seekInside) hi = mid;
+        else lo = mid;
+      }
+      return hi;
+    };
+    const ts = Math.floor(now), start = first(ts - 27 * 3600, ts, true), end = first(ts, ts + 27 * 3600, false);
+    const time = new Intl.DateTimeFormat("en-GB", {hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone});
+    const delta = Math.abs(end - start - 86400);
+    // Compare against the actual local clock; omit nonexistent schedule times and
+    // show both possible instants when a local clock hour repeats.
+    const wall = (hm) => {
+      const expected = secOf(hm), atStart = secOf(time.format(start * 1000));
+      const candidate = start + expected - atStart;
+      return [...new Set([candidate, candidate - delta, candidate + delta])]
+        .filter((at) => at >= start && at < end && time.format(at * 1000) === hm).sort((a,b) => a-b);
+    };
+    const x = (at) => (Math.max(0, Math.min(1, (at - start) / (end - start))) * 100).toFixed(3);
+    const ticks = [0, 6, 12, 18, 24].map((h) => ({label: String(h).padStart(2, "0"), at: h === 24 ? end : h === 0 ? start : wall(String(h).padStart(2,"0") + ":00")[0]}));
+    return lastDay = {day, zone, start, end, wall, x, ticks};
+  }
+
+  function activityTracks(axis, entries, historyRows, L, text, label, timeLabel) {
+    const E = P.model.esc;
+    const ticks = axis.ticks.filter((t) => t.at !== undefined);
+    const guides = ticks.slice(1, -1).map((t) => `<small style="left:${axis.x(t.at)}%"></small>`).join("");
+    const points = entries.map((entry) => axis.wall(entry.time).map((at) =>
+      `<i class="hw-schedule-point" style="left:${axis.x(at)}%" title="${E(entry.time)} · ${E(label(entry.action))}"></i>`).join("")).join("");
+    const logged = historyRows.map((x) =>
+      `<i class="hw-observed-bar" style="left:${axis.x(x.first_ts)}%;width:${(axis.x(x.last_ts) - axis.x(x.first_ts)).toFixed(3)}%" title="${E(timeLabel(x.first_ts))}–${E(timeLabel(x.last_ts))}"></i>`).join("");
+    return `<div class="hw-track-grid" aria-hidden="true"><div class="hw-track-label">${E(L.scheduleTitle)}</div><div class="hw-track" data-water-lane="schedule">${guides}${points}</div>`
+      + `<div class="hw-track-label">${E(text[2])}</div><div class="hw-track" data-water-lane="observed">${guides}${logged}</div><span class="hw-track-spacer"></span>`
+      + `<div class="hw-track-ticks">${ticks.map((t) => `<span style="left:${axis.x(t.at)}%">${E(t.label)}</span>`).join("")}</div></div>`
+      + (entries.length ? `<small class="hw-track-note">${E(text[6])}</small>` : "");
+  }
+
   function render(m) {
     const w = m.water, L = m.T.waterComfort, E = P.model.esc;
     const c = m.waterComfort || {
@@ -459,71 +569,59 @@
     const blueprintLink = `<aside class="hw-blueprint"><p>${E(L.enableHint)}</p>`
       + `<a href="${SMART_HOT_WATER}" target="_blank" rel="noopener noreferrer">${E(L.openBlueprint)}</a></aside>`;
     const disclosure = (key) => `data-hw-disclosure="${E(key)}"${m.hwOpen && m.hwOpen.has(key) ? " open" : ""}`;
-    // Fill encodes a coarse reserve band, not the physical liquid level.
     const level = c.reserveLevel || (c.history && c.history.reserveLevel) || "unknown";
-    const band = { low: 139, medium: 111, high: 73 }[level];
-    const waves = band === undefined ? `<path class="unknown-hatching" fill="url(#dcm-water-hatch)" d="M12 56Q63 80 114 56V157C114 169 91 175 63 175S12 169 12 157Z"/>` : `<path class="band base" fill="url(#dcm-water-depth)" d="M12 ${band}Q63 ${band + 18} 114 ${band}`
-      + `V157C114 169 91 175 63 175S12 169 12 157Z"/>`
-      + `<path class="band hatching" fill="url(#dcm-water-hatch)" d="M12 ${band}Q63 ${band + 18} 114 ${band}`
-      + `v11Q63 ${band + 29} 12 ${band + 11}Z"/>`
-      + `<ellipse class="band meniscus" cx="63" cy="${band}" rx="51" ry="9"/>`;
+    const text = HOT_WATER_DESIGN_COPY[m.lang] || HOT_WATER_DESIGN_COPY.en;
     const lastText = c.history && P.model.fill(L.lastReading, { temp: c.history.temperature, time: c.history.time });
     const primary = c.tankTemperature || c.history?.temperature || "—";
     const second = c.secondProbe?.temperature || "—";
     const positions = c.secondProbe?.showLayout === true;
+    const both = c.tankC != null && c.secondProbe?.current;
     let top = positions ? [L.probeUpper, second, !c.secondProbe.current] : [L.probePrimaryShort, primary, !!c.history];
     let lower = positions ? [L.probeLower, primary, !!c.history] : [L.probeSecondShort, second, !c.secondProbe?.current];
-    // Two current values can be visually ranked. Do not assign switchable
-    // visual positions to physical sensors when the provenance disagrees.
-    if (c.tankC != null && c.secondProbe?.current) {
-      if (!positions || c.tankC > c.secondProbe.celsius) {
-        const primaryWarmer = c.tankC >= c.secondProbe.celsius;
-        top = [L.warmerProbe, primaryWarmer ? primary : second, false];
-        lower = [L.coolerProbe, primaryWarmer ? second : primary, false];
-      }
+    if (both) {
+      const primaryWarmer = c.tankC >= c.secondProbe.celsius;
+      top = [L.probeUpper, primaryWarmer ? primary : second, false];
+      lower = [L.probeLower, primaryWarmer ? second : primary, false];
     }
     const readout = ([label, value, older], y) =>
-      `<g class="probe-band${older ? " probe-older" : ""}" data-tank-probe="${y === 65 ? "top" : "lower"}" aria-hidden="true">`
-      + `<rect class="readout-bg" x="17" y="${y}" width="92" height="37" rx="8"/>`
-      + `<text class="probe-caption" x="63" y="${y + 13}" text-anchor="middle">${E(label)}</text>`
-      + `<text class="readout probe-readout" x="63" y="${y + 29}" text-anchor="middle">${E(value)}</text></g>`;
+      `<g class="probe-band${older ? " probe-older" : ""}" data-tank-probe="${y === 55 ? "top" : "lower"}" aria-hidden="true">`
+      + `<rect class="readout-bg" x="14" y="${y}" width="132" height="48" rx="8"/>`
+      + `<text class="probe-caption" x="80" y="${y + 15}" text-anchor="middle">${E(label)}</text>`
+      + `<text class="readout probe-readout" x="80" y="${y + 38}" text-anchor="middle">${E(value)}</text></g>`;
     const secondReport = c.secondProbe?.temperature && c.secondProbe.time
       ? P.model.fill(c.secondProbe.current ? L.secondReport : L.secondReportOlder, { time: c.secondProbe.time }) : null;
     const singleLabel = c.tankTemperature ? `${L.measuredTank}: ${c.tankTemperature}` : lastText || L.noTankTemperature;
     const tankLabel = c.secondProbe ? `${top[0]}: ${top[1]}. ${lower[0]}: ${lower[1]}.`
       + (lastText ? ` ${lastText}` : "") + (secondReport ? ` ${secondReport}` : "") : singleLabel;
     const tint = c.thermalColor ? ` style="--hw-temperature-color:${E(c.thermalColor)}"` : "";
-    const tank = `<svg class="hw-tank reserve-${level}${c.history ? " historical" : ""}${c.heating ? " heating" : ""}${tint ? " thermal" : ""}"${tint} viewBox="0 0 126 192" role="img" aria-label="${E(tankLabel)}" focusable="false">`
-      + `<defs><linearGradient id="dcm-water-depth" x1="0%" x2="95%" y1="0%" y2="100%"><stop class="water-light" offset="0"/><stop class="water-deep" offset="1"/></linearGradient>`
-      + `<linearGradient id="dcm-vessel-glass"><stop class="glass-light" offset="0"/><stop class="glass-mid" offset=".55"/><stop class="glass-edge" offset="1"/></linearGradient>`
-      + `<pattern id="dcm-water-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><path class="hatch-line" d="M0 0v6"/></pattern></defs>`
-      + `<path class="steam" d="M43 20c-10-6 7-10 0-17m20 17c-10-6 7-10 0-17m20 17c-10-6 7-10 0-17"/>`
-      + `<ellipse class="tank-shadow" cx="63" cy="188" rx="45" ry="3"/>`
-      + `<path class="feet" d="M35 171v11q4 5 8 0v-8m40 0v8q4 5 8 0v-11"/>`
-      + `<path class="shell" fill="url(#dcm-vessel-glass)" d="M5 38C5 26 31 24 63 24s58 2 58 14v120c0 12-26 20-58 20S5 170 5 158Z"/>`
-      + waves
-      + `<ellipse class="rim" cx="63" cy="39" rx="56" ry="14"/><path class="shine" d="M18 53v25m0 7v3"/>`
-      + `<path class="tank-edge" d="M111 51v107c0 8-16 13-27 15"/>`
-      + (c.secondProbe ? readout(top, 65) + readout(lower, 115)
-        : `<rect class="readout-bg" x="21" y="98" width="84" height="30" rx="8"/>`
-          + `<text class="readout" x="63" y="118" text-anchor="middle" aria-hidden="true">${E(primary)}</text>`)
+    // The colored panels distinguish the two readings, not estimated reserve
+    // or liquid level. The reserve estimate keeps its own explicit text below.
+    const tank = `<svg class="hw-tank reserve-${level}${c.history ? " historical" : ""}${c.heating ? " heating" : ""}${tint ? " thermal" : ""}"${tint} viewBox="0 0 160 219" role="img" aria-label="${E(tankLabel)}" focusable="false">`
+      + `<path class="steam" d="M56 19c-10-6 7-10 0-17m24 17c-10-6 7-10 0-17m24 17c-10-6 7-10 0-17"/>`
+      + `<ellipse class="tank-shadow" cx="80" cy="210" rx="66" ry="7"/>`
+      + `<path d="M46 35V20h19v15m30 0V20h19v15" fill="var(--secondary-background-color)" stroke="var(--divider-color)" stroke-width="2"/>`
+      + `<rect class="shell" x="6" y="34" width="148" height="168" rx="24" fill="var(--card-background-color,var(--primary-background-color,#fff))"/>`
+      + (c.secondProbe ? `<path class="temp-zone-warm" d="M13 117V58q0-17 17-17h100q17 0 17 17v59q-34 7-67 0t-67 0Z"/>`
+        + `<path class="temp-zone-cool" d="M13 121q34-7 67 0t67 0v58q0 17-17 17H30q-17 0-17-17Z"/>`
+        + readout(top, 55) + readout(lower, 130)
+        : `<rect class="temp-zone-alone" x="13" y="41" width="134" height="155" rx="18"/>`
+          + `<rect class="readout-bg" x="14" y="95" width="132" height="45" rx="8"/>`
+          + `<text class="readout" x="80" y="125" text-anchor="middle" aria-hidden="true">${E(primary)}</text>`)
       + `</svg>`;
     const available = c.status !== "unavailable";
-    const measured = c.secondProbe
-      ? `<div class="hw-measure"><strong>${E(L.measuredTank)}</strong></div>`
-        + (lastText ? `<div class="hw-measure">${E(lastText)}</div>` : "")
+    const reports = c.secondProbe
+      ? (lastText ? `<div class="hw-measure">${E(lastText)}</div>` : "")
         + `<div class="hw-measure">${E(secondReport || L.secondUnavailable)}</div>`
-      : `<div class="hw-measure">${E(c.tankTemperature ? L.measuredTank : lastText || L.noTankTemperature)}</div>`;
-    const status = `<section class="hw-summary" aria-label="${E(L.reserve)}">` + tank
-      + `<div class="hw-status"><div class="hw-kicker">${E(c.badge)}</div>`
-      + `<h3>${E(c.title)}</h3>${c.heating ? `<div class="hw-active">${E(L.heating)}</div>` : ""}`
+      : (!c.tankTemperature ? `<div class="hw-measure">${E(lastText || L.noTankTemperature)}</div>` : "");
+    const status = `<section class="hw-summary hw-tank-panel" aria-label="${E(text[0])}"><h3>${E(text[0])}</h3><div class="hw-kicker">${E(L.measuredTank)}</div>`
+      + tank + `<div class="hw-status">${both ? `<div class="hw-kicker">${E(text[7])}</div>` : ""}${reports}`
+      + `<h4>${E(c.title)}</h4>`
       + (c.until ? `<div class="hw-until">${E(c.until.text)}</div>` : "") + (c.reason ? `<div class="muted">${E(c.reason)}</div>` : "")
-      + `<div class="hw-reserve-label">${E(c.history && c.history.reserveLevel ? L.lastReserve : L.estimatedReserve)} · <b>${E(L.reserveLevel[level])}</b></div>`
-      + measured + `</div></section>`;
+      + `<div class="hw-reserve-label">${E(c.history && c.history.reserveLevel ? L.lastReserve : L.estimatedReserve)} · <b>${E(L.reserveLevel[level])}</b></div></div></section>`;
     const next = c.next && !c.next.fallback
-      ? `<aside class="hw-reason"><span class="hw-guidance-icon" aria-hidden="true">→</span><div><span class="hw-basis">${E(L.proposalOnly)}</span><br><b>${E(L.next)} · <time datetime="${E(new Date(c.next.start * 1000).toISOString())}">${E(c.next.time)}</time></b><div>${E(c.next.reason)}</div>`
+      ? `<aside class="hw-reason"><div><h3>${E(text[5])}</h3><span class="hw-basis">${E(L.proposalOnly)}</span><br><b>${E(L.next)} · <time datetime="${E(new Date(c.next.start * 1000).toISOString())}">${E(c.next.time)}</time></b><div>${E(c.next.reason)}</div>`
         + (c.next.targetText ? `<div>${E(c.next.targetText)}</div>` : "") + `</div></aside>`
-      : `<aside class="hw-reason muted"><span aria-hidden="true">—</span><div>${E(c.noNext || L.scheduleUnchanged)}</div></aside>`;
+      : `<aside class="hw-reason muted"><div><h3>${E(text[5])}</h3><div>${E(c.noNext || L.scheduleUnchanged)}</div></div></aside>`;
     const now = m.waterClock ?? Date.now() / 1000;
     const todayDraws = w ? w.draws.filter((d) => d.ts > 0 && d.ts <= now && (!m.tl || (d.ts >= m.tl.start && d.ts < m.tl.end))) : [];
     const events = todayDraws.map((d) => `<li><details ${disclosure("draw-" + d.ts)}><summary><time datetime="${E(new Date(d.ts * 1000).toISOString())}">${E(d.time)}</time>`
@@ -555,35 +653,40 @@
     let dayFormat;
     try { dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: m.hass?.config?.time_zone }); }
     catch (e) { dayFormat = new Intl.DateTimeFormat("en-CA"); }
-    const day = dayFormat.format(now * 1000);
+    const axis = dayAxis(now, dayFormat);
     const sch = w?.data?.schedule, current = sch?.current;
-    // "source" describes the planner's reheat input, not the current Onecta
-    // schedule. A schedule containing only setpoints or off blocks is valid.
+    // A schedule can contain only setpoint changes, not heating durations.
     const scheduleFresh = current && current.enabled !== false && !sch.error
       && Number.isFinite(sch.ts) && sch.ts <= now && now - sch.ts < 6 * 3600;
     const currentDay = scheduleFresh ? current.days?.[weekdayOf(m.hass || {}, now)] : null;
     const entries = Array.isArray(currentDay) ? currentDay.filter((entry) => entry
       && (Number.isFinite(entry.action) || (typeof entry.action === "string" && entry.action.trim()))
       && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.time)).slice(0, 24) : [];
+    const raw = w?.data?.observed_reheats;
+    const historyRows = (Array.isArray(raw) ? raw : []).filter((x) => x && Number.isFinite(x.first_ts)
+      && Number.isFinite(x.last_ts) && x.first_ts > 0 && x.first_ts <= x.last_ts && x.last_ts <= now
+      && x.first_ts < axis.end && x.last_ts >= axis.start).sort((a,b) => a.last_ts - b.last_ts).slice(-6);
+    const activity = c.activity === true ? L.heating : c.activity === false ? L.inactive : L.activityUnknown;
+    const nextConfirmed = railNext ? railNext.time : "—";
+    const lastActivity = historyRows.at(-1);
+    const measuredTime = (x) => `<time datetime="${E(new Date(x.first_ts * 1000).toISOString())}">${E(timeLabel(x.first_ts))}</time>`
+      + (x.last_ts > x.first_ts ? `–<time datetime="${E(new Date(x.last_ts * 1000).toISOString())}">${E(timeLabel(x.last_ts))}</time>` : "");
     const schedule = `<div class="hw-native-schedule"><b>${E(L.scheduleTitle)}</b><div>`
-      + (c.normal ? `${E(L.nextScheduled)} · <time datetime="${E(new Date(c.normal.start * 1000).toISOString())}">${E(c.normal.time)}</time>`
-        + (c.normal.target ? ` · ${E(P.model.fill(L.normalTarget, {temp: c.normal.target}))}` : "") : E(L.noNextShort))
+      + (railNext ? `${E(L.nextScheduled)} · <time datetime="${E(new Date(railNext.start * 1000).toISOString())}">${E(nextConfirmed)}</time>`
+        + (railNext.target ? ` · ${E(P.model.fill(L.normalTarget, {temp: railNext.target}))}` : "") : E(L.noNextShort))
       + `</div>`
       + (entries.length ? `<ul aria-label="${E(L.scheduleTitle)}">${entries.map((entry) =>
         `<li><b>${E(entry.time)}</b> · ${E(w.sch.label(entry.action))}</li>`).join("")}</ul>` : "")
       + `<small>${E(L.scheduleUnchanged)}</small></div>`;
-    const raw = w?.data?.observed_reheats;
-    const historyRows = (Array.isArray(raw) ? raw : []).filter((x) => x && Number.isFinite(x.first_ts)
-      && Number.isFinite(x.last_ts) && x.first_ts > 0 && x.first_ts <= x.last_ts && x.last_ts <= now
-      && dayFormat.format(x.first_ts * 1000) === day).slice(-6);
-    const activity = c.activity === true ? L.heating : c.activity === false ? L.inactive : L.activityUnknown;
-    const activityHtml = `<div class="hw-boiler-activity"><div class="hw-activity-head"><b>${E(L.activityTitle)}</b>`
-      + `<span class="hw-basis${c.activity === true ? " is-heating" : ""}">${E(activity)}</span></div>`
-      + (historyRows.length ? `<ol>${historyRows.map((x) => `<li><time datetime="${E(new Date(x.first_ts * 1000).toISOString())}">${E(timeLabel(x.first_ts))}</time>`
-        + `${x.last_ts > x.first_ts ? `–<time datetime="${E(new Date(x.last_ts * 1000).toISOString())}">${E(timeLabel(x.last_ts))}</time>` : ""}`
+    const allActivity = historyRows.length ? `<ol>${historyRows.map((x) => `<li>${measuredTime(x)}`
         + ` <span>${E(x.auxiliary === true ? L.auxiliaryObserved : L.reheatObserved)}</span></li>`).join("")}</ol>`
-        : `<small>${E(L.noActivity)}</small>`) + "</div>";
-    const timeline = `<section class="hw-timeline" aria-label="${E(L.timeline)}"><h4>${E(L.timeline)}</h4>${rail}${schedule}${activityHtml}</section>`;
+      : `<small>${E(L.noActivity)}</small>`;
+    const timeline = `<section class="hw-boiler-activity" aria-label="${E(text[1])}"><div class="hw-card-head"><h3>${E(text[1])}</h3>`
+      + `<span class="hw-basis${c.activity === true ? " is-heating" : ""}">${E(activity)}</span></div>`
+      + activityTracks(axis, entries, historyRows, L, text, (v) => w?.sch.label(v), timeLabel)
+      + `<dl class="hw-activity-summary"><div><dt>${E(text[3])}</dt><dd>${lastActivity ? measuredTime(lastActivity) : "—"}</dd></div>`
+      + `<div><dt>${E(text[4])}</dt><dd>${E(nextConfirmed)}</dd></div></dl>`
+      + `<details class="hw-activity-detail" ${disclosure("activity")}><summary>${E(L.timeline)}</summary>${schedule}${allActivity}<div class="hw-timeline">${rail}</div></details></section>`;
     const chartDetails = curve
       ? `<h4>${E(w.T.curve)}</h4><div class="chart hw-temperature">${curve}</div><div class="muted hw-legend">${E(showProjection ? L.tankLegend : L.tankMeasuredLegend)}</div>`
       : "";
@@ -595,8 +698,11 @@
       [L.drawEnergy, w.drawEnergy === null ? m.T.none : w.fmt(w.drawEnergy, 2) + " kWh", L.estimated],
       [w.T.loss, w.fmt(a.standing_loss_kwh_day, 1) === m.T.none ? m.T.none : P.model.fill(w.T.per_day, { kwh: w.fmt(a.standing_loss_kwh_day, 1) }), L.estimated],
     ].map(([label, value, basis]) => `<div><dt>${E(label)}</dt><dd>${E(value)}</dd><small>${E(basis)}</small></div>`).join("") + "</dl>" : "";
-    if (!m.waterComfort && w) return status + timeline + boostPanel(m) + detail(m) + blueprintLink;
-    return `<div class="hw-layout">${status}${timeline}${next}</div>` + boostPanel(m) + stats
+    const heading = `<div class="hw-design-heading"><div><h2>${E(text[8])}</h2><p>${E(text[9])}</p></div>`
+      + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
+    const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>`;
+    if (!m.waterComfort && w) return overview + boostPanel(m) + detail(m) + blueprintLink;
+    return overview + boostPanel(m) + stats
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + blueprintLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }

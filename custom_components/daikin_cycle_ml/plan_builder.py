@@ -26,7 +26,7 @@ from homeassistant.util import dt as dt_util
 from . import onecta_heating, plan_input_watch, planner_coast_tracker, pv_forecast_cache, tariff_preview
 from .const import (
     ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION,
-    CONF_PLAN_COAST_K, CONF_PLAN_PREHEAT_K, MODE_COOLING, MODE_DHW, tolerant_on,
+    CONF_PLAN_COAST_K, CONF_PLAN_PREHEAT_K, CONF_WEATHER_ENTITY, MODE_COOLING, MODE_DHW, tolerant_on,
 )
 from .control_ledger import _points, price_source, tariff
 from .engine import day_expect as de
@@ -308,7 +308,9 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         span = wf.window(usable, start, end, min_share=1.0)
         return float(span["t_mean"]) if span is not None else None
 
-    pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now)
+    tomorrow = day + timedelta(days=1)
+    outlook_hours = dp.day_hours(tomorrow, tz)
+    pv = await pv_forecast_cache.async_read(hass, coordinator, hours, now, outlook_hours=outlook_hours)
     solar_plan = (getattr(coordinator, "solar_plan", None) or {}).get("plan")
     inp = {"prices": pr, "price_kind": kind, "export_price": export_price(hass, coordinator),
            "solar_wh": pv.watt_hours, "measured_out": measured,
@@ -322,6 +324,13 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
     schedule = onecta_heating.live(coordinator, now)
     inp["heating_schedule"] = schedule
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
+    # Outlook is display-only, not a plan. Never roll today's generic entity
+    # quote or recommended actions into tomorrow without a published horizon.
+    outlook_rates = pr if kind in ("fixed", "dynamic") else []
+    res["outlook"] = {"start": outlook_hours[0], "end": outlook_hours[-1] + dp.H,
+                      "day": tomorrow.isoformat(), "price": dp.price_row(outlook_hours, outlook_rates, complete=True),
+                      "solar": dp.solar_row(outlook_hours, pv.outlook)}
+    res["weather_entity"] = (getattr(coordinator, "options", None) or {}).get(CONF_WEATHER_ENTITY)
     if schedule is not None:
         res["heating_schedule"] = {**schedule.block(now), "expires": now + onecta_heating.MAX_AGE}
     if (solar_plan or {}).get("reason") == "battery_unverified":

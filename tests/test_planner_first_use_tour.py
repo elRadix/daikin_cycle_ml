@@ -42,7 +42,7 @@ const waitForRequest = async (user, type) => {
   assert.ok(calls.some(x=>x.user===user && x.request.type===type), user+" "+type);
 };
 const current = (p, tab) => p.locator(tab === "settings"
-  ? '[data-planner-settings][aria-pressed="true"]'
+  ? '[data-planner-settings][aria-selected="true"]'
   : `[data-tab="${tab}"][aria-selected="true"]`).waitFor({timeout: 3000});
 const leave = p => p.context().close();
 
@@ -183,6 +183,19 @@ const leave = p => p.context().close();
     assert.equal(await button(otherDevice,"replay").evaluate(el=>
       el.getRootNode().activeElement===el),true);
     await ready(otherDevice,"replay");
+    const waterTab = otherDevice.locator('[data-tab="water"]');
+    await waterTab.press("End");
+    await current(otherDevice,"settings");
+    const settingsTab = otherDevice.locator('[data-tab="settings"]');
+    assert.equal(await settingsTab.getAttribute("tabindex"),"0");
+    assert.equal(await settingsTab.evaluate(el=>el.getRootNode().activeElement===el),true);
+    assert.equal(await otherDevice.locator('#planner-tabpanel').getAttribute('aria-labelledby'),'planner-tab-settings');
+    await settingsTab.press("ArrowRight");
+    await current(otherDevice,"today");
+    await otherDevice.locator('[data-tab="today"]').press("End");
+    await current(otherDevice,"settings");
+    await settingsTab.press("Home");
+    await current(otherDevice,"today");
     await leave(otherDevice);
 
     const bob = await open(server,"bob",390,"fr");

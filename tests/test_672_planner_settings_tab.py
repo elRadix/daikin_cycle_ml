@@ -112,7 +112,7 @@ async def test_settings_tab_under_node(hass: HomeAssistant, monkeypatch: pytest.
     assert "Now Room band: 20.0 °C – 21.5 °C" in t and "target 20.5 °C" in t and "After saving" not in t
     assert "Preheat above the target (K)" in t and "Cool below the target (K)" in t      # labels from the integration
     assert "Information only" in t and "never limits the heat pump" in t
-    assert t.index("Everything in one place") < t.index("Energy sources") < t.index("Comfort or savings")
+    assert t.index("Installation and diagnostics") < t.index("Energy sources") < t.index("Comfort or savings")
     assert "Solar forecast" in t and "Weather source" in t
     assert 'data-settings-disclosure="storage">' in out["html"]["en"]
     assert 'data-settings-disclosure="advanced">' in out["html"]["en"]
@@ -199,7 +199,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const fits = () => document.documentElement.scrollWidth <= window.innerWidth + 1;
       const before = { tab: q('.tab.on')?.dataset.tab, diagnosticsHidden: !q('[data-diag="save"]').offsetParent };
       q('[data-planner-settings]').click(); await wait(60);
-      const res = { fits: fits(), calls, before, tab: q('[data-planner-settings][aria-pressed=true]') ? 'settings' : null };
+      const res = { fits: fits(), calls, before, tab: q('[data-planner-settings][aria-selected=true]') ? 'settings' : null };
       res.gets0 = calls.filter((c) => c[0] === 'get').length;     /* the tab and the Setup bar share one request */
       res.bar = R.querySelector('[data-planner-settings]').getAttribute('aria-label');
       res.footerSetup = !!R.querySelector('.dsb [data-ds="toggle"]');
@@ -271,7 +271,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       R.querySelector('[data-planner-settings]').click(); await wait(60);
       res.panelForm = R.querySelectorAll('.dsp [data-sf]').length;
       res.diagShown = !!q('[data-diag="save"]').offsetParent;
-      res.linked = q('[data-planner-settings][aria-pressed=true]') ? 'settings' : null;
+      res.linked = q('[data-planner-settings][aria-selected=true]') ? 'settings' : null;
       res.fits2 = fits();
       return res;
     }, [D.base, D.resp, lang, admin]);

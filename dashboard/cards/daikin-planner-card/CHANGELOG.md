@@ -1,5 +1,18 @@
 # Changelog · Planner card (native)
 
+## [2.22.0] - 2026-12-17
+
+### Changed
+
+- Shared text tabs with Settings in the tab row and keyboard navigation.
+- Today puts current operation and the next item first. Plan has a shared
+  time axis, local Today/Tomorrow outlook and separate action rows.
+- Hot water puts measured tank temperatures next to the daily schedule
+  and observed heating. Savings keeps measured costs first; Logbook keeps
+  outcome, status and actor separate.
+- Control explains native replacements and supports clearer function
+  preferences. Existing equipment permissions and migration gates are unchanged.
+
 ## [2.21.0] - 2026-12-17
 
 ### Added

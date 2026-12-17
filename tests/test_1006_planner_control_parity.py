@@ -127,11 +127,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     for (const key of keys) {
       const row = await p.evaluate(async (key) => {
         const {el}=window.hub, root=el.shadowRoot, q=s=>root.querySelector(s);
-        const selector=key==="settings" ? "[data-planner-settings]" : '.tab[data-tab="'+key+'"]';
+        const selector='.tab[data-tab="'+key+'"]';
         q(selector).click();
         await new Promise(r=>setTimeout(r,140));
         return {
-          key, rendered:q("[role=tabpanel]").getAttribute("aria-label"),
+          key, rendered:(panel => panel.getAttribute("aria-label")
+            || root.getElementById(panel.getAttribute("aria-labelledby"))?.textContent)(q("[role=tabpanel]")),
           header:q(".head .hs").textContent, mode:q("[data-planner-native-mode]").dataset.plannerNativeMode,
           fits:document.documentElement.scrollWidth <= innerWidth+1,
           guide:Boolean(q(".sg a[href$='NC_COMMISSIONING.md']")),
@@ -163,14 +164,14 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
     for screen in result.values():
         assert screen["errors"] == [] and screen["fits"] and screen["noDiagFooter"]
         assert screen["heading"].startswith("Daikin Cycle ML · EPRA12EAV3")
-        assert screen["tabs"] == ["Vandaag", "Plan", "Warm water", "Besparing", "Logboek", "Regeling"]
+        assert screen["tabs"] == ["Vandaag", "Plan", "Warm water", "Besparing", "Logboek", "Regeling", "Instellingen"]
         assert "Alle updates bekijken (2)" in screen["updates"]
         assert screen["mode"] == "off" and screen["legacyClosed"] and screen["nativeButtons"] == 0
         assert screen["guide"].endswith("8e9dfe8e7a2e531fdb7836cf61609826c1e41bf1/docs/roadmap/NC_COMMISSIONING.md")
 
         assert screen["chips"][:4] == ["Advies", "Uitvoeren", "Uit", "Voorbeeld"]
         assert screen["icons"] >= 4
-        assert [row["rendered"] for row in screen["screens"]] == [*screen["tabs"], "Instellingen"]
+        assert [row["rendered"] for row in screen["screens"]] == screen["tabs"]
         assert all(row["fits"] and row["mode"] == "off" and row["header"] == screen["heading"]
                    for row in screen["screens"])
         assert screen["screens"][-1]["guide"]

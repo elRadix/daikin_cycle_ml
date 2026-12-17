@@ -53,6 +53,51 @@
     it: ["Obiettivo ambiente", "Solare oggi", "Acqua calda · misurata", "Prezzi, meteo e dettagli della pompa di calore", "Prossima azione programmata", "Acqua calda", "Il normale programma dell’acqua calda resta invariato."],
   };
 
+  const DASH = {
+    en: ["Now", "Heat pump", "Heating", "Hot water", "Defrosting", "Standby", "Cooling", "Live state unavailable", "Room · measured", "Outside · measured", "Weather today", "Rain chance {rain}%", "Awaiting approval", "Suggested · not scheduled", "Next", "Reported by your heat pump"],
+    nl: ["Nu", "Warmtepomp", "Verwarmt", "Warm water", "Ontdooit", "Stand-by", "Koelt", "Actuele status niet beschikbaar", "Kamer · gemeten", "Buiten · gemeten", "Weer vandaag", "{rain}% kans op regen", "Toestemming nodig", "Voorstel · niet ingepland", "Hierna", "Gemeld door je warmtepomp"],
+    fr: ["Maintenant", "Pompe à chaleur", "Chauffage", "Eau chaude", "Dégivrage", "En veille", "Refroidissement", "État actuel indisponible", "Pièce · mesurée", "Extérieur · mesuré", "Météo aujourd’hui", "{rain} % de risque de pluie", "En attente d’approbation", "Proposé · non programmé", "Ensuite", "État signalé par votre pompe à chaleur"],
+    it: ["Adesso", "Pompa di calore", "Riscaldamento", "Acqua calda", "Sbrinamento", "In attesa", "Raffrescamento", "Stato attuale non disponibile", "Ambiente · misurato", "Esterno · misurato", "Meteo oggi", "Probabilità di pioggia {rain}%", "In attesa di approvazione", "Proposta · non programmata", "A seguire", "Stato rilevato dalla pompa di calore"],
+  };
+
+  function liveSummary(m, now) {
+    const labels = DASH[m.lang] || DASH.en, cycle = m.hass?.states?.[m.ids.cycle_state];
+    const raw = cycle?.attributes?.automation, reported = Date.parse(cycle?.last_reported ?? cycle?.last_updated) / 1000;
+    const mapped = cycle?.attributes?.entity_map?.binary_sensor;
+    const stateOf = (key) => m.hass?.states?.[mapped?.[key]]?.state;
+    const sourceUsable = m.hass?.connected !== false && (!mapped?.source_stale || stateOf("source_stale") === "off");
+    // Never use a planned run as live evidence or label a stale detector idle.
+    const live = sourceUsable && raw && ["running", "idle"].includes(cycle.state) && Number.isFinite(reported)
+      && reported <= now + 30 && now - reported < 300 ? raw : null;
+    const mode = live && (live.defrost === true || stateOf("defrost_active") === "on") ? 4
+      : live && stateOf("dhw_active") === "on" ? 3 : live?.running === true
+      ? ({ heating: 2, dhw: 3, cooling: 6 })[live.mode] ?? 7
+      : live?.running === false && cycle.state === "idle" && live.defrost === false ? 5 : 7;
+    const number = (v) => typeof v === "number" && Number.isFinite(v) ? v : null;
+    return { labels, state: labels[mode], observed: mode !== 7, expires: live ? reported + 300 : null,
+      room: number(live?.room_c), target: number(live?.room_setpoint_c), outdoor: number(live?.outdoor_c) };
+  }
+
+  function dailyWeather(m) {
+    const d = m.planWeather?.today, M = P.model, esc = M.esc;
+    const labels = DASH[m.lang] || DASH.en;
+    const missing = { en: "No daily forecast available", nl: "Geen dagverwachting beschikbaar",
+      fr: "Aucune prévision quotidienne disponible", it: "Previsione giornaliera non disponibile" };
+    const format = (v) => M.fmt(v, 1, m.lang);
+    const high = typeof d?.temperature === "number" && Number.isFinite(d.temperature) ? d.temperature : null;
+    const low = typeof d?.low === "number" && Number.isFinite(d.low) ? d.low : null;
+    const temp = high !== null && low !== null && low <= high ? format(low) + "–" + format(high) + " °C"
+      : high !== null ? format(high) + " °C" : low !== null ? format(low) + " °C" : "";
+    const rain = typeof d?.rain === "number" && Number.isFinite(d.rain) && d.rain >= 0 && d.rain <= 100
+      ? M.fill(labels[11], { rain: M.fmt(d.rain, 0, m.lang) }) : "";
+    const condition = typeof d?.condition === "string" && /^[a-z-]+$/.test(d.condition) ? d.condition : "";
+    const conditionText = condition && (P.plan?.conditionName?.(m, condition) || m.hass?.localize?.("component.weather.entity_component._.state." + condition) || "");
+    const facts = [conditionText, temp, rain].filter(Boolean).join(" · ");
+    return `<section class="summary-panel today-weather"><h3>${esc(labels[10])}</h3><div class="summary-row">`
+      + `<div><b>${esc(facts || missing[m.lang] || missing.en)}</b>${facts ? `<small>${esc(m.planWeather.label || m.T.src.forecast)}</small>` : ""}</div>`
+      + `<button class="btn" type="button" data-tab="plan">${esc(m.T.td.open_plan)}</button></div></section>`;
+  }
+
   function model(m, a, ctx) {
     const M = P.model, T = m.T, td = T.td, lang = m.lang, hhmm = ctx.hhmm, cash = ctx.cash;
     const snapshotNow = M.num(a.now), house = a.house || {}, tl = m.tl;
@@ -61,15 +106,18 @@
     const now = Math.max(snapshotNow ?? clockNow, clockNow);
     const stale = ts === null || clockNow - ts > STALE_S || (M.num(a.end) !== null && now >= M.num(a.end));
     const valid = (p) => p.planned && p.start !== null && p.end !== null && p.start < p.end && p.end > now;
-    const ahead = m.planned.filter(valid).sort((x, y) => x.start - y.start);
-    const nx = ahead[0] || (m.next && valid(m.next) ? m.next : null);
+    const ahead = m.planned.filter((p) => valid(p) && p.start >= now).sort((x, y) => x.start - y.start);
+    const nx = ahead[0] || (m.next && valid(m.next) && m.next.start >= now ? m.next : null);
     const nr = nx && (Array.isArray(a.actions) ? a.actions : []).find((r) => r.kind === nx.kind && M.num(r.start) === nx.start)
       || a.next || null;
     const win = windows(m, a.price_kind, M.num(a.hours), now);
     const ready = house.ok === true && tl.price.some((r) => r.v !== null && r.ts + 3600 > now);
     const decision = stale ? "stale" : nx ? "advice" : win.flat !== null || ready ? "quiet" : "uncertain";
     const classification = nx ? P.views?.planStatus(m, nx, nr) : null;
-    const evidence = classification === "forecast" || classification === "scheduled" ? P.views.labelsFor(m)[classification] : null;
+    const live = liveSummary(m, clockNow);
+    const labels = live.labels;
+    const evidence = classification === "forecast" || classification === "scheduled"
+      ? P.views.labelsFor(m)[classification] : null;
     const hero = decision === "advice" ? { kind: nx.kind, when: hhmm(nx.start) + "–" + hhmm(nx.end),
       title: nx.title, why: classification === "forecast" ? null : nx.why, saving: nx.saving, evidence,
       basis: nx.basis, comfort: comfort(nx.kind, nr, house, T, lang) } : null;
@@ -83,8 +131,16 @@
     const saved = M.num(a.saving_cost);
     const [targetLabel, solarLabel, waterLabel, detailLabel, scheduledLabel, dhwLabel, scheduleExplanation] = SNAPSHOT[lang] || SNAPSHOT.en;
     const schedule = m.waterComfort?.normal;
-    const scheduled = decision === "quiet" && schedule && schedule.start >= now && schedule.start < tl.end
-      ? { label: scheduledLabel, title: hhmm(schedule.start) + " · " + dhwLabel, why: scheduleExplanation } : null;
+    const scheduled = schedule && schedule.start >= now && schedule.start < tl.end
+      ? { start: schedule.start, label: scheduledLabel, title: hhmm(schedule.start) + " · " + dhwLabel, why: scheduleExplanation } : null;
+    const waiting = (m.advice || []).filter((r) => r.status === "open" && r.ask === true
+        && Number.isFinite(r.slot_ts) && r.slot_ts >= now && r.slot_ts < tl.end
+        && Number.isFinite(r.expires_ts) && r.expires_ts > now).sort((a1, a2) => a1.slot_ts - a2.slot_ts)[0];
+    const nextBlock = [
+      hero && { start: nx.start, kind: "proposal", value: hero },
+      scheduled && { start: scheduled.start, kind: "schedule", value: scheduled },
+      waiting && { start: waiting.slot_ts, kind: "approval", value: waiting },
+    ].filter(Boolean).sort((x, y) => x.start - y.start || (x.kind === "proposal" ? 1 : y.kind === "proposal" ? -1 : 0))[0];
     const dayHours = (tl.end - tl.start) / 3600;
     const fullSolar = !stale && Number.isInteger(dayHours) && dayHours > 0
       && tl.solar.length === dayHours
@@ -122,7 +178,7 @@
     const upcoming = later.slice(0, UPCOMING).map((p) => ({ kind: p.kind, t: hhmm(p.start) + "–" + hhmm(p.end), name: T.td.kind[p.kind] || p.kind,
       cost: p.cost, saving: p.cost === null || Math.abs(p.cost) < 0.005 ? null : p.cost > 0 ? cash(p.cost) : "+" + cash(-p.cost) }));
     const tlOpen = !!(ctx.ui && ctx.ui.tl);
-    return { hero, scheduled, decision, kpis, detailsKpis, detailLabel, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
+    return { hero, scheduled, decision, kpis, detailsKpis, detailLabel, live, nextBlock, win, caps, auto, tariff: a.tariff_preview, upcoming, nowX: tl.x(now), arrival: arrivalRows(a, hhmm, lang), more: Math.max(0, later.length - UPCOMING), tlOpen,
       selectedHour: ctx.ui && ctx.ui.hour, updated: ts === null ? null : M.fill(td.updated, { t: hhmm(ts) }), stale,
       alt: tl.priceMin === null ? td.no_price : M.fill(td.chart_alt, { lo: cash(tl.priceMin), hi: cash(tl.priceMax),
         cheap: win.cheap ? hhmm(win.cheap.start) + "–" + hhmm(win.cheap.end) : T.none }) };
@@ -286,24 +342,41 @@
   function render(m) {
     const M = P.model, R = P.render, td = m.today, T = m.T, esc = M.esc;
     const native = R.nativePresentation(m);
-    let h = `<div class="planner-today-authority"><div><b>${esc(native.label)}</b><small>${esc(native.advice)}</small></div>`
-      + (m.tabs.includes("control") ? `<button class="btn" type="button" data-tab="control">${esc(native.owner)}</button>` : "") + "</div>";
-    if (td.hero) {
-      h += `<section class="hero today-summary k-${td.hero.kind}" aria-label="${esc(T.td.next_head)}"><div class="hk">${esc(td.hero.evidence || T.td.next_head)} · ${esc(td.hero.when)}</div>`
-        + `<h3 class="hv">${esc(td.hero.title)}</h3>` + (td.hero.why ? `<div class="hw">${esc(td.hero.why)}</div>` : "")
-        + `<div class="hm2">` + (td.hero.saving ? `<span class="sv">${esc(td.hero.saving)}${td.hero.basis ? " · " + esc(td.hero.basis) : ""}</span>` : "")
-        + (td.hero.comfort ? `<span class="cf">${esc(td.hero.comfort)}</span>` : "") + `</div></section>`;
+    const l = td.live, labels = l.labels, fmt = (v) => v === null ? T.none : M.fmt(v, 1, m.lang) + " °C";
+    const tile = (key, value, sub = "") => `<div class="summary-tile"><small>${esc(key)}</small><b>${esc(value)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
+    let h = `<section class="summary-panel today-now"><div class="summary-head"><h3>${esc(labels[0])}</h3>`
+      + `<span class="summary-badge">${esc(native.label)}</span></div><div class="summary-kpis">`
+      + tile(labels[1], l.state, l.observed ? labels[15] : "") + tile(labels[8], fmt(l.room))
+      + tile((SNAPSHOT[m.lang] || SNAPSHOT.en)[0], fmt(l.target)) + tile(labels[9], fmt(l.outdoor))
+      + `</div></section>`;
+    const next = td.nextBlock;
+    const nextHeading = `<h3 class="today-next-heading">${esc(labels[14])}</h3>`;
+    if (next?.kind === "proposal") {
+      const row = next.value;
+      h += `<section class="summary-panel hero today-summary k-${row.kind}" aria-label="${esc(T.td.next_head)}">${nextHeading}<div class="hk">${esc(row.evidence || T.td.next_head)} · ${esc(row.when)}</div>`
+        + `<h4 class="hv">${esc(row.title)}</h4>` + (row.why ? `<div class="hw">${esc(row.why)}</div>` : "")
+        + (!row.evidence ? `<span class="summary-badge status-open">${esc(labels[13])}</span>` : "")
+        + `<div class="hm2">` + (row.saving ? `<span class="sv">${esc(row.saving)}${row.basis ? " · " + esc(row.basis) : ""}</span>` : "")
+        + (row.comfort ? `<span class="cf">${esc(row.comfort)}</span>` : "") + `</div></section>`;
     } else {
-      const title = td.stale ? T.td.stale_title : td.decision === "uncertain" ? T.td.unknown_title : T.nothing_next;
-      const why = td.stale ? T.td.stale_explain : td.win.flat !== null ? T.td.flat_explain
-        : td.decision === "uncertain" ? T.td.unknown_explain : T.td.quiet_explain;
-      h += `<section class="hero today-summary decision-${td.decision}"><div class="hk">${esc(td.scheduled?.label || T.td.next_head)}</div>`
-        + `<h3 class="hv">${esc(td.scheduled?.title || title)}</h3><div class="hw">${esc(td.scheduled?.why || why)}</div></section>`;
+      const waiting = next?.kind === "approval" ? next.value : null;
+      const schedule = next?.kind === "schedule" ? next.value : null;
+      const title = waiting ? m.hhmm(waiting.slot_ts) + " · " + waiting.action : schedule?.title
+        || (td.stale ? T.td.stale_title : td.decision === "uncertain" ? T.td.unknown_title : T.nothing_next);
+      const why = waiting ? waiting.why : schedule?.why || (td.stale ? T.td.stale_explain : td.win.flat !== null ? T.td.flat_explain
+        : td.decision === "uncertain" ? T.td.unknown_explain : T.td.quiet_explain);
+      h += `<section class="summary-panel hero today-summary decision-${td.decision}">${nextHeading}<div class="hk">${esc(waiting ? labels[12] : schedule?.label || T.td.next_head)}</div>`
+        + `<h4 class="hv">${esc(title)}</h4>` + (why ? `<div class="hw">${esc(why)}</div>` : "")
+        + (waiting ? `<button class="btn" type="button" data-tab="advice">${esc(T.tabs.advice)}</button>` : "") + "</section>";
     }
+    h += dailyWeather(m);
     const kpis = (items, flavor) => `<div class="kpis ${flavor}">` + items.map((k) =>
       `<div class="kpi c-${k.c}${k.level ? " lv-" + k.level : ""}"><div class="tk">${esc(k.k)}</div>`
       + `<div class="tv">${esc(k.v)}</div>` + (k.sub ? `<div class="ts">${esc(k.sub)}</div>` : "") + `</div>`).join("") + `</div>`;
-    h += kpis(td.kpis, "today-kpis");
+    const warning = m.notes.find((n) => n.cls === "warn");
+    if (warning && !m.powerLimitBlocked) h += `<div class="note warn today-priority-warning">${esc(warning.text)}</div>`;
+    h += `<details class="tlx"${td.tlOpen ? " open" : ""}><summary data-act="tl" aria-expanded="${td.tlOpen}">${esc(td.detailLabel)}</summary><div>`
+      + kpis(td.kpis, "today-kpis");
     if (td.upcoming.length) {
       h += `<section class="sect today-up"><div class="sh"><h4>${esc(T.td.up_head)}</h4>`
         + `<button type="button" class="x btn" data-tab="plan">${esc(T.td.open_plan)}</button></div><div class="up">`
@@ -311,8 +384,7 @@
           + `<span class="n">${esc(u.name)}</span><span class="s${u.cost !== null && u.cost < 0 ? " neg" : ""}">${esc(u.saving || "")}</span></div>`).join("")
         + `</div>` + (td.more ? `<div class="muted">${esc(M.fill(T.td.more, { n: td.more }))}</div>` : "") + `</section>`;
     }
-    h += `<details class="tlx"${td.tlOpen ? " open" : ""}><summary data-act="tl" aria-expanded="${td.tlOpen}">${esc(td.detailLabel)}</summary><div>`
-      + kpis(td.detailsKpis, "today-detail-kpis");
+    h += kpis(td.detailsKpis, "today-detail-kpis");
     const savedPrices = savedPriceChart(m);
     if (td.auto && (m.tl.priceMin === null || savedPrices)) {
       h += savedPrices;
@@ -324,7 +396,10 @@
       : `<section class="sect today-prices"><div class="sh"><h4>${esc(T.td.price_head)}</h4></div>${priceChart(m)}`
         + td.caps.map((c) => `<div class="muted">${esc(c)}</div>`).join("") + `</section>`;
     h += `<h4>${esc(T.td.tl_head)}</h4><div class="chart">${R.timelineSvg(m)}</div>${R.legend(m)}${hourPicker(m)}${R.hourBox(m)}`;
-    h += costBars(m) + "</div></details>";
+    h += costBars(m);
+    h += R.notes({ ...m, notes: warning && !m.powerLimitBlocked ? m.notes.filter((n) => n !== warning) : m.notes });
+    if (m.tabs.includes("control")) h += `<button class="btn" type="button" data-tab="control">${esc(native.owner)}</button>`;
+    h += "</div></details>";
     if (td.arrival && !td.stale) {
       const [heading, temperature, power] = td.arrival.labels;
       h += `<details class="tlx"><summary>${esc(heading)}</summary><div class="up">`
@@ -332,7 +407,6 @@
           + `<span class="n" title="${esc(temperature)}">${esc(range)}</span>`
           + `<span class="s" title="${esc(power)}">${esc(kw)}</span></div>`).join("") + `</div></details>`;
     }
-    h += R.notes(m);
     return h;
   }
 

@@ -248,15 +248,20 @@
     if (td?.updated) sub.push(td.updated);
     return `<div class="head control-head"><div class="ic" aria-hidden="true">${topIcon("calendar")}</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
       + `<div class="hs">${esc(sub.join(" · "))}${td?.stale ? ` · <span class="stale">${esc(T.td.stale)}</span>` : ""}</div></div>`
-      + (m.status === "ok" ? `<span class="advo planner-native-mode" data-planner-native-mode="${native.mode}">${esc(native.label)}</span>`
-        + `<button class="planner-gear" type="button" aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}"`
-        + ` data-planner-settings aria-pressed="${m.tab === "settings"}"><span aria-hidden="true">${topIcon("settings")}</span></button>` : "") + "</div>";
+      + (m.status === "ok" ? `<span class="advo planner-native-mode" data-planner-native-mode="${native.mode}">${esc(native.label)}</span>` : "") + "</div>";
   }
 
+  const visibleTabs = (m) => [...m.tabs.filter((t) => t !== "settings"), "settings"];
   function tabBar(m) {
     const T = m.T, esc = P.model.esc;
-    return `<div class="tabs control-tabs" role="tablist" style="--n:${m.tabs.length}">` + m.tabs.map((t) => `<button class="tab${t === m.tab ? " on" : ""}" role="tab" `
-      + `aria-selected="${t === m.tab}" aria-label="${esc(T.tabs[t])}" data-tab="${t}"><span class="tn">${esc(T.tabs[t])}</span></button>`).join("") + `</div>`;
+    const tabs = visibleTabs(m);
+    return `<div class="tabs control-tabs" role="tablist" aria-label="${esc(m.title)}" style="--n:${tabs.length}">` + tabs.map((t) => {
+      const current = t === m.tab;
+      const label = esc(T.tabs[t]);
+      return `<button class="tab${current ? " on" : ""}" type="button" role="tab" id="planner-tab-${t}" `
+        + `aria-selected="${current}" aria-controls="planner-tabpanel" aria-label="${label}" tabindex="${current ? 0 : -1}" `
+        + `data-tab="${t}"${t === "settings" ? ' data-planner-settings' : ""}><span class="tn">${label}</span></button>`;
+    }).join("") + `</div>`;
   }
 
   function inputFreshness(m) {
@@ -278,24 +283,29 @@
     if (m.status === "no_entity") return h + `<div class="body"><div class="note warn">${esc(T.no_entity)}</div></div>`;
     if (m.status === "waiting") return h + `<div class="body"><div class="note">${esc(T.waiting)}</div></div>`;
     // The slot stays mounted so an asynchronous invitation cannot replace a focused tab panel.
-    h += tabBar(m) + `<div class="dcm-tour-slot">${P.tour?.render(m) || ""}</div><div class="body" role="tabpanel" aria-label="${esc(T.tabs[m.tab])}"${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
-    if (["today", "plan", "water"].includes(m.tab)) h += inputFreshness(m);
-    if (m.heatingSchedule && ["today", "plan"].includes(m.tab)) {
-      h += `<div class="note" data-heating-schedule>${esc(m.heatingSchedule)}</div>`;
-    }
-    if (m.powerLimitBlocked && ["today", "plan"].includes(m.tab)) {
-      h += `<div class="note warn" data-power-limit-warning>${esc(T.powerLimitWarning)}</div>`;
-    }
+    h += tabBar(m) + `<div class="dcm-tour-slot">${P.tour?.render(m) || ""}</div><div class="body" id="planner-tabpanel" role="tabpanel" aria-labelledby="planner-tab-${m.tab}"${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
+    if (m.tab === "water") h += inputFreshness(m);
     if (m.tab === "today") h += m.today ? P.today.render(m) : tiles(m);
-    else if (m.tab === "plan") h += m.plan ? P.views.renderPlan(m) : actionList(m) + notes(m);
+    else if (m.tab === "plan") h += m.plan ? (P.plan?.render(m) ?? P.views.renderPlan(m)) : actionList(m) + notes(m);
     else if (m.tab === "water") h += P.water.render(m);
     else if (m.tab === "savings") h += m.sv ? P.views.renderSavings(m) : savingsTable(m);
     else if (m.tab === "advice") h += P.views.renderAdvice(m);
     else if (m.tab === "control") h += P.control.render(m);
     else h += P.settings.render(m) + P.control.diagnostics(m);
+    if (["today", "plan"].includes(m.tab)) {
+      if (m.powerLimitBlocked) h += `<div class="note warn" data-power-limit-warning>${esc(T.powerLimitWarning)}</div>`;
+      const info = inputFreshness(m) + (m.heatingSchedule
+        ? `<div class="note" data-heating-schedule>${esc(m.heatingSchedule)}</div>` : "");
+      if (info) {
+        const labels = { en: "Sources and schedule", nl: "Bronnen en schema",
+          fr: "Sources et programme", it: "Fonti e programma" };
+        h += `<details class="tlx planner-context" data-planner-context${m.plannerContextOpen ? " open" : ""}>`
+          + `<summary>${esc(labels[m.lang] || labels.en)}</summary>${info}</details>`;
+      }
+    }
     return h + `<div class="muted ro planner-footer"><span>${esc(T.read_only)}</span>${P.tour?.footer(m) || ""}</div></div>`;
   }
 
-  P.render = { render, header, tabBar, nativePresentation, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
+  P.render = { render, header, tabBar, visibleTabs, nativePresentation, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

@@ -247,6 +247,23 @@
     return { day: noon, kwh: row.could_kwh };
   }
 
+  const SUMMARY = {
+    en: ["Status", "All statuses", "Review proposal", "Awaiting approval", "Details", "See time in Plan", "Savings need independent comparable data."],
+    nl: ["Status", "Alle statussen", "Voorstel", "Toestemming nodig", "Details", "Bekijk tijdvak in Plan", "Besparing vraagt onafhankelijk vergelijkbare gegevens."],
+    fr: ["État", "Tous les états", "Proposition", "En attente d’approbation", "Détails", "Voir le créneau dans le Plan", "Une économie exige des données comparables indépendantes."],
+    it: ["Stato", "Tutti gli stati", "Proposta", "In attesa di approvazione", "Dettagli", "Vedi fascia nel Piano", "Il risparmio richiede dati comparabili indipendenti."],
+  };
+  const STATUSES = ["open", "ask", "approved", "followed", "blocked", "expired", "dismissed", "superseded", "unknown"];
+  const adviceStatus = (row) => row.status === "open" && row.ask === true ? "ask"
+    : row.status !== "ask" && STATUSES.includes(row.status) ? row.status : "unknown";
+  const statusLabel = (m, code) => {
+    const labels = SUMMARY[m.lang] || SUMMARY.en, T = m.T.al;
+    if (code === "open" || code === "ask") return labels[code === "open" ? 2 : 3];
+    if (["blocked", "approved"].includes(code)) return labelsFor(m)[code];
+    if (code === "followed") return labelsFor(m).reported;
+    return Object.hasOwn(T.status, code) ? T.status[code] : T.status.unknown;
+  };
+
   const ADVICE_PAGE_SIZE = 6;
   const adviceKind = (row) => row.blueprint || row.role || "other";
 
@@ -256,15 +273,18 @@
     const scoped = kind ? rows.filter((row) => adviceKind(row) === kind) : rows;
     const replaced = scoped.filter((row) => row.status === "superseded").length;
     const includeReplaced = !!ui?.adviceReplaced;
-    const shown = includeReplaced ? scoped : scoped.filter((row) => row.status !== "superseded");
+    const candidates = includeReplaced ? scoped : scoped.filter((row) => row.status !== "superseded");
+    const statuses = STATUSES.filter((status) => candidates.some((row) => adviceStatus(row) === status));
+    const status = statuses.includes(ui?.adviceStatus) ? ui.adviceStatus : "";
+    const shown = status ? candidates.filter((row) => adviceStatus(row) === status) : candidates;
     const pages = Math.max(1, Math.ceil(shown.length / ADVICE_PAGE_SIZE));
     const page = Math.min(pages - 1, Math.max(0, Number.isInteger(ui?.advicePage) ? ui.advicePage : 0));
-    return { kinds, kind, replaced, includeReplaced, pages, page,
+    return { kinds, kind, statuses, status, replaced, includeReplaced, pages, page,
       rows: shown.slice(page * ADVICE_PAGE_SIZE, (page + 1) * ADVICE_PAGE_SIZE) };
   }
 
   function renderAdvice(m) {
-    const M = P.model, T = m.T.al, esc = M.esc, labels = labelsFor(m);
+    const M = P.model, T = m.T.al, esc = M.esc, labels = labelsFor(m), uiText = SUMMARY[m.lang] || SUMMARY.en;
     const amount = (e) => {
       if (!e) return "";
       const kwh = M.num(e.kwh), cost = M.num(e.cost);
@@ -279,6 +299,9 @@
     const filters = `<div class="advice-controls"><label>${esc(T.blueprint)} <select data-advice-kind>`
       + `<option value="">${esc(T.allKinds)}</option>`
       + v.kinds.map((kind) => `<option value="${esc(kind)}"${kind === v.kind ? " selected" : ""}>${esc(nameFor(kind))}</option>`).join("")
+      + `</select></label><label>${esc(uiText[0])} <select data-advice-status>`
+      + `<option value="">${esc(uiText[1])}</option>`
+      + v.statuses.map((status) => `<option value="${status}"${status === v.status ? " selected" : ""}>${esc(statusLabel(m, status))}</option>`).join("")
       + `</select></label>`
       + (v.replaced ? `<button type="button" class="btn" data-advice-toggle aria-pressed="${v.includeReplaced}">`
         + `${esc(M.fill(v.includeReplaced ? T.hideReplaced : T.showReplaced, { n: v.replaced }))}</button>` : "")
@@ -287,8 +310,8 @@
       + `<button type="button" class="btn" data-advice-page="${v.page - 1}"${v.page === 0 ? " disabled" : ""}>${esc(T.previous)}</button>`
       + `<span aria-live="polite">${esc(M.fill(T.page, { n: v.page + 1, total: v.pages }))}</span>`
       + `<button type="button" class="btn" data-advice-page="${v.page + 1}"${v.page === v.pages - 1 ? " disabled" : ""}>${esc(T.next)}</button></div>` : "";
-    return `<section class="sect"><div class="planner-overview"><span class="bs">${esc(m.T.td.advice)}</span>`
-      + `<h3>${esc(labels.log)}</h3><p>${esc(T.help)} ${esc(labels.cannotConfirm)}</p></div>${filters}<div class="acts">`
+    return `<section class="sect summary-panel summary-log"><div class="summary-head"><div>`
+      + `<h3>${esc(m.T.tabs.advice)}</h3><small>${esc(labels.log)}</small></div></div>${filters}<div class="acts">`
       + (v.rows.length ? v.rows.map((r) => {
         const fn = typeof r.automation === "string" && Object.hasOwn(m.hass.states, r.automation)
           ? m.hass.states[r.automation]?.attributes?.friendly_name : null;
@@ -296,8 +319,8 @@
         const name = typeof fn === "string" && fn.trim() && fn !== r.automation ? fn : feature === T.other ? labels.missingActor : feature;
         const actor = feature !== T.other && feature !== name ? name + " · " + feature : name;
         const expected = amount(r.expected), lost = amount(r.lost);
-        const status = r.status === "blocked" ? labels.blocked : Object.hasOwn(T.status, r.status) ? T.status[r.status] : T.status.unknown;
-        const verification = r.status === "followed" ? labels.reported : r.status === "approved" ? labels.approved : "";
+        const code = adviceStatus(r), status = statusLabel(m, code);
+        const verification = code === "followed" || code === "approved";
         const right = r.outcome && r.outcome.right;
         const result = right === true ? T.yes : right === false ? T.no : r.outcome ? T.unscored : T.pending;
         const outcome = r.outcome || {};
@@ -308,15 +331,21 @@
         if (typeof outcome.price_window === "number" && Number.isFinite(outcome.price_window)) {
           readings.push(M.fill(T.windowPrice, { v: m.cash(outcome.price_window) + "/kWh" }));
         }
-        const parts = [status, result, expected ? M.fill(T.expected, { v: expected }) : "",
+        const parts = [result, expected ? M.fill(T.expected, { v: expected }) : "",
           lost ? M.fill(T.lost, { v: lost }) : ""].filter(Boolean);
-        return `<article class="act"><div class="ah"><b>${esc(r.action)}</b><span class="bs">${esc(r.when)}</span></div>`
-          + `<div class="muted" data-log-actor>${esc(actor)}</div>`
-          + (verification ? `<div class="muted" data-log-verification>${esc(verification)}</div>` : "")
+        const key = String(r.id || (r.ts + ":" + code + ":" + r.action));
+        const start = Number.isFinite(r.slot_ts) ? r.slot_ts : r.ts;
+        const hour = m.today?.stale ? null : m.hours.find((h) => start >= h.ts && start < h.ts + 3600);
+        return `<article class="act summary-log-row"><div class="summary-row">`
+          + `<div><b>${esc(r.action)}</b><small data-log-actor>${esc(actor)} · ${esc(r.when)}</small></div>`
+          + `<span class="summary-badge status-${code}"${verification ? " data-log-verification" : ""}>${esc(status)}</span></div>`
+          + (r.why ? `<div class="summary-log-reason">${esc(r.why)}</div>` : "")
+          + `<details data-advice-details="${esc(key)}"${m.adviceDetailsOpen?.has(key) ? " open" : ""}><summary>${esc(uiText[4])}</summary>`
           + `<div class="aw" aria-label="${esc(labels.outcome)}">${parts.map(esc).join(" · ")}</div>`
           + (readings.length ? `<div class="muted">${readings.map(esc).join(" · ")}</div>` : "")
-          + (r.why ? `<div class="muted">${esc(r.why)}</div>` : "") + `</article>`;
-      }).join("") : `<div class="note">${esc(T.noneShown)}</div>`) + `</div>${pages}</section>`;
+          + (hour ? `<button class="btn" type="button" data-log-hour="${hour.i}">${esc(uiText[5])}</button>` : "")
+          + `</details></article>`;
+      }).join("") : `<div class="note">${esc(T.noneShown)}</div>`) + `</div>${pages}<p class="summary-caption">${esc(T.help)} ${esc(labels.cannotConfirm)}</p></section>`;
   }
 
   function renderPotential(m) {
@@ -362,7 +391,7 @@
 
   function renderSavings(m) {
     const M = P.model, T = m.T, S = T.s2, esc = M.esc, sv = m.sv, labels = labelsFor(m);
-    let h = `<section class="sect"><div class="sh"><h4>${esc(S.measured_head)}</h4>`;
+    let h = `<section class="sect summary-panel"><div class="sh"><h4>${esc(S.measured_head)}</h4>`;
     if (sv.periods.length > 1) {
       h += `<div class="seg" role="group" aria-label="${esc(S.period)}">` + sv.periods.map((k) => `<button type="button" data-sp="${k}"`
         + ` aria-pressed="${k === sv.sp}" class="${k === sv.sp ? "on" : ""}">${esc(S.per[k])}</button>`).join("") + `</div>`;
@@ -371,14 +400,11 @@
     const ms = sv.measured;
     if (!ms) h += `<div class="note">${esc(S.no_cost)}</div>`;
     else {
-      h += `<div class="savings-hero" data-savings="measured"><span class="bs">${esc(S.actual)} · ${esc(S.per[sv.sp])}</span>`
-        + `<strong>${esc(m.cash(ms.cost))}</strong><div>${esc(S.hp_cost)}</div>`
-        + `<div class="muted">${esc(M.fill(S.coverage, { n: ms.days }))}</div></div>`
-        + `<div class="savings-meters" style="grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr))">`
-        + `<div class="note"><span>${esc(S.kwh)}</span><b>${esc(ms.kwh === null ? labels.energyMissing : M.fmt(ms.kwh, 1, m.lang) + " kWh")}</b></div>`
-        + `<div class="note"><span>${esc(S.paid)}</span><b>${esc(ms.paid === null ? labels.energyMissing : m.cash(ms.paid) + "/kWh")}</b></div>`
-        + `<div class="note"><span>${esc(labels.priced)}</span><b>${esc(M.fmt(ms.days, 0, m.lang))}</b></div>`
-        + `</div>`;
+      const measured = (name, value, detail = "") => `<div class="summary-tile"><small>${esc(name)}</small><b>${esc(value)}</b>${detail ? `<small>${esc(detail)}</small>` : ""}</div>`;
+      h += `<div class="summary-kpis savings-headline" data-savings="measured">`
+        + measured(S.actual + " · " + S.per[sv.sp], m.cash(ms.cost), S.hp_cost + " · " + M.fill(S.coverage, { n: ms.days }))
+        + measured(S.kwh, ms.kwh === null ? labels.energyMissing : M.fmt(ms.kwh, 1, m.lang) + " kWh")
+        + measured(S.paid, ms.paid === null ? labels.energyMissing : m.cash(ms.paid) + "/kWh") + "</div>";
       if (ms.compared > 0 && ms.normal !== null && ms.saved !== null) {
         const actual = ms.compared >= ms.days ? ms.cost : ms.normal - ms.saved;
         h += `<div class="note savings-comparison"><strong>${esc(M.fill(ms.saved >= 0 ? S.diff_saved : S.diff_more, { v: m.cash(Math.abs(ms.saved)) }))}</strong>`
@@ -394,7 +420,7 @@
       `<div class="note savings-opportunity${delta < 0 ? " more" : ""}"><strong>${esc(delta < 0 && kind === "house" ? S.keep_heat : label)}</strong>`
       + `<div class="muted">${esc(M.fill(delta < 0 ? S.estimate_extra : S.estimate_less, { v: m.cash(Math.abs(delta)) }))}</div></div>`).join("")
       : `<div class="note">${esc(S.modelled_none)}</div>`;
-    h += `<div class="muted">${esc(S.modelled_basis)}</div></section>`;
+    h += `<div class="muted">${esc(S.modelled_basis)}</div><p class="summary-caption">${esc((SUMMARY[m.lang] || SUMMARY.en)[6])}</p></section>`;
     const ledger = sv.sp !== "year" ? m.savings.filter((row) => row[sv.sp].cost !== null || row[sv.sp].kwh !== null) : [];
     h += `<section class="sect"><div class="sh"><h4>${esc(T.sv_head)}</h4><span class="bs">${esc(T.basis.modelled)}</span></div>`;
     h += ledger.length ? ledger.map((row) => {
@@ -410,6 +436,39 @@
     return h + `</section>` + renderPotential(m);
   }
 
-  P.views = { planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, renderAdvice, potentialModel, details, PERIODS };
+  function summaryCss() {
+    return `
+    .summary-panel{padding:.75rem;border:1px solid var(--divider-color,#dce8f1);border-radius:.8rem;margin-block:0 .7rem;min-width:0}
+    .summary-panel h3{margin:0;font:inherit;font-weight:700;font-size:1.04rem}
+    .summary-head,.summary-row{display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-width:0}
+    .summary-head{margin-bottom:.55rem}
+    .summary-row small,.summary-head small,.summary-tile small{display:block;color:var(--secondary-text-color,#52677a);font-size:.77rem;line-height:1.35}
+    .summary-row>div{min-width:0;overflow-wrap:anywhere}
+    .summary-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+    .summary-tile{padding:.55rem .65rem;background:var(--secondary-background-color,#f3f8fc);border:1px solid var(--divider-color,#dae7f0);border-radius:.65rem;overflow-wrap:anywhere}
+    .summary-tile b{display:block;margin-block:.16rem;font-size:.98rem}
+    .summary-badge{border-radius:1rem;padding:.24rem .47rem;background:var(--secondary-background-color,#eaf2f8);border:1px solid var(--divider-color,#dbe6ef);font-size:.76rem;font-weight:700;line-height:1.2}
+    .summary-badge.status-ask,.summary-badge.status-blocked{color:var(--warning-color,#85580a);border-color:currentColor}
+    .summary-badge.status-open,.summary-badge.status-approved{color:var(--primary-color,#147aa9);border-color:currentColor}
+    .summary-log .summary-log-row{border:1px solid var(--divider-color,#e0eaf2);border-radius:.65rem;padding:.6rem .65rem;margin-block:.35rem}
+    .summary-log .summary-log-row .summary-badge{max-width:45%;overflow-wrap:anywhere}
+    .summary-log-reason,.summary-caption{font-size:.79rem;color:var(--secondary-text-color,#52677a);margin-block:.35rem}
+    .summary-log .advice-controls{display:flex;flex-wrap:wrap;gap:.55rem;margin-block:.4rem}
+    .summary-log .advice-controls label{display:flex;align-items:center;gap:.35rem}
+    .summary-log summary{cursor:pointer;padding:.2rem 0;color:var(--secondary-text-color,#52677a);font-size:.78rem}
+    .savings-headline{grid-template-columns:repeat(3,minmax(0,1fr));margin-block:.5rem}
+    .today-summary .hk{margin-bottom:.3rem}
+    .today-summary .today-next-heading{margin-bottom:.5rem}
+    .today-weather .summary-row{padding-top:.45rem}
+    @container (max-width:460px){
+      .summary-kpis:not(.savings-headline){grid-template-columns:repeat(2,minmax(0,1fr))}
+      .savings-headline{gap:.32rem}
+      .savings-headline .summary-tile{padding:.45rem .38rem}
+      .summary-tile small{font-size:.7rem}
+    }
+    `;
+  }
+
+  P.views = { summaryCss, planModel, planStatus, labelsFor, renderPlan, jointSolarStatus, savingsModel, renderSavings, adviceModel, advicePage, renderAdvice, potentialModel, details, PERIODS };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();
