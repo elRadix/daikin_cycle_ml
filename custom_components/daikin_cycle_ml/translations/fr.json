@@ -1,5 +1,11 @@
 {
   "common": {
+    "trim_unchanged": "Aucune modification",
+    "trim_on": "Activé",
+    "trim_off": "Désactivé",
+    "trim_backup_title": "Sauvegarde de Comfort Trim différée",
+    "trim_backup_changed": "La configuration installée diffère de la copie privée. Vérifiez Comfort Trim dans Planner & Control. La commande intégrée reste désactivée. L’automatisation reste inchangée.",
+    "trim_backup_unavailable": "Impossible de vérifier la copie privée. Vérifiez le stockage et rechargez l’intégration. La commande intégrée reste désactivée. L’automatisation reste inchangée.",
     "trim_legacy_mode_undeclared": "Non déclaré dans cette version du blueprint",
     "trim_legacy_mode_act_default": "Agir (par défaut pour cette version)",
     "trim_legacy_mode_act": "Agir (configuré)",
@@ -850,7 +856,7 @@
             },
             "trim_settings": {
                 "title": "Préférences de confort (aperçu)",
-                "description": "Mode du blueprint existant : {legacy_mode}. Commande intégrée désactivée. Ces valeurs ne modifient ni votre automatisation ni votre pompe à chaleur. Révision {revision} · Blueprint {version}. La révision 0 indique les réglages initiaux et les valeurs par défaut. Les suivantes indiquent vos préférences enregistrées.\n\n**Réglage → aperçu**\n\n- Décalage min. {preview_min_offset} K\n- Décalage max. {preview_max_offset} K\n- Eau min. {preview_min_lwt} °C\n- Eau max. {preview_max_lwt} °C\n- Bande morte {preview_deadband} K\n- Délai {preview_cooldown_hours} h\n\nSi le profil du logement est activé, il peut uniquement resserrer les limites. Un tiret indique une valeur absente ou invalide. Les limites matérielles restent à vérifier.",
+                "description": "Mode du blueprint existant : {legacy_mode}. Commande intégrée désactivée. Ces valeurs ne modifient ni votre automatisation ni votre pompe à chaleur. Révision {revision} · Blueprint {version}. La révision 0 indique les réglages initiaux et les valeurs par défaut. Les suivantes indiquent vos préférences enregistrées.\n\n**Réglage → aperçu**\n\n- Décalage min. {preview_min_offset} K\n- Décalage max. {preview_max_offset} K\n- Eau min. {preview_min_lwt} °C\n- Eau max. {preview_max_lwt} °C\n- Bande morte {preview_deadband} K\n- Délai {preview_cooldown_hours} h\n\nSi le profil du logement est activé, il peut uniquement resserrer les limites. Un tiret indique une valeur absente ou invalide. Les limites matérielles restent à vérifier.\n\n**Valeur initiale → enregistrée**\n\n{changes}",
                 "data": {
                     "target_temp": "Consigne ambiante fixe",
                     "follow_room_setpoint": "Suivre la consigne ambiante si disponible",

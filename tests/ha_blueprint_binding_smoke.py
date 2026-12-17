@@ -91,6 +91,14 @@ async def check(domain: str, reverse: bool) -> None:
             await assert_binding()
             component = hass.data[domain]
             previous = component.get_entity(entity_id)
+            registry_row = er.async_get(hass).async_get(entity_id)
+            assert registry_row is not None
+            if domain == "automation":
+                # Presence of a runtime toggle says nothing about durable edits.
+                available = hass.services.async_services()[domain]
+                assert {"turn_on", "turn_off", "reload"} <= available.keys()
+                assert not {"create", "delete", "remove", "update", "recreate"} & available.keys()
+                assert registry_row.unique_id == "probe"
             # Changing a description forces both domains to replace the loaded
             # entity rather than passing on a no-op reload.
             use["description"] = "Updated description"
@@ -101,6 +109,9 @@ async def check(domain: str, reverse: bool) -> None:
             await hass.async_block_till_done()
             assert previous is not None and component.get_entity(entity_id) is not previous
             await assert_binding()
+            reloaded = er.async_get(hass).async_get(entity_id)
+            assert reloaded is not None and reloaded.id == registry_row.id
+            assert reloaded.unique_id == registry_row.unique_id
             assert observed == [(domain, "reload")], observed
         finally:
             unsub()
