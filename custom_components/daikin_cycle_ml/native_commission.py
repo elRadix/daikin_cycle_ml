@@ -24,7 +24,7 @@ COMMAND = f"{DOMAIN}/native_commission"
 PROFILE_ACTIONS = ("read_profiles", "save_profile", "undo_profile", "reset_profile")
 PLANNER = ("decline", "select_act", "select_ask", "ask_return")
 FUNCTIONS = ("function_status", "function_approve", "function_decline")
-ACTIONS = (*FUNCTIONS, "planner_status", *PROFILE_ACTIONS, *PLANNER, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
+ACTIONS = ("field_status", *FUNCTIONS, "planner_status", *PROFILE_ACTIONS, *PLANNER, "review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
 
 
 async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> dict[str, Any]:
@@ -33,6 +33,9 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
         # Set the veto before waiting for a pending journal transaction.
         runtime.inhibit = True
     async with runtime.lock:
+        if action == "field_status":
+            from .native_acceptance import review
+            return await review(runtime)
         if action in FUNCTIONS:
             require(runtime.current(), "runtime_offline")
             result = runtime.live.answer(msg)

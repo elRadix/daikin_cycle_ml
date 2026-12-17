@@ -1,5 +1,12 @@
 # Changelog · Planner card (native)
 
+## [2.23.0] - 2026-12-17
+
+### Added
+
+- Control shows availability and outstanding checks in plain language.
+  It highlights linked connections and groups other connections separately.
+
 ## [2.22.0] - 2026-12-17
 
 ### Changed

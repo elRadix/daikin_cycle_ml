@@ -137,6 +137,10 @@ def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -
     require(type(sequence) is int and sequence > field.high.get(name, 0), "replayed_report")
     # A newer authenticated contradiction must invalidate the previous authorization.
     try:
+        drills = packet.pop("drills", {})
+        require(isinstance(drills, dict) and set(drills) <= {"override", "outage", "restart", "stop", "edit_refused"}
+                and all(type(t) in (float, int) and 0 < t <= packet["measured"] for t in drills.values()),
+                "invalid_drills")
         require(set(packet) == FLAGS | {"channel", "sequence", "measured", "rows", "reserve",
                                         "curve_request", "last_sync", "cached"}
                 and packet["cached"] is False and all(type(packet[k]) is bool for k in FLAGS),
@@ -154,7 +158,7 @@ def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -
                          pin["rollout"], ram_only=pin.get("ram_only") is True,
                          split_hybrid=pin.get("split_hybrid") is True, retirement=pin.get("retirement") is True)
         report = Report(auth, sequence, observed, route.sensors, unpack(route, packet["rows"]),
-                        reserve=min(pin["reserve"], packet["reserve"]), measured=measured,
+                        reserve=min(pin["reserve"], packet["reserve"]), measured=measured, drills=tuple(drills.items()),
                         curve_request=packet["curve_request"], last_sync=packet["last_sync"],
                         **{k: packet[k] for k in FLAGS})
         field.pins[name] = route.binding, digest(encode(pin))

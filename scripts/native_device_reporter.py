@@ -16,6 +16,27 @@ class Reporter:
         self.signer = signer
         self.ids = count(first_id)
         self.lock = asyncio.Lock()
+        self.pending = {}
+        self.drills = {}
+
+    def observe_incident(self, binding, kind, measured, *, resolved=False, safe=False):
+        """Trusted gateway callback for a fault or conditional edit and its verified outcome.
+
+        Never infer a successful response from silence. A new incident revokes
+        the earlier result until the independent observer verifies recovery.
+        """
+        if (binding != self.scope["binding"] or kind not in ("stop", "override", "outage", "restart", "edit_refused")
+                or type(measured) not in (int, float) or not 0 < measured <= time.time()):
+            raise ValueError("invalid incident")
+        if resolved is False:
+            self.drills.pop(kind, None)
+            self.pending[kind] = measured
+        elif resolved is True and kind in self.pending and measured > self.pending[kind]:
+            del self.pending[kind]
+            if safe is True:
+                self.drills[kind] = measured
+        else:
+            raise ValueError("unmatched incident")
 
     async def request(self, **fields):
         number = next(self.ids)
@@ -38,6 +59,8 @@ class Reporter:
             channel = await self.request()
             if channel["scope"] != self.scope:
                 raise ValueError("installation changed")
+            if self.pending or self.drills:
+                record["drills"] = self.drills.copy()
             packet = json.dumps(dict(record, channel=channel), allow_nan=False, separators=(",", ":"))
             signature = self.signer.sign(b"DCM-device-v1\0" + packet.encode())
             result = await self.request(packet=packet, signature=signature.hex())

@@ -270,6 +270,7 @@ class NativeRuntime:
         cycles = _cycle_states(self.hass)
         cycle = cycles.get(self.entry.entry_id)
         status["planner_api"] = 1
+        status["field_api"] = 1
         status["commissioning"] = {"state": "blocked", "reason": "unverified_source"}
         if cycle is None:
             return status
@@ -293,6 +294,7 @@ class NativeRuntime:
             return status
         status["phase"] = "monitoring"
         if row:
+            previous = row
             if row.autonomy:
                 before = row.phase
                 try:
@@ -310,6 +312,9 @@ class NativeRuntime:
                     self.dirty = True
                 if transfer.owns(row):
                     status["mode"] = row.mode
+            if previous.phase == "returning" and row.phase == "active" and FEATURE in self.live.field.pins:
+                from .native_acceptance import completed
+                await completed(self, previous)
             status["phase"] = row.phase
             status["commissioning"] = native_background.report(self, row, status)
             status["recovery_pending"] = bool(row.command or (row.phase == "active" and status["mode"] == "off") or row.phase not in ("shadow", "restored", "active"))

@@ -4,6 +4,11 @@
 
 ### Added
 
+- Planner & Control 2.23.0 explains what’s available and what still needs
+  checking for the selected installation. It shows linked P1/P2, ESPAltherma v2
+  or Onecta connections, with evidence of confirmed returns and recovery.
+  Opening the panel does not start a trial or change an automation (#1086).
+
 - Planner & Control applies one responsive design across Today, Plan,
   Hot water, Savings, Logbook, Control and Settings. The plan combines
   tariff, PV, outside weather and activity on a shared time axis; the

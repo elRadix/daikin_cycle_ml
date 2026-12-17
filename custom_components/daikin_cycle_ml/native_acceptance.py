@@ -1,0 +1,170 @@
+"""Read-only field decisions. No decision here grants a runtime capability."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from contextlib import closing
+from typing import Any
+
+from .native_autonomy import Mandate, scope
+from .native_device import SOURCES, refresh, verify_trim
+from .native_execution import FEATURE
+from .native_fleet import Evidence, PREFIX, record
+from .native_journal import Journal, Record, digest, encode
+from .native_managed import Managed
+from .native_provider import Provider, require
+
+HISTORY = "native.field.cycles.1"
+DRILLS = ("override", "outage", "restart", "stop")
+PHASES = ["disabling", "native", "deleting", "removed", "recreating", "handback_pending", "enabling", "restored"]
+
+
+def history(journal: Journal, pin: str, event: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """One bounded private record per installation. A changed pin starts a new series."""
+    mode = "rw" if event else "ro"
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode="+mode, uri=True, timeout=1)) as db, db:
+        if event:
+            db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT value_json FROM model_state WHERE key=?", (HISTORY,)).fetchone()
+        events: list[dict[str, Any]] = []
+        if row:
+            checksum, raw = json.loads(row[0])
+            entry, key, saved = json.loads(raw)
+            require(digest(raw) == checksum and entry == journal.entry, "invalid_history")
+            if key == pin:
+                events = saved
+        if event and all(e["revision"] != event["revision"] for e in events):
+            events = [*events[-9:], event]
+            raw = encode([journal.entry, pin, events])
+            db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                       (HISTORY, encode([digest(raw), raw]), time.time()))
+        return events
+
+
+async def completed(runtime: Any, previous: Record) -> None:
+    """Only a confirmed signed return can contribute a completed cycle."""
+    field = runtime.live.field
+    site = runtime.provider
+    mandate = Mandate.load(previous) if previous.autonomy else None
+    if not (mandate.signed if mandate else getattr(site, "signed_trial", False)):
+        return
+    command = json.loads(previous.command)
+    sample = field.samples[FEATURE].report
+    event = dict(revision=previous.revision, measured=sample.measured, before=command["before"],
+                 requested=command["wanted"], restored=sample.readings[0], unit=command["unit"],
+                 unattended=bool(mandate and mandate.ask is None))
+    # Field reporting must never prevent equipment reconciliation or handback.
+    try:
+        await runtime.hass.async_add_executor_job(history, runtime.journal, field.pins[FEATURE][1], event)
+    except (ValueError, KeyError, TypeError, OSError, sqlite3.Error):
+        field.audit_failed = True
+
+
+def recovery(journal: Journal, name: str, live: Evidence) -> dict[str, Any]:
+    """Cross-check the archive and the ordered, route-bound fleet audit."""
+    _, archive, state = record(journal, name, live)
+    require(state.phase == "restored" and not state.pending and not state.changes, "pending")
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True, timeout=1)) as db:
+        rows = db.execute("SELECT value_json,updated_ts FROM model_state WHERE key GLOB ? ORDER BY rowid",
+                          (PREFIX+name+".audit.*",))
+        phases = []
+        stamps = []
+        revision = 0
+        for raw, stamp in rows:
+            checksum, data = json.loads(raw)
+            binding, phase, seq = json.loads(data)
+            require(digest(data) == checksum and state.binding == binding and revision < seq, "invalid_audit")
+            phases.append(phase)
+            stamps.append(stamp)
+            revision = seq
+        require(phases == PHASES and stamps == sorted(stamps) and revision == state.revision, "missing_recreation")
+    return dict(archive=archive, started=stamps[0], restored=stamps[-1])
+
+
+def decision(missing: list[str], **facts: Any) -> dict[str, Any]:
+    return dict(status="NO-GO" if missing else "GO", missing=missing, **facts)
+
+
+def current(runtime: Any, name: str, binding: str, pins: dict[str, Any]) -> tuple[Any, float, float]:
+    field = runtime.live.field
+    sample = field.samples.get(name)
+    require(sample and sample.repeated and field.pins.get(name, (None,))[0] == binding, "reports")
+    pin = pins[binding]
+    report = sample.report
+    auth = report.authority
+    since = pin.get("field_since")
+    expires = min(auth.expires, report.measured+120, report.received+120)
+    require(type(since) in (int, float) and 0 < since <= report.measured <= time.time() < expires
+            and report.received >= since and auth.binding == binding and auth.generation == runtime.generation
+            and auth.entry == runtime.entry.entry_id and report.permitted and not report.rollback
+            and not report.release, "invalid_window")
+    return sample, since, expires
+
+
+async def review(runtime: Any) -> dict[str, Any]:
+    """Report each configured route separately. Absence, ambiguity and errors fail closed."""
+    require(runtime.current(), "runtime_offline")
+    field = runtime.live.field
+    pins = await refresh(runtime)
+    result: dict[str, Any] = {backend: dict(supervised=decision(["route"]), autonomous=decision(["route"]),
+                                           removal=decision(["owner"]), originals={}) for backend in SOURCES}
+    run = runtime.hass.async_add_executor_job
+    route = field.trim
+    if route:
+        group = result[route.backend]
+        try:
+            row = await runtime.journal.read()
+            require(not field.audit_failed and row and row.phase in ("active", "shadow", "restored") and not row.command
+                    and not runtime.status.get("recovery_pending") and not runtime.inhibit, "pending")
+            _, since, expires = current(runtime, FEATURE, route.binding, pins)
+            site = Provider(runtime, row, "", route.sensors[0], standby=True)
+            require(scope(site) == route.binding and runtime.hass.states.is_state(
+                site.selected.automation_id, "off" if row.phase == "active" else "on"), "changed")
+            site.measure()
+            report = verify_trim(site)
+            events = await run(history, runtime.journal, field.pins[FEATURE][1])
+            events = [e for e in events if since <= e["measured"] <= report.measured
+                      and e["before"] == e["restored"] and e["before"] != e["requested"]]
+            cycles = sum(e["unattended"] for e in events)
+            missing = [k for k in DRILLS if dict(report.drills).get(k, 0) < since]
+            if site.mode.value != "act":
+                missing.append("act")
+            if cycles < 2:
+                missing.append("cycles")
+            group.update(supervised=decision([], measured=report.measured, expires=expires, reserve=report.reserve,
+                                             reading=report.readings[0], unit=site.route.limits.unit.value),
+                         autonomous=decision(missing, cycles=cycles, events=events, expires=expires,
+                                             drills=dict(report.drills)))
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error) as exc:
+            reason = str(exc) if str(exc) in ("pending", "reports", "invalid_window", "readiness_or_override",
+                                               "heating_protection", "write_budget", "waiting_for_independent_report") else "changed"
+            group.update(supervised=decision([reason]), autonomous=decision([reason]))
+    for name, route in runtime.live.routes.items():
+        if route.backend not in result:
+            continue
+        originals = result[route.backend]["originals"]
+        try:
+            sample, since, expires = current(runtime, name, route.binding, pins)
+            owner = sample.owner
+            require(owner and owner is field.owners.get(route.binding) and sample.report.authority.retirement,
+                    "owner")
+            live = runtime.live.adapters[name].read()
+            require(live.device == route.binding and live.legacy == "enabled" and live.permitted
+                    and not live.rollback and live.drained, "pending")
+            proof = await run(recovery, runtime.journal, name, live)
+            archive = proof["archive"]
+            editor = Managed(owner, live.entry, live.instance, live.scope, encode(archive["original"]), archive["digest"])
+            require(not editor.pending() and editor.snapshot().state == "enabled"
+                    and since <= proof["started"] <= proof["restored"] <= time.time() and owner is field.owners.get(route.binding), "owner")
+            missing = [] if dict(sample.report.drills).get("edit_refused", 0) >= since else ["edit_refused"]
+            originals[name] = decision(missing, restored=proof["restored"], expires=expires)
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error) as exc:
+            originals[name] = decision([str(exc) if str(exc) in ("reports", "owner", "invalid_window") else "recovery"])
+    for group in result.values():
+        originals = group["originals"]
+        if originals:
+            reasons = sorted({reason for item in originals.values() for reason in item["missing"]})
+            group["removal"] = decision(reasons, expires=min(item.get("expires", 0) for item in originals.values()))
+    require(runtime.current(), "runtime_offline")
+    return dict(entry=runtime.entry.entry_id, checked=time.time(), backends=result)
