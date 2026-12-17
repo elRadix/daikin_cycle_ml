@@ -105,7 +105,7 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
         assert set(displayed) == ns.EDITABLE
         assert displayed["min_offset"] == 0 and displayed["notify_steps"] is False
         assert displayed["deadband"] == 0.3
-        assert {k: v for k, v in edit["description_placeholders"].items() if not k.startswith("preview_")} == {"version": version, "revision": "0", "legacy_mode": legacy_mode}
+        assert {k: v for k, v in edit["description_placeholders"].items() if k != "changes" and not k.startswith("preview_")} == {"version": version, "revision": "0", "legacy_mode": legacy_mode}
         changes = {**displayed, "target_temp": 19.5}
         result = await first.config_entries.options.async_configure(edit["flow_id"], user_input=changes)
         assert result["type"] == "create_entry"
@@ -154,7 +154,8 @@ async def test_real_configure_reopens_in_fresh_ha_with_original_registry(tmp_pat
             assert await async_setup_component(second, "automation", yaml.safe_load(config))
             await second.async_block_till_done(wait_background_tasks=True)
             reopened = await form(second, restored)
-            assert {k: v for k, v in reopened["description_placeholders"].items() if not k.startswith("preview_")} == {"version": version, "revision": "1", "legacy_mode": legacy_mode}
+            assert {k: v for k, v in reopened["description_placeholders"].items() if k != "changes" and not k.startswith("preview_")} == {"version": version, "revision": "1", "legacy_mode": legacy_mode}
+            assert "21 °C → 19.5 °C" in reopened["description_placeholders"]["changes"]
             assert reopened["data_schema"]({}) == changes
             assert Path(restored.runtime_data.db.path) == db
             assert await second.async_add_executor_job(read_row, db) == saved_original

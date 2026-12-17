@@ -11,7 +11,7 @@ from tests.native_trim_replay import installation, replay
 
 
 @pytest.mark.parametrize("mode", ["ask", "act"])
-@pytest.mark.parametrize("cut", ["exact", "lost", "manual", "legacy", "sibling", "reserve", "off", "pause", "stale",
+@pytest.mark.parametrize("cut", ["exact", "lost", "expired", "expired_return", "manual", "legacy", "sibling", "reserve", "off", "pause", "stale",
                                  "incomplete", "backtest", "early", "unscored", "defrost", "contrary", "takeover", "spent", "unrestored"])
 async def test_offset_cycle(hass, tmp_path, mode, cut):
     services = []
@@ -26,7 +26,7 @@ async def test_offset_cycle(hass, tmp_path, mode, cut):
             assert row.action.wanted.magnitude == -1 and row.restore.released_reading.value.magnitude == -2
         elif cut == "unrestored":
             assert calls == 2 and state.in_flight
-        elif cut in ("contrary", "takeover", "spent"):
+        elif cut in ("contrary", "takeover", "spent", "expired_return"):
             assert calls == 1 and state.in_flight
         else:
             assert not calls

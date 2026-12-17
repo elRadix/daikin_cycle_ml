@@ -61,7 +61,8 @@ async def test_settings_real_flow_and_reload(hass, tmp_path):
         await hass.async_block_till_done(wait_background_tasks=True)
         original = await hass.async_add_executor_job(read_row, db)
         first = await form(hass, entry)
-        assert {k: v for k, v in first["description_placeholders"].items() if not k.startswith("preview_")} == {"version": "1.9.3", "revision": "0", "legacy_mode": "Advise (configured)"}
+        assert {k: v for k, v in first["description_placeholders"].items() if k != "changes" and not k.startswith("preview_")} == {"version": "1.9.3", "revision": "0", "legacy_mode": "Advise (configured)"}
+        assert first["description_placeholders"]["changes"] == "No changes"
         values = first["data_schema"]({})
         assert set(values) == ns.EDITABLE and values["min_offset"] == 0
         assert values["notify_steps"] is False and values["house_settings"] is True
@@ -76,6 +77,7 @@ async def test_settings_real_flow_and_reload(hass, tmp_path):
         await hass.async_block_till_done(wait_background_tasks=True)
         second = await form(hass, entry)
         assert second["description_placeholders"]["revision"] == "1"
+        assert "Use adaptive house settings · On → Off" in second["description_placeholders"]["changes"]
         assert second["data_schema"]({}) == changes
         current = await ns.async_settings(hass, entry)
         assert json.loads(current.saved)["data"]["effective"] == "off"
@@ -221,7 +223,7 @@ def test_settings_translation(language):
     step = options["step"]["trim_settings"]
     assert step["data"].keys() == ns.EDITABLE
     assert all(f"{{{name}}}" in step["description"] for name in ("version", "revision", "legacy_mode"))
-    assert step["description"].count("{preview_") == 6
+    assert step["description"].count("{preview_") == 6 and "{changes}" in step["description"]
     common = json.loads((base / "translations" / f"{language}.json").read_text())["common"]
     assert all(isinstance(value, str) for value in common.values())
     mode_labels = {key.removeprefix("trim_legacy_mode_"): value for key, value in common.items()

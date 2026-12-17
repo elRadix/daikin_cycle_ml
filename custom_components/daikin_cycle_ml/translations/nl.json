@@ -1,5 +1,11 @@
 {
   "common": {
+    "trim_unchanged": "Geen wijzigingen",
+    "trim_on": "Aan",
+    "trim_off": "Uit",
+    "trim_backup_title": "Back-up van Comfort Trim uitgesteld",
+    "trim_backup_changed": "De geïnstalleerde configuratie verschilt van de privékopie. Controleer Comfort Trim in Planner & Control. De ingebouwde regeling blijft uit. De automatisering is ongewijzigd.",
+    "trim_backup_unavailable": "De privékopie kon niet worden gecontroleerd. Controleer de opslag en herlaad de integratie. De ingebouwde regeling blijft uit. De automatisering is ongewijzigd.",
     "trim_legacy_mode_undeclared": "Niet opgegeven in deze blauwdrukversie",
     "trim_legacy_mode_act_default": "Uitvoeren (standaard voor deze versie)",
     "trim_legacy_mode_act": "Uitvoeren (ingesteld)",
@@ -850,7 +856,7 @@
       },
       "trim_settings": {
         "title": "Comfortcorrectie (voorbeeld)",
-        "description": "Modus van de bestaande blauwdruk: {legacy_mode}. De ingebouwde regeling staat uit. Deze waarden veranderen je automatisering of warmtepomp niet. Revisie {revision} · Blueprint {version}. Revisie 0 toont de oorspronkelijke instellingen en standaardwaarden. Latere revisies tonen je opgeslagen voorkeuren.\n\n**Ingesteld → voorbeeld**\n\n- Ondergrens offset {preview_min_offset} K\n- Bovengrens offset {preview_max_offset} K\n- Min. watertemperatuur {preview_min_lwt} °C\n- Max. watertemperatuur {preview_max_lwt} °C\n- Dode band {preview_deadband} K\n- Wachttijd {preview_cooldown_hours} h\n\nHet woningprofiel kan grenzen alleen aanscherpen als de optie aanstaat. Een streepje betekent dat de waarde ontbreekt of ongeldig is. Apparaatlimieten zijn onbevestigd.",
+        "description": "Modus van de bestaande blauwdruk: {legacy_mode}. De ingebouwde regeling staat uit. Deze waarden veranderen je automatisering of warmtepomp niet. Revisie {revision} · Blueprint {version}. Revisie 0 toont de oorspronkelijke instellingen en standaardwaarden. Latere revisies tonen je opgeslagen voorkeuren.\n\n**Ingesteld → voorbeeld**\n\n- Ondergrens offset {preview_min_offset} K\n- Bovengrens offset {preview_max_offset} K\n- Min. watertemperatuur {preview_min_lwt} °C\n- Max. watertemperatuur {preview_max_lwt} °C\n- Dode band {preview_deadband} K\n- Wachttijd {preview_cooldown_hours} h\n\nHet woningprofiel kan grenzen alleen aanscherpen als de optie aanstaat. Een streepje betekent dat de waarde ontbreekt of ongeldig is. Apparaatlimieten zijn onbevestigd.\n\n**Oorspronkelijk → opgeslagen**\n\n{changes}",
         "data": {
           "target_temp": "Vaste kamertemperatuur",
           "follow_room_setpoint": "Volg de ingestelde kamertemperatuur indien beschikbaar",

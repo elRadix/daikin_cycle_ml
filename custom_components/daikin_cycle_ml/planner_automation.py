@@ -36,6 +36,7 @@ from .engine import blueprint_tuning as bt
 from .engine.native_trim_preferences import TRIM_PATH, PreviewBlock
 from .loaded_blueprint import original_inputs
 from .native_trim_discovery import InstalledTrim, async_discover_trim
+from .native_trim_notice import async_snapshot_notice
 from .native_trim_shadow import async_shadow_status
 
 COMMAND = f"{DOMAIN}/planner_automation"
@@ -260,6 +261,8 @@ def async_watch_trim(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 cycles = _cycle_states(hass)
                 if (cycle := cycles.get(entry.entry_id)) is not None:
                     result = await _trim_status(hass, cycles, cycle, None, capture=entry)
+                    if not stopped and hass.state is CoreState.running and entry.state is ConfigEntryState.LOADED:
+                        await async_snapshot_notice(hass, entry.entry_id, result.get("snapshot", ""))
                     if result.get("snapshot") == "saved":
                         detach_state_watch()
                         return

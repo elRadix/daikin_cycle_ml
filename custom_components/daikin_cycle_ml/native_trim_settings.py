@@ -58,6 +58,26 @@ class Settings:
         return _encode({"data": data, "sha256": sha256(_encode(data).encode()).hexdigest()})
 
 
+def changes(current: Settings, messages: Mapping[str, str], options: Mapping[str, str]) -> str:
+    """Compare only validated editable values. Never render an entity or YAML fragment."""
+    baseline = json.loads(current.original)["record"]["settings"]
+    prefix = f"component.{DOMAIN}."
+
+    def display(value: Any, unit: str | None) -> str:
+        if type(value) is bool:
+            return messages[prefix + ("common.trim_on" if value else "common.trim_off")]
+        return f"{value:g}" + (f" {unit}" if unit else "")
+
+    lines = []
+    for spec in current.specs:
+        original = baseline[spec.name]["value"]
+        saved = current.values[spec.name]
+        if original != saved:
+            label = options[prefix + "options.step.trim_settings.data." + spec.name]
+            lines.append(f"- {label} · {display(original, spec.unit)} → {display(saved, spec.unit)}")
+    return "\n".join(lines) or messages[prefix + "common.trim_unchanged"]
+
+
 def preview(hass: HomeAssistant, entry: ConfigEntry, current: Settings) -> dict[str, str]:
     """Use only the control sensor and automation for this verified installation."""
     entity = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{entry.entry_id}_control")
