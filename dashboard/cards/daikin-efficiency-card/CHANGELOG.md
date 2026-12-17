@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.27.4] - 2026-12-17
+
+### Fixed
+
+- Honor Home Assistant duration units and distinguish missing defrost or backup
+  heat data from measured zero in Today and Advice (#1048, #1049).
+
 ## [1.27.3] - 2026-12-17
 
 ### Fixed

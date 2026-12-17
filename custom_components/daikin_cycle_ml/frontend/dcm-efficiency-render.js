@@ -51,6 +51,14 @@
       + `<span>${P.data.esc(f.fill(verdictTemplate(x, V, f), x.p, SIGNED[x.k]))}</span></div>`;
   }
 
+  function eventCoverage(a, V) {
+    const { defrostMissing, backupMissing } = a.events.p;
+    const notes = [];
+    if (defrostMissing) notes.push(V.ev_defrost_missing);
+    if (backupMissing) notes.push(V.ev_backup_missing);
+    return notes.length ? '<div class="note">' + P.data.esc(notes.join(" ")) + '</div>' : "";
+  }
+
   /* the worst level of the given checks, for a row's dot ("" when all good) */
   const lv = (a, ...keys) => { const l = keys.map((k) => a[k] && a[k].lvl); return l.includes("bad") ? "bad" : l.includes("watch") ? "watch" : ""; };
   const tile = (label, value, sub, color) => `<div class="tile"><div class="tl">${P.data.esc(label)}</div>`
@@ -193,7 +201,7 @@
         + `<span>${P.data.esc(f.n1(x.th))} kWh ${P.data.esc(t.heat_out)}</span><b>COP ${P.data.esc(f.n2(x.el > 0 ? x.th / x.el : null))}</b></div>`).join("") + `</div>`);
     }
     s += U.sec(ui, "today-context", W.operating, "", lv(a, "cycles", "events"),
-      more + verdict(a, "cycles", V, t, f) + verdict(a, "events", V, t, f));
+      more + verdict(a, "cycles", V, t, f) + verdict(a, "events", V, t, f) + (a.events.k === "ev_none" ? "" : eventCoverage(a, V)));
     return s;
   }
 
@@ -299,7 +307,7 @@
       + `<div class="ts">${esc(t.demand)} ${esc(f.n2(demand))} · ${esc(t.supply)} ${esc(f.n2(supply))} kW</div></div>`
       + `<div class="panel"><div class="tl">${esc(t.defrost_impact)}</div><div class="tv">${esc(f.n0(T.defrosts))} ×</div>`
       + `<div class="ts">${esc(f.dur(T.defrost_s))}${share !== null ? " · " + esc(f.n0(share)) + " %" : ""}</div></div></div>`;
-    e += verdict(a, "carnot", V, t, f) + verdict(a, "balance", V, t, f) + verdict(a, "events", V, t, f);
+    e += verdict(a, "carnot", V, t, f) + verdict(a, "balance", V, t, f) + verdict(a, "events", V, t, f) + (a.events.k === "ev_none" ? "" : eventCoverage(a, V));
     s += P.ui.sec(ui, "curve-eff", t.carnot, eta === null ? "—" : f.n0(eta * 100) + " %", lv(a, "carnot", "balance", "events"), e);
     const fit = Cv.fit, n = Cv.pts.reduce((x, p) => x + (p.n || 0), 0);
     const rng = (lo, hi) => (lo === null || hi === null ? "—" : f.n0(lo) + " … " + f.n0(hi) + " °C");
@@ -416,6 +424,7 @@
       + measures(tile(t.room, unit(L.room, f.n1, "°C")) + tile(W.roomTarget, unit(L.roomSp, f.n1, "°C"))
         + tile(t.setpoint_now, unit(A.setpoint, f.n1, "°C")) + tile(t.confidence, unit(A.confidence === null ? null : A.confidence * 100, f.n0, "%")))
       + (curveEnabled ? `<div class="eff-link-row"><b>${esc(W.review)}</b><button type="button" class="ctl" data-act="tab" data-tab="curve">${esc(t.tab_curve)} →</button></div>` : "")
+      + eventCoverage(a, V)
       + U.sec(ui, "advice-evidence", D.dx_title, String(a.actions.length), main?.lvl, renderTodo(a, V, t, f, lang))
       + `<div class="adv ${x.lvl}"${hold ? ' data-held="1"' : ""}><div class="tl">${esc(t.advice_title)}</div>`
       + `<div class="at">${hold ? esc(P.diagnose.T[lang].dx_held) + " " : ""}${esc(f.fill(V[x.k], x.p))}</div>`
