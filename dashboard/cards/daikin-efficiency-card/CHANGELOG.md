@@ -1,5 +1,12 @@
 # Changelog · Efficiency card (native)
 
+## [1.27.2] - 2026-12-17
+
+### Fixed
+
+- Separate ΔT observations from verified flow warnings. Account for assisted
+  operation, transitions, stale measurements and gaps in recorded history (#1173).
+
 ## [1.27.1] - 2026-12-15
 
 ### Changed

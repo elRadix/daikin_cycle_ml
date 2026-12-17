@@ -12,6 +12,7 @@ from typing import Any
 from ..engine import period_reports as pr
 from ..engine import report_compare as rc
 from ..engine import solar_share as ss
+from ..engine.quality_scorer import MIXED_QUALITY_VERSION
 from . import reports as store
 
 HISTORY_DEFAULT = 12
@@ -143,6 +144,13 @@ async def get_report(conn: Any, *, period_type: str, key: str | None = None, mod
     hist = [_history_row(r, scheme) for r in rows]
     out["history"] = hist
     out["trend"] = {m: rc.trend([h.get(m) for h in hist]) for m in TREND_METRICS}
+    if pr.report_quality_version(r["data"] for r in rows) == MIXED_QUALITY_VERSION:
+        out["trend"]["quality_mean"] = None
+        # The card plots this series directly. Leave incompatible points
+        # empty without changing the saved period or its own detail view.
+        for point, row in zip(hist, rows):
+            if pr.report_quality_version((cur["data"], row["data"])) == MIXED_QUALITY_VERSION:
+                point["quality_mean"] = None
 
     if mode == pr.ALL:
         by_mode = {}

@@ -42,18 +42,21 @@ from .const import (
     ATTR_3WAY_VALVE,
     DETECTION_CRITICAL_ATTRIBUTES,
     ATTR_BOILER_DHW_DEMAND,
+    ATTR_BOILER_OPERATION_DEMAND,
     ATTR_BUH_STEP1,
     ATTR_BUH_STEP2,
     ATTR_DEFROST_OPERATION,
     ATTR_DHW_TANK_TEMP,
     ATTR_FLOW_SENSOR,
     ATTR_INDOOR_AMBIENT_R1T,
+    ATTR_INLET_WATER_R4T,
     ATTR_INV_FREQUENCY_RPS,
     ATTR_LEAVING_WATER_AFTER_BUH,
     ATTR_LEAVING_WATER_BEFORE_BUH,
     ATTR_LW_SETPOINT,
     ATTR_OUTDOOR_AIR_R1T,
     ATTR_TARGET_COND_TEMP,
+    ATTR_WATER_PUMP_OPERATION,
     BUH_7D_RATIO_THRESHOLD_DEFAULT,
     CONF_DHW_PRESENT,
     CONF_INDIVIDUAL_PREFIX,
@@ -150,7 +153,7 @@ from .engine.action_engine import generate_advice
 from .engine.anomaly_engine import AnomalyResult, evaluate_behaviour
 from .engine.attribute_compat import build_compat_view
 from .engine.attribute_reader import missing_required, read
-from .engine import defrost_limit
+from .engine import defrost_limit, hydraulic_evidence
 from .engine.cycle_events import pause_for as _pause_for
 from .engine.cycle_events import is_run_segment, short_run_key
 from .engine import hmax_learning as _hmax_learning
@@ -182,7 +185,7 @@ from .engine import lwt_trim_forecast as _lwt_trim
 from .engine import heat_loss as _heat_loss_engine
 from .storage import building_history as _building_history
 from .storage import building_query as _building_query
-from .engine.cycle_detector import CycleDetector, detect_compressor_on
+from .engine.cycle_detector import CycleDetector, classify_mode, detect_compressor_on
 from .engine.espaltherma_v2.resolver import resolve_attrs
 from .engine.model_datasheets import (
     UserDatasheetError,
@@ -210,7 +213,9 @@ from .engine.notification_engine import (
     evaluate_alerts,
     passes_filters,
 )
-from .engine.quality_scorer import rescore_history, score_breakdown, score_cycle
+from .engine.quality_scorer import (
+    CURRENT_QUALITY_VERSION, LEGACY_QUALITY_VERSION, rescore_history, score_breakdown, score_cycle,
+)
 from .engine.timer_health import latest_source_report
 from .engine.status_report import KMEANS_ADVICE_BY_REASON  # I2
 from .engine.thermal import (
@@ -229,6 +234,7 @@ from .engine.thermal import (
     boiler_signals_trusted as _boiler_signals_trusted,
 )
 from .engine.thermal import compute_thermal_power_live as _compute_thermal_power_live
+from .engine.thermal import dt_supply_input
 from .engine.thermal import dhw_tank_temp_from_attrs as _dhw_tank_temp_from_attrs
 from .engine.thermal import dt_from_attrs as _dt_from_attrs
 from .engine.thermal import flow_reversed as _flow_reversed
@@ -349,6 +355,11 @@ class DataSnapshot:
     quality_live: int | None = None
     quality_live_duration_s: float | None = None
     source_entity_ids: tuple[str, ...] | None = None
+    # Explicit availability of the selected composite source, not a freshness proof.
+    hydraulics_source_unavailable: bool = False
+    hydraulics_frozen_stop_observed: bool = False
+    unavailable_hydraulic_inputs: tuple[str, ...] = ()
+    hydraulic_observation: dict[str, Any] = field(default_factory=dict)
 
 
 # --- FEAT-2: live thermal power helpers ---
@@ -658,6 +669,7 @@ def score_and_count(
             "off_time_s": off_s, "short_cycle_ratio": _ratio_pct,
             "segment": _segment,
         }
+        record["quality_version"] = CURRENT_QUALITY_VERSION
         record["quality_penalties"] = score_breakdown(record, options, **_kw)
         record["quality_score"] = score_cycle(record, options, **_kw)
     except Exception:
@@ -859,8 +871,10 @@ def _compute_daily_summary_recent(
             "dur_min_avg": round(total_s / runs / 60.0, 1) if runs else 0.0,
             "dur_max": round(dur_max_s / 60.0, 1),
             "quality_avg": round(q_sum / cycles, 1) if cycles else None,
+            "quality_version": r.get("quality_version", LEGACY_QUALITY_VERSION),
             # #648: the score of the run that covered a day no cycle started
             "quality_run": r.get("quality_run") if not cycles else None,
+            "quality_run_version": r.get("quality_run_version"),
             "buh": int(r.get("buh_count") or 0),
             "defrost": int(r.get("defrost_count") or 0),
         })
@@ -941,6 +955,7 @@ class _AutoSourceChoice:
     ind_cov: int
     reason: str
     ind_attribute_entities: dict[str, str] = field(default_factory=dict)
+    unavailable_hydraulic_inputs: tuple[str, ...] = ()
 
 
 def _instrument_tick(  # MYPY-FIX-V1224
@@ -2745,10 +2760,21 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         # be the same unit. An unregistered or separate device cannot
         # supplement the individual source, even on a coverage tie.
         supplemented = 0
+        unavailable_hydraulic_inputs: list[str] = []
         if chosen == "individual" and mono_attrs and self._same_telemetry_device(ind_entity_ids):
             extra = {k: v for k, v in mono_attrs.items() if k not in ind_attrs}
             supplemented = len(extra)
             ind_attrs = {**extra, **ind_attrs}
+            # Keep raw fallback telemetry and the detector unchanged. Mark
+            # only the actual hydraulic inputs borrowed from this unavailable
+            # source, not a split reading or an unused composite alias.
+            if getattr(mono_state, "state", None) in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+                if ATTR_FLOW_SENSOR in extra:
+                    unavailable_hydraulic_inputs.append("flow")
+                if ATTR_INLET_WATER_R4T in extra:
+                    unavailable_hydraulic_inputs.append("return")
+                if (supply := dt_supply_input(ind_attrs)) is not None and supply[0] in extra:
+                    unavailable_hydraulic_inputs.append("supply")
 
         if chosen != self._auto_last_chosen:
             if self._auto_last_chosen:
@@ -2776,6 +2802,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             ind_missing=ind_missing, ind_entity_ids=ind_entity_ids,
             mono_cov=mono_cov, ind_cov=ind_cov, reason=reason,
             ind_attribute_entities=dict(getattr(ind, "entity_ids", {})),
+            unavailable_hydraulic_inputs=tuple(unavailable_hydraulic_inputs),
         )
 
     async def _resolve_dhw_present(self) -> bool:
@@ -2834,6 +2861,25 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     ) -> DataSnapshot:
         """Keep the live cycle and evaluate source health without a detector tick."""
         self._energy_evidence_previous = None
+        # An open cycle can persist while an unrelated critical role is absent.
+        # Only an explicitly stopped, unassisted selected composite can veto
+        # the card's live flow warning; unknown and borrowed signals cannot.
+        def explicitly_off(value: Any) -> bool:
+            return value is False or isinstance(value, str) and value.strip().upper() == "OFF"
+
+        # Older and partial composites may not supply all of these roles.
+        snap.hydraulics_frozen_stop_observed = (
+            sample_present
+            and getattr(self, "source_type", None) in (SOURCE_TYPE_MONOLITHIC, SOURCE_TYPE_AUTO)
+            and snap.source_entity_ids == (getattr(self, "source_entity", None),)
+            and not snap.hydraulics_source_unavailable
+            and _rps_from_attrs(snap.attrs) == 0
+            and classify_mode(snap.attrs) == "heating"
+            and all(explicitly_off(snap.attrs.get(key)) for key in (
+                ATTR_WATER_PUMP_OPERATION, ATTR_3WAY_VALVE, ATTR_DEFROST_OPERATION,
+                ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_BOILER_OPERATION_DEMAND, ATTR_BOILER_DHW_DEMAND,
+            ))
+        )
         frozen = self.detector.snapshot()
         snap.state = self.detector.state
         snap.mode = frozen.get("mode", "unknown")
@@ -2852,6 +2898,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     async def _async_update_data(self) -> DataSnapshot:
         now = time.time()
         previous = getattr(self, "data", None)
+        # A failed, missing or frozen sample breaks the acquisition interval.
+        window = getattr(self, "_hydraulic_window", None)
+        self._hydraulic_window: hydraulic_evidence.Window | None = None
         snap = DataSnapshot(
             last_sample_ts=now,
             last_success_ts=getattr(previous, "last_success_ts", 0.0),
@@ -2889,6 +2938,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     snap.attrs = attrs
                     snap.missing_attrs = list(choice.ind_missing)
                     snap.source_entity_ids = choice.ind_entity_ids
+                    snap.unavailable_hydraulic_inputs = choice.unavailable_hydraulic_inputs
                     report = latest_source_report(self.hass.states, snap.source_entity_ids)
                     if report:
                         snap.last_success_ts = report
@@ -2898,10 +2948,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     if choice.mono_state is None:
                         await self._report_esp_activity({}, now)
                         return await self._frozen_source_snapshot(snap, sample_present=False)
+                    state = choice.mono_state
                     attrs = choice.mono_attrs
-                    await self._report_esp_activity(
-                        attrs if getattr(choice.mono_state, "state", None) not in ("unknown", "unavailable") else {}, now,
+                    snap.hydraulics_source_unavailable = getattr(choice.mono_state, "state", None) in (
+                        STATE_UNKNOWN, STATE_UNAVAILABLE,
                     )
+                    await self._report_esp_activity({} if snap.hydraulics_source_unavailable else attrs, now)
                     snap.attrs = attrs
                     snap.missing_attrs = list(choice.mono_missing)
                     snap.last_success_ts = latest_source_report(self.hass.states, snap.source_entity_ids) or now
@@ -2965,7 +3017,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     or self.entry.data.get("attribute_map")
                 )
                 attrs = read(state, custom_map=custom_map)
-                await self._report_esp_activity(attrs if getattr(state, "state", None) not in ("unknown", "unavailable") else {}, now)
+                snap.hydraulics_source_unavailable = getattr(state, "state", None) in (
+                    STATE_UNKNOWN, STATE_UNAVAILABLE,
+                )
+                await self._report_esp_activity({} if snap.hydraulics_source_unavailable else attrs, now)
                 snap.attrs = attrs
                 snap.missing_attrs = missing_required(attrs)
                 snap.last_success_ts = latest_source_report(self.hass.states, snap.source_entity_ids) or now
@@ -2976,7 +3031,11 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                     "missing_required": len(snap.missing_attrs),
                 }
 
+            raw = getattr(state, "attributes", None)
+            metadata = raw.get(hydraulic_evidence.KEY) if isinstance(raw, Mapping) else None
             if _should_freeze:
+                if metadata is not None:
+                    snap.hydraulic_observation = hydraulic_evidence.Window().update(snap, self.source_entity, metadata)
                 # v1.12.1 (#109): freeze detector when source publishes
                 # partial attrs. Post-restart ESPAltherma may not be ready;
                 # advancing detector with empty rps treats the compressor
@@ -3145,6 +3204,10 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 self.hass, self.entry.entry_id, snap, self
             )
             self._tick_mark("repairs")
+            if metadata is not None:
+                window = window or hydraulic_evidence.Window()
+                snap.hydraulic_observation = window.update(snap, self.source_entity, metadata)
+                self._hydraulic_window = window
         except Exception as err:
             snap.errors = 1
             self._errors_total += 1

@@ -13,7 +13,8 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from .period_reports import COVERAGE_MIN, period_bounds, period_key
+from .period_reports import COVERAGE_MIN, period_bounds, period_key, report_quality_version
+from .quality_scorer import MIXED_QUALITY_VERSION
 
 GOOD, WATCH, ACT, INCOMPLETE = "good", "watch", "act", "incomplete"
 _RANK = {GOOD: 0, WATCH: 1, ACT: 2}
@@ -150,6 +151,8 @@ def compare(cur: Mapping[str, Any] | None, ref: Mapping[str, Any] | None, scheme
         return {"metrics": {}, "verdicts": {}, "partial": True, "available": False}
     a, b = derived(cur, scheme), derived(ref, scheme)
     metrics = {k: _delta(a.get(k), b.get(k)) for k in METRICS if k != "cop_matched"}
+    if report_quality_version((cur, ref)) == MIXED_QUALITY_VERSION:
+        metrics["quality_mean"].update(delta=None, delta_pct=None)
     mc = matched_cop(cur.get("cop_bands") or {}, ref.get("cop_bands") or {})
     if mc:
         metrics["cop_matched"] = {**_delta(mc["cur"], mc["ref"]), "bands": mc["bands"]}

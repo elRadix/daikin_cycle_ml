@@ -160,6 +160,8 @@ async def test_days_of_a_long_run_carry_its_score(tmp_path: Path) -> None:
     by_day = {d["day"]: d for d in recent["days"]}
     assert by_day["2026-12-03"]["quality_run"] == 52 and by_day["2026-12-03"]["quality_avg"] is None
     assert by_day["2026-12-06"]["quality_run"] is None
+    assert by_day["2026-12-03"]["quality_run_version"] == 2
+    assert by_day["2026-12-06"]["quality_run_version"] is None
 
 
 CARRIED = {"en": "run from an earlier day", "nl": "run van een eerdere dag",

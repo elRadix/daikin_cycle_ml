@@ -72,9 +72,15 @@ before it is not a short run, and the message gives the measured pause.
 One pause or one short run is alerted once, not again after the
 aggregation window ([#605](https://github.com/elRadix/daikin_cycle_ml/issues/605)).
 
-**`ml_anomaly`.** The message names the value that stood out
-(`top_dim_name`). One alert after a settings change is expected; repeated
-alerts on the same value deserve a look. See [ML](ML.md#8-reading-the-results).
+**`ml_anomaly`.** This informational alert reports a cycle that differed
+from the heat pump’s usual behaviour in similar weather. A settings change,
+hot-water run or defrost can explain it. There is no dedicated low-ΔT
+notification: the card’s ΔT observation, the cycle’s quality score and
+internal advice codes are not alert IDs. A positive average heating ΔT below its learned
+mean still trains the model. It cannot start or extend the alert streak
+or displace an outlier on another dimension. A higher average ΔT can
+still contribute to the general alert. The cooldown stays unchanged.
+See [ML](ML.md#8-reading-the-results).
 
 **`cop_vs_datasheet_low`.** The reference is the datasheet COP at the
 live outdoor and water temperature (the nearest datasheet points, bridged

@@ -98,11 +98,6 @@
       R.push(["cycling", { because: [].concat(pick("compressor", "c_short", "c_starts"), pick("cycles", "cy_short", "cy_avg_short"),
         pick("tracker", "trk_above", "trk_far_above", "trk_far_above_cold")), p: { out } }]);
     }
-    if (is("water", "w_dt_low") && is("hydraulics", "h_high")) {
-      R.push(["flow_high", { because: ["water", "hydraulics"], p: { dt: r1(L.dt), target: P.assess.dtLimits(S).design, flow: r1(L.flow) } }]);
-    } else if (is("water", "w_dt_high") && is("hydraulics", "h_low")) {
-      R.push(["flow_low", { because: ["water", "hydraulics"], p: { dt: r1(L.dt), target: P.assess.dtLimits(S).design, flow: r1(L.flow) } }]);
-    }
     if (is("events", "ev_defrost_bad", "ev_defrost_watch")) {
       R.push(["defrost", { because: ["events"], p: { below: S.defrostBelow } }]);
     }
@@ -264,8 +259,6 @@
       room_warm_t: "The room is warmer than its setpoint", room_warm_a: "The room is {room} ° for a setpoint of {sp} °, but the heating-curve advice keeps the curve for now (see below). Wait: if the room stays this warm for a day, lower the curve by 1 °C.",
       room_cool_t: "The room is cooler than its setpoint", room_cool_a: "The room is {room} ° for a setpoint of {sp} °, but the heating-curve advice keeps the curve for now (see below). Wait: if the room stays this cool for a day, raise the curve by 1 °C.",
       cycling_t: "Too many compressor starts", cycling_a: "The heat pump gives more than the house needs at {out} °C. Lower the curve for mild weather, or raise the hysteresis / anti-recycling time.",
-      flow_high_t: "Water flow higher than needed", flow_high_a: "ΔT {dt} K for a {target} K target: lower the pump speed (or the flow target) so the water cools down more in the emitters.",
-      flow_low_t: "Water flow too low", flow_low_a: "ΔT {dt} K for a {target} K target: raise the pump speed and check the filter and closed valves.",
       defrost_t: "Many defrosts", defrost_a: "Defrosting takes a large share of the run time. Check that the outdoor unit is free of snow, leaves and walls in front of it.",
       buh_t: "Backup heater in use", buh_a: "Keep the water below {buh} °C where the heat pump works alone: check the curve end in cold weather and the backup-heater settings (balance temperature).",
       buh_zone_t: "Water in the backup-heater range", buh_zone_a: "The water (or the curve in cold weather) goes above {buh} °C, where the heat pump needs the backup heater. Lower the cold end of the curve as far as the rooms stay warm, so the heat pump keeps working alone.",
@@ -316,8 +309,6 @@
       room_warm_t: "De kamer is warmer dan het setpoint", room_warm_a: "De kamer is {room} ° bij een setpoint van {sp} °, maar het stooklijnadvies behoudt de stooklijn voorlopig (zie hieronder). Wacht: blijft de kamer een dag zo warm, verlaag de stooklijn dan met 1 °C.",
       room_cool_t: "De kamer is koeler dan het setpoint", room_cool_a: "De kamer is {room} ° bij een setpoint van {sp} °, maar het stooklijnadvies behoudt de stooklijn voorlopig (zie hieronder). Wacht: blijft de kamer een dag zo koel, verhoog de stooklijn dan met 1 °C.",
       cycling_t: "Te veel compressorstarts", cycling_a: "De warmtepomp geeft bij {out} °C meer dan het huis nodig heeft. Verlaag de stooklijn voor zacht weer, of verhoog de hysterese / anti-pendeltijd.",
-      flow_high_t: "Waterdebiet hoger dan nodig", flow_high_a: "ΔT {dt} K bij een doel van {target} K: verlaag de pompsnelheid (of het debietdoel) zodat het water meer afkoelt in de afgifte.",
-      flow_low_t: "Waterdebiet te laag", flow_low_a: "ΔT {dt} K bij een doel van {target} K: verhoog de pompsnelheid en controleer het filter en dichte kranen.",
       defrost_t: "Veel ontdooiingen", defrost_a: "Ontdooien neemt een groot deel van de looptijd. Controleer of de buitenunit vrij is van sneeuw, bladeren en een muur ervoor.",
       buh_t: "Bijverwarming gebruikt", buh_a: "Houd het water onder {buh} °C, waar de warmtepomp het alleen doet: controleer het koude einde van de stooklijn en de instellingen van de bijverwarming (evenwichtstemperatuur).",
       buh_zone_t: "Water in het bereik van de bijverwarming", buh_zone_a: "Het water (of de stooklijn bij koud weer) gaat boven {buh} °C, waar de warmtepomp de bijverwarming nodig heeft. Verlaag het koude einde van de stooklijn zover de kamers warm blijven, zodat de warmtepomp het alleen blijft doen.",
@@ -368,8 +359,6 @@
       room_warm_t: "La pièce est plus chaude que la consigne", room_warm_a: "La pièce est à {room} ° pour une consigne de {sp} °, mais le conseil de loi d'eau la garde pour l'instant (voir plus bas). Attendez : si la pièce reste aussi chaude un jour, baissez la loi d'eau de 1 °C.",
       room_cool_t: "La pièce est plus fraîche que la consigne", room_cool_a: "La pièce est à {room} ° pour une consigne de {sp} °, mais le conseil de loi d'eau la garde pour l'instant (voir plus bas). Attendez : si la pièce reste aussi fraîche un jour, relevez la loi d'eau de 1 °C.",
       cycling_t: "Trop de démarrages du compresseur", cycling_a: "La pompe à chaleur fournit à {out} °C plus que la maison ne demande. Baissez la loi d'eau pour le temps doux, ou augmentez l'hystérésis / le temps anti-cycle.",
-      flow_high_t: "Débit d'eau plus élevé que nécessaire", flow_high_a: "ΔT {dt} K pour une cible de {target} K : baissez la vitesse de la pompe (ou la cible de débit) pour que l'eau se refroidisse davantage dans les émetteurs.",
-      flow_low_t: "Débit d'eau trop faible", flow_low_a: "ΔT {dt} K pour une cible de {target} K : augmentez la vitesse de la pompe et vérifiez le filtre et les vannes fermées.",
       defrost_t: "Beaucoup de dégivrages", defrost_a: "Le dégivrage prend une grande part du temps de marche. Vérifiez que l'unité extérieure est dégagée (neige, feuilles, mur devant).",
       buh_t: "Appoint électrique utilisé", buh_a: "Gardez l'eau sous {buh} °C, où la pompe à chaleur travaille seule : vérifiez l'extrémité froide de la loi d'eau et les réglages de l'appoint (température d'équilibre).",
       buh_zone_t: "Eau dans la plage de l'appoint", buh_zone_a: "L'eau (ou la loi d'eau par temps froid) dépasse {buh} °C, où la pompe à chaleur a besoin de l'appoint. Baissez l'extrémité froide de la loi d'eau tant que les pièces restent chaudes, pour que la pompe à chaleur travaille seule.",
@@ -420,8 +409,6 @@
       room_warm_t: "La stanza è più calda del setpoint", room_warm_a: "La stanza è a {room} ° con un setpoint di {sp} °, ma il consiglio sulla curva la mantiene per ora (vedi sotto). Attendi: se la stanza resta così calda per un giorno, abbassa la curva di 1 °C.",
       room_cool_t: "La stanza è più fresca del setpoint", room_cool_a: "La stanza è a {room} ° con un setpoint di {sp} °, ma il consiglio sulla curva la mantiene per ora (vedi sotto). Attendi: se la stanza resta così fresca per un giorno, alza la curva di 1 °C.",
       cycling_t: "Troppi avvii del compressore", cycling_a: "A {out} °C la pompa di calore fornisce più di quanto la casa richieda. Abbassa la curva climatica per il clima mite, o aumenta l'isteresi / il tempo anti-ciclo.",
-      flow_high_t: "Portata d'acqua più alta del necessario", flow_high_a: "ΔT {dt} K per un obiettivo di {target} K: abbassa la velocità della pompa (o l'obiettivo di portata) così che l'acqua si raffreddi di più nei terminali.",
-      flow_low_t: "Portata d'acqua troppo bassa", flow_low_a: "ΔT {dt} K per un obiettivo di {target} K: aumenta la velocità della pompa e controlla il filtro e le valvole chiuse.",
       defrost_t: "Molti sbrinamenti", defrost_a: "Lo sbrinamento prende una grande parte del tempo di funzionamento. Controlla che l'unità esterna sia libera (neve, foglie, muro davanti).",
       buh_t: "Resistenza ausiliaria in uso", buh_a: "Tieni l'acqua sotto {buh} °C, dove la pompa di calore lavora da sola: controlla l'estremo freddo della curva climatica e le impostazioni della resistenza ausiliaria (temperatura di equilibrio).",
       buh_zone_t: "Acqua nella fascia della resistenza ausiliaria", buh_zone_a: "L'acqua (o la curva climatica col freddo) supera {buh} °C, dove la pompa di calore ha bisogno della resistenza ausiliaria. Abbassa l'estremo freddo della curva finché le stanze restano calde, così la pompa di calore lavora da sola.",

@@ -337,3 +337,26 @@ def test_435_long_open_run(out):
             ticks = re.findall(r'class="tick"[^>]*>([^<]*)<', svg)
             assert len(ticks) == len(set(ticks)), (tab, ticks)
 
+
+
+def test_daily_quality_does_not_rank_days_across_scoring_versions():
+    from custom_components.daikin_cycle_ml.coordinator import _compute_daily_summary_recent
+
+    case = _fixture("en")
+    rows = [
+        {"day": "2026-11-16", "mode": "heating", "cycles": 1, "quality_sum": 88},
+        {"day": "2026-11-17", "mode": "heating", "cycles": 1, "quality_sum": 100, "quality_version": 3},
+        {"day": "2026-11-18", "mode": "heating", "cycles": 2, "quality_sum": 188, "quality_version": 0},
+        {"day": "2026-11-19", "mode": "heating", "runs": 1, "quality_run": 100, "quality_run_version": 3},
+    ]
+    made = _compute_daily_summary_recent(rows)
+    case["states"]["sensor.daikin_cycle_ml_daily_summary_recent"]["attributes"].update(made)
+    result = _run({"mixed": case})["cases"]["mixed"]
+    assert result["stats"]["quality"] is None
+    assert result["stats"]["best"] is result["stats"]["worst"] is None
+    assert [day[1] for day in result["dayq"]] == [88, 100, 94, None]
+    assert 'class="qline"' not in result["html"]["quality"]
+    assert "Scoring rules changed" in result["html"]["quality"]
+    assert "Scoring rules changed" in result["html"]["overview"]
+    assert [r["quality_version"] for r in made["days"]] == [2, 0, 3, 2]
+    assert made["days"][0]["quality_run_version"] == 3

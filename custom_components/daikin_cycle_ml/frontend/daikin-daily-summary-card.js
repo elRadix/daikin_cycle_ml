@@ -152,7 +152,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.7.3";
+  const CARD_VERSION = "1.7.4";
   const TAG = "daikin-daily-summary-card";
   const EDITOR_TAG = "daikin-daily-summary-card-editor";
   const DOMAIN = "daikin_cycle_ml";
@@ -230,6 +230,7 @@
       sv_line: "Against your baseline: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh less)", sv_more: "{p} % ({k} kWh more)", sv_month: "this month {p} %", sv_nodiff: "this month no measurable difference", sv_collect: "this month still collecting",
       no_data: "No daily data yet. Numbers appear after the first full day.",
       not_found: "Daikin Cycle ML entities not found. Is the integration set up?",
+      quality_mixed: "Scoring rules changed. Scores using different rules are not compared.",
       quality: "Quality", avg_quality: "Avg quality", cycles: "Cycles", runtime: "Runtime",
       avg_run: "Avg run segment", longest: "Longest run segment", best_day: "Best day", worst_day: "Worst day",
       run_segment_help: "A run crossing midnight has a separate segment on each day. These figures describe segments, not full runs.",
@@ -287,6 +288,7 @@
       sv_line: "Tegen je basislijn: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh minder)", sv_more: "{p} % ({k} kWh meer)", sv_month: "deze maand {p} %", sv_nodiff: "deze maand geen meetbaar verschil", sv_collect: "deze maand nog in opbouw",
       no_data: "Nog geen dagdata. De cijfers verschijnen na de eerste volledige dag.",
       not_found: "Daikin Cycle ML-entiteiten niet gevonden. Is de integratie ingesteld?",
+      quality_mixed: "De scoreregels zijn gewijzigd. Scores volgens verschillende regels worden niet vergeleken.",
       quality: "Kwaliteit", avg_quality: "Gem. kwaliteit", cycles: "Cycli", runtime: "Bedrijfstijd",
       avg_run: "Gem. runsegment", longest: "Langste runsegment", best_day: "Beste dag", worst_day: "Slechtste dag",
       run_segment_help: "Een run over middernacht wordt per dag opgesplitst. Deze cijfers gaan over die delen, niet over volledige runs.",
@@ -344,6 +346,7 @@
       sv_line: "Par rapport à votre référence : {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh de moins)", sv_more: "{p} % ({k} kWh de plus)", sv_month: "ce mois-ci {p} %", sv_nodiff: "ce mois-ci aucun écart mesurable", sv_collect: "ce mois-ci encore en collecte",
       no_data: "Pas encore de données journalières. Elles apparaissent après la première journée complète.",
       not_found: "Entités Daikin Cycle ML introuvables. L'intégration est-elle configurée ?",
+      quality_mixed: "Les règles de notation ont changé. Les scores calculés selon des règles différentes ne sont pas comparés.",
       quality: "Qualité", avg_quality: "Qualité moy.", cycles: "Cycles", runtime: "Marche",
       avg_run: "Segment moyen", longest: "Plus long segment", best_day: "Meilleur jour", worst_day: "Pire jour",
       run_segment_help: "Un cycle qui traverse minuit est découpé par jour. Ces chiffres décrivent les segments, pas les cycles entiers.",
@@ -401,6 +404,7 @@
       sv_line: "Rispetto al riferimento: {parts}.", sv_day: "{day} {v}", sv_less: "{p} % ({k} kWh in meno)", sv_more: "{p} % ({k} kWh in più)", sv_month: "questo mese {p} %", sv_nodiff: "questo mese nessuna differenza misurabile", sv_collect: "questo mese ancora in raccolta",
       no_data: "Ancora nessun dato giornaliero. I valori compaiono dopo la prima giornata completa.",
       not_found: "Entità di Daikin Cycle ML non trovate. L'integrazione è configurata?",
+      quality_mixed: "Le regole di valutazione sono cambiate. I punteggi calcolati con regole diverse non vengono confrontati.",
       quality: "Qualità", avg_quality: "Qualità media", cycles: "Cicli", runtime: "Funzionamento",
       avg_run: "Segmento medio", longest: "Segmento più lungo", best_day: "Giorno migliore", worst_day: "Giorno peggiore",
       run_segment_help: "Un ciclo a cavallo della mezzanotte è diviso per giorno. Questi valori riguardano i segmenti, non i cicli interi.",
@@ -494,7 +498,7 @@
       if (!r || !r.day) continue;
       const d = by[r.day] || (by[r.day] = {
         day: r.day, cycles: 0, runs: 0, dur_min: 0, dur_max: 0,
-        q_sum: 0, q_w: 0, quality: null, q_run: null, buh: 0, defrost: 0,
+        q_sum: 0, q_w: 0, quality: null, q_run: null, q_versions: new Set(), run_versions: new Set(), buh: 0, defrost: 0,
         buh_min: null, defrost_events: null,
         modes: { heating: null, dhw: null, cooling: null },
       });
@@ -505,16 +509,25 @@
       d.dur_max = Math.max(d.dur_max, num(r.dur_max) || 0);
       d.buh += num(r.buh) || 0; d.defrost += num(r.defrost) || 0;
       const q = num(r.quality_avg);
-      if (q !== null) { const w = Math.max(1, cyc); d.q_sum += q * w; d.q_w += w; }
+      if (q !== null) {
+        const w = Math.max(1, cyc);
+        d.q_sum += q * w; d.q_w += w;
+        d.q_versions.add(num(r.quality_version) ?? 2);
+      }
       /* #648: a day only a run from an earlier day covered: that run's score */
       const qr = num(r.quality_run);
-      if (qr !== null && (d.q_run === null || qr < d.q_run)) d.q_run = qr;
+      if (qr !== null) {
+        if (d.q_run === null || qr < d.q_run) d.q_run = qr;
+        d.run_versions.add(num(r.quality_run_version) ?? 2);
+      }
       const m = MODES.includes(r.mode) ? r.mode : null;
       if (m) d.modes[m] = { cycles: cyc, runs, dur_min: dur, quality: q, dur_max: num(r.dur_max) || 0 };
     }
     return Object.values(by).map((d) => {
       d.quality = d.q_w > 0 ? d.q_sum / d.q_w : null;
       if (d.quality !== null) d.q_run = null;
+      const versions = d.quality !== null ? d.q_versions : d.run_versions;
+      d.quality_version = versions.size > 1 ? 0 : (versions.values().next().value ?? null);
       d.avg_run = d.runs > 0 ? d.dur_min / d.runs : null;
       const e = ev[d.day];
       if (e) {
@@ -532,7 +545,7 @@
       days: days.length, cycles: 0, runs: 0, minutes: 0, q_sum: 0, q_w: 0,
       buh_min: 0, buh_days: 0, defrosts: 0, longest: 0,
       mode_min: { heating: 0, dhw: 0, cooling: 0 }, mode_cycles: { heating: 0, dhw: 0, cooling: 0 },
-      good: 0, mid: 0, low: 0, best: null, worst: null,
+      good: 0, mid: 0, low: 0, best: null, worst: null, quality_mixed: false,
     };
     for (const d of days) {
       s.cycles += d.cycles; s.runs += d.runs; s.minutes += d.dur_min;
@@ -549,8 +562,13 @@
         if (!s.worst || d.quality < s.worst.quality) s.worst = d;
       }
     }
+    const versions = new Set(days.map((d) => d.quality_version).filter((v) => v != null));
+    s.quality_mixed = versions.size > 1 || versions.has(0);
+    if (s.quality_mixed) {
+      s.best = null; s.worst = null;
+    }
     if (s.best && s.worst && s.best.day === s.worst.day) s.worst = null;
-    s.quality = s.q_w > 0 ? s.q_sum / s.q_w : null;
+    s.quality = !s.quality_mixed && s.q_w > 0 ? s.q_sum / s.q_w : null;
     s.avg_run = s.runs > 0 ? s.minutes / s.runs : null;
     s.cycles_per_day = s.days > 0 ? s.cycles / s.days : null;
     return s;
@@ -705,7 +723,7 @@
     return `<svg viewBox="0 0 ${W} ${h}" class="chart" role="img">${fr.s}${bars}${avg}${ax.s}</svg>`;
   }
 
-  function qualityChart(days, avg, f, sel) {
+  function qualityChart(days, avg, f, sel, mixed) {
     const h = chartH(170);
     const qs = days.map((d) => (d.quality !== null ? d.quality : d.q_run)).filter((q) => q !== null);
     const lo = qs.length && Math.min(...qs) >= 70 ? 50 : qs.length && Math.min(...qs) >= 40 ? 20 : 0;
@@ -722,7 +740,7 @@
       if (q !== null) pts.push({ d, q, run: d.quality === null, x: fr.left + ax.slot * (i + 0.5), y: fr.y(q) });
     });
     if (avg !== null) s += `<line x1="${fr.left}" x2="${fr.right}" y1="${fr.y(avg)}" y2="${fr.y(avg)}" class="avgline"/>`;
-    if (pts.length > 1) s += `<polyline points="${pts.map((p) => p.x + "," + p.y).join(" ")}" class="qline"/>`;
+    if (!mixed && pts.length > 1) s += `<polyline points="${pts.map((p) => p.x + "," + p.y).join(" ")}" class="qline"/>`;
     pts.forEach((p, i) => {
       const last = i === pts.length - 1;
       s += p.run
@@ -1077,9 +1095,10 @@
       + `<div class="tl" style="color:${col}">${esc(lab)}</div><div><b>${esc(f.wd(d.day))} ${esc(f.dm(d.day))}</b></div>`
       + `<div class="tv" style="color:${qColor(d.quality)}">${esc(f.n0(d.quality))}</div>`
       + `<div class="ts">${esc(f.n0(d.cycles))} × · ${esc(f.hours(d.dur_min))}</div></div>` : "");
+    if (ps.quality_mixed) s += `<div class="muted">${esc(t.quality_mixed)}</div>`;
     if (ps.best) s += `<div class="bwrow">${bw("🏆 " + t.best_day, ps.best, C.good)}${bw("⚠️ " + t.worst_day, ps.worst, C.low)}</div>`;
     s += `<div class="sect">${esc(t.trends)}</div><div class="sparks">`
-      + sparkCell(t.quality, days.map((d) => d.quality), C.good, f.n0)
+      + sparkCell(t.quality, ps.quality_mixed ? [] : days.map((d) => d.quality), C.good, f.n0)
       + sparkCell(t.cycles, days.map((d) => d.cycles), C.heating, f.n0)
       + sparkCell(t.runtime, days.map((d) => d.dur_min / 60), C.cooling, (h) => f.hours(h * 60))
       + `</div>`;
@@ -1088,12 +1107,13 @@
 
   function renderQuality(days, ps, t, f, ui) {
     return `<div class="sect">${esc(t.quality_chart)} <span class="muted">· ${esc(t.avg)} ${esc(ps.quality === null ? "—" : f.n0(ps.quality))}</span></div>`
-      + qualityChart(days, ps.quality, f, ui.day)
+      + (ps.quality_mixed ? `<div class="muted">${esc(t.quality_mixed)}</div>` : "")
+      + qualityChart(days, ps.quality, f, ui.day, ps.quality_mixed)
       + legend([{ c: C.good, l: t.good }, { c: C.mid, l: t.mid }, { c: C.low, l: t.low }, { c: C.avg, l: t.avg }]
         .concat(days.some((d) => d.q_run !== null) ? [{ c: "transparent", l: "◌ " + t.carried }] : []))
       + `<div class="tiles">`
       + tile(t.avg_quality, ps.quality === null ? "—" : f.n0(ps.quality), qColor(ps.quality))
-      + tile(t.good_days, f.n0(ps.good), C.good) + tile(t.mid_days, f.n0(ps.mid), C.mid) + tile(t.low_days, f.n0(ps.low), C.low)
+      + (ps.quality_mixed ? "" : tile(t.good_days, f.n0(ps.good), C.good) + tile(t.mid_days, f.n0(ps.mid), C.mid) + tile(t.low_days, f.n0(ps.low), C.low))
       + `</div>`;
   }
 

@@ -98,7 +98,7 @@ async def fetch_sources(conn: Any, first_day: str, last_day: str,
 
     async with conn.execute(
         "SELECT day, mode, cycles, runs, total_duration_s, duration_min, duration_max, "
-        "quality_sum, dt_max_sum, rps_sum, buh_count, defrost_count, transient_count "
+        "quality_sum, quality_version, dt_max_sum, rps_sum, buh_count, defrost_count, transient_count "
         "FROM daily_summary WHERE day >= ? AND day <= ?", (first_day, last_day),
     ) as cur:
         for r in await cur.fetchall():

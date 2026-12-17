@@ -219,3 +219,21 @@ async def test_maybe_refresh_quality_live_score_cycle_raises(
     )
 
 # --- coordinator._maybe_refresh_quality_live branches (#316) ---
+
+
+@pytest.mark.parametrize(("versions", "live", "expected"), [
+    ((None, 3), 100.0, None),
+    ((2, 3), None, None),
+    ((3, 3), 100.0, 90.0),
+    ((None, 2), 100.0, 90.0),
+])
+def test_compute_quality_today_distinguishes_closed_scoring_versions(
+    versions: tuple[int | None, int | None], live: float | None, expected: float | None,
+) -> None:
+    from custom_components.daikin_cycle_ml.sensor import _compute_quality_today
+
+    cycles = [{"quality_score": score, **({"quality_version": version} if version is not None else {})}
+              for (score, version) in zip((80, 90), versions)]
+    cycles.append({"quality_score": None, "quality_version": 2})
+    coord = _FakeCoord(state="running" if live is not None else "idle", cycles=cycles)
+    assert _compute_quality_today(_FakeSnap(live=live), coord) == expected

@@ -39,6 +39,14 @@ def safe_float(v: Any) -> float | None:
 DT_MIN_K = 1.5  # v1.19.9 #123/#127-Q3: below it the +/-0.3 K sensor error makes COP unreliable
 
 
+def dt_supply_input(attrs: dict[str, Any]) -> tuple[str, float] | None:
+    """The actual source key and temperature used for the water ΔT."""
+    for key in ("Leaving water temp. before BUH (R1T)", "Leaving water temp.(R1T)", ATTR_LEAVING_WATER_AFTER_BUH):
+        if (value := safe_float(attrs.get(key))) is not None:
+            return key, value
+    return None
+
+
 def dt_signed_from_attrs(attrs: dict[str, Any]) -> float | None:
     """#570: supply minus return water (K), signed.
 
@@ -47,14 +55,11 @@ def dt_signed_from_attrs(attrs: dict[str, Any]) -> float | None:
     the water is heated, negative while it is cooled (cooling mode, or a
     defrost that takes heat from the water). None below ``DT_MIN_K``.
     """
-    r1t = safe_float(attrs.get("Leaving water temp. before BUH (R1T)"))
-    if r1t is None:
-        r1t = safe_float(attrs.get("Leaving water temp.(R1T)"))
+    supply = dt_supply_input(attrs)
     r4t = safe_float(attrs.get(ATTR_INLET_WATER_R4T))
-    supply = r1t if r1t is not None else safe_float(attrs.get(ATTR_LEAVING_WATER_AFTER_BUH))
     if supply is None or r4t is None:
         return None
-    delta = supply - r4t
+    delta = supply[1] - r4t
     if abs(delta) < DT_MIN_K:
         return None
     return round(delta, 2)

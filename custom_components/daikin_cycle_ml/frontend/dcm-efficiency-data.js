@@ -1,20 +1,12 @@
-/*
- * Daikin Cycle ML — Efficiency card: entities, history and view model.
- * Part of custom:daikin-efficiency-card (see daikin-efficiency-card.js).
- * Pure functions, no DOM: tested under Node.
- */
+/* Daikin Cycle ML — Efficiency card entities, history and view model. */
 (function () {
   "use strict";
-
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
   const DOMAIN = "daikin_cycle_ml";
   const LANGS = ["en", "nl", "fr", "it"];
   /* BUH within this long after a defrost belongs to it (integration: DEFROST_BUH_RECOVERY_S) */
   const DEFROST_BUH_RECOVERY_S = 900;
-
-  /* role -> object-id suffixes in en / nl / fr (fallback when the entity
-     registry is not available). Checked against translations/*.json by
-     tests/test_efficiency_native_card.py. */
+  /* Localized suffixes for the fallback without an entity registry. */
   const SUFFIX = {
     thermal_power_live: ["thermal_power_live", "thermisch_vermogen_live", "puissance_thermique_instantanee", "potenza_termica_istantanea"],
     hp_specs: ["hp_specs", "wp_specs", "caracteristiques_de_la_pac", "specifiche_pdc"],
@@ -40,6 +32,7 @@
     duty_cycle_today: ["duty_cycle_today", "duty_cycle_vandaag", "taux_de_marche_aujourd_hui", "ciclo_di_lavoro_oggi"],
     electrical_energy_total_today: ["electrical_energy_total_today", "elektrische_energie_totaal_vandaag", "electricite_totale_aujourd_hui", "energia_elettrica_totale_oggi"],
     cycles_today: ["cycles_today", "cycli_vandaag", "cycles_aujourd_hui", "cicli_oggi"],
+    source_stale: ["source_stale", "bron_verouderd", "source_muette", "sorgente_obsoleta"],
     compressor_running: ["compressor_running", "compressor_actief", "compresseur_en_marche", "compressore_attivo"],
     defrost_active: ["defrost_active", "defrost_actief", "degivrage_en_cours", "sbrinamento_attivo"],
     dhw_active: ["dhw_active", "sww_actief", "eau_chaude_en_cours", "acs_attivo"],
@@ -55,17 +48,15 @@
     /* #596: forecast trim advice (opt-in, shadow mode) */
     recommended_lwt_trim: ["recommended_lwt_trim", "aanbevolen_lwt_correctie", "correction_lwt_recommandee", "correzione_lwt_consigliata"],
   };
-  const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active", "short_cycling_pattern", "high_cycle_rate"];
+  const BINARY = ["compressor_running", "defrost_active", "dhw_active", "buh_active", "short_cycling_pattern", "high_cycle_rate", "source_stale"];
   const REQUIRED_ROLES = ["thermal_power_live", "hp_specs"];
   /* entities whose history feeds the graphs */
   const HISTORY_ROLES = ["thermal_power_live", "compressor_running", "defrost_active", "dhw_active", "buh_active"];
   const RANGES = { "30m": 1800, "1h": 3600, "3h": 10800, "6h": 21600, "12h": 43200, "24h": 86400 };
   const SPANS = Object.assign({ "10m": 600, "1h": 3600 }, RANGES);
-
   const esc = (s) => String(s === undefined || s === null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
   const num = (v) => {
     if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
     const s = String(v);
@@ -73,9 +64,7 @@
     const x = parseFloat(s);
     return isFinite(x) ? x : null;
   };
-
   const on = (v) => ["on", "true", "1", "yes"].includes(String(v).toLowerCase());
-
   function pickLang(hass, config, csAttrs) {
     const ov = String((config && config.language) || "").toLowerCase();
     if (LANGS.includes(ov)) return ov;
@@ -85,7 +74,6 @@
     const cl = String((csAttrs && csAttrs.configured_language) || "").toLowerCase();
     return LANGS.includes(cl) ? cl : "en";
   }
-
   /* role -> entity_id. Registry first (translation_key, any language,
      optional device_id), then the object-id suffix fallback. */
   function resolveEntities(hass, config) {
@@ -133,10 +121,10 @@
   }
   /* one sample of thermal_power_live (state + attributes) */
   function sampleOf(t, state, a, unit = a?.unit_of_measurement) {
-    a = a || {};
+    a = state === "unavailable" ? {} : (a || {});
     return {
       t, kw: thermalKw(state, unit), power: num(a.input_power_w), cop: num(a.input_cop),
-      flow: num(a.input_flow_lmin), dt: num(a.input_dt_k), rps: num(a.input_rps),
+      flow: num(a.input_flow_lmin), dt: num(a.input_dt_k), dtSigned: num(a.input_dt_signed_k), rps: num(a.input_rps),
       lwt: num(a.lwt_c), ret: num(a.return_c), out: num(a.outdoor_c),
       sp: num(a.lw_setpoint_c), room: num(a.room_c), roomSp: num(a.room_setpoint_c),
       liquid: num(a.refrigerant_liquid_c),
@@ -145,7 +133,6 @@
 
   const parseHistory = (hist, ids, roomId) => P.liveUI.parseHistory(hist, ids, roomId);
 
-  /* on/off change list -> [{from, to}] spans (open span ends at ``now``) */
   function toSpans(changes, now) {
     const spans = [];
     let start = null;
@@ -291,7 +278,6 @@
     return 1 - DEFROST_DIP * share;
   }
 
-  /* Carnot COP of heating at (condensing ~ LWT + 2 K, evaporating ~ outdoor - 6 K) */
   function carnot(lwt, outdoor) {
     if (lwt === null || outdoor === null) return null;
     const tc = lwt + 2 + 273.15, te = outdoor - 6 + 273.15;
@@ -316,13 +302,31 @@
     const specs = at("hp_specs");
     const tp = st("thermal_power_live");
     const live = sampleOf(now, tp && tp.state, tp && tp.attributes);
+    live.inputOperationMode = tp?.attributes?.input_operation_mode;
+    /* Source flags can veto published input, not prove freshness in their absence. */
+    live.hydraulicsUnavailable = isOn("source_stale") || tp?.attributes?.hydraulics_source_unavailable === true;
+    live.unavailableHydraulicInputs = Array.isArray(tp?.attributes?.unavailable_hydraulic_inputs) ? tp.attributes.unavailable_hydraulic_inputs : [];
+    const obs = tp?.attributes?.hydraulic_observation;
+    const valid = obs?.valid_until;
+    const fresh = k => Number.isFinite(valid?.[k]) && now < valid[k] && valid[k] <= now + 90;
+    if (valid) live.unavailableHydraulicInputs = live.unavailableHydraulicInputs.concat(
+      ["flow", "supply", "return"].filter(k => !fresh(k)));
+    live.pauseWater = tp?.attributes?.hydraulics_assisted === true || (valid && !fresh("operation"));
+    if (["flow", "supply", "return", "operation", "meter"].every(fresh)) live.steady = obs.steady;
     const adv = at("heating_curve_advice");
     const cur = st("current_cycle");
     const mode = cur && ["heating", "dhw", "cooling"].includes(cur.state) ? cur.state : null;
-    live.running = isOn("compressor_running") || !!mode;
+    live.cycleOpen = isOn("compressor_running") || !!mode;
     live.mode = isOn("dhw_active") ? "dhw" : mode;
     live.defrost = isOn("defrost_active");
     live.buh = isOn("buh_active");
+    const auxiliaryActive = live.defrost || isOn("dhw_active") || live.buh;
+    live.compressorOff = st("compressor_running")?.state === "off";
+    live.compressorOffWithoutAux = live.compressorOff && !auxiliaryActive;
+    // Compressor off does not exclude other heat (e.g. hybrid gas operation).
+    const frozenStop = tp?.attributes?.hydraulics_frozen_stop_observed === true
+      && !live.hydraulicsUnavailable && tp.state !== "unavailable" && tp.attributes.input_rps === 0;
+    live.running = live.cycleOpen && !(frozenStop && !auxiliaryActive);
     /* the unit runs the backup heater during a defrost and while it wins the
        water temperature back: part of the defrost, nothing to act on */
     const lastDefrost = num(at("defrost_count_today").last_defrost_ts);
@@ -392,8 +396,7 @@
         /* #623: top compressor speed (model profile, else learned from the runs) */
         rpsMax: num(specs.rps_max) !== null ? num(specs.rps_max) : num((specs.rps_learned || {}).rps_max),
         minFlow: num(config && config.min_flow),
-        /* #466: target ΔT of this installation (card option target_dt, 2-15 K) */
-        /* #492: else the ΔT target set in the integration (good dT threshold) */
+        /* Card reference, integration reference, then the 5 K default. */
         dtTarget: (() => {
           for (const d of [num(config && config.target_dt), num(specs.target_dt_k)]) if (d !== null && d >= 2 && d <= 15) return d;
           return 5;
@@ -461,12 +464,20 @@
   }
 
   const appendLive = (buf, hass, ids, now) => P.liveUI.appendLive(buf, hass, ids, now);
+  function appendPhaseObservation(list, row) {
+    const prev = list.at(-1);
+    // A changed timestamp with the same state implies missing transitions.
+    if (prev?.recorded && row.t > prev.t && row.state === (prev.on ? "on" : "off"))
+      list.push({ t: prev.t, on: prev.on });
+    list.push(row);
+  }
+
 
   Object.assign(P, {
     data: {
       DOMAIN, LANGS, SUFFIX, BINARY, REQUIRED_ROLES, HISTORY_ROLES, RANGES,
       esc, num, on, mean, pickLang, resolveEntities, sampleOf, parseHistory, toSpans, windowed,
-      mean10, motion, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive,
+      mean10, motion, fitCurve, bucketPoints, datasheetCop, defrostDip, carnot, buildModel, appendLive, appendPhaseObservation,
     },
   });
   if (window.__dcmEffBoot) window.__dcmEffBoot();

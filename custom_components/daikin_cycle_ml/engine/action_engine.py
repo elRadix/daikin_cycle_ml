@@ -30,16 +30,16 @@ _TOP_DIM_ADVICE: dict[str, tuple[int, str, str, str]] = {
         "Check setpoint delta and hysteresis.",
     ),
     "dT_max": (
-        PRIORITY_HIGH, "anomaly_dt",
-        "dT outside normal range",
-        "Water-side dT is unusual. Check flow rate, "
-        "water filter and heat exchanger.",
+        PRIORITY_MED, "anomaly_dt",
+        "Peak ΔT differs from the baseline",
+        "Compare leaving and return temperatures over steady cycles "
+        "at similar load. A small gap can be normal at low output.",
     ),
     "dT_avg": (
         PRIORITY_MED, "anomaly_dt_avg",
-        "Average dT unusual",
-        "Average dT across the cycle deviates from baseline. "
-        "Review flow and load balance.",
+        "Average ΔT differs from the baseline",
+        "Compare steady cycles in the same mode at similar load. "
+        "Startup and defrost can change the average.",
     ),
     "rps_max": (
         PRIORITY_MED, "anomaly_rps",
@@ -160,7 +160,7 @@ def _generate(
         spec = _TOP_DIM_ADVICE.get(feature)
         if spec is not None:  # pragma: no branch
             prio, code, title, desc = spec
-            if sev == "critical":
+            if sev == "critical" and feature not in ("dT_max", "dT_avg"):
                 prio = PRIORITY_HIGH
                 title = "Critical: " + title
             _add(out, ActionAdvice(
@@ -204,19 +204,6 @@ def _generate(
             description="Cycle duration under threshold. Consider wider "
                         "setpoint delta or reduced minimum runtime.",
             context={"duration_s": float(dur), "threshold_s": short_th},
-        ))
-
-    # 5. Very low dT pattern (heat not delivered well)
-    dt = record.get("dT_max")
-    good_dt = float(options.get("good_dt_threshold_k", 5.0))
-    if isinstance(dt, (int, float)) and 0 < dt < good_dt:
-        _add(out, ActionAdvice(
-            priority=PRIORITY_LOW, category=CAT_EFFICIENCY,
-            code="low_dt",
-            title="Low dT" + ctx_suffix,
-            description="dT under target. Check flow rate and water-side "
-                        "pressure.",
-            context={"dT_max": float(dt), "target": good_dt},
         ))
 
     out.sort(key=lambda a: a.priority)

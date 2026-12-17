@@ -75,8 +75,8 @@ arrives.
 | `tabs` | all | list of tabs | Tabs to show, in this order |
 | `language` | auto | `en`, `nl`, `fr`, `it` | Card language; auto = Home Assistant language, then the integration language |
 | `show_help` | `true` | `true`, `false` | Help section at the bottom of each tab |
-| `min_flow` | none | l/min | Minimum water flow of your unit, from its installation manual. Shown as a line in the flow graph; a flow below it is flagged |
-| `target_dt` | the integration's **Good dT threshold**, else 5 | K | Target ΔT of your installation (leaving minus return water), as your installer set it; 2 to 15. The flow graph's target line and the verdicts use it: below 60 % of it is "much water for little heat", above it + 3 K "too little flow" |
+| `min_flow` | none | l/min | Optional comparison for space heating. Use a documented limit that applies during space heating. A defrost or backup-heater limit may apply only in that mode. |
+| `target_dt` | the integration's **ΔT scoring reference**, else 5 | K | Comparison reference for leaving minus return temperature in the card, 2 to 15 K. The chart marks a band from 60% of the reference to 3 K above it. This setting does not change the heat pump or establish a minimum flow. |
 | `climate_entity` | none | a `climate`, `number` or `input_number` entity | Your Daikin entity of the leaving water temperature or its offset (for example from the Daikin Onecta integration; Onecta 6.2+ has a `number` entity for the offset, [#661](https://github.com/elRadix/daikin_cycle_ml/issues/661)). The Advice tab then shows its value with − / + one step and, when the advice says so, **Apply the advice** (for example +2 °C). Without it the Advice tab asks for it (#491) |
 | `room_entity` | none | a `sensor` or `climate` entity | Your room sensor or room thermostat. A sensor gives the room temperature; a thermostat also gives the room setpoint. The comfort check and the advice then follow your room; without a room the Advice tab asks for it (#491) |
 
@@ -170,9 +170,9 @@ up a warmer curve is not advised at all.
 | Graph | Good | Watch / act |
 |---|---|---|
 | Tracker | 10-min water mean within ±1 K of the target | 1–2 K off: watch; more than 2 K: act. Not judged during defrost, hot water, the first 10 min of a run, or when heating is off above the "heating off" temperature |
-| Water | ΔT 3–8 K (Daikin design about 5 K), water within the unit limits | ΔT below 3 K or above 8 K; water above the backup-heater temperature; above the maximum: act |
-| Compressor | Running without frequent starts | 3 starts in the last hour: watch; 4 or more, or the short-cycling sensors: act |
-| Flow | Flow fits the heat (ΔT between 60 % of your `target_dt` and target + 3 K; 3–8 K at the default 5 K) | No flow while running, or below your `min_flow`: act |
+| Water | ΔT relative to the card’s comparison band is informational, even inside the band. It does not confirm adequate flow. | Water above the backup-heater temperature: watch; above the maximum: act. |
+| Compressor | Positive speed without frequent starts. An open cycle alone cannot confirm modulation. | 3 starts in the last hour: watch; 4 or more, or the short-cycling sensors: act |
+| Flow | Reported flow is shown separately, without a second verdict based on ΔT. | Zero flow reported while running, or space-heating flow below your configured `min_flow`: verify the reading and investigate. |
 | Comfort | Room within ±0.5 K of its setpoint | 0.5–1 K below: watch; 1 K or more below: act; more than 1 K above: watch (the curve can go down) |
 | COP | At least 90 % of the datasheet at the current outdoor and water temperature | 75–90 %: watch; below 75 %: act; above 140 %: check the meter. Not judged (info) without a power meter (ESPAltherma's estimate) or below 30 % of the rated output (#569) |
 | Refrigerant (advanced) | Liquid up to 6 K above the leaving water | More: watch (low flow or air) |
@@ -181,6 +181,13 @@ up a warmer curve is not advised at all.
 | Curve | Falling curve that stays below the backup-heater temperature at −10 °C; water now within 1.5 K of the fitted curve | Flat or rising curve; curve above the backup-heater or maximum temperature at −10 °C |
 | Carnot | 40–80 % of the physical maximum (typical 40–70 %) (condensing = water + 2 K, evaporating = outdoor − 6 K) | 30–40 %: watch; below 30 %: act; above 80 %: check the meter |
 | Heat balance | Heat in the water (flow × ΔT) within 15 % of power × COP | 15–30 %: watch; more: act (a sensor is off) |
+
+The tracker needs recorded compressor-on and transition-off coverage to
+judge a sustained target gap. Missing or unavailable phase history
+does not count as settled operation.
+
+Flow warnings use the unrounded reading. A graph may round close values
+to the same number without changing whether the warning applies.
 
 The live curve comparison needs measured outdoor bands spanning at least
 4 K. It only grades readings between the centres of the coldest and warmest
@@ -210,6 +217,55 @@ ESPAltherma (v1 monolithic or v2 entities, any names).
   time, starts, defrosts, backup heater and duty cycle sensors.
 
 ---
+
+### Timed heating observations
+
+Most sources only support a snapshot. The card can describe the measured
+gap and compare a calculated target flow with your optional heating
+reference. It cannot infer an adjustable pump speed or certify the
+manufacturer’s required flow. A limit for backup heat or defrost does
+not automatically apply during ordinary heating.
+
+A selected composite with acquisition times and a separate heat meter
+can also show when ΔT stays outside the chart band at comparable load.
+The card calls low output possible when the entire interval remains
+below 30% of the model rating. It keeps both low and high ΔT observations
+informational. A direct zero or low flow reading has its own warning.
+A stale flow reading is ineligible for that warning. Expiry of a water
+temperature alone leaves an independent flow reading usable.
+
+**Optional source format for bridge developers.** No new setup is required.
+Stock fixtures do not supply this metadata. The integration reads
+`hydraulic_observations_v1` from the exact selected composite entity,
+including when Auto selects it. Individual entities, P1/P2 and recorder
+history cannot supply this comparison. The source must provide all readings
+for the same unit in the same update. Do not generate times from Home
+Assistant delivery, coordinator polls or a template clock.
+
+| Field | Source meaning |
+|---|---|
+| `source`, `epoch` | Exact composite entity ID and a nonempty string that changes on remapping, device replacement or acquisition restart |
+| `flow_ts`, `supply_ts`, `return_ts` | Unix acquisition seconds for the reported L/min, supply °C and R4T return °C |
+| `supply_key`, `dt_error_k` | Exact normalized supply attribute used for signed ΔT and positive uncertainty in K for the difference |
+| `operation_ts` | Unix acquisition seconds for the compressor speed, mode, pump, diverter, defrost, backup and boiler states together |
+| `origin`, `meter`, `meter_ts`, `meter_kw` | Literal `independent_heat_meter`, stable meter identifier, Unix acquisition seconds and positive measured space-heating output in thermal kW |
+
+The bridge is responsible for physical pairing and timestamp accuracy.
+Do not label flow × ΔT or a COP estimate as a separate meter.
+Each role expires after 90 seconds. Samples must be within 10 seconds
+of each other. Only forward acquisitions count. A change of source,
+epoch, meter, supply input or cycle starts a new interval. The integration
+requires explicit heating and circulation with auxiliaries off. Hybrid
+and bivalent installations cannot qualify for this comparison.
+
+After 20 uninterrupted minutes, the card needs another 10 minutes with
+heat and compressor speed each varying by at most 15% above their
+respective minima. Water-side heat must agree with the meter within 30%.
+The whole ΔT range must clear the band by the declared uncertainty or
+0.6 K, whichever is larger. These are comparison criteria, not equipment
+settings. The integration keeps at most 64 readings in memory and exposes
+only expiry times and a short summary on `thermal_power_live`.
+Reloading starts a new interval. No pump settings are written.
 
 ## Setup tab
 

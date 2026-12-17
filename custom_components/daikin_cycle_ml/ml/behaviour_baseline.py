@@ -167,6 +167,7 @@ class BehaviourScore:
     z: dict[str, float]
     group: str               # winning dimension's band or mode fallback
     groups_by_dim: dict[str, str] = field(default_factory=dict)
+    lower_heating_dt: bool = False
 
     @property
     def max_abs_z(self) -> float:
@@ -300,6 +301,13 @@ class BehaviourBaseline:
         """Score first, then learn. Returns (score, persistent alert)."""
         m = _mode_key(mode)
         sc = self.score(m, values, outdoor)
+        # A smaller average heating gap can reflect modulation. Keep learning
+        # it, but do not let it start a streak or mask a different outlier.
+        if m == "heating" and sc.z.get("dT_avg", 0.0) < 0 and (values.get("dT_avg") or 0) > 0:
+            remaining = {key: z for key, z in sc.z.items() if key != "dT_avg"}
+            groups = {key: sc.groups_by_dim[key] for key in remaining}
+            top = max(remaining, key=lambda key: abs(remaining[key]), default="")
+            sc = BehaviourScore(remaining, groups.get(top, m), groups, lower_heating_dt=True)
         zmax = sc.max_abs_z
         self._streak[m] = self._streak.get(m, 0) + 1 if zmax >= PERSIST_Z else 0
         alert = zmax >= SINGLE_Z or self._streak[m] >= 2

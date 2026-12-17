@@ -74,7 +74,7 @@
         "title": "Quality thresholds",
         "data": {
           "good_run_threshold_min": "Good run threshold",
-          "good_dt_threshold_k": "Good dT threshold",
+          "good_dt_threshold_k": "ΔT scoring reference",
           "good_off_threshold_min": "Good off threshold",
           "target_cycles_per_day": "Target cycles per day",
           "buh_penalty_legionella_waived": "No backup-heater penalty for legionella runs"
@@ -82,7 +82,7 @@
         "description": "Thresholds used to score a cycle 0-100. Meeting a threshold avoids a penalty.\n\n- **Good run** (default 45 min): runtime ≥ this scores full marks. Below: −30 points.\n- **Good dT** (default 5.0 K): minimum dT for full marks. Below: −20 points.\n- **Good off** (default 20 min): minimum off-time for full marks. Below: −20 points.\n- **Target cycles/day** (default 8): efficiency target, used in ratio-based advice.",
         "data_description": {
           "good_run_threshold_min": "Runtime at or above this scores full marks. Default 45 min. Below = -30 points.",
-          "good_dt_threshold_k": "Minimum dT (K) for full marks. Default 5.0 K. Below = -20 points.",
+          "good_dt_threshold_k": "In new space-heating cycles, low ΔT alone costs no points. In other modes the peak ΔT is compared with this reference (default 5.0 K). Below it, the score loses up to 20 points in proportion to the shortfall. This is not a minimum for the equipment or a reason to change pump speed.",
           "good_off_threshold_min": "Minimum off-time for full marks. Default 20 min. Below = -20 points.",
           "target_cycles_per_day": "Target cycles per day for efficient operation. Default 8. Used for ratio-based advice.",
           "buh_penalty_legionella_waived": "The weekly legionella disinfection uses the backup heater on purpose: don't lower the quality score of those DHW runs."
@@ -461,13 +461,13 @@
             "name": "Quality score",
             "data": {
               "good_run_threshold_min": "Good run threshold",
-              "good_dt_threshold_k": "Good dT threshold",
+              "good_dt_threshold_k": "ΔT scoring reference",
               "good_off_threshold_min": "Good off threshold",
               "target_cycles_per_day": "Target cycles per day"
             },
             "data_description": {
               "good_run_threshold_min": "Runtime at or above this scores full marks. Default 45 min.",
-              "good_dt_threshold_k": "Minimum dT (K) for full marks. Default 5.0 K.",
+              "good_dt_threshold_k": "In new space-heating cycles, low ΔT alone costs no points. In other modes the peak ΔT is compared with this reference (default 5.0 K). Below it, the score loses up to 20 points in proportion to the shortfall. This is not a minimum for the equipment or a reason to change pump speed.",
               "good_off_threshold_min": "Minimum off-time for full marks. Default 20 min.",
               "target_cycles_per_day": "Efficiency target used in ratio-based advice. Default 8."
             }

@@ -1,17 +1,9 @@
-/*
- * Daikin Cycle ML — Efficiency card: assessment of the current state.
- * Part of custom:daikin-efficiency-card (see daikin-efficiency-card.js).
- *
- * Every graph and tab gets a verdict {lvl, k, p}: lvl = good | watch |
- * bad | info, k = text key (I18N.v[k]), p = values for the text. The
- * limits come from the datasheet of the configured model (hp_specs) and
- * the rules below (LIMITS, also shown in the help section).
- */
+/* Daikin Cycle ML — Efficiency card assessments.
+   Each verdict carries a level, a translation key and its parameters.
+   Limits come from hp_specs and the rules shown in Help. */
 (function () {
   "use strict";
-
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
-
   const LIMITS = {
     track_ok_k: 1.0,        /* 10-min mean within ±1 K of the target */
     track_bad_k: 2.0,       /* more than 2 K off = not following the curve */
@@ -49,43 +41,51 @@
     design_out_c: -10,      /* outdoor used to check the curve end */
     avg_run_watch_min: 30,
   };
-
   const v = (lvl, k, p) => ({ lvl, k, p: p || {} });
   const r1 = (x) => (x === null || x === undefined ? null : Math.round(x * 10) / 10);
   const RANK = { bad: 3, watch: 2, good: 1, info: 0 };
   const worst = (list) => list.filter(Boolean).reduce((a, b) => (RANK[b.lvl] > RANK[a.lvl] ? b : a), v("info", "none"));
-
+  function retainLivePhases(parsed, previous) {
+    for (const [role, rows] of Object.entries(previous.spans)) {
+      const list = parsed.spans[role] ||= [], newest = list.at(-1)?.t ?? -Infinity;
+      for (const row of rows) if (!row.recorded && row.t > newest) P.data.appendPhaseObservation(list, row);
+    }
+  }
   /* #623: one reading cannot tell a shortfall. The last hour of history,
      only its settled heating (no hot water, backup heater or defrost, 30
      min into the run and 20 min after a defrost): time-weighted mean of
      leaving water minus target and compressor speed, and its minutes. */
   function settledWindow(buf, now) {
     const from = now - LIMITS.window_min * 60, sp = (buf && buf.spans) || {};
-    const spans = (role) => P.data.toSpans(sp[role], now);
-    const runs = spans("compressor_running"), dhw = spans("dhw_active"), buh = spans("buh_active"), dfr = spans("defrost_active");
-    const inside = (list, t, pre, post) => list.some((x) => t >= x.from - pre && t < x.to + post);
-    const runOf = (t) => runs.find((x) => t >= x.from && t <= x.to);
+    // A live fallback may be useful for the chart, but cannot fill a
+    // missing Recorder interval. An unavailable state is not recorded off.
+    const recordedSpans = (role, on) => P.data.toSpans((sp[role] || [])
+      .filter((x) => x.t <= now).map((x) => ({ t: x.t, on: x.recorded === true && x.on === on })), now);
+    const runs = recordedSpans("compressor_running", true);
+    const quiet = ["dhw_active", "buh_active", "defrost_active"].map((role) => recordedSpans(role, false));
+    const covers = (list, t0, end, wait = 0) => list.some((x) => t0 >= x.from + wait && end <= x.to);
     const smp = ((buf && buf.samples) || []).filter((x) => x.t <= now);
     let dur = 0, gap = 0, rps = 0, rdur = 0;
     smp.forEach((x, i) => {
       const end = Math.min(i + 1 < smp.length ? smp[i + 1].t : now, x.t + 120);
       const t0 = Math.max(x.t, from);
       if (end <= t0 || !(x.kw > 0) || x.lwt === null || x.sp === null || !isFinite(x.lwt) || !isFinite(x.sp)) return;
-      const run = runOf(t0);
-      if (runs.length && (!run || t0 - run.from < LIMITS.settle_run_min * 60)) return;
-      if (inside(dhw, t0, 0, 0) || inside(buh, t0, 0, 0) || inside(dfr, t0, 0, LIMITS.recover_min * 60)) return;
+      if (!covers(runs, t0, end, LIMITS.settle_run_min * 60) || !quiet.every((list, i) => covers(list, t0, end, i === 2 ? LIMITS.recover_min * 60 : 0))) return;
       const d = end - t0;
       dur += d; gap += (x.lwt - x.sp) * d;
       if (x.rps !== null && isFinite(x.rps)) { rps += x.rps * d; rdur += d; }
     });
     return { min: Math.round(dur / 60), gap: dur ? gap / dur : null, rps: rdur ? rps / rdur : null };
   }
-
+  /* The cycle label can lag a reported mode change. */
+  function spaceHeating(L) {
+    return L.running && !L.compressorOffWithoutAux && L.mode === "heating" && !L.defrost
+      && L.inputOperationMode !== "cooling" && L.inputOperationMode !== "dhw";
+  }
   function heatingSteady(L, now) {
-    return L.running && L.mode === "heating" && !L.defrost
+    return spaceHeating(L)
       && !(L.started && now - L.started < LIMITS.settle_min * 60);
   }
-
   function tracker(m) {
     const L = m.live, S = m.specs;
     if (!L.running) {
@@ -136,31 +136,57 @@
     const coldRoom = rm !== null && L.roomSp !== null && rm - L.roomSp < -LIMITS.room_ok_k;
     return v("bad", wg > 0 ? (coldRoom ? "trk_far_above_cold" : "trk_far_above") : "trk_far_below", p);
   }
-
   /* #466: the installer sets the target ΔT (card option target_dt, default
-     5 K). Low = 60 % of it (much water for little heat), high = 3 K above. */
+     5 K). Low = 60 % of it, high = 3 K above. These bands describe
+     a temperature difference, not flow adequacy or pump authority. */
   function dtLimits(S) {
     const design = S && S.dtTarget ? S.dtTarget : LIMITS.dt_design_k;
     return { design, low: Math.round(design * 6) / 10, high: design + 3 };
   }
+  /* Reuse the tracker’s transition windows and a reported reverse ΔT
+     only as vetoes. Their absence does not prove a stable, fresh sample. */
+  function dtComparisonPaused(L, now) {
+    const runAge = now - L.started;
+    return L.pauseWater || L.buh || L.dtSigned < 0
+      || (Number.isFinite(L.started) && L.started > 0 && runAge >= 0 && runAge < LIMITS.settle_min * 60)
+      || (Number.isFinite(L.sinceDefrost) && L.sinceDefrost >= 0 && L.sinceDefrost < LIMITS.recover_min * 60);
+  }
+
+  function hydraulicInputUnavailable(L, role) {
+    return L.unavailableHydraulicInputs?.includes(role) === true;
+  }
 
   function water(m) {
     const L = m.live, S = m.specs;
-    if (L.lwt === null) return v("info", "w_no_data");
+    if (L.hydraulicsUnavailable || hydraulicInputUnavailable(L, "supply") || L.lwt === null) return v("info", "w_no_data");
     const DT = dtLimits(S);
-    const design = L.kw !== null && L.kw > 0 ? (L.kw / (4.186 * DT.design)) * 60 : null;
-    const atMinFlow = S.minFlow !== null && design !== null && design <= S.minFlow;
     const p = { lwt: r1(L.lwt), ret: r1(L.ret), dt: r1(L.dt), max: S.lwtMax, min: S.lwtMin, buh: S.buhAbove,
-      target: DT.design, low: DT.low, high: DT.high };
+      target: DT.design, low: DT.low, high: DT.high, minFlow: S.minFlow };
     if (S.lwtMax !== null && L.lwt > S.lwtMax) return v("bad", "w_over_max", p);
-    if (!L.running) return v("info", "w_idle", p);
+    if (!L.cycleOpen) return v("info", "w_idle", p);
     if (L.defrost) return v("info", "w_defrost", p);
     if (L.mode === "dhw") return v("info", "w_dhw", p);
-    if (S.buhAbove !== null && L.lwt > S.buhAbove) return v("watch", "w_buh_zone", p);
-    if (L.dt === null) return v("info", "w_no_dt", p);
-    if (L.dt < DT.low && !atMinFlow) return v("watch", "w_dt_low", p);
-    if (L.dt > DT.high) return v("watch", "w_dt_high", p);
-    return v("good", "w_ok", p);
+    if (spaceHeating(L) && S.buhAbove !== null && L.lwt > S.buhAbove) return v("watch", "w_buh_zone", p);
+    if (L.dt === null || hydraulicInputUnavailable(L, "return")) return v("info", "w_no_dt", p);
+    if (!spaceHeating(L) || L.rps === 0 || dtComparisonPaused(L, m.now)) return v("info", "w_dt_observed", p);
+    const W = L.steady;
+    const steady = W && W.minutes >= 10 && L.rps > 0 && L.dtSigned === L.dt && L.flow > 0
+      && !hydraulicInputUnavailable(L, "flow") && L.inputOperationMode === "heating"
+      && [W.kw, W.max_kw, W.minutes, W.low_k, W.high_k].every(Number.isFinite)
+      && W.kw > 0 && W.max_kw >= W.kw && W.low_k <= L.dt && W.high_k >= L.dt;
+    if (steady) Object.assign(p, { minutes: W.minutes, kw: r1(W.kw) });
+    if (L.dt < DT.low) {
+      const kw = steady ? W.kw : L.kw;
+      const design = kw > 0 ? (kw / (4.186 * DT.design)) * 60 : null;
+      const belowFlowLimit = !hydraulicInputUnavailable(L, "flow") && L.flow !== null && L.flow > 0 && S.minFlow !== null
+        && design !== null && design <= S.minFlow;
+      if (steady && !belowFlowLimit && W.high_k < DT.low && S.kw > 0) {
+        return v("info", W.max_kw < LIMITS.low_output_share * S.kw ? "w_low_load" : "w_steady_low", p);
+      }
+      return v("info", belowFlowLimit ? "w_dt_flow_limit" : "w_dt_low", { ...p, design: r1(design) });
+    }
+    if (L.dt > DT.high) return v("info", steady && W.low_k > DT.high ? "w_steady_high" : "w_dt_high", p);
+    return v("info", "w_dt_in_band", p);
   }
 
   function compressor(m) {
@@ -171,24 +197,26 @@
     if (n !== null && n >= LIMITS.starts_watch_h) return v("watch", "c_starts", p);
     if (!L.running) return v("info", "c_off", p);
     if (L.defrost) return v("info", "c_defrost", p);
+    if (L.compressorOffWithoutAux && !(L.rps > 0)) return v("info", "c_off", p);
+    if (L.compressorOff || L.rps === null || L.rps <= 0) return v("info", "c_unconfirmed", p);
     return v("good", "c_ok", p);
   }
 
   function hydraulics(m) {
     const L = m.live, S = m.specs;
-    const DT = dtLimits(S);
-    const design = L.kw !== null && L.kw > 0 ? (L.kw / (4.186 * DT.design)) * 60 : null;
-    const p = { flow: r1(L.flow), min: S.minFlow, design: r1(design), dt: r1(L.dt), target: DT.design };
-    if (!L.running) return v("info", "h_idle", p);
-    if (L.flow === null) return v("info", "h_no_sensor", p);
-    if (L.flow <= 0) return v("bad", "h_no_flow", p);
-    if (S.minFlow !== null && L.flow < S.minFlow) return v("bad", "h_below_min", p);
-    if (L.mode === "heating" && L.dt !== null && L.dt > DT.high) return v("watch", "h_low", p);
-    if (L.mode === "heating" && L.dt !== null && L.dt < DT.low) {
-      if (S.minFlow !== null && design !== null && design <= S.minFlow) return v("good", "h_ok", p);
-      return v("watch", "h_high", p);
+    const p = { flow: r1(L.flow), min: S.minFlow };
+    if (!L.cycleOpen) return v("info", "h_idle", p);
+    if (L.hydraulicsUnavailable || hydraulicInputUnavailable(L, "flow") || L.flow === null || L.flow < 0) return v("info", "h_no_sensor", p);
+    /* A still-open cycle is not proof of demand once the compressor
+       reports off. Keep measured flow visible without claiming a fault. */
+    if (!L.running || L.compressorOffWithoutAux) return v("info", "h_observed", p);
+    if (L.flow === 0) return v("bad", "h_no_flow", p);
+    if (spaceHeating(L) && !L.pauseWater && S.minFlow !== null && L.flow < S.minFlow) {
+      return v("bad", "h_below_min", { ...p, flow: L.flow });
     }
-    return v("good", "h_ok", p);
+    /* The water assessment already describes the ΔT band. A flow value
+       and the same ΔT reading do not independently confirm adequacy. */
+    return v("info", "h_observed", p);
   }
 
   function comfort(m) {
@@ -208,7 +236,7 @@
 
   function copLive(m) {
     const L = m.live, S = m.specs;
-    if (!L.running || L.mode !== "heating") return v("info", "cop_idle");
+    if (!L.running || L.compressorOffWithoutAux || L.mode !== "heating") return v("info", "cop_idle");
     if (L.defrost) return v("info", "cop_defrost");
     const cop = L.cop10 !== null ? L.cop10 : L.cop;
     if (cop === null) return v("info", "cop_none");
@@ -368,10 +396,17 @@
     return v("bad", "ca_low", p);
   }
 
+  function heatBalanceDemand(L) {
+    if (!L.running || L.flow === null || L.dt === null || L.hydraulicsUnavailable
+      || ["flow", "supply", "return"].some((role) => hydraulicInputUnavailable(L, role))) return null;
+    return (L.flow / 60) * 4.186 * L.dt;
+  }
+
   function balance(m) {
     const L = m.live;
-    if (!heatingSteady(L, m.now) || L.flow === null || L.dt === null || L.power === null || L.cop === null) return v("info", "ba_none");
-    const demand = (L.flow / 60) * 4.186 * L.dt, supply = (L.power * L.cop) / 1000;
+    if (!heatingSteady(L, m.now) || L.power === null || L.cop === null) return v("info", "ba_none");
+    const demand = heatBalanceDemand(L), supply = (L.power * L.cop) / 1000;
+    if (demand === null) return v("info", "ba_none");
     const pct = (Math.abs(demand - supply) / Math.max(demand, supply, 0.01)) * 100;
     const p = { demand: r1(demand), supply: r1(supply), pct: Math.round(pct) };
     if (pct <= LIMITS.balance_ok_pct) return v("good", "ba_ok", p);
@@ -446,6 +481,6 @@
     return a;
   }
 
-  Object.assign(P, { assess: { LIMITS, RANK, assess, worst, heatingSteady, dtLimits, settledWindow, curveEvidence } });
+  Object.assign(P, { assess: { LIMITS, RANK, assess, worst, heatingSteady, dtLimits, settledWindow, curveEvidence, retainLivePhases, heatBalanceDemand } });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

@@ -36,9 +36,9 @@ def _dt(lang: str, dt: float, target: float | None) -> dict:
 @pytest.fixture(scope="module")
 def out() -> dict:
     cases = {
-        "dt3_default": _dt("en", 2.8, None),       # 5 K default: below 3 K -> watch
+        "dt3_default": _dt("en", 2.8, None),       # 5 K default: below 3 K -> observation
         "dt3_target3": _dt("en", 2.8, 3),          # installer set 3 K: good
-        "dt6_target3": _dt("en", 6.5, 3),          # above 3 + 3 K -> watch
+        "dt6_target3": _dt("en", 6.5, 3),          # above 3 + 3 K -> observation
         "bad_option": _dt("en", 2.8, 40),          # out of range -> 5 K
     }
     for lang in ("en", "nl", "fr"):
@@ -48,16 +48,16 @@ def out() -> dict:
 
 def test_default_target_is_five_kelvin(out):
     v = out["cases"]["dt3_default"]["v"]
-    assert v["water"] == ["watch", "w_dt_low"]
-    assert v["hydraulics"] == ["watch", "h_high"]
-    assert out["cases"]["bad_option"]["v"]["water"] == ["watch", "w_dt_low"]
+    assert v["water"] == ["info", "w_dt_low"]
+    assert v["hydraulics"] == ["info", "h_observed"]
+    assert out["cases"]["bad_option"]["v"]["water"] == ["info", "w_dt_low"]
 
 
 def test_installer_target_is_used(out):
-    assert out["cases"]["dt3_target3"]["v"]["water"] == ["good", "w_ok"]
-    assert out["cases"]["dt3_target3"]["v"]["hydraulics"] == ["good", "h_ok"]
-    assert out["cases"]["dt6_target3"]["v"]["water"] == ["watch", "w_dt_high"]
-    assert out["cases"]["dt6_target3"]["v"]["hydraulics"] == ["watch", "h_low"]
+    assert out["cases"]["dt3_target3"]["v"]["water"] == ["info", "w_dt_in_band"]
+    assert out["cases"]["dt3_target3"]["v"]["hydraulics"] == ["info", "h_observed"]
+    assert out["cases"]["dt6_target3"]["v"]["water"] == ["info", "w_dt_high"]
+    assert out["cases"]["dt6_target3"]["v"]["hydraulics"] == ["info", "h_observed"]
 
 
 @pytest.mark.parametrize(("lang", "line", "verdict", "help_text"), [

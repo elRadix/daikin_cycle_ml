@@ -18,6 +18,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from custom_components.daikin_cycle_ml.engine.quality_scorer import score_cycle
 
 CYCLE_321 = {
+    "quality_version": 2,  # Historical production cycle, before #1173.
     "start_ts": 1794122010.0,
     "end_ts": 1794124950.0,
     "duration_s": 2940,
