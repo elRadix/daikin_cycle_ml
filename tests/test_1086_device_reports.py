@@ -316,11 +316,8 @@ async def test_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backe
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize("name", [MILD, HOT, SUN])
-async def test_gateway_sender(hass, tmp_path, freezer, name):
+def gateway(hass, s):
     from scripts.native_device_reporter import Reporter
-    s = await reporter(hass, tmp_path, freezer, name)
-    s.save()
 
     class Relay:
         async def send_json(self, msg):
@@ -333,12 +330,22 @@ async def test_gateway_sender(hass, tmp_path, freezer, name):
             await hass.async_block_till_done(wait_background_tasks=True)
             return dict(id=self.msg["id"], type="result", success=True, result=conn.send_result.call_args.args[-1])
 
-    client = Reporter(Relay(), s.scope, s.key)
+    return Reporter(Relay(), s.scope, s.key)
+
+
+@pytest.mark.parametrize("name", [MILD, HOT, SUN])
+async def test_gateway_sender(hass, tmp_path, freezer, name):
+    s = await reporter(hass, tmp_path, freezer, name)
+    s.save()
+
+    client = gateway(hass, s)
     event = await s.packet(1)
     del event["channel"]
     event.update(binding=s.scope["binding"], source=s.scope["source"])
     with pytest.raises(ValueError):
         await client.publish(dict(event, cached=True))
+    with pytest.raises(ValueError, match="untrusted"):
+        await client.publish(dict(event, drills={"restart": time.time()}))
     binding = s.scope["binding"]
     now = time.time()
     with pytest.raises(ValueError, match="invalid incident"):
@@ -454,3 +461,13 @@ async def test_unqualified_and_local_only_routes(hass, tmp_path, freezer):
     tick(s, freezer)
     await s.call(await s.packet(2))
     assert (await review(s.runtime))["backends"]["espaltherma_v2"]["removal"]["missing"] == ["invalid_window"]
+
+
+def test_single_registry_owner_takes_precedence():
+    from custom_components.daikin_cycle_ml.native_trim_discovery import device_belongs_to
+
+    device = NS(config_entries={"old"})
+    assert device_belongs_to(device, "old")
+    device.config_entry_id = "current"
+    assert device_belongs_to(device, "current")
+    assert not device_belongs_to(device, "old")

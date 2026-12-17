@@ -162,6 +162,52 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: python tests/ha_blueprint_binding_smoke.py
 
+  ha-native-matrix:
+    name: HA native control (nine simulated checks)
+    needs: changes
+    if: needs.changes.outputs.python == 'true' || needs.changes.outputs.ha_blueprint_binding == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v6
+      - name: Install HA and the compatible Onecta client
+        run: |
+          uv pip install --system --override tests/ha-native-overrides.txt \
+            pytest-homeassistant-custom-component==0.13.375 daikin-onecta==0.7.11 aiosqlite hypothesis
+      - uses: actions/checkout@v4
+        with:
+          repository: Arnold-n/P1P2MQTT
+          ref: 56fa520da628e480125ab091a955b59ac53c95c3
+          path: upstream/P1P2MQTT
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: raomin/ESPAltherma
+          ref: 8370a461fb41dc92ab72918554c180c334b0de25
+          path: upstream/ESPAltherma
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: jwillemsen/daikin_onecta
+          ref: dc31c53823226a28fa588366d0af4187f7c32e50
+          path: upstream/daikin_onecta
+          persist-credentials: false
+      - name: Collect signed simulation evidence through HA
+        env:
+          NCO_UPSTREAM: ${{ github.workspace }}/upstream
+        run: python -m tests.run_ha_native_matrix nco-simulation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nco-simulation
+          path: nco-simulation.json
+          if-no-files-found: error
+
   test-shards:
     name: pytest shard ${{ matrix.shard }}
     needs: changes

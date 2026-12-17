@@ -179,3 +179,10 @@ async def async_discover_trim(
             if live is None or live.get("last_step_helper") == helper:
                 return PreviewBlock.DEPENDENCIES
     return InstalledTrim(str(uid), source, inventory, original)
+
+
+def device_belongs_to(device: Any, entry_id: str) -> bool:
+    """Prefer HA's single owner. Only older registries expose a set without that field."""
+    if hasattr(device, "config_entry_id"):
+        return bool(device.config_entry_id == entry_id)
+    return entry_id in device.config_entries
