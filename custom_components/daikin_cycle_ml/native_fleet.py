@@ -53,6 +53,8 @@ class Evidence:
     return_due: bool = False
     rollback: bool = False
     cleanup: bool = False
+    cleanup_reason: str = ""
+    editor_revision: str = ""
 
 
 class Port(Protocol):
@@ -134,6 +136,22 @@ def record(journal: Journal, name: str, live: Evidence) -> tuple[FeatureCopy, di
     return item, data, state
 
 
+def obligations(journal: Journal) -> dict[str, str]:
+    """Report durable obligations independently of installation telemetry or expired authority."""
+    result = {}
+    with closing(sqlite3.connect(journal.path.as_uri()+"?mode=ro", uri=True)) as db:
+        placeholders = ",".join("?" for _ in ORDER)
+        rows = db.execute(f"SELECT key,value_json FROM model_state WHERE key IN ({placeholders})",
+                          tuple(PREFIX+name for name in ORDER))
+        for key, raw in rows:
+            name = key[len(PREFIX):]
+            checksum, payload = json.loads(raw)
+            require(checksum == digest(payload), "journal_changed")
+            state = State(**json.loads(payload))
+            result[name] = "readback_pending" if state.pending else "return_pending" if state.changes else state.phase
+    return result
+
+
 def save(journal: Journal, name: str, previous: str, state: State) -> None:
     key = PREFIX+name
     with closing(sqlite3.connect(journal.path.as_uri()+"?mode=rw", uri=True, timeout=1)) as db, db:
@@ -143,6 +161,10 @@ def save(journal: Journal, name: str, previous: str, state: State) -> None:
                 "stale_transition")
         state.revision += 1
         payload = encode(asdict(state))
+        if state.phase != json.loads(previous)["phase"]:
+            audit = encode([state.binding, state.phase, state.revision])
+            db.execute("INSERT INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
+                       (key+".audit."+str(state.revision), encode([digest(audit), audit]), time.time()))
         db.execute("INSERT OR REPLACE INTO model_state(key,value_json,updated_ts) VALUES(?,?,?)",
                    (key, encode([digest(payload), payload]), time.time()))
 
@@ -178,21 +200,28 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
         require(live.mode == "advise" or live.permitted, "protected")
         require(live.legacy == "enabled" and live.drained and not live.rollback, "legacy_busy")
         return await lifecycle("disable", "disabling")
+    if phase == "deleting" and live.legacy == "disabled" and live.cleanup_reason == "removal_denied":
+        # The owner guarantees a final refusal. An unknown outcome must stay fenced.
+        state.phase = "retained"
+        await persist()
+        return "cleanup_pending"
     if phase in ("disabling", "deleting", "recreating", "enabling"):
         expected, after = {"disabling": ("disabled", "native"), "deleting": ("absent", "removed"),
-                           "recreating": ("disabled", "native"), "enabling": ("enabled", "restored")}[phase]
+                           "recreating": ("disabled", "handback_pending"), "enabling": ("enabled", "restored")}[phase]
         require(live.legacy == expected and live.drained, "handoff_unconfirmed")
         state.phase = after
         await persist()
         return after
     require(live.drained and live.legacy == ("absent" if phase == "removed" else "disabled"),
             "conflicting_owner")
+    if phase == "handback_pending" and not live.rollback:
+        return "handback_pending"
     if not state.changes:
         if live.rollback:
             if phase == "removed":
                 return await lifecycle("recreate_disabled", "recreating")
             return await lifecycle("enable", "enabling")
-        if live.cleanup and phase == "native":
+        if live.cleanup and phase == "native" and live.permitted and live.mode in ("ask", "act"):
             return await lifecycle("remove_disabled", "deleting")
         if live.mode == "advise":
             return "advisory"

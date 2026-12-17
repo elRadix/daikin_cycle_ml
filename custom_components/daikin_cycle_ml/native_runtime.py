@@ -25,7 +25,9 @@ from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
 from . import native_profiles as profiles, native_decisions, native_notice, native_background
 from .native_live import Live, Qualification
-from .native_fleet import Port, sweep
+from .native_field import Report
+from .native_managed import ConfigurationOwner
+from .native_fleet import Port, obligations, sweep
 from .native_journal import Journal, Record, encode
 from .native_planning import horizon, opportunities
 from .native_feedback import SensorCommission
@@ -122,6 +124,16 @@ class NativeRuntime:
         self.stopped = self.dirty = self.inhibit = False
 
     @callback
+    def field_report(self, name: str, report: Report, owner: ConfigurationOwner | None = None) -> None:
+        """Trusted installation input. Never accept device attestations through HA state or a card."""
+        if name in self.live.routes:
+            self.live.proofs.pop(self.live.routes[name].binding, None)
+        try:
+            self.live.field.receive(self, name, report, owner)
+        finally:
+            self.schedule()
+
+    @callback
     def field_evidence(self, generation: str, proof: Qualification) -> None:
         """Receive a reviewed role from the installation backend for this load only."""
         if not self.current() or generation != self.generation:
@@ -188,6 +200,8 @@ class NativeRuntime:
     @callback
     def stop(self) -> None:
         self.stopped = True
+        for name in tuple(self.live.field.listeners):
+            self.live.field.detach(name)
         self.live = Live()
         self.function_ports.clear()
         self.detach()
@@ -315,6 +329,8 @@ class NativeRuntime:
             outcomes.update(errors)
             self.live.finish(outcomes)
             self.live.notify(self.hass, self.entry.entry_id, outcomes)
+            status["cleanup_pending"] = self.live.cleanup.copy()
+            status["migration_phases"] = await self.hass.async_add_executor_job(obligations, self.journal)
             status["functions"] = {k: "ask_pending" if v.startswith("ask:") else v for k, v in outcomes.items()}
             deferred = {k: v["reason"] for k, v in rows.items() if v["reason"]}
             imported = sum(v["source"] == "imported" for v in rows.values())

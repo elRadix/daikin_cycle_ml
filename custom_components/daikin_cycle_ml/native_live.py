@@ -15,6 +15,8 @@ from .engine.native_feature_inventory import FeatureCopy, validated
 from .engine.native_heat_plan import _fresh
 from .loaded_blueprint import original_inputs
 from .native_actions import Change, Conditions, ORDER, supported
+from .native_field import FieldProvider
+from .native_managed import Managed
 from .native_fleet import Evidence, Port, Services
 from .native_journal import encode
 from .native_profiles import GUARD, HOT, PRICE, SUN, ROOM, MILD
@@ -63,6 +65,8 @@ class Offer:
 
 class Live:
     def __init__(self) -> None:
+        self.field = FieldProvider()
+        self.cleanup: dict[str, str] = {}
         self.proofs: dict[str, Qualification] = {}
         self.adapters: dict[str, Services] = {}
         self.declined: dict[str, tuple[str, float]] = {}
@@ -117,6 +121,7 @@ class Live:
     def review(self, runtime: Any, cycle: State, stored: dict[str, Any], rows: dict[str, Any],
                local: set[str], ports: dict[str, Port]) -> dict[str, str]:
         self.routes.clear()
+        self.cleanup.clear()
         self.adapters.clear()
         errors = {}
         for name in ORDER:
@@ -141,6 +146,7 @@ class Live:
             if errors.get(name) in ("feedback_disagrees", "untrusted_feedback", "competing_owner",
                                    "resource_in_use", "source_changed_or_busy", "loaded_source_changed"):
                 self.proofs.pop(route.binding, None)
+                self.field.samples.pop(name, None)
         for key in list(self.proofs):
             if self.proofs[key].expires <= time.time() or not any(r.binding == key for r in self.routes.values()):
                 del self.proofs[key]
@@ -173,7 +179,12 @@ class Adapter:
     def legacy(self, editor: Editor | None) -> str:
         instance = self.item.instance
         state = self.hass.states.get(instance)
-        if state is None:
+        # HA may keep an unavailable registry placeholder after an automation reload.
+        # Only a persisted tombstone plus an unloaded instance can establish absence.
+        if state is None or state.state == "unavailable":
+            if isinstance(editor, Managed):
+                domain = instance.split(".")[0]
+                require(self.hass.data[domain].get_entity(instance) is None, "original_still_loaded")
             require(editor and editor.state(instance, self.scope) == "absent", "original_missing")
             return "absent"
         require(self.profile["scope"] == self.scope and self.profile["reason"] in ("", "original_disabled")
@@ -199,7 +210,9 @@ class Adapter:
         values, observed = observe(self.hass, route, now)
         mode = dict(item.inputs)["run_mode"]
         require(mode in ("act", "ask") and "run_mode" in self.config["use_blueprint"]["input"], "advisory_only")
-        proof = self.owner.proofs.get(route.binding)
+        self.owner.field.refresh(runtime, name)
+        proof = (self.owner.field.issue(self, route, observed, values, now) if name in self.owner.field.samples
+                 else self.owner.proofs.get(route.binding))
         require(proof and proof.binding == route.binding and now < proof.expires <= now+300
                 and all(v is True for v in (proof.independent, proof.continuity, proof.exclusive,
                                                 proof.rollout, proof.readiness)) and type(proof.reserve) is int,
@@ -209,6 +222,19 @@ class Adapter:
         require(proof.permitted is True or proof.rollback is True, "protected")
         self.editor = proof.editor
         legacy = self.legacy(self.editor)
+        revision = reason = ""
+        if isinstance(self.editor, Managed):
+            snap = self.editor.snapshot()
+            require(snap.state == legacy, "editor_disagrees")
+            if item.instance.startswith("script."):
+                require({"disable", "enable"} <= snap.permissions, "script_recovery_unproven")
+            revision = snap.revision
+            if legacy == "disabled" and proof.retire:
+                reason = self.editor.pending()
+        elif proof.retire and self.editor is None and legacy == "disabled":
+            reason = "managed_editor_unavailable"
+        if reason:
+            self.owner.cleanup[name] = reason
         reserve = proof.reserve
         if route.budget:
             reserve = min(reserve, int(fresh(self.hass, route.budget, now).state))
@@ -238,7 +264,8 @@ class Adapter:
                         drained=True, permitted=proof.permitted is True and ready and not protected, reserve=reserve,
                         generation=int(observed*1000000), approved=key, approved_at=approved,
                         return_due=proof.release or cancelled, rollback=proof.rollback,
-                        cleanup=proof.retire and self.editor is not None)
+                        editor_revision=revision, cleanup_reason=reason,
+                        cleanup=proof.retire and self.editor is not None and not reason)
 
     def offer(self, key: str, change: Change, returning: bool) -> None:
         self.owner.offer(self.name, key, change, returning)
