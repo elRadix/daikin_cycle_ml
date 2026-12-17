@@ -428,6 +428,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
     await _async_setup_db_task(entry, async_setup_plan(hass, coordinator), "day plan")  # #652
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_watch_trim(hass, entry)
+    if (tracker := tracker_of(coordinator)) is not None:
+        from .native_runtime import watch
+        watch(hass, entry, tracker)
     _LOGGER.info(
         "Daikin Cycle ML %s setup for entry %s", VERSION, entry.entry_id
     )

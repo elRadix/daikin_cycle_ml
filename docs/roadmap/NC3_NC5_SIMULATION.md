@@ -2,8 +2,10 @@
 
 Part of [#1086](https://github.com/elRadix/daikin_cycle_ml/issues/1086).
 The integration stays Off. Home Assistant (HA) runs the installed blueprints
-in temporary test environments. The test service, feedback sensor, enrollment,
-ownership records and configuration editor exist only in the fixtures.
+in temporary test environments. This document describes the original
+fixture rehearsal. See the [installed runtime](NC_RUNTIME.md) for the
+entry journal, service dispatch, sensor checks and rollback now available
+in the integration. Field evidence and a durable editor remain external.
 The native comparisons are pure functions and never authorize a command.
 
 ## NC2 execution and recovery

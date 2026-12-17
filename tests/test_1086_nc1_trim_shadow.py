@@ -39,7 +39,7 @@ def register(hass, mqtt, device, entity_id):
     )
 
 
-async def prepare(hass, tmp_path):
+async def prepare(hass, tmp_path, **overrides):
     hass.config.config_dir = str(tmp_path)
     mqtt = MockConfigEntry(domain="mqtt")
     mqtt.add_to_hass(hass)
@@ -61,6 +61,7 @@ async def prepare(hass, tmp_path):
     cycle = pa._cycle_states(hass)[entry.entry_id]
     inputs = {"dcm_sensor": cycle.entity_id, "offset_entity": TARGET,
               "min_offset": 0, "notify_steps": False, "run_mode": "advise"}
+    inputs.update(overrides)
     row = {"id": "nc1", "alias": "NC1", "description": "Original",
            "use_blueprint": {"path": TRIM_PATH, "input": inputs}}
     artifact = (blueprint.BP_ROOT / "automation" / TRIM_PATH).read_bytes()
