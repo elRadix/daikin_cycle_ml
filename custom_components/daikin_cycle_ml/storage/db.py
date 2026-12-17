@@ -3076,7 +3076,8 @@ class CycleDB:
             except sqlite3.OperationalError as err:
                 if not _is_locked(err):
                     raise
-                await asyncio.sleep(0.05)
+                # Yield to queued readers without depending on the HA clock.
+                await asyncio.sleep(0)
                 await conn.execute(sql, args)
             await conn.commit()
 

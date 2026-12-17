@@ -11,7 +11,7 @@ from custom_components.daikin_cycle_ml.storage import db as storage
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
 
 
-async def test_ordered_retry_after_writer_contention(tmp_path, monkeypatch):
+async def test_ordered_retry_after_writer_contention(tmp_path, monkeypatch, freezer):
     db = CycleDB(tmp_path / "test.sqlite", journal_mode="wal")
     await db.async_open()
     try:
