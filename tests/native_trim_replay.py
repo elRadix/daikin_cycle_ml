@@ -103,7 +103,7 @@ def consent(plan, sample, mode):
     return MockRequest(action, proposal, grant), route
 
 
-async def replay(hass, folder, mode, cut="exact", *, installation_data=None, recheck=None):
+async def replay(hass, folder, mode, cut="exact", *, installation_data=None, recheck=None, transport=None, read_held=None):
     """Return the number of fake requests and the durable state after reopening."""
     installed, selected, sample = installation_data or installation(mode)
     plan = preview_trim((installed,), selected)
@@ -173,9 +173,10 @@ async def replay(hass, folder, mode, cut="exact", *, installation_data=None, rec
         event = endpoint.select_admission(MockEnvelope(action, binding, row.marker_revision))
         clock = replace(clock, seconds=clock.seconds + 1)
         scope = replace(scope, now=clock)
-        if cut == "no_feedback":
+        actual = await transport(action.wanted) if transport else action.wanted
+        if actual is None or cut == "no_feedback":
             return endpoint.invocations, journal.snapshot()
-        result = endpoint.observe(event, action.original if cut == "contrary" else action.wanted)
+        result = endpoint.observe(event, action.original if cut == "contrary" else actual)
         reading = source_port.select_readback(row.admission, result.sequence)
         observation = DetachedActObservation(action, action.owner, scope, 3,
                                              replace(common.backend, observed=clock), 5, reading)
@@ -187,7 +188,10 @@ async def replay(hass, folder, mode, cut="exact", *, installation_data=None, rec
         assert outcome is Result.CONFIRMED
         clock = replace(clock, seconds=clock.seconds + 1)
         scope = replace(scope, now=clock)
-        update = endpoint.observe(event, action.original if cut == "takeover" else action.wanted)
+        current = read_held() if read_held else action.wanted
+        if current is None or (recheck is not None and not recheck()):
+            return endpoint.invocations, journal.snapshot()
+        update = endpoint.observe(event, action.original if cut == "takeover" else current)
         held = source_port.select_readback(row.admission, update.sequence)
         undo = RestoreRequest(action, "return-trim", "separate-nonce", action.original)
         permit = SelectedRestore(undo, scope, 4, clock.seconds + (0 if cut == "expired_return" else 6), "separate-permit")
@@ -197,7 +201,7 @@ async def replay(hass, folder, mode, cut="exact", *, installation_data=None, rec
         restore = DetachedRestoreSelection(permit, held, action.owner, replace(common.backend, observed=clock),
                                            5, 1, 5, reserve)
         admission = await run_detached_mock_restore_admission(confirmed, undo, journal, wrapper, source_port)
-        if cut in ("takeover", "spent", "expired_return"):
+        if current != action.wanted or cut in ("takeover", "spent", "expired_return"):
             assert admission.admitted is None
             return endpoint.invocations, journal.snapshot()
         assert admission.status is GatewayStatus.MOCK_ADMISSION_RECORDED, admission
@@ -205,7 +209,10 @@ async def replay(hass, folder, mode, cut="exact", *, installation_data=None, rec
         clock = replace(clock, seconds=clock.seconds + 1)
         scope = replace(scope, now=clock)
         returned = endpoint.select_admission(MockEnvelope(saved.action, binding, saved.mark_revision))
-        sample_after = endpoint.observe(returned, action.wanted if cut == "unrestored" else action.original)
+        restored = await transport(action.original) if transport else action.original
+        if restored is None:
+            return endpoint.invocations, journal.snapshot()
+        sample_after = endpoint.observe(returned, action.wanted if cut == "unrestored" else restored)
         reading = source_port.select_readback(saved.event, sample_after.sequence)
         restore = renew(restore, reading, 7)
         status, _ = await settle_detached_mock_restore(admission, reading.sequence, journal, source_port)

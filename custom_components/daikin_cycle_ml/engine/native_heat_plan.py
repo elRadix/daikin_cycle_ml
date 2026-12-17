@@ -236,3 +236,83 @@ def curve_difference(
             or saved["low_amb_lwt"] < saved["high_amb_lwt"] or saved["force_unit_type"]):
         return None
     return tuple(name for name, actual in zip(names, measured, strict=True) if saved[name] != actual)
+
+
+@dataclass(frozen=True, slots=True)
+class Horizon:
+    """One installation's forecast and constraints, all on the frame's clock."""
+
+    frame: Frame
+    copies: tuple[FeatureCopy, ...]
+    windows: tuple[joint.Window, ...]
+    tank: joint.Tank
+    options: tuple[joint.TankOption, ...]
+    space: joint.Space | None
+    active_dhw: bool
+    forecast_fresh: bool
+    battery_ready: bool
+    peak_clear: bool
+    rest_s: float
+    min_run_s: float
+    room_hold_until: float | None = None
+    blocked_starts: frozenset[float] = frozenset()
+    blocked_instances: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True, slots=True)
+class Review:
+    source: Horizon
+    reason: str
+    schedule: Schedule | None = None
+
+    def current(self, live: Horizon, now: float) -> joint.Action | None:
+        """Any changed constraint, inventory or forecast requires a new review."""
+        if live != self.source or self.schedule is None:
+            return None
+        return recheck(self.schedule, live.frame, now)
+
+
+def review_horizon(data: Horizon, now: float) -> Review:
+    """Advisory only. Never spend the same PV, compressor or hold twice."""
+    live = data.frame
+    chosen = _selected(live, data.copies, now)
+    if not chosen or data.peak_clear is not True or data.active_dhw is not False:
+        return Review(data, "protected_or_unverified")
+    if any(item.enabled and item.instance in data.blocked_instances for item in data.copies):
+        return Review(data, "existing_owner")
+    if data.forecast_fresh is not True:
+        return Review(data, "keep_native_forecast")
+    windows = data.windows
+    if (not windows or windows[0].start != now or windows[-1].end != data.tank.through_ts
+            or any(a.end != b.start for a, b in zip(windows, windows[1:]))
+            or not data.blocked_starts.issubset({w.start for w in windows})):
+        return Review(data, "incomplete_horizon")
+    if any(w.import_rate is None or w.export_rate is None for w in windows):
+        return Review(data, "keep_native_tariff")
+    if any(item.enabled and item.feature == "smart_hot_water" and item.version != "1.1.5"
+           for item in data.copies):
+        return Review(data, "archived_schedule")
+    if room_advice(live, data.copies, now) != "keep_native":
+        return Review(data, "room_priority")
+    solar = chosen.get("solar_boost")
+    use_pv = (solar is not None and data.battery_ready is True and not solar["peak_limit_kw"]
+              and solar["method"] != "notify" and all(w.spare_kwh is not None for w in windows))
+    if not use_pv:
+        # Without credible residual energy, compare grid-only candidates.
+        windows = tuple(replace(w, spare_kwh=0.) for w in windows)
+    space = data.space
+    if space and (space.earlier in data.blocked_starts or space.later in data.blocked_starts
+                  or (data.room_hold_until is not None and space.earlier < data.room_hold_until)):
+        space = None
+    options = tuple(opt for opt in data.options if opt.native or opt.start not in data.blocked_starts)
+    proposal = coordinate(live, data.copies, now=now, tank=data.tank, windows=windows, options=options,
+                          space=space, active_dhw=data.active_dhw, rest_s=data.rest_s,
+                          min_run_s=data.min_run_s, room_hold_until=data.room_hold_until)
+    if proposal is None:
+        return Review(data, "unsupported_policy")
+    advice = proposal.advice
+    if advice.next is None:
+        return Review(data, advice.reason)
+    if advice.estimated is None or advice.estimated.reserve_shortfall_kwh > joint.EPS:
+        return Review(data, "reserve_not_met")
+    return Review(data, advice.reason if use_pv else "grid_only_" + advice.reason, proposal)
