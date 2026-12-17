@@ -1,0 +1,254 @@
+"""One revocable, installation-scoped Comfort Trim mandate. No default enrollment."""
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import asdict, dataclass, replace
+from typing import Any, TYPE_CHECKING
+
+from homeassistant.auth.models import User
+from homeassistant.core import State, callback
+from homeassistant.helpers import device_registry as dr
+
+from .blueprint_support import _num
+from .engine.native_control_admission_policy import ConfiguredMode
+from .native_execution import Feedback, ReturnPermit, Selection, route_id
+from .native_journal import Record, digest, encode
+from .native_provider import Blocked, Provider, number, require
+
+if TYPE_CHECKING:
+    from .native_runtime import NativeRuntime
+
+
+@dataclass(frozen=True)
+class Mandate:
+    user: str
+    sensor: str
+    scope: str
+    baseline: float
+    since: float
+    stopping: bool = False
+    stopped_at: float = 0
+
+    def dump(self) -> str:
+        return encode(asdict(self))
+
+    @classmethod
+    def load(cls, row: Record) -> Mandate:
+        return cls(**json.loads(row.autonomy))
+
+
+def scope(site: Provider) -> str:
+    """Bind the permission to stable facts, excluding per-command generations."""
+    entry = site.runtime.entry
+    device = dr.async_get(site.hass).async_get(site.route.target.device)
+    require(device, "missing_device")
+    return digest(encode([1, entry.entry_id, site.original, site.backend, asdict(site.route.target),
+                          getattr(device, "model"), getattr(device, "sw_version"), getattr(device, "hw_version"),
+                          asdict(site.route.feedback), repr(site.route.limits), repr(site.route.budget),
+                          entry.data.get("model"), entry.data.get("source_type"), entry.data.get("p1p2_prefix")]))
+
+
+def eligible(site: Provider, row: Record) -> bool:
+    return bool(row.phase == "restored" and not row.command and not row.autonomy
+                and site.mode is ConfiguredMode.ACT and site.confirmed_at and site.repeated == {False, True}
+                and 0 <= time.monotonic() - site.confirmed_at <= 600
+                and row.original == site.original and row.route == route_id(site.plan))
+
+
+async def enable(runtime: NativeRuntime, site: Provider, row: Record, msg: dict[str, Any]) -> None:
+    require(eligible(site, row) and msg.get("authorize_unattended") is True
+            and msg.get("verified_independent_reports") is True, "verified_act_trial_required")
+    site.verify()
+    require(site.value() == site.before.offset and site.reading() is not None
+            and runtime.hass.states.is_state(site.selected.automation_id, "on"), "trial_changed")
+    mandate = Mandate(site.user, site.route.feedback.entity, scope(site), site.before.offset.magnitude, time.time())
+    await runtime.journal.advance(row, "shadow", autonomy=mandate.dump(), route="", mode="off")
+    runtime.inhibit = False
+    runtime.detach()
+    runtime.schedule()
+
+
+async def disable(runtime: NativeRuntime, row: Record) -> None:
+    require(row.autonomy, "not_enrolled")
+    stopping = replace(Mandate.load(row), stopping=True, stopped_at=time.time())
+    await runtime.journal.advance(row, row.phase, autonomy=stopping.dump())
+    runtime.schedule()
+
+
+class Autonomous(Provider):
+    """Reuse supervised admission and transport. Only the qualified sensor can confirm."""
+
+    def __init__(self, runtime: NativeRuntime, row: Record, mandate: Mandate) -> None:
+        super().__init__(runtime, row, mandate.user, mandate.sensor, standby=True)
+        self.mandate = mandate
+        self.admin: User | None = None
+        self.edge: State | None = None
+        self.conflict = False
+        self.returning = False
+        self.sent_mono = 0.0
+        self.verified()
+
+    def verified(self) -> None:
+        self.verify()
+        require(self.mode is ConfiguredMode.ACT and scope(self) == self.mandate.scope, "commission_changed")
+
+    def stopping(self) -> bool:
+        return (self.runtime.inhibit or self.mandate.stopping or not self.admin
+                or not self.admin.is_active or not self.admin.is_admin)
+
+    def authorized(self, row: Record) -> bool:
+        self.verified()
+        return row.autonomy == self.mandate.dump() and row.original == self.original and row.entry == self.selected.entry_id
+
+    def rollback(self) -> bool:
+        return self.stopping()
+
+    def select(self) -> Selection | None:
+        if self.stopping() or self.conflict:
+            return None
+        return super().select()
+
+    @callback
+    def writer(self, event: Any) -> None:
+        from .control import _call_entities
+
+        data = event.data.get("service_data") or {}
+        if event.context.id != self.context_id and self.target in _call_entities(data):
+            self.conflict = True
+            self.runtime.schedule()
+
+    def dispatching(self, context_id: str) -> None:
+        self.returning = self.permit is not None
+        require(not self.conflict and (self.returning or not self.stopping()), "dispatch_fenced")
+        self.sent_mono = time.monotonic()
+        self.edge = None
+        super().dispatching(context_id)
+
+    @callback
+    def changed(self, event: Any) -> None:
+        """Latch the first transition. An intervening value cannot be forgotten."""
+        if self.sent_at:
+            old, new = event.data["old_state"], event.data["new_state"]
+            if (not old or not new or new.context.user_id or new.context.parent_id
+                    or new.context.id == self.context_id or new.attributes.get("retained")
+                    or new.attributes.get("assumed_state") or new.attributes.get("restored")):
+                self.conflict = True
+            elif old.state != new.state:
+                prior = self.wanted if self.returning else self.before.offset
+                if self.edge is not None or _num(old.state) != prior.magnitude:
+                    self.conflict = True
+                self.edge = new
+        self.runtime.schedule()
+
+    def observe(self, row: Record) -> None:
+        """Require a device transition and a subsequent fresh report on the proved route."""
+        actuator, state = self.states()
+        now = time.time()
+        report = self.reported_at
+        sending = row.phase != "held"
+        if sending and time.monotonic() - self.sent_mono > 120:
+            self.conflict = True
+        require(not self.conflict and self.sent_at and json.loads(row.command)["id"] == self.token,
+                "uncertain_command")
+        require(self.edge and self.edge.last_changed == state.last_changed and self.repeated_reading(state)
+                and 0 <= now - report <= 30 and self.edge.context.id != actuator.context.id,
+                "waiting_for_independent_report")
+        expected = self.before.offset if self.returning else self.wanted
+        require(self.edge and self.value() == expected and number(self.edge.state) == expected.magnitude, "feedback_mismatch")
+        self.witness = state
+        self.packet = Feedback(self.binding, self.token, row.sequence + int(sending), self.now(), expected, True)
+        if not sending:
+            self.check_return()
+            prefs = {p.spec.name: p.value for p in self.plan.preferences}
+            limits = {limit.name: limit.value for limit in self.plan.limits}
+            error = float(prefs["target_temp"]) - number(self.protections().get("room_c"))
+            direction = self.wanted.magnitude - self.before.offset.magnitude
+            due = time.monotonic() - self.sent_mono >= limits["cooldown_hours"] * 3600
+            self.permit = None
+            if self.stopping() or due or direction * error <= limits["deadband"]:
+                self.permit = ReturnPermit(self.binding, self.token, row.sequence, self.now(), 15, True)
+
+    def propose(self) -> None:
+        """Never reuse an earlier proposal, including one refused after its durable claim."""
+        require(not self.conflict, "other_writer")
+        self.approval = self.permit = self.packet = self.witness = None
+        self.sent_at = 0
+        self.prepare()
+        require(self.before.offset.magnitude == self.mandate.baseline, "baseline_changed")
+        self.approve()
+
+
+async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> Record:
+    mandate = Mandate.load(row)
+    status["autonomous"] = "stopping" if mandate.stopping else "waiting"
+    admin = await runtime.hass.auth.async_get_user(mandate.user)
+    if not mandate.stopping and (runtime.inhibit or not admin or not admin.is_admin or not admin.is_active):
+        mandate = replace(mandate, stopping=True, stopped_at=time.time())
+        row = await runtime.journal.advance(row, row.phase, autonomy=mandate.dump())
+    if mandate.stopping and row.phase in ("shadow", "restored"):
+        return await finish(runtime, row, status)
+    site = runtime.provider
+    if not isinstance(site, Autonomous):
+        # A restarted process cannot establish continuity across an outstanding effect.
+        require(not row.command and (row.phase in ("active", "shadow")
+                or (mandate.stopping and row.phase in ("disabled", "disabling", "fenced", "enabling"))),
+                "interrupted_handoff")
+        site = Autonomous(runtime, row, mandate)
+        if row.phase != "shadow":
+            row = await runtime.journal.advance(row, row.phase, route=route_id(site.plan))
+        runtime.provider = site
+        runtime.commission(site.sensor_commission())
+    site.admin, site.mandate = admin, mandate
+    site.verified()
+    transfer = runtime.transfer
+    if transfer is None or not runtime.current():
+        raise Blocked("owner_lost")
+    if mandate.stopping and row.phase == "disabling" and transfer._legacy(row) == "on":
+        # Stop won the race after the durable marker but before the HA toggle.
+        row = await runtime.journal.advance(row, "restored", mode="off")
+        return await finish(runtime, row, status)
+    if row.command:
+        site.observe(row)
+    elif row.phase in ("shadow", "active") and not site.stopping():
+        try:
+            site.propose()
+        except Blocked as error:
+            if str(error) not in ("no_safe_step", "readiness_or_override", "heating_protection"):
+                raise
+            status["reason"] = str(error)
+            if transfer.owns(row):
+                status.update(mode=row.mode, autonomous="idle")
+            return row
+    updated = await transfer.advance(row)
+    if updated.phase == "restored":
+        return await finish(runtime, updated, status)
+    if transfer.owns(updated):
+        status.update(mode=updated.mode, autonomous="stopping" if site.stopping() else "running")
+    return updated
+
+
+async def finish(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> Record:
+    saved = await runtime.journal.advance(row, row.phase, autonomy="")
+    runtime.detach()
+    status.update(autonomous="off", mode="off")
+    return saved
+
+async def reconcile_stopped(runtime: NativeRuntime, row: Record, user: str, msg: dict[str, Any]) -> None:
+    """Close a manually restored obligation, never send a replacement equipment command."""
+    mandate = Mandate.load(row)
+    require(mandate.stopping and row.command and msg.get("verified_local_restore") is True
+            and msg.get("ticket") == digest(row.bytestring())[:32], "stale_recovery")
+    site = Autonomous(runtime, row, mandate)
+    sensor = site.states()[1]
+    require(runtime.hass.states.is_state(site.selected.automation_id, "off")
+            and site.value().magnitude == msg.get("measured") == mandate.baseline == json.loads(row.command)["before"]
+            and not sensor.context.user_id and not sensor.context.parent_id and not sensor.attributes.get("retained")
+            and sensor.last_reported.timestamp() > mandate.stopped_at
+            and 0 <= time.time() - sensor.last_reported.timestamp() <= 30, "original_not_confirmed")
+    # Keep a durable, proposal-specific audit marker. The next scan still has
+    # to check saved + loaded blueprint agreement before enabling legacy control.
+    await runtime.journal.advance(row, "fenced", mode="off", command="", route=route_id(site.plan),
+                                  claim=("manual_return:" + user + ":" + json.loads(row.command)["id"],))
+    runtime.detach()
+    runtime.schedule()

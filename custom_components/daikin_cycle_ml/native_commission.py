@@ -13,19 +13,37 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
 from .native_execution import ReturnPermit
+from .native_autonomy import Mandate, disable, eligible, enable, reconcile_stopped
+from .native_journal import digest
 from .native_provider import Blocked, Provider, require
 from .native_runtime import NativeRuntime
 
 COMMAND = f"{DOMAIN}/native_commission"
-ACTIONS = ("review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status")
+ACTIONS = ("review", "approve_ask", "approve_act", "confirm_adjustment", "restore", "confirm_return", "cancel", "status", "enable_unattended", "stop_unattended", "reconcile_stopped")
 
 
 async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> dict[str, Any]:
     action = msg["action"]
+    if action == "stop_unattended":
+        # Set the veto before waiting for a pending journal transaction.
+        runtime.inhibit = True
     async with runtime.lock:
         row = await runtime.journal.read()
         if row is None or not runtime.current():
             raise Blocked("no_verified_original")
+        if action == "stop_unattended":
+            await disable(runtime, row)
+            return {"phase": "queued"}
+        if row.autonomy:
+            if action == "reconcile_stopped":
+                await reconcile_stopped(runtime, row, user, msg)
+                return {"phase": "queued"}
+            require(action == "status", "stop_unattended_first")
+            mandate = Mandate.load(row)
+            return {"phase": row.phase, "mode": runtime.status["mode"], "pending": bool(row.command),
+                    "ticket": digest(row.bytestring())[:32], "baseline": mandate.baseline,
+                    "feedback": mandate.sensor, "autonomous": "stopping" if mandate.stopping else
+                    runtime.status.get("autonomous", "checking"), "reason": runtime.status.get("reason")}
         if action == "review":
             require(row.phase in ("shadow", "restored") and not row.command and msg.get("feedback"),
                     "feedback_required_or_busy")
@@ -40,10 +58,16 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
                     "original": candidate.before.offset.magnitude, "unit": candidate.route.limits.unit.value,
                     "requested": candidate.wanted.magnitude, "expires_in": 90}
         site = runtime.provider
+        if action == "status" and site is None:
+            return {"phase": row.phase, "mode": "off", "pending": bool(row.command), "autonomous": "off"}
         if not site or site.user != user or (action != "status" and msg.get("ticket") != site.token):
             raise Blocked("wrong_session")
+        if action == "enable_unattended":
+            await enable(runtime, site, row, msg)
+            return {"phase": "queued"}
         if action == "status":
-            return {"phase": row.phase, "mode": runtime.status["mode"], "pending": bool(row.command),
+            return {"can_enable": eligible(site, row), "repeated": len(site.repeated),
+                    "phase": row.phase, "mode": runtime.status["mode"], "pending": bool(row.command),
                     "ticket": site.token, "target": site.target, "feedback": site.route.feedback.entity,
                     "original": site.before.offset.magnitude, "requested": site.wanted.magnitude,
                     "backend": site.backend, "unit": site.route.limits.unit.value}
@@ -86,6 +110,9 @@ def _measured(value: Any) -> float:
     vol.Optional("feedback"): cv.entity_id,
     vol.Optional("ticket"): vol.All(str, vol.Length(min=32, max=32)),
     vol.Optional("verified_pairing_and_limits"): bool,
+    vol.Optional("authorize_unattended"): bool,
+    vol.Optional("verified_independent_reports"): bool,
+    vol.Optional("verified_local_restore"): bool,
     vol.Optional("measured"): _measured,
 })
 @require_admin

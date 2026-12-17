@@ -5,6 +5,8 @@ The installed integration starts with native control **Off**. It discovers
 blueprints, records an eligible original and evaluates advice. An administrator can
 [commission one supervised adjustment](NC_COMMISSIONING.md) when the
 installation supplies all required controls, evidence and approvals.
+A qualifying Act trial allows a separate administrator decision to enable
+[unattended Comfort Trim](NC_UNATTENDED.md). Other functions remain advisory.
 
 ## Reading the Control sensor
 

@@ -34,9 +34,14 @@ class Record:
     command: str = field(default="", repr=False)
     sequence: int = 0
     removed: bool = False
+    autonomy: str = field(default="", repr=False)
 
     def bytestring(self) -> str:
-        data = encode(asdict(self))
+        fields = asdict(self)
+        if not self.autonomy:
+            # Keep existing supervised journal bytes and CAS comparisons valid.
+            del fields["autonomy"]
+        data = encode(fields)
         return encode([digest(data), data])
 
 
