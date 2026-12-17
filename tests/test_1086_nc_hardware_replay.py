@@ -228,7 +228,8 @@ def test_recorded_history_on_roadmap_models():
 
 
 @pytest.mark.parametrize("reverse", [False, True])
-async def test_expanded_room_blueprints_keep_two_bridges_separate(hass, silent_bus, reverse):
+@pytest.mark.parametrize("original_field", ["_blueprint_inputs", "raw_blueprint_inputs"])
+async def test_expanded_room_blueprints_keep_two_bridges_separate(hass, silent_bus, reverse, original_field):
     """HA substitutes the YAML in raw_config. Only the original carries the chosen sensor."""
     from custom_components.daikin_cycle_ml.control import discover_instances
     from custom_components.daikin_cycle_ml.engine.control_tracker import arbitrate, to_turn_off
@@ -256,7 +257,7 @@ async def test_expanded_room_blueprints_keep_two_bridges_separate(hass, silent_b
     _fake_component(hass, "automation", dict.fromkeys(automations, path))
     for entity in hass.data["automation"].entities:
         entity.raw_config = {"actions": []}
-        entity._blueprint_inputs = {"use_blueprint": {"path": path, "input": automations[entity.entity_id]}}
+        setattr(entity, original_field, {"use_blueprint": {"path": path, "input": automations[entity.entity_id]}})
         hass.states.async_set(entity.entity_id, "on")
     instances = discover_instances(hass)
     for name, prefix in bridges:
@@ -316,3 +317,18 @@ async def test_script_source_and_verified_default_survive_expansion(hass, silent
     assert discover_instances(hass)[auto]["source_entry_id"] == "first"
     script.raw_config = {"use_blueprint": {"path": "wrong.yaml"}}
     assert discover_instances(hass)[auto]["source_entry_id"] is None
+
+
+def test_present_public_blueprint_inputs_cannot_fall_back_to_private_snapshot():
+    """Conflicting or malformed newer inputs cannot revive an older selection."""
+    from types import SimpleNamespace
+
+    from custom_components.daikin_cycle_ml.loaded_blueprint import original_inputs
+
+    path = "daikin_cycle_ml/room_temp_climate_start_stop.yaml"
+    private = {"use_blueprint": {"path": path, "input": {"dcm_sensor": "sensor.first"}}}
+    public = {"use_blueprint": {"path": path, "input": {"dcm_sensor": "sensor.second"}}}
+    entity = SimpleNamespace(raw_config={}, raw_blueprint_inputs=public, _blueprint_inputs=private)
+    assert original_inputs(entity, path) == {"dcm_sensor": "sensor.second"}
+    entity.raw_blueprint_inputs = {"use_blueprint": {"path": "unrelated.yaml"}}
+    assert original_inputs(entity, path) is None

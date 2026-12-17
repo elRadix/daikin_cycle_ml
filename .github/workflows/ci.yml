@@ -41,6 +41,7 @@ jobs:
       python: ${{ steps.f.outputs.python }}
       docs_only: ${{ steps.f.outputs.docs_only }}
       markdown: ${{ steps.f.outputs.markdown }}
+      ha_blueprint_binding: ${{ steps.f.outputs.ha_blueprint_binding }}
       shard_ids: ${{ steps.f.outputs.shard_ids }}
       shard_count: ${{ steps.f.outputs.shard_count }}
     steps:
@@ -71,7 +72,7 @@ jobs:
           { echo "shard_ids=$ids"; echo "shard_count=$count"; } >> "$GITHUB_OUTPUT"
           if [ -z "$PR" ]; then
             # schedule / manual run: everything
-            { echo python=true; echo docs_only=false; echo markdown=true; } >> "$GITHUB_OUTPUT"
+            { echo python=true; echo docs_only=false; echo markdown=true; echo ha_blueprint_binding=true; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           gh api "repos/${{ github.repository }}/pulls/$PR/files" --paginate \
@@ -81,6 +82,7 @@ jobs:
           # Python lint / type checks: code, their config, this workflow
           echo "python=$(has '\.py$|^pyproject\.toml$|^\.pylintrc$|^requirements|^\.github/workflows/ci\.yml$')" >> "$GITHUB_OUTPUT"
           echo "markdown=$(has '\.md$|^scripts/check-markdown\.sh$')" >> "$GITHUB_OUTPUT"
+          echo "ha_blueprint_binding=$(has '^(blueprints/|custom_components/daikin_cycle_ml/(control|loaded_blueprint|native_trim_discovery|planner_automation)\.py$|tests/ha_blueprint_binding_smoke\.py$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
           # docs only: Markdown, images, LICENSE (dashboard YAML is tested: not docs)
           if [ ! -s files.txt ] || [ "$(wc -l < files.txt)" -ge 3000 ] ||
              grep -qvE '\.(md|png|jpe?g|gif|svg|webp)$|^LICENSE$' files.txt; then
@@ -135,6 +137,30 @@ jobs:
           python -m mypy --strict --python-version 3.14 \
             --follow-imports=silent --ignore-missing-imports \
             custom_components/daikin_cycle_ml
+
+  ha-blueprint-binding:
+    name: HA blueprint binding (${{ matrix.ha }})
+    needs: changes
+    if: needs.changes.outputs.ha_blueprint_binding == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: ["2026.9.0", "2026.12.2"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v6
+      - name: Install exact Home Assistant
+        env:
+          HA_VERSION: ${{ matrix.ha }}
+        run: uv pip install --system "homeassistant==$HA_VERSION" aiosqlite
+      - name: Load and reload official blueprints on two installations
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python tests/ha_blueprint_binding_smoke.py
 
   test-shards:
     name: pytest shard ${{ matrix.shard }}
