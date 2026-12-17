@@ -220,6 +220,7 @@ class CycleDB:
         )
         self._cop_locked_logged = False
         self._cop_write_lock = asyncio.Lock()
+        self._model_write_lock = asyncio.Lock()
         self.last_vacuum: dict[str, Any] = {}
 
     @property
@@ -3062,13 +3063,22 @@ class CycleDB:
                 await write(conn)
 
     async def async_set_model_state(self, key: str, value: Any) -> None:
-        conn = self._require()
-        await conn.execute(
-            """INSERT OR REPLACE INTO model_state
-               (key, value_json, updated_ts) VALUES (?,?,?)""",
-            (key, json.dumps(value), time.time()),
-        )
-        await conn.commit()
+        # Native journal writes use a separate connection. A concurrent read
+        # can make SQLite reject a write immediately instead of waiting for
+        # busy_timeout. Keep saves ordered while the reader finishes. Only
+        # retry a rejected statement, never a commit or an equipment action.
+        sql = "INSERT OR REPLACE INTO model_state (key, value_json, updated_ts) VALUES (?,?,?)"
+        async with self._model_write_lock:
+            conn = self._require()
+            args = (key, json.dumps(value), time.time())
+            try:
+                await conn.execute(sql, args)
+            except sqlite3.OperationalError as err:
+                if not _is_locked(err):
+                    raise
+                await asyncio.sleep(0.05)
+                await conn.execute(sql, args)
+            await conn.commit()
 
     async def async_get_max_cop_sample_ts(self, *, at_or_before: float | None = None) -> float | None:
         """Return the newest eligible timestamp, or None if empty."""

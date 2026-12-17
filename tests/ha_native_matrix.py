@@ -59,7 +59,9 @@ def evidence(matrix_results):
 @blueprint.HASS
 @pytest.mark.usefixtures("real_reload")
 @pytest.mark.parametrize("backend", DEVICES)
-async def test_control(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, evidence):
+async def test_control(
+    hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, evidence, caplog
+):
     # Isolate native writes from the legacy ten-minute timer during simulated clock jumps.
     from homeassistant.components.homeassistant.triggers import time_pattern
 
@@ -211,6 +213,11 @@ async def test_control(hass, tmp_path, monkeypatch, freezer, hass_admin_user, ba
         assert (await panel())["autonomous"]["status"] == "NO-GO"
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+    assert not [
+        r
+        for r in caplog.records
+        if r.levelno >= 40 and r.name.startswith("custom_components.daikin_cycle_ml")
+    ]
 
 
 class RevisionOwner(Owner):
