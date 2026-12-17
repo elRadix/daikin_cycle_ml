@@ -30,6 +30,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util.yaml import dump, load_yaml_dict
 
+from .blueprint_support import paired_esp_controls
 from .const import CONF_P1P2_MAP, CONF_P1P2_PREFIX, CONF_SOURCE_TYPE, DOMAIN, SOURCE_TYPE_P1P2
 from .engine import blueprint_tuning as bt
 from .engine.native_trim_preferences import TRIM_PATH, PreviewBlock
@@ -309,6 +310,10 @@ def _target(
         target = _map(controls.get(backend)).get(role)
         if not isinstance(target, str) or not target.startswith(domain + "."):
             continue
+        if backend == "espaltherma_v2":
+            entry = hass.config_entries.async_get_entry(cycle.attributes["configured_entry_id"])
+            if paired_esp_controls(hass, entry).get(role) != target:
+                return None
         row = registry.async_get(target)
         live = hass.states.get(target)
         platform = "daikin_onecta" if backend == "onecta" else "mqtt"

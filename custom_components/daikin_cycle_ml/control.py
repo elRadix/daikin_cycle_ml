@@ -857,16 +857,32 @@ class ControlTracker:
     def approve_advice(self, advice_id: str) -> dict[str, Any] | None:
         """#645 PR4: Apply in Ask mode; the automation runs at once and
         applies that step (its next write marks the advice followed)."""
+        pending = next((r for r in self.state.get("advice", ()) if r["id"] == advice_id
+                        and r["status"] == "open"), None)
+        if pending is None or not self._advice_bound(pending):
+            return None
         rec = adv.approve(self.state, advice_id, time.time())
         if rec is None:
             return None
         self._save()
-        auto = str(rec["automation"])
-        if auto.startswith("automation.") and self.hass.services.has_service("automation", "trigger"):
+        if rec["automation"].startswith("automation.") and self.hass.services.has_service("automation", "trigger"):
             # Let the caller publish approval before the automation reads the control sensor.
-            self.hass.async_create_task(self.hass.services.async_call(
-                "automation", "trigger", {"entity_id": auto}, blocking=False), eager_start=False)
+            self.hass.async_create_task(self._trigger_approved(rec), eager_start=False)
         return rec
+
+    def _advice_bound(self, rec: Mapping[str, Any]) -> bool:
+        """HA's manual trigger can run disabled automations. Recheck the installed Ask binding."""
+        if rec["blueprint"] != "damped_lwt_comfort_trim":
+            return True
+        info = discover_instances(self.hass).get(rec["automation"]) or {}
+        return bool(rec.get("ask") and info.get("enabled") and info["blueprint"] == rec["blueprint"]
+                    and info["inputs"].get("run_mode") == "ask" and info["source_entry_id"] == self.entry_id
+                    and info["entry_id"] in (None, self.entry_id))
+
+    async def _trigger_approved(self, rec: Mapping[str, Any]) -> None:
+        if rec["status"] == "approved" and time.time() <= rec["expires_ts"] and self._advice_bound(rec):
+            await self.hass.services.async_call("automation", "trigger", {"entity_id": rec["automation"]},
+                                                blocking=False)
 
     async def _on_digest(self, _now: Any) -> None:
         day = advice_ask.digest_due(self._digest_day)
@@ -1253,6 +1269,15 @@ def _dhw_authorized(hass: HomeAssistant, tracker: ControlTracker, data: Mapping[
     entity, method = data["entity"], data["method"]
     if (entity, method) not in _dhw_targets(hass, info):
         return False
+    # Explicit targets and old sensor attributes must pass the same live device
+    # check as discovery, including after the dispatcher's persistence awaits.
+    from .blueprint_support import paired_esp_controls
+    bridge = (info.get("source_controls") or {}).get("p1p2") or {}
+    if method == "target" or (method == "switch" and entity != bridge.get("dhw_boost")):
+        entry = hass.config_entries.async_get_entry(tracker.entry_id)
+        role = "dhw_target" if method == "target" else "dhw_boost"
+        if paired_esp_controls(hass, entry).get(role) != entity:
+            return False
     sensor = info.get("control_sensor")
     st = hass.states.get(sensor) if sensor else None
     gate = (st.attributes.get("act_gate") or {}).get(data["automation"]) if st and st.state not in _UNSET else None

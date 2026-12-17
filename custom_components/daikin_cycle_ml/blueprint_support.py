@@ -38,12 +38,18 @@ from .blueprint_notice_text import localized_notice, persistent_warnings
 from .const import (
     ATTR_DEFROST_OPERATION,
     CONF_HEATING_SYSTEM,
+    CONF_INDIVIDUAL_PREFIX,
     CONF_LWT_TRIM_FORECAST,
     CONF_P1P2_PREFIX,
     CONF_SCREED_CM,
     CONF_SOURCE_TYPE,
+    DEFAULT_INDIVIDUAL_PREFIX,
     DOMAIN,
     MODE_HEATING,
+    SOURCE_SENSOR_ENTITY,
+    SOURCE_TYPE_AUTO,
+    SOURCE_TYPE_DEFAULT,
+    SOURCE_TYPE_INDIVIDUAL,
     SOURCE_TYPE_P1P2,
 )
 from . import onecta_heating
@@ -52,6 +58,8 @@ from .engine import p1p2_writes as _p1p2_writes
 from .engine import price_shift as _price_shift
 from .engine import season as _season
 from .engine import solar_boost as _solar_boost
+from .engine.timer_health import latest_source_report
+from .espaltherma_power_limit import SOURCE_MAX_AGE_S
 from .ha_clock import ha_timezone
 from .engine.alert_texts import resolve_language
 from .temperature_sensor import read_configured_temperature_c
@@ -109,7 +117,12 @@ _ESP_POWER = re.compile(r"espaltherma.*power_limit")
 _ESP_DHW = re.compile(r"espaltherma.*(hot_water|dhw).*(target|setpoint)")
 _ESP_POWERFUL = re.compile(r"espaltherma.*powerful")
 
-_ControlBinding = tuple[str | None, str | None, str | None]  # prefix, source type, model
+_ESP_ROLES = (
+    ("number", _ESP_LWT, "lwt_target"), ("number", _ESP_POWER, "power_limit"),
+    ("number", _ESP_DHW, "dhw_target"), ("switch", _ESP_POWERFUL, "dhw_boost"),
+)
+
+_ControlBinding = tuple[str | None, str | None, str | None, tuple[tuple[str, str], ...]]
 _cache: dict[str, tuple[float, _ControlBinding, dict[str, Any]]] = {}
 
 # #596: shadow mode. The comfort trim follows ``sensor.recommended_lwt_trim``
@@ -166,14 +179,9 @@ def detect_controls(hass: HomeAssistant, p1p2_prefix: str | None = None) -> dict
         m = _P1P2_CURVE.search(obj)
         if dom == "number" and m:
             p1p2.setdefault(obj[: m.start()], {})[f"curve_1_0{m.group(1)}"] = ent.entity_id
-        if dom == "number" and _ESP_LWT.search(obj):
-            esp.setdefault("lwt_target", ent.entity_id)
-        if dom == "number" and _ESP_POWER.search(obj):
-            esp.setdefault("power_limit", ent.entity_id)
-        if dom == "number" and _ESP_DHW.search(obj):
-            esp.setdefault("dhw_target", ent.entity_id)
-        if dom == "switch" and _ESP_POWERFUL.search(obj):
-            esp.setdefault("dhw_boost", ent.entity_id)
+        for domain, pattern, key in _ESP_ROLES:
+            if dom == domain and pattern.search(obj):
+                esp.setdefault(key, ent.entity_id)
     onecta = _pick_onecta(cands)
     if p1p2_prefix is not None:
         # Match the configured bridge only. An empty prefix is a valid
@@ -216,16 +224,63 @@ def _pick_onecta(cands: Mapping[str, list[er.RegistryEntry]]) -> dict[str, str]:
     return out
 
 
+def paired_esp_controls(hass: HomeAssistant, entry: Any) -> dict[str, str]:
+    """Resolve ESP roles against the current telemetry device, never the first name match."""
+    coordinator = getattr(entry, "runtime_data", None)
+    sources = getattr(getattr(coordinator, "data", None), "source_entity_ids", None)
+    if coordinator is None or not isinstance(sources, tuple) or not sources:
+        return {}
+    settings = {**entry.data, **entry.options}
+    mode = settings.get(CONF_SOURCE_TYPE, SOURCE_TYPE_DEFAULT)
+    mono = settings.get("source_sensor", SOURCE_SENSOR_ENTITY)
+    prefix = settings.get(CONF_INDIVIDUAL_PREFIX, DEFAULT_INDIVIDUAL_PREFIX)
+    if (mode != coordinator.source_type or mode == SOURCE_TYPE_P1P2
+            or mono != coordinator.source_entity or prefix != coordinator.individual_prefix):
+        return {}  # Await the first matching snapshot after reconfiguration.
+    if sources != (mono,) or mode == SOURCE_TYPE_INDIVIDUAL:
+        suffix = (prefix or "").split(".", 1)[-1]
+        if mode not in (SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_AUTO) or not suffix or not all(
+            eid.startswith(("sensor." + suffix, "binary_sensor." + suffix)) for eid in sources
+        ):
+            return {}
+    registry = er.async_get(hass)
+    devices = set()
+    for eid in sources:
+        row = registry.async_get(eid)
+        if row is None or row.platform != "mqtt" or not row.device_id or row.disabled_by is not None:
+            return {}
+        devices.add(row.device_id)
+    if len(devices) != 1:
+        return {}
+    live = tuple(eid for eid in sources if _state(hass, eid))
+    if not live or not 0 <= time.time() - latest_source_report(hass.states, live) <= SOURCE_MAX_AGE_S:
+        return {}
+    # Count offline duplicates too. Availability alone cannot disambiguate zones.
+    candidates: dict[str, list[str]] = {}
+    for ent in er.async_entries_for_device(registry, devices.pop()):
+        if ent.platform == "mqtt" and ent.disabled_by is None:
+            for domain, pattern, role in _ESP_ROLES:
+                if ent.domain == domain and pattern.search(ent.entity_id):
+                    candidates.setdefault(role, []).append(ent.entity_id)
+    return {role: ids[0] for role, ids in candidates.items() if len(ids) == 1 and _state(hass, ids[0])}
+
+
 def controls_cached(hass: HomeAssistant, entry: Any) -> dict[str, Any]:
     """Reuse a registry scan only while its effective entry binding is unchanged."""
     now = time.monotonic()
     data = {**dict(entry.data or {}), **dict(entry.options or {})}
-    binding: _ControlBinding = (data.get(CONF_P1P2_PREFIX), data.get(CONF_SOURCE_TYPE), data.get("model"))
+    esp = paired_esp_controls(hass, entry)
+    binding: _ControlBinding = (data.get(CONF_P1P2_PREFIX), data.get(CONF_SOURCE_TYPE), data.get("model"),
+                                tuple(sorted(esp.items())))
     hit = _cache.get(entry.entry_id)
     if hit is not None and hit[1] == binding and now - hit[0] < CONTROLS_TTL_S:
         return hit[2]
-    prefix, source, model = binding
+    prefix, source, model, _ = binding
     res = detect_controls(hass, prefix)
+    res["espaltherma_v2"] = esp
+    res["backends"] = [name for name in res["backends"] if name != "espaltherma_v2"]
+    if "lwt_target" in esp:
+        res["backends"].append("espaltherma_v2")
     if source == SOURCE_TYPE_P1P2 and "p1p2" in res["backends"]:
         res["backends"] = ["p1p2", *[b for b in res["backends"] if b != "p1p2"]]
     res["p1p2_writes"] = p1p2_write_support(hass, model)

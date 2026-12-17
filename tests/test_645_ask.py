@@ -95,7 +95,13 @@ def test_advice_does_not_show_raw_entity_ids(hass: HomeAssistant, language: str)
 # ---------- integration ----------
 
 async def _entry(hass: HomeAssistant, **opts: Any) -> Any:
+    from tests.test_574_control import _fake_component
+
     entry = await _setup(hass, {"compressor_rps_threshold": 3, **opts})
+    # #1159: a service registration alone is insufficient to identify an enabled Ask automation.
+    _fake_component(hass, "automation", {"automation.trim": f"elRadix/{TRIM}"},
+                    {"automation.trim": {"run_mode": "ask"}})
+    hass.states.async_set("automation.trim", "on")
     return entry
 
 
