@@ -41,7 +41,8 @@ async def transition(hass, trial, *, rollback=False, denied=False):
 @pytest.mark.parametrize("mode", ["ask", "act"])
 @pytest.mark.parametrize("fault", ["exact", "expired", "reenabled", "timeout", "return_timeout",
                                    "deny_disable", "deny_enable", "authority", "manual", "state_lost"])
-async def test_ha_handoff(hass, tmp_path, backend, mode, fault):
+async def test_ha_handoff(hass, tmp_path, backend, mode, fault, freezer):
+    freezer.move_to("2026-12-14T12:01:30+00:00")
     path = tmp_path / "upgrade.db"
 
     def boot(original=None):

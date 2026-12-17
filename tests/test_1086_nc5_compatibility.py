@@ -14,6 +14,12 @@ from tests.test_574_blueprints import HASS
 from tests.test_1086_nc3_inventory import ARTIFACTS
 from tests.test_1086_nc5_upgrade import Upgrade
 
+@pytest.fixture(autouse=True)
+def between_triggers(freezer):
+    """Keep live timer events out of configuration and restart observations."""
+    freezer.move_to("2026-12-14T12:01:30+00:00")
+
+
 INTERVALS = {
     "damped_lwt_comfort_trim": 10, "mild_weather_turnover_guard": 5, "room_temp_climate_start_stop": 5,
     "learning_phase_guard": 15, "solar_boost": 2, "cheap_hours_preheat": 2, "smart_hot_water": 2,
