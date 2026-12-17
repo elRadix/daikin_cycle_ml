@@ -111,6 +111,10 @@
   channels come online after Home Assistant startup. Native control stays Off
   and the original automation is unchanged (#1086).
 
+- Require an unclaimed, working-memory-only ESP hot-water target before
+  starting a new boost. Recheck the device and held value on refresh and
+  release, including after Home Assistant restarts (#646).
+
 - Keep the selected Cycle state sensor when Home Assistant expands or
   reloads a blueprint. Control recognizes both Home Assistant layouts for
   saved automation and script inputs, distinguishes independent thermostats

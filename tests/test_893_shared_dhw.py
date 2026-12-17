@@ -134,8 +134,10 @@ async def test_bound_aliases_share_a_tank_but_distinct_entries_do_not(hass: Home
     for tracker in (a, b):
         tracker._store = SimpleNamespace(async_save=AsyncMock(), async_delay_save=lambda *_: None)
     hass.states.async_set(SWITCH, "off")
-    hass.states.async_set(number, "51")
-    hass.states.async_set(second, "49")
+    from tests.test_646_dhw_ownership import register
+    for target, current in ((number, "51"), (second, "49")):
+        register(hass, target)
+        hass.states.async_set(target, current, {"ram_only": True, "restoring": False, "held": -1})
     hass.states.async_set(heater, "eco", {"temperature": 51})
     on = async_mock_service(hass, "switch", "turn_on")
     nums = async_mock_service(hass, "number", "set_value")

@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util.hass_dict import HassKey
 
 from .engine.control_hold import _same, restore_call
@@ -71,6 +72,30 @@ def same(a: Any, b: Any) -> bool:
 def owner_matches(row: Mapping[str, Any] | None, owner: str, blueprint: str) -> bool:
     return bool(row and row.get("automation") == owner and row.get("blueprint") == blueprint)
 
+
+
+def target_identity(hass: HomeAssistant, entity: str) -> list[str] | None:
+    """A stable JSON round-trip for a registered ESP hot-water number."""
+    row = er.async_get(hass).async_get(entity)
+    if row is None or row.platform != "mqtt" or not row.device_id or row.disabled_by is not None:
+        return None
+    return [row.id, row.config_entry_id or "", row.device_id, row.unique_id]
+
+
+def ram_target(hass: HomeAssistant, entity: str, identity: Any, held: Any) -> bool:
+    """Require explicit firmware working-memory state and the expected hold."""
+    state = hass.states.get(entity)
+    if not identity or target_identity(hass, entity) != identity or state is None:
+        return False
+    attrs = state.attributes
+    current = attrs.get("held")
+    return (attrs.get("ram_only") is True and attrs.get("restoring") is False
+            and type(current) is int and same(current, held))
+
+
+def can_return(hass: HomeAssistant, entity: str, row: Mapping[str, Any]) -> bool:
+    """New ESP holds cannot transfer to another device or another firmware hold."""
+    return "dhw_identity" not in row or ram_target(hass, entity, row["dhw_identity"], row["value"])
 
 
 def valid_start(st: State | None, method: str, new: Any) -> bool:
