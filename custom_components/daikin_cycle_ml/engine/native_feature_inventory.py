@@ -305,7 +305,12 @@ def inventory(entry: str, instance: str, path: str, artifact: bytes,
     if (type(artifact) is not bytes or type(inputs) is not dict or type(enabled) is not bool
             or type(entry) is not str or not entry.strip()):
         return None
-    digest = sha256(artifact).hexdigest()
+    return validated(entry, instance, path, sha256(artifact).hexdigest(), enabled, inputs)
+
+
+def validated(entry: str, instance: str, path: str, digest: str,
+              enabled: bool, inputs: dict[str, Any]) -> FeatureCopy | None:
+    """Apply the same selector validation to native advice. No authority is created."""
     item = _ARTIFACTS.get(digest)
     if item is None:
         return None

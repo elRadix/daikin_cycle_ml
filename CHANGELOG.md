@@ -4,6 +4,10 @@
 
 ### Added
 
+- Add the Native Advice card 1.0.0 with per-installation Off and Advise
+  profiles, automatic settings import, revision rollback and room forecast
+  checks. Existing equipment permissions stay unchanged (#1086).
+
 - The native commissioning card 1.1.0 can enable and stop unattended
   Comfort Trim after a supervised Act trial on P1/P2, ESPAltherma v2 RAM
   or Onecta. Each adjustment and return requires independent recurring

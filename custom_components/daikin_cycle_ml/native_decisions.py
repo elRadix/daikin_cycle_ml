@@ -1,0 +1,178 @@
+"""One read-only decision per installation. No service access or execution grants."""
+from __future__ import annotations
+
+from dataclasses import replace
+from math import isfinite
+from typing import Any
+
+from .engine.native_feature_inventory import FeatureCopy
+from .engine.native_heat_plan import Frame, _fresh, curve_difference
+from .native_profiles import CURVE, GUARD, HOT, MILD, PRICE, ROOM, SUN, TRIM
+
+
+def finite(*values: Any) -> bool:
+    return all(type(x) in (float, int) and isfinite(x) for x in values)
+
+
+def forecast(day: dict[str, Any], now: float, prefs: dict[str, Any]) -> dict[str, Any] | None:
+    """Use only the planner's bounded heat-arrival comparison against a feasible reference."""
+    model = day.get("delayed_heat_advice") or {}
+    weather = (day.get("input_freshness") or {}).get("weather") or {}
+    if (model.get("model") != "measured_heat_arrival" or model.get("reference_feasible") is not True
+            or not finite(day.get("now"), model.get("modeled_saving")) or model["modeled_saving"] < 0
+            or not 0 <= now - day["now"] <= 1800 or weather.get("status") in ("cached", "partial", "unavailable")
+            or (day.get("house") or {}).get("cap")):
+        return None
+    series = [model.get(k) or [] for k in ("starts", "ends", "room_low_c", "room_high_c", "heat_kw")]
+    if not series[0] or len({len(a) for a in series}) != 1:
+        return None
+    prior = None
+    active = None
+    for start, end, lo, hi, heat in zip(*series, strict=True):
+        if (not finite(start, end, lo, hi, heat) or not start < end <= start + 3600 or heat < 0
+                or (prior is not None and prior != start) or not prefs["min_room_c"] <= lo <= hi <= prefs["max_room_c"]):
+            return None
+        if start <= now < end:
+            active = {"through": end, "low_c": lo, "high_c": hi, "heat_kw": heat}
+        prior = end
+    return active
+
+
+def review(frame: Frame, now: float, items: tuple[FeatureCopy, ...], blocked: frozenset[str],
+           advice: dict[str, Any], auto: dict[str, Any], day: dict[str, Any], water: dict[str, Any],
+           hybrid: dict[str, Any], curve: tuple[float, ...], joint_reason: str) -> dict[str, Any]:
+    """Explain suppression and resolve overlapping proposals before publishing any preference."""
+    choices = {i.feature: i for i in items}
+    decisions = dict.fromkeys(choices, "no_opportunity")
+    out: dict[str, Any] = {"decisions": decisions, "priority": "keep_native"}
+    if not _fresh(frame, now):
+        cause = "defrost" if frame.defrost else "learning" if frame.learning else "protected_or_stale"
+        out["decisions"] = dict.fromkeys(choices, cause)
+        if GUARD in choices and frame.learning and _fresh(replace(frame, learning=False), now):
+            out["decisions"][GUARD] = "pause_dependents"
+        return out
+    if blocked.intersection(i.instance for i in items):
+        out["decisions"] = dict.fromkeys(choices, "existing_owner")
+        return out
+    if GUARD in choices:
+        decisions[GUARD] = "learning_clear"
+    if CURVE in choices:
+        differences = curve_difference(choices[CURVE], frame, now, measured=curve, verified=bool(curve))
+        if differences is None:
+            decisions[CURVE] = "curve_unverified"
+        else:
+            decisions[CURVE] = "different" if differences else "matches"
+            out["curve_differences"] = list(differences)
+    if hybrid.get("cheaper") in ("heat_pump", "boiler") and hybrid.get("eta_source") == "measured":
+        out["lower_cost_source"] = hybrid["cheaper"]
+    candidates: list[str] = []
+    if HOT in choices:
+        hot = dict(choices[HOT].inputs)
+        move = hot["strategy"] == "move"
+        signal = auto.get("dhw_move" if move else "dhw_boost") or {}
+        if move and signal.get("want") == "restore":
+            decisions[HOT] = "restore_with_original_owner"
+            out["priority"] = HOT
+            return out
+        if joint_reason != "joint_model_unverified" or hot["peak_limit_kw"]:
+            decisions[HOT] = "tank_or_schedule_guard"
+        elif water.get("status") == "low":
+            decisions[HOT] = "preserve_reserve"
+            out["priority"] = HOT
+            return out
+        elif water.get("status") == "enough":
+            if move and signal.get("want") == "move":
+                decisions[HOT] = "review_schedule_move"
+                candidates.append(HOT)
+            elif not move and signal.get("want") is True and finite(signal.get("target_c"), water.get("tank_c")) and (
+                    0 < signal["target_c"] - water["tank_c"] <= hot["boost_k"]):
+                decisions[HOT] = "review_boost"
+                candidates.append(HOT)
+            else:
+                decisions[HOT] = "keep_schedule"
+    for name in (ROOM, MILD):
+        if name in choices:
+            prefs = dict(choices[name].inputs)
+            decisions[name] = ("settings_unresolved" if prefs["house_settings"] or prefs.get("setpoint_entity")
+                               or prefs.get("forecast_hold") else advice["room"])
+            if decisions[name] in ("consider_start", "consider_stop", "turnover_risk"):
+                candidates.append(name)
+            elif decisions[name] != "keep_native":
+                return out
+    if TRIM in choices:
+        trim = dict(choices[TRIM].inputs)
+        target: Any = auto.get("room_setpoint_c") if trim["follow_room_setpoint"] else trim["target_temp"]
+        if trim["house_settings"] or trim["follow_advice"] or not finite(target) or not 15 <= target <= 26:
+            decisions[TRIM] = "settings_unresolved"
+        else:
+            error = round(target - frame.room_c, 2)
+            decisions[TRIM] = "inside_deadband"
+            if abs(error) > trim["deadband"]:
+                decisions[TRIM] = "room_cold" if error > 0 else "room_warm"
+                candidates.append(TRIM)
+    for name in (SUN, PRICE):
+        if name not in choices:
+            continue
+        prefs = dict(choices[name].inputs)
+        if name == PRICE:
+            interval = forecast(day, now, prefs)
+            if interval:
+                out["forecast"] = interval
+            if day.get("delayed_heat_advice") and not interval:
+                decisions[name] = "forecast_outside_limits"
+                continue
+        if name in advice:
+            decisions[name] = "review_solar" if name == SUN else "review_price_window"
+            candidates.append(name)
+    if candidates:
+        winner = candidates[0]
+        out["priority"] = winner
+        for other in candidates[1:]:
+            decisions[other] = "deferred_for_" + winner
+        if winner in (SUN, PRICE):
+            out["comparison"] = advice[winner]
+    return out
+
+
+def match_interval(prior: dict[str, Any], scope: str, now: float, observed: float, room: float,
+                   interval: dict[str, Any] | None, clear: bool) -> dict[str, Any]:
+    """Freeze the first prediction per interval. Later revisions cannot change a score."""
+    record: dict[str, Any] = dict(prior) if prior.get("scope") == scope else {"scope": scope, "matched": 0, "missed": 0,
+                                                             "inside": 0, "absolute_error": 0.0}
+    pending = record.get("pending")
+    valid = clear and finite(now, observed, room) and 0 <= now - observed <= 120 and 5 <= room <= 40
+    if pending:
+        end = pending["through"]
+        if not valid or now > end + 120 or now < pending["issued"]:
+            record["missed"] += 1
+            del record["pending"]
+        elif observed >= end:
+            low, high = pending["low_c"], pending["high_c"]
+            record["matched"] += 1
+            record["inside"] += int(low <= room <= high)
+            record["absolute_error"] += abs(room - (low + high) / 2)
+            del record["pending"]
+    if (valid and interval and "pending" not in record and now + 300 <= interval["through"]
+            and record.get("last_end", 0) < interval["through"]):
+        record.update(pending={**interval, "issued": now}, last_end=interval["through"])
+    return record
+
+
+def idle_room(frame: Frame, now: float, items: tuple[FeatureCopy, ...], auto: dict[str, Any],
+              snap: Any, held: bool) -> str | None:
+    """Only room demand can be compared during a confirmed heating pause."""
+    from .engine.native_heat_plan import room_advice
+
+    last = getattr(snap, "last_record", None) or {}
+    end: Any = last.get("end_ts")
+    if (frame.running is not False or held or getattr(snap, "state", None) != "idle"
+            or last.get("mode") != "heating" or auto.get("mode") not in ("heating", "idle")
+            or getattr(snap, "boiler_active", None) is True or getattr(snap, "retained_individual", False)
+            or (auto.get("heating_schedule") or {}).get("block", "comfort") != "comfort"
+            or not finite(end, snap.last_sample_ts, snap.last_success_ts)
+            or not 0 < end <= snap.last_sample_ts <= now or not 0 <= now - snap.last_success_ts <= 120):
+        return None
+    rested = replace(frame, protections_clear=True, elapsed_minutes=(snap.last_sample_ts - end) / 60)
+    if not _fresh(rested, now):
+        return None
+    return room_advice(rested, items, now)

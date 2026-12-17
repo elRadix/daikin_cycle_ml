@@ -8,6 +8,9 @@ installation supplies all required controls, evidence and approvals.
 A qualifying Act trial allows a separate administrator decision to enable
 [unattended Comfort Trim](NC_UNATTENDED.md). Other functions remain advisory.
 
+See [native advice settings](NC_PROFILES.md) for per-function profiles,
+automatic preference import and forecast observations.
+
 ## Reading the Control sensor
 
 The Control sensor exposes native_control for its own entry. The feature

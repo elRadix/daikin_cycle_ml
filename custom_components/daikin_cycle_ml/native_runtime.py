@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -21,6 +22,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
+from . import native_profiles as profiles, native_decisions
 from .native_journal import Journal, Record, encode
 from .native_planning import horizon, opportunities
 from .native_feedback import SensorCommission
@@ -52,6 +54,7 @@ def _installed(root: Path, entry: str, sensor: str, instances: dict[str, dict[st
                 continue
             refs = frozenset((key, ref) for key, ref in item.references if
                              (key == "dcm_sensor" and ref == sensor) or
+                             info.get("confirmed_refs", {}).get(key) == ref or
                              (key in ("offset_entity", "esp_target_entity", "control_entity", "climate_entity")
                               and ref == info["target"] and info["target_unique_entry"] == entry))
             associated = item.associate(entry, "main", refs)
@@ -104,6 +107,7 @@ class NativeRuntime:
         self.status: dict[str, Any] = {"mode": "off", "phase": "starting"}
         self.task: asyncio.Task[None] | None = None
         self.unsubscribe: Callable[[], None] | None = None
+        self.migration: str | None = None
         self.stopped = self.dirty = self.inhibit = False
 
     @callback
@@ -187,8 +191,35 @@ class NativeRuntime:
                         _LOGGER.warning("Native control paused for recovery (%s)", type(error).__name__)
                     self.status = {"mode": "off", "phase": "recovery_required"}
 
-    async def scan(self) -> dict[str, Any]:
+    async def inventory(self, cycle: Any) -> tuple[tuple[FeatureCopy, ...], dict[str, Any]]:
         from .control import discover_instances
+
+        instances = {name: info for name, info in discover_instances(self.hass).items()
+                     if info["source_entry_id"] == self.entry.entry_id
+                     and info["inputs"].get("dcm_sensor") == cycle.entity_id
+                     and getattr(self.hass.data[info["domain"]].get_entity(name), "referenced_blueprint", None)
+                     == f"daikin_cycle_ml/{info['blueprint']}.yaml"}
+        confirmed = profiles.references(self.hass, self.entry, cycle)
+        for instance in instances.values():
+            instance["confirmed_refs"] = confirmed
+        items = await self.hass.async_add_executor_job(
+            _installed, Path(self.hass.config.path("blueprints")), self.entry.entry_id, cycle.entity_id, instances)
+        return items, instances
+
+    async def preferences(self, request: dict[str, Any]) -> dict[str, Any]:
+        from .planner_automation import _cycle_states
+
+        cycles = _cycle_states(self.hass)
+        cycle = cycles.get(self.entry.entry_id)
+        if not cycle or not self.current():
+            raise Blocked("no_verified_source")
+        items, instances = await self.inventory(cycle)
+        view, enabled = await profiles.update(self.journal, cycle, items, instances, request)
+        self.schedule()
+        view["review"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"] if enabled else {}
+        return view
+
+    async def scan(self) -> dict[str, Any]:
         from .planner_automation import _cycle_states, async_trim_inventory
 
         row = await self.journal.read()
@@ -197,13 +228,7 @@ class NativeRuntime:
         cycle = cycles.get(self.entry.entry_id)
         if cycle is None:
             return status
-        instances = {name: info for name, info in discover_instances(self.hass).items()
-                     if info["source_entry_id"] == self.entry.entry_id
-                     and info["inputs"].get("dcm_sensor") == cycle.entity_id
-                     and getattr(self.hass.data[info["domain"]].get_entity(name), "referenced_blueprint", None)
-                     == f"daikin_cycle_ml/{info['blueprint']}.yaml"}
-        items = await self.hass.async_add_executor_job(
-            _installed, Path(self.hass.config.path("blueprints")), self.entry.entry_id, cycle.entity_id, instances)
+        items, instances = await self.inventory(cycle)
         status["features"] = sorted(i.feature for i in items)
         status["unverified"] = len(instances) - len(items)
         transfer = self.transfer
@@ -247,9 +272,32 @@ class NativeRuntime:
                 status["qualification"] = "commissioned_act"
         if items:
             status.update(self.evaluate(cycles, cycle, items))
+        # Run the advisory pass after equipment obligations. It cannot grant or revoke a handoff.
+        try:
+            view, enabled = await profiles.update(self.journal, cycle, items, instances, {})
+            rows = view["profiles"]
+            deferred = {k: v["reason"] for k, v in rows.items() if v["reason"]}
+            imported = sum(v["source"] == "imported" for v in rows.values())
+            state = "deferred" if deferred else "imported" if imported else "ready"
+            status["preferences"] = {"revision": view["revision"], "imported": imported, "deferred": deferred}
+            if enabled:
+                status["native_advice"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"]["coordination"]
+                if rows[profiles.PRICE]["effective"] == "advise":
+                    result = status["native_advice"]
+                    scope = rows[profiles.PRICE]["scope"] + str(view["revision"])
+                    snap = self.tracker.coordinator.data
+                    result["observations"] = await self.hass.async_add_executor_job(
+                        profiles.score, self.journal, scope, time.time(), snap.last_sample_ts,
+                        cycle.attributes["automation"].get("room_c"), result.get("forecast"),
+                        result["decisions"][profiles.PRICE] in ("review_price_window", "no_opportunity")
+                        and result["priority"] in ("keep_native", profiles.PRICE))
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error):
+            state = "recovery"
+        profiles.notice(self.hass, self.entry.entry_id, self.migration, state)
+        self.migration = status["settings_status"] = state
         return status
 
-    def evaluate(self, cycles: dict[str, Any], cycle: Any, items: tuple[FeatureCopy, ...]) -> dict[str, Any]:
+    def evaluate(self, cycles: dict[str, Any], cycle: Any, items: tuple[FeatureCopy, ...], *, native: bool = False) -> dict[str, Any]:
         from .plan_builder import _joint_heat_reason
 
         now = time.time()
@@ -274,6 +322,19 @@ class NativeRuntime:
                                 peak_clear=not (day.get("house") or {}).get("cap"))
         result = _advice(frame, items, now, blocked, signals, forecast)
         result.setdefault("joint", reason)
+        if native:
+            water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
+            hybrid = getattr(coordinator, "hybrid_cost_now", None) or {}
+            curve = profiles.curve_values(self.hass, cycle, cycles, now)
+            result["coordination"] = native_decisions.review(
+                frame, now, items, blocked, result, auto, day, water, hybrid, curve, reason)
+            coordinated = result["coordination"]
+            if profiles.ROOM in coordinated["decisions"] and not blocked:
+                demand = native_decisions.idle_room(frame, now, items, auto, snap, bool(self.tracker.state.get("held")))
+                if demand is not None:
+                    coordinated["decisions"][profiles.ROOM] = demand
+                    if demand == "consider_start":
+                        coordinated["priority"] = profiles.ROOM
         return {"advisory": result, "blocked": sum(i.instance in blocked for i in items)}
 
 
