@@ -23,7 +23,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import CONF_P1P2_MAP, CONF_P1P2_PREFIX, CONF_SOURCE_TYPE, DOMAIN, SOURCE_TYPE_P1P2
-from .native_trim_discovery import InstalledTrim
+from .native_trim_discovery import InstalledTrim, device_belongs_to
 from .storage.migration import _per_entry_db_path
 
 SHADOW_KEY = "nc1.comfort_trim.original"
@@ -91,7 +91,7 @@ def _registry_route(
     mqtt = hass.config_entries.async_get_entry(mqtt_id)
     device = dr.async_get(hass).async_get(device_id)
     if (mqtt is None or mqtt.domain != "mqtt" or mqtt.disabled_by is not None
-            or device is None or device.disabled_by is not None or mqtt_id not in device.config_entries):
+            or device is None or device.disabled_by is not None or not device_belongs_to(device, mqtt_id)):
         return None
     for other in hass.config_entries.async_entries(DOMAIN):
         if other.entry_id == entry.entry_id:

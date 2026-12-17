@@ -54,7 +54,7 @@ class Reporter:
             record = dict(event)
             if (record.pop("binding") != self.scope["binding"] or record.pop("source") != self.scope["source"]
                     or record["cached"] is not False or not 0 <= time.time()-record["measured"] <= 120
-                    or "channel" in record):
+                    or "channel" in record or "drills" in record):
                 raise ValueError("untrusted device observation")
             channel = await self.request()
             if channel["scope"] != self.scope:

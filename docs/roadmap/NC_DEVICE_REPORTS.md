@@ -234,3 +234,42 @@ The [isolated HA tests](../../tests/test_1086_nc_runtime.py) use a temporary
 configuration owner for Comfort Trim. They exercise the transfer contract
 separately from gateway enrollment. A signed report alone cannot authorize
 deletion. The shared blueprint file stays in place.
+
+## Reproduce the nine simulated checks
+
+The HA native control job runs on Home Assistant 2026.12.2 with Python 3.14.
+Onecta 6.2.4 requires at least HA 2026.12.0. The job checks the following
+upstream revisions before it runs control commands in an isolated HA instance.
+
+| Backend | Executed upstream code | Simulated boundary |
+| --- | --- | --- |
+| [P1P2MQTT v0.9.58rc34](https://github.com/Arnold-n/P1P2MQTT/tree/56fa520da628e480125ab091a955b59ac53c95c3) | Daikin E heating deviation command template in HA and compiled sign/magnitude decoder | MQTT transport, bus and hydro unit |
+| [ESPAltherma v2.0.0-beta.42](https://github.com/raomin/ESPAltherma/tree/8370a461fb41dc92ab72918554c180c334b0de25) | Compiled CurveControl, RAM-only limits and writes on profile 18002904 | Upstream FakeUnit, two RAM points read separately from the request |
+| [Onecta 6.2.4](https://github.com/jwillemsen/daikin_onecta/tree/dc31c53823226a28fa588366d0af4187f7c32e50) | DaikinSetpointNumber and daikin-onecta 0.7.11 typed PATCH and GET | In-memory HTTP resource based on the Altherma fixture |
+
+For a local run, use a fresh Python environment with g++ and uv. Set
+`NCO_UPSTREAM` to a directory containing clean checkouts named `P1P2MQTT`,
+`ESPAltherma` and `daikin_onecta` at the revisions above. Run from the
+DCM repository root with a new output filename.
+
+    uv pip install --override tests/ha-native-overrides.txt pytest-homeassistant-custom-component==0.13.375 daikin-onecta==0.7.11 aiosqlite hypothesis
+    python -m tests.run_ha_native_matrix nco-simulation.json
+
+The overrides align the test plugin with HA and its SQLAlchemy version.
+The runner supplies an import shim for the plugin's unused logger fixture.
+The suite loads DCM and its blueprint, isolates the legacy timer, supplies
+paired entities and readiness, and routes HA service calls to device doubles.
+It observes two adjustment and return cycles per backend, an integration
+reload while enrolled, unavailable feedback, a manual change and Stop.
+The restart check covers a config entry reload within HA. A full host
+restart still needs installation testing.
+
+The removal checks exercise the managed configuration protocol separately
+on one simulated original per backend. They verify removal, disabled
+recreation, handback and refusal of a stale revision. The test owner has
+no access to the user's automation storage.
+
+The CI artifact `nco-simulation.json` contains the nine decisions, source
+revisions, verified returns and incident evidence. Times come from a test
+clock. The reporter derives drills from incident callbacks and rejects
+injected drill maps. The artifact cannot be imported as field evidence.

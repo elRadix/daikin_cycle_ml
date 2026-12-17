@@ -17,7 +17,7 @@ from custom_components.daikin_cycle_ml.native_runtime import NativeRuntime
 from custom_components.daikin_cycle_ml.planner_automation import async_register_planner_automation
 from tests.test_1086_field_recovery import connect, disable, tick, ready, Owner
 from tests.test_1086_live_routes import site, MILD, HOT, SUN
-from tests.test_1086_live_provider import BUDGET, P12, V2, call, pilot, blueprint, real_reload  # noqa: F401
+from tests.test_1086_live_provider import BUDGET, P12, V2, call, pilot
 
 
 async def reporter(hass, tmp_path, freezer, name):
@@ -195,11 +195,7 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkey
     assert (await retirement())["missing"] == ["owner"]
 
 
-@blueprint.HASS
-@pytest.mark.usefixtures("real_reload")
-@pytest.mark.parametrize("backend", [P12, V2, "onecta"])
-@pytest.mark.parametrize("mode,signal", [("act", "release"), ("act", "rollback"), ("ask", "release")])
-async def test_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, mode, signal):
+async def check_signed_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, mode, signal):
     entry, runtime, sensor, publish, writes, gate = await pilot(hass, tmp_path, monkeypatch, freezer, backend, mode)
     try:
         if backend != P12:
@@ -316,11 +312,8 @@ async def test_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backe
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize("name", [MILD, HOT, SUN])
-async def test_gateway_sender(hass, tmp_path, freezer, name):
+def gateway(hass, s):
     from scripts.native_device_reporter import Reporter
-    s = await reporter(hass, tmp_path, freezer, name)
-    s.save()
 
     class Relay:
         async def send_json(self, msg):
@@ -333,12 +326,22 @@ async def test_gateway_sender(hass, tmp_path, freezer, name):
             await hass.async_block_till_done(wait_background_tasks=True)
             return dict(id=self.msg["id"], type="result", success=True, result=conn.send_result.call_args.args[-1])
 
-    client = Reporter(Relay(), s.scope, s.key)
+    return Reporter(Relay(), s.scope, s.key)
+
+
+@pytest.mark.parametrize("name", [MILD, HOT, SUN])
+async def test_gateway_sender(hass, tmp_path, freezer, name):
+    s = await reporter(hass, tmp_path, freezer, name)
+    s.save()
+
+    client = gateway(hass, s)
     event = await s.packet(1)
     del event["channel"]
     event.update(binding=s.scope["binding"], source=s.scope["source"])
     with pytest.raises(ValueError):
         await client.publish(dict(event, cached=True))
+    with pytest.raises(ValueError, match="untrusted"):
+        await client.publish(dict(event, drills={"restart": time.time()}))
     binding = s.scope["binding"]
     now = time.time()
     with pytest.raises(ValueError, match="invalid incident"):
@@ -375,11 +378,7 @@ async def test_failed_adjustment_is_latched(hass, tmp_path, freezer, name):
     assert len(writes) == 1
 
 
-@blueprint.HASS
-@pytest.mark.usefixtures("real_reload")
-@pytest.mark.parametrize("backend", [P12, V2, "onecta"])
-@pytest.mark.parametrize("mode", ["ask", "act"])
-async def test_supervised_signed_trial(hass, tmp_path, monkeypatch, freezer, backend, mode):
+async def check_supervised_signed_trial(hass, tmp_path, monkeypatch, freezer, backend, mode):
     entry, runtime, sensor, publish, writes, _ = await pilot(hass, tmp_path, monkeypatch, freezer, backend, mode)
     try:
         info = await call(hass, entry, "review", feedback=sensor)
@@ -454,3 +453,13 @@ async def test_unqualified_and_local_only_routes(hass, tmp_path, freezer):
     tick(s, freezer)
     await s.call(await s.packet(2))
     assert (await review(s.runtime))["backends"]["espaltherma_v2"]["removal"]["missing"] == ["invalid_window"]
+
+
+def test_single_registry_owner_takes_precedence():
+    from custom_components.daikin_cycle_ml.native_trim_discovery import device_belongs_to
+
+    device = NS(config_entries={"old"})
+    assert device_belongs_to(device, "old")
+    device.config_entry_id = "current"
+    assert device_belongs_to(device, "current")
+    assert not device_belongs_to(device, "old")

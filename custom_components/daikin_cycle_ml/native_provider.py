@@ -21,6 +21,7 @@ from .native_execution import FEATURE, Feedback, Request, ReturnPermit, Selectio
 from .native_feedback import SensorCommission
 from .native_journal import Record, digest
 from .native_planning import Delivery
+from .native_trim_discovery import device_belongs_to
 
 if TYPE_CHECKING:
     from .native_runtime import NativeRuntime
@@ -65,7 +66,7 @@ def channel(hass: HomeAssistant, entity: str, platform: str) -> Channel:
         raise Blocked("unverified_channel")
     device = dr.async_get(hass).async_get(row.device_id)
     entry = hass.config_entries.async_get_entry(row.config_entry_id)
-    require(device and not device.disabled_by and row.config_entry_id in device.config_entries
+    require(device and not device.disabled_by and device_belongs_to(device, row.config_entry_id)
             and entry and entry.domain == platform and not entry.disabled_by, "unverified_device")
     return Channel(entity, row.id, row.device_id, row.config_entry_id, row.unique_id)
 

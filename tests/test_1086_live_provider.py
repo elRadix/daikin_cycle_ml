@@ -29,7 +29,7 @@ async def call(hass, entry, action, *, user="owner", error=None, **data):
     return conn.send_result.call_args.args[-1]
 
 
-async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode):
+async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=None):
     freezer.move_to("2026-12-14T12:01:30+00:00")
     installed, selected, sample = installation(mode) if backend == "onecta" else channel(backend, mode)
     target = selected.target
@@ -68,6 +68,13 @@ async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode):
     limits = sample.limits
     value = sample.offset.magnitude
 
+    if device:
+        from dataclasses import replace
+        value = await device.read()
+        low, high, step = device.limits
+        limits = replace(limits, minimum=low, maximum=high, step=step)
+        auto["lw_setpoint_c"] = value if backend == V2 else auto["lw_setpoint_c"]
+
     def publish(v):
         if backend == P12:
             hass.states.async_set(target, "heat", dict(temperature=v, min_temp=-10, max_temp=10, target_temp_step=1))
@@ -90,6 +97,14 @@ async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode):
     monkeypatch.setattr(tracker, "summary", lambda: {"act_gate": {"automation.nc1": gate}})
     writes = async_mock_service(hass, "climate", "set_temperature") if backend == P12 else async_mock_service(
         hass, "number", "set_value")
+    if device:
+        async def route(service):
+            assert service.data["entity_id"] in (target, [target])
+            await device.write(hass, service.data["temperature" if backend == P12 else "value"])
+            writes.append(service)
+
+        domain, action = ("climate", "set_temperature") if backend == P12 else ("number", "set_value")
+        hass.services.async_register(domain, action, route)
     runtime.schedule()
     await hass.async_block_till_done(wait_background_tasks=True)
     status = runtime.status
