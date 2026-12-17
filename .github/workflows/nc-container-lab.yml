@@ -56,6 +56,7 @@ jobs:
             --env NCO_UPSTREAM=/repo/upstream \
             --env NCO_LAB_TRACE=/out/telemetry.ndjson \
             --env PYTHONDONTWRITEBYTECODE=1 \
+            --env PYTHONPATH=/repo \
             --env PYTEST_ADDOPTS="-p no:cacheprovider --log-cli-level=INFO" \
             --entrypoint /opt/nc-lab/bin/python nc-ha-lab \
             -m tests.run_ha_native_matrix /out/nco-simulation.json 2>&1 | tee "$RUNNER_TEMP/nc-report/matrix.log"
@@ -71,8 +72,10 @@ jobs:
             --env NCO_UPSTREAM=/repo/upstream \
             --env NCO_LAB_TRACE=/out/telemetry.ndjson \
             --env PYTHONDONTWRITEBYTECODE=1 \
+            --env PYTHONPATH=/repo \
             --entrypoint /opt/nc-lab/bin/python nc-ha-lab \
-            -m pytest -o addopts= -q -p no:cacheprovider --log-cli-level=INFO \
+            -c 'import sys; import tests.run_ha_native_matrix; import pytest; sys.exit(pytest.main(sys.argv[1:]))' \
+            -o addopts= -q -p no:cacheprovider --log-cli-level=INFO \
             tests/test_nco_multiday_container_lab.py tests/test_nco_combined_edges_lab.py tests/test_1086_device_reports.py \
             tests/test_1086_nc4_plan.py tests/test_272_defrost_gate.py \
             tests/test_1086_nc_hardware_replay.py::test_recorded_history_on_roadmap_models \
