@@ -1,5 +1,12 @@
 # Changelog · Building card (native)
 
+## [1.12.1] - 2026-12-17
+
+### Fixed
+
+- Keep Building Profile save feedback and drafts with their selected
+  installation. Late responses no longer clear another save (#1058).
+
 ## [1.12.0] - 2026-12-17
 
 ### Added
