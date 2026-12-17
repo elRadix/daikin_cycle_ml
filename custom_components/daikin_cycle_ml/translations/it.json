@@ -332,7 +332,8 @@
           "test_all_notifications": "Invia TUTTE le notifiche di test",
           "model_profile": "Profilo modello",
           "home_profile": "Profilo abitazione",
-          "energy": "Energia"
+          "energy": "Energia",
+          "trim_settings": "Preferenze comfort (anteprima)"
         },
         "menu_option_descriptions": {
           "device": "Sensori e soglie di rilevamento cicli",
@@ -345,7 +346,8 @@
           "test_all_notifications": "Un clic — invia un avviso per ogni tipo (filtri ignorati)",
           "model_profile": "I tuoi valori di scheda tecnica e l'intervallo compressore appreso",
           "home_profile": "Superficie, tipo di abitazione, terminali, temperatura di progetto",
-          "energy": "Fotovoltaico, prezzi, batteria, gas e picco P1, trovati automaticamente"
+          "energy": "Fotovoltaico, prezzi, batteria, gas e picco P1, trovati automaticamente",
+          "trim_settings": "Controlla la copia P1/P2 separata. Il controllo integrato resta disattivato."
         }
       },
       "device": {
@@ -838,10 +840,51 @@
           "gas_calorific_kwh_m3": "kWh per m³ del tuo gas (in bolletta; circa 10,5-11,5 in Belgio e Paesi Bassi). Vuoto = 11,0. Serve per il rendimento misurato della caldaia.",
           "gas_price_kwh": "Quanto ti costa un kWh di gas, con trasporto e tasse (ibridi). Vuoto = il prezzo del gas della dashboard Energia."
         }
+      },
+      "trim_settings": {
+        "title": "Preferenze comfort (anteprima)",
+        "description": "Controllo integrato disattivato. Questi valori non modificano l’automazione o la pompa di calore. Revisione {revision} · Blueprint {version}. La revisione 0 mostra le impostazioni originali e i valori predefiniti. Le successive mostrano le preferenze salvate. L’anteprima non applica limiti appresi o hardware.",
+        "data": {
+          "target_temp": "Temperatura ambiente fissa",
+          "follow_room_setpoint": "Segui il setpoint ambiente se disponibile",
+          "deadband": "Banda morta della temperatura ambiente",
+          "house_settings": "Usa impostazioni adattive per la casa",
+          "min_offset": "Correzione minima",
+          "max_offset": "Correzione massima",
+          "min_lwt": "Temperatura minima di mandata",
+          "max_lwt": "Temperatura massima di mandata",
+          "cooldown_hours": "Intervallo minimo tra modifiche",
+          "min_write_budget": "Budget minimo di scritture rimanenti",
+          "follow_advice": "Segui i consigli",
+          "pause_while_learning": "Pausa durante l’apprendimento",
+          "notify_steps": "Avvisa in caso di regolazioni",
+          "notify_problems": "Avvisa in caso di problemi"
+        },
+        "data_description": {
+          "target_temp": "Valore di riserva quando manca il setpoint ambiente.",
+          "follow_room_setpoint": "Preferisci il setpoint del termostato o di DCM.",
+          "deadband": "Scostamento tollerato sopra e sotto il setpoint.",
+          "house_settings": "Preferisci i limiti adattivi del profilo della casa. Disattiva per le impostazioni manuali.",
+          "min_offset": "Massima riduzione consentita.",
+          "max_offset": "Massimo aumento consentito.",
+          "min_lwt": "Limite inferiore della temperatura di mandata.",
+          "max_lwt": "Limite superiore della temperatura di mandata.",
+          "cooldown_hours": "Attesa tra due regolazioni.",
+          "min_write_budget": "Numero minimo di scritture disponibili sul bridge prima di una modifica.",
+          "follow_advice": "Preferisci i consigli basati sulle previsioni se abilitati e disponibili.",
+          "pause_while_learning": "Evita le modifiche durante l’apprendimento iniziale della curva climatica.",
+          "notify_steps": "Preferenza per i messaggi sulle singole regolazioni.",
+          "notify_problems": "Preferenza per gli avvisi se la correzione non riesce."
+        }
       }
     },
     "error": {
-      "invalid_profile": "Questi valori non sono stati salvati: {problem}"
+      "invalid_profile": "Questi valori non sono stati salvati: {problem}",
+      "trim_limits": "Verifica gli incrementi. La temperatura minima di mandata non può superare la massima."
+    },
+    "abort": {
+      "trim_unavailable": "Nessuna copia P1/P2 corrispondente. Controlla la regolazione comfort in Planner e verifica che l’automazione originale e il bridge siano disponibili e invariati.",
+      "trim_changed": "Impossibile verificare o salvare la copia. Riapri le preferenze e controlla le impostazioni attuali."
     }
   },
   "entity": {

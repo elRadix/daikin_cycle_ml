@@ -783,7 +783,8 @@
           "test_notification": "Send one sample alert to the notify target",
           "model_profile": "Your own datasheet values and the learned compressor range",
           "home_profile": "Floor area, type of home, heat emitters, design temperature",
-          "energy": "Solar, prices, battery, gas and P1 peak, found automatically"
+          "energy": "Solar, prices, battery, gas and P1 peak, found automatically",
+          "trim_settings": "Review the separate P1/P2 copy. Native control stays off."
         },
         "menu_options": {
           "advanced": "Advanced",
@@ -796,7 +797,8 @@
           "test_notification": "Send test notification now",
           "model_profile": "Model profile",
           "home_profile": "Home profile",
-          "energy": "Energy"
+          "energy": "Energy",
+          "trim_settings": "Comfort Trim preferences (preview)"
         },
         "title": "Daikin Cycle ML options"
       },
@@ -1186,10 +1188,51 @@
           "gas_calorific_kwh_m3": "kWh per m³ of your gas (on the bill; about 10.5-11.5 in Belgium and the Netherlands). Empty = 11.0. Used for the boiler's measured efficiency.",
           "gas_price_kwh": "What a kWh of gas costs you, with transport and taxes (hybrids). Empty = the Energy dashboard's gas price."
         }
+      },
+      "trim_settings": {
+        "title": "Comfort Trim preferences (preview)",
+        "description": "Native control is off. These values do not change your automation or heat pump. Revision {revision} · Blueprint {version}. Revision 0 shows the original settings and defaults. Later revisions show your saved preferences. No learned or hardware limits are applied in this preview.",
+        "data": {
+          "target_temp": "Fixed room target",
+          "follow_room_setpoint": "Follow room setpoint when available",
+          "deadband": "Room deadband",
+          "house_settings": "Use adaptive house settings",
+          "min_offset": "Minimum offset",
+          "max_offset": "Maximum offset",
+          "min_lwt": "Minimum leaving water temperature",
+          "max_lwt": "Maximum leaving water temperature",
+          "cooldown_hours": "Minimum time between changes",
+          "min_write_budget": "Minimum remaining write budget",
+          "follow_advice": "Follow advice",
+          "pause_while_learning": "Pause while learning",
+          "notify_steps": "Notify on adjustments",
+          "notify_problems": "Notify on problems"
+        },
+        "data_description": {
+          "target_temp": "Fallback when no room setpoint is available.",
+          "follow_room_setpoint": "Prefer the thermostat or DCM setpoint over the fixed target.",
+          "deadband": "Allow this much variation on either side of the target.",
+          "house_settings": "Prefer adaptive limits from the home profile. Turn off to keep manual settings.",
+          "min_offset": "Largest permitted downward correction.",
+          "max_offset": "Largest permitted upward correction.",
+          "min_lwt": "Lower water temperature bound.",
+          "max_lwt": "Upper water temperature bound.",
+          "cooldown_hours": "Wait this long between two adjustments.",
+          "min_write_budget": "Minimum number of writes remaining on the bridge before a change.",
+          "follow_advice": "Prefer forecast advice when enabled and available.",
+          "pause_while_learning": "Avoid adjustments during initial heating curve learning.",
+          "notify_steps": "Preference for messages about individual steps.",
+          "notify_problems": "Preference for warnings when a correction cannot be made."
+        }
       }
     },
     "error": {
-      "invalid_profile": "These values were not saved: {problem}"
+      "invalid_profile": "These values were not saved: {problem}",
+      "trim_limits": "Check the step sizes and make sure the minimum water temperature does not exceed the maximum."
+    },
+    "abort": {
+      "trim_unavailable": "No matching P1/P2 copy is available. Review Comfort Trim in Planner and check that the original automation and bridge are still available and unchanged.",
+      "trim_changed": "Could not verify or save this copy. Reopen the preferences and check the current settings."
     }
   },
   "selector": {
