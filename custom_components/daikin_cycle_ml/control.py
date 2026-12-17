@@ -356,6 +356,8 @@ async def async_restore(hass: HomeAssistant, state: dict[str, Any], entities: li
                 row = (state.get("held") or {}).get(ent)
                 if row is None:
                     continue
+                if "dhw_identity" in row and da.target_identity(hass, ent) != row["dhw_identity"]:
+                    continue  # another device's reading cannot settle the original obligation
                 method = row.get("dhw_method")
                 current = da.value_of(hass.states.get(ent), method)
                 if current is None:
@@ -374,6 +376,8 @@ async def async_restore(hass: HomeAssistant, state: dict[str, Any], entities: li
                     assert rec is not None  # the row was checked under the lock, without an intervening await
                     out.append(rec)
                     continue
+                if not da.can_return(hass, ent, row):
+                    continue  # preserve the obligation, never write through a reassigned entity
                 out.extend(await _restore_entities(hass, state, [ent], reason, backends))
                 if not state["held"].get(ent):
                     until = time.time() + da.RELEASE_GRACE_S
@@ -751,6 +755,8 @@ class ControlTracker:
         """Validate, persist and dispatch under one actuator lock."""
         entity, method = data["entity"], data["method"]
         operation, owner, bp = data["operation"], data["automation"], data["blueprint"]
+        target = operation == "start" and method == "target"
+        identity = da.target_identity(self.hass, entity) if target else None
         if operation == "start" and bp == "smart_hot_water":
             await asyncio.sleep(da.SOLAR_GRACE_S)
         known = self._known_dhw_targets()
@@ -763,6 +769,8 @@ class ControlTracker:
             current = da.value_of(self.hass.states.get(entity), method)
             if operation == "start":
                 old, value = data.get("old"), data.get("new")
+                if target and not da.ram_target(self.hass, entity, identity, -1):
+                    return {"applied": False}
                 contenders = [*peers, self]
                 if (current is None or not da.same(current, old) or da.same(old, value)
                         or da.command(entity, method, old) is None or any(
@@ -782,6 +790,8 @@ class ControlTracker:
                 row = self.state["held"][entity]
                 row["dhw_method"] = method
                 row["dhw_scope"] = scope
+                if target:
+                    row["dhw_identity"] = identity
                 if data.get("request_id"):
                     row["dhw_request_id"] = data["request_id"]
                 self.refresh_watch()
@@ -806,7 +816,14 @@ class ControlTracker:
                         self.state["held"].pop(entity)
                         await self._store.async_save(self.state)
                         return {"applied": False}
-            elif row is None or not da.owner_matches(row, owner, bp) or row.get("dhw_method", method) != method:
+                # Saving and claiming may yield to MQTT updates or a manual takeover.
+                if target and (not da.ram_target(self.hass, entity, identity, -1)
+                               or not da.same(da.value_of(self.hass.states.get(entity), method), old)):
+                    self.state["held"].pop(entity)
+                    await self._store.async_save(self.state)
+                    return {"applied": False}
+            elif (row is None or not da.owner_matches(row, owner, bp) or row.get("dhw_method", method) != method
+                  or not da.can_return(self.hass, entity, row)):
                 return {"applied": False}
             else:
                 value = row.get("normal") if operation == "release" else row.get("value")

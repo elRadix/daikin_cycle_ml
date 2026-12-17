@@ -80,7 +80,8 @@ async def test_installed_legacy_tank_hold_fences_mock_final(
         suggested_object_id="espaltherma_nc0_dhw_target",
     )
     entity = reg.entity_id
-    hass.states.async_set(entity, "40", {"min": 35, "max": 60, "step": 1, "unit_of_measurement": "°C"})
+    hass.states.async_set(entity, "40", {"min": 35, "max": 60, "step": 1, "unit_of_measurement": "°C",
+                                         "ram_only": True, "restoring": False, "held": -1})
     # #646: a matching target name does not pair the tank to this installation.
     telemetry = er.async_get(hass).async_get_or_create(
         "sensor", "mqtt", "nc0-legacy-tank-source", config_entry=mqtt, device_id=device.id,
