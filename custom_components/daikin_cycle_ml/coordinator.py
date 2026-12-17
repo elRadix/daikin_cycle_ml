@@ -3312,14 +3312,44 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     async def _tick_hybrid_activity(self, p1: _p1p2.Resolved, mapping: Mapping[str, str], now: float) -> None:
         """Use individually fresh, explicitly mapped hybrid bridge signals only."""
-        source = _hybrid_stats.source_key(mapping) if self._is_hybrid_install() else None
-        if source is None:
+        if not self._is_hybrid_install():
             self._hybrid_activity = None
             return
-        values = {role: p1.values[role] for role in (*_hybrid_stats.ROLES, "op_heating", "op_cooling", "threeway_valve")
-                  if role in p1.values and (eid := mapping.get(role)) and self._hybrid_report_fresh(eid, now)}
+        source = _hybrid_stats.source_key(mapping)
+        if source is None:
+            self._source_resolution["hybrid_phase_evidence"] = {
+                "poll_ts": now, "status": "incomplete_or_ambiguous_source",
+            }
+            self._hybrid_activity = None
+            return
+        values: dict[str, Any] = {}
+        evidence: dict[str, dict[str, Any]] = {}
+        for role in (*_hybrid_stats.ROLES, "op_heating", "op_cooling", "threeway_valve"):
+            eid = mapping.get(role)
+            report = latest_source_report(self.hass.states, (eid,)) if eid else 0.0
+            age = now - report if report > 0 else None
+            if not eid:
+                status = "not_mapped"
+            elif role not in p1.values:
+                status = "invalid_value" if role in p1.rejected else "no_value"
+            elif age is None:
+                status = "no_report"
+            elif age < 0:
+                status = "future_report"
+            elif age > _hybrid_stats.EVIDENCE_TTL_S:
+                status = "stale"
+            else:
+                status = "fresh"
+                values[role] = p1.values[role]
+            evidence[role] = {"status": status, "last_reported_ts": report or None, "age_s": age}
         if values.get("op_cooling") == "ON" or values.get("threeway_valve") == "ON":
             values["op_heating"] = "OFF"
+        compressor, phase = _hybrid_stats.evidence(values)
+        self._source_resolution["hybrid_phase_evidence"] = {
+            "poll_ts": now, "status": "sampled", "max_report_age_s": _hybrid_stats.EVIDENCE_TTL_S,
+            "compressor_verified": compressor is not None, "phase": phase,
+            "heating_mode": values.get("op_heating"), "roles": evidence,
+        }
         await self._record_hybrid_activity(source, values, now, "bridge_status")
 
     async def _record_hybrid_activity(

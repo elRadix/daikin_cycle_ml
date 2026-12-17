@@ -147,6 +147,9 @@
 
 ### Fixed
 
+- Explain unconfirmed P1/P2 hybrid phases and report per-role source
+  freshness in diagnostics, without inferring missing activity (#1138).
+
 - Daily Summary shows dates with defrost or backup heat even when no
   cycles were recorded, without adding cycle history (#1035).
 - Performance Model Profile handles a pending Add point when the panel
