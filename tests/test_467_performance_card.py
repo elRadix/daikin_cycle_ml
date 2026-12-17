@@ -546,7 +546,18 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       const older = [values(), msg()];
       requests[6].resolve(); await tick();
       const saved = [values(), msg()];
-      return {closed, reopened, editedBack, otherEntry, failed, older, saved, rejected,
+      fill(first); submit(); fill(next);
+      // The service may publish its new point before the frontend receives the reply.
+      const specsId = Object.keys(entities).find(id => entities[id].device_id === "a"
+        && entities[id].translation_key === "hp_specs");
+      const specs = states[specsId];
+      el.hass = {...el.hass, states: {...states, [specsId]: {...specs,
+        last_updated: "2026-11-19T13:00:01Z",
+        attributes: {...specs.attributes, points: [...specs.attributes.points, {t_out:2,t_lwc:45,hmax:10.1}]}}}};
+      const afterStatePush = values();
+      requests[7].resolve(); await tick();
+      const afterStateReply = values();
+      return {closed, reopened, editedBack, otherEntry, failed, older, saved, rejected, afterStatePush, afterStateReply,
         requests: requests.map(({domain, service, data}) => [domain, service, data])};
     }, D.c);
     const first = ["2","45","10.1",""], next = ["3","46","","2.5"];
@@ -561,7 +572,9 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     assert.deepEqual(result.older, [first, ""]);
     assert.deepEqual(result.saved[0], ["","","",""]);
     assert.match(result.saved[1], /Saved/);
-    assert.deepEqual(result.requests.map(r => [r[0], r[1], r[2].entry_id]), [...Array(7)].map((_, i) =>
+    assert.deepEqual(result.afterStatePush, next, "a published saved point must not replace the new draft row");
+    assert.deepEqual(result.afterStateReply, next, "the older reply must not clear the new draft");
+    assert.deepEqual(result.requests.map(r => [r[0], r[1], r[2].entry_id]), [...Array(8)].map((_, i) =>
       ["daikin_cycle_ml", "set_model_profile", i === 4 ? "entry_b" : "entry_a"]));
     assert.deepEqual(result.requests[0][2].points, [{t_out:2,t_lwc:45,hmax:10.1}]);
     assert.deepEqual(result.requests[4][2].points, [{t_out:3,t_lwc:46,cop:2.5}]);
