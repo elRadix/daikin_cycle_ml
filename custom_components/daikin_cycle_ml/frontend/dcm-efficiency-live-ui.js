@@ -38,7 +38,7 @@
     }
     for (const role of ["compressor_running", "defrost_active", "dhw_active", "buh_active"]) {
       const rows = ids[role] && hist[ids[role]];
-      out.spans[role] = Array.isArray(rows) ? rows.filter(Boolean).map((r) => ({ t: recorderTime(r), on: binaryValue(r.s) }))
+      out.spans[role] = Array.isArray(rows) ? rows.filter(Boolean).map((r) => ({ t: recorderTime(r), on: binaryValue(r.s), recorded: binaryValue(r.s) !== null }))
         .filter((r) => r.t !== null) : [];
     }
     return out;
@@ -62,7 +62,7 @@
       const v = binaryValue(b.state), prev = list.at(-1);
       const changedAt = stateTime(b.last_changed);
       if (Number.isFinite(changedAt) && changedAt <= now && (!prev || prev.t < changedAt)) {
-        list.push({ t: changedAt, on: v });
+        P.data.appendPhaseObservation(list, { t: changedAt, on: v, state: b.state });
         changed = true;
       }
       while (list.length > 1 && list[1].t < keep) list.shift();
@@ -170,10 +170,8 @@
           const parsed = P.data.parseHistory(res, entities, room);
           const live = this._buf.samples.filter(s => !parsed.samples.length || s.t > parsed.samples.at(-1).t);
           parsed.samples = parsed.samples.concat(live);
-          for (const [role, changes] of Object.entries(this._buf.spans)) {
-            const recorded = parsed.spans[role] || [];
-            parsed.spans[role] = recorded.concat(changes.filter(c => !recorded.length || c.t > recorded.at(-1).t));
-          }
+          P.assess.retainLivePhases(parsed, this._buf);
+          P.data.appendLive(parsed, this._hass, entities, Date.now() / 1000);
           this._buf = parsed;
         } catch (err) {
           if (generation !== this._historyGeneration) return;

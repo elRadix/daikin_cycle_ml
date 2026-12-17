@@ -32,6 +32,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .blueprint_support import automation_attrs
 from .const import (
+    ATTR_IU_OPERATION_MODE,
+    ATTR_OPERATION_MODE,
     DEFAULT_GOOD_DT_K,
     DOMAIN,
     UPDATE_INTERVAL_SECONDS,
@@ -43,6 +45,8 @@ from .espaltherma_power_limit import power_limit_observation
 from .engine import energy_totals as et
 from .engine.alert_texts import resolve_language as _resolve_language
 from .engine.attribute_compat import build_compat_view as _build_compat_view
+from .engine.cycle_detector import classify_mode
+from .engine.quality_scorer import LEGACY_QUALITY_VERSION, MIXED_QUALITY_VERSION, quality_version
 from .engine.runtime_source import (
     compressor_starts_today,
     daily_attrs,
@@ -58,6 +62,9 @@ from .engine.thermal import (
 )
 from .engine.thermal import (
     dt_from_attrs as _dt_from_attrs,
+)
+from .engine.thermal import (
+    dt_signed_from_attrs as _dt_signed_from_attrs,
 )
 from .engine.thermal import (
     flow_from_attrs as _flow_from_attrs,
@@ -370,10 +377,18 @@ def _attrs_thermal_power_live(
     power_w = s.power_w
     cop = s.cop
     flow_lmin = _flow_from_attrs(s.attrs)
-    dt_k = _dt_from_attrs(s.attrs)
+    dt_signed_k = _dt_signed_from_attrs(s.attrs)
+    dt_k = abs(dt_signed_k) if dt_signed_k is not None else None
     rps = _rps_from_attrs(s.attrs)
     from .heat_arrival_tracker import heat_sample, paired_entities, sources_fresh  # noqa: PLC0415
 
+    # AUTO may supplement missing values; only use the selected source's mode.
+    missing = getattr(s, "missing_attrs", ()) or ()
+    input_operation_mode = classify_mode({
+        key: s.attrs.get(key)
+        for key in (ATTR_IU_OPERATION_MODE, ATTR_OPERATION_MODE)
+        if key not in missing
+    })
     _, source = _compute_thermal_power_live(
         power_w=power_w, cop=cop, flow_lmin=flow_lmin,
         dt_k=dt_k, rps=rps,
@@ -385,7 +400,9 @@ def _attrs_thermal_power_live(
         "input_cop": cop,
         "input_flow_lmin": flow_lmin,
         "input_dt_k": dt_k,
+        "input_dt_signed_k": dt_signed_k,
         "input_rps": rps,
+        "input_operation_mode": input_operation_mode,
         "calculation_source": source,
         "heat_arrival_sample": heat_sample(s, flow=flow_lmin, dt_k=dt_k, rps=rps,
                                            reversed_flow=_flow_reversed(s.attrs, s.mode))
@@ -393,6 +410,11 @@ def _attrs_thermal_power_live(
         **_live_temps(s, c),
         # #623: the last hour of settled heating (Performance card "at its limit")
         "lwt_tracking": _lwt_tracking(c),
+        "hydraulic_observation": getattr(s, "hydraulic_observation", {}),
+        "hydraulics_assisted": getattr(s, "boiler_active", False) is True,
+        "hydraulics_source_unavailable": getattr(s, "hydraulics_source_unavailable", False),
+        "hydraulics_frozen_stop_observed": getattr(s, "hydraulics_frozen_stop_observed", False),
+        "unavailable_hydraulic_inputs": list(getattr(s, "unavailable_hydraulic_inputs", ())),
     }
 
 
@@ -623,13 +645,13 @@ def _compute_quality_today(
     s: DataSnapshot, c: DaikinCycleMLCoordinator
 ) -> float | None:
     """Average of closed cycle scores + live score for open cycle (#316)."""
-    cycles = c.store.cycles_today(_now())
-    closed = [
-        cy.get("quality_score") for cy in cycles
-        if cy.get("quality_score") is not None
-    ]
+    closed = [cy for cy in c.store.cycles_today(_now()) if cy.get("quality_score") is not None]
+    versions = (cy.get("quality_version", LEGACY_QUALITY_VERSION) for cy in closed)
+    if quality_version(versions) == MIXED_QUALITY_VERSION:
+        return None
+    # The low-ΔT rule change only affects completed cycles.
     live = getattr(s, "quality_live", None)
-    scores = list(closed)
+    scores = [cy["quality_score"] for cy in closed]
     if live is not None:
         scores.append(live)
     return _avg(scores)

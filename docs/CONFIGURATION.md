@@ -125,7 +125,7 @@ that reads 0 between runs, makes samples drop silently.
 | Option | Default | Meaning |
 |---|---|---|
 | `good_run_threshold_min` | 45 | Run length for full marks |
-| `good_dt_threshold_k` | 5 | ΔT for full marks (also the Efficiency card's target, 2-15 K) |
+| `good_dt_threshold_k` | 5 | Peak ΔT scoring reference (also the Efficiency card's default target, 2–15 K). A shortfall reduces the score proportionally; it does not establish a hydraulic fault or equipment minimum. |
 | `good_off_threshold_min` | 20 | Pause for full marks |
 | `target_cycles_per_day` | 8 | Used in the advice |
 | `buh_penalty_legionella_waived` | on | No backup-heater penalty on legionella runs |

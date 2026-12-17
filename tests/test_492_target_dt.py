@@ -48,8 +48,15 @@ def out() -> dict:
 
 @node
 def test_card_uses_the_integration_target_unless_its_own_option_is_set(out):
-    live = _text(out["cases"]["integration_4"]["html"]["live"])
-    assert "(your target 4 K)" in live and "(your target 5 K)" not in live
-    assert "Your target is 4 K" in live                             # help text
-    assert "(your target 6 K)" in _text(out["cases"]["card_wins"]["html"]["live"])
-    assert "(your target 5 K)" in _text(out["cases"]["none"]["html"]["live"])
+    for name, target, band in (
+        ("integration_4", 4, "2.4–7"),
+        ("card_wins", 6, "3.6–9"),
+        ("none", 5, "3–8"),
+    ):
+        case = out["cases"][name]
+        assert case["v"]["water"] == ["info", "w_dt_in_band"], name
+        live = _text(case["html"]["live"])
+        assert f"within the comparison band ({band} K; your target {target} K)" in live, name
+        assert f"Your target is {target} K" in live, name
+        if target != 5:
+            assert "your target 5 K" not in live, name

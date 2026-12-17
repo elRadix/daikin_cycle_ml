@@ -113,6 +113,12 @@
 - Identify P1/P2 bridge-calculated heat correctly in COP diagnostics without
   changing the COP calculation or field eligibility (#1072).
 
+- Show water ΔT as an observation and withhold pump-speed advice based on
+  ΔT alone. Preserve reported zero flow and configured minimum-flow warnings
+  when the operating state and readings support them (#1173).
+- Stop penalizing low heating ΔT alone in scores and ML alerts. Distinguish
+  old and new scoring rules in historical comparisons (#1173).
+
 - Exclude contradictory idle intervals from offline room forecast scores when
   the same outcome reports positive delivered heat (#832).
 

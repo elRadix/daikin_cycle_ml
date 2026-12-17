@@ -1,5 +1,11 @@
 # Changelog — Daily Summary Card (native)
 
+## [1.7.4] - 2026-12-17
+
+### Fixed
+
+- Distinguish scores calculated with different heating ΔT rules (#1173).
+
 ## [1.7.3] - 2026-12-15
 
 ### Changed

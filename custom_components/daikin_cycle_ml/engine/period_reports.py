@@ -18,6 +18,7 @@ from typing import Any
 from . import day_expect, savings, solar_share
 from .building_day import day_fields as building_day_fields
 from .physics import cop_accept_ceiling
+from .quality_scorer import LEGACY_QUALITY_VERSION, quality_version
 
 MODES: tuple[str, ...] = ("heating", "dhw", "cooling")
 ALL = "all"
@@ -185,6 +186,7 @@ def build_mode_row(src: Mapping[str, Any], *, sample_interval_s: float) -> dict[
         # #605: no closed run on the day (NULL) is unknown, not 0 min
         "run_max_min": _r(_div(_num(ds.get("duration_max")), 60.0), 1),
         "run_min_min": _r(_div(_num(ds.get("duration_min")), 60.0), 1),
+        "quality_version": ds.get("quality_version", LEGACY_QUALITY_VERSION),
         "quality_mean": _r(_div(float(ds.get("quality_sum") or 0), float(cycles)), 1),
         "dt_max_mean": _r(_div(float(ds.get("dt_max_sum") or 0), float(cycles)), 2),
         "rps_mean": _r(_div(float(ds.get("rps_sum") or 0), float(cycles)), 1),
@@ -304,6 +306,14 @@ def check_outlier(cop: float | None, t_out: float | None,
     return abs(cop - med) > OUTLIER_MAD * mad * 1.4826
 
 
+def report_quality_version(rows: Iterable[Mapping[str, Any]]) -> int:
+    """Carry the scoring rules of contributing rows, including mixed days."""
+    return quality_version(
+        row.get("quality_version", LEGACY_QUALITY_VERSION)
+        for row in rows if row.get("quality_mean") is not None
+    )
+
+
 def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Mapping[str, Any],
                   temps: Mapping[str, Mapping[str, Any]], day_len_s: float) -> dict[str, Any]:
     """The whole-day row: sums of the modes plus weather, events, coverage."""
@@ -333,6 +343,7 @@ def build_all_row(day: str, modes: Mapping[str, Mapping[str, Any]], day_src: Map
         "runtime_s": int(runtime), "cycles": int(tot("cycles")), "runs": int(tot("runs")),
         "duty_pct": _r(100.0 * runtime / day_len_s, 1) if day_len_s else None,
         "run_mean_min": _r(_div(runtime / 60.0, tot("runs")), 1),
+        "quality_version": report_quality_version(modes.values()),
         "quality_mean": _r(wavg("quality_mean", "cycles"), 1),
         "rps_mean": _r(wavg("rps_mean", "cycles"), 1),
         "lwt_mean": _r(wavg("lwt_mean", "runtime_s"), 1),
@@ -448,6 +459,7 @@ def aggregate(days: Sequence[Mapping[str, Any]], *, n_days_in_period: int) -> di
         "cop_el_kwh": _r(v_el, 2),
         "runtime_h": _r(runtime / 3600.0, 1), "cycles": int(s(with_data, "cycles")), "runs": int(runs),
         "run_mean_min": _r(runtime / 60.0 / runs, 1) if runs else None,
+        "quality_version": report_quality_version(d["data"] for d in with_data),
         "quality_mean": _r(wmean("quality_mean", "cycles"), 1),
         "lwt_mean": _r(wmean("lwt_mean", "runtime_s"), 1),
         "return_mean": _r(wmean("return_mean", "runtime_s"), 1),

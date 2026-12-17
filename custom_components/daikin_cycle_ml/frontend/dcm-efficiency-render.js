@@ -37,11 +37,18 @@
     };
   }
 
+  function verdictTemplate(x, V, f) {
+    // The exact flow comparison already selected the warning. Do not print
+    // "7 is below 7" when both values round to the same displayed number.
+    if (x.k === "h_below_min" && f.n2(x.p.flow) === f.n2(x.p.min)) return V.h_below_min_rounded;
+    return V[x.k] || V.none;
+  }
+
   function verdict(a, key, V, t, f) {
     const x = a[key];
     if (!x) return "";
     return `<div class="vd ${x.lvl}" data-vd="${key}" data-k="${x.k}"><span class="vi" role="img" aria-label="${P.data.esc(t["lvl_" + x.lvl])}" title="${P.data.esc(t["lvl_" + x.lvl])}">${LVL_ICON[x.lvl]}</span>`
-      + `<span>${P.data.esc(f.fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}</span></div>`;
+      + `<span>${P.data.esc(f.fill(verdictTemplate(x, V, f), x.p, SIGNED[x.k]))}</span></div>`;
   }
 
   /* the worst level of the given checks, for a row's dot ("" when all good) */
@@ -71,17 +78,18 @@
         : `<span class="chip ${lvl}">${status}</span>`) + "</footer>";
   }
 
-  function hero(m, t, f) {
+  function hero(m, a, t, f) {
     const L = m.live, C = P.charts.C, esc = P.data.esc;
     const mode = L.defrost ? t.defrost : L.buh ? t.buh : L.mode ? t[L.mode] : null;
     const cop = L.cop10 !== null ? L.cop10 : L.cop;
-    const running = L.running ? t.running + (mode ? " · " + mode : "") : t.idle;
+    const compressorShownRunning = L.running && !L.compressorOffWithoutAux;
+    const running = compressorShownRunning ? t.running + (mode ? " · " + mode : "") : a.compressor.k === "c_unconfirmed" ? "—" : t.idle;
     const power = L.power10 !== null ? L.power10 : L.power, heat = L.kw10 !== null ? L.kw10 : L.kw;
     return P.ui.lead(t.tab_live, running, t.heat_note) + measures(
       tile(t.lwt, unit(L.lwt, f.n1, "°C")) + tile(t.flow, unit(L.flow, f.n1, "l/min")) + tile(t.dt, unit(L.dt, f.n1, "K")), "three")
-      + `<div class="eff-live-support"><span><b>${esc(L.running ? f.n1(cop) : "—")}</b> ${esc(t.cop10)}</span>`
+      + `<div class="eff-live-support"><span><b>${esc(compressorShownRunning ? f.n1(cop) : "—")}</b> ${esc(t.cop10)}</span>`
       + `<span><b>${esc(unit(power, f.n0, "W"))}</b> ${esc(t.elec)}</span>`
-      + `<span><b style="color:${C.lwt}">${esc(unit(heat, f.n2, "kW"))}</b> ${esc(t.heat_out)}</span></div>`;
+      + `<span><b style="color:${C.lwt}">${esc(unit(L.running ? heat : null, f.n2, "kW"))}</b> ${esc(t.heat_out)}</span></div>`;
   }
 
   /* Liquid − LWT axis: at least −2…10 K, widened to what was measured
@@ -280,9 +288,10 @@
     s += (c2?.big || "") + measures(tile(t.tile_now, unit(L.lwt, f.n1, "°C")) + tile(t.tile_save, unit(m.advice.saving, f.n1, "%")));
     s += P.ui.sec(ui, "curve-24h", t.strip24, "", "", P.charts.strip24(m.day, t, (ms) => f.time(ms)));
     const cop = L.cop10 !== null ? L.cop10 : L.cop, car = P.data.carnot(L.lwt, L.out);
-    const eta = cop !== null && car ? cop / car : null;
-    const demand = L.flow !== null && L.dt !== null ? (L.flow / 60) * 4.186 * L.dt : null;
-    const supply = L.power !== null && L.cop !== null ? (L.power * L.cop) / 1000 : null;
+    const hpRunning = L.running && !L.compressorOffWithoutAux;
+    const eta = hpRunning && cop !== null && car ? cop / car : null;
+    const demand = P.assess.heatBalanceDemand(L);
+    const supply = hpRunning && L.power !== null && L.cop !== null ? (L.power * L.cop) / 1000 : null;
     const T = m.today, share = T.runtime_s > 0 && T.defrost_s !== null ? (T.defrost_s / T.runtime_s) * 100 : null;
     let e = `<div class="panels"><div class="panel"><div class="tl">${esc(t.carnot)}</div><div class="tv">${esc(eta === null ? "—" : f.n0(eta * 100) + " %")}</div>`
       + P.charts.gauge(eta === null ? null : eta * 100, 100, "#8E2463") + `<div class="ts">max COP ${esc(f.n1(car))}</div></div>`
@@ -318,7 +327,7 @@
     /* alt: the diagnosis' own wording of a check; a held curve advice says so */
     const item = (x, alt) => `<li class="vd ${x.lvl}" data-todo="${x.key}"><span class="vi">${LVL_ICON[x.lvl]}</span>`
       + `<span>${x.key === "advice" && hold ? esc(D.dx_held) + " " : ""}`
-      + `${esc(f.fill(alt && alt[x.key] ? D[alt[x.key]] : V[x.k] || V.none, x.p, SIGNED[x.k]))}`
+      + `${esc(f.fill(alt && alt[x.key] ? D[alt[x.key]] : verdictTemplate(x, V, f), x.p, SIGNED[x.k]))}`
       + (x.tab !== "advice" ? ` <button class="go" data-act="tab" data-tab="${x.tab}">${esc(t.todo_see)} ${esc(t["tab_" + x.tab])} ›</button>` : "")
       + `</span></li>`;
     const list = (keys, alt) => keys.map((k) => byKey[k]).filter(Boolean).map((x) => item(x, alt)).join("");
@@ -436,7 +445,7 @@
 
   function renderHelp(m, a, V, t, f, tab, open) {
     const esc = P.data.esc, keys = a.tabs[tab] || [];
-    const now = keys.map((k) => a[k]).filter(Boolean).map((x) => `<li class="${x.lvl}">${LVL_ICON[x.lvl]} ${esc(f.fill(V[x.k] || V.none, x.p, SIGNED[x.k]))}</li>`).join("");
+    const now = keys.map((k) => a[k]).filter(Boolean).map((x) => `<li class="${x.lvl}">${LVL_ICON[x.lvl]} ${esc(f.fill(verdictTemplate(x, V, f), x.p, SIGNED[x.k]))}</li>`).join("");
     return `<div class="help"><button class="hh" data-act="help" aria-expanded="${open}">💡 ${esc(t.help_title)} <span>${open ? "▾" : "▸"}</span></button>`
       + (open ? `<div class="hb">` + (now ? `<div class="tl">${esc(t.help_now)}</div><ul>${now}</ul>` : "")
         + (t["h_" + tab] || []).map((p) => `<p>${esc(f.fill(p, helpVals(m)))}</p>`).join("") + `</div>` : "") + `</div>`;
@@ -465,7 +474,7 @@
         + `<span class="ti" aria-hidden="true">${TAB_ICON[k]}</span><span class="tn">${k === "eff" ? `<span class="eff-long-name">${esc(t.tab_eff)}</span><span class="eff-short-name">COP</span>` : esc(t["tab_" + k])}`
         + (lv === "bad" || lv === "watch" ? `<i class="tdot ${lv}" role="img" aria-label="${esc(t["lvl_" + lv])}"></i>` : "") + `</span></button>`).join("")
       + `</div><div class="body" id="eff-panel" role="tabpanel" aria-labelledby="eff-tab-${tab}" data-eff-panel="${tab}">`;
-    if (tab === "live") s += hero(m, t, f) + renderLive(m, a, V, t, f, ui, config);
+    if (tab === "live") s += hero(m, a, t, f) + renderLive(m, a, V, t, f, ui, config);
     else if (tab === "today") s += renderToday(m, a, V, t, f, ui);
     else if (tab === "eff") s += renderEff(m, a, V, t, f, ui);
     else if (tab === "curve") s += renderCurve(m, a, V, t, f, ui);

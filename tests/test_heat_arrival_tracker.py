@@ -245,19 +245,23 @@ def test_existing_power_sensor_keeps_its_value_and_publishes_separate_measured_e
 
     monkeypatch.setattr(sensor, "_live_temps", lambda _s, _c: {})
     monkeypatch.setattr(sensor, "_lwt_tracking", lambda _c: None)
-    monkeypatch.setattr(sensor, "_flow_from_attrs", lambda _a: 15.0)
-    monkeypatch.setattr(sensor, "_dt_from_attrs", lambda _a: 4.0)
-    monkeypatch.setattr(sensor, "_rps_from_attrs", lambda _a: 30.0)
+    from custom_components.daikin_cycle_ml.const import (
+        ATTR_FLOW_SENSOR, ATTR_INLET_WATER_R4T, ATTR_INV_FREQUENCY_RPS, ATTR_LEAVING_WATER_BEFORE_BUH,
+    )
+    # Exercise the signed and absolute paths with the same reported temperatures (#1173).
+    water = {ATTR_FLOW_SENSOR: 15.0, ATTR_INV_FREQUENCY_RPS: 30.0,
+             ATTR_LEAVING_WATER_BEFORE_BUH: 35.0, ATTR_INLET_WATER_R4T: 31.0}
     source_id = "sensor.bridge"
     coordinator = SimpleNamespace(indoor_temp_entity="sensor.room",
                                   options={tracker.CONF_OUTDOOR_SENSOR: "sensor.out"},
                                   hass=SimpleNamespace(states={source_id: _state(1199, "ok")}))
-    snap = SimpleNamespace(power_w=1000.0, cop=3.0, attrs={}, state="running", mode="heating",
+    snap = SimpleNamespace(power_w=1000.0, cop=3.0, attrs=water, state="running", mode="heating",
                            last_sample_ts=1200, last_success_ts=1199, source_entity_ids=(source_id,))
     attrs = sensor._attrs_thermal_power_live(snap, coordinator)
     assert attrs["calculation_source"] == "power_cop"
     assert sensor._value_thermal_power_live(snap, coordinator) == 3.0
     assert attrs["heat_arrival_sample"] == (9, 4.186)
+    assert attrs["input_dt_signed_k"] == attrs["input_dt_k"] == 4.0
 
     coordinator.indoor_temp_entity = ""
     assert sensor._attrs_thermal_power_live(snap, coordinator)["heat_arrival_sample"] is None

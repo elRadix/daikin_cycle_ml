@@ -136,6 +136,9 @@ def evaluate_behaviour(
 
     sc, alert = baseline.observe(mode, values, outdoor, learn=learn)
     if not sc.z:
+        if sc.lower_heating_dt:
+            return AnomalyResult(False, SEV_NORMAL, 0.0, None, 0.0, "Lower heating ΔT alone",
+                                 {"reason": "lower_heating_dt", "n": baseline.sample_count(mode)})
         return AnomalyResult(
             is_anomaly=False, severity=SEV_NORMAL,
             max_abs_z=0.0, top_dim=None, top_dim_value=0.0,

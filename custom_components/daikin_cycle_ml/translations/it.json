@@ -74,7 +74,7 @@
         "title": "Soglie di qualità",
         "data": {
           "good_run_threshold_min": "Soglia ciclo buono",
-          "good_dt_threshold_k": "Soglia ΔT buono",
+          "good_dt_threshold_k": "Riferimento ΔT per il punteggio",
           "good_off_threshold_min": "Soglia pausa buona",
           "target_cycles_per_day": "Obiettivo cicli al giorno",
           "buh_penalty_legionella_waived": "Nessuna penalità resistenza ausiliaria per cicli antilegionella"
@@ -82,7 +82,7 @@
         "description": "Soglie usate per valutare un ciclo da 0 a 100. Il raggiungimento della soglia evita penalità.\n\n- **Ciclo buono** (predefinito 45 min): durata ≥ soglia = punteggio pieno. Sotto: −30 punti.\n- **ΔT buono** (predefinito 5,0 K): ΔT minimo per il punteggio pieno. Sotto: −20 punti.\n- **Pausa buona** (predefinito 20 min): pausa minima per il punteggio pieno. Sotto: −20 punti.\n- **Obiettivo cicli/giorno** (predefinito 8): obiettivo di efficienza, usato nei consigli basati sui rapporti.",
         "data_description": {
           "good_run_threshold_min": "Durata pari o superiore assegna il punteggio pieno. Predefinito 45 min. Sotto = -30 punti.",
-          "good_dt_threshold_k": "ΔT minimo (K) per il punteggio pieno. Predefinito 5,0 K. Sotto = -20 punti.",
+          "good_dt_threshold_k": "Nei nuovi cicli di riscaldamento degli ambienti, un ΔT basso da solo non costa punti. Nelle altre modalità il ΔT massimo viene confrontato con questo riferimento (5,0 K predefiniti). Al di sotto, il punteggio perde fino a 20 punti in proporzione allo scarto. Non è un minimo per l’impianto né un motivo per modificare la velocità della pompa.",
           "good_off_threshold_min": "Pausa minima per il punteggio pieno. Predefinito 20 min. Sotto = -20 punti.",
           "target_cycles_per_day": "Obiettivo di cicli al giorno per un funzionamento efficiente. Predefinito 8. Usato per i consigli basati sui rapporti.",
           "buh_penalty_legionella_waived": "La disinfezione settimanale antilegionella usa intenzionalmente la resistenza ausiliaria: non ridurre il punteggio di qualità di quei cicli ACS."
@@ -461,13 +461,13 @@
             "name": "Punteggio di qualità",
             "data": {
               "good_run_threshold_min": "Soglia ciclo buono",
-              "good_dt_threshold_k": "Soglia ΔT buono",
+              "good_dt_threshold_k": "Riferimento ΔT per il punteggio",
               "good_off_threshold_min": "Soglia pausa buona",
               "target_cycles_per_day": "Obiettivo cicli al giorno"
             },
             "data_description": {
               "good_run_threshold_min": "Durata pari o superiore assegna il punteggio pieno. Predefinito 45 min.",
-              "good_dt_threshold_k": "ΔT minimo (K) per il punteggio pieno. Predefinito 5,0 K.",
+              "good_dt_threshold_k": "Nei nuovi cicli di riscaldamento degli ambienti, un ΔT basso da solo non costa punti. Nelle altre modalità il ΔT massimo viene confrontato con questo riferimento (5,0 K predefiniti). Al di sotto, il punteggio perde fino a 20 punti in proporzione allo scarto. Non è un minimo per l’impianto né un motivo per modificare la velocità della pompa.",
               "good_off_threshold_min": "Pausa minima per il punteggio pieno. Predefinito 20 min.",
               "target_cycles_per_day": "Obiettivo di efficienza usato nei consigli basati sui rapporti. Predefinito 8."
             }
