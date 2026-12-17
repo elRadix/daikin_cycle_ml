@@ -30,12 +30,15 @@
     return index === -1 ? 0 : Math.sign(first[index] - second[index]);
   }
 
-  async function load(hass, catalog) {
+  async function load(hass, catalog, previous) {
     // All supported catalog domains have independent failure states.
     const domains = DOMAINS.filter(domain => entries(catalog).some(([, row]) => row && row.domain === domain));
     const admin = hass?.user?.is_admin === true;
     const result = await Promise.all(domains.map(async domain => {
       if (!admin) return [domain, { status: "admin_required", files: {} }];
+      // Planner supplies the previous result only within the same entry, user and catalog.
+      const cached = previous?.domains?.[domain];
+      if (cached?.status === "ready") return [domain, cached];
       try {
         const files = await hass.callWS({ type: "blueprint/list", domain });
         if (isRecord(files)) return [domain, { status: "ready", files }];

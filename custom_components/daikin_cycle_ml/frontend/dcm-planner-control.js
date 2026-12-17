@@ -35,6 +35,7 @@
       sensorMissing: "This heat pump’s control data is unavailable.",
       admin: "An administrator can review the local blueprint inventory.",
       loading: "Reading Home Assistant…",
+      retryInventory: "Retry inventory",
       readFailed: "Home Assistant couldn’t return this information.",
       noApply: "Local YAML could not be verified. No update is applied here.",
       preview: "Preview",
@@ -88,6 +89,7 @@
       sensorMissing: "De regelgegevens van deze warmtepomp zijn niet beschikbaar.",
       admin: "Een beheerder kan de lokale blueprintlijst bekijken.",
       loading: "Home Assistant uitlezen…",
+      retryInventory: "Inventaris opnieuw ophalen",
       readFailed: "Home Assistant kon deze gegevens niet ophalen.",
       noApply: "De lokale YAML kon niet worden gecontroleerd. Hier wordt niets bijgewerkt.",
       preview: "Voorbeeld",
@@ -141,6 +143,7 @@
       sensorMissing: "Les données de pilotage de cette pompe à chaleur sont indisponibles.",
       admin: "Un administrateur peut consulter les blueprints locaux.",
       loading: "Lecture de Home Assistant…",
+      retryInventory: "Réessayer l’inventaire",
       readFailed: "Home Assistant n’a pas pu fournir ces informations.",
       noApply: "Le YAML local n’a pas pu être vérifié. Aucune mise à jour n’est appliquée ici.",
       preview: "Aperçu",
@@ -194,6 +197,7 @@
       sensorMissing: "I dati di controllo di questa pompa di calore non sono disponibili.",
       admin: "Un amministratore può consultare i blueprint locali.",
       loading: "Lettura di Home Assistant…",
+      retryInventory: "Riprova a caricare l’inventario",
       readFailed: "Home Assistant non ha potuto fornire queste informazioni.",
       noApply: "Impossibile verificare lo YAML locale. Qui non viene applicato alcun aggiornamento.",
       preview: "Anteprima",
@@ -720,6 +724,8 @@
       + (check ? background(m, check) : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`);
   }
 
+  const incomplete = pc => ["unavailable", "partial"].includes(pc.inventory?.status);
+
   function sync(card, m, entry) {
     const hass = card._hass, attributes = m.control?.attributes || {}, catalog = attributes.blueprint_catalog || {};
     const admin = hass?.user?.is_admin === true && hass.connected !== false;
@@ -728,14 +734,17 @@
     if (card._pc?.key !== key) card._pc = { key, entry, admin, sensor: m.ids.cycle_state, inventory: null, request: null };
     const pc = card._pc, api = manager();
     m.pc = pc;
-    if (pc.tab !== m.tab && m.tab === "control" && pc.inventory?.status === "unavailable") pc.inventory = null;
+    const retry = incomplete(pc) && (pc.tab !== m.tab || pc.retry);
+    pc.retry = false;
     if (m.tab !== "control") pc.profile = null;
     pc.tab = m.tab;
     if (api && pc.inventory) m.pcReview = api.review(pc.inventory, catalog, attributes.blueprints || {}, {held: attributes.held});
-    if (m.tab !== "control" || !api || !admin || !entry || !pc.sensor || !Object.keys(catalog).length || pc.inventory || pc.loading) return;
+    if (m.tab !== "control" || !api || !admin || !entry || !pc.sensor || !Object.keys(catalog).length || (pc.inventory && !retry) || pc.loading) return;
     pc.loading = true;
-    api.load(hass, catalog).then((value) => { pc.inventory = value; }, () => {
-      pc.inventory = {status: "unavailable", domains: {}};
+    api.load(hass, catalog, pc.inventory).then((value) => {
+      if (card._pc === pc) pc.inventory = value;
+    }, () => {
+      if (card._pc === pc) pc.inventory ??= {status: "unavailable", domains: {}};
     }).finally(() => { pc.loading = false; if (card._pc === pc) card._draw(true); });
   }
 
@@ -889,6 +898,8 @@
         + `<small>${esc([r.localVersion, r.availableVersion].filter(Boolean).join(" → "))}</small></span>`
         + `<span class="pc-chip" data-pc-mode="${r.status === "update_available" ? "preview" : "off"}">${esc(get(t.version, r.status) || t.version.unavailable)}</span></li>`).join("")}</ul>` : "";
     const inventory = !m.control ? t.sensorMissing : !pc.admin ? t.admin : pc.loading ? t.loading : t.readFailed;
+    const retry = pc.admin && incomplete(pc)
+      ? `<button type="button" class="pc-action" data-pc-retry${pc.loading ? " disabled" : ""}>${esc(pc.loading ? t.loading : t.retryInventory)}</button>` : "";
     const more = candidates.filter((id) => id !== pick);
     const legacy = (nativeText[m.lang] || nativeText.en).legacy;
     if (pc.profile && nativeStatus(m) && pc.admin) {
@@ -901,7 +912,7 @@
       + `<div class="pc-hub"><section class="pc-hero"><small>${esc(t.title)}</small><h3>${esc(fill(t.summary, {n: installed.length}))}`
       + (updates ? " · " + esc(fill(t.updates, {n: updates})) : "") + `</h3><p title="${esc(status)}">${esc(manage)} ${esc(t.ha)}</p>`
       + `<details class="pc-update" data-pc-disclosure="updates"${open("updates")}><summary class="pc-action pc-action-primary">${esc(updates ? fill(reviewAll, {n: updates}) : t.review)} <span aria-hidden="true">→</span></summary>`
-      + `<div class="pc-update-panel"><div class="pc-update-head"><small>${esc(metadata)}</small><b>${esc(reviewHeading)}</b></div>${versions || esc(inventory)}<p>${esc(t.noApply)}</p></div></details></section>`
+      + `<div class="pc-update-panel"><div class="pc-update-head"><small>${esc(metadata)}</small><b>${esc(reviewHeading)}</b></div>${versions || esc(inventory)}${retry}<p>${esc(t.noApply)}</p></div></details></section>`
       + `<section><h4>${esc(t.linked)}</h4>${linked || `<p class="pc-note">${esc(m.control ? t.none : t.sensorMissing)}</p>`}</section>`
       + (pick ? `<section><h4>${esc(t.next)}<small>${esc(one)}</small></h4>${candidate(pick)}</section>` : "")
       + (more.length ? `<details class="pc-more" data-pc-disclosure="more"${open("more")}><summary><b>${esc(t.more)}</b><small>${esc(collapsed)} ›</small></summary>${more.map(candidate).join("")}</details>` : "")
@@ -915,6 +926,14 @@
     return `<footer class="pc-footer"><button class="pc-link" type="button" data-pc-diagnostics>${P.model.esc(label)} <span aria-hidden="true">↗</span></button></footer>`;
   }
   function click(card, el) {
+    if (el.hasAttribute("data-pc-retry")) {
+      const pc = card._pc;
+      if (card._m.tab === "control" && pc?.admin && !pc.loading && incomplete(pc)) {
+        pc.retry = true;
+        card._draw(true);
+      }
+      return true;
+    }
     if (el.hasAttribute("data-pc-profile")) {
       const pc = card._pc, id = el.getAttribute("data-pc-profile");
       if (!pc?.admin || card._m?.tab !== "control" || card._hass?.user?.is_admin !== true

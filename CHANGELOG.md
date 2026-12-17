@@ -152,6 +152,11 @@
 
 ### Fixed
 
+- Planner & Control retries failed blueprint inventory reads on request
+  or when Control reopens, keeping successful results (#1025).
+- Hour details show measured and forecast tank temperatures separately,
+  label solar forecasts and identify saved inputs (#1051). UTC offsets
+  distinguish repeated and skipped local hours (#1052).
 - Native Control checks signed device reports during supervised trials.
   Comfort Trim honors release and rollback requests while preserving Ask
   approval and write limits. Managed removal pauses when its configuration

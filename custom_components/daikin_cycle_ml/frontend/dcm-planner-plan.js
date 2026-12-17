@@ -306,13 +306,19 @@
     if (temps.some((q) => q.src === "measured")) keys.push(legend("outside measured", value(m, "measured")));
     for (const kind of new Set(rows.filter((r) => r.kind !== "ask").map((r) => r.kind))) keys.push(legend("action", kind === "scheduled" ? value(m, "schedule") : m.T.td.kind[kind], KIND[kind]));
     const details = [];
+    let selectedLabel;
     if (selected) {
+      const window = P.model.hourWindow(selected.ts, m.hhmm);
+      selectedLabel = window.from === selected.label ? selected.label : P.model.fill(m.T.hour_title, window);
+      const cache = kind => P.model.cacheNote(tl, selected.ts, kind, m.T);
       const active = rows.filter((r) => r.start < selected.ts + 3600 && (r.end ?? r.start + 1) > selected.ts);
       for (const r of active) details.push(r.kind === "scheduled" ? value(m, "schedule") : r.kind === "ask" ? value(m, "ask") + ": " + r.action : m.T.td.kind[r.kind]);
       const p = tl.price[selected.i], pv = tl.solar.find((r) => r.ts === selected.ts);
-      if (p?.v !== null && p?.v !== undefined) details.push(rate(m, p.v));
-      if (pv && pv.kw !== null) details.push(value(m, "pv") + ": " + fmt(pv.kw, 1, m) + " kW");
-      if (hour?.v !== null && hour?.v !== undefined) details.push(fmt(hour.v, 1, m) + " °C · " + value(m, hour.src === "measured" ? "measured" : "forecast"));
+      if (p?.v !== null && p?.v !== undefined) details.push(rate(m, p.v) + cache("price"));
+      if (pv && pv.kw !== null) details.push(value(m, "pv") + ": " + fmt(pv.kw, 1, m) + " kW" + cache("pv"));
+      for (const row of P.model.tankRows(tl, selected.ts, m.T, m.hhmm, m.lang)) details.push(row.join(" · "));
+      if (hour?.v !== null && hour?.v !== undefined) details.push(fmt(hour.v, 1, m) + " °C · " + value(m, hour.src === "measured" ? "measured" : "forecast")
+        + (hour.src === "forecast" && hour.provider?.temperature == null ? cache("weather") : ""));
       if (hour?.provider) {
         const w = hour.provider, c = conditionName(m, w.condition), forecast = [];
         if (c) forecast.push(c);
@@ -333,7 +339,7 @@
     return `<section class="plan-page${m.narrow ? " plan-narrow" : ""}"><div class="plan-head"><h3>${label(tomorrow ? "titleTomorrow" : "titleToday")}</h3><div class="plan-days">${btn("today", "today")}${m.planOutlook ? btn("tomorrow", "tomorrow") : ""}</div></div>`
       + `<div class="plan-tiles">${tiles}</div><div class="plan-daily">${detail(dailyCaption("today", m.tl.start), weatherText(wx?.today))}${detail(dailyCaption("tomorrow", m.tl.end), weatherText(wx?.tomorrow))}</div>`
       + `<div class="plan-chart">${svg(m, temps, rows)}<div class="plan-legend">${keys.join("")}</div>${picker}`
-      + (selected ? `<div class="plan-hour"><b>${E(selected.label)}</b><span>${E(details.join(" · ") || m.T.none)}</span></div>` : "")
+      + (selected ? `<div class="plan-hour"><b>${E(selectedLabel)}</b><span>${E(details.join(" · ") || m.T.none)}</span></div>` : "")
       + (wx ? `<p class="muted">${label("weatherSource")}: ${E(wx.label)}</p>` : "")
       + `</div><div class="plan-table-block"><h4>${label("actions")}</h4>${table}</div>`
       + (tomorrow ? "" : `<details class="tlx plan-legacy" data-plan-more${m.planMoreOpen ? " open" : ""}><summary>${label("more")}</summary>${P.views.renderPlan(m)}</details>`)
