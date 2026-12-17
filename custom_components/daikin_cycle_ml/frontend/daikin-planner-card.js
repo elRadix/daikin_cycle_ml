@@ -146,10 +146,10 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.21.0";
+  const CARD_VERSION = "2.22.0";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
-  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour"];
+  const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan"];
   const NARROW_PX = 600;                                   /* #672: phone layout below 600 px of card width */
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
 
@@ -207,9 +207,11 @@
       disconnectedCallback() {
         P.tour.leave(this);
         P.tour.release(this);
+        P.plan.release(this);
         P.control.resetPanel(this);
         window.removeEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
         clearTimeout(this._hwExpiry);
+        clearTimeout(this._todayExpiry);
         if (this._ro) { this._ro.disconnect(); this._ro = null; }
       }
 
@@ -217,7 +219,7 @@
         if (!this._config || !this._hass) return;
         if (!this.shadowRoot) {
           this.attachShadow({ mode: "open" });
-          this.shadowRoot.innerHTML = `<style>${P.styles}</style><ha-card><div id="root"></div></ha-card>`;
+          this.shadowRoot.innerHTML = `<style>${P.styles}${P.views?.summaryCss?.() || ""}${P.plan.style}</style><ha-card><div id="root"></div></ha-card>`;
           const diagBox = document.createElement("div");
           diagBox.hidden = true; // Settings owns the export controls, including during lazy setup.
           this.shadowRoot.querySelector("ha-card").appendChild(diagBox);
@@ -226,7 +228,10 @@
           /* #588: the Setup tab (dcm-setup.js) mounts on the next redraw once loaded */
           if (window.addEventListener) window.addEventListener("dcm-setup-ready", () => { this._sig = null; this._draw(); }, { once: true });
           this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
-          this.shadowRoot.addEventListener("keydown", (ev) => P.tour.keydown(this, ev));
+          this.shadowRoot.addEventListener("keydown", (ev) => {
+            P.tour.keydown(this, ev);
+            if (!ev.defaultPrevented) this._tabKey(ev);
+          });
           /* #672: the Settings draft follows typing; a change redraws (dirty mark, band preview) */
           const typed = (ev, redraw) => { const t = ev.composedPath ? ev.composedPath()[0] : ev.target; if (t && t.getAttribute) P.settings.input(this, t, redraw); };
           this.shadowRoot.addEventListener("input", (ev) => typed(ev, false));
@@ -235,18 +240,21 @@
             if (t && t.hasAttribute && t.hasAttribute("data-plan-hour")) {
               this._set({ hour: t.value === "" ? null : Number(t.value) });
             } else if (t && t.hasAttribute && t.hasAttribute("data-advice-kind")) {
-              this._set({ adviceKind: t.value, advicePage: 0 });
+              this._set({ adviceKind: t.value, adviceStatus: "", advicePage: 0 });
+            } else if (t && t.hasAttribute && t.hasAttribute("data-advice-status")) {
+              this._set({ adviceStatus: t.value, advicePage: 0 });
             } else typed(ev, true);
           });
         }
         const ids = M.resolveEntities(this._hass, this._config);
         if (this._adviceEntry !== ids.control) {
           this._adviceEntry = ids.control;
-          Object.assign(this._ui, { adviceKind: "", advicePage: 0, adviceReplaced: false });
+          Object.assign(this._ui, { adviceKind: "", adviceStatus: "", advicePage: 0, adviceReplaced: false });
         }
         const entry = dcmDiagEntry(this._hass, ids);
         P.settings.syncEntry(this, entry);
         const st = ids.plan && this._hass.states[ids.plan];
+        const weather = this._hass.states[st?.attributes?.weather_entity];
         const sv = ids.savings && this._hass.states[ids.savings];
         const hw = ids.dhw_usage && this._hass.states[ids.dhw_usage];
         const hc = ids.heat_cost_total && this._hass.states[ids.heat_cost_total];      /* #672: the cost lines refresh too */
@@ -259,8 +267,12 @@
         const hwReg = ids.dhw_usage && this._hass.entities && this._hass.entities[ids.dhw_usage];
         const hwEntry = hwReg && (hwReg.config_entry_id || dcmDiagEntry(this._hass, { dhw_usage: ids.dhw_usage }));
         const boostEntry = user && user.is_admin === true && typeof hwEntry === "string" && hwEntry ? hwEntry : null;
-        const sig = JSON.stringify([this._hass.connected, ids.cycle_state, ids.control, this._hass.states[ids.cycle_state]?.state, this._hass.entities?.[ids.control]?.config_entry_id]) + JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
-          + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
+        const cycle = ids.cycle_state && this._hass.states[ids.cycle_state];
+        const liveFlags = ["source_stale", "defrost_active", "dhw_active"]
+          .map((key) => this._hass.states[cycle?.attributes?.entity_map?.binary_sensor?.[key]]?.state);
+        const sig = JSON.stringify([this._hass.connected, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
+          cycle?.last_reported, liveFlags, this._hass.entities?.[ids.control]?.config_entry_id]) + JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
+          + "#" + (weather?.last_updated || "-") + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
         if (!force && sig === this._sig) return;
         this._sig = sig;
@@ -292,6 +304,11 @@
         if (this.isConnected && ["water", "today"].includes(this._m.tab) && Number.isFinite(waterExpiry)) {
           this._hwExpiry = setTimeout(() => this._draw(true), Math.max(50, waterExpiry * 1000 - Date.now() + 50));
         }
+        clearTimeout(this._todayExpiry);
+        const todayExpiry = this._m.tab === "today" ? this._m.today?.live?.expires : null;
+        if (this.isConnected && Number.isFinite(todayExpiry)) {
+          this._todayExpiry = setTimeout(() => this._draw(true), Math.max(50, todayExpiry * 1000 - Date.now() + 50));
+        }
         this._m.stg = this._stg;
         const root = this.shadowRoot.getElementById("root");
         root.setAttribute("lang", this._m.lang);
@@ -300,19 +317,30 @@
           (node) => node.getAttribute("data-hw-disclosure")));
         this._m.settingsOpen = new Set(Array.from(root.querySelectorAll("details[data-settings-disclosure][open]"),
           (node) => node.getAttribute("data-settings-disclosure")));
+        this._m.plannerContextOpen = !!root.querySelector("[data-planner-context][open]");
         this._m.planHistoryOpen = !!root.querySelector("[data-plan-history][open]");
+        this._m.planMoreOpen = !!root.querySelector("[data-plan-more][open]");
         this._m.costDetailsOpen = !!root.querySelector("[data-plan-cost][open]");
         this._m.savingsHistoryOpen = !!root.querySelector("[data-savings-history][open]");
+        this._m.adviceDetailsOpen = new Set(Array.from(root.querySelectorAll("details[data-advice-details][open]"),
+          (node) => node.getAttribute("data-advice-details")));
         this._m.controlOpen = new Set(Array.from(root.querySelectorAll("details[data-pc-disclosure][open]"),
           (node) => node.getAttribute("data-pc-disclosure")));
         const ctlReg = this._hass.entities?.[ids.cycle_state];
         P.control.sync(this, this._m, ctlReg?.config_entry_id || dcmDiagEntry(this._hass, { cycle_state: ids.cycle_state }));
         this._m.tourAvailable = !this.preview && this._m.status === "ok";
         this._m.tour = P.tour.sync(this);
+        if (this._m.status === "ok") {
+          P.plan.prepare(this._m, st?.attributes || {}, this._ui);
+          this._m.planWeather = P.plan.sync(this, this._m, st?.attributes || {});
+        } else P.plan.release(this);
         dcmPatch(root, R.render(this._m));
         P.control.mount(this);
-        const hourPicker = root.querySelector("[data-plan-hour]");
-        if (hourPicker) hourPicker.value = this._ui.hour == null ? "" : String(this._ui.hour);
+        for (const hourPicker of root.querySelectorAll("[data-plan-hour]")) {
+          const index = this._m.tab === "plan" && hourPicker.closest(".plan-page")
+            ? this._m.planHour?.i : this._ui.hour;
+          hourPicker.value = index == null ? "" : String(index);
+        }
         this._diagInfo = { lang: this._m.lang, ids: this._m.ids };
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
@@ -330,6 +358,25 @@
       _focusTab(tab) {
         const b = this.shadowRoot && this.shadowRoot.querySelector(`.tab[data-tab="${tab}"]`);
         if (b && b.focus) b.focus({ preventScroll: true });
+      }
+
+      _tabKey(event) {
+        const tab = event.target?.closest?.(".tab[data-tab]");
+        if (!tab || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const tabs = R.visibleTabs(this._m);
+        const index = tabs.indexOf(tab.dataset.tab);
+        if (index < 0) return;
+        let next;
+        if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = tabs.length - 1;
+        else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          const rtl = getComputedStyle(tab).direction === "rtl";
+          const offset = (event.key === "ArrowRight") !== rtl ? 1 : -1;
+          next = (index + offset + tabs.length) % tabs.length;
+        } else return;
+        event.preventDefault();
+        this._set({ tab: tabs[next], hour: null });
+        this._focusTab(tabs[next]);
       }
 
       _set(patch) {
@@ -374,10 +421,22 @@
         const path = ev.composedPath ? ev.composedPath() : [ev.target];
         for (const el of path) {
           if (!el || !el.getAttribute) continue;
+          const day = el.getAttribute("data-plan-day");
+          if (day === "today" || day === "tomorrow") {
+            this._set({planDay: day, hour: null});
+            this.shadowRoot.querySelector(`[data-plan-day="${day}"]`)?.focus?.({preventScroll: true});
+            return;
+          }
+          const slot = el.getAttribute("data-plan-slot");
+          if (slot !== null) {
+            this._set({hour: Number(slot)});
+            this.shadowRoot.querySelector(".plan-hour")?.scrollIntoView?.({block: "nearest"});
+            return;
+          }
           const tourAction = el.getAttribute("data-tour-action");
           if (tourAction) { P.tour.click(this, tourAction); return; }
           if ((el.getAttribute("data-st") !== null || el.getAttribute("data-stp") !== null) && P.settings.click(this, el)) return;
-          if (el.hasAttribute("data-planner-settings")) {
+          if (el.hasAttribute("data-planner-settings") && !el.hasAttribute("data-tab")) {
             this._set({ tab: this._m.tab === "settings" ? this._previousPlannerTab || "today" : "settings" });
             if (this._m.tab !== "settings") this._focusTab(this._m.tab);
             return;
@@ -398,7 +457,13 @@
             return;
           }
           if (el.hasAttribute("data-advice-toggle")) {
-            this._set({ adviceReplaced: !this._ui.adviceReplaced, advicePage: 0 });
+            this._set({ adviceReplaced: !this._ui.adviceReplaced, adviceStatus: "", advicePage: 0 });
+            return;
+          }
+          const logHour = el.getAttribute("data-log-hour");
+          if (logHour !== null && this._m?.tab === "advice") {
+            this._set({ tab: "plan", planDay: "today", hour: Number(logHour) });
+            this._focusTab("plan");
             return;
           }
           const sp = el.getAttribute("data-sp");                 /* #672: the Savings period */

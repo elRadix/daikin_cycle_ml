@@ -1,0 +1,180 @@
+"""Mounted regression for the Planner's read-only profile setup and editor."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+
+import pytest
+
+from tests import test_652_planner_card as card
+from tests.test_1006_planner_control import CONTROL, SENSOR
+from tests.test_1006_planner_control_parity import _control_home
+from tests.test_native_cards_responsive import _playwright
+
+
+@pytest.mark.skipif(not _playwright(), reason="Playwright unavailable")
+def test_planner_setup_and_friendly_profile():
+    """The editor is reachable in Control and carries only advisory preferences."""
+    fixture, _ = _control_home()
+    fixture["states"][SENSOR]["attributes"]["automation"] = {
+        "room_setpoint_c": 21,
+        "room_setpoint_source": "controller",
+    }
+    fixture["states"][CONTROL]["attributes"]["native_control"].update(
+        preferences={"imported": 1},
+        settings_status="deferred",
+        migration_phases={"smart_hot_water": "legacy"},
+    )
+    fixture["states"][CONTROL]["attributes"]["blueprints"]["automation.smart_water"]["enabled"] = True
+    data = {
+        "files": [str(card.FRONT / name) for name in [*card.FILES, "dcm-native-commission.js"]],
+        "fixture": fixture,
+        "control": CONTROL,
+        "sensor": SENSOR,
+    }
+    script = r"""
+const {chromium} = require("playwright"), fs = require("fs"), assert = require("node:assert/strict");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+(async () => {
+  const b = await chromium.launch({args:["--no-sandbox"]});
+  try {
+    for (const width of [390,1040]) {
+      const p = await b.newPage({viewport:{width,height:850}});
+      p.setDefaultTimeout(5000);
+      const errors = [];
+      p.on("pageerror", e => errors.push(e.message));
+      await p.setContent("<style>body{margin:0;font:14px Arial,sans-serif}</style>");
+      for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
+      await p.evaluate(D => {
+        const el = document.body.appendChild(document.createElement("daikin-planner-card"));
+        el.setConfig({default_tab:"control"});
+        window.calls = [];
+        const fields = {
+          follow_room_setpoint:{group:"boolean", choices:[]},
+          target_temp:{group:"number",choices:[],grid:[15,26,.5],unit:"°C"},
+          deadband:{group:"number",choices:[],grid:[.1,1.5,.1],unit:"K"},
+          min_offset:{group:"number",choices:[],grid:[-10,0,1],unit:"K"},
+          max_lwt:{group:"number",choices:[],grid:[25,65,1],unit:"°C"},
+        };
+        el.hass = {...D.fixture, language:"nl", user:{id:"local",is_admin:true}, callWS:async m => {
+          window.calls.push(m);
+          if (m.action === "read_profiles" || m.action === "save_profile") {
+            return {revision:m.action === "save_profile" ? 5 : 4, profiles:{damped_lwt_comfort_trim:{
+              fields, values:m.values || {follow_room_setpoint:true,target_temp:21,deadband:.3,min_offset:-2,max_lwt:42},
+              source:"imported", scope:"bound", eligibility:"verified_settings", mode:m.mode || "advise",
+              effective:m.mode || "advise"
+            }},review:{}};
+          }
+          if (m.type === "frontend/get_user_data") return {value:true};
+          return {};
+        }};
+      }, D);
+      await p.getByText("Ingebouwde functies instellen", {exact:true}).waitFor();
+      await p.getByText("Wacht op veilige overdracht", {exact:true}).waitFor();
+      if (process.env.DCM_PROFILE_SHOTS) {
+        await p.locator("daikin-planner-card").screenshot({path:process.env.DCM_PROFILE_SHOTS+"/planner-setup-"+width+".png"});
+      }
+      const edit = p.locator('[data-pc-profile="damped_lwt_comfort_trim"]');
+      await edit.click();
+      const editor = p.locator("dcm-native-preferences");
+      await editor.getByRole("heading", {name:"Comfortbijsturing",exact:true}).waitFor();
+      assert(await editor.getByRole("button",{name:"Vragen",exact:true}).isDisabled());
+      assert(await editor.getByRole("button",{name:"Automatisch",exact:true}).isDisabled());
+      assert.equal(await editor.getByRole("button",{name:"Advies",exact:true}).getAttribute("aria-pressed"),"true");
+      const band = editor.locator("[data-comfort-range]");
+      assert.match(await band.innerText(), /20,7.*21,3/);
+      const margin = editor.locator('[data-preference="deadband"]');
+      await margin.fill(".4");
+      const updateTarget = (value, source, tick) => p.evaluate(({sensor,value,source,tick}) => {
+        const el = document.querySelector("daikin-planner-card"), hass = el.hass;
+        const old = hass.states[sensor];
+        el.hass = {...hass, states:{...hass.states, [sensor]:{...old,last_updated:tick,
+          attributes:{...old.attributes, automation:{room_setpoint_c:value,room_setpoint_source:source}}}}};
+      }, {sensor:D.sensor,value,source,tick});
+      await updateTarget(18,"controller","2026-12-17T20:01:00Z");
+      await editor.getByText("Huidig kamerdoel · 18,0 °C",{exact:true}).waitFor();
+      assert.match(await band.innerText(), /17,6.*18,4/);
+      assert.equal(Number(await margin.inputValue()), .4);
+      await updateTarget(18,"fallback","2026-12-17T20:02:00Z");
+      await band.waitFor({state:"hidden"});
+      await updateTarget(21,"controller","2026-12-17T20:03:00Z");
+      await margin.fill(".3");
+      const point = editor.locator('[data-preference="target_temp"]');
+      assert(!await point.isVisible());
+      await editor.getByRole("button",{name:"Vast setpunt"}).click();
+      await point.fill("21.5");
+      assert.match(await band.innerText(), /21,2.*21,8/);
+      const max = editor.locator('[data-preference="max_lwt"]');
+      assert(!await max.isVisible());
+      await editor.getByText("Geavanceerd",{exact:true}).click();
+      assert(await max.isVisible());
+      assert.equal(await max.inputValue(),"42");
+      if (process.env.DCM_PROFILE_SHOTS) {
+        const screenshot = p.locator("daikin-planner-card");
+        await screenshot.screenshot({path:process.env.DCM_PROFILE_SHOTS+"/planner-control-"+width+".png"});
+      }
+      assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1));
+      assert(await p.evaluate(() => {
+        const card = document.querySelector("daikin-planner-card");
+        return card.shadowRoot.querySelector("dcm-native-preferences").getBoundingClientRect().bottom
+          <= card.shadowRoot.querySelector(".planner-footer").getBoundingClientRect().top + 1;
+      }));
+      await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
+      await editor.getByText("Instellingen opgeslagen",{exact:true}).waitFor();
+      const writes = await p.evaluate(() => window.calls.filter(c=>c.type === "daikin_cycle_ml/native_commission"));
+      assert.deepEqual(writes.map(m=>m.action), ["read_profiles","save_profile"]);
+      assert.equal(writes[1].feature,"damped_lwt_comfort_trim");
+      assert.equal(writes[1].revision,4);
+      assert.equal(writes[1].scope,"bound");
+      assert.equal(writes[1].mode,"advise");
+      assert.deepEqual(writes[1].values,{follow_room_setpoint:false,target_temp:21.5,deadband:.3,min_offset:-2,max_lwt:42});
+      await p.getByText("‹ Alle functies",{exact:true}).click();
+      assert.equal(await editor.count(),0);
+      assert(await edit.isVisible());
+      const handoff = p.locator("[data-pc-handoff]");
+      const cases = [
+        {phase:"removed", enabled:[], title:"Overdracht bevestigd"},
+        {phase:"removed", enabled:[true], title:"Wacht op veilige overdracht"},
+        {phase:"native", enabled:[false], title:"Overdracht bevestigd"},
+        {phase:"native", enabled:[false,true], title:"Wacht op veilige overdracht"},
+        {phase:"native", enabled:[false,false], title:"Wacht op veilige overdracht"},
+        {phase:"native", enabled:[null], title:"Wacht op veilige overdracht"},
+        {phase:"native", enabled:[false], deferred:true, title:"Wacht op veilige overdracht"},
+        {phase:"unknown", enabled:[false], title:"Wacht op veilige overdracht"},
+        {phase:"recovery", enabled:[], title:"Overdracht of herstel bezig"},
+      ];
+      for (const [i,c] of cases.entries()) {
+        await p.evaluate(({c,control,i}) => {
+          const el = document.querySelector("daikin-planner-card");
+          const hass = el.hass;
+          const old = hass.states[control];
+          const bp = {blueprint:"smart_hot_water", kind:"existing"};
+          const blueprints = Object.fromEntries(c.enabled.map((enabled,i) =>
+            ["automation.smart_"+i, {...bp, enabled}]));
+          const native_control = {...old.attributes.native_control, settings_status:c.deferred ? "deferred" : "ready",
+            migration_phases:{smart_hot_water:c.phase}};
+          el.hass = {...hass, states:{...hass.states, [control]:{...old,
+            last_updated:"2026-12-17T21:00:0"+i+"Z", attributes:{...old.attributes, blueprints, native_control}}}};
+        }, {c,control:D.control,i});
+        await handoff.getByText(c.title,{exact:true}).waitFor();
+        const text = await handoff.innerText();
+        assert.equal(text.includes("Overdracht bevestigd"), c.title === "Overdracht bevestigd");
+        assert(!text.includes("blijft aan het stuur"));
+        if (!c.enabled.length) assert(!text.includes("Gekoppeld aan deze warmtepomp"));
+      }
+      assert.deepEqual(errors,[]);
+      await p.close();
+    }
+  } finally {await b.close();}
+})().catch(err=>{console.error(err);process.exit(1)});
+"""
+    proc = subprocess.run(
+        ["node", "-e", script],
+        input=json.dumps(data),
+        timeout=45,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr

@@ -2,18 +2,22 @@
 
 A native card of **Daikin Cycle ML**: `type: custom:daikin-planner-card`.
 See what the heat pump did, what the Planner recommends next, and why.
-**Today** shows the current control status and next recommendation.
-**Plan** separates the existing schedule from proposals. **Hot water**
-shows tank readings, the actual schedule and observed tank-heating
-activity without opening an extra panel. A recommendation is not a
-scheduled or completed reheat. **Savings** separates priced measurements
-from estimates; **Logbook** distinguishes reported outcomes from
-equipment confirmation.
+- **Today** answers what the heat pump is doing and what comes next.
+- **Plan** aligns prices, PV, outside weather and actions. Use **Today**
+  or **Tomorrow** to inspect the available horizon, and select a slot
+  to see its details. Weather uses the configured Home Assistant weather
+  source. Missing hourly observations are not inferred from daily ranges.
+- **Hot water** puts the tank on the left, with measured temperatures.
+  The Daikin schedule and observed tank heating are separate from Planner
+  recommendations. A point on a schedule is not evidence that heating ran.
+- **Savings** puts priced measurements first, separate from estimates.
+  **Logbook** distinguishes proposed, reported and independently verified
+  outcomes.
+- **Control** shows who is in charge, built-in blueprint replacements
+  and per-function preferences, including what was copied or deferred.
+- **Settings** is a regular tab for inputs, preferences, diagnostics
+  and the [commissioning guide](../../../docs/roadmap/NC_COMMISSIONING.md).
 
-**Control** shows the selected installation's native status and keeps
-legacy blueprint management accessible. The header gear opens
-**Settings**, including sources, preferences, diagnostics and the
-[commissioning guide](../../../docs/roadmap/NC_COMMISSIONING.md).
 DCM checks pairing, feedback and ownership in the background. Opening
 the card never grants permission. Off and Advise make no native equipment
 changes. For an eligible Comfort Trim installation, an administrator can
@@ -37,8 +41,8 @@ Planner settings, migrate blueprints or make equipment changes.
 
     type: custom:daikin-planner-card
 
-Choose the intended installation. Open the gear and scroll to **Native
-advice** in Settings. Select a function and compare saved and effective
+Choose the intended installation. Open **Control** to review the
+functions, or **Settings** to find **Native advice** and diagnostics. Select a function and compare saved and effective
 modes. Save the changes, refresh and check the new revision. Control
 permission stays separate. Open **Control** for current readiness,
 the actuator and the feedback sensor. An administrator can decline a
@@ -57,9 +61,9 @@ The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
 [CHANGELOG](CHANGELOG.md) · [All cards](../../README.md)
 
-| Today on a phone | Today on a wide card (dark, Dutch) | Plan with a fixed tariff | Hot water on a phone |
+| Today on a phone | Today on a wide card | Plan with a weather forecast | Hot water on a phone |
 |---|---|---|---|
-| [<img src="preview.png" width="200" alt="Planner Today on a phone showing the next recommendation and the dynamic rate">](preview.png) | [<img src="screenshot-dark.png" width="200" alt="Wide dark Planner Today with price and forecast timeline">](screenshot-dark.png) | [<img src="screenshot-plan.png" width="200" alt="Planner Plan with fixed-tariff advice and links to matching blueprints">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Planner Hot water showing tank temperature, estimated reserve and scheduled reheat">](screenshot-hot-water.png) |
+| [<img src="preview.png" width="200" alt="Planner Today on a phone showing the next recommendation and the dynamic rate">](preview.png) | [<img src="screenshot-today-wide.png" width="200" alt="Wide Planner Today with current operation, next item and weather">](screenshot-today-wide.png) | [<img src="screenshot-plan.png" width="200" alt="Planner Plan with tariff, weather and separate action rows">](screenshot-plan.png) | [<img src="screenshot-hot-water.png" width="200" alt="Planner Hot water showing the tank on the left and separate schedule and observed heating timeline">](screenshot-hot-water.png) |
 
 These examples use synthetic data. See also [Today with a fixed tariff and no
 remaining action (Dutch)](screenshot-fixed-mobile.png).

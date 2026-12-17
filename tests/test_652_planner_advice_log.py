@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from copy import deepcopy
 from typing import Any
@@ -42,6 +43,13 @@ async def example(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> dict[
 
 def test_advice_and_solar_potential_in_four_locales(example: dict[str, Any]) -> None:
     out = card._node({lang: {**example, "lang": lang} for lang in card.LANGS})
+    reported_by_automation = {
+        "en": "Reported by automation",
+        "nl": "Automation meldt opvolging",
+        "fr": "Signalé par l’automatisation",
+        "it": "Segnalato dall’automazione",
+    }
+    proposal = {"en": "Review proposal", "nl": "Voorstel", "fr": "Proposition", "it": "Proposta"}
     for lang in card.LANGS:
         case, labels = out["cases"][lang], out["i18n"][lang]
         assert case["model"]["tabs"] == ["today", "plan", "water", "savings", "advice", "control"]
@@ -49,8 +57,12 @@ def test_advice_and_solar_potential_in_four_locales(example: dict[str, Any]) -> 
         assert set(labels["al"]["status"]) == set(out["i18n"]["en"]["al"]["status"])
         log = case["html"]["advice"]
         rendered = card._text(log)
-        assert labels["al"]["status"]["followed"] in rendered and labels["al"]["yes"] in rendered
-        assert labels["al"]["status"]["open"] in rendered and labels["al"]["pending"] in rendered
+        # A recorded automation report is not equipment confirmation.
+        verification = re.findall(r'<span [^>]*data-log-verification[^>]*>([^<]+)</span>', log)
+        assert [card._text(status) for status in verification] == [reported_by_automation[lang]]
+        assert labels["al"]["yes"] in rendered
+        assert re.findall(r'<span class="summary-badge status-open">([^<]+)</span>', log) == [proposal[lang]]
+        assert labels["al"]["pending"] in rendered
         assert labels["al"]["expected"].split("{v}")[0] in rendered
         assert labels["al"]["roomError"].split("{v}")[0] in rendered
         assert "&lt;reheat&gt;" in log and "<reheat>" not in log
@@ -159,7 +171,11 @@ def test_replaced_advice_is_hidden_and_first_page_is_bounded(example: dict[str, 
     for lang in card.LANGS:
         case, labels = out["cases"][lang], out["i18n"][lang]["al"]
         html = case["html"]["advice"]
-        assert html.count('<article class="act">') == 6
+        rows = re.findall(r'<article\b[^>]*class="[^"]*\bsummary-log-row\b[^"]*"[^>]*>(.*?)</article>', html, re.S)
+        assert len(rows) == 6
+        assert [re.search(r"<b>(Advice row \d+)</b>", row).group(1) for row in rows] == [
+            f"Advice row {i:02}" for i in range(6)
+        ]
         assert 'Advice row 05' in html and 'Advice row 06' not in html and 'Advice row 29' not in html
         assert labels["allKinds"] in html and 'value="solar_boost"' in html
         assert 'data-advice-page="-1" disabled' in html and 'data-advice-page="1"' in html
@@ -186,7 +202,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       const hass = { ...base, language: 'en', callWS: () => { throw Error('Must stay read-only'); } };
       el.hass = hass;
       const R = el.shadowRoot, q = (s) => R.querySelector(s);
-      const rows = () => [...R.querySelectorAll('article.act .ah b')].map(e => e.textContent);
+      const rows = () => [...R.querySelectorAll('article.summary-log-row .summary-row b')].map(e => e.textContent);
       const first = rows().length === 6 && rows()[0] === 'Advice row 00';
       q('[data-advice-page="1"]').click();
       const page2 = rows().length === 6 && rows()[0] === 'Advice row 06';

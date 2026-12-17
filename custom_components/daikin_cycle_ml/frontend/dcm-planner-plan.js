@@ -1,0 +1,395 @@
+/* DCM Planner day view: one time axis, with distinct forecasts and actuals. */
+(function () {
+  "use strict";
+  const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
+  const TEXT = {
+    en: ["Plan today", "Plan tomorrow", "Today", "Tomorrow", "Hourly weather unavailable", "Outdoor temperature", "PV forecast", "Electricity price", "Heating", "Hot water", "Actions and schedule", "Time", "Action", "Why", "Status", "Next proposal", "Lowest rate", "Expected PV peak", "Forecast", "Measured", "Rain chance", "No action or schedule available", "Earlier proposal", "Daikin schedule", "Proposal", "Forecast source", "Now", "Weather outlook unavailable", "More planning details", "Awaiting approval"],
+    nl: ["Planning vandaag", "Planning morgen", "Vandaag", "Morgen", "Geen uurdata", "Buitentemperatuur", "PV verwacht", "Stroomprijs", "Verwarming", "Warm water", "Acties en schema", "Tijd", "Actie", "Waarom", "Status", "Volgend voorstel", "Laagste tarief", "Zonnepiek verwacht", "Verwacht", "Gemeten", "Regenkans", "Geen acties of schema beschikbaar", "Eerder voorstel", "Daikin-schema", "Voorstel", "Weerbron", "Nu", "Geen dagverwachting beschikbaar", "Meer planningsdetails", "Toestemming nodig"],
+    fr: ["Plan du jour", "Plan de demain", "Aujourd’hui", "Demain", "Prévisions horaires indisponibles", "Température extérieure", "PV prévu", "Prix de l’électricité", "Chauffage", "Eau chaude", "Actions et programme", "Heure", "Action", "Pourquoi", "Statut", "Prochaine proposition", "Tarif le plus bas", "Pic PV prévu", "Prévision", "Mesuré", "Risque de pluie", "Aucune action ni programmation disponible", "Proposition antérieure", "Programme Daikin", "Proposition", "Source météo", "Maintenant", "Prévision quotidienne indisponible", "Autres détails de planification", "En attente d’autorisation"],
+    it: ["Piano di oggi", "Piano di domani", "Oggi", "Domani", "Previsioni orarie non disponibili", "Temperatura esterna", "FV previsto", "Prezzo dell’elettricità", "Riscaldamento", "Acqua calda", "Azioni e programma", "Ora", "Azione", "Motivo", "Stato", "Prossima proposta", "Tariffa più bassa", "Picco FV previsto", "Previsione", "Misurato", "Probabilità di pioggia", "Nessuna azione o programmazione disponibile", "Proposta precedente", "Programma Daikin", "Proposta", "Fonte meteo", "Ora", "Previsione giornaliera non disponibile", "Altri dettagli del piano", "In attesa di autorizzazione"],
+  };
+  const MM = ["sunny", "clear-night", "partlycloudy", "cloudy", "rainy", "pouring", "snowy", "fog", "windy", "lightning", "hail", "exceptional", "lightning-rainy", "snowy-rainy", "windy-variant"];
+  const CONDITION = {
+    en: ["Sunny", "Clear", "Partly cloudy", "Cloudy", "Rain", "Heavy rain", "Snow", "Fog", "Windy", "Thunder", "Hail", "Severe weather", "Thunder and rain", "Snow and rain", "Windy and cloudy"],
+    nl: ["Zonnig", "Helder", "Halfbewolkt", "Bewolkt", "Regen", "Zware regen", "Sneeuw", "Mist", "Wind", "Onweer", "Hagel", "Extreem weer", "Onweer en regen", "Sneeuw en regen", "Wind en bewolking"],
+    fr: ["Ensoleillé", "Dégagé", "Partiellement nuageux", "Nuageux", "Pluie", "Forte pluie", "Neige", "Brouillard", "Vent", "Orage", "Grêle", "Temps violent", "Orage et pluie", "Neige et pluie", "Vent et nuages"],
+    it: ["Soleggiato", "Sereno", "Parzialmente nuvoloso", "Nuvoloso", "Pioggia", "Pioggia intensa", "Neve", "Nebbia", "Ventoso", "Temporale", "Grandine", "Meteo estremo", "Temporale e pioggia", "Neve e pioggia", "Vento e nuvole"],
+  };
+  const KIND = { preheat: "#68add8", coast: "#edae60", solar_boost: "#49a581", dhw_reheat: "#80bad5", scheduled: "#a589d8" };
+  const fmt = (v, d, m) => P.model.fmt(v, d, m.lang);
+  const number = (v) => typeof v === "number" && Number.isFinite(v) ? v : null;
+  const temp = (v, u) => v === null || !["°C", "°F"].includes(u) ? null : u === "°F" ? (v - 32) * 5 / 9 : v;
+  const COPY = Object.fromEntries(Object.entries(TEXT).map(([lang, rows]) => [lang,
+    Object.fromEntries(["titleToday", "titleTomorrow", "today", "tomorrow", "noHourly", "outside", "pv", "price", "heating", "hotWater",
+      "actions", "time", "action", "why", "status", "next", "lowPrice", "pvPeak", "forecast", "measured",
+      "rain", "noActions", "earlier", "schedule", "proposal", "weatherSource", "now", "noDaily", "more", "ask"].map((key, index) => [key, rows[index]]))]));
+  const value = (m, key) => (COPY[m.lang] || COPY.en)[key];
+  const conditionName = (m, c) => (CONDITION[m.lang] || CONDITION.en)[MM.indexOf(c)] || "";
+
+  function normalize(rows, unit) {
+    const found = new Map(), duplicate = new Set();
+    for (const row of Array.isArray(rows) ? rows.slice(0, 256) : []) {
+      if (!row || typeof row.datetime !== "string" || !/(?:Z|[+-]\d\d:\d\d)$/i.test(row.datetime)) continue;
+      const ts = Date.parse(row.datetime) / 1000;
+      if (!Number.isFinite(ts)) continue;
+      if (found.has(ts)) { duplicate.add(ts); continue; }
+      const rain = number(row.precipitation_probability);
+      found.set(ts, { ts, temperature: temp(number(row.temperature), unit), low: temp(number(row.templow), unit),
+        condition: MM.includes(row.condition) ? row.condition : null, rain: rain !== null && rain >= 0 && rain <= 100 ? rain : null });
+    }
+    return [...found.values()].filter((row) => !duplicate.has(row.ts)).sort((a, b) => a.ts - b.ts);
+  }
+
+  // Retry an individual failed feed, not the whole provider. Repeated card
+  // redraws (including Today/Plan navigation) share one finite retry budget.
+  const RETRY_DELAYS = [1000, 4000, 16000];
+  const PERMANENT_ERRORS = new Set(["forecast_not_supported", "unauthorized", "invalid_format", "unknown_command"]);
+
+  function release(card) {
+    const prior = card._planWeather;
+    card._planWeather = null;
+    for (const timer of prior?.timers || []) clearTimeout(timer);
+    for (const unsub of prior?.unsubs || []) Promise.resolve().then(() => unsub()).catch(() => {});
+  }
+
+  function sync(card, m, attrs) {
+    const h = card._hass, entity = attrs.weather_entity, state = h?.states?.[entity], connection = h?.connection;
+    const valid = card.isConnected && !card.preview && h.connected !== false && m.status === "ok"
+      && ["plan", "today"].includes(m.tab) && typeof entity === "string" && /^weather\.[a-z0-9_]+$/.test(entity)
+      && state && !["unknown", "unavailable"].includes(state.state) && typeof connection?.subscribeMessage === "function";
+    const unit = state?.attributes?.temperature_unit ?? h?.config?.unit_system?.temperature;
+    const identity = valid && JSON.stringify([m.ids.plan, entity, h.user?.id, unit, state.attributes?.supported_features]);
+    if (!identity || card._planWeather?.identity !== identity || card._planWeather.connection !== connection) release(card);
+    if (!identity) return null;
+    let current = card._planWeather;
+    if (!current) {
+      current = card._planWeather = { connection, identity, timers: new Set(), unsubs: [], hourly: [], daily: [] };
+      const features = number(state.attributes?.supported_features);
+      for (const [type, bit] of [["daily", 1], ["hourly", 2]]) {
+        if (features !== null && !(features & bit)) continue;
+        const subscribe = (attempt) => {
+          if (card._planWeather !== current) return;
+          let active = true;
+          const handle = (event) => {
+            if (!active || card._planWeather !== current) return;
+            current[type] = normalize(event?.type === type ? event.forecast : null, unit);
+            card._draw(true);
+          };
+          Promise.resolve().then(() => {
+            if (card._planWeather !== current) return null;
+            return connection.subscribeMessage(handle, { type: "weather/subscribe_forecast", entity_id: entity, forecast_type: type });
+          }).then((unsub) => {
+            if (typeof unsub !== "function") return;
+            if (card._planWeather !== current) return unsub();
+            current.unsubs.push(unsub);
+          }).catch((error) => {
+            active = false;
+            if (card._planWeather !== current || PERMANENT_ERRORS.has(error?.code) || attempt >= RETRY_DELAYS.length) return;
+            const timer = setTimeout(() => {
+              current.timers.delete(timer);
+              subscribe(attempt + 1);
+            }, RETRY_DELAYS[attempt]);
+            current.timers.add(timer);
+          });
+        };
+        subscribe(0);
+      }
+    }
+    const start = number(attrs.start), end = number(attrs.end), next = number(attrs.outlook?.end);
+    if (start === null || end === null || m.waterClock < start || m.waterClock >= end) return null;
+    // Daily forecast timestamps are civil-day starts. Accept only values in
+    // the local day span, not the UTC date from the provider's string.
+    const dailyIn = (from, to) => from === null || to === null ? null : current.daily.find((r) => r.ts >= from && r.ts < to) || null;
+    const label = typeof state.attributes?.friendly_name === "string" ? state.attributes.friendly_name : entity;
+    return { today: dailyIn(start, end), tomorrow: dailyIn(end, next), hourly: current.hourly, label };
+  }
+
+  function prepare(m, attrs, ui) {
+    const available = !m.today?.stale && m.waterClock < attrs.end && attrs.outlook?.start === attrs.end && attrs.outlook.end > attrs.end;
+    const day = ui?.planDay === "tomorrow" && available
+      ? "tomorrow" : "today";
+    m.planForecastDay = day;
+    m.planTimeline = day === "tomorrow" ? P.model.timeline(attrs.outlook)
+      : { ...m.tl, now: Math.max(m.tl.now ?? m.waterClock, m.waterClock) };
+    m.planHours = m.planTimeline.price.map((r) => ({ i: r.i, ts: r.ts, label: m.hhmm(r.ts) }));
+    m.planHour = ui?.hour === null || ui?.hour === undefined ? null : m.planHours[ui.hour] || null;
+    m.planOutlook = available;
+  }
+
+  function schedules(m) {
+    const tl = m.planTimeline, exact = m.waterComfort?.normal;
+    const sch = m.water?.data?.schedule, current = sch?.current;
+    const valid = current && current.enabled !== false && !sch.error && Number.isFinite(sch.ts)
+      && sch.ts <= m.waterClock && m.waterClock - sch.ts < 21600;
+    let entries;
+    if (valid) {
+      try {
+        const key = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: m.hass.config?.time_zone })
+          .format(tl.start * 1000).toLowerCase();
+        entries = current.days?.[key];
+      } catch { entries = null; }
+    }
+    const rows = new Map();
+    for (const entry of Array.isArray(entries) ? entries.slice(0, 24) : []) {
+      if (!entry || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.time)
+          || !(Number.isFinite(entry.action) || (typeof entry.action === "string" && entry.action.trim()))) continue;
+      for (const hour of m.planHours.filter((h) => h.label.slice(0, 2) === entry.time.slice(0, 2))) {
+        const ts = hour.ts + Number(entry.time.slice(3)) * 60;
+        if (m.hhmm(ts) === entry.time) rows.set(ts, { kind: "scheduled", start: ts, end: null });
+      }
+    }
+    // A scheduled setpoint confirms the time, not how long the pump runs.
+    if (exact && number(exact.start) !== null && exact.start >= tl.start && exact.start < tl.end) {
+      rows.set(exact.start, {kind: "scheduled", start: exact.start, end: number(exact.end)});
+    }
+    return [...rows.values()];
+  }
+
+  function slots(m) {
+    const windows = m.planForecastDay === "today" && !m.today?.stale ? m.plan || [] : [];
+    const exact = m.waterComfort?.normal;
+    const rows = windows.map((p) => P.views.planStatus(m, p) === "scheduled" ? {
+      ...p, kind: "scheduled", end: number(exact?.end), when: null, why: null, p, status: "scheduled",
+    } : { ...p, p, status: P.views.planStatus(m, p) });
+    const extra = schedules(m).filter((s) => !rows.some((r) => r.kind === "scheduled" && r.start === s.start)).map((s) => ({
+      ...s, status: "scheduled", p: null,
+    }));
+    // A pending approval is a separate dated record from the selected Control
+    // sensor; it neither upgrades a recommendation nor proves execution.
+    const pending = (m.advice || []).filter((r) => r.status === "open" && r.ask === true
+      && typeof r.action === "string" && r.action.length > 0
+      && Number.isFinite(r.slot_ts) && r.slot_ts >= Math.max(m.waterClock, m.planTimeline.start)
+      && r.slot_ts < m.planTimeline.end && Number.isFinite(r.expires_ts) && r.expires_ts > m.waterClock)
+      .map((r) => ({ kind: "ask", status: "ask", start: r.slot_ts, end: null, action: r.action, why: r.why }));
+    return rows.concat(extra, pending).sort((a, b) => a.start - b.start);
+  }
+
+  function tempRows(m) {
+    const weather = new Map((m.planWeather?.hourly || []).map((r) => [r.ts, r]));
+    const out = new Map(m.planTimeline.t_out.map((r) => [r.ts, r]));
+    return m.planHours.map((h) => {
+      const row = out.get(h.ts), provider = weather.get(h.ts), measured = row?.src === "measured" && row.v !== null;
+      const v = measured ? row.v : provider?.temperature ?? (row?.src === "forecast" ? row.v : null) ?? null;
+      return { ...h, v, src: measured ? "measured" : "forecast", provider };
+    });
+  }
+
+  function svg(m, temps, rows) {
+    const E = P.model.esc, tl = m.planTimeline, h = m.planHours, W = m.narrow ? 390 : 745, L = m.narrow ? 74 : 106, R = W - 11, H = 260;
+    const step = (R - L) / h.length, x = (ts) => L + (R - L) * tl.x(ts), mid = (i) => L + (i + 0.5) * step;
+    const line = (xa, ya, xb, yb, cls) => `<line class="${cls}" x1="${xa}" y1="${ya}" x2="${xb}" y2="${yb}"/>`;
+    const rect = (xa, ya, w, ht, cls, fill = "") => `<rect class="${cls}" x="${xa}" y="${ya}" width="${w}" height="${ht}" rx="2"${fill ? ' fill="' + fill + '"' : ""}/>`;
+    const label = (xa, ya, str, cls, anchor = "") => `<text class="${cls}" x="${xa}" y="${ya}"${anchor ? ' text-anchor="' + anchor + '"' : ""}>${E(str)}</text>`;
+    const graph = [[9, 67, value(m, "price"), priceUnit(m)], [80, 126, "PV", "kW"],
+      [139, 188, m.narrow ? m.T.lanes.t_out : value(m, "outside"), "°C"],
+      [198, 215, value(m, "heating"), ""], [222, 239, value(m, "hotWater"), ""]];
+    const caption = value(m, m.planForecastDay === "today" ? "titleToday" : "titleTomorrow");
+    let s = `<svg class="plan-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="${E(caption)}">`;
+    for (const [top, bottom, k, units] of graph) {
+      s += rect(L, top, R - L, bottom - top, "plan-lane") + label("titleTomorrow", top + 11, k, "plan-ln");
+      if (units) s += label("titleTomorrow", top + 23, units, "plan-unit");
+    }
+    if (m.planHour) s += rect(x(m.planHour.ts), 9, step, 230, "plan-picked");
+    const counts = new Map(), seen = new Map();
+    for (const hour of h) counts.set(hour.label, (counts.get(hour.label) || 0) + 1);
+    for (const row of h) {
+      const nth = (seen.get(row.label) || 0) + 1;
+      seen.set(row.label, nth);
+      if (row.i && row.i % (m.narrow ? 6 : 3)) continue;
+      const lx = x(row.ts);
+      s += line(lx, 9, lx, 239, "plan-grid") + label(lx, 254, row.label + (counts.get(row.label) > 1 ? " (" + nth + ")" : ""), "plan-axis");
+    }
+    s += line(R, 9, R, 239, "plan-grid") + label(R, 254, m.hhmm(tl.end), "plan-axis", "end");
+    const prices = tl.price.filter((r) => r.v !== null);
+    const rate = (v) => priceValue(m, v);
+    const p0 = Math.min(0, ...prices.map((r) => rate(r.v)));
+    const p1 = Math.max(0, ...prices.map((r) => rate(r.v)));
+    const py = (v) => 65 - (v - p0) / (p1 - p0 || 1) * 52;
+    s += label(L - 4, 17, fmt(p1, 0, m), "plan-scale", "end") + label(L - 4, 68, fmt(p0, 0, m), "plan-scale", "end");
+    if (p0 < 0 && p1 > 0) s += line(L, py(0), R, py(0), "plan-grid");
+    for (const r of prices) {
+      const y = py(rate(r.v)), base = py(0);
+      s += rect(L + step * r.i + 0.6, Math.min(y, base), Math.max(1, step - 1.2), Math.max(0.7, Math.abs(y - base)), r.ts + 3600 <= tl.now ? "plan-rate earlier" : "plan-rate");
+    }
+    const pMax = Math.max(1, Math.ceil(tl.solarMax));
+    const sy = (v) => 124 - v / pMax * 42;
+    s += label(L - 4, 87, fmt(pMax, 0, m), "plan-scale", "end") + label(L - 4, 127, "0", "plan-scale", "end");
+    const vals = temps.map((q) => q.v).filter((v) => v !== null);
+    const t0 = vals.length ? Math.floor(Math.min(...vals) - 0.1) : 0;
+    const t1 = vals.length ? Math.ceil(Math.max(...vals) + 0.1) : 1;
+    const ty = (v) => 185 - (v - t0) / (t1 - t0) * 41;
+    if (vals.length) s += label(L - 4, 146, fmt(t1, 0, m), "plan-scale", "end") + label(L - 4, 188, fmt(t0, 0, m), "plan-scale", "end");
+    let missing = null, gap = null;
+    for (const q of temps) {
+      if (q.v !== null) { gap = null; continue; }
+      if (!gap) gap = { from: q.i, n: 0 };
+      gap.n++;
+      if (!missing || missing.n <= gap.n) missing = gap;
+    }
+    if (missing && missing.n >= (m.narrow ? 11 : 7)) {
+      s += label(L + (missing.from + missing.n / 2) * step, 167, value(m, "noHourly"), "plan-axis", "middle");
+    }
+    const trace = (points, y, cls, fill = false) => {
+      let last = null, result = "";
+      const y0 = y(0);
+      for (const p of points) {
+        if (p.v === null) { last = null; continue; }
+        const xx = p.atStart ? L + p.i * step : mid(p.i), yy = y(p.v);
+        if (last && last.i + 1 === p.i) {
+          if (fill) result += `<path class="plan-pv-fill" d="M${last.x} ${y0} L${last.x} ${last.y} L${xx} ${yy} L${xx} ${y0} Z"/>`;
+          result += line(last.x, last.y, xx, yy, p.dashed || last.dashed ? cls + " forecast" : cls);
+        }
+        result += `<circle class="${cls}${p.dashed ? " forecast" : ""}" cx="${xx}" cy="${yy}" r="0.8"/>`;
+        last = { i: p.i, x: xx, y: yy, dashed: p.dashed };
+      }
+      return result;
+    };
+    s += trace(tl.solar.map((r) => ({i: r.i, v: r.kw, dashed: true})), sy, "plan-pv", true);
+    s += trace(temps.map((r) => ({i: r.i, v: r.v, dashed: r.src !== "measured", atStart: r.src !== "measured"})), ty, "plan-temperature");
+    for (const row of rows) {
+      const xx = x(row.start), yy = ["scheduled", "dhw_reheat"].includes(row.kind) ? 225 : 201;
+      if (row.kind === "scheduled" && row.end === null) {
+        s += rect(xx - 2, yy, 5, 11, "plan-action", KIND.scheduled);
+        continue;
+      }
+      if (!(row.end > row.start)) continue;
+      const ww = x(row.end) - xx;
+      if (ww <= 0) continue;
+      s += rect(xx, yy, ww, 11, "plan-action", KIND[row.kind] || KIND.preheat);
+      if (ww > 105) s += label(xx + ww / 2, yy + 8, row.kind === "scheduled" ? value(m, "schedule") : m.T.td.kind[row.kind], "plan-bar-label", "middle");
+    }
+    if (tl.now !== null && tl.now >= tl.start && tl.now < tl.end) {
+      const xx = x(tl.now);
+      s += line(xx, 6, xx, 240, "plan-now") + label(xx, 7, value(m, "now"), "plan-now-text", "end");
+    }
+    if (m.planHour) s += line(x(m.planHour.ts), 8, x(m.planHour.ts), 240, "plan-marker");
+    for (const row of h) s += `<rect class="plan-hit hit" data-h="${row.i}" x="${x(row.ts)}" y="9" width="${step}" height="230"/>`;
+    return s + "</svg>";
+  }
+
+  function priceUnit(m) { return m.hass.config?.currency === "EUR" ? "ct/kWh" : (m.hass.config?.currency || "") + "/kWh"; }
+  function priceValue(m, v) { return m.hass.config?.currency === "EUR" ? v * 100 : v; }
+  function rate(m, v) { return v === null ? "—" : fmt(priceValue(m, v), 2, m) + " " + priceUnit(m); }
+
+  function render(m) {
+    if (!m.planHours?.length || m.today?.stale) return P.views.renderPlan(m);
+    const E = P.model.esc, tl = m.planTimeline, wx = m.planWeather, labels = P.views.labelsFor(m);
+    const rows = slots(m), temps = tempRows(m), selected = m.planHour, hour = selected && temps[selected.i];
+    const tomorrow = m.planForecastDay === "tomorrow";
+    const detail = (title, items) => `<section class="plan-compact"><b>${E(title)}</b><span>${items.map(E).join(" · ") || "—"}</span></section>`;
+    const weatherText = (r) => {
+      if (!r) return [value(m, "noDaily")];
+      const list = [conditionName(m, r.condition)].filter(Boolean);
+      if (r.temperature !== null) list.push((r.low === null ? "" : fmt(r.low, 1, m) + "–") + fmt(r.temperature, 1, m) + " °C");
+      if (r.rain !== null) list.push(value(m, "rain") + " " + r.rain + "%");
+      return list.length ? list : [value(m, "noDaily")];
+    };
+    let date;
+    try { date = new Intl.DateTimeFormat(m.lang, {weekday:"short", day:"numeric", month:"short", timeZone:m.hass.config?.time_zone}); } catch { date = null; }
+    const dailyCaption = (day, ts) => date ? date.format(ts * 1000) + " · " + value(m, day) : value(m, day);
+    const next = rows.find((r) => r.status === "proposal" && !r.past);
+    const weatherHour = temps.find((q) => q.src === "forecast" && q.provider && q.ts >= (tomorrow ? tl.start : tl.now));
+    const label = (i) => E(value(m, i));
+    const tiles = detail(weatherHour ? weatherHour.label + " · " + value(m, "forecast") : value(m, "next"),
+      weatherHour ? weatherText(weatherHour.provider) : next ? [m.hhmm(next.start) + " · " + m.T.td.kind[next.kind]] : ["—"])
+      + detail(value(m, "lowPrice"), [rate(m, tl.priceMin)]) + detail(value(m, "pvPeak"), tl.solar.some((r) => r.kw !== null) ? [fmt(tl.solarMax, 1, m) + " kW"] : ["—"]);
+    const btn = (key, i) => `<button type="button" class="plan-day" data-plan-day="${key}" aria-pressed="${m.planForecastDay === key}">${label(i)}</button>`;
+    const seen = new Map(), count = new Map();
+    for (const q of m.planHours) count.set(q.label, (count.get(q.label) || 0) + 1);
+    const picker = `<label class="hour-picker"><span>${E(labels.hourly)}</span><select data-plan-hour><option value="">${E(m.T.none)}</option>`
+      + m.planHours.map((q) => {
+        const n = (seen.get(q.label) || 0) + 1; seen.set(q.label, n);
+        return `<option value="${q.i}"${selected?.i === q.i ? " selected" : ""}>${E(q.label)}${count.get(q.label) > 1 ? " (" + n + ")" : ""}</option>`;
+      }).join("") + `</select></label>`;
+    const legend = (className, name, color = "") => `<span><i class="${className}"${color ? ' style="background:' + color + '"' : ""}></i>${E(name)}</span>`;
+    const keys = [legend("rate", value(m, "price")), legend("pv", value(m, "pv")), legend("outside", value(m, "outside") + " · " + value(m, "forecast"))];
+    if (temps.some((q) => q.src === "measured")) keys.push(legend("outside measured", value(m, "measured")));
+    for (const kind of new Set(rows.filter((r) => r.kind !== "ask").map((r) => r.kind))) keys.push(legend("action", kind === "scheduled" ? value(m, "schedule") : m.T.td.kind[kind], KIND[kind]));
+    const details = [];
+    if (selected) {
+      const active = rows.filter((r) => r.start < selected.ts + 3600 && (r.end ?? r.start + 1) > selected.ts);
+      for (const r of active) details.push(r.kind === "scheduled" ? value(m, "schedule") : r.kind === "ask" ? value(m, "ask") + ": " + r.action : m.T.td.kind[r.kind]);
+      const p = tl.price[selected.i], pv = tl.solar.find((r) => r.ts === selected.ts);
+      if (p?.v !== null && p?.v !== undefined) details.push(rate(m, p.v));
+      if (pv && pv.kw !== null) details.push(value(m, "pv") + ": " + fmt(pv.kw, 1, m) + " kW");
+      if (hour?.v !== null && hour?.v !== undefined) details.push(fmt(hour.v, 1, m) + " °C · " + value(m, hour.src === "measured" ? "measured" : "forecast"));
+      if (hour?.provider) {
+        const w = hour.provider, c = conditionName(m, w.condition), forecast = [];
+        if (c) forecast.push(c);
+        if (w.rain !== null) forecast.push(value(m, "rain") + " " + w.rain + "%");
+        if (forecast.length) details.push(value(m, "forecast") + ": " + forecast.join(" · "));
+      }
+    }
+    const table = rows.length ? `<table class="plan-table" role="table"><thead><tr>${["time", "action", "why", "status"].map((i) => "<th>" + label(i) + "</th>").join("")}</tr></thead><tbody>`
+      + rows.map((r) => {
+        const when = m.hhmm(r.start) + (r.end === null ? "" : "–" + m.hhmm(r.end));
+        const active = selected && r.start < selected.ts + 3600 && (r.end ?? r.start + 1) > selected.ts;
+        const slot = m.planHours.find((q) => q.ts <= r.start && q.ts + 3600 > r.start);
+        const title = r.kind === "scheduled" ? value(m, "hotWater") : r.kind === "ask" ? r.action : m.T.td.kind[r.kind];
+        const bonus = r.status === "scheduled" ? value(m, "schedule") : r.status === "ask" ? value(m, "ask") : r.status === "forecast" ? labels.forecast : r.past ? value(m, "earlier") : value(m, "proposal");
+        return `<tr role="row"${active ? ' class="selected"' : ""}><td role="cell">${slot ? `<button type="button" data-plan-slot="${slot.i}">${E(when)}</button>` : E(when)}</td>`
+          + `<td role="cell"><b>${E(title)}</b></td><td role="cell">${E(r.status === "forecast" ? "" : r.why || "—")}</td><td role="cell"><span class="plan-status ${r.status}">${E(bonus)}</span></td></tr>`;
+      }).join("") + "</tbody></table>" : `<p class="muted">${label("noActions")}</p>`;
+    return `<section class="plan-page${m.narrow ? " plan-narrow" : ""}"><div class="plan-head"><h3>${label(tomorrow ? "titleTomorrow" : "titleToday")}</h3><div class="plan-days">${btn("today", "today")}${m.planOutlook ? btn("tomorrow", "tomorrow") : ""}</div></div>`
+      + `<div class="plan-tiles">${tiles}</div><div class="plan-daily">${detail(dailyCaption("today", m.tl.start), weatherText(wx?.today))}${detail(dailyCaption("tomorrow", m.tl.end), weatherText(wx?.tomorrow))}</div>`
+      + `<div class="plan-chart">${svg(m, temps, rows)}<div class="plan-legend">${keys.join("")}</div>${picker}`
+      + (selected ? `<div class="plan-hour"><b>${E(selected.label)}</b><span>${E(details.join(" · ") || m.T.none)}</span></div>` : "")
+      + (wx ? `<p class="muted">${label("weatherSource")}: ${E(wx.label)}</p>` : "")
+      + `</div><div class="plan-table-block"><h4>${label("actions")}</h4>${table}</div>`
+      + (tomorrow ? "" : `<details class="tlx plan-legacy" data-plan-more${m.planMoreOpen ? " open" : ""}><summary>${label("more")}</summary>${P.views.renderPlan(m)}</details>`)
+      + "</section>";
+  }
+
+  const style = `
+    .plan-page h3,.plan-page h4{margin:0;color:var(--primary-text-color)}
+    .plan-page h3{font-size:19px}.plan-page h4{font-size:16px}
+    .plan-head,.plan-days{display:flex;align-items:center;justify-content:space-between;gap:7px}
+    .plan-days{border-radius:11px;padding:3px;background:var(--secondary-background-color,#edf3f8)}
+    .plan-page button{font:inherit;color:inherit;cursor:pointer}
+    .plan-day{border:0;background:transparent;border-radius:8px;padding:6px 9px;white-space:nowrap}
+    .plan-day[aria-pressed=true]{color:var(--primary-color,#0c6996);background:var(--card-background-color,#fff);font-weight:700}
+    .plan-tiles,.plan-daily{display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:7px;margin:9px 0}
+    .plan-daily{grid-template-columns:1fr 1fr}
+    .plan-compact{min-width:0;background:color-mix(in srgb,var(--primary-color,#0097e0) 5%,var(--card-background-color,#fff));border:1px solid var(--divider-color,#dce7f0);border-radius:10px;padding:8px;color:var(--secondary-text-color,#52677a)}
+    .plan-compact:first-child,.plan-daily .plan-compact{background:color-mix(in srgb,var(--primary-color,#0097e0) 8%,var(--card-background-color,#fff))}
+    .plan-compact b,.plan-compact span{display:block;overflow-wrap:anywhere}
+    .plan-compact b{font-size:12px;margin-bottom:3px;font-weight:650}
+    .plan-tiles .plan-compact span{font-size:15px;font-weight:750;color:var(--primary-text-color)}
+    .plan-chart,.plan-table{border:1px solid var(--divider-color,#dce7f0);border-radius:12px;padding:8px}
+    .plan-plot{width:100%;height:auto}.plan-plot text{fill:var(--secondary-text-color,#52677a);font-size:10px;font-family:inherit}
+    .plan-plot .plan-ln,.plan-plot .plan-now-text,.plan-plot .plan-bar-label{font-weight:700}
+    .plan-plot .plan-unit,.plan-plot .plan-scale,.plan-plot .plan-bar-label{font-size:9px}
+    .plan-lane{fill:color-mix(in srgb,var(--primary-color,#0097e0) 7%,var(--card-background-color,#fff))}
+    .plan-picked{fill:var(--primary-color,#0c78aa);opacity:.14}.plan-grid{stroke:var(--divider-color,#dae5ec);stroke-dasharray:3 3}
+    .plan-rate{fill:#8bbadd}.plan-rate.earlier{opacity:.55}.plan-pv{stroke:#28805a;fill:#28805a}
+    .plan-temperature{stroke:#5463aa;fill:#5463aa}.plan-pv-fill{fill:#399b67;fill-opacity:.16}
+    line.plan-pv,line.plan-temperature{stroke-width:1.7}.plan-plot .forecast{stroke-dasharray:3 2}
+    .plan-now,.plan-marker{stroke:var(--primary-color,#0c78aa);stroke-width:1.4}.plan-marker{stroke-dasharray:3 3}
+    .plan-hit{fill:transparent;cursor:pointer}.plan-plot .plan-bar-label{fill:#182b3c}
+    .plan-legend{display:flex;flex-wrap:wrap;gap:5px 12px;color:var(--secondary-text-color);font-size:11px;margin:6px 0}
+    .plan-legend span{display:inline-flex;align-items:center;gap:5px}.plan-legend i{display:inline-block;width:12px;height:7px;border-radius:2px;background:#8bbadd}
+    .plan-legend :is(.pv,.outside){height:0;border-top:2px dashed #28805a;background:none;border-radius:0}
+    .plan-legend .outside{border-color:#5463aa}.plan-legend .measured{border-top-style:solid}
+    .plan-hour{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;padding:7px;margin-top:6px;border-radius:6px;background:color-mix(in srgb,var(--primary-color,#0097e0) 9%,var(--card-background-color,#fff));font-size:12px}
+    .plan-chart p{margin:5px 0 0}.plan-table-block,.plan-legacy{margin-top:12px}
+    .plan-table{width:100%;padding:0;border-spacing:0;border-collapse:separate;overflow:hidden;font-size:12px;margin-top:6px}
+    .plan-table :is(th,td){text-align:left;padding:7px;border-bottom:1px solid var(--divider-color,#dce7f0);vertical-align:middle}
+    .plan-table th{color:var(--secondary-text-color);background:var(--secondary-background-color,#edf3f8);text-transform:uppercase;font-size:10px}
+    .plan-table tr:last-child td{border-bottom:0}.plan-table button{background:transparent;border:0;padding:4px 1px;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+    .plan-table tr.selected{background:color-mix(in srgb,var(--primary-color,#0097e0) 10%,var(--card-background-color,#fff))}
+    .plan-status{background:color-mix(in srgb,var(--primary-color,#0097e0) 13%,var(--card-background-color,#fff));padding:3px 7px;border-radius:12px;display:inline-block}
+    .plan-status.ask{background:color-mix(in srgb,#edb453 22%,var(--card-background-color,#fff))}
+    .plan-status.scheduled{background:color-mix(in srgb,#9a75d5 17%,var(--card-background-color,#fff))}
+    .plan-legacy summary{cursor:pointer}
+    .plan-narrow .plan-tiles .plan-compact span{font-size:12px}
+    .plan-narrow .plan-compact{padding:5px;line-height:1.25}
+    .plan-narrow .plan-table thead{display:none}
+    .plan-narrow .plan-table tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 6px;padding:4px;border-bottom:1px solid var(--divider-color,#dce7f0)}
+    .plan-narrow .plan-table tr:last-child{border-bottom:0}
+    .plan-narrow .plan-table td{border-bottom:0;padding:2px;font-size:11px;overflow-wrap:anywhere}
+    .plan-narrow .plan-table td:nth-child(3){grid-column:2 / -1;grid-row:2;color:var(--secondary-text-color)}
+    .plan-narrow .plan-table td:nth-child(4){grid-column:3;grid-row:1;max-width:95px}
+  `;
+  P.plan = { sync, release, prepare, render, normalize, conditionName, style };
+  if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
+})();

@@ -5,7 +5,7 @@ import asyncio
 import logging
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -26,6 +26,7 @@ class Snapshot:
 
     watt_hours: dict[float, float]
     status: dict[str, Any] | None
+    outlook: dict[float, float] = field(default_factory=dict)
 
 
 def _finite(v: Any) -> float | None:
@@ -113,7 +114,8 @@ def _combine(lines: Sequence[dict[float, tuple[float, float]]], fresh: Sequence[
                                "updated_ts": min(updated), "covered_until_ts": covered})
 
 
-async def async_read(hass: HomeAssistant, coordinator: Any, hours: Sequence[float], now: float) -> Snapshot:
+async def async_read(hass: HomeAssistant, coordinator: Any, hours: Sequence[float], now: float, *,
+                     outlook_hours: Sequence[float] = ()) -> Snapshot:
     """Fetch valid current slots first, falling back only for the same source and local day.
 
     The coordinator's existing DB is scoped to a single heat pump. Only the
@@ -128,10 +130,10 @@ async def async_read(hass: HomeAssistant, coordinator: Any, hours: Sequence[floa
     if not isinstance(lock, asyncio.Lock):
         lock = coordinator._pv_forecast_cache_lock = asyncio.Lock()
     async with lock:
-        return await _read_locked(hass, coordinator.db, ids, hours, now)
+        return await _read_locked(hass, coordinator.db, ids, hours, now, outlook_hours)
 
 
-async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequence[float], now: float) -> Snapshot:
+async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequence[float], now: float, outlook_hours: Sequence[float]) -> Snapshot:
     try:
         previous = await db.async_get_model_state(KEY)
     except aiosqlite.Error:
@@ -157,4 +159,10 @@ async def _read_locked(hass: HomeAssistant, db: Any, ids: list[str], hours: Sequ
             await db.async_set_model_state(KEY, cache)
         except aiosqlite.Error:
             _LOGGER.debug("Could not store Planner PV forecast", exc_info=True)
-    return _combine(best, fresh, hours, now)
+    current = _combine(best, fresh, hours, now)
+    if not outlook_hours:
+        return current
+    outlook = [_bucket(raw.get(eid, {}), outlook_hours) for eid in ids]
+    common = set.intersection(*(set(line) for line in outlook))
+    return Snapshot(current.watt_hours, current.status,
+                    {h: sum(line[h] for line in outlook) for h in sorted(common)})

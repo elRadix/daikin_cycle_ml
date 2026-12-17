@@ -4,6 +4,13 @@
 
 ### Added
 
+- Planner & Control applies one responsive design across Today, Plan,
+  Hot water, Savings, Logbook, Control and Settings. The plan combines
+  tariff, PV, outside weather and activity on a shared time axis; the
+  hot-water screen separates the Daikin schedule from observed activity.
+  The Control tab explains built-in functions and offers clearer
+  per-function preferences without expanding control authority (#1006).
+
 - Planner & Control offers a one-time, skippable walkthrough of available
   tabs, with a replay button in the footer. The tour explains the card
   without changing any settings or controlling equipment (#1006).

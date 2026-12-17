@@ -54,17 +54,26 @@
     .planner-footer .dcm-tour-btn { margin-inline-start:auto; border-radius:999px; }
     .dcm-tour-primary { color:#fff; background:#046c91; border-color:#046c91; }
     .dcm-tour-btn:focus-visible, .dcm-planner-tour h3:focus { outline:2px solid var(--dcm-accent,#0097e0); outline-offset:1px; }
-    .control-head { padding: 14px 14px 12px; }
-    .control-head .ic { width: 42px; height: 42px; border-radius: 12px; color: white; background: #08779e; }
-    .control-head .ht { letter-spacing: -.025em; }
-    .control-head .hs { font-weight: 500; margin-top: 2px; }
-    .control-head .planner-gear { display:grid; place-items:center; color:var(--primary-text-color); }
-    .control-head .planner-gear > span { display:grid; place-items:center; }
-    .control-tabs { padding-inline: 8px; }
-    .control-tabs .tab { justify-content:center; font-size:.75em; }
-    .control-tabs .tab .tn { white-space:normal; overflow-wrap:anywhere; text-align:center; }
-    .control-tabs .tab.on { background:transparent; color:var(--primary-text-color); border-color:var(--dcm-accent, #0097e0); }
+    .control-head { padding: clamp(13px, 3cqi, 23px) clamp(12px, 3cqi, 24px) 13px; }
+    .control-head .ic { width: clamp(36px, 7cqi, 45px); height: clamp(36px, 7cqi, 45px);
+      border-radius: 12px; color: white; background: #087ba9; }
+    .control-head .ht { letter-spacing: -.025em; font-size: clamp(1.09em, 4.65cqi, 1.48em); }
+    .control-head .hs { font-weight: 500; margin-top: 3px; }
+    .control-head .planner-native-mode { color: var(--primary-text-color);
+      background: color-mix(in srgb, var(--dcm-accent, #0097e0) 10%, var(--card-background-color,#fff));
+      border-color: color-mix(in srgb, var(--dcm-accent, #0097e0) 30%, var(--divider-color)); }
+    .control-head .planner-native-mode[data-planner-native-mode="ask"] { background:color-mix(in srgb,#df9116 17%,var(--card-background-color,#fff)); }
+    .control-head .planner-native-mode[data-planner-native-mode="act"] { background:color-mix(in srgb,#20975f 17%,var(--card-background-color,#fff)); }
+    .control-tabs { padding-inline: clamp(7px, 2.8cqi, 22px); }
+    .control-tabs .tab { justify-content:center; font-size:.86em; min-height:44px; padding: 5px 3px 4px; }
+    .control-tabs .tab .tn { white-space:normal; overflow:visible; overflow-wrap:anywhere; text-overflow:clip; hyphens:auto; text-align:center; }
+    .control-tabs .tab.on { background:transparent; color:var(--primary-text-color); border-color:var(--dcm-accent, #0097e0); font-weight:800; }
     .control-tabs .tab:focus-visible { outline-offset:-3px; border-radius:4px; }
+    @container (max-width: 555px) {
+      .control-tabs { grid-template-columns: repeat(min(4, var(--n, 4)), minmax(0, 1fr)); }
+      .control-tabs .tab { font-size:.81em; }
+      .control-head .planner-native-mode { display:block; font-size:.66em; max-width:32%; padding:4px 7px; }
+    }
     .pc-hub { display: grid; min-width: 0; gap: 12px; overflow-wrap: anywhere;
       --pc-surface: color-mix(in srgb, var(--dcm-accent, #0097e0) 10%, var(--card-background-color, #fff)); }
     .pc-hub h3, .pc-hub h4, .pc-hub p { margin: 0; }
@@ -333,7 +342,7 @@
     }
 
     :host { display: block; }
-    ha-card { overflow: hidden; container-type: inline-size; }
+    ha-card { display: block; overflow: hidden; container-type: inline-size; }
     .hm { min-width: 0; flex: 1; }
     .body { padding: 10px 14px 14px; color: var(--primary-text-color); display: grid; gap: 10px; min-width: 0; }
     .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -413,6 +422,11 @@
     .st-summary > div + div { border-top: 1px solid var(--divider-color); }
     .st-summary dt, .st-summary dd { margin: 0; }
     .st-summary dd { text-align: end; font-weight: 650; }
+    .settings-source-status { display: inline-block; font-size: .79em; font-weight: 650;
+      padding: 2px 6px; border-radius: 999px; background: var(--secondary-background-color);
+      color: var(--secondary-text-color); margin-inline-start: 4px; }
+    .settings-hero { padding: clamp(10px, 2.4cqi, 16px); }
+    .settings-hero .hv { margin-block: 4px; }
     .tab.on { color: var(--primary-text-color); background: color-mix(in srgb, var(--dcm-accent, #0097e0) 8%, transparent); }
     .plan-state { padding: 3px 0 5px; }
     .plan-state h3 { margin: 0 0 4px; font-size: 1.12em; }

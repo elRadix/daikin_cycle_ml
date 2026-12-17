@@ -190,11 +190,96 @@
       "Réglages enregistrés", "Un accès administrateur et un capteur de cycle sont requis.", "Priorité", "Réglages vérifiés", "Conseil disponible", "Commande native inactive"]
   };
   const display = text => String(text).replaceAll("_", " ");
+  const trim = "damped_lwt_comfort_trim";
+  const friendly = {
+    en: ["Comfort adjustment", "Adjusts leaving water, not your room thermostat.", "Advice mode", "Room comfort",
+      "Based on an imported blueprint", "Follow room thermostat", "Fixed target", "Current room target",
+      "Comfort margin (deadband)", "Within this margin, no adjustment is needed.", "Advanced",
+      "Water correction, temperature limits and wait time", "Minimum water correction", "Maximum water correction",
+      "Minimum leaving-water temperature", "Maximum leaving-water temperature", "Wait between adjustments",
+      "Example based on the displayed target and saved margin; safeguards may narrow the effective limits.",
+      "Room target unavailable", "Save advice preferences", "Effective status", "No separate blueprint import is needed.",
+      "Configured margin preview", "Default", "Saved preference", "Fixed room target"],
+    nl: ["Comfortbijsturing", "Past het aanvoerwater bij, niet je kamerthermostaat.", "Adviesmodus", "Kamercomfort",
+      "Basis: overgenomen blueprint", "Volg kamerthermostaat", "Vast setpunt", "Huidig kamerdoel",
+      "Comfortmarge (deadband)", "Binnen deze marge is bijsturen niet nodig.", "Geavanceerd",
+      "Correctiegrenzen, aanvoerwater en wachttijd", "Minimale aanvoerwatercorrectie", "Maximale aanvoerwatercorrectie",
+      "Ondergrens aanvoerwater", "Bovengrens aanvoerwater", "Wachttijd tussen aanpassingen",
+      "Voorbeeld bij het getoonde doel en de ingestelde marge; veiligheidsgrenzen blijven leidend.",
+      "Kamerdoel niet beschikbaar", "Instellingen opslaan", "Effectieve status", "Je hoeft geen blueprint te importeren.",
+      "Voorbeeld van ingestelde marge", "Standaard", "Opgeslagen voorkeur", "Vast kamerdoel"],
+    fr: ["Correction du confort", "Ajuste l’eau de départ, pas le thermostat d’ambiance.", "Mode de conseil", "Confort ambiant",
+      "Basé sur un blueprint importé", "Suivre le thermostat", "Consigne fixe", "Consigne d’ambiance actuelle",
+      "Marge de confort (zone neutre)", "Aucun ajustement nécessaire dans cette marge.", "Avancé",
+      "Correction, limites de température et délai", "Correction d’eau minimale", "Correction d’eau maximale",
+      "Température de départ minimale", "Température de départ maximale", "Délai entre ajustements",
+      "Exemple basé sur la consigne et la marge affichées ; les limites de sécurité restent prioritaires.",
+      "Consigne indisponible", "Enregistrer les préférences", "État effectif", "Aucun import de blueprint nécessaire.",
+      "Aperçu de la marge configurée", "Par défaut", "Préférence enregistrée", "Consigne d’ambiance fixe"],
+    it: ["Correzione comfort", "Regola l’acqua di mandata, non il termostato ambiente.", "Modalità consiglio", "Comfort ambiente",
+      "Basato su un blueprint importato", "Segui il termostato", "Obiettivo fisso", "Obiettivo ambiente attuale",
+      "Margine di comfort (banda morta)", "In questo margine non serve correggere.", "Avanzate",
+      "Correzione, limiti acqua e attesa", "Correzione acqua minima", "Correzione acqua massima",
+      "Temperatura di mandata minima", "Temperatura di mandata massima", "Attesa fra correzioni",
+      "Esempio basato su obiettivo e margine mostrati; i limiti di sicurezza hanno priorità.",
+      "Obiettivo non disponibile", "Salva preferenze", "Stato effettivo", "Nessun blueprint da importare.",
+      "Anteprima margine configurato", "Predefinito", "Preferenza salvata", "Obiettivo ambiente fisso"],
+  };
+  const names = {
+    en: ["Room start/stop", "Mild weather protection", "Hot water", "Solar surplus", "Preheat on tariff", "Learning guard", "Heating curve"],
+    nl: ["Kamerregeling start/stop", "Pendelbeperking", "Slim warm water", "Zonneoverschot", "Voorverwarmen op tarief", "Bewaking leerfase", "Stooklijn synchroniseren"],
+    fr: ["Marche/arrêt par température", "Protection mi-saison", "Eau chaude", "Surplus solaire", "Préchauffage selon le tarif", "Protection pendant l’apprentissage", "Courbe de chauffe"],
+    it: ["Avvio/arresto per temperatura", "Protezione clima mite", "Acqua calda", "Surplus solare", "Preriscaldamento per tariffa", "Protezione apprendimento", "Curva climatica"],
+  };
+  const list = ["room_temp_climate_start_stop", "mild_weather_turnover_guard", "smart_hot_water", "solar_boost",
+    "cheap_hours_preheat", "learning_phase_guard", "p1p2_curve_sync"];
+  const everyday = ["setpoint", "hysteresis", "turnover_fallback", "min_hold_minutes", "strategy", "boost_k",
+    "max_room_c", "offset_up_k", "battery_first_soc", "peak_limit_kw", "import_tolerance_kw", "room_up_k",
+    "low_amb", "high_amb", "low_amb_lwt", "high_amb_lwt"];
+  const everydayLabels = {
+    en: ["Room target", "Switching margin", "Outdoor threshold", "Minimum hold", "Hot-water strategy", "Extra boost",
+      "Maximum room temperature", "Water correction for solar", "Minimum battery charge", "Peak demand limit", "Grid import tolerance",
+      "Room temperature boost", "Cold outdoor point", "Mild outdoor point", "Water target at cold point", "Water target at mild point"],
+    nl: ["Kamerdoel", "Schakelmarge", "Buitentemperatuurgrens", "Minimale wachttijd", "Warmwaterstrategie", "Extra opwarming",
+      "Maximale kamertemperatuur", "Watercorrectie bij zon", "Minimale batterijlading", "Pieklimiet", "Toegelaten netafname",
+      "Extra kamertemperatuur", "Koud buitenpunt", "Zacht buitenpunt", "Waterdoel bij koud buitenpunt", "Waterdoel bij zacht buitenpunt"],
+    fr: ["Consigne d’ambiance", "Marge de commutation", "Seuil extérieur", "Temps de maintien minimal", "Stratégie eau chaude", "Boost supplémentaire",
+      "Température ambiante maximale", "Correction eau avec surplus solaire", "Charge minimale de la batterie", "Limite de pointe", "Tolérance d’import réseau",
+      "Hausse de température ambiante", "Point extérieur froid", "Point extérieur doux", "Consigne eau au point froid", "Consigne eau au point doux"],
+    it: ["Obiettivo ambiente", "Margine di commutazione", "Soglia esterna", "Tempo minimo di mantenimento", "Strategia acqua calda", "Aumento extra",
+      "Temperatura ambiente massima", "Correzione acqua con surplus solare", "Carica minima della batteria", "Limite di picco", "Tolleranza prelievo dalla rete",
+      "Aumento temperatura ambiente", "Punto esterno freddo", "Punto esterno mite", "Obiettivo acqua al punto freddo", "Obiettivo acqua al punto mite"],
+  };
+  const permissions = {
+    en: ["Ask", "Automatic", "Equipment permissions are managed separately in Control."],
+    nl: ["Vragen", "Automatisch", "Toestemming voor bediening stel je apart in onder Regeling."],
+    fr: ["Demander", "Automatique", "L’autorisation de commande se règle séparément dans Pilotage."],
+    it: ["Chiedi", "Automatico", "I permessi di controllo si gestiscono separatamente in Controllo."],
+  };
+  const detail = `[data-profile-form] input,[data-profile-form] button,[data-profile-form] select{max-width:100%}
+    [data-profile-form] .pf-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding:12px;border:1px solid var(--divider-color,#dce7ef);border-radius:11px}
+    [data-profile-form] .pf-tint{background:var(--secondary-background-color,#eef5fb)}
+    [data-profile-form] .pf-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,32%);gap:8px;align-items:center;padding-top:5px}
+    [data-profile-form] .pf-choices,[data-profile-form] .pf-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+    [data-profile-form] .pf-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+      padding:3px;background:var(--card-background-color,#fff);border-radius:8px}
+    [data-profile-form] .pf-modes button{min-height:44px;padding:5px;font-size:12px}
+    [data-profile-form] .pf-modes button[aria-pressed=true]{border-color:var(--primary-color,#05689d);
+      background:var(--secondary-background-color,#e4f2fb);font-weight:700}
+    [data-profile-form] .pf-modes button:disabled{opacity:.68}
+    [data-profile-form] .pf-range{grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:5px;background:var(--secondary-background-color,#eef5fb);border-radius:6px}
+    [data-profile-form] small{color:var(--secondary-text-color,#50677a)}
+    [data-profile-form] h3,[data-profile-form] p{margin:0}
+    [data-profile-form] summary{font-weight:700;cursor:pointer}
+    .pf-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
+  `;
   class Preferences extends HTMLElement {
     static get version() { return CARD_VERSION; }
-    setConfig({entity}) {
+    setConfig({entity, feature, fixedFeature}) {
       if (!/^sensor\.[a-z0-9_]+$/.test(entity)) throw new Error("Specify a cycle sensor.");
       this.entity = entity;
+      this.initialFeature = feature;
+      this.fixedFeature = fixedFeature;
       this.reset();
     }
     set hass(ha) {
@@ -209,10 +294,12 @@
         this.words = labels[ha.language] || labels.en;
         this.render();
         if (id) this.load();
-      }
+      } else this.refreshComfortTarget?.();
     }
     reset() {
-      this.key = this.view = this.selected = this.entry = this.request = null;
+      this.key = this.view = this.entry = this.request = null;
+      this.refreshComfortTarget = null;
+      this.selected = this.initialFeature;
       this.replaceChildren();
     }
     async load(action = "read_profiles", data = {}) {
@@ -234,6 +321,8 @@
       }
     }
     render(note = "") {
+      this.refreshComfortTarget = null;
+      const wasEditing = this.contains(this.getRootNode()?.activeElement);
       this.replaceChildren();
       const w = this.words;
       const add = (parent, tag, text = "") => {
@@ -249,50 +338,113 @@
         el.style.cssText = "box-sizing:border-box;min-width:0;padding:9px;border:1px solid var(--divider-color,#aaa);border-radius:8px;color:inherit;background:var(--card-background-color,white);font:inherit";
         return el;
       };
-      add(card, "strong", w[0]).style.fontSize = "18px";
+      const heading = add(card, "h2", w[0]);
+      heading.dataset.profileHeading = "";
+      heading.tabIndex = -1;
+      heading.style.cssText = "font-size:18px;margin:0";
       if (!this.entry) { add(card, "span", w[8]); return; }
-      add(card,"span",w[6]);
-      if (note) add(card, "strong", note).setAttribute("role", "status");
+      if (!this.view) add(card,"span",w[6]);
+      const feedback = note ? add(card, "strong", note) : null;
+      if (feedback) {
+        feedback.setAttribute("role", "status");
+        feedback.tabIndex = -1;
+      }
+      if (wasEditing) (feedback || heading).focus({preventScroll:true});
       if (this.view) {
         const {profiles, revision, review} = this.view;
-        const menu = field("select");
-        menu.setAttribute("aria-label", w[0]);
-        for (const key of Object.keys(profiles).sort()) add(menu,"option",display(key)).value = key;
-        if (profiles[this.selected]) menu.value = this.selected;
-        const feature = this.selected = menu.value;
-        menu.onchange = () => { this.selected = menu.value; this.render(); };
+        const language = this.ha.language, text = friendly[language] || friendly.en;
+        const name = key => key === trim ? text[0] : (names[language] || names.en)[list.indexOf(key)] || display(key);
+        const feature = this.selected = Object.hasOwn(profiles, this.selected) ? this.selected : Object.keys(profiles).sort()[0];
+        const focused = this.querySelector("[data-profile-heading]");
+        if (focused && feature) focused.textContent = this.fixedFeature ? name(feature) : w[0];
+        if (!this.fixedFeature) {
+          const menu = field("select");
+          menu.setAttribute("aria-label", w[0]);
+          for (const key of Object.keys(profiles).sort()) add(menu,"option",name(key)).value = key;
+          menu.value = feature;
+          menu.onchange = () => { this.selected = menu.value; this.render(); };
+        }
         const row = profiles[feature];
-        const summary = review.coordination || {};
+        if (!row) { field("button",w[5]).onclick = () => this.load(); return; }
+        const isTrim = feature === trim, summary = review?.coordination || {};
         const words = window.DaikinPlannerCardParts?.control?.detailText;
-        const l = words?.[this.ha.language] || words?.en;
-        if (l) add(card, "span", this.entry + " · " + l[10] + " " + (row.mode === "advise" ? w[2] : w[1])
-          + " · " + l[11] + " " + (row.effective === "advise" ? w[2] : w[1]));
+        const l = words?.[language] || words?.en;
+        if (isTrim) add(card, "span", text[1]);
+        const status = add(card, "div");
+        status.className = "pf-toolbar";
+        add(status, "small", text[20] + " · " + (row.effective === "advise" ? w[2] : w[1]));
+        add(status, "small", row.source === "imported" ? text[4] : row.eligibility === "verified_settings" ? text[24] : text[23]);
         if (this.view.ownership) {
           const owner = this.view.ownership;
-          add(card, "span", "Comfort Trim · " + (owner === "unclaimed" ? w[12] : display(owner)));
+          add(card, "span", name(trim) + " · " + (owner === "unclaimed" ? w[12] : display(owner)));
         }
         if (row.eligibility && !row.reason)
           add(card, "span", row.eligibility === "verified_settings" ? w[10] : w[11]);
-        add(card, "span", [row.source, row.effective, "v" + revision, row.reason,
-          summary.decisions?.[feature]].filter(Boolean).map(display).join(" · "));
-        if (summary.priority) add(card, "span", w[9] + " · " + display(summary.priority));
-        if (summary.forecast) {
-          const f = summary.forecast;
-          add(card, "span", f.low_c.toFixed(1) + "–" + f.high_c.toFixed(1) + " °C · " +
-            new Date(f.through * 1000).toLocaleTimeString(this.ha.language));
-        }
+        if (row.reason) add(card, "span", display(row.reason));
         const form = add(card, "form");
+        form.dataset.profileForm = "";
         form.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:10px";
-        const mode = field("select", "", form);
+        add(form, "style", detail);
+        const panel = (title, parent = form, tint = false) => {
+          const section = add(parent, "section");
+          section.className = "pf-panel" + (tint ? " pf-tint" : "");
+          add(section, "h3", title);
+          return section;
+        };
+        const modem = panel(text[2], form, true);
+        const mode = field("select", "", modem);
         mode.setAttribute("aria-label", "Mode");
         add(mode,"option",w[1]).value = "off";
         add(mode,"option",w[2]).value = "advise";
         mode.value = row.mode;
-        const inputs = {};
-        for (const [k,spec] of Object.entries(row.fields)) {
-          const label = add(form, "label", display(k) + (spec.unit ? " (" + spec.unit + ")" : ""));
-          label.style.cssText = "display:grid;align-items:center;gap:8px;grid-template-columns:1fr 40%";
+        if (this.fixedFeature) {
+          const policy = permissions[language] || permissions.en;
+          mode.hidden = true;
+          const choices = add(modem, "div");
+          choices.className = "pf-modes";
+          choices.setAttribute("role", "group");
+          choices.setAttribute("aria-label", text[2]);
+          const labels = [w[1], w[2], policy[0], policy[1]];
+          const buttons = labels.map((label, index) => {
+            const b = field("button", label, choices);
+            b.type = "button";
+            b.disabled = index > 1;
+            if (index < 2) b.onclick = () => {
+              mode.value = index ? "advise" : "off";
+              updateMode();
+            };
+            return b;
+          });
+          function updateMode() {
+            buttons.slice(0,2).forEach((b, i) => b.setAttribute("aria-pressed", String(mode.value === (i ? "advise" : "off"))));
+          }
+          updateMode();
+          add(modem, "small", policy[2]);
+        }
+        add(modem, "small", w[6]);
+        const basics = panel(isTrim ? text[3] : name(feature));
+        const more = add(form, "details");
+        more.className = "pf-panel";
+        add(more, "summary", text[10]);
+        if (isTrim) add(more, "p", text[11]);
+        const inputs = {}, entries = Object.entries(row.fields || {});
+        const trimLabels = {target_temp: text[25], deadband: text[8], min_offset: text[12],
+          max_offset: text[13], min_lwt: text[14], max_lwt: text[15], cooldown_hours: text[16]};
+        const comfort = new Set(["target_temp", "follow_room_setpoint", "deadband"]);
+        const primary = new Set([...everyday, "target_temp", "room_hysteresis", "min_room_c", "target_c",
+          "dhw_target_c", "min_surplus_w", "price_threshold"]);
+        const wrappers = {};
+        for (const [k,spec] of entries) {
+          const home = (isTrim ? comfort.has(k) : primary.has(k)) ? basics : more;
+          const unit = isTrim && k === "deadband" ? "°C" : spec.unit;
+          const label = add(home, "label");
+          label.className = "pf-row";
+          wrappers[k] = label;
+          const fieldName = trimLabels[k] || (everydayLabels[language] || everydayLabels.en)[everyday.indexOf(k)] || display(k);
+          const title = add(label, "span", fieldName + (unit ? " (" + unit + ")" : ""));
+          if (isTrim && k === "deadband") add(title, "small", text[9]).style.display = "block";
           const control = inputs[k] = field(spec.choices.length ? "select" : "input", "", label);
+          control.dataset.preference = k;
           if (spec.choices.length) for (const v of spec.choices) add(control,"option",display(v)).value = v;
           else if (spec.grid) {
             control.type = "number";
@@ -304,6 +456,75 @@
           control.value = row.values[k];
           control.required = control.type !== "checkbox";
         }
+        if (isTrim && inputs.follow_room_setpoint && inputs.target_temp && inputs.deadband) {
+          const follow = inputs.follow_room_setpoint, fixed = inputs.target_temp;
+          // Keep the existing Boolean value in the form payload while exposing a clear two-way choice.
+          wrappers.follow_room_setpoint.hidden = true;
+          wrappers.follow_room_setpoint.style.display = "none";
+          const choices = add(basics, "div");
+          choices.className = "pf-choices";
+          basics.insertBefore(choices, wrappers.target_temp);
+          const choosing = [text[5], text[6]].map((label, index) => {
+            const b = field("button", label, choices);
+            b.type = "button";
+            b.onclick = () => { follow.checked = index === 0; update(); };
+            return b;
+          });
+          const target = add(basics, "div");
+          basics.insertBefore(target, wrappers.target_temp);
+          const range = add(basics, "div");
+          range.className = "pf-range";
+          range.dataset.comfortRange = "";
+          range.setAttribute("aria-label", text[22]);
+          const values = [add(range, "span"), add(range, "b"), add(range, "span")];
+          add(basics, "small", text[17]);
+          const fmt = new Intl.NumberFormat(language, {minimumFractionDigits: 1, maximumFractionDigits: 1});
+          const temp = value => fmt.format(value) + " °C";
+          const update = () => {
+            choosing.forEach((b, i) => {
+              const chosen = follow.checked === (i === 0);
+              b.setAttribute("aria-pressed", String(chosen));
+              b.style.background = chosen ? "var(--secondary-background-color,#e1f1fb)" : "var(--card-background-color,white)";
+              b.style.fontWeight = chosen ? "700" : "400";
+              b.style.borderColor = chosen ? "var(--primary-color,#05689d)" : "";
+            });
+            wrappers.target_temp.hidden = follow.checked;
+            wrappers.target_temp.style.display = follow.checked ? "none" : "grid";
+            target.hidden = !follow.checked;
+            const state = this.ha.states[this.entity], auto = state?.attributes?.automation;
+            const sourceStale = this.ha.states[state?.attributes?.entity_map?.binary_sensor?.source_stale]?.state;
+            const live = this.ha.connected !== false && state && sourceStale !== "on"
+              && ["entity","controller"].includes(auto?.room_setpoint_source) && !["unknown","unavailable"].includes(state.state)
+              ? auto.room_setpoint_c : null;
+            target.textContent = text[7] + " · " + (Number.isFinite(live) ? temp(live) : text[18]);
+            const c = follow.checked ? live : fixed.valueAsNumber, band = inputs.deadband.valueAsNumber;
+            range.hidden = !(Number.isFinite(c) && Number.isFinite(band) && band > 0);
+            range.style.display = range.hidden ? "none" : "grid";
+            if (!range.hidden) {
+              values[0].textContent = "< " + temp(c-band);
+              values[1].textContent = temp(c-band) + " – " + temp(c+band);
+              values[2].textContent = "> " + temp(c+band);
+            }
+          };
+          this.refreshComfortTarget = fixed.oninput = inputs.deadband.oninput = update;
+          update();
+        }
+        if (more.children.length === (isTrim ? 2 : 1)) more.remove();
+        if (l || summary.priority || summary.forecast) {
+          const read = add(form, "details");
+          read.className = "pf-panel";
+          add(read, "summary", w[9]);
+          if (l) add(read,"span",l[10] + " " + (row.mode === "advise" ? w[2] : w[1])
+            + " · " + l[11] + " " + (row.effective === "advise" ? w[2] : w[1]));
+          const decision = summary.decisions?.[feature];
+          if (decision) add(this.fixedFeature ? read : card, "span", display(decision));
+          if (summary.priority) add(read, "span", w[9] + " · " + display(summary.priority));
+          if (summary.forecast) {
+            const f = summary.forecast;
+            add(read, "span", f.low_c.toFixed(1) + "–" + f.high_c.toFixed(1) + " °C · " +
+              new Date(f.through * 1000).toLocaleTimeString(language));
+          }
+        }
         const payload = {feature, revision, scope:row.scope};
         if (row.reason === "binding_changed") {
           const reset = field("button","Start fresh with current source · Off");
@@ -312,7 +533,7 @@
               this.load("reset_profile",payload);
           };
         }
-        const save = field("button",w[3],form);
+        const save = field("button",this.fixedFeature ? text[19] : w[3],form);
         save.style.background = "var(--primary-color,#05689d)";
         save.style.color = "var(--text-primary-color,white)";
         form.onsubmit = e => {

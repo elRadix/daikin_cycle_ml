@@ -42,14 +42,14 @@ const waitForRequest = async (user, type) => {
   assert.ok(calls.some(x=>x.user===user && x.request.type===type), user+" "+type);
 };
 const current = (p, tab) => p.locator(tab === "settings"
-  ? '[data-planner-settings][aria-pressed="true"]'
+  ? '[data-planner-settings][aria-selected="true"]'
   : `[data-tab="${tab}"][aria-selected="true"]`).waitFor({timeout: 3000});
 const leave = p => p.context().close();
 
 (async () => {
   const b = await chromium.launch();
   try {
-    async function open(server, user, width = 320, language = "nl", preview = false, reduced = false) {
+    async function open(server, user, width = 320, language = "nl", preview = false, reduced = false, belowFold = false) {
       // Each page gets a separate browser context: neither cookies nor localStorage can explain a pass.
       const p = await b.newPage({viewport: {width, height: 900}});
       p.on("pageerror", e => errors.push(e.message));
@@ -81,7 +81,8 @@ const leave = p => p.context().close();
         throw new Error(`The tour must not call: ${JSON.stringify(request)}`);
       });
       for (const f of D.files) await p.addScriptTag({content:fs.readFileSync(f,"utf8")});
-      await p.evaluate(({base, server, user, language, preview}) => {
+      await p.evaluate(({base, server, user, language, preview, belowFold}) => {
+        if (belowFold) document.body.style.paddingTop = "1600px";
         const el = document.createElement("daikin-planner-card");
         el.style.display = "block";
         el.preview = preview;
@@ -98,7 +99,7 @@ const leave = p => p.context().close();
           },
           callService:(...q)=>window.haRequest({type:"call_service", q})
         };
-      }, {base:reduced ? D.reduced : D.base, server, user, language, preview});
+      }, {base:reduced ? D.reduced : D.base, server, user, language, preview, belowFold});
       return p;
     }
     const server = "https://first.example", other = "https://second.example";
@@ -106,7 +107,8 @@ const leave = p => p.context().close();
     await current(p,"water");
     await ready(p,"start");
     assert.equal(await button(p,"skip").count(),1);
-    // Persist the invitation before users need to choose anything.
+    // A visible offer is persisted even without pressing Start or Skip.
+    await waitForRequest("alice","frontend/set_user_data");
     assert.equal(memory.get(JSON.stringify([server,"alice"])),true);
     await capture(p,"01-Rondleiding-start");
     await p.evaluate(() => {
@@ -183,6 +185,19 @@ const leave = p => p.context().close();
     assert.equal(await button(otherDevice,"replay").evaluate(el=>
       el.getRootNode().activeElement===el),true);
     await ready(otherDevice,"replay");
+    const waterTab = otherDevice.locator('[data-tab="water"]');
+    await waterTab.press("End");
+    await current(otherDevice,"settings");
+    const settingsTab = otherDevice.locator('[data-tab="settings"]');
+    assert.equal(await settingsTab.getAttribute("tabindex"),"0");
+    assert.equal(await settingsTab.evaluate(el=>el.getRootNode().activeElement===el),true);
+    assert.equal(await otherDevice.locator('#planner-tabpanel').getAttribute('aria-labelledby'),'planner-tab-settings');
+    await settingsTab.press("ArrowRight");
+    await current(otherDevice,"today");
+    await otherDevice.locator('[data-tab="today"]').press("End");
+    await current(otherDevice,"settings");
+    await settingsTab.press("Home");
+    await current(otherDevice,"today");
     await leave(otherDevice);
 
     const bob = await open(server,"bob",390,"fr");
@@ -221,6 +236,32 @@ const leave = p => p.context().close();
       }
       await leave(changing);
     }
+
+    // Slow user-data storage must not consume an offer hidden behind its acknowledgement.
+    let finishSaving;
+    const slowUser = "slow-offer";
+    gates.set(JSON.stringify([slowUser,"frontend/set_user_data"]),
+      new Promise(resolve=>{ finishSaving = resolve; }));
+    const slow = await open(server,slowUser,390,"en");
+    await ready(slow,"start");
+    await waitForRequest(slowUser,"frontend/set_user_data");
+    assert.equal(memory.get(JSON.stringify([server,slowUser])),undefined);
+    await leave(slow);
+    finishSaving();
+    await new Promise(resolve=>setTimeout(resolve,30));
+    assert.equal(memory.get(JSON.stringify([server,slowUser])),true);
+
+    const unseenUser = "below-the-fold";
+    const hidden = await open(server,unseenUser,390,"en",false,false,true);
+    await ready(hidden,"start"); // mounted, but never intersecting the viewport
+    await hidden.waitForFunction(() => window.getCompleted === true);
+    await leave(hidden);
+    assert.equal(calls.some(x=>x.user===unseenUser && x.request.type==="frontend/set_user_data"),false);
+    const fresh = await open(server,unseenUser,390,"en");
+    await ready(fresh,"start");
+    await button(fresh,"skip").click();
+    await waitForRequest(unseenUser,"frontend/set_user_data");
+    await leave(fresh);
 
     const reduced = await open(server,"reduced",390,"nl",false,true);
     await ready(reduced,"start");

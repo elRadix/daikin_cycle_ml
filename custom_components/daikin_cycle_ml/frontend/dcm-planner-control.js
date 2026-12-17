@@ -233,6 +233,52 @@
   const ACTIVE_PHASES = ["active", "sending", "held", "returning"];
   const FUNCTIONS = [TRIM, "smart_hot_water", "solar_boost", "cheap_hours_preheat", "room_temp_climate_start_stop",
     "mild_weather_turnover_guard", "learning_phase_guard", "p1p2_curve_sync"];
+  const setupText = {
+    en: ["Set up built-in functions", "Functions and blueprint transition", "No blueprint import needed for advice",
+      "Which function replaces my blueprint?", "Open a function to adjust its advice. Live control is authorized separately.",
+      "View settings", "All functions", "Existing blueprints", "Linked to this heat pump", "Advisory settings copied and backed up",
+      "Some connections still need confirmation", "Waiting for a safe handoff", "No safe handoff has been confirmed. This status does not show who is controlling the heat pump.",
+      "New installation?", "Nothing to import. Choose a function and start with advice.", "Handoff confirmed",
+      "Handoff or recovery in progress", "Status unavailable"],
+    nl: ["Ingebouwde functies instellen", "Functies en blueprint-overgang", "Geen blueprintimport nodig voor advies",
+      "Welke functie vervangt mijn blueprint?", "Open een functie om het advies in te stellen. Toestemming voor bediening staat daar los van.",
+      "Instellingen bekijken", "Alle functies", "Bestaande blueprints", "Gekoppeld aan deze warmtepomp", "Adviesinstellingen en back-up opgeslagen",
+      "Sommige koppelingen zijn nog niet bevestigd", "Wacht op veilige overdracht", "Er is geen veilige overdracht bevestigd. Deze status zegt niet wie de warmtepomp aanstuurt.",
+      "Nieuwe installatie?", "Je hoeft niets te importeren. Kies een functie en begin met advies.", "Overdracht bevestigd",
+      "Overdracht of herstel bezig", "Status niet beschikbaar"],
+    fr: ["Configurer les fonctions intégrées", "Fonctions et transition des blueprints", "Pas d’import de blueprint pour les conseils",
+      "Quelle fonction remplace mon blueprint ?", "Ouvrez une fonction pour régler ses conseils. La commande exige une autorisation distincte.",
+      "Voir les réglages", "Toutes les fonctions", "Blueprints existants", "Associés à cette pompe à chaleur", "Conseils copiés et sauvegardés",
+      "Certaines associations restent à confirmer", "En attente d’un transfert sûr", "Aucun transfert sûr n’est confirmé. Cet état n’indique pas qui commande la pompe à chaleur.",
+      "Nouvelle installation ?", "Rien à importer. Choisissez une fonction et commencez par le mode Conseil.", "Transfert confirmé",
+      "Transfert ou restauration en cours", "État indisponible"],
+    it: ["Configura le funzioni integrate", "Funzioni e passaggio dai blueprint", "Nessun blueprint da importare per i consigli",
+      "Quale funzione sostituisce il mio blueprint?", "Apri una funzione per impostare i consigli. Il controllo richiede un’autorizzazione separata.",
+      "Vedi impostazioni", "Tutte le funzioni", "Blueprint esistenti", "Collegati a questa pompa di calore", "Impostazioni dei consigli copiate e salvate",
+      "Alcuni collegamenti restano da confermare", "In attesa di un passaggio sicuro", "Non è stato confermato un passaggio sicuro. Questo stato non indica chi controlla la pompa di calore.",
+      "Nuova installazione?", "Non occorre importare nulla. Scegli una funzione e inizia dai consigli.", "Passaggio confermato",
+      "Passaggio o ripristino in corso", "Stato non disponibile"],
+  };
+  const replacedBy = ["Damped LWT Comfort Trim", "Smart Hot Water", "Solar Boost", "Cheap Hours Preheat",
+    "Room Temp Climate Start/Stop", "Mild Weather Turnover Guard", "Learning Phase Guard", "P1/P2 Curve Sync"];
+  const setupStyle = `<style>
+    .pc-setup-title,.pc-setup-grid{display:grid;gap:14px}
+    .pc-setup-title{grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:4px}
+    .pc-setup-title h3,.pc-setup-box h4{margin:0 0 4px}
+    .pc-setup-title p,.pc-setup-box p{margin:0;color:var(--secondary-text-color);line-height:1.45}
+    .pc-setup-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+    .pc-setup-box{border:1px solid var(--divider-color,#dce7ef);border-radius:13px;padding:13px;min-width:0}
+    .pc-setup-grid ul{margin:8px 0 0}
+    .pc-setup-grid .pc-versions li{flex-wrap:wrap}
+    .pc-setup-grid .pc-versions li .pc-grow{min-width:135px}
+    .pc-setup-grid .pc-versions li .pc-action{margin:0;min-height:36px}
+    .pc-setup-aside{display:grid;gap:12px;align-content:start}
+    .pc-setup-aside ol{margin:9px 0 0;padding-inline-start:18px;display:grid;gap:7px}
+    .pc-setup-aside li::marker{color:var(--primary-color,#057bac)}
+    .pc-setup-back{justify-self:start}
+    @container (max-width:620px){.pc-setup-grid,.pc-setup-title{grid-template-columns:minmax(0,1fr)}.pc-setup-title .pc-chip{justify-self:start}}
+    :host(.hw-narrow) .pc-setup-grid{grid-template-columns:minmax(0,1fr)}
+  </style>`;
   const nativeText = {
     en: {
       title: "Native control", mode: "Effective mode", unknown: "Not verified",
@@ -427,6 +473,8 @@
     card._nativeRead = null;
     card._nativePanel?.remove();
     card._nativePanel = null;
+    card._profileFooter?.remove();
+    card._profileFooter = null;
     if (card._pc) card._pc.detail = null;
     card._nativeKey = null;
   }
@@ -458,7 +506,17 @@
         });
     }
     const resume = m.tab === "control" && pc.detail?.state === "supervised" && pc.detail.feedback;
-    const name = m.tab === "settings" ? "dcm-native-preferences" : resume ? "dcm-native-commission" : null;
+    const feature = m.tab === "control" ? pc.profile : null;
+    if (!feature && card._profileFooter) {
+      card._profileFooter.remove();
+      card._profileFooter = null;
+    }
+    const name = m.tab === "settings" || feature ? "dcm-native-preferences" : resume ? "dcm-native-commission" : null;
+    const panelKey = JSON.stringify([name, feature, pc.sensor, resume]);
+    if (card._nativePanel && card._nativePanelKey !== panelKey) {
+      card._nativePanel.remove();
+      card._nativePanel = null;
+    }
     if (!name) {
       card._nativePanel?.remove();
       card._nativePanel = null;
@@ -471,10 +529,23 @@
     if (!card._nativePanel) {
       const panel = card._nativePanel = document.createElement(name);
       panel.dataset.plannerEmbedded = "true";
-      panel.setConfig({entity:pc.sensor, feedback:resume});
+      panel.setConfig({entity:pc.sensor, feedback:resume, feature, fixedFeature:!!feature});
+      card._nativePanelKey = panelKey;
       card.shadowRoot.querySelector("ha-card").append(panel);
     }
     card._nativePanel.hass = card._hass;
+    if (feature) {
+      const footer = card.shadowRoot.querySelector("#root .planner-footer");
+      if (footer && !card._profileFooter) {
+        card._profileFooter = footer;
+        footer.style.margin = "0 14px 14px";
+        card._nativePanel.after(footer);
+      } else if (footer) footer.remove();
+    }
+    if (feature && pc.focusProfile) {
+      pc.focusProfile = false;
+      card._nativePanel.querySelector("[data-profile-heading]")?.focus();
+    }
   }
 
 
@@ -557,6 +628,9 @@
     const check = managed ? detail || {...raw.commissioning, ticket:null, enrolled:false} : raw.commissioning;
     return {
       check: check?.state && check.state !== "supervised" ? check : null,
+      preferences: raw.preferences,
+      migration: raw.migration_phases,
+      settingsStatus: raw.settings_status,
       mode: detail?.mode || raw.mode, starting: ["starting", "no_source"].includes(raw.phase),
       recovery: raw.recovery_pending === true || raw.phase === "recovery_required",
       qualification: ["unverified", "requires_current_evidence"].includes(raw.qualification) ? raw.qualification : null,
@@ -564,8 +638,9 @@
     };
   }
 
-  function renderNative(m, t, installed, open) {
+  function renderNative(m, t, installed) {
     const n = nativeText[m.lang] || nativeText.en, {esc, fill} = P.model, state = nativeStatus(m);
+    const u = setupText[m.lang] || setupText.en, pc = m.pc;
     const mode = state?.mode || "unknown";
     const check = state?.check, labels = commissioning[m.lang] || commissioning.en;
     const note = check?.enrolled ? labels.monitoring : !state ? n.missing : state.mode !== "off" ? n.active : n.off;
@@ -573,27 +648,53 @@
       : state?.qualification === "unverified" ? n.unqualified
         : state?.qualification === "requires_current_evidence" ? n.current : "";
     const enabled = id => installed.filter(([, bp]) => bp.blueprint === id && bp.enabled === true).length;
+    const canEdit = !!(state && !state.starting && pc?.admin && pc.entry && pc.sensor);
     const row = id => {
       const confirmed = state !== null && state.mode !== "off" && id === TRIM;
       const owner = confirmed ? (check ? labels.owner : n.nativeOwner) : enabled(id) ? fill(n.legacyOwner, {n: enabled(id)})
         : state?.features.has(id) ? n.matched : n.sourceUnknown;
       const effective = confirmed ? mode : mode === "off" ? "off" : "unknown";
       const featureNote = !confirmed && id !== TRIM && state ? n.notQualified : "";
-      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(owner)}</small>`
+      const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(u[5] + " · " + t.names[id])}">${esc(u[5])}</button>` : "";
+      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small><small>${esc(owner)}</small>`
         + (featureNote ? `<small>${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
-        + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span></li>`;
+        + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}</li>`;
     };
-    const seen = FUNCTIONS.filter(id => state?.features.has(id) || enabled(id) || (id === TRIM && state && mode !== "off"));
-    const other = FUNCTIONS.filter(id => !seen.includes(id));
-    const rows = ids => `<ul class="pc-versions">${ids.map(row).join("")}</ul>`;
-    return `<section class="pc-hero" data-pc-native-status><small>${esc(n.title)} · ${esc(n.mode)}</small>`
+    const legacy = id => installed.filter(([, bp]) => bp.blueprint === id);
+    const installedFeatures = FUNCTIONS.filter(id => legacy(id).length > 0);
+    // Journal phases are entry scoped but keyed by function, not automation.
+    // A terminal record cannot identify the live owner of a competing instance.
+    const tracked = FUNCTIONS.filter(id => installedFeatures.includes(id) || typeof get(state?.migration, id) === "string");
+    const phases = tracked.map(id => get(state?.migration, id));
+    const deferred = state?.settingsStatus === "deferred"
+      || tracked.some(id => get(state?.preferences?.deferred, id));
+    const underway = state?.recovery || phases.some(phase =>
+      ["disabling", "deleting", "recreating", "enabling", "handback_pending", "readback_pending", "return_pending", "recovery"].includes(phase));
+    const verified = !!state && !state.starting && !deferred && !underway && tracked.every((id, i) => {
+      const current = legacy(id);
+      // A removed automation must be absent; a retained or native handoff
+      // requires exactly one installed automation that is explicitly disabled.
+      if (phases[i] === "removed") return current.length === 0;
+      return ["native", "retained"].includes(phases[i]) && current.length === 1 && current[0][1].enabled === false;
+    });
+    const imported = state?.preferences?.imported;
+    const linked = tracked.length ? `<section class="pc-setup-box" data-pc-handoff>
+      <h4>${esc(u[7])}</h4>
+      <ol>${installedFeatures.length ? `<li>${esc(u[8])} · ${installedFeatures.length}</li>` : ""}
+      ${Number.isInteger(imported) && imported > 0 ? `<li>${esc(u[9])} · ${imported}</li>` : ""}
+      ${deferred ? `<li>${esc(u[10])}</li>` : ""}
+      <li><b>${esc(underway ? u[16] : verified ? u[15] : state && !state.starting ? u[11] : u[17])}</b></li></ol>
+      ${!verified ? `<p>${esc(u[12])}</p>` : ""}</section>` : "";
+    const setup = setupStyle + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3><p>${esc(u[1])}</p></div>
+      <span class="pc-chip" data-pc-mode="advise">${esc(u[2])}</span></div>
+      <div class="pc-setup-grid"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
+      <ul class="pc-versions">${FUNCTIONS.map(row).join("")}</ul></section>
+      <div class="pc-setup-aside">${linked}<section class="pc-setup-box"><h4>${esc(u[13])}</h4><p>${esc(u[14])}</p></section></div></div>`;
+    return setup + `<section class="pc-hero" data-pc-native-status><small>${esc(n.title)} · ${esc(n.mode)}</small>`
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
       + (check ? "</section>" : `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`)
-      + (check ? background(m, check) : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`)
-      + `<section><h4>${esc(n.features)}</h4>${seen.length ? rows(seen) : `<p class="pc-note">${esc(n.noFunctions)}</p>`}`
-      + (other.length ? `<details class="pc-more" data-pc-disclosure="native-other"${open("native-other")}><summary><b>${esc(n.other)}</b></summary>${rows(other)}</details>` : "")
-      + "</section>";
+      + (check ? background(m, check) : `<section class="pc-update-head"><h4>${esc(n.approvals)}</h4><small>${esc(state && mode !== "off" ? n.externalApproval : n.noApproval)}</small></section>`);
   }
 
   function sync(card, m, entry) {
@@ -605,6 +706,7 @@
     const pc = card._pc, api = manager();
     m.pc = pc;
     if (pc.tab !== m.tab && m.tab === "control" && pc.inventory?.status === "unavailable") pc.inventory = null;
+    if (m.tab !== "control") pc.profile = null;
     pc.tab = m.tab;
     if (api && pc.inventory) m.pcReview = api.review(pc.inventory, catalog, attributes.blueprints || {}, {held: attributes.held});
     if (m.tab !== "control" || !api || !admin || !entry || !pc.sensor || !Object.keys(catalog).length || pc.inventory || pc.loading) return;
@@ -689,7 +791,11 @@
     const inventory = !m.control ? t.sensorMissing : !pc.admin ? t.admin : pc.loading ? t.loading : t.readFailed;
     const more = candidates.filter((id) => id !== pick);
     const legacy = (nativeText[m.lang] || nativeText.en).legacy;
-    const native = renderNative(m, t, nativeStatus(m) ? installed : [], open);
+    if (pc.profile && nativeStatus(m) && pc.admin) {
+      const u = setupText[m.lang] || setupText.en;
+      return `<div class="pc-hub">${setupStyle}<button class="pc-action pc-setup-back" type="button" data-pc-profile="">‹ ${esc(u[6])}</button></div>`;
+    }
+    const native = renderNative(m, t, nativeStatus(m) ? installed : []);
     return `<div class="pc-hub">${native}<details class="pc-more" data-pc-disclosure="legacy"${open("legacy")}>`
       + `<summary><b>${esc(legacy)}</b><small>${esc(fill(t.summary, {n: installed.length}))} ›</small></summary>`
       + `<div class="pc-hub"><section class="pc-hero"><small>${esc(t.title)}</small><h3>${esc(fill(t.summary, {n: installed.length}))}`
@@ -709,6 +815,17 @@
     return `<footer class="pc-footer"><button class="pc-link" type="button" data-pc-diagnostics>${P.model.esc(label)} <span aria-hidden="true">↗</span></button></footer>`;
   }
   function click(card, el) {
+    if (el.hasAttribute("data-pc-profile")) {
+      const pc = card._pc, id = el.getAttribute("data-pc-profile");
+      if (!pc?.admin || card._m?.tab !== "control" || card._hass?.user?.is_admin !== true
+          || !nativeStatus(card._m) || (id && !FUNCTIONS.includes(id))) return true;
+      const previous = pc.profile;
+      pc.profile = id || null;
+      pc.focusProfile = !!id;
+      card._draw(true);
+      if (!id && previous) card.shadowRoot?.querySelector(`[data-pc-profile="${previous}"]`)?.focus();
+      return true;
+    }
     if (el.hasAttribute("data-pc-native")) {
       const pc = card._pc, hass = card._hass, action = el.getAttribute("data-pc-native");
       const check = nativeStatus(card._m)?.check;
