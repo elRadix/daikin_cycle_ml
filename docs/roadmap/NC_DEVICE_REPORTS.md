@@ -31,7 +31,8 @@ Check Planner & Control for the actual decision and recovery state.
    request with `type` set to `daikin_cycle_ml/native_device`, a unique
    integer `id`, the DCM `entry_id` and the blueprint stem in `feature`.
    Use `damped_lwt_comfort_trim` for Comfort Trim. The backend must
-   already have discovered an explicit Ask or Act route. The result
+   already have discovered an explicit Ask or Act route. For a supervised
+   trial, use Review with the paired feedback sensor before discovery. The result
    contains `scope`, the current load `generation` and the oldest bound
    sensor report time `observed`. It omits measurement values.
 3. Independently review and pin the exact returned scope on the gateway
@@ -97,7 +98,15 @@ cannot provide fresh evidence.
   their respective observation times. Authorization ends at the
   earliest of the local deadline and the measurement and feedback
   freshness limits. A new load needs new reports.
-- Provision before selecting Comfort Trim Ask or Act. The requirement
+- Provision before approving a supervised trial or selecting Comfort
+  Trim Ask or Act. A provisioned trial requires signed readings alongside
+  the operator's measurements at approval, adjustment and return.
+  A release or rollback signal blocks a new adjustment. In Act, release
+  requests a return to baseline and keeps the mandate. Rollback stops
+  the mandate. Ask still requires separate return approval. Neither
+  signal grants permission to write. Reserve two writes to adjust and
+  one to return. Final confirmation consumes no additional write.
+- For unattended operation, provision before enrollment. The requirement
   is saved with the mandate. Existing mandates retain their prior
   commissioning method. End them normally before switching methods.
   A signed mandate requires current evidence for both adjustment
@@ -111,6 +120,7 @@ cannot provide fresh evidence.
   register a trusted configuration owner under the exact binding in
   `runtime.live.field.owners` before reports arrive. Follow the
   [conditional removal and recovery contract](NC_FIELD_RECOVERY.md).
+  If the registration changes, DCM blocks use of the old owner's sample.
   The relay cannot register an owner. Stock HA has no such owner.
   No generic YAML editing or deletion is authorized.
 
@@ -126,3 +136,28 @@ Run `bash scripts/check-nc-hardware.sh` for offline replay. The
 [transport tests](../../tests/test_1086_device_reports.py) use ephemeral
 test keys, simulated device reports and isolated HA services. They do
 not contact an appliance or modify an installed automation.
+
+## Acceptance checklist for each installation
+
+Record the beta commit, HA version, gateway and firmware versions, route,
+operator and observation times in a private installation log. Keep keys,
+raw packets and device identifiers out of public issues.
+
+- [ ] Before supervised testing, verify the scope, limits, independent
+  feedback, local recovery and agreement to the bounded adjustment.
+  Confirm the actual device baseline and available return budget.
+- [ ] In supervision, record the proposed value, actual change and restored
+  baseline. Compare device observations with the signed reports. Check
+  that stale or missing reports leave the operation pending.
+- [ ] Before unattended use, verify repeated cycles, manual override,
+  communication loss, stop, restart and return on that route. Resolve
+  every outstanding command and verify a single active writer.
+- [ ] Before retirement, verify the configuration owner's exclusive rights,
+  exact archive, absence of references, edit refusal and recreation in
+  the disabled state with the same identity. Demonstrate handback and
+  sibling preservation. Keep the original when any check is unresolved.
+
+The [isolated HA tests](../../tests/test_1086_nc_runtime.py) use a temporary
+configuration owner for Comfort Trim. They exercise the transfer contract
+separately from gateway enrollment. A signed report alone cannot authorize
+deletion. The shared blueprint file stays in place.

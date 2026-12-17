@@ -98,19 +98,22 @@ async def enroll_trim(site: Any, binding: str) -> bool:
     return signed
 
 
-def verify_trim(site: Any, after: float = 0) -> None:
+def verify_trim(site: Any, after: float = 0, *, confirmed_return: bool = False) -> Report:
     """A signed mandate also requires current, independent evidence at each effect."""
     field = site.runtime.live.field
     sample = field.samples.get(FEATURE)
     require(sample and sample.repeated and FEATURE in field.pins, "waiting_for_independent_report")
-    report = sample.report
+    report: Report = sample.report
     now = time.time()
     values, observed = observe(site.hass, field.trim, now)
+    reserve = 0 if confirmed_return else 1 if after else 2
     require(report.authority.binding == field.trim.binding and report.authority.mode == site.mode.value
-            and report.permitted and not report.rollback and report.reserve >= (1 if after else 2)
+            and report.permitted and report.reserve >= reserve
+            and (after or not (report.release or report.rollback))
             and now < report.authority.expires and 0 <= now-report.measured < 120
             and report.measured > after and observed == report.received and encode(values) == sample.values,
             "waiting_for_independent_report")
+    return report
 
 
 def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -> dict[str, Any]:

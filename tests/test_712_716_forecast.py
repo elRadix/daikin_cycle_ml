@@ -7,13 +7,19 @@ from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
 import pytest
-from homeassistant.components.weather import WeatherEntity, WeatherEntityFeature, async_get_forecasts_service
+from homeassistant.components.weather import WeatherEntity, WeatherEntityFeature
 from homeassistant.const import UnitOfTemperature
 from homeassistant.util.unit_system import METRIC_SYSTEM, US_CUSTOMARY_SYSTEM
 
 from custom_components.daikin_cycle_ml import coordinator as coord_mod
 from custom_components.daikin_cycle_ml.engine import weather_forecast as wf
 from tests.test_547_weather_forecast import ENT, T0, _forecast_coord, _resp
+
+
+try:
+    from homeassistant.components.weather.services import _async_get_forecasts_service as async_get_forecasts_service
+except ModuleNotFoundError:  # HA 2026.9 still registers the service in the component.
+    from homeassistant.components.weather import async_get_forecasts_service
 
 
 class _Weather(WeatherEntity):

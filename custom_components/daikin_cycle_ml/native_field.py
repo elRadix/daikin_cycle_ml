@@ -140,6 +140,9 @@ class FieldProvider:
         runtime, item = adapter.runtime, adapter.item
         sample = self.samples[adapter.name]
         report, auth = sample.report, sample.report.authority
+        # Relay registrations can be withdrawn independently of the signed policy.
+        require(adapter.name not in self.pins or self.owners.get(route.binding) is sample.owner,
+                "configuration_owner_changed")
         expires = min(auth.expires, report.received+120, (report.measured or report.received)+120)
         require(sample.repeated and 0 <= now-report.received and now < expires, "fresh_reports_required")
         require(runtime.current() and runtime.generation == auth.generation and auth.binding == route.binding

@@ -165,6 +165,7 @@ class Provider:
         self.packet: Feedback | None = None
         self.witness: State | None = None
         self.permit: ReturnPermit | None = None
+        self.signed_trial = False
         self.undo = False
         self.sent_at = 0.0
         self.confirmed_at = self.reported_at = 0.0
@@ -299,6 +300,9 @@ class Provider:
         return SensorCommission(self.hass, self, s.entity, s.registry, s.device, s.config, self.attest, self.dispatching)
 
     def dispatching(self, context_id: str) -> None:
+        if self.signed_trial:
+            from .native_device import verify_trim
+            verify_trim(self, self.sent_at)
         self.context_id = context_id
         self.reported_at = 0.0
         self.sent_at = time.time()
@@ -377,6 +381,9 @@ class Provider:
                 and state.last_changed.timestamp() > self.sent_at and 0 <= age < 30
                 and not state.context.user_id and actual.magnitude == observed
                 and actual == (self.before.offset if returning else self.wanted), "unconfirmed_device_change")
+        if self.signed_trial:
+            from .native_device import verify_trim
+            verify_trim(self, self.sent_at, confirmed_return=returning)
         if self.repeated_reading(state) and state.context.id != self.states()[0].context.id:
             self.repeated.add(returning)
         self.witness = state
