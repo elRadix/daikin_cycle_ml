@@ -214,6 +214,7 @@
     table { border-collapse: collapse; width: 100%; font-size: .86em; color: inherit; }
     th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--divider-color); }
     th { font-size: .78em; color: var(--secondary-text-color); font-weight: 700; }
+    .alert-types th { font: inherit; color: inherit; }
     td.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .cmp-scroll { min-width: 0; border: 1px solid var(--divider-color); border-radius: 10px; }
     .cmp-scroll:focus-visible { outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
