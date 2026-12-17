@@ -10,6 +10,7 @@ import pytest
 
 from custom_components.daikin_cycle_ml.engine.native_feature_inventory import inventory
 from custom_components.daikin_cycle_ml.engine.native_heat_plan import coordinate, recheck
+from tests.native_backend_replay import P12, V2, channel
 from tests.native_mock_trim_migration import Backup, FakeOwners, Interrupted, Rehearsal, _json
 from tests.native_trim_replay import installation, replay
 from tests.test_1086_nc4_plan import FRAME, TANK_NOW, WATER
@@ -20,9 +21,9 @@ from tests.test_894_joint_heat_advice import OPTIONS, W
 class Upgrade:
     """Reconstruct the journal at every boundary. No access to HA configuration."""
 
-    def __init__(self, path, mode, *, managed=True, qualified=True, continuity=True):
+    def __init__(self, path, mode, *, managed=True, qualified=True, continuity=True, backend="onecta"):
         self.path = path
-        self.installed, self.selected, self.sample = installation(mode)
+        self.installed, self.selected, self.sample = installation(mode) if backend == "onecta" else channel(backend, mode)
         self.original = {"id": "bp", "alias": "Example", "description": "Original",
                          "use_blueprint": {"path": self.installed.path, "input": self.installed.inputs}}
         self.world = FakeOwners(_json(self.original), True, managed=managed,
@@ -97,7 +98,8 @@ class Upgrade:
                              installed.blueprint, installed.enabled, installed.inputs)
         assert instance.effective == "off" and dict(instance.inputs)["run_mode"] == mode
         instance = instance.associate(self.selected.entry_id, self.selected.zone_id,
-                                      frozenset({("offset_entity", self.selected.target)}))
+                                      frozenset({("esp_target_entity" if installed.inputs.get("esp_target_entity")
+                                                  else "offset_entity", self.selected.target)}))
         assert instance is not None
         sample = self.sample
         if fault == "hot_water":
@@ -127,8 +129,9 @@ class Upgrade:
 @pytest.mark.parametrize("managed,crash", [(False, None), (True, None), (True, "after_disable"),
                                             (True, "after_activate"), (True, "after_delete")])
 @pytest.mark.usefixtures("silent_bus")
-async def test_upgrade_round_trip(hass, tmp_path, mode, managed, crash):
-    trial = Upgrade(tmp_path / "handoff.sqlite", mode, managed=managed)
+@pytest.mark.parametrize("backend", ["onecta", V2, P12])
+async def test_upgrade_round_trip(backend, hass, tmp_path, mode, managed, crash):
+    trial = Upgrade(tmp_path / "handoff.sqlite", mode, managed=managed, backend=backend)
     owners = trial.world
     assert trial.restart().prepare() == trial.restart().prepare() == ["shadow"]
     assert not await trial.tick(hass, tmp_path, mode, "exact")
@@ -140,7 +143,7 @@ async def test_upgrade_round_trip(hass, tmp_path, mode, managed, crash):
     assert not await trial.tick(hass, tmp_path, mode, "hot_water")
     assert await trial.tick(hass, tmp_path, mode, "lost") == 2
     assert not owners.native_hold
-    restarted = Upgrade(trial.path, mode, managed=managed)
+    restarted = Upgrade(trial.path, mode, managed=managed, backend=backend)
     restarted.world = owners
     assert not await restarted.tick(hass, tmp_path, mode, "exact")
     assert trial.advance(rollback=True, crash="after_recreate" if managed else "after_enable") == "restored"
@@ -151,10 +154,11 @@ async def test_upgrade_round_trip(hass, tmp_path, mode, managed, crash):
     assert not await trial.tick(hass, tmp_path, mode, "exact")
 
 
-@pytest.mark.parametrize("fault", ["takeover", "unrestored", "contrary"])
+@pytest.mark.parametrize("fault", ["takeover", "unrestored", "no_feedback", "contrary"])
 @pytest.mark.usefixtures("silent_bus")
-async def test_no_legacy_reactivation_during_unresolved_return(hass, tmp_path, fault):
-    trial = Upgrade(tmp_path / "failure.sqlite", "act")
+@pytest.mark.parametrize("backend", ["onecta", V2, P12])
+async def test_no_legacy_reactivation_during_unresolved_return(backend, hass, tmp_path, fault):
+    trial = Upgrade(tmp_path / "failure.sqlite", "act", backend=backend)
     trial.restart().prepare()
     assert trial.advance() == "removed"
     assert await trial.tick(hass, tmp_path, "act", fault) in (1, 2)
@@ -165,8 +169,9 @@ async def test_no_legacy_reactivation_during_unresolved_return(hass, tmp_path, f
 
 
 @pytest.mark.parametrize("flag", ["qualified", "continuity", "can_enable", "can_disable"])
-def test_unqualified_transfer_leaves_original_untouched(tmp_path, flag):
-    trial = Upgrade(tmp_path / "ineligible.sqlite", "act")
+@pytest.mark.parametrize("backend", ["onecta", V2, P12])
+def test_unqualified_transfer_leaves_original_untouched(backend, tmp_path, flag):
+    trial = Upgrade(tmp_path / "ineligible.sqlite", "act", backend=backend)
     setattr(trial.world, flag, False)
     trial.restart().prepare()
     assert trial.advance() == "deferred"
@@ -174,11 +179,12 @@ def test_unqualified_transfer_leaves_original_untouched(tmp_path, flag):
 
 
 @pytest.mark.parametrize("managed", [True, False])
-@pytest.mark.parametrize("fault", ["after_claim", "unrestored", "expired_return", "contrary", "lost"])
+@pytest.mark.parametrize("fault", ["after_claim", "unrestored", "expired_return", "no_feedback", "contrary", "lost"])
 @pytest.mark.usefixtures("silent_bus")
-async def test_restart_discards_volatile_hold_without_losing_restore_obligation(hass, tmp_path, managed, fault):
+@pytest.mark.parametrize("backend", ["onecta", V2, P12])
+async def test_restart_discards_volatile_hold_without_losing_restore_obligation(backend, hass, tmp_path, managed, fault):
     path = tmp_path / "restart.sqlite"
-    trial = Upgrade(path, "ask", managed=managed)
+    trial = Upgrade(path, "ask", managed=managed, backend=backend)
     trial.restart().prepare()
     assert trial.status() is None
     trial.advance()
@@ -187,7 +193,7 @@ async def test_restart_discards_volatile_hold_without_losing_restore_obligation(
         assert trial.claim("ask")
     else:
         assert await trial.tick(hass, tmp_path, "ask", fault) in (1, 2)
-    cold = Upgrade(path, "ask", managed=managed)
+    cold = Upgrade(path, "ask", managed=managed, backend=backend)
     cold.world = replace(trial.world, native_hold=False)
     if fault == "lost":
         assert cold.advance(rollback=True) == "restored"
@@ -202,10 +208,11 @@ async def test_restart_discards_volatile_hold_without_losing_restore_obligation(
     assert not await cold.tick(hass, tmp_path, "ask", "exact")
 
 
-def test_deferred_and_interrupted_handoff_are_distinct(tmp_path):
-    trial = Upgrade(tmp_path / "deferred.sqlite", "act", continuity=False)
+@pytest.mark.parametrize("backend", ["onecta", V2, P12])
+def test_deferred_and_interrupted_handoff_are_distinct(backend, tmp_path):
+    trial = Upgrade(tmp_path / "deferred.sqlite", "act", continuity=False, backend=backend)
     trial.restart().prepare()
     assert trial.advance() == "deferred" and trial.status() == "migration_deferred"
-    trial = Upgrade(tmp_path / "paused.sqlite", "ask")
+    trial = Upgrade(tmp_path / "paused.sqlite", "ask", backend=backend)
     trial.restart().prepare()
     assert trial.advance(crash="before_activate") == "paused" and trial.status() == "recovery_required"

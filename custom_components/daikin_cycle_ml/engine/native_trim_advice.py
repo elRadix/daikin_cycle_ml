@@ -1,4 +1,4 @@
-"""Read-only Comfort Trim policy for one verified weather-dependent offset.
+"""Read-only Comfort Trim policy for a selected offset or RAM-only weather target.
 
 A candidate is never authority to run. The caller must collect one coherent
 sample, including the last manual or automatic change, on each evaluation.
@@ -6,7 +6,7 @@ sample, including the last manual or automatic change, on each evaluation.
 
 from dataclasses import dataclass
 
-from .native_control_contracts import BindingSnapshot, MonotonicStamp, Quantity, QuantityLimits, Role, Unit, binding_matches, sample_fresh
+from .native_control_contracts import BindingSnapshot, MonotonicStamp, Quantity, QuantityLimits, Role, binding_matches, sample_fresh
 from .native_control_shapes import _bounded_scalar, valid_quantity
 from .native_trim_preferences import TrimPreview
 
@@ -25,18 +25,24 @@ class TrimSample:
     dhw: bool
     learning: bool
     reverse_blocked: bool
+    outdoor_c: float | None = None
+    bridge_budget: int | None = None
+    ram_only: bool = False
 
 
 def offset_advice(plan: TrimPreview, sample: TrimSample, now: MonotonicStamp) -> Quantity | None:
     """Fixed room target, manual limits, one K at most. Abstain on unsupported options."""
     selected = plan.selection
     values = {p.spec.name: p.value for p in plan.preferences}
+    endpoint = selected.binding.endpoint
+    absolute = endpoint.backend == "espaltherma_v2"
+    role = Role.LWT_ABSOLUTE if absolute else Role.LWT_OFFSET
     if (plan.previously_enabled is not True or plan.version != "1.9.3"
-            or selected.binding.endpoint.backend != "onecta"
-            or selected.binding.endpoint.role is not Role.LWT_OFFSET
+            or endpoint.backend not in ("onecta", "p1p2", "espaltherma_v2")
+            or endpoint.role is not role
             or selected.binding.endpoint.channel != selected.target
             or not binding_matches(selected.binding, sample.binding)
-            or values["offset_entity"] != selected.target or selected.verified_references
+            or values["esp_target_entity" if absolute else "offset_entity"] != selected.target or selected.verified_references
             or values["follow_room_setpoint"] or values["house_settings"] or values["follow_advice"]
             or not sample_fresh(sample.observed, 120, now)
             or not sample_fresh(sample.changed, 2**63 - 1, sample.observed)
@@ -44,7 +50,7 @@ def offset_advice(plan: TrimPreview, sample: TrimSample, now: MonotonicStamp) ->
             or sample.reverse_blocked is not False or (values["pause_while_learning"] and sample.learning is not False)
             or not _bounded_scalar(sample.room_c) or not 5 <= sample.room_c <= 40
             or not _bounded_scalar(sample.water_c)
-            or not valid_quantity(Role.LWT_OFFSET, sample.offset, sample.limits)):
+            or not valid_quantity(role, sample.offset, sample.limits)):
         return None
     limits = {limit.name: limit.value for limit in plan.limits}
     if sample.observed.seconds - sample.changed.seconds < limits["cooldown_hours"] * 3600:
@@ -53,11 +59,29 @@ def offset_advice(plan: TrimPreview, sample: TrimSample, now: MonotonicStamp) ->
     if abs(error) <= limits["deadband"]:
         return None
     step = 1 if error > 0 else -1
-    current = sample.offset.magnitude
-    next_value = Quantity(current + step, Unit.KELVIN_DELTA)
+    # The channel reading is an absolute target only for ESP v2. Evaluate
+    # its deviation against the installed curve, but retain °C for restore.
+    reading = sample.offset.magnitude
+    current = reading
+    if absolute:
+        outdoor = sample.outdoor_c
+        if (sample.ram_only is not True or values["esp_working_memory"] is not True
+                or outdoor is None or not _bounded_scalar(outdoor) or not -50 <= outdoor <= 60
+                or not limits["min_lwt"] <= reading <= limits["max_lwt"]
+                or not limits["min_lwt"] <= reading + step <= limits["max_lwt"]):
+            return None
+        low, high = float(values["curve_low_amb"]), float(values["curve_high_amb"])
+        cold, warm = float(values["curve_low_lwt"]), float(values["curve_high_lwt"])
+        weight = (min(high, max(low, outdoor)) - low) / (high - low)
+        current = round(reading - round(cold + (warm - cold) * weight, 1), 3)
+    elif endpoint.backend == "p1p2":
+        budget = sample.bridge_budget
+        if type(budget) is not int or not float(values["min_write_budget"]) < budget <= 100:
+            return None
+    next_value = Quantity(reading + step, sample.offset.unit)
     if (not limits["min_offset"] <= current <= limits["max_offset"]
-            or not limits["min_offset"] <= next_value.magnitude <= limits["max_offset"]
+            or not limits["min_offset"] <= current + step <= limits["max_offset"]
             or not limits["min_lwt"] <= sample.water_c + step <= limits["max_lwt"]
-            or not valid_quantity(Role.LWT_OFFSET, next_value, sample.limits)):
+            or not valid_quantity(role, next_value, sample.limits)):
         return None
     return next_value
