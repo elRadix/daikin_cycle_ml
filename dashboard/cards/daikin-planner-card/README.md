@@ -165,6 +165,15 @@ in **Settings** or **Configure → Energy**.
   you saved and how many came from that version's defaults. If the check
   fails, it explains why. Native control stays off. Your existing automation
   keeps its current settings and enabled state.
+
+  On a supported P1/P2 installation, DCM automatically saves the first
+  matching Comfort Trim settings at startup or reload. The saved bridge
+  setpoint and offset must belong to the same Home Assistant device.
+  Unverified helpers and ambiguous installations are deferred. The private
+  copy in the entry database includes the original automation configuration,
+  blueprint, enabled state and registry references. Later edits stay in Home
+  Assistant and do not replace the first copy. Removing the DCM entry also
+  removes its database. The copy cannot activate or restore an automation.
 - **Settings** (header gear): the planner's own settings, grouped: comfort or savings,
   electricity price (sensors and the price formula), solar and battery,
   grid peak, hot water and sensors, with the same labels, help and ranges

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import logging
 import math
 import re
 from collections.abc import Mapping
@@ -15,19 +17,23 @@ import voluptuous as vol
 from homeassistant.components.websocket_api import async_register_command
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.decorators import async_response, require_admin, websocket_command
+from homeassistant.components.automation import EVENT_AUTOMATION_RELOADED
 from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA, async_validate_config_item
 from homeassistant.components.automation.helpers import async_get_blueprints
 from homeassistant.components.blueprint.errors import BlueprintException
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import HomeAssistant, State
+from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.start import async_at_started
 from homeassistant.util.yaml import dump, load_yaml_dict
 
-from .const import DOMAIN
+from .const import CONF_SOURCE_TYPE, DOMAIN, SOURCE_TYPE_P1P2
 from .engine import blueprint_tuning as bt
 from .engine.native_trim_preferences import TRIM_PATH, PreviewBlock
 from .native_trim_discovery import async_discover_trim
+from .native_trim_shadow import async_shadow_status
 
 COMMAND = f"{DOMAIN}/planner_automation"
 AUTOMATION_OVERVIEW = "/config/automation"
@@ -152,8 +158,8 @@ def _existing(
 
 
 def _loaded_trim(
-    hass: HomeAssistant, automation: str, others: frozenset[str],
-) -> dict[str, Any] | PreviewBlock:
+    hass: HomeAssistant, others: frozenset[str],
+) -> tuple[str, dict[str, Any]] | PreviewBlock:
     """Take a copy so a reload or a second writer during disk I/O is visible."""
     matches = []
     for entity in _entities(hass):
@@ -166,31 +172,68 @@ def _loaded_trim(
         owner = use[1].get("dcm_sensor")
         if not isinstance(owner, str) or owner not in others:
             matches.append((entity.entity_id, use[1]))
-    if len(matches) != 1 or matches[0][0] != automation:
+    if len(matches) != 1:
         return PreviewBlock.CONFLICT
-    return dict(matches[0][1])
+    return matches[0][0], dict(matches[0][1])
 
 
 async def _trim_status(
-    hass: HomeAssistant, cycles: Mapping[str, State], cycle: State, automation: str,
+    hass: HomeAssistant, cycles: Mapping[str, State], cycle: State, automation: str | None,
+    *, capture: ConfigEntry | None = None,
 ) -> dict[str, Any]:
     """Admin-only status. Do not expose configuration, unique IDs or file paths."""
     others = frozenset(s.entity_id for s in cycles.values() if s.entity_id != cycle.entity_id)
     if len(cycles) != len(hass.config_entries.async_entries(DOMAIN)):
         return {"reason": PreviewBlock.IDENTITY.value}
-    inputs = _loaded_trim(hass, automation, others)
-    if isinstance(inputs, PreviewBlock):
-        return {"reason": inputs.value}
-    result = await async_discover_trim(hass, automation, cycle.entity_id, others, inputs)
-    if _loaded_trim(hass, automation, others) != inputs:
+    candidate = _loaded_trim(hass, others)
+    if isinstance(candidate, PreviewBlock):
+        return {"reason": candidate.value}
+    selected, inputs = candidate
+    if automation is not None and automation != selected:
+        return {"reason": PreviewBlock.CONFLICT.value}
+    result = await async_discover_trim(hass, selected, cycle.entity_id, others, inputs)
+    if _loaded_trim(hass, others) != candidate:
         return {"reason": PreviewBlock.CONFLICT.value}
     if isinstance(result, PreviewBlock):
         return {"reason": result.value}
     inventory = result.inventory
-    return {"reason": "binding_pending", "version": inventory.version,
+    extra = {}
+    entry = hass.config_entries.async_get_entry(cycle.attributes["configured_entry_id"])
+    if entry is not None and entry.data.get(CONF_SOURCE_TYPE) == SOURCE_TYPE_P1P2:
+        fresh = _cycle_states(hass)
+        if ({k: s.entity_id for k, s in fresh.items()} != {k: s.entity_id for k, s in cycles.items()}
+                or fresh.get(entry.entry_id) is not cycle or (capture is not None and capture is not entry)):
+            return {"reason": PreviewBlock.IDENTITY.value}
+        extra["snapshot"] = await async_shadow_status(hass, entry, cycle, result, save=capture is entry)
+    return {**extra, "reason": "binding_pending", "version": inventory.version,
             "explicit": sum(pref.explicit for pref in inventory.preferences),
             "total": len(inventory.preferences),
             "requested": inventory.requested_mode.value if inventory.requested_mode else None}
+
+
+def async_watch_trim(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Inspect installed inputs at startup and after reload, outside setup's critical path."""
+    if entry.data.get(CONF_SOURCE_TYPE) != SOURCE_TYPE_P1P2:
+        return
+    pending: asyncio.Task[None] | None = None
+
+    async def scan() -> None:
+        try:
+            cycles = _cycle_states(hass)
+            if (cycle := cycles.get(entry.entry_id)) is not None:
+                await _trim_status(hass, cycles, cycle, None, capture=entry)
+        except Exception:
+            # Keep HA running and do not log automation contents or paths.
+            logging.getLogger(__name__).warning("Comfort Trim settings capture deferred")
+
+    @callback
+    def schedule(_: HomeAssistant | Event[Any]) -> None:
+        nonlocal pending
+        if pending is None or pending.done():
+            pending = entry.async_create_background_task(hass, scan(), "Comfort Trim inventory")
+
+    entry.async_on_unload(async_at_started(hass, schedule))
+    entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, schedule))
 
 
 def _target(

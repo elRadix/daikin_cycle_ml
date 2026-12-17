@@ -27,7 +27,7 @@ from .repairs import (
     clear_datasheet_load_failed,
     raise_datasheet_load_failed,
 )
-from .planner_automation import async_register_planner_automation
+from .planner_automation import async_register_planner_automation, async_watch_trim
 from .services import async_register_services
 from .storage.reports import report_zone
 from .storage.db import CycleDB
@@ -427,6 +427,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
     from .plan_builder import async_setup_plan  # noqa: PLC0415
     await _async_setup_db_task(entry, async_setup_plan(hass, coordinator), "day plan")  # #652
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_watch_trim(hass, entry)
     _LOGGER.info(
         "Daikin Cycle ML %s setup for entry %s", VERSION, entry.entry_id
     )
