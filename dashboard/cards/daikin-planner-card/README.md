@@ -159,6 +159,12 @@ in **Settings** or **Configure → Energy**.
   or save the automation. An administrator can review version differences
   together; the card does not overwrite blueprint files or reload their
   automations. Efficiency retains safety actions and the control log.
+  For Comfort Trim, **Review settings** compares the saved Home Assistant
+  inputs with the loaded automation. The preview recognizes the exact
+  1.5.3 and 1.9.3 files under `daikin_cycle_ml/`. It shows how many values
+  you saved and how many came from that version's defaults. If the check
+  fails, it explains why. Native control stays off. Your existing automation
+  keeps its current settings and enabled state.
 - **Settings** (header gear): the planner's own settings, grouped: comfort or savings,
   electricity price (sensors and the price formula), solar and battery,
   grid peak, hot water and sensors, with the same labels, help and ranges

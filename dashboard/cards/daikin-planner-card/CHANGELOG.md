@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.15.0] - 2026-12-17
+
+### Added
+
+- Administrators can check Comfort Trim settings under Control. The preview
+  shows the installed version, saved and default input counts, and reasons
+  a preview may be unavailable. No settings or automations change.
+
 ## [2.14.1] - 2026-12-15
 
 ### Changed
