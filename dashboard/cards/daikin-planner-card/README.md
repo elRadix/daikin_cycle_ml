@@ -23,6 +23,16 @@ authorized adjustment without a test write. Use **Stop automatic control**
 to end Act. Check the unit locally if verification fails. The card ships
 with the integration.
 
+### Tour
+
+On first use, the Planner offers a short, skippable tour of the available
+tabs (up to seven).
+Choose **Take a tour** in the footer to open it again. Home Assistant
+remembers the invitation for the signed-in user on that server, including
+on other devices. If two devices open the Planner for the very first time
+simultaneously, both may show the invitation. The tour does not edit
+Planner settings, migrate blueprints or make equipment changes.
+
 ## Native control from a single card
 
     type: custom:daikin-planner-card

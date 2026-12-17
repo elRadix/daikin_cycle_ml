@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.21.0] - 2026-12-17
+
+### Added
+
+- A guided first-use tour of the seven Planner tabs. Use the footer to
+  reopen it at any time. The tour only explains the card; it does not
+  control equipment or change settings (#1006).
+
 ## [2.20.0] - 2026-12-17
 
 ### Added

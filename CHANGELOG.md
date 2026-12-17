@@ -4,6 +4,10 @@
 
 ### Added
 
+- Planner & Control offers a one-time, skippable walkthrough of available
+  tabs, with a replay button in the footer. The tour explains the card
+  without changing any settings or controlling equipment (#1006).
+
 - Native Control can receive signed independent measurements from
   provisioned P1/P2, ESPAltherma v2 and Onecta gateways. Enrolled
   Comfort Trim sessions require fresh evidence for adjustment and
