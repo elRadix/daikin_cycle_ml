@@ -1,5 +1,13 @@
 # Changelog · Planner card (native)
 
+## [2.17.0] - 2026-12-17
+
+### Added
+
+- Today and Plan show the selected Onecta room schedule, its current
+  target and the local end of the block. The card explains when heating
+  advice is limited by the schedule (#653).
+
 ## [2.16.0] - 2026-12-17
 
 ### Added

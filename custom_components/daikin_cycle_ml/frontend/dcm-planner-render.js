@@ -267,6 +267,9 @@
     if (m.status === "waiting") return h + `<div class="body"><div class="note">${esc(T.waiting)}</div></div>`;
     h += tabBar(m) + `<div class="body" role="tabpanel" aria-label="${esc(T.tabs[m.tab])}"${m.tab === "control" ? ' data-control-panel tabindex="-1"' : ""}>`;
     if (["today", "plan", "water"].includes(m.tab)) h += inputFreshness(m);
+    if (m.heatingSchedule && ["today", "plan"].includes(m.tab)) {
+      h += `<div class="note" data-heating-schedule>${esc(m.heatingSchedule)}</div>`;
+    }
     if (m.powerLimitBlocked && ["today", "plan"].includes(m.tab)) {
       h += `<div class="note warn" data-power-limit-warning>${esc(T.powerLimitWarning)}</div>`;
     }

@@ -9,6 +9,7 @@
 
   P.i18n = {
     en: {
+      heatingSchedule: { eco: "Onecta · Lower target (Eco) at {target} °C until {until}. Extra heat requests are paused.", comfort: "Onecta · Higher target (Comfort) at {target} °C until {until}. Coasting is paused.", unknown: "Onecta heating schedule unavailable. Heating adjustments are limited." },
       powerLimitWarning: "Heating may be blocked by the ESPAltherma power limit. Check the cap in ESPAltherma; the Planner does not change it.",
       inputFreshness: { title: "Forecast and tariff inputs", sources: { weather: "Weather forecast", price: "Import prices", pv: "Solar forecast" },
         status: { cached: "Using saved data", partial: "Incomplete coverage", unavailable: "Unavailable" },
@@ -171,6 +172,7 @@
       sv_kwh: "kWh", sv_basis: "Figures are modelled per action, then checked against your measured days.",
     },
     nl: {
+      heatingSchedule: { eco: "Onecta · Lager doel (Eco) op {target} °C tot {until}. Extra verwarming is gepauzeerd.", comfort: "Onecta · Hoger doel (Comfort) op {target} °C tot {until}. Uitrollen is gepauzeerd.", unknown: "Onecta-verwarmingsschema niet beschikbaar. Verwarmingsaanpassingen zijn beperkt." },
       powerLimitWarning: "De ESPAltherma-vermogenslimiet blokkeert mogelijk de verwarming. Controleer de limiet in ESPAltherma; de Planner wijzigt die niet.",
       inputFreshness: { title: "Voorspellingen en tarieven", sources: { weather: "Weersverwachting", price: "Afnametarieven", pv: "Zonneprognose" },
         status: { cached: "Opgeslagen gegevens in gebruik", partial: "Onvolledige dekking", unavailable: "Niet beschikbaar" },
@@ -333,6 +335,7 @@
       sv_kwh: "kWh", sv_basis: "De cijfers zijn per actie berekend en daarna getoetst aan je gemeten dagen.",
     },
     fr: {
+      heatingSchedule: { eco: "Onecta · Consigne basse Éco à {target} °C jusqu’à {until}. Surplus de chauffage suspendu.", comfort: "Onecta · Consigne haute Confort à {target} °C jusqu’à {until}. Réduction de chauffage suspendue.", unknown: "Programme de chauffage Onecta indisponible. Réglages du chauffage limités." },
       powerLimitWarning: "La limite de puissance ESPAltherma peut bloquer le chauffage. Vérifiez-la dans ESPAltherma ; le planificateur ne la modifie pas.",
       inputFreshness: { title: "Prévisions et tarifs", sources: { weather: "Prévisions météo", price: "Prix d’achat", pv: "Prévisions solaires" },
         status: { cached: "Données enregistrées utilisées", partial: "Couverture incomplète", unavailable: "Indisponible" },
@@ -495,6 +498,7 @@
       sv_kwh: "kWh", sv_basis: "Les chiffres sont calculés par action, puis vérifiés sur vos jours mesurés.",
     },
     it: {
+      heatingSchedule: { eco: "Onecta · Obiettivo basso Eco a {target} °C fino alle {until}. Riscaldamento extra sospeso.", comfort: "Onecta · Obiettivo alto Comfort a {target} °C fino alle {until}. Riduzione del riscaldamento sospesa.", unknown: "Programma di riscaldamento Onecta non disponibile. Regolazioni limitate." },
       powerLimitWarning: "Il limite di potenza ESPAltherma potrebbe bloccare il riscaldamento. Controllalo in ESPAltherma; il pianificatore non lo modifica.",
       inputFreshness: { title: "Previsioni e tariffe", sources: { weather: "Previsioni meteo", price: "Prezzi di acquisto", pv: "Previsioni solari" },
         status: { cached: "Dati salvati in uso", partial: "Copertura incompleta", unavailable: "Non disponibile" },

@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_track_state_change_event
 
+from . import onecta_heating
 from .const import DOMAIN
 from .control_ledger import price_source
 from .tariff_preview import Feed
@@ -50,6 +51,8 @@ def _tracked_entities(hass: HomeAssistant, coordinator: Any) -> set[str]:
                     and (reg.translation_key in _PV_FORECAST_KEYS
                          or any(reg.unique_id.endswith("_" + key) for key in _PV_FORECAST_KEYS))):
                 tracked.add(reg.entity_id)
+    if zone := onecta_heating.zone(hass, coordinator):
+        tracked.update((zone.climate, zone.selector))
     return tracked
 
 

@@ -358,6 +358,7 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
                           cop_at=dhw["cop_at"], heat_kwh=float(dhw.get("heat_kwh") or 2.0),
                           loss_kw=float(dhw.get("loss_kw") or 0.0), export_price=inp.get("export_price"))
         actions += moves
+    schedule = inp.get("heating_schedule")
     hp = None
     spl = inp.get("solar_plan") or {}
     if house.get("fit") and house.get("cooldown") and now < end:
@@ -368,7 +369,14 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
                         spare={float(r["ts"]): float(r["spare"]) for r in spl.get("rows") or []},
                         export_price=inp.get("export_price"), band_k=house.get("band_k"))
         if hp and hp.get("ok"):
-            actions += hp["actions"]
+            # A preheat and its coast form one modelled trajectory. Removing
+            # just one would also invalidate the savings and temperature plot.
+            if schedule is not None and any(not schedule.permits(a["kind"], a["start"], a["end"])
+                                            for a in hp["actions"]):
+                hp = {"ok": False, "reason": "heating_schedule",
+                      "target_c": hp.get("target_c"), "band_k": hp.get("band_k")}
+            else:
+                actions += hp["actions"]
     tank = [{"ts": t, "v": round(v, 1)} for t, v in inp.get("tank_samples") or [] if hours[0] <= t < min(now, end)]
     plan_tank = (tank_plan(now=max(now, hours[0]), tank_c=dhw.get("tank_c"), loss_k_per_h=dhw.get("loss_k_per_h"),
                            reheats=[m for m in moves], top_c=dhw.get("top_c"), end=end)
@@ -384,6 +392,8 @@ def build(*, day: dt.date, tz: dt.tzinfo, now: float, inp: Mapping[str, Any]) ->
         native = dhw.get("native_reheats", dhw.get("reheats") or [])
         if any(spl["start"] < start + H and start < spl["end"] for start in native):
             solar_reason = "native_dhw_overlap"
+        elif schedule is not None and not schedule.permits("solar_boost", spl["start"], spl["end"]):
+            solar_reason = "heating_schedule"
         else:
             actions.append({"kind": "solar_boost", "start": spl["start"], "end": spl["end"],
                             "green_kwh": spl["boost_kwh"], "heat_kwh": spl["heat_kwh"], "extra_k": spl["extra_k"],

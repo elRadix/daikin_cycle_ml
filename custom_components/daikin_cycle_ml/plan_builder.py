@@ -23,7 +23,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import plan_input_watch, planner_coast_tracker, pv_forecast_cache, tariff_preview
+from . import onecta_heating, plan_input_watch, planner_coast_tracker, pv_forecast_cache, tariff_preview
 from .const import (
     ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION,
     CONF_PLAN_COAST_K, CONF_PLAN_PREHEAT_K, MODE_COOLING, MODE_DHW, tolerant_on,
@@ -317,7 +317,13 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
            "tank_samples": [(t, v) for t, v, _f in await ds.fetch(conn, hours[0])],
            "dhw": dhw_inputs(coordinator, hours[0]), "house": house,
            "solar_plan": solar_plan}   # #641 PR 3
+    snapshot = await onecta_heating.async_read(hass, coordinator, now)
+    coordinator._heating_schedule = snapshot
+    schedule = onecta_heating.live(coordinator, now)
+    inp["heating_schedule"] = schedule
     res = dp.build(day=day, tz=tz, now=now, inp=inp)
+    if schedule is not None:
+        res["heating_schedule"] = {**schedule.block(now), "expires": now + onecta_heating.MAX_AGE}
     if (solar_plan or {}).get("reason") == "battery_unverified":
         res["solar_plan_reason"] = "battery_unverified"
     if pv.status is not None:
@@ -335,7 +341,7 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
         if model_start is not None and basis is not None
         and basis is getattr(coordinator, "_heat_arrival_basis", None) else None
     )
-    if model_start is not None:
+    if model_start is not None and schedule is None:
         candidate = await hass.async_add_executor_job(lambda: dp.delayed_advice(
             now=now, hours=hours, prices=pr, forecast_window=complete_forecast,
             house=house, arrival={"room_c": model_start.room_c, "delay_h": model_start.delay_h,
