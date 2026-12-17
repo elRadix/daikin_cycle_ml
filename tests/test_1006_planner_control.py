@@ -79,6 +79,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     const mismatched = go("sensor.other_cycle_state"), matched = go(D.sensor);
     await wait();
     const focus = el.shadowRoot.activeElement?.hasAttribute("data-control-panel");
+    q('[data-pc-disclosure="legacy"] > summary').click(); await wait();
     q('[data-pc-disclosure="' + D.link + '"] summary').click(); await wait();
     q("[data-pc-automation]").click(); await wait();
     const native = q(".pc-native a")?.getAttribute("href");

@@ -169,6 +169,25 @@ def reheats(samples: Sequence[Sample]) -> int:
     return n
 
 
+def observed_reheats(samples: Sequence[Sample], day_start: float, now: float) -> list[dict[str, float | bool]]:
+    """Bounded observed DHW activity, without filling gaps or using Recorder holds."""
+    events: list[dict[str, float | bool]] = []
+    last: float | None = None
+    for ts, _temp, flags in samples:
+        if not day_start <= ts <= now:
+            continue
+        if not (flags & OBSERVED and flags & HEATING):
+            last = None
+            continue
+        auxiliary = bool(flags & HEATER)
+        if last is None or ts - last > 2 * STEP_S or auxiliary != events[-1]["auxiliary"]:
+            events.append({"first_ts": ts, "last_ts": ts, "auxiliary": auxiliary})
+        else:
+            events[-1]["last_ts"] = ts
+        last = ts
+    return events[-6:]
+
+
 def usage(samples: Sequence[Sample], litres: float, day_start: float, *, week_start: float) -> dict[str, Any]:
     """Today (from ``day_start``) and the standing loss over the week."""
     week = [s for s in samples if s[0] >= week_start]

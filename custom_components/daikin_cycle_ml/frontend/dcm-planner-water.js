@@ -168,7 +168,7 @@
     const secondAt = timestamp(companion && companion.reported_ts);
     const secondC = sourceAvailable && secondAt !== null && secondAt <= now ? temp(companion.temp_c) : null;
     const secondProbe = companion && typeof companion === "object" ? {
-      temperature: temperature(secondC),
+      temperature: temperature(secondC), celsius: secondC,
       time: secondC !== null ? when(secondAt) : null,
       current: secondC !== null && fresh(secondAt),
       showLayout: plan.tank_layout_r8t_upper === true,
@@ -194,7 +194,8 @@
     return {
       status, mode: "advice", estimated: true, reason: words(labels.reason, reason),
       heating: tankC !== null && plan.heating === true,
-      tankTemperature, secondProbe, reserveLevel, thermalColor: tankColor(tankC), history, normal, expires,
+      activity: tankC !== null && typeof plan.heating === "boolean" ? plan.heating : null,
+      tankC, tankTemperature, secondProbe, reserveLevel, thermalColor: tankColor(tankC), history, normal, expires,
       title: history ? labels.lastReadingTitle : labels.status[status], badge: labels.advice, explanation: labels.explanation,
       until: status === "enough" && until !== null && until >= now
         ? { ts: until, text: P.model.fill(labels.until, { time: when(until) }) } : null,
@@ -470,8 +471,17 @@
     const primary = c.tankTemperature || c.history?.temperature || "—";
     const second = c.secondProbe?.temperature || "—";
     const positions = c.secondProbe?.showLayout === true;
-    const top = positions ? [L.probeUpper, second, !c.secondProbe.current] : [L.probePrimaryShort, primary, !!c.history];
-    const lower = positions ? [L.probeLower, primary, !!c.history] : [L.probeSecondShort, second, !c.secondProbe?.current];
+    let top = positions ? [L.probeUpper, second, !c.secondProbe.current] : [L.probePrimaryShort, primary, !!c.history];
+    let lower = positions ? [L.probeLower, primary, !!c.history] : [L.probeSecondShort, second, !c.secondProbe?.current];
+    // Two current values can be visually ranked. Do not assign switchable
+    // visual positions to physical sensors when the provenance disagrees.
+    if (c.tankC != null && c.secondProbe?.current) {
+      if (!positions || c.tankC > c.secondProbe.celsius) {
+        const primaryWarmer = c.tankC >= c.secondProbe.celsius;
+        top = [L.warmerProbe, primaryWarmer ? primary : second, false];
+        lower = [L.coolerProbe, primaryWarmer ? second : primary, false];
+      }
+    }
     const readout = ([label, value, older], y) =>
       `<g class="probe-band${older ? " probe-older" : ""}" data-tank-probe="${y === 65 ? "top" : "lower"}" aria-hidden="true">`
       + `<rect class="readout-bg" x="17" y="${y}" width="92" height="37" rx="8"/>`
@@ -510,15 +520,10 @@
       + (c.until ? `<div class="hw-until">${E(c.until.text)}</div>` : "") + (c.reason ? `<div class="muted">${E(c.reason)}</div>` : "")
       + `<div class="hw-reserve-label">${E(c.history && c.history.reserveLevel ? L.lastReserve : L.estimatedReserve)} · <b>${E(L.reserveLevel[level])}</b></div>`
       + measured + `</div></section>`;
-    if (!m.waterComfort && w) return status + boostPanel(m) + detail(m) + blueprintLink;
-    const scheduleNote = c.normal && (!c.next || c.next.fallback)
-      ? `<aside class="hw-reason"><span class="hw-guidance-icon" aria-hidden="true">→</span><div><b>${E(L.nextScheduled)} · ${E(c.normal.time)}</b>`
-        + (c.normal.target ? `<div>${E(P.model.fill(L.normalTarget, {temp: c.normal.target}))}</div>` : "")
-        + `<div>${E(L.scheduleUnchanged)}</div></div></aside>` : null;
-    const next = scheduleNote || (c.next
-      ? `<aside class="hw-reason"><span class="hw-guidance-icon" aria-hidden="true">→</span><div><b>${E(L.next)} · ${E(c.next.time)}</b><div>${E(c.next.reason)}</div>`
+    const next = c.next && !c.next.fallback
+      ? `<aside class="hw-reason"><span class="hw-guidance-icon" aria-hidden="true">→</span><div><span class="hw-basis">${E(L.proposalOnly)}</span><br><b>${E(L.next)} · <time datetime="${E(new Date(c.next.start * 1000).toISOString())}">${E(c.next.time)}</time></b><div>${E(c.next.reason)}</div>`
         + (c.next.targetText ? `<div>${E(c.next.targetText)}</div>` : "") + `</div></aside>`
-      : `<aside class="hw-reason muted"><span aria-hidden="true">—</span><div>${E(c.noNext)}</div></aside>`);
+      : `<aside class="hw-reason muted"><span aria-hidden="true">—</span><div>${E(c.noNext || L.scheduleUnchanged)}</div></aside>`;
     const now = m.waterClock ?? Date.now() / 1000;
     const todayDraws = w ? w.draws.filter((d) => d.ts > 0 && d.ts <= now && (!m.tl || (d.ts >= m.tl.start && d.ts < m.tl.end))) : [];
     const events = todayDraws.map((d) => `<li><details ${disclosure("draw-" + d.ts)}><summary><time datetime="${E(new Date(d.ts * 1000).toISOString())}">${E(d.time)}</time>`
@@ -540,14 +545,45 @@
     const stop = (kind, time, label, name, ts) => `<li class="hw-stop is-${kind}"><span class="hw-stop-marker" aria-hidden="true"></span>`
       + `<div class="hw-stop-time">${ts ? `<time datetime="${E(new Date(ts * 1000).toISOString())}">${E(time)}</time>` : E(time)}</div>`
       + `<div class="hw-stop-label">${E(label)}</div><div class="hw-stop-basis">${E(name)}</div></li>`;
-    const railNext = c.next && !c.next.fallback ? c.next : c.normal || c.next;
+    const railNext = c.normal;
     const rail = `<ol class="hw-rail${railNext ? " has-next" : ""}">`
       + stop(lastDraw ? "actual" : "unknown", lastDraw ? lastDraw.time : "—", lastDraw ? L.drawEvent : L.noDraw, lastDraw ? L.observed : "", lastDraw && lastDraw.ts)
       + stop("now", timeLabel(now), L.now, "", now)
-      + stop(railNext ? "next" : "unknown", railNext ? railNext.time : "—", railNext && railNext.fallback ? L.nextScheduled : L.next,
-        railNext ? (railNext.fallback ? L.schedule : L.estimated) : L.noNextShort, railNext && railNext.start)
+      + stop(railNext ? "next" : "unknown", railNext ? railNext.time : "—", L.nextScheduled,
+        railNext ? L.schedule : L.noNextShort, railNext && railNext.start)
       + `</ol>`;
-    const timeline = `<section class="hw-timeline" aria-label="${E(L.timeline)}"><h4>${E(L.timeline)}</h4>${rail}</section>`;
+    let dayFormat;
+    try { dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: m.hass?.config?.time_zone }); }
+    catch (e) { dayFormat = new Intl.DateTimeFormat("en-CA"); }
+    const day = dayFormat.format(now * 1000);
+    const sch = w?.data?.schedule, current = sch?.current;
+    // "source" describes the planner's reheat input, not the current Onecta
+    // schedule. A schedule containing only setpoints or off blocks is valid.
+    const scheduleFresh = current && current.enabled !== false && !sch.error
+      && Number.isFinite(sch.ts) && sch.ts <= now && now - sch.ts < 6 * 3600;
+    const currentDay = scheduleFresh ? current.days?.[weekdayOf(m.hass || {}, now)] : null;
+    const entries = Array.isArray(currentDay) ? currentDay.filter((entry) => entry
+      && (Number.isFinite(entry.action) || (typeof entry.action === "string" && entry.action.trim()))
+      && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.time)).slice(0, 24) : [];
+    const schedule = `<div class="hw-native-schedule"><b>${E(L.scheduleTitle)}</b><div>`
+      + (c.normal ? `${E(L.nextScheduled)} · <time datetime="${E(new Date(c.normal.start * 1000).toISOString())}">${E(c.normal.time)}</time>`
+        + (c.normal.target ? ` · ${E(P.model.fill(L.normalTarget, {temp: c.normal.target}))}` : "") : E(L.noNextShort))
+      + `</div>`
+      + (entries.length ? `<ul aria-label="${E(L.scheduleTitle)}">${entries.map((entry) =>
+        `<li><b>${E(entry.time)}</b> · ${E(w.sch.label(entry.action))}</li>`).join("")}</ul>` : "")
+      + `<small>${E(L.scheduleUnchanged)}</small></div>`;
+    const raw = w?.data?.observed_reheats;
+    const historyRows = (Array.isArray(raw) ? raw : []).filter((x) => x && Number.isFinite(x.first_ts)
+      && Number.isFinite(x.last_ts) && x.first_ts > 0 && x.first_ts <= x.last_ts && x.last_ts <= now
+      && dayFormat.format(x.first_ts * 1000) === day).slice(-6);
+    const activity = c.activity === true ? L.heating : c.activity === false ? L.inactive : L.activityUnknown;
+    const activityHtml = `<div class="hw-boiler-activity"><div class="hw-activity-head"><b>${E(L.activityTitle)}</b>`
+      + `<span class="hw-basis${c.activity === true ? " is-heating" : ""}">${E(activity)}</span></div>`
+      + (historyRows.length ? `<ol>${historyRows.map((x) => `<li><time datetime="${E(new Date(x.first_ts * 1000).toISOString())}">${E(timeLabel(x.first_ts))}</time>`
+        + `${x.last_ts > x.first_ts ? `–<time datetime="${E(new Date(x.last_ts * 1000).toISOString())}">${E(timeLabel(x.last_ts))}</time>` : ""}`
+        + ` <span>${E(x.auxiliary === true ? L.auxiliaryObserved : L.reheatObserved)}</span></li>`).join("")}</ol>`
+        : `<small>${E(L.noActivity)}</small>`) + "</div>";
+    const timeline = `<section class="hw-timeline" aria-label="${E(L.timeline)}"><h4>${E(L.timeline)}</h4>${rail}${schedule}${activityHtml}</section>`;
     const chartDetails = curve
       ? `<h4>${E(w.T.curve)}</h4><div class="chart hw-temperature">${curve}</div><div class="muted hw-legend">${E(showProjection ? L.tankLegend : L.tankMeasuredLegend)}</div>`
       : "";
@@ -559,6 +595,7 @@
       [L.drawEnergy, w.drawEnergy === null ? m.T.none : w.fmt(w.drawEnergy, 2) + " kWh", L.estimated],
       [w.T.loss, w.fmt(a.standing_loss_kwh_day, 1) === m.T.none ? m.T.none : P.model.fill(w.T.per_day, { kwh: w.fmt(a.standing_loss_kwh_day, 1) }), L.estimated],
     ].map(([label, value, basis]) => `<div><dt>${E(label)}</dt><dd>${E(value)}</dd><small>${E(basis)}</small></div>`).join("") + "</dl>" : "";
+    if (!m.waterComfort && w) return status + timeline + boostPanel(m) + detail(m) + blueprintLink;
     return `<div class="hw-layout">${status}${timeline}${next}</div>` + boostPanel(m) + stats
       + `<p class="muted hw-explain">${E(c.explanation)}</p>` + blueprintLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");

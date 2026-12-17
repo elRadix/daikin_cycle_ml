@@ -1,5 +1,18 @@
 # Changelog · Planner card (native)
 
+## [2.18.0] - 2026-12-17
+
+### Changed
+
+- All six tabs share one header and selected-installation native control
+  status. Control shows readiness, ownership and commissioning help
+  without changing existing permissions.
+- Hot water shows the Daikin schedule and observed tank heating by
+  default. Proposed reheats are separate from the existing schedule.
+- Plan, Savings and Logbook distinguish recommendations, priced
+  measurements and reported outcomes. Setup links to the commissioning
+  guide.
+
 ## [2.17.0] - 2026-12-17
 
 ### Added

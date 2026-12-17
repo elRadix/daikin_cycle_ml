@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests import test_652_planner_card as card
-from tests.test_1006_planner_control import CONTROL, LINK, PLAN, _fixture
+from tests.test_1006_planner_control import CONTROL, LINK, PLAN, SENSOR, _fixture
 from tests.test_native_cards_responsive import _playwright
 
 
@@ -17,6 +17,11 @@ def _control_home() -> tuple[dict, dict]:
     fixture = _fixture()
     ctl = fixture["states"][CONTROL]
     ctl["state"] = "blueprint"
+    fixture["states"][SENSOR]["attributes"]["configured_entry_id"] = "dcm-entry"
+    trim = "damped_lwt_comfort_trim"
+    ctl["attributes"]["native_control"] = {"mode": "off", "phase": "shadow", "features": [trim],
+                                           "qualification": "unverified", "recovery_pending": False}
+
     fixture["devices"]["dcm"]["model"] = "EPRA12EAV3"
     fixture["states"][PLAN]["attributes"]["day"] = "2026-12-15"
     # Add a published savings sensor, advice and a tank to exercise all six tabs.
@@ -85,6 +90,11 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       await new Promise(r=>setTimeout(r,90));
       return {tabs:[...root.querySelectorAll(".tab .tn")].map(e=>e.textContent),
         heading:q(".head .hs").textContent, updates:q(".pc-update summary")?.textContent,
+        mode:q("[data-pc-native-status] [data-native-mode]")?.dataset.nativeMode,
+        guide:q("[data-pc-native-status] a")?.getAttribute("href"),
+        nativeButtons:q("[data-pc-native-status]").querySelectorAll("button").length,
+        legacyClosed:!q('[data-pc-disclosure="legacy"]').open,
+
         chips:[...root.querySelectorAll(".pc-row summary [data-pc-mode]")].map(e=>e.textContent),
         icons:root.querySelectorAll(".pc-row summary .pc-glyph").length,
         noDiagFooter: !q("[data-diag=copy]").offsetParent && !q(".dsb [data-ds=toggle]"),
@@ -94,6 +104,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     if (name === "mobile-nl") {
       const r=await p.evaluate(async (D) => {
         const {el,reads,writes}=window.hub, q=s=>el.shadowRoot.querySelector(s), wait=()=>new Promise(r=>setTimeout(r,60));
+        q('[data-pc-disclosure="legacy"] > summary').click(); await wait();
         q(".pc-update > summary").click(); await wait();
         const updateText=q(".pc-update-panel")?.textContent;
         const apply=el.shadowRoot.querySelectorAll(".pc-update-panel button,.pc-update-panel a").length;
@@ -110,6 +121,25 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       },D);
       result[name].editor = await p.evaluate(() => window.hub.el.shadowRoot.querySelector(".pc-native a")?.getAttribute("href"));
       await p.locator("daikin-planner-card").screenshot({path:D.out+"/settings-nl.png"});
+    }
+    const keys = ["today", "plan", "water", "savings", "advice", "control", "settings"];
+    result[name].screens = [];
+    for (const key of keys) {
+      const row = await p.evaluate(async (key) => {
+        const {el}=window.hub, root=el.shadowRoot, q=s=>root.querySelector(s);
+        const selector=key==="settings" ? "[data-planner-settings]" : '.tab[data-tab="'+key+'"]';
+        q(selector).click();
+        await new Promise(r=>setTimeout(r,140));
+        return {
+          key, rendered:q("[role=tabpanel]").getAttribute("aria-label"),
+          header:q(".head .hs").textContent, mode:q("[data-planner-native-mode]").dataset.plannerNativeMode,
+          fits:document.documentElement.scrollWidth <= innerWidth+1,
+          guide:Boolean(q(".sg a[href$='NC_COMMISSIONING.md']")),
+        };
+      },key);
+      result[name].screens.push(row);
+      if (process.env.DCM_PLANNER_PARITY_SHOTS)
+        await p.locator("daikin-planner-card").screenshot({path:D.out+"/"+name+"-"+key+".png"});
     }
     result[name].errors=errors;
   }
@@ -132,12 +162,78 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
     result = json.loads(process.stdout)
     for screen in result.values():
         assert screen["errors"] == [] and screen["fits"] and screen["noDiagFooter"]
-        assert screen["heading"] == "Daikin Cycle ML · EPRA12EAV3"
+        assert screen["heading"].startswith("Daikin Cycle ML · EPRA12EAV3")
         assert screen["tabs"] == ["Vandaag", "Plan", "Warm water", "Besparing", "Logboek", "Regeling"]
         assert "Alle updates bekijken (2)" in screen["updates"]
+        assert screen["mode"] == "off" and screen["legacyClosed"] and screen["nativeButtons"] == 0
+        assert screen["guide"].endswith("8e9dfe8e7a2e531fdb7836cf61609826c1e41bf1/docs/roadmap/NC_COMMISSIONING.md")
+
         assert screen["chips"][:4] == ["Advies", "Uitvoeren", "Uit", "Voorbeeld"]
         assert screen["icons"] >= 4
+        assert [row["rendered"] for row in screen["screens"]] == [*screen["tabs"], "Instellingen"]
+        assert all(row["fits"] and row["mode"] == "off" and row["header"] == screen["heading"]
+                   for row in screen["screens"])
+        assert screen["screens"][-1]["guide"]
     light = result["mobile-nl"]
     assert "Alleen versiegegevens" in light["updateText"] and "1.5.0" in light["updateText"]
     assert light["apply"] == 0 and light["reads"].count("blueprint/list") == 1 and light["writes"] == []
     assert light["editor"] == "/config/automation/edit/linked"
+
+
+def test_native_mode_requires_verified_matching_installation_and_active_phase():
+    script = r"""
+const assert = require("node:assert/strict"), fs = require("fs");
+const D = JSON.parse(fs.readFileSync(0, "utf8"));
+global.window = global;
+for (const file of D.files) require(file);
+const P = DaikinPlannerCardParts;
+const results = {};
+const copy = () => structuredClone(D.fixture);
+const status = c => c.states[D.control].attributes.native_control;
+const render = (c, lang) => {
+  const model = P.model.buildModel({...c, language:lang}, {}, {tab:"control"});
+  return P.control.render(model);
+};
+const match = (html, mode) => assert.match(html, new RegExp(`<h3 data-native-mode="${mode}">`));
+for (const lang of D.langs) {
+  const own = copy();
+  Object.assign(status(own), {mode:"ask", phase:"held", recovery_pending:true,
+    qualification:"requires_current_evidence", features:["damped_lwt_comfort_trim", "solar_boost", "constructor"],
+    approved_count:99, configured_mode:"act", raw:"NOT_PUBLIC"});
+  const initial = render(own, lang);
+  match(initial, "ask");
+  assert.doesNotMatch(initial, /data-native-mode="act"|NOT_PUBLIC|99|data-pc-feature="constructor"/);
+  assert.match(initial, /data-native-qualification/);
+  const primary = initial.split('data-pc-disclosure="legacy"')[0];
+  assert.doesNotMatch(primary, /<button/);
+  assert.match(initial,
+    /data-pc-feature="damped_lwt_comfort_trim"(?:(?!data-pc-feature).)*?data-native-mode="ask"/s);
+  assert.match(initial,
+    /data-pc-feature="solar_boost"(?:(?!data-pc-feature).)*?data-native-mode="unknown"/s);
+  results[lang] = P.control.render(P.model.buildModel({...D.fixture, language:lang}, {}, {tab:"control"}))
+    .match(/<h3 data-native-mode="off">(.*?)<\/h3>/)[1];
+  match(render({...own, devices:{dcm:{config_entries:["dcm-entry","other"]}}}, lang), "unknown");
+  const direct = {...own, devices:{dcm:{config_entries:["dcm-entry","other"]}}};
+  direct.entities[D.cycle].config_entry_id = direct.entities[D.control].config_entry_id = "dcm-entry";
+  match(render(direct, lang), "ask");
+  direct.entities[D.control].config_entry_id = "other";
+  match(render(direct, lang), "unknown");
+  delete own.entities[D.control].config_entry_id;
+  status(own).phase = "shadow";
+  match(render(own, lang), "unknown");
+  status(own).phase = "active";
+  own.states[D.cycle].attributes.configured_entry_id = "other";
+  match(render(own, lang), "unknown");
+  own.states[D.cycle].attributes.configured_entry_id = "dcm-entry";
+  own.states[D.control].state = "unavailable";
+  match(render(own, lang), "unknown");
+}
+process.stdout.write(JSON.stringify(results));
+"""
+    fixture, _ = _control_home()
+    data = {"fixture": fixture, "cycle": SENSOR, "control": CONTROL, "langs": card.LANGS,
+            "files": [str(card.FRONT / n) for n in card.FILES if n != "daikin-planner-card.js"]}
+    process = subprocess.run(["node", "-e", script], input=json.dumps(data), timeout=15,
+                             text=True, capture_output=True, check=False)
+    assert process.returncode == 0, process.stderr
+    assert json.loads(process.stdout) == {"en": "Off", "nl": "Uit", "fr": "Désactivé", "it": "Disattivato"}

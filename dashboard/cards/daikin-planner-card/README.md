@@ -1,13 +1,22 @@
 # Planner & Control — native card
 
 A native card of **Daikin Cycle ML**: `type: custom:daikin-planner-card`.
-See what the heat pump did, what the Planner recommends next, and why. Use
-**Today** for a quick check, **Plan** for recommendations and their matching
-blueprints, and **Hot water** for the tank and its next reheat. **Savings**,
-**Advice log**, and **Control** provide the detail when available. Open the
-header gear for **Settings**. The card
-never switches the heat pump. Home Assistant serves it with the integration;
-there is no separate card to install or YAML to paste.
+See what the heat pump did, what the Planner recommends next, and why.
+**Today** shows the current control status and next recommendation.
+**Plan** separates the existing schedule from proposals. **Hot water**
+shows tank readings, the actual schedule and observed tank-heating
+activity without opening an extra panel. A recommendation is not a
+scheduled or completed reheat. **Savings** separates priced measurements
+from estimates; **Logbook** distinguishes reported outcomes from
+equipment confirmation.
+
+**Control** shows the selected installation's native status and keeps
+legacy blueprint management accessible. The header gear opens
+**Settings**, including sources, preferences, diagnostics and the
+[commissioning guide](../../../docs/roadmap/NC_COMMISSIONING.md).
+Viewing these screens does not commission an installation, transfer
+ownership or change equipment settings. The card ships with the
+integration; there is no separate install.
 
 **[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
 

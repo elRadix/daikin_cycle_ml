@@ -69,8 +69,7 @@ async def test_dutch_plan_keeps_mild_weather_as_optional_context(hass, monkeypat
     assert "Geen aanpassing aanbevolen" in quiet and "Laat je verwarming" in quiet
     assert '<details class="tlx plan-context"><summary>Verwachting bekijken</summary>' in quiet
     assert "Zacht buiten. Je warmtepomp draait mogelijk in kortere cycli." in quiet
-    assert quiet.count("Daikin Cycle ML schakelt niets.") == 2  # header tooltip and one visible footer
-    assert _text(quiet).count("Daikin Cycle ML schakelt niets.") == 1
+    assert _text(quiet).count("deze kaart voert het plan niet uit.") == 1
     assert "data-plan-blueprint" not in quiet
     unknown = _text(rendered["missing"]["html"]["plan"])
     assert "Geen aanpassing aanbevolen" not in unknown and "Laat je verwarming" not in unknown

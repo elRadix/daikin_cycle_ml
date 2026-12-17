@@ -214,37 +214,49 @@
       + `</table></div><div class="muted">${P.model.esc(T.sv_basis)}</div>`;
   }
 
-  const ICONS = { advice: "💡", control: "◎", today: "☀", plan: "🗓", water: "💧", savings: "€", settings: "⚙" };
-
   const controlIcons = {
     calendar: "M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2-2v4m10-4v4M3 9h18m-13 5h3m3 0h3m-9 3h3",
     settings: "M5 3v18m7-18v18m7-18v18M2 9h6m1 6h6m1-8h6",
   };
   const topIcon = (name) => `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${controlIcons[name]}"/></svg>`;
-  const controlLog = { en: "Log", nl: "Logboek", fr: "Journal", it: "Registro" };
+  const nativeCopy = {
+    en: ["Native Off", "Native Ask", "Native Act", "Control status unavailable", "Recommendations are not commands.",
+      "View who is in control", "Native status", "Commissioning guide"],
+    nl: ["Native uit", "Native Ask", "Native Act", "Regelstatus niet beschikbaar", "Adviezen zijn geen opdrachten.",
+      "Bekijk wie regelt", "Native status", "Gids voor inbedrijfstelling"],
+    fr: ["Pilotage natif désactivé", "Natif Ask", "Natif Act", "État du pilotage indisponible", "Les conseils ne sont pas des commandes.",
+      "Voir qui pilote", "État du pilotage natif", "Guide de mise en service"],
+    it: ["Controllo integrato spento", "Nativo Ask", "Nativo Act", "Stato del controllo non disponibile", "I consigli non sono comandi.",
+      "Vedi chi controlla", "Stato del controllo integrato", "Guida alla messa in servizio"],
+  };
+
+  function nativePresentation(m) {
+    const words = nativeCopy[m.lang] || nativeCopy.en, state = P.control?.nativeStatus(m);
+    const mode = state?.mode || "unknown";
+    return { mode, label: words[["off", "ask", "act", "unknown"].indexOf(mode)], advice: words[4],
+      owner: words[5], heading: words[6], guide: words[7] };
+  }
 
   function header(m) {
-    const T = m.T, esc = P.model.esc, td = m.today;
-    const control = m.tab === "control", dev = m.hass?.entities?.[m.ids.cycle_state]?.device_id;
-    const model = dev && m.hass?.devices?.[dev]?.model;
-    const sub = control ? ["Daikin Cycle ML"] : [m.day ? T.today + " · " + m.day : T.today];
-    if (control && typeof model === "string" && model.trim()) sub.push(model.trim());
-    if (!control && td && td.updated) sub.push(td.updated);
-    return `<div class="head${control ? " control-head" : ""}"><div class="ic" aria-hidden="true">${control ? topIcon("calendar") : "🗓️"}</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
-      + `<div class="hs">${esc(sub.join(" · "))}${!control && td && td.stale ? ` · <span class="stale">${esc(T.td.stale)}</span>` : ""}</div></div>`
-      + (control ? "" : `<span class="advo" title="${esc(T.read_only)}">${esc(T.td.advice)}</span>`)
-      + (m.status === "ok" ? `<button class="planner-gear" type="button" aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}"`
-        + ` data-planner-settings aria-pressed="${m.tab === "settings"}"><span aria-hidden="true">${control ? topIcon("settings") : "⚙"}</span></button>` : "") + "</div>";
+    const T = m.T, esc = P.model.esc, td = m.today, native = nativePresentation(m);
+    const dev = m.hass?.entities?.[m.ids.cycle_state]?.device_id;
+    const model = m.hass?.devices?.[dev]?.model || m.hass?.states?.[m.ids.cycle_state]?.attributes?.configured_model;
+    const sub = ["Daikin Cycle ML"];
+    if (typeof model === "string" && model.trim()) sub.push(model.trim());
+    if (m.day) sub.push(m.day);
+    if (td?.updated) sub.push(td.updated);
+    return `<div class="head control-head"><div class="ic" aria-hidden="true">${topIcon("calendar")}</div><div class="hm"><div class="ht">${esc(m.title)}</div>`
+      + `<div class="hs">${esc(sub.join(" · "))}${td?.stale ? ` · <span class="stale">${esc(T.td.stale)}</span>` : ""}</div></div>`
+      + (m.status === "ok" ? `<span class="advo planner-native-mode" data-planner-native-mode="${native.mode}">${esc(native.label)}</span>`
+        + `<button class="planner-gear" type="button" aria-label="${esc(T.tabs.settings)}" title="${esc(T.tabs.settings)}"`
+        + ` data-planner-settings aria-pressed="${m.tab === "settings"}"><span aria-hidden="true">${topIcon("settings")}</span></button>` : "") + "</div>";
   }
 
   function tabBar(m) {
     const T = m.T, esc = P.model.esc;
-    const control = m.tab === "control";
-    return `<div class="tabs${control ? " control-tabs" : ""}" role="tablist" style="--n:${m.tabs.length}">` + m.tabs.map((t) => `<button class="tab${t === m.tab ? " on" : ""}" role="tab" `
-      + `aria-selected="${t === m.tab}" aria-label="${esc(T.tabs[t])}" data-tab="${t}">`
-      + (control ? "" : `<span class="ti" aria-hidden="true">${ICONS[t]}</span>`)
-      + `<span class="tn">${esc(control && t === "advice" ? controlLog[m.lang] || controlLog.en : T.tabs[t])}</span></button>`).join("") + `</div>`;
+    return `<div class="tabs control-tabs" role="tablist" style="--n:${m.tabs.length}">` + m.tabs.map((t) => `<button class="tab${t === m.tab ? " on" : ""}" role="tab" `
+      + `aria-selected="${t === m.tab}" aria-label="${esc(T.tabs[t])}" data-tab="${t}"><span class="tn">${esc(T.tabs[t])}</span></button>`).join("") + `</div>`;
   }
 
   function inputFreshness(m) {
@@ -280,9 +292,9 @@
     else if (m.tab === "advice") h += P.views.renderAdvice(m);
     else if (m.tab === "control") h += P.control.render(m);
     else h += P.settings.render(m) + P.control.diagnostics(m);
-    return h + (m.tab === "control" ? "</div>" : `<div class="muted ro">${esc(T.read_only)}</div></div>`);
+    return h + `<div class="muted ro planner-footer">${esc(T.read_only)}</div></div>`;
   }
 
-  P.render = { render, header, tabBar, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
+  P.render = { render, header, tabBar, nativePresentation, timelineSvg, lanes, legend, hourBox, notes, cost, tiles, actionList, savingsTable, COLORS: C };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

@@ -128,7 +128,7 @@ async def test_plan_and_savings_tabs(hass: HomeAssistant, monkeypatch: pytest.Mo
     assert "Room may drop up to −0.5 °C (20.0 °C)" in p and "the room may rise up to 1.0 °C above your setpoint" in p
     assert "Details Price €0.27/kWh · cheap Outside 6.0 °C · forecast Sun 3.0 kW · forecast" in p and "Usual time 19:00" in p and "Basis modelled" in p
     assert "Forecast context" in p and "Expensive 17:00–21:00" in p
-    assert p.count("Daikin Cycle ML does not switch anything.") == 1
+    assert p.count("Viewing this card does not apply the plan.") == 1
     s = card._text(out["cases"]["en"]["html"]["savings"])
     assert "Measured electricity cost Week Month Year Measured · Month €10.95 Heat pump electricity cost" in s
     assert "Heat pump electricity 46.5 kWh" in s

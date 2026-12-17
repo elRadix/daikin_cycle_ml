@@ -491,6 +491,7 @@ class DhwUsage:
         res = dt_.usage(self.cache, litres_of(self.coordinator), day_start, week_start=now - WEEK_S)
         self.coordinator.dhw_usage = {"state": res["kwh_drawn"], **res, "profile": self.profile,
                                       "setpoint_advice": self.advice, "comfort_plan": self._comfort(now, res),
+                                      "observed_reheats": dt_.observed_reheats(self.cache, day_start, now),
                                       "extra_boost": self.one_off.public(now)}
         if self.volume_training is not None and self._v2_learning_litres() == self.volume_training["litres"]:
             self.coordinator.dhw_usage["volume_training"] = self.volume_training
