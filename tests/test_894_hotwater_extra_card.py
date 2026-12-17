@@ -55,9 +55,11 @@ for (const lang of ["en","nl","fr","it"]) {
   const inverted = P.water.comfortAdvice({state:"ok",attributes:{comfort_plan:
     {...probePlan,tank_c:50,second_probe_display:{temp_c:44,reported_ts:now},tank_layout_r8t_upper:true}}},T.waterComfort,hass,lang,now);
   const inverse = vessel(P.water.render({T,waterComfort:inverted,waterClock:now}));
-  // A colder upper sensor keeps its physical position.
-  assert.ok(top(inverse).includes(localized(111.2) + " °F"));
-  assert.ok(lower(inverse).includes(localized(122.0) + " °F"));
+  // Rank the readings without falsely labelling an inverted physical pair.
+  assert.ok(top(inverse).includes(localized(122.0) + " °F"));
+  assert.ok(top(inverse).includes(T.waterComfort.warmerProbe));
+  assert.ok(lower(inverse).includes(localized(111.2) + " °F"));
+  assert.ok(lower(inverse).includes(T.waterComfort.coolerProbe));
   assert.equal(documented.reserveLevel, two.reserveLevel);
   const unavailable = P.water.comfortAdvice({state:"ok",attributes:{
       comfort_plan:{...probePlan,second_probe_display:{temp_c:47.6,reported_ts:now+60}}}},T.waterComfort,hass,lang,now);

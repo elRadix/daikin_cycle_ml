@@ -29,6 +29,15 @@
     .planner-gear { min-width: 44px; flex-shrink: 0; font-size: 1.15em; }
     .planner-gear[aria-pressed="true"], .planner-gear:focus-visible, .pc-action:focus-visible, .pc-link:focus-visible, [data-control-panel]:focus-visible {
       outline: 2px solid var(--dcm-accent, #0097E0); outline-offset: 1px; }
+    .planner-native-mode { max-width:32%; white-space:normal; text-align:center; text-wrap:balance; overflow-wrap:anywhere; }
+    .planner-native-mode[data-planner-native-mode="ask"] { background:color-mix(in srgb,#df9116 17%,var(--card-background-color,#fff)); }
+    .planner-native-mode[data-planner-native-mode="act"] { background:color-mix(in srgb,#20975f 17%,var(--card-background-color,#fff)); }
+    .planner-today-authority { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px;
+      border:1px solid var(--divider-color); border-radius:12px; padding:9px 12px; margin-block:0 10px;
+      background:color-mix(in srgb, var(--dcm-accent, #0097e0) 9%, var(--card-background-color,#fff)); }
+    .planner-today-authority small { display:block; color:var(--secondary-text-color); }
+    .planner-today-authority .btn { min-height:44px; }
+    .planner-footer { border-top:1px solid var(--divider-color); padding-top:7px; }
     .control-head { padding: 14px 14px 12px; }
     .control-head .ic { width: 42px; height: 42px; border-radius: 12px; color: white; background: #08779e; }
     .control-head .ht { letter-spacing: -.025em; }
@@ -405,6 +414,17 @@
     th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--divider-color); }
     th { font-size: .78em; color: var(--secondary-text-color); font-weight: 700; }
     td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } td.neg { color: #C62828; }
+    .hw-native-schedule, .hw-boiler-activity { border-top: 1px solid var(--divider-color); padding-top: 9px; margin-top: 9px; }
+    .hw-native-schedule div, .hw-boiler-activity li { font-size: .86em; }
+    .hw-native-schedule ul { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 5px 0; padding: 0; }
+    .hw-native-schedule li { font-size: .79em; padding: 3px 6px; border: 1px solid var(--divider-color); border-radius: 6px; }
+    .hw-native-schedule small, .hw-boiler-activity small { color: var(--secondary-text-color); }
+    .hw-activity-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 8px; }
+    .hw-activity-head .hw-basis { padding: 2px 6px; border-radius: 100px; border: 1px solid var(--divider-color); }
+    .hw-activity-head .is-heating { border-color: var(--hw-actual); color: var(--primary-text-color); }
+    .hw-boiler-activity ol { padding: 0; margin: 6px 0 0; list-style: none; }
+    .hw-boiler-activity li { padding: 4px 0 4px 8px; border-inline-start: 2px solid var(--hw-actual); }
+    .hw-boiler-activity time { font-weight: 700; font-variant-numeric: tabular-nums; }
   `;
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

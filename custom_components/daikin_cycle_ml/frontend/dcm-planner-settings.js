@@ -332,6 +332,12 @@
         + (st.msg ? `<div class="smsg ${st.err ? "err" : "ok"}" role="status">${esc(st.msg)}</div>` : "")
         + `<div class="muted">${esc(T.reset_note)}</div>`;
     }
+    const status = P.render.nativePresentation(m);
+    if (P.control?.commissioningGuide) {
+      h += `<section class="sg"><h4>${esc(status.heading)}</h4><div class="planner-today-authority">`
+        + `<div><b>${esc(status.label)}</b><small>${esc(status.advice)}</small></div>`
+        + `<a class="pc-action" href="${P.control.commissioningGuide}" target="_blank" rel="noopener noreferrer">${esc(status.guide)} ↗</a></div></section>`;
+    }
     return h;
   }
 
