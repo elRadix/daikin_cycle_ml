@@ -65,6 +65,11 @@
     return isFinite(x) ? x : null;
   };
   const on = (v) => ["on", "true", "1", "yes"].includes(String(v).toLowerCase());
+  const durationSeconds = (entity) => {
+    const n = num(entity?.state), unit = entity?.attributes?.unit_of_measurement ?? "s";
+    const seconds = n * { __proto__: null, "μs": 0.000001, ms: 0.001, s: 1, min: 60, h: 3600, d: 86400, w: 604800 }[unit];
+    return n !== null && seconds >= 0 && Number.isFinite(seconds) ? seconds : null;
+  };
   function pickLang(hass, config, csAttrs) {
     const ov = String((config && config.language) || "").toLowerCase();
     if (LANGS.includes(ov)) return ov;
@@ -436,12 +441,12 @@
         cop: val("cop_combined_today"), copHeating: val("cop_today"),
         el: num(elA.total_el_kwh), th: num(elA.total_th_kwh),
         modes: ["heating", "dhw", "cooling"].map((k) => ({ k, el: num(elA[k + "_el_kwh"]), th: num(elA[k + "_th_kwh"]) })),
-        runtime_s: val("runtime_compressor_today"), buh_s: val("runtime_buh_today"),
+        runtime_s: durationSeconds(st("runtime_compressor_today")), buh_s: durationSeconds(st("runtime_buh_today")),
         /* BUH time outside a defrost and its recovery (older integrations: all of it) */
-        buhOut: num(at("runtime_buh_today").outside_defrost_s) !== null ? num(at("runtime_buh_today").outside_defrost_s) : val("runtime_buh_today"),
+        buhOut: num(at("runtime_buh_today").outside_defrost_s) !== null ? num(at("runtime_buh_today").outside_defrost_s) : durationSeconds(st("runtime_buh_today")),
         buhDefrost: num(at("runtime_buh_today").defrost_s),
         starts: val("compressor_starts_today"), startsHour: num(at("compressor_starts_today").starts_last_hour),
-        defrosts: val("defrost_count_today"), defrost_s: val("defrost_duration_today"),
+        defrosts: val("defrost_count_today"), defrost_s: durationSeconds(st("defrost_duration_today")),
         duty: val("duty_cycle_today"), dutyBand: at("duty_cycle_today").band || null,
         cycles: val("cycles_today"), shortRuns: num(at("cycles_today").short_runs),
         avgRun: num(at("cycles_today").avg_duration_min),
