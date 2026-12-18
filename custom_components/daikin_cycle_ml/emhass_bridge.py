@@ -251,8 +251,8 @@ class Bridge:
     def meter(self, now: float) -> tuple[float, float, float]:
         """Accept explicit interval readings or exact, monotone hardware boundaries."""
         if "counter_id" not in self.cfg:
-            start, value, _, stamp = self.evidence("meter", now)
-            return start, value, stamp
+            start, value, _, reported_at = self.evidence("meter", now)
+            return start, value, reported_at
         entity = self.cfg["meter"]
         record = er.async_get(self.hass).async_get(entity)
         state = self.hass.states.get(entity)
