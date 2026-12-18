@@ -7,13 +7,13 @@ from collections.abc import Mapping
 import json
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import voluptuous as vol
-from yarl import URL
 
 from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
 from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_from_packets
@@ -26,17 +26,20 @@ SOLVE = "/action/dayahead-optim"
 
 
 def _origin(value: str) -> str:
-    url = URL(value)
+    url = urlsplit(value)
     if (
         url.scheme != "https"
-        or not url.host
-        or url.user is not None
-        or url.path != "/"
-        or url.query_string
-        or url.fragment
+        or not url.hostname
+        or url.username is not None
+        or url.path not in ("", "/")
+        or url.port == 0
+        or url.netloc.endswith(":")
+        or any(c in value for c in ("?", "#", "\\", "%"))
+        or not value.isprintable()
+        or " " in value
     ):
         raise vol.Invalid("Use a bare HTTPS origin")
-    return str(url.origin())
+    return "https://" + url.netloc
 
 
 def _mapping(cfg: dict[str, Any]) -> dict[str, Any]:
