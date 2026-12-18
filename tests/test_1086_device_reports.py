@@ -193,6 +193,25 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkey
     assert (await retirement())["status"] == "GO"
     del s.owner.field.owners[s.scope["binding"]]
     assert (await retirement())["missing"] == ["owner"]
+    if name == SUN:
+        from custom_components.daikin_cycle_ml import native_acceptance
+        s.owner.field.owners[s.scope["binding"]] = owner
+        expires = (await retirement())["expires"]
+        freezer.tick(expires - time.time() - 0.5)
+        run = hass.async_add_executor_job
+
+        async def delayed(fn, *args):
+            result = await run(fn, *args)
+            if fn is native_acceptance.recovery:
+                freezer.tick(0.5)
+            return result
+
+        monkeypatch.setattr(hass, "async_add_executor_job", delayed)
+        checked = await review(s.runtime)
+        assert checked["checked"] == expires
+        group = checked["backends"][backend]
+        for gate in (group["originals"][name], group["removal"]):
+            assert gate["status"] == "NO-GO" and gate["missing"] == ["invalid_window"]
 
 
 async def _signed_pilot(hass, tmp_path, monkeypatch, freezer, backend, mode):

@@ -509,7 +509,7 @@
                 .map(g => (g.expires - data.checked)*1000));
             const remaining = Math.min(30000,...deadlines) - (performance.now()-started);
             if (deadlines.length) card._fieldExpiry = setTimeout(() => {
-              if (card._pc === pc && pc.fieldRequest === token) {
+              if (card._pc === pc && pc.field === data && pc.fieldAt === started) {
                 pc.field = null;
                 card._draw(true);
               }

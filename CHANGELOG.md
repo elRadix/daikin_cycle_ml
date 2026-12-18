@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Recheck field report expiry after recovery reads and clear expired GO
+  indicators even during a stalled Planner refresh (#1286, #1288).
+- Keep joint heat advice from counting the same solar energy twice or
+  recommending room heating below the minimum run time (#1289, #1290).
+- Recover unsupported COP training windows before calibration and reject
+  comparisons across hourly sampling gaps. Start separate hourly evidence
+  without changing recorded COP samples (#1285, #1287, #1292).
+- Distinguish missing, partial and zero solar forecasts. Restore the
+  no-forecast message and fill missing daily chart values from verified
+  current-period readings (#1278, #1279, #1280).
+- Fail CI for unexpected skips during collection or execution, including
+  ordinary pytest and parallel runs (#1281, #1282, #1291).
+
 ## [2.0.0-beta.7] - 2026-12-18
 
 ### Added

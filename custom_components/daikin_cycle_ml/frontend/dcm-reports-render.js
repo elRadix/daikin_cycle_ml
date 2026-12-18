@@ -430,7 +430,7 @@
     const pl = so.plan;
     if (pl) {
       h += `<h4>${E(S.today)}</h4>`;
-      if (Number.isFinite(so.forecast)) h += `<div class="kvs">` + kv(S.forecast, so.forecast, kwh(so.forecast)) + `</div>`;
+      if (Number.isFinite(so.forecast)) h += `<div class="kvs">` + kv(so.forecastHours < so.dayHours ? S.partialForecast : S.forecast, so.forecast, kwh(so.forecast)) + `</div>`;
       const time = { hour: "2-digit", minute: "2-digit", timeZone: m.timeZone };
       const clock = new Intl.DateTimeFormat(m.lang, time);
       const withOffset = new Intl.DateTimeFormat(m.lang, { ...time, timeZoneName: "shortOffset" });

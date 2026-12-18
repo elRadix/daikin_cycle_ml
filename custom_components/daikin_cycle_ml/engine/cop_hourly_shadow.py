@@ -6,7 +6,7 @@ from typing import Any
 from . import cop_context, day_expect
 from .cop_context_evidence import HOUR, MIN_SAMPLES, QUARTER
 
-MODEL = "planner_persistence_half_v1"
+MODEL = "planner_persistence_half_v2"
 TRAIN = 48
 CALIBRATE = 16
 KEEP = 192
@@ -32,6 +32,8 @@ def observe(state: dict[str, Any], row: dict[str, Any], quality: str) -> None:
     if acc["closed"]:
         return
     gap = now - state.get("last", now)
+    if not acc["count"] and "pending" in state and not 300 <= gap <= 360:
+        _miss(state)
     state["last"] = now
     if (row["mode"] != "heating" or quality != "reported"
             or (acc["count"] and not 300 <= gap <= 360)):
@@ -73,6 +75,10 @@ def _finish(state: dict[str, Any], hour: int, cop: float, outdoor: float, count:
                 state["errors"] = [*state.get("errors", []), errors][-KEEP:]
         else:
             state["unavailable"] = state.get("unavailable", 0) + 1
+            # Slide an unsupported cohort only before any forecasts are evaluated.
+            if not calibration and not day_expect.hourly_bands((x, y, n) for x, y, n in train):
+                train.pop(0)
+                train.append([previous["outdoor"], cop, count])
     base = None
     if len(train) == TRAIN:
         bands = day_expect.hourly_bands((x, y, n) for x, y, n in train)

@@ -45,7 +45,7 @@ run data-collection scripts or export their logs to advance these checks.
 The Home Assistant diagnostics export includes `ml_v3_cop` after collection.
 The coordinator observes accepted COP samples without changing storage or
 selection of the original readings. The separate local comparison uses the
-first 48 qualifying pairs for fitting, then 16 common residuals for calibration,
+first 48-pair window with at least 2 K of outdoor spread for fitting, then 16 common residuals for calibration,
 then evaluates subsequent samples without refitting. Each forecast uses context
 from the preceding sample. Both models predict the same next sampled COP,
 300 to 360 seconds later. Each mode retains at most 192 recent outcome records
@@ -83,7 +83,7 @@ these results.
 
 ## Hourly heating COP comparison (#831)
 
-The diagnostic model `planner_persistence_half_v1` averages the existing
+The diagnostic model `planner_persistence_half_v2` averages the existing
 weather-band prediction and the last hour's observed COP with equal weight.
 The weight was fixed after examining earlier training windows. There is no
 retuning on the original 17-hour comparison. The forecast never uses the
@@ -110,7 +110,11 @@ These windows overlap the primary evaluation and add no independent homes.
 
 For fresh comparisons, `ml_v3_cop.hourly_heating` records aggregate errors
 separately from the existing next-sample model. Within the same source scope,
-48 consecutive-hour pairs train the outdoor bands, then 16 common pairs
+the first 48-pair window with six observations in at least one outdoor
+band trains the hourly model. Both comparisons slide an unsupported window
+one pair at a time until a model can be fitted. Training then freezes.
+The v2 hourly cohort starts separately to exclude earlier comparisons
+that may have crossed gaps at hour boundaries. Next, 16 common pairs
 calibrate the comparison. The last 192 scored pairs are retained. The
 collector issues in the final five minutes of a UTC hour, using accepted
 heating samples across all four quarters with gaps of 300 to 360 seconds.

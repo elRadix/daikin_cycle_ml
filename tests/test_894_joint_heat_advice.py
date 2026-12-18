@@ -171,3 +171,27 @@ def test_solar_room_window_does_not_run_ahead_of_urgent_water():
     assert out.reason == "urgent_reserve"
     assert out.next.kind == "dhw"
     assert all(action.kind != "space" for action in out.ordered)
+
+
+def test_overlapping_baseline_cannot_double_spend_pv():
+    windows = tuple(replace(w, spare_kwh={4*H: 1, 2*H: .8}.get(w.start, 0)) for w in W)
+    out = advice(space=replace(SPACE, later=4*H), windows=windows)
+    assert out.baseline is None and out.reason == "urgent_reserve"
+    assert out.estimated.export_kwh >= 0
+    assert out.estimated.reserve_shortfall_kwh == 0
+    assert advice(rest_s=300).baseline is None
+
+
+@pytest.mark.parametrize("start", [2*H, 5*H])
+def test_minimum_room_duration(start):
+    for seconds in (900, 1800):
+        windows = tuple(replace(w, end=w.start+seconds) if w.start == start else w for w in W)
+        for tank in (TANK, replace(TANK, reserve_kwh=4)):
+            out = advice(tank=tank, windows=windows, min_run_s=1800)
+            assert any(a.kind=="space" for a in out.ordered) == (seconds == 1800)
+
+
+def test_held_early_room_keeps_feasible_deferred_baseline():
+    out = advice(room_hold_until=3*H)
+    assert out.baseline is not None
+    assert all(a.kind != "space" for a in out.ordered)
