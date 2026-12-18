@@ -16,6 +16,7 @@ from custom_components.daikin_cycle_ml.engine import blueprint_trial as trial
 from custom_components.daikin_cycle_ml.engine import control_tracker as ct
 from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from tests.test_574_blueprint_support import _setup
 
@@ -225,14 +226,23 @@ def test_helpers() -> None:
 
 
 async def test_watch_refresh_and_filter(hass: HomeAssistant) -> None:
-    entry = await _setup(hass)
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    device_id = dr.async_get(hass).async_get_or_create(
+        config_entry_id=mqtt.entry_id, identifiers={("mqtt", "test_bridge")},
+    ).id
+    reg = er.async_get(hass)
+    source = reg.async_get_or_create("sensor", "mqtt", "hc_lwt", suggested_object_id="hc_lwt_lwt_setpoint",
+                                     config_entry=mqtt, device_id=device_id).entity_id
+    hass.states.async_set(source, "35")
+    entry = await _setup(hass, {"source_type": "p1p2", "p1p2_prefix": "hc_", "p1p2_map": {"lw_setpoint": source}})
     tracker = control.tracker_of(entry.runtime_data)
     assert tracker._state_unsub is None and tracker._watched == frozenset()
     tracker.refresh_watch()                                       # nothing to watch: no-op
-    er.async_get(hass).async_get_or_create("select", "mqtt", "hc_q", suggested_object_id="hc_quiet_quiet_mode")
-    er.async_get(hass).async_get_or_create("number", "mqtt", "hc_b", suggested_object_id="hc_bridge_write_budget")
-    er.async_get(hass).async_get_or_create("climate", "mqtt", "hc_d",
-                                           suggested_object_id="hc_lwt_deviation_heating")
+    for domain, obj in (("select", "hc_quiet_quiet_mode"), ("number", "hc_bridge_write_budget"),
+                        ("climate", "hc_lwt_deviation_heating")):
+        reg.async_get_or_create(domain, "mqtt", obj, suggested_object_id=obj,
+                                config_entry=mqtt, device_id=device_id)
     bs._cache.clear()
     tracker.refresh_watch()
     assert tracker._watched == {"select.hc_quiet_quiet_mode", "climate.hc_lwt_deviation_heating"}

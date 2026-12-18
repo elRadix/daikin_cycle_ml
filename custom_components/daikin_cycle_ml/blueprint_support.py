@@ -179,16 +179,19 @@ def installation_source_identity(hass: HomeAssistant, entry: Any) -> _RegistrySc
         entity = (settings.get(CONF_P1P2_MAP) or {}).get("lw_setpoint")
         return installation_entity_identity(hass, entity, "mqtt") if isinstance(entity, str) else None
     mono = settings.get("source_sensor", SOURCE_SENSOR_ENTITY)
+    sources: tuple[Any, ...]
     if mode == SOURCE_TYPE_MONOLITHIC:
         sources = (mono,)
     else:
         coordinator = getattr(entry, "runtime_data", None)
-        sources = getattr(getattr(coordinator, "data", None), "source_entity_ids", None)
+        observed = getattr(getattr(coordinator, "data", None), "source_entity_ids", None)
         prefix = settings.get(CONF_INDIVIDUAL_PREFIX, DEFAULT_INDIVIDUAL_PREFIX)
-        if (mode not in (SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_AUTO) or not isinstance(sources, tuple)
-                or not sources or coordinator.source_type != mode or coordinator.source_entity != mono
-                or coordinator.individual_prefix != prefix):
+        if (mode not in (SOURCE_TYPE_INDIVIDUAL, SOURCE_TYPE_AUTO) or not isinstance(observed, tuple)
+                or not observed or getattr(coordinator, "source_type", None) != mode
+                or getattr(coordinator, "source_entity", None) != mono
+                or getattr(coordinator, "individual_prefix", None) != prefix):
             return None
+        sources = observed
         suffix = (prefix or "").split(".", 1)[-1]
         if (mode != SOURCE_TYPE_AUTO or sources != (mono,)) and (not suffix or not all(
                 isinstance(eid, str) and eid.startswith(("sensor." + suffix, "binary_sensor." + suffix))
