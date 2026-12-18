@@ -149,6 +149,10 @@ async def save(
 ) -> dict[str, Any]:
     vault = store(hass, entry.entry_id)
     if cfg is None:
+        bridge = getattr(getattr(entry, "runtime_data", None), "emhass_active_bridge", None)
+        if bridge is not None:
+            bridge.closed = True
+            await bridge.history.retire()
         await vault.async_remove()
         await history_store(hass, entry.entry_id).async_remove()
         return {**entry.options, LINK: "disabled"}

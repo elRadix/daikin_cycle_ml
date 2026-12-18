@@ -22,6 +22,7 @@ from .engine.dhw_comfort import FRESH_S
 from .engine.heat_model import tank_capacity_kwh_k
 from .engine.timer_health import latest_source_report
 from .emhass_bridge import Bridge
+from .emhass_history import History
 from .emhass_setup import settings
 from .entity import DaikinCycleMLEntity
 from .plan_builder import band_k
@@ -223,19 +224,28 @@ class EMHASSExportSensor(DaikinCycleMLEntity, SensorEntity):
         cfg = await settings(self.hass, self.coordinator.entry)
         if cfg is not None:
             self._bridge = Bridge(self.hass, self.coordinator.entry.entry_id, cfg)
+            self.coordinator.emhass_active_bridge = self._bridge
             await self._bridge.history.load()
         # CoordinatorEntity suppresses platform polling, including _attr_should_poll.
         self.async_on_remove(async_track_time_interval(
             self.hass, self._refresh_export, dt.timedelta(minutes=1)
         ))
-        self.async_on_remove(self._detach)
         await self.async_update()
 
-    def _detach(self) -> None:
-        if self._bridge is not None:
-            self._bridge.closed = True
+    def _detach(self) -> History | None:
+        bridge = self._bridge
         self._bridge = None
         self.coordinator.emhass_report = None
+        self.coordinator.emhass_active_bridge = None
+        if bridge is not None:
+            bridge.closed = True
+            return bridge.history
+        return None
+
+    async def async_will_remove_from_hass(self) -> None:
+        if (history := self._detach()) is not None:
+            await history.retire()
+        await super().async_will_remove_from_hass()
 
     async def _refresh_export(self, _now: dt.datetime) -> None:
         await self.async_update()

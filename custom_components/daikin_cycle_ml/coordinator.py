@@ -17,7 +17,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 import datetime
 from datetime import timedelta
-from typing import Any, Concatenate, ParamSpec, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Concatenate, ParamSpec, TypeVar, cast
 
 from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_UNIT_OF_MEASUREMENT, UnitOfPower
 from homeassistant.config_entries import ConfigEntry
@@ -1123,6 +1123,10 @@ def short_off_pause_of(coord: Any, snap: Any, now: float, *, dhw_tail: bool = Fa
     )
 
 
+if TYPE_CHECKING:
+    from .emhass_bridge import Bridge
+
+
 class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     """Reads the source sensor every UPDATE_INTERVAL_SECONDS."""
 
@@ -1173,6 +1177,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
     curve_2pt: dict[str, Any] | None = None     # #660: two-point heating curve advice
     curve_2pt_points: list[dict[str, Any]] | None = None
     emhass_report: dict[str, Any] | None = None
+    emhass_active_bridge: Bridge | None = None
     savings: dict[str, Any] | None = None       # #639: savings against the frozen baseline
     energy_totals: dict[str, Any] | None = None  # #646 §9: statistics totals
     backtest: dict[str, Any] | None = None       # #646 §4: blueprint backtest

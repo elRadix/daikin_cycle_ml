@@ -27,6 +27,9 @@ All notable changes to this project are documented here. The format is based on
 - Accept verified EMHASS day-ahead grids over daylight-saving transitions
   and match meter intervals to the plan’s actual time boundaries (#1303).
 
+- Keep a pending EMHASS refresh from recreating deleted history after
+  disconnecting the integration (#1310).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed
