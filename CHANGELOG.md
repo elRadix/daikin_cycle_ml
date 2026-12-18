@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Add an administrator-only review API for separately registered Onecta and
+  ESPAltherma v2 routes, without changing active control or granting writes
+  ([#1338](https://github.com/elRadix/daikin_cycle_ml/issues/1338)).
+
 - Opt in to [EMHASS preheating and hot water](docs/EMHASS_BRIDGE.md#preheat-before-the-room-gets-cold)
   through NCO. Comfort Trim can act below the room target inside the band.
   Smart Hot Water Extra can follow a tank-only plan on ESPAltherma v2,
