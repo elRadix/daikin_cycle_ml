@@ -779,6 +779,13 @@ async def async_register_services(hass: HomeAssistant) -> None:
     """Idempotent registration at DOMAIN level."""
     if hass.services.has_service(DOMAIN, SERVICE_SEND_TEST_NOTIFICATION):
         return
+    from homeassistant.helpers.service import async_register_admin_service
+    from .emhass_setup import handle_runtime
+    from .emhass_shared import ACTIONS
+    async_register_admin_service(hass, DOMAIN, "emhass_runtime", partial(handle_runtime,hass),
+        schema=vol.Schema({vol.Required("entry_id"):str,vol.Required("action"):vol.In(ACTIONS),
+                           vol.Optional("payload",default=dict):dict,vol.Optional("rollback",default=False):bool}),
+        supports_response=SupportsResponse.ONLY)
     hass.services.async_register(
         DOMAIN, SERVICE_RESET_COUNTERS,
         partial(_handle_reset_counters, hass), schema=SCHEMA_RESET,

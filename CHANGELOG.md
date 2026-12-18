@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Detect a single heat pump on an existing EMHASS installation. Review
+  learned settings for scheduled day-ahead and MPC requests, with optional
+  hot water updates, drift detection and rollback (#656, #877).
 - Connect EMHASS without YAML from the integration options. The Planner
   compares consumption with the plan and a local historical reference,
   keeping independently verified savings separate (#656, #877).
@@ -24,6 +27,8 @@ All notable changes to this project are documented here. The format is based on
   and zero values accurately (#1300, #1301).
 - Delete the local EMHASS meter history when removing a Daikin integration
   that used legacy YAML setup (#1302).
+- Accept verified EMHASS day-ahead grids over daylight-saving transitions
+  and match meter intervals to the plan’s actual time boundaries (#1303).
 
 ## [2.0.0-beta.8] - 2026-12-18
 

@@ -165,6 +165,10 @@ async def test_production_session(hass, tmp_path, freezer, mode, backend):
         site.live = replace(site.live, return_reserved=False)
         await step("active")
         site.live = replace(site.live, return_reserved=True)
+        from unittest.mock import patch
+        with patch("custom_components.daikin_cycle_ml.native_execution.permits",return_value=False):
+            await step("active")
+            assert not writes
         await step("sending")
         await step("sending")
         assert len(writes) == 1

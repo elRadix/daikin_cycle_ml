@@ -51,16 +51,19 @@ class History:
         self.rows = {k: v for k, v in self.rows.items() if newest - 15 * 86400 <= k}
         self.dirty = True
 
-    def sample(self, stamp: float, value: float, reset: Any, now: float) -> None:
+    def reset_sample(self) -> None:
+        self.boundary = self.last = None
+
+    def sample(self, stamp: float, value: float, reset: Any, now: float, phase: int = 0) -> None:
         """Use first fresh observation after each boundary, with a strict tolerance."""
         old = self.last
         if not (_finite(stamp) and 0 <= now - stamp <= 120 and 0 <= value < 1e12):
-            self.boundary = self.last = None
+            self.reset_sample()
             return
         if old and (stamp < old[0] or stamp - old[0] > 150 or value < old[1] or reset != old[2]):
             self.boundary = None
         self.last = (stamp, value, reset)
-        key = int(stamp // self.step) * self.step
+        key = int((stamp - phase) // self.step) * self.step + phase
         if stamp - key > 90 or (self.boundary and key == self.boundary[0]):
             return
         previous = self.boundary
@@ -73,8 +76,13 @@ class History:
         target = datetime.fromtimestamp(start, self.zone)
         values = []
         for n in range(1, 15):
-            when = target - timedelta(days=n)
-            key = int(when.timestamp())
-            if key in self.rows and datetime.fromtimestamp(key, self.zone).hour == target.hour:
-                values.append(self.rows[key][0])
+            when = (target - timedelta(days=n)).replace(tzinfo=None)
+            # If a civil time repeats, count that day once. Never substitute
+            # a different wall-clock minute after a DST gap.
+            for fold in (0, 1):
+                key = int(when.replace(tzinfo=self.zone, fold=fold).timestamp())
+                if (key in self.rows
+                    and datetime.fromtimestamp(key, self.zone).replace(tzinfo=None) == when):
+                    values.append(self.rows[key][0])
+                    break
         return median(values) if len(values) >= 3 else None

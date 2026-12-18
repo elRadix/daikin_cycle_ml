@@ -12,6 +12,7 @@ from .engine.native_trim_preferences import TrimPreview, TrimSelection, TrimSour
 from .loaded_blueprint import original_inputs
 from .engine.native_heat_plan import Frame
 from .native_planning import Delivery
+from .emhass_shared import permits
 from .native_execution import Evidence, Execution, Request, admitted, route_id
 from .native_journal import Journal, Record, encode
 
@@ -77,7 +78,8 @@ class Transfer:
     def _ready(self, plan: TrimPreview) -> bool:
         request = self.site.request()
         return (not self.site.rollback() and request is not None
-                and admitted(plan, request, self.site.select(), self.site.now()))
+                and admitted(plan, request, self.site.select(), self.site.now())
+                and permits(self.hass, plan.selection.entry_id, request.proposal.requested.magnitude - request.proposal.prior.value.magnitude))
 
     async def _toggle(self, row: Record, plan: TrimPreview, *, enable: bool) -> Record:
         pending = await self.journal.advance(row, "enabling" if enable else "disabling", route=route_id(plan))

@@ -2,6 +2,7 @@
 
 ## [2.24.2] - Unreleased
 
+- Show changed EMHASS settings separately from connection failures.
 - Hide EMHASS in the Planner and editor until configured for this heat pump.
   Keep the tab visible with a broken chain during API outages and distinguish
   a reachable optimizer without a usable plan (#656, #877).

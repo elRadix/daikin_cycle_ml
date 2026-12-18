@@ -895,9 +895,40 @@
             "emhass": {
                 "title": "EMHASS",
                 "menu_options": {
+                    "emhass_existing": "Installation existante · une pompe à chaleur",
                     "emhass_test": "Tester la connexion et configurer",
                     "emhass_disconnect": "Déconnecter"
                 }
+            },
+            "emhass_existing": {
+                "title": "Installation existante · une pompe à chaleur",
+                "description": "DCM détecte la charge et le pas de temps. La programmation reste active.",
+                "data": {
+                    "origin": "Adresse HTTPS",
+                    "token": "Jeton API EMHASS",
+                    "meter": "Compteur électrique de la pompe à chaleur",
+                    "dedicated_meter_confirmed": "Ce compteur mesure uniquement cette pompe",
+                    "baseline": "Capteur de référence indépendant (facultatif)",
+                    "witness": "Capteur de contrôle et de confort (facultatif)",
+                    "mode": "Mode",
+                    "dhw": "Inclure l’eau chaude",
+                    "nco": "Limiter la régulation native"
+                },
+                "data_description": {
+                    "origin": "Utilisez une adresse HTTPS de confiance sans chemin. Vérifiez toute suggestion avant de saisir le jeton.",
+                    "token": "Utilisez un jeton EMHASS de 16 caractères minimum. N’utilisez pas de jeton Home Assistant.",
+                    "meter": "Choisissez un compteur cumulatif en Wh ou kWh. Un relevé par minute ou plus améliore les estimations.",
+                    "dedicated_meter_confirmed": "Excluez le compteur général, les panneaux solaires et la batterie.",
+                    "baseline": "Pour les économies vérifiées, choisissez la prévision indépendante disponible avant l’intervalle. Sinon, laissez les deux champs vides.",
+                    "witness": "Associez ce capteur à la référence pour vérifier ensuite l’exécution, le confort et le tarif.",
+                    "mode": "Monitor lit les plans. Enrich fournit les valeurs apprises à la programmation à relier une fois.",
+                    "dhw": "Uniquement pour un ballon sanitaire confirmé en mode Enrich.",
+                    "nco": "Autoriser seulement les corrections approuvées conformes au plan. Sans données, les nouvelles corrections sont bloquées."
+                }
+            },
+            "emhass_review": {
+                "title": "Vérifier la pompe à chaleur",
+                "description": "{origin} · {meter}\n\nMode: {mode} · NCO: {nco}\n\n`{mapping}`\n\nValeurs initiales et proposées\n\n`{changes}`"
             },
             "emhass_test": {
                 "title": "Tester la connexion et configurer",
@@ -939,13 +970,14 @@
         "error": {
             "invalid_profile": "Ces valeurs n'ont pas été enregistrées : {problem}",
             "trim_limits": "Vérifiez les pas de réglage. La température minimale de départ ne peut pas dépasser le maximum.",
+            "emhass_shared_failed": "Vérifiez HTTPS, le compteur et la pompe enregistrée. Enrich nécessite un modèle appris.",
             "emhass_mapping": "Le plan EMHASS actuel ne correspond pas à ce réglage.",
             "emhass_failed": "Vérifiez HTTPS, le jeton, EMHASS 0.20.0 et le compteur dédié. La synchronisation exige un optimiseur isolé, charge 0 et des intervalles de 30 minutes."
         },
         "abort": {
             "trim_unavailable": "Aucune copie P1/P2 correspondante. Consultez le réglage de confort dans Planner et vérifiez que l’automatisation et la passerelle d’origine restent accessibles et inchangées.",
             "trim_changed": "Impossible de vérifier ou d’enregistrer cette copie. Rouvrez les préférences et vérifiez les réglages actuels.",
-            "emhass_changed": "Le compteur a changé. Recommencez."
+            "emhass_changed": "Paramètres modifiés · vérifier la connexion"
         }
     },
     "entity": {
@@ -1726,6 +1758,28 @@
                 "entry_id": {
                     "name": "Entrée de configuration",
                     "description": "ID de l'entrée. Facultatif avec une seule pompe à chaleur."
+                }
+            }
+        },
+        "emhass_runtime": {
+            "name": "Préparer la requête EMHASS",
+            "description": "Renvoie la requête avec les valeurs validées sans lancer de calcul.",
+            "fields": {
+                "entry_id": {
+                    "name": "Identifiant DCM",
+                    "description": "Identifiant DCM."
+                },
+                "action": {
+                    "name": "Action d’optimisation",
+                    "description": "Action d’optimisation."
+                },
+                "payload": {
+                    "name": "Requête initiale",
+                    "description": "Requête initiale."
+                },
+                "rollback": {
+                    "name": "Renvoyer la requête initiale sans modification",
+                    "description": "Renvoyer la requête initiale sans modification."
                 }
             }
         },

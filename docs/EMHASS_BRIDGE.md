@@ -25,18 +25,70 @@ Before opening the wizard, check that you have the following.
   connects to an existing installation. It does not install EMHASS.
 - A cumulative electricity meter dedicated to this heat pump. If you have
   only a whole-home meter, you can still [export the model](#manual-export-only).
-- The heating load number and time step used by EMHASS. Check the load
+- For manual mapping, the heating load number and time step used by EMHASS. Check the load
   assignment in your EMHASS configuration before choosing a number.
 
 ### 1. Open the wizard
 
 In Home Assistant, go to **Settings → Devices & services → Daikin Cycle ML**.
 Choose **Configure** beside the correct heat pump. Select **EMHASS** below
-**Energy**, then **Test connection and configure**.
+**Energy**. Choose the existing installation option for automatic detection or
+**Test connection and configure** for manual mapping.
 
 ![Daikin Cycle ML options with EMHASS below Energy](images/emhass/configure.png)
 
 ![EMHASS menu with Test connection and configure and Disconnect](images/emhass/menu.png)
+
+### Existing installation with one heat pump
+
+Choose **Existing installation · one heat pump** if EMHASS already has a
+saved `heat_topology` with one heat pump feeding one heated house.
+DCM reads the interval and the house load, including the offset for existing
+loads. An EV can remain load 0. Check the detected house ID and load before
+confirming. If EMHASS only sees numbered loads, use the manual connection
+below with both switches off. DCM cannot identify a heat pump from watts.
+
+![Home Assistant form for an existing EMHASS server with one heat pump](images/emhass/shared.png)
+
+Enter the server, token and meter as in step 2. The two optional study
+sensors are explained in step 3. Choose the following settings.
+
+| Setting | What changes |
+|---|---|
+| **Monitor** (default) | Your current automation runs as usual. DCM reads the resulting heating plan. |
+| **Enrich** | Review the original and proposed values in each pair. The schedule can request fresh house heat loss, thermal mass, room temperature and heat pump efficiency for each run. |
+| **Include hot water** | Use only with Enrich and one confirmed domestic tank connected to this pump. Allows tank volume, standing heat loss and current temperature. Existing temperature limits and draw schedules stay in place. |
+| **Restrict native control** | Optional veto for an already authorized native trim. An increase needs a positive heating slot and a decrease needs zero watts. A missing slot, changed configuration or report older than two minutes blocks new trims. Restoration stays available. |
+
+**Connecting a schedule is optional.** Saving the form never edits EMHASS
+or an automation. For Enrich, add one action before the existing forecast
+request. The example uses an existing request dictionary called
+`original_request`. Replace the entity ID with your DCM EMHASS sensor ID.
+
+```yaml
+- action: daikin_cycle_ml.emhass_runtime
+  data:
+    entry_id: "{{ config_entry_id('sensor.daikin_cycle_ml_emhass') }}"
+    action: dayahead-optim
+    payload: "{{ original_request }}"
+  response_variable: dcm_run
+  continue_on_error: true
+```
+
+Pass `{{ (dcm_run | default({})).get('payload', original_request) | to_json }}`
+as the JSON body of your existing request. Omit `to_json` for a dictionary
+input. For MPC use `naive-mpc-optim` in both places. Keep authentication in
+the existing HTTP action. Keep its forecast, battery and tariff inputs,
+timing and publish steps. DCM never starts an extra job on this connection.
+
+DCM saves the reviewed original values privately in Home Assistant. Only
+reviewed fields may change on later runs. A conflicting topology in the
+request, a changed saved configuration or a failed check returns the original
+request. Review the connection again after changing EMHASS. To roll back,
+set `rollback: true` in the action or select Monitor. The next request uses
+the original inputs. A plan already published stays in effect until replaced.
+
+### Manual connection or dedicated optimizer
 
 ### 2. Connect the server and meter
 
@@ -274,8 +326,11 @@ Keep the existing instance read-only if anything uses its plan for control.
 
 With a ready, house-only model DCM submits fresh runtime heat topology to
 `/action/dayahead-optim` at most every 30 minutes per session. This uses load
-0 and 48 half-hour slots. Saved EMHASS settings stay intact. DCM checks the
-new run timestamp and returned grid. No tank, hybrid, whole-home or device
+0 and half-hour slots over one local calendar day (usually 48, but 46 or 50
+across a one-hour daylight-saving change). Use the same time zone in EMHASS
+and Home Assistant to verify a shortened or extended civil-day horizon.
+Saved EMHASS settings stay intact. DCM checks the new run timestamp and
+returned grid. No tank, hybrid, whole-home or device
 mapping is pushed. Partial exports suppress submissions. No equipment command,
 publish-data action or blueprint change is issued.
 
@@ -291,8 +346,10 @@ No plan, token or study input is saved to the DCM database.
 
 - **Counter mode** requires a dedicated HA energy sensor with state class
   `total_increasing`, Wh or kWh and a hardware `sample_utc` timestamp at each
-  exact boundary. Keep each boundary available until the next poll. Missing
-  samples, counter decreases or a changed reset marker invalidate the interval.
+  exact boundary on the accepted plan's time grid. Keep each boundary
+  available until the next poll. Missing samples, counter decreases or a
+  changed reset marker invalidate the interval. If a replacement plan uses a
+  shifted grid, overlapping intervals are not counted twice.
   A counter without timestamps cannot provide this evidence.
 - **Interval mode** omits `counter_id`. The bound sensor must publish completed
   interval kWh with UTC ISO timestamps `start` and `end`, plus `entry_id`,

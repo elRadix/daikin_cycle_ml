@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Real solver and HA Core, isolated from the host and the LAN.
+set -euo pipefail
+HA=ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
+PAIR_DIR=$(mktemp -d)
+server=
+cleanup() {
+  if [[ -n "$server" ]]; then
+    docker rm -f "$server" >/dev/null || true
+  fi
+  rm -rf "$PAIR_DIR"
+}
+trap cleanup EXIT
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1 -keyout "$PAIR_DIR/server.key" -out "$PAIR_DIR/server.crt" 2>/dev/null
+openssl rand -hex 32 > "$PAIR_DIR/token"
+python3 -m pip install --no-deps --target "$PAIR_DIR/deps" aiosqlite==0.22.1
+docker build -t dcm-emhass:0.20.0 - <<'DOCKER'
+FROM python:3.13-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir emhass==0.20.0 hypercorn==0.18.0
+DOCKER
+docker pull "$HA"
+common=(--cap-drop ALL --user "$(id -u):$(id -g)" -e HOME=/tmp -e PAIR_DIR=/pair
+        -v "$PAIR_DIR:/pair:ro" -v "$PWD:/work:ro" -w /work --entrypoint python3)
+server=$(docker run -d --network none "${common[@]}" dcm-emhass:0.20.0 -B tests/emhass_live_server.py)
+docker run --rm --network "container:$server" "${common[@]}" -e PYTHONPATH=/work:/pair/deps "$HA" -B tests/ha_emhass_pair.py || {
+  docker logs --tail 60 "$server"
+  exit 1
+}
