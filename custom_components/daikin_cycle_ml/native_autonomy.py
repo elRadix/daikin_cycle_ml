@@ -16,6 +16,7 @@ from .native_device import discover_trim, enroll_trim, verify_trim
 from .native_execution import FEATURE, Feedback, ReturnPermit, Selection, route_id
 from .native_journal import Record, digest, encode
 from .native_prediction import defer
+from . import emhass_loop
 from .native_provider import Blocked, Provider, number, require
 
 if TYPE_CHECKING:
@@ -35,9 +36,13 @@ class Mandate:
     ask: float | None = None
     generation: str = ""
     signed: bool = False
+    feedback_revision: str | None = None
+    ask_demand: str | None = None
 
     def dump(self) -> str:
         data = asdict(self)
+        if self.feedback_revision is None:
+            del data["feedback_revision"], data["ask_demand"]
         if not self.signed:
             del data["signed"]
         if not self.automatic:
@@ -75,6 +80,7 @@ async def enable(runtime: NativeRuntime, site: Provider, row: Record, msg: dict[
             and runtime.hass.states.is_state(site.selected.automation_id, "on"), "trial_changed")
     binding = scope(site)
     mandate = Mandate(site.user, site.route.feedback.entity, binding, site.before.offset.magnitude, time.time(),
+                      feedback_revision=runtime.entry.options.get(emhass_loop.LOOP),
                       signed=await enroll_trim(site, binding))
     await runtime.journal.advance(row, "shadow", autonomy=mandate.dump(), route="", mode="off")
     runtime.inhibit = False
@@ -203,7 +209,10 @@ class Autonomous(Provider):
             direction = self.wanted.magnitude - self.before.offset.magnitude
             due = time.monotonic() - self.sent_mono >= limits["cooldown_hours"] * 3600
             self.permit = None
-            release = requested or self.stopping() or due or direction * error <= limits["deadband"]
+            # A confirmed Act trim belongs to one solve and slot. The usual
+            # independent readback and return permit are mandatory even on loss.
+            settled = self.demand != emhass_loop.current(self.hass, self.selected.entry_id)
+            release = requested or self.stopping() or due or settled or direction * error <= limits["deadband"]
             if self.mandate.ask is not None:
                 release = time.monotonic() < self.allow_return_until
             if release:
@@ -212,6 +221,8 @@ class Autonomous(Provider):
     def propose(self) -> None:
         """Never reuse an earlier proposal, including one refused after its durable claim."""
         require(not self.conflict, "other_writer")
+        require(self.mandate.feedback_revision == self.runtime.entry.options.get(emhass_loop.LOOP),
+                "commission_changed")
         self.approval = self.permit = self.packet = self.witness = None
         self.sent_at = 0
         if self.mandate.signed:
@@ -221,7 +232,8 @@ class Autonomous(Provider):
         if reason := self.veto():
             raise Blocked(reason)
         if self.mandate.ask is not None:
-            require(self.mandate.ask == self.wanted.magnitude and 0 <= time.time() - self.mandate.since < 30,
+            require(self.mandate.ask == self.wanted.magnitude and 0 <= time.time() - self.mandate.since < 30
+                    and self.mandate.ask_demand == emhass_loop.identity(self.demand),
                     "stale_proposal")
         self.approve()
 

@@ -913,6 +913,8 @@
           "mode": "Modalità",
           "dhw": "Includi acqua calda",
           "nco": "Limita controllo nativo",
+          "closed_loop": "Segui EMHASS con retroazione NCO",
+          "power": "Potenza della pompa di calore",
           "legacy_index": "Numero del carico termico",
           "profile": "Includi prelievi appresi"
         },
@@ -926,13 +928,15 @@
           "mode": "Monitor legge i piani. Enrich aggiorna un modello esistente. Append aggiunge una pompa mancante per una richiesta. Thermal battery usa un carico numerato. Collegare la programmazione una volta tranne per Monitor.",
           "dhw": "Solo per un accumulo sanitario confermato in modalità Enrich.",
           "nco": "Consenti solo correzioni approvate coerenti con il piano. In assenza di dati le nuove correzioni sono bloccate.",
+          "closed_loop": "Abilita anche il limite al controllo nativo. Una correzione di 1 K richiede concordanza tra potenza e comfort. Ask richiede conferma. Act può ripristinare il valore automaticamente.",
+          "power": "Seleziona il sensore W o kW dello stesso dispositivo del contatore dedicato.",
           "legacy_index": "Solo per Thermal battery. Numerazione da zero. Cambia solo il rendimento.",
           "profile": "Richiede acqua calda e un serbatoio senza profilo di domanda. Usa 48 intervalli di mezz’ora."
         }
       },
       "emhass_review": {
         "title": "Verifica pompa di calore",
-        "description": "{origin} · {meter}\n\nModalità: {mode} · NCO: {nco}\n\n`{mapping}`\n\nValori iniziali e proposti\n\n`{changes}`"
+        "description": "{origin} · {meter}\n\nModalità: {mode} · NCO: {nco} · Potenza della pompa di calore {power}\n\n`{mapping}`\n\nValori iniziali e proposti\n\n`{changes}`"
       },
       "emhass_test": {
         "title": "Verifica la connessione e configura",

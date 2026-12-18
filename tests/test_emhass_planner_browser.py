@@ -102,11 +102,13 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
     }, data);
     const t = now/1000;
     await patch({shared_mode:"enrich", validation:"matched", action:"dayahead-optim", as_of:t,
+      feedback:{power:"sensor.hp_watts",watts:500,step:1},
       forecast_cost:{original:4.32, proposed:4.16}, planned_paired_kwh:1.1, observed_paired_kwh:1.13,
       paired_slots:2, planned_slots:3, setup:{other_loads:[3], tank:true, profile:false, restricted:true},
       mapping:{load_index:2, meter:"sensor.<img src=x>", step_seconds:900},
       plan:[{start_utc:t-900,end_utc:t,watts:999}, {start_utc:t,end_utc:t+900,watts:900,heating_watts:700}]});
     assert.equal(await card.locator(".em-strip i").count(), 1);
+    assert.match(await card.locator(".em-feedback").innerText(), /500 W[\s\S]*Increase requested/);
     assert.match(await card.locator(".em-future").innerText(), /700 W/);
     assert.match(await card.locator(".em-cost").innerText(), /4.32 → 4.16/);
     assert.match(await card.locator(".em-totals").innerText(), /\+0.03 kWh/);
@@ -136,6 +138,7 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
     ]) {
       await patch(data);
       assert.match(await card.locator(".em-hint").innerText(), hint);
+      assert.doesNotMatch(await card.locator(".em-feedback").innerText(), /Increase requested|500 W/);
       assert.equal(await card.locator(".em-cost,.em-future").count(), 0);
       assert.equal(await card.locator(".em-bars").count(), 1);
     }

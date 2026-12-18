@@ -22,7 +22,7 @@
     .em-strip { position:relative; height:44px; margin-top:12px; border-bottom:1px solid var(--divider-color); }
     .em-strip i { position:absolute; bottom:0; box-sizing:border-box; background:var(--primary-color,#168bd2); border-right:1px solid var(--card-background-color,#fff); border-radius:3px 3px 0 0; }
     .em-future .em-axis { margin:5px 0 0; }
-    .em-cost,.em-footer { margin-top:12px; }
+    .em-cost,.em-feedback,.em-footer { margin-top:12px; }
     .em-footer { border-top:1px solid var(--divider-color); }
     .em-footer a { display:inline-block; padding:12px 0; color:var(--primary-color,#1675aa); }
     .em-section summary { min-height:24px; line-height:24px; }
