@@ -902,7 +902,7 @@
       },
       "emhass_existing": {
         "title": "Impianto esistente · una pompa di calore",
-        "description": "DCM rileva il carico e l’intervallo. La programmazione resta attiva.",
+        "description": "DCM rileva il carico e l’intervallo. La programmazione resta attiva. Monitor richiede limiti distinti. Il controllo richiede una simulazione confermata.",
         "data": {
           "origin": "Indirizzo HTTPS",
           "token": "Token API EMHASS",
@@ -912,7 +912,9 @@
           "witness": "Sensore di esecuzione e comfort (opzionale)",
           "mode": "Modalità",
           "dhw": "Includi acqua calda",
-          "nco": "Limita controllo nativo"
+          "nco": "Limita controllo nativo",
+          "legacy_index": "Numero del carico termico",
+          "profile": "Includi prelievi appresi"
         },
         "data_description": {
           "origin": "Usa un indirizzo HTTPS attendibile senza percorso. Controlla ogni suggerimento prima di inserire il token.",
@@ -921,9 +923,11 @@
           "dedicated_meter_confirmed": "Escludi il contatore generale, il fotovoltaico e la batteria.",
           "baseline": "Per i risparmi verificati scegli la previsione indipendente disponibile prima dell’intervallo. Altrimenti lascia vuoti entrambi i campi.",
           "witness": "Abbina al riferimento per verificare esecuzione, comfort e tariffa dopo l’intervallo.",
-          "mode": "Monitor legge i piani. Enrich fornisce i valori appresi alla programmazione da collegare una volta.",
+          "mode": "Monitor legge i piani. Enrich aggiorna un modello esistente. Append aggiunge una pompa mancante per una richiesta. Thermal battery usa un carico numerato. Collegare la programmazione una volta tranne per Monitor.",
           "dhw": "Solo per un accumulo sanitario confermato in modalità Enrich.",
-          "nco": "Consenti solo correzioni approvate coerenti con il piano. In assenza di dati le nuove correzioni sono bloccate."
+          "nco": "Consenti solo correzioni approvate coerenti con il piano. In assenza di dati le nuove correzioni sono bloccate.",
+          "legacy_index": "Solo per Thermal battery. Numerazione da zero. Cambia solo il rendimento.",
+          "profile": "Richiede acqua calda e un serbatoio senza profilo di domanda. Usa 48 intervalli di mezz’ora."
         }
       },
       "emhass_review": {
@@ -1763,7 +1767,7 @@
     },
     "emhass_runtime": {
       "name": "Prepara richiesta EMHASS",
-      "description": "Restituisce la richiesta con i valori verificati senza avviare il calcolo.",
+      "description": "Simula la richiesta su EMHASS senza pubblicare il piano.",
       "fields": {
         "entry_id": {
           "name": "ID voce DCM",
@@ -1780,6 +1784,10 @@
         "rollback": {
           "name": "Restituisci la richiesta originale invariata",
           "description": "Restituisci la richiesta originale invariata."
+        },
+        "compare": {
+          "name": "Confronta costi previsti",
+          "description": "Simula le due richieste senza pubblicazione. Costo di acquisto meno ricavi dalla vendita."
         }
       }
     },

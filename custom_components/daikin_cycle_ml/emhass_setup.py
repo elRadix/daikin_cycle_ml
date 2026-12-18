@@ -19,6 +19,8 @@ import voluptuous as vol
 
 from . import emhass_bridge as api
 from .const import DOMAIN
+from . import emhass_validation as check
+from .engine.emhass_plan_packet import _utc_epoch
 from . import emhass_shared as shared
 from .engine.emhass_plan_packet import SCHEMA, VERSION, plan_slots
 from .emhass_history import history_store
@@ -124,7 +126,7 @@ def form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]) -> vo
 
 
 async def test_connection(
-    hass: HomeAssistant, entry: ConfigEntry, data: dict[str, Any]
+    hass: HomeAssistant, entry: ConfigEntry, data: dict[str, Any], *, adding: bool = False
 ) -> dict[str, Any]:
     """Validate mapping, test GET only and return a pending connection."""
     cfg = dict(data, revision=uuid4().hex, step_seconds=int(data["step_seconds"]))
@@ -141,7 +143,7 @@ async def test_connection(
         or packet.get("status") not in ("ok", "no-run")
     ):
         raise ValueError("unexpected optimizer")
-    if packet.get("status") == "ok":
+    if packet.get("status") == "ok" and not adding:
         slots = plan_slots(packet, load_index=cfg["load_index"], step_seconds=cfg["step_seconds"])
         if len(slots) < 2:
             raise ValueError("not enough slots to verify the configured time grid")
@@ -154,6 +156,7 @@ async def save(
     options = dict(entry.options)
     options.pop(shared.GUARD, None)
     vault = store(hass, entry.entry_id)
+    await check.store(hass, entry.entry_id).async_remove()
     if cfg is None:
         await vault.async_remove()
         await history_store(hass, entry.entry_id).async_remove()
@@ -174,6 +177,8 @@ async def save(
 
 ERRORS = (
     AttributeError,
+    RuntimeError,
+    IndexError,
     sqlite3.Error,
     OverflowError,
     ValueError,
@@ -197,8 +202,15 @@ def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]
         {
             **schema,
             vol.Required("mode", default="monitor"): vol.In(
-                {"monitor": "Monitor", "enrich": "Enrich"}
+                {
+                    "monitor": "Monitor",
+                    "enrich": "Enrich",
+                    "append": "Append",
+                    "legacy": "Thermal battery",
+                }
             ),
+            vol.Optional("legacy_index"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1023)),
+            vol.Optional("profile", default=False): bool,
             vol.Optional("dhw", default=False): bool,
             vol.Optional("nco", default=False): bool,
         }
@@ -206,11 +218,17 @@ def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]
 
 
 async def model(entry: ConfigEntry) -> dict[str, Any]:
-    from .emhass_export import _load_model, export
+    from .emhass_export import _load_model, export, draw_profile
+    from homeassistant.util import dt as dt_util
 
     now = time.time()
     coord = entry.runtime_data
-    return export(coord, now, await _load_model(coord, now))
+    values = export(coord, now, await _load_model(coord, now))
+    if values["draw_profile"]:
+        values["draw_profile"] = draw_profile(
+            coord.dhw_usage["profile"], now - now % 1800, dt_util.get_default_time_zone()
+        )
+    return values
 
 
 async def review(
@@ -218,23 +236,60 @@ async def review(
 ) -> tuple[dict[str, Any], str]:
     raw = dict(data)
     mode, nco, dhw = raw.pop("mode"), raw.pop("nco"), raw.pop("dhw")
-    if mode == "monitor" and dhw:
+    index = raw.pop("legacy_index", None)
+    profile = raw.pop("profile", False)
+    if (mode != "enrich" and dhw) or (profile and not dhw) or (mode == "monitor" and nco):
         raise ValueError("DHW requires enrichment")
     origin = api._origin(raw["origin"])
     async with asyncio.timeout(12):
         saved = await api.request(hass, dict(raw, origin=origin), shared.CONFIG)
-    mapping = shared.discover(saved, dhw)
+    info: dict[str, Any] = {}
+    diff: dict[str, Any] = {}
+    if mode in ("append", "legacy"):
+        if saved.get("heat_topology"):
+            raise ValueError("use existing topology")
+        learned = await model(entry)
+        if mode == "append":
+            graph = shared.addition(learned)
+            mapping = shared.discover({**saved, "heat_topology": graph}, False)
+            if mapping["step_seconds"] != 1800:
+                raise ValueError("draft uses half hours")
+            info["structure"] = shared.structure(graph)
+            _, diff = shared.overlay(graph, mapping, learned)
+            mapping["nominal_w"] = graph["sources"][0]["nominal_power"]
+            mapping["comfort_c"] = [
+                graph["storage"][0][k][0] for k in ("min_temperatures", "max_temperatures")
+            ]
+        else:
+            count = saved["number_of_deferrable_loads"]
+            if index is None or index >= count:
+                raise ValueError("select the existing heat pump")
+            mapping = dict(
+                load_index=index,
+                count=count,
+                other_hp_loads=[],
+                step_seconds=saved["optimization_time_step"] * 60,
+            )
+            diff["source.carnot_efficiency"] = [None, learned["heat_pump"]["carnot_efficiency"]]
+    else:
+        mapping = shared.discover(saved, dhw)
     cfg = await test_connection(
         hass,
         entry,
         dict(raw, load_index=mapping["load_index"], step_seconds=mapping["step_seconds"]),
+        adding=mode == "append",
     )
-    diff: dict[str, Any] = {}
     if mode == "enrich":
-        _, diff = shared.overlay(saved["heat_topology"], mapping, await model(entry))
+        learned = await model(entry)
+        graph, diff = shared.overlay(saved["heat_topology"], mapping, learned)
+        if profile:
+            shared.attach_draw(graph, mapping, learned)
+            mapping["draw_kwh"] = sum(learned["draw_profile"]["profile"])
         if not diff:
             raise ValueError("no model")
     cfg["shared"] = dict(
+        **info,
+        profile=profile,
         mode=mode,
         nco=nco,
         mapping=mapping,
@@ -259,22 +314,60 @@ async def handle_runtime(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
     fallback = {"payload": payload, "status": "inactive"}
     if entry is None or entry.domain != DOMAIN:
         return fallback
+    state = hass.data.setdefault(check.STATE, {})
+    key = entry.entry_id
+    if state.get(key) == "checking":
+        return {"payload": payload, "status": "busy"}
+    state[key] = "checking"
     try:
         cfg = await settings(hass, entry)
-        if (
-            not cfg
-            or "shared" not in cfg
-            or cfg["shared"]["mode"] != "enrich"
-            or call.data["rollback"]
-        ):
+        if not cfg or "shared" not in cfg or cfg["shared"]["mode"] == "monitor":
+            state[key] = "inactive"
             return fallback
+        if getattr(entry, "runtime_data", None) is not None:
+            entry.runtime_data.emhass_report = None
+        proof_store = check.store(hass, key)
+        await proof_store.async_remove()
+        if call.data["rollback"]:
+            state[key] = "rollback"
+            return fallback
+        action = call.data["action"]
         learned = await model(entry)
         current = await unchanged(hass, cfg)
+        result = shared.runtime(current, cfg["shared"], learned, payload)
+        if result["status"] != "ready":
+            state[key] = result["status"]
+            return result
+        async with asyncio.timeout(60):
+            previous = await api.request(hass, cfg, api.RUN)
+            data = await api.request(hass, cfg, check.DRY + action, result["payload"])
+            proof = check.preview(data, action, cfg)
+            proof["previous"] = previous.get("timestamp")
+            if cfg["shared"].get("profile") and (
+                _utc_epoch(data["plan"][0]["timestamp"]) != learned["draw_profile"]["start_ts"]
+                or len(data["plan"]) > 48
+            ):
+                raise ValueError("DHW time grid changed")
+            if call.data.get("compare"):
+                base = await api.request(hass, cfg, check.DRY + action, payload)
+                if base.get("status") != "ok" or base.get("dry_run") is not True:
+                    raise ValueError("missing reference")
+                result["forecast_cost"] = proof["forecast_cost"] = check.costs(
+                    base["plan"], data["plan"], cfg["step_seconds"]
+                )
+            await unchanged(hass, cfg)
         if (
             entry.options.get(LINK) != cfg["revision"]
             or meters(hass, entry).get(cfg["meter"]) != cfg["counter_id"]
         ):
+            state[key] = "inactive"
             return fallback
-        return shared.runtime(current, cfg["shared"], learned, payload)
+        await proof_store.async_save(proof)
+        state[key] = "pending"
+        return result
     except ERRORS:
+        state[key] = "review"
         return {"payload": payload, "status": "review"}
+    finally:
+        if state.get(key) == "checking":
+            state[key] = "review"

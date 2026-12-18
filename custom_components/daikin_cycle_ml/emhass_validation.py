@@ -1,0 +1,113 @@
+"""Correlate a caller-owned optimization with its non-publishing EMHASS preview."""
+
+from __future__ import annotations
+
+from typing import Any
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+from .const import DOMAIN
+from .emhass_shared import fingerprint
+from .engine.emhass_plan_compare import _finite
+from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_slots
+
+Json = dict[str, Any]
+DRY = "/api/v1/dry-run/"
+STATE = DOMAIN + "_emhass_previews"
+
+
+def store(hass: HomeAssistant, entry_id: str) -> Store[Json]:
+    return Store(hass, 1, f"{DOMAIN}.emhass_preview_{entry_id}", private=True)
+
+
+def signature(rows: list[Json], mapping: Json) -> str:
+    """Bind the time grid and every pump flow, including its thermal trajectory."""
+    loads = [mapping["load_index"], *mapping["other_hp_loads"]]
+    result = []
+    for index in loads:
+        slots = plan_slots({"plan": rows}, load_index=index, step_seconds=mapping["step_seconds"])
+        temperatures = [row[f"predicted_temp_heater{index}"] for row in rows]
+        if len(slots) < 2 or not all(_finite(v) for v in temperatures):
+            raise ValueError("unidentifiable thermal load")
+        result.append([(s.start, s.power_w, t) for s, t in zip(slots, temperatures, strict=True)])
+    return fingerprint(result)
+
+
+def preview(data: Json, action: str, cfg: Json) -> Json:
+    if (
+        data.get("dry_run") is not True
+        or data.get("action") != action
+        or data.get("status") != "ok"
+        or data.get("infeasible") is not False
+        or data.get("errors") != []
+        or data.get("error_message") is not None
+        or data.get("schema_version") != SCHEMA
+        or data.get("emhass_version") != VERSION
+    ):
+        raise ValueError("unsuccessful preview")
+    return dict(
+        revision=cfg["revision"],
+        action=action,
+        issued=_utc_epoch(data["timestamp"]),
+        signature=signature(data["plan"], cfg["shared"]["mapping"]),
+    )
+
+
+def matches(proof: Json, cfg: Json, run: Json, rows: list[Json]) -> bool:
+    return bool(
+        proof.get("revision") == cfg["revision"]
+        and proof["action"] == run["action"]
+        and 0 <= _utc_epoch(run["timestamp"]) - proof["issued"] <= 180
+        and run["timestamp"] != proof["previous"]
+        and proof["signature"] == signature(rows, cfg["shared"]["mapping"])
+    )
+
+
+def monitor(config: Json, mapping: Json, rows: list[Json]) -> bool:
+    """Passive monitoring requires a unique agreement with each saved comfort band."""
+    graph = config["heat_topology"]
+    stores = {s["id"]: s for s in graph["storage"]}
+    sources = {s["id"] for s in graph["sources"]}
+    offset = config["number_of_deferrable_loads"] if graph.get("extend_deferrable_loads") else 0
+    flows = [f for f in graph["flows"] if f["from"] in sources]
+    for index in [mapping["load_index"], *mapping["other_hp_loads"]]:
+        tank = stores[flows[index - offset]["to"]]
+        candidates = {
+            key.removeprefix("predicted_temp_heater")
+            for key in rows[0]
+            if key.startswith("predicted_temp_heater")
+        }
+        for bound in ("min", "max"):
+            values = tank[bound + "_temperatures"]
+            for i, row in enumerate(rows):
+                expected = values[i] if isinstance(values, list) else values
+                candidates = {
+                    k
+                    for k in candidates
+                    if _finite(expected) and row.get(f"{bound}_temp_heater{k}") == expected
+                }
+        if candidates != {str(index)}:
+            return False
+    return True
+
+
+def costs(original: list[Json], proposed: list[Json], step: int) -> Json:
+    """Meter-side import cost less export revenue on identical forecast grids."""
+    for a, b in zip(original, proposed, strict=True):
+        if any(
+            a[k] != b[k]
+            for k in ("timestamp", "unit_load_cost", "unit_prod_price", "P_Load", "P_PV")
+        ):
+            raise ValueError("unmatched inputs")
+
+    def net(rows: list[Json]) -> float:
+        return round(
+            sum(
+                r["P_grid_pos"] * r["unit_load_cost"] + r["P_grid_neg"] * r["unit_prod_price"]
+                for r in rows
+            )
+            * step
+            / 3600000,
+            6,
+        )
+
+    return {"original": net(original), "proposed": net(proposed)}

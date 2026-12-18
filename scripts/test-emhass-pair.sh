@@ -22,8 +22,12 @@ DOCKER
 docker pull "$HA"
 common=(--cap-drop ALL --user "$(id -u):$(id -g)" -e HOME=/tmp -e PAIR_DIR=/pair
         -v "$PAIR_DIR:/pair:ro" -v "$PWD:/work:ro" -w /work --entrypoint python3)
-server=$(docker run -d --network none "${common[@]}" dcm-emhass:0.20.0 -B tests/emhass_live_server.py)
-docker run --rm --network "container:$server" "${common[@]}" -e PYTHONPATH=/work:/pair/deps "$HA" -B tests/ha_emhass_pair.py || {
+for variant in "" plain; do
+server=$(docker run -e EMHASS_PLAIN="$variant" -d --network none "${common[@]}" dcm-emhass:0.20.0 -B tests/emhass_live_server.py)
+docker run --rm -e EMHASS_PLAIN="$variant" --network "container:$server" "${common[@]}" -e PYTHONPATH=/work:/pair/deps "$HA" -B tests/ha_emhass_pair.py || {
   docker logs --tail 60 "$server"
   exit 1
 }
+docker rm -f "$server" >/dev/null
+server=
+done

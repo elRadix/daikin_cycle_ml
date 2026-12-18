@@ -784,7 +784,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
     from .emhass_shared import ACTIONS
     async_register_admin_service(hass, DOMAIN, "emhass_runtime", partial(handle_runtime,hass),
         schema=vol.Schema({vol.Required("entry_id"):str,vol.Required("action"):vol.In(ACTIONS),
-                           vol.Optional("payload",default=dict):dict,vol.Optional("rollback",default=False):bool}),
+                           vol.Optional("payload",default=dict):dict,vol.Optional("compare",default=False):bool,vol.Optional("rollback",default=False):bool}),
         supports_response=SupportsResponse.ONLY)
     hass.services.async_register(
         DOMAIN, SERVICE_RESET_COUNTERS,

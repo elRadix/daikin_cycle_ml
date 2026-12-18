@@ -523,10 +523,11 @@ async def async_remove_entry(
     from .control import async_release_removed_entry
     await async_release_removed_entry(hass, entry.entry_id)
     from .emhass_history import history_store
+    from .emhass_validation import store as preview_store
     from .emhass_setup import store
 
     # Legacy YAML connections also persist history, without a wizard marker.
-    for make_store in (store, history_store):
+    for make_store in (store, history_store, preview_store):
         try:
             await make_store(hass, entry.entry_id).async_remove()
         except OSError:

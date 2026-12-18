@@ -1146,6 +1146,10 @@ emhass_runtime:
     payload:
       selector:
         object: {}
+    compare:
+      default: false
+      selector:
+        boolean: {}
     rollback:
       default: false
       selector:
