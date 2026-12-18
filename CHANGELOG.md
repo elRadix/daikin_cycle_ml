@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- Gate beta upgrades on Home Assistant reporting simulations for Onecta,
+  ESPAltherma and P1/P2. Replay delayed reports, compare generated history
+  after restart, and check entity states, COP and energy across midnight,
+  defrost and hot water. Simulation evidence stays separate from field
+  acceptance (#1271).
+
 ### Fixed
 
 - Count reporting, unknown, unavailable, missing and disabled entities in

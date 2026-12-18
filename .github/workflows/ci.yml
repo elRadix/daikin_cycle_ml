@@ -80,7 +80,7 @@ jobs:
           cat files.txt
           has() { grep -qE "$1" files.txt && echo true || echo false; }
           # Python lint / type checks: code, their config, this workflow
-          echo "python=$(has '\.py$|^pyproject\.toml$|^\.pylintrc$|^requirements|^\.github/workflows/ci\.yml$')" >> "$GITHUB_OUTPUT"
+          echo "python=$(has '^CHANGELOG\.md$|/manifest\.json$|^hacs\.json$|^tests/ha-native-overrides\.txt$|\.py$|^pyproject\.toml$|^\.pylintrc$|^requirements|^\.github/workflows/ci\.yml$')" >> "$GITHUB_OUTPUT"
           echo "markdown=$(has '\.md$|^scripts/check-markdown\.sh$')" >> "$GITHUB_OUTPUT"
           echo "ha_blueprint_binding=$(has '^(blueprints/|custom_components/daikin_cycle_ml/(control|loaded_blueprint|native_trim_discovery|planner_automation)\.py$|tests/ha_blueprint_binding_smoke\.py$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
           # docs only: Markdown, images, LICENSE (dashboard YAML is tested: not docs)
@@ -103,10 +103,12 @@ jobs:
 
   build:
     # pylint (the context name "build" is required by the ruleset)
-    needs: changes
-    if: needs.changes.outputs.python == 'true'
+    needs: [changes, ha-native-matrix]
+    if: always() && needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
+      - name: Require HA simulations and all nine reporting gates
+        run: test "${{ needs.ha-native-matrix.result }}" = success
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -204,7 +206,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.python == 'true' || needs.changes.outputs.ha_blueprint_binding == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -243,6 +245,39 @@ jobs:
         with:
           name: nco-simulation
           path: nco-simulation.json
+          if-no-files-found: error
+      - uses: actions/checkout@v4
+        with:
+          # Released v2.0.0-beta.6, independent of the PR checkout.
+          ref: 30d62eddd5784705880d345b7901c41f257b9ea2
+          path: previous
+          persist-credentials: false
+          sparse-checkout: custom_components
+      - name: Replay upgrades and extended reporting in isolated HA Core containers
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/audit"
+          docker build -t ha-integrity -f - tests <<'DOCKER'
+          FROM python:3.14
+          COPY ha-native-overrides.txt /overrides.txt
+          RUN pip install uv && uv pip install --system --override /overrides.txt \
+              pytest-homeassistant-custom-component==0.13.375 daikin-onecta==0.7.11 aiosqlite hypothesis
+          DOCKER
+          for phase in seed upgrade restart; do
+            mounts=()
+            if [ "$phase" = seed ]; then
+              mounts=(-v "$GITHUB_WORKSPACE/previous/custom_components:/work/custom_components:ro")
+            fi
+            docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
+              -e HOME=/tmp -e TZ=UTC -e NCO_UPSTREAM=/work/upstream -e AUDIT_DIR=/audit \
+              -e AUDIT_PHASE="$phase" -v "$RUNNER_TEMP/audit:/audit" \
+              -v "$GITHUB_WORKSPACE:/work:ro" "${mounts[@]}" -w /work \
+              ha-integrity python -B -m tests.run_integrity
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reporting-integrity
+          path: ${{ runner.temp }}/audit/integrity.json
           if-no-files-found: error
 
   test-shards:
