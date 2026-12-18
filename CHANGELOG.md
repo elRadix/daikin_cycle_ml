@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.0.0-beta.7] - 2026-12-18
+
 ### Added
 
 - Gate beta upgrades on Home Assistant reporting simulations for Onecta,
@@ -22,6 +24,12 @@
 - Keep recorded COP, SPF, SCOP and heat pump specifications visible when
   individual ESPAltherma readings arrive at different times. Live COP and
   heating curve advice still require valid readings (#1267).
+
+### Tests
+
+- Check reporting during delayed ESPAltherma updates, including midnight
+  rollover. Verify stored cycle and COP records across an upgrade from
+  beta.6 and a restart with the same database (#1267, #1269, #1271).
 
 ## [2.0.0-beta.6] - 2026-12-18
 
