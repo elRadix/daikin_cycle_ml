@@ -1,14 +1,4 @@
-"""M7.5: one blueprint source per branch.
-
-The beta blueprints read act_ok and the season, which main (v1.40.2) does
-not have. Three places say where a blueprint comes from and must agree:
-the catalog behind the card's Update button, the source_url in each
-blueprint file (Home Assistant's own Re-import uses it) and the card's
-import / manual links. Before this test the catalog pointed at the version
-tag (v1.40.2: no smart_hot_water / solar_boost / cheap_hours_preheat) and
-the files and the card at main, so a beta tester's Re-import quietly put
-the stable blueprint back.
-"""
+"""Keep recovery metadata branch-specific and v2 cards free of imports."""
 from __future__ import annotations
 
 import re
@@ -42,6 +32,5 @@ def test_catalog_files_and_card_use_the_same_ref() -> None:
         assert meta["source_url"] == bt.SOURCE_URL.format(ref=bt.BLUEPRINT_REF, domain=row["domain"], bp=bp)
     js = CTRL.read_text()
     assert re.search(r'const REF = "([^"]+)";', js).group(1) == bt.BLUEPRINT_REF   # type: ignore[union-attr]
-    for const in ("GUIDE", "BP_SRC", "DOCS"):
-        line = re.search(rf"const {const} = (.+);", js).group(1)                    # type: ignore[union-attr]
-        assert "${REF}" in line and "/blob/main/" not in line, const
+    assert "/blob/${REF}/docs/CONTROL.md" in js and "/blob/main/" not in js
+    assert "BP_SRC" not in js and "blueprint_import" not in js and "/blueprints/" not in js

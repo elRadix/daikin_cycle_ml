@@ -37,6 +37,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Scope Native Control routes to the selected installation. Keep temporary
+  P1/P2 heating offsets distinct from quiet mode and installer-curve writes,
+  which require a verified catalogued split hybrid (#1334).
+
 - Withdraw verified EMHASS savings when the evidence for that interval is
   retracted, and validate the selected load and timestep when setup can
   read an existing plan (#1298, #1299).
@@ -76,10 +80,6 @@ All notable changes to this project are documented here. The format is based on
   source in AUTO, and exclude stale composite power from COP inputs (#1314).
 - Keep stale external COP readings out of learned history and cycle averages
   even when other telemetry is current (#1316).
-
-- Scope native control to the verified installation and require model
-  eligibility for P1/P2 quiet-mode and curve writes. Ignore unsupported
-  route shapes before admission without changing writers mid-action (#1334).
 
 ## [2.0.0-beta.8] - 2026-12-18
 

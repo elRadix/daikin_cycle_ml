@@ -82,6 +82,25 @@ to write through another adapter. Qualify heating and hot water separately.
   budget, approval, feedback or qualification does not open a second route.
   Confirm the original setting locally before qualifying another writer.
 
+### P1/P2 capabilities by heat-pump type
+
+[The bridge maintainer’s model guide](https://github.com/Arnold-n/P1P2MQTT#which-brands-and-models-are-supported)
+and [Home Assistant entity guide](https://github.com/Arnold-n/P1P2MQTT/blob/main/doc/HomeAssistant.md#control-and-entity-overview-daikin-altherma--e-series)
+describe bridge capabilities, not DCM commissioning results.
+
+| Operation | Full-electric Altherma 3 (e.g. EPRA12EAV3) | Catalogue-listed Altherma R split hybrid (EVLQ family) | Unconfirmed monobloc hybrid (EJHA) |
+| --- | --- | --- | --- |
+| Temporary weather-dependent heating offset | Candidate | Candidate | Only if the exact bridge route and readback qualify |
+| Quiet-mode write through P1/P2 | Blocked in NCO | Candidate | Blocked pending evidence |
+| Installer curve points [1-00]–[1-03] through P1/P2 | Blocked in NCO | Candidate | Blocked pending evidence |
+| Hot-water boost | Qualify switch, feedback and device-enforced limit separately | Same, where exposed by the installation | Same, where exposed by the installation |
+
+A candidate still needs the actual entity on the selected device, independent
+feedback, suitable operating mode, write budget, permission and all execution
+and restoration checks. An ESPAltherma RAM target in °C is not a replacement
+for a heating offset in K. The P1/P2 bridge also documents a hybrid gas-price
+control; the restricted NCO routes above do not enable gas-price writes.
+
 ## Reviewing a request in Planner
 
 Control refreshes private details for administrators while open. Verify

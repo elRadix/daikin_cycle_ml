@@ -5,9 +5,7 @@ turnover). Every automation of an official blueprint gets its own copy
 (``tuned``): one step wider per hunting episode, one step back after two
 quiet weeks. A blueprint with "Use the house settings" on (the default
 from 1.3.0 / 1.2.0 / 1.4.0) reads its copy at every run; one with its own
-values shows what differs and the Efficiency card syncs it. The card also
-compares the installed blueprint files with the versions this release
-ships and updates them (blueprint/import + blueprint/save)."""
+values shows what differs. The card keeps these settings read-only."""
 from __future__ import annotations
 
 import re
@@ -308,14 +306,6 @@ const P = win.DaikinEfficiencyCardParts, B = P.bpsync;
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 (async () => {
   const out = { ws: [], api: [], html: {} };
-  const cfg = { id: 'trim1', alias: 'Trim', use_blueprint: { path: 'elRadix/damped_lwt_comfort_trim.yaml', input: { cooldown_hours: 1 } } };
-  const mk = (over) => Object.assign({ states: D.states, user: { is_admin: true }, language: 'en',
-    callWS: async (m) => { out.ws.push(m);
-      if (m.type === 'blueprint/list') return D.lists[m.domain];
-      if (m.type === 'blueprint/import') return D.imported[m.url];
-      if (m.type === 'blueprint/save') { if (D.saveFails) throw new Error('save refused'); return {}; } },
-    callApi: async (method, path, body) => { out.api.push([method, path, body ? JSON.parse(JSON.stringify(body)) : null]);
-      if (method === 'GET') return JSON.parse(JSON.stringify(path.endsWith('trim1') ? cfg : { id: 'x' })); return { result: 'ok' }; } }, over || {});
   const c = { a: D.attrs, names: { 'automation.own': 'Own trim', 'automation.trim': 'Comfort trim' }, lang: 'en',
     edit: { 'automation.own': '/config/automation/edit/trim1', 'script.curve': '/config/script/edit/curve' } };
   const card = (hass) => ({ _ui: {}, _hass: hass, _sig: 1, _draw() {}, _lastModel: { lang: D.lang || 'en', ctl: c } });
@@ -330,40 +320,7 @@ const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve()
   out.html.script = B.badge(c, 'script.curve', {});
   out.html.equal = B.badge(c, 'automation.same', {});
   c.a.blueprints['automation.yaml'] = c.a.blueprints['automation.own']; out.html.yaml = B.badge(c, 'automation.yaml', {}); delete c.a.blueprints['automation.yaml'];
-  /* the updates section: loading, no admin, loaded */
-  out.upd = { loading: B.updates(c, {}), denied: B.updates(c, { bsList: { denied: true } }) };
-  const k = card(mk());
-  B.load(k); B.load(k); await flush();
-  out.list = k._ui.bsList; out.listCalls = out.ws.length;
-  out.upd.loaded = B.updates(c, k._ui);
-  out.upd.none = B.updates(c, { bsList: {} });
-  out.upd.busy = B.updates(c, { bsList: k._ui.bsList, bsBusy: 'upd:damped_lwt_comfort_trim' });
-  /* sync: ask, cancel, write */
-  await B.click(k, el('automation.own'), 'bs-sync'); out.ask = k._ui.bsAsk;
-  await B.click(k, el(null), 'bs-no'); out.cancel = k._ui.bsAsk;
-  D.states['automation.own'].attributes.id = 'trim1';
-  await B.click(k, el('automation.own'), 'bs-yes'); out.synced = k._ui.bsMsg; out.syncBusy = k._ui.bsBusy;
-  out.msgHtml = B.badge(c, 'automation.own', k._ui);
-  D.states['automation.own'].attributes.id = 'x';
-  await B.click(k, el('automation.own'), 'bs-yes'); out.notBp = k._ui.bsMsg;
-  delete D.states['automation.own'].attributes.id;
-  await B.click(k, el('automation.own'), 'bs-yes'); out.noId = k._ui.bsMsg;
-  /* update: wrong version refused, then the right one saved and the list read again */
-  out.ws = [];
-  await B.click(k, el('mild_weather_turnover_guard'), 'bs-upd'); out.badVer = k._ui.bsMsg;
-  await B.click(k, el('damped_lwt_comfort_trim'), 'bs-upd'); await flush();
-  out.updated = k._ui.bsMsg; out.updWs = out.ws.slice(); out.afterList = k._ui.bsList;
-  out.updHtml = B.updates(c, k._ui);
-  D.saveFails = true;
-  await B.click(k, el('damped_lwt_comfort_trim'), 'bs-upd'); out.saveFail = k._ui.bsMsg;
-  await B.click(k, el('learning_phase_guard'), 'bs-upd'); out.missing = k._ui.bsMsg;
-  /* not an administrator, no model, no callWS */
-  const user = card(mk({ user: { is_admin: false } }));
-  B.load(user); out.userList = user._ui.bsList;
-  await B.click(user, el('automation.own'), 'bs-yes'); out.userSync = user._ui.bsMsg;
-  const bare = card({ states: {} }); B.load(bare); out.bare = bare._ui.bsList === undefined;
-  out.noModel = await B.click({ _ui: {}, _lastModel: null }, el('x'), 'bs-sync');
-  out.ver = [B.verOf('Steps the water. Version 1.3.0. Read'), B.verOf(null), B.cmp('1.2.1', '1.3.0'), B.cmp('1.10.0', '1.9.0'), B.cmp('1.3', '1.3.0')];
+  out.readOnly = !B.updates && !B.load && !B.click;
   process.stdout.write(JSON.stringify(out));
 })().catch((e) => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });
 """
@@ -398,60 +355,18 @@ def _card_payload() -> dict[str, Any]:
 
 
 @pytest.mark.skipif(not _playwright(), reason="node / playwright not installed")
-def test_card_sync_and_update() -> None:
+def test_card_settings_read_only() -> None:
     p = _card_payload()
     files = [str(FRONT / f) for f in ORDER]
     r = _node(CLICKS, {"files": files, **p})
     h = r["html"]
     assert "Uses the house settings, 1 step(s) wider after it hunted" in h["en"]["house"]
-    assert "Own settings: 2 differ from the house settings" in h["en"]["own"] and 'data-act="bs-sync"' in h["en"]["own"]
-    assert "Write these values into Own trim?" in h["en"]["ask"] and "Cooldown" in h["en"]["ask"] and "1 → 1.5" in h["en"]["ask"]
-    assert "— → 0.4" in h["en"]["ask"] and 'data-act="bs-yes"' in h["en"]["ask"]
-    assert "Gebruikt de huisinstellingen" in h["nl"]["house"] and "Huisinstellingen overnemen" in h["nl"]["own"]
-    assert "réglages de la maison" in h["fr"]["house"] and "impostazioni della casa" in h["it"]["house"]
-    for lang in ("nl", "fr", "it"):
-        assert "Uses the house" not in h[lang]["house"] and "Write these" not in h[lang]["ask"], lang
-    assert all(h[lang]["none"] == "" for lang in ("en", "nl", "fr", "it"))
-    assert "Working…" in h["busy"] and "bs-sync" not in h["script"] and "equal to the house settings" in h["equal"]
-    assert "2 differ" in h["yaml"] and "bs-sync" not in h["yaml"]               # YAML: nothing to write to
-    # updates: loading / no admin / installed against the release
-    assert r["upd"]["loading"]["sum"] == "checking…" and "administrator" in r["upd"]["denied"]["body"]
-    assert r["listCalls"] == 2
-    assert r["list"]["damped_lwt_comfort_trim"] == {"path": "elRadix/damped_lwt_comfort_trim.yaml", "domain": "automation",
-                                                    "version": "1.2.1", "name": "x"}
-    assert r["list"]["p1p2_curve_sync"]["version"] is None and "learning_phase_guard" not in r["list"]
-    assert "motion_light" not in str(r["list"])
-    up = r["upd"]["loaded"]
-    want = bt.BLUEPRINT_VERSIONS
-    assert up["sum"] == "2 to update" and up["worst"] == "watch"
-    assert f"1.2.1 installed, {want['damped_lwt_comfort_trim']} available" in up["body"]
-    assert f"Update to {want['damped_lwt_comfort_trim']}" in up["body"]
-    assert f"{want['mild_weather_turnover_guard']}: up to date" in up["body"]
-    assert f"version unknown, {want['p1p2_curve_sync']} available" in up["body"]
-    assert r["upd"]["none"] is None and "Working…" in r["upd"]["busy"]["body"]
-    # sync writes the house settings into the automation's inputs
-    assert r["ask"] == "automation.own" and r["cancel"] is None
-    assert r["api"][0] == ["GET", "config/automation/config/trim1", None]
-    assert r["api"][1][0] == "POST" and r["api"][1][2]["use_blueprint"]["input"] == {"cooldown_hours": 1.5, "deadband": 0.4}
-    assert r["api"][1][2]["alias"] == "Trim"
-    assert r["synced"] == {"auto": "automation.own", "ok": True, "text": "Settings written to Own trim."} and r["syncBusy"] is None
-    assert "Settings written to Own trim." in r["msgHtml"]
-    assert r["notBp"]["ok"] is False and "not a blueprint automation" in r["notBp"]["text"]
-    assert r["noId"] == {"auto": "automation.own", "ok": False, "text": "Not changed: no id"}
-    # update: a file of another version is never saved
-    assert r["badVer"]["ok"] is False and "version 1.0.0" in r["badVer"]["text"]
-    saves = [m for m in r["updWs"] if m["type"] == "blueprint/save"]
-    assert saves == [{"type": "blueprint/save", "domain": "automation", "path": "elRadix/damped_lwt_comfort_trim",
-                      "yaml": "blueprint: new", "source_url": p["attrs"]["blueprint_catalog"]["damped_lwt_comfort_trim"]["url"],
-                      "allow_override": True}]
-    assert r["updated"]["ok"] is True and "updated to" in r["updated"]["text"] and "Comfort trim" in r["updated"]["text"]
-    assert [m["type"] for m in r["updWs"]][-2:] == ["blueprint/list", "blueprint/list"]   # read again
-    assert "updated to" in r["updHtml"]["body"]
-    assert r["saveFail"] == {"auto": "upd", "ok": False, "text": "Not changed: save refused"}
-    assert r["missing"]["ok"] is False
-    assert r["userList"] == {"denied": True} and "administrator" in r["userSync"]["text"]
-    assert r["bare"] is True and r["noModel"] is None
-    assert r["ver"] == ["1.3.0", None, -1, 1, 0]
+    assert "Own settings: 2 differ from the house settings" in h["en"]["own"]
+    assert r["readOnly"]
+    for lang in ("en", "nl", "fr", "it"):
+        assert h[lang]["own"] == h[lang]["ask"]
+        assert "data-act" not in h[lang]["own"] and "data-act" not in h[lang]["house"]
+    assert "equal to the house settings" in h["equal"]
 
 
 BROWSER = r"""
@@ -497,26 +412,13 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
       // Without a matching Planner, the user can still reach the former controls.
       manage.click(); await wait(); await wait();
       if (!c.open) {
-        const d = q('[data-sec="ctl-upd"]'); if (d && !d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); await wait(); }
-        r.upd = q('[data-sec="ctl-upd"]') ? q('[data-sec="ctl-upd"]').textContent : null;
-        q('[data-act="bs-sync"]').click(); await wait();
-        r.ask = q('[data-bp-row="automation.own"]').textContent;
+        r.retired = !q('[data-act^="bs-"],[data-sec="ctl-upd"],[href*="blueprint_import"]');
       }
       r.width = el.shadowRoot.querySelector('ha-card').scrollWidth <= el.getBoundingClientRect().width + 1;
       r.house = q('[data-bs="house"]') ? q('[data-bs="house"]').textContent : null;
       return r;
     }, [c, D.lists, D.imported]);
     await p.screenshot({ path: D.shots + '/' + name + '.png', fullPage: true });
-    if (!c.open) {
-      res.after = await p.evaluate(async () => {
-        const el = document.querySelector('daikin-efficiency-card'), q = (s) => el.shadowRoot.querySelector(s);
-        const wait = () => new Promise((res) => setTimeout(res, 80));
-        q('[data-act="bs-yes"]').click(); await wait();
-        const synced = q('[data-bp-row="automation.own"]').textContent;
-        q('[data-act="bs-upd"]').click(); await wait(); await wait();
-        return { synced, upd: q('[data-sec="ctl-upd"]').textContent, api: window.__r.api, ws: window.__r.ws };
-      });
-    }
     res.errors = errors; out[name] = res; await p.close();
   }
   process.stdout.write(JSON.stringify(out)); await b.close();
@@ -545,7 +447,7 @@ SHOTS = Path("/tmp/dcm-625-shots")
 
 
 @pytest.mark.skipif(not _playwright(), reason="node / playwright not installed")
-def test_card_sync_and_update_in_chromium() -> None:
+def test_card_settings_read_only_in_chromium() -> None:
     p = _card_payload()
     good = bt.BLUEPRINT_VERSIONS["damped_lwt_comfort_trim"]
     imported = {"raw_data": "blueprint: new", "blueprint": {"metadata": {"description": f"Version {good}."}}}
@@ -557,9 +459,4 @@ def test_card_sync_and_update_in_chromium() -> None:
     assert en["errors"] == [] and nl["errors"] == [] and en["width"] and nl["width"]
     assert all(c["compact"] and c["routed"] and c["noFallback"] for c in (en, nl)), r
     assert "Uses the house settings, 1 step(s) wider" in en["house"] and "Gebruikt de huisinstellingen" in nl["house"]
-    assert "2 to update" in en["upd"] and f"Update to {good}" in en["upd"]
-    assert "Write these values into Own trim?" in en["ask"]
-    assert en["after"]["synced"].count("Settings written to Own trim.") == 1
-    api = en["after"]["api"]
-    assert [a[0] for a in api] == ["GET", "POST"] and api[1][2]["use_blueprint"]["input"] == {"cooldown_hours": 1.5, "deadband": 0.4}
-    assert "blueprint/save" in en["after"]["ws"] and "updated to" in en["after"]["upd"]
+    assert en["retired"] and en["api"] == [] and not any(m.startswith("blueprint/") for m in en["ws"])

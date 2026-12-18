@@ -39,7 +39,7 @@ def register(hass, mqtt, device, entity_id):
     )
 
 
-async def prepare(hass, tmp_path, **overrides):
+async def prepare(hass, tmp_path, *, standalone=False, **overrides):
     hass.config.config_dir = str(tmp_path)
     mqtt = MockConfigEntry(domain="mqtt")
     mqtt.add_to_hass(hass)
@@ -59,6 +59,8 @@ async def prepare(hass, tmp_path, **overrides):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     cycle = pa._cycle_states(hass)[entry.entry_id]
+    if standalone:
+        return entry, cycle, None
     inputs = {"dcm_sensor": cycle.entity_id, "offset_entity": TARGET,
               "min_offset": 0, "notify_steps": False, "run_mode": "advise"}
     inputs.update(overrides)

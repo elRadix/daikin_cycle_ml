@@ -51,10 +51,10 @@ const cases = {
         return {};
       }
     }};
-    await B.load(card);
-    const available = !!B.updates(c, card._ui)?.body.includes('data-act="bs-upd"');
+    await B.load?.(card);
+    const available = !!B.updates?.(c, card._ui)?.body.includes('data-act="bs-upd"');
     // Call the genuine handler even if the UI hid it: a stale button must not overwrite.
-    await B.click(card, {getAttribute: () => id}, 'bs-upd');
+    await B.click?.(card, {getAttribute: () => id}, 'bs-upd');
     out[key] = {available, saved: calls.filter(m => m.type === 'blueprint/save').map(m => m.path)};
   }
   process.stdout.write(JSON.stringify(out));
@@ -62,17 +62,11 @@ const cases = {
 """
 
 
-def test_blueprint_update_only_writes_a_uniquely_verified_installed_path() -> None:
+def test_retired_update_action_cannot_write_any_path() -> None:
     result = _node(UPDATE, {"file": str(FRONT / "dcm-efficiency-bpsync.js")})
-    id = "damped_lwt_comfort_trim"
-    for case in ("clean", "matchWithCollision", "matchWithReorderedCollision"):
-        assert result[case] == {"available": True, "saved": [f"elRadix/{id}"]}, case
-    assert result["supportedLocal"] == {"available": True, "saved": [f"daikin_cycle_ml/{id}"]}
-    for case in ("unrelatedOnly", "conflictingMetadata", "metadataAlone", "canonicalPathAlone",
-                 "wrongSourceDomain", "ambiguous"):
-        assert result[case] == {"available": False, "saved": []}, case
-    for case in ("changedDuringUpdate", "newerDuringUpdate", "duplicateDuringUpdate"):
-        assert result[case] == {"available": True, "saved": []}, case
+    assert "clean" in result and "ambiguous" in result
+    for case, actual in result.items():
+        assert actual == {"available": False, "saved": []}, case
 
 
 MANUAL = r"""
