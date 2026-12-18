@@ -56,6 +56,11 @@ unverified end value.
 
 The [HA bridge](../EMHASS_BRIDGE.md#automatic-connection) polls plan and last-run
 and can submit the learned model as per-run settings on an isolated optimizer.
+On shared installations, [the existing automation](../EMHASS_BRIDGE.md#connect-your-existing-schedule)
+owns the live solve. The bridge checks passive mappings against distinct
+comfort bounds or matches each enriched flow against a dry run using its
+time grid, power and predicted temperatures. A forecast cost difference
+is separate from independently verified savings.
 The external study line requires separate precommitted baseline and post-slot
 evidence. The comparison alone never provides a savings figure. Each paired
 interval is checked against its own immutable run. Rolling totals aggregate
