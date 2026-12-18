@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Restore hourly energy readings for solar share and cost reports during setup
+  and refresh. Request only the selected meters and exclude statistics without
+  cumulative energy sums (#1263).
+
 ## [2.0.0-beta.5] - 2026-12-18
 
 ### Added

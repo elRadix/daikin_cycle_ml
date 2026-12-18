@@ -59,9 +59,10 @@ async def _hourly(hass: HomeAssistant, ids: Sequence[str], start: dt.datetime,
     )
     from homeassistant.helpers.recorder import get_instance  # pylint: disable=import-outside-toplevel
     def read() -> dict[str, Any]:
-        meta = get_metadata(hass, statistic_ids=set(ids), statistic_type="sum")
+        # Recorder forbids combining explicit IDs with a statistic type.
+        meta = get_metadata(hass, statistic_ids=set(ids))
         valid = {sid for sid, (_, m) in meta.items()
-                 if m["unit_class"] == EnergyConverter.UNIT_CLASS
+                 if m["has_sum"] and m["unit_class"] == EnergyConverter.UNIT_CLASS
                  and m["unit_of_measurement"] in EnergyConverter.VALID_UNITS}
         if not valid:
             return {}
