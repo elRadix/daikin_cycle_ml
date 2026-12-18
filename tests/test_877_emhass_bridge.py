@@ -1,17 +1,18 @@
 """HA lifecycle, transport, paired intervals and independent study regressions."""
 
-from datetime import UTC, datetime
 import json
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-from homeassistant.config_entries import ConfigEntries
 import pytest
 import voluptuous as vol
-from homeassistant.helpers import entity_registry as er
 
-from custom_components.daikin_cycle_ml import CONFIG_SCHEMA, control_ledger, emhass_bridge as b
+from custom_components.daikin_cycle_ml import CONFIG_SCHEMA, control_ledger
+from custom_components.daikin_cycle_ml import emhass_bridge as b
 from custom_components.daikin_cycle_ml.emhass_export import EMHASSExportSensor
+from homeassistant.config_entries import ConfigEntries
+from homeassistant.helpers import entity_registry as er
 from tests.test_639_savings import _with_history
 
 T = int(datetime(2026, 10, 25, 1, tzinfo=UTC).timestamp())
@@ -23,6 +24,7 @@ CFG = dict(
     load_index=0,
     step_seconds=1800,
     dedicated_meter_confirmed=True,
+    heating_only_meter=True,
 )
 
 

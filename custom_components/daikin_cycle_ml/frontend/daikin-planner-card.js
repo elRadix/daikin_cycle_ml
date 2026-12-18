@@ -212,6 +212,7 @@
         window.removeEventListener?.("dcm-open-planner-control", this._plannerControlRoute);
         clearTimeout(this._hwExpiry);
         clearTimeout(this._todayExpiry);
+        clearTimeout(this._emhassExpiry);
         if (this._ro) { this._ro.disconnect(); this._ro = null; }
       }
 
@@ -314,6 +315,13 @@
         const todayExpiry = this._m.tab === "today" ? this._m.today?.live?.expires : null;
         if (this.isConnected && Number.isFinite(todayExpiry)) {
           this._todayExpiry = setTimeout(() => this._draw(true), Math.max(50, todayExpiry * 1000 - Date.now() + 50));
+        }
+        clearTimeout(this._emhassExpiry);
+        const emhassExpiry = this._m.emhassPlan?.[0]?.end_utc;
+        if (this.isConnected && this._m.tab === "emhass" && Number.isFinite(emhassExpiry)) {
+          // A disconnected or quiet HA stream must not leave expired plan slots on screen.
+          const delay = Math.min(2147483647, Math.max(50, emhassExpiry * 1000 - Date.now() + 50));
+          this._emhassExpiry = setTimeout(() => this._draw(true), delay);
         }
         this._m.stg = this._stg;
         const root = this.shadowRoot.getElementById("root");

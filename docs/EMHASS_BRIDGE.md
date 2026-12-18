@@ -270,6 +270,7 @@ to compare their combined consumption.
 | **EMHASS API token** | Enter the token configured on that EMHASS server, at least 16 characters without spaces. Keep your Home Assistant access token out of this field. |
 | **Heat pump electricity meter** | Select the physical sensor that totals electricity consumed by this heat pump, such as `sensor.heat_pump_energy`. It must report Wh or kWh. A live power reading in W, solar production or grid import will give the wrong comparison. |
 | **This meter measures only this heat pump** | Check this required box only after verifying the meter wiring or source. Automatic discovery can identify compatible sensors but cannot tell what they measure. |
+| **This meter measures space heating only** | Enable only if the physical meter excludes domestic hot water and other loads outside space heating. Leave off if it measures the whole heat pump. |
 | **Heating load index** | Enter the number after `P_deferrable` for the heating load. For example, choose **0** for `P_deferrable0` or **2** for `P_deferrable2`. If load 0 is an EV charger, choose the actual heating load instead. |
 
 ### Choose the interval and operating mode
@@ -532,7 +533,17 @@ publish-data action or blueprint change is issued.
 
 The sensor's `bridge` attribute refreshes every minute. Check `status`, `last_sync`,
 `generated` and `plan` (UTC epoch seconds and W). A failed read clears the displayed
-schedule. A previously captured slot can still be scored. The rolling 24-hour
+schedule. A previously captured slot can still be scored. Scoring needs the plan and
+meter to measure the same uses. A whole-pump meter can be compared when the
+reviewed, unchanged topology provides both a space-heating load and a domestic
+hot-water load for the same pump. Other appliances are never counted. A
+space-only plan cannot score a whole-pump meter: native hot water could run
+outside the plan. DCM still shows the measured consumption and the upcoming
+plan, but leaves the comparison and verified savings unavailable. If your
+meter measures only space heating, explicitly confirm that scope during setup
+(or set `heating_only_meter: true` in the legacy YAML mapping).
+
+The rolling 24-hour
 comparison lists eligible and paired slots, coverage, paired kWh totals and
 mean absolute error. Each slot belongs to the last run captured before it
 began. For existing installations, HA private storage retains a bounded

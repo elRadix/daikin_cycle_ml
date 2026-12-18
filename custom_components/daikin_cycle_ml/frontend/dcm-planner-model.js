@@ -87,6 +87,17 @@
     return ["unknown", "unavailable"].includes(entity.state) ? { status: "unavailable" } : bridge;
   }
 
+  const emhassValidTime = ts => Number.isFinite(ts) && Math.abs(ts) < 1e11;
+  function emhassUpcoming(bridge, now) {
+    if (bridge?.status !== "captured" || bridge.shared_status === "changed"
+        || (bridge.validation && !["inactive","matched","monitored"].includes(bridge.validation))
+        || !Array.isArray(bridge.plan)) return [];
+    const cutoff = Math.max(now, emhassValidTime(bridge.as_of) ? bridge.as_of : now);
+    return bridge.plan.slice(0,576).filter(r => emhassValidTime(r?.start_utc) && emhassValidTime(r.end_utc)
+      && r.end_utc > r.start_utc && r.end_utc > cutoff && Number.isFinite(r.watts))
+      .sort((a,b) => a.start_utc - b.start_utc);
+  }
+
   /* hh:mm in Home Assistant's time zone (the plan's day is that day) */
   function clock(hass, lang) {
     const tz = hass && hass.config && hass.config.time_zone;
@@ -298,6 +309,7 @@
     m.waterComfort = P.water ? P.water.comfortAdvice(
       ids.dhw_usage && hass.states[ids.dhw_usage], T.waterComfort, hass, lang, m.waterClock) : null;
     m.emhass = emhassBridge(hass, ids);
+    if (m.emhass) m.emhassPlan = emhassUpcoming(m.emhass, m.waterClock);
     if (m.emhass && (!st || num(st.attributes?.start)===null || num(st.attributes?.end)===null))
       return Object.assign(m, {status:"external", tab:"emhass", tabs:["emhass"], hhmm:clock(hass,lang)});
     if (!st) return Object.assign(m, { status: "no_entity", tab: "today" });
@@ -384,7 +396,7 @@
     return m;
   }
 
-  P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
+  P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, emhassValidTime, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
     savingsRows, buildModel, clock, money, costView };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();
