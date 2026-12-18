@@ -61,6 +61,11 @@ All notable changes to this project are documented here. The format is based on
 - Discard late Native Control ownership and recovery updates after an
   installation unloads (#1325).
 
+- Compare EMHASS forecasts and meter readings only when they cover the same
+  loads; keep unpaired measurements visible (#1312).
+- Expire finished EMHASS plan slots even without a new Home Assistant update
+  (#1324).
+
 - Prefer fresh, verified same-device ESPAltherma telemetry over an older
   source in AUTO, and exclude stale composite power from COP inputs (#1314).
 - Keep stale external COP readings out of learned history and cycle averages

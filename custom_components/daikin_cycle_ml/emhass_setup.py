@@ -106,6 +106,7 @@ def form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]) -> vo
                 sel.EntitySelectorConfig(domain="sensor", include_entities=choices)
             ),
             vol.Required("dedicated_meter_confirmed", default=False): bool,
+            vol.Optional("heating_only_meter", default=current.get("heating_only_meter", False)): bool,
             vol.Required("load_index", default=current.get("load_index", 0)): vol.All(
                 vol.Coerce(int), vol.Range(min=0, max=1023)
             ),
@@ -231,8 +232,9 @@ def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]
 
 
 async def model(entry: ConfigEntry) -> dict[str, Any]:
-    from .emhass_export import _load_model, export, draw_profile
     from homeassistant.util import dt as dt_util
+
+    from .emhass_export import _load_model, draw_profile, export
 
     now = time.time()
     coord = entry.runtime_data

@@ -221,5 +221,9 @@ async def test_unusable_display_inputs_and_no_previous_score(hass, monkeypatch, 
         c._display_during_hold(snap, choice)
         assert checked == [(None, None)]
         assert snap.display_balance["balance_kw"] is None
+        monkeypatch.setattr(co, "_pick_room", lambda *_: (21.0, "sensor"))
+        monkeypatch.setattr(c, "_building_outdoor", lambda _: 8.0)
+        c._display_during_hold(snap, choice)
+        assert checked == [(None, None), (21.0, 8.0)]
     finally:
         await _teardown(hass, entry)

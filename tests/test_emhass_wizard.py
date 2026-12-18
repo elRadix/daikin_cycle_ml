@@ -179,6 +179,7 @@ async def test_emhass_planner(hass, monkeypatch):
 
     base = await card._states(hass, monkeypatch)
     eid = next(i for i, e in base["entities"].items() if e["translation_key"] == "emhass")
+    upcoming = card._clock(base) or T
     state = {
         "state": "ready",
         "attributes": {
@@ -193,7 +194,7 @@ async def test_emhass_planner(hass, monkeypatch):
                     {"start": T, "plan": 0.5, "meter": 0.4, "reference": 0.6, "exact": True},
                     {"start": T + 1800, "plan": 0.6, "meter": None, "exact": False},
                 ],
-                "plan": [{"start_utc": T, "end_utc": T + 1800, "watts": 900}],
+                "plan": [{"start_utc": upcoming, "end_utc": upcoming + 1800, "watts": 900}],
             }
         },
     }
