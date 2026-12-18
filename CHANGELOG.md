@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep recorded COP, SPF, SCOP and heat pump specifications visible when
+  individual ESPAltherma readings arrive at different times. Live COP and
+  heating curve advice still require valid readings (#1267).
+
 ## [2.0.0-beta.6] - 2026-12-18
 
 ### Fixed
