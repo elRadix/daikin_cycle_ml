@@ -204,7 +204,7 @@ def test_solar_tab_without_data() -> None:
     raw = _text(out["cases"]["raw"]["solar"])
     assert "is not known yet" in raw and "the raw forecast is closer so far" in raw and "Counted heat pump first" in raw
     good_t = _text(out["cases"]["good"]["solar"])
-    assert "9 hours of the day scored, 25 % closer" in good_t and "No solar forecast for the rest of today." in good_t
+    assert "9 hours of the day scored, 25 % closer" in good_t and "Solar boost plan unavailable." in good_t
 
 
 BROWSER = r"""
@@ -364,3 +364,53 @@ def _planner_chromium(base: dict[str, Any]) -> None:
         assert res["errors"] == [] and res["fits"], (name, res)
     assert out["planner_en"]["spare"] >= 2                      # spare bar(s) + the plan lane's boost
     assert "Boost solaire 12:40–16:00" in out["planner_fr_dark"]["text"]
+
+
+def test_open_solar_report_and_forecast():
+    from types import SimpleNamespace
+    from zoneinfo import ZoneInfo
+    from freezegun import freeze_time
+    from custom_components.daikin_cycle_ml.services_reports import _live_solar
+
+    tz = ZoneInfo("Europe/Brussels")
+    day = "2026-12-18"
+    stamp = dt.datetime(2026, 12, 18, 10, 2, tzinfo=tz).timestamp()
+    missing = {"v": 2, "coverage_complete": False}
+    month = {"v": 2, "days": 18, "green_pct": 17.6, "hp_kwh": 300.49, "green_kwh": 52.759,
+             "direct_kwh": 34.789, "battery_kwh": 17.97, "solar_kwh": 149.4}
+    today = {"v": 2, "hp_kwh": 5.01, "green_kwh": 0.038, "green_pct": 0.8}
+    live = {"ts": stamp, "month": month, "today": today, "days": [{"day": day, **today}]}
+    base = {"found": True, "period_type": "month", "key": "2026-12", "mode": "all", "finalised": False,
+            "data": {"solar": missing}, "days": [{"day": day, "finalised": False}, {"day": "2026-12-17", "finalised": True}]}
+    with freeze_time("2026-12-18T10:08:54+01:00"):
+        for override in ({"month": missing}, {"month": {**month, "days": 17}}, {"ts": stamp - 86400}):
+            _live_solar(base, SimpleNamespace(solar={**live, **override}), tz)
+            assert base["data"]["solar"] == missing
+        coord = SimpleNamespace(solar=live)
+        for changes in ({"finalised": True}, {"mode": "heating"}, {"key": "2026-11"}):
+            _live_solar({**base, **changes}, coord, tz)
+            assert base["data"]["solar"] == missing
+        daily = {**base, "period_type": "day", "key": day, "data": {}, "days": []}
+        _live_solar(daily, coord, tz)
+        assert daily["data"]["solar"] == today
+        _live_solar(base, coord, tz)
+        _live_solar(base, coord, tz)
+        assert base["data"]["solar"] == month
+        assert base["days"][0]["solar"]["green_pct"] == 0.8
+        assert "solar" not in base["days"][1]
+    cases = {}
+    for reason in ("no_spare", "battery_unverified", "no_forecast"):
+        plan = {"plan": {"ok": False, "reason": reason, "rows": []}}
+        if reason != "no_forecast":
+            plan["forecast_kwh"] = 14.48
+        r = {"summary": {"period": "2026-11", "cop": 5.38}, "savings": {"state": None},
+             "solar": {"state": "17.6", "attributes": {"plan": plan}}}
+        cases[reason] = _case("nl", r, base)
+    out = _node(cases)["cases"]
+    for reason, case in out.items():
+        html = case["solar"]
+        assert 'data-so="share"' in html and 'data-so="incomplete"' not in html
+        assert ("Geen zonneverwachting" in html) == (reason == "no_forecast")
+        assert ("14,5 kWh" in html) == (reason != "no_forecast")
+    assert "Accureserve onbekend" in out["battery_unverified"]["solar"]
+    assert "Vandaag geen zonnestroom over" in out["no_spare"]["solar"]

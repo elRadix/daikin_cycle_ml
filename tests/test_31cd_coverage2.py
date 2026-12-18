@@ -179,22 +179,8 @@ async def test_db_insert_alert(tmp_path):
     await db.async_open()
     await db.async_initialize()
     try:
-        # async_insert_alert may accept different signature
-        try:
-            await db.async_insert_alert(
-                {
-                    "alert_type": "short_run",
-                    "severity": "warning",
-                    "message": "test",
-                    "ts": time.time(),
-                    "notif_id": "test_id",
-                }
-            )
-        except TypeError:
-            try:
-                await db.async_insert_alert("short_run", "warning", "test", time.time(), "test_id")
-            except TypeError:
-                pytest.skip("alert insert signature unknown")
+        row = await db.async_insert_alert("short_run", "warning", "test", ts=time.time())
+        assert row and await db.async_count("alerts") == 1
     finally:
         await db.async_close()
         await asyncio.sleep(0.05)

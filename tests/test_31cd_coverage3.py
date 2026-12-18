@@ -258,23 +258,16 @@ async def test_db_fetch_cycles_with_data(tmp_path):
 # ────────────────────────────────────────────────────────────
 
 
-def test_services_flatten_notify_choice_dict():
-    from custom_components.daikin_cycle_ml import services as svc
+def test_config_flatten_notify_choice_dict():
+    from custom_components.daikin_cycle_ml.config_flow import _flatten_notify_choice
 
-    fn = getattr(svc, "_flatten_notify_choice", None)
-    if fn is None:
-        pytest.skip("no flatten helper")
-    # dict input with 'value'
-    assert fn({"value": "notify.x"}) == "notify.x" or fn({"value": "notify.x"}) == "notify.x"
+    assert _flatten_notify_choice({"active_choice": "service", "service": "notify.x"}) == "notify.x"
 
 
-def test_services_flatten_notify_choice_string():
-    from custom_components.daikin_cycle_ml import services as svc
+def test_config_flatten_notify_choice_string():
+    from custom_components.daikin_cycle_ml.config_flow import _flatten_notify_choice
 
-    fn = getattr(svc, "_flatten_notify_choice", None)
-    if fn is None:
-        pytest.skip("no flatten helper")
-    assert fn("notify.x") == "notify.x"
+    assert _flatten_notify_choice("notify.x") == "notify.x"
 
 
 # ────────────────────────────────────────────────────────────
@@ -298,18 +291,12 @@ async def test_db_is_open_after_open(tmp_path):
         await asyncio.sleep(0.05)
 
 
-async def test_db_fetch_cycles_between_empty(tmp_path):
+async def test_db_fetch_cycles_empty(tmp_path):
     db = CycleDB(str(tmp_path / "fb.db"))
     await db.async_open()
     await db.async_initialize()
     try:
-        now = time.time()
-        # Some implementations have async_fetch_cycles_between
-        fn = getattr(db, "async_fetch_cycles_between", None)
-        if fn is None:
-            pytest.skip("no between method")
-        rows = await fn(now - 600, now + 60)
-        assert isinstance(rows, list)
+        assert await db.async_fetch_cycles(days=1) == []
     finally:
         await db.async_close()
         await asyncio.sleep(0.05)

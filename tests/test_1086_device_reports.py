@@ -195,8 +195,16 @@ async def test_signed_handoff_and_recovery(hass, tmp_path, freezer, name, monkey
     assert (await retirement())["missing"] == ["owner"]
 
 
+async def _signed_pilot(hass, tmp_path, monkeypatch, freezer, backend, mode):
+    """Advance signed device timestamps without jumping asyncio deadlines."""
+    from freezegun.api import real_monotonic
+
+    monkeypatch.setattr(hass.loop, "time", real_monotonic)
+    return await pilot(hass, tmp_path, monkeypatch, freezer, backend, mode)
+
+
 async def check_signed_trim(hass, tmp_path, monkeypatch, freezer, hass_admin_user, backend, mode, signal):
-    entry, runtime, sensor, publish, writes, gate = await pilot(hass, tmp_path, monkeypatch, freezer, backend, mode)
+    entry, runtime, sensor, publish, writes, gate = await _signed_pilot(hass, tmp_path, monkeypatch, freezer, backend, mode)
     try:
         if backend != P12:
             er.async_get(hass).async_update_entity(sensor, translation_key=(
@@ -379,7 +387,7 @@ async def test_failed_adjustment_is_latched(hass, tmp_path, freezer, name):
 
 
 async def check_supervised_signed_trial(hass, tmp_path, monkeypatch, freezer, backend, mode):
-    entry, runtime, sensor, publish, writes, _ = await pilot(hass, tmp_path, monkeypatch, freezer, backend, mode)
+    entry, runtime, sensor, publish, writes, _ = await _signed_pilot(hass, tmp_path, monkeypatch, freezer, backend, mode)
     try:
         info = await call(hass, entry, "review", feedback=sensor)
         s = await wire(hass, tmp_path, NS(), FEATURE, entry.entry_id)

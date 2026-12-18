@@ -301,6 +301,8 @@ jobs:
           cache-dependency-glob: requirements_test.txt
       - name: Install test dependencies
         run: uv pip install --system -r requirements_test.txt homeassistant aiosqlite pytest-xdist
+      - name: Provision browser tests
+        run: bash scripts/ci_browser.sh
       - name: Run and audit shard
         env:
           PYTHONPATH: ${{ github.workspace }}
@@ -311,7 +313,7 @@ jobs:
           COVERAGE_FILE: ${{ runner.temp }}/ci-shard/coverage-data
         run: |
           mkdir -p "$RUNNER_TEMP/ci-shard"
-          python -m pytest -q --no-header -o addopts='' --timeout=120 \
+          python -m pytest -q -rs -p scripts.ci_skips --no-header -o addopts='' --timeout=120 \
             -n auto --dist loadfile --durations=15 -p scripts.ci_shards \
             --cov --cov-branch --cov-fail-under=0 --cov-report=
           test -s "$DCM_SHARD_MANIFEST" && test -s "$COVERAGE_FILE"
@@ -351,6 +353,9 @@ jobs:
           cache-dependency-glob: requirements_test.txt
       - name: Install test dependencies
         run: uv pip install --system -r requirements_test.txt homeassistant aiosqlite pytest-xdist
+      - name: Provision browser tests
+        if: needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.shard_count == '0'
+        run: bash scripts/ci_browser.sh
       - name: Docs-only change - the tests that read Markdown
         if: needs.changes.outputs.docs_only == 'true'
         env:
@@ -358,13 +363,13 @@ jobs:
         run: |
           FILES=$(grep -lE '\.md\b|README|CHANGELOG' tests/test_*.py)
           echo "$FILES"
-          python -m pytest -q --no-header --no-cov -p no:cacheprovider $FILES
+          python -m pytest -q -rs -p scripts.ci_skips --no-header --no-cov -p no:cacheprovider $FILES
       - name: Full suite with the 100 % coverage gate
         if: needs.changes.outputs.docs_only == 'false' && needs.changes.outputs.shard_count == '0'
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
-          python -m pytest -q --no-header -n auto --dist loadfile \
+          python -m pytest -q -rs -p scripts.ci_skips --no-header -n auto --dist loadfile \
             --cov=custom_components.daikin_cycle_ml \
             --cov-fail-under=100 \
             --cov-report=term-missing:skip-covered
