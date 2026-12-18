@@ -1,6 +1,23 @@
 # Changelog
 
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
 ## [Unreleased]
+
+### Changed
+
+- Run Chromium tests in CI, report why tests skip, and fail on unexpected
+  skips (#1276).
+
+### Fixed
+
+- Restore today's solar totals from fresh, complete data without showing
+  missing readings as zero. Distinguish forecast PV, surplus and battery
+  reserve in the Solar view (#1275).
+
+- Stabilize ESPAltherma simulations without relaxing timeout or safety
+  checks (#1276).
 
 ## [2.0.0-beta.7] - 2026-12-18
 
@@ -7505,7 +7522,9 @@ Versioning: https://semver.org/spec/v2.0.0.html
 - DOCUMENTATION.md: AdaptiveBaseline + MultiBaseline details
 ## Batch 11b-1-fix2 - 2026-09-25
 - db.py: maintenance deletes features before cycles (FK-safe)
-[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.5...beta
+[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.7...beta
+[2.0.0-beta.7]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.6...v2.0.0-beta.7
+[2.0.0-beta.6]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.5...v2.0.0-beta.6
 [2.0.0-beta.5]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.4...v2.0.0-beta.5
 [2.0.0-beta.4]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.3...v2.0.0-beta.4
 [1.10.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.9.2...v1.10.0
