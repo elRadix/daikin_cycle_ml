@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Mapping
 from math import isfinite
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -62,9 +62,12 @@ def _receipt(
             or getattr(msg, "payload", None) != ("1" if state == "ON" else "0")):
         return None
     stamp = getattr(msg, "timestamp", None)
-    if type(stamp) not in (int, float) or not isfinite(stamp) or stamp < started:
+    if type(stamp) not in (int, float):
         return None
-    age = mono_now - stamp
+    timestamp = cast(float, stamp)
+    if not isfinite(timestamp) or timestamp < started:
+        return None
+    age = mono_now - timestamp
     return age if 0 <= age <= ttl else None
 
 

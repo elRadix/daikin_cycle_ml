@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeGuard
 
 from ..const import (
     ATTR_3WAY_VALVE, ATTR_BOILER_DHW_DEMAND, ATTR_BOILER_OPERATION_DEMAND,
@@ -24,7 +24,7 @@ COMPARE = 600
 ROLES = ("flow", "supply", "return", "operation", "meter")
 
 
-def _number(value: Any, low: float, high: float) -> bool:
+def _number(value: Any, low: float, high: float) -> TypeGuard[float | int]:
     return type(value) in (float, int) and low < value <= high
 
 
