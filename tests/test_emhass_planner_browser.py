@@ -160,6 +160,40 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
     await p.clock.fastForward(900_100);
     assert.equal(await card.locator(".em-future,.em-cost").count(), 0);
     assert.equal(await card.locator(".em-bars").count(), 1);
+    await patch({as_of:t+1800, feedback:{power:"sensor.hp_watts",watts:500,step:1},
+      plan:[{start_utc:t+1800,end_utc:t+2700,watts:691}]});
+    await p.clock.fastForward(1_000);
+    assert.match(await card.locator(".em-feedback").innerText(), /500 W[\s\S]*Increase requested/);
+    await p.clock.fastForward(122_000);
+    assert.doesNotMatch(await card.locator(".em-feedback").innerText(), /500 W|Increase requested/);
+    assert.match(await card.locator(".em-future .em-watts").innerText(), /691 W/);
+    assert.equal(await card.locator(".em-bars").count(), 1);
+    await patch({as_of:t+1923, feedback:{power:"sensor.hp_watts",watts:420,step:-1},
+      plan:[{start_utc:t+1800,end_utc:t+3300,watts:702}]});
+    await p.clock.fastForward(1_000);
+    assert.match(await card.locator(".em-feedback").innerText(), /420 W[\s\S]*Decrease requested/);
+    await p.clock.fastForward(122_000);
+    assert.doesNotMatch(await card.locator(".em-feedback").innerText(), /420 W|Decrease requested/);
+    assert.match(await card.locator(".em-future .em-watts").innerText(), /702 W/);
+
+    /* Distinguish the repeated Brussels fall-back time in history without renaming normal slots. */
+    await card.evaluate(el => {el.hass={...el.hass,config:{...el.hass.config,time_zone:"Europe/Brussels"}}});
+    const fold = Date.parse("2026-10-25T00:30:00Z") / 1000;
+    await patch({series:[
+      {start:fold,plan:0.31,meter:0.333,exact:true},
+      {start:fold+3600,plan:0.76,meter:0.771,exact:true},
+      {start:fold+4500,plan:0.18,meter:0.177,exact:true},
+    ]});
+    await card.locator("[data-emhass-disclosure=intervals] summary").click();
+    const historyRows = card.locator("[data-emhass-disclosure=intervals] tbody tr");
+    assert.match(await historyRows.nth(0).innerText(), /02:30 UTC\+2[\s\S]*0\.333/);
+    assert.match(await historyRows.nth(1).innerText(), /02:30 UTC\+1[\s\S]*0\.771/);
+    assert.equal(await historyRows.nth(2).locator("td").first().innerText(), "02:45");
+    for (const attr of ["aria-label","title"]) {
+      assert.match(await slots.nth(0).getAttribute(attr), /02:30 UTC\+2[\s\S]*0\.333/);
+      assert.match(await slots.nth(1).getAttribute(attr), /02:30 UTC\+1[\s\S]*0\.771/);
+      assert.match(await slots.nth(2).getAttribute(attr), /^02:45 · /);
+    }
     assert.deepEqual(errors, []);
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exit(1); });

@@ -37,6 +37,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Disambiguate repeated local times in the EMHASS comparison history and
+  remove expired power feedback from Planner without a refresh (#1331, #1332).
+
 - Scope Native Control routes to the selected installation. Keep temporary
   P1/P2 heating offsets distinct from quiet mode and installer-curve writes,
   which require a verified catalogued split hybrid (#1334).

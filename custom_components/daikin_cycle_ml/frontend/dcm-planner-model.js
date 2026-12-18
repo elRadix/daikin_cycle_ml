@@ -309,7 +309,14 @@
     m.waterComfort = P.water ? P.water.comfortAdvice(
       ids.dhw_usage && hass.states[ids.dhw_usage], T.waterComfort, hass, lang, m.waterClock) : null;
     m.emhass = emhassBridge(hass, ids);
-    if (m.emhass) m.emhassPlan = emhassUpcoming(m.emhass, m.waterClock);
+    if (m.emhass) {
+      m.emhassPlan = emhassUpcoming(m.emhass, m.waterClock);
+      const b = m.emhass;
+      if (m.emhassPlan.length && b.validation === "matched" && Number.isFinite(b.feedback?.watts)
+          && emhassValidTime(b.as_of) && m.waterClock >= b.as_of && m.waterClock <= b.as_of + 120) {
+        m.emhassFeedbackExpiry = b.as_of + 120;
+      }
+    }
     if (m.emhass && (!st || num(st.attributes?.start)===null || num(st.attributes?.end)===null))
       return Object.assign(m, {status:"external", tab:"emhass", tabs:["emhass"], hhmm:clock(hass,lang)});
     if (!st) return Object.assign(m, { status: "no_entity", tab: "today" });

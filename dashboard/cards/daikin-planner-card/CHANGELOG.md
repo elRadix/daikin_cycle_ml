@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.28.1] - Unreleased
+
+- Distinguish repeated local times in the EMHASS comparison history, and
+  clear expired power feedback without waiting for a refresh (#1331, #1332).
+
 ## [2.28.0] - Unreleased
 
 - Route heating and hot water recommendations to Control. Skip the legacy inventory on new installations and remove draft creation.
