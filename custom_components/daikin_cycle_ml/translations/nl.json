@@ -929,7 +929,7 @@
       },
       "emhass_confirm": {
         "title": "Verbinding geslaagd",
-        "description": "Bevestig {origin}, last {load}, meter {meter}. Synchronisatie actief = {sync}. Opslaan activeert de EMHASS-sensor. Synchronisatie vervangt het laatste plan."
+        "description": "Bevestig {origin}, last {load}, meter {meter}. Synchronisatie actief = {sync}. Opslaan activeert de EMHASS-sensor. Synchronisatie vervangt het laatste plan. Als EMHASS nog geen plan heeft gemaakt, is alleen de verbinding getest, niet de verwarmingslast of tijdstap."
       },
       "emhass_disconnect": {
         "title": "Verbinding verbreken",
@@ -939,6 +939,7 @@
     "error": {
       "invalid_profile": "Deze waarden zijn niet opgeslagen: {problem}",
       "trim_limits": "Controleer de stapgrootte en zorg dat de minimale aanvoertemperatuur niet hoger is dan de maximale.",
+      "emhass_mapping": "Het huidige EMHASS-plan komt niet overeen met deze instelling.",
       "emhass_failed": "Controleer HTTPS-adres, token, EMHASS 0.20.0, aparte meter en instellingen. Synchronisatie vereist een aparte optimizer met last 0 en stappen van 30 minuten."
     },
     "abort": {

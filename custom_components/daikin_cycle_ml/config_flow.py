@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from . import emhass_setup
+from .engine.emhass_plan_packet import PlanMappingError
 from .model_metadata import effective_supply_phases
 
 import json
@@ -1460,6 +1461,8 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         if user_input is not None:
             try:
                 self._pending_emhass = await emhass_setup.test_connection(self.hass, entry, user_input)
+            except PlanMappingError as err:
+                errors[err.field] = "emhass_mapping"
             except emhass_setup.ERRORS:
                 errors["base"] = "emhass_failed"
             else:

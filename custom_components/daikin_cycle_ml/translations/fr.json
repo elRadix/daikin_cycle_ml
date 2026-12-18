@@ -929,7 +929,7 @@
             },
             "emhass_confirm": {
                 "title": "Connexion réussie",
-                "description": "Confirmez {origin}, charge {load}, compteur {meter}. Synchronisation active = {sync}. Enregistrer active le capteur EMHASS. La synchronisation remplace le dernier plan."
+                "description": "Confirmez {origin}, charge {load}, compteur {meter}. Synchronisation active = {sync}. Enregistrer active le capteur EMHASS. La synchronisation remplace le dernier plan. Si EMHASS n’a pas encore généré de plan, seule la connexion a été testée, pas la charge ni le pas de temps."
             },
             "emhass_disconnect": {
                 "title": "Déconnecter",
@@ -939,6 +939,7 @@
         "error": {
             "invalid_profile": "Ces valeurs n'ont pas été enregistrées : {problem}",
             "trim_limits": "Vérifiez les pas de réglage. La température minimale de départ ne peut pas dépasser le maximum.",
+            "emhass_mapping": "Le plan EMHASS actuel ne correspond pas à ce réglage.",
             "emhass_failed": "Vérifiez HTTPS, le jeton, EMHASS 0.20.0 et le compteur dédié. La synchronisation exige un optimiseur isolé, charge 0 et des intervalles de 30 minutes."
         },
         "abort": {

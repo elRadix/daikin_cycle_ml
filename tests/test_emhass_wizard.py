@@ -89,6 +89,43 @@ async def test_ui(hass, monkeypatch):
     await hass.config_entries.async_remove(entry.entry_id)
 
 
+@pytest.mark.parametrize(
+    ("load", "step", "field"),
+    [(7, "1800", "load_index"), (0, "900", "step_seconds")],
+)
+async def test_ui_rejects_mapping_that_current_plan_cannot_supply(hass, monkeypatch, load, step, field):
+    c = await _with_history(hass)
+    meter(hass)
+    run, plan = packets()
+    wire = AsyncMock(side_effect=[run, plan])
+    monkeypatch.setattr(api, "request", wire)
+    result = await start(hass, c.entry)
+    values = {k: v for k, v in CFG.items() if k != "revision"}
+    values.update(load_index=load, step_seconds=step)
+    flow = hass.config_entries.options
+    mismatch = await flow.async_configure(result["flow_id"], user_input=values)
+    assert mismatch["step_id"] == "emhass_test"
+    assert mismatch["errors"] == {field: "emhass_mapping"}
+    assert CFG["token"] not in str(mismatch)
+    assert not c.entry.options.get(ui.LINK)
+
+    # A fresh server with no plan can still be connected in read-only mode.
+    wire.side_effect = [{**run, "status": "no-run"}, {**plan, "status": "no-run"}]
+    ok = await flow.async_configure(result["flow_id"], user_input=values)
+    assert ok["step_id"] == "emhass_confirm"
+    assert [call.args[2] for call in wire.await_args_list] == [api.RUN, api.PLAN] * 2
+    await hass.config_entries.async_remove(c.entry.entry_id)
+
+
+async def test_ui_single_slot_cannot_validate_a_time_grid(hass, monkeypatch):
+    entry = MockConfigEntry(domain="daikin_cycle_ml", data={})
+    meter(hass)
+    run, plan = packets(n=1)
+    monkeypatch.setattr(api, "request", AsyncMock(side_effect=[run, plan]))
+    with pytest.raises(ValueError, match="not enough slots"):
+        await ui.test_connection(hass, entry, CFG)
+
+
 async def test_ui_changed(hass, monkeypatch):
     entry = MockConfigEntry(domain="daikin_cycle_ml", data={})
     entry.add_to_hass(hass)
