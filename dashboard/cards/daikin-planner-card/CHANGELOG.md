@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.26.0] - Unreleased
+
+- Show live pump watts and the requested direction when EMHASS feedback is
+  configured. The Control tab retains approvals and readback (#656, #877).
+
 ## [2.25.0] - Unreleased
 
 - Lead with the EMHASS connection, selected mode and upcoming pump power.

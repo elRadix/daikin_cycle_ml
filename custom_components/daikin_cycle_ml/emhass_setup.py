@@ -3,29 +3,28 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import sqlite3
+import json
 import time
 from collections.abc import Mapping
 from typing import Any, cast
 from uuid import uuid4
 
 import aiohttp
-import voluptuous as vol
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import selector as sel
+from homeassistant.helpers import device_registry as dr, entity_registry as er, selector as sel
 from homeassistant.helpers.storage import Store
+import voluptuous as vol
 
+from . import emhass_loop as loop
 from . import emhass_bridge as api
-from . import emhass_shared as shared
-from . import emhass_validation as check
 from .const import DOMAIN
+from . import emhass_validation as check
+from .engine.emhass_plan_packet import _utc_epoch
+from . import emhass_shared as shared
+from .engine.emhass_plan_packet import SCHEMA, VERSION, plan_slots
 from .emhass_history import history_store
-from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_slots
 
 LINK = "emhass_link"
 BLOCKED = ("daikin_cycle_ml", "integration", "utility_meter", "template")
@@ -158,6 +157,7 @@ async def save(
 ) -> dict[str, Any]:
     options = dict(entry.options)
     options.pop(shared.GUARD, None)
+    options.pop(loop.LOOP, None)
     vault = store(hass, entry.entry_id)
     if cfg is None:
         bridge = getattr(getattr(entry, "runtime_data", None), "emhass_active_bridge", None)
@@ -174,6 +174,10 @@ async def save(
         await unchanged(hass, cfg)
         if cfg["shared"]["nco"]:
             options[shared.GUARD] = cfg["revision"]
+            if power := cfg["shared"].get("power"):
+                if loop.reading(hass, cfg["meter"], power, time.time())[0] != cfg["shared"]["binding"]:
+                    raise ValueError("power channel changed")
+                options[loop.LOOP] = cfg["revision"]
     await vault.async_save(cfg)
     await check.revoke(hass,entry.entry_id)
     registry = er.async_get(hass)
@@ -221,6 +225,8 @@ def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]
             vol.Optional("profile", default=False): bool,
             vol.Optional("dhw", default=False): bool,
             vol.Optional("nco", default=False): bool,
+            vol.Optional("closed_loop", default=False): bool,
+            vol.Optional("power"): sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power")),
         }
     )
 
@@ -245,6 +251,10 @@ async def review(
 ) -> tuple[dict[str, Any], str]:
     raw = dict(data)
     mode, nco, dhw = raw.pop("mode"), raw.pop("nco"), raw.pop("dhw")
+    feedback = raw.pop("closed_loop", False)
+    power = raw.pop("power", None)
+    if feedback and (not nco or not power):
+        raise ValueError("feedback requires restriction and pump power")
     index = raw.pop("legacy_index", None)
     profile = raw.pop("profile", False)
     if (mode != "enrich" and dhw) or (profile and not dhw) or (mode == "monitor" and nco):
@@ -253,6 +263,8 @@ async def review(
     async with asyncio.timeout(12):
         saved = await api.request(hass, dict(raw, origin=origin), shared.CONFIG)
     info: dict[str, Any] = {}
+    if feedback:
+        info.update(power=power, binding=loop.reading(hass, raw["meter"], power, time.time())[0])
     diff: dict[str, Any] = {}
     if mode in ("append", "legacy"):
         if saved.get("heat_topology"):

@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from .native_autonomy import Autonomous, Mandate, scope
 from .native_device import discover_trim, enroll_trim
 from .native_journal import Record, digest, encode
+from . import emhass_loop
 from .native_provider import Blocked, Provider, require
 
 if TYPE_CHECKING:
@@ -71,7 +72,8 @@ def check(runtime: NativeRuntime, row: Record) -> tuple[Provider, dict[str, Any]
     # can grant authority, and the backend recomputes the entire offer.
     if mode in ("ask", "act"):
         discover_trim(site, scope(site))
-        summary["ticket"] = offer(runtime, digest(encode([row.revision, scope(site), summary])))
+        summary["ticket"] = offer(runtime, digest(encode([row.revision, scope(site), summary,
+            runtime.entry.options.get(emhass_loop.LOOP), emhass_loop.identity(site.demand)])))
         if not summary["ticket"]:
             summary.update(state="waiting", reason="declined")
     return site, summary
@@ -151,8 +153,10 @@ async def choose(runtime: NativeRuntime, row: Record, user: str, msg: dict[str, 
         require(view.get("ticket") and view["ticket"] == msg.get("ticket")
                 and action == "select_" + candidate.mode.value, "stale_proposal")
         binding = scope(candidate)
+        revision = runtime.entry.options.get(emhass_loop.LOOP)
         signed = await enroll_trim(candidate, binding)
         mandate = Mandate(user, candidate.route.feedback.entity, binding, view["baseline"], time.time(), signed=signed,
+                          feedback_revision=revision, ask_demand=emhass_loop.identity(candidate.demand),
                           ask=view.get("requested"), automatic=True, generation=runtime.generation)
         await runtime.journal.advance(row, "shadow", autonomy=mandate.dump(), route="", mode="off")
         runtime.inhibit = False

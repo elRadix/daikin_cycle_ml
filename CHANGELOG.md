@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Optional [EMHASS power feedback](docs/EMHASS_BRIDGE.md#optional-closed-loop-heating)
+  requests a bounded native Comfort Trim from measured pump power. Planner
+  2.26.0 shows the feedback and direction. Disabled by default (#656, #877).
 - Planner card 2.25.0 shows EMHASS pump power, space heating, connection
   diagnostics and the difference between metered and planned energy.
   See the [illustrated guide](docs/EMHASS_BRIDGE.md#read-the-planner-chart) (#656, #877).
@@ -54,6 +57,9 @@ All notable changes to this project are documented here. The format is based on
 - Release the failed entry’s database and scheduled jobs when platform setup
   fails after its initial refresh. Unmount entities already forwarded to Home
   Assistant without disturbing other entries (#1317).
+
+- Discard late Native Control ownership and recovery updates after an
+  installation unloads (#1325).
 
 - Compare EMHASS forecasts and meter readings only when they cover the same
   loads; keep unpaired measurements visible (#1312).

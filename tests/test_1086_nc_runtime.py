@@ -629,3 +629,87 @@ async def test_trim_managed_reload(hass, tmp_path, freezer, backend):
         assert yaml.safe_load(await hass.async_add_executor_job(file.read_text)) == initial
     finally:
         await bp._stop(hass)
+
+
+@bp.HASS
+@pytest.mark.usefixtures("real_reload")
+@pytest.mark.parametrize("scan_failed", [False, True])
+async def test_unloading_runtime_cannot_publish_stale_ownership(
+    hass, tmp_path, monkeypatch, caplog, scan_failed,
+):
+    import asyncio
+    from unittest.mock import Mock
+
+    from custom_components.daikin_cycle_ml import native_notice
+
+    entry, _, _ = await prepare(hass, tmp_path)
+    coordinator = entry.runtime_data
+    runtime = coordinator.control.native
+    await hass.async_block_till_done(wait_background_tasks=True)
+    prior = dict(runtime.status)
+    scan_entered, release_scan = asyncio.Event(), asyncio.Event()
+    unload_entered, release_unload = asyncio.Event(), asyncio.Event()
+
+    async def delayed_scan():
+        scan_entered.set()
+        await release_scan.wait()
+        if scan_failed:
+            raise OSError("old scan database closed")
+        return {"mode": "off", "phase": "recovery_required"}
+
+    flush = coordinator._async_flush_accumulators
+
+    async def delayed_unload_flush():
+        unload_entered.set()
+        await release_unload.wait()
+        await flush()
+
+    notice = Mock(wraps=native_notice.report)
+    monkeypatch.setattr(native_notice, "report", notice)
+    monkeypatch.setattr(runtime, "scan", delayed_scan)
+    monkeypatch.setattr(coordinator, "_async_flush_accumulators", delayed_unload_flush)
+    unloading = None
+    try:
+        runtime.schedule()
+        await asyncio.wait_for(scan_entered.wait(), 2)
+        unloading = asyncio.create_task(hass.config_entries.async_unload(entry.entry_id))
+        await asyncio.wait_for(unload_entered.wait(), 2)
+        assert not runtime.current()
+        release_scan.set()
+        assert runtime.task is not None
+        await asyncio.wait_for(asyncio.shield(runtime.task), 2)
+        notice.assert_not_called()
+        assert runtime.status == prior
+        assert "Native control paused for recovery" not in caplog.text
+    finally:
+        release_scan.set()
+        release_unload.set()
+        if unloading is not None:
+            await unloading
+        else:
+            await hass.config_entries.async_unload(entry.entry_id)
+
+
+@bp.HASS
+@pytest.mark.usefixtures("real_reload")
+async def test_current_runtime_still_reports_recovery_and_warns_once(
+    hass, tmp_path, monkeypatch, caplog,
+):
+    from unittest.mock import AsyncMock
+
+    entry, _, _ = await prepare(hass, tmp_path)
+    runtime = entry.runtime_data.control.native
+    try:
+        await hass.async_block_till_done(wait_background_tasks=True)
+        scan = AsyncMock(side_effect=OSError("test database unavailable"))
+        monkeypatch.setattr(runtime, "scan", scan)
+        caplog.clear()
+        for _ in range(2):
+            runtime.schedule()
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert runtime.status["phase"] == "recovery_required"
+            assert runtime.ownership == "recovery"
+        assert scan.await_count == 2
+        assert caplog.text.count("Native control paused for recovery (OSError)") == 1
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)

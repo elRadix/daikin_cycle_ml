@@ -914,6 +914,8 @@
           "mode": "Modus",
           "dhw": "Warm water meenemen",
           "nco": "Lokale regeling beperken",
+          "closed_loop": "EMHASS volgen met NCO-terugkoppeling",
+          "power": "Vermogen van de warmtepomp",
           "legacy_index": "Lastnummer thermische batterij",
           "profile": "Geleerd warmwaterverbruik meenemen"
         },
@@ -928,13 +930,15 @@
           "mode": "Monitor leest plannen. Enrich werkt een warmtemodel bij. Append voegt een ontbrekende pomp toe voor één aanvraag. Thermal battery gebruikt een genummerde last. Koppel de planning eenmalig behalve bij Monitor.",
           "dhw": "Alleen voor één bevestigd sanitair warmwatervat in Enrich.",
           "nco": "Sta alleen goedgekeurde correcties toe die bij het plan passen. Zonder gegevens worden nieuwe correcties geblokkeerd.",
+          "closed_loop": "Schakel ook Lokale regeling beperken in. Vraag alleen 1 K bijsturing als vermogen en kamercomfort overeenkomen. Ask vereist toestemming. Act kan automatisch herstellen.",
+          "power": "Kies de W- of kW-sensor op hetzelfde apparaat als de aparte energiemeter.",
           "legacy_index": "Alleen voor Thermal battery. Kies het pompnummer vanaf nul. Alleen het rendement verandert.",
           "profile": "Vereist warm water en een vat zonder verbruiksprofiel. Gebruikt 48 halfuurwaarden."
         }
       },
       "emhass_review": {
         "title": "Warmtepomp controleren",
-        "description": "{origin} · {meter}\n\nModus: {mode} · NCO: {nco}\n\n`{mapping}`\n\nHuidige en voorgestelde waarden\n\n`{changes}`"
+        "description": "{origin} · {meter}\n\nModus: {mode} · NCO: {nco} · Vermogen van de warmtepomp {power}\n\n`{mapping}`\n\nHuidige en voorgestelde waarden\n\n`{changes}`"
       },
       "emhass_test": {
         "title": "Verbinding testen en instellen",

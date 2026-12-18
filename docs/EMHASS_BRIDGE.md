@@ -1,6 +1,6 @@
 # EMHASS in Home Assistant · one Daikin heat pump
 
-[Quick start](#quick-start) · [Connect a schedule](#connect-your-existing-schedule) · [Planner](#read-the-planner-chart) · [Troubleshooting](#read-the-result-and-troubleshoot) · [Undo changes](#change-or-disconnect)
+[Quick start](#quick-start) · [Connect a schedule](#connect-your-existing-schedule) · [Planner](#read-the-planner-chart) · [Power feedback](#optional-closed-loop-heating) · [Troubleshooting](#read-the-result-and-troubleshoot) · [Undo changes](#change-or-disconnect)
 
 [Nederlands](#nederlands) · [Français](#français) · [Italiano](#italiano)
 
@@ -14,7 +14,7 @@ automation once. Saving the wizard alone does not change a scheduled request.
 
 > [!IMPORTANT]
 > Use a DCM build containing [#1318](https://github.com/elRadix/daikin_cycle_ml/pull/1318)
-> and Planner card **2.24.3** or later. The published **beta.8** predates this
+> and Planner card **2.26.0** for power feedback. The published **beta.8** predates this
 > wizard. The screenshots use demo data in Home Assistant and the Planner.
 > The bridge never sends a heating command. Physical operation and savings
 > still need verification on your installation.
@@ -89,6 +89,8 @@ and maximum temperatures. Ambiguous or missing limits can leave a plan unverifie
 | **Include learned hot water use** | Requires **Include hot water**, a learned profile and a tank with no other demand source. DCM checks the alignment of 48 half-hour estimates. Leave off if your automation already supplies demand. |
 | **Include hot water** | Enrich only. Confirm one domestic tank on this pump to supply its volume, standing heat loss and temperature. Existing temperature limits and draw schedules remain in place. |
 | **Restrict native control** | Leave off for initial testing. Unavailable in Monitor. An optional check can veto an already authorized native trim. It cannot grant permission to control the pump. [How the check works](#check-the-result-before-enabling-native-restrictions) |
+| **Follow EMHASS with NCO feedback** | Optional. Requires the restriction above and a live power sensor. [Check requirements and behavior](#optional-closed-loop-heating). |
+| **Dedicated heat pump power** | Select the measured W or kW sensor from the same device as the energy meter. Leave empty when feedback is off. |
 
 ### 5. Review and save
 
@@ -188,6 +190,68 @@ permits an already authorized decrease. A missing match, missing current
 slot or report older than two minutes blocks new restricted trims.
 Restoration stays available. All native authorization and safety checks
 still apply. A matching plan does not confirm that physical equipment ran.
+
+### Optional closed-loop heating
+
+Use this option if you have **one heat pump**, a dedicated electricity
+meter with live power and a working [native Comfort Trim setup](roadmap/NC_COMMISSIONING.md).
+It is off by default. Keep it off if your existing automation already
+writes to the same actuator. Your EMHASS schedule still runs the optimization.
+
+1. With native control off, set up **Enrich**, **Append** or **Thermal battery**.
+   Connect the scheduled request as above and confirm **Preview matched**.
+   Monitor and dedicated optimizer mode do not offer feedback control.
+2. Open **Configure → EMHASS → Existing installation · one heat pump**.
+   Select **Restrict native control** and **Follow EMHASS with NCO feedback**.
+   Choose **Dedicated heat pump power**. Confirm that the W or kW channel
+   measures the same pump as the Wh or kWh counter, especially on a multi-channel
+   meter. Both must belong to the same registered device and integration entry.
+   A whole-house sensor, computed energy estimate or compressor frequency is unsuitable.
+3. Review the pump, meter, power entity and loads. Save, let the next optimization
+   complete and check **Planner → EMHASS → Power feedback**. Saving resets
+   the mapping and comparison history. A power request alone cannot write.
+4. In **Planner → Control**, start with **Ask** on a qualified route. An
+   administrator approves each adjustment and its return separately.
+   Confirm the actual device reading and restored baseline before considering
+   **Act**. Off and Advise remain read-only.
+
+![Example power feedback showing 900 W planned, 450 W measured and an increase request](images/emhass/feedback.png)
+
+In this example the pump draws 450 W below the scheduled 900 W. The Planner
+shows the direction requested by the power comparison. Check **Control** for
+authorization, blocking conditions and readback. The plan is an interval
+average. The controller cannot set compressor watts, force a start or stop,
+or control hot water.
+
+| Current space heating plan | Measured power | Request before native checks |
+|---|---|---|
+| Positive | Shortfall exceeds both 150 W and 15% of target | Increase by 1 K if the room is below its comfort band |
+| Zero | Above 150 W | Decrease by 1 K if the room is above its comfort band |
+| Positive | Above target | No reduction during a positive heating slot |
+| Other cases, including simultaneous tank demand | Any | No new trim |
+
+DCM needs two readings 45–100 seconds apart in the same matched interval
+with the same requested direction. A power report older than 90 seconds,
+a bridge report older than two minutes, changed settings, mixed loads or
+less than a minute left in the slot blocks a new adjustment. The option
+does not bypass native authorization, the nine safety gates, room deadband,
+steady heating, cooldown, defrost, manual override, temperature limits or write budget.
+
+**Act** requests a verified return when the error settles, a new interval
+or solve replaces the request, or the evidence disappears. Native ownership,
+independent actuator feedback and return checks still apply. If the device
+cannot be verified, inspect it locally. A missing signal does not guarantee
+a completed return. **Ask** still needs separate approval to return.
+
+**To stop**, use **Stop automatic control** in Act or approve the return
+in Ask. Confirm restoration before editing the wizard or disconnecting.
+Clear **Follow EMHASS with NCO feedback** to use the directional restriction
+alone. Reauthorize native operation after changing the feedback configuration.
+Setting the preparation action to rollback withdraws the plan and blocks
+new restricted trims. It does not stop all native control.
+
+Container tests use simulated devices and electrical readings. They cannot
+establish equipment-specific behavior or savings in your home.
 
 ## Manual connection or dedicated optimizer
 

@@ -1252,6 +1252,7 @@
         "title": "Existing installation · one heat pump",
         "description": "DCM detects the heating load and interval. Your existing schedule stays in charge. Monitor requires distinct temperature limits. Native restrictions require a matched preview.",
         "data": {
+          "heating_only_meter": "This meter measures space heating only",
           "origin": "HTTPS address",
           "token": "EMHASS API token",
           "meter": "Heat pump electricity meter",
@@ -1261,10 +1262,13 @@
           "mode": "Mode",
           "dhw": "Include hot water",
           "nco": "Restrict native control",
+          "closed_loop": "Follow EMHASS with NCO feedback",
+          "power": "Dedicated heat pump power",
           "legacy_index": "Thermal battery load number",
           "profile": "Include learned hot water use"
         },
         "data_description": {
+          "heating_only_meter": "Enable only if this meter excludes hot water and other non-heating loads. Leave off for a meter measuring the whole heat pump.",
           "origin": "Use the trusted HTTPS server address without a path. Check any suggested address before entering your token.",
           "token": "Enter the EMHASS token, at least 16 characters. Do not use a Home Assistant token.",
           "meter": "Select a cumulative energy sensor in Wh or kWh. Reports at least once per minute give the best estimates.",
@@ -1274,18 +1278,21 @@
           "mode": "Monitor reads plans. Enrich updates an existing heat topology. Append adds a missing pump for one request. Thermal battery uses a numbered runtime load. Connect the schedule once for all modes except Monitor.",
           "dhw": "Enable only for one confirmed domestic hot water tank in Enrich mode.",
           "nco": "Only allow approved heating trims consistent with the current plan. Missing data blocks new trims.",
+          "closed_loop": "Also enable Restrict native control. Request a 1 K trim only when measured power and room comfort agree. Ask requires approval. Act can restore automatically.",
+          "power": "Select the W or kW sensor on the same device as the dedicated energy meter.",
           "legacy_index": "Only for Thermal battery. Select the existing pump index starting at zero. DCM updates efficiency only.",
           "profile": "Requires Include hot water and a tank without a demand profile. Uses 48 half-hour estimates."
         }
       },
       "emhass_review": {
         "title": "Review heat pump settings",
-        "description": "{origin} · {meter}\n\nMode: {mode} · NCO: {nco}\n\n`{mapping}`\n\nOriginal and proposed values\n\n`{changes}`"
+        "description": "{origin} · {meter}\n\nMode: {mode} · NCO: {nco} · Dedicated heat pump power {power}\n\n`{mapping}`\n\nOriginal and proposed values\n\n`{changes}`"
       },
       "emhass_test": {
         "title": "Test connection and configure",
         "description": "Review the HTTPS address and confirm that the selected meter measures only this heat pump. Next tests the connection without starting a solve. Enable sync only on an isolated optimizer with no dispatch or publishing. Leave both study sensors blank for the automatic historical comparison.",
         "data_description": {
+          "heating_only_meter": "Enable only if this meter excludes hot water and other non-heating loads. Leave off for a meter measuring the whole heat pump.",
           "origin": "Use the trusted HTTPS server address without a path. Check any suggested address before entering your token.",
           "token": "Enter the EMHASS token, at least 16 characters. Do not use a Home Assistant token.",
           "meter": "Select a cumulative energy sensor in Wh or kWh. Reports at least once per minute give the best estimates.",
@@ -1298,6 +1305,7 @@
           "witness": "Pair with a baseline to verify execution, comfort and tariff after the interval."
         },
         "data": {
+          "heating_only_meter": "This meter measures space heating only",
           "origin": "HTTPS address",
           "token": "EMHASS API token",
           "meter": "Heat pump electricity meter",

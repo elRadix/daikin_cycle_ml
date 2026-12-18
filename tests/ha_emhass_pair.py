@@ -1,6 +1,8 @@
 """A real HA Core instance and the EMHASS HTTP server share only loopback."""
 
 import asyncio
+import json
+import time
 import os
 from pathlib import Path
 import ssl
@@ -13,6 +15,7 @@ from homeassistant import config_entries, loader
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
+from custom_components.daikin_cycle_ml import emhass_loop as loop
 from custom_components.daikin_cycle_ml import emhass_setup as ui, emhass_bridge as api
 from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLOptionsFlow
 from custom_components.daikin_cycle_ml.services import async_register_services
@@ -37,7 +40,25 @@ async def run():
     await hass.async_start()
     await async_register_services(hass)
     meter = "sensor.test_hp"
-    reg.async_get_or_create("sensor", "hardware", "hp1", suggested_object_id="test_hp")
+    old = hass.config_entries.async_get_entry
+    hardware = SimpleNamespace(
+        domain="hardware", entry_id="meter", title="Pump meter", disabled_by=None
+    )
+    with patch.object(
+        type(hass.config_entries),
+        "async_get_entry",
+        lambda self, key: hardware if key == "meter" else old(key),
+    ):
+        device = dr.async_get(hass).async_get_or_create(
+            config_entry_id="meter", name="Pump meter", identifiers={("hardware", "hp1")}
+        )
+        for name in ("test_hp", "test_watts"):
+            reg.async_get_or_create(
+                "sensor", "hardware", name, suggested_object_id=name, device_id=device.id
+            )
+    hass.states.async_set(
+        "sensor.test_watts", "500", dict(device_class="power", unit_of_measurement="W")
+    )
     hass.states.async_set(
         meter,
         "12",
@@ -92,7 +113,9 @@ async def verify(hass):
             dedicated_meter_confirmed=True,
             mode="enrich",
             dhw=True,
-            nco=False,
+            nco=True,
+            closed_loop=True,
+            power="sensor.test_watts",
         )
     )
     for _ in range(90):
@@ -117,6 +140,7 @@ async def verify(hass):
         assert review["step_id"] == "emhass_review", review.get("errors")
         entry.options = (await flow.async_step_emhass_review({}))["data"]
         cfg = await ui.settings(hass, entry)
+        assert entry.options[loop.LOOP] == cfg["revision"]
         assert cfg["load_index"] == 2 and cfg["step_seconds"] == 1800 and not cfg["sync"]
         assert await api.request(hass, cfg, api.RUN) == prior
         payload = dict(
@@ -168,6 +192,26 @@ async def verify(hass):
         report = await bridge.update(None)
         assert report["status"] == "captured" and report["shared_status"] == "ready"
         assert len(report["plan"]) >= 47 and report["validation"] == "matched"
+        assert report["feedback"] == dict(power="sensor.test_watts", watts=500, step=0)
+        # Replay an unmixed slot of the actual solver output at its own time.
+        # The physical meter is simulated. Never dispatch to a real device.
+        slot = next(
+            s
+            for s in report["plan"]
+            if s["watts"] == s["heating_watts"]
+            and (s["watts"] == 0 or s["watts"] > 150)
+            and s["start_utc"] > time.time()
+        )
+        at = slot["start_utc"] + 120
+        tick = report | dict(as_of=at)
+        target = slot["watts"]
+        assert loop.demand(tick, at, 0 if target else 500, at).step == (1 if target else -1)
+        assert loop.demand(tick, at, target, at) == loop.WAIT
+        assert loop.demand(tick, at + 121, 500, at + 121) == loop.WAIT
+        if output := os.getenv("PUMP_REPLAY"):
+            # Only times and pump watts from this isolated solve cross into
+            # the NCO simulator. No credentials, entities or live authority.
+            Path(output).write_text(json.dumps(report["plan"]))
         data = await api.request(hass, cfg, api.PLAN)
         assert all(f"P_deferrable{i}" in data["plan"][0] for i in range(4))
         assert await api.request(hass, cfg, "/get-config") == before
@@ -196,7 +240,8 @@ async def verify(hass):
         await api.request(hass, cfg, "/action/naive-mpc-optim", out["payload"])
         report = await bridge.update(None)
         assert (
-            not report["plan"]
+            report["feedback"]["step"] == 0
+            and not report["plan"]
             and report["status"] == "unavailable"
             and report["validation"] != "matched"
         )

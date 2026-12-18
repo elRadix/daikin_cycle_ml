@@ -19,9 +19,10 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .emhass_history import History
+from . import emhass_loop
 from . import emhass_shared as shared
 from . import emhass_validation as check
-from .emhass_history import History
 from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
 from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_from_packets, plan_slots
 
@@ -139,6 +140,7 @@ class Bridge:
         self.comparison_scope = self._meter_scope(None)
         self.validation="inactive"
         self.action: str | None = None
+        self.feedback = emhass_loop.Feedback()
         self.forecast_cost: Any=None
 
     def _meter_scope(self, config: dict[str, Any] | None) -> str:
@@ -565,7 +567,7 @@ class Bridge:
             ]
             info = self.cfg.get("shared", {})
             mapping = info.get("mapping", {})
-            return {
+            report = {
                 "action": self.action if status == "captured" else None,
                 "setup": {
                     "restricted": bool(info.get("nco")),
@@ -585,3 +587,6 @@ class Bridge:
                 "sync_enabled": self.cfg["sync"],
                 **totals,
             }
+            if info.get("power"):
+                self.feedback.observe(self.hass, self.cfg, report, time.time())
+            return report

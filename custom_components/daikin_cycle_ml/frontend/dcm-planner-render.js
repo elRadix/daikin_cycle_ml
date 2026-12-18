@@ -337,6 +337,13 @@
         <details ${disclosure("upcoming")}><summary>${t.next} (${plan.length})</summary>
         <div class="em-scroll"><table><thead><tr><th>${t.slots}</th><th>${t.power}</th>${split ? `<th>${t.space}</th>` : ""}</tr></thead><tbody>${schedule}</tbody></table></div></details></div>`;
     }
+    const signal = b.feedback;
+    const asking = matched && Number.isFinite(signal?.watts) && Number.isFinite(b.as_of)
+      && m.waterClock >= b.as_of && m.waterClock - b.as_of <= 120;
+    const direction = asking ? signal.step : 0;
+    const feedback = signal ? `<div class="em-feedback"><div class="em-head"><b>${t.feedback}</b>
+      <strong>${asking ? fmt(signal.watts," W") : "—"}</strong></div>
+      <small>${direction === 1 ? t.increase : direction === -1 ? t.decrease : t.steady}</small></div>` : "";
     const cost = b.forecast_cost;
     const forecast = matched && Number.isFinite(cost?.original) && Number.isFinite(cost.proposed)
       ? `<div class="em-cost"><div class="em-head"><b>${t.forecast}</b><strong>${fmt(cost.original,"")} → ${fmt(cost.proposed,"")}</strong></div><small>${t.currency}</small></div>` : "";
@@ -357,11 +364,12 @@
       <div class="em-grid">${metric(t.load,fmt(map.load_index,""))}${others.length ? metric(t.extra,others.join(", ")) : ""}
       ${cfg && b.shared_mode === "enrich" ? metric(t.tank,toggle(cfg.tank)) + metric(t.profile,toggle(cfg.profile)) : ""}
       ${cfg && ["enrich","legacy","append"].includes(b.shared_mode) ? metric(t.guard,toggle(cfg.restricted)) : ""}
+      ${typeof signal?.power === "string" ? metric(t.feedback,P.model.esc(signal.power)) : ""}
       </div><small>${t.meter} · ${P.model.esc(map.meter)}</small></details>` : "";
     const history = b.reference_slots > 0 ? `<h3>${t.history}</h3>
       <div class="em-head"><span>${t.diff} · ${fmt(b.reference_slots,"")} ${t.slots}</span><b>${signed(b.reference_delta_kwh)}</b></div>
       <small>${t.explain}</small>` : "";
-    return `<section class="em-section">${head}${upcoming()}${forecast}
+    return `<section class="em-section">${head}${upcoming()}${feedback}${forecast}
       ${graph || !hint ? `<h3>${t.title}</h3>${totals}${graph ? coverage : ""}${series}
       ${history}<h3>${t.study}</h3><div class="em-grid">${money}</div>` : ""}
       <div class="em-footer">${setup}<a href="https://github.com/elRadix/daikin_cycle_ml/blob/beta/docs/EMHASS_BRIDGE.md" target="_blank" rel="noopener noreferrer">${t.guide}</a></div></section>`;
