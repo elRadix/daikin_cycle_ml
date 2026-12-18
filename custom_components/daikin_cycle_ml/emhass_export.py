@@ -21,7 +21,8 @@ from .engine import dhw_profile
 from .engine.dhw_comfort import FRESH_S
 from .engine.heat_model import tank_capacity_kwh_k
 from .engine.timer_health import latest_source_report
-from .emhass_bridge import KEY, Bridge
+from .emhass_bridge import Bridge
+from .emhass_setup import settings
 from .entity import DaikinCycleMLEntity
 from .plan_builder import band_k
 from .temperature_sensor import temperature_to_celsius
@@ -219,9 +220,10 @@ class EMHASSExportSensor(DaikinCycleMLEntity, SensorEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        cfg = self.hass.data.get(KEY, {}).get(self.coordinator.entry.entry_id)
+        cfg = await settings(self.hass, self.coordinator.entry)
         if cfg is not None:
             self._bridge = Bridge(self.hass, self.coordinator.entry.entry_id, cfg)
+            await self._bridge.history.load()
         # CoordinatorEntity suppresses platform polling, including _attr_should_poll.
         self.async_on_remove(async_track_time_interval(
             self.hass, self._refresh_export, dt.timedelta(minutes=1)

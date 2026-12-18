@@ -346,7 +346,8 @@
           "model_profile": "Model profile",
           "home_profile": "Home profile",
           "energy": "Energy",
-          "trim_settings": "Comfort Trim preferences (preview)"
+          "trim_settings": "Comfort Trim preferences (preview)",
+          "emhass": "EMHASS"
         },
         "menu_option_descriptions": {
           "device": "Sensors and cycle-detection thresholds",
@@ -360,7 +361,8 @@
           "model_profile": "Your own datasheet values and the learned compressor range",
           "home_profile": "Floor area, type of home, heat emitters, design temperature",
           "energy": "Solar, prices, battery, gas and P1 peak, found automatically",
-          "trim_settings": "Review the separate P1/P2 copy. Native control stays off."
+          "trim_settings": "Review the separate P1/P2 copy. Native control stays off.",
+          "emhass": "Connect EMHASS and compare heating plans with meter readings"
         }
       },
       "device": {
@@ -889,15 +891,60 @@
           "notify_steps": "Preference for messages about individual steps.",
           "notify_problems": "Preference for warnings when a correction cannot be made."
         }
+      },
+      "emhass": {
+        "title": "EMHASS",
+        "menu_options": {
+          "emhass_test": "Test connection and configure",
+          "emhass_disconnect": "Disconnect"
+        }
+      },
+      "emhass_test": {
+        "title": "Test connection and configure",
+        "description": "Review the HTTPS address and confirm that the selected meter measures only this heat pump. Next tests the connection without starting a solve. Enable sync only on an isolated optimizer with no dispatch or publishing. Leave both study sensors blank for the automatic historical comparison.",
+        "data_description": {
+          "origin": "Use the trusted HTTPS server address without a path. Check any suggested address before entering your token.",
+          "token": "Enter the EMHASS token, at least 16 characters. Do not use a Home Assistant token.",
+          "meter": "Select a cumulative energy sensor in Wh or kWh. Reports at least once per minute give the best estimates.",
+          "dedicated_meter_confirmed": "Exclude whole-home, solar production and battery meters.",
+          "load_index": "Count from zero. For P_deferrable0 select 0.",
+          "step_seconds": "Match the EMHASS time step. Automatic sync requires 30 minutes.",
+          "sync": "Leave off to read plans only. A new optimization replaces the latest plan on the server.",
+          "isolated_optimizer": "Only confirm if this instance has no other jobs, automatic publishing or equipment control.",
+          "baseline": "For verified savings only. Select the independent prediction available before the interval, or leave both study fields empty.",
+          "witness": "Pair with a baseline to verify execution, comfort and tariff after the interval."
+        },
+        "data": {
+          "origin": "HTTPS address",
+          "token": "EMHASS API token",
+          "meter": "Heat pump electricity meter",
+          "dedicated_meter_confirmed": "This meter measures only this heat pump",
+          "load_index": "Heating load index",
+          "step_seconds": "Plan interval",
+          "sync": "Sync the learned model every 30 minutes",
+          "isolated_optimizer": "Dedicated optimizer with publishing and dispatch off",
+          "baseline": "Independent baseline sensor (optional)",
+          "witness": "Execution and comfort witness (optional)"
+        }
+      },
+      "emhass_confirm": {
+        "title": "Connection successful",
+        "description": "Confirm {origin}, load {load}, meter {meter}. Runtime sync enabled = {sync}. Saving enables the EMHASS sensor. Sync replaces the optimizer’s latest plan."
+      },
+      "emhass_disconnect": {
+        "title": "Disconnect",
+        "description": "Remove the connection, credentials and local reference history? The export sensor stays available."
       }
     },
     "error": {
       "invalid_profile": "These values were not saved: {problem}",
-      "trim_limits": "Check the step sizes and make sure the minimum water temperature does not exceed the maximum."
+      "trim_limits": "Check the step sizes and make sure the minimum water temperature does not exceed the maximum.",
+      "emhass_failed": "Check the HTTPS address, token, EMHASS 0.20.0, dedicated meter and settings. Sync requires an isolated optimizer with load 0 and 30-minute slots."
     },
     "abort": {
       "trim_unavailable": "No matching P1/P2 copy is available. Review Comfort Trim in Planner and check that the original automation and bridge are still available and unchanged.",
-      "trim_changed": "Could not verify or save this copy. Reopen the preferences and check the current settings."
+      "trim_changed": "Could not verify or save this copy. Reopen the preferences and check the current settings.",
+      "emhass_changed": "The meter changed. Restart setup."
     }
   },
   "entity": {

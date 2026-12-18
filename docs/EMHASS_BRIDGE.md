@@ -16,6 +16,45 @@ not the upstream development branch.
 
 ## Quick start
 
+### Connect from Home Assistant without YAML
+
+1. Start EMHASS 0.20.0 with working forecasts, tariffs and an authenticated
+   HTTPS API trusted by Home Assistant. Have its API token (at least 16
+   characters) and a dedicated heat-pump electricity meter ready.
+2. Open **Settings → Devices & services → Daikin Cycle ML → Configure →
+   EMHASS → Test connection and configure** on the correct heat pump.
+   Check any address suggested from HA device or integration metadata.
+   If none is advertised, enter the HTTPS origin, for example
+   `https://emhass.example.org`. Check the host before entering the token.
+3. Choose the dedicated Wh or kWh cumulative electricity sensor and confirm
+   what it measures. A whole-house, PV or battery counter would distort the
+   results. Select the zero-based deferrable load and interval from EMHASS.
+   Leave both study inputs empty unless you have independent evidence.
+4. Start read-only. For [runtime sync](#optional-automatic-model-sync), use
+   load 0 and 30 minutes and confirm both switches only on an isolated
+   optimizer. Submitting the form checks the run and plan APIs using GET.
+   Review the address, load, meter and sync choice before saving.
+5. Saving enables the diagnostic sensor. Open **Planner & Control → EMHASS**.
+   A successful connection may have no plan yet. In read-only mode run your
+   existing optimization. In sync mode check the house export is ready.
+   Wait for a complete interval captured in advance to see a comparison.
+
+DCM samples the meter every minute. Without exact hardware timestamps it uses
+fresh reports within 90 seconds of each boundary and labels results as estimates.
+After three qualifying prior days, the chart compares the same local time
+across the last 14 days using the median. This is a historical reference.
+Only independent [study evidence](#results-and-evidence) can verify savings.
+Use the sensor's `bridge.mapping` for the current study identifiers.
+
+Home Assistant private storage holds the connection and up to 15 days of
+meter history. Protect HA backups. Restarting clears active plan comparisons
+and keeps the history. Saving again starts a new mapping. **EMHASS → Disconnect**
+removes the saved connection and history. UI choices override legacy YAML,
+including after disconnect.
+
+### Manual export only
+
+
 1. In Home Assistant, open **Settings → Devices & services → Entities**,
    include disabled entities, and enable the **EMHASS** diagnostic sensor
    belonging to the desired Daikin device. It is disabled by default.
@@ -107,7 +146,7 @@ remain under their existing controls.
 
 ## Automatic connection
 
-The export works without any connection. To read plans, enable the sensor
+Legacy YAML is optional. To use it instead of the wizard, enable the sensor
 above, configure one mapping per DCM config entry in Home Assistant's
 `configuration.yaml`, then restart Home Assistant. Replace the sample entry ID
 with the actual config entry ID, available from the HA template function
@@ -139,7 +178,8 @@ optimizers. Never use a whole-home, estimated or shared meter.
 
 ### Optional automatic model sync
 
-For a **dedicated, isolated EMHASS 0.20.0 instance only**, set both
+For a **dedicated, isolated EMHASS 0.20.0 instance only**, select both sync
+and isolation in the wizard or set both
 `sync: true` and `isolated_optimizer: true` in the mapping. First disable
 continual publishing, other optimization jobs and dispatch automations on
 that instance. Verify its saved forecasting and tariff settings and review
@@ -197,6 +237,8 @@ home-specific model, entity identifiers, tariffs and credentials private.
 
 ## Nederlands
 
+Zonder YAML kies je **Daikin Cycle ML → Configureren → EMHASS**. Controleer het HTTPS-adres, vul het API-token in en kies de aparte warmtepompmeter. Start alleen-lezen. Hieronder staat de handmatige export.
+
 Automatisch plannen ophalen is optioneel. Gebruik synchronisatie alleen op een aparte EMHASS-installatie zonder aansturing. Besparingen vereisen onafhankelijke meetgegevens. [Configuration](#automatic-connection)
 
 1. Open in Home Assistant **Instellingen → Apparaten en diensten → Entiteiten**.
@@ -214,6 +256,8 @@ Automatisch plannen ophalen is optioneel. Gebruik synchronisatie alleen op een a
 
 ## Français
 
+Sans YAML, choisissez **Daikin Cycle ML → Configurer → EMHASS**. Vérifiez l’adresse HTTPS, saisissez le jeton API et choisissez le compteur dédié. Commencez en lecture seule. Export manuel ci-dessous.
+
 La lecture des plans est facultative. Réservez la synchronisation à une instance EMHASS isolée sans commande des appareils. Les économies exigent des mesures indépendantes. [Configuration](#automatic-connection)
 
 1. Dans Home Assistant, ouvrez **Paramètres → Appareils et services → Entités**.
@@ -230,6 +274,8 @@ La lecture des plans est facultative. Réservez la synchronisation à une instan
    pas le fonctionnement du planificateur natif.
 
 ## Italiano
+
+Senza YAML, scegli **Daikin Cycle ML → Configura → EMHASS**. Verifica l’indirizzo HTTPS, inserisci il token API e scegli il contatore dedicato. Inizia in sola lettura. Esportazione manuale di seguito.
 
 Il recupero dei piani è facoltativo. Attiva la sincronizzazione solo su una istanza EMHASS isolata senza comandi ai dispositivi. I risparmi richiedono misure indipendenti. [Configuration](#automatic-connection)
 

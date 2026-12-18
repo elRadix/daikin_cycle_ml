@@ -522,6 +522,11 @@ async def async_remove_entry(
     """
     from .control import async_release_removed_entry
     await async_release_removed_entry(hass, entry.entry_id)
+    from .emhass_setup import LINK, store
+    if LINK in (getattr(entry, "options", None) or {}):
+        from .emhass_history import history_store
+        await store(hass, entry.entry_id).async_remove()
+        await history_store(hass, entry.entry_id).async_remove()
     try:
         from .storage.migration import _per_entry_db_path
 

@@ -346,7 +346,8 @@
           "model_profile": "Profilo modello",
           "home_profile": "Profilo abitazione",
           "energy": "Energia",
-          "trim_settings": "Preferenze comfort (anteprima)"
+          "trim_settings": "Preferenze comfort (anteprima)",
+          "emhass": "EMHASS"
         },
         "menu_option_descriptions": {
           "device": "Sensori e soglie di rilevamento cicli",
@@ -360,7 +361,8 @@
           "model_profile": "I tuoi valori di scheda tecnica e l'intervallo compressore appreso",
           "home_profile": "Superficie, tipo di abitazione, terminali, temperatura di progetto",
           "energy": "Fotovoltaico, prezzi, batteria, gas e picco P1, trovati automaticamente",
-          "trim_settings": "Controlla la copia P1/P2 separata. Il controllo integrato resta disattivato."
+          "trim_settings": "Controlla la copia P1/P2 separata. Il controllo integrato resta disattivato.",
+          "emhass": "Collega EMHASS e confronta il piano con il contatore"
         }
       },
       "device": {
@@ -889,15 +891,60 @@
           "notify_steps": "Preferenza per i messaggi sulle singole regolazioni.",
           "notify_problems": "Preferenza per gli avvisi se la correzione non riesce."
         }
+      },
+      "emhass": {
+        "title": "EMHASS",
+        "menu_options": {
+          "emhass_test": "Verifica la connessione e configura",
+          "emhass_disconnect": "Disconnetti"
+        }
+      },
+      "emhass_test": {
+        "title": "Verifica la connessione e configura",
+        "description": "Controlla l’indirizzo HTTPS e conferma che il contatore misuri solo questa pompa di calore. Avanti verifica la connessione senza avviare calcoli. Sincronizza solo con un ottimizzatore isolato senza pubblicazione né comandi. Lascia vuoti entrambi i sensori dello studio per il confronto storico.",
+        "data_description": {
+          "origin": "Usa un indirizzo HTTPS attendibile senza percorso. Controlla ogni suggerimento prima di inserire il token.",
+          "token": "Usa il token EMHASS di almeno 16 caratteri. Non usare un token Home Assistant.",
+          "meter": "Scegli un contatore cumulativo in Wh o kWh. Almeno una lettura al minuto migliora le stime.",
+          "dedicated_meter_confirmed": "Escludi il contatore generale, il fotovoltaico e la batteria.",
+          "load_index": "Conta da zero. Scegli 0 per P_deferrable0.",
+          "step_seconds": "Usa il passo temporale di EMHASS. La sincronizzazione automatica richiede 30 minuti.",
+          "sync": "Lascia disattivato per leggere solo i piani. Un nuovo calcolo sostituisce il piano più recente sul server.",
+          "isolated_optimizer": "Conferma solo se questa istanza non esegue altri lavori, non pubblica automaticamente e non controlla apparecchi.",
+          "baseline": "Per i risparmi verificati scegli la previsione indipendente disponibile prima dell’intervallo. Altrimenti lascia vuoti entrambi i campi.",
+          "witness": "Abbina al riferimento per verificare esecuzione, comfort e tariffa dopo l’intervallo."
+        },
+        "data": {
+          "origin": "Indirizzo HTTPS",
+          "token": "Token API EMHASS",
+          "meter": "Contatore elettrico della pompa di calore",
+          "dedicated_meter_confirmed": "Il contatore misura solo questa pompa",
+          "load_index": "Indice del carico di riscaldamento",
+          "step_seconds": "Intervallo del piano",
+          "sync": "Sincronizza il modello ogni 30 minuti",
+          "isolated_optimizer": "Ottimizzatore isolato senza pubblicazione né comandi",
+          "baseline": "Sensore di riferimento indipendente (opzionale)",
+          "witness": "Sensore di esecuzione e comfort (opzionale)"
+        }
+      },
+      "emhass_confirm": {
+        "title": "Connessione riuscita",
+        "description": "Conferma {origin}, carico {load}, contatore {meter}. Sincronizzazione attiva = {sync}. Il salvataggio attiva il sensore EMHASS. La sincronizzazione sostituisce l’ultimo piano."
+      },
+      "emhass_disconnect": {
+        "title": "Disconnetti",
+        "description": "Eliminare connessione, token e cronologia locale? Il sensore di esportazione resta disponibile."
       }
     },
     "error": {
       "invalid_profile": "Questi valori non sono stati salvati: {problem}",
-      "trim_limits": "Verifica gli incrementi. La temperatura minima di mandata non può superare la massima."
+      "trim_limits": "Verifica gli incrementi. La temperatura minima di mandata non può superare la massima.",
+      "emhass_failed": "Verifica HTTPS, token, EMHASS 0.20.0 e contatore dedicato. La sincronizzazione richiede un ottimizzatore isolato, carico 0 e intervalli di 30 minuti."
     },
     "abort": {
       "trim_unavailable": "Nessuna copia P1/P2 corrispondente. Controlla la regolazione comfort in Planner e verifica che l’automazione originale e il bridge siano disponibili e invariati.",
-      "trim_changed": "Impossibile verificare o salvare la copia. Riapri le preferenze e controlla le impostazioni attuali."
+      "trim_changed": "Impossibile verificare o salvare la copia. Riapri le preferenze e controlla le impostazioni attuali.",
+      "emhass_changed": "Il contatore è cambiato. Ricomincia."
     }
   },
   "entity": {

@@ -1,6 +1,7 @@
 """Config flow for Daikin Cycle ML."""
 from __future__ import annotations
 
+from . import emhass_setup
 from .model_metadata import effective_supply_phases
 
 import json
@@ -1442,10 +1443,49 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 *(["trim_settings"] if self.config_entry.data.get(CONF_SOURCE_TYPE) == SOURCE_TYPE_P1P2 else []),
                 "home_profile",
                 "energy",
+                "emhass",
                 "test_notification",
                 "test_all_notifications",
             ],
         )
+
+    _pending_emhass: dict[str, Any] | None = None
+
+    async def async_step_emhass(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="emhass", menu_options=["emhass_test", "emhass_disconnect"])
+
+    async def async_step_emhass_test(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors = {}
+        entry = self.config_entry
+        if user_input is not None:
+            try:
+                self._pending_emhass = await emhass_setup.test_connection(self.hass, entry, user_input)
+            except emhass_setup.ERRORS:
+                errors["base"] = "emhass_failed"
+            else:
+                return await self.async_step_emhass_confirm()
+        current = user_input or await emhass_setup.settings(self.hass, entry) or {}
+        return self.async_show_form(step_id="emhass_test", errors=errors,
+            data_schema=emhass_setup.form(self.hass, entry, current), last_step=False)
+
+    async def async_step_emhass_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        cfg = self._pending_emhass
+        if not cfg:
+            return self.async_abort(reason="emhass_changed")
+        if user_input is not None:
+            try:
+                options = await emhass_setup.save(self.hass, self.config_entry, cfg)
+            except ValueError:
+                return self.async_abort(reason="emhass_changed")
+            return self.async_create_entry(title="", data=options)
+        return self.async_show_form(step_id="emhass_confirm", data_schema=vol.Schema({}), last_step=True,
+            description_placeholders={"origin": cfg["origin"], "meter": cfg["meter"],
+                                      "load": str(cfg["load_index"]), "sync": str(cfg["sync"])})
+
+    async def async_step_emhass_disconnect(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is None:
+            return self.async_show_form(step_id="emhass_disconnect", data_schema=vol.Schema({}), last_step=True)
+        return self.async_create_entry(title="", data=await emhass_setup.save(self.hass, self.config_entry, None))
 
     async def async_step_trim_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Edit an inert, source-bound copy only. Do not reload or change the entry."""

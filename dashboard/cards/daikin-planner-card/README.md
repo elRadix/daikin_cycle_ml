@@ -2,6 +2,7 @@
 
 A native card of **Daikin Cycle ML**: `type: custom:daikin-planner-card`.
 See what the heat pump did, what the Planner recommends next, and why.
+- **EMHASS** shows the optional [connected optimizer](../../../docs/EMHASS_BRIDGE.md), meter comparison and verified savings.
 - **Today** answers what the heat pump is doing and what comes next.
 - **Plan** aligns prices, PV, outside weather and actions. Use **Today**
   or **Tomorrow** to inspect the available horizon, and select a slot

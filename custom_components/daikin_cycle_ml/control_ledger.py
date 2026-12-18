@@ -136,5 +136,5 @@ async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, fina
     # Separate rolling study. Never add external results to blueprint totals.
     external = getattr(coordinator, "emhass_report", None)
     if isinstance(external, dict):
-        result["external"] = {"emhass": {k: v for k, v in external.items() if k != "plan"}}
+        result["external"] = {"emhass": {k: v for k, v in external.items() if k not in ("plan", "series", "mapping")}}
     return result

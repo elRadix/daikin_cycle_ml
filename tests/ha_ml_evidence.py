@@ -115,6 +115,8 @@ async def run(folder: str, phase: int):
         unsub = hass.bus.async_listen(EVENT_CALL_SERVICE, watch)
         await db.async_initialize()
         evidence = await check_recorder(hass, db, phase)
+        from ha_emhass_smoke import exercise
+        emhass = await exercise(hass, folder, phase)
         coord = object.__new__(DaikinCycleMLCoordinator)
         coord.hass = hass
         coord.db = db
@@ -158,7 +160,7 @@ async def run(folder: str, phase: int):
         drift = comparison()
         assert drift["recorded_real_home_metrics"] is None
         assert __version__ == "2026.12.2"
-        return {"recorder": evidence, "ha": __version__, "boot": phase, "synthetic_devices": True, "service_calls": len(calls),
+        return {"emhass": emhass, "recorder": evidence, "ha": __version__, "boot": phase, "synthetic_devices": True, "service_calls": len(calls),
                 "cop": report, "tank_pairs": phase - 1,
                 "recorded_archive": archive, "recorded_forward": forward,
                 "synthetic_hourly_restart": restarted,
