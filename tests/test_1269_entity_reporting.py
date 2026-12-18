@@ -151,3 +151,54 @@ async def test_empty_startup_then_populated_history_with_delayed_reports(hass, f
         assert states["thermal_power_live"] == "unknown"
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_audit_counts_beyond_detail_limit(hass):
+    from homeassistant.helpers import entity_registry as er
+
+    entry = _make_entry(hass, "large_registry")
+    try:
+        for i in range(257):
+            er.async_get(hass).async_get_or_create("sensor", "daikin_cycle_ml", f"gap_{i}", config_entry=entry)
+        audit = _entities_registry(hass, entry)
+        assert audit["listed"] == 256 and audit["truncated"]
+        assert audit["reporting_counts"]["missing"] == 257
+    finally:
+        await _teardown(hass, entry)
+
+
+async def test_unusable_display_inputs_and_no_previous_score(hass, monkeypatch, freezer):
+    from custom_components.daikin_cycle_ml.const import ATTR_FLOW_SENSOR, ATTR_OUTDOOR_AIR_R1T
+    from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
+    from custom_components.daikin_cycle_ml.sensor import _unknown_reason
+
+    _patch_platforms(hass)
+    entry = _make_entry(hass, "display", SOURCE_TYPE_AUTO)
+    c = DaikinCycleMLCoordinator(hass, entry)
+    c.power_sensor = "sensor.test_invalid_meter"
+    monkeypatch.setattr(c, "_same_telemetry_device", lambda ids: True)
+    frame = {**_full_attrs(), ATTR_INV_FREQUENCY_RPS: 25}
+    try:
+        _set_v2_entities(hass, frame)
+        c.data = await c._async_update_data()
+        assert c.data.state == "running"
+        c.data.quality_live = None
+        freezer.tick(450)
+        hass.states.async_set(c.power_sensor, "unknown")
+        snap = await c._async_update_data()
+        assert not snap.errors and snap.display_meter_w is None
+        assert snap.display_quality is None and snap.quality_as_of is None
+        assert _unknown_reason("hp_specs", DataSnapshot(), {}) == "model_not_configured"
+
+        hass.states.async_set(SRC, "Online", frame)
+        choice = c._resolve_auto_source()
+        for overrides in ({ATTR_INV_FREQUENCY_RPS: 0}, {ATTR_FLOW_SENSOR: 0}):
+            choice.mono_attrs = {**frame, **overrides}
+            c._display_during_hold(snap, choice)
+            assert not snap.display_balance
+        choice.mono_attrs = {**frame, ATTR_INDOOR_AMBIENT_R1T: float("nan"), ATTR_OUTDOOR_AIR_R1T: float("inf")}
+        c._display_during_hold(snap, choice)
+        assert snap.display_balance["balance_kw"] is None
+        assert _unknown_reason("building_heat_balance", snap, {}) == "missing_room_temperature_or_loss_fit"
+    finally:
+        await _teardown(hass, entry)
