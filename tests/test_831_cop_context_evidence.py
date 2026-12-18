@@ -151,3 +151,10 @@ def test_cli_leaves_local_copy_untouched_and_prints_no_raw_observations(tmp_path
     assert str(db_path) not in out and "rows_raw" not in data
     assert data["cohort"] == "local_copy" and data["qualification"]["target_hours"] == 1
     assert data["recorded_health_or_meter_truth"] is None
+
+
+def test_policy_charges_fallback_and_records_missing_planner():
+    x = _score([(3, 3.5, 3.2), (3, None, 4), (3, 3, None)], None, (None, None))
+    assert x["with_fallback"]["hours"] == 2 and x["with_fallback"]["unscored"] == 1
+    assert x["with_fallback"]["policy"]["mae"] == .75
+    assert x["with_fallback"]["planner"]["mae"] == .6

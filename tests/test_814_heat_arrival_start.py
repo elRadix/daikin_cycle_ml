@@ -58,3 +58,17 @@ def test_invalid_inputs(changes: dict[str, float]) -> None:
 def test_old_history_cannot_remove_uncertainty_beyond_cap() -> None:
     rows = [(t, 4.0) for t in range(0, 100001, 100)]
     assert _fit(Trace.from_rows(rows), delay_h=8.0, capacity_kwh_k=1.0) is None
+
+
+def test_successive_replans_cannot_add_the_same_heat_pulse_twice():
+    # One measured hour of 6 kW, then no delivery. Future reports must not
+    # affect earlier replans. The residual follows a single exponential.
+    samples = [(t, 6 if NOW-3600 <= t < NOW else 0)
+               for t in range(int(NOW)-7*3600, int(NOW)+3601, 120)]
+    full = Trace.from_rows(samples)
+    for elapsed in (0, 120, 600, 1800, 3600):
+        at = NOW + elapsed
+        prefix = Trace.from_rows([(t, kw) for t, kw in samples if t <= at])
+        expected = 6 * -math.expm1(-1) * math.exp(-elapsed / 3600)
+        assert _fit(full, at=at) == _fit(prefix, at=at)
+        assert _fit(prefix, at=at)[0] == pytest.approx(expected)

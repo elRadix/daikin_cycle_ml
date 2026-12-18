@@ -46,6 +46,8 @@ def advance(
     """
     if not math.isfinite(now) or not source:
         return dict(state)
+    if now < state.get("last_issue", -1) and state.get("source") == source:
+        return dict(state)
     out: dict[str, Any] = dict(state) if state.get("source") == source else {"source": source}
     rows = [row for row in out.get("rows", []) if now - WINDOW_S <= row["at"] <= now]
     if rows or "rows" in out:
@@ -59,16 +61,20 @@ def advance(
             out.pop("pending")
             row: dict[str, Any] = {"at": fresh, "delta": a - pending["primary"], "group": pending["group"]}
             if (predictions := pending["predictions"]) is not None:
+                row["baseline_bias"] = predictions[0] - a
+                row["paired_bias"] = predictions[1] - a
                 row["baseline_error"] = abs(a - predictions[0])
                 row["paired_error"] = abs(a - predictions[1])
             rows = [*rows, row][-KEEP_ROWS:]
             out["rows"] = rows
         elif now > due + MATCH_S:
             out.pop("pending")
+            out["expired"] = out.get("expired", 0) + 1
     slot = int(now // HORIZON_S)
     if (out.get("pending") is None and out.get("slot") != slot and now % HORIZON_S < MATCH_S
             and fresh is not None and a is not None and b is not None):
         group = _group(b - a)
+        out["last_issue"] = now
         out["slot"] = slot
         out["pending"] = {"due": fresh + HORIZON_S, "primary": a, "group": group,
                           "predictions": _predictions(rows, a, group)}
@@ -80,7 +86,13 @@ def summarize(state: Mapping[str, Any]) -> dict[str, Any]:
     rows = state.get("rows", [])
     scored = [row for row in rows if "paired_error" in row]
     n = len(scored)
+    signed = [r for r in scored if "paired_bias" in r and "baseline_bias" in r]
     return {
+        "expired_total": state.get("expired", 0), "matched_without_prediction": len(rows)-n,
+        "pending": "pending" in state, "signed_pairs": len(signed),
+        "paired_bias_c": sum(r["paired_bias"] for r in signed)/len(signed) if len(signed) >= MIN_SCORED else None,
+        "r5t_only_bias_c": sum(r["baseline_bias"] for r in signed)/len(signed) if len(signed) >= MIN_SCORED else None,
+        "draw_delivery": "unavailable", "reserve_and_reheat": "withheld",
         "scope": "future_r5t_temperature_only", "probe_role": "unverified",
         "status": "comparison_available" if n >= MIN_SCORED else "insufficient_evidence",
         "horizon_s": HORIZON_S, "training_pairs": len(rows), "scored_pairs": n,

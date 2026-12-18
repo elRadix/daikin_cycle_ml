@@ -34,8 +34,8 @@ from custom_components.daikin_cycle_ml import solar_tracker as so
 from custom_components.daikin_cycle_ml.storage import report_query as rq
 from homeassistant.core import HomeAssistant
 from tests.test_508_reports_card import FILES, FRONT, RUNNER, _card_case, _text
-from tests.test_639_savings import _now, _with_history
-from tests.test_641_solar_plan import _hourly_fake, _setup_energy
+from tests.test_639_savings import _with_history
+from tests.test_641_solar_plan import _hourly_fake, _now, _setup_energy
 from tests.test_native_cards_responsive import _playwright
 
 H = 3600.0

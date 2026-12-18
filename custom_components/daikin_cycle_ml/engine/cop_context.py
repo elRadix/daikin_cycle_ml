@@ -1,4 +1,4 @@
-"""Experimental, bounded continuous COP predictor; not wired into runtime."""
+"""Experimental, bounded continuous COP predictor; diagnostic shadow only."""
 from __future__ import annotations
 
 import math

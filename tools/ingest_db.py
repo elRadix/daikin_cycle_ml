@@ -1,36 +1,19 @@
-"""Ingest a Daikin Cycle ML database into the anonymised test fixtures.
+"""Build a public numeric projection of reviewed measurement tables from a database copy.
 
-The integration keeps its history in ``/config/.storage/daikin_cycle_ml_*.db``
-(SQLite). A copy of a real database is the best test base for the storage
-and report code. This tool turns one into a small, anonymised fixture:
-
-- keeps every row, or with ``--days N`` the last N local days, of every
-  time-series table
-  (cycles + their features, cop_samples, cop_hourly, daily_summary,
-  daily_stats, period_reports that end in the window, alerts) and every
-  ``model_state`` row (per-day rows such as ``energy_acc.<day>`` only for
-  days in the window);
-- replaces every entity id (``sensor.x``, ``climate.y``, ...) in alert
-  texts and model state by a placeholder (``sensor.user_1``), the same
-  placeholder for the same id across the file;
-- never stores a time-zone name, only the UTC offset at the newest row;
-- writes ``tests/fixtures/db/<name>.sql.gz`` (a gzipped SQL dump, stable
-  bytes: no time stamp in the gzip header) and updates ``INDEX.json``.
-
-Usage:
-    python tools/ingest_db.py DB --name NAME --model MODEL [--days N]
-        [--note TEXT] [--out DIR]
-
-Open the source with a copy, never the live file. Names of reporters are
-never stored; ``--note`` describes the installation or the problem.
+The explicit field list excludes arbitrary SQL, model payloads, logs, alerts,
+free-form metadata and identifiers. Timestamps and numeric measurements remain
+potentially identifying. Human consent and review are required before publication.
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import gzip
 import io
 import json
+import math
 import re
+from contextlib import closing
 import sqlite3
 import time
 from pathlib import Path
@@ -43,122 +26,91 @@ ENTITY_RE = re.compile(
     r"\b(sensor|binary_sensor|climate|automation|weather|notify|number|select|"
     r"switch|water_heater|input_number|input_boolean|script|button)\.([a-z0-9_]+)\b"
 )
-PER_DAY_KEY_RE = re.compile(r"^[a-z_]+\.(\d{4}-\d{2}-\d{2})$")
-OWN_PREFIX = "daikin_cycle_ml"
+
+# Schema, values and output order are independent of untrusted source DDL.
+FIELDS = {
+    "cycles": "id start_ts end_ts duration_s mode dT_max dT_avg rps_max rps_avg outdoor_temp buh_used defrost_used quality_score cop_avg cop_sample_count thermal_kw_avg is_reconstructed",
+    "cop_samples": "id ts cop lwt outdoor r1t r4t flow_lmin power_stable mode source cop_source boiler_active buh_active is_transition_artifact is_reconstructed thermal_kw power_w rps",
+    "cop_hourly": "ts_hour mode n_samples cop_mean cop_p10 cop_p50 cop_p90 cop_std lwt_mean outdoor_mean",
+    "model_state": "key value_json",
+}
+ENUM = {
+    "mode": {"heating", "cooling", "dhw", "defrost", "idle", "unknown"},
+    "source": {"interval", "tick", "cycle_close"},
+    "cop_source": {"cop_sensor", "computed_power_meter", "computed_espaltherma_v2_stats",
+                   "computed_inverter_estimated_v1", "espaltherma_heat_output"},
+    "key": {"public"},
+}
+TIME = {"cycles": "COALESCE(end_ts,start_ts)", "cop_samples": "ts", "cop_hourly": "ts_hour*3600"}
 
 
-class Anonymiser:
-    """Same entity id -> same placeholder, numbered per domain."""
-
-    def __init__(self) -> None:
-        self.map: dict[str, str] = {}
-        self._n: dict[str, int] = {}
-
-    def entity(self, match: re.Match[str]) -> str:
-        domain, obj = match.group(1), match.group(2)
-        if obj.startswith(OWN_PREFIX) and domain != "automation":
-            return match.group(0)
-        key = f"{domain}.{obj}"
-        if key not in self.map:
-            self._n[domain] = self._n.get(domain, 0) + 1
-            self.map[key] = f"{domain}.user_{self._n[domain]}"
-        return self.map[key]
-
-    def text(self, value: Any) -> Any:
-        return ENTITY_RE.sub(self.entity, value) if isinstance(value, str) else value
+def _allowed(column: str, value: Any) -> bool:
+    if column == "value_json":
+        return isinstance(value, str) and re.fullmatch(r"-?(?:0|[1-9][0-9]{0,8})", value) is not None
+    if column in ENUM:
+        return value in ENUM[column]
+    return type(value) in (float, int) and math.isfinite(value)
 
 
-def _tables(src: sqlite3.Connection) -> list[str]:
-    rows = src.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-    ).fetchall()
-    return [r[0] for r in rows]
+def privacy_check(db: sqlite3.Connection) -> None:
+    """Reject unexpected objects, DDL, fields and non-numeric payloads before writing."""
+    for kind, table, sql in db.execute("SELECT type,name,sql FROM sqlite_master"):
+        if kind != "table" or table not in FIELDS:
+            raise ValueError("Unexpected public object")
+        fields = [r[1] for r in db.execute(f"PRAGMA table_info({table})")]
+        if not set(fields) <= set(FIELDS[table].split()) or sql != _ddl(table, fields):
+            raise ValueError("Unexpected public schema")
+        for row in db.execute(f"SELECT * FROM {table}"):
+            if any(v is not None and not _allowed(k, v) for k, v in zip(fields, row, strict=True)):
+                raise ValueError("Unexpected public value")
+
+
+def _ddl(table: str, fields: list[str]) -> str:
+    return f"CREATE TABLE {table} ({','.join(fields)})"
 
 
 def _local_day(ts: float) -> str:
     return time.strftime("%Y-%m-%d", time.localtime(ts))
 
 
-def _window(src: sqlite3.Connection, days: int) -> tuple[float, str, float]:
-    """(cutoff ts, first local day, newest ts) of the window."""
-    newest = max(
-        float(src.execute("SELECT COALESCE(MAX(ts), 0) FROM cop_samples").fetchone()[0] or 0),
-        float(src.execute("SELECT COALESCE(MAX(COALESCE(end_ts, start_ts)), 0) FROM cycles").fetchone()[0] or 0),
-    )
-    if days <= 0:  # every row
-        oldest = float(src.execute("SELECT COALESCE(MIN(start_ts), 0) FROM cycles").fetchone()[0] or 0)
-        first = min(oldest, float(src.execute("SELECT COALESCE(MIN(ts), 0) FROM cop_samples").fetchone()[0] or oldest))
-        first_day = min(_local_day(first), str(src.execute("SELECT COALESCE(MIN(day), '9999') FROM daily_stats").fetchone()[0]))
-    else:
-        first_day = _local_day(newest - (days - 1) * 86400.0)
-    cutoff = time.mktime(time.strptime(first_day, "%Y-%m-%d"))
-    return cutoff, first_day, newest
-
-
-# table -> WHERE clause on the source (cutoff ts, first day as parameters)
-FILTERS: dict[str, tuple[str, str]] = {
-    "cycles": ("COALESCE(end_ts, start_ts) >= :cut", "start_ts"),
-    "features": ("cycle_id IN (SELECT id FROM cycles WHERE COALESCE(end_ts, start_ts) >= :cut)", "cycle_id"),
-    "cop_samples": ("ts >= :cut", "ts"),
-    "cop_hourly": ("ts_hour * 3600 >= :cut", "ts_hour, mode"),
-    "daily_summary": ("day >= :day", "day, mode"),
-    "daily_stats": ("day >= :day", "day, mode"),
-    "period_reports": ("last_day >= :day", "period_type, period_key, mode"),
-    "alerts": ("ts >= :cut", "ts"),
-    "model_state": ("key NOT LIKE 'native.runtime.%' AND key NOT LIKE 'nc1.comfort_trim.%'", "key"),
-}
-
-
 def build(src_path: Path, days: int) -> tuple[sqlite3.Connection, dict[str, Any]]:
-    """In-memory trimmed, anonymised copy of ``src_path`` and its summary."""
-    src = sqlite3.connect(f"file:{src_path}?mode=ro", uri=True)
-    cutoff, first_day, newest = _window(src, days)
-    anon = Anonymiser()
+    """Copy only approved measurements. Do not copy source tables, indices or triggers."""
     dst = sqlite3.connect(":memory:")
-    for (sql,) in src.execute(
-        "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' "
-        "ORDER BY type DESC, name"
-    ):
-        dst.execute(sql)
-    counts: dict[str, int] = {}
-    for table in _tables(src):
-        where, order = FILTERS.get(table, ("1", "rowid"))
-        cur = src.execute(f"SELECT * FROM {table} WHERE {where} ORDER BY {order}", {"cut": cutoff, "day": first_day})
-        cols = [d[0] for d in cur.description]
-        rows = []
-        for row in cur.fetchall():
-            rec = dict(zip(cols, row))
-            if table == "model_state":
-                m = PER_DAY_KEY_RE.match(str(rec["key"]))
-                if m and m.group(1) < first_day:
+    counts = {}
+    with closing(sqlite3.connect(src_path.resolve().as_uri() + "?mode=ro", uri=True)) as src:
+        src.execute("PRAGMA trusted_schema=OFF")
+        src.execute("BEGIN")
+        tables = {r[1] for r in src.execute("PRAGMA table_list") if r[2] == "table" and r[0] == "main"}
+        bounds = [src.execute(f"SELECT MIN({expr}), MAX({expr}) FROM {table}").fetchone()
+                  for table, expr in TIME.items() if table in tables]
+        newest = max((b for _, b in bounds if b is not None), default=0)
+        oldest = min((a for a, _ in bounds if a is not None), default=0)
+        first = datetime.date.fromtimestamp(newest) - datetime.timedelta(days=days-1) if days else datetime.date.fromtimestamp(oldest)
+        cutoff = time.mktime(first.timetuple())
+        for table, names in FIELDS.items():
+            if table not in tables:
+                continue
+            present = {r[1] for r in src.execute(f"PRAGMA table_info({table})")}
+            fields = [k for k in names.split() if k in present]
+            if not fields or (table == "model_state" and len(fields) != 2):
+                continue
+            dst.execute(_ddl(table, fields))
+            where = f"{TIME[table]} >= :cut ORDER BY {TIME[table]}" if table in TIME else "key='public'"
+            counts[table] = 0
+            for row in src.execute(f"SELECT {','.join(fields)} FROM {table} WHERE {where}", {"cut": cutoff}):
+                clean = [v if _allowed(k, v) else None for k, v in zip(fields, row, strict=True)]
+                if table == "model_state" and None in clean:
                     continue
-                rec["value_json"] = anon.text(rec["value_json"])
-            if table == "alerts":
-                rec["message"] = anon.text(rec["message"])
-            rows.append(tuple(rec[c] for c in cols))
-        if rows:
-            marks = ",".join("?" * len(cols))
-            dst.executemany(f"INSERT INTO {table} ({','.join(cols)}) VALUES ({marks})", rows)
-        counts[table] = len(rows)
-    seq = [r for r in src.execute("SELECT name, seq FROM sqlite_sequence")] if "sqlite_sequence" in {
-        r[0] for r in src.execute("SELECT name FROM sqlite_master")} else []
-    dst.execute("DELETE FROM sqlite_sequence")
-    dst.executemany("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", seq)
+                dst.execute(f"INSERT INTO {table} VALUES ({','.join('?'*len(fields))})", clean)
+                counts[table] += 1
     dst.commit()
-    offset_h = (time.mktime(time.gmtime(newest)) - newest) / -3600.0
-    summary = {
-        "first_day": first_day,
-        "last_day": _local_day(newest),
-        "newest_ts": round(newest, 3),
-        "utc_offset_h": round(offset_h, 2),
-        "rows": counts,
-        "entities_replaced": len(anon.map),
-    }
-    src.close()
-    return dst, summary
+    privacy_check(dst)
+    return dst, {"first_day": first.isoformat(), "last_day": _local_day(newest), "newest_ts": round(newest, 3),
+                 "rows": counts, "projection": "public_numeric_v1"}
 
 
 def dump_gz(conn: sqlite3.Connection, path: Path) -> None:
+    privacy_check(conn)
     text = "\n".join(conn.iterdump()) + "\n"
     buf = io.BytesIO()
     with gzip.GzipFile(filename="", mode="wb", fileobj=buf, mtime=0) as gz:
@@ -184,6 +136,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--origin", choices=("user", "maintainer"), default="maintainer")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = ap.parse_args(argv)
+    if (args.days < 0 or args.note or not re.fullmatch(r"[a-z0-9_]{1,60}", args.name)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", args.model)):
+        ap.error("Use a public model code and fixture slug, nonnegative days and no free-form notes")
     args.out.mkdir(parents=True, exist_ok=True)
     conn, summary = build(args.db, args.days)
     target = args.out / f"{args.name}.sql.gz"

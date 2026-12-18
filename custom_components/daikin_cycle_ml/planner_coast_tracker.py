@@ -77,11 +77,13 @@ async def _run(hass: HomeAssistant, coord: Any, conn: Any, tracker: Session, *, 
     scope = _scope(hass, coord)
     if tracker.rows is None:
         tracker.rows = evidence.compact(await coord.db.async_get_model_state(STATE_KEY), now)
+        if tracker.rows:
+            tracker.last_issue = tracker.rows[-1]["at"]
     before = tracker.rows
     rows = evidence.compact(before, now)
     if tracker.pending is not None:
         prior, probe = tracker.pending
-        if now > probe.end + HEAT_MAX_AGE_S:
+        if scope != prior or now > probe.end + HEAT_MAX_AGE_S:
             tracker.pending = None
             rows = evidence.compact([*rows, await _settle(hass, conn, scope, prior, probe, now)], now)
     if rows != before:
@@ -99,8 +101,15 @@ async def _run(hass: HomeAssistant, coord: Any, conn: Any, tracker: Session, *, 
                              delay_h=start.delay_h, pending_kw=start.pending_kw,
                              outside_c=forecast_window(now, now + evidence.HORIZON_S), weather_at=weather.get("ok_ts"),
                              fit=fit, cooldown=cooldown)
+    # Persist only a tombstone. On restart we cannot prove continuity. While
+    # running, the anonymous final score replaces this marker by origin time.
+    marker = {"at": now, "emitter": scope.emitter,
+              "status": "interrupted" if issued is not None else "forecast_unavailable"}
+    saved = evidence.compact([*rows, marker], now)
+    await coord.db.async_set_model_state(STATE_KEY, saved)
+    tracker.rows, tracker.last_issue = saved, now
     if issued is not None:
-        tracker.pending, tracker.last_issue = (scope, issued), now
+        tracker.pending = (scope, issued)
 
 
 async def async_update(hass: HomeAssistant, coord: Any, conn: Any, *, now: float,
@@ -121,5 +130,8 @@ async def async_update(hass: HomeAssistant, coord: Any, conn: Any, *, now: float
 def diagnostics(coord: Any, now: float) -> dict[str, Any] | None:
     tracker = getattr(coord, "_planner_coast_session", None)
     if isinstance(tracker, Session) and tracker.rows:
-        return evidence.summary(evidence.compact(tracker.rows, now))
+        rows = evidence.compact(tracker.rows, now)
+        if tracker.pending:
+            rows = [r for r in rows if r["at"] != tracker.pending[1].at]
+        return evidence.summary(rows)
     return None

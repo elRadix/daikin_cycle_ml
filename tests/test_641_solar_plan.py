@@ -24,10 +24,15 @@ from custom_components.daikin_cycle_ml.engine import day_plan as dp
 from custom_components.daikin_cycle_ml.engine import solar_plan as sp
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from tests.test_639_savings import _now, _with_history
+from tests.test_639_savings import DAYS, _with_history
 
 H = 3600.0
 UTC = dt.timezone.utc
+
+
+def _now() -> float:
+    """UTC noon matches the UTC hourly statistics, independent of the test host."""
+    return dt.datetime.fromisoformat(max(DAYS) + "T12:00:00+00:00").timestamp()
 
 
 def _slot(ts: float) -> int:
@@ -194,7 +199,7 @@ def _hourly_fake(actual_kwh: float) -> Any:
     async def hourly(hass: HomeAssistant, ids: list[str], start: dt.datetime,
                      end: dt.datetime) -> dict[str, dict[float, float]]:
         hours = [start.timestamp() + i * H for i in range(int((end.timestamp() - start.timestamp()) // H))]
-        sunny = {h for h in hours if 10 <= dt.datetime.fromtimestamp(h).hour < 16}
+        sunny = {h for h in hours if 10 <= dt.datetime.fromtimestamp(h, UTC).hour < 16}
         return {ids[0]: {h: 0.5 for h in hours}, "sensor.pv": {h: actual_kwh if h in sunny else 0.0 for h in hours},
                 "sensor.imp": {h: 0.8 for h in hours},
                 "sensor.exp": {h: 0.5 if h in sunny else 0.0 for h in hours},
@@ -219,7 +224,7 @@ async def test_planner_in_home_assistant(hass: HomeAssistant, monkeypatch: pytes
         for d in (1, 2, 3):                                      # SOC +10 % per sunny hour (1 kWh charged)
             t0 = now - now % 86400.0 - d * 86400.0
             out += [{"start": h, "mean": 20.0 + 10.0 * i} for i in range(7)
-                    if dt.datetime.fromtimestamp(h := t0 + (10 + i) * H).hour == 10 + i]
+                    if dt.datetime.fromtimestamp(h := t0 + (10 + i) * H, UTC).hour == 10 + i]
         return out
     from custom_components.daikin_cycle_ml import coordinator as co
     monkeypatch.setattr(co, "_room_statistics", soc_stats)

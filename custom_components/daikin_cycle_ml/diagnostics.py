@@ -1059,6 +1059,7 @@ async def async_get_config_entry_diagnostics(
             snap, now=time.time(), p1p2_resolution=source_resolution if is_p1p2 else None,
         ),  # #831 offline shadow preflight
         "measurement_evidence": measurement_preflight(snap, hass.states, now=time.time()),
+        "ml_v3_cop": getattr(coord, "_ml_shadow", None),
         "adaptive": _adaptive_summary(coord),
         "clusters": await _cluster_summary(coord),
         "cop_analysis": await _cop_summary(coord),

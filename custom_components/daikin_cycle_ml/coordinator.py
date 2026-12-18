@@ -6748,6 +6748,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             accepted = await self.db.async_insert_cop_sample(row)
         if accepted:
             self._last_cop_sample_ts = now
+            if snap is not None:
+                from . import ml_shadow
+                await ml_shadow.collect(self, snap, row)
 
     # ---------- Batch 6b-3b alert dispatch ----------
 

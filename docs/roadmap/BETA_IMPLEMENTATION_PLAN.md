@@ -239,8 +239,14 @@ now recovers provably pending committed cycles after interruption.
 [P1 #831](https://github.com/elRadix/daikin_cycle_ml/issues/831) has
 chronological comparisons, read-only diagnostics and prospective energy
 source coverage. The matched COP holdout still favors the current model.
+The automatic next-sample comparison freezes training and calibration per
+source cohort. Measurement provenance and public fixture projection are
+tracked under #1222. The HA container restart test verifies persistence
+with synthetic inputs. Promotion remains blocked by independent evidence.
 [P2 #832](https://github.com/elRadix/daikin_cycle_ml/issues/832) collects
 verified room-coast and fresh same-tank temperature outcomes locally.
+Coast diagnostics now count interrupted and excluded duration by emitter.
+The #919 second-probe comparison records bias and expired predictions.
 Heat-delay advice and room-coast validation require a complete issued weather
 window. Hot Water diagnostics compare standing loss with persistence on the
 same fresh tank outcomes, not inferred draws. Healthy-reference replay
