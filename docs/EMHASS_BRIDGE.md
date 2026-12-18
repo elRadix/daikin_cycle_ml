@@ -50,6 +50,11 @@ below with both switches off. DCM cannot identify a heat pump from watts.
 
 ![Home Assistant form for an existing EMHASS server with one heat pump](images/emhass/shared.png)
 
+Use a meter covering the entire pump. DCM adds the electrical loads of
+all flows from this pump for the comparison, including tank heating even
+when tank updates are off. Other heat sources are excluded. The optional
+native trim checks only space heating.
+
 Enter the server, token and meter as in step 2. The two optional study
 sensors are explained in step 3. Choose the following settings.
 

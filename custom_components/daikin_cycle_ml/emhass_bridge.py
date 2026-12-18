@@ -6,6 +6,7 @@ import asyncio
 import json
 import time
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -21,7 +22,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .emhass_history import History
 from . import emhass_shared as shared
 from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
-from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_from_packets
+from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_from_packets, plan_slots
 
 KEY = "daikin_cycle_ml_emhass_connections"
 LIMIT = 2_000_000
@@ -123,6 +124,7 @@ class Bridge:
         self.next_sync = 0.0
         self.synced_at: float | None = None
         self.latest: Plan | None = None
+        self.heating: dict[float,float] = {}
         self.frozen: dict[float, tuple[Plan, Slot]] = {}
         self.readings: dict[float, tuple[float, float]] = {}
         self.baselines: dict[float, tuple[float, float, str]] = {}
@@ -191,14 +193,24 @@ class Bridge:
             ):
                 raise ValueError("unconfirmed runtime sync")
 
+        # A pump meter covers every electrical output of the same source.
+        # Space heating alone is relevant to the native room-temperature trim.
+        heating = {slot.start: slot.power_w for slot in plan.slots}
+        for index in cfg.get("shared", {}).get("mapping", {}).get("other_hp_loads", []):
+            extra = plan_slots(packet, load_index=index, step_seconds=self.step)
+            plan = replace(plan, slots=tuple(
+                replace(slot, power_w=slot.power_w + other.power_w)
+                for slot, other in zip(plan.slots, extra, strict=True)
+            ))
         old = self.latest
         if old is not None and plan.generated_ts <= old.generated_ts:
-            if old.generated_ts != plan.generated_ts or old.slots != plan.slots:
+            if old.generated_ts != plan.generated_ts or old.slots != plan.slots or self.heating != heating:
                 raise ValueError("ambiguous or regressed plan")
             return
         if sync:
             self.synced_at = plan.generated_ts
         old_phase = self.grid_phase
+        self.heating = heating
         self.latest = plan
         if self.grid_phase != old_phase:
             self.history.reset_sample()
@@ -445,7 +457,8 @@ class Bridge:
                         if shared.fingerprint(config) != self.cfg["shared"]["digest"]:
                             shared_status = "changed"
                             self.frozen.clear()
-                            self.latest = None
+                            self.baselines.clear()
+                            self.counter = self.latest = None
                             self.history.reset_sample()
                             raise ValueError("changed mapping")
                         shared_status = "ready"
@@ -465,7 +478,8 @@ class Bridge:
             totals = self.report(now)
             await self.history.flush()
             upcoming = [
-                {"start_utc": slot.start, "end_utc": slot.end, "watts": slot.power_w}
+                {"start_utc": slot.start, "end_utc": slot.end, "watts": slot.power_w,
+                 "heating_watts": self.heating[slot.start]}
                 for slot in (self.latest.slots if self.latest else ())
                 if slot.end > now
             ]

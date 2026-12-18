@@ -88,6 +88,7 @@ async def test_flow_and_schedule(hass, monkeypatch, freezer):
     clock(freezer, T - 60)
     run, packet = packets()
     for r in packet["plan"]:
+        r["P_deferrable4"] = 500
         r["P_deferrable3"] = r["P_deferrable0"]
     wire = AsyncMock(side_effect=[TimeoutError(), CONFIG, run, packet, CONFIG])
     monkeypatch.setattr(api, "request", wire)
@@ -136,7 +137,8 @@ async def test_flow_and_schedule(hass, monkeypatch, freezer):
     clock(freezer, T + 1)
     assert sh.permits(hass, entry.entry_id, 1)
     assert not sh.permits(hass, entry.entry_id, -1)
-    coord.emhass_report["plan"][0]["watts"] = 0
+    assert coord.emhass_report["plan"][0]["watts"] == 1700
+    coord.emhass_report["plan"][0]["heating_watts"] = 0
     assert sh.permits(hass, entry.entry_id, -1)
     clock(freezer, T + 121)
     assert not sh.permits(hass, entry.entry_id, 1)

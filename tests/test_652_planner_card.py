@@ -326,7 +326,7 @@ const D = JSON.parse(fs.readFileSync(0, 'utf8'));
           options.some(o => o.value === "emhass"), form.data.default_tab, q('.tab.on')?.dataset.tab]);
       };
       for (const bridge of [undefined, {}, {status:"captured"}, {status:"unavailable",api_connected:false},
-                            {status:"unavailable",api_connected:true}, {status:"captured"}, undefined]) checkBridge(bridge);
+                            {status:"unavailable",api_connected:true}, {status:"unavailable",shared_status:"changed"}, {status:"captured"}, undefined]) checkBridge(bridge);
       el.hass = initial;
       let bad = null; try { el.setConfig({ default_tab: 'nope' }); } catch (e) { bad = e.message; }
       res.bad = bad; el.setConfig({});
@@ -396,10 +396,11 @@ async def test_planner_card_in_chromium(hass: HomeAssistant, monkeypatch: pytest
         assert r["editor"] == ["device_id", "title", "default_tab", "language"]
         hidden = [False, False, False, "today", "today"]
         visible = [True, True, True, "emhass", "emhass"]
-        assert r["emhass"] == [hidden, hidden, visible, visible, visible, visible, hidden]
-        assert [x[:2] for x in r["broken"]] == [[i == 3, i == 3] for i in range(7)]
+        assert r["emhass"] == [hidden, hidden, visible, visible, visible, visible, visible, hidden]
+        assert [x[:2] for x in r["broken"]] == [[i == 3, i == 3] for i in range(8)]
         assert ("Connection broken" if name == "phone" else "Verbinding verbroken") in r["broken"][3][2]
         assert ("No current plan" if name == "phone" else "Geen actueel plan") in r["broken"][4][2]
+        assert ("Settings changed" if name == "phone" else "Instellingen gewijzigd") in r["broken"][5][2]
         assert r["bad"] and "default_tab" in r["bad"]
         # the Setup button replaces the diagnostics row, as on the other native cards (#588)
         assert r["setup"]["button"] and not r["setup"]["footerSetup"] and r["setup"]["diagHidden"], (name, r["setup"])

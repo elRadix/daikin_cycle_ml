@@ -53,6 +53,7 @@ def discover(config: Json, dhw: bool) -> Json:
         "source": hp["id"],
         "house": house["id"],
         "load_index": load,
+        "other_hp_loads": [i for i, _ in matches if i != load],
         "step_seconds": minutes * 60,
     }
     if dhw:
@@ -148,6 +149,6 @@ def permits(hass: HomeAssistant, entry_id: str, change: float) -> bool:
         return False
     return any(
         slot["start_utc"] <= now < slot["end_utc"]
-        and ((change > 0 and slot["watts"] > 0) or (change < 0 and slot["watts"] == 0))
+        and ((change > 0 and slot["heating_watts"] > 0) or (change < 0 and slot["heating_watts"] == 0))
         for slot in report["plan"]
     )

@@ -53,9 +53,21 @@ async def run():
                 "max_temperatures": [22.0] * 48,
                 "desired_temperatures": 20.5,
                 "thermal_loss": 0,
-            }
+            },
+            {
+                "id": "dhw",
+                "volume": 0.19,
+                "start_temperature": 47,
+                "thermal_loss": 0.05,
+                "min_temperatures": [42.0] * 48,
+                "max_temperatures": [55.0] * 48,
+                "desired_temperatures": 48.0,
+            },
         ],
-        "flows": [{"from": "hp", "to": "home"}],
+        "flows": [
+            {"from": "hp", "to": "home"},
+            {"from": "hp", "to": "dhw", "supply_temperature": 55},
+        ],
     }
     (folder / "config.json").write_text(json.dumps(saved))
     local = dict(

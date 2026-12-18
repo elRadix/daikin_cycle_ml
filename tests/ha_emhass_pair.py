@@ -91,7 +91,7 @@ async def verify(hass):
             meter="sensor.test_hp",
             dedicated_meter_confirmed=True,
             mode="enrich",
-            dhw=False,
+            dhw=True,
             nco=False,
         )
     )
@@ -106,6 +106,7 @@ async def verify(hass):
     prior = await api.request(hass, inputs, api.RUN)
     model = {
         "house": {"thermal_mass": 6.0, "loss_coefficient": 0.16, "start_temperature": 20.0},
+        "tank": {"volume": 0.20, "start_temperature": 48, "thermal_loss": 0.04},
         "heat_pump": {"carnot_efficiency": 0.4},
     }
     with patch.object(ui, "model", AsyncMock(return_value=model)):
@@ -144,6 +145,7 @@ async def verify(hass):
                 out["status"] == "ready"
                 and out["payload"]["heat_topology"]["storage"][0]["thermal_mass"] == 6
             )
+            assert out["payload"]["heat_topology"]["storage"][1]["volume"] == 0.20
             assert (await enrich("naive-mpc-optim"))["payload"] == out["payload"]
             assert (await enrich("dayahead-optim", True))["payload"] == payload
         # The test owner, never DCM, starts the scheduled optimization.
@@ -153,7 +155,7 @@ async def verify(hass):
         assert report["status"] == "captured" and report["shared_status"] == "ready"
         assert len(report["plan"]) >= 47
         data = await api.request(hass, cfg, api.PLAN)
-        assert all(f"P_deferrable{i}" in data["plan"][0] for i in range(3))
+        assert all(f"P_deferrable{i}" in data["plan"][0] for i in range(4))
         assert await api.request(hass, cfg, "/get-config") == before
         await asyncio.sleep(1.1)
         await api.request(
@@ -167,7 +169,7 @@ async def verify(hass):
         assert report["status"] == "captured" and len(report["plan"]) >= 23, report["status"]
         assert await api.request(hass, cfg, "/get-config") == before
         print(
-            "PASS: MPC + HA wizard + EMHASS 0.20 | 2 existing loads + HP 2 | forecast and configuration preserved | scheduled solve, capture and rollback",
+            "PASS: MPC + HA wizard + EMHASS 0.20 | 2 existing loads + HP 2 + DHW 3 | forecast and configuration preserved | scheduled solve, capture and rollback",
             flush=True,
         )
 
