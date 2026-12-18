@@ -182,6 +182,10 @@ async def test_flow_and_schedule(hass, monkeypatch, freezer):
     clock(freezer, T + 1)
     assert sh.permits(hass, entry.entry_id, 1)
     assert not sh.permits(hass, entry.entry_id, -1)
+    assert coord.emhass_report["action"] == "dayahead-optim"
+    assert coord.emhass_report["setup"] == dict(
+        restricted=True, tank=True, profile=False, other_loads=[4]
+    )
     assert coord.emhass_report["plan"][0]["watts"] == 1700
     coord.emhass_report["plan"][0]["heating_watts"] = 0
     assert sh.permits(hass, entry.entry_id, -1)

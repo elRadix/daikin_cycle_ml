@@ -247,13 +247,25 @@ that DCM received before it began.
 
 ## Read the Planner chart
 
-Open **Planner & Control → EMHASS**. Expand **Upcoming heating plan** to
-see planned power in W. Wait until at least one interval that DCM saw
-before it began has finished to compare energy in kWh.
+Open **Planner & Control → EMHASS**. Read the status beside EMHASS
+first. The line below shows your mode, the optimization type when known,
+the interval length and when EMHASS generated the plan.
+
+The blue panel shows the first current or upcoming interval. In this example,
+the pump is scheduled to draw **900 W** in total. **700 W** goes to space
+heating. The other **200 W** belongs to another flow on the same pump.
+The bars show how scheduled power changes. Expand **Upcoming heating plan**
+for local dates, times and values. These are targets, not live power readings.
+
+Expand **Connection details** to check the heating load number, other pump
+loads and electricity meter. Depending on the mode, you can also check
+tank updates, learned hot water demand and the restriction on NCO trims.
+The restriction can block a trim that was already authorized. Viewing
+the tab never starts the pump. Use **Setup guide** to return here.
 
 ![Planner showing Preview matched with projected cost moving from 4.32 to 4.16 and no verified savings](images/emhass/matched.png)
 
-Three numbers in this example answer three different questions.
+The screenshots use example data. The three comparisons answer different questions.
 
 | Question | Example | Interpretation |
 |---|---|---|
@@ -263,11 +275,12 @@ Three numbers in this example answer three different questions.
 
 ### Read the bars and exact pairs
 
-![Example read-only Planner chart with 12 paired intervals](images/emhass/planner.png)
+![Example Monitor chart with 12 paired intervals](images/emhass/planner.png)
 
 | Display | How to read it |
 |---|---|
 | Blue, green and orange bars | Blue is planned energy. Green is a measured interval with exact timestamps. Orange marks an estimate based on HA report times. Expand **Intervals (kWh)** for individual values. |
+| **Metered − planned** | Positive means more electricity than planned. Negative means less. Wait for one complete interval received before it began and matching meter readings. |
 | **Exact pairs** and **Mean error** | The totals compare only intervals with exact matches. Here all 12 matched. Mean error averages the absolute difference per interval, so positive and negative errors cannot cancel. |
 | Black marks and **Historical comparison** | DCM uses the median for the same local time on at least three prior days within the last 14 days. The comparison can include estimates. A positive value means lower use than usual. |
 | **Verified savings** | Historical differences alone cannot establish savings. This remains empty until exact readings and both independent study sensors agree. A negative result indicates a loss. |

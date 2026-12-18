@@ -9,9 +9,33 @@
 
   const P = (window.DaikinPlannerCardParts = window.DaikinPlannerCardParts || {});
   P.styles = `
-    .em-section { padding: 4px 2px 12px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-    .em-section h3 { margin:20px 0 8px; font-size:1em; }
     .em-section small,.em-section p,.em-axis { color:var(--secondary-text-color); line-height:1.55; }
+    .em-section { padding: 12px 14px; min-width:0; color:var(--primary-text-color); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .body .em-section { padding:4px 0; }
+    .em-section h3 { margin:18px 0 8px; padding-top:14px; border-top:1px solid var(--divider-color); font-size:1.04em; }
+    .em-head [role=status] { font-size:.88em; font-weight:600; padding:5px 10px; border-radius:16px; background:color-mix(in srgb,currentColor 10%,transparent); }
+    .em-ok { color:var(--success-color,#128167); }
+    .em-warn { color:var(--primary-text-color); }
+    .em-hint { padding:12px; border-radius:10px; background:var(--secondary-background-color); }
+    .em-future { background:color-mix(in srgb,var(--primary-color,#168bd2) 8%,transparent); border-radius:14px; padding:12px 14px 0; margin-top:12px; }
+    .em-future .em-watts { display:block; font-size:1.7em; line-height:1.2; }
+    .em-strip { position:relative; height:44px; margin-top:12px; border-bottom:1px solid var(--divider-color); }
+    .em-strip i { position:absolute; bottom:0; box-sizing:border-box; background:var(--primary-color,#168bd2); border-right:1px solid var(--card-background-color,#fff); border-radius:3px 3px 0 0; }
+    .em-future .em-axis { margin:5px 0 0; }
+    .em-cost,.em-footer { margin-top:12px; }
+    .em-footer { border-top:1px solid var(--divider-color); }
+    .em-footer a { display:inline-block; padding:12px 0; color:var(--primary-color,#1675aa); }
+    .em-section summary { min-height:24px; line-height:24px; }
+    .em-scroll { max-height:18rem; overflow:auto; }
+    .em-scroll th { position:sticky; top:0; background:var(--card-background-color,var(--primary-background-color)); }
+    .em-scroll :is(th,td):first-child { text-align:left; }
+    .em-grid.em-totals { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .em-totals div:first-child { border-top:3px solid #3797df; }
+    .em-totals div:nth-child(2) { border-top:3px solid #139b81; }
+    @container (max-width:460px) {
+      .em-grid.em-totals { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .em-totals div:last-child { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; align-items:center; }
+    }
     .em-head,.em-axis,.em-key { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
     .em-broken { color:var(--error-color,#b3261e); font-weight:600; }
     .em-head strong { font-size:1.2em; }
