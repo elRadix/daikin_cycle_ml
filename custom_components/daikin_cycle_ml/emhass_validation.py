@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+import asyncio
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from .const import DOMAIN
@@ -17,6 +18,17 @@ STATE = DOMAIN + "_emhass_previews"
 
 def store(hass: HomeAssistant, entry_id: str) -> Store[Json]:
     return Store(hass, 1, f"{DOMAIN}.emhass_preview_{entry_id}", private=True)
+
+
+def lock(hass:HomeAssistant,key:str)->asyncio.Lock:
+    locks:dict[str,asyncio.Lock]=hass.data.setdefault(STATE+"_locks",{})
+    return locks.setdefault(key,asyncio.Lock())
+
+
+async def revoke(hass: HomeAssistant,key:str)->None:
+    hass.data.setdefault(STATE,{})[key]="inactive"
+    async with lock(hass,key):
+        await store(hass,key).async_remove()
 
 
 def signature(rows: list[Json], mapping: Json) -> str:

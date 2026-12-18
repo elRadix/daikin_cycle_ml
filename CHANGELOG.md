@@ -40,6 +40,9 @@ All notable changes to this project are documented here. The format is based on
 - Do not show a new zero-flow verdict when a partial hydraulic reading changes
   the flow value but reuses an older acquisition timestamp (#1173).
 
+- Keep a pending EMHASS refresh from recreating deleted history after
+  disconnecting the integration (#1310).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed

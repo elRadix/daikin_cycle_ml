@@ -146,6 +146,13 @@ async def test_flow_and_schedule(hass, monkeypatch, freezer):
             ),
         )
     assert hass.data[check.STATE][entry.entry_id] == "review"
+    async def revoke(*args):
+        await check.revoke(hass,entry.entry_id)
+        return CONFIG
+    with monkeypatch.context() as m:
+        m.setattr(ui,"unchanged",revoke)
+        wire.side_effect=[{},dry]
+        assert (await get())["status"]=="inactive"
     for action in sh.ACTIONS:
         wire.side_effect = [CONFIG, {}, dry | dict(action=action), CONFIG]
         reply = await get(action)

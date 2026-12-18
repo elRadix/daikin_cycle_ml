@@ -156,9 +156,13 @@ async def save(
     options = dict(entry.options)
     options.pop(shared.GUARD, None)
     vault = store(hass, entry.entry_id)
-    await check.store(hass, entry.entry_id).async_remove()
     if cfg is None:
+        bridge = getattr(getattr(entry, "runtime_data", None), "emhass_active_bridge", None)
+        if bridge is not None:
+            bridge.closed = True
+            await bridge.history.retire()
         await vault.async_remove()
+        await check.revoke(hass,entry.entry_id)
         await history_store(hass, entry.entry_id).async_remove()
         return {**options, LINK: "disabled"}
     if meters(hass, entry).get(cfg["meter"]) != cfg["counter_id"]:
@@ -168,6 +172,7 @@ async def save(
         if cfg["shared"]["nco"]:
             options[shared.GUARD] = cfg["revision"]
     await vault.async_save(cfg)
+    await check.revoke(hass,entry.entry_id)
     registry = er.async_get(hass)
     eid = registry.async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{entry.entry_id}_emhass")
     if eid and (row := registry.async_get(eid)) and row.disabled_by is not None:
@@ -308,7 +313,7 @@ async def unchanged(hass: HomeAssistant, cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 async def handle_runtime(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
-    """The owner chooses whether to consume this payload. No POST or dispatch."""
+    """Preview only. The caller owns the live solve and publication."""
     entry = hass.config_entries.async_get_entry(call.data["entry_id"])
     payload = call.data["payload"]
     fallback = {"payload": payload, "status": "inactive"}
@@ -362,8 +367,11 @@ async def handle_runtime(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
         ):
             state[key] = "inactive"
             return fallback
-        await proof_store.async_save(proof)
-        state[key] = "pending"
+        async with check.lock(hass,key):
+            if state.get(key)!="checking":
+                return fallback
+            await proof_store.async_save(proof)
+            state[key] = "pending"
         return result
     except ERRORS:
         state[key] = "review"

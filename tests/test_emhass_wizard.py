@@ -144,6 +144,8 @@ async def test_ui_changed(hass, monkeypatch):
     hass.states.async_remove("sensor.hp")
     flow._pending_emhass = cfg
     assert (await flow.async_step_emhass_confirm({}))["reason"] == "emhass_changed"
+    assert (await ui.save(hass, entry, None))[ui.LINK] == "disabled"
+    assert await ui.store(hass, entry.entry_id).async_load() is None
 
 
 async def test_automatic_history(hass, freezer, monkeypatch):
@@ -235,3 +237,90 @@ async def test_connection_is_distinct_from_plan_availability(hass, freezer, monk
         out = await bridge.update(None)
         assert out["api_connected"] is connected
         assert bool(out["plan"]) is planned
+
+
+async def test_disconnect_cannot_recreate_history_after_an_in_flight_refresh(hass, monkeypatch):
+    import asyncio
+
+    from custom_components.daikin_cycle_ml.emhass_export import EMHASSExportSensor
+    from custom_components.daikin_cycle_ml.emhass_history import history_store
+
+    entry = (await _with_history(hass)).entry
+    hass.data[api.KEY] = {entry.entry_id: api.CONNECTION(CFG)}
+    entities = []
+    original = EMHASSExportSensor.async_added_to_hass
+
+    async def attach(entity):
+        entities.append(entity)
+        await original(entity)
+
+    monkeypatch.setattr(EMHASSExportSensor, "async_added_to_hass", attach)
+    monkeypatch.setattr(api, "request", AsyncMock(side_effect=TimeoutError()))
+    registry = er.async_get(hass)
+    eid = registry.async_get_entity_id(
+        "sensor", "daikin_cycle_ml", f"daikin_cycle_ml_{entry.entry_id}_emhass"
+    )
+    registry.async_update_entity(eid, disabled_by=None)
+    assert await ConfigEntries.async_reload(hass.config_entries, entry.entry_id)
+    await hass.async_block_till_done()
+    bridge = entities[-1]._bridge
+    assert bridge is not None
+    bridge.history.add(T, 0.4, True)
+    await bridge.history.flush()
+    assert await history_store(hass, entry.entry_id).async_load() is not None
+    bridge.history.add(T, 0.5, True)
+
+    request_entered = asyncio.Event()
+    release_request = asyncio.Event()
+
+    async def delayed_request(*args):
+        request_entered.set()
+        await release_request.wait()
+        raise TimeoutError
+
+    monkeypatch.setattr(api, "request", delayed_request)
+    refresh = asyncio.create_task(bridge.update(None))
+    try:
+        await asyncio.wait_for(request_entered.wait(), 2)
+        stop = await start(hass, entry, "emhass_disconnect")
+        result = await hass.config_entries.options.async_configure(stop["flow_id"], user_input={})
+        assert result["type"] == "create_entry"
+        assert await history_store(hass, entry.entry_id).async_load() is None
+    finally:
+        release_request.set()
+        await refresh
+    assert await history_store(hass, entry.entry_id).async_load() is None
+    await hass.config_entries.async_remove(entry.entry_id)
+
+
+async def test_history_retirement_drains_an_active_store_write(hass, monkeypatch):
+    import asyncio
+
+    from custom_components.daikin_cycle_ml.emhass_history import history_store
+
+    history = History(hass, "retiring", "A", 1800)
+    history.add(T, 0.4, True)
+    write_started = asyncio.Event()
+    release_write = asyncio.Event()
+    original = history.store.async_save
+
+    async def delayed_save(data):
+        write_started.set()
+        await release_write.wait()
+        await original(data)
+
+    monkeypatch.setattr(history.store, "async_save", delayed_save)
+    writing = asyncio.create_task(history.flush())
+    await asyncio.wait_for(write_started.wait(), 2)
+    retiring = asyncio.create_task(history.retire())
+    try:
+        await asyncio.sleep(0)
+        assert not retiring.done()
+    finally:
+        release_write.set()
+        await asyncio.gather(writing, retiring)
+    store = history_store(hass, "retiring")
+    await store.async_remove()
+    history.add(T, 0.5, True)
+    await history.flush()
+    assert await store.async_load() is None
