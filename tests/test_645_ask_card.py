@@ -1,10 +1,4 @@
-"""#645 PR4: Apply in the Efficiency card for a blueprint in Ask mode.
-
-The control sensor comes from the real integration (R397): one advice in
-Ask mode (open, with Apply) and one approved (waits for the blueprint).
-Node renders EN / NL / FR / IT; Apply calls ``approve_advice``; Chromium
-mounts the card and writes screenshots to look at (R402).
-"""
+"""Legacy Ask records are visible but cannot trigger a write in v2."""
 from __future__ import annotations
 
 import json
@@ -56,31 +50,28 @@ async def test_apply_in_the_control_tab(hass: HomeAssistant) -> None:
     cases["user"] = _case("en", st, user={"is_admin": False})
     out = _run(cases)
     html = {k: v["html"]["control"] for k, v in out["cases"].items()}
-    words = {"en": ("Apply", "Approved: the blueprint applies it"), "nl": ("Toepassen", "Goedgekeurd"),
-             "fr": ("Appliquer", "Approuvé"), "it": ("Applica", "Approvato")}
+    words = {"en": "Approved", "nl": "Goedgekeurd", "fr": "Approuvé", "it": "Approvato"}
     for lang in LANGS:
         txt = _text(html[lang])
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", txt), lang
-        assert f'data-act="bp-approve" data-adv="{aid}"' in html[lang] and html[lang].count('data-act="bp-approve"') == 1
-        assert words[lang][0] in txt and words[lang][1] in txt, lang
+        assert 'data-act="bp-approve"' not in html[lang] and words[lang] in txt
         assert html[lang].count("data-adv-approved") == 1
     en = _text(html["en"])
     assert "Stop the heating (climate.hp_room)" in en and "Water offset 0 → 1 K" in en
-    assert "In Ask mode, Apply lets it do that step." in en
+    assert "In Ask mode, Apply lets it do that step." not in en
     assert "best time now" in en and "meilleur moment maintenant" in _text(html["fr"])
     assert "no advice now" not in en                                  # approved is not "no advice"
     assert 'data-act="bp-approve"' not in html["user"] and "data-adv-approved" in html["user"]
 
     clicks = _node(CLICK.replace("'bp-dismiss'", "'bp-approve'"),
                    {"files": [str(FRONT / f) for f in ORDER], "case": cases["en"], "id": aid})
-    assert clicks["calls"][0] == [DOMAIN, "approve_advice", {"advice_id": aid, "entry_id": "entry1"}]
-    assert clicks["calls"][2] == [DOMAIN, "approve_advice", {"advice_id": aid}]
+    assert clicks["calls"] == []
 
     SHOTS.mkdir(exist_ok=True)
-    br = _node(BROWSER.replace('[data-act="bp-dismiss"]', '[data-act="bp-approve"]'),
+    br = _node(BROWSER,
                {"files": [str(FRONT / f) for f in ORDER], "shots": str(SHOTS),
                 "cases": {"ask_en": cases["en"], "ask_fr_dark": {**cases["fr"], "dark": True}}})
     for name, r in br.items():
         assert r["errors"] == [] and r["width"], (name, r)
-        assert r["items"] == 2 and r["calls"][0][:2] == [DOMAIN, "approve_advice"]
+        assert r["items"] == 2 and r["calls"][0][:2] == [DOMAIN, "dismiss_advice"]
     assert (SHOTS / "ask_en.png").exists()

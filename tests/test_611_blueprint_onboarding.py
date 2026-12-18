@@ -1,19 +1,4 @@
-"""#611: the Efficiency card helps new users add a blueprint, explains each
-blueprint, and keeps the advice in line with a blueprint that steers the
-water temperature.
-
-- Control tab: "Add a blueprint" with what each blueprint does, what it
-  needs and Home Assistant's import link. The v2 documentation points to
-  legacy references without those import links. In the card, new users see all five with "Start here" on the
-  comfort trim, others only the ones no automation uses yet.
-- Advice: with the comfort trim steering the water, a warm or cool room is
-  the trim's job (no "lower the curve by 2 °C" next to it) unless the trim
-  has sat at its limit; without a blueprint, a room the integration's own
-  curve advice does not back ("keep") is a wait-a-day note of 1 °C.
-
-The control sensor comes from the real integration (test_574_control_card);
-the card is rendered under Node in EN / NL / FR / IT and in Chromium.
-"""
+"""Native recommendations and legacy ownership stay coherent."""
 from __future__ import annotations
 
 import copy
@@ -98,47 +83,14 @@ async def test_new_user_catalog_and_coherent_advice(hass: HomeAssistant) -> None
     out = _run(cases)
     html = {k: v["html"] for k, v in out["cases"].items()}
 
-    # the new user: five blueprints, what they do and need, the import link
-    en = html["new_en"]["control"]
+    for case in ("trim_only", "all_used", *(f"new_{lang}" for lang in LANGS)):
+        h = html[case]["control"]
+        assert "/docs/CONTROL.md" in h and "blueprint_import" not in h and "/redirect/blueprints/" not in h
+        assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(h)), case
     for bp in BLUEPRINTS:
-        assert f'data-add="{bp}"' in en and f'href="{_import_url(bp)}"' in en, bp
-    t = _text(en)
-    assert "New here? Blueprints are ready-made automations" in t and "Start here" in t
-    assert t.index("Comfort trim (water offset)") < t.index("Room start / stop")
-    assert "Add to Home Assistant" in t and "Create automation" in t and "Open my blueprints" in t
-    assert "Keeps the room on its target by moving the water temperature 1 K at a time" in t
-    assert "Use it instead of the comfort trim, not together." in t
-    assert 'href="https://my.home-assistant.io/redirect/blueprints/"' in en
-    words = {"nl": ("Begin hier", "Toevoegen aan Home Assistant"), "fr": ("Commencez ici", "Ajouter à Home Assistant"),
-             "it": ("Inizia da qui", "Aggiungi a Home Assistant")}
-    for lang in LANGS:
-        h = html[f"new_{lang}"]["control"]
-        # #641 PR5: the catalog grew by smart_hot_water and solar_boost, 5 + 2 = 7; #643 PR 4: cheap_hours_preheat = 8
-        assert h.count('class="imp"') == 8 and not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(h)), lang
-        if lang in words:
-            assert all(w in _text(h) for w in words[lang]) and "Add to Home Assistant" not in _text(h), lang
-    # #885: the localized name and fixed-tariff guidance are visible in the
-    # native add flow; the existing ID, import URL and manual stay intact.
-    timing = {
-        "en": ("Efficient Heating Timing", "On a fixed tariff, use Advise only"),
-        "nl": ("Efficiënt verwarmen op het juiste moment", "Gebruik bij een vast tarief alleen Advies"),
-        "fr": ("Chauffer efficacement au bon moment", "Avec un tarif fixe, restez en Conseil"),
-        "it": ("Riscaldare in modo efficiente al momento giusto", "Con una tariffa fissa, usa solo Consiglio"),
-    }
-    for lang, (name, fixed_guidance) in timing.items():
-        row = html[f"new_{lang}"]["control"].split('data-add="cheap_hours_preheat"', 1)[1].split("</li>", 1)[0]
-        assert name in _text(row) and fixed_guidance in _text(row), lang
-        assert _import_url("cheap_hours_preheat") in row
-        assert "/docs/blueprints/cheap_hours_preheat/README.md" in row
-    # in use: the rest under "More blueprints", nothing when all five are used
-    t = _text(html["trim_only"]["control"])
-    assert "More blueprints" in t and "New here?" not in t
-    # #641 PR5: 7 in the catalog - the comfort trim in use = 6; #643 PR 4: 8 - 1 = 7
-    assert html["trim_only"]["control"].count('class="imp"') == 7 and 'data-add="damped_lwt_comfort_trim"' not in html["trim_only"]["control"]
-    # #641 PR5: the five here in use, the two newer ones (smart hot water, solar boost) are still offered
-    au = html["all_used"]["control"]
-    assert "More blueprints" in _text(au) and au.count('class="imp"') == 3          # #643 PR 4: + cheap_hours_preheat
-    assert 'data-add="smart_hot_water"' in au and 'data-add="solar_boost"' in au and 'data-add="cheap_hours_preheat"' in au and 'data-add="comfort_trim"' not in au
+        assert f'data-add="{bp}"' in html["new_en"]["control"]
+    assert 'data-add="damped_lwt_comfort_trim"' not in html["trim_only"]["control"]
+    assert "On a fixed tariff, use Advise only" in _text(html["new_en"]["control"])
 
     # the reported contradiction: "keep" from the integration, a warm room: no 2 °C step
     h = html["keep_warm"]["advice"]

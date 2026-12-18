@@ -52,6 +52,7 @@ def main():
             "--timeout=180",
             "--tb=short",
             "tests/ha_integrity.py",
+            *(["tests/test_standalone_control.py"] if phase == "upgrade" else []),
         ]
     )
     if code or phase != "restart":

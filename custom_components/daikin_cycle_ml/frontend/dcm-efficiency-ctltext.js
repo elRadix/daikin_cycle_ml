@@ -296,21 +296,21 @@
   /* #645 PR2: the advice list of the Control tab */
   const ADV = {
     en: { title: "Advice", none: "no advice now ({why})", when: "best time {t}", saves: "saves {v}", lost: "lost {v}", conf: "confidence {c}",
-      cl: { high: "high", medium: "medium", low: "low" }, until: "until {t}", comfort: "Comfort: {v}", dismiss: "Dismiss", apply: "Apply", now: "now", approved: "Approved: the blueprint applies it on its next run", open: "Open the automation",
+      cl: { high: "high", medium: "medium", low: "low" }, until: "until {t}", comfort: "Comfort: {v}", dismiss: "Dismiss", apply: "Apply", now: "now", approved: "Approved", open: "Open the automation",
       week: "This week", s_n: "{n} advice, {fol} followed, {dis} dismissed", s_right: "right {r} of {s} ({p} %)", s_saved: "estimated savings {v}", s_missed: "estimated missed savings {v}",
-      help: "A blueprint in Advise mode writes nothing: it says what it would do and is scored afterwards. Dismissed advice is still scored. In Ask mode, Apply lets it do that step." },
+      help: "A blueprint in Advise mode writes nothing: it says what it would do and is scored afterwards. Dismissed advice is still scored. Manage control in Planner." },
     nl: { title: "Advies", none: "nu geen advies ({why})", when: "beste moment {t}", saves: "bespaart {v}", lost: "verloren {v}", conf: "zekerheid {c}",
-      cl: { high: "hoog", medium: "middel", low: "laag" }, until: "tot {t}", comfort: "Comfort: {v}", dismiss: "Negeren", apply: "Toepassen", now: "nu", approved: "Goedgekeurd: de blueprint voert het uit bij de volgende run", open: "Automatisering openen",
+      cl: { high: "hoog", medium: "middel", low: "laag" }, until: "tot {t}", comfort: "Comfort: {v}", dismiss: "Negeren", apply: "Toepassen", now: "nu", approved: "Goedgekeurd", open: "Automatisering openen",
       week: "Deze week", s_n: "{n} adviezen, {fol} opgevolgd, {dis} genegeerd", s_right: "{r} van {s} juist ({p} %)", s_saved: "geschat bespaard {v}", s_missed: "geschat gemist {v}",
-      help: "Een blueprint in de modus Adviseren schrijft niets: hij zegt wat hij zou doen en wordt achteraf beoordeeld. Genegeerd advies wordt ook beoordeeld. In de modus Vragen laat Toepassen hem die stap uitvoeren." },
+      help: "Een blueprint in de modus Adviseren schrijft niets: hij zegt wat hij zou doen en wordt achteraf beoordeeld. Genegeerd advies wordt ook beoordeeld. Beheer de regeling in Planner." },
     fr: { title: "Conseils", none: "pas de conseil maintenant ({why})", when: "meilleur moment {t}", saves: "économise {v}", lost: "perdu {v}", conf: "confiance {c}",
-      cl: { high: "élevée", medium: "moyenne", low: "faible" }, until: "jusqu'à {t}", comfort: "Confort : {v}", dismiss: "Ignorer", apply: "Appliquer", now: "maintenant", approved: "Approuvé : le blueprint l'applique à sa prochaine exécution", open: "Ouvrir l'automatisation",
+      cl: { high: "élevée", medium: "moyenne", low: "faible" }, until: "jusqu'à {t}", comfort: "Confort : {v}", dismiss: "Ignorer", apply: "Appliquer", now: "maintenant", approved: "Approuvé", open: "Ouvrir l'automatisation",
       week: "Cette semaine", s_n: "{n} conseils, {fol} suivis, {dis} ignorés", s_right: "{r} sur {s} justes ({p} %)", s_saved: "économies estimées {v}", s_missed: "économies manquées estimées {v}",
-      help: "Un blueprint en mode Conseiller n'écrit rien : il dit ce qu'il ferait et il est évalué ensuite. Un conseil ignoré est quand même évalué. En mode Demander, Appliquer lui fait faire cette étape." },
+      help: "Un blueprint en mode Conseiller n'écrit rien : il dit ce qu'il ferait et il est évalué ensuite. Un conseil ignoré est quand même évalué. Gérez le contrôle dans Planner." },
     it: { title: "Consigli", none: "nessun consiglio ora ({why})", when: "momento migliore {t}", saves: "risparmia {v}", lost: "risparmio perso stimato {v}", conf: "affidabilità {c}",
-      cl: { high: "alta", medium: "media", low: "bassa" }, until: "fino alle {t}", comfort: "Comfort: {v}", dismiss: "Ignora", apply: "Applica", now: "ora", approved: "Approvato: il blueprint lo applica alla prossima esecuzione", open: "Apri l'automazione",
+      cl: { high: "alta", medium: "media", low: "bassa" }, until: "fino alle {t}", comfort: "Comfort: {v}", dismiss: "Ignora", apply: "Applica", now: "ora", approved: "Approvato", open: "Apri l'automazione",
       week: "Questa settimana", s_n: "{n} consigli, {fol} seguiti, {dis} ignorati", s_right: "{r} su {s} giusti ({p} %)", s_saved: "risparmio stimato {v}", s_missed: "risparmio perso stimato {v}",
-      help: "Un blueprint in modalità Consiglia non scrive nulla: dice cosa farebbe e viene valutato dopo. Anche un consiglio ignorato viene valutato. In modalità Chiedi, Applica gli fa eseguire quel passo." },
+      help: "Un blueprint in modalità Consiglia non scrive nulla: dice cosa farebbe e viene valutato dopo. Anche un consiglio ignorato viene valutato. Gestisci il controllo in Planner." },
   };
   for (const [lang, a] of Object.entries(ADV)) T[lang].adv = a;
   /* #639 PR3: gain per blueprint since it started */
