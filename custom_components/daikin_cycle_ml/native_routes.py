@@ -4,12 +4,13 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
+from homeassistant.components.water_heater import WaterHeaterEntityFeature
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from . import emhass_loop
-from .engine import dhw_move
+from .engine import dhw_boost, dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
 from .engine.native_heat_plan import Frame
@@ -45,7 +46,14 @@ def channels(item: FeatureCopy, cycle: State, coordinator: Any) -> tuple[str, st
             require(schedules, "schedule_unavailable")
             assert schedules
             return "onecta", "schedule", (schedules[0],)
-        return "espaltherma_v2", "target", (controls["espaltherma_v2"]["dhw_target"],)
+        choices = [(backend, method, (entity,)) for backend, method, key in (
+            ("p1p2", "switch", "dhw_boost"), ("espaltherma_v2", "target", "dhw_target"),
+            ("onecta", "performance", "dhw"))
+            if p["method"] in ("auto", method) and (entity := (controls.get(backend) or {}).get(key))]
+        require(len(choices) == 1 and not (p["method"] == "auto" and choices[0][1] == "performance"
+                                         and (controls.get("espaltherma_v2") or {}).get("dhw_boost")),
+                "ambiguous_target")
+        return choices[0]
     roles = {"offset": "lwt_offset", "room": "room_climate"}
     if name == ROOM:
         roles = {"climate": "room_climate", "switch": "heat_pump_switch"}
@@ -128,6 +136,12 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
         require(state and state.state not in ("unknown", "unavailable"), "target_offline")
         assert state
         times.append(feedback.last_reported.timestamp())
+        if route.role == "performance":
+            modes = state.attributes.get("operation_list")
+            features = state.attributes.get("supported_features")
+            require(isinstance(features, int) and features & WaterHeaterEntityFeature.OPERATION_MODE
+                    and isinstance(modes, (list, tuple)) and "heat_pump" in modes
+                    and "performance" in modes, "unsupported_operation")
         if route.role == "schedule":
             value: Any = feedback.attributes["schedules"]
         elif route.role in ("offset", "room", "target", "curve"):
@@ -160,11 +174,26 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         sample: Any = water.get("tank_sample_ts")
         c = replace(c, reserve_clear=peak and water.get("status") == "enough" and finite(sample)
                     and 0 <= now - sample <= 120)
-        if dhw_revision is not None:
-            tank_slot = emhass_loop.tank_window(coordinator, item.entry, dhw_revision, now)
-            if (not tank_slot or c.role != "target" or not c.reserve_clear
-                    or not finite(water.get("tank_c")) or (auto.get("dhw_move") or {}).get("active")):
+        mode_boost = c.role in ("switch", "performance")
+        if dhw_revision is not None or mode_boost:
+            tank_slot = emhass_loop.tank_window(coordinator, item.entry, dhw_revision or "", now)
+            temp = water.get("tank_c")
+            if (not tank_slot or not (mode_boost or c.role == "target") or not c.reserve_clear
+                    or temp is None or not finite(temp) or not 0 <= temp <= 70
+                    or (auto.get("dhw_move") or {}).get("active")):
                 return replace(c, veto="emhass_dhw_waiting")
+            if mode_boost:
+                # The device enforces this limit. A boolean boost command
+                # cannot lower it to match a more conservative solver plan.
+                limit = c.boost_limit_c
+                if (limit is None or not finite(limit) or not 30 <= limit <= tank_slot.limit
+                        or (c.backend == "p1p2" and not 0 <= budget <= 100)):
+                    return replace(c, veto="emhass_dhw_limits")
+                if temp >= limit - dhw_boost.HOT_MARGIN_K:
+                    return replace(c, veto="emhass_dhw_satisfied")
+                opportunity = Opportunity(c.backend, c.role, limit, 30, limit, tank_slot.start, tank_slot.end,
+                                          "boost", True, peak, tank_c=temp, bridge_budget=budget)
+                return replace(c, slot=opportunity, tank_request=f"{tank_slot.key}|{float(limit)}")
             ceiling = min(float(target.attributes["max"]), tank_slot.limit)
             # Round down to the actual RAM target grid, never above the
             # approved solver limit. Device minimum anchors the grid.

@@ -208,3 +208,64 @@ class Cloud:
             and self.entity.native_unit_of_measurement == "°C"
         )
         return self.entity.native_value
+
+
+class CloudTank(Cloud):
+    """Keep the upstream Onecta entity and typed client, with a separate polled resource."""
+
+    def __init__(self, tmp):
+        super().__init__(tmp)
+        self.tank = next(p for p in self.device["managementPoints"] if "powerfulMode" in p and
+                         p["embeddedId"] == "domesticHotWaterTank")
+        self.boost_url = (
+            f"/v1/gateway-devices/{self.device['_id']}/management-points/"
+            f"{self.tank['embeddedId']}/characteristics/powerfulMode"
+        )
+
+    async def request(self, method, url, **kw):
+        if method == "GET":
+            return await super().request(method, url, **kw)
+        assert method == "PATCH" and url == self.boost_url
+        assert kw["json_data"]["value"] in ("off", "on")
+        self.tank["powerfulMode"]["value"] = kw["json_data"]["value"]
+
+    async def poll(self):
+        from custom_components.daikin_onecta.water_heater import DaikinWaterTank
+
+        gateway = (await self.client.get_gateway_devices())[0]
+        coordinator = SimpleNamespace(
+            data={gateway.id: gateway},
+            async_execute_command=self.execute,
+            async_update_listeners=lambda: None,
+        )
+        self.entity = DaikinWaterTank(gateway, coordinator, self.tank["embeddedId"])
+        assert {"heat_pump", "performance"} <= set(self.entity.operation_list)
+        assert self.tank["onOffMode"]["value"] == "on"
+        return self.entity.current_operation
+
+    async def apply(self, call):
+        assert call.domain == "water_heater" and call.service == "set_operation_mode"
+        await self.entity.async_set_operation_mode(call.data["operation_mode"])
+        return await self.poll()
+
+
+class BusTank:
+    """Check both upstream discovery payloads and simulate a separate bus mode report."""
+
+    def __init__(self, tmp):
+        root = source("P1P2MQTT") / "examples/P1P2MQTT-bridge"
+        text = (root / "P1P2_ParameterConversion.h").read_text()
+        block = text.split('KEY("DHW_Boost");', 1)[1].split("VALUE_flag8;", 1)[0]
+        assert "HADEVICE_SWITCH;" in block and "Control_Function" in block
+        self.commands = re.search(r'HADEVICE_SWITCH_PAYLOADS\("([^"]+)", "([^"]+)"\)', block).groups()
+        self.status = 0
+
+    async def poll(self):
+        return "on" if self.status & 2 else "off"
+
+    async def apply(self, call):
+        assert call.domain == "switch" and call.service in ("turn_off", "turn_on")
+        on = call.service == "turn_on"
+        assert self.commands[int(on)] == ("E35004801 35004601" if on else "E35004800 35004600")
+        self.status = 2 if on else 0
+        return await self.poll()

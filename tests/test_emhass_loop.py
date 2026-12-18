@@ -104,10 +104,15 @@ async def test_loop_wizard(hass, freezer, monkeypatch):
         await ui.save(hass, entry, cfg)
     cfg["shared"]["binding"] = binding
     wire.side_effect = [CONFIG, run, packet, run]
-    await check.store(hass, entry.entry_id).async_save(dict(
-        revision=cfg["revision"], action=run["action"], issued=check._utc_epoch(run["timestamp"]),
-        previous="", signature=sig,
-    ))
+    await check.store(hass, entry.entry_id).async_save(
+        dict(
+            revision=cfg["revision"],
+            action=run["action"],
+            issued=check._utc_epoch(run["timestamp"]),
+            previous="",
+            signature=sig,
+        )
+    )
     hass.data.setdefault(check.STATE, {})[entry.entry_id] = "pending"
     bridge = api.Bridge(hass, entry.entry_id, cfg)
     report = await bridge.update(None)
@@ -115,9 +120,10 @@ async def test_loop_wizard(hass, freezer, monkeypatch):
     assert report["plan"][0]["room_peak_c"] == 20
     assert report["plan"][0]["tank_limit_c"] == 54
     from copy import deepcopy
+
     ambiguous = deepcopy(CONFIG)
     ambiguous["heat_topology"]["storage"].append(dict(id="other"))
-    ambiguous["heat_topology"]["flows"].append({"from":"hp","to":"other"})
+    ambiguous["heat_topology"]["flows"].append({"from": "hp", "to": "other"})
     wire.side_effect = [ambiguous]
     with pytest.raises(ValueError, match="single tank"):
         await ui.review(hass, entry, DATA | dict(execute_dhw=True))
@@ -374,23 +380,7 @@ async def test_tank_execution(hass, tmp_path, freezer, mode):
     from tests.test_1086_live_routes import site, HOT, async_mock_service
 
     s = await site(hass, tmp_path, freezer, HOT, mode)
-    s.runtime.entry.options = OPTIONS | {loop.DHW: "r"}
-    coord = s.coordinator
-    now = time.time()
-    report = matched(s.runtime.entry, now)
-    slot = report["plan"][0]
-    slot.update(heating_watts=0, tank_watts=1200, tank_limit_c=54)
-    if path := os.getenv("PUMP_REPLAY"):
-        solved = next(
-            row
-            for row in json.loads(Path(path).read_text())
-            if row["tank_watts"] >= 200 and row["heating_watts"] == 0
-        )
-        slot.update({key: solved[key] for key in ("watts", "tank_watts", "tank_limit_c")})
-    mapping = dict(tank_load=3, other_hp_loads=[3], execute_dhw=True, step_seconds=1800)
-    cfg = dict(revision="r", shared=dict(mode="enrich", mapping=mapping, nco=True))
-    coord.emhass_active_bridge = SimpleNamespace(closed=False, cfg=cfg)
-    coord.emhass_report = report
+    coord, now, report, slot = tank_plan(s)
     # A qualified imported Extra route, no local boost request.
     auto = dict(s.cycle.attributes["automation"], dhw_boost={"want": False})
     hass.states.async_set("sensor.cycle", "ready", dict(s.cycle.attributes, automation=auto))
@@ -453,6 +443,7 @@ async def test_tank_execution(hass, tmp_path, freezer, mode):
     assert await s.scan() == "sending"
     assert calls[0].data["value"] == 54
     from custom_components.daikin_cycle_ml.native_device import enroll_trim, Blocked
+
     s.runtime.journal = s.journal
     with pytest.raises(Blocked, match="hot_water_pending"):
         await enroll_trim(s, "")
@@ -473,3 +464,171 @@ async def test_tank_execution(hass, tmp_path, freezer, mode):
     report["generated"] += 1
     assert await s.scan() == "already_applied"
     assert len(calls) == 2
+
+
+def tank_plan(s):
+    s.runtime.entry.options = OPTIONS | {loop.DHW: "r"}
+    coord = s.coordinator
+    now = time.time()
+    report = matched(s.runtime.entry, now)
+    slot = report["plan"][0]
+    slot.update(heating_watts=0, tank_watts=1200, tank_limit_c=54)
+    if path := os.getenv("PUMP_REPLAY"):
+        solved = next(
+            row
+            for row in json.loads(Path(path).read_text())
+            if row["tank_watts"] >= 200 and row["heating_watts"] == 0
+        )
+        slot.update({key: solved[key] for key in ("watts", "tank_watts", "tank_limit_c")})
+    mapping = dict(tank_load=3, other_hp_loads=[3], execute_dhw=True, step_seconds=1800)
+    cfg = dict(revision="r", shared=dict(mode="enrich", mapping=mapping, nco=True))
+    coord.emhass_active_bridge = SimpleNamespace(closed=False, cfg=cfg)
+    coord.emhass_report = report
+    return coord, now, report, slot
+
+
+@pytest.mark.parametrize("backend", ["p1p2", "onecta"])
+@pytest.mark.parametrize("mode", ["ask", "act"])
+async def test_tank_mode(hass, tmp_path, freezer, monkeypatch, backend, mode):
+    await exercise_tank_mode(hass, tmp_path, freezer, monkeypatch, backend, mode)
+
+
+async def exercise_tank_mode(hass, tmp_path, freezer, monkeypatch, backend, mode, device=None):
+    """Use the signed relay and an independent readback for both mode changes."""
+    from tests.test_1086_device_reports import reporter, tick, async_mock_service, HOT
+    from tests.test_1086_fleet import CASES
+    from custom_components.daikin_cycle_ml import control, native_routes
+    from custom_components.daikin_cycle_ml.native_provider import Blocked
+    from dataclasses import replace
+
+    bus = backend == "p1p2"
+    role = "switch" if bus else "performance"
+    entity = "switch.dhw_dhw_boost" if bus else "water_heater.dhw"
+    base, active = ("off", "on") if bus else ("heat_pump", "performance")
+    if device:
+        assert await device.poll() == base
+    prefs = dict(strategy="extra", method=role if mode == "ask" else "auto")
+    monkeypatch.setitem(CASES, HOT, (prefs, backend, role, (entity,), (base,), (active,)))
+    s = await reporter(hass, tmp_path, freezer, HOT, mode)
+    s.pin["ram_only"] = False
+    s.save()
+    assert s.scope["role"] == role
+    assert s.scope["source"] == ("bus_receive" if bus else "gateway_poll")
+    assert control._target(HOT, prefs, s.cycle.attributes["controls"]) == entity
+    coord, now, report, slot = tank_plan(s)
+    probe = coord.dhw_usage["comfort_plan"]
+    sequence = 0
+
+    async def send(value=base, limit=52, error=None, **options):
+        nonlocal sequence
+        sequence += 1
+        tick(s, freezer)
+        s.publish([value])
+        if limit is not None:
+            options["boost_limit_c"] = limit
+        await s.call(await s.packet(sequence, value, **options), error)
+
+    def approve():
+        offer = s.owner.answer(dict(feature=HOT, action="function_status"))
+        s.owner.answer(dict(feature=HOT, action="function_approve", ticket=offer["ticket"]))
+
+    if bus:
+        start = async_mock_service(hass, "switch", "turn_on")
+        stop = async_mock_service(hass, "switch", "turn_off")
+    else:
+        start = stop = async_mock_service(hass, "water_heater", "set_operation_mode")
+        hass.states.async_set(entity, base, dict(operation_list=["heat_pump"]))
+        assert await s.scan() == "unsupported_operation"
+        s.publish([base])
+        assert await s.scan() == "qualification_required"
+    disable = async_mock_service(hass, "automation", "turn_off")
+    await send(limit=True, error="invalid_boost_limit")
+    await send(limit=None)
+    assert await s.scan() == "fresh_reports_required"
+    await send(limit=None)
+    assert await s.scan() == "emhass_dhw_limits"
+    await send(limit=55)
+    assert await s.scan() == "emhass_dhw_limits"
+    await send(active)
+    assert await s.scan() == "emhass_dhw_waiting"
+    if not bus:
+        await send("off")
+        assert await s.scan() == "emhass_dhw_waiting"
+    await send(disinfection_clear=False)
+    assert await s.scan() == "disinfection_unverified"
+    await send()
+    if bus:
+        hass.states.async_set("number.budget", "11")
+        assert await s.scan() == "not_ready"
+        hass.states.async_set("number.budget", "100")
+    elif mode == "act":
+        cycle = SimpleNamespace(
+            attributes={
+                "controls": dict(
+                    s.cycle.attributes["controls"], p1p2={"dhw_boost": "switch.duplicate"}
+                )
+            }
+        )
+        with pytest.raises(Blocked, match="ambiguous_target"):
+            native_routes.channels(s.item, cycle, coord)
+    del s.runtime.entry.options[loop.DHW]
+    assert await s.scan() == "emhass_dhw_waiting"
+    s.runtime.entry.options[loop.DHW] = "r"
+    probe["tank_sample_ts"] = now - 121
+    assert await s.scan() == "emhass_dhw_waiting"
+    probe["tank_sample_ts"] = now
+    probe["tank_c"] = 49
+    assert await s.scan() == "emhass_dhw_satisfied"
+    probe["tank_c"] = 40
+    slot["heating_watts"] = 10
+    assert await s.scan() == "emhass_dhw_waiting"
+    slot["heating_watts"] = 0
+    assert not disable and not start
+    assert await s.scan() == "disabling"
+    s.legacy("off")
+    assert await s.scan() == "native"
+    condition = s.owner.adapters[HOT].read().conditions
+    from custom_components.daikin_cycle_ml.native_actions import plan
+
+    assert not plan(s.item, replace(condition, tank_request=""), time.time())
+    if mode == "ask":
+        assert (await s.scan()).startswith("ask:")
+        approve()
+        await send(limit=53)
+        assert (await s.scan()).startswith("ask:")
+        assert not start
+        approve()
+    assert await s.scan() == "sending"
+    assert len(start) == 1
+    assert start[0].data == (
+        {"entity_id": entity} if bus else {"entity_id": entity, "operation_mode": active}
+    )
+    assert await s.scan() == "waiting_readback"
+    # Optimistic state alone never confirms an effect.
+    s.publish([active])
+    assert await s.scan() == "field_observation_changed"
+    limit = 53 if mode == "ask" else 52
+    observed = await device.apply(start[0]) if device else active
+    assert observed == active
+    await send(observed, limit)
+    assert await s.scan() == "confirmed"
+    assert await s.scan() == "holding"
+    if mode == "ask":
+        coord.emhass_report = None
+        assert (await s.scan()).startswith("ask:")
+        approve()
+    else:
+        probe["tank_c"] = 49
+    assert await s.scan() == "returning"
+    assert len(stop) == (1 if bus else 2)
+    assert stop[-1].data == (
+        {"entity_id": entity} if bus else {"entity_id": entity, "operation_mode": base}
+    )
+    restored = await device.apply(stop[-1]) if device else base
+    assert restored == base
+    await send(restored)
+    assert await s.scan() == "confirmed"
+    coord.emhass_report = report
+    probe["tank_c"] = 40
+    report["generated"] += 1
+    assert await s.scan() == "already_applied"

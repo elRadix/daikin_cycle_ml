@@ -195,6 +195,8 @@ async def advance(journal: Journal, name: str, port: Port, now: float, live: Evi
     if phase == "restored":
         return "restored"
     if phase == "legacy":
+        if name == HOT and c.role in ("switch", "performance") and not plan(item, c, now):
+            return c.veto or "emhass_dhw_waiting"
         if name == HOT and live.conditions.veto.startswith("emhass_dhw_"):
             return live.conditions.veto
         require(profile["source"] == "imported" and not profile["reason"]
@@ -274,7 +276,8 @@ async def execute(live: Evidence, item: FeatureCopy, state: State, port: Port, n
         release = live.return_due or (state.until > 0 and now >= state.until)
         if name == HOT and state.last.startswith("tank:"):
             release = (release or state.last != c.tank_request or
-                       (c.slot is not None and c.slot.tank_c is not None and c.slot.tank_c >= state.changes[0]["after"]))
+                       (c.role == "target" and c.slot is not None and c.slot.tank_c is not None
+                        and c.slot.tank_c >= state.changes[0]["after"]))
         if name == GUARD:
             release = not c.frame.learning and c.settled
         if name == ROOM:

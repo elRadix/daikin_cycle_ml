@@ -934,7 +934,7 @@
                     "nco": "Autoriser seulement les corrections approuvées conformes au plan. Sans données, les nouvelles corrections sont bloquées.",
                     "closed_loop": "Activez aussi la limitation native. Une correction de 1 K exige que puissance et confort concordent. Ask exige une approbation. Act peut rétablir la valeur automatiquement.",
                     "proactive": "Nécessite la régulation NCO. Autorise 1 K sous la consigne ambiante si la prévision laisse une marge.",
-                    "execute_dhw": "Activez l’enrichissement, l’eau chaude et la limitation native. ESPAltherma v2 avec le profil Extra uniquement.",
+                    "execute_dhw": "Activez l’enrichissement, l’eau chaude et la limitation native. Utilisez Extra avec ESPAltherma v2, P1/P2 ou Onecta. P1/P2 et Onecta exigent une limite de chauffe vérifiée.",
                     "power": "Choisissez le capteur en W ou kW du même appareil que le compteur dédié.",
                     "legacy_index": "Uniquement pour Thermal battery. Numérotation à partir de zéro. Seul le rendement change.",
                     "profile": "Nécessite un ballon sans profil de demande et l’eau chaude activée. Utilise 48 demi-heures."

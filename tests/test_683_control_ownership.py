@@ -215,3 +215,19 @@ def test_shared_offset_mapping_does_not_link_two_units(hass: HomeAssistant) -> N
     assert instances[B]["targets"] == {other}
     assert instances[shared]["targets"] == {OFFSET}
     assert not ct.to_turn_off(instances, B)
+
+
+def test_solar_and_extra_compete_for_onecta_dhw(hass: HomeAssistant) -> None:
+    from custom_components.daikin_cycle_ml.native_profiles import competing
+
+    heater = "water_heater.dhw"
+    _sensor(hass, "sensor.hp", "unit", {"onecta": {"dhw": heater, "lwt_offset": OFFSET}})
+    hass.states.async_set(heater, "heat_pump", {"operation_list": ["heat_pump", "performance"]})
+    _add(hass, [(A, "smart_hot_water", {"dcm_sensor": "sensor.hp", "strategy": "extra"}),
+                (B, "solar_boost", {"dcm_sensor": "sensor.hp"})])
+    found = control.discover_instances(hass)
+    assert found[A]["target_unique_entry"] == "unit"
+    assert found[A]["targets"] == found[B]["targets"] == {heater}
+    assert competing(A, found)
+    hass.states.async_set(heater, "heat_pump", {"operation_list": ["heat_pump"]})
+    assert control.discover_instances(hass)[B]["target"] == OFFSET
