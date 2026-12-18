@@ -320,6 +320,9 @@
     "recompute_building": {
       "service": "mdi:home-search-outline"
     },
+    "emhass_runtime": {
+      "default": "mdi:heat-pump"
+    },
     "get_card_setup": {
       "service": "mdi:card-search-outline"
     },

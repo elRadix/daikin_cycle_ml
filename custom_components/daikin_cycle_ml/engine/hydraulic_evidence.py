@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeGuard
 
 from ..const import (
     ATTR_3WAY_VALVE, ATTR_BOILER_DHW_DEMAND, ATTR_BOILER_OPERATION_DEMAND,
@@ -24,7 +24,7 @@ COMPARE = 600
 ROLES = ("flow", "supply", "return", "operation", "meter")
 
 
-def _number(value: Any, low: float, high: float) -> bool:
+def _number(value: Any, low: float, high: float) -> TypeGuard[float | int]:
     return type(value) in (float, int) and low < value <= high
 
 
@@ -43,6 +43,37 @@ def _heating(snap: DataSnapshot, acquired: float) -> bool:
         and (a.get(ATTR_3WAY_VALVE) is False or a.get(ATTR_3WAY_VALVE) == "Off:Space")
         and all(a.get(k) is False for k in inactive)
     )
+
+
+class FlowWatermark:
+    """Reject changed flow under a reused acquisition timestamp, even while frozen."""
+
+    def __init__(self) -> None:
+        self.last: tuple[tuple[str, str], float, float | None] | None = None
+
+    def qualify(self, snap: DataSnapshot, source: str, raw: Any) -> Any:
+        if not isinstance(raw, Mapping) or raw.get("source") != source:
+            return raw
+        epoch = raw.get("epoch")
+        stamp = raw.get("flow_ts")
+        flow = snap.attrs.get(ATTR_FLOW_SENSOR)
+        now = snap.last_sample_ts
+        if not isinstance(epoch, str) or not epoch.strip():
+            return {**raw, "flow_ts": None}
+        if not _number(stamp, now - MAX_AGE, now) or not _number(flow, -1, 1000) or flow < 0:
+            return raw
+        identity = (source, epoch)
+        previous = self.last
+        if previous is None or previous[0][0] != source or stamp > previous[1]:
+            self.last = (identity, stamp, flow)
+            return raw
+        if identity != previous[0]:
+            return {**raw, "flow_ts": None}
+        if stamp == previous[1]:
+            if flow == previous[2]:
+                return raw
+            self.last = (identity, stamp, None)
+        return {**raw, "flow_ts": None}
 
 
 class Window:

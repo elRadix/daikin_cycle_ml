@@ -30,6 +30,12 @@ All notable changes to this project are documented here. The format is based on
 - Accept verified EMHASS day-ahead grids over daylight-saving transitions
   and match meter intervals to the plan’s actual time boundaries (#1303).
 
+- Keep canonical P1/P2 hybrid phase evidence fresh when Home Assistant
+  receives an identical, non-retained report for the exact selected role
+  without rewriting its entity state (#1138).
+- Do not show a new zero-flow verdict when a partial hydraulic reading changes
+  the flow value but reuses an older acquisition timestamp (#1173).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed
