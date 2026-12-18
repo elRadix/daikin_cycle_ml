@@ -119,8 +119,8 @@ async def review(runtime: Any) -> dict[str, Any]:
                     and not runtime.status.get("recovery_pending") and not runtime.inhibit, "pending")
             _, since, expires = current(runtime, FEATURE, route.binding, pins)
             site = Provider(runtime, row, "", route.sensors[0], standby=True)
-            require(scope(site) == route.binding and runtime.hass.states.is_state(
-                site.selected.automation_id, "off" if row.phase == "active" else "on"), "changed")
+            require(scope(site) == route.binding and (row.native or runtime.hass.states.is_state(
+                site.selected.automation_id, "off" if row.phase == "active" else "on")), "changed")
             site.measure()
             report = verify_trim(site)
             events = await run(history, runtime.journal, field.pins[FEATURE][1])

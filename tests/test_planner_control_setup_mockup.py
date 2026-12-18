@@ -62,7 +62,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           if (m.action === "read_profiles" || m.action === "save_profile") {
             return {revision:m.action === "save_profile" ? 5 : 4, profiles:{damped_lwt_comfort_trim:{
               fields, values:m.values || {follow_room_setpoint:true,target_temp:21,deadband:.3,min_offset:-2,max_lwt:42},
-              source:"imported", scope:"bound", eligibility:"verified_settings", mode:m.mode || "advise",
+              source:window.fresh ? "native" : "imported", scope:"bound", eligibility:"verified_settings", mode:m.mode || "advise",
               effective:m.mode || "advise"
             }},review:{}};
           }
@@ -169,6 +169,7 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         const native_control = {mode:"off",phase:"monitoring",settings_status:"ready",features:[],
           preferences:{imported:0,deferred:{}},migration_phases:{},planner_api:1,field_api:1};
         window.calls = [];
+        window.fresh = true;
         card.hass = {...hass,states:{...hass.states,[control]:{...old,state:"manual",
           last_updated:"2026-12-17T22:00:00Z",attributes:{native_control}}}};
       }, D);
@@ -177,6 +178,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
       assert.equal(await p.locator('[data-pc-disclosure="legacy"],[data-pc-blueprint],[data-pc-handoff]').count(),0);
       await edit.click();
       await editor.getByRole("heading", {name:"Comfortbijsturing",exact:true}).waitFor();
+      await editor.getByRole("button",{name:"Automatisch",exact:true}).click();
+      await editor.getByText(/14 dagen advies/).waitFor();
+      await editor.getByRole("button",{name:"Instellingen opslaan"}).click();
+      await editor.getByText("Instellingen opgeslagen",{exact:true}).waitFor();
+      assert.equal(await p.evaluate(() => calls.find(m => m.action === "save_profile").mode),"act");
+      assert(!await p.evaluate(() => calls.some(m => m.action === "select_act")));
       assert.equal(await p.evaluate(() => calls.some(m => m.type.startsWith("blueprint/") ||
         m.type === "daikin_cycle_ml/planner_automation")),false);
       assert.deepEqual(errors,[]);

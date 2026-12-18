@@ -64,6 +64,8 @@ async def administer(runtime: NativeRuntime, user: str, msg: dict[str, Any]) -> 
                     "ticket": digest(row.bytestring())[:32], "baseline": mandate.baseline,
                     "feedback": mandate.sensor, "autonomous": "stopping" if mandate.stopping else
                     runtime.status.get("autonomous", "checking"), "reason": runtime.status.get("reason")}
+        if row.native:
+            raise Blocked("use_planner_control")
         if action == "review":
             require(row.phase in ("shadow", "restored") and not row.command and msg.get("feedback"),
                     "feedback_required_or_busy")
@@ -132,7 +134,7 @@ def _measured(value: Any) -> float:
     vol.Optional("revision"): vol.All(int, vol.Range(min=0)),
     vol.Optional("feature"): str,
     vol.Optional("scope"): str,
-    vol.Optional("mode"): vol.In(("off", "advise")),
+    vol.Optional("mode"): vol.In(("off", "advise", "act")),
     vol.Optional("values"): dict,
     vol.Optional("feedback"): cv.entity_id,
     vol.Optional("ticket"): vol.All(str, vol.Length(min=32, max=32)),

@@ -27,6 +27,32 @@ save its advice preferences and verify the effective mode. Existing automation
 details appear only for linked installations. If a function
 needs an existing profile that you do not have, leave it off.
 
+## Automatic Comfort Trim on a new installation
+
+1. Open **Planner → Control → Comfort Trim**. Set a fixed room target, deadband,
+   adjustment limits and cooldown. Start with **Advise**. No blueprint or EMHASS
+   installation is required.
+2. Check the room sensor, published heat-loss model and backtest. Allow at least
+   14 days of observations on the same settings and main zone. DCM checks whether
+   a room deviation persists 30–60 minutes later. A gap over one day restarts
+   the observation period.
+3. Pair one supported control route with independent feedback. Set up a
+   [trusted gateway](roadmap/NC_DEVICE_REPORTS.md) for signed device reports.
+   Stock HA entities alone cannot meet this requirement. Leave other controllers
+   for the same setting off.
+4. Save **Automatic**. This requests Act and keeps the profile in advice mode
+   until an administrator confirms in **Control**. Wait for fresh reports,
+   review the exact target and current value, then authorize automatic control
+   while you can observe the first adjustment and return.
+5. Check the [nine safety checks](#what-are-the-nine-safety-checks) before
+   leaving the system unattended. **Stop automatic control** before editing.
+   After an interruption, check the device locally. DCM retains any open change
+   and blocks replay. If asked, restore the original value locally, wait for
+   fresh reports and confirm recovery in Control.
+
+Only Comfort Trim offers this new-installation path. ESPAltherma v1 remains
+read-only. Existing installations with a linked automation follow the handover below.
+
 ## Existing installations
 
 **Already using a blueprint?** Keep it in place while you review **Control**.

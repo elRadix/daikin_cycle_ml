@@ -367,12 +367,15 @@
         const row = profiles[feature];
         if (!row) { field("button",w[5]).onclick = () => this.load(); return; }
         const isTrim = feature === trim, summary = review?.coordination || {};
+        const policy = permissions[language] || permissions.en;
+        const canRequest = isTrim && row.source === "native" && !row.reason;
+        const modeName = value => value === "act" ? policy[1] : value === "advise" ? w[2] : w[1];
         const words = window.DaikinPlannerCardParts?.control?.detailText;
         const l = words?.[language] || words?.en;
         if (isTrim) add(card, "span", text[1]);
         const status = add(card, "div");
         status.className = "pf-toolbar";
-        add(status, "small", text[20] + " · " + (row.effective === "advise" ? w[2] : w[1]));
+        add(status, "small", text[20] + " · " + (modeName(row.effective)));
         add(status, "small", row.source === "imported" ? text[4] : row.eligibility === "verified_settings" ? text[24] : text[23]);
         if (this.view.ownership) {
           const owner = this.view.ownership;
@@ -396,9 +399,10 @@
         mode.setAttribute("aria-label", "Mode");
         add(mode,"option",w[1]).value = "off";
         add(mode,"option",w[2]).value = "advise";
+        if (canRequest) add(mode,"option",policy[1]).value = "act";
         mode.value = row.mode;
         if (this.fixedFeature) {
-          const policy = permissions[language] || permissions.en;
+          const modes = ["off", "advise", null, canRequest ? "act" : null];
           mode.hidden = true;
           const choices = add(modem, "div");
           choices.className = "pf-modes";
@@ -408,20 +412,28 @@
           const buttons = labels.map((label, index) => {
             const b = field("button", label, choices);
             b.type = "button";
-            b.disabled = index > 1;
-            if (index < 2) b.onclick = () => {
-              mode.value = index ? "advise" : "off";
+            b.disabled = !modes[index];
+            if (modes[index]) b.onclick = () => {
+              mode.value = modes[index];
               updateMode();
             };
             return b;
           });
           function updateMode() {
-            buttons.slice(0,2).forEach((b, i) => b.setAttribute("aria-pressed", String(mode.value === (i ? "advise" : "off"))));
+            buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(mode.value === modes[i])));
           }
           updateMode();
           add(modem, "small", policy[2]);
         }
-        add(modem, "small", w[6]);
+        if (canRequest) {
+          const note = {
+            en: "Save Automatic to request Act. Confirm separately in Control after 14 days of advice and verified device feedback.",
+            nl: "Sla Automatisch op om Act aan te vragen. Bevestig apart in Regeling na 14 dagen advies en geverifieerde terugmelding.",
+            fr: "Enregistrez Automatique, puis confirmez dans Pilotage après 14 jours de conseils et vérification du retour de l’appareil.",
+            it: "Salva Automatico e conferma in Controllo dopo 14 giorni di consigli e verifica del riscontro del dispositivo."
+          };
+          add(modem, "small", note[language] || note.en);
+        } else add(modem, "small", w[6]);
         const basics = panel(isTrim ? text[3] : name(feature));
         const more = add(form, "details");
         more.className = "pf-panel";
@@ -514,8 +526,8 @@
           const read = add(form, "details");
           read.className = "pf-panel";
           add(read, "summary", w[9]);
-          if (l) add(read,"span",l[10] + " " + (row.mode === "advise" ? w[2] : w[1])
-            + " · " + l[11] + " " + (row.effective === "advise" ? w[2] : w[1]));
+          if (l) add(read,"span",l[10] + " " + (modeName(row.mode))
+            + " · " + l[11] + " " + (modeName(row.effective)));
           const decision = summary.decisions?.[feature];
           if (decision) add(this.fixedFeature ? read : card, "span", display(decision));
           if (summary.priority) add(read, "span", w[9] + " · " + display(summary.priority));

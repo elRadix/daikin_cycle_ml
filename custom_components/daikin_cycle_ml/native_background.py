@@ -47,10 +47,10 @@ def offer(runtime: NativeRuntime, key: str) -> str:
 
 def check(runtime: NativeRuntime, row: Record) -> tuple[Provider, dict[str, Any]]:
     data = json.loads(row.original)
-    inputs = data["config"]["use_blueprint"].get("input", {})
+    inputs = data["inputs"] if row.native else data["config"]["use_blueprint"].get("input", {})
     backend = inputs.get("backend")
     target = inputs.get("esp_target_entity" if backend == "espaltherma_v2" else "offset_entity")
-    require(target and backend and runtime.hass.states.is_state(data["entity"], "on"), "explicit_mode_and_target")
+    require(target and backend and (row.native or runtime.hass.states.is_state(data["entity"], "on")), "explicit_mode_and_target")
     sensor = feedback(runtime, backend, target)
     site = Provider(runtime, row, "", sensor, standby=True, passive=True)
     site.verify()
@@ -72,6 +72,11 @@ def check(runtime: NativeRuntime, row: Record) -> tuple[Provider, dict[str, Any]
     # can grant authority, and the backend recomputes the entire offer.
     if mode in ("ask", "act"):
         discover_trim(site, scope(site))
+        if row.native:
+            require(runtime.native_gate.get("allowed"), "readiness_or_override")
+            site.measure()
+            from .native_device import verify_trim
+            verify_trim(site)
         summary["ticket"] = offer(runtime, digest(encode([row.revision, scope(site), summary,
             runtime.entry.options.get(emhass_loop.LOOP), emhass_loop.identity(site.demand)])))
         if not summary["ticket"]:
@@ -109,7 +114,7 @@ def details(runtime: NativeRuntime, row: Record, user: str) -> dict[str, Any]:
     require(public.get("commissioning", {}).get("reason") != "unverified_source", "unverified_source")
     result = report(runtime, row, public)
     saved = json.loads(row.original)
-    inputs = saved["config"]["use_blueprint"].get("input", {})
+    inputs = saved["inputs"] if row.native else saved["config"]["use_blueprint"].get("input", {})
     result.update(entry=runtime.entry.entry_id, phase=row.phase, mode=public["mode"],
                   target=inputs.get("esp_target_entity") or inputs.get("offset_entity"),
                   automation=saved["entity"], backend=inputs.get("backend"), pending=bool(row.command))
@@ -155,6 +160,7 @@ async def choose(runtime: NativeRuntime, row: Record, user: str, msg: dict[str, 
         binding = scope(candidate)
         revision = runtime.entry.options.get(emhass_loop.LOOP)
         signed = await enroll_trim(candidate, binding)
+        require(not row.native or signed, "waiting_for_independent_report")
         mandate = Mandate(user, candidate.route.feedback.entity, binding, view["baseline"], time.time(), signed=signed,
                           feedback_revision=revision, ask_demand=emhass_loop.identity(candidate.demand),
                           ask=view.get("requested"), automatic=True, generation=runtime.generation)
