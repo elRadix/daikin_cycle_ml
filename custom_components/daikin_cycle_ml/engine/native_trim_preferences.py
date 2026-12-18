@@ -322,6 +322,8 @@ def preview_trim(
         return PreviewBlock.CONFLICT
     source = instances[0]
     inventory = inspect_trim(source)
+    if isinstance(inventory, PreviewBlock):
+        return inventory
     return _preview(inventory, selection, source.automation_id, source.enabled, bounds)
 
 

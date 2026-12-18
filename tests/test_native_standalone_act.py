@@ -114,6 +114,16 @@ async def test_fresh_act(hass, tmp_path, monkeypatch, freezer, hass_admin_user, 
             return
 
         cycle = runtime.provider.cycle()
+        if backend == P12:
+            # Reload while idle. The saved mandate survives but live evidence must be renewed.
+            assert await hass.config_entries.async_reload(entry.entry_id)
+            runtime = entry.runtime_data.control.native
+            coordinator = runtime.tracker.coordinator
+            coordinator._heat_loss = {"published": True}
+            coordinator.indoor_temp_entity = "sensor.indoor"
+            coordinator.backtest = {"history_days": 15, "blueprints": {FEATURE: {"days": 15}}}
+            await scan()
+            assert len(writes) == 2 and (await runtime.journal.read()).autonomy
         freezer.tick(1905)
         await hass.async_block_till_done(wait_background_tasks=True)
         publish(baseline)

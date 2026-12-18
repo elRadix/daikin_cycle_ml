@@ -198,7 +198,7 @@
       "Water correction, temperature limits and wait time", "Minimum water correction", "Maximum water correction",
       "Minimum leaving-water temperature", "Maximum leaving-water temperature", "Wait between adjustments",
       "Example based on the displayed target and saved margin; safeguards may narrow the effective limits.",
-      "Room target unavailable", "Save advice preferences", "Effective status", "No separate blueprint import is needed.",
+      "Room target unavailable", "Save settings", "Effective status", "No separate blueprint import is needed.",
       "Configured margin preview", "Default", "Saved preference", "Fixed room target"],
     nl: ["Comfortbijsturing", "Past het aanvoerwater bij, niet je kamerthermostaat.", "Adviesmodus", "Kamercomfort",
       "Basis: overgenomen blueprint", "Volg kamerthermostaat", "Vast setpunt", "Huidig kamerdoel",
@@ -394,7 +394,8 @@
           add(section, "h3", title);
           return section;
         };
-        const modem = panel(text[2], form, true);
+        const modeTitle = canRequest ? ({nl:"Regelmodus",fr:"Mode de commande",it:"Modalità di controllo"}[language] || "Control mode") : text[2];
+        const modem = panel(modeTitle, form, true);
         const mode = field("select", "", modem);
         mode.setAttribute("aria-label", "Mode");
         add(mode,"option",w[1]).value = "off";
@@ -407,7 +408,7 @@
           const choices = add(modem, "div");
           choices.className = "pf-modes";
           choices.setAttribute("role", "group");
-          choices.setAttribute("aria-label", text[2]);
+          choices.setAttribute("aria-label", modeTitle);
           const labels = [w[1], w[2], policy[0], policy[1]];
           const buttons = labels.map((label, index) => {
             const b = field("button", label, choices);

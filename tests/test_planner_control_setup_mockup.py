@@ -170,10 +170,12 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
           preferences:{imported:0,deferred:{}},migration_phases:{},planner_api:1,field_api:1};
         window.calls = [];
         window.fresh = true;
+        native_control.native_trim = {advise_days:5,need_days:14,reasons:["advise_days","shadow_score"]};
         card.hass = {...hass,states:{...hass.states,[control]:{...old,state:"manual",
           last_updated:"2026-12-17T22:00:00Z",attributes:{native_control}}}};
       }, D);
       await p.getByText("Kies een functie",{exact:true}).waitFor();
+      await p.getByText(/Adviesdagen 5\/14/).waitFor();
       assert.equal(await p.locator("[data-pc-feature]").count(),8);
       assert.equal(await p.locator('[data-pc-disclosure="legacy"],[data-pc-blueprint],[data-pc-handoff]').count(),0);
       await edit.click();

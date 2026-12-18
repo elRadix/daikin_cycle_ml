@@ -70,10 +70,10 @@ switching. See [recovery](roadmap/NC_UNATTENDED.md) if either is uncertain.
 1. Open **Control** as a Home Assistant administrator. Check the current owner
    and expand **Control readiness**. For this example, look for **Comfort Trim**,
    which adjusts the heating offset.
-2. Check the linked automation, the device receiving the command and the
+2. Check any linked automation, the device receiving the command and the
    separate sensor reporting the result. Importing preferences does not grant
    permission. The [commissioning guide](roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control)
-   lists the required automation version and sensor identifiers.
+   lists sensor identifiers and the version needed for linked automations.
 3. If **Blocked** appears, resolve the reason shown before proceeding.
    Keep the existing controller in place. Do not start a second writer.
 

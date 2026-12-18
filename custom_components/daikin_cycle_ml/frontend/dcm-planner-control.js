@@ -641,6 +641,7 @@
     const check = managed ? detail || {...raw.commissioning, ticket:null, enrolled:false} : raw.commissioning;
     return {
       check: check?.state && check.state !== "supervised" ? check : null,
+      trimGate: raw.native_trim,
       preferences: raw.preferences,
       migration: raw.migration_phases,
       settingsStatus: raw.settings_status,
@@ -698,12 +699,23 @@
       ${deferred ? `<li>${esc(u[10])}</li>` : ""}
       <li><b>${esc(underway ? u[16] : verified ? u[15] : state && !state.starting ? u[11] : u[17])}</b></li></ol>
       ${!verified ? `<p>${esc(u[12])}</p>` : ""}</section>` : "";
+    const gate = state?.trimGate;
+    const steps = {
+      en: ["Advice days","Check the room sensor and heat-loss model","Backtest pending","Waiting for a persistent room deviation"],
+      nl: ["Adviesdagen","Controleer de kamersensor en het warmteverliesmodel","Terugtest in afwachting","Wacht op een aanhoudende afwijking van de kamertemperatuur"],
+      fr: ["Jours de conseil","Vérifiez la sonde et les déperditions","Test sur historique en attente","Écart de température durable attendu"],
+      it: ["Giorni di consiglio","Verifica il sensore e le dispersioni","Verifica storica in attesa","In attesa di uno scostamento persistente"]
+    };
+    const step = steps[m.lang] || steps.en;
+    const progress = gate && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)
+      ? `<p data-pc-trim-progress>` + esc([t.names[TRIM], step[0] + " " + gate.advise_days + "/" + gate.need_days,
+        ...["readiness","backtest","shadow_score"].map((k,i) => gate.reasons?.includes(k) && step[i+1])].filter(Boolean).join(" · ")) + "</p>" : "";
     const setup = setupStyle + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3><p>${esc(u[1])}</p></div>
       <span class="pc-chip" data-pc-mode="advise">${esc(u[2])}</span></div>
       <div class="pc-setup-grid"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
       <ul class="pc-versions">${FUNCTIONS.map(row).join("")}</ul></section>
       <div class="pc-setup-aside">${linked}<section class="pc-setup-box"><h4>${esc(u[13])}</h4><p>${esc(u[14])}</p></section></div></div>`;
-    return setup + `<section class="pc-hero" data-pc-native-status><small>${esc(n.title)} · ${esc(n.mode)}</small>`
+    return setup + `<section class="pc-hero" data-pc-native-status>${progress}<small>${esc(n.title)} · ${esc(n.mode)}</small>`
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
       + (check ? "</section>" : `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`)
