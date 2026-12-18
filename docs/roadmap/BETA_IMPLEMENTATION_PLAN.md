@@ -66,7 +66,7 @@ Notes found while reading:
 | #655 | Thermal mass: floor area, whole house, delay | M2 | open |
 | #657 | Native calculations ported from EMHASS | M2 | open |
 | #643 | Cheap hours | M6 | open |
-| #656 | EMHASS bridge (optional) | M8 | UI setup, automatic meter history, Planner charts, runtime sync, plan capture, meter comparison and separate study results implemented. Field validation pending #877 |
+| #656 | EMHASS bridge (optional) | M8 | Single heat pump discovery, reviewed day-ahead and MPC inputs, UI setup, automatic meter history, Planner charts, runtime sync, plan capture, meter comparison and separate study results implemented. Field validation pending #877 |
 | #631 | Turnover point: datasheet fallback | anytime | open |
 | #632 | Building card heat-loss help | anytime | open |
 

@@ -10,7 +10,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from tests.test_645_ask import TRIM_ADVICE
 from tests.test_1012_card_settings_persistence import FIX, real_reload  # noqa: F401
-from tests.test_1087_nc0_ha_lifecycle import _BASELINE
+from tests.test_1087_nc0_ha_lifecycle import _EXPECTED
 
 from custom_components.daikin_cycle_ml import control
 from custom_components.daikin_cycle_ml.const import DOMAIN
@@ -78,7 +78,7 @@ async def test_two_entries_preserve_legacy_scope_history_and_redaction(
         tracker_a = control.tracker_of(prior_a)
         tracker_b = control.tracker_of(prior_b)
         assert tracker_a is not None and tracker_b is not None
-        assert frozenset(hass.services.async_services()[DOMAIN]) == _BASELINE
+        assert frozenset(hass.services.async_services()[DOMAIN]) == _EXPECTED
 
         # A scoped release must not reach this sibling obligation.
         target_b = "number.nc0_coexist_unresolved_b"
@@ -129,7 +129,7 @@ async def test_two_entries_preserve_legacy_scope_history_and_redaction(
         assert current_a.state["advice"] == a_live_advice
         assert tracker_b.state["advice"] == b_live_advice
         assert tracker_b.state["held"] == {target_b: hold_b}
-        assert frozenset(hass.services.async_services()[DOMAIN]) == _BASELINE
+        assert frozenset(hass.services.async_services()[DOMAIN]) == _EXPECTED
 
         for entry, baseline in zip(entries, snapshots, strict=True):
             data, options, version, minor, original, original_bytes, target, rows = baseline

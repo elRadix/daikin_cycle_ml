@@ -21,6 +21,8 @@ _BASELINE = frozenset("""
     send_test_notification set_blueprint_active set_card_settings set_home_profile
     set_model_profile write_dhw_control
 """.split())
+# Separately account for the response-only action added by #656.
+_EXPECTED = _BASELINE | {"emhass_runtime"}
 
 
 @pytest.mark.usefixtures("real_reload")
@@ -38,7 +40,7 @@ async def test_nc0_offline_ha_reload_unload_preserves_legacy_catalogue(hass: Hom
         assert not hass.services.async_services().get(DOMAIN)
         entry = await _install(hass, "nc0_fixture")
         actual = frozenset(hass.services.async_services()[DOMAIN])
-        assert actual == _BASELINE, " ".join(sorted(actual))
+        assert actual == _EXPECTED, " ".join(sorted(actual))
 
         async def report_advice() -> None:
             result = await hass.services.async_call(
@@ -52,11 +54,11 @@ async def test_nc0_offline_ha_reload_unload_preserves_legacy_catalogue(hass: Hom
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
         assert entry.runtime_data is not coordinator
-        assert frozenset(hass.services.async_services()[DOMAIN]) == _BASELINE
+        assert frozenset(hass.services.async_services()[DOMAIN]) == _EXPECTED
         await report_advice()
         assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
-        assert frozenset(hass.services.async_services()[DOMAIN]) == _BASELINE
+        assert frozenset(hass.services.async_services()[DOMAIN]) == _EXPECTED
         assert equipment_calls == []
     finally:
         unsubscribe()

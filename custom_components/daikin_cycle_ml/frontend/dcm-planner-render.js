@@ -251,16 +251,20 @@
       + (m.status === "ok" ? `<span class="advo planner-native-mode" data-planner-native-mode="${native.mode}">${esc(native.label)}</span>` : "") + "</div>";
   }
 
+  const connectionBroken = b => b?.status === "unavailable" && b.shared_status !== "changed" && b.api_connected !== true;
+  const brokenIcon = '<span class="ti" aria-hidden="true">⛓️‍💥</span>';
   const visibleTabs = (m) => [...m.tabs.filter((t) => t !== "settings"), "settings"];
   function tabBar(m) {
     const T = m.T, esc = P.model.esc;
     const tabs = visibleTabs(m);
     return `<div class="tabs control-tabs" role="tablist" aria-label="${esc(m.title)}" style="--n:${tabs.length}">` + tabs.map((t) => {
       const current = t === m.tab;
+      const broken = t === "emhass" && connectionBroken(m.emhass);
       const label = esc(T.tabs[t]);
+      const accessible = broken ? label + " · " + esc(T.em.offline) : label;
       return `<button class="tab${current ? " on" : ""}" type="button" role="tab" id="planner-tab-${t}" `
-        + `aria-selected="${current}" aria-controls="planner-tabpanel" aria-label="${label}" tabindex="${current ? 0 : -1}" `
-        + `data-tab="${t}"${t === "settings" ? ' data-planner-settings' : ""}><span class="tn">${label}</span></button>`;
+        + `aria-selected="${current}" aria-controls="planner-tabpanel" aria-label="${accessible}" tabindex="${current ? 0 : -1}" `
+        + `data-tab="${t}"${t === "settings" ? ' data-planner-settings' : ""}>${broken ? brokenIcon : ""}<span class="tn">${label}</span></button>`;
     }).join("") + `</div>`;
   }
 
@@ -295,7 +299,9 @@
       const label = `${hh(r.start)} · ${t.plan} ${fmt(r.plan)} · ${r.exact ? t.actual : t.estimate} ${fmt(r.meter)} · ${t.base} ${fmt(r.reference)}`;
       return `<div class="em-slot" style="left:${100*(r.start-first)/span}%;width:${100*step/span}%" title="${label}" aria-label="${label}" role="img">${bar(r.plan,"em-plan")}${bar(r.meter,r.exact ? "em-meter":"em-est")}${Number.isFinite(r.reference) ? `<b style="bottom:${100*r.reference/max}%"></b>` : ""}</div>`;
     }).join("");
-    const head = `<div class="em-head"><strong>EMHASS</strong><span>${b.status==="captured" ? t.connected : t.offline}</span></div>`;
+    const broken = connectionBroken(b);
+    const status = b.shared_status === "changed" ? t.drift : broken ? brokenIcon + " " + t.offline : b.status === "captured" ? t.connected : t.noPlan;
+    const head = `<div class="em-head"><strong>EMHASS</strong><span role="status" class="${broken ? "em-broken" : ""}">${status}</span></div>`;
     const totals = metric(t.plan,fmt(b.planned_paired_kwh)) + metric(t.actual,fmt(b.observed_paired_kwh))
       + metric(t.pairs,fmt(b.paired_slots,"") + " / " + fmt(b.planned_slots,"")) + metric(t.error,fmt(b.energy_mae_kwh_per_slot));
     const money = b.verified_slots>0 ? metric(t.verified,fmt(b.saved_kwh)) + metric(t.value,fmt(b.saved_eur," €"))
@@ -305,7 +311,7 @@
       <details ${disclosure("intervals")}><summary>${t.details}</summary><table><thead><tr><th></th><th>${t.plan}</th><th>${t.actual}*</th><th>${t.base}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${hh(r.start)}</td><td>${fmt(r.plan,"")}</td><td>${!r.exact && Number.isFinite(r.meter)?"≈ ":""}${fmt(r.meter,"")}</td><td>${fmt(r.reference,"")}</td></tr>`).join("")}</tbody></table><small>* ≈ ${t.estimate}</small></details>` : `<p>${t.wait}</p>`;
     const next = b.status==="captured" && Array.isArray(b.plan) ? b.plan.slice(0,576).map(r =>
       `<tr><td>${hh(r.start_utc)} – ${hh(r.end_utc)}</td><td>${fmt(r.watts," W")}</td></tr>`).join("") : "";
-    return `<section class="em-section">${head}<small>${b.sync_enabled ? t.sync : t.read} · ${t.last} ${hh(b.generated)}</small>
+    return `<section class="em-section">${head}<small>${b.shared_mode === "enrich" ? t.enrich : b.sync_enabled ? t.sync : t.read} · ${t.last} ${hh(b.generated)}</small>
       <h3>${t.title}</h3>${series}<div class="em-grid">${totals}</div>
       <h3>${t.history}</h3><div class="em-grid">${metric(t.diff,fmt(b.reference_delta_kwh))}${metric(t.slots,fmt(b.reference_slots,""))}</div><small>${t.explain}</small>
       <h3>${t.study}</h3><div class="em-grid">${money}</div>

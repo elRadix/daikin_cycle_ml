@@ -1,59 +1,209 @@
-# Optional EMHASS bridge (beta)
+# Connect EMHASS to Daikin Cycle ML
 
-[English](#quick-start) · [Nederlands](#nederlands) ·
-[Français](#français) · [Italiano](#italiano)
+[Quick start](#quick-start) · [Read the chart](#read-the-planner-chart) ·
+[Troubleshooting](#read-the-result-and-troubleshoot) · [Advanced setup](#automatic-connection)
 
-Daikin Cycle ML's native Planner keeps working without EMHASS. This optional
-bridge helps you use locally learned Daikin values in your own EMHASS model.
-An optional [automatic connection](#automatic-connection) can also read plans
-and submit runtime settings to a dedicated optimizer.
+[Nederlands](#nederlands) · [Français](#français) · [Italiano](#italiano)
 
-Target: [EMHASS 0.20.0](https://github.com/davidusb-geek/emhass/releases/tag/v0.20.0)
-and the [Home Assistant app/add-on 0.20.0](https://github.com/davidusb-geek/emhass-add-on/releases/tag/v0.20.0).
-The schema in this guide is pinned to the
-[0.20.0 heat topology reference](https://github.com/davidusb-geek/emhass/blob/v0.20.0/docs/heat_topology.md),
-not the upstream development branch.
+**Start in read-only mode.** EMHASS calculates the heating schedule. Daikin
+Cycle ML (DCM) retrieves it and compares planned electricity use with your
+heat-pump meter. The bridge sends no commands to your heat pump. You can
+keep using the native DCM Planner without EMHASS.
 
 ## Quick start
 
-### Connect from Home Assistant without YAML
+Use a DCM beta build that includes [#1297](https://github.com/elRadix/daikin_cycle_ml/pull/1297).
+The published beta.8 predates the wizard. **No YAML is needed for the DCM connection.**
+The screenshots show the beta interface with a demo meter, simulated API
+responses and illustrative readings. Labels may vary with your HA version.
 
-1. Start EMHASS 0.20.0 with working forecasts, tariffs and an authenticated
-   HTTPS API trusted by Home Assistant. Have its API token (at least 16
-   characters) and a dedicated heat-pump electricity meter ready.
-2. Open **Settings → Devices & services → Daikin Cycle ML → Configure →
-   EMHASS → Test connection and configure** on the correct heat pump.
-   Check any address suggested from HA device or integration metadata.
-   If none is advertised, enter the HTTPS origin, for example
-   `https://emhass.example.org`. Check the host before entering the token.
-3. Choose the dedicated Wh or kWh cumulative electricity sensor and confirm
-   what it measures. A whole-house, PV or battery counter would distort the
-   results. Select the zero-based deferrable load and interval from EMHASS.
-   Leave both study inputs empty unless you have independent evidence.
-4. Start read-only. For [runtime sync](#optional-automatic-model-sync), use
-   load 0 and 30 minutes and confirm both switches only on an isolated
-   optimizer. Submitting the form checks the run and plan APIs using GET.
-   Review the address, load, meter and sync choice before saving.
-5. Saving enables the diagnostic sensor. Open **Planner & Control → EMHASS**.
-   A successful connection may have no plan yet. In read-only mode run your
-   existing optimization. In sync mode check the house export is ready.
-   Wait for a complete interval captured in advance to see a comparison.
+Before opening the wizard, check that you have the following.
 
-DCM samples the meter every minute. Without exact hardware timestamps it uses
-fresh reports within 90 seconds of each boundary and labels results as estimates.
-After three qualifying prior days, the chart compares the same local time
-across the last 14 days using the median. This is a historical reference.
-Only independent [study evidence](#results-and-evidence) can verify savings.
-Use the sensor's `bridge.mapping` for the current study identifiers.
+- A running [EMHASS 0.20.0](https://github.com/davidusb-geek/emhass/releases/tag/v0.20.0)
+  server or [Home Assistant app](https://github.com/davidusb-geek/emhass-add-on/releases/tag/v0.20.0)
+  with a trusted HTTPS API, its own token, forecasts and tariffs. The wizard
+  connects to an existing installation. It does not install EMHASS.
+- A cumulative electricity meter dedicated to this heat pump. If you have
+  only a whole-home meter, you can still [export the model](#manual-export-only).
+- For manual mapping, the heating load number and time step used by EMHASS. Check the load
+  assignment in your EMHASS configuration before choosing a number.
 
-Home Assistant private storage holds the connection and up to 15 days of
-meter history. Protect HA backups. Restarting clears active plan comparisons
-and keeps the history. Saving again starts a new mapping. **EMHASS → Disconnect**
-removes the saved connection and history. UI choices override legacy YAML,
-including after disconnect.
+### 1. Open the wizard
 
-### Manual export only
+In Home Assistant, go to **Settings → Devices & services → Daikin Cycle ML**.
+Choose **Configure** beside the correct heat pump. Select **EMHASS** below
+**Energy**. Choose the existing installation option for automatic detection or
+**Test connection and configure** for manual mapping.
 
+![Daikin Cycle ML options with EMHASS below Energy](images/emhass/configure.png)
+
+![EMHASS menu with Test connection and configure and Disconnect](images/emhass/menu.png)
+
+### Existing installation with one heat pump
+
+Choose **Existing installation · one heat pump** if EMHASS already has a
+saved `heat_topology` with one heat pump feeding one heated house.
+DCM reads the interval and the house load, including the offset for existing
+loads. An EV can remain load 0. Check the detected house ID and load before
+confirming. If EMHASS only sees numbered loads, use the manual connection
+below with both switches off. DCM cannot identify a heat pump from watts.
+
+![Home Assistant form for an existing EMHASS server with one heat pump](images/emhass/shared.png)
+
+Use a meter covering the entire pump. DCM adds the electrical loads of
+all flows from this pump for the comparison, including tank heating even
+when tank updates are off. Other heat sources are excluded. The optional
+native trim checks only space heating.
+
+Enter the server, token and meter as in step 2. The two optional study
+sensors are explained in step 3. Choose the following settings.
+
+| Setting | What changes |
+|---|---|
+| **Monitor** (default) | Your current automation runs as usual. DCM reads the resulting heating plan. |
+| **Enrich** | Review the original and proposed values in each pair. The schedule can request fresh house heat loss, thermal mass, room temperature and heat pump efficiency for each run. |
+| **Include hot water** | Use only with Enrich and one confirmed domestic tank connected to this pump. Allows tank volume, standing heat loss and current temperature. Existing temperature limits and draw schedules stay in place. |
+| **Restrict native control** | Optional veto for an already authorized native trim. An increase needs a positive heating slot and a decrease needs zero watts. A missing slot, changed configuration or report older than two minutes blocks new trims. Restoration stays available. |
+
+**Connecting a schedule is optional.** Saving the form never edits EMHASS
+or an automation. For Enrich, add one action before the existing forecast
+request. The example uses an existing request dictionary called
+`original_request`. Replace the entity ID with your DCM EMHASS sensor ID.
+
+```yaml
+- action: daikin_cycle_ml.emhass_runtime
+  data:
+    entry_id: "{{ config_entry_id('sensor.daikin_cycle_ml_emhass') }}"
+    action: dayahead-optim
+    payload: "{{ original_request }}"
+  response_variable: dcm_run
+  continue_on_error: true
+```
+
+Pass `{{ (dcm_run | default({})).get('payload', original_request) | to_json }}`
+as the JSON body of your existing request. Omit `to_json` for a dictionary
+input. For MPC use `naive-mpc-optim` in both places. Keep authentication in
+the existing HTTP action. Keep its forecast, battery and tariff inputs,
+timing and publish steps. DCM never starts an extra job on this connection.
+
+DCM saves the reviewed original values privately in Home Assistant. Only
+reviewed fields may change on later runs. A conflicting topology in the
+request, a changed saved configuration or a failed check returns the original
+request. Review the connection again after changing EMHASS. To roll back,
+set `rollback: true` in the action or select Monitor. The next request uses
+the original inputs. A plan already published stays in effect until replaced.
+
+### Manual connection or dedicated optimizer
+
+### 2. Connect the server and meter
+
+![First half of the form with an example HTTPS address, masked token, dedicated meter and heating load 0](images/emhass/connection.png)
+
+| Field | What to enter |
+|---|---|
+| **HTTPS address** | Check the suggested server before entering a token. If HA has no matching device or integration address, type your own and choose **Add custom item**. Use only the origin, for example `https://emhass.example.org:5000`. Omit paths such as `/api/v1/plan` and HA dashboard links. The certificate must be trusted by HA. |
+| **EMHASS API token** | Enter the token configured on that EMHASS server, at least 16 characters without spaces. Keep your Home Assistant access token out of this field. |
+| **Heat pump electricity meter** | Select the physical sensor that totals electricity consumed by this heat pump, such as `sensor.heat_pump_energy`. It must report Wh or kWh. A live power reading in W, solar production or grid import will give the wrong comparison. |
+| **This meter measures only this heat pump** | Check this required box only after verifying the meter wiring or source. Automatic discovery can identify compatible sensors but cannot tell what they measure. |
+| **Heating load index** | Enter the number after `P_deferrable` for the heating load. For example, choose **0** for `P_deferrable0` or **2** for `P_deferrable2`. If load 0 is an EV charger, choose the actual heating load instead. |
+
+### 3. Choose the interval and operating mode
+
+Scroll down in the **same form**. For a first connection, match the plan
+interval, leave both switches off and leave both optional sensors blank.
+
+![Second half of the form with 30 minutes selected, sync off and both study sensors blank](images/emhass/options.png)
+
+| Field | What to choose |
+|---|---|
+| **Plan interval** | Match the EMHASS optimization time step. Choose 5, 10, 15, 30 or 60 minutes. A 24-hour plan with 48 equal slots uses **30 min**. This is separate from DCM’s one-minute polling interval. |
+| **Sync the learned model every 30 minutes** | **Off** reads your existing plan. **On** lets DCM submit its learned house model when ready and ask EMHASS for a new day-ahead plan. Each successful solve replaces the latest plan on that server. |
+| **Dedicated optimizer with publishing and dispatch off** | Leave off for read-only mode. Check only after you have disabled competing jobs, continual publishing and device-control automations on a separate optimizer. The checkbox confirms that you did this. It does not disable anything for you. |
+| **Independent baseline sensor (optional)** | Leave blank for the automatic historical comparison. For a savings study, select a separate sensor that predicts electricity use without the intervention **before** each slot. |
+| **Execution and comfort witness (optional)** | Leave blank unless running a study. Select a different sensor that independently confirms execution, comfort, exclusivity, metered use and the tariff **after** the slot. Both study sensors must follow the [evidence requirements](#results-and-evidence). |
+
+**Using a shared EMHASS server?** Keep both switches off. If you have a
+[dedicated optimizer](#optional-automatic-model-sync), use load **0**, select
+**30 min** and enable both switches together. Sync uses temporary run settings
+and leaves the saved EMHASS configuration intact.
+
+### 4. Test and save
+
+Select **Next**. DCM checks the run and plan APIs without starting a new
+optimization. If a plan exists, DCM also checks the load and interval. If there is
+no run yet, only the connection can be tested. Check the address, load number and meter before saving.
+
+![Connection successful with load 0 and runtime sync set to False](images/emhass/confirm.png)
+
+For read-only mode, check that **Runtime sync enabled = False**. Select
+**Submit** to save. DCM enables its EMHASS diagnostic sensor automatically.
+
+Open **Planner & Control → EMHASS**. In read-only mode, let your existing
+EMHASS schedule run or start an optimization in EMHASS. In sync mode, DCM
+waits until the house model is ready. Expand **Upcoming heating plan** to
+see planned power in watts. The comparison needs one complete interval
+that DCM received before it began.
+
+### When does the EMHASS tab appear?
+
+The Planner and its default-tab picker show **EMHASS** only for a heat pump
+with a configured bridge. Enabling the export sensor alone leaves it hidden.
+If you disconnect while viewing EMHASS, the Planner returns to **Today**.
+
+![Broken chain on the EMHASS tab and Connection broken in the card header](images/emhass/disconnected.png)
+
+- **⛓️‍💥 Connection broken** means the bridge is configured but the API check
+  failed. DCM hides the upcoming schedule and retries automatically. Check
+  the server, HTTPS certificate and token. The warning clears on recovery.
+- **Connected · No current plan** means the API responded but DCM could
+  not use a schedule. Check for a successful optimization, the heating
+  load number and the interval. You can leave the connection configured.
+
+## Read the Planner chart
+
+![EMHASS chart showing 12 paired intervals, 3.6 kWh planned, 3.63 kWh metered and no verified savings](images/emhass/planner.png)
+
+In this example, the heat pump used **0.03 kWh more than planned** across
+12 intervals. It also used **0.36 kWh less than the historical baseline**.
+Both can be true because the two comparisons answer different questions.
+
+| Display | How to read it |
+|---|---|
+| Blue, green and orange bars | Blue is planned energy. Green is a measured interval with exact timestamps. Orange marks an estimate based on HA report times. Expand **Intervals (kWh)** for individual values. |
+| **Exact pairs** and **Mean error** | The totals compare only intervals with exact matches. Here all 12 matched. Mean error averages the absolute difference per interval, so positive and negative errors cannot cancel. |
+| Black marks and **Historical comparison** | DCM uses the median for the same local time on at least three prior days within the last 14 days. The comparison can include estimates. A positive value means lower use than usual. |
+| **Verified savings** | Historical differences alone cannot establish savings. This remains empty until exact readings and both independent study sensors agree. A negative result indicates a loss. |
+
+### Change or disconnect
+
+Return to **Configure → EMHASS → Test connection and configure** to edit the
+connection. Re-enter the token and review both switches. Saving creates a
+new mapping, so the historical comparison starts over. A normal restart
+keeps up to 15 days of meter history and clears active plan comparisons.
+
+**Disconnect** removes the stored connection and history. It also prevents
+an older YAML mapping from reconnecting automatically. Protect HA backups
+because the connection is stored in private Home Assistant storage.
+
+## Read the result and troubleshoot
+
+| If you see… | Check… |
+|---|---|
+| No EMHASS option | Check that your installed build includes #1297 and that you opened the integration options for the correct pump. |
+| Connection test fails | Check HTTPS, the certificate, the EMHASS token and version 0.20.0. Redirects are rejected. For sync, check both confirmations, load 0 and 30 minutes. |
+| Meter missing from the list | In Developer tools → States, check for device class `energy`, state class `total_increasing` and Wh or kWh. The entity needs a unique ID in the entity registry. Template, integration, DCM and utility meter sensors are excluded. |
+| Connected but no plan | Check the latest successful EMHASS run, selected load and interval. A successful API test can occur before the first optimization. |
+| Estimated bars but no exact pairs | A regular cumulative meter may lack exact `sample_utc` boundary timestamps. DCM polls every minute and uses fresh reports within 90 seconds of a boundary for estimates. Missing or stale readings can leave gaps. |
+| No EMHASS sensor | Show disabled entities, select the correct Daikin device, and enable that entity. |
+| Partial export or no house draft | Read `missing`; check room data, a published heat-loss fit, thermal mass and electrical measurements. Use the native Planner while evidence is missing. |
+| Unexpected EMHASS load number | A source flow becomes a deferrable load; compare the exact flow and load index, particularly if your topology also includes other loads. |
+| No predicted room temperature | Check the load is thermal and mapped to the house, the solve succeeded and the expected output was published. |
+| Infeasible solve | Check the starting room reading, units, rated limits, comfort bounds and number of slots. Use the existing native schedule; do not bypass equipment limits. |
+| Plan visible but no measured result | EMHASS's published `p_deferrable{k}` and `temp_predicted{k}` are plans, not proof of dispatch. Keep missing comparison data, cost and savings unscored. |
+
+## Manual export only
+
+Skip this section if you use the wizard. Use this alternative to copy a house model without connecting the two systems. The example targets the [0.20.0 heat topology schema](https://github.com/davidusb-geek/emhass/blob/v0.20.0/docs/heat_topology.md).
 
 1. In Home Assistant, open **Settings → Devices & services → Entities**,
    include disabled entities, and enable the **EMHASS** diagnostic sensor
@@ -133,18 +283,11 @@ tank, review EMHASS's
 before modelling both. The native hot-water schedule and disinfection
 remain under their existing controls.
 
-## Read the result and troubleshoot
-
-| If you see… | Check… |
-|---|---|
-| No EMHASS sensor | Show disabled entities, select the correct Daikin device, and enable that entity. |
-| Partial export or no house draft | Read `missing`; check room data, a published heat-loss fit, thermal mass and electrical measurements. Use the native Planner while evidence is missing. |
-| Unexpected EMHASS load number | A source flow becomes a deferrable load; compare the exact flow and load index, particularly if your topology also includes other loads. |
-| No predicted room temperature | Check the load is thermal and mapped to the house, the solve succeeded and the expected output was published. |
-| Infeasible solve | Check the starting room reading, units, rated limits, comfort bounds and number of slots. Use the existing native schedule; do not bypass equipment limits. |
-| Plan visible but no measured result | EMHASS's published `p_deferrable{k}` and `temp_predicted{k}` are plans, not proof of dispatch. Keep missing comparison data, cost and savings unscored. |
-
 ## Automatic connection
+
+The wizard handles the connection automatically. [Runtime sync](#optional-automatic-model-sync) and [evidence requirements](#results-and-evidence) apply to either setup method.
+
+### Legacy YAML mapping
 
 Legacy YAML is optional. To use it instead of the wizard, enable the sensor
 above, configure one mapping per DCM config entry in Home Assistant's
@@ -244,7 +387,7 @@ home-specific model, entity identifiers, tariffs and credentials private.
 
 Zonder YAML kies je **Daikin Cycle ML → Configureren → EMHASS**. Controleer het HTTPS-adres, vul het API-token in en kies de aparte warmtepompmeter. Start alleen-lezen. Hieronder staat de handmatige export.
 
-Automatisch plannen ophalen is optioneel. Gebruik synchronisatie alleen op een aparte EMHASS-installatie zonder aansturing. Besparingen vereisen onafhankelijke meetgegevens. [Configuration](#automatic-connection)
+Automatisch plannen ophalen is optioneel. Gebruik synchronisatie alleen op een aparte EMHASS-installatie zonder aansturing. Besparingen vereisen onafhankelijke meetgegevens. [Instellen met schermafbeeldingen](#quick-start)
 
 1. Open in Home Assistant **Instellingen → Apparaten en diensten → Entiteiten**.
    Toon uitgeschakelde entiteiten en schakel de EMHASS-sensor van de juiste
@@ -263,7 +406,7 @@ Automatisch plannen ophalen is optioneel. Gebruik synchronisatie alleen op een a
 
 Sans YAML, choisissez **Daikin Cycle ML → Configurer → EMHASS**. Vérifiez l’adresse HTTPS, saisissez le jeton API et choisissez le compteur dédié. Commencez en lecture seule. Export manuel ci-dessous.
 
-La lecture des plans est facultative. Réservez la synchronisation à une instance EMHASS isolée sans commande des appareils. Les économies exigent des mesures indépendantes. [Configuration](#automatic-connection)
+La lecture des plans est facultative. Réservez la synchronisation à une instance EMHASS isolée sans commande des appareils. Les économies exigent des mesures indépendantes. [Configuration](#quick-start)
 
 1. Dans Home Assistant, ouvrez **Paramètres → Appareils et services → Entités**.
    Affichez les entités désactivées et activez le capteur EMHASS du bon appareil
@@ -282,7 +425,7 @@ La lecture des plans est facultative. Réservez la synchronisation à une instan
 
 Senza YAML, scegli **Daikin Cycle ML → Configura → EMHASS**. Verifica l’indirizzo HTTPS, inserisci il token API e scegli il contatore dedicato. Inizia in sola lettura. Esportazione manuale di seguito.
 
-Il recupero dei piani è facoltativo. Attiva la sincronizzazione solo su una istanza EMHASS isolata senza comandi ai dispositivi. I risparmi richiedono misure indipendenti. [Configuration](#automatic-connection)
+Il recupero dei piani è facoltativo. Attiva la sincronizzazione solo su una istanza EMHASS isolata senza comandi ai dispositivi. I risparmi richiedono misure indipendenti. [Configurazione con schermate](#quick-start)
 
 1. In Home Assistant apri **Impostazioni → Dispositivi e servizi → Entità**.
    Mostra le entità disabilitate e attiva il sensore EMHASS del dispositivo

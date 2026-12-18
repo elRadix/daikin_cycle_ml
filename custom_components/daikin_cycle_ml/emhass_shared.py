@@ -1,0 +1,154 @@
+"""One heat pump on an existing EMHASS server. Never save or launch a job."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from hashlib import sha256
+import json
+import re
+import time
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from .engine.emhass_plan_compare import _finite
+
+CONFIG = "/get-config"
+GUARD = "emhass_trim_revision"
+ACTIONS = ("dayahead-optim", "naive-mpc-optim")
+Json = dict[str, Any]
+
+
+def fingerprint(value: Any) -> str:
+    """Compare the complete configuration without retaining credentials."""
+    return sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def discover(config: Json, dhw: bool) -> Json:
+    """Mirror EMHASS 0.20 source-flow ordering. Never infer identity from watts."""
+    minutes = config["optimization_time_step"]
+    if type(minutes) is not int or minutes not in (5, 10, 15, 30, 60):
+        raise ValueError("unsupported grid")
+    graph = config["heat_topology"]
+    sources = graph["sources"]
+    stores = graph["storage"]
+    ids = [row["id"] for row in sources + stores]
+    if len(set(ids)) != len(ids) or not all(
+        re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", key) for key in ids
+    ):
+        raise ValueError("ambiguous identifiers")
+    (hp,) = [s for s in sources if s["type"].lower() in ("heatpump", "heat_pump")]
+    if hp.get("cooling_curve") or hp.get("electric", True) is not True:
+        raise ValueError("not a heating load")
+    offset = (
+        config["number_of_deferrable_loads"] if graph.get("extend_deferrable_loads") is True else 0
+    )
+    if type(offset) is not int or not 0 <= offset <= 1023:
+        raise ValueError("invalid load count")
+    source_ids = {s["id"] for s in sources}
+    flows = [f for f in graph["flows"] if f["from"] in source_ids]
+    targets = {s["id"]: s for s in stores}
+    matches = [(offset + i, targets[f["to"]]) for i, f in enumerate(flows) if f["from"] == hp["id"]]
+    load, house = next_house(matches)
+    selected = {
+        "source": hp["id"],
+        "house": house["id"],
+        "load_index": load,
+        "other_hp_loads": [i for i, _ in matches if i != load],
+        "step_seconds": minutes * 60,
+    }
+    if dhw:
+        ((tank_load, tank),) = [
+            (i, s)
+            for i, s in matches
+            if s.get("volume")
+            and not s.get("thermal_mass")
+            and s.get("comfort_sense", "heat") == "heat"
+        ]
+        selected.update(tank=tank["id"], tank_load=tank_load)
+    return selected
+
+
+def next_house(matches: list[tuple[int, Json]]) -> tuple[int, Json]:
+    (item,) = [
+        (i, s)
+        for i, s in matches
+        if s.get("thermal_mass") and s.get("comfort_sense", "heat") == "heat"
+    ]
+    return item
+
+
+def overlay(graph: Json, mapping: Json, learned: Json) -> tuple[Json, Json]:
+    """Only numeric model fields. Never change bounds, dispatch, demand or forecasts."""
+    result = deepcopy(graph)
+    diff: Json = {}
+    groups = [
+        ("house", "storage", ("loss_coefficient", "thermal_mass", "start_temperature")),
+        ("source", "sources", ("carnot_efficiency",)),
+    ]
+    if "tank" in mapping:
+        groups.append(("tank", "storage", ("volume", "thermal_loss", "start_temperature")))
+    for role, section, keys in groups:
+        (dest,) = [s for s in result[section] if s["id"] == mapping[role]]
+        data = learned["heat_pump" if role == "source" else role]
+        for key in keys:
+            value = data.get(key)
+            if value is None:
+                continue
+            if (
+                not _finite(value)
+                or not 0 <= value <= 1000
+                or (key == "carnot_efficiency" and value > 1)
+            ):
+                raise ValueError("invalid model")
+            before = dest.get(key)
+            if before is not None and not _finite(before):
+                raise ValueError("unsupported model expression")
+            diff[role + "." + key] = [before, value]
+            dest[key] = value
+    return result, diff
+
+
+def runtime(config: Json, shared: Json, learned: Json, payload: Json) -> Json:
+    """Produce a separate payload for one caller-owned action. No mutation."""
+    if fingerprint(config) != shared["digest"]:
+        raise ValueError("configuration changed")
+    if shared["mode"] == "monitor":
+        return {"status": "monitor", "payload": payload}
+    if any(
+        key in payload
+        for key in (
+            "heat_topology",
+            "def_load_config",
+            "number_of_deferrable_loads",
+            "optimization_time_step",
+            "freq",
+            "shared_thermal_tanks",
+        )
+    ):
+        return {"status": "conflict", "payload": payload}
+    graph, diff = overlay(config["heat_topology"], shared["mapping"], learned)
+    # Never start supplying a field the user did not see during review.
+    if not diff or not diff.keys() <= shared["original"].keys():
+        return {"status": "review", "payload": payload}
+    return {"status": "ready", "payload": {**payload, "heat_topology": graph}, "changes": diff}
+
+
+def permits(hass: HomeAssistant, entry_id: str, change: float) -> bool:
+    """Optional veto only. Never creates authority or interferes with restoration."""
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None or GUARD not in entry.options:
+        return True
+    report = getattr(getattr(entry, "runtime_data", None), "emhass_report", None) or {}
+    now = time.time()
+    if (
+        report.get("status") != "captured"
+        or report.get("shared_status") != "ready"
+        or report["mapping"]["revision"] != entry.options[GUARD]
+        or not 0 <= now - report["as_of"] <= 120
+    ):
+        return False
+    return any(
+        slot["start_utc"] <= now < slot["end_utc"]
+        and ((change > 0 and slot["heating_watts"] > 0) or (change < 0 and slot["heating_watts"] == 0))
+        for slot in report["plan"]
+    )

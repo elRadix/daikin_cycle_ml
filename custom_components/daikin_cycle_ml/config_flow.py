@@ -1453,7 +1453,29 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
     _pending_emhass: dict[str, Any] | None = None
 
     async def async_step_emhass(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="emhass", menu_options=["emhass_test", "emhass_disconnect"])
+        return self.async_show_menu(step_id="emhass", menu_options=["emhass_existing", "emhass_test", "emhass_disconnect"])
+
+    async def async_step_emhass_existing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        entry = self.config_entry
+        errors = {}
+        if user_input is not None:
+            self._pending_emhass = None
+            try:
+                cfg, diff = await emhass_setup.review(self.hass,entry,user_input)
+            except emhass_setup.ERRORS:
+                errors["base"]="emhass_shared_failed"
+            else:
+                self._pending_emhass=cfg
+                info=cfg["shared"]
+                return self.async_show_form(step_id="emhass_review", data_schema=vol.Schema({}),last_step=True,
+                    description_placeholders={"origin":cfg["origin"],"meter":cfg["meter"],"mode":info["mode"],
+                        "mapping":json.dumps(info["mapping"]),"changes":diff,"nco":str(info["nco"])})
+        current=user_input or await emhass_setup.settings(self.hass,entry) or {}
+        return self.async_show_form(step_id="emhass_existing", errors=errors,
+            data_schema=emhass_setup.shared_form(self.hass,entry,current),last_step=False)
+
+    async def async_step_emhass_review(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self.async_step_emhass_confirm(user_input)
 
     async def async_step_emhass_test(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors = {}
@@ -1478,7 +1500,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
         if user_input is not None:
             try:
                 options = await emhass_setup.save(self.hass, self.config_entry, cfg)
-            except ValueError:
+            except emhass_setup.ERRORS:
                 return self.async_abort(reason="emhass_changed")
             return self.async_create_entry(title="", data=options)
         return self.async_show_form(step_id="emhass_confirm", data_schema=vol.Schema({}), last_step=True,

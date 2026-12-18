@@ -895,9 +895,40 @@
       "emhass": {
         "title": "EMHASS",
         "menu_options": {
+          "emhass_existing": "Impianto esistente · una pompa di calore",
           "emhass_test": "Verifica la connessione e configura",
           "emhass_disconnect": "Disconnetti"
         }
+      },
+      "emhass_existing": {
+        "title": "Impianto esistente · una pompa di calore",
+        "description": "DCM rileva il carico e l’intervallo. La programmazione resta attiva.",
+        "data": {
+          "origin": "Indirizzo HTTPS",
+          "token": "Token API EMHASS",
+          "meter": "Contatore elettrico della pompa di calore",
+          "dedicated_meter_confirmed": "Il contatore misura solo questa pompa",
+          "baseline": "Sensore di riferimento indipendente (opzionale)",
+          "witness": "Sensore di esecuzione e comfort (opzionale)",
+          "mode": "Modalità",
+          "dhw": "Includi acqua calda",
+          "nco": "Limita controllo nativo"
+        },
+        "data_description": {
+          "origin": "Usa un indirizzo HTTPS attendibile senza percorso. Controlla ogni suggerimento prima di inserire il token.",
+          "token": "Usa il token EMHASS di almeno 16 caratteri. Non usare un token Home Assistant.",
+          "meter": "Scegli un contatore cumulativo in Wh o kWh. Almeno una lettura al minuto migliora le stime.",
+          "dedicated_meter_confirmed": "Escludi il contatore generale, il fotovoltaico e la batteria.",
+          "baseline": "Per i risparmi verificati scegli la previsione indipendente disponibile prima dell’intervallo. Altrimenti lascia vuoti entrambi i campi.",
+          "witness": "Abbina al riferimento per verificare esecuzione, comfort e tariffa dopo l’intervallo.",
+          "mode": "Monitor legge i piani. Enrich fornisce i valori appresi alla programmazione da collegare una volta.",
+          "dhw": "Solo per un accumulo sanitario confermato in modalità Enrich.",
+          "nco": "Consenti solo correzioni approvate coerenti con il piano. In assenza di dati le nuove correzioni sono bloccate."
+        }
+      },
+      "emhass_review": {
+        "title": "Verifica pompa di calore",
+        "description": "{origin} · {meter}\n\nModalità: {mode} · NCO: {nco}\n\n`{mapping}`\n\nValori iniziali e proposti\n\n`{changes}`"
       },
       "emhass_test": {
         "title": "Verifica la connessione e configura",
@@ -939,13 +970,14 @@
     "error": {
       "invalid_profile": "Questi valori non sono stati salvati: {problem}",
       "trim_limits": "Verifica gli incrementi. La temperatura minima di mandata non può superare la massima.",
+      "emhass_shared_failed": "Controlla HTTPS, contatore e pompa salvata. Enrich richiede un modello appreso.",
       "emhass_mapping": "Il piano EMHASS attuale non corrisponde a questa impostazione.",
       "emhass_failed": "Verifica HTTPS, token, EMHASS 0.20.0 e contatore dedicato. La sincronizzazione richiede un ottimizzatore isolato, carico 0 e intervalli di 30 minuti."
     },
     "abort": {
       "trim_unavailable": "Nessuna copia P1/P2 corrispondente. Controlla la regolazione comfort in Planner e verifica che l’automazione originale e il bridge siano disponibili e invariati.",
       "trim_changed": "Impossibile verificare o salvare la copia. Riapri le preferenze e controlla le impostazioni attuali.",
-      "emhass_changed": "Il contatore è cambiato. Ricomincia."
+      "emhass_changed": "Impostazioni cambiate · verifica connessione"
     }
   },
   "entity": {
@@ -1726,6 +1758,28 @@
         "entry_id": {
           "name": "Voce di configurazione",
           "description": "ID della voce di configurazione. Facoltativo con una pompa di calore."
+        }
+      }
+    },
+    "emhass_runtime": {
+      "name": "Prepara richiesta EMHASS",
+      "description": "Restituisce la richiesta con i valori verificati senza avviare il calcolo.",
+      "fields": {
+        "entry_id": {
+          "name": "ID voce DCM",
+          "description": "ID voce DCM."
+        },
+        "action": {
+          "name": "Azione di ottimizzazione",
+          "description": "Azione di ottimizzazione."
+        },
+        "payload": {
+          "name": "Richiesta originale",
+          "description": "Richiesta originale."
+        },
+        "rollback": {
+          "name": "Restituisci la richiesta originale invariata",
+          "description": "Restituisci la richiesta originale invariata."
         }
       }
     },

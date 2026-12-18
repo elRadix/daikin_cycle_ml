@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Detect a single heat pump on an existing EMHASS installation. Review
+  learned settings for scheduled day-ahead and MPC requests, with optional
+  hot water updates, drift detection and rollback (#656, #877).
 - Connect EMHASS without YAML from the integration options. The Planner
   compares consumption with the plan and a local historical reference,
   keeping independently verified savings separate (#656, #877).

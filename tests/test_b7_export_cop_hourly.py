@@ -176,9 +176,10 @@ async def test_b7_registration_includes_export_cop_hourly() -> None:
     hass.services.has_service = MagicMock(return_value=False)
     registered = []
 
-    def _reg(domain: str, name: str, handler: Any, schema: Any = None, **kwargs: Any) -> None:
+    def _reg(domain: str, name: str, handler: Any, schema: Any = None, supports_response: Any = None, **kwargs: Any) -> None:
         registered.append(name)
 
     hass.services.async_register = MagicMock(side_effect=_reg)
     await svc.async_register_services(hass)
     assert "export_cop_hourly" in registered
+    assert "emhass_runtime" in registered

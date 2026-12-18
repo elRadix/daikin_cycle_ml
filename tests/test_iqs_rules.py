@@ -94,7 +94,8 @@ def test_icon_translations_every_entity_and_service_no_icon_in_code():
     for f in ("sensor.py", "binary_sensor.py", "entity.py"):
         assert "_attr_icon" not in (COMP / f).read_text(), f
     services = re.findall(r"^([a-z_]+):\s*$", (COMP / "services.yaml").read_text(), re.M)
-    assert len(services) == 30 and set(services) == set(ICONS["services"])  # #588 +2, #574 notify + report_action + set_blueprint_active, #646 release_control, #639 reset_savings_baseline, #645 dismiss_advice + approve_advice, #894 request/cancel_dhw_boost
+    assert len(services) == 31 and set(services) == set(ICONS["services"])  # #656 emhass_runtime, #588 +2, #574 notify + report_action + set_blueprint_active, #646 release_control, #639 reset_savings_baseline, #645 dismiss_advice + approve_advice, #894 request/cancel_dhw_boost
+    assert ICONS["services"]["emhass_runtime"]["service"].startswith("mdi:")
 
 
 def test_exception_translations_every_raised_error():
