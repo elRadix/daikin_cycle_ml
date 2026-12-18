@@ -1,17 +1,22 @@
 """Reporting through ESP gaps must not create evidence or control input."""
+import time
 from unittest.mock import AsyncMock
 
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.daikin_cycle_ml.const import (
+    ATTR_COP,
     ATTR_INDOOR_AMBIENT_R1T,
     ATTR_INV_FREQUENCY_RPS,
+    DOMAIN,
     SOURCE_TYPE_AUTO,
 )
 from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator
 from custom_components.daikin_cycle_ml.diagnostics import _entities_registry
 from custom_components.daikin_cycle_ml.sensor import SENSOR_DEFS
 from tests.test_574_blueprint_support import SRC, _setup
+from tests.test_990_local_hybrid_cop import _samples
 from tests.test_v2_flap_recovery_e2e import _full_attrs
 from tests.test_v2_ha_lifecycle_e2e import (
     _make_entry,
@@ -108,3 +113,39 @@ async def test_audit_distinguishes_unavailable_missing_and_disabled(hass):
         assert unknown["attributes"]["_truncated"] and unknown["reason_unknown"] == "collecting"
     finally:
         await _teardown(hass, entry)
+
+
+async def test_empty_startup_then_populated_history_with_delayed_reports(hass, freezer):
+    await hass.config.async_set_time_zone("Europe/Brussels")
+    freezer.move_to("2026-12-18 09:01:00+00:00")
+    _set_v2_entities(hass, {**_full_attrs(), ATTR_INV_FREQUENCY_RPS: 25})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"model": "epra12eav3", "source_type": SOURCE_TYPE_AUTO, "source_sensor": SRC},
+        options={"power_sensor_entity": "sensor.test_meter"},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    try:
+        await hass.async_block_till_done()
+        c = entry.runtime_data
+        assert c.data.spf_state["spf_season"] is None
+        now = time.time()
+        await _samples(c.db, [(now - 300 * i, 5.32, "heating", 0, 0) for i in range(1, 98)])
+        await c.db.async_rollup_cop_hourly(window_hours=12)
+        freezer.tick(450)
+        _set_v2_entities(hass, {ATTR_COP: 7.25})
+        hass.states.async_set("sensor.test_meter", "645", {"unit_of_measurement": "W"})
+        await c.async_refresh()
+        await hass.async_block_till_done()
+        report = _entities_registry(hass, entry)
+        states = {row["unique_id"].split(entry.entry_id + "_")[-1]: row["state"] for row in report["entries"]}
+        assert report["reporting_counts"]["unavailable"] == 0
+        assert c.data.cop_combined_today["samples_today"] == 97
+        assert c.data.retained_individual and c.data.cop is None
+        for key in ("cop_today", "cop_combined_today", "spf_season", "spf_ytd", "scop_running_365d", "cop_mean_day"):
+            assert float(states[key]) == 5.32
+        assert float(states["electrical_power_estimated"]) == 645
+        assert states["thermal_power_live"] == "unknown"
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)

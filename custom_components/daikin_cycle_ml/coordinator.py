@@ -5680,11 +5680,17 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._cop_today_heating_cache = {}
 
     async def _maybe_refresh_spf(self, now: float) -> None:
-        """Refresh SPF state at most once per hour (or on cold start)."""
+        """Refresh hourly, retrying empty windows after the first daily COP arrives."""
         if self.db is None:
             return
         last = self._spf_state_cache.get("updated_ts", 0) if self._spf_state_cache else 0
-        if self._spf_state_cache and (now - float(last)) < 3600.0:
+        # A first poll can precede the first sample or a history import.
+        # Avoid three expensive scans per tick if the database stays empty.
+        daily = getattr(self, "_cop_today_cache", {})
+        retry = daily.get("cop") is not None and any(
+            self._spf_state_cache.get(key) is None for key in ("spf_season", "spf_ytd", "scop_365d")
+        )
+        if self._spf_state_cache and 0 <= now - float(last) < (60.0 if retry else 3600.0):
             return
         await self._refresh_spf_state(now)
 
