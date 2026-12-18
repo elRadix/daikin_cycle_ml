@@ -3,6 +3,15 @@
 Symptom first, then what to check. Start with [§1](#1-first-steps) for
 any problem.
 
+| What you see | First check |
+|---|---|
+| Planner missing from Add card | [Refresh the dashboard and check the card resources](#9-cards) |
+| No EMHASS tab | Check [your version](BETA.md), selected pump and [saved connection](EMHASS_BRIDGE.md#when-does-the-emhass-tab-appear). |
+| EMHASS shows ⛓️‍💥 | The connection is configured. [Check the server and credentials](EMHASS_BRIDGE.md#read-the-result-and-troubleshoot) before changing the mapping. |
+| A plan appears but the pump does nothing | A plan is a recommendation. [Check the control mode and owner](CONTROL.md). |
+| Actual use appears but verified savings are missing | [Check meter scope, paired intervals and the baseline](EMHASS_BRIDGE.md#results-and-evidence). |
+| A change or return is uncertain | Check the unit locally. [Follow the recovery guide](roadmap/NC_UNATTENDED.md) before any further command. |
+
 ## Contents
 
 - [1. First steps](#1-first-steps)

@@ -1,37 +1,38 @@
 # Planner & Control — native card
 
-A native card of **Daikin Cycle ML**: `type: custom:daikin-planner-card`.
-See what the heat pump did, what the Planner recommends next, and why.
-- **Tank plan** shows scheduled hot water watts. Connection details show the preheat and tank options. Check [ownership and limits](../../../docs/EMHASS_BRIDGE.md#heat-the-tank-during-an-emhass-interval) before using Control.
-- **Power feedback** shows the optional [closed-loop request](../../../docs/EMHASS_BRIDGE.md#optional-closed-loop-heating). Check **Control** to see whether a trim was approved and verified.
-- **EMHASS** shows the optional [connected optimizer](../../../docs/EMHASS_BRIDGE.md), the next planned power interval and metered use against plan. Expand **Connection details** to verify the pump loads and meter. Household cost forecasts, historical comparisons and verified savings are separate. The tab appears only after setup. A broken chain (⛓️‍💥) indicates a connection problem. [Check the plan and forecast cost](../../../docs/EMHASS_BRIDGE.md#read-the-planner-chart) before interpreting savings.
-- **Today** answers what the heat pump is doing and what comes next.
-- **Plan** aligns prices, PV, outside weather and actions. Use **Today**
-  or **Tomorrow** to inspect the available horizon, and select a slot
-  to see its details. Weather uses the configured Home Assistant weather
-  source. Missing hourly observations are not inferred from daily ranges.
-- **Hot water** puts the tank on the left, with measured temperatures.
-  The Daikin schedule and observed tank heating are separate from Planner
-  recommendations. A point on a schedule is not evidence that heating ran.
-- **Savings** puts priced measurements first, separate from estimates.
-  **Logbook** distinguishes proposed, reported and independently verified
-  outcomes.
-- **Control** shows who is in charge, built-in blueprint replacements
-  and per-function preferences, including what was copied or deferred.
-  Administrators can expand [Control readiness](../../../docs/roadmap/NC_DEVICE_REPORTS.md#field-acceptance-in-planner--control)
-  to see what’s available and what still needs checking for their installation.
-  Connections without a linked route are grouped separately.
-- **Settings** is a regular tab for inputs, preferences, diagnostics
-  and the [commissioning guide](../../../docs/roadmap/NC_COMMISSIONING.md).
+Use the built-in plan to see what the heat pump did and what to do next.
+You can start without EMHASS and leave equipment control off.
 
-DCM checks pairing, feedback and ownership in the background. Opening
-the card never grants permission. Off and Advise make no native equipment
-changes. For an eligible Comfort Trim installation, an administrator can
-approve the exact Ask change and later approve its return, or select Act
-for ongoing automatic adjustments and returns. Act checks the first
-authorized adjustment without a test write. Use **Stop automatic control**
-to end Act. Check the unit locally if verification fails. The card ships
-with the integration.
+**[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
+
+## Installation
+
+1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.
+2. Refresh the browser once.
+3. **Edit dashboard → + Add card**, search **Daikin Cycle ML · Planner & Control**.
+
+Or in YAML:
+
+    type: custom:daikin-planner-card
+
+The plan is made within 15 minutes of the start and then every 15 minutes.
+
+## What should I open first?
+
+| I want to… | Open |
+|---|---|
+| See the next recommendation | **Today**. Check the selected heat pump if you have several. |
+| Understand the timing | **Plan** → **Today** or **Tomorrow**. Select a slot to compare price, solar and weather. |
+| Check whether the tank heated | **Hot water**. Compare the schedule with observed heating. |
+| Compare costs and see what happened | **Savings** for measured costs and estimates, **Logbook** for individual recommendations and outcomes. |
+| Change comfort preferences or check inputs | **Settings** using the gear in the header. |
+| See who can change the pump | **Control** → **Control readiness**. [Review a change and its return](../../../docs/CONTROL.md). |
+| Compare an external plan with the meter | **EMHASS** appears after [setup](../../../docs/EMHASS_BRIDGE.md). A broken chain (⛓️‍💥) means the configured connection needs attention. |
+
+In **EMHASS**, expand **Connection details** to check loads, the meter and
+the preheat and tank options. [Tank plan](../../../docs/EMHASS_BRIDGE.md#heat-the-tank-during-an-emhass-interval)
+shows scheduled watts. [Power feedback](../../../docs/EMHASS_BRIDGE.md#optional-closed-loop-heating)
+shows a request. Use **Control** to check whether a change was approved and verified.
 
 ## Tour
 
@@ -45,7 +46,7 @@ Planner settings, migrate blueprints or make equipment changes.
 
 ## Native control from a single card
 
-    type: custom:daikin-planner-card
+[Follow the illustrated control guide](../../../docs/CONTROL.md) before approving a change.
 
 Choose the intended installation. Open **Control** to review the
 functions, or **Settings** to find **Native advice** and diagnostics. Select a function and compare saved and effective
@@ -60,8 +61,6 @@ If verification fails, stop new adjustments, inspect the unit and
 resolve outstanding commands locally. Only use **Verify local recovery**
 after restoring the original reading. DCM checks fresh feedback before
 restoring the original automation. See the [recovery steps](../../../docs/roadmap/NC_UNATTENDED.md).
-
-**[Installation](#installation)** · **[Options](#options)** · **[Reading the timeline](#reading-the-timeline)** · **[The tabs](#the-tabs)** · **[Where the numbers come from](#where-the-numbers-come-from)** · **[Troubleshooting](#troubleshooting)**
 
 The sensor behind the card: [`plan`](../../../docs/ENTITIES.md#plan).
 
@@ -83,23 +82,11 @@ dynamic tariff or solar panels, the same heat costs very different amounts
 at different hours. The card shows the whole day at a glance so you see the
 cheap and dear hours, what the heat pump did, and what the plan would move.
 
-## Installation
-
-1. Update Daikin Cycle ML (Settings → Marketplace) and restart Home Assistant.
-2. Refresh the browser once.
-3. **Edit dashboard → + Add card**, search **Daikin Cycle ML · Planner & Control**.
-
-Or in YAML:
-
-    type: custom:daikin-planner-card
-
-The plan is made within 15 minutes of the start and then every 15 minutes.
-
 ## Options
 
 | Option | Default | Meaning |
 |---|---|---|
-| `default_tab` | `today` | `today`, `plan`, `water` (Hot water), `savings`, `advice`, `control` or `settings`; `actions` from 1.x opens Plan |
+| `default_tab` | `today` | `today`, `plan`, `water` (Hot water), `savings`, `advice` (Logbook), `emhass` (when configured), `control` or `settings`; `actions` from 1.x opens Plan |
 | `title` | Planner & Control | Card title |
 | `device_id` | first heat pump | The heat pump device, when you have several |
 | `language` | Home Assistant | `en`, `nl`, `fr` or `it` |
@@ -229,7 +216,7 @@ in **Settings** or **Configure → Energy**.
   added to the ledger or converted to a cost saving.
   [See the measured costs and separate modelled opportunities](screenshot-beta4-savings.png)
   (synthetic example).
-- **Advice log**: the latest 30 recommendations from the selected heat
+- **Logbook** (`advice`): the latest 30 recommendations from the selected heat
   pump (up to 35 days). It shows whether a recommendation was followed,
   dismissed, replaced, or expired. It shows six entries per page and can
   filter by blueprint; replaced advice is hidden by default. Expected
@@ -335,7 +322,7 @@ normal tank setting, and disinfection are not changed.
 - **Pre-heat and coast**: the heat planner (ported from EMHASS, see
   [ML](../../../docs/ML.md)) on your measured heat loss and the heat storage
   learned from night cooling finds the cheapest way through the day with
-  the room within the band of the Settings tab (default 0.5 °C below
+  the room within the band in Settings (default 0.5 °C below
   and 1 °C above your setpoint; `plan_preheat_k` / `plan_coast_k`), against
   holding it flat. Shown when it saves at least 2 %.
 - **Cost of the last finished day**: the heat pump meter's hourly

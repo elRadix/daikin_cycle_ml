@@ -12,18 +12,25 @@
 
 **Does it work without ESPAltherma?**
 Yes, with the [P1/P2 MQTT bridge](P1P2.md) by Arnold Niessen on the P1/P2
-bus instead. One of the two is needed: there is no cloud client.
+bus instead. You need one local data source. Onecta alone cannot supply it.
 
 **ESPAltherma or the P1/P2 bridge?**
-Both give every feature. ESPAltherma reads the X10A port (ESP32 on the
+Both support monitoring. Available controls depend on your hardware. ESPAltherma reads the X10A port (ESP32 on the
 indoor unit board); the bridge reads the room-thermostat bus and also
 measures electrical power and heat itself. With both on one heat pump,
 choose one in the setup.
 
 **Does it change settings on my heat pump?**
-No, it only reads. The Efficiency card can change the setpoint of a climate
-entity you link yourself (Daikin Onecta or similar), only when you press
-*apply*.
+Monitoring and viewing a plan leave the pump unchanged. The Efficiency card
+can apply a setpoint to a linked climate entity when you press *apply*.
+[Native control](CONTROL.md) starts Off. An administrator can approve a
+specific change in Ask or authorize automatic operation in Act. Existing
+automations keep their own permissions.
+
+**Do I need EMHASS?**
+No. [Add Planner](../dashboard/cards/daikin-planner-card/README.md#installation)
+to see the built-in plan. The optional [EMHASS tab](EMHASS_BRIDGE.md#when-does-the-emhass-tab-appear)
+appears after you configure a connection for that heat pump.
 
 **Can I use it next to the official Daikin integration?**
 Yes. Different data sources, different entities.
@@ -100,8 +107,8 @@ CSV. See [Entities §5](ENTITIES.md#5-services).
 See [Diagnostics](DIAGNOSTICS.md).
 
 **Can I go back to an older version?**
-Not officially; see [Upgrade §8](UPGRADE.md#8-downgrade-procedure). Export
-first.
+Downgrades are unsupported. Export your data first and read
+[Going back to an older version](UPGRADE.md#5-going-back-to-an-older-version).
 
 ## Known limitations
 

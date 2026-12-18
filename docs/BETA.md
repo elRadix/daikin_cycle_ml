@@ -1,5 +1,11 @@
 # Beta testing (2.0.0 beta)
 
+**Check your installed version first.** The published **v2.0.0-beta.8** predates the
+[EMHASS setup wizard](EMHASS_BRIDGE.md). The `beta` branch includes newer work,
+including preheating and tank control. If you have beta.8, use the
+[built-in Planner](../dashboard/cards/daikin-planner-card/README.md#installation).
+Reinstalling beta.8 will not add the wizard.
+
 The 2.0.0 beta lets Daikin Cycle ML steer your heat pump through
 blueprints, with safety checks around every write. It adds savings
 accounting, a hot water model, solar boost, Efficient Heating Timing, a
@@ -115,8 +121,7 @@ Review the release notes and back up Home Assistant before each update.
 
 ## Known limitations
 
-- Hybrid boiler switching, writing Onecta schedules and the EMHASS bridge
-  are not in this beta.
+- Hybrid boiler switching and writing Onecta schedules remain unavailable.
 - Pre-cooling and the dew-point guard for cooling are not in this beta;
   the space-heating blueprints pause while the heat pump cools.
 - Savings are estimated against a baseline of your own history; check

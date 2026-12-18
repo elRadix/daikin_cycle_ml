@@ -99,6 +99,11 @@ that reads 0 between runs, makes samples drop silently.
 
 **Settings → Devices & services → Daikin Cycle ML → Configure.**
 
+For the built-in plan, open the **Settings** gear in [Planner](../dashboard/cards/daikin-planner-card/README.md).
+To display an existing optimizer's plan, choose **Configure → EMHASS** on a
+[compatible build](BETA.md). Start with [Monitor](EMHASS_BRIDGE.md#quick-start)
+and a dedicated electricity meter. No YAML is needed for monitoring.
+
 ### 4.1 Device
 
 | Option | Default | Meaning |

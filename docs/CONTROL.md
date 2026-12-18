@@ -1,0 +1,81 @@
+# Who controls my heat pump?
+
+```mermaid
+flowchart TD
+    A["Open Planner → Control"] --> B{"Do you want DCM to make changes?"}
+    B -->|No| C["Leave native control Off or use Advise"]
+    B -->|Yes| D{"Pairing, feedback and ownership verified?"}
+    D -->|No| E["Check Control readiness"]
+    D -->|Yes| F{"How should changes be approved?"}
+    F -->|Individually| G["Ask · approve change and return separately"]
+    F -->|Ongoing| H["Act · authorize adjustments and returns"]
+    G --> I["Verify the result on the device"]
+    H --> I
+```
+
+[Add Planner & Control](../dashboard/cards/daikin-planner-card/README.md#installation)
+and select your heat pump. **Today** and **Plan** work without EMHASS.
+Native control (NCO) starts **Off**. **Advise** shows recommendations.
+Neither mode issues native commands. Existing automations keep their own permissions.
+
+## 1. Check readiness
+
+1. Open **Control** as a Home Assistant administrator. Check the current owner
+   and expand **Control readiness**. For this example, look for **Comfort Trim**,
+   which adjusts the heating offset.
+2. Check the linked automation, the device receiving the command and the
+   separate sensor reporting the result. Importing preferences does not grant
+   permission. The [commissioning guide](roadmap/NC_COMMISSIONING.md#automatic-checks-in-planner--control)
+   lists the required automation version and sensor identifiers.
+3. If **Blocked** appears, resolve the reason shown before proceeding.
+   Keep the existing controller in place. Do not start a second writer.
+
+| Comfort Trim connection | What to check |
+|---|---|
+| ESPAltherma v1 | Monitoring only through this connection. |
+| ESPAltherma v2 | Writable RAM target and independent leaving water temperature target in °C. |
+| P1/P2 | Main heating deviation and matching independent feedback in K. |
+| Onecta | Weather-dependent offset and separate offset feedback in K. A cloud command appearing on screen does not prove the unit applied it. |
+
+**Using EMHASS?** Start with [Monitor](EMHASS_BRIDGE.md#quick-start).
+[Space heating](EMHASS_BRIDGE.md#optional-closed-loop-heating) and
+[hot water](EMHASS_BRIDGE.md#heat-the-tank-during-an-emhass-interval) have
+separate requirements. For example, P1/P2 and Onecta tank boosts need an
+[independent report](roadmap/NC_DEVICE_REPORTS.md#measurement-contract)
+of the device's boost limit. Leave execution off if this is unavailable.
+
+## 2. Review one change with Ask
+
+These Planner screenshots use demo data. The example changes the offset by
+1 K. Your values may differ. Stay with the equipment until the return is verified.
+
+1. Review the installation, current value, proposed value and return conditions.
+   Approve only the exact change you expect. An offer expires after 90 seconds.
+   An approved step must start within 30 seconds.
+
+   ![Ask offers a change from 0 to 1 K after automatic checks](images/control/ask.png)
+
+2. Wait for the independent reading. When it confirms the adjustment, review
+   and approve the return separately. Declining the return leaves the change in place.
+
+   ![The adjustment is confirmed and the return to 0 K awaits approval](images/control/return.png)
+
+3. Confirm the original value on the unit and check that the original
+   automation is back in charge. A return request alone does not confirm this.
+
+## 3. Understand Act and how to stop it
+
+**Act** allows ongoing adjustments and returns without asking each time.
+DCM checks the first permitted adjustment without sending a separate test command.
+Use **Stop automatic control** to stop new adjustments and request a return.
+Check the original value and owner again.
+
+![Comfort Trim in Act with Stop automatic control available](images/control/stop.png)
+
+## If the connection drops or the reading is wrong
+
+Inspect the unit locally. A timeout can leave the adjustment in place and the
+original automation paused. Do not retry the command or enable another controller.
+Follow the [recovery steps](roadmap/NC_UNATTENDED.md). Use **Verify local recovery**
+only after restoring the original reading. DCM checks fresh feedback before
+restoring the automation.
