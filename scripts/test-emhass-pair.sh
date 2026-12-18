@@ -42,5 +42,7 @@ RUN pip install uv && uv pip install --system --override /overrides.txt \
 DOCKER
 docker run --rm --network none --cap-drop ALL --user "$(id -u):$(id -g)" \
   -e HOME=/tmp -e TZ=UTC -e PUMP_REPLAY=/result/plan.json -v "$PAIR_DIR/replay:/result:ro" \
-  -v "$PWD:/work:ro" -w /work dcm-nco-replay python -B -m pytest -p no:cacheprovider \
+  -v "$PWD:/work:ro" -w /work dcm-nco-replay python -B -c \
+  'from tests.run_ha_native_matrix import pytest; raise SystemExit(pytest.main())' \
+  -p no:cacheprovider --timeout=180 --tb=short \
   -o addopts="" -q tests/test_emhass_loop.py
