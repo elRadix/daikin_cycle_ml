@@ -117,7 +117,7 @@ def test_planner_control_entry_path_and_legacy_settings_in_chromium(tmp_path):
     assert result["uiStates"] == ["true", "today"]
     assert result["mismatched"] is True and result["matched"] is False
     assert result["focus"] and result["fits"] and result["hidden"]
-    assert result["native"] == "/config/automation/edit/linked"
+    assert not result.get("native")
     assert result["draft"] is False and result["noYAML"]
     assert "Native control stays off." in result["trimStatus"]
     assert "Current settings match the first private copy. This does not confirm migration." in result["trimStatus"]

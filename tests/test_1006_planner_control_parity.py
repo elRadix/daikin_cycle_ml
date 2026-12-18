@@ -178,7 +178,7 @@ def test_planner_control_approved_layout_and_read_only_updates(tmp_path):
     light = result["mobile-nl"]
     assert "Alleen versiegegevens" in light["updateText"] and "1.5.0" in light["updateText"]
     assert light["apply"] == 0 and light["reads"].count("blueprint/list") == 1 and light["writes"] == []
-    assert light["editor"] == "/config/automation/edit/linked"
+    assert not light.get("editor")
 
 
 def test_native_mode_requires_verified_matching_installation_and_active_phase():
