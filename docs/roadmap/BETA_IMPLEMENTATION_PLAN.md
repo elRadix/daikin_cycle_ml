@@ -8,11 +8,12 @@ tagged at `ab5f2bb` and published on 2026-12-14. It includes the 29 audit
 fixes in #793 and #794, the Smart Hot Water comfort preview in #796, and
 the v1.40.4 stable fixes. The public pre-release
 [beta.3](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.3)
-was published with its own release checklist. The latest opt-in pre-release is
-[beta.4](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.4),
-tracked in #1001. These beta snapshots were not merged into `main`;
-[`v1.41.0`](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v1.41.0)
-remains the latest stable release.
+was published with its own release checklist. The [beta.4 release](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.4)
+was tracked in #1001. The next opt-in prerelease,
+[beta.5](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.5),
+is tracked in #1261. It includes the stable code through #1212 and keeps
+automatic evidence collection and the existing safety gates. The stable
+release remains [v1.41.1](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v1.41.1).
 
 Status keys: **todo**, **wip**, **done** (commit SHA), **blocked-hw** (needs
 real equipment or an external system), and **blocked-data** (needs recorded

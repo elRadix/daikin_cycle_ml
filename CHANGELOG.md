@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.0.0-beta.5] - 2026-12-18
+
 ### Added
 
 - Compare hourly heating COP against Planner using the previous hour's COP
@@ -322,6 +324,15 @@
 - Keep card Settings read-only unless Home Assistant confirms admin
   access. Save and diagnostics use the selected Daikin installation;
   settings reject entries from other integrations (#1012).
+
+### Tests
+
+- Exercise all nine native control checks with simulated Onecta, ESPAltherma
+  v2 and P1/P2 connections. Verify local ML comparisons across two official
+  Home Assistant container boots, including a recorded COP replay. These
+  checks do not qualify physical equipment (#1086, #831).
+- Cover Planner inventory retries, measured and forecast tank readings,
+  and daylight-saving transitions (#1025, #1051, #1052).
 
 ## [2.0.0-beta.4] - 2026-12-15
 
@@ -7457,7 +7468,8 @@ Versioning: https://semver.org/spec/v2.0.0.html
 - DOCUMENTATION.md: AdaptiveBaseline + MultiBaseline details
 ## Batch 11b-1-fix2 - 2026-09-25
 - db.py: maintenance deletes features before cycles (FK-safe)
-[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.4...beta
+[Unreleased]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.5...beta
+[2.0.0-beta.5]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.4...v2.0.0-beta.5
 [2.0.0-beta.4]: https://github.com/elRadix/daikin_cycle_ml/compare/v2.0.0-beta.3...v2.0.0-beta.4
 [1.10.0]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/elRadix/daikin_cycle_ml/compare/v1.9.1...v1.9.2
