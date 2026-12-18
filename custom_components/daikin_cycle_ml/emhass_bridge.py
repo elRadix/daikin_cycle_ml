@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
 import json
 import time
+from collections.abc import Mapping
+from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
 import aiohttp
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv, entity_registry as er
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import voluptuous as vol
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .emhass_history import History
 from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
@@ -161,17 +164,24 @@ class Bridge:
         )
         if (
             len(plan.slots) < 2
-            or plan.slots[0].start % self.step != 0
+            or not plan.slots[0].start.is_integer()
             or now - plan.generated_ts > 86400
             or (not sync and before != run)
         ):
             raise ValueError("stale or racing response")
         if sync:
+            # EMHASS requests one calendar day, which can have 46 or 50
+            # half-hours in this installation's timezone. Prefer the later
+            # timestamp when an endpoint folds or falls within a gap.
+            first = plan.slots[0].start
+            local_end = datetime.fromtimestamp(first, self.history.zone) + timedelta(days=1)
+            wall_end = max(local_end.replace(fold=fold).timestamp() for fold in (0, 1))
+            civil_slots = int((wall_end - first) // self.step)
             if (
                 plan.generated_ts < int(started)
                 or run["action"] != "dayahead-optim"
                 or before.get("timestamp") == run["timestamp"]
-                or len(plan.slots) != 48
+                or len(plan.slots) not in (48, civil_slots)
             ):
                 raise ValueError("unconfirmed runtime sync")
 
@@ -182,13 +192,21 @@ class Bridge:
             return
         if sync:
             self.synced_at = plan.generated_ts
+        old_phase = self.grid_phase
         self.latest = plan
+        if self.grid_phase != old_phase:
+            self.history.reset_sample()
         # Freeze the last pre-issued run separately at each boundary. Never
         # replace an in-progress interval, or retain superseded future rows.
         self.frozen = {k: v for k, v in self.frozen.items() if k < now}
+        open_end = max((slot.end for _, slot in self.frozen.values()), default=now)
         for slot in plan.slots:
-            if slot.start >= now:
+            if slot.start >= max(now, open_end):
                 self.frozen[slot.start] = (plan, slot)
+
+    @property
+    def grid_phase(self) -> int:
+        return int(self.latest.slots[0].start % self.step) if self.latest else 0
 
     def evidence(self, role: str, now: float) -> tuple[float, float, Mapping[str, Any], float]:
         """Only explicit UTC intervals from the bound HA producer are admissible."""
@@ -233,12 +251,12 @@ class Bridge:
     def meter(self, now: float) -> tuple[float, float, float]:
         """Accept explicit interval readings or exact, monotone hardware boundaries."""
         if "counter_id" not in self.cfg:
-            start, value, _, stamp = self.evidence("meter", now)
-            return start, value, stamp
+            start, value, _, reported_at = self.evidence("meter", now)
+            return start, value, reported_at
         entity = self.cfg["meter"]
         record = er.async_get(self.hass).async_get(entity)
         state = self.hass.states.get(entity)
-        previous, self.counter = self.counter, None
+        previous = self.counter
         if (
             state is None
             or record is None
@@ -248,20 +266,36 @@ class Bridge:
             or state.attributes.get("device_class") != "energy"
             or state.attributes.get("restored")
         ):
+            self.counter = None
             raise ValueError("unverified dedicated counter")
-        value = float(state.state) / {"Wh": 1000, "kWh": 1}[state.attributes["unit_of_measurement"]]
+        try:
+            value = float(state.state) / {"Wh": 1000, "kWh": 1}[state.attributes["unit_of_measurement"]]
+            stamp = _utc_epoch(state.attributes["sample_utc"]) if "sample_utc" in state.attributes else None
+        except (KeyError, TypeError, ValueError, OverflowError):
+            self.counter = None
+            raise
         reset = state.attributes.get("last_reset")
-        if "sample_utc" not in state.attributes:
-            self.history.sample(state.last_reported.timestamp(),value,reset,now)
+        if stamp is None:
+            self.counter = None
+            self.history.sample(state.last_reported.timestamp(), value, reset, now, self.grid_phase)
             raise ValueError("HA report time supports estimates only")
-        stamp = _utc_epoch(state.attributes["sample_utc"])
         if not (
             0 <= value < 1e12
             and now - self.step <= stamp <= now
             and stamp <= state.last_updated.timestamp() <= now
-            and stamp % self.step == 0
         ):
+            self.counter = None
             raise ValueError("invalid boundary")
+        if stamp not in self.frozen and stamp - self.step not in self.frozen:
+            # Ignore a first boundary on the incoming grid that would cut
+            # through the old grid's outstanding interval.
+            if stamp % self.step != self.grid_phase:
+                self.counter = None
+                raise ValueError("outside active plan boundaries")
+            if any(start < stamp < slot.end for start, (_, slot) in self.frozen.items()):
+                if previous is not None and (value < previous[1] or reset != previous[2]):
+                    self.counter = None
+                raise ValueError("outside active plan boundaries")
         self.counter = (stamp, value, reset)
         if previous is None or previous == self.counter:
             raise ValueError("waiting for next boundary")
@@ -281,7 +315,7 @@ class Bridge:
                 price, study = a["eur_per_kwh"], a["study"]
                 if (
                     now < start
-                    and start % self.step == 0
+                    and (start % self.step == self.grid_phase or start in self.frozen)
                     and a["independent"] is True
                     and _finite(price)
                     and -10 <= price <= 10
@@ -329,6 +363,7 @@ class Bridge:
             self.baselines.clear()
             self.frozen.clear()
             self.counter = self.latest = None
+            self.history.reset_sample()
             self.synced_at = None
         self.frozen = {
             k: v for k, v in self.frozen.items() if k >= now - 86400 and v[0].captured_ts <= now

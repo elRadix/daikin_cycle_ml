@@ -188,8 +188,11 @@ Keep the existing instance read-only if anything uses its plan for control.
 
 With a ready, house-only model DCM submits fresh runtime heat topology to
 `/action/dayahead-optim` at most every 30 minutes per session. This uses load
-0 and 48 half-hour slots. Saved EMHASS settings stay intact. DCM checks the
-new run timestamp and returned grid. No tank, hybrid, whole-home or device
+0 and half-hour slots over one local calendar day (usually 48, but 46 or 50
+across a one-hour daylight-saving change). Use the same time zone in EMHASS
+and Home Assistant to verify a shortened or extended civil-day horizon.
+Saved EMHASS settings stay intact. DCM checks the new run timestamp and
+returned grid. No tank, hybrid, whole-home or device
 mapping is pushed. Partial exports suppress submissions. No equipment command,
 publish-data action or blueprint change is issued.
 
@@ -205,8 +208,10 @@ No plan, token or study input is saved to the DCM database.
 
 - **Counter mode** requires a dedicated HA energy sensor with state class
   `total_increasing`, Wh or kWh and a hardware `sample_utc` timestamp at each
-  exact boundary. Keep each boundary available until the next poll. Missing
-  samples, counter decreases or a changed reset marker invalidate the interval.
+  exact boundary on the accepted plan's time grid. Keep each boundary
+  available until the next poll. Missing samples, counter decreases or a
+  changed reset marker invalidate the interval. If a replacement plan uses a
+  shifted grid, overlapping intervals are not counted twice.
   A counter without timestamps cannot provide this evidence.
 - **Interval mode** omits `counter_id`. The bound sensor must publish completed
   interval kWh with UTC ISO timestamps `start` and `end`, plus `entry_id`,
