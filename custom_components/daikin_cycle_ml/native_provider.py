@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from . import emhass_loop
-from .blueprint_support import _num, _setpoint_of, paired_esp_controls
+from .blueprint_support import _num, _setpoint_of, installation_source_identity, paired_esp_controls
 from .engine import control_budget as cb
 from .engine import native_control_contracts as nc
 from .engine import native_control_admission_policy as policy
@@ -96,6 +96,9 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
     source = channel(hass, sensor, platform)
     require(dest.device == source.device and dest.config == source.config
             and source.registry != dest.registry, "feedback_pairing")
+    origin = installation_source_identity(hass, runtime.entry)
+    require(origin and (origin == (dest.device, dest.config) if bridge or absolute else origin[0] == dest.device),
+            "unverified_installation_pair")
     state = live(hass, target)
     feedback = live(hass, sensor)
     attrs = state.attributes
@@ -110,6 +113,9 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
                 and (controls.get("p1p2_writes") or {}).get("lwt_offset") == "yes"
                 and attrs.get("temperature_unit", hass.config.units.temperature_unit) == "°C", "bridge_mapping")
         if roles.get("setpoint_mode"):
+            mode_channel = channel(hass, roles["setpoint_mode"], platform)
+            require((mode_channel.device, mode_channel.config) == (dest.device, dest.config),
+                    "unverified_installation_pair")
             require(_setpoint_of(live(hass, roles["setpoint_mode"]).state) == "weather_dependent", "fixed_mode")
         budget = channel(hass, roles["write_budget"], platform)
         require((budget.device, budget.config) == (dest.device, dest.config), "bridge_budget_pairing")

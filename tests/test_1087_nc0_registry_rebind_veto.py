@@ -37,6 +37,10 @@ async def test_same_absolute_lwt_entity_id_does_not_inherit_fixture_pairing(
             config_entry_id=mqtt.entry_id, identifiers={("mqtt", token)},
             manufacturer="Same manufacturer", model="Same model",
         )
+        if token == "nc0_original_absolute":
+            source = entities.async_get_or_create("sensor", "mqtt", "nc0_pair_source", config_entry=mqtt,
+                device_id=device.id, suggested_object_id=f"{prefix}lwt_lwt_setpoint")
+            hass.config_entries.async_update_entry(dcm, data={**dcm.data, "p1p2_map": {"lw_setpoint": source.entity_id}})
         return entities.async_get_or_create(
             "climate", "mqtt", token, config_entry=mqtt, device_id=device.id,
             suggested_object_id=f"{prefix}lwt_abs_heating",
@@ -77,8 +81,7 @@ async def test_same_absolute_lwt_entity_id_does_not_inherit_fixture_pairing(
     state = hass.states.get(target)
     assert state is not None and state.attributes["temperature"] == 45
 
-    assert blueprint_support.controls_cached(hass, dcm) is cached
-    assert cached["p1p2"]["lwt_absolute"] == target
+    assert "lwt_absolute" not in blueprint_support.controls_cached(hass, dcm)["p1p2"]
     denied = choose_backend()
     assert denied.facts is ACT_CONTEXT.facts
     assert denied.grant is ACT_CONTEXT.grant

@@ -90,3 +90,20 @@ def support(model: Any = None, unit_model: Any = None, family: Any = None) -> di
         # the bridge does not report back: a write is sent, never confirmed
         "confirmed_by_unit": False,
     }
+
+
+def supports_native(model: str | None, capability: str, *, unit_model: str | None = None) -> bool:
+    """Allow restricted writes only for a catalogued split-hybrid installation.
+
+    The caller may supply a reported model only from the same verified bridge.
+    A report can veto a conflict, but cannot promote an unsupported configured
+    model. Availability and independent feedback are separate runtime gates.
+    """
+    from ..const import MODEL_CHOICES, family_for_model, resolve_model_key
+
+    if capability not in ("field_settings", "quiet_mode"):
+        return False
+    key = resolve_model_key((model or "").strip().lower())
+    if key not in MODEL_CHOICES or family_for_model(key) != "evlq":
+        return False
+    return unit_model is None or classify(unit_model=unit_model)[0] == KIND_SPLIT_HYBRID

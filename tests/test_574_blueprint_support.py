@@ -128,12 +128,12 @@ async def test_detects_espaltherma_v2_numbers(hass: HomeAssistant) -> None:
     assert res["backends"] == ["espaltherma_v2"] and res["espaltherma_v2"] == {"lwt_target": t, "power_limit": p}
 
 
-async def test_controls_cache_and_p1p2_source_first(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_controls_cache_never_links_unbound_mixed_backends(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     _reg(hass, "climate", "daikin_onecta", "a_room", "room_temperature")
     _reg(hass, "climate", "mqtt", "hc_lwt_deviation_heating")
     entry = SimpleNamespace(entry_id="E", data={"source_type": "p1p2"}, options={})
     first = bs.controls_cached(hass, entry)
-    assert first["backends"] == ["p1p2", "onecta"]
+    assert first["backends"] == []
     _reg(hass, "number", "mqtt", "espaltherma_lwt_setpoint")
     assert bs.controls_cached(hass, entry) is first             # cached
     now = time.monotonic()
@@ -141,7 +141,7 @@ async def test_controls_cache_and_p1p2_source_first(hass: HomeAssistant, monkeyp
     # #646: expiring the cache must not attach an unrelated ESP to a bridge.
     refreshed = bs.controls_cached(hass, entry)
     assert refreshed is not first and refreshed["espaltherma_v2"] == {}
-    assert refreshed["backends"] == ["p1p2", "onecta"]
+    assert refreshed["backends"] == []
 
 
 def _snap(**kw: Any) -> SimpleNamespace:

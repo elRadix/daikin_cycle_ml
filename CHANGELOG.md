@@ -37,6 +37,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Scope Native Control routes to the selected installation. Keep temporary
+  P1/P2 heating offsets distinct from quiet mode and installer-curve writes,
+  which require a verified catalogued split hybrid (#1334).
+
 - Withdraw verified EMHASS savings when the evidence for that interval is
   retracted, and validate the selected load and timestep when setup can
   read an existing plan (#1298, #1299).

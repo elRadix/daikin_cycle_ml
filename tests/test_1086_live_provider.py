@@ -52,6 +52,17 @@ async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=N
                                                           identifiers={(bridge.domain, "hydro")}).id
         registry.async_get_or_create("number", bridge.domain, "nco", suggested_object_id=target.split(".")[1],
                                      device_id=device_id, config_entry=bridge, translation_key="leaving_water_offset")
+        # These positive pilots represent one verified target/telemetry
+        # installation, not an arbitrary Onecta or ESP endpoint beside P1/P2.
+        source = registry.async_get_or_create("sensor", bridge.domain, "nco_source",
+            suggested_object_id="guarded_native_source", device_id=device_id, config_entry=bridge)
+        hass.states.async_set(source.entity_id, "online", entry.runtime_data.data.attrs)
+        hass.config_entries.async_update_entry(entry, data={
+            **entry.data, "source_type": "monolithic", "source_sensor": source.entity_id,
+        })
+        entry.runtime_data.source_type = "monolithic"
+        entry.runtime_data.source_entity = source.entity_id
+        entry.runtime_data.data.source_entity_ids = (source.entity_id,)
     hass.states.async_remove(sensor)
     registry.async_get_or_create("sensor", bridge.domain, "verified", suggested_object_id=sensor.split(".")[1],
                                  device_id=device_id, config_entry=bridge)
@@ -212,8 +223,12 @@ async def test_commission_denials(hass, tmp_path, monkeypatch, freezer):
             def override(controls):
                 patch.setattr(site, "cycle", lambda: SimpleNamespace(attributes=dict(cycle.attributes, controls=controls)))
             controls = dict(cycle.attributes["controls"])
-            controls[P12] = dict(controls[P12], setpoint_mode="select.wd")
-            hass.states.async_set("select.wd", "ABS")
+            row = er.async_get(hass).async_get(site.target)
+            mqtt = hass.config_entries.async_get_entry(row.config_entry_id)
+            mode = er.async_get(hass).async_get_or_create("select", "mqtt", "fixture_wd",
+                suggested_object_id="wd", config_entry=mqtt, device_id=row.device_id)
+            controls[P12] = dict(controls[P12], setpoint_mode=mode.entity_id)
+            hass.states.async_set(mode.entity_id, "ABS")
             override(controls)
             with pytest.raises(provider.Blocked, match="fixed_mode"):
                 site.verify()

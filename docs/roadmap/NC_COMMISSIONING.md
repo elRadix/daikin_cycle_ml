@@ -58,6 +58,49 @@ separate ownership. P1/P2 and Onecta also require a verified device-enforced
 a tank command still needs confirmation or recovery. Both paths retain
 all nine gates. Container replay cannot qualify a physical installation.
 
+## Choose a control route on a multi-adapter installation
+
+You can keep more than one adapter for monitoring. Choose one writer for
+each function you intend to use. The read source does not grant permission
+to write through another adapter. Qualify heating and hot water separately.
+
+- **A function the model does not support stays unavailable.** Installer
+  curve fields and quiet-mode writes through P1/P2 are limited to catalogued
+  split hybrids. An EPRA, an unconfirmed hybrid or an unknown model is not
+  upgraded based on another bridge's reported model. A temporary leaving-water
+  offset is a different operation and needs its own pairing and limits.
+- **An alternate backend must implement the same operation.** During
+  pre-dispatch review, DCM ignores unsupported actuator types. If more than
+  one supported choice remains, specify a target instead of relying on Auto.
+  A hot-water boost is not a room-temperature or installer setting change.
+- **An unverified association blocks the alternate.** Similar names, equal
+  temperatures and a unique cloud entity aren't enough to link two HA
+  devices. If the selected telemetry and proposed endpoint are registered
+  separately and DCM cannot verify the association, keep that route in Off
+  or Advise. Do not select another adapter merely to bypass a failed check.
+- **No change of writer during a hold or return.** Loss of telemetry, account
+  budget, approval, feedback or qualification does not open a second route.
+  Confirm the original setting locally before qualifying another writer.
+
+### P1/P2 capabilities by heat-pump type
+
+[The bridge maintainer’s model guide](https://github.com/Arnold-n/P1P2MQTT#which-brands-and-models-are-supported)
+and [Home Assistant entity guide](https://github.com/Arnold-n/P1P2MQTT/blob/main/doc/HomeAssistant.md#control-and-entity-overview-daikin-altherma--e-series)
+describe bridge capabilities, not DCM commissioning results.
+
+| Operation | Full-electric Altherma 3 (e.g. EPRA12EAV3) | Catalogue-listed Altherma R split hybrid (EVLQ family) | Unconfirmed monobloc hybrid (EJHA) |
+| --- | --- | --- | --- |
+| Temporary weather-dependent heating offset | Candidate | Candidate | Only if the exact bridge route and readback qualify |
+| Quiet-mode write through P1/P2 | Blocked in NCO | Candidate | Blocked pending evidence |
+| Installer curve points [1-00]–[1-03] through P1/P2 | Blocked in NCO | Candidate | Blocked pending evidence |
+| Hot-water boost | Qualify switch, feedback and device-enforced limit separately | Same, where exposed by the installation | Same, where exposed by the installation |
+
+A candidate still needs the actual entity on the selected device, independent
+feedback, suitable operating mode, write budget, permission and all execution
+and restoration checks. An ESPAltherma RAM target in °C is not a replacement
+for a heating offset in K. The P1/P2 bridge also documents a hybrid gas-price
+control; the restricted NCO routes above do not enable gas-price writes.
+
 ## Reviewing a request in Planner
 
 Control refreshes private details for administrators while open. Verify

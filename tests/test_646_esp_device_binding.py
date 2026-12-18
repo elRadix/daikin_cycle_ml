@@ -29,10 +29,10 @@ async def test_selected_device_is_rechecked_before_use(hass, order, freezer, mon
             ("number", "power_limit", "5", {}), ("number", "dhw_target", target["state"], target["attributes"]),
         ]:
             key = f"espaltherma_{name}_{role}"
-            ent = registry.async_get_or_create(domain, "mqtt", key, suggested_object_id=key, device_id=device.id)
+            ent = registry.async_get_or_create(domain, "mqtt", key, config_entry=mqtt, suggested_object_id=key, device_id=device.id)
             hass.states.async_set(ent.entity_id, value, attrs)
 
-    src = registry.async_get_or_create("sensor", "mqtt", "althermasensors", suggested_object_id="althermasensors", device_id=devices["b"].id)
+    src = registry.async_get_or_create("sensor", "mqtt", "althermasensors", config_entry=mqtt, suggested_object_id="althermasensors", device_id=devices["b"].id)
     hass.states.async_set(src.entity_id, source["state"], source["attributes"])
     entry = MockConfigEntry(domain=DOMAIN, data={"source_type": "auto", "individual_prefix": "sensor.espaltherma_b_"})
     entry.add_to_hass(hass)
@@ -61,7 +61,7 @@ async def test_selected_device_is_rechecked_before_use(hass, order, freezer, mon
     assert "dhw_target" not in current() and draft() is None
     hass.states.async_set(own, target["state"], target["attributes"])
     assert current() == expected
-    duplicate = registry.async_get_or_create("number", "mqtt", "second", suggested_object_id="espaltherma_b_second_dhw_target",
+    duplicate = registry.async_get_or_create("number", "mqtt", "second", config_entry=mqtt, suggested_object_id="espaltherma_b_second_dhw_target",
                                              device_id=devices["b"].id)
     assert "dhw_target" not in current() and draft() is None
     registry.async_update_entity(duplicate.entity_id, disabled_by=er.RegistryEntryDisabler.USER)
@@ -91,7 +91,7 @@ async def test_selected_device_is_rechecked_before_use(hass, order, freezer, mon
     snap.source_entity_ids = ("sensor.espaltherma_a_flow",)
     assert current()["dhw_target"] == other and draft() is None
     assert not control._dhw_authorized(hass, tracker, data)
-    registry.async_get_or_create("sensor", "mqtt", "mixed", suggested_object_id="espaltherma_a_foreign",
+    registry.async_get_or_create("sensor", "mqtt", "mixed", config_entry=mqtt, suggested_object_id="espaltherma_a_foreign",
                                  device_id=devices["b"].id)
     for ids in [(), ("sensor.espaltherma_a_missing",), ("sensor.espaltherma_a_flow", "sensor.espaltherma_a_foreign")]:
         snap.source_entity_ids = ids
@@ -103,7 +103,7 @@ async def test_selected_device_is_rechecked_before_use(hass, order, freezer, mon
     assert current()["dhw_target"] == other
     for name in order:
         eid = f"espaltherma_{name}_powerful"
-        registry.async_get_or_create("switch", "mqtt", eid, suggested_object_id=eid, device_id=devices[name].id)
+        registry.async_get_or_create("switch", "mqtt", eid, config_entry=mqtt, suggested_object_id=eid, device_id=devices[name].id)
         hass.states.async_set(f"switch.{eid}", "off")
     data.update(method="switch", new="on")
     info["inputs"]["method"] = "switch"

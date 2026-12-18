@@ -58,7 +58,7 @@ async def test_controls_carry_the_write_support(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.hc_unit_model", "EJHA04AAV3")
     entry = SimpleNamespace(entry_id="W1", data={"model": "custom"}, options={})
     res = bs.controls_cached(hass, entry)["p1p2_writes"]
-    assert res["kind"] == pw.KIND_MONOBLOC_HYBRID and res["basis"] == "unit_model"
+    assert res["kind"] == pw.KIND_UNKNOWN and res["basis"] == "none"
     bs._cache.clear()
     hass.states.async_set("sensor.hc_unit_model", "unknown")
     entry = SimpleNamespace(entry_id="W2", data={"model": "epra12eav3"}, options={})
