@@ -8,9 +8,12 @@ import json
 from pathlib import Path
 from itertools import pairwise
 import sqlite3
+import random
+from collections import defaultdict
 from typing import Any
 
 from custom_components.daikin_cycle_ml.engine import cop_context as c, cop_context_evidence as e, day_expect as de
+from custom_components.daikin_cycle_ml.engine import cop_hourly_shadow as hourly
 from tools.replay_cop_context import FIXTURE, scores
 
 _REQUIRED = ("ts", "mode", "source", "cop", "outdoor", "lwt", "power_w", "power_stable",
@@ -36,6 +39,51 @@ def _read(db: sqlite3.Connection, first: int, last: int) -> tuple[list[e.Evidenc
 def _quality(prior: e.EvidenceHour | None) -> str:
     return ("no_prior_context" if prior is None else "matched_context" if prior.x is not None
             else "outdoor_only" if prior.outdoor is not None else "no_prior_context")
+
+
+def _day_interval(blocks: dict[int, list[float]]) -> list[float] | None:
+    """Resample UTC days as units, retaining the number of hours in each day."""
+    if len(blocks) < 2:
+        return None
+    rng = random.Random(831)
+    days = [(sum(values), len(values)) for values in blocks.values()]
+    draws = []
+    for _ in range(2000):
+        sample = rng.choices(days, k=len(days))
+        draws.append(sum(x for x, _ in sample)/sum(n for _, n in sample))
+    draws.sort()
+    return [round(draws[i], 4) for i in (49, 1949)]
+
+
+def _blend_report(calibration: list[Any], test: list[Any], baseline: dict[str, Any],
+                  legacy: c.ContextCOP | None) -> dict[str, Any]:
+    """Frozen hourly benchmark on the exact same split as the old regression."""
+    def eligible(pairs):
+        for target, prior in pairs:
+            if prior is not None and (base := de.cop_at(baseline, prior.outdoor)) is not None:
+                yield target, prior, base, hourly.blend(base, prior.cop)
+
+    cal = [(base-t.cop, trial-t.cop) for t, _, base, trial in eligible(calibration)]
+    radii = [c.interval_radius([pair[i] for pair in cal]) for i in range(2)]
+    rows = []
+    old_support = []
+    persistence = []
+    days = defaultdict(list)
+    for target, prior, base, trial in eligible(test):
+        row = (target.cop, trial, base)
+        rows.append(row)
+        persistence.append(prior.cop-target.cop)
+        days[target.ts // 86400].append(abs(base-target.cop) - abs(trial-target.cop))
+        if legacy and legacy.predict(prior.x) is not None:
+            old_support.append(row)
+    return {
+        "model": hourly.MODEL, "holdout_hours": len(test), "unscored_hours": len(test)-len(rows),
+        "calibration_pairs": len(cal), "planner_radius": radii[0], "candidate_radius": radii[1],
+        "all_supported": _score(rows, radii[1], (radii[1], radii[0])),
+        "prior_context_support": _score(old_support, radii[1], (radii[1], radii[0])),
+        "persistence_only": scores(persistence), "utc_days": len(days),
+        "day_bootstrap_mae_reduction_95pct": _day_interval(days),
+    }
 
 
 def report(hours: list[e.EvidenceHour]) -> dict[str, Any]:
@@ -71,6 +119,7 @@ def report(hours: list[e.EvidenceHour]) -> dict[str, Any]:
         for target, prior in test:
             groups[_quality(prior)].append(predict(target, prior))
         result[mode] = {
+            "hourly_blend": _blend_report(calibration, test, baseline, model) if mode == "heating" else None,
             "training_hours": len(training), "calibration_hours": len(calibration),
             "holdout_hours": len(test), "calibration_residuals": len(calibration_errors),
             "nominal_90pct_radius": radius,
@@ -120,6 +169,35 @@ def _score(
     }
 
 
+def archive_hours() -> list[e.EvidenceHour]:
+    """Read the fixed public replay archive, never the active HA database."""
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.executescript(gzip.decompress(FIXTURE.read_bytes()).decode())
+        db.execute("PRAGMA query_only=ON")
+        hours, _ = _read(db, 0, 253402300800)
+    return [h for h in hours if h.mode == "heating"]
+
+
+def forward_checks(hours: list[e.EvidenceHour]) -> list[dict[str, Any]]:
+    """Earlier expanding training cuts. Each following tenth is scored once."""
+    pairs = list(pairwise(hours))
+    results = []
+    for k in range(4, 10):
+        start = len(pairs)*k//10
+        end = len(pairs)*(k+1)//10
+        bands = de.hourly_bands((prior.outdoor, target.cop, float(target.count))
+                                for prior, target in pairs[max(0, start-c.MAX_TRAIN):start]
+                                if target.ts-prior.ts == e.HOUR)
+        paired = []
+        for prior, target in pairs[start:end]:
+            base = de.cop_at(bands, prior.outdoor)
+            if target.ts-prior.ts == e.HOUR and base is not None:
+                paired.append((base-target.cop, hourly.blend(base, prior.cop)-target.cop))
+        results.append({"training_end": start, "requested": end-start, "paired": len(paired),
+                        "planner": scores([b for b, _ in paired]), "blend": scores([v for _, v in paired])})
+    return results
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db-copy", type=Path, help="Local SQLite copy, opened read-only; defaults to bundled archive")
@@ -138,6 +216,7 @@ def main() -> None:
     print(json.dumps({
         "protocol": "paired_interval_evidence_v1", "cohort": "local_copy" if args.db_copy else "previously_inspected_public_archive",
         "recorded_health_or_meter_truth": None, "qualification": audit, "modes": report(hours),
+        "heating_forward_checks": forward_checks([h for h in hours if h.mode == "heating"]),
     }, indent=2, sort_keys=True))
 
 

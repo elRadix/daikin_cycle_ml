@@ -238,7 +238,9 @@ checkpoints are merged. [#853](https://github.com/elRadix/daikin_cycle_ml/issues
 now recovers provably pending committed cycles after interruption.
 [P1 #831](https://github.com/elRadix/daikin_cycle_ml/issues/831) has
 chronological comparisons, read-only diagnostics and prospective energy
-source coverage. The matched COP holdout still favors the current model.
+source coverage. The original contextual COP holdout still favors Planner.
+The #831 equal-weight hourly comparison reduced MAE on 101 paired hours,
+but regressed on the 17-hour subset. It collects new evidence in shadow mode.
 The automatic next-sample comparison freezes training and calibration per
 source cohort. Measurement provenance and public fixture projection are
 tracked under #1222. The HA container restart test verifies persistence

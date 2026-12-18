@@ -81,6 +81,44 @@ signed prediction errors. Physical probe position, draws, usable reserve and
 reheat remain unverified. No alarm, control permission or setpoint consumes
 these results.
 
+## Hourly heating COP comparison (#831)
+
+The diagnostic model `planner_persistence_half_v1` averages the existing
+weather-band prediction and the last hour's observed COP with equal weight.
+The weight was fixed after examining earlier training windows. There is no
+retuning on the original 17-hour comparison. The forecast never uses the
+target hour's weather, load, or COP. No new runtime dependency is needed.
+
+Run `python -m tools.replay_cop_evidence` to reproduce the archived results.
+The heating report retains the original regression and adds `hourly_blend`.
+The same chronological split reserves the first 60% for fitting, the next
+20% for calibration and the last 20% for comparison.
+
+| Previously inspected archive | Paired hours | Planner MAE | Blend MAE |
+| --- | ---: | ---: | ---: |
+| All hours with a Planner forecast | 101 | 0.4132 | 0.3496 |
+| Subset also supported by the older context model | 17 | 0.3281 | 0.3614 |
+
+Five of 106 holdout hours had no forecast. On the 101 paired hours, repeating
+the last observation alone scored 0.3726. Bias improved from -0.1004 to
+-0.0389. Nominal 90% interval coverage was only 75.2% for the blend and
+74.3% for Planner using 92 common calibration pairs. The exploratory 95%
+UTC-day bootstrap interval for the MAE reduction was 0.0204 to 0.1070.
+Only six days from one previously inspected home contribute. The six
+expanding-window checks scored 283 paired hours, with five wins and one loss.
+These windows overlap the primary evaluation and add no independent homes.
+
+For fresh comparisons, `ml_v3_cop.hourly_heating` records aggregate errors
+separately from the existing next-sample model. Within the same source scope,
+48 consecutive-hour pairs train the outdoor bands, then 16 common pairs
+calibrate the comparison. The last 192 scored pairs are retained. The
+collector issues in the final five minutes of a UTC hour, using accepted
+heating samples across all four quarters with gaps of 300 to 360 seconds.
+A missed window or changed source cannot score an old prediction. The
+archive lacks full meter provenance and uses sampled hourly values. Its
+replay cannot certify the stricter live collector. No production model,
+settings or control authority change.
+
 ## Review criteria for future independent data
 
 The following are proposed screening thresholds for the next untouched cohort.
@@ -105,5 +143,7 @@ coordinator sampling method and tank collector directly using synthetic HA
 states and a controlled observation clock. It verifies persistence, a matched
 tank endpoint and zero service calls during collection. The artifact records
 the image digest and aggregate JSON for both boots, plus separate synthetic
-room and drift comparisons. This is a component integration test. It does
+room and drift comparisons. Each boot also replays the reviewed COP archive.
+A separate synthetic hourly stream persists a pending prediction on the first
+boot and scores it on the second. This is a component integration test. It does
 not exercise onboarding, radio bridges or independent physical delivery.
