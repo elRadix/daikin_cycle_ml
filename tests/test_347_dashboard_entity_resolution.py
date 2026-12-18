@@ -29,7 +29,6 @@ import yaml
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import entity_sources
-from homeassistant.helpers.template import Template
 from homeassistant.util import slugify
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -172,20 +171,8 @@ def _register(hass: HomeAssistant, lang: str, model: str = "erga08eav3") -> None
             )
 
 
-@pytest.mark.parametrize(
-    "card,tpl", JINJA, ids=[f"{c.parent.name}-{i}" for i, (c, _s) in enumerate(JINJA)]
-)
-async def test_jinja_header_language_independent(hass: HomeAssistant, card: Path, tpl: str):
-    """Header renders the same for EN, NL and FR entity ids."""
-    out = {}
-    for lang in LANGS:
-        _register(hass, lang)
-        await hass.async_block_till_done()
-        out[lang] = Template(tpl, hass).async_render(parse_result=False)
-    assert out["nl"] == out["en"] and out["fr"] == out["en"], out
-    if "configured_language" in tpl:
-        # configured_language is "fr" in the fixture: a resolved header is French
-        assert any(w in out["en"] for w in ("RÉSUMÉ", "ANALYSE", "Répartition", "énergie", "Loi d", "direct", "Cycles · durée")), out["en"]
+def test_native_headers_have_no_legacy_jinja():
+    assert not JINJA
 
 
 async def test_jinja_header_resolves_french_language(hass: HomeAssistant):

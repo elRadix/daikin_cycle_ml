@@ -80,10 +80,7 @@ def _hass_case(doc: dict) -> dict:
             attrs.update(temps)
         states[f"{plat}.daikin_cycle_ml_{sfx}"] = {"state": st.get("state"), "attributes": attrs}
     lang = max(set(langs), key=langs.count) if langs else "en"
-    return {"states": states, "lang": lang, "now": doc["generated_at"],
-            "daily": "_truncated" not in (doc["entities"].get(
-                next((n for n in doc["entities"] if KEY_OF.get(tuple(n.split(":", 1)), ("",))[0]
-                      == "daily_summary_recent"), ""), {}).get("attributes") or {})}
+    return {"states": states, "lang": lang, "now": doc["generated_at"]}
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
@@ -141,7 +138,7 @@ for (const [name, c] of Object.entries(D.cases)) {
   r.dx = { head: a.dx.head && [a.dx.head.id, a.dx.head.lvl, a.dx.head.because], more: a.dx.more.map((d) => [d.id, d.lvl, d.because]),
     rest: a.dx.rest.map((x) => x.key), actions: a.actions.map((x) => x.key), lwt: a.lwt.map((x) => [x.lvl, x.k]) };
   for (const tab of P.render.TABS) r.html[tab] = P.render.render(m, a, {}, { tab, range: '3h', adv: true, help: true });
-  if (c.daily) {
+  {
     const dm = K.buildModel(hass, {}, now * 1000);
     r.dailyOk = dm.ok; r.days = dm.allDays.length;
     for (const tab of K.TABS) r.daily[tab] = K.render(dm, {}, { tab, win: 30, day: null, alert: null, allAlerts: false });
@@ -215,11 +212,10 @@ def test_corpus_daily_summary_card(replay, path):
         assert r["dailyOk"] is False
         assert all(not re.search(r"undefined|NaN|\[object", _text(h)) for h in r["daily"].values())
         return
-    if not r["daily"]:
-        pytest.skip("daily_summary_recent truncated in this diagnostics file")
+    assert r["daily"]
     assert r["dailyOk"] is True
     for tab, html in r["daily"].items():
         text = _text(html)
         assert not re.search(r"undefined|NaN|\[object", text), tab
         if tab != "today" and r["days"] == 0:   # #435 day 1: detection was frozen
-            assert "No daily data yet" in text or "Nog geen dagdata" in text, tab
+            assert "No daily data yet" in text or "Nog geen dagdata" in text or "Pas encore de données journalières" in text, tab
