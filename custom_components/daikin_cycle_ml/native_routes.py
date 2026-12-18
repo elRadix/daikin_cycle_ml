@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from . import emhass_loop
 from .engine import dhw_move
 from .engine.native_feature_advice import Opportunity
 from .engine.native_feature_inventory import FeatureCopy
@@ -144,7 +145,7 @@ def observe(hass: HomeAssistant, route: Route, now: float) -> tuple[tuple[Any, .
 
 
 def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State, now: float,
-           budget: int, coordinator: Any) -> Conditions:
+           budget: int, coordinator: Any, dhw_revision: str | None = None) -> Conditions:
     name = item.feature
     water = (getattr(coordinator, "dhw_usage", None) or {}).get("comfort_plan") or {}
     peak = not (c.day.get("house") or {}).get("cap")
@@ -159,6 +160,24 @@ def window(item: FeatureCopy, c: Conditions, auto: dict[str, Any], target: State
         sample: Any = water.get("tank_sample_ts")
         c = replace(c, reserve_clear=peak and water.get("status") == "enough" and finite(sample)
                     and 0 <= now - sample <= 120)
+        if dhw_revision is not None:
+            tank_slot = emhass_loop.tank_window(coordinator, item.entry, dhw_revision, now)
+            if (not tank_slot or c.role != "target" or not c.reserve_clear
+                    or not finite(water.get("tank_c")) or (auto.get("dhw_move") or {}).get("active")):
+                return replace(c, veto="emhass_dhw_waiting")
+            ceiling = min(float(target.attributes["max"]), tank_slot.limit)
+            # Round down to the actual RAM target grid, never above the
+            # approved solver limit. Device minimum anchors the grid.
+            low = float(target.attributes["min"])
+            step = float(target.attributes.get("step", 1))
+            if not finite(low, ceiling, step) or not 0.1 <= step <= 5:
+                return replace(c, veto="emhass_dhw_limits")
+            maximum = round(low + int((ceiling-low)/step)*step, 6)
+            if water["tank_c"] >= maximum or c.readings[0] > maximum:
+                return replace(c, veto="emhass_dhw_satisfied")
+            chance = Opportunity(c.backend, c.role, c.readings[0], low, maximum, tank_slot.start, tank_slot.end,
+                                 "boost", True, peak, tank_c=water["tank_c"], ram_only=True)
+            return replace(c, slot=chance, tank_request=tank_slot.key)
         if c.role == "schedule":
             sched = coordinator.dhw_schedule
             boost = (sched.get("move_plan") or {}).get("boost")

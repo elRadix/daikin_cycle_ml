@@ -34,7 +34,17 @@ async def revoke(hass: HomeAssistant,key:str)->None:
 def signature(rows: list[Json], mapping: Json) -> str:
     """Bind the time grid and every pump flow, including its thermal trajectory."""
     loads = [mapping["load_index"], *mapping["other_hp_loads"]]
-    result = []
+    result: list[Any] = []
+    # Bind the extra limits consumed by active control to the reviewed solve.
+    for enabled, key, fields in (
+        ("proactive", "load_index", ("max",)),
+        ("execute_dhw", "tank_load", ("target", "max")),
+    ):
+        if mapping.get(enabled):
+            bounds = [[r[f"{field}_temp_heater{mapping[key]}"] for field in fields] for r in rows]
+            if not all(_finite(value) for row in bounds for value in row):
+                raise ValueError("invalid control temperature")
+            result.append(bounds)
     for index in loads:
         slots = plan_slots({"plan": rows}, load_index=index, step_seconds=mapping["step_seconds"])
         temperatures = [row[f"predicted_temp_heater{index}"] for row in rows]

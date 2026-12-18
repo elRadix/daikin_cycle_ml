@@ -331,6 +331,7 @@
         <td>${fmt(r.watts," W")}</td>${split ? `<td>${fmt(r.heating_watts," W")}</td>` : ""}</tr>`).join("");
       return `<div class="em-future"><div class="em-head"><div><small>${t.plan} · ${t.power}</small>
         <strong class="em-watts">${fmt(first.watts," W")}</strong></div><b>${range(first)}</b></div>
+        ${Number.isFinite(first.tank_watts) ? `<small>${t.tankPower} · ${fmt(first.tank_watts," W")}</small>` : ""}
         ${split ? `<small>${t.space} · ${fmt(first.heating_watts," W")}</small>` : ""}
         <div class="em-strip" aria-hidden="true">${strip}</div>
         <div class="em-axis"><span>${stamp(first.start_utc)}</span><span>${stamp(last.end_utc)}</span></div>
@@ -364,6 +365,7 @@
       <div class="em-grid">${metric(t.load,fmt(map.load_index,""))}${others.length ? metric(t.extra,others.join(", ")) : ""}
       ${cfg && b.shared_mode === "enrich" ? metric(t.tank,toggle(cfg.tank)) + metric(t.profile,toggle(cfg.profile)) : ""}
       ${cfg && ["enrich","legacy","append"].includes(b.shared_mode) ? metric(t.guard,toggle(cfg.restricted)) : ""}
+      ${b.control ? metric(t.preheatBand,toggle(b.control.proactive)) + metric(t.tankSlots,toggle(b.control.execute_dhw)) : ""}
       ${typeof signal?.power === "string" ? metric(t.feedback,P.model.esc(signal.power)) : ""}
       </div><small>${t.meter} · ${P.model.esc(map.meter)}</small></details>` : "";
     const history = b.reference_slots > 0 ? `<h3>${t.history}</h3>

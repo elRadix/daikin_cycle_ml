@@ -915,6 +915,8 @@
           "dhw": "Warm water meenemen",
           "nco": "Lokale regeling beperken",
           "closed_loop": "EMHASS volgen met NCO-terugkoppeling",
+          "proactive": "Voorverwarmen binnen de comfortband",
+          "execute_dhw": "Warm water volgens EMHASS",
           "power": "Vermogen van de warmtepomp",
           "legacy_index": "Lastnummer thermische batterij",
           "profile": "Geleerd warmwaterverbruik meenemen"
@@ -931,6 +933,8 @@
           "dhw": "Alleen voor één bevestigd sanitair warmwatervat in Enrich.",
           "nco": "Sta alleen goedgekeurde correcties toe die bij het plan passen. Zonder gegevens worden nieuwe correcties geblokkeerd.",
           "closed_loop": "Schakel ook Lokale regeling beperken in. Vraag alleen 1 K bijsturing als vermogen en kamercomfort overeenkomen. Ask vereist toestemming. Act kan automatisch herstellen.",
+          "proactive": "Vereist NCO-terugkoppeling. Sta 1 K bijsturing toe onder de gewenste kamertemperatuur als de voorspelling ruimte laat.",
+          "execute_dhw": "Vereist verrijking, warm water en beperking van de lokale regeling. Alleen voor ESPAltherma v2 met het profiel Extra.",
           "power": "Kies de W- of kW-sensor op hetzelfde apparaat als de aparte energiemeter.",
           "legacy_index": "Alleen voor Thermal battery. Kies het pompnummer vanaf nul. Alleen het rendement verandert.",
           "profile": "Vereist warm water en een vat zonder verbruiksprofiel. Gebruikt 48 halfuurwaarden."

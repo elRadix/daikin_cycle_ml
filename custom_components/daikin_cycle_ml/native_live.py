@@ -21,6 +21,7 @@ from .native_fleet import Evidence, Port, Services
 from .native_journal import encode
 from .native_profiles import GUARD, HOT, PRICE, SUN, ROOM, MILD
 from .native_provider import Blocked, require
+from . import emhass_loop
 from .native_routes import Route, bind, frame_for, fresh, observe, window
 
 
@@ -254,7 +255,11 @@ class Adapter:
         require(supported(item, c) and (route.role != "target" or proof.ram_only), "unsupported_mapping")
         target = self.hass.states.get(route.targets[0])
         assert target
-        c = window(item, c, self.cycle.attributes["automation"], target, now, reserve, coordinator)
+        options = getattr(runtime.entry, "options", {})
+        dhw_revision = options.get(emhass_loop.DHW)
+        if dhw_revision is not None and not (dhw_revision == options.get("emhass_link") == options.get("emhass_trim_revision")):
+            dhw_revision = ""
+        c = window(item, c, self.cycle.attributes["automation"], target, now, reserve, coordinator, dhw_revision)
         key, approved = self.owner.answers.get(name, ("", 0.))
         ready = _fresh(replace(frame, learning=False) if name == GUARD else frame, now)
         if legacy == "enabled" and not proof.rollback:

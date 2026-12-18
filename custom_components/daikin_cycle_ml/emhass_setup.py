@@ -158,6 +158,7 @@ async def save(
     options = dict(entry.options)
     options.pop(shared.GUARD, None)
     options.pop(loop.LOOP, None)
+    options.pop(loop.DHW, None)
     vault = store(hass, entry.entry_id)
     if cfg is None:
         bridge = getattr(getattr(entry, "runtime_data", None), "emhass_active_bridge", None)
@@ -174,6 +175,8 @@ async def save(
         await unchanged(hass, cfg)
         if cfg["shared"]["nco"]:
             options[shared.GUARD] = cfg["revision"]
+            if cfg["shared"]["mapping"].get("execute_dhw"):
+                options[loop.DHW] = cfg["revision"]
             if power := cfg["shared"].get("power"):
                 if loop.reading(hass, cfg["meter"], power, time.time())[0] != cfg["shared"]["binding"]:
                     raise ValueError("power channel changed")
@@ -226,6 +229,8 @@ def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]
             vol.Optional("dhw", default=False): bool,
             vol.Optional("nco", default=False): bool,
             vol.Optional("closed_loop", default=False): bool,
+            vol.Optional("proactive", default=False): bool,
+            vol.Optional("execute_dhw", default=False): bool,
             vol.Optional("power"): sel.EntitySelector(sel.EntitySelectorConfig(domain="sensor", device_class="power")),
         }
     )
@@ -252,6 +257,10 @@ async def review(
     raw = dict(data)
     mode, nco, dhw = raw.pop("mode"), raw.pop("nco"), raw.pop("dhw")
     feedback = raw.pop("closed_loop", False)
+    proactive = raw.pop("proactive", False)
+    execute_dhw = raw.pop("execute_dhw", False)
+    if (proactive and not feedback) or (execute_dhw and not (dhw and nco and mode == "enrich")):
+        raise ValueError("review feedback and hot water options")
     power = raw.pop("power", None)
     if feedback and (not nco or not power):
         raise ValueError("feedback requires restriction and pump power")
@@ -294,6 +303,12 @@ async def review(
             diff["source.carnot_efficiency"] = [None, learned["heat_pump"]["carnot_efficiency"]]
     else:
         mapping = shared.discover(saved, dhw)
+    if proactive:
+        mapping["proactive"] = True
+    if execute_dhw:
+        if mapping["other_hp_loads"] != [mapping["tank_load"]]:
+            raise ValueError("cannot attribute pump power to a single tank")
+        mapping["execute_dhw"] = True
     cfg = await test_connection(
         hass,
         entry,

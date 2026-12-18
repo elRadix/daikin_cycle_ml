@@ -115,6 +115,8 @@ async def verify(hass):
             dhw=True,
             nco=True,
             closed_loop=True,
+            proactive=True,
+            execute_dhw=True,
             power="sensor.test_watts",
         )
     )
@@ -128,8 +130,8 @@ async def verify(hass):
         raise RuntimeError("EMHASS failed to start")
     prior = await api.request(hass, inputs, api.RUN)
     model = {
-        "house": {"thermal_mass": 6.0, "loss_coefficient": 0.16, "start_temperature": 20.0},
-        "tank": {"volume": 0.20, "start_temperature": 48, "thermal_loss": 0.04},
+        "house": {"thermal_mass": 6.0, "loss_coefficient": 0.16, "start_temperature": 21.3},
+        "tank": {"volume": 0.20, "start_temperature": 48, "thermal_loss": 0.0},
         "heat_pump": {"carnot_efficiency": 0.4},
     }
     with patch.object(ui, "model", AsyncMock(return_value=model)):
@@ -208,6 +210,12 @@ async def verify(hass):
         assert loop.demand(tick, at, 0 if target else 500, at).step == (1 if target else -1)
         assert loop.demand(tick, at, target, at) == loop.WAIT
         assert loop.demand(tick, at + 121, 500, at + 121) == loop.WAIT
+        assert report["control"] == dict(proactive=True, execute_dhw=True)
+        assert any(s["tank_watts"] > 0 and not s["heating_watts"] for s in report["plan"])
+        assert any(
+            s.get("room_peak_c", 99) <= 21.2 and s["heating_watts"] > 150 and s["tank_watts"] == 0
+            for s in report["plan"]
+        )
         if output := os.getenv("PUMP_REPLAY"):
             # Only times and pump watts from this isolated solve cross into
             # the NCO simulator. No credentials, entities or live authority.
@@ -282,7 +290,7 @@ async def verify_plain(hass, flow, inputs, entry, model, before):
     )
     old = hass.config_entries.async_get_entry
     for mode in ("append", "legacy"):
-        data = inputs | dict(mode=mode, dhw=False)
+        data = inputs | dict(mode=mode, dhw=False, execute_dhw=False, proactive=False)
         if mode == "legacy":
             data["legacy_index"] = 1
         review = await flow.async_step_emhass_existing(data)
