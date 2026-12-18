@@ -22,7 +22,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from tests.test_574_blueprint_support import _setup as _setup_entry
+from tests.test_574_blueprint_support import SRC, _setup as _setup_entry
 from tests.test_574_blueprints import HASS, TRIM, _automation_attrs, _ctl, _run, _setup, _stop
 from tools import ingest_onecta_diagnostics as ing
 
@@ -169,8 +169,14 @@ def test_method_and_setpoint_words() -> None:
 # ---------- through the integration ----------
 
 async def test_controls_and_the_control_sensor_carry_it(hass: HomeAssistant) -> None:
-    _load(hass, "room_thermostat_fixed")
-    entry = await _setup_entry(hass)
+    ids = _load(hass, "room_thermostat_fixed")
+    registry = er.async_get(hass)
+    control_mode = registry.async_get(ids["sensor.controlmode"])
+    owner = hass.config_entries.async_get_entry(control_mode.config_entry_id)
+    registry.async_get_or_create("sensor", "daikin_onecta", "fixture_cycle_source",
+                                 suggested_object_id=SRC.split(".")[1], config_entry=owner,
+                                 device_id=control_mode.device_id)
+    entry = await _setup_entry(hass, {"source_type": "monolithic"})
     ctl = bs.controls_cached(hass, entry)
     assert ctl["unit_control"]["trim"] == "room_thermostat"
     from custom_components.daikin_cycle_ml.control import tracker_of

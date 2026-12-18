@@ -62,19 +62,19 @@ async def test_control_tab_log_links_and_order(hass: HomeAssistant) -> None:
         assert not re.search(r"undefined|NaN|\{\w+\}|\[object", _text(html)), lang
         assert html.count("<li data-log=") == 4, lang
         assert html.index('data-log="user"') < html.index('data-log="blueprint"'), lang   # newest first
-        assert 'data-act="bp-edit"' in html and "docs/blueprints/damped_lwt_comfort_trim/README.md" in html, lang
+        assert 'data-act="bp-edit"' not in html and "docs/blueprints/" not in html, lang
         order = [m.group(1) for m in re.finditer(r'data-sec="(ctl-[a-z]+)"', html)]
         # #641 PR5: the catalog gained smart_hot_water + solar_boost, not installed here -> the add row returns
-        assert order == ["ctl-log", "ctl-all", "ctl-sugg", "ctl-upd", "ctl-add"], (lang, order)   # #625 updates
-        assert html.index('data-sec="ctl-sugg"') < html.index("BLUEPRINTS.md"), lang                # the guide below
+        assert order == ["ctl-log", "ctl-all", "ctl-sugg", "ctl-add"], (lang, order)   # #625 updates
+        assert html.index('data-sec="ctl-sugg"') < html.index("CONTROL.md"), lang                # the guide below
 
     en = _text(out["en"]["html"]["control"])
     assert "Active now" in en and "By hand LWT offset 1 → 2" in en
     yaml = out["yaml"]["html"]["control"]
-    assert 'data-act="bp-edit" data-bp="automation.comfort_trim"' not in yaml and "Made in YAML" in _text(yaml)
-    assert 'data-act="bp-edit" data-bp="automation.comfort_trim"' in out["en"]["html"]["control"]
+    assert 'data-act="bp-edit" data-bp="automation.comfort_trim"' not in yaml
+    assert 'data-act="bp-edit" data-bp="automation.comfort_trim"' not in out["en"]["html"]["control"]
     fresh = out["fresh"]["html"]["control"]
-    assert re.findall(r'data-sec="(ctl-[a-z]+)"', fresh)[-1] == "ctl-add" and 'data-act="bp-add"' in fresh
+    assert re.findall(r'data-sec="(ctl-[a-z]+)"', fresh)[-1] == "ctl-add" and 'data-act="bp-planner"' in fresh
     assert '<details class="sec" data-sec="ctl-add" open>' in fresh                    # open on a fresh install
 
 

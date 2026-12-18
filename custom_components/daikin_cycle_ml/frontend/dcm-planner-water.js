@@ -385,8 +385,6 @@
   }
 
   // Opening the official importer is a manual setup step, never a service call.
-  const SMART_HOT_WATER = "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
-    + encodeURIComponent("https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/automation/daikin_cycle_ml/smart_hot_water.yaml");
 
   function extraBoost(sensor, labels, hass, lang, now, preview, mutation) {
     const caps = sensor && !["unknown", "unavailable"].includes(sensor.state) && sensor.attributes?.extra_boost;
@@ -566,8 +564,8 @@
       status: "unavailable", title: L.status.unavailable, badge: L.advice,
       explanation: L.explanation, noNext: L.noNext,
     };
-    const blueprintLink = `<aside class="hw-blueprint"><p>${E(L.enableHint)}</p>`
-      + `<a href="${SMART_HOT_WATER}" target="_blank" rel="noopener noreferrer">${E(L.openBlueprint)}</a></aside>`;
+    const controlLink = `<aside class="hw-blueprint"><p>${E(L.enableHint)}</p>`
+      + `<button type="button" class="pc-action" style="min-height:44px" data-tab="control">${E(L.openControl)}</button></aside>`;
     const disclosure = (key) => `data-hw-disclosure="${E(key)}"${m.hwOpen && m.hwOpen.has(key) ? " open" : ""}`;
     const level = c.reserveLevel || (c.history && c.history.reserveLevel) || "unknown";
     const text = HOT_WATER_DESIGN_COPY[m.lang] || HOT_WATER_DESIGN_COPY.en;
@@ -701,9 +699,9 @@
     const heading = `<div class="hw-design-heading"><div><h2>${E(text[8])}</h2><p>${E(text[9])}</p></div>`
       + (m.waterComfort?.mode === "advice" ? `<span class="hw-kicker">${E(c.badge)}</span>` : "") + "</div>";
     const overview = `<style>${HOT_WATER_DESIGN_STYLE}</style>${heading}<div class="hw-design hw-layout${m.narrow ? " hw-narrow" : ""}">${status}<div class="hw-water-side">${timeline}${next}</div></div>`;
-    if (!m.waterComfort && w) return overview + boostPanel(m) + detail(m) + blueprintLink;
+    if (!m.waterComfort && w) return overview + boostPanel(m) + detail(m) + controlLink;
     return overview + boostPanel(m) + stats
-      + `<p class="muted hw-explain">${E(c.explanation)}</p>` + blueprintLink
+      + `<p class="muted hw-explain">${E(c.explanation)}</p>` + controlLink
       + (w ? `<details class="tlx hw-details" ${disclosure("schedule")}><summary>${E(L.details)}</summary><div>${chartDetails}${eventDetails}${a && P.model.num(a.litres_40_today) !== null ? `<p class="muted">${E(P.model.fill(L.mixedLitres, {n: w.fmt(a.litres_40_today, 0)}))}</p>` : ""}${detail(m, true)}</div></details>` : "");
   }
 

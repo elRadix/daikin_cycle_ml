@@ -77,3 +77,30 @@ async def test_mixed_models_and_foreign_actuators_never_enter_native_route(hass)
     selected = bs.controls_cached(hass, entry)
     assert selected["p1p2"]["lwt_offset"] == wrong_target
     assert resolve(rt, "p1p2", wrong_target, wrong_feedback, cycle).feedback.entity == wrong_feedback
+
+
+async def test_scoped_discovery_rejects_entity_with_wrong_integration_owner(hass):
+    cloud = _device(hass, "daikin_onecta", "correct-cloud")
+    primary = _role(hass, cloud, "sensor", "selected_telemetry")
+    target = _role(hass, cloud, "number", "correct_offset", "leaving_water_offset")
+    entry = MockConfigEntry(domain=DOMAIN, data={"source_type": "monolithic", "source_sensor": primary})
+    entry.add_to_hass(hass)
+    assert bs.controls_cached(hass, entry)["onecta"]["lwt_offset"] == target
+    mqtt = MockConfigEntry(domain="mqtt")
+    mqtt.add_to_hass(hass)
+    er.async_get(hass).async_update_entity(target, config_entry_id=mqtt.entry_id)
+    assert bs.installation_entity_identity(hass, target, "daikin_onecta") is None
+    assert bs.controls_cached(hass, entry)["onecta"] == {}
+
+
+def test_onecta_room_only_has_no_water_side_control(hass):
+    result = bs.unit_control(hass, {"onecta": {"room_climate": "climate.room"}})
+    assert result == {"source": "onecta", "control_method": "room_thermostat",
+                      "setpoint_mode": None, "trim": "room_thermostat"}
+
+
+def test_legacy_model_inspection_handles_no_model_and_skips_unavailable(hass):
+    hass.states.async_set("sensor.not_a_model", "online")
+    hass.states.async_set("sensor.bridge_unit_model", "unavailable")
+    assert bs._unit_model(hass) == ""
+    assert bs.p1p2_write_support(hass, None)["kind"] == "unknown"

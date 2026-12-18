@@ -161,7 +161,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "1.27.5";
+  const CARD_VERSION = "1.28.0";
   const TAG = "daikin-efficiency-card";
   const EDITOR_TAG = "daikin-efficiency-card-editor";
   const PARTS = ["data", "liveWindow", "liveUI", "assess", "charts", "verdicts", "i18n", "render", "diagnose", "control", "ctltext", "ui", "dyntext", "bpsync", "safety"];
@@ -373,7 +373,6 @@
         root.setAttribute("lang", m.lang);
         const html = P.render.render(m, a, this._config, this._ui, this._setup?.isOpen?.() || false);
         P.liveUI.preserveEventFocus(this.shadowRoot, () => dcmPatch(root, html));
-        if (this._ui.tab === "control" && this._ui.ctlLegacy && m.ctl?.a.blueprint_catalog) P.bpsync.load(this);   /* #625 */
         this._diagInfo = { lang: m.lang, ids: m.ids };
         this._diagDraw();
         if (!this._setup && window.DcmSetup) {
@@ -391,7 +390,8 @@
           if (act === "tab") this._ui.tab = el.getAttribute("data-tab");
           else if (act === "settings") return this._setup?.toggle?.();
           else if (act === "todo") { this._ui.tab = "advice"; this._draw(); return this.shadowRoot.getElementById("eff-tab-advice")?.focus(); }
-          else if (/^(bp|fc|bs|sf)-/.test(act)) { this._ctlEntry = () => dcmDiagEntry(this._hass, this._ids); return ({ bs: P.bpsync, sf: P.safety }[act.slice(0, 2)] || P.control).click(this, el, act); }
+          else if (/^bs-/.test(act)) return;
+          else if (/^(bp|fc|sf)-/.test(act)) { this._ctlEntry = () => dcmDiagEntry(this._hass, this._ids); return ({ sf: P.safety }[act.slice(0, 2)] || P.control).click(this, el, act); }
           else if (act === "cop-hour") this._ui.copHour = this._ui.copHour === el.getAttribute("data-key") ? null : el.getAttribute("data-key");
           else if (act === "range" || /^live-/.test(act)) { if (!this._liveClick(ev,el,act)) return; }
           else if (act === "set-lwt") {

@@ -1,5 +1,9 @@
 # Changelog · Planner card (native)
 
+## [2.28.0] - Unreleased
+
+- Route heating and hot water recommendations to Control. Skip the legacy inventory on new installations and remove draft creation.
+
 ## [2.27.0] - Unreleased
 
 - Show scheduled tank power and the optional EMHASS preheat and hot water

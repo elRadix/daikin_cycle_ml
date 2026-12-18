@@ -1,6 +1,5 @@
 """Plan links are advisory, device-neutral and attached only to future actions."""
 from copy import deepcopy
-from urllib.parse import parse_qs, urlsplit
 import re
 import shutil
 
@@ -11,7 +10,7 @@ from tests.test_652_planner_card import LANGS, _node, _states, _text
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 
 
-async def test_planner_contextual_blueprint_links(hass, monkeypatch):
+async def test_planner_contextual_native_links(hass, monkeypatch):
     base = await _states(hass, monkeypatch, savings=False)
     pid = next(k for k, v in base["entities"].items() if v["translation_key"] == "plan")
     a = base["states"][pid]["attributes"]
@@ -36,23 +35,17 @@ async def test_planner_contextual_blueprint_links(hass, monkeypatch):
                     "dynamic": variant, "stale": {**base, "clock": now + 86400}, "none": none})["cases"]
     for lang in LANGS:
         html = render[lang]["html"]["plan"]
-        links = re.findall(r'data-plan-blueprint="([^"]+)"><a href="([^"]+)"', html)
-        assert [x[0] for x in links] == [
+        assert "blueprint_import" not in html
+        assert re.findall(r'data-plan-feature="([^"]+)"><button type="button" data-tab="control"', html) == [
             "cheap_hours_preheat", "cheap_hours_preheat", "solar_boost", "smart_hot_water",
         ]
-        for slug, href in links:
-            parsed = urlsplit(href)
-            assert parsed.scheme == "https" and parsed.netloc == "my.home-assistant.io"
-            assert parse_qs(parsed.query)["blueprint_url"] == [
-                "https://github.com/elRadix/daikin_cycle_ml/blob/beta/blueprints/automation/daikin_cycle_ml/" + slug + ".yaml",
-            ]
     fixed = _text(render["en"]["html"]["plan"])
-    assert "Efficient Heating Timing Create an automation from this blueprint and start in Advise mode." in fixed
+    assert "Efficient Heating Timing Open Control to review this function." in fixed
     assert "With a fixed tariff" in fixed
     assert "The rate stays the same." in fixed and "power is cheap" not in fixed
     assert "electricity price ÷ COP" in _text(render["dynamic"]["html"]["plan"])
     for case in ("stale", "none"):
-        assert "data-plan-blueprint" not in render[case]["html"]["plan"]
+        assert "data-plan-feature" not in render[case]["html"]["plan"]
 
 
 async def test_dutch_plan_keeps_mild_weather_as_optional_context(hass, monkeypatch):
@@ -70,7 +63,7 @@ async def test_dutch_plan_keeps_mild_weather_as_optional_context(hass, monkeypat
     assert '<details class="tlx plan-context"><summary>Verwachting bekijken</summary>' in quiet
     assert "Zacht buiten. Je warmtepomp draait mogelijk in kortere cycli." in quiet
     assert _text(quiet).count("deze kaart voert het plan niet uit.") == 1
-    assert "data-plan-blueprint" not in quiet
+    assert "data-plan-feature" not in quiet
     unknown = _text(rendered["missing"]["html"]["plan"])
     assert "Geen aanpassing aanbevolen" not in unknown and "Laat je verwarming" not in unknown
 

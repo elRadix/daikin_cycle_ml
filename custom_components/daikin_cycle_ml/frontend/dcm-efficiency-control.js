@@ -1,38 +1,17 @@
 /*
  * Daikin Efficiency card — the Control tab (#574).
  *
- * Who controls the heat pump (you, a blueprint, something else), how every
- * official blueprint is doing (stabilizing / good / watch / act and why),
- * which ones are paused because another one steers the same thing, an on /
- * off switch per blueprint (daikin_cycle_ml.set_blueprint_active: turning
- * one on turns off the ones it would fight), the changes of the last 24 h
- * and the settings that suit this house. Data: the control sensor.
- * #596: the forecast trim advice (opt-in, shadow mode) with its on / off
- * button (set_card_settings). Data: the recommended_lwt_trim sensor.
- * #645 PR2: the advice of blueprints in Advise mode (what, best time,
- * saving or loss, confidence, why), this week's advice score and Dismiss
- * (daikin_cycle_ml.dismiss_advice, an administrator). Data: the control
- * sensor's advice / advice_score. #645 PR4: Apply for a blueprint in Ask
- * mode (daikin_cycle_ml.approve_advice); approved advice waits for the
- * blueprint to apply it.
+ * Legacy activity is historical. Allow stopping an automation or dismissing advice only.
  */
 (function () {
   "use strict";
   const P = (window.DaikinEfficiencyCardParts = window.DaikinEfficiencyCardParts || {});
-  /* M7.5: the same ref as engine/blueprint_tuning.py BLUEPRINT_REF (beta serves its own blueprints) */
+  /* The guide follows the installed branch. */
   const REF = "beta";
-  const GUIDE = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/docs/BLUEPRINTS.md`;
-  /* #611: the official blueprints, in the order a new user should try them,
-     with Home Assistant's import link (the same URLs as docs/BLUEPRINTS.md) */
+  const GUIDE = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/docs/CONTROL.md`;
   const CATALOG = [["damped_lwt_comfort_trim", "automation"], ["room_temp_climate_start_stop", "automation"],
     ["mild_weather_turnover_guard", "automation"], ["learning_phase_guard", "automation"], ["p1p2_curve_sync", "script"],
     ["smart_hot_water", "automation"], ["solar_boost", "automation"], ["cheap_hours_preheat", "automation"]];
-  const BP_SRC = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/blueprints/`;
-  const MY_BLUEPRINTS = "https://my.home-assistant.io/redirect/blueprints/";
-  const DOCS = `https://github.com/elRadix/daikin_cycle_ml/blob/${REF}/docs/blueprints/`;
-  const manualUrl = (id) => DOCS + encodeURIComponent(id) + "/README.md";
-  const importUrl = (id, kind) => "https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url="
-    + encodeURIComponent(`${BP_SRC}${kind}/daikin_cycle_ml/${id}.yaml`);
   const LVL = { act: "bad", watch: "watch", stabilizing: "info", good: "good", blocked: "info", off: "info", waiting: "info", idle: "info" };
   const ICON = { good: "✅", watch: "⚠️", bad: "⛔", info: "ℹ️" };
   const SUGG = ["cooldown_h", "deadband_k", "offset", "lwt", "hysteresis_k", "min_on_min", "min_off_min", "frost_guard_c", "turnover_c", "guard_hysteresis_k"];
@@ -112,21 +91,13 @@
     let btns = "";
     if (isScript) btns = `<span class="muted">${esc(t.script)}</span>`;
     else if (ui.ctlBusy === auto) btns = `<span class="muted">${esc(t.busy)}</span>`;
-    else if (ui.ctlAsk === auto) {
-      const list = (ui.ctlConflicts || []).map((x) => c.names[x] || x).join(", ");
-      btns = `<div class="note warn">${esc(f.fill(t.ask, { name: c.names[auto] || auto, list }))}</div>`
-        + `<button class="go" data-act="bp-yes" data-bp="${esc(auto)}">${esc(t.confirm)}</button> <button class="go" data-act="bp-no">${esc(t.cancel)}</button>`;
-    } else if (!bp.enabled) btns = `<button class="go" data-act="bp-on" data-bp="${esc(auto)}">${esc(t.on)}</button>`;
-    else {
-      btns = (bp.verdict === "blocked" && bp.reason === "exclusive" ? `<button class="go" data-act="bp-on" data-bp="${esc(auto)}">${esc(t.take)}</button> ` : "")
-        + `<button class="go" data-act="bp-off" data-bp="${esc(auto)}">${esc(t.off)}</button>`;
-    }
+    else if (bp.enabled) btns = `<button class="go" data-act="bp-off" data-bp="${esc(auto)}">${esc(t.off)}</button>`;
     return `<li class="bp ${lvl}" data-bp-row="${esc(auto)}"><div class="bph">${ICON[lvl]} <b>${name}</b> <span class="muted">${esc(t.names[bp.blueprint] || bp.blueprint || "")}`
       + `${ctrl.version ? " · " + esc(ctrl.version) : ""}</span> <span class="bpv ${lvl}">${esc(t.vd[bp.verdict] || bp.verdict)}</span></div>`
       + (why ? `<div class="bpw">${esc(why)}</div>` : "") + (lastTxt ? `<div class="muted">${esc(lastTxt)}</div>` : "") + gainLine(c, auto, bp, t, f) + trial(c.a, bp.blueprint, t, f)
       + trimArrival(ctrl, bp, t, f)
       + (P.safety ? P.safety.ready(c, bp, f) : "")   /* #646 §4 §5 */
-      + `<div class="bpb">${btns}</div>` + (P.bpsync ? P.bpsync.badge(c, auto, ui) : "") + links(c, auto, bp.blueprint, t) + `</li>`;   /* #625 */
+      + `<div class="bpb">${btns}</div>` + (P.bpsync ? P.bpsync.badge(c, auto, ui) : "") + `</li>`;   /* #625 */
   }
 
   /* #639 PR3: what the blueprint gained since it started controlling (the
@@ -145,14 +116,6 @@
     return txt ? `<div class="muted" data-gain="${P.data.esc(auto)}">${P.data.esc(txt)}</div>` : "";
   }
 
-  /* #617: open the automation in Home Assistant to change its settings, and the blueprint's manual */
-  function links(c, auto, bpId, t) {
-    const esc = P.data.esc, path = c && c.edit ? c.edit[auto] : null;
-    return `<div class="bpl">` + (path ? `<button class="go" data-act="bp-edit" data-bp="${esc(auto)}">✏️ ${esc(t.edit)}</button>`
-      : auto && auto.startsWith("automation.") ? `<span class="muted">${esc(t.no_edit)}</span> ` : "")
-      + (bpId ? `<a class="go" href="${manualUrl(bpId)}" target="_blank" rel="noopener noreferrer">📘 ${esc(t.manual)}</a>` : "") + `</div>`;
-  }
-
   /* #645 PR2: the open advice (one per automation), the "no advice" lines and this week's score */
   function advice(c, t, f, ui, admin) {
     const esc = P.data.esc, T = t.adv, list = (c.a.advice || []).filter((r) => r && r.automation && r.id)
@@ -168,16 +131,14 @@
       const save = money(r.expected), lost = money(r.lost);
       const facts = [r.best_time ? f.fill(T.when, { t: r.best_time === "now" ? T.now : r.best_time }) : "", save ? f.fill(T.saves, { v: save }) : "", lost ? f.fill(T.lost, { v: lost }) : "",
         f.fill(T.conf, { c: T.cl[r.confidence] || r.confidence }), r.expires_ts ? f.fill(T.until, { t: f.time(r.expires_ts * 1000) }) : ""].filter(Boolean);
-      const apply = r.ask && r.status === "open" ? `<button class="go" data-act="bp-approve" data-adv="${esc(r.id)}">✔ ${esc(T.apply)}</button> ` : "";
       const btn = ui.advBusy === r.id ? `<span class="muted">${esc(t.busy)}</span>`
         : r.status === "approved" ? `<span class="muted" data-adv-approved="1">${esc(T.approved)}</span>`
-        : admin ? `${apply}<button class="go" data-act="bp-dismiss" data-adv="${esc(r.id)}">${esc(T.dismiss)}</button>` : "";
-      const edit = c.edit[r.automation] ? `<button class="go" data-act="bp-edit" data-bp="${esc(r.automation)}">✏️ ${esc(T.open)}</button>` : "";
+        : admin ? `<button class="go" data-act="bp-dismiss" data-adv="${esc(r.id)}">${esc(T.dismiss)}</button>` : "";
       return `<li class="adv ${esc(r.confidence || "low")}" data-adv="${esc(r.id)}"><div class="bph">💡 <b>${esc(r.action)}</b> <span class="muted">${name}</span></div>`
         + `<div class="advf">${facts.map((x) => `<span>${esc(x)}</span>`).join("")}</div>`
         + (r.why ? `<div class="bpw">${esc(r.why)}</div>` : "") + (r.comfort ? `<div class="muted">${esc(f.fill(T.comfort, { v: r.comfort }))}</div>` : "")
         + (r.confidence_reason ? `<div class="muted">${esc(r.confidence_reason)}</div>` : "")
-        + (btn || edit ? `<div class="bpb">${btn} ${edit}</div>` : "") + `</li>`;
+        + (btn ? `<div class="bpb">${btn}</div>` : "") + `</li>`;
     }).join("");
     let line = "";
     if (sc && sc.advice) {
@@ -205,9 +166,6 @@
     return `<div class="sg">${rows}</div><div class="note">${esc(f.fill(t.basis[sg.basis] || t.basis.default, { hs: sg.heating_system }))}</div>`;
   }
 
-  /* #611: the blueprints to add, each with what it does, what it needs and
-     Home Assistant's import link; new users see all of them first, the
-     others only the ones no automation uses yet */
   /* #629: room thermostat control / fixed setpoint -> the comfort trim cannot work (fixed) or
      has less effect (#666: room thermostat, the offset is still written) */
   const unitBad = (uc) => (uc && ["room_thermostat", "fixed_setpoint"].includes(uc.trim) ? uc.trim : null);
@@ -237,11 +195,10 @@
       + `<div class="bpw">${esc(x.what[id])}</div><div class="muted">${esc(x.needs[id])}</div>`
       + (id === "solar_boost" && missed ? `<div class="note" data-missed="1">☀ ${esc(f.fill(x.missed, { day: new Date(missed.day + "T12:00:00").toLocaleDateString(lang, { day: "numeric", month: "short" }),
         exp: missed.export_kwh, grid: missed.grid_kwh, kwh: missed.could_kwh }))}</div>` : "")
-      + trial(attrs, id, t, f) + `<div class="bpb">${link(importUrl(id, kind), "➕ " + x.btn, "imp")} ${link(manualUrl(id), "📘 " + t.manual, "go")}</div></li>`).join("");
-    return (fresh ? `<div class="note">${esc(x.intro)}</div>` : "")
-      + `<ul class="bps">${items}</ul><div class="note">${esc(x.steps)}</div>`
-      + `<div class="note">${link(MY_BLUEPRINTS, "📂 " + x.open, "")} · ${link(GUIDE, "📘 " + t.guide, "")}</div>`;
+      + trial(attrs, id, t, f) + `</li>`).join("");
+    return `<ul class="bps">${items}</ul><div class="note">${link(GUIDE, "📘 " + nativeLabel(lang), "")}</div>`;
   }
+  const nativeLabel = (lang) => ({nl:"Ingebouwde regeling", fr:"Commande intégrée", it:"Controllo integrato"}[lang] || "Native control");
 
   /* #596: the forecast trim advice (opt-in): on / off, the advice, its drivers, the shadow comparison */
   function forecast(m, t, f, ui) {
@@ -320,9 +277,9 @@
     const used = new Set(Object.values(bps || {}).map((b) => b.blueprint));
     const n = fresh ? CATALOG.length : CATALOG.filter(([id]) => !used.has(id)).length;
     const body = catalog(bps, t, fresh, uc, m && m.missed, f, m && m.lang, m && m.ctl && m.ctl.a), first = unitBad(uc) ? CATALOG[1][0] : CATALOG[0][0];
-    if (!body) return `<div class="note">📘 <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${P.data.esc(t.guide)}</a></div>`;
+    if (!body) return `<div class="note">📘 <a href="${GUIDE}" target="_blank" rel="noopener noreferrer">${P.data.esc(nativeLabel(m.lang))}</a></div>`;
     const ov = ui.open && typeof ui.open["ctl-add"] === "boolean" ? ui : Object.assign({}, ui, { open: Object.assign({}, ui.open, { "ctl-add": fresh }) });
-    return P.ui.sec(ov, "ctl-add", fresh ? t.add.title : t.add.more, fresh ? t.add.rec + ": " + t.names[first] : String(n), "", body);
+    return P.ui.sec(ov, "ctl-add", nativeLabel(m.lang), fresh ? t.add.rec + ": " + t.names[first] : String(n), "", body);
   }
 
   function render(m, tt, f, ui) {
@@ -347,8 +304,8 @@
     const active = keys.filter((k) => (A.active || []).includes(k));
     if (!compact) s += `<div class="sect">${esc(t.sec_active)}</div>`;
     if (!compact) s += active.length ? `<ul class="bps" data-active="1">${active.map((k) => row(c, k, bps[k], t, f, ui)).join("")}</ul>`
-      : `<div class="note" data-active="0">${esc(keys.length ? t.none_active : t.none_bp + " " + t.start_tip)}`
-        + (keys.length ? "" : ` <button class="go" data-act="bp-add">${esc(t.goto_add)}</button>`) + `</div>`;
+      : `<div class="note" data-active="0">${esc(keys.length ? t.none_active : nativeLabel(lang))}`
+        + (keys.length ? "" : ` <button class="go" data-act="bp-planner">${esc(nativeLabel(lang))}</button>`) + `</div>`;
     s += advice(c, t, f, ui, m.admin !== false);   /* #645 PR2 */
     s += forecast(m, t, f, ui);
     const log = (A.log || []).filter((x) => x && x.ts);
@@ -363,8 +320,6 @@
     if (P.safety) s += P.safety.budget(c, f, ui);   /* #646 §2 */
     if (compact) return s;
     if (A.suggestions) s += U.sec(ui, "ctl-sugg", t.sec_sugg, f.fill(t.sugg_sum, { n: SUGG.length }), "", suggestions(A.suggestions, t, f));
-    const upd = P.bpsync && A.blueprint_catalog ? P.bpsync.updates(c, ui) : null;   /* #625 */
-    if (upd) s += U.sec(ui, "ctl-upd", P.bpsync.T[lang].sec_upd, upd.sum, upd.worst, upd.body);
     return s + addRow(bps, t, ui, !keys.length, A.unit_control, m, f);
   }
 
@@ -396,15 +351,14 @@
 
   const live = (r) => r.status === "open" || r.status === "approved";
 
-  /* #645 PR2: dismiss an open advice (daikin_cycle_ml.dismiss_advice); PR4: apply it (approve_advice) */
-  function dismiss(card, id, t, svc) {
+  function dismiss(card, id, t) {
     const ui = card._ui;
     ui.advBusy = id; ui.advMsg = null;
     card._draw();
     const data = { advice_id: id };
     const entry = card._ctlEntry ? card._ctlEntry() : null;
     if (entry) data.entry_id = entry;
-    return Promise.resolve(card._hass.callService(P.data.DOMAIN, svc || "dismiss_advice", data))
+    return Promise.resolve(card._hass.callService(P.data.DOMAIN, "dismiss_advice", data))
       .then(() => { ui.advBusy = null; }, (err) => { ui.advBusy = null; ui.advMsg = t.failed.replace("{msg}", errText(err)); })
       .then(() => { card._sig = null; card._draw(); });
   }
@@ -416,33 +370,16 @@
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
   }
 
-  /* data-act bp-on / bp-off / bp-yes / bp-no / fc-on / fc-follow / fc-off of the card's click handler */
   function click(card, el, act) {
     const ui = card._ui, auto = el.getAttribute("data-bp");
-    const m = card._lastModel, c = m && m.ctl, t = tr(m && has(m.lang) ? m.lang : "en");
+    const m = card._lastModel, t = tr(m && has(m.lang) ? m.lang : "en");
     if (act.startsWith("fc-")) return fcClick(card, act, t);
     if (act === "bp-dismiss") return dismiss(card, el.getAttribute("data-adv"), t);
-    if (act === "bp-approve") return dismiss(card, el.getAttribute("data-adv"), t, "approve_advice");
     if (act === "bp-planner") return P.bpsync.openPlanner(card, has(m?.lang) ? m.lang : "en");
-    if (act === "bp-edit") return navigate(c && c.edit && c.edit[auto]);
-    if (act === "bp-add") {
-      ui.open = Object.assign({}, ui.open, { "ctl-add": true }); P.ui.saveOpen(ui.open); card._draw();
-      const el2 = card.shadowRoot && card.shadowRoot.querySelector('[data-sec="ctl-add"]');
-      if (el2 && el2.scrollIntoView) el2.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
-    if (act === "bp-no") { ui.ctlAsk = null; ui.ctlConflicts = null; return card._draw(); }
-    const conflicts = c ? wouldTurnOff(c.a.blueprints, auto) : [];
-    if (act === "bp-on" && conflicts.length) {
-      ui.ctlAsk = auto; ui.ctlConflicts = conflicts.slice(); ui.ctlMsg = null;
-      return card._draw();
-    }
-    const active = act !== "bp-off";
-    const confirmed = act === "bp-yes" && ui.ctlAsk === auto ? ui.ctlConflicts : null;
-    ui.ctlAsk = null; ui.ctlConflicts = null; ui.ctlBusy = auto; ui.ctlMsg = null;
+    if (act !== "bp-off") return;
+    ui.ctlBusy = auto; ui.ctlMsg = null;
     card._draw();
-    const data = { automation: auto, active, turn_off_conflicting: !!confirmed };
-    if (confirmed) data.confirmed_conflicts = confirmed;
+    const data = { automation: auto, active: false, turn_off_conflicting: false };
     const entry = card._ctlEntry ? card._ctlEntry() : null;
     if (entry) data.entry_id = entry;
     return Promise.resolve(card._hass.callService(P.data.DOMAIN, "set_blueprint_active", data))
@@ -488,7 +425,7 @@
     .log .lb.blueprint { color: #1565C0; } .log .lb.user { color: #E65100; } .log .lb.external { color: #6A1B9A; }
   `;
 
-  Object.assign(P, { control: { GUIDE, CATALOG, importUrl, catalog, unitBad, STYLE, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, manualUrl, navigate, advice } });
+  Object.assign(P, { control: { GUIDE, CATALOG, catalog, unitBad, STYLE, model, level, curveOwner, wouldTurnOff, render, ownerNote, click, forecast, logList, navigate, advice } });
   Object.defineProperty(P.control, "T", { get: () => P.ctltext.T, enumerable: true });
   if (window.__dcmEffBoot) window.__dcmEffBoot();
 })();

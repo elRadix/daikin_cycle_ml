@@ -503,3 +503,16 @@ async def test_p1p2_model_gate_never_trusts_global_capability(hass, tmp_path, fr
     with_controls(hass, s, {**s.cycle.attributes["controls"],
                             "p1p2_writes": {"field_settings": "yes", "quiet_mode": "yes"}})
     assert await s.scan() == "p1p2_capability_unverified"
+
+
+@pytest.mark.parametrize("name", [MILD, CURVE])
+async def test_catalogue_split_hybrid_needs_an_independent_qualification(hass, tmp_path, freezer, name):
+    s = await site(hass, tmp_path, freezer, name)
+    # A recognized model code is not an independent proof or a grant.
+    s.runtime.entry.data["model"] = "EVLQ08CV3"
+    s.owner.proofs.clear()
+    assert await s.scan() == "qualification_required"
+    s.certify()
+    disable = async_mock_service(hass, "automation", "turn_off")
+    assert await s.scan() == "disabling"
+    assert len(disable) == int(name == MILD)
