@@ -130,6 +130,7 @@ async def test_empty_startup_then_populated_history_with_delayed_reports(hass, f
         await hass.async_block_till_done()
         c = entry.runtime_data
         assert c.data.spf_state["spf_season"] is None
+        initial_spf = await c.db.async_get_model_state("spf_state")
         now = time.time()
         await _samples(c.db, [(now - 300 * i, 5.32, "heating", 0, 0) for i in range(1, 98)])
         await c.db.async_rollup_cop_hourly(window_hours=12)
@@ -142,6 +143,7 @@ async def test_empty_startup_then_populated_history_with_delayed_reports(hass, f
         states = {row["unique_id"].split(entry.entry_id + "_")[-1]: row["state"] for row in report["entries"]}
         assert report["reporting_counts"]["unavailable"] == 0
         assert c.data.cop_combined_today["samples_today"] == 97
+        assert await c.db.async_get_model_state("spf_state") == initial_spf
         assert c.data.retained_individual and c.data.cop is None
         for key in ("cop_today", "cop_combined_today", "spf_season", "spf_ytd", "scop_running_365d", "cop_mean_day"):
             assert float(states[key]) == 5.32

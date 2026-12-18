@@ -1027,11 +1027,13 @@ class DaikinCycleMLSensor(DaikinCycleMLEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self._attr_fn is None:
+            return None
         snap = self.snapshot()
         if snap is None:
             return None
         try:
-            attrs = self._attr_fn(snap, self.coordinator) if self._attr_fn else None
+            attrs = self._attr_fn(snap, self.coordinator)
             if self.native_value in (None, "unknown") and not (attrs or {}).get("reason_unknown"):
                 details = dict(attrs or {})
                 details["reason_unknown"] = _unknown_reason(self._key, snap, details)

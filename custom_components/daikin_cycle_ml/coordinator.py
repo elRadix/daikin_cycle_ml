@@ -2962,6 +2962,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         now = snap.last_sample_ts
         snap.report_hold = snap.report_hold or ("partial_source" if sample_present else "missing_source")
         await self._frozen_source_snapshot(snap, sample_present=sample_present)
+        if getattr(self, "entry", None) is None:
+            # Accumulator recovery can run before entry-scoped reporting is ready.
+            return snap
         await self._refresh_db_views(now, snap)
         self._publish_cop_history(now, snap)
         await self._refresh_datasheet_state(now, None, None, None)
@@ -3924,7 +3927,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
              lambda ts: self._maybe_refresh_stooklijn(ts, snapshot=snap)),
             ("cop_hourly", self._maybe_refresh_cop_hourly),
             ("cop_degradation", self._maybe_refresh_cop_degradation),
-            ("spf", self._maybe_refresh_spf),
+            ("spf", self._maybe_refresh_spf if snap is None or not snap.report_hold else
+             lambda ts: self._maybe_refresh_spf(ts, persist=False)),
         ):
             if phase == "stooklijn" and snap is not None and snap.report_hold:
                 continue  # Live heating-curve advice needs an accepted observation.
@@ -5679,7 +5683,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             self._cop_today_cache = {}
             self._cop_today_heating_cache = {}
 
-    async def _maybe_refresh_spf(self, now: float) -> None:
+    async def _maybe_refresh_spf(self, now: float, *, persist: bool = True) -> None:
         """Refresh hourly, retrying empty windows after the first daily COP arrives."""
         if self.db is None:
             return
@@ -5692,9 +5696,9 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         )
         if self._spf_state_cache and 0 <= now - float(last) < (60.0 if retry else 3600.0):
             return
-        await self._refresh_spf_state(now)
+        await self._refresh_spf_state(now, persist=persist)
 
-    async def _refresh_spf_state(self, now: float) -> None:
+    async def _refresh_spf_state(self, now: float, *, persist: bool = True) -> None:
         """Compute SPF / SCOP over season, YTD and rolling 365d windows.
 
         NOTE: SPF is defined per EN14825 as heat output / electric input.
@@ -5745,6 +5749,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             "scop_365d": spf_r, "scop_365d_n": n_r,
             "updated_ts": now,
         }
+        if not persist:
+            return
         try:
             await self.db.async_set_model_state("spf_state", self._spf_state_cache)
         except Exception:
