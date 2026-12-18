@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import json
 import sys
 import time
@@ -9,11 +10,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from homeassistant import config_entries, loader
+from homeassistant.components.recorder import statistics
 from homeassistant.const import EVENT_CALL_SERVICE, __version__
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.recorder import async_initialize_recorder, get_instance
 from homeassistant.setup import async_setup_component
 
-from custom_components.daikin_cycle_ml import ml_shadow
+from custom_components.daikin_cycle_ml import energy_statistics, ml_shadow, savings_tracker, solar_tracker
 from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinator, DataSnapshot
 from custom_components.daikin_cycle_ml.dhw_usage import DhwUsage
 from custom_components.daikin_cycle_ml.engine import dhw_validation
@@ -52,6 +55,44 @@ async def check_hourly_restart(db, phase):
     return result
 
 
+async def check_recorder(hass, db, phase):
+    """Use HA's real metadata manager, hourly changes and startup refreshes."""
+    hour = dt.timedelta(hours=1)
+    hp, pv = "test:heat_pump", "test:solar"
+    if phase == 1:
+        start = dt.datetime.now(dt.UTC).replace(minute=0, second=0, microsecond=0) - 3 * hour
+        await db.async_set_model_state("test.recorder", {"start": start.timestamp()})
+        for sid, unit, step in ((hp, "Wh", 1500), (pv, "kWh", 2)):
+            statistics.async_add_external_statistics(
+                hass, {"source": "test", "statistic_id": sid, "name": sid, "has_sum": True,
+                       "mean_type": statistics.StatisticMeanType.NONE, "unit_class": "energy",
+                       "unit_of_measurement": unit},
+                [{"start": start + i * hour, "sum": i * step, "state": i * step} for i in range(3)],
+            )
+        await get_instance(hass).async_block_till_done()
+    else:
+        saved = await db.async_get_model_state("test.recorder")
+        start = dt.datetime.fromtimestamp(saved["start"], dt.UTC)
+    before = time.monotonic()
+    rows = await energy_statistics._hourly(hass, [hp, pv, "test:missing"], start + hour, start + 3 * hour)
+    elapsed = time.monotonic() - before
+    for sid, value in ((hp, 1.5), (pv, 2.0)):
+        assert rows[sid] == {(start + i * hour).timestamp(): value for i in (1, 2)}, rows
+    assert "test:missing" not in rows
+    fixture = SimpleNamespace(hass=hass, db=db, entry=SimpleNamespace(entry_id="test_home"),
+                              options={}, async_update_listeners=lambda: None,
+                              energy_setup={"lines": {"heat_pump_meter": {"entity": hp},
+                                                      "solar": {"entities": [pv]}}})
+    result = {"boot": phase, "hourly_ms": round(elapsed * 1000, 2), "kwh": rows}
+    for setup in (savings_tracker.async_setup_savings, solar_tracker.async_setup_solar):
+        before = time.monotonic()
+        stop = await setup(hass, fixture)
+        result[setup.__name__ + "_ms"] = round((time.monotonic() - before) * 1000, 2)
+        assert stop is not None
+        stop()
+    return result
+
+
 async def run(folder: str, phase: int):
     hass = HomeAssistant(folder)
     hass.config.skip_pip = True
@@ -67,10 +108,13 @@ async def run(folder: str, phase: int):
 
     try:
         assert await async_setup_component(hass, "homeassistant", {})
+        async_initialize_recorder(hass)
+        assert await async_setup_component(hass, "recorder", {"recorder": {"commit_interval": 0}})
         await hass.async_start()
         assert hass.is_running
         unsub = hass.bus.async_listen(EVENT_CALL_SERVICE, watch)
         await db.async_initialize()
+        evidence = await check_recorder(hass, db, phase)
         coord = object.__new__(DaikinCycleMLCoordinator)
         coord.hass = hass
         coord.db = db
@@ -114,7 +158,7 @@ async def run(folder: str, phase: int):
         drift = comparison()
         assert drift["recorded_real_home_metrics"] is None
         assert __version__ == "2026.12.2"
-        return {"ha": __version__, "boot": phase, "synthetic_devices": True, "service_calls": len(calls),
+        return {"recorder": evidence, "ha": __version__, "boot": phase, "synthetic_devices": True, "service_calls": len(calls),
                 "cop": report, "tank_pairs": phase - 1,
                 "recorded_archive": archive, "recorded_forward": forward,
                 "synthetic_hourly_restart": restarted,

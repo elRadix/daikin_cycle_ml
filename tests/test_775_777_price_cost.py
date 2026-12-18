@@ -88,10 +88,17 @@ async def test_hourly_requests_kwh_and_rejects_nonenergy_metadata(hass, monkeypa
         async def async_add_executor_job(self, fn, *args):
             return fn(*args)
     monkeypatch.setattr(rec,"get_instance",lambda _:Executor())
-    meta={"wh":("energy","Wh"),"kwh":("energy","kWh"),"bad":("power","kW"),"unknown":(None,None)}
-    monkeypatch.setattr(stats,"get_metadata",lambda *_a,**_k: {
-        k:(1,{"unit_class":cl,"unit_of_measurement":unit}) for k,(cl,unit) in meta.items()
-    })
+    meta = {"wh": ("energy", "Wh"), "kwh": ("energy", "kWh"), "bad": ("power", "kW"),
+            "unknown": (None, None), "mean": ("energy", "kWh"), "invalid": ("energy", "W")}
+
+    def metadata(_hass, *, statistic_ids):
+        # HA rejects a statistic_type or statistic_source alongside explicit IDs.
+        assert statistic_ids == set(meta)
+        return {k: (1, {"has_sum": k != "mean", "unit_class": cl, "unit_of_measurement": unit})
+                for k, (cl, unit) in meta.items()}
+
+    monkeypatch.setattr(stats, "get_metadata", metadata)
+
     def hourly(_hass,_lo,_hi,ids,_period,units,_types):
         assert ids=={"wh","kwh"} and units=={"energy":"kWh"}
         return {k:[{"start":0,"change":EnergyConverter.convert(value,meta[k][1],units["energy"])},
