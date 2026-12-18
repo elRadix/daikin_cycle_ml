@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.0.0-beta.6] - 2026-12-18
+
 ### Fixed
 
 - Restore hourly energy readings for solar share and cost reports during setup
