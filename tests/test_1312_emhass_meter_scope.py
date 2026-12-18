@@ -143,3 +143,16 @@ async def test_reviewed_shared_house_topology_does_not_prove_native_dhw_scope(
     assert out["comparison_scope"] == "unverified"
     assert out["series"][0]["meter"] == 0.5
     assert out["paired_slots"] == 0 and out["energy_mae_kwh_per_slot"] is None
+
+
+def test_reviewed_tank_mapping_cannot_prove_different_pump_meter(hass):
+    config = deepcopy(CONFIG)
+    for store, lower, upper in zip(
+        config["heat_topology"]["storage"], (18, 42), (22, 52), strict=True
+    ):
+        store.update(min_temperatures=lower, max_temperatures=upper)
+    mapping = shared.discover(config, dhw=False)
+    cfg = api.CONNECTION(CFG | {
+        "heating_only_meter": False, "counter_id": "hp1", "load_index": 3,
+    }) | {"shared": {"mode": "monitor", "mapping": mapping | {"source": "other_pump"}}}
+    assert api.Bridge(hass, "a", cfg)._meter_scope(config) == "unverified"
