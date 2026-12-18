@@ -14,6 +14,7 @@ the day. Without a price the ledger is in kWh only.
 from __future__ import annotations
 
 import datetime as dt
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -65,7 +66,7 @@ def tariff(src: Mapping[str, Any] | None, v: float | None) -> float | None:
 mean_over = dp.step_mean           # time-weighted mean of a step series (the engine's)
 
 
-async def _points(hass: HomeAssistant, entity: str, start: float) -> list[tuple[float, float]]:
+async def _points(hass: HomeAssistant, entity: str, start: float) -> list[tuple[float, float | None]]:
     if "recorder" not in hass.config.components:
         return []
     from homeassistant.components.recorder import history  # pylint: disable=import-outside-toplevel
@@ -73,12 +74,14 @@ async def _points(hass: HomeAssistant, entity: str, start: float) -> list[tuple[
     res = await get_instance(hass).async_add_executor_job(
         lambda: history.state_changes_during_period(
             hass, dt_util.utc_from_timestamp(start), None, entity, True, False, None, True))
-    out: list[tuple[float, float]] = []
+    out: list[tuple[float, float | None]] = []
     for st in res.get(entity, []):
         try:
-            out.append((st.last_updated.timestamp(), float(st.state)))
+            value = float(st.state)
         except ValueError:
-            continue
+            value = math.nan
+        # A nonnumeric marker ends the previous tariff instead of extending it.
+        out.append((st.last_updated.timestamp(), value if math.isfinite(value) else None))
     return out
 
 
@@ -95,7 +98,7 @@ async def day_prices(hass: HomeAssistant, src: Mapping[str, Any] | None, days: S
     if src and src["kind"] == "fixed":
         return {d: float(src["number"]) for d in days}
     pts = await _points(hass, src["entity"], _bounds(days[0], tz)[0]) if src and days else []
-    return {d: tariff(src, mean_over(pts, *_bounds(d, tz))) if pts else None for d in days}
+    return {d: tariff(src, mean_over(pts, *_bounds(d, tz), complete=True)) if pts else None for d in days}
 
 
 async def async_update(hass: HomeAssistant, coordinator: Any, conn: Any, *, final: Sequence[str],

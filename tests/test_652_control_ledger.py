@@ -179,4 +179,4 @@ async def test_price_points_from_the_recorder(hass: HomeAssistant, monkeypatch: 
     monkeypatch.setattr(history, "state_changes_during_period", changes)
     monkeypatch.setattr(rec, "get_instance", lambda h: Inst())
     hass.config.components.add("recorder")
-    assert await cl._points(hass, "sensor.price", 0.0) == [(100.0, 0.21), (100.0, -0.05)]
+    assert await cl._points(hass, "sensor.price", 0.0) == [(100.0, 0.21), (100.0, None), (100.0, -0.05)]

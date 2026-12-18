@@ -37,7 +37,7 @@ async def test_solar_and_tariff_recover_together_without_double_count(hass, monk
         assert first["green_retry"] == [day]
         assert day in first["pending_heat_cost"]
         stats.update({
-            "sensor.hp": {start+i*3600: 3.0 if i==0 else 0.0 for i in range(24)},
+            "sensor.hp": {start - 3600: 0.0, **{start+i*3600: 3.0 if i==0 else 0.0 for i in range(24)}},
             "sensor.pv": {start: 5.0}, "sensor.export":{start: 4.0},
         })
         second = await refresh()

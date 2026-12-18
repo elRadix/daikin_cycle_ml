@@ -126,7 +126,7 @@ async def test_green_from_the_recorder(hass: HomeAssistant, monkeypatch: pytest.
 
     def stats(hass: Any, start: Any, end: Any, ids: set[str], *rest: Any) -> dict[str, list[dict[str, Any]]]:
         assert ids == {"sensor.hp", "sensor.pv"} and rest[0] == "hour" and rest[2] == {"change"}
-        return {"sensor.hp": [{"start": t0, "change": 2.0}, {"start": t0 + H, "change": None},
+        return {"sensor.hp": [{"start": t0 - H, "change": 0.0}, {"start": t0, "change": 2.0}, {"start": t0 + H, "change": None},
                               {"start": t0 + 30 * H, "change": 1.0}],          # the next day
                 "sensor.pv": [{"start": t0, "change": 1.5}, {"start": t0 + 31 * H, "change": 0.0}]}
 

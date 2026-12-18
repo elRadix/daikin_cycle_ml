@@ -37,6 +37,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Retry solar attribution when a missing heat-pump meter hour can distort it,
+  and leave tariff gaps unpriced rather than reusing the last tariff (#1333, #1335).
+
 - Scope Native Control routes to the selected installation. Keep temporary
   P1/P2 heating offsets distinct from quiet mode and installer-curve writes,
   which require a verified catalogued split hybrid (#1334).
