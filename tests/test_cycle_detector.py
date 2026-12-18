@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from custom_components.daikin_cycle_ml.const import (
+    ATTR_3WAY_VALVE,
     ATTR_BUH_STEP1,
     ATTR_DEFROST_OPERATION,
     ATTR_INLET_WATER_R4T,
@@ -192,3 +195,40 @@ def test_detector_clock_skew_ignored():
     d.update(_on(rps=30), now=100.0)
     assert d.update(_on(rps=30), now=50.0) is None
     assert d.state == STATE_RUNNING
+
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_new_dhw_debounce_after_source_gap(explicit):
+    detector = CycleDetector()
+    dhw = {**_on(mode=OP_MODE_DHW), ATTR_3WAY_VALVE: "ON"}
+    assert detector.update(_on(), now=1000) is None
+    assert detector.update(dhw, now=1020) is None
+    if explicit:
+        detector.interrupt_interval()
+    resumed = 1040 if explicit else 1620
+    assert detector.update(dhw, now=resumed) is None
+    assert detector.snapshot()["mode"] == "heating"
+    record = detector.update(dhw, now=resumed + 30)
+    assert record["mode"] == "heating" and record["ended_by"] == "split"
+    assert detector.snapshot()["mode"] == "dhw"
+
+
+@pytest.mark.parametrize(("flag", "seconds"), [(ATTR_BUH_STEP1, "buh_s"), (ATTR_DEFROST_OPERATION, "defrost_s")])
+def test_no_auxiliary_time_from_before_cycle_start(flag, seconds):
+    detector = CycleDetector()
+    detector.update(_on(rps=0), now=1000)
+    detector.update({**_on(), flag: True}, now=1060)
+    detector.update({**_on(), flag: True}, now=1062)
+    record = detector.update(_on(rps=0), now=1065)
+    assert record["duration_s"] == 5
+    assert record[seconds] == 2
+
+
+def test_new_mode_segment_does_not_inherit_elapsed_tick():
+    detector = CycleDetector()
+    dhw = {**_on(mode=OP_MODE_DHW), ATTR_3WAY_VALVE: "ON"}
+    detector.update(_on(), now=1000)
+    detector.update(dhw, now=1020)
+    assert detector.update({**dhw, ATTR_BUH_STEP1: True}, now=1050)["ended_by"] == "split"
+    assert detector.update(_on(rps=0), now=1055)["buh_s"] == 0

@@ -265,3 +265,72 @@ async def test_first_refresh_failure_without_database_keeps_original_error(
     assert err.value is error
     assert coordinator.db is None
     assert not hasattr(entry, "runtime_data")
+
+
+@pytest.mark.parametrize("tracker_save_failed", [False, True])
+async def test_platform_forwarding_failure_releases_only_failed_installation(
+    hass, monkeypatch, caplog, tracker_save_failed: bool,
+) -> None:
+    from homeassistant.config_entries import ConfigEntryState
+    from tests.test_574_blueprint_support import _setup
+
+    healthy = await _setup(hass)
+    healthy_db = healthy.runtime_data.db
+    source = "sensor.failing_installation"
+    assert (state := hass.states.get(healthy.data["source_sensor"])) is not None
+    hass.states.async_set(source, state.state, state.attributes)
+    victim = MockConfigEntry(
+        domain=DOMAIN, title="failed install",
+        data={**healthy.data, "source_sensor": source},
+        options={**healthy.options, "status_update_enabled": True},
+    )
+    victim.add_to_hass(hass)
+    forward = hass.config_entries.async_forward_entry_setups
+    attempts = []
+
+    async def fail_once(entry, platforms):
+        if entry is victim and not attempts:
+            coordinator = entry.runtime_data
+            assert coordinator.db.is_open
+            assert coordinator._maintenance_unsub is not None
+            assert coordinator._status_update_unsub is not None
+            attempts.append((coordinator, coordinator.db))
+            if tracker_save_failed:
+                tracker = component.tracker_of(coordinator)
+                assert tracker is not None
+                monkeypatch.setattr(
+                    tracker._store, "async_save", AsyncMock(side_effect=OSError("test disk error"))
+                )
+            raise RuntimeError("synthetic platform forward failure")
+        await forward(entry, platforms)
+
+    monkeypatch.setattr(hass.config_entries, "async_forward_entry_setups", fail_once)
+    try:
+        assert not await hass.config_entries.async_setup(victim.entry_id)
+        assert victim.state is ConfigEntryState.SETUP_ERROR
+        old, old_db = attempts[0]
+        assert not old_db.is_open
+        assert old.db is None and not hasattr(victim, "runtime_data")
+        assert old._maintenance_unsub is None
+        assert old._baseline_save_unsub is None
+        assert old._status_update_unsub is None
+        tracker = component.tracker_of(old)
+        assert tracker is not None and not tracker._unsubs
+        assert healthy.runtime_data.db is healthy_db and healthy_db.is_open
+
+        assert "synthetic platform forward failure" in caplog.text
+        if tracker_save_failed:
+            assert "Failed to remove control tracker after setup failure" in caplog.text
+
+        assert await type(hass.config_entries).async_reload(hass.config_entries, victim.entry_id)
+        assert victim.runtime_data is not old and victim.runtime_data.db.is_open
+        assert healthy_db.is_open
+    finally:
+        # Keep the failing baseline regression itself free of leaked handles.
+        if attempts:
+            old, old_db = attempts[0]
+            if old_db.is_open:
+                await component.async_unload_entry(hass, victim)
+                await old_db.async_close()
+        await hass.config_entries.async_remove(victim.entry_id)
+        await hass.config_entries.async_remove(healthy.entry_id)

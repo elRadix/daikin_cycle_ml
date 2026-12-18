@@ -123,6 +123,11 @@ async def green_by_day(hass: HomeAssistant, m: Mapping[str, Any], days: Sequence
         day_hp = {h: v for h, v in hp.items() if lo <= h < hi}
         # Recorder hours are UTC buckets. A fractional local midnight cannot
         # be resolved by these coarse rows; leave the day's total incomplete.
+        # Missing PV at an active heat-pump hour is not measured zero.
+        incomplete_pv = any(
+            h not in stats.get(s, {}) for h, v in day_hp.items() if v > 0
+            for s in m["solar"]
+        )
         # A configured export meter is not a measured zero during an outage.
         incomplete_export = any(
             h not in stats.get(s, {}) for h, v in day_hp.items() if v > 0 and solar.get(h, 0) > 0
@@ -130,7 +135,7 @@ async def green_by_day(hass: HomeAssistant, m: Mapping[str, Any], days: Sequence
         )
         out[d] = (
             et.green_hours(day_hp, {h: v for h, v in solar.items() if lo <= h < hi}, export)
-            if day_hp and _aligned(bounds) and not incomplete_export else None
+            if day_hp and _aligned(bounds) and not incomplete_pv and not incomplete_export else None
         )
     return out
 

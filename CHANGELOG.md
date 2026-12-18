@@ -36,6 +36,14 @@ All notable changes to this project are documented here. The format is based on
 - Do not show a new zero-flow verdict when a partial hydraulic reading changes
   the flow value but reuses an older acquisition timestamp (#1173).
 
+- Restart mode-change debounce after telemetry gaps and do not count auxiliary
+  heating or defrost time from before a cycle segment began (#1313).
+- Retry cumulative green attribution when a configured PV meter is missing
+  during an active heat-pump hour. Measured zero still counts (#1315).
+
+- Release the failed entry’s database and scheduled jobs when platform setup
+  fails after its initial refresh, without disturbing other entries (#1317).
+
 - Keep a pending EMHASS refresh from recreating deleted history after
   disconnecting the integration (#1310).
 
