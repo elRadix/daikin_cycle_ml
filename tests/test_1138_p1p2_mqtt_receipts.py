@@ -62,7 +62,7 @@ def _reports(hass, mapping, values=None):
 
 @pytest.mark.parametrize("kind", ["duplicate", "missing", "foreign", "retained", "wrong_topic",
                                   "wrong_subscription", "prestart", "stale", "future", "malformed",
-                                  "newest_conflict", "nan", "wrong_queue", "bad_group"])
+                                  "newest_conflict", "nan", "wrong_timestamp_type", "wrong_queue", "bad_group"])
 async def test_selected_receipts(hass, canonical, kind):
     mapping, infos, _, _ = canonical
     role, eid = "gasboiler_active", mapping["gasboiler_active"]
@@ -82,7 +82,8 @@ async def test_selected_receipts(hass, canonical, kind):
             topic+"x" if kind == "wrong_topic" else topic,
             "0.0" if kind == "malformed" else "1" if kind == "newest_conflict" else "0",
             0, kind == "retained", topic+"x" if kind == "wrong_subscription" else topic,
-            {"prestart":999.0, "stale":1390.0, "future":1501.0, "nan":float("nan")}.get(kind, 1496),
+            {"prestart":999.0, "stale":1390.0, "future":1501.0, "nan":float("nan"),
+             "wrong_timestamp_type":"1496"}.get(kind, 1496),
         ))
     out = _reports(hass, mapping)
     if kind == "duplicate":
