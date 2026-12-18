@@ -55,6 +55,11 @@ All notable changes to this project are documented here. The format is based on
   fails after its initial refresh. Unmount entities already forwarded to Home
   Assistant without disturbing other entries (#1317).
 
+- Use fresh, same-device telemetry when individual ESPAltherma reports age
+  out, and exclude stale composite power from COP inputs (#1314).
+- Keep stale external COP readings out of learned history and cycle averages
+  even when other telemetry is current (#1316).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed

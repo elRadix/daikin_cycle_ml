@@ -81,7 +81,7 @@ async def test_validated_cop_persists_live_fallback_and_provenance(external):
         c.hass.states[c.cop_sensor_entity] = SimpleNamespace(state=external)
         c._compute_electrical_power = lambda _now, _attrs: (1000.0, "meter")
         cop, source = c._read_cop_effective(now, ATTRS)
-        s = _snap(now, cop=cop, cop_source=source)
+        s = _snap(now, cop=cop, cop_source=source, cop_sensor_report_ts=now)
         await c._maybe_collect_cop_sample(now, s)
         rows = await db.async_fetch_cop_samples(include_artifacts=False)
         expected = 3.0 if external == "3" else 4.0
