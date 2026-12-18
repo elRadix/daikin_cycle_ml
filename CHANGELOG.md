@@ -5,12 +5,19 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0-beta.8] - 2026-12-18
+
 ### Changed
 
 - Run Chromium tests in CI, report why tests skip, and fail on unexpected
   skips (#1275).
 
 ### Fixed
+
+- Start the ESPAltherma outage timer when a previously available sensor
+  disappears. Brief gaps no longer inherit the age of the last reading.
+  Sustained outages still trigger alerts and stale readings remain visible
+  (#1104, #1283).
 
 - Restore today's solar totals from fresh, complete data without showing
   missing readings as zero. Distinguish forecast PV, surplus and battery

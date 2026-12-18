@@ -21,7 +21,7 @@ stable version (v1.41.1) stays the default for everyone else.
 1. Open **Settings -> Marketplace -> Daikin Cycle ML** (HACS on Home
    Assistant before 2026.11).
 2. Open the menu (three dots) and choose **Redownload**.
-3. Pick **v2.0.0-beta.7** in the version list. If only stable versions
+3. Pick **v2.0.0-beta.8** in the version list. If only stable versions
    are listed, switch on **Show beta versions** first.
 4. **Restart Home Assistant.**
 5. **Refresh the browser once** with `Ctrl` + `Shift` + `R` (Companion
@@ -34,7 +34,7 @@ re-paste it for the updated guidance. Native cards require no re-paste.
 
 ## Check that it works
 
-- Settings → Devices & Services → Daikin Cycle ML shows **2.0.0-beta.7**.
+- Settings → Devices & Services → Daikin Cycle ML shows **2.0.0-beta.8**.
 - If you have recorded COP samples, check COP today and seasonal SPF
   after restart. A live reading can still be unknown while the integration
   waits for fresh inputs. Download diagnostics and check
@@ -95,7 +95,7 @@ for good, set its mode to Advise only. Details:
 ## Where the beta blueprints come from
 
 Use the [beta blueprint guide](BLUEPRINTS.md) when reviewing a specific
-blueprint. No blueprint file changes are required from beta.4 to beta.7.
+blueprint. No blueprint file changes are required from beta.4 to beta.8.
 Keep the existing automation owner and avoid duplicate writers.
 
 ## Updates during the beta
@@ -135,5 +135,5 @@ with:
 - the diagnostics file (Settings -> Devices & Services -> Daikin Cycle ML
   -> menu -> *Download diagnostics*);
 - "beta" and the beta version in the title, for example
-  `[2.0.0-beta.7] Control tab shows ...`;
+  `[2.0.0-beta.8] Control tab shows ...`;
 - what you expected and what happened.

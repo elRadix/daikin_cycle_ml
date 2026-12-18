@@ -19,8 +19,12 @@ tracks verification and publication.
 [Beta.7](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.7)
 restores historical readings and explains sensor gaps (#1267, #1269).
 Nine automated reporting checks (#1271) cover upgrades and restarts.
-Release checklist #1273 tracks the prerelease. Hardware acceptance remains
-separate. The stable
+Release checklist #1273 tracks the prerelease.
+[Beta.8](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v2.0.0-beta.8)
+corrects solar reports, heat planning, COP evaluation and expired readiness
+indicators (#1277, #1293). It also delays outage alerts for briefly missing
+ESPAltherma sensors (#1283). All nine native control checks remain in place.
+Physical equipment still requires separate acceptance. The stable
 release remains [v1.41.1](https://github.com/elRadix/daikin_cycle_ml/releases/tag/v1.41.1).
 
 Status keys: **todo**, **wip**, **done** (commit SHA), **blocked-hw** (needs
