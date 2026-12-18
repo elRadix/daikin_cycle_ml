@@ -14,7 +14,7 @@ from custom_components.daikin_cycle_ml.const import (
     SOURCE_TYPE_AUTO, SOURCE_TYPE_MONOLITHIC,
 )
 from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
-from custom_components.daikin_cycle_ml.engine.hydraulic_evidence import KEY, ROLES, Window
+from custom_components.daikin_cycle_ml.engine.hydraulic_evidence import KEY, ROLES, FlowWatermark, Window
 from custom_components.daikin_cycle_ml.sensor import _attrs_thermal_power_live
 from tests.test_efficiency_min_flow_dt import _live
 from tests.test_efficiency_native_card import _run, _set, _text
@@ -214,4 +214,38 @@ async def test_selected_composite_to_card_and_back_to_frozen(hass, monkeypatch, 
     frozen = await c._async_update_data()
     assert c._hydraulic_window is None
     assert "steady" not in frozen.hydraulic_observation
-    assert frozen.hydraulic_observation["valid_until"]["flow"] == END + 90
+    assert "flow" not in frozen.hydraulic_observation["valid_until"]
+    _set(case, "thermal_power_live", **_attrs_thermal_power_live(frozen, c))
+    assert _run({"conflicting": case})["cases"]["conflicting"]["v"]["hydraulics"] == ["info", "h_no_sensor"]
+    freezer.tick(30)
+    hass.states.async_set(SOURCE, "on", {KEY: {**raw, "flow_ts": END + 30}, ATTR_FLOW_SENSOR: 0})
+    recovered = await c._async_update_data()
+    assert recovered.hydraulic_observation["valid_until"]["flow"] == END + 120
+    case["now"] = datetime.fromtimestamp(END + 30).isoformat()
+    _set(case, "thermal_power_live", **_attrs_thermal_power_live(recovered, c))
+    assert _run({"measured": case})["cases"]["measured"]["v"]["hydraulics"] == ["bad", "h_no_flow"]
+
+
+
+def test_flow_watermark_with_conflict_and_recovery():
+    w = FlowWatermark()
+    good, meta = _reading()
+    different, _ = _reading(flow=0)
+    assert w.qualify(good, SOURCE, None) is None
+    assert w.qualify(good, "sensor.other", meta) is meta
+    for changes in ({"epoch": ""}, {"flow_ts": None}, {"flow_ts": END - 90}, {"flow_ts": END + 1}):
+        bad_meta = {**meta, **changes}
+        assert w.qualify(good, SOURCE, bad_meta) is bad_meta
+    for value in (None, True, -0.5, 1001):
+        good.attrs[ATTR_FLOW_SENSOR] = value
+        assert w.qualify(good, SOURCE, meta) is meta
+    good.attrs[ATTR_FLOW_SENSOR] = 15
+    assert w.qualify(good, SOURCE, meta) is meta
+    assert w.qualify(good, SOURCE, meta) is meta
+    assert w.qualify(different, SOURCE, {**meta, "flow_ts": END - 1})["flow_ts"] is None
+    assert w.qualify(different, SOURCE, meta)["flow_ts"] is None
+    assert w.qualify(good, SOURCE, meta)["flow_ts"] is None
+    newer, new_meta = _reading(END + 30, flow=0)
+    assert w.qualify(newer, SOURCE, new_meta) is new_meta
+    other_epoch = {**new_meta, "epoch": "b"}
+    assert w.qualify(newer, SOURCE, other_epoch) is other_epoch
