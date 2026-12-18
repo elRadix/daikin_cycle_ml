@@ -29,7 +29,7 @@ async def call(hass, entry, action, *, user="owner", error=None, **data):
     return conn.send_result.call_args.args[-1]
 
 
-async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=None):
+async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=None, standalone=False):
     freezer.move_to("2026-12-14T12:01:30+00:00")
     installed, selected, sample = installation(mode) if backend == "onecta" else channel(backend, mode)
     target = selected.target
@@ -37,7 +37,7 @@ async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=N
                   follow_advice=False, follow_room_setpoint=False, offset_entity=target)
     if backend == V2:
         params.update(offset_entity="", esp_target_entity=target, esp_working_memory=True)
-    entry, cycle, config = await prepare(hass, tmp_path, **params)
+    entry, cycle, config = await prepare(hass, tmp_path, standalone=standalone, **params)
     runtime = entry.runtime_data.control.native
     registry = er.async_get(hass)
     sensor = "sensor.bridge0_lwt_deviation_heating" if backend == P12 else "sensor.independent_feedback"
@@ -52,6 +52,17 @@ async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=N
                                                           identifiers={(bridge.domain, "hydro")}).id
         registry.async_get_or_create("number", bridge.domain, "nco", suggested_object_id=target.split(".")[1],
                                      device_id=device_id, config_entry=bridge, translation_key="leaving_water_offset")
+        # These positive pilots represent one verified target/telemetry
+        # installation, not an arbitrary Onecta or ESP endpoint beside P1/P2.
+        source = registry.async_get_or_create("sensor", bridge.domain, "nco_source",
+            suggested_object_id="guarded_native_source", device_id=device_id, config_entry=bridge)
+        hass.states.async_set(source.entity_id, "online", entry.runtime_data.data.attrs)
+        hass.config_entries.async_update_entry(entry, data={
+            **entry.data, "source_type": "monolithic", "source_sensor": source.entity_id,
+        })
+        entry.runtime_data.source_type = "monolithic"
+        entry.runtime_data.source_entity = source.entity_id
+        entry.runtime_data.data.source_entity_ids = (source.entity_id,)
     hass.states.async_remove(sensor)
     registry.async_get_or_create("sensor", bridge.domain, "verified", suggested_object_id=sensor.split(".")[1],
                                  device_id=device_id, config_entry=bridge)
@@ -108,7 +119,7 @@ async def pilot(hass, tmp_path, monkeypatch, freezer, backend, mode, *, device=N
     runtime.schedule()
     await hass.async_block_till_done(wait_background_tasks=True)
     status = runtime.status
-    assert status["phase"] == "shadow", status
+    assert status["phase"] == ("monitoring" if standalone else "shadow"), status
     return entry, runtime, sensor, publish, writes, gate
 
 
@@ -212,8 +223,12 @@ async def test_commission_denials(hass, tmp_path, monkeypatch, freezer):
             def override(controls):
                 patch.setattr(site, "cycle", lambda: SimpleNamespace(attributes=dict(cycle.attributes, controls=controls)))
             controls = dict(cycle.attributes["controls"])
-            controls[P12] = dict(controls[P12], setpoint_mode="select.wd")
-            hass.states.async_set("select.wd", "ABS")
+            row = er.async_get(hass).async_get(site.target)
+            mqtt = hass.config_entries.async_get_entry(row.config_entry_id)
+            mode = er.async_get(hass).async_get_or_create("select", "mqtt", "fixture_wd",
+                suggested_object_id="wd", config_entry=mqtt, device_id=row.device_id)
+            controls[P12] = dict(controls[P12], setpoint_mode=mode.entity_id)
+            hass.states.async_set(mode.entity_id, "ABS")
             override(controls)
             with pytest.raises(provider.Blocked, match="fixed_mode"):
                 site.verify()

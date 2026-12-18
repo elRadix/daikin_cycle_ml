@@ -36,6 +36,10 @@ class Record:
     removed: bool = False
     autonomy: str = field(default="", repr=False)
 
+    @property
+    def native(self) -> bool:
+        return self.original.startswith("{") and json.loads(self.original).get("anchor") == "native_trim_v1"
+
     def bytestring(self) -> str:
         fields = asdict(self)
         if not self.autonomy:

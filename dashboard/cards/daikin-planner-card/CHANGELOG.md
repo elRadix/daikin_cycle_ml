@@ -1,5 +1,9 @@
 # Changelog · Planner card (native)
 
+## [2.29.0] - Unreleased
+
+- Request automatic Comfort Trim on a new installation. Track advice days in Control and authorize separately after signed feedback is verified.
+
 ## [2.28.0] - Unreleased
 
 - Route heating and hot water recommendations to Control. Skip the legacy inventory on new installations and remove draft creation.

@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.common import async_mock_service
 from custom_components.daikin_cycle_ml import native_fleet
 from custom_components.daikin_cycle_ml.native_execution import FEATURE
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from tests.ha_upstream_devices import Bus, Cloud, Ram
 from tests.test_1086_device_reports import gateway, reporter, wire
 from tests.test_1086_field_recovery import Owner, disable, tick
@@ -74,6 +75,10 @@ async def test_control(
     monkeypatch.setattr(hass.loop, "time", real_monotonic)
     monkeypatch.setattr(time_pattern, "async_attach_trigger", inert_timer)
     (tmp_path / ".storage").mkdir(exist_ok=True)
+    # This targeted HA fixture does not load default_config. Real coordinator
+    # alerts during restart must still go to the real notification service.
+    assert await async_setup_component(hass, "persistent_notification", {})
+    assert hass.services.has_service("persistent_notification", "create")
     device = await hass.async_add_executor_job(DEVICES[backend], tmp_path)
     entry, runtime, sensor, publish, writes, gate = await pilot(
         hass, tmp_path, monkeypatch, freezer, backend, "act", device=device

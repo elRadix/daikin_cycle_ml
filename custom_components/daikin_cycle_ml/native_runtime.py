@@ -23,7 +23,7 @@ from .engine.native_feature_advice import Opportunity, comparison, learning_chan
 from .engine.native_feature_inventory import FeatureCopy, inventory
 from .engine.native_heat_plan import Frame, Horizon, review_horizon, room_advice
 from .native_execution import FEATURE
-from . import native_profiles as profiles, native_decisions, native_notice, native_background
+from . import native_standalone, native_profiles as profiles, native_decisions, native_notice, native_background
 from .native_live import Live, Qualification
 from .native_field import Report
 from .native_managed import ConfigurationOwner
@@ -108,6 +108,8 @@ class NativeRuntime:
         self.hass, self.entry, self.tracker = hass, entry, tracker
         # Only installation adapters with independent role evidence may register.
         # No HA setting, blueprint input or dashboard request can populate this map.
+        self.anchor = ""
+        self.native_gate: dict[str, Any] = {}
         self.live = Live()
         self.function_ports: dict[str, Port] = {}
         self.generation = uuid4().hex
@@ -260,8 +262,16 @@ class NativeRuntime:
         if not cycle or not self.current():
             raise Blocked("no_verified_source")
         items, instances = await self.inventory(cycle)
+        if request.get("feature") == FEATURE:
+            row = await self.journal.read()
+            if row and row.native and (row.autonomy or row.command):
+                raise Blocked("stop_unattended_first")
+            self.anchor = ""
         view, enabled = await profiles.update(self.journal, cycle, items, instances, request)
         self.schedule()
+        profile = view["profiles"][FEATURE]
+        if profile["mode"] == "act" and self.status.get("mode") == "act" and self.anchor:
+            profile["effective"] = "act"
         view["ownership"] = native_notice.ownership(self.status)
         view["review"] = self.evaluate(cycles, cycle, enabled, native=True)["advisory"] if enabled else {}
         return view
@@ -285,7 +295,13 @@ class NativeRuntime:
         status["features"] = sorted(i.feature for i in items)
         status["unverified"] = len(instances) - len(items)
         transfer = self.transfer
-        if (row is None and any(i.feature == FEATURE for i in items)) or (
+        if row and row.native:
+            profile = (await profiles.update(self.journal, cycle, items, instances, {}))[0]["profiles"][FEATURE]
+            try:
+                row = await native_standalone.prepare(self, cycle, profile, row, status)
+            except Blocked as error:
+                status.update(reason=str(error))
+        elif (row is None and any(i.feature == FEATURE for i in items)) or (
                 row and not row.removed and row.phase != "deleting"):
             capture = await async_trim_inventory(self.hass, cycles, cycle, None)
             if isinstance(capture, InstalledTrim) and self.current():
@@ -335,6 +351,12 @@ class NativeRuntime:
             archive: dict[str, Any] = {}
             view, enabled = await profiles.update(self.journal, cycle, items, instances, {}, archive=archive)
             rows = view["profiles"]
+            if not row and rows[FEATURE]["source"] == "native" and rows[FEATURE]["effective"] == "advise":
+                try:
+                    if await native_standalone.prepare(self, cycle, rows[FEATURE], None, status):
+                        self.dirty = True
+                except Blocked as error:
+                    status["commissioning"] = {"state": "blocked", "reason": str(error)}
             manual = self.function_ports.copy()
             ports = manual.copy()
             errors = self.live.review(self, cycle, archive, rows, {i.instance for i in items}, ports)

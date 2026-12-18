@@ -261,6 +261,11 @@ async def drive(runtime: NativeRuntime, row: Record, status: dict[str, Any]) -> 
         return await finish(runtime, row, status)
     site = runtime.provider
     if not isinstance(site, Autonomous):
+        if row.native and row.command:
+            # Rediscover the signed receive path for manual recovery only.
+            # Do not attach a writer or infer continuity across a restart.
+            Autonomous(runtime, row, mandate)
+            raise Blocked("interrupted_handoff")
         # A restarted process cannot establish continuity across an outstanding effect.
         require(not row.command and (row.phase in ("active", "shadow")
                 or (mandate.stopping and row.phase in ("disabled", "disabling", "fenced", "enabling"))),
@@ -321,7 +326,10 @@ async def reconcile_stopped(runtime: NativeRuntime, row: Record, user: str, msg:
             and msg.get("ticket") == digest(row.bytestring())[:32], "stale_recovery")
     site = Autonomous(runtime, row, mandate)
     sensor = site.states()[1]
-    require(runtime.hass.states.is_state(site.selected.automation_id, "off")
+    if row.native:
+        site.verified()
+        verify_trim(site, mandate.stopped_at)
+    require((row.native or runtime.hass.states.is_state(site.selected.automation_id, "off"))
             and site.value().magnitude == msg.get("measured") == mandate.baseline == json.loads(row.command)["before"]
             and not sensor.context.user_id and not sensor.context.parent_id and not sensor.attributes.get("retained")
             and sensor.last_reported.timestamp() > mandate.stopped_at

@@ -13,6 +13,7 @@ from custom_components.daikin_cycle_ml.control import _target
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from tests.test_574_blueprint_support import _reg
+from tests.test_1334_adapter_isolation import _device, _role
 
 
 @pytest.fixture(autouse=True)
@@ -39,22 +40,24 @@ async def test_selected_missing_bridge_never_inherits_a_different_bridge(
 async def test_cache_is_invalidated_by_effective_prefix_source_and_model(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    a = _reg(hass, "climate", "mqtt", "a_lwt_deviation_heating")
-    b = _reg(hass, "climate", "mqtt", "b_lwt_deviation_heating")
-    data: dict[str, Any] = {CONF_SOURCE_TYPE: SOURCE_TYPE_P1P2, CONF_P1P2_PREFIX: "a_", "model": "initial"}
+    a_owner, b_owner = (_device(hass, "mqtt", name) for name in ("bridge-a", "bridge-b"))
+    a = _role(hass, a_owner, "climate", "a_lwt_deviation_heating")
+    b = _role(hass, b_owner, "climate", "b_lwt_deviation_heating")
+    a_map = {"lw_setpoint": _role(hass, a_owner, "sensor", "a_lwt_lwt_setpoint")}
+    b_map = {"lw_setpoint": _role(hass, b_owner, "sensor", "b_lwt_lwt_setpoint")}
+    data: dict[str, Any] = {CONF_SOURCE_TYPE: SOURCE_TYPE_P1P2, CONF_P1P2_PREFIX: "a_", "model": "epra12eav3", "p1p2_map": a_map}
     changing = SimpleNamespace(entry_id="714-a", data=data, options={})
-    other = SimpleNamespace(entry_id="714-b", data={**data, CONF_P1P2_PREFIX: "b_"}, options={})
+    other = SimpleNamespace(entry_id="714-b", data={**data, CONF_P1P2_PREFIX: "b_", "p1p2_map": b_map}, options={})
     monkeypatch.setattr(bs.time, "monotonic", lambda: 1000)
-    monkeypatch.setattr(bs, "p1p2_write_support", lambda _hass, model: {"model": model})
     original = bs.controls_cached(hass, changing)
     independent = bs.controls_cached(hass, other)
     assert original["p1p2"]["lwt_offset"] == a and independent["p1p2"]["lwt_offset"] == b
-    changing.options[CONF_P1P2_PREFIX] = "b_"
+    changing.options.update({CONF_P1P2_PREFIX: "b_", "p1p2_map": b_map})
     new = bs.controls_cached(hass, changing)
     assert new["p1p2"]["lwt_offset"] == b and independent is bs.controls_cached(hass, other)
-    changing.options.update(model="new", unrelated=1)
+    changing.options.update(model="evlq08cv3", unrelated=1)
     model = bs.controls_cached(hass, changing)
-    assert model["p1p2_writes"]["model"] == "new"
+    assert model["p1p2_writes"]["kind"] == "split_hybrid"
     changing.options["unrelated"] = 2
     assert bs.controls_cached(hass, changing) is model
     changing.options[CONF_SOURCE_TYPE] = "auto"

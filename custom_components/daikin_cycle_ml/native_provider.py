@@ -11,13 +11,13 @@ from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from . import emhass_loop
-from .blueprint_support import _num, _setpoint_of, paired_esp_controls
+from .blueprint_support import _num, _setpoint_of, installation_source_identity, paired_esp_controls
 from .engine import control_budget as cb
 from .engine import native_control_contracts as nc
 from .engine import native_control_admission_policy as policy
 from .engine.native_heat_plan import Frame
 from .engine.native_trim_advice import TrimSample, offset_advice
-from .engine.native_trim_preferences import TrimPreview, TrimSelection, TrimSource, preview_trim
+from .engine.native_trim_preferences import TrimPreview, TrimSelection, TrimSource, preview_trim, native_preview
 from .native_execution import FEATURE, Feedback, Request, ReturnPermit, Selection
 from .native_feedback import SensorCommission
 from .native_journal import Record, digest
@@ -96,6 +96,9 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
     source = channel(hass, sensor, platform)
     require(dest.device == source.device and dest.config == source.config
             and source.registry != dest.registry, "feedback_pairing")
+    origin = installation_source_identity(hass, runtime.entry)
+    require(origin and (origin == (dest.device, dest.config) if bridge or absolute else origin[0] == dest.device),
+            "unverified_installation_pair")
     state = live(hass, target)
     feedback = live(hass, sensor)
     attrs = state.attributes
@@ -110,6 +113,9 @@ def resolve(runtime: NativeRuntime, backend: str, target: str, sensor: str, cycl
                 and (controls.get("p1p2_writes") or {}).get("lwt_offset") == "yes"
                 and attrs.get("temperature_unit", hass.config.units.temperature_unit) == "°C", "bridge_mapping")
         if roles.get("setpoint_mode"):
+            mode_channel = channel(hass, roles["setpoint_mode"], platform)
+            require((mode_channel.device, mode_channel.config) == (dest.device, dest.config),
+                    "unverified_installation_pair")
             require(_setpoint_of(live(hass, roles["setpoint_mode"]).state) == "weather_dependent", "fixed_mode")
         budget = channel(hass, roles["write_budget"], platform)
         require((budget.device, budget.config) == (dest.device, dest.config), "bridge_budget_pairing")
@@ -140,12 +146,12 @@ class Provider:
         self.original, self.user = row.original, user
         self.epoch = uuid4().hex
         data = json.loads(row.original)
-        use = data["config"]["use_blueprint"]
-        inputs = use["input"]
+        self.native = row.native
+        inputs = data["inputs"] if self.native else data["config"]["use_blueprint"]["input"]
         self.backend = inputs.get("backend")
         self.cycle_id = inputs["dcm_sensor"]
         self.target = inputs.get("esp_target_entity" if self.backend == "espaltherma_v2" else "offset_entity")
-        require(data["enabled"] and (inputs.get("run_mode") in ("ask", "act") or (passive and standby)) and self.target, "explicit_mode_and_target")
+        require((self.native or data["enabled"]) and (inputs.get("run_mode") in ("ask", "act") or (passive and standby)) and self.target, "explicit_mode_and_target")
         self.mode = policy.ConfiguredMode(inputs["run_mode"])
         require(row.entry == runtime.entry.entry_id, "foreign_record")
         self.route = resolve(runtime, self.backend, self.target, sensor, self.cycle())
@@ -157,8 +163,12 @@ class Provider:
             nc.Fence(self.epoch, 1, row.revision), digest(repr(self.route)), row.revision)
         self.selected = TrimSelection(data["entity"], row.entry, "main", self.cycle_id, self.target,
                                       self.binding, frozenset())
-        source = TrimSource(data["entity"], data["enabled"], use["path"], data["artifact"].encode(), inputs)
-        plan = preview_trim((source,), self.selected)
+        if self.native:
+            plan = native_preview(inputs, self.selected, data["entity"], digest(row.original))
+        else:
+            source = TrimSource(data["entity"], data["enabled"], data["config"]["use_blueprint"]["path"],
+                                data["artifact"].encode(), inputs)
+            plan = preview_trim((source,), self.selected)
         if not isinstance(plan, TrimPreview):
             raise Blocked("unsupported_preferences")
         self.plan = plan
@@ -203,6 +213,10 @@ class Provider:
 
     def verify(self) -> None:
         from .control import discover_instances
+        if self.native:
+            from .native_standalone import exclusive
+            exclusive(self.runtime, self.cycle(), json.loads(self.original))
+            return
         inventory = discover_instances(self.hass)
         own = inventory.get(self.selected.automation_id, {})
         require(own.get("target_unique_entry") == self.selected.entry_id and own.get("target") == self.target
@@ -251,7 +265,7 @@ class Provider:
         self.verify()
         auto = self.protections()
         tracker = self.runtime.tracker
-        gate = tracker.summary().get("act_gate", {}).get(self.selected.automation_id, {})
+        gate = self.runtime.native_gate if self.native else tracker.summary().get("act_gate", {}).get(self.selected.automation_id, {})
         require(gate.get("allowed") is True and gate.get("gated") is True and not gate.get("grandfathered")
                 and self.selected.automation_id not in tracker.blocked()
                 and not any(time.time() - c["ts"] <= 1800 for c in tracker.state["changes"]), "readiness_or_override")

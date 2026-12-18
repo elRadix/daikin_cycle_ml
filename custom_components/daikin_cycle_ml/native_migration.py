@@ -8,13 +8,13 @@ from typing import Protocol
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .engine.native_trim_preferences import TrimPreview, TrimSelection, TrimSource, preview_trim
+from .engine.native_trim_preferences import TrimPreview, TrimSelection, TrimSource, preview_trim, native_preview
 from .loaded_blueprint import original_inputs
 from .engine.native_heat_plan import Frame
 from .native_planning import Delivery
 from .emhass_shared import permits
 from .native_execution import Evidence, Execution, Request, admitted, route_id
-from .native_journal import Journal, Record, encode
+from .native_journal import Journal, Record, encode, digest
 
 
 class Commission(Evidence, Protocol):
@@ -46,6 +46,8 @@ class Transfer:
 
     def _legacy(self, row: Record) -> str:
         data = json.loads(row.original)
+        if row.native:
+            return "native"
         name = data["entity"]
         state = self.hass.states.get(name)
         entity = self.hass.data["automation"].get_entity(name)
@@ -90,20 +92,25 @@ class Transfer:
 
     def _plan(self, row: Record) -> TrimPreview | None:
         data = json.loads(row.original)
-        use = data["config"]["use_blueprint"]
-        source = TrimSource(data["entity"], data["enabled"], use["path"], data["artifact"].encode(), use.get("input", {}))
-        plan = preview_trim((source,), self.site.selection())
+        if row.native:
+            inputs = data["inputs"]
+            plan = native_preview(inputs, self.site.selection(), data["entity"], digest(row.original))
+        else:
+            use = data["config"]["use_blueprint"]
+            inputs = use.get("input", {})
+            source = TrimSource(data["entity"], data["enabled"], use["path"], data["artifact"].encode(), inputs)
+            plan = preview_trim((source,), self.site.selection())
         if (not isinstance(plan, TrimPreview) or not plan.previously_enabled or plan.version != "1.9.3"
                 or plan.selection.entry_id != row.entry or not plan.requested_mode
                 or plan.requested_mode.value not in ("ask", "act")
-                or use.get("input", {}).get("run_mode") != plan.requested_mode.value
+                or inputs.get("run_mode") != plan.requested_mode.value
                 or (row.route and route_id(plan) != row.route) or not self._valid(row, plan)):
             return None
         return plan
 
     def owns(self, row: Record) -> bool:
         return (row.phase in ("active", "sending", "returning", "held") and self._plan(row) is not None
-                and self._legacy(row) == ("absent" if row.removed else "off"))
+                and self._legacy(row) == ("native" if row.native else "absent" if row.removed else "off"))
 
     async def advance(self, row: Record) -> Record:
         plan = self._plan(row)
@@ -124,10 +131,14 @@ class Transfer:
             return await save(row, "active", removed=True)
         if phase == "recreating" and legacy == "off":
             return await save(row, "fenced", removed=False)
-        expected = "absent" if row.removed else "off"
+        if row.native and phase == "shadow" and not back and self._ready(plan):
+            return await save(row, "active", route=route_id(plan), mode="act")
+        expected = "native" if row.native else "absent" if row.removed else "off"
         if legacy != expected:
             return row
         if phase == "fenced":
+            if row.native:
+                return await save(row, "restored", mode="off")
             if row.removed and self.editor:
                 pending = await save(row, "recreating")
                 if self._valid(pending, plan) and self._legacy(pending) == "absent":
@@ -147,7 +158,7 @@ class Transfer:
         if phase in ("sending", "held", "returning"):
             return await execution.reconcile(row)
         if phase == "active":
-            if not row.removed and self.editor and self.editor.removable(row):
+            if not row.native and not row.removed and self.editor and self.editor.removable(row):
                 pending = await save(row, "deleting")
                 if owner() and self.editor.removable(pending) and not self.site.rollback():
                     await self.editor.remove_disabled(pending)

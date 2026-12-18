@@ -177,14 +177,15 @@ def defaults(name: str, source: Source) -> dict[str, Any]:
 
 def materialize(name: str, source: Source, settings: dict[str, Any]) -> FeatureCopy:
     values = settings["values"]
-    require(settings["mode"] in ("off", "advise") and type(values) is dict
+    require((settings["mode"] in ("off", "advise") or
+             (name == TRIM and not source.copy and settings["mode"] == "act")) and type(values) is dict
             and values.keys() == fields(name).keys(), "invalid_preferences")
     domain = _ARTIFACTS[CATALOG[name]][0]
     copy = source.copy
     inputs = json.loads(encode(dict(copy.inputs))) if copy else {"dcm_sensor": source.sensor}
     inputs.update(values, run_mode="advise")
     result = validated(source.entry, copy.instance if copy else f"{domain}.native_{name}",
-                       f"daikin_cycle_ml/{name}.yaml", CATALOG[name], settings["mode"] == "advise", inputs)
+                       f"daikin_cycle_ml/{name}.yaml", CATALOG[name], settings["mode"] != "off", inputs)
     if result is None or (name == CURVE and values["low_amb_lwt"] < values["high_amb_lwt"]):
         raise ValueError("Invalid native settings")
     associated = result.associate(source.entry, "main", frozenset(result.references))
@@ -270,12 +271,12 @@ def present(found: dict[str, Source], data: dict[str, Any]) -> tuple[dict[str, A
         current = saved["current"] if saved else defaults(name, source)
         if source.copy and not source.copy.enabled and not source.reason:
             reason = "original_disabled"
-        if saved and not reason and current["mode"] == "advise":
+        if saved and not reason and current["mode"] in ("advise", "act"):
             enabled.append(materialize(name, source, current))
         rows[name] = {"eligibility": reason or ("verified_settings" if saved else "available"),
                       **current, "scope": source.scope, "reason": reason, "undo": bool(saved and saved["previous"]),
                       "source": "imported" if saved and saved["original"] else "native",
-                      "effective": "off" if reason or not saved else current["mode"],
+                      "effective": "off" if reason or not saved else "advise" if current["mode"] == "act" else current["mode"],
                       "fields": {k: asdict(v) for k, v in fields(name).items()}}
     return {"revision": data["revision"], "profiles": rows}, tuple(enabled)
 

@@ -223,3 +223,8 @@ def test_limits_only_narrow_and_cannot_overwrite_saved_preferences(adaptive):
 ])
 def test_wrong_or_incompatible_limit_evidence_blocks_preview(constraints):
     assert preview_trim((source(),), SELECTED, bounds=constraints) is PreviewBlock.LIMITS
+
+
+def test_native_rejects_unknown_preferences():
+    from custom_components.daikin_cycle_ml.engine.native_trim_preferences import native_preview
+    assert native_preview({"unknown": True}, SELECTED, "native.main_trim", "a" * 64) is PreviewBlock.INPUT

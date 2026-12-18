@@ -29,8 +29,8 @@
       updates: "{n} updates",
       review: "Review blueprint versions",
       linked: "Linked to this heat pump",
-      next: "Not set up",
-      more: "Other blueprints",
+      next: "Historical estimate",
+      more: "Other estimates",
       none: "No automations linked to this heat pump yet.",
       sensorMissing: "This heat pump’s control data is unavailable.",
       admin: "An administrator can review the local blueprint inventory.",
@@ -39,20 +39,17 @@
       readFailed: "Home Assistant couldn’t return this information.",
       noApply: "Local YAML could not be verified. No update is applied here.",
       preview: "Preview",
-      previewFooter: "Not ready to install? Review the trial first. If you choose to install, set it up in Home Assistant in Advise and leave it off until you are ready.",
+      previewFooter: "These estimates are for reference. Review native settings above.",
       diagnostics: "Open control diagnostics",
-      makeDraft: "Review suggested setup",
       view: "Review settings",
-      draft: "Suggested setup only. Nothing has been created or enabled. Set it up in Home Assistant if you choose to proceed.",
-      native: "Review settings here. Make changes in Home Assistant.",
+      native: "Read-only copy for migration and recovery.",
       inputs: "Current inputs",
-      editor: "Open Home Assistant editor",
       potential: "{n} kWh historical potential, not measured savings.",
       noPotential: "No usable historical savings estimate.",
       trialDays: "{n} eligible days · {s} scored.",
       trialOnly: "Preview only; does not count towards Act.",
       otherName: "Blueprint",
-      ha: "Home Assistant owns your settings.",
+      ha: "A saved mode does not authorize native control.",
       owner: {"manual": "You control the heat pump.", "blueprint": "Blueprints control the heat pump.", "mixed": "A blueprint and outside changes were detected.", "external": "Control changed outside the blueprints.", "unknown": "Current control is unknown."},
       mode: {"off": "Off", "advise": "Advise", "ask": "Ask", "act": "Act", "enabled": "Enabled"},
       version: {"missing": "Not installed", "current": "Current", "update_available": "Update available", "newer": "Newer local version", "unverified": "Unverified", "unavailable": "Unavailable"},
@@ -83,8 +80,8 @@
       updates: "{n} updates",
       review: "Blueprintversies bekijken",
       linked: "Gekoppeld aan deze warmtepomp",
-      next: "Niet ingesteld",
-      more: "Overige blueprints",
+      next: "Historische schatting",
+      more: "Andere schattingen",
       none: "Er zijn nog geen automatiseringen aan deze warmtepomp gekoppeld.",
       sensorMissing: "De regelgegevens van deze warmtepomp zijn niet beschikbaar.",
       admin: "Een beheerder kan de lokale blueprintlijst bekijken.",
@@ -93,20 +90,17 @@
       readFailed: "Home Assistant kon deze gegevens niet ophalen.",
       noApply: "De lokale YAML kon niet worden gecontroleerd. Hier wordt niets bijgewerkt.",
       preview: "Voorbeeld",
-      previewFooter: "Nog niet installeren? Bekijk eerst de proef. Stel de automatisering desgewenst in via Home Assistant in de adviesmodus en laat die uit tot je zover bent.",
+      previewFooter: "Deze schattingen zijn ter informatie. Bekijk de ingebouwde regeling hierboven.",
       diagnostics: "Diagnose openen",
-      makeDraft: "Voorgestelde instellingen",
       view: "Instellingen bekijken",
-      draft: "Alleen een voorstel. Er is niets gemaakt of ingeschakeld. Stel het desgewenst in via Home Assistant.",
-      native: "Bekijk hier de instellingen. Wijzig ze in Home Assistant.",
+      native: "Alleen-lezenkopie voor migratie en herstel.",
       inputs: "Huidige invoer",
-      editor: "Open de editor in Home Assistant",
       potential: "{n} kWh mogelijke besparing volgens het model, niet gemeten.",
       noPotential: "Geen bruikbare historische besparingsschatting.",
       trialDays: "{n} geschikte dagen · {s} beoordeeld.",
       trialOnly: "Alleen een voorbeeld; telt niet mee voor Uitvoeren.",
       otherName: "Blueprint",
-      ha: "Home Assistant blijft de bron van je instellingen.",
+      ha: "Een opgeslagen modus geeft geen toestemming voor de ingebouwde regeling.",
       owner: {"manual": "Je regelt de warmtepomp zelf.", "blueprint": "Blueprints regelen de warmtepomp.", "mixed": "Een blueprint en externe wijzigingen zijn gedetecteerd.", "external": "De regeling is buiten de blueprints gewijzigd.", "unknown": "De huidige regeling is onbekend."},
       mode: {"off": "Uit", "advise": "Advies", "ask": "Vragen", "act": "Uitvoeren", "enabled": "Ingeschakeld"},
       version: {"missing": "Niet geïnstalleerd", "current": "Actueel", "update_available": "Update beschikbaar", "newer": "Nieuwere lokale versie", "unverified": "Niet geverifieerd", "unavailable": "Niet beschikbaar"},
@@ -137,8 +131,8 @@
       updates: "{n} mises à jour",
       review: "Consulter les versions des blueprints",
       linked: "Liées à cette pompe à chaleur",
-      next: "Non configurées",
-      more: "Autres blueprints",
+      next: "Estimation historique",
+      more: "Autres estimations",
       none: "Aucune automatisation n’est encore liée à cette pompe à chaleur.",
       sensorMissing: "Les données de pilotage de cette pompe à chaleur sont indisponibles.",
       admin: "Un administrateur peut consulter les blueprints locaux.",
@@ -147,20 +141,17 @@
       readFailed: "Home Assistant n’a pas pu fournir ces informations.",
       noApply: "Le YAML local n’a pas pu être vérifié. Aucune mise à jour n’est appliquée ici.",
       preview: "Aperçu",
-      previewFooter: "Pas prêt à installer ? Consultez d’abord l’essai. Si vous l’installez dans Home Assistant, choisissez le mode Conseil et laissez-le désactivé jusqu’à ce que vous soyez prêt.",
+      previewFooter: "Ces estimations sont indicatives. Consultez les réglages natifs ci-dessus.",
       diagnostics: "Ouvrir les diagnostics",
-      makeDraft: "Consulter la configuration proposée",
       view: "Consulter les réglages",
-      draft: "Configuration proposée uniquement. Rien n’a été créé ni activé. Configurez-la dans Home Assistant si vous souhaitez continuer.",
-      native: "Consultez les réglages ici et modifiez-les dans Home Assistant.",
+      native: "Copie en lecture seule pour la migration et la restauration.",
       inputs: "Paramètres actuels",
-      editor: "Ouvrir l’éditeur Home Assistant",
       potential: "{n} kWh d’économie potentielle estimée, pas mesurée.",
       noPotential: "Aucune estimation historique exploitable.",
       trialDays: "{n} jours admissibles · {s} évalués.",
       trialOnly: "Aperçu uniquement ; ne compte pas pour le mode Action.",
       otherName: "Blueprint",
-      ha: "Home Assistant reste la référence pour vos réglages.",
+      ha: "Le mode enregistré ne donne aucune autorisation de commande native.",
       owner: {"manual": "Vous pilotez la pompe à chaleur.", "blueprint": "Les blueprints pilotent la pompe à chaleur.", "mixed": "Un blueprint et des changements externes ont été détectés.", "external": "Le pilotage a été modifié hors des blueprints.", "unknown": "Le pilotage actuel est inconnu."},
       mode: {"off": "Désactivé", "advise": "Conseil", "ask": "Demander", "act": "Action", "enabled": "Activé"},
       version: {"missing": "Non installé", "current": "À jour", "update_available": "Mise à jour disponible", "newer": "Version locale plus récente", "unverified": "Non vérifié", "unavailable": "Indisponible"},
@@ -191,8 +182,8 @@
       updates: "{n} aggiornamenti",
       review: "Controlla le versioni dei blueprint",
       linked: "Collegate a questa pompa di calore",
-      next: "Non configurate",
-      more: "Altri blueprint",
+      next: "Stima storica",
+      more: "Altre stime",
       none: "Nessuna automazione è ancora collegata a questa pompa di calore.",
       sensorMissing: "I dati di controllo di questa pompa di calore non sono disponibili.",
       admin: "Un amministratore può consultare i blueprint locali.",
@@ -201,20 +192,17 @@
       readFailed: "Home Assistant non ha potuto fornire queste informazioni.",
       noApply: "Impossibile verificare lo YAML locale. Qui non viene applicato alcun aggiornamento.",
       preview: "Anteprima",
-      previewFooter: "Non vuoi ancora installare? Consulta la prova. Se installi in Home Assistant, scegli la modalità Consiglio e lascia disattivata l’automazione finché non sei pronto.",
+      previewFooter: "Queste stime sono indicative. Controlla le impostazioni native qui sopra.",
       diagnostics: "Apri la diagnostica",
-      makeDraft: "Vedi configurazione suggerita",
       view: "Controlla le impostazioni",
-      draft: "Solo una proposta. Nulla è stato creato o attivato. Configurala in Home Assistant se vuoi procedere.",
-      native: "Qui puoi vedere le impostazioni e modificarle in Home Assistant.",
+      native: "Copia di sola lettura per migrazione e ripristino.",
       inputs: "Parametri attuali",
-      editor: "Apri l’editor di Home Assistant",
       potential: "{n} kWh di risparmio potenziale stimato, non misurato.",
       noPotential: "Nessuna stima storica utilizzabile.",
       trialDays: "{n} giorni idonei · {s} valutati.",
       trialOnly: "Solo anteprima; non conta per la modalità Azione.",
       otherName: "Blueprint",
-      ha: "Home Assistant gestisce le tue impostazioni.",
+      ha: "La modalità salvata non autorizza il controllo nativo.",
       owner: {"manual": "Controlli tu la pompa di calore.", "blueprint": "I blueprint controllano la pompa di calore.", "mixed": "Sono stati rilevati un blueprint e cambiamenti esterni.", "external": "Il controllo è cambiato al di fuori dei blueprint.", "unknown": "Il controllo attuale non è noto."},
       mode: {"off": "Disattivato", "advise": "Consiglio", "ask": "Chiedi", "act": "Azione", "enabled": "Attivo"},
       version: {"missing": "Non installato", "current": "Aggiornato", "update_available": "Aggiornamento disponibile", "newer": "Versione locale più recente", "unverified": "Non verificato", "unavailable": "Non disponibile"},
@@ -224,13 +212,13 @@
   };
   const parity = {
     en: ["Review what is enabled and what is in Advise.", "Review all updates ({n})", "1 suggestion", "Collapsed",
-      "This automation is off", "Efficiency shows performance and history", "Version review", "Metadata only", "Configured mode", "Open in Home Assistant"],
+      "This automation is off", "Efficiency shows performance and history", "Version review", "Metadata only", "Configured mode"],
     nl: ["Bekijk wat actief is en wat op advies wacht.", "Alle updates bekijken ({n})", "1 suggestie", "Ingeklapt",
-      "Automatisering is uitgeschakeld", "Rendement toont prestaties en historie", "Updates controleren", "Alleen versiegegevens", "Ingestelde modus", "Openen in Home Assistant"],
+      "Automatisering is uitgeschakeld", "Rendement toont prestaties en historie", "Updates controleren", "Alleen versiegegevens", "Ingestelde modus"],
     fr: ["Voyez ce qui est activé et ce qui reste en mode Conseil.", "Voir toutes les mises à jour ({n})", "1 suggestion", "Replié",
-      "Cette automatisation est désactivée", "Rendement affiche les performances et l’historique", "Vérifier les versions", "Métadonnées seulement", "Mode configuré", "Ouvrir dans Home Assistant"],
+      "Cette automatisation est désactivée", "Rendement affiche les performances et l’historique", "Vérifier les versions", "Métadonnées seulement", "Mode configuré"],
     it: ["Vedi cosa è attivo e cosa resta in modalità Consiglio.", "Vedi tutti gli aggiornamenti ({n})", "1 suggerimento", "Compresso",
-      "Questa automazione è disattivata", "Rendimento mostra prestazioni e cronologia", "Controlla le versioni", "Solo metadati", "Modalità configurata", "Apri in Home Assistant"],
+      "Questa automazione è disattivata", "Rendimento mostra prestazioni e cronologia", "Controlla le versioni", "Solo metadati", "Modalità configurata"],
   };
   const COMMISSIONING_GUIDE = "https://github.com/elRadix/daikin_cycle_ml/blob/8e9dfe8e7a2e531fdb7836cf61609826c1e41bf1/docs/roadmap/NC_COMMISSIONING.md";
   const TRIM = "damped_lwt_comfort_trim";
@@ -365,8 +353,6 @@
       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${GLYPH[key]}"/></svg></span>`;
   };
   const statusOf = (state) => state && ["manual", "blueprint", "mixed", "external"].includes(state) ? state : "unknown";
-  const managedURL = (url) => typeof url === "string" && (/^\/config\/(?:automation|script)(?:\/|\?|$)/.test(url))
-    && !/[\\\u0000-\u0020]/.test(url) ? url : null;
   const get = (o, key) => o && Object.hasOwn(o, key) ? o[key] : undefined;
   const manager = () => window.DCMBlueprintManager;
 
@@ -655,6 +641,7 @@
     const check = managed ? detail || {...raw.commissioning, ticket:null, enrolled:false} : raw.commissioning;
     return {
       check: check?.state && check.state !== "supervised" ? check : null,
+      trimGate: raw.native_trim,
       preferences: raw.preferences,
       migration: raw.migration_phases,
       settingsStatus: raw.settings_status,
@@ -712,12 +699,23 @@
       ${deferred ? `<li>${esc(u[10])}</li>` : ""}
       <li><b>${esc(underway ? u[16] : verified ? u[15] : state && !state.starting ? u[11] : u[17])}</b></li></ol>
       ${!verified ? `<p>${esc(u[12])}</p>` : ""}</section>` : "";
+    const gate = state?.trimGate;
+    const steps = {
+      en: ["Advice days","Check the room sensor and heat-loss model","Backtest pending","Waiting for a persistent room deviation"],
+      nl: ["Adviesdagen","Controleer de kamersensor en het warmteverliesmodel","Terugtest in afwachting","Wacht op een aanhoudende afwijking van de kamertemperatuur"],
+      fr: ["Jours de conseil","Vérifiez la sonde et les déperditions","Test sur historique en attente","Écart de température durable attendu"],
+      it: ["Giorni di consiglio","Verifica il sensore e le dispersioni","Verifica storica in attesa","In attesa di uno scostamento persistente"]
+    };
+    const step = steps[m.lang] || steps.en;
+    const progress = gate && Number.isInteger(gate.advise_days) && Number.isInteger(gate.need_days)
+      ? `<p data-pc-trim-progress>` + esc([t.names[TRIM], step[0] + " " + gate.advise_days + "/" + gate.need_days,
+        ...["readiness","backtest","shadow_score"].map((k,i) => gate.reasons?.includes(k) && step[i+1])].filter(Boolean).join(" · ")) + "</p>" : "";
     const setup = setupStyle + `<div class="pc-setup-title"><div><h3>${esc(u[0])}</h3><p>${esc(u[1])}</p></div>
       <span class="pc-chip" data-pc-mode="advise">${esc(u[2])}</span></div>
       <div class="pc-setup-grid"><section class="pc-setup-box"><h4>${esc(u[3])}</h4><p>${esc(u[4])}</p>
       <ul class="pc-versions">${FUNCTIONS.map(row).join("")}</ul></section>
       <div class="pc-setup-aside">${linked}<section class="pc-setup-box"><h4>${esc(u[13])}</h4><p>${esc(u[14])}</p></section></div></div>`;
-    return setup + `<section class="pc-hero" data-pc-native-status><small>${esc(n.title)} · ${esc(n.mode)}</small>`
+    return setup + `<section class="pc-hero" data-pc-native-status>${progress}<small>${esc(n.title)} · ${esc(n.mode)}</small>`
       + `<h3 data-native-mode="${mode}">${esc(t.mode[mode] || n.unknown)}</h3><p>${esc(note)}</p>`
       + (qualification ? `<p data-native-qualification>${esc(qualification)}</p>` : "")
       + (check ? "</section>" : `<a class="pc-action" href="${COMMISSIONING_GUIDE}" target="_blank" rel="noopener noreferrer">${esc(n.guide)}</a></section>`)
@@ -827,7 +825,7 @@
 
   function render(m) {
     const t = T[m.lang] || T.en, {esc, fill} = P.model, attrs = m.control?.attributes || {}, all = attrs.blueprints || {};
-    const [manage, reviewAll, one, collapsed, disabled, history, reviewHeading, metadata, configured, nativeLink] = parity[m.lang] || parity.en;
+    const [manage, reviewAll, one, collapsed, disabled, history, reviewHeading, metadata, configured] = parity[m.lang] || parity.en;
     const review = m.pcReview, pc = m.pc || {}, catalog = attrs.blueprint_catalog || {};
     const installed = Object.entries(all).filter(([id, bp]) => bp && /^(automation|script)\.[a-z0-9_]+$/.test(id));
     const used = new Set(installed.map(([, bp]) => bp.blueprint));
@@ -861,7 +859,7 @@
     };
     const individual = (key) => {
       if (pc.request?.key !== key) return "";
-      const data = pc.request.data, href = managedURL(data?.editor_url);
+      const data = pc.request.data;
       if (pc.request.loading) return `<p role="status">${esc(t.loading)}</p>`;
       if (!data) return `<p class="pc-note" role="status">${esc(t.readFailed)}</p>`;
       const inputs = data.kind === "existing" && data.inputs && Object.keys(data.inputs).length
@@ -872,7 +870,7 @@
       return `<div class="pc-native" role="status"><div class="pc-native-head"><small>${esc(configured)}</small>
         <div><b>${esc(label)}</b>${modeLabel ? ` <span class="pc-chip" data-pc-mode="${esc(data.mode || "advise")}">${esc(modeLabel)}</span>` : ""}</div></div>
         <p>${esc(t.native)}</p>${trimStatus(data)}${inputs}`
-        + (href ? `<a class="pc-action" href="${esc(href)}">${esc(nativeLink)} <span aria-hidden="true">↗</span></a>` : "") + "</div>";
+        + "</div>";
     };
     const friendly = (id) => m.hass?.states?.[id]?.attributes?.friendly_name;
     const mode = (bp) => bp.enabled === false ? "off" : bp.act?.allowed === false ? "advise"
