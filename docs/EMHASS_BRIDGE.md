@@ -73,8 +73,8 @@ and leaves the saved EMHASS configuration intact.
 ### 4. Test and save
 
 Select **Next**. DCM checks the run and plan APIs without starting a new
-optimization. A successful test means the server responded, even if it has
-no current plan. Check the address, load number and meter before saving.
+optimization. If a plan exists, DCM also checks the load and interval. If there is
+no run yet, only the connection can be tested. Check the address, load number and meter before saving.
 
 ![Connection successful with load 0 and runtime sync set to False](images/emhass/confirm.png)
 

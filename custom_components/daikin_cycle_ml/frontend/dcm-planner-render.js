@@ -285,13 +285,19 @@
     const b = m.emhass, t = m.T.em, fmt = (v, unit = " kWh") =>
       Number.isFinite(v) ? v.toLocaleString(m.lang, {maximumFractionDigits: 3}) + unit : "—";
     const metric = (label, value) => `<div><small>${label}</small><strong>${value}</strong></div>`;
-    const rows = Array.isArray(b.series) ? b.series.slice(-288) : [];
-    const hh = ts => Number.isFinite(ts) && Math.abs(ts)<1e11 ? m.hhmm(ts) : "—";
+    const validTime = ts => Number.isFinite(ts) && Math.abs(ts) < 1e11;
+    const rows = Array.isArray(b.series) ? b.series.slice(-288)
+      .filter(r => validTime(r?.start)).sort((a, b) => a.start - b.start) : [];
+    const hh = ts => validTime(ts) ? m.hhmm(ts) : "—";
+    const step = [300,600,900,1800,3600].includes(b.mapping?.step_seconds) ? b.mapping.step_seconds : 1800;
+    const first = rows[0]?.start, span = rows.at(-1)?.start - first + step;
     const max = Math.max(.001, ...rows.flatMap(r => [r.plan, r.meter, r.reference]).filter(Number.isFinite));
-    const bar = (v, cls) => Number.isFinite(v) ? `<i class="${cls}" style="height:${Math.max(1,100*v/max)}%"></i>` : "";
+    const bar = (v, cls) => v > 0 && Number.isFinite(v) ? `<i class="${cls}" style="height:${100*v/max}%"></i>`
+      : v === 0 ? `<i class="${cls} em-zero"></i>` : "";
+    const disclosure = id => `data-emhass-disclosure="${id}"${m.emhassOpen?.has(id) ? " open" : ""}`;
     const graph = rows.map(r => {
       const label = `${hh(r.start)} · ${t.plan} ${fmt(r.plan)} · ${r.exact ? t.actual : t.estimate} ${fmt(r.meter)} · ${t.base} ${fmt(r.reference)}`;
-      return `<div class="em-slot" title="${label}" aria-label="${label}" role="img">${bar(r.plan,"em-plan")}${bar(r.meter,r.exact ? "em-meter":"em-est")}${Number.isFinite(r.reference) ? `<b style="bottom:${100*r.reference/max}%"></b>` : ""}</div>`;
+      return `<div class="em-slot" style="left:${100*(r.start-first)/span}%;width:${100*step/span}%" title="${label}" aria-label="${label}" role="img">${bar(r.plan,"em-plan")}${bar(r.meter,r.exact ? "em-meter":"em-est")}${Number.isFinite(r.reference) ? `<b style="bottom:${100*r.reference/max}%"></b>` : ""}</div>`;
     }).join("");
     const broken = connectionBroken(b);
     const status = broken ? brokenIcon + " " + t.offline : b.status === "captured" ? t.connected : t.noPlan;
@@ -302,14 +308,14 @@
       + metric(t.slots,fmt(b.verified_slots,"")) : `<p>${t.none}</p>`;
     const series = graph ? `<div class="em-key"><span class="em-plan">${t.plan}</span><span class="em-meter">${t.actual}</span><span class="em-est">${t.estimate}</span><span>${t.base}</span></div>
       <div class="em-bars">${graph}</div><div class="em-axis"><span>${hh(rows[0].start)}</span><span>${fmt(max)}</span><span>${hh(rows.at(-1).start)}</span></div>
-      <details><summary>${t.details}</summary><table><thead><tr><th></th><th>${t.plan}</th><th>${t.actual}*</th><th>${t.base}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${hh(r.start)}</td><td>${fmt(r.plan,"")}</td><td>${!r.exact && Number.isFinite(r.meter)?"≈ ":""}${fmt(r.meter,"")}</td><td>${fmt(r.reference,"")}</td></tr>`).join("")}</tbody></table><small>* ≈ ${t.estimate}</small></details>` : `<p>${t.wait}</p>`;
+      <details ${disclosure("intervals")}><summary>${t.details}</summary><table><thead><tr><th></th><th>${t.plan}</th><th>${t.actual}*</th><th>${t.base}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${hh(r.start)}</td><td>${fmt(r.plan,"")}</td><td>${!r.exact && Number.isFinite(r.meter)?"≈ ":""}${fmt(r.meter,"")}</td><td>${fmt(r.reference,"")}</td></tr>`).join("")}</tbody></table><small>* ≈ ${t.estimate}</small></details>` : `<p>${t.wait}</p>`;
     const next = b.status==="captured" && Array.isArray(b.plan) ? b.plan.slice(0,576).map(r =>
       `<tr><td>${hh(r.start_utc)} – ${hh(r.end_utc)}</td><td>${fmt(r.watts," W")}</td></tr>`).join("") : "";
     return `<section class="em-section">${head}<small>${b.sync_enabled ? t.sync : t.read} · ${t.last} ${hh(b.generated)}</small>
       <h3>${t.title}</h3>${series}<div class="em-grid">${totals}</div>
       <h3>${t.history}</h3><div class="em-grid">${metric(t.diff,fmt(b.reference_delta_kwh))}${metric(t.slots,fmt(b.reference_slots,""))}</div><small>${t.explain}</small>
       <h3>${t.study}</h3><div class="em-grid">${money}</div>
-      ${next ? `<details><summary>${t.next}</summary><table><tbody>${next}</tbody></table></details>` : ""}</section>`;
+      ${next ? `<details ${disclosure("upcoming")}><summary>${t.next}</summary><table><tbody>${next}</tbody></table></details>` : ""}</section>`;
   }
 
   function render(m) {

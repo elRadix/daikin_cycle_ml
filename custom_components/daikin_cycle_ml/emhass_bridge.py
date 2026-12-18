@@ -211,18 +211,28 @@ class Bridge:
             or type(a["load_index"]) is not int
             or a["load_index"] != self.scope.load_index
             or a["unit_of_measurement"] != "kWh"
-            or a["complete"] is not True
-            or a["reset"] is not False
             or a.get("restored")
             or not now - 86400 <= start <= now + 86400
         ):
             raise ValueError("unverified evidence")
-        value = float(state.state)
-        if not 0 <= value <= 1000:
-            raise ValueError("invalid interval energy")
         stamp = state.last_updated.timestamp()
         if stamp > now or (role != "baseline" and stamp < end):
             raise ValueError("premature or future evidence")
+        if a["complete"] is not True or a["reset"] is not False:
+            # An explicit correction from the same bound study/run retracts
+            # old confirmation. Unavailable or unrelated reports do not.
+            if (
+                role == "witness"
+                and start in self.verified
+                and (a["complete"] is False or a["reset"] is True)
+                and a.get("study") == self.baselines[start][2]
+                and _utc_epoch(a.get("generated_at")) == self.frozen[start][0].generated_ts
+            ):
+                self.verified.discard(start)
+            raise ValueError("unverified evidence")
+        value = float(state.state)
+        if not 0 <= value <= 1000:
+            raise ValueError("invalid interval energy")
         return start, value, a, stamp
 
     def meter(self, now: float) -> tuple[float, float, float]:

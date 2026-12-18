@@ -146,7 +146,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.24.1";
+  const CARD_VERSION = "2.24.2";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan"];
@@ -271,8 +271,12 @@
         const liveFlags = ["source_stale", "defrost_active", "dhw_active"]
           .map((key) => this._hass.states[cycle?.attributes?.entity_map?.binary_sensor?.[key]]?.state);
         const emhass = M.emhassBridge(this._hass, ids);
-        const sig = JSON.stringify([this._hass.connected, ids.emhass, emhass?.status, emhass?.api_connected,
-          this._hass.states[ids.emhass]?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
+        const emhassReg = this._hass.entities?.[ids.emhass];
+        const emhassState = this._hass.states[ids.emhass];
+        const emhassMapping = emhassState?.attributes?.bridge?.mapping;
+        const emhassScope = ids.emhass ? JSON.stringify([ids.emhass, emhassReg?.device_id,
+          emhassReg?.config_entry_id, emhassMapping?.entry_id, emhassMapping?.revision]) : null;
+        const sig = JSON.stringify([this._hass.connected, emhassScope, emhass?.status, emhass?.api_connected, emhassState?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
           cycle?.last_reported, liveFlags, this._hass.entities?.[ids.control]?.config_entry_id]) + JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (weather?.last_updated || "-") + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
@@ -317,6 +321,10 @@
         // Keep native disclosure state across a normal HA sensor refresh.
         this._m.hwOpen = new Set(Array.from(root.querySelectorAll("details[data-hw-disclosure][open]"),
           (node) => node.getAttribute("data-hw-disclosure")));
+        this._m.emhassOpen = new Set(emhassScope && this._emhassScope === emhassScope
+          ? Array.from(root.querySelectorAll("details[data-emhass-disclosure][open]"),
+            (node) => node.getAttribute("data-emhass-disclosure")) : []);
+        this._emhassScope = emhassScope;
         this._m.settingsOpen = new Set(Array.from(root.querySelectorAll("details[data-settings-disclosure][open]"),
           (node) => node.getAttribute("data-settings-disclosure")));
         this._m.plannerContextOpen = !!root.querySelector("[data-planner-context][open]");

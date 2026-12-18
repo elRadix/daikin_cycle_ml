@@ -15,6 +15,16 @@ All notable changes to this project are documented here. The format is based on
   readings and show independent matched-study savings separately from
   blueprint totals. See the [setup guide](docs/EMHASS_BRIDGE.md) (#656, #877).
 
+### Fixed
+
+- Withdraw verified EMHASS savings when the evidence for that interval is
+  retracted, and validate the selected load and timestep when setup can
+  read an existing plan (#1298, #1299).
+- Keep open EMHASS tables expanded on a live refresh and show chart gaps
+  and zero values accurately (#1300, #1301).
+- Delete the local EMHASS meter history when removing a Daikin integration
+  that used legacy YAML setup (#1302).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed

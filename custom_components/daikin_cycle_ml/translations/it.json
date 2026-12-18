@@ -929,7 +929,7 @@
       },
       "emhass_confirm": {
         "title": "Connessione riuscita",
-        "description": "Conferma {origin}, carico {load}, contatore {meter}. Sincronizzazione attiva = {sync}. Il salvataggio attiva il sensore EMHASS. La sincronizzazione sostituisce l’ultimo piano."
+        "description": "Conferma {origin}, carico {load}, contatore {meter}. Sincronizzazione attiva = {sync}. Il salvataggio attiva il sensore EMHASS. La sincronizzazione sostituisce l’ultimo piano. Se EMHASS non ha ancora generato un piano, è stata verificata solo la connessione, non il carico o l’intervallo."
       },
       "emhass_disconnect": {
         "title": "Disconnetti",
@@ -939,6 +939,7 @@
     "error": {
       "invalid_profile": "Questi valori non sono stati salvati: {problem}",
       "trim_limits": "Verifica gli incrementi. La temperatura minima di mandata non può superare la massima.",
+      "emhass_mapping": "Il piano EMHASS attuale non corrisponde a questa impostazione.",
       "emhass_failed": "Verifica HTTPS, token, EMHASS 0.20.0 e contatore dedicato. La sincronizzazione richiede un ottimizzatore isolato, carico 0 e intervalli di 30 minuti."
     },
     "abort": {
