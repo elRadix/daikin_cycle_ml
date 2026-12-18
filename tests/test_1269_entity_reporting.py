@@ -174,7 +174,8 @@ async def test_audit_counts_beyond_detail_limit(hass):
 
 
 async def test_unusable_display_inputs_and_no_previous_score(hass, monkeypatch, freezer):
-    from custom_components.daikin_cycle_ml.const import ATTR_FLOW_SENSOR, ATTR_OUTDOOR_AIR_R1T
+    from custom_components.daikin_cycle_ml import coordinator as co
+    from custom_components.daikin_cycle_ml.const import (ATTR_FLOW_SENSOR, ATTR_OUTDOOR_AIR_R1T, CONF_OUTDOOR_SENSOR)
     from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
     from custom_components.daikin_cycle_ml.sensor import _unknown_reason
 
@@ -206,5 +207,19 @@ async def test_unusable_display_inputs_and_no_previous_score(hass, monkeypatch, 
         c._display_during_hold(snap, choice)
         assert snap.display_balance["balance_kw"] is None
         assert _unknown_reason("building_heat_balance", snap, {}) == "missing_room_temperature_or_loss_fit"
+
+        # Also defend against malformed values from the resolved sensor helpers,
+        # not just invalid attributes filtered by the raw-frame parser.
+        c.options[CONF_OUTDOOR_SENSOR] = "sensor.test_invalid_outdoor"
+        hass.states.async_set("sensor.test_invalid_outdoor", "8")
+        monkeypatch.setattr(co, "_pick_room", lambda *_: (float("nan"), "sensor"))
+        monkeypatch.setattr(c, "_building_outdoor", lambda _: float("inf"))
+        checked = []
+        monkeypatch.setattr(co._thermal_battery, "house_loss_kw",
+                            lambda _, indoor, outdoor: checked.append((indoor, outdoor)))
+        choice.mono_attrs = frame
+        c._display_during_hold(snap, choice)
+        assert checked == [(None, None)]
+        assert snap.display_balance["balance_kw"] is None
     finally:
         await _teardown(hass, entry)
