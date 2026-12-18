@@ -94,7 +94,11 @@
     try { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz || undefined }); }
     catch (e) { f = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hour12: false }); }
     const hhmm = (ts) => f.format(new Date(ts * 1000)).replace(/^24/, "00");
-    let offset;
+    let offset, day;
+    hhmm.day = ts => {
+      day ??= new Intl.DateTimeFormat(lang, {timeZone: f.resolvedOptions().timeZone, month:"short", day:"numeric"});
+      return day.format(ts * 1000);
+    };
     hhmm.offset = (ts) => {
       offset ??= new Intl.DateTimeFormat("en-GB", { timeZone: f.resolvedOptions().timeZone, timeZoneName: "shortOffset" });
       return offset.formatToParts(ts * 1000).find(part => part.type === "timeZoneName").value.replace("GMT", "UTC");

@@ -91,6 +91,12 @@ def overlay(graph: Json, mapping: Json, learned: Json) -> tuple[Json, Json]:
         (dest,) = [s for s in result[section] if s["id"] == mapping[role]]
         data = learned["heat_pump" if role == "source" else role]
         for key in keys:
+            # A building demand consumer already models outdoor losses.
+            if key == "loss_coefficient" and any(
+                c["target"] == dest["id"] and c["type"].lower() == "building_demand"
+                for c in graph.get("consumers", [])
+            ):
+                continue
             value = data.get(key)
             if value is None:
                 continue
@@ -114,23 +120,95 @@ def runtime(config: Json, shared: Json, learned: Json, payload: Json) -> Json:
         raise ValueError("configuration changed")
     if shared["mode"] == "monitor":
         return {"status": "monitor", "payload": payload}
-    if any(
-        key in payload
-        for key in (
-            "heat_topology",
-            "def_load_config",
-            "number_of_deferrable_loads",
-            "optimization_time_step",
-            "freq",
-            "shared_thermal_tanks",
+    mapping = shared["mapping"]
+    if (
+        "freq" in payload
+        or "shared_thermal_tanks" in payload
+        or payload.get("optimization_time_step", config["optimization_time_step"])
+        != config["optimization_time_step"]
+        or payload.get("number_of_deferrable_loads", config["number_of_deferrable_loads"])
+        != config["number_of_deferrable_loads"]
+    ):
+        return {"status": "conflict", "payload": payload}
+    if shared["mode"] == "legacy":
+        return legacy(mapping, learned, payload)
+    if shared["mode"] == "append":
+        graph = addition(learned)
+        if "heat_topology" in payload or structure(graph) != shared["structure"]:
+            return {"status": "conflict", "payload": payload}
+    else:
+        graph = config["heat_topology"]
+    if "heat_topology" in payload and graph != payload["heat_topology"]:
+        return {"status": "conflict", "payload": payload}
+    if "def_load_config" in payload and (
+        not graph.get("extend_deferrable_loads")
+        or len(payload["def_load_config"]) != config["number_of_deferrable_loads"]
+        or any(
+            "thermal_battery" in load or "thermal_config" in load
+            for load in payload["def_load_config"]
         )
     ):
         return {"status": "conflict", "payload": payload}
-    graph, diff = overlay(config["heat_topology"], shared["mapping"], learned)
+    graph, diff = overlay(graph, mapping, learned)
+    if shared.get("profile"):
+        attach_draw(graph, mapping, learned)
     # Never start supplying a field the user did not see during review.
     if not diff or not diff.keys() <= shared["original"].keys():
         return {"status": "review", "payload": payload}
     return {"status": "ready", "payload": {**payload, "heat_topology": graph}, "changes": diff}
+
+
+def addition(learned: Json) -> Json:
+    """Append a reviewed draft after the user's existing electrical loads."""
+    return {**learned["heat_topology"], "extend_deferrable_loads": True}
+
+
+def structure(graph: Json) -> str:
+    copy = deepcopy(graph)
+    for k in ("loss_coefficient", "thermal_mass", "start_temperature"):
+        copy["storage"][0].pop(k, None)
+    copy["sources"][0].pop("carnot_efficiency", None)
+    return fingerprint(copy)
+
+
+def legacy(mapping: Json, learned: Json, payload: Json) -> Json:
+    """Explicitly selected runtime thermal battery. Preserve the user's thermal physics."""
+    loads = deepcopy(payload.get("def_load_config", []))
+    index = mapping["load_index"]
+    if (
+        "heat_topology" in payload
+        or len(loads) != mapping["count"]
+        or [i for i, v in enumerate(loads) if "thermal_battery" in v] != [index]
+    ):
+        return {"status": "conflict", "payload": payload}
+    hp = loads[index]["thermal_battery"]
+    eta = learned["heat_pump"]["carnot_efficiency"]
+    if (
+        "efficiency" in hp
+        or hp.get("sense", "heat") != "heat"
+        or not ("supply_temperature" in hp or "heating_curve" in hp)
+        or not _finite(eta)
+        or not 0 < eta <= 1
+    ):
+        raise ValueError("unverified legacy pump")
+    changes = {"source.carnot_efficiency": [hp.get("carnot_efficiency"), eta]}
+    hp["carnot_efficiency"] = eta
+    return {"status": "ready", "payload": {**payload, "def_load_config": loads}, "changes": changes}
+
+
+def attach_draw(graph: Json, mapping: Json, learned: Json) -> None:
+    draw = learned["draw_profile"]
+    tank = mapping["tank"]
+    if (
+        mapping["step_seconds"] != 1800
+        or draw["step_s"] != 1800
+        or len(draw["profile"]) != 48
+        or any(c["target"] == tank for c in graph.get("consumers", []))
+    ):
+        raise ValueError("unsupported tank demand")
+    graph.setdefault("consumers", []).append(
+        dict(id="dcm_dhw", type="profile", target=tank, profile=draw["profile"])
+    )
 
 
 def permits(hass: HomeAssistant, entry_id: str, change: float) -> bool:
@@ -143,12 +221,16 @@ def permits(hass: HomeAssistant, entry_id: str, change: float) -> bool:
     if (
         report.get("status") != "captured"
         or report.get("shared_status") != "ready"
+        or report.get("validation") != "matched"
         or report["mapping"]["revision"] != entry.options[GUARD]
         or not 0 <= now - report["as_of"] <= 120
     ):
         return False
     return any(
         slot["start_utc"] <= now < slot["end_utc"]
-        and ((change > 0 and slot["heating_watts"] > 0) or (change < 0 and slot["heating_watts"] == 0))
+        and (
+            (change > 0 and slot["heating_watts"] > 0)
+            or (change < 0 and slot["heating_watts"] == 0)
+        )
         for slot in report["plan"]
     )

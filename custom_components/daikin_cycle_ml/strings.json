@@ -1250,7 +1250,7 @@
       },
       "emhass_existing": {
         "title": "Existing installation · one heat pump",
-        "description": "DCM detects the heating load and interval. Your existing schedule stays in charge.",
+        "description": "DCM detects the heating load and interval. Your existing schedule stays in charge. Monitor requires distinct temperature limits. Native restrictions require a matched preview.",
         "data": {
           "origin": "HTTPS address",
           "token": "EMHASS API token",
@@ -1260,7 +1260,9 @@
           "witness": "Execution and comfort witness (optional)",
           "mode": "Mode",
           "dhw": "Include hot water",
-          "nco": "Restrict native control"
+          "nco": "Restrict native control",
+          "legacy_index": "Thermal battery load number",
+          "profile": "Include learned hot water use"
         },
         "data_description": {
           "origin": "Use the trusted HTTPS server address without a path. Check any suggested address before entering your token.",
@@ -1269,9 +1271,11 @@
           "dedicated_meter_confirmed": "Exclude whole-home, solar production and battery meters.",
           "baseline": "For verified savings only. Select the independent prediction available before the interval, or leave both study fields empty.",
           "witness": "Pair with a baseline to verify execution, comfort and tariff after the interval.",
-          "mode": "Monitor reads plans. Enrich prepares learned values for a schedule you connect once.",
+          "mode": "Monitor reads plans. Enrich updates an existing heat topology. Append adds a missing pump for one request. Thermal battery uses a numbered runtime load. Connect the schedule once for all modes except Monitor.",
           "dhw": "Enable only for one confirmed domestic hot water tank in Enrich mode.",
-          "nco": "Only allow approved heating trims consistent with the current plan. Missing data blocks new trims."
+          "nco": "Only allow approved heating trims consistent with the current plan. Missing data blocks new trims.",
+          "legacy_index": "Only for Thermal battery. Select the existing pump index starting at zero. DCM updates efficiency only.",
+          "profile": "Requires Include hot water and a tank without a demand profile. Uses 48 half-hour estimates."
         }
       },
       "emhass_review": {
@@ -1878,7 +1882,7 @@
     },
     "emhass_runtime": {
       "name": "Prepare EMHASS request",
-      "description": "Return the scheduled request with reviewed heating values. No job is started.",
+      "description": "Preview on EMHASS and return the request for your schedule. This action never publishes a plan.",
       "fields": {
         "entry_id": {
           "name": "DCM entry ID",
@@ -1895,6 +1899,10 @@
         "rollback": {
           "name": "Return original request unchanged",
           "description": "Return original request unchanged."
+        },
+        "compare": {
+          "name": "Compare forecast costs",
+          "description": "Preview both requests on EMHASS without publishing. Return projected import cost less export revenue."
         }
       }
     },

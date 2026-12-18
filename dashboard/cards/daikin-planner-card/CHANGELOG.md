@@ -1,5 +1,17 @@
 # Changelog · Planner card (native)
 
+## [2.25.0] - Unreleased
+
+- Lead with the EMHASS connection, selected mode and upcoming pump power.
+  Compare metered use with planned energy over exact pairs and inspect
+  household forecasts separately from verified savings. Add connection
+  details, recovery guidance and a setup link (#656, #877).
+
+## [2.24.3] - Unreleased
+
+- Show unverified and matched EMHASS previews separately, with optional
+  forecast cost comparison for the same household inputs (#656, #877).
+
 ## [2.24.2] - Unreleased
 
 - Show changed EMHASS settings separately from connection failures.

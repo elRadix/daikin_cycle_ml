@@ -458,13 +458,29 @@ async def _async_finish_entry_setup(
     from .plan_builder import async_setup_plan  # noqa: PLC0415
     await _async_setup_db_task(entry, async_setup_plan(hass, coordinator), "day plan")  # #652
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    async_watch_trim(hass, entry)
-    if (tracker := tracker_of(coordinator)) is not None:
-        from .native_runtime import watch
-        watch(hass, entry, tracker)
+    try:
+        async_watch_trim(hass, entry)
+        if (tracker := tracker_of(coordinator)) is not None:
+            from .native_runtime import watch
+            watch(hass, entry, tracker)
+    except (Exception, asyncio.CancelledError):
+        # The platforms already own entities and coordinator listeners. Remove
+        # them before the outer rollback closes their backing database.
+        await asyncio.shield(_async_rollback_forwarded_platforms(hass, entry))
+        raise
     _LOGGER.info(
         "Daikin Cycle ML %s setup for entry %s", VERSION, entry.entry_id
     )
+
+
+async def _async_rollback_forwarded_platforms(
+    hass: HomeAssistant, entry: DaikinCycleMLConfigEntry,
+) -> None:
+    try:
+        if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+            raise RuntimeError("platform unload refused")
+    except Exception:
+        _LOGGER.exception("Failed to unload forwarded platforms after setup failure")
 
 
 async def _async_setup_energy(hass: HomeAssistant, coordinator: Any, entry: Any) -> None:
@@ -553,12 +569,15 @@ async def async_remove_entry(
     from .control import async_release_removed_entry
     await async_release_removed_entry(hass, entry.entry_id)
     from .emhass_history import history_store
+    from . import emhass_validation as preview
     from .emhass_setup import store
 
     # Legacy YAML connections also persist history, without a wizard marker.
-    for make_store in (store, history_store):
+    for make_store in (store, history_store, preview.store):
         try:
-            await make_store(hass, entry.entry_id).async_remove()
+            async with preview.lock(hass,entry.entry_id):
+                hass.data.setdefault(preview.STATE,{})[entry.entry_id]="inactive"
+                await make_store(hass, entry.entry_id).async_remove()
         except OSError:
             _LOGGER.exception("failed to remove EMHASS storage for entry %s", entry.entry_id)
     try:

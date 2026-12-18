@@ -31,6 +31,13 @@ async def run():
     w.entity_path = folder
     paths = w.emhass_conf
     saved = json.loads(Path(paths["defaults_path"]).read_text())
+    saved.update(
+        set_use_pv=True,
+        set_use_battery=True,
+        battery_nominal_energy_capacity=10000,
+        nominal_power_of_deferrable_loads=[3600.0, 750.0],
+        operating_hours_of_each_deferrable_load=[2, 1],
+    )
     saved["heat_topology"] = {
         "extend_deferrable_loads": True,
         "sources": [
@@ -69,6 +76,22 @@ async def run():
             {"from": "hp", "to": "dhw", "supply_temperature": 55},
         ],
     }
+    graph = saved["heat_topology"]
+    del graph["storage"][0]["loss_coefficient"]
+    graph["consumers"] = [
+        dict(
+            id="demand",
+            target="home",
+            type="building_demand",
+            u_value=0.4,
+            envelope_area=200,
+            ventilation_rate=0.5,
+            heated_volume=500,
+            indoor_target_temperature=20,
+        )
+    ]
+    if os.getenv("EMHASS_PLAIN"):
+        saved.pop("heat_topology")
     (folder / "config.json").write_text(json.dumps(saved))
     local = dict(
         time_zone="Europe/Brussels",

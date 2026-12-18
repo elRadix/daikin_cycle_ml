@@ -21,6 +21,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .emhass_history import History
 from . import emhass_shared as shared
+from . import emhass_validation as check
 from .engine.emhass_plan_compare import Outcome, Plan, Scope, Slot, _finite, compare
 from .engine.emhass_plan_packet import SCHEMA, VERSION, _utc_epoch, plan_from_packets, plan_slots
 
@@ -102,7 +103,7 @@ async def request(
             raw.extend(part)
             if len(raw) > LIMIT:
                 raise ValueError("oversized response")
-        if body is not None:
+        if body is not None and not path.startswith(check.DRY):
             return {}  # /action returns text. Verify the run independently below.
         result = json.loads(raw)
         if not isinstance(result, dict):
@@ -132,9 +133,13 @@ class Bridge:
         self.conflicts: set[float] = set()
         self.last_clock = 0.0
         self.lock = asyncio.Lock()
+        self.restored=False
         self.closed = False
+        self.validation="inactive"
+        self.action: str | None = None
+        self.forecast_cost: Any=None
 
-    async def capture(self, topology: Any) -> None:
+    async def capture(self, topology: Any, config: Any=None) -> None:
         cfg = self.cfg
         before = await request(self.hass, cfg, RUN)
         started = time.time()
@@ -193,6 +198,20 @@ class Bridge:
             ):
                 raise ValueError("unconfirmed runtime sync")
 
+        if "shared" in cfg:
+            self.validation="unverified"
+            if cfg["shared"]["mode"]=="monitor":
+                if not check.monitor(config,cfg["shared"]["mapping"],packet["plan"]):
+                    raise ValueError("unverified thermal columns")
+                self.validation="monitored"
+            else:
+                proof=await check.store(self.hass,self.scope.entry).async_load() or {}
+                state=self.hass.data.get(check.STATE,{}).get(self.scope.entry,"pending")
+                self.validation=state
+                if state!="pending" or not check.matches(proof,cfg,run,packet["plan"]):
+                    raise ValueError("unmatched live plan")
+                self.validation="matched"
+                self.forecast_cost=proof.get("forecast_cost")
         # A pump meter covers every electrical output of the same source.
         # Space heating alone is relevant to the native room-temperature trim.
         heating = {slot.start: slot.power_w for slot in plan.slots}
@@ -211,6 +230,7 @@ class Bridge:
             self.synced_at = plan.generated_ts
         old_phase = self.grid_phase
         self.heating = heating
+        self.action = run["action"]
         self.latest = plan
         if self.grid_phase != old_phase:
             self.history.reset_sample()
@@ -444,11 +464,27 @@ class Bridge:
             "savings_status": "matched_study" if studies else "insufficient_evidence",
         }
 
+    def restore_history(self, now: float) -> None:
+        """Recover pre-issued UTC rows, never commands, authority, or savings evidence."""
+        self.restored=True
+        for start,watts,generated,captured in self.history.plans:
+            if not (now-86400<=start<=now and generated<=captured<=start and 0<=watts<=1_000_000):
+                continue
+            slot=Slot(start,start+self.step,watts)
+            plan=Plan(self.scope,generated,captured,True,(slot,))
+            self.frozen[start]=(plan,slot)
+            reading=self.history.rows.get(int(start))
+            if reading and reading[1] and slot.end<=now:
+                self.readings[start]=(reading[0],slot.end)
+
     async def update(self, topology: Any) -> dict[str, Any]:
         async with self.lock:
             self.api_connected = False
             status = "captured"
             shared_status = "inactive"
+            self.validation="inactive"
+            self.forecast_cost=None
+            config=None
             try:
                 async with asyncio.timeout(45):
                     if "shared" in self.cfg:
@@ -462,8 +498,11 @@ class Bridge:
                             self.history.reset_sample()
                             raise ValueError("changed mapping")
                         shared_status = "ready"
-                    await self.capture(topology)
+                        if not self.restored:
+                            self.restore_history(time.time())
+                    await self.capture(topology, config)
             except (
+                IndexError,
                 aiohttp.ClientError,
                 TimeoutError,
                 ValueError,
@@ -474,8 +513,16 @@ class Bridge:
                 OSError,
             ):
                 status = "unavailable"
+                if shared_status=="ready" and self.validation not in ("inactive","matched","monitored"):
+                    self.frozen={t:v for t,v in self.frozen.items() if v[1].end<=time.time()}
+                    self.latest=None
             now = time.time()
             totals = self.report(now)
+            if "shared" in self.cfg:
+                snapshot=[[start,slot.power_w,p.generated_ts,p.captured_ts] for start,(p,slot) in self.frozen.items() if start not in self.conflicts]
+                if snapshot!=self.history.plans:
+                    self.history.plans=snapshot
+                    self.history.dirty=True
             await self.history.flush()
             upcoming = [
                 {"start_utc": slot.start, "end_utc": slot.end, "watts": slot.power_w,
@@ -483,11 +530,22 @@ class Bridge:
                 for slot in (self.latest.slots if self.latest else ())
                 if slot.end > now
             ]
+            info = self.cfg.get("shared", {})
+            mapping = info.get("mapping", {})
             return {
+                "action": self.action if status == "captured" else None,
+                "setup": {
+                    "restricted": bool(info.get("nco")),
+                    "tank": "tank" in mapping,
+                    "profile": bool(info.get("profile")),
+                    "other_loads": mapping.get("other_hp_loads", []),
+                },
                 "plan": upcoming if status == "captured" else [],
                 "status": status,
                 "api_connected": self.api_connected,
                 "shared_status": shared_status,
+                "validation":self.validation,
+                "forecast_cost":self.forecast_cost,
                 "shared_mode": self.cfg.get("shared",{}).get("mode"),
                 "last_sync": self.synced_at,
                 "generated": self.latest.generated_ts if self.latest else None,

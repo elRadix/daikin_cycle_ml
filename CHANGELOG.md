@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Planner card 2.25.0 shows EMHASS pump power, space heating, connection
+  diagnostics and the difference between metered and planned energy.
+  See the [illustrated guide](docs/EMHASS_BRIDGE.md#read-the-planner-chart) (#656, #877).
+
+- Verify EMHASS previews against live heating and hot-water outputs before
+  scoring enriched schedules or admitting restricted trims. Add request-only
+  heating drafts, thermal battery support, optional draw profiles and forecast
+  cost comparisons. Preserve existing building demand models (#656, #877).
 - Detect a single heat pump on an existing EMHASS installation. Review
   learned settings for scheduled day-ahead and MPC requests, with optional
   hot water updates, drift detection and rollback (#656, #877).
@@ -36,16 +44,16 @@ All notable changes to this project are documented here. The format is based on
 - Do not show a new zero-flow verdict when a partial hydraulic reading changes
   the flow value but reuses an older acquisition timestamp (#1173).
 
+- Keep a pending EMHASS refresh from recreating deleted history after
+  disconnecting the integration (#1310).
+
 - Restart mode-change debounce after telemetry gaps and do not count auxiliary
   heating or defrost time from before a cycle segment began (#1313).
 - Retry cumulative green attribution when a configured PV meter is missing
   during an active heat-pump hour. Measured zero still counts (#1315).
-
 - Release the failed entry’s database and scheduled jobs when platform setup
-  fails after its initial refresh, without disturbing other entries (#1317).
-
-- Keep a pending EMHASS refresh from recreating deleted history after
-  disconnecting the integration (#1310).
+  fails after its initial refresh. Unmount entities already forwarded to Home
+  Assistant without disturbing other entries (#1317).
 
 ## [2.0.0-beta.8] - 2026-12-18
 
