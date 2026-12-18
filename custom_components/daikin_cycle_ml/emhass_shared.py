@@ -10,6 +10,7 @@ import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from . import emhass_loop
 from .engine.emhass_plan_compare import _finite
 
 CONFIG = "/get-config"
@@ -214,6 +215,9 @@ def attach_draw(graph: Json, mapping: Json, learned: Json) -> None:
 def permits(hass: HomeAssistant, entry_id: str, change: float) -> bool:
     """Optional veto only. Never creates authority or interferes with restoration."""
     entry = hass.config_entries.async_get_entry(entry_id)
+    request = emhass_loop.current(hass, entry_id)
+    if request is not None and (not request.step or request.step != change):
+        return False
     if entry is None or GUARD not in entry.options:
         return True
     report = getattr(getattr(entry, "runtime_data", None), "emhass_report", None) or {}

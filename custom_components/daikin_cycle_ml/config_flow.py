@@ -1469,7 +1469,7 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 info=cfg["shared"]
                 return self.async_show_form(step_id="emhass_review", data_schema=vol.Schema({}),last_step=True,
                     description_placeholders={"origin":cfg["origin"],"meter":cfg["meter"],"mode":info["mode"],
-                        "mapping":json.dumps(info["mapping"]),"changes":diff,"nco":str(info["nco"])})
+                        "mapping":json.dumps(info["mapping"]),"changes":diff,"nco":str(info["nco"]), "power":info.get("power", "—")})
         current=user_input or await emhass_setup.settings(self.hass,entry) or {}
         return self.async_show_form(step_id="emhass_existing", errors=errors,
             data_schema=emhass_setup.shared_form(self.hass,entry,current),last_step=False)

@@ -10,6 +10,7 @@ from uuid import uuid4
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
+from . import emhass_loop
 from .blueprint_support import _num, _setpoint_of, paired_esp_controls
 from .engine import control_budget as cb
 from .engine import native_control_contracts as nc
@@ -162,6 +163,7 @@ class Provider:
             raise Blocked("unsupported_preferences")
         self.plan = plan
         self.minimum = int(inputs.get("min_write_budget", 20))
+        self.demand = emhass_loop.current(self.hass, self.selected.entry_id)
         self.approval: Selection | None = None
         self.packet: Feedback | None = None
         self.witness: State | None = None
@@ -178,6 +180,7 @@ class Provider:
     def prepare(self) -> None:
         self.token = uuid4().hex
         self.issued = self.now()
+        self.demand = emhass_loop.current(self.hass, self.selected.entry_id)
         self.before = self.measure()
         self.initial = self.states()
         wanted = offset_advice(self.plan, self.before, self.now())
@@ -256,10 +259,13 @@ class Provider:
         last = max(actuator.last_updated.timestamp(), feedback.last_changed.timestamp())
         stamp = self.now()
         changed = nc.MonotonicStamp(self.epoch, stamp.seconds - (time.time() - last))
+        request = emhass_loop.current(self.hass, self.selected.entry_id)
+        require(request == self.demand, "proposal_changed")
         return TrimSample(self.binding, stamp, changed, self.route.limits, self.value(),
                           number(auto.get("room_c")), number(auto.get("lw_setpoint_c")),
                           True, False, False, False, False, outdoor_c=_num(auto.get("outdoor_c")),
-                          bridge_budget=self.budget(2), ram_only=self.backend == "espaltherma_v2")
+                          bridge_budget=self.budget(2), ram_only=self.backend == "espaltherma_v2",
+                          power_step=request.step if request is not None else None)
 
     def approve(self) -> SensorCommission:
         require(self.approval is None and not self.undo and nc.within_window(self.issued, 90, self.now()),

@@ -28,6 +28,7 @@ class TrimSample:
     outdoor_c: float | None = None
     bridge_budget: int | None = None
     ram_only: bool = False
+    power_step: int | None = None
 
 
 def offset_advice(plan: TrimPreview, sample: TrimSample, now: MonotonicStamp) -> Quantity | None:
@@ -58,7 +59,11 @@ def offset_advice(plan: TrimPreview, sample: TrimSample, now: MonotonicStamp) ->
     error = round(float(values["target_temp"]) - sample.room_c, 2)
     if abs(error) <= limits["deadband"]:
         return None
-    step = 1 if error > 0 else -1
+    # A power request may drive only a step that also corrects the
+    # measured comfort error. Zero freezes new writes, None is native-only.
+    step = sample.power_step if sample.power_step is not None else (1 if error > 0 else -1)
+    if step not in (-1, 1) or step * error <= 0:
+        return None
     # The channel reading is an absolute target only for ESP v2. Evaluate
     # its deviation against the installed curve, but retain °C for restore.
     reading = sample.offset.magnitude
