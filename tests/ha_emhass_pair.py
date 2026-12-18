@@ -41,14 +41,16 @@ async def run():
     await async_register_services(hass)
     meter = "sensor.test_hp"
     old = hass.config_entries.async_get_entry
-    hardware = SimpleNamespace(domain="hardware", entry_id="meter", disabled_by=None)
+    hardware = SimpleNamespace(
+        domain="hardware", entry_id="meter", title="Pump meter", disabled_by=None
+    )
     with patch.object(
         type(hass.config_entries),
         "async_get_entry",
         lambda self, key: hardware if key == "meter" else old(key),
     ):
         device = dr.async_get(hass).async_get_or_create(
-            config_entry_id="meter", identifiers={("hardware", "hp1")}
+            config_entry_id="meter", name="Pump meter", identifiers={("hardware", "hp1")}
         )
         for name in ("test_hp", "test_watts"):
             reg.async_get_or_create(
