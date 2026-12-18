@@ -110,7 +110,8 @@ def _live_solar(report: dict[str, Any], coord: Any, tz: dt.tzinfo | None) -> Non
     recent = {row["day"]: row for row in live.get("days", [])}
     for day in report.get("days", []):
         row = recent.get(day["day"])
-        if row and row.get("hp_kwh") is not None and row.get("green_kwh") is not None and not day["finalised"]:
+        if row and row.get("hp_kwh") is not None and row.get("green_kwh") is not None and (
+                not day["finalised"] or not solar_share.complete(day.get("solar") or {})):
             day["solar"] = {**row, "v": solar_share.SOLAR_VERSION}
 
 

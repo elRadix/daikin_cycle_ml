@@ -95,3 +95,39 @@ def test_no_baseline_without_enough_hours_per_band():
     assert h.summary(state)["unavailable_total"] == 1
     assert h.summary(state)["blend"]["mae"] is None
     assert replay._day_interval({}) is None
+
+
+@pytest.mark.parametrize("gap", [300, 360, 900])
+def test_boundary_continuity_after_restart(gap):
+    state = {}
+    hour(state, 0)
+    state = json.loads(json.dumps(state))
+    for ts in range(3300+gap, 7200, 300):
+        tick(state, ts)
+    assert len(state["train"]) == int(gap <= 360)
+    assert h.summary(state)["missed_windows_total"] == int(gap > 360)
+    assert state["pending"]["target"] == 2
+
+
+def test_sparse_bands_recover_before_freeze():
+    state = {}
+    for i in range(150):
+        t = 2*(i//5)-6 if i < 48 else 6
+        for ts in range(i*3600, (i+1)*3600, 300):
+            h.observe(state, dict(ts=ts, mode="heating", cop=4, outdoor=t), "reported")
+        if i == 70:
+            frozen = list(state["train"])
+    assert state["train"] == frozen
+    assert h.summary(state)["paired_hours"] > 70
+
+
+def test_mismatched_target_and_started_calibration_preserve_frozen_pairs():
+    state = {}
+    hour(state, 0)
+    state["pending"]["target"] += 1
+    hour(state, 1)
+    assert state["missed"] == 1 and not state["train"]
+    training = [[i*2, 3., 12] for i in range(h.TRAIN)]
+    state.update(train=list(training), calibration=[[0., 0.]])
+    hour(state, 2)
+    assert state["train"] == training

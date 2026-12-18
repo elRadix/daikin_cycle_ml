@@ -305,6 +305,12 @@ async def test_planner_without_meters_or_storage(hass: HomeAssistant, monkeypatc
     await conn.execute("DELETE FROM cop_hourly")
     res = await spl.async_refresh(hass, c, now=_now())
     assert res["reason"] == "no_forecast" and "plan" not in res
+    monkeypatch.setattr(pb, "solar", lambda hass, coordinator: _async({_now() + 24*H: 4000.0}))
+    tomorrow = await spl.async_refresh(hass, c, now=_now())
+    assert tomorrow["forecast_kwh"] is None and tomorrow["forecast_hours"] == 0
+    monkeypatch.setattr(pb, "solar", lambda hass, coordinator: _async({_now() + H: 0.0}))
+    zero = await spl.async_refresh(hass, c, now=_now())
+    assert zero["forecast_kwh"] == 0 and zero["forecast_hours"] == 1 < zero["day_hours"]
     monkeypatch.setattr(pb, "solar", lambda hass, coordinator: _async({_now() + H: 3000.0}))
     res = await spl.async_refresh(hass, c, now=_now())
     assert res["base_load"] is None and res["battery"] is None and res["soc"] is None

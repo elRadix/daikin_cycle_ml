@@ -246,7 +246,8 @@ async def async_refresh(hass: HomeAssistant, coordinator: Any, *, now: float | N
                     "battery_need_kwh": round(need, 2) if need is not None else None,
                     "battery_target_soc": target, "soc": soc_now, "store_kwh_k": cap, "store_src": cap_src,
                     "cop": round(cop, 2), "ramp_min": ramp,
-                    "base_load": base, "forecast_kwh": round(sum(pv.values()), 2)})
+                    "base_load": base, "forecast_kwh": round(sum(pv.values()), 2) if pv else None,
+                    "forecast_hours": len(pv), "day_hours": len(day_h)})
     coordinator.solar_plan = out
     return out
 

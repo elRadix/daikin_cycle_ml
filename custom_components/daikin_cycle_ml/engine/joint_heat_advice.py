@@ -262,13 +262,18 @@ def plan(*, now: float, tank: Tank, windows: tuple[Window, ...], tank_options: t
         # Keep the native schedule untouched even if extra heat is unnecessary.
         water_choices = [native] if native is not None else []
     space_pair = _space_options(space, by_start)
+    if space_pair and any(a.end - a.start < min_run_s for a in space_pair):
+        space_pair = None
     deferred = space_pair[1] if space_pair is not None else None
     early = space_pair[0] if space_pair is not None else None
     comfort_choices: list[Action | None] = list(water_choices) if water_choices else [None]
     baseline_water = native if native is not None else min(
         comfort_choices, key=lambda a: a.start if a is not None else math.inf)
     baseline_order = tuple(sorted((a for a in (baseline_water, deferred) if a is not None), key=lambda a: a.start))
-    baseline = _estimate(tank, now, baseline_order, by_start, None)
+    conflict = len(baseline_order) == 2 and baseline_order[0].end + rest_s > baseline_order[1].start
+    # A conflicting reference can establish water urgency but cannot price a shift.
+    baseline = None if conflict else _estimate(tank, now, baseline_order, by_start, None)
+    reference_gap = _reserve_replay(tank, now, baseline_water)
     candidates: list[tuple[tuple[float, float, float, float], tuple[Action, ...], Estimate]] = []
     for water in comfort_choices:
         for room in (deferred, early) if early is not None else (None,):
@@ -278,23 +283,21 @@ def plan(*, now: float, tank: Tank, windows: tuple[Window, ...], tank_options: t
             if early is not None and room is early:
                 if room_hold_until is not None and early.start < room_hold_until:
                     continue
-                if water is not None and early.start < water.start and baseline.reserve_shortfall_kwh > EPS:
+                if water is not None and early.start < water.start and reference_gap > EPS:
                     continue
             est = _estimate(tank, now, ordered, by_start,
                             space.heat_displaced_kwh if room is early and early is not None and space is not None else None)
-            if est.reserve_shortfall_kwh > baseline.reserve_shortfall_kwh + EPS:
+            if est.reserve_shortfall_kwh > reference_gap + EPS:
                 continue
-            safer = est.reserve_shortfall_kwh + EPS < baseline.reserve_shortfall_kwh
-            if not safer and est.total_kwh > baseline.total_kwh + EPS:
-                continue
-            if not safer and room is early and early is not None and (
-                est.cost is None or baseline.cost is None or est.cost >= baseline.cost - EPS
-            ):
-                continue
-            if not safer and water is not baseline_water and (
-                est.cost is None or baseline.cost is None or est.cost >= baseline.cost - EPS
-            ) and est.total_kwh >= baseline.total_kwh - EPS:
-                continue
+            safer = est.reserve_shortfall_kwh + EPS < reference_gap
+            if not safer:
+                if baseline is None or est.total_kwh > baseline.total_kwh + EPS:
+                    continue
+                cheaper = est.cost is not None and baseline.cost is not None and est.cost < baseline.cost - EPS
+                if not cheaper and room is early and early is not None:
+                    continue
+                if not cheaper and water is not baseline_water and est.total_kwh >= baseline.total_kwh - EPS:
+                    continue
             # Deficit pressure chooses earliest plausible completion rather
             # than waiting for a later shiny slot with the same current unmet demand.
             urgent_at = water.end if est.reserve_shortfall_kwh > EPS and water is not None else 0.0
@@ -308,7 +311,7 @@ def plan(*, now: float, tank: Tank, windows: tuple[Window, ...], tank_options: t
         return Advice("keep_native" if native_opts else "no_useful_action", ordered=ordered,
                       baseline=baseline, estimated=estimate)
     reason = "useful_room_preheat" if action.kind == "space" else (
-        "urgent_reserve" if estimate.reserve_shortfall_kwh > EPS or baseline.reserve_shortfall_kwh > EPS
+        "urgent_reserve" if estimate.reserve_shortfall_kwh > EPS or reference_gap > EPS
         else "shift_reheat" if native is not None else "necessary_reheat")
     return Advice(reason, action, ordered, baseline, estimate)
 

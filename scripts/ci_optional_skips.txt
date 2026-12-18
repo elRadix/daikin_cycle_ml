@@ -1,0 +1,53 @@
+tests/test_427_cards_live_states.py::test_dump_card_states|Skipped: fixture generator
+tests/test_v1197_detect_flow_cop.py::test_replay_nov_2_gap_detects_all_samples|Skipped: prod fixture missing
+tests/test_v1197_hvac_flow_e2e.py::test_fixture_full_replay_produces_valid_state|Skipped: Prod 1 fixture absent
+tests/test_v1197_hvac_flow_e2e.py::test_fixture_no_pendulum_hourly_on_real_data|Skipped: Prod 1 fixture absent
+tests/test_v1197_migration_v26_execution.py::test_migration_v26_real_fixture_replay|Skipped: fixture missing
+tests/test_v1197_migration_v27.py::test_v27_real_fixture|Skipped: fixture missing
+tests/test_v1197_prod_db_replay.py::test_classifier_self_consistent|Skipped: Prod 1 fixture absent (gitignored at tests/fixtures/)
+tests/test_v1197_prod_db_replay.py::test_incident_window[2026-10-07T15:35:18Z-heating-4-3]|Skipped: Prod 1 fixture absent (gitignored at tests/fixtures/)
+tests/test_v1197_prod_db_replay.py::test_incident_window[2026-10-16T07:55:26Z-dhw-3-1]|Skipped: Prod 1 fixture absent (gitignored at tests/fixtures/)
+tests/test_v1197_prod_db_replay.py::test_incident_window[2026-10-16T08:24:16Z-dhw-3-1]|Skipped: Prod 1 fixture absent (gitignored at tests/fixtures/)
+tests/test_v1197_prod_db_replay.py::test_incident_window[2026-10-26T11:48:09Z-heating-4-1]|Skipped: Prod 1 fixture absent (gitignored at tests/fixtures/)
+tests/test_v1197_prod_db_replay.py::test_short_run_suppressed_20261026|Skipped: Prod 1 fixture absent (gitignored at tests/fixtures/)
+tests/test_v1197_short_off_context.py::test_fixture_short_off_survivors_reduced|Skipped: fixture absent
+tests/test_v1197_short_off_transient.py::test_fixture_transient_short_off_silent[no-fixture]|Skipped: fixture absent
+tests/test_v1197_short_off_transient.py::test_hydrated_store_no_off_s_silent|Skipped: fixture absent
+tests/test_v1197_thermal_kw_min_samples.py::test_fixture_has_dirty_short_cycles|Skipped: fixture absent
+tests/test_v1198_snapshot_heal.py::test_snapshot_heals_after_backfill|Skipped: prod snapshot missing (tests/fixtures/_prod1_20261105.db)
+tests/test_v1199_full_dev_db.py::test_full_db_all_tables_present|Skipped: prod-1 snapshot missing
+tests/test_v1199_full_dev_db.py::test_full_db_classifier_distribution|Skipped: prod-1 snapshot missing
+tests/test_v1199_full_dev_db.py::test_full_db_coordinator_hydrates|Skipped: prod-1 snapshot missing
+tests/test_v1199_full_dev_db.py::test_full_db_data_inventory|Skipped: prod-1 snapshot missing
+tests/test_v1199_full_dev_db.py::test_full_db_diagnostics_works|Skipped: prod-1 snapshot missing
+tests/test_v1199_full_dev_db.py::test_full_db_foreign_keys_valid|Skipped: prod-1 snapshot missing
+tests/test_v1199_full_dev_db.py::test_full_db_integrity_check|Skipped: prod-1 snapshot missing
+tests/test_v1199_full_dev_db.py::test_full_db_migration_markers_intact|Skipped: prod-1 snapshot missing
+tests/test_v1199_full_dev_db.py::test_full_db_rebuild_all_days|Skipped: prod-1 snapshot missing
+tests/test_v1199_full_dev_db.py::test_full_db_v28_dry_run|Skipped: prod-1 snapshot missing
+tests/test_v1199_snapshot_replay.py::test_snapshot_replay_classifier_on_real_samples|Skipped: prod-1 snapshot missing (tests/fixtures/_prod1_20261105.db)
+tests/test_v1199_snapshot_replay.py::test_snapshot_replay_daily_summary_idempotent|Skipped: prod-1 snapshot missing (tests/fixtures/_prod1_20261105.db)
+tests/test_v1199_snapshot_replay.py::test_snapshot_replay_new_sample_lands_in_snapshot|Skipped: prod-1 snapshot missing (tests/fixtures/_prod1_20261105.db)
+tests/test_v1199_snapshot_replay.py::test_snapshot_replay_preserves_counts|Skipped: prod-1 snapshot missing (tests/fixtures/_prod1_20261105.db)
+tests/test_v1199_v28_migration.py::test_gap5_v28_does_not_touch_not_applicable|Skipped: prod-1 snapshot missing
+tests/test_v1199_v28_migration.py::test_gap5_v28_idempotent|Skipped: prod-1 snapshot missing
+tests/test_v1199_v28_migration.py::test_gap5_v28_marker_persisted|Skipped: prod-1 snapshot missing
+tests/test_v1199_v28_migration.py::test_gap5_v28_reclassifies_snapshot|Skipped: prod-1 snapshot missing
+tests/test_v1199_v28_migration.py::test_gap5_v28_rerun_is_noop|Skipped: prod-1 snapshot missing
+tests/test_v1199_v28_migration.py::test_v28_skips_not_applicable_synthetic|Skipped: prod-1 snapshot missing
+tests/test_v2_cop_daily_e2e.py::test_prod_db_migration_idempotent|Skipped: prod fixture absent: tests/fixtures/_prod1_20261106.db
+tests/test_v2_counters_e2e.py::test_prod_defrost_count_nonzero_across_history|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_counters_e2e.py::test_prod_runtime_acc_structurally_valid|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_counters_e2e.py::test_prod_todays_counters_present|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_alignment_v2_heat_tag_propagates|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_auto_coexistence_mono_partial_v2_full|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_cop_today_cache_correct|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_cycle_counts_stable|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_cycle_to_daily_summary_e2e|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_daily_rollup_deterministic|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_db_integrity_after_operations|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_hourly_rollup_deterministic|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_multi_day_aggregation_sanity|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_samples_classification_matches_artifact_flag|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_v28_migration_idempotent|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db
+tests/test_v2_prod_db_simulation.py::test_prod_v2_sensor_cop_source_visible|Skipped: prod fixture absent: tests/fixtures/_prod1_live_20261107_221330.db

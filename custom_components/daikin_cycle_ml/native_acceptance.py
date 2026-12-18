@@ -161,10 +161,15 @@ async def review(runtime: Any) -> dict[str, Any]:
             originals[name] = decision(missing, restored=proof["restored"], expires=expires)
         except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error) as exc:
             originals[name] = decision([str(exc) if str(exc) in ("reports", "owner", "invalid_window") else "recovery"])
+    checked = time.time()
     for group in result.values():
         originals = group["originals"]
+        # Journal reads for this or another route may outlive the sample.
+        for item in (group["supervised"], group["autonomous"], *originals.values()):
+            if "expires" in item and item["expires"] <= checked:
+                item.update(decision(["invalid_window"]))
         if originals:
             reasons = sorted({reason for item in originals.values() for reason in item["missing"]})
             group["removal"] = decision(reasons, expires=min(item.get("expires", 0) for item in originals.values()))
     require(runtime.current(), "runtime_offline")
-    return dict(entry=runtime.entry.entry_id, checked=time.time(), backends=result)
+    return dict(entry=runtime.entry.entry_id, checked=checked, backends=result)

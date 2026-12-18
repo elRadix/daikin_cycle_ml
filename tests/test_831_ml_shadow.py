@@ -118,3 +118,15 @@ async def test_external_source_and_unavailable_meter_do_not_qualify(hass):
         assert "private" not in str(coord._ml_shadow)
     finally:
         await db.async_close()
+
+
+def test_steady_weather_recovers_before_calibration():
+    state = {}
+    for i in range(250):
+        row = dict(ROW, ts=T+300*i, outdoor=0 if i < 48 else i%5)
+        state = shadow._advance(state, row, 1000, row["ts"], "reported")
+        if i == 90:
+            frozen = list(state["train"])
+    assert state["train"] == frozen
+    assert len(state["calibration"]) == 16
+    assert any(r["reason"] == "paired" for r in state["rows"])

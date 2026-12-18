@@ -398,11 +398,21 @@ def test_open_solar_report_and_forecast():
         assert base["data"]["solar"] == month
         assert base["days"][0]["solar"]["green_pct"] == 0.8
         assert "solar" not in base["days"][1]
+        base["data"]["solar"] = missing
+        live["days"].append({**today, "day": "2026-12-17"})
+        _live_solar(base, coord, tz)
+        assert base["days"][1]["solar"]["green_kwh"] == today["green_kwh"]
+        base["data"]["solar"] = missing
+        base["days"][1]["solar"] = month
+        _live_solar(base, coord, tz)
+        assert base["days"][1]["solar"] == month
     cases = {}
     for reason in ("no_spare", "battery_unverified", "no_forecast"):
         plan = {"plan": {"ok": False, "reason": reason, "rows": []}}
         if reason != "no_forecast":
-            plan["forecast_kwh"] = 14.48
+            plan.update(forecast_kwh=14.48, forecast_hours=1, day_hours=24)
+        else:
+            plan = {"reason": reason}
         r = {"summary": {"period": "2026-11", "cop": 5.38}, "savings": {"state": None},
              "solar": {"state": "17.6", "attributes": {"plan": plan}}}
         cases[reason] = _case("nl", r, base)
@@ -411,6 +421,7 @@ def test_open_solar_report_and_forecast():
         html = case["solar"]
         assert 'data-so="share"' in html and 'data-so="incomplete"' not in html
         assert ("Geen zonneverwachting" in html) == (reason == "no_forecast")
+        assert ("Gedeeltelijke zonneverwachting" in html) == (reason != "no_forecast")
         assert ("14,5 kWh" in html) == (reason != "no_forecast")
     assert "Accureserve onbekend" in out["battery_unverified"]["solar"]
     assert "Vandaag geen zonnestroom over" in out["no_spare"]["solar"]

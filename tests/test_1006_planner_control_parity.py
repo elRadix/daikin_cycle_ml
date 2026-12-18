@@ -417,3 +417,43 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
     proc = subprocess.run(["node", "-e", script], input=json.dumps(data), timeout=100,
                           text=True, capture_output=True, check=False)
     assert proc.returncode == 0, proc.stderr
+
+
+def test_field_expiry_during_stalled_refresh():
+    script = r"""
+const assert = require("node:assert/strict");
+global.window = {};
+require(process.argv[1]);
+const {mount} = window.DaikinPlannerCardParts.control;
+let now = 0, polls = 0;
+const timers = [];
+global.performance = {now: () => now};
+global.setTimeout = (fn, ms) => timers.push({fn, ms});
+const pc = {admin:true, entry:"e", key:"k"};
+const control = {state:"blueprint", attributes:{native_control:{mode:"off",planner_api:1,field_api:1}}};
+const ids = {cycle_state:"cycle_state",control:"control"};
+const entities = Object.fromEntries(Object.keys(ids).map(k => [k, {
+  device_id:"d",translation_key:k,platform:"daikin_cycle_ml",config_entry_id:"e"
+}]));
+const hass = {entities,states:{control,cycle_state:{state:"running",attributes:{configured_entry_id:"e"}}},
+  callWS:async ({action}) => {
+    if (action === "field_status") polls++;
+    if (polls > 1) return new Promise(()=>{});
+    return {entry:"e",checked:100,backends:{onecta:{supervised:{status:"GO",expires:120,missing:[]}}}};
+  }};
+let displayed;
+const card = {_hass:hass, _m:{pc,hass,control,tab:"control",lang:"en",ids}, _pc:pc, isConnected:true,
+  _draw(){displayed = pc.field; mount(card);}};
+card._draw();
+setImmediate(()=>{
+  assert.equal(displayed.backends.onecta.supervised.status, "GO");
+  now = 15000;
+  timers.find(t=>t.ms===now).fn();
+  assert.equal(polls, 2);
+  now = 20000;
+  timers.find(t=>t.ms===now).fn();
+  assert.equal(displayed, null);
+});
+"""
+    subprocess.run(["node", "-e", script, str((card.FRONT / "dcm-planner-control.js").resolve())],
+                   check=True, timeout=15)

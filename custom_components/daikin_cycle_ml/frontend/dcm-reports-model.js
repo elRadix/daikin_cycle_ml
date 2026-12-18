@@ -274,7 +274,8 @@
        plan, the forecast learning and the missed-solar advice from the solar sensor */
     const soa = at("solar"), obj = (v) => (v && typeof v === "object" ? v : null), spl = obj(soa.plan);
     m.so = { period: obj(data.solar), days: m.days.map((x) => obj(x.solar)), sensor: !!st("solar"), reason: soa.reason || null,
-      mode: soa.mode || null, forecast: spl && spl.forecast_kwh, plan: spl && obj(spl.plan), learning: spl && obj(spl.learning), missed: obj(soa.missed) };
+      mode: soa.mode || null, forecast: spl && spl.forecast_kwh, forecastHours: spl?.forecast_hours, dayHours: spl?.day_hours,
+      plan: spl && (obj(spl.plan) || (spl.reason === "no_forecast" ? { reason: spl.reason } : null)), learning: spl && obj(spl.learning), missed: obj(soa.missed) };
     /* #644 PR 2 (hybrids): heat pump or boiler, by the cost of heat */
     const hsa = at("heat_source_cost"), hper = obj(hsa.periods) || {};
     m.hs = !st("heat_source_cost") ? null : { reason: hsa.reason || null, now: obj(hsa.now), eta: hsa.eta_source || null,

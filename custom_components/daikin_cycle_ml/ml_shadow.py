@@ -71,6 +71,11 @@ def _advance(state: dict[str, Any], row: dict[str, Any], power: Any, report: flo
                 record["reason"] = "training"
             elif base is None:
                 record["reason"] = "baseline_unavailable"
+                # A steady first four hours cannot fit either predictor.
+                # Never retrain on an abstention from a viable frozen model.
+                if not calibration and model.fit_weather([(a[0], b) for a, b in train]) is None:
+                    train = [*train[1:], [previous["x"], y]]
+                    record["reason"] = "training"
             elif len(calibration) < CALIBRATE:
                 record["reason"] = "calibration"
                 if trial is not None:
