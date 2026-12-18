@@ -87,6 +87,21 @@ waits until the house model is ready. Expand **Upcoming heating plan** to
 see planned power in watts. The comparison needs one complete interval
 that DCM received before it began.
 
+### When does the EMHASS tab appear?
+
+The Planner and its default-tab picker show **EMHASS** only for a heat pump
+with a configured bridge. Enabling the export sensor alone leaves it hidden.
+If you disconnect while viewing EMHASS, the Planner returns to **Today**.
+
+![Broken chain on the EMHASS tab and Connection broken in the card header](images/emhass/disconnected.png)
+
+- **⛓️‍💥 Connection broken** means the bridge is configured but the API check
+  failed. DCM hides the upcoming schedule and retries automatically. Check
+  the server, HTTPS certificate and token. The warning clears on recovery.
+- **Connected · No current plan** means the API responded but DCM could
+  not use a schedule. Check for a successful optimization, the heating
+  load number and the interval. You can leave the connection configured.
+
 ## Read the Planner chart
 
 ![EMHASS chart showing 12 paired intervals, 3.6 kWh planned, 3.63 kWh metered and no verified savings](images/emhass/planner.png)

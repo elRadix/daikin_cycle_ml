@@ -77,6 +77,16 @@
     return out;
   }
 
+  // Export-only sensors have no bridge. An API outage preserves the configuration.
+  function emhassBridge(hass, ids) {
+    const id = ids.emhass;
+    const entity = id && hass?.states?.[id];
+    const bridge = entity?.attributes?.bridge;
+    if (!bridge || !["captured", "unavailable"].includes(bridge.status)
+        || entity.attributes.restored || hass.entities?.[id]?.disabled_by) return null;
+    return ["unknown", "unavailable"].includes(entity.state) ? { status: "unavailable" } : bridge;
+  }
+
   /* hh:mm in Home Assistant's time zone (the plan's day is that day) */
   function clock(hass, lang) {
     const tz = hass && hass.config && hass.config.time_zone;
@@ -283,9 +293,7 @@
     m.waterClock = num(ui && ui.clock) ?? Date.now() / 1000;
     m.waterComfort = P.water ? P.water.comfortAdvice(
       ids.dhw_usage && hass.states[ids.dhw_usage], T.waterComfort, hass, lang, m.waterClock) : null;
-    const external = ids.emhass && hass.states[ids.emhass];
-    m.emhass = external?.attributes?.bridge;
-    if (m.emhass && ["unavailable", "unknown"].includes(external.state)) m.emhass = {status:"unavailable"};
+    m.emhass = emhassBridge(hass, ids);
     if (m.emhass && (!st || num(st.attributes?.start)===null || num(st.attributes?.end)===null))
       return Object.assign(m, {status:"external", tab:"emhass", tabs:["emhass"], hhmm:clock(hass,lang)});
     if (!st) return Object.assign(m, { status: "no_entity", tab: "today" });
@@ -372,7 +380,7 @@
     return m;
   }
 
-  P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
+  P.model = { DOMAIN, LANGS, TABS, LEGACY, tabOf, SUFFIX, fmt, esc, num, fill, pickLang, resolveEntities, emhassBridge, timeline, actionView, hourView, hourWindow, tankRows, cacheNote,
     savingsRows, buildModel, clock, money, costView };
   if (window.__dcmPlannerBoot) window.__dcmPlannerBoot();
 })();

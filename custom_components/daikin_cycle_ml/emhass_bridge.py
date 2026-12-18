@@ -115,6 +115,7 @@ class Bridge:
         self.step = int(cfg["step_seconds"])
         self.counter: tuple[float, float, Any] | None = None
         self.history = History(hass,entry,self.scope.revision,self.step)
+        self.api_connected = False
         self.next_sync = 0.0
         self.synced_at: float | None = None
         self.latest: Plan | None = None
@@ -156,6 +157,10 @@ class Bridge:
         packet = await request(self.hass, cfg, PLAN)
         run = await request(self.hass, cfg, RUN)
         now = time.time()
+        # A reachable API can legitimately have no usable plan yet.
+        self.api_connected = (run.get("emhass_version") == VERSION
+                              and run.get("schema_version") == SCHEMA
+                              and packet.get("emhass_schema_version") == SCHEMA)
         plan = plan_from_packets(
             packet, run, scope=self.scope, capture_ts=now, step_seconds=self.step
         )
@@ -383,6 +388,7 @@ class Bridge:
 
     async def update(self, topology: Any) -> dict[str, Any]:
         async with self.lock:
+            self.api_connected = False
             status = "captured"
             try:
                 async with asyncio.timeout(45):
@@ -409,6 +415,7 @@ class Bridge:
             return {
                 "plan": upcoming if status == "captured" else [],
                 "status": status,
+                "api_connected": self.api_connected,
                 "last_sync": self.synced_at,
                 "generated": self.latest.generated_ts if self.latest else None,
                 "sync_enabled": self.cfg["sync"],

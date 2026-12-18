@@ -13,6 +13,7 @@
     .em-section h3 { margin:20px 0 8px; font-size:1em; }
     .em-section small,.em-section p,.em-axis { color:var(--secondary-text-color); line-height:1.55; }
     .em-head,.em-axis,.em-key { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .em-broken { color:var(--error-color,#b3261e); font-weight:600; }
     .em-head strong { font-size:1.2em; }
     .em-key,.em-axis { font-size:.8em; margin:9px 0; }
     .em-key span { border-left:8px solid var(--series,var(--primary-text-color)); padding-left:5px; }

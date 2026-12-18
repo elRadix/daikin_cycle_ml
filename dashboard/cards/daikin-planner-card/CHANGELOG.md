@@ -1,5 +1,11 @@
 # Changelog · Planner card (native)
 
+## [2.24.1] - Unreleased
+
+- Hide EMHASS in the Planner and editor until configured for this heat pump.
+  Keep the tab visible with a broken chain during API outages and distinguish
+  a reachable optimizer without a usable plan (#656, #877).
+
 ## [2.24.0] - Unreleased
 
 - Show the connected EMHASS schedule, metered intervals, historical reference

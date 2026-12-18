@@ -146,7 +146,7 @@
   }
   /* DCM-DIAG:END */
 
-  const CARD_VERSION = "2.24.0";
+  const CARD_VERSION = "2.24.1";
   const TAG = "daikin-planner-card";
   const EDITOR_TAG = "daikin-planner-card-editor";
   const PARTS = ["model", "i18n", "render", "water", "styles", "today", "views", "settings", "control", "tour", "plan"];
@@ -270,7 +270,9 @@
         const cycle = ids.cycle_state && this._hass.states[ids.cycle_state];
         const liveFlags = ["source_stale", "defrost_active", "dhw_active"]
           .map((key) => this._hass.states[cycle?.attributes?.entity_map?.binary_sensor?.[key]]?.state);
-        const sig = JSON.stringify([this._hass.connected, ids.emhass, this._hass.states[ids.emhass]?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
+        const emhass = M.emhassBridge(this._hass, ids);
+        const sig = JSON.stringify([this._hass.connected, ids.emhass, emhass?.status, emhass?.api_connected,
+          this._hass.states[ids.emhass]?.last_updated, ids.cycle_state, ids.control, cycle?.state, cycle?.last_updated,
           cycle?.last_reported, liveFlags, this._hass.entities?.[ids.control]?.config_entry_id]) + JSON.stringify(this._ui) + "#" + (entry || "-") + "#" + (boostEntry || "-") + "#" + lang + "#" + (user?.id || "-") + "#" + (user?.is_admin === true) + "#" + (st ? st.last_updated : "-") + "#" + (sv ? sv.last_updated : "-")
           + "#" + (weather?.last_updated || "-") + "#" + (hw ? hw.last_updated : "-") + "#" + (hc ? hc.last_updated : "-")
           + "#" + (ctl ? ctl.last_updated : "-") + "#" + (cap ? cap.last_updated : "-") + "#" + (solar ? solar.last_updated : "-");
@@ -491,12 +493,13 @@
 
       set hass(hass) { this._hass = hass; this._render(); }
 
-      _schema() {
+      _schema(configured) {
+        const tabs = M.TABS.filter((tab) => tab !== "emhass" || configured);
         const T = P.i18n.en, opt = (v, l) => ({ value: v, label: l });
         return [
           { name: "device_id", selector: { device: { integration: M.DOMAIN } } },
           { name: "title", selector: { text: {} } },
-          { name: "default_tab", selector: { select: { mode: "dropdown", options: M.TABS.map((t) => opt(t, T.tabs[t])) } } },
+          { name: "default_tab", selector: { select: { mode: "dropdown", options: tabs.map((t) => opt(t, T.tabs[t])) } } },
           { name: "language", selector: { select: { mode: "dropdown", options: [opt("", "Auto (Home Assistant)"), opt("en", "English"), opt("nl", "Nederlands"), opt("fr", "Français"), opt("it", "Italiano")] } } },
         ];
       }
@@ -509,14 +512,21 @@
           this._form.addEventListener("value-changed", (ev) => {
             const cfg = Object.assign({}, ev.detail.value);
             for (const k of Object.keys(cfg)) if (cfg[k] === "" || cfg[k] === undefined || cfg[k] === null) delete cfg[k];
+            const deviceChanged = this._config.device_id !== cfg.device_id;
             this._config = cfg;
+            if (deviceChanged) this._render();
             this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
           });
           this.appendChild(this._form);
         }
         this._form.hass = this._hass;
-        this._form.schema = this._schema();
-        this._form.data = Object.assign({}, this._config);
+        const configured = M.emhassBridge(this._hass, M.resolveEntities(this._hass, this._config));
+        this._form.schema = this._schema(configured);
+        const data = Object.assign({}, this._config);
+        if (data.default_tab === "emhass" && !configured) {
+          data.default_tab = "today";
+        }
+        this._form.data = data;
       }
     }
 
