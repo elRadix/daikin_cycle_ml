@@ -98,7 +98,7 @@ tariff inputs** shows what is missing or uses saved data. The update time
 is the last validated provider refresh, not the card refresh. Coverage
 ends at the time shown in Home Assistant's time zone; a blank time does
 not mean the rest of the day is covered. Saved forecasts are not live
-measurements or permission for a blueprint to act.
+measurements or permission for NCO to act.
 
 All lanes share one time axis, midnight to midnight (23 or 25 hours on the
 day the clocks change). The dashed **now** line splits the day: before it
@@ -152,14 +152,13 @@ a water-temperature program, a hot-water selector or another room. With
 no matching configured thermostat and selector, the original planner
 behavior remains available.
 
-## Pick a blueprint
+## Choose a heating goal
 
-The **Plan** tab links to the blueprint that matches its recommendation.
-Start in **Advise** to see recommendations without changing equipment. A
-blueprint can write to equipment only when explicitly configured to act and
-the readiness checks allow it. The card itself remains advice only.
+Open **Plan** to review timing and **Control** to see what the selected
+pump can do. Start with [native Advise](../../../docs/CONTROL.md).
+A recommendation alone never changes equipment settings.
 
-| Goal | Blueprint | What the Planner looks for |
+| Goal | Function | What the Planner looks for |
 |---|---|---|
 | Run heating more efficiently | Efficient Heating Timing | Under a fixed tariff, an opportunity to use less electricity; under a dynamic tariff, also a lower-priced period. Fixed-tariff advice is not a cheaper-hour claim. |
 | Use spare PV for space heating | Solar Boost | Forecast solar left after other uses, within the comfort limits. |
@@ -182,7 +181,7 @@ in **Settings** or **Configure → Energy**.
 - **Plan** separates **upcoming recommendations** from **forecast windows**.
   Mild weather or sunny hours are opportunities, not commands. Open an action
   to see why it was chosen, the estimated effect on room comfort, and the
-  relevant blueprint. Older recommendations are listed separately.
+  related function. Older recommendations are listed separately.
 - **Hot water** shows the measured temperature inside the tank drawing and
   estimates usable reserve separately. The fill is not a water-level sensor.
   With a matching ESPAltherma pair, the card also shows **Primary tank probe**
@@ -223,13 +222,10 @@ in **Settings** or **Configure → Energy**.
   figures, when supplied, are estimates. The outcome shows whether readings supported the advice,
   not how much was saved. No recommendations means no tab. Apply and
   Dismiss remain in the Efficiency card's Control tab.
-- **Control**: the selected heat pump's linked automations, read-only
-  pre-install trial, and blueprint version review. Open one row for its
-  current settings and native editor link. A compatible setup may show
-  a suggested disabled Advise draft, but the card does not create, enable,
-  or save the automation. An administrator can review version differences
-  together; the card does not overwrite blueprint files or reload their
-  automations. Efficiency retains safety actions and the control log.
+- **Control** shows native functions, effective settings, ownership and
+  readiness. Administrators can [review a change or stop Act](../../../docs/CONTROL.md).
+  Existing installations can also review linked automations and version differences.
+  For these installations, check the current owner before changing any settings.
   For Comfort Trim, **Review settings** compares the saved Home Assistant
   inputs with the loaded automation. The preview recognizes the exact
   1.5.3 and 1.9.3 files under `daikin_cycle_ml/`. It shows how many values
@@ -279,7 +275,7 @@ in **Settings** or **Configure → Energy**.
   The third, *☀ 42 % green this month*, is the share of the heat pump's
   electricity from your own solar (#641).
 
-[Control on a phone](screenshot-control.png) · [Review blueprint versions](screenshot-control-updates.png). These native Dutch screenshots use synthetic data.
+[Control on a phone](screenshot-control.png) · [Review an existing installation](../../../docs/CONTROL.md#existing-installations). These native Dutch screenshots use synthetic data.
 
 ## Request or preview extra hot water
 

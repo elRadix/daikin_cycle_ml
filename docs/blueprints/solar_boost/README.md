@@ -1,6 +1,7 @@
 # Solar boost
 
-[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsolar_boost.yaml)
+**Legacy reference for existing installations.** For beta and v2, use
+[native control](../../CONTROL.md). Check ownership before changing an automation.
 
 Uses your own spare solar for the heat pump: while the panels make more
 than the house and the home battery need, the heat pump stores heat in the
@@ -41,7 +42,7 @@ Guards (collapsed section):
 
 ## Start and stop
 
-- **Start:** import it (button above), create an automation from it, save.
+- **Existing automation:** verify its current mode and owner in **Planner & Control**.
   It starts in **Advise**: it shows when it would boost and how much solar
   it would use. **Act** and **Ask** open once the readiness checks pass
   (solar forecast, a control entity, 14 days of history, the forecast
@@ -49,7 +50,8 @@ Guards (collapsed section):
 - **Stop for a while:** the Efficiency card's **Control** tab → **Turn
   off**, or toggle the automation off. A running boost is put back (the
   fail-safe release).
-- **Stop for good:** delete the automation; a running boost is put back.
+- **Before switching controllers**, verify the original setting and check
+  [ownership and recovery](../../CONTROL.md#existing-installations). Keep the source available.
 
 ## Advise first
 
@@ -80,10 +82,8 @@ in the window (the spare solar was there to use).
 
 ## With other blueprints
 
-**Using both hot-water blueprints in beta?** Re-import this blueprint and
-[Smart Hot Water](../smart_hot_water/README.md) before running them together in Act
-or Ask. Updated copies coordinate before a shared tank write. Older copies
-can issue direct commands, so leave one in Advise until both are updated.
+**Two existing tank automations?** Older versions may issue competing commands.
+Verify the current owner and any pending return. Keep only one writer for the tank.
 
 - During a boost the **mild-weather turnover guard** yields, the
   **comfort trim** pauses, **room start / stop** leaves the heating as it

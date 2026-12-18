@@ -18,6 +18,24 @@ and select your heat pump. **Today** and **Plan** work without EMHASS.
 Native control (NCO) starts **Off**. **Advise** shows recommendations.
 Neither mode issues native commands. Existing automations keep their own permissions.
 
+## Before you start
+
+**New to DCM?** Start with the built-in Planner and native **Advise**.
+You can monitor and plan without installing any automation. If a function
+needs an existing profile that you do not have, leave it off.
+
+## Existing installations
+
+**Already using a blueprint?** Keep it in place while you review **Control**.
+For example, the current Comfort Trim check compares the saved and loaded
+automation. EMHASS tank execution requires a compatible Smart Hot Water
+**Extra** profile. Removing a source can block verification or recovery.
+
+Back up Home Assistant before changing ownership. Review the saved and
+effective settings for each function. A settings copy alone never transfers
+control. If a change is pending, verify the original value and owner before
+switching. See [recovery](roadmap/NC_UNATTENDED.md) if either is uncertain.
+
 ## 1. Check readiness
 
 1. Open **Control** as a Home Assistant administrator. Check the current owner

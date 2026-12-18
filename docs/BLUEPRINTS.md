@@ -1,24 +1,19 @@
-# Blueprints
+# Legacy blueprint reference
 
-Ready-made automations that let Daikin Cycle ML act on what it measures:
-nudge the water temperature for comfort, stop heating when the house is
-warm enough, hold the heat pump back in mild weather, protect the
-heating-curve learning and write a new heating curve.
+**For existing installations only.** For beta and v2, start with
+[Planner & Control](../dashboard/cards/daikin-planner-card/README.md#installation)
+and [native control (NCO)](CONTROL.md). This reference explains older settings,
+alerts and recovery for automations already running in Home Assistant.
 
-Import one with its button, pick nothing or only what you want to change,
-save. The blueprint finds Daikin Cycle ML, your room temperature, the
-control entities (Daikin Onecta, the P1/P2 MQTT bridge, ESPAltherma v2)
-and the notify target you chose in Daikin Cycle ML's **Configure**.
-
-> **These blueprints change how your heat pump runs.** Daikin Cycle ML
-> itself only reads; a blueprint writes. Read [Risks](#risks) before you
-> turn one on, start with notifications on, and watch the first days.
+A legacy automation can still change equipment while native control is Off.
+Check [ownership and recovery](CONTROL.md#existing-installations) before changing
+an existing configuration. Read [Risks](#risks) before touching a live system.
 
 ## Contents
 
 - [The blueprints](#the-blueprints)
 - [Before you start](#before-you-start)
-- [Step by step: your first blueprint](#step-by-step-your-first-blueprint)
+- [Review an existing automation](#review-an-existing-automation)
 - [How the auto-detection works](#how-the-auto-detection-works)
 - [Notifications](#notifications)
 - [Damped LWT comfort trim](#damped-lwt-comfort-trim)
@@ -41,20 +36,16 @@ and the notify target you chose in Daikin Cycle ML's **Configure**.
 
 ## The blueprints
 
-| Blueprint | What it does | Writes to | Import | Guide |
-|---|---|---|---|---|
-| [Damped LWT comfort trim](#damped-lwt-comfort-trim) | Moves the water temperature 1 K at a time when the room is too cold or too warm, then waits | P1/P2 or Onecta offset; ESPAltherma v2 water target | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fdamped_lwt_comfort_trim.yaml) | [Settings, changelog](blueprints/damped_lwt_comfort_trim/README.md) |
-| [Room temperature start / stop](#room-temperature-start--stop) | Stops heating when the room is warm (above the turnover point), starts it when the room cools down | Thermostat (climate) or heat pump / zone switch | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Froom_temp_climate_start_stop.yaml) | [Settings, changelog](blueprints/room_temp_climate_start_stop/README.md) |
-| [Mild-weather turnover guard](#mild-weather-turnover-guard) | Above the turnover point, holds the heat pump back while the room is too warm | P1/P2 quiet mode, thermostat, switch, ESPAltherma v2 power limit, or nothing (only a message) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fmild_weather_turnover_guard.yaml) | [Settings, changelog](blueprints/mild_weather_turnover_guard/README.md) |
-| [Learning phase guard](#learning-phase-guard) | Pauses your water-temperature automations while the heating-curve advice is still learning | Your automations (on / off) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Flearning_phase_guard.yaml) | [Settings, changelog](blueprints/learning_phase_guard/README.md) |
-| [Smart hot water (boost)](#smart-hot-water-boost) | Moves the scheduled hot-water reheat to a warmer hour (one run) and puts your schedule back after it; or a boost on top | Onecta water heater mode, P1/P2 DHW boost, ESPAltherma v2 hot-water target | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsmart_hot_water.yaml) | [Settings, changelog](blueprints/smart_hot_water/README.md) |
-| [Solar boost](#solar-boost) | Uses your own spare solar: stores heat in the tank, the floor or the rooms while the panels make more than the house and the battery need | P1/P2 DHW boost, ESPAltherma v2 hot-water target, Onecta water heater, leaving water offset or room setpoint | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsolar_boost.yaml) | [Settings, changelog](blueprints/solar_boost/README.md) |
-| [Efficient Heating Timing](#efficient-heating-timing) | Shows when heat could cost less based on the tariff, heat-pump efficiency and spare solar; fixed tariffs are Advise only | Leaving water offset or room setpoint | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fcheap_hours_preheat.yaml) | [Settings, changelog](blueprints/cheap_hours_preheat/README.md) |
-| [P1/P2 heating curve sync](#p1p2-heating-curve-sync) | A script you run by hand: writes a new heating curve into field settings 1-00..1-03 | P1/P2 field settings (permanent memory) | [![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml) | [Settings, changelog](blueprints/p1p2_curve_sync/README.md) |
-
-No button? **Settings → Automations & scenes → Blueprints → Import
-blueprint** and paste the link of the file under
-[`blueprints/`](https://github.com/elRadix/daikin_cycle_ml/tree/main/blueprints).
+| Blueprint | What it does | Writes to | Guide |
+|---|---|---|---|
+| [Damped LWT comfort trim](#damped-lwt-comfort-trim) | Moves the water temperature 1 K at a time when the room is too cold or too warm, then waits | P1/P2 or Onecta offset; ESPAltherma v2 water target | [Settings, changelog](blueprints/damped_lwt_comfort_trim/README.md) |
+| [Room temperature start / stop](#room-temperature-start--stop) | Stops heating when the room is warm (above the turnover point), starts it when the room cools down | Thermostat (climate) or heat pump / zone switch | [Settings, changelog](blueprints/room_temp_climate_start_stop/README.md) |
+| [Mild-weather turnover guard](#mild-weather-turnover-guard) | Above the turnover point, holds the heat pump back while the room is too warm | P1/P2 quiet mode, thermostat, switch, ESPAltherma v2 power limit, or nothing (only a message) | [Settings, changelog](blueprints/mild_weather_turnover_guard/README.md) |
+| [Learning phase guard](#learning-phase-guard) | Pauses your water-temperature automations while the heating-curve advice is still learning | Your automations (on / off) | [Settings, changelog](blueprints/learning_phase_guard/README.md) |
+| [Smart hot water (boost)](#smart-hot-water-boost) | Moves the scheduled hot-water reheat to a warmer hour (one run) and puts your schedule back after it; or a boost on top | Onecta water heater mode, P1/P2 DHW boost, ESPAltherma v2 hot-water target | [Settings, changelog](blueprints/smart_hot_water/README.md) |
+| [Solar boost](#solar-boost) | Uses your own spare solar: stores heat in the tank, the floor or the rooms while the panels make more than the house and the battery need | P1/P2 DHW boost, ESPAltherma v2 hot-water target, Onecta water heater, leaving water offset or room setpoint | [Settings, changelog](blueprints/solar_boost/README.md) |
+| [Efficient Heating Timing](#efficient-heating-timing) | Shows when heat could cost less based on the tariff, heat-pump efficiency and spare solar; fixed tariffs are Advise only | Leaving water offset or room setpoint | [Settings, changelog](blueprints/cheap_hours_preheat/README.md) |
+| [P1/P2 heating curve sync](#p1p2-heating-curve-sync) | A script you run by hand: writes a new heating curve into field settings 1-00..1-03 | P1/P2 field settings (permanent memory) | [Settings, changelog](blueprints/p1p2_curve_sync/README.md) |
 
 ## Before you start
 
@@ -90,30 +81,13 @@ blueprint** and paste the link of the file under
   messages on your phone (else they appear as persistent notifications in
   Home Assistant).
 
-## Step by step: your first blueprint
+## Review an existing automation
 
-1. **Pick one.** New to this? Start with the
-   [Mild-weather turnover guard](#mild-weather-turnover-guard) set to
-   *Only notify me*: it changes nothing and tells you when it would have
-   held the heat pump back. With underfloor heating and rooms that swing,
-   the [Damped LWT comfort trim](#damped-lwt-comfort-trim) is the next step.
-2. **Import it** with its button in [the table](#the-blueprints) and open
-   **Create automation** on the blueprint.
-3. **Leave the fields empty** unless you want to change something. The
-   defaults are safe; the per-blueprint guide (*Settings, changelog* in the
-   table) has examples for underfloor heating, radiators and fan coils.
-4. **Save.** The automation is on at once.
-5. **Watch it in the Efficiency card's Control tab** (add
-   `type: custom:daikin-efficiency-card` to a dashboard if you have not).
-   A badge next to **⚙ Setup** on every native card tells you who
-   controls the heat pump:
-
-   ![Who-controls badge](images/blueprints/control-badge.png)
-
-6. **Give it 48 hours.** The verdict reads *Stabilizing* until then; do
-   not change the blueprint's settings or the heat pump by hand meanwhile.
-7. **Read the verdict** (see [Monitoring and alerts](#monitoring-and-alerts))
-   and adjust one setting at a time if it asks for it.
+1. Open **Planner & Control → Control** for the selected heat pump.
+2. Check which automation owns the setting, its mode and any outstanding change.
+3. Compare the saved configuration with the loaded version. A mismatch can block native control.
+4. Keep the existing automation available until you can verify ownership and recovery.
+   See [the upgrade checklist](CONTROL.md#existing-installations).
 
 ## How the auto-detection works
 
@@ -195,8 +169,6 @@ It returns `sent`, `target`, `persistent` and `reason` (`quiet_hours`,
 `no_target`) when called with a response.
 
 ## Damped LWT comfort trim
-
-[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fdamped_lwt_comfort_trim.yaml)
 
 Settings examples, start / stop and changelog: [Damped LWT comfort trim guide](blueprints/damped_lwt_comfort_trim/README.md).
 
@@ -325,8 +297,6 @@ Refusals you may get:
 
 ## Room temperature start / stop
 
-[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Froom_temp_climate_start_stop.yaml)
-
 Settings examples, start / stop and changelog: [Room temperature start / stop guide](blueprints/room_temp_climate_start_stop/README.md).
 
 Stops space heating when the room is above *setpoint + hysteresis* and
@@ -357,8 +327,6 @@ the P1/P2 `..._mode_altherma_on`). Switching the whole heat pump off also
 stops hot water on most units: prefer the thermostat or a zone switch.
 
 ## Mild-weather turnover guard
-
-[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fmild_weather_turnover_guard.yaml)
 
 Settings examples, start / stop and changelog: [Mild-weather turnover guard guide](blueprints/mild_weather_turnover_guard/README.md).
 
@@ -391,8 +359,6 @@ P1/P2 writes wait while the write budget is at or below the minimum.
 
 ## Learning phase guard
 
-[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Flearning_phase_guard.yaml)
-
 Settings examples, start / stop and changelog: [Learning phase guard guide](blueprints/learning_phase_guard/README.md).
 
 While the heating-curve advice has no data yet, automations that move the
@@ -409,8 +375,6 @@ Home Assistant notification. While it pauses them, turning one on by
 hand lasts until the next check.
 
 ## P1/P2 heating curve sync
-
-[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml)
 
 Settings examples, start / stop and changelog: [P1/P2 heating curve sync guide](blueprints/p1p2_curve_sync/README.md).
 
@@ -793,8 +757,7 @@ Notifications** and listed in [Alerts](ALERTS.md), link to the Control tab:
 - **Move a lasting offset into the curve.** When the trim sits at the same
   offset for weeks, write it into the curve (curve sync) and let it work
   around 0.
-- **Re-import after an update** and read the blueprint's changelog (in its
-  guide).
+- **After an update**, check the current owner and any pending return.
 
 ## Risks
 
@@ -814,9 +777,9 @@ Notifications** and listed in [Alerts](ALERTS.md), link to the Control tab:
 | Warranty / installer settings | Changes to how the installer set up the unit | Only the curve sync touches field settings, by hand | Ask your installer before changing field settings |
 
 The blueprints are provided as they are, without any warranty; you stay
-responsible for your heat pump. Turn an automation off (or delete it) to
-stop it at once: Daikin Cycle ML then puts back the value it changed (see
-[Fail-safe release](#fail-safe-release)).
+responsible for your heat pump. Check [Fail-safe release](#fail-safe-release)
+for the conditions under which DCM can restore a changed value. Verify
+the result on the device before transferring ownership.
 
 ## Fail-safe release
 
@@ -1105,12 +1068,6 @@ automations: **Update** on the Efficiency card replaces the blueprint and
 keeps your inputs. The days in Advise survive a restart. Beta testers:
 see [BETA.md](BETA.md).
 
-**Where the blueprints come from.** This beta serves its own blueprints
-from the `beta` branch: the card's **Update** and import links, the
-import buttons in this guide and the `source_url` in each file (Home
-Assistant's *Re-import*) all point there, so a re-import never puts the
-stable version back. Stable releases point at `main`.
-
 ## The house settings
 
 The `control` sensor knows the settings that suit your house (home
@@ -1141,23 +1098,10 @@ administrator; automations made in YAML say where to change them).
 
 ## Updating a blueprint
 
-The Efficiency card (Control → **Blueprint updates**) compares the
-installed official blueprints with the versions of this Daikin Cycle ML
-release and offers **Update to X.Y.Z** (an administrator). It imports the
-file of the release tag, checks its version and saves it over the old
-one; Home Assistant then reloads the automations that use it, which keep
-their settings. The card updates only a uniquely identified official
-installation with a matching stored source and standard local path
-(`elRadix/` or `daikin_cycle_ml/`). Other copies, missing source
-metadata, and ambiguous installations are left untouched. To update a
-specific copy, inspect its source in Home Assistant and re-import it
-there if appropriate.
-
-Each blueprint also carries its `source_url`. **Settings → Automations &
-scenes → Blueprints → ⋮ → Re-import blueprint** fetches the newest
-version; your automations keep their settings. Read the blueprint's own
-changelog first (linked from its guide in [the table](#the-blueprints)): a
-new setting gets a safe default.
+An integration update and an automation change are separate operations.
+Review the installed version and changelog for the existing automation.
+Keep a backup and follow the [native control checks](CONTROL.md#existing-installations)
+before transferring ownership. Never run two writers for the same setting.
 
 ## Troubleshooting
 

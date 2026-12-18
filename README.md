@@ -4,15 +4,19 @@
   <img src="https://raw.githubusercontent.com/elRadix/daikin_cycle_ml/main/logo.png" width="350" alt="Daikin Cycle ML Logo">
 </p>
 
-Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT bridge into a **complete heat pump intelligence platform** — cycle detection, per-mode COP, seasonal SPF, weather-normalized degradation, runtime + energy accounting, installer-grade curve advice, and 19 ML-powered alerts.
+**Plan and control your Daikin Altherma from Home Assistant.** Daikin Cycle ML (DCM)
+learns how your home heats up, tracks electricity use and recommends when to heat
+rooms or water. Open **Planner & Control** to see the plan and decide how much
+control to give DCM.
+
+[Get started](docs/GETTING_STARTED.md) · [Native control (NCO)](#native-control) · [Add Planner](dashboard/cards/daikin-planner-card/README.md#installation) · [Find a guide](docs/README.md)
 
 > **Data source**, one of:
 > - [ESPAltherma](https://github.com/raomin/ESPAltherma) by [@raomin](https://github.com/raomin): reads the Daikin Altherma X10A port with an ESP32;
 > - the [P1/P2 MQTT bridge](https://github.com/Arnold-n/P1P2MQTT) by [Arnold Niessen](https://github.com/Arnold-n): reads the Daikin P1/P2 room-thermostat bus. No ESPAltherma needed. See [Data sources](#data-sources).
 
-**Start with local monitoring.** Home Assistant can build a heating plan without EMHASS or a cloud account. You decide whether to allow equipment changes. Optional connections such as Daikin Onecta use external services.
-
-[Install DCM](docs/GETTING_STARTED.md) · [Add Planner](dashboard/cards/daikin-planner-card/README.md#installation) · [Choose a guide](docs/README.md#where-do-i-start) · [Check beta availability](docs/BETA.md)
+Monitoring and planning run locally without a cloud account. Onecta uses the Daikin cloud.
+[Check which features are in your beta version](docs/BETA.md).
 
 <!-- GitHub only: build badges and the Marketplace button -->
 <!-- ha-marketplace:exclude-start -->
@@ -41,8 +45,8 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 <!-- ha-marketplace:exclude-start -->
 ## Contents
 
+- [Native control](#native-control)
 - [Native cards](#native-cards)
-- [Blueprints](#blueprints)
 - [What it does](#what-it-does)
 - [Data sources](#data-sources)
 - [Installation](#installation)
@@ -57,6 +61,29 @@ Home Assistant integration that turns your ESPAltherma sensor or P1/P2 MQTT brid
 ---
 
 <!-- ha-marketplace:exclude-end -->
+## Native control
+
+Open **Planner & Control → Control** for your heat pump. Native control (NCO)
+checks which device can accept a change, which sensor can confirm it and
+whether another controller is already in charge.
+
+| What you want | Choose | What happens |
+|---|---|---|
+| Watch the pump | **Off** (default) | Monitoring continues. DCM sends no native commands. |
+| See what DCM recommends | **Advise** | Review proposals without changing settings. |
+| Decide each time | **Ask** | Approve a specific change and its return separately. |
+| Allow automatic adjustments | **Act** | On eligible installations, DCM checks the result and requests a return when needed. |
+
+**Start with Advise.** Check **Control readiness** before enabling a function.
+Some actions require an existing linked configuration and independent device feedback.
+If a function is blocked, keep the current controller in place.
+
+[Follow a Comfort Trim adjustment and return](docs/CONTROL.md) · [Upgrading an existing installation](docs/CONTROL.md#existing-installations)
+
+**Already use EMHASS?** [Connect your household plan](docs/EMHASS_BRIDGE.md)
+to compare scheduled heating with metered consumption. The built-in Planner
+and NCO work without EMHASS. Connecting it grants no control permissions.
+
 ## Native cards
 
 The integration includes six cards and updates them with each release. **Add card → search *Daikin***.
@@ -79,29 +106,6 @@ dashboards: Daily Summary Tabbed, COP & Energy, Pattern Analysis, LWT
 Fine-Tuning, Heating Curve and more. See the
 [card overview](dashboard/README.md);
 re-paste them after an update.
-
----
-
-## Blueprints
-
-Let Daikin Cycle ML act on what it measures. Import a blueprint, leave the
-fields empty and save: it finds Daikin Cycle ML, your room temperature,
-the Daikin Onecta / P1/P2 bridge / ESPAltherma v2 control entities and
-sends its messages to the notify target set in **Configure**.
-
-| Blueprint | What it does | Import |
-|---|---|---|
-| [Damped LWT comfort trim](docs/BLUEPRINTS.md#damped-lwt-comfort-trim) | Moves the water temperature 1 K at a time when the room is too cold or too warm (P1/P2, Onecta, ESPAltherma v2) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fdamped_lwt_comfort_trim.yaml) |
-| [Room temperature start / stop](docs/BLUEPRINTS.md#room-temperature-start--stop) | Stops heating when the room is warm above the turnover point, starts it when it cools down | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Froom_temp_climate_start_stop.yaml) |
-| [Mild-weather turnover guard](docs/BLUEPRINTS.md#mild-weather-turnover-guard) | Holds the heat pump back in mild weather (quiet mode, thermostat, switch, power limit or only a message) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fmild_weather_turnover_guard.yaml) |
-| [Learning phase guard](docs/BLUEPRINTS.md#learning-phase-guard) | Pauses your water-temperature automations while the heating-curve advice learns | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Flearning_phase_guard.yaml) |
-| [Smart hot water (boost)](docs/BLUEPRINTS.md#smart-hot-water-boost) | Heats the tank in a warmer hour before the scheduled reheat (Onecta, P1/P2, ESPAltherma v2) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsmart_hot_water.yaml) |
-| [Solar boost](docs/BLUEPRINTS.md#solar-boost) | Stores heat in the tank, floor or rooms while your panels make spare solar (battery first) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fsolar_boost.yaml) |
-| [Efficient Heating Timing](docs/BLUEPRINTS.md#efficient-heating-timing) | Shows when heat could cost less based on the tariff, heat-pump efficiency and spare solar; fixed tariffs are Advise only | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Fcheap_hours_preheat.yaml) |
-| [P1/P2 heating curve sync](docs/BLUEPRINTS.md#p1p2-heating-curve-sync) | Script you run by hand: writes a new heating curve into field settings 1-00..1-03 | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fscript%2Fdaikin_cycle_ml%2Fp1p2_curve_sync.yaml) |
-
-These change how your heat pump runs: read the
-[blueprint guide](docs/BLUEPRINTS.md) (settings, guards and risks) first.
 
 ---
 
@@ -145,7 +149,7 @@ These change how your heat pump runs: read the
   and the turnover point where the heat pump starts cycling.
   [Building](docs/BUILDING.md)
 
-Monitoring leaves your settings unchanged. [Native control](docs/CONTROL.md) and [automations](docs/BLUEPRINTS.md) can change equipment settings when authorized.
+Monitoring leaves your settings unchanged. Existing automations keep their own permissions.
 
 ---
 
@@ -239,7 +243,7 @@ Start at the [documentation index](docs/README.md).
 | [Getting started](docs/GETTING_STARTED.md) | Requirements, setup wizard with screenshots, first hour / day / week |
 | [FAQ](docs/FAQ.md) | Common questions and known limitations |
 | [Advice](docs/ADVICE.md) | What every advice means by situation (room, water, weather, backup heater), judged on a time frame |
-| [Blueprints](docs/BLUEPRINTS.md) | Ready-made automations: comfort trim, room start / stop, mild-weather guard, learning guard, P1/P2 curve sync; risks |
+| [Native control](docs/CONTROL.md) | Check readiness, approve a change, verify its return or stop automatic control |
 | [Recipes](docs/RECIPES.md) | Automations: advice to your phone, cycle log, daily summary, energy dashboard |
 | [Configuration](docs/CONFIGURATION.md) | Every wizard screen and option, reconfigure, bivalent / hybrid, cookbook |
 | [Entities](docs/ENTITIES.md) | Sensors, binary sensors, services, repairs |

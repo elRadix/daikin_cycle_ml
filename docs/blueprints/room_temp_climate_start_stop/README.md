@@ -1,6 +1,7 @@
 # Room temperature start / stop
 
-[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FelRadix%2Fdaikin_cycle_ml%2Fblob%2Fbeta%2Fblueprints%2Fautomation%2Fdaikin_cycle_ml%2Froom_temp_climate_start_stop.yaml)
+**Legacy reference for existing installations.** For beta and v2, use
+[native control](../../CONTROL.md). Check ownership before changing an automation.
 
 Stops space heating when the room is above *setpoint + hysteresis* and
 starts it again below *setpoint - hysteresis*, only above the turnover point
@@ -40,14 +41,13 @@ heating system and screed thickness; the turnover point once learned):
 
 ## Start and stop
 
-- **Start:** import it (button above), create an automation from it, save.
-  Leave the fields empty unless you want to change something: the
-  blueprint finds Daikin Cycle ML, the room temperature and the control
-  entities itself. It is on as soon as it is saved.
+- **Existing automation:** verify its current mode and owner in **Planner & Control**.
+  Check the detected room sensor and actuator before changing settings.
 - **Stop for a while:** the Efficiency card's **Control** tab → **Turn
   off**, or **Settings → Automations & scenes** → the automation → toggle
   off. The heat pump keeps the last value written.
-- **Stop for good:** delete the automation.
+- **Before switching controllers**, verify the original setting and check
+  [ownership and recovery](../../CONTROL.md#existing-installations). Keep the source available.
 - **Switch to another blueprint that steers the same thing:** **Turn on**
   on the other one in the Control tab; it asks first and then turns this
   one off. See [Start, stop and switch](../../BLUEPRINTS.md#start-stop-and-switch).

@@ -193,27 +193,16 @@ een prijsintegratie zoals Nord Pool, de modelcode of je eigen instelling),
 met links naar de instellingen van het Energiedashboard en naar
 Configureren → Energie.
 
-**Klaar en terugblik.** Voor je een blueprint aanzet toont de sensor
-`control` per blueprint wat klaar is (`readiness`, bijvoorbeeld 3 van 4)
-en wat hij over je laatste 30 dagen zou hebben gedaan (`backtest`: kWh
-bespaard, aantal wijzigingen, koude uren)
-([Blueprints](../BLUEPRINTS.md#ready-and-backtest), Engels).
-
-**Eerst advies.** Elke blueprint heeft een instelling *Mode*. Met
-*Advise only* verandert hij niets aan de warmtepomp: hij meldt wat hij zou
-doen, wanneer, waarom en welk effect je mag verwachten, en de
-Efficiency-kaart toont dat onder Control → Advice. De curve-sync kan met
-*Propose only* eerst de punten tonen die hij zou wijzigen (oud → nieuw).
-Met *Ask* komt het advies als melding met **Toepassen** en **Negeren**;
-na Toepassen voert de blueprint precies die stap uit. Een dagelijks
-adviesoverzicht zet je aan bij Configureren → Meldingen
-([Blueprints](../BLUEPRINTS.md#advice-first), Engels).
+**Ingebouwde regeling (NCO).** Open **Planner & Control → Control** en
+kies je warmtepomp. Begin met **Advise** voor advies zonder ingrepen.
+Controleer wie de warmtepomp aanstuurt. Laat bestaande automatiseringen
+staan tot je de werking en het herstel hebt gecontroleerd.
+[Bekijk de stappen met screenshots](../CONTROL.md) (Engels).
 
 ## 5. De kaarten
 
-Drie kaarten die de integratie zelf levert, zonder frontendkaarten uit de Marketplace:
-**Kaart toevoegen → zoek *Daikin*** → Daily summary, Efficiency of
-Performance. Ze volgen de taal van Home Assistant (Nederlands inbegrepen)
+De integratie levert zes kaarten. Kies **Kaart toevoegen** en zoek op
+*Daikin*. Begin met **Planner & Control**. De kaarten volgen de taal van Home Assistant (Nederlands inbegrepen)
 en de donkere modus. Na een update ververs je de browser één keer
 (`Ctrl`+`Shift`+`R`; in de app: naar beneden trekken).
 [Overzicht van de kaarten](../../dashboard/README.md) (Engels).

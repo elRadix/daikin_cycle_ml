@@ -4,11 +4,7 @@ The Hot Water tab has two jobs: tell you whether the tank is likely to
 cover the next draws, then explain the next reheat. The new reserve
 forecast starts in Advice mode. It is separate from the existing Smart
 Hot Water blueprint: a preview will not move a schedule, change a target,
-start a boost, or change the heat pump's own disinfection program. Use
-**Open Smart Hot Water blueprint** in the card to import the optional
-blueprint. Creating and enabling its automation is a manual step in
-Home Assistant; **Act** still depends on the blueprint's readiness checks.
-The reserve preview stays read-only even when the existing blueprint is enabled.
+start a boost, or change the heat pump's own disinfection program. Check [native control readiness](../CONTROL.md) before considering any equipment change.
 
 ## Read the preview
 

@@ -6,10 +6,9 @@ including preheating and tank control. If you have beta.8, use the
 [built-in Planner](../dashboard/cards/daikin-planner-card/README.md#installation).
 Reinstalling beta.8 will not add the wizard.
 
-The 2.0.0 beta lets Daikin Cycle ML steer your heat pump through
-blueprints, with safety checks around every write. It adds savings
-accounting, a hot water model, solar boost, Efficient Heating Timing, a
-planner card and the season (summer and cooling pause).
+Start with **Planner & Control**. The built-in Planner covers heating,
+hot water, prices and savings. [Native control (NCO)](CONTROL.md) is optional.
+Check **Control readiness** for your installation before allowing changes.
 
 The beta is a **pre-release**. You only get it when you choose it; the
 stable version (v1.41.1) stays the default for everyone else.
@@ -20,7 +19,7 @@ stable version (v1.41.1) stays the default for everyone else.
   *Backup now*. You need it to go back to stable (see
   [Going back to stable](#going-back-to-stable)).
 - Note your current version: Settings -> Marketplace -> Daikin Cycle ML.
-- **Keep your blueprints and automations.** Do not delete anything.
+- **Keep your existing automations.** Do not delete anything.
 
 ## Install the beta
 
@@ -34,7 +33,7 @@ stable version (v1.41.1) stays the default for everyone else.
    App: Settings -> Companion App -> Troubleshooting -> Reset frontend
    cache). All native cards then load their new version.
 
-From beta.5 or beta.6, keep your cards and blueprints as they are. If upgrading from
+From beta.5 or beta.6, keep your cards and automations as they are. If upgrading from
 beta.4 with the optional [LWT fine-tuning YAML](../dashboard/cards/lwt-fine-tuning/card.yaml),
 re-paste it for the updated guidance. Native cards require no re-paste.
 
@@ -55,54 +54,16 @@ re-paste it for the updated guidance. Native cards require no re-paste.
 - [Native control checks](roadmap/NC_DEVICE_REPORTS.md) and
   [ML comparisons](ML_V3_VALIDATION_LIMITS.md) collect eligible evidence
   automatically. Simulated outcomes cannot authorize physical operation.
-  Leave existing blueprints in place.
-
-## Your blueprints after the update
-
-Your automations keep running. What changes:
-
-| Automation | After the update |
-| --- | --- |
-| Comfort trim, mild-weather guard or room start / stop that already wrote to the heat pump | keeps acting (*grandfathered*) |
-| Learning phase guard | keeps acting (not gated) |
-| New comfort trim, mild-weather guard or room start / stop | starts in Advise |
-| Solar boost, Efficient Heating Timing, smart hot water (new) | start in Advise |
-
-Review blueprint versions in Planner & Control. This review does not
-overwrite files or reload automations. Efficiency retains safety actions
-and the control log. The seasonal pause, write budgets, ownership checks
-and recovery rules remain in force.
 
 ## From Advise to Act
 
-Each blueprint has a mode input: **Act**, **Advise only** or **Ask
-(apply on a tap)**.
+1. Open **Planner & Control → Control**. Confirm the selected pump and current owner.
+2. Start with **Advise**. Review the recommendation and the device feedback.
+3. If eligible, use **Ask** for a supervised change. Follow the [illustrated return steps](CONTROL.md#2-review-one-change-with-ask).
+4. Consider **Act** only after you understand [automatic operation and how to stop it](CONTROL.md#3-understand-act-and-how-to-stop-it).
 
-- **Advise only**: writes nothing; the Control tab shows what it would
-  do, when, and the effect to expect.
-- **Ask**: sends that advice as a notification with **Apply** and
-  **Dismiss**, and writes only after you tap Apply.
-- **Act**: writes by itself.
-
-A new automation set to Act or Ask runs as Advise until its gate is
-passed. You do not need to change anything: it starts acting, or
-asking, by itself once all four are done:
-
-1. its checklist on the Control tab is complete;
-2. its backtest has a figure;
-3. it ran 14 days in Advise;
-4. at least one of its advices was scored.
-
-The Control tab shows what is still missing and how many of the 14 days
-have passed. The count survives a restart. To keep an automation advising
-for good, set its mode to Advise only. Details:
-[BLUEPRINTS.md, Ready and backtest](BLUEPRINTS.md#ready-and-backtest).
-
-## Where the beta blueprints come from
-
-Use the [beta blueprint guide](BLUEPRINTS.md) when reviewing a specific
-blueprint. No blueprint file changes are required from beta.4 to beta.8.
-Keep the existing automation owner and avoid duplicate writers.
+Upgrading from an earlier version? Follow the [existing installation checks](CONTROL.md#existing-installations).
+Keep your current automations in place until ownership and recovery are verified.
 
 ## Updates during the beta
 
@@ -116,14 +77,13 @@ Review the release notes and back up Home Assistant before each update.
    other change made in Home Assistant since that backup.
 2. Do not install v1.41.1 over the beta: the stable version does not know
    the new database tables. Restore the backup instead.
-3. If you updated blueprints to the beta version, re-import the stable
-   ones from the README on `main`.
+3. Check that the restored controller and device settings match your backup.
 
 ## Known limitations
 
 - Hybrid boiler switching and writing Onecta schedules remain unavailable.
 - Pre-cooling and the dew-point guard for cooling are not in this beta;
-  the space-heating blueprints pause while the heat pump cools.
+  legacy space-heating automations pause while the heat pump cools.
 - Savings are estimated against a baseline of your own history; check
   them against your energy meter. A solar forecast is used only once it
   has proven better than no forecast.

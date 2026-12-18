@@ -198,27 +198,17 @@ source (tableau de bord Énergie, une intégration de prix comme Nord Pool,
 le code du modèle ou votre propre réglage), avec des liens vers les
 réglages du tableau de bord Énergie et vers Configurer → Énergie.
 
-**Prêt et rétrospective.** Avant d'activer un blueprint, le capteur
-`control` montre pour chaque blueprint ce qui est prêt (`readiness`, par
-exemple 3 sur 4) et ce qu'il aurait fait sur vos 30 derniers jours
-(`backtest` : kWh économisés, nombre de modifications, heures froides)
-([Blueprints](../BLUEPRINTS.md#ready-and-backtest), en anglais).
-
-**Conseil d'abord.** Chaque blueprint a un réglage *Mode*. En *Advise
-only*, il ne change rien à la pompe à chaleur : il indique ce qu'il
-ferait, quand, pourquoi et l'effet attendu, et la carte Efficiency
-l'affiche sous Control → Advice. La synchronisation de courbe peut, en
-*Propose only*, montrer d'abord les points qu'elle changerait (ancien →
-nouveau). En *Ask*, le conseil arrive en notification avec **Appliquer**
-et **Ignorer** ; après Appliquer, le blueprint fait exactement cette
-étape. Un résumé quotidien des conseils s'active dans Configurer →
-Notifications ([Blueprints](../BLUEPRINTS.md#advice-first), en anglais).
+**Commande intégrée (NCO).** Ouvrez **Planner & Control → Control** et
+sélectionnez votre pompe à chaleur. Commencez par **Advise** pour voir les
+conseils sans modifier les réglages. Conservez les automatisations existantes
+pendant la vérification de la commande et du retour aux réglages initiaux.
+[Guide illustré](../CONTROL.md) (en anglais).
 
 ## 5. Les cartes
 
-Trois cartes fournies par l'intégration elle-même, sans cartes frontend
-**Ajouter une carte → cherchez *Daikin*** → Daily summary,
-Efficiency ou Performance. Elles suivent la langue de Home Assistant
+L’intégration fournit six cartes. Choisissez **Ajouter une carte** et
+cherchez *Daikin*. Commencez par **Planner & Control**.
+Les cartes suivent la langue de Home Assistant
 (français compris) et le mode sombre. Après une mise à jour, actualisez le
 navigateur une fois (`Ctrl`+`Shift`+`R` ; dans l'application : tirer vers
 le bas). [Aperçu des cartes](../../dashboard/README.md) (en anglais).
