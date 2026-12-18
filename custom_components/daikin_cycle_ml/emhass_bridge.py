@@ -136,6 +136,7 @@ class Bridge:
         self.restored=False
         self.closed = False
         self.validation="inactive"
+        self.action: str | None = None
         self.forecast_cost: Any=None
 
     async def capture(self, topology: Any, config: Any=None) -> None:
@@ -229,6 +230,7 @@ class Bridge:
             self.synced_at = plan.generated_ts
         old_phase = self.grid_phase
         self.heating = heating
+        self.action = run["action"]
         self.latest = plan
         if self.grid_phase != old_phase:
             self.history.reset_sample()
@@ -528,7 +530,16 @@ class Bridge:
                 for slot in (self.latest.slots if self.latest else ())
                 if slot.end > now
             ]
+            info = self.cfg.get("shared", {})
+            mapping = info.get("mapping", {})
             return {
+                "action": self.action if status == "captured" else None,
+                "setup": {
+                    "restricted": bool(info.get("nco")),
+                    "tank": "tank" in mapping,
+                    "profile": bool(info.get("profile")),
+                    "other_loads": mapping.get("other_hp_loads", []),
+                },
                 "plan": upcoming if status == "captured" else [],
                 "status": status,
                 "api_connected": self.api_connected,

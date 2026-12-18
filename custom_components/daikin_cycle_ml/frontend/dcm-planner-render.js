@@ -299,27 +299,75 @@
       const label = `${hh(r.start)} · ${t.plan} ${fmt(r.plan)} · ${r.exact ? t.actual : t.estimate} ${fmt(r.meter)} · ${t.base} ${fmt(r.reference)}`;
       return `<div class="em-slot" style="left:${100*(r.start-first)/span}%;width:${100*step/span}%" title="${label}" aria-label="${label}" role="img">${bar(r.plan,"em-plan")}${bar(r.meter,r.exact ? "em-meter":"em-est")}${Number.isFinite(r.reference) ? `<b style="bottom:${100*r.reference/max}%"></b>` : ""}</div>`;
     }).join("");
-    const broken = connectionBroken(b);
-    const status = b.shared_status === "changed" ? t.drift : broken ? brokenIcon + " " + t.offline
-      : b.status === "captured" ? (b.validation === "matched" ? t.matched : t.connected)
-      : b.validation && b.validation !== "inactive" ? t.unverified : t.noPlan;
-    const cost = b.validation === "matched" && b.forecast_cost ?
-      metric(t.forecastCost, fmt(b.forecast_cost.original,"") + " → " + fmt(b.forecast_cost.proposed,"")) : "";
-    const head = `<div class="em-head"><strong>EMHASS</strong><span role="status" class="${broken ? "em-broken" : ""}">${status}</span></div>`;
-    const totals = metric(t.plan,fmt(b.planned_paired_kwh)) + metric(t.actual,fmt(b.observed_paired_kwh))
-      + metric(t.pairs,fmt(b.paired_slots,"") + " / " + fmt(b.planned_slots,"")) + metric(t.error,fmt(b.energy_mae_kwh_per_slot));
+    const broken = connectionBroken(b), drift = b.shared_status === "changed";
+    const mode = ["monitor","enrich","legacy","append"].includes(b.shared_mode) ? t[b.shared_mode]
+      : b.sync_enabled ? t.sync : t.read;
+    const unverified = b.validation && !["inactive","matched","monitored"].includes(b.validation);
+    const plan = b.status === "captured" && !drift && !unverified && Array.isArray(b.plan)
+      ? b.plan.slice(0,576).filter(r => validTime(r?.start_utc) && validTime(r.end_utc)
+        && r.end_utc > r.start_utc && (!validTime(b.as_of) || r.end_utc > Math.max(b.as_of,m.waterClock))
+        && Number.isFinite(r.watts)).sort((a,b) => a.start_utc - b.start_utc) : [];
+    const matched = plan.length && b.validation === "matched";
+    const status = drift ? t.drift : broken ? brokenIcon + " " + t.offline : unverified ? t.unverified
+      : matched ? t.matched : plan.length ? t.connected : t.noPlan;
+    const hint = drift ? t.review : broken ? t.retry : b.validation === "rollback" ? t.pause
+      : ["pending","checking"].includes(b.validation) ? t.pending
+      : unverified ? (b.shared_mode === "monitor" ? t.check : t.prepare) : plan.length ? "" : t.solve;
+    const stamp = ts => m.hhmm.day(ts) + " · " + hh(ts);
+    const action = b.action === "dayahead-optim" ? t.day : b.action === "naive-mpc-optim" ? "MPC" : "";
+    const meta = [mode, plan.length ? action : "", b.mapping?.step_seconds ? step/60 + " min" : "",
+      plan.length && validTime(b.generated) ? t.last + " " + stamp(b.generated) : ""].filter(Boolean).join(" · ");
+    const head = `<div class="em-head"><strong>EMHASS</strong><span role="status" class="${broken ? "em-broken" : hint ? "em-warn" : "em-ok"}">${status}</span></div>
+      <small>${meta}</small>${hint ? `<p class="em-hint">${hint}</p>` : ""}`;
+
+    const cfg = b.setup, map = b.mapping;
+    const others = Array.isArray(cfg?.other_loads) ? cfg.other_loads.filter(Number.isInteger) : [];
+    const split = others.length || plan.some(r => Number.isFinite(r.heating_watts) && r.heating_watts !== r.watts);
+    const range = r => hh(r.start_utc) + " – " + hh(r.end_utc);
+    function upcoming() {
+      if (!plan.length) return "";
+      const first = plan[0], last = plan.at(-1), duration = last.end_utc - first.start_utc;
+      const peak = Math.max(1, ...plan.map(r => r.watts));
+      const strip = plan.map(r => `<i title="${stamp(r.start_utc)} · ${fmt(r.watts," W")}"
+        style="left:${100*(r.start_utc-first.start_utc)/duration}%;width:${100*(r.end_utc-r.start_utc)/duration}%;height:${100*Math.max(0,r.watts)/peak}%"></i>`).join("");
+      const schedule = plan.map(r => `<tr><td>${m.hhmm.day(r.start_utc)}<br>${range(r)} <small>${m.hhmm.offset(r.start_utc)}</small></td>
+        <td>${fmt(r.watts," W")}</td>${split ? `<td>${fmt(r.heating_watts," W")}</td>` : ""}</tr>`).join("");
+      return `<div class="em-future"><div class="em-head"><div><small>${t.plan} · ${t.power}</small>
+        <strong class="em-watts">${fmt(first.watts," W")}</strong></div><b>${range(first)}</b></div>
+        ${split ? `<small>${t.space} · ${fmt(first.heating_watts," W")}</small>` : ""}
+        <div class="em-strip" aria-hidden="true">${strip}</div>
+        <div class="em-axis"><span>${stamp(first.start_utc)}</span><span>${stamp(last.end_utc)}</span></div>
+        <details ${disclosure("upcoming")}><summary>${t.next} (${plan.length})</summary>
+        <div class="em-scroll"><table><thead><tr><th>${t.slots}</th><th>${t.power}</th>${split ? `<th>${t.space}</th>` : ""}</tr></thead><tbody>${schedule}</tbody></table></div></details></div>`;
+    }
+    const cost = b.forecast_cost;
+    const forecast = matched && Number.isFinite(cost?.original) && Number.isFinite(cost.proposed)
+      ? `<div class="em-cost"><div class="em-head"><b>${t.forecast}</b><strong>${fmt(cost.original,"")} → ${fmt(cost.proposed,"")}</strong></div><small>${t.currency}</small></div>` : "";
+    const paired = b.paired_slots > 0 && Number.isFinite(b.planned_paired_kwh) && Number.isFinite(b.observed_paired_kwh);
+    const delta = paired ? b.observed_paired_kwh - b.planned_paired_kwh : null;
+    const signed = n => (n >= .0005 ? "+" : "") + fmt(Number.isFinite(n) && Math.abs(n)<.0005 ? 0 : n);
+    const totals = paired ? `<div class="em-grid em-totals">${metric(t.plan,fmt(b.planned_paired_kwh))}${metric(t.actual,fmt(b.observed_paired_kwh))}${metric(t.delta,signed(delta))}</div>` : "";
+    const coverage = `<div class="em-head"><small>${t.pairs} <b>${fmt(b.paired_slots,"")} / ${fmt(b.planned_slots,"")}</b></small>
+      ${paired ? `<small>${t.error} <b>${fmt(b.energy_mae_kwh_per_slot)}</b></small>` : ""}</div>
+      <small>${paired ? t.exact : t.missing}</small>`;
     const money = b.verified_slots>0 ? metric(t.verified,fmt(b.saved_kwh)) + metric(t.value,fmt(b.saved_eur," €"))
       + metric(t.slots,fmt(b.verified_slots,"")) : `<p>${t.none}</p>`;
     const series = graph ? `<div class="em-key"><span class="em-plan">${t.plan}</span><span class="em-meter">${t.actual}</span><span class="em-est">${t.estimate}</span><span>${t.base}</span></div>
       <div class="em-bars">${graph}</div><div class="em-axis"><span>${hh(rows[0].start)}</span><span>${fmt(max)}</span><span>${hh(rows.at(-1).start)}</span></div>
-      <details ${disclosure("intervals")}><summary>${t.details}</summary><table><thead><tr><th></th><th>${t.plan}</th><th>${t.actual}*</th><th>${t.base}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${hh(r.start)}</td><td>${fmt(r.plan,"")}</td><td>${!r.exact && Number.isFinite(r.meter)?"≈ ":""}${fmt(r.meter,"")}</td><td>${fmt(r.reference,"")}</td></tr>`).join("")}</tbody></table><small>* ≈ ${t.estimate}</small></details>` : `<p>${t.wait}</p>`;
-    const next = b.status==="captured" && Array.isArray(b.plan) ? b.plan.slice(0,576).map(r =>
-      `<tr><td>${hh(r.start_utc)} – ${hh(r.end_utc)}</td><td>${fmt(r.watts," W")}</td></tr>`).join("") : "";
-    return `<section class="em-section">${head}<small>${["enrich","legacy","append"].includes(b.shared_mode) ? t.enrich : b.sync_enabled ? t.sync : t.read} · ${t.last} ${hh(b.generated)}</small>
-      <h3>${t.title}</h3>${series}<div class="em-grid">${totals}${cost}</div>
-      <h3>${t.history}</h3><div class="em-grid">${metric(t.diff,fmt(b.reference_delta_kwh))}${metric(t.slots,fmt(b.reference_slots,""))}</div><small>${t.explain}</small>
-      <h3>${t.study}</h3><div class="em-grid">${money}</div>
-      ${next ? `<details ${disclosure("upcoming")}><summary>${t.next}</summary><table><tbody>${next}</tbody></table></details>` : ""}</section>`;
+      <details ${disclosure("intervals")}><summary>${t.details}</summary><div class="em-scroll"><table><thead><tr><th></th><th>${t.plan}</th><th>${t.actual}*</th><th>${t.base}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${hh(r.start)}</td><td>${fmt(r.plan,"")}</td><td>${!r.exact && Number.isFinite(r.meter)?"≈ ":""}${fmt(r.meter,"")}</td><td>${fmt(r.reference,"")}</td></tr>`).join("")}</tbody></table></div><small>* ≈ ${t.estimate}</small></details>` : `<p>${t.wait}</p>`;
+    const toggle = v => v ? t.on : t.off;
+    const setup = typeof map?.meter === "string" ? `<details ${disclosure("setup")}><summary>${t.setup}</summary>
+      <div class="em-grid">${metric(t.load,fmt(map.load_index,""))}${others.length ? metric(t.extra,others.join(", ")) : ""}
+      ${cfg && b.shared_mode === "enrich" ? metric(t.tank,toggle(cfg.tank)) + metric(t.profile,toggle(cfg.profile)) : ""}
+      ${cfg && ["enrich","legacy","append"].includes(b.shared_mode) ? metric(t.guard,toggle(cfg.restricted)) : ""}
+      </div><small>${t.meter} · ${P.model.esc(map.meter)}</small></details>` : "";
+    const history = b.reference_slots > 0 ? `<h3>${t.history}</h3>
+      <div class="em-head"><span>${t.diff} · ${fmt(b.reference_slots,"")} ${t.slots}</span><b>${signed(b.reference_delta_kwh)}</b></div>
+      <small>${t.explain}</small>` : "";
+    return `<section class="em-section">${head}${upcoming()}${forecast}
+      ${graph || !hint ? `<h3>${t.title}</h3>${totals}${graph ? coverage : ""}${series}
+      ${history}<h3>${t.study}</h3><div class="em-grid">${money}</div>` : ""}
+      <div class="em-footer">${setup}<a href="https://github.com/elRadix/daikin_cycle_ml/blob/beta/docs/EMHASS_BRIDGE.md" target="_blank" rel="noopener noreferrer">${t.guide}</a></div></section>`;
   }
 
   function render(m) {

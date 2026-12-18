@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Planner card 2.25.0 shows EMHASS pump power, space heating, connection
+  diagnostics and the difference between metered and planned energy.
+  See the [illustrated guide](docs/EMHASS_BRIDGE.md#read-the-planner-chart) (#656, #877).
+
 - Verify EMHASS previews against live heating and hot-water outputs before
   scoring enriched schedules or admitting restricted trims. Add request-only
   heating drafts, thermal battery support, optional draw profiles and forecast

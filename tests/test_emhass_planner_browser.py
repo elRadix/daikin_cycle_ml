@@ -82,7 +82,7 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
         [key]: {...old, attributes: {bridge}, last_updated: "refreshed"}}};
     });
     assert.equal(await card.locator("details[open][data-emhass-disclosure]").count(), 2);
-    assert.match(await details.nth(0).locator("tbody").innerText(), /0\.777/);
+    assert.match(await card.locator("[data-emhass-disclosure=intervals] tbody").innerText(), /0\.777/);
 
     /* A registry reassignment can use the same entity IDs and state timestamps. */
     await card.evaluate(el => {
@@ -94,6 +94,51 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
     });
     assert.equal(await details.count(), 2);
     assert.equal(await card.locator("details[open][data-emhass-disclosure]").count(), 0);
+    const patch = async data => card.evaluate((el, data) => {
+      const h = el.hass, key = "sensor.dcm_emhass", old = h.states[key];
+      const bridge = {...old.attributes.bridge, ...data};
+      el.hass = {...h, states: {...h.states,
+        [key]: {...old, attributes: {bridge}, last_updated: JSON.stringify(data)}}};
+    }, data);
+    const t = now/1000;
+    await patch({shared_mode:"enrich", validation:"matched", action:"dayahead-optim", as_of:t,
+      forecast_cost:{original:4.32, proposed:4.16}, planned_paired_kwh:1.1, observed_paired_kwh:1.13,
+      paired_slots:2, planned_slots:3, setup:{other_loads:[3], tank:true, profile:false, restricted:true},
+      mapping:{load_index:2, meter:"sensor.<img src=x>", step_seconds:900},
+      plan:[{start_utc:t-900,end_utc:t,watts:999}, {start_utc:t,end_utc:t+900,watts:900,heating_watts:700}]});
+    assert.equal(await card.locator(".em-strip i").count(), 1);
+    assert.match(await card.locator(".em-future").innerText(), /700 W/);
+    assert.match(await card.locator(".em-cost").innerText(), /4.32 → 4.16/);
+    assert.match(await card.locator(".em-totals").innerText(), /\+0.03 kWh/);
+    await card.locator("[data-emhass-disclosure=setup] summary").click();
+    assert.match(await card.locator(".em-footer").innerText(), /sensor.<img src=x>/);
+    assert.equal(await card.locator(".em-footer img").count(), 0);
+    await p.setViewportSize({width:320,height:820});
+    await p.addStyleTag({content:":root{--primary-text-color:white;--card-background-color:#222;background:#222}"});
+    for (const language of ["nl","fr","it","en"]) {
+      await card.evaluate((el,language) => {
+        el.setConfig({language,default_tab:"emhass"});
+        el.hass = {...el.hass,language};
+      }, language);
+      assert.equal(await card.locator(".em-section").evaluate(n => n.scrollWidth <= n.clientWidth), true);
+      assert.doesNotMatch(await card.locator(".em-section").innerText(), /undefined|NaN/);
+    }
+    for (const [shared_mode,title] of [["append","Append"],["legacy","Thermal battery"],["monitor","Monitor"]]) {
+      await patch({shared_mode,validation:shared_mode==="monitor"?"monitored":"matched"});
+      assert.ok((await card.locator(".em-section").innerText()).includes(title));
+    }
+    assert.equal(await card.locator(".em-cost").count(), 0);
+    for (const [data, hint] of [
+      [{shared_mode:"enrich",validation:"rollback"}, /paused/],
+      [{validation:"pending"}, /live run/],
+      [{validation:"matched",status:"unavailable",api_connected:false}, /certificate/],
+      [{shared_status:"changed"}, /mapping/],
+    ]) {
+      await patch(data);
+      assert.match(await card.locator(".em-hint").innerText(), hint);
+      assert.equal(await card.locator(".em-cost,.em-future").count(), 0);
+      assert.equal(await card.locator(".em-bars").count(), 1);
+    }
     assert.deepEqual(errors, []);
   } finally { await b.close(); }
 })().catch(err => { console.error(err); process.exit(1); });
