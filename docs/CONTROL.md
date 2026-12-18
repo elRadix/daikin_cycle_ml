@@ -65,6 +65,28 @@ separate requirements. For example, P1/P2 and Onecta tank boosts need an
 [independent report](roadmap/NC_DEVICE_REPORTS.md#measurement-contract)
 of the device's boost limit. Leave execution off if this is unavailable.
 
+### What are the nine safety checks?
+
+Open **Control → Control readiness**. Each connection has three independent
+decisions. A result for one connection never qualifies another.
+
+| Connection | Supervised adjustment | Unattended operation | Legacy removal and recovery |
+|---|---|---|---|
+| P1/P2 | 1 · Fresh bus readback | 2 · Repeat cycles and drills | 3 · Restore the archived owner |
+| ESPAltherma v2 | 4 · Independent RAM readback | 5 · Repeat cycles and drills | 6 · Restore the archived owner |
+| Onecta | 7 · Fresh gateway poll | 8 · Repeat cycles and drills | 9 · Restore the archived owner |
+
+- **Supervised** checks the paired route, signed readings, readiness, limits and return budget.
+- **Unattended** adds Act, at least two verified unattended adjustment and return
+  cycles, and evidence for manual override, communication loss, restart and Stop.
+- **Removal** needs separate authority, a verified archive, refusal of conflicting edits,
+  recreation in the disabled state and confirmed handback. On a new installation
+  there is no previous owner to remove. A missing removal result grants no permissions.
+
+[How to verify evidence](roadmap/NC_DEVICE_REPORTS.md#field-acceptance-in-planner--control).
+A successful Docker simulation tests the software. Only evidence from your own equipment
+can qualify a physical connection. ESPAltherma v1 remains read-only.
+
 ## 2. Review one change with Ask
 
 These Planner screenshots use demo data. The example changes the offset by

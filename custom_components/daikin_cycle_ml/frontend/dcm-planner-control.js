@@ -238,26 +238,26 @@
   const FUNCTIONS = [TRIM, "smart_hot_water", "solar_boost", "cheap_hours_preheat", "room_temp_climate_start_stop",
     "mild_weather_turnover_guard", "learning_phase_guard", "p1p2_curve_sync"];
   const setupText = {
-    en: ["Set up built-in functions", "Functions and blueprint transition", "No blueprint import needed for advice",
-      "Which function replaces my blueprint?", "Open a function to adjust its advice. Live control is authorized separately.",
+    en: ["Set up built-in functions", "Planner & Control", "Native advice",
+      "Choose a function", "Open a function to adjust its advice. Live control is authorized separately.",
       "View settings", "All functions", "Existing blueprints", "Linked to this heat pump", "Advisory settings copied and backed up",
       "Some connections still need confirmation", "Waiting for a safe handoff", "No safe handoff has been confirmed. This status does not show who is controlling the heat pump.",
       "New installation?", "Nothing to import. Choose a function and start with advice.", "Handoff confirmed",
       "Handoff or recovery in progress", "Status unavailable"],
-    nl: ["Ingebouwde functies instellen", "Functies en blueprint-overgang", "Geen blueprintimport nodig voor advies",
-      "Welke functie vervangt mijn blueprint?", "Open een functie om het advies in te stellen. Toestemming voor bediening staat daar los van.",
+    nl: ["Ingebouwde functies instellen", "Planner & regeling", "Ingebouwd advies",
+      "Kies een functie", "Open een functie om het advies in te stellen. Toestemming voor bediening staat daar los van.",
       "Instellingen bekijken", "Alle functies", "Bestaande blueprints", "Gekoppeld aan deze warmtepomp", "Adviesinstellingen en back-up opgeslagen",
       "Sommige koppelingen zijn nog niet bevestigd", "Wacht op veilige overdracht", "Er is geen veilige overdracht bevestigd. Deze status zegt niet wie de warmtepomp aanstuurt.",
       "Nieuwe installatie?", "Je hoeft niets te importeren. Kies een functie en begin met advies.", "Overdracht bevestigd",
       "Overdracht of herstel bezig", "Status niet beschikbaar"],
-    fr: ["Configurer les fonctions intégrées", "Fonctions et transition des blueprints", "Pas d’import de blueprint pour les conseils",
-      "Quelle fonction remplace mon blueprint ?", "Ouvrez une fonction pour régler ses conseils. La commande exige une autorisation distincte.",
+    fr: ["Configurer les fonctions intégrées", "Planificateur et pilotage", "Conseils intégrés",
+      "Choisir une fonction", "Ouvrez une fonction pour régler ses conseils. La commande exige une autorisation distincte.",
       "Voir les réglages", "Toutes les fonctions", "Blueprints existants", "Associés à cette pompe à chaleur", "Conseils copiés et sauvegardés",
       "Certaines associations restent à confirmer", "En attente d’un transfert sûr", "Aucun transfert sûr n’est confirmé. Cet état n’indique pas qui commande la pompe à chaleur.",
       "Nouvelle installation ?", "Rien à importer. Choisissez une fonction et commencez par le mode Conseil.", "Transfert confirmé",
       "Transfert ou restauration en cours", "État indisponible"],
-    it: ["Configura le funzioni integrate", "Funzioni e passaggio dai blueprint", "Nessun blueprint da importare per i consigli",
-      "Quale funzione sostituisce il mio blueprint?", "Apri una funzione per impostare i consigli. Il controllo richiede un’autorizzazione separata.",
+    it: ["Configura le funzioni integrate", "Pianificazione e controllo", "Consigli integrati",
+      "Scegli una funzione", "Apri una funzione per impostare i consigli. Il controllo richiede un’autorizzazione separata.",
       "Vedi impostazioni", "Tutte le funzioni", "Blueprint esistenti", "Collegati a questa pompa di calore", "Impostazioni dei consigli copiate e salvate",
       "Alcuni collegamenti restano da confermare", "In attesa di un passaggio sicuro", "Non è stato confermato un passaggio sicuro. Questo stato non indica chi controlla la pompa di calore.",
       "Nuova installazione?", "Non occorre importare nulla. Scegli una funzione e inizia dai consigli.", "Passaggio confermato",
@@ -683,7 +683,7 @@
       const effective = confirmed ? mode : mode === "off" ? "off" : "unknown";
       const featureNote = !confirmed && id !== TRIM && state ? n.notQualified : "";
       const action = canEdit ? `<button class="pc-action" type="button" data-pc-profile="${id}" aria-label="${esc(u[5] + " · " + t.names[id])}">${esc(u[5])}</button>` : "";
-      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b><small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small><small>${esc(owner)}</small>`
+      return `<li data-pc-feature="${id}">${glyph(id)}<div class="pc-grow"><b>${esc(t.names[id])}</b>${legacy(id).length ? `<small>${esc(replacedBy[FUNCTIONS.indexOf(id)])}</small>` : ""}<small>${esc(owner)}</small>`
         + (featureNote ? `<small>${esc(featureNote)}</small>` : "") + `</div><span class="pc-chip" data-native-mode="${effective}"`
         + ` title="${esc(n.mode)}">${esc(t.mode[effective] || n.unknown)}</span>${action}</li>`;
     };

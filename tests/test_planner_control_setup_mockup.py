@@ -163,6 +163,22 @@ const D = JSON.parse(fs.readFileSync(0, "utf8"));
         assert(!text.includes("blijft aan het stuur"));
         if (!c.enabled.length) assert(!text.includes("Gekoppeld aan deze warmtepomp"));
       }
+      // A new installation has no catalog, blueprint entity, editor or migration.
+      await p.evaluate(({control}) => {
+        const card = document.querySelector("daikin-planner-card"), hass = card.hass, old = hass.states[control];
+        const native_control = {mode:"off",phase:"monitoring",settings_status:"ready",features:[],
+          preferences:{imported:0,deferred:{}},migration_phases:{},planner_api:1,field_api:1};
+        window.calls = [];
+        card.hass = {...hass,states:{...hass.states,[control]:{...old,state:"manual",
+          last_updated:"2026-12-17T22:00:00Z",attributes:{native_control}}}};
+      }, D);
+      await p.getByText("Kies een functie",{exact:true}).waitFor();
+      assert.equal(await p.locator("[data-pc-feature]").count(),8);
+      assert.equal(await p.locator('[data-pc-disclosure="legacy"],[data-pc-blueprint],[data-pc-handoff]').count(),0);
+      await edit.click();
+      await editor.getByRole("heading", {name:"Comfortbijsturing",exact:true}).waitFor();
+      assert.equal(await p.evaluate(() => calls.some(m => m.type.startsWith("blueprint/") ||
+        m.type === "daikin_cycle_ml/planner_automation")),false);
       assert.deepEqual(errors,[]);
       await p.close();
     }
