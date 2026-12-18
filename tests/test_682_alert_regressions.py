@@ -132,13 +132,22 @@ async def test_removed_source_dispatches_stale_alert_and_recovers(hass, monkeypa
     for entity_id in source_ids:
         hass.states.async_remove(entity_id)
     with monkeypatch.context() as patch:
-        patch.setattr(time, "time", lambda: healthy.last_success_ts + 125.0)
+        now = [healthy.last_success_ts + 125.0]
+        patch.setattr(time, "time", lambda: now[0])
+        outage_clock = MagicMock(wraps=time)
+        outage_clock.monotonic.side_effect = lambda: now[0]
+        patch.setattr(co, "time", outage_clock)
         c.data = await c._async_update_data()
         assert c.data.last_success_ts == healthy.last_success_ts
         assert c.data.state == "running"
         assert c.detector.snapshot() == detector_before
         assert c._last_runtime_tick_ts == c.data.last_sample_ts
         assert _is_source_stale(c.data, c)
+        c._emit_alert.assert_not_awaited()
+        now[0] += 120
+        c.data = await c._async_update_data()
+        c._emit_alert.assert_not_awaited()
+        now[0] += 1
         c.data = await c._async_update_data()
         assert [call.args[0].alert_type for call in c._emit_alert.await_args_list] == ["source_stale"]
 
@@ -296,7 +305,13 @@ async def test_outage_cancels_stale_retry_on_recovery_without_retrying_other_ale
     source_ids = (c.source_entity,)
     await c._async_dispatch_alerts(co.DataSnapshot(last_success_ts=clock, source_entity_ids=source_ids))
     c.hass.states.get.return_value = None
-    now[0] += 125
+    outage_clock = MagicMock(wraps=time)
+    outage_clock.monotonic.side_effect = lambda: now[0]
+    monkeypatch.setattr(co, "time", outage_clock)
+    now[0] += 1
+    await c._async_dispatch_alerts(co.DataSnapshot(last_success_ts=clock), source_only=True)
+    assert c._dispatch_notify.await_count == 1  # No outage before the observation window.
+    now[0] += 121
     await c._async_dispatch_alerts(co.DataSnapshot(last_success_ts=clock), source_only=True)
     assert c._dispatch_notify.await_count == 2  # initial short run + initial stale only
 
