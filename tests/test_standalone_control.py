@@ -77,8 +77,9 @@ async def test_public_legacy_permissions_are_denied(hass, tmp_path):
     try:
         tracker = entry.runtime_data.control
         auto = "automation.nc1"
-        with pytest.raises(ServiceValidationError, match="native control"):
+        with pytest.raises(ServiceValidationError) as rejected:
             await tracker.async_set_active(auto, True, False)
+        assert rejected.value.translation_key == "native_only"
         assert not tracker._advice_bound({"automation": auto})
         gate = control.control_summary(entry.runtime_data)["act_gate"][auto]
         assert gate["allowed"] is False and gate["reasons"] == ["native_only"]

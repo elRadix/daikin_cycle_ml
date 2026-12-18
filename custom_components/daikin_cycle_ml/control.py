@@ -1207,7 +1207,7 @@ class ControlTracker:
         """Turn a blueprint instance on or off; on: optionally turn off what conflicts."""
         inst = self._instances()
         if active and registered(self.hass, automation):
-            raise ServiceValidationError("DCM v2 uses native control. Open Planner to review control settings.")
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="native_only")
         if automation not in inst:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_a_blueprint",
                                          translation_placeholders={"entity": automation})
