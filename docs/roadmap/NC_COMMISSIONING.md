@@ -51,8 +51,10 @@ device feedback remains required in addition to the electrical power meter.
 
 [Preheating and hot water](../EMHASS_BRIDGE.md#preheat-before-the-room-gets-cold)
 are separate opt-ins. Test the cool half of the comfort band under Comfort
-Trim. For Smart Hot Water Extra, verify the ESPAltherma v2 temporary target
-and its return under separate ownership. Do not start a trim handoff while
+Trim. For Smart Hot Water Extra, verify both directions of the P1/P2 boost
+switch, Onecta performance mode or ESPAltherma v2 temporary RAM target under
+separate ownership. P1/P2 and Onecta also require a verified device-enforced
+[boost limit](NC_DEVICE_REPORTS.md#measurement-contract). Do not start a trim handoff while
 a tank command still needs confirmation or recovery. Both paths retain
 all nine gates. Container replay cannot qualify a physical installation.
 

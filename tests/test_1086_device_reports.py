@@ -20,8 +20,8 @@ from tests.test_1086_live_routes import site, MILD, HOT, SUN
 from tests.test_1086_live_provider import BUDGET, P12, V2, call, pilot
 
 
-async def reporter(hass, tmp_path, freezer, name):
-    s = await site(hass, tmp_path, freezer, name)
+async def reporter(hass, tmp_path, freezer, name, mode="act"):
+    s = await site(hass, tmp_path, freezer, name, mode)
     connect(s)
     ready(s, name)
     s.owner.proofs.clear()
@@ -66,7 +66,7 @@ async def wire(hass, tmp_path, s, name, entry_id):
     s.save = lambda: s.path.write_text(json.dumps({s.scope["binding"]: s.pin}))
 
     async def packet(sequence, value=None, **kw):
-        unit = {"quiet_mode":"state", "target":"°C", "offset":"K"}[s.scope["role"]]
+        unit = {"switch":"state", "performance":"state", "quiet_mode":"state", "target":"°C", "offset":"K"}[s.scope["role"]]
         data = dict(channel=await call(), sequence=sequence, measured=time.time(), cached=False,
                     rows=[[unit, s.live.conditions.readings[0] if value is None else value]],
                     exclusive=True, permitted=True, reserve=120, disinfection_clear=True, settled=False,

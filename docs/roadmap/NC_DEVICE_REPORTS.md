@@ -79,10 +79,23 @@ measurement time even if HA receives its feedback later.
 | `sequence`, `measured` | Strictly increasing positive integer per feature and increasing UTC Unix seconds, at most 120 seconds old |
 | `cached` | Must be false. Exclude retained messages and command acknowledgements upstream. |
 | `rows` | One pair per target in scope order. Use `["K", 0.5]` for offsets, `["°C", 51]` for absolute targets, or `["state", value]` for modes and schedule objects. |
+| `boost_limit_c` | For EMHASS Smart Hot Water Extra on P1/P2 and Onecta only. Signed numeric device-enforced boost ceiling in °C. Omit if unknown to block new boosts. |
 | `exclusive`, `permitted`, `reserve` | Actual exclusive ownership, current permission and remaining integer write capacity |
 | `disinfection_clear`, `settled` | Current protection and settling checks, false if unknown |
 | `release`, `rollback` | Explicit release and recovery signals, normally false |
 | `curve_request`, `last_sync` | Curve request string and last synchronization time in Unix seconds. Use an empty string and zero when inapplicable. |
+
+For [EMHASS tank control](../EMHASS_BRIDGE.md#heat-the-tank-during-an-emhass-interval),
+report one state pair. The P1/P2 `switch` route uses `["state", "off"]`
+or `["state", "on"]` from the received bus value. The Onecta `performance`
+route uses `["state", "heat_pump"]` or `["state", "performance"]` from a new
+gateway poll. The normal Onecta state update after a write is optimistic.
+Use only a measured, locally enforced maximum for the active boost program.
+Never derive `boost_limit_c` from the requested plan, observed tank temperature
+or a normal reheat target. Stock mode selection alone does not provide it.
+A changed limit invalidates the previous request. Keep reporting the actual
+mode if the limit becomes unknown so NCO can request a verified return.
+
 
 The helper removes `binding` and `source` after comparison and adds
 the complete discovery result as `channel`. It signs the byte prefix
@@ -243,9 +256,9 @@ upstream revisions before it runs control commands in an isolated HA instance.
 
 | Backend | Executed upstream code | Simulated boundary |
 | --- | --- | --- |
-| [P1P2MQTT v0.9.58rc34](https://github.com/Arnold-n/P1P2MQTT/tree/56fa520da628e480125ab091a955b59ac53c95c3) | Daikin E heating deviation command template in HA and compiled sign/magnitude decoder | MQTT transport, bus and hydro unit |
+| [P1P2MQTT v0.9.58rc34](https://github.com/Arnold-n/P1P2MQTT/tree/56fa520da628e480125ab091a955b59ac53c95c3) | Daikin E heating deviation command template in HA, compiled sign/magnitude decoder and DHW switch payload definitions | MQTT transport, bus and hydro unit |
 | [ESPAltherma v2.0.0-beta.42](https://github.com/raomin/ESPAltherma/tree/8370a461fb41dc92ab72918554c180c334b0de25) | Compiled CurveControl, RAM-only limits and writes on profile 18002904 | Upstream FakeUnit, two RAM points read separately from the request |
-| [Onecta 6.2.4](https://github.com/jwillemsen/daikin_onecta/tree/dc31c53823226a28fa588366d0af4187f7c32e50) | DaikinSetpointNumber and daikin-onecta 0.7.11 typed PATCH and GET | In-memory HTTP resource based on the Altherma fixture |
+| [Onecta 6.2.4](https://github.com/jwillemsen/daikin_onecta/tree/dc31c53823226a28fa588366d0af4187f7c32e50) | DaikinSetpointNumber, DaikinWaterTank and daikin-onecta 0.7.11 typed PATCH and GET | In-memory HTTP resource based on the Altherma fixture |
 
 For a local run, use a fresh Python environment with g++ and uv. Set
 `NCO_UPSTREAM` to a directory containing clean checkouts named `P1P2MQTT`,

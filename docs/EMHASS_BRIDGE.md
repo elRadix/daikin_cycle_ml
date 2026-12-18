@@ -91,7 +91,7 @@ and maximum temperatures. Ambiguous or missing limits can leave a plan unverifie
 | **Restrict native control** | Leave off for initial testing. Unavailable in Monitor. An optional check can veto an already authorized native trim. It cannot grant permission to control the pump. [How the check works](#check-the-result-before-enabling-native-restrictions) |
 | **Follow EMHASS with NCO feedback** | Optional. Requires the restriction above and a live power sensor. [Check requirements and behavior](#optional-closed-loop-heating). |
 | **Preheat inside the comfort band** | Off by default. Requires NCO feedback and a matched temperature forecast. Allows a 1 K trim below your room target. |
-| **Follow EMHASS hot water slots** | Off by default. Requires Enrich, Include hot water and Restrict native control. Use the qualified ESPAltherma v2 Extra profile. |
+| **Follow EMHASS hot water slots** | Off by default. Requires Enrich, Include hot water and Restrict native control. Use a [qualified Extra profile](#heat-the-tank-during-an-emhass-interval) for P1/P2, Onecta or ESPAltherma v2. |
 | **Dedicated heat pump power** | Select the measured W or kW sensor from the same device as the energy meter. Leave empty when feedback is off. |
 
 ### 5. Review and save
@@ -266,17 +266,46 @@ Thermal inertia can still cause overshoot.
    The tank plan shows electrical watts. A tank-only interval must match the
    reviewed forecast, include at least 0.1 kWh and have at least a minute left.
    Missing or mixed plans block the boost, including fallback to a local boost.
-3. In **Control**, use the qualified **Smart Hot Water → Extra** profile on
-   ESPAltherma v2 with a temporary RAM target. Start with **Ask**. No tank
-   writes are available through this option on P1/P2, Onecta or ESPAltherma v1.
-   Reserve, fresh tank readings, disinfection clearance, peak protection,
-   independent readback and all nine NCO gates still apply.
-4. For example, a 51 °C target with a 5 K boost and an EMHASS target of
-   54 °C can rise to 54 °C. The device maximum, solver maximum and 60 °C
-   cap also apply. NCO requests restoration to 51 °C when the tank reaches
-   the temporary target, the window expires, the plan changes or evidence
-   is lost. Verify both readings in **Control**. Ask needs separate approval
-   for the return. The same interval cannot trigger another boost.
+3. In **Control**, check the imported **Smart Hot Water → Extra** profile.
+   Start with **Ask**. Use **Auto** with a single unambiguous supported
+   endpoint or choose the method below. Leave the optional entity overrides
+   empty. Check that the selected device and independent feedback channel
+   are paired with this installation.
+4. Verify the proposed change, readback and return in **Control**. Ask needs
+   separate approval for the return. Act requests restoration automatically.
+   A changed plan, expired interval or lost plan also ends the request.
+   The same interval cannot trigger another boost.
+
+| Connection | Method | What NCO can change | When it returns |
+|---|---|---|---|
+| P1/P2 MQTT | Switch | Turn the paired DHW boost switch from off to on | Turn that switch off |
+| Onecta | Performance | Change the water heater from `heat_pump` to `performance` | Restore `heat_pump` |
+| ESPAltherma v2 | Target | Temporarily raise the RAM target within device and plan limits | Restore the previous target |
+
+**P1/P2 and Onecta** accept a boost command without a temperature argument.
+The [independent gateway](roadmap/NC_DEVICE_REPORTS.md#measurement-contract)
+must report the actual device-enforced boost limit in `boost_limit_c`.
+A normal tank setpoint or a forecast cannot establish this limit. If the
+gateway cannot confirm it, keep monitoring. The checkbox alone cannot
+enable physical writes. A limit above the lower of the EMHASS target,
+solver maximum and 60 °C blocks the request. With a 52 °C boost limit,
+NCO requests a return at 49 °C to allow for residual heat. Actual temperature
+may continue to rise. NCO never changes the configured boost limit.
+
+- **P1/P2** needs a live write budget with room for both writes above the
+  configured minimum. NCO leaves an already active boost alone.
+- **Onecta** needs both operation modes available on the water heater.
+  NCO leaves a switched-off heater or existing boost alone. The integration
+  can display the requested mode before a fresh cloud poll confirms it.
+  Do not count this display as readback. Neither route edits schedules.
+- **ESPAltherma v2** can raise a 51 °C target with a 5 K boost to 54 °C when
+  the plan caps it there. NCO requests restoration to 51 °C at that target.
+  ESPAltherma v1 has no supported write route here.
+
+Reserve, fresh tank readings, disinfection clearance, peak protection,
+independent readback and all nine NCO gates still apply. If the device or
+the gateway goes offline, check the tank locally. A requested return can
+remain pending until fresh evidence is available.
 
 **Choose one control owner.** Both options can appear in the plan. While
 Comfort Trim owns the installation, Smart Hot Water cannot write. Finish

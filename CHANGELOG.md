@@ -9,7 +9,8 @@ All notable changes to this project are documented here. The format is based on
 
 - Opt in to [EMHASS preheating and hot water](docs/EMHASS_BRIDGE.md#preheat-before-the-room-gets-cold)
   through NCO. Comfort Trim can act below the room target inside the band.
-  Smart Hot Water Extra can follow a tank-only plan on ESPAltherma v2.
+  Smart Hot Water Extra can follow a tank-only plan on ESPAltherma v2,
+  P1/P2 and Onecta. Mode-based boosts require a verified device limit.
   Both remain off by default and require separate native ownership (#656, #877, #1086).
 
 - Optional [EMHASS power feedback](docs/EMHASS_BRIDGE.md#optional-closed-loop-heating)

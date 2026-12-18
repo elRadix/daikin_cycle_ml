@@ -58,6 +58,7 @@ class Report:
     rollback: bool = False
     measured: float = 0
     drills: tuple[tuple[str, float], ...] = ()
+    boost_limit_c: float | None = None
 
 
 @dataclass(frozen=True)
@@ -161,7 +162,8 @@ class FieldProvider:
         editor = Managed(sample.owner, item.entry, item.instance, adapter.scope, encode(adapter.config),
                          item.digest) if sample.owner else None
         return Qualification(route.binding, expires, True, True, True, True, report.permitted,
-                             report.reserve, readiness=True, ram_only=auth.ram_only is True,
+                             boost_limit_c=report.boost_limit_c,
+                             reserve=report.reserve, readiness=True, ram_only=auth.ram_only is True,
                              disinfection_clear=report.disinfection_clear is True, split_hybrid=auth.split_hybrid is True,
                              curve_request=report.curve_request, last_sync=report.last_sync,
                              settled=report.settled is True, release=report.release is True,

@@ -37,6 +37,7 @@ class Conditions:
     day: dict[str, Any] = field(default_factory=dict)
     move: dict[str, Any] = field(default_factory=dict)
     tank_request: str = ""
+    boost_limit_c: float | None = None
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,18 @@ def plan(item: FeatureCopy, state: Conditions, now: float) -> tuple[Change, ...]
     if name == HOT:
         if not state.reserve_clear or not state.disinfection_clear:
             return ()
+        if state.role in ("switch", "performance"):
+            chance = state.slot
+            if (not supported(item, state) or not state.tank_request or not chance
+                    or not chance.verified or not chance.peak_clear or chance.kind != "boost"
+                    or (chance.backend, chance.role) != (state.backend, state.role)
+                    or not chance.start <= now <= chance.end - 60 or chance.maximum != state.boost_limit_c):
+                return ()
+            if state.role == "switch" and old == "off":
+                return (Change(target, old, "on", "switch"),)
+            if state.role == "performance" and old == "heat_pump":
+                return (Change(target, old, "performance", "water_heater.set_operation_mode", "operation_mode"),)
+            return ()
         if p["strategy"] == "move":
             if state.backend != "onecta" or domain not in ("water_heater", "climate") or not state.move:
                 return ()
@@ -159,7 +172,9 @@ def supported(item: FeatureCopy, c: Conditions) -> bool:
     if item.feature == HOT:
         if p["strategy"] == "move":
             return c.backend == "onecta" and c.role == "schedule" and target.startswith("water_heater.")
-        return (c.backend == "espaltherma_v2" and c.role == "target" and p["method"] in ("auto", "target")
-                and target.startswith("number."))
+        return (item.version == "1.1.5" and p["strategy"] == "extra" and p["method"] in ("auto", c.role)
+                and (c.backend, c.role, target.split(".")[0]) in {
+                    ("espaltherma_v2", "target", "number"), ("p1p2", "switch", "switch"),
+                    ("onecta", "performance", "water_heater")})
     return (p["method"] in ("auto", c.role) and (c.backend, c.role, target.split(".")[0]) in
             {("onecta", "offset", "number"), ("onecta", "room", "climate"), ("p1p2", "offset", "climate")})

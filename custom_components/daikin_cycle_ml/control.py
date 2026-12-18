@@ -173,7 +173,7 @@ SCHEMA_SET_ACTIVE = vol.Schema({
 
 
 
-def _target(bp: str, inputs: Mapping[str, Any], controls: Mapping[str, Any]) -> Any:
+def _target(bp: str, inputs: Mapping[str, Any], controls: Mapping[str, Any], *, performance: bool = False) -> Any:
     """Resolve the same primary control target as the official writing blueprints."""
     p1p2 = controls.get("p1p2") or {}
     onecta = controls.get("onecta") or {}
@@ -200,15 +200,15 @@ def _target(bp: str, inputs: Mapping[str, Any], controls: Mapping[str, Any]) -> 
                    "climate": room, "power_limit": (controls.get("espaltherma_v2") or {}).get("power_limit")}
         return inputs.get("control_entity") or targets.get(method)
     if bp in ("smart_hot_water", "solar_boost", "cheap_hours_preheat"):
-        return _beta_target(bp, inputs, controls)
+        return _beta_target(bp, inputs, controls, performance=performance)
     return None
 
 
-def _beta_target(bp: str, inputs: Mapping[str, Any], controls: Mapping[str, Any]) -> Any:
+def _beta_target(bp: str, inputs: Mapping[str, Any], controls: Mapping[str, Any], *, performance: bool = False) -> Any:
     """The same auto order as the beta blueprints' ``method`` / ``entity``
     (M7.5, with #683): hot water boost or target, the water offset, the
-    room climate. Performance mode (needs the live operation list) is left
-    to an explicit control entity."""
+    room climate. Reserve the possible Extra performance endpoint for
+    ownership checks. Execution also needs the live operation list."""
     if inputs.get("control_entity"):
         return inputs["control_entity"]
     p1p2, esp = controls.get("p1p2") or {}, controls.get("espaltherma_v2") or {}
@@ -216,9 +216,13 @@ def _beta_target(bp: str, inputs: Mapping[str, Any], controls: Mapping[str, Any]
     method = inputs.get("method", "auto")
     by_method = {"switch": p1p2.get("dhw_boost") or esp.get("dhw_boost"), "target": esp.get("dhw_target"),
                  "offset": p1p2.get("lwt_offset") or onecta.get("lwt_offset"), "room": onecta.get("room_climate")}
+    # Smart Hot Water has no other fallback. Reserve its endpoint even
+    # while offline. Solar Boost can fall back to a space heating channel.
+    extra = bp == "smart_hot_water" and inputs.get("strategy") == "extra"
+    by_method["performance"] = onecta.get("dhw") if extra or (bp == "solar_boost" and (performance or method == "performance")) else None
     if method != "auto":
         return by_method.get(method)
-    order = {"smart_hot_water": ("switch", "target"), "solar_boost": ("switch", "target", "offset", "room"),
+    order = {"smart_hot_water": ("switch", "target", "performance"), "solar_boost": ("switch", "target", "performance", "offset", "room"),
              "cheap_hours_preheat": ("offset", "room")}[bp]
     if bp != "cheap_hours_preheat" and not p1p2.get("dhw_boost"):
         order = ("target", "switch", *order[2:])      # the YAML: P1/P2 boost, then the ESP target, then the ESP boost
@@ -266,7 +270,11 @@ def discover_instances(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
             # Only a verified omission allows the same default as the YAML.
             sensor = (inputs.get("dcm_sensor") or default_sensor) if supplied is not None else ""
             attrs = sensors.get(sensor, {})
-            target = _target(name, inputs, attrs.get("controls") or {})
+            controls = attrs.get("controls") or {}
+            heater = (controls.get("onecta") or {}).get("dhw")
+            live_heater = hass.states.get(heater) if heater else None
+            modes = live_heater.attributes.get("operation_list") if live_heater else None
+            target = _target(name, inputs, controls, performance=isinstance(modes, (tuple, list)) and "performance" in modes)
             physical_units = units.get(target) or set()
             entry_id = attrs.get("configured_entry_id")
             unit_id = next(iter(physical_units)) if len(physical_units) == 1 else (

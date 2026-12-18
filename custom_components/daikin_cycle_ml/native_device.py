@@ -142,6 +142,11 @@ def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -
     require(type(sequence) is int and sequence > field.high.get(name, 0), "replayed_report")
     # A newer authenticated contradiction must invalidate the previous authorization.
     try:
+        # A mode command cannot encode a temperature. Only a fresh, signed
+        # report of the device-enforced boost limit can bound such a request.
+        limit = packet.pop("boost_limit_c", None)
+        require(limit is None or (name == "smart_hot_water" and route.role in ("switch", "performance")
+                                  and type(limit) in (float, int) and 0 < limit <= 90), "invalid_boost_limit")
         drills = packet.pop("drills", {})
         require(isinstance(drills, dict) and set(drills) <= {"override", "outage", "restart", "stop", "edit_refused"}
                 and all(type(t) in (float, int) and 0 < t <= packet["measured"] for t in drills.values()),
@@ -163,7 +168,7 @@ def ingest(runtime: Any, name: str, msg: dict[str, Any], pins: dict[str, Any]) -
                          pin["rollout"], ram_only=pin.get("ram_only") is True,
                          split_hybrid=pin.get("split_hybrid") is True, retirement=pin.get("retirement") is True)
         report = Report(auth, sequence, observed, route.sensors, unpack(route, packet["rows"]),
-                        reserve=min(pin["reserve"], packet["reserve"]), measured=measured, drills=tuple(drills.items()),
+                        boost_limit_c=limit, reserve=min(pin["reserve"], packet["reserve"]), measured=measured, drills=tuple(drills.items()),
                         curve_request=packet["curve_request"], last_sync=packet["last_sync"],
                         **{k: packet[k] for k in FLAGS})
         field.pins[name] = route.binding, digest(encode(pin))

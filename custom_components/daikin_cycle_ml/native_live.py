@@ -53,6 +53,7 @@ class Qualification:
     rollback: bool = False
     retire: bool = False
     editor: Editor | None = None
+    boost_limit_c: float | None = None
 
 
 @dataclass(frozen=True)
@@ -146,7 +147,7 @@ class Live:
                    or {name, other} == {ROOM, MILD}) for other, peer in self.routes.items()):
                 ports.pop(name, None)
                 errors[name] = "resource_in_use"
-            if errors.get(name) in ("feedback_disagrees", "untrusted_feedback", "competing_owner",
+            if errors.get(name) in ("unsupported_operation", "feedback_disagrees", "untrusted_feedback", "competing_owner",
                                    "resource_in_use", "source_changed_or_busy", "loaded_source_changed"):
                 self.proofs.pop(route.binding, None)
                 self.field.samples.pop(name, None)
@@ -249,7 +250,7 @@ class Adapter:
             observed = frame.observed
         frame = replace(frame, observed=min(frame.observed, observed, observed_device))
         c = Conditions(frame, route.backend, route.role, route.targets, values,
-                       day=getattr(coordinator, "day_plan", None) or {}, settled=proof.settled,
+                       boost_limit_c=proof.boost_limit_c, day=getattr(coordinator, "day_plan", None) or {}, settled=proof.settled,
                        disinfection_clear=proof.disinfection_clear, split_hybrid=proof.split_hybrid,
                        curve_request=proof.curve_request, days_since_sync=int((now-proof.last_sync)/86400))
         require(supported(item, c) and (route.role != "target" or proof.ram_only), "unsupported_mapping")

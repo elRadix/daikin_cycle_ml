@@ -72,6 +72,8 @@ async def site(hass, tmp_path, freezer, name=ROOM, mode="act", move=False):
     def publish(readings):
         for t, sensor, v in zip(c.targets, s.sensors, readings, strict=True):
             attrs = {"min": -10 if name != HOT else 30, "max": 10 if name != HOT else 60}
+            if c.role == "performance":
+                attrs = {"operation_list": ["off", "heat_pump", "performance"], "supported_features": 2}
             hass.states.async_set(t, "heat" if move else str(v), attrs, force_update=True)
             if t != sensor:
                 meta = {"unit_of_measurement": "K" if name in (PRICE, SUN) else "°C"}
@@ -81,6 +83,8 @@ async def site(hass, tmp_path, freezer, name=ROOM, mode="act", move=False):
     s.publish = publish
     publish(c.readings)
     channel = {ROOM:"room_climate", SUN:"lwt_offset", PRICE:"lwt_offset", MILD:"quiet_mode", HOT:"dhw_target"}
+    if name == HOT and c.role in ("switch", "performance"):
+        channel[HOT] = "dhw_boost" if c.role == "switch" else "dhw"
     controls = {c.backend: {channel.get(name, "unused"): c.targets[0], "write_budget":"number.budget",
                             **{"curve_1_0"+str(i):t for i,t in enumerate(c.targets)}}}
     auto = dict(room_c=c.frame.room_c, outdoor_c=12, running=True, run_min=90, defrost=False, curve_learning=name == GUARD,

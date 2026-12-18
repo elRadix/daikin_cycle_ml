@@ -291,3 +291,12 @@ async def test_removal(hass, tmp_path, freezer, name, monkeypatch, evidence):
     evidence(backend, removal=removal)
     del site.owner.field.owners[binding]
     assert (await status())["status"] == "NO-GO"
+
+
+@pytest.mark.parametrize("backend", ["p1p2", "onecta"])
+async def test_emhass_tank_backend(hass, tmp_path, freezer, monkeypatch, backend):
+    from tests.ha_upstream_devices import BusTank, CloudTank
+    from tests.test_emhass_loop import exercise_tank_mode
+
+    device = await hass.async_add_executor_job(BusTank if backend == "p1p2" else CloudTank, tmp_path)
+    await exercise_tank_mode(hass, tmp_path, freezer, monkeypatch, backend, "act", device)
