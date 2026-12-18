@@ -47,6 +47,14 @@ All notable changes to this project are documented here. The format is based on
 - Keep a pending EMHASS refresh from recreating deleted history after
   disconnecting the integration (#1310).
 
+- Restart mode-change debounce after telemetry gaps and do not count auxiliary
+  heating or defrost time from before a cycle segment began (#1313).
+- Retry cumulative green attribution when a configured PV meter is missing
+  during an active heat-pump hour. Measured zero still counts (#1315).
+- Release the failed entry’s database and scheduled jobs when platform setup
+  fails after its initial refresh. Unmount entities already forwarded to Home
+  Assistant without disturbing other entries (#1317).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed

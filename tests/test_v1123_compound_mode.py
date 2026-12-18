@@ -151,7 +151,7 @@ def test_to_dict_includes_pending_fields():
     assert snap["pending_mode_since"] == 130.0
 
 
-def test_restore_roundtrip_preserves_pending_and_split():
+def test_restore_roundtrip_restarts_pending_debounce_on_first_observation():
     d1 = CycleDetector()
     d1.update(_rps({ATTR_IU_OPERATION_MODE: OP_MODE_HEATING}), now=100.0)
     d1.update(_rps({ATTR_IU_OPERATION_MODE: "Heating + DHW"}), now=130.0)
@@ -161,7 +161,11 @@ def test_restore_roundtrip_preserves_pending_and_split():
     assert d2.state == STATE_RUNNING
     assert d2._pending_mode == "dhw"
     assert d2._pending_mode_since == 130.0
-    record = d2.update(_rps({ATTR_IU_OPERATION_MODE: "Heating + DHW"}), now=200.0)
+    sample = _rps({ATTR_IU_OPERATION_MODE: "Heating + DHW"})
+    assert d2.update(sample, now=200.0) is None
+    assert d2.snapshot()["mode"] == "heating"
+    assert d2._pending_mode_since == 200.0
+    record = d2.update(sample, now=260.0)
     assert record is not None
     assert record["mode"] == "heating"
     assert d2.snapshot()["mode"] == "dhw"

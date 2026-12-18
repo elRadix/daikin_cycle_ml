@@ -142,5 +142,5 @@ async def test_green_from_the_recorder(hass: HomeAssistant, monkeypatch: pytest.
     hass.config.components.add("recorder")
     m = {"heat_pump": "sensor.hp", "solar": ["sensor.pv"], "export": []}
     got = await es.green_by_day(hass, m, ["2026-12-01", "2026-12-02", "2026-12-03"], dt.UTC)
-    assert got == {"2026-12-01": 1.5, "2026-12-02": 0.0, "2026-12-03": None}
+    assert got == {"2026-12-01": 1.5, "2026-12-02": None, "2026-12-03": None}
     assert await es._hourly(hass, [], d0, d0) == {}

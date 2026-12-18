@@ -312,8 +312,10 @@ class CycleDetector:
         return self._state
 
     def interrupt_interval(self) -> None:
-        """Keep the open run but assign no BUH/defrost time across a source gap."""
+        """Keep the open run, without carrying elapsed time or debounce evidence."""
         self._previous_tick_ts = None
+        self._pending_mode = None
+        self._pending_mode_since = 0.0
 
     def snapshot(self) -> dict[str, Any]:
         return {
@@ -659,6 +661,9 @@ class CycleDetector:
         # #421: time this sample stands for (a gap > 5 min counts nothing)
         gap = now - prev_seen if prev_seen is not None else 0.0
         self._tick_dt = gap if 0.0 < gap <= MAX_TICK_GAP_S else 0.0
+        if prev_seen is None or gap < 0 or gap > MAX_TICK_GAP_S:
+            self._pending_mode = None
+            self._pending_mode_since = 0.0
         self._now = now
         """Process one sample. Returns cycle record on close, else None.
 
@@ -764,6 +769,7 @@ class CycleDetector:
                 self._continued = self._cap_continuation_ts is not None
                 self._cap_continuation_ts = None
                 self._mode = self._classify_mode(attrs)
+                self._tick_dt = 0.0
                 self._accumulate(attrs)
                 self._record_boiler_sample(
                     active=boiler_active,
@@ -782,6 +788,7 @@ class CycleDetector:
                 self._start_ts = now
                 self._continued = True
                 self._mode = mode
+                self._tick_dt = 0.0
             # The confirming sample belongs to the new segment, just like
             # its other measurements. Close the prior segment first.
             self._record_boiler_sample(

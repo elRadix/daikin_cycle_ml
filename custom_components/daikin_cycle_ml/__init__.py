@@ -377,13 +377,39 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
             _LOGGER.exception('Failed to setup alert persistence')
         await coordinator.async_config_entry_first_refresh()
     except (Exception, asyncio.CancelledError):
-        # HA retries setup failures without calling async_unload_entry.
-        db = coordinator.db
-        coordinator.db = None
-        if db is not None:
-            await asyncio.shield(_async_close_database(db))
+        await asyncio.shield(_async_rollback_entry_setup(coordinator))
         raise
     entry.runtime_data = coordinator
+    try:
+        await _async_finish_entry_setup(hass, coordinator, entry)
+    except (Exception, asyncio.CancelledError):
+        # HA executes registered unload callbacks, but does not call
+        # async_unload_entry when setup fails after the first refresh.
+        object.__delattr__(entry, "runtime_data")
+        await asyncio.shield(_async_rollback_entry_setup(coordinator))
+        raise
+    return True
+
+
+async def _async_rollback_entry_setup(coordinator: DaikinCycleMLCoordinator) -> None:
+    """Stop jobs owned by a failed setup and release only its open database."""
+    _cancel_coordinator_timers(coordinator)
+    tracker = tracker_of(coordinator)
+    if tracker is not None:
+        try:
+            await tracker.async_unload()
+        except Exception:
+            _LOGGER.exception("Failed to remove control tracker after setup failure")
+    db = coordinator.db
+    coordinator.db = None
+    if db is not None:
+        await _async_close_database(db)
+
+
+async def _async_finish_entry_setup(
+    hass: HomeAssistant, coordinator: DaikinCycleMLCoordinator, entry: DaikinCycleMLConfigEntry,
+) -> None:
+    """Attach the entry's jobs and platforms after its first successful refresh."""
     entry.async_on_unload(
         hass.bus.async_listen_once(
             EVENT_HOMEASSISTANT_STOP,
@@ -432,14 +458,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry
     from .plan_builder import async_setup_plan  # noqa: PLC0415
     await _async_setup_db_task(entry, async_setup_plan(hass, coordinator), "day plan")  # #652
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    async_watch_trim(hass, entry)
-    if (tracker := tracker_of(coordinator)) is not None:
-        from .native_runtime import watch
-        watch(hass, entry, tracker)
+    try:
+        async_watch_trim(hass, entry)
+        if (tracker := tracker_of(coordinator)) is not None:
+            from .native_runtime import watch
+            watch(hass, entry, tracker)
+    except (Exception, asyncio.CancelledError):
+        # The platforms already own entities and coordinator listeners. Remove
+        # them before the outer rollback closes their backing database.
+        await asyncio.shield(_async_rollback_forwarded_platforms(hass, entry))
+        raise
     _LOGGER.info(
         "Daikin Cycle ML %s setup for entry %s", VERSION, entry.entry_id
     )
-    return True
+
+
+async def _async_rollback_forwarded_platforms(
+    hass: HomeAssistant, entry: DaikinCycleMLConfigEntry,
+) -> None:
+    try:
+        if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+            raise RuntimeError("platform unload refused")
+    except Exception:
+        _LOGGER.exception("Failed to unload forwarded platforms after setup failure")
 
 
 async def _async_setup_energy(hass: HomeAssistant, coordinator: Any, entry: Any) -> None:
@@ -466,6 +507,25 @@ async def _async_setup_db_task(entry: Any, setup: Coroutine[Any, Any, Callable[[
         entry.async_on_unload(stop)
 
 
+def _cancel_coordinator_timers(coordinator: DaikinCycleMLCoordinator) -> None:
+    """Cancel scheduled callbacks registered directly by this coordinator."""
+    for _attr in (
+        "_maintenance_unsub",
+        "_baseline_save_unsub",
+        "_kmeans_unsub",
+        "_status_update_unsub",
+        "_stooklijn_unsub",
+        "_alert_save_unsub",
+    ):
+        _unsub = getattr(coordinator, _attr, None)
+        if _unsub is not None:
+            try:
+                _unsub()
+            except Exception:  # pragma: no cover
+                _LOGGER.exception('Failed to unsub %s', _attr)
+            setattr(coordinator, _attr, None)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntry) -> bool:
     """Unload a config entry."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -484,21 +544,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: DaikinCycleMLConfigEntr
         _control = tracker_of(coordinator)  # #574
         if _control is not None:
             await _control.async_unload()
-        for _attr in (
-            "_maintenance_unsub",
-            "_baseline_save_unsub",
-            "_kmeans_unsub",
-            "_status_update_unsub",
-            "_stooklijn_unsub",
-            "_alert_save_unsub",
-        ):
-            _unsub = getattr(coordinator, _attr, None)
-            if _unsub is not None:
-                try:
-                    _unsub()
-                except Exception:  # pragma: no cover
-                    _LOGGER.exception('Failed to unsub %s', _attr)
-                setattr(coordinator, _attr, None)
+        _cancel_coordinator_timers(coordinator)
     db = getattr(coordinator, "db", None) if coordinator is not None else None
     if db is not None:
         await _async_close_database(db)
