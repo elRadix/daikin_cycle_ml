@@ -58,6 +58,9 @@ All notable changes to this project are documented here. The format is based on
   fails after its initial refresh. Unmount entities already forwarded to Home
   Assistant without disturbing other entries (#1317).
 
+- Discard late Native Control ownership and recovery updates after an
+  installation unloads (#1325).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed
