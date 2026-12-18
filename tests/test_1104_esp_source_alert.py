@@ -145,18 +145,50 @@ def test_esp_outage_excludes_cold_start_and_rebinding(hass, freezer):
     assert not c._source_stale_alert(_snap(()))
 
 
-def test_previously_usable_missing_source_needs_a_valid_age(hass, freezer):
+@pytest.mark.parametrize("source_only", [False, True])
+async def test_brief_sensor_removal_does_not_log_a_critical_outage(hass, freezer, source_only):
     c = _coord(hass)
     hass.states.async_set(PRIMARY, "Online")
     snap = _snap((PRIMARY,))
     assert not c._source_stale_alert(snap)
+    freezer.tick(126.2)
+    assert _is_source_stale(snap, c)
     hass.states.async_remove(PRIMARY)
+    await c._async_dispatch_alerts(snap, source_only=source_only)
+    freezer.tick(30)
+    hass.states.async_set(UNRELATED, "22")
+    await c._async_dispatch_alerts(snap, source_only=source_only)
+    hass.states.async_set(PRIMARY, "Online")
+    assert not c._source_stale_alert(_snap((PRIMARY,)))
+    assert not _sent(c)
+    assert not c._record_detected_alert.await_count
+
+
+def test_sustained_sensor_removal_uses_first_missing_observation(hass, freezer):
+    c = _coord(hass, SOURCE_TYPE_INDIVIDUAL)
+    for entity_id in (PRIMARY, SECONDARY):
+        hass.states.async_set(entity_id, "20")
+    assert not c._source_stale_alert(_snap((PRIMARY, SECONDARY)))
+    freezer.tick(300)
+    hass.states.async_remove(PRIMARY)
+    hass.states.async_set(SECONDARY, STATE_UNAVAILABLE)
+    assert not c._source_stale_alert(_snap(()))
     freezer.tick(120)
-    assert not c._source_stale_alert(snap)
+    assert not c._source_stale_alert(_snap(()))
     freezer.tick(1)
-    assert not c._source_stale_alert(DataSnapshot(last_success_ts=0))
-    assert not c._source_stale_alert(DataSnapshot(last_success_ts=float("nan")))
-    assert c._source_stale_alert(snap)
+    assert c._source_stale_alert(_snap(()))
+
+    # Unknown isn't proof of an outage, and it breaks the absence timer.
+    hass.states.async_set(PRIMARY, STATE_UNKNOWN)
+    assert not c._source_stale_alert(_snap(()))
+    hass.states.async_remove(PRIMARY)
+    assert not c._source_stale_alert(_snap(()))
+
+    # An explicitly unavailable state replaces the missing observation.
+    hass.states.async_set(PRIMARY, STATE_UNAVAILABLE)
+    assert not c._source_stale_alert(_snap(()))
+    freezer.tick(121)
+    assert c._source_stale_alert(_snap(()))
 
 
 @pytest.mark.parametrize("lang", ["en", "nl", "fr", "it"])

@@ -7062,12 +7062,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
     _esp_outage_scope: tuple[tuple[str, str | None, str | None], tuple[str, ...]] | None = None
 
+    _esp_missing_since: dict[str, float] | None = None
+
     def _esp_outage_alert(self, snap: DataSnapshot, threshold: float) -> bool:
         """Require missing or unavailable entities on the last usable ESP source."""
         binding = (self.source_type, getattr(self, "source_entity", None), self.individual_prefix)
         known = self._esp_outage_scope
         if known is not None and known[0] != binding:
             self._esp_outage_scope = known = None
+            self._esp_missing_since = None
         ids = snap.source_entity_ids or ()
         states = tuple(self.hass.states.get(entity_id) for entity_id in ids)
         usable = tuple(
@@ -7075,6 +7078,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             for state in states
         )
         if any(usable):
+            self._esp_missing_since = None
             if all(usable) and not snap.missing_attrs:
                 self._esp_outage_scope = (binding, ids)
             elif known is not None and not set(ids).issubset(known[1]):
@@ -7082,20 +7086,25 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             return False
         if known is None:
             return False
-        unavailable_since = []
+        now = time.time()
+        monotonic_now = time.monotonic()
+        previously_missing = self._esp_missing_since or {}
+        still_missing: dict[str, float] = {}
+        outage_ages = []
         for entity_id in known[1]:
             state = self.hass.states.get(entity_id)
             if state is None:
-                # A formerly usable entity no longer in HA is also unavailable.
-                last_ok = snap.last_success_ts
-                if not math.isfinite(last_ok) or last_ok <= 0:
-                    return False
-                unavailable_since.append(last_ok)
+                # The last measurement may predate the disappearance by hours.
+                since = previously_missing.get(entity_id, monotonic_now)
+                still_missing[entity_id] = since
+                outage_ages.append(monotonic_now - since)
             elif state.state == STATE_UNAVAILABLE:
-                unavailable_since.append(state.last_changed.timestamp())
+                outage_ages.append(now - state.last_changed.timestamp())
             else:
+                self._esp_missing_since = None
                 return False
-        return time.time() - max(unavailable_since) > threshold
+        self._esp_missing_since = still_missing
+        return min(outage_ages) > threshold
 
     def _source_stale_alert(self, snap: DataSnapshot) -> bool:
         """Keep measurement freshness separate from an outage notification."""
