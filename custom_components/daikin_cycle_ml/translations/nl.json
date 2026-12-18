@@ -895,9 +895,40 @@
       "emhass": {
         "title": "EMHASS",
         "menu_options": {
+          "emhass_existing": "Bestaande installatie · één warmtepomp",
           "emhass_test": "Verbinding testen en instellen",
           "emhass_disconnect": "Verbinding verbreken"
         }
+      },
+      "emhass_existing": {
+        "title": "Bestaande installatie · één warmtepomp",
+        "description": "DCM herkent de verwarmingslast en het interval. Je bestaande planning blijft actief.",
+        "data": {
+          "origin": "HTTPS-adres",
+          "token": "EMHASS API-token",
+          "meter": "Elektriciteitsmeter warmtepomp",
+          "dedicated_meter_confirmed": "Deze meter meet alleen deze warmtepomp",
+          "baseline": "Onafhankelijke referentiesensor (optioneel)",
+          "witness": "Sensor voor uitvoering en comfort (optioneel)",
+          "mode": "Modus",
+          "dhw": "Warm water meenemen",
+          "nco": "Lokale regeling beperken"
+        },
+        "data_description": {
+          "origin": "Gebruik het vertrouwde HTTPS-adres zonder pad. Controleer het voorgestelde adres voordat je het token invoert.",
+          "token": "Gebruik het EMHASS-token van minstens 16 tekens. Gebruik geen Home Assistant-token.",
+          "meter": "Kies een oplopende energiemeter in Wh of kWh. Een meting per minuut of vaker geeft de beste schatting.",
+          "dedicated_meter_confirmed": "Sluit de hoofdmeter, zonnepanelen en batterij uit.",
+          "baseline": "Enkel voor geverifieerde besparingen. Kies de onafhankelijke voorspelling van vóór het interval of laat beide studievelden leeg.",
+          "witness": "Combineer met de referentie om achteraf de uitvoering, het comfort en het tarief te controleren.",
+          "mode": "Monitor leest plannen. Enrich levert geleerde waarden aan een planning die je één keer koppelt.",
+          "dhw": "Alleen voor één bevestigd sanitair warmwatervat in Enrich.",
+          "nco": "Sta alleen goedgekeurde correcties toe die bij het plan passen. Zonder gegevens worden nieuwe correcties geblokkeerd."
+        }
+      },
+      "emhass_review": {
+        "title": "Warmtepomp controleren",
+        "description": "{origin} · {meter}\n\nModus: {mode} · NCO: {nco}\n\n`{mapping}`\n\nHuidige en voorgestelde waarden\n\n`{changes}`"
       },
       "emhass_test": {
         "title": "Verbinding testen en instellen",
@@ -939,13 +970,14 @@
     "error": {
       "invalid_profile": "Deze waarden zijn niet opgeslagen: {problem}",
       "trim_limits": "Controleer de stapgrootte en zorg dat de minimale aanvoertemperatuur niet hoger is dan de maximale.",
+      "emhass_shared_failed": "Controleer HTTPS, meter en de opgeslagen warmtepomp. Enrich vereist een geleerd model.",
       "emhass_mapping": "Het huidige EMHASS-plan komt niet overeen met deze instelling.",
       "emhass_failed": "Controleer HTTPS-adres, token, EMHASS 0.20.0, aparte meter en instellingen. Synchronisatie vereist een aparte optimizer met last 0 en stappen van 30 minuten."
     },
     "abort": {
       "trim_unavailable": "Geen overeenkomende P1/P2-kopie beschikbaar. Bekijk de comfortcorrectie in Planner en controleer of de oorspronkelijke automatisering en de bridge nog beschikbaar en ongewijzigd zijn.",
       "trim_changed": "De kopie kon niet worden gecontroleerd of opgeslagen. Open de voorkeuren opnieuw en controleer de huidige instellingen.",
-      "emhass_changed": "De meter is gewijzigd. Start opnieuw."
+      "emhass_changed": "Instellingen gewijzigd · controleer verbinding"
     }
   },
   "entity": {
@@ -1726,6 +1758,28 @@
         "entry_id": {
           "name": "Configuratie-item",
           "description": "Configuratie-item-ID. Optioneel bij één warmtepomp."
+        }
+      }
+    },
+    "emhass_runtime": {
+      "name": "EMHASS-verzoek voorbereiden",
+      "description": "Geeft het verzoek met gecontroleerde verwarmingswaarden terug zonder een taak te starten.",
+      "fields": {
+        "entry_id": {
+          "name": "DCM-item-ID",
+          "description": "DCM-item-ID."
+        },
+        "action": {
+          "name": "Optimalisatieactie",
+          "description": "Optimalisatieactie."
+        },
+        "payload": {
+          "name": "Oorspronkelijk verzoek",
+          "description": "Oorspronkelijk verzoek."
+        },
+        "rollback": {
+          "name": "Oorspronkelijk verzoek ongewijzigd teruggeven",
+          "description": "Oorspronkelijk verzoek ongewijzigd teruggeven."
         }
       }
     },

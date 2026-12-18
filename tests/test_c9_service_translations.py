@@ -34,6 +34,7 @@ EXPECTED_SERVICES = {
     "reset_savings_baseline",  # #639
     "set_home_profile",  # #495
     "recompute_building",
+    "emhass_runtime",
     "get_card_setup",  # #588
     "set_card_settings",
 }

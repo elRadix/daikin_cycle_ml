@@ -895,9 +895,40 @@
       "emhass": {
         "title": "EMHASS",
         "menu_options": {
+          "emhass_existing": "Existing installation · one heat pump",
           "emhass_test": "Test connection and configure",
           "emhass_disconnect": "Disconnect"
         }
+      },
+      "emhass_existing": {
+        "title": "Existing installation · one heat pump",
+        "description": "DCM detects the heating load and interval. Your existing schedule stays in charge.",
+        "data": {
+          "origin": "HTTPS address",
+          "token": "EMHASS API token",
+          "meter": "Heat pump electricity meter",
+          "dedicated_meter_confirmed": "This meter measures only this heat pump",
+          "baseline": "Independent baseline sensor (optional)",
+          "witness": "Execution and comfort witness (optional)",
+          "mode": "Mode",
+          "dhw": "Include hot water",
+          "nco": "Restrict native control"
+        },
+        "data_description": {
+          "origin": "Use the trusted HTTPS server address without a path. Check any suggested address before entering your token.",
+          "token": "Enter the EMHASS token, at least 16 characters. Do not use a Home Assistant token.",
+          "meter": "Select a cumulative energy sensor in Wh or kWh. Reports at least once per minute give the best estimates.",
+          "dedicated_meter_confirmed": "Exclude whole-home, solar production and battery meters.",
+          "baseline": "For verified savings only. Select the independent prediction available before the interval, or leave both study fields empty.",
+          "witness": "Pair with a baseline to verify execution, comfort and tariff after the interval.",
+          "mode": "Monitor reads plans. Enrich prepares learned values for a schedule you connect once.",
+          "dhw": "Enable only for one confirmed domestic hot water tank in Enrich mode.",
+          "nco": "Only allow approved heating trims consistent with the current plan. Missing data blocks new trims."
+        }
+      },
+      "emhass_review": {
+        "title": "Review heat pump settings",
+        "description": "{origin} · {meter}\n\nMode: {mode} · NCO: {nco}\n\n`{mapping}`\n\nOriginal and proposed values\n\n`{changes}`"
       },
       "emhass_test": {
         "title": "Test connection and configure",
@@ -939,13 +970,14 @@
     "error": {
       "invalid_profile": "These values were not saved: {problem}",
       "trim_limits": "Check the step sizes and make sure the minimum water temperature does not exceed the maximum.",
+      "emhass_shared_failed": "Check HTTPS, meter and one saved heat pump topology. Enrich needs a learned model.",
       "emhass_mapping": "The current EMHASS plan does not match this setting.",
       "emhass_failed": "Check the HTTPS address, token, EMHASS 0.20.0, dedicated meter and settings. Sync requires an isolated optimizer with load 0 and 30-minute slots."
     },
     "abort": {
       "trim_unavailable": "No matching P1/P2 copy is available. Review Comfort Trim in Planner and check that the original automation and bridge are still available and unchanged.",
       "trim_changed": "Could not verify or save this copy. Reopen the preferences and check the current settings.",
-      "emhass_changed": "The meter changed. Restart setup."
+      "emhass_changed": "Settings changed · review connection"
     }
   },
   "entity": {
@@ -1726,6 +1758,28 @@
         "entry_id": {
           "name": "Config entry",
           "description": "Config entry ID. Optional with one heat pump."
+        }
+      }
+    },
+    "emhass_runtime": {
+      "name": "Prepare EMHASS request",
+      "description": "Return the scheduled request with reviewed heating values. No job is started.",
+      "fields": {
+        "entry_id": {
+          "name": "DCM entry ID",
+          "description": "DCM entry ID."
+        },
+        "action": {
+          "name": "Optimization action",
+          "description": "Optimization action."
+        },
+        "payload": {
+          "name": "Original request",
+          "description": "Original request."
+        },
+        "rollback": {
+          "name": "Return original request unchanged",
+          "description": "Return original request unchanged."
         }
       }
     },

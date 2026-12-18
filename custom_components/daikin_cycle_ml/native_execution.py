@@ -21,6 +21,7 @@ from .engine.native_control_contracts import (
 )
 from .engine.native_trim_advice import TrimSample, offset_advice
 from .engine.native_trim_preferences import TrimPreview
+from .emhass_shared import permits
 from .native_journal import Journal, Record, digest, encode
 
 FEATURE = "damped_lwt_comfort_trim"
@@ -135,6 +136,9 @@ class Execution:
                 or not admitted(self.plan, request, self.source.select(), self.source.now())):
             return row
         p = request.proposal
+        change = p.requested.magnitude - p.prior.value.magnitude
+        if not permits(self.hass, row.entry, change):
+            return row
         keys: tuple[str, ...] = ("proposal:" + p.proposal_id,)
         if isinstance(request.grant, ScopedAskGrant):
             keys += ("consent:" + request.grant.consent.consent_id,)
@@ -146,7 +150,7 @@ class Execution:
         except sqlite3.IntegrityError:
             # The transaction rolled back. A consumed grant cannot create a new command.
             return row
-        if not self._bound(pending) or not admitted(self.plan, request, self.source.select(), self.source.now()):
+        if not permits(self.hass, row.entry, change) or not self._bound(pending) or not admitted(self.plan, request, self.source.select(), self.source.now()):
             return await self.journal.advance(pending, "active", command="")
         await self._send(p.requested.magnitude)
         return pending

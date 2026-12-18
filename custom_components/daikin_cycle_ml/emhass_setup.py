@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
+import json
+import time
 from collections.abc import Mapping
 from typing import Any, cast
 from uuid import uuid4
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import device_registry as dr, entity_registry as er, selector as sel
 from homeassistant.helpers.storage import Store
 import voluptuous as vol
 
 from . import emhass_bridge as api
 from .const import DOMAIN
+from . import emhass_shared as shared
 from .engine.emhass_plan_packet import SCHEMA, VERSION, plan_slots
 from .emhass_history import history_store
 
@@ -147,6 +151,8 @@ async def test_connection(
 async def save(
     hass: HomeAssistant, entry: ConfigEntry, cfg: dict[str, Any] | None
 ) -> dict[str, Any]:
+    options = dict(entry.options)
+    options.pop(shared.GUARD, None)
     vault = store(hass, entry.entry_id)
     if cfg is None:
         bridge = getattr(getattr(entry, "runtime_data", None), "emhass_active_bridge", None)
@@ -155,18 +161,25 @@ async def save(
             await bridge.history.retire()
         await vault.async_remove()
         await history_store(hass, entry.entry_id).async_remove()
-        return {**entry.options, LINK: "disabled"}
+        return {**options, LINK: "disabled"}
     if meters(hass, entry).get(cfg["meter"]) != cfg["counter_id"]:
         raise ValueError("meter changed during setup")
+    if "shared" in cfg:
+        await unchanged(hass, cfg)
+        if cfg["shared"]["nco"]:
+            options[shared.GUARD] = cfg["revision"]
     await vault.async_save(cfg)
     registry = er.async_get(hass)
     eid = registry.async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{entry.entry_id}_emhass")
     if eid and (row := registry.async_get(eid)) and row.disabled_by is not None:
         registry.async_update_entity(eid, disabled_by=None)
-    return {**entry.options, LINK: cfg["revision"]}
+    return {**options, LINK: cfg["revision"]}
 
 
 ERRORS = (
+    AttributeError,
+    sqlite3.Error,
+    OverflowError,
     ValueError,
     KeyError,
     TypeError,
@@ -176,3 +189,96 @@ ERRORS = (
     TimeoutError,
     RecursionError,
 )
+
+
+def shared_form(hass: HomeAssistant, entry: ConfigEntry, current: dict[str, Any]) -> vol.Schema:
+    schema = {
+        k: v
+        for k, v in form(hass, entry, current).schema.items()
+        if k.schema not in ("sync", "isolated_optimizer", "step_seconds", "load_index")
+    }
+    return vol.Schema(
+        {
+            **schema,
+            vol.Required("mode", default="monitor"): vol.In(
+                {"monitor": "Monitor", "enrich": "Enrich"}
+            ),
+            vol.Optional("dhw", default=False): bool,
+            vol.Optional("nco", default=False): bool,
+        }
+    )
+
+
+async def model(entry: ConfigEntry) -> dict[str, Any]:
+    from .emhass_export import _load_model, export
+
+    now = time.time()
+    coord = entry.runtime_data
+    return export(coord, now, await _load_model(coord, now))
+
+
+async def review(
+    hass: HomeAssistant, entry: ConfigEntry, data: dict[str, Any]
+) -> tuple[dict[str, Any], str]:
+    raw = dict(data)
+    mode, nco, dhw = raw.pop("mode"), raw.pop("nco"), raw.pop("dhw")
+    if mode == "monitor" and dhw:
+        raise ValueError("DHW requires enrichment")
+    origin = api._origin(raw["origin"])
+    async with asyncio.timeout(12):
+        saved = await api.request(hass, dict(raw, origin=origin), shared.CONFIG)
+    mapping = shared.discover(saved, dhw)
+    cfg = await test_connection(
+        hass,
+        entry,
+        dict(raw, load_index=mapping["load_index"], step_seconds=mapping["step_seconds"]),
+    )
+    diff: dict[str, Any] = {}
+    if mode == "enrich":
+        _, diff = shared.overlay(saved["heat_topology"], mapping, await model(entry))
+        if not diff:
+            raise ValueError("no model")
+    cfg["shared"] = dict(
+        mode=mode,
+        nco=nco,
+        mapping=mapping,
+        digest=shared.fingerprint(saved),
+        original={key: pair[0] for key, pair in diff.items()},
+    )
+    return cfg, json.dumps(diff, sort_keys=True)
+
+
+async def unchanged(hass: HomeAssistant, cfg: dict[str, Any]) -> dict[str, Any]:
+    async with asyncio.timeout(12):
+        current = await api.request(hass, cfg, shared.CONFIG)
+    if shared.fingerprint(current) != cfg["shared"]["digest"]:
+        raise ValueError("configuration changed")
+    return current
+
+
+async def handle_runtime(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    """The owner chooses whether to consume this payload. No POST or dispatch."""
+    entry = hass.config_entries.async_get_entry(call.data["entry_id"])
+    payload = call.data["payload"]
+    fallback = {"payload": payload, "status": "inactive"}
+    if entry is None or entry.domain != DOMAIN:
+        return fallback
+    try:
+        cfg = await settings(hass, entry)
+        if (
+            not cfg
+            or "shared" not in cfg
+            or cfg["shared"]["mode"] != "enrich"
+            or call.data["rollback"]
+        ):
+            return fallback
+        learned = await model(entry)
+        current = await unchanged(hass, cfg)
+        if (
+            entry.options.get(LINK) != cfg["revision"]
+            or meters(hass, entry).get(cfg["meter"]) != cfg["counter_id"]
+        ):
+            return fallback
+        return shared.runtime(current, cfg["shared"], learned, payload)
+    except ERRORS:
+        return {"payload": payload, "status": "review"}

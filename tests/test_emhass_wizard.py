@@ -206,7 +206,7 @@ async def test_emhass_planner(hass, monkeypatch):
         assert 'class="em-bars"' in case["html"]["emhass"] and "900 W" in case["html"]["emhass"]
     state["state"] = "unavailable"
     stale = card._node({"en": base})["cases"]["en"]["html"]["emhass"]
-    assert "900 W" not in stale and "Unavailable" in stale
+    assert "900 W" not in stale and "Connection broken" in stale and "⛓️‍💥" in stale
 
 
 async def test_conflicting_interval_stays_excluded(hass, freezer, monkeypatch):
@@ -220,6 +220,23 @@ async def test_conflicting_interval_stays_excluded(hass, freezer, monkeypatch):
     evidence(hass, value=0.35)
     obj.report(T + 1800)
     assert obj.report(T + 1800)["paired_slots"] == 0 and not obj.history.rows
+
+async def test_connection_is_distinct_from_plan_availability(hass, freezer, monkeypatch):
+    clock(freezer, T - 60)
+    bridge = api.Bridge(hass, "a", api.CONNECTION(CFG))
+    run, plan = packets()
+    empty = dict(run, status="no-run")
+    wire = AsyncMock(side_effect=[
+        empty, dict(plan, status="no-run"), empty,
+        run, plan, run,
+        TimeoutError(),
+        run, plan, run,
+    ])
+    monkeypatch.setattr(api, "request", wire)
+    for connected, planned in [(True, False), (True, True), (False, False), (True, True)]:
+        out = await bridge.update(None)
+        assert out["api_connected"] is connected
+        assert bool(out["plan"]) is planned
 
 
 async def test_disconnect_cannot_recreate_history_after_an_in_flight_refresh(hass, monkeypatch):

@@ -1129,3 +1129,24 @@ cancel_dhw_boost:
       required: true
       selector:
         text:
+
+emhass_runtime:
+  fields:
+    entry_id:
+      required: true
+      selector:
+        text: {}
+    action:
+      required: true
+      selector:
+        select:
+          options:
+            - dayahead-optim
+            - naive-mpc-optim
+    payload:
+      selector:
+        object: {}
+    rollback:
+      default: false
+      selector:
+        boolean: {}
