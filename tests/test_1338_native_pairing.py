@@ -173,3 +173,28 @@ async def test_boost_is_a_distinct_operation_and_expired_review_cannot_save(hass
     hass.states.async_remove(sensor)
     routes = (await administer(hass, entry, "owner", {"action": "list"}))["routes"]
     assert routes[0]["status"] == "review_required" and routes[0]["can_write"] is False
+
+
+async def test_options_flow_checks_physical_connection_without_reload(hass):
+    from custom_components.daikin_cycle_ml.config_flow import DaikinCycleMLOptionsFlow
+
+    entry, _, _ = _setup(hass)
+    _, _, pick = _onecta(hass)
+    flow = DaikinCycleMLOptionsFlow()
+    flow.hass, flow.handler, flow.flow_id = hass, entry.entry_id, "pairing-flow"
+    assert "native_pairing" in (await flow.async_step_init())["menu_options"]
+    assert (await flow.async_step_native_pairing_confirm())["reason"] == "native_pairing_expired"
+    assert (await flow.async_step_native_pairing())["step_id"] == "native_pairing"
+    data = {"route": "onecta:heating_offset", "target": pick["target"], "feedback": pick["feedback"]}
+    result = await flow.async_step_native_pairing({**data, "feedback": data["target"]})
+    assert result["errors"]["base"] == "native_pairing_unverified"
+    assert (await flow.async_step_native_pairing(data))["step_id"] == "native_pairing_confirm"
+    denied = await flow.async_step_native_pairing_confirm({"same_physical_pump": False})
+    assert denied["errors"]["same_physical_pump"] == "native_pairing_confirm_required"
+    result = await flow.async_step_native_pairing_confirm({"same_physical_pump": True})
+    assert result["type"] == "create_entry" and result["data"] is None
+    assert (await administer(hass, entry, "owner", {"action": "list"}))["routes"][0]["can_write"] is False
+    await flow.async_step_native_pairing(data)
+    hass.states.async_remove(data["feedback"])
+    result = await flow.async_step_native_pairing_confirm({"same_physical_pump": True})
+    assert result["reason"] == "native_pairing_expired"

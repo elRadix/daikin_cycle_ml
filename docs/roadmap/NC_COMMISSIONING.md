@@ -203,8 +203,9 @@ P1/P2 and ESPAltherma MQTT identifiers identify the bridge; Onecta identifies
 the gateway. The same heat-pump model or a matching value is not proof that
 two adapters are wired to the same indoor unit, main zone or tank.
 
-The administrator-only pairing API can review an exactly selected actuator and
-a separate live feedback entity. The installer must physically confirm that
+In Home Assistant, open **Daikin Cycle ML → Configure → Alternative control
+routes**. An administrator can review an exactly selected actuator and a
+separate live feedback entity. The installer must physically confirm that
 both adapters serve the selected unit and zone. DCM saves the review with the
 specific registry identities and asks for a fresh review when those identities
 or feedback no longer agree. It won't reuse a registered device from another

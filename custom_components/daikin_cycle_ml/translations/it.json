@@ -331,10 +331,27 @@
   },
   "options": {
     "step": {
+      "native_pairing": {
+        "title": "Percorsi di controllo alternativi",
+        "description": "Scegli la funzione, l’entità di comando e il sensore di riscontro separato. Non vengono inviati comandi.",
+        "data": {
+          "route": "Funzione",
+          "target": "Entità di comando",
+          "feedback": "Sensore di riscontro indipendente"
+        }
+      },
+      "native_pairing_confirm": {
+        "title": "Conferma il collegamento fisico",
+        "description": "Comando: {target}. Riscontro: {feedback}. Conferma solo dopo aver verificato che l’adattatore è collegato a questo impianto e alla sua zona principale (o al suo serbatoio). Il salvataggio non attiva il controllo.",
+        "data": {
+          "same_physical_pump": "Ho verificato la stessa pompa di calore e la zona o il serbatoio"
+        }
+      },
       "init": {
         "title": "Opzioni Daikin Cycle ML",
         "description": "Scegli una sezione da modificare.",
         "menu_options": {
+          "native_pairing": "Percorsi di controllo alternativi",
           "device": "Dispositivo",
           "pendulum": "Pendolamento",
           "quality_ml": "Qualità & ML",
@@ -350,6 +367,7 @@
           "emhass": "EMHASS"
         },
         "menu_option_descriptions": {
+          "native_pairing": "Verifica un percorso Onecta o ESPAltherma v2 senza modificare il controllo attivo.",
           "device": "Sensori e soglie di rilevamento cicli",
           "pendulum": "Rilevamento pendolamento e oscillazione setpoint",
           "quality_ml": "Soglie di valutazione della qualità",
@@ -984,6 +1002,8 @@
       }
     },
     "error": {
+      "native_pairing_unverified": "DCM non ha potuto verificare le entità scelte e il riscontro attuale. Controlla adattatore, funzione e sensore.",
+      "native_pairing_confirm_required": "Conferma il collegamento prima di salvare.",
       "invalid_profile": "Questi valori non sono stati salvati: {problem}",
       "trim_limits": "Verifica gli incrementi. La temperatura minima di mandata non può superare la massima.",
       "emhass_shared_failed": "Controlla HTTPS, contatore e pompa salvata. Enrich richiede un modello appreso.",
@@ -991,6 +1011,7 @@
       "emhass_failed": "Verifica HTTPS, token, EMHASS 0.20.0 e contatore dedicato. La sincronizzazione richiede un ottimizzatore isolato, carico 0 e intervalli di 30 minuti."
     },
     "abort": {
+      "native_pairing_expired": "La verifica è scaduta o le entità sono cambiate. Ripeti la verifica.",
       "trim_unavailable": "Nessuna copia P1/P2 corrispondente. Controlla la regolazione comfort in Planner e verifica che l’automazione originale e il bridge siano disponibili e invariati.",
       "trim_changed": "Impossibile verificare o salvare la copia. Riapri le preferenze e controlla le impostazioni attuali.",
       "emhass_changed": "Impostazioni cambiate · verifica connessione"
@@ -2057,6 +2078,14 @@
     }
   },
   "selector": {
+    "native_pairing_route": {
+      "options": {
+        "onecta:heating_offset": "Onecta · Correzione curva climatica",
+        "onecta:hot_water_boost": "Onecta · Boost acqua calda",
+        "espaltherma_v2:heating_target": "ESPAltherma v2 · Temperatura acqua di mandata",
+        "espaltherma_v2:hot_water_target": "ESPAltherma v2 · Temperatura acqua calda"
+      }
+    },
     "alert_kind": {
       "options": {
         "status_summary": "Riepilogo giornaliero dello stato",

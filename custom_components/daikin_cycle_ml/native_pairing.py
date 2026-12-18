@@ -42,6 +42,7 @@ _OPERATIONS = {
     ("espaltherma_v2", "heating_target"): ("mqtt", "number", "target"),
     ("espaltherma_v2", "hot_water_target"): ("mqtt", "number", "target"),
 }
+CHOICES = tuple(f"{backend}:{operation}" for backend, operation in _OPERATIONS)
 
 
 @dataclass

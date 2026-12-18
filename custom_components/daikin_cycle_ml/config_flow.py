@@ -1445,9 +1445,69 @@ class DaikinCycleMLOptionsFlow(_OPTIONS_FLOW_BASE):
                 "home_profile",
                 "energy",
                 "emhass",
+                "native_pairing",
                 "test_notification",
                 "test_all_notifications",
             ],
+        )
+
+    _pairing_request: dict[str, Any] | None = None
+
+    async def async_step_native_pairing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Review an alternate entity pair without changing the configured writer."""
+        from . import native_pairing  # noqa: PLC0415
+
+        errors = {}
+        if user_input is not None:
+            backend, operation = user_input["route"].split(":", 1)
+            pick = {"backend": backend, "operation": operation,
+                    "target": user_input["target"], "feedback": user_input["feedback"]}
+            try:
+                view = await native_pairing.administer(
+                    self.hass, self.config_entry, self.flow_id, {"action": "review", **pick},
+                )
+            except (ValueError, KeyError, TypeError, OSError, OverflowError):
+                errors["base"] = "native_pairing_unverified"
+            else:
+                self._pairing_request = {**pick, "review_token": view["review_token"]}
+                return await self.async_step_native_pairing_confirm()
+        return self.async_show_form(
+            step_id="native_pairing", errors=errors, last_step=False,
+            data_schema=vol.Schema({
+                vol.Required("route"): selector.SelectSelector(selector.SelectSelectorConfig(
+                    translation_key="native_pairing_route", mode=selector.SelectSelectorMode.DROPDOWN,
+                    options=list(native_pairing.CHOICES),
+                )),
+                vol.Required("target"): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain=["number", "water_heater"]),
+                ),
+                vol.Required("feedback"): _ENTITY_SELECTOR,
+            }),
+        )
+
+    async def async_step_native_pairing_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Confirm the physical connection separately from live readback."""
+        from . import native_pairing  # noqa: PLC0415
+
+        request = self._pairing_request
+        if request is None:
+            return self.async_abort(reason="native_pairing_expired")
+        errors = {}
+        if user_input is not None:
+            if user_input["same_physical_pump"] is not True:
+                errors["same_physical_pump"] = "native_pairing_confirm_required"
+            else:
+                try:
+                    await native_pairing.administer(self.hass, self.config_entry, self.flow_id,
+                        {"action": "confirm", **request, "same_physical_pump": True})
+                except (ValueError, KeyError, TypeError, OSError, OverflowError):
+                    return self.async_abort(reason="native_pairing_expired")
+                self._pairing_request = None
+                return self.async_create_entry(title="", data=None)
+        return self.async_show_form(
+            step_id="native_pairing_confirm", errors=errors, last_step=True,
+            description_placeholders={"target": request["target"], "feedback": request["feedback"]},
+            data_schema=vol.Schema({vol.Required("same_physical_pump", default=False): selector.BooleanSelector()}),
         )
 
     _pending_emhass: dict[str, Any] | None = None
