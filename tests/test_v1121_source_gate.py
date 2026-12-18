@@ -34,6 +34,7 @@ def _bare() -> DaikinCycleMLCoordinator:
     c._energy_day_key = ""
     c._track_setpoint = MagicMock()
     c._read_power_w = MagicMock(return_value=1500.0)
+    c.cop_sensor_entity = None
     c._read_cop = MagicMock(return_value=3.5)
     c._compute_setpoint_oscillating = MagicMock(return_value=False)
     c._accumulate_cycle_samples = MagicMock()

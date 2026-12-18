@@ -69,18 +69,24 @@ async def test_delayed_individual_with_fresh_meter_and_composite(hass, freezer, 
         hass.states.async_set(c.power_sensor, "0.68", {"unit_of_measurement": "kW"})
         c._heat_loss = {"published": True, "ua_w_k": 360, "gains_w": 1600}
         c.data = snap = await c._async_update_data()
-        assert not snap.errors and snap.report_hold == "reports_out_of_window"
-        assert snap.quality_live is None and snap.quality_as_of == first.last_sample_ts
-        assert values["quality_today"](snap, c) == first.quality_live
+        assert not snap.errors
         assert values["electrical_power_estimated"](snap, c) == 680
         heat = values["thermal_power_live"](snap, c)
         balance = values["building_heat_balance"](snap, c)
         if linked:
-            assert heat > 0 and balance == pytest.approx(heat - 2.9, abs=0.01)
+            assert snap.report_hold is None
+            assert snap.source_entity_ids == (SRC,)
+            assert snap.last_success_ts > first.last_sample_ts
+            assert heat > 0 and balance is None
+            assert c._maybe_collect_cop_sample.await_count == 1
         else:
+            assert snap.report_hold == "reports_out_of_window"
+            assert snap.quality_live is None and snap.quality_as_of == first.last_sample_ts
+            assert values["quality_today"](snap, c) == first.quality_live
             assert heat is None and balance is None
-        assert snap.cop is None and snap.electrical_power_w is None
-        assert values["cop_degradation_status"](snap, c) is None
+            assert snap.cop is None and snap.electrical_power_w is None
+            assert values["cop_degradation_status"](snap, c) is None
+        c._maybe_collect_cop_sample.reset_mock()
         freezer.tick(150)
         c.data = stale = await c._async_update_data()
         assert stale.display_meter_w is None and not stale.display_balance
@@ -168,7 +174,8 @@ async def test_audit_counts_beyond_detail_limit(hass):
 
 
 async def test_unusable_display_inputs_and_no_previous_score(hass, monkeypatch, freezer):
-    from custom_components.daikin_cycle_ml.const import ATTR_FLOW_SENSOR, ATTR_OUTDOOR_AIR_R1T
+    from custom_components.daikin_cycle_ml import coordinator as co
+    from custom_components.daikin_cycle_ml.const import (ATTR_FLOW_SENSOR, ATTR_OUTDOOR_AIR_R1T, CONF_OUTDOOR_SENSOR)
     from custom_components.daikin_cycle_ml.coordinator import DataSnapshot
     from custom_components.daikin_cycle_ml.sensor import _unknown_reason
 
@@ -200,5 +207,23 @@ async def test_unusable_display_inputs_and_no_previous_score(hass, monkeypatch, 
         c._display_during_hold(snap, choice)
         assert snap.display_balance["balance_kw"] is None
         assert _unknown_reason("building_heat_balance", snap, {}) == "missing_room_temperature_or_loss_fit"
+
+        # Also defend against malformed values from the resolved sensor helpers,
+        # not just invalid attributes filtered by the raw-frame parser.
+        c.options[CONF_OUTDOOR_SENSOR] = "sensor.test_invalid_outdoor"
+        hass.states.async_set("sensor.test_invalid_outdoor", "8")
+        monkeypatch.setattr(co, "_pick_room", lambda *_: (float("nan"), "sensor"))
+        monkeypatch.setattr(c, "_building_outdoor", lambda _: float("inf"))
+        checked = []
+        monkeypatch.setattr(co._thermal_battery, "house_loss_kw",
+                            lambda _, indoor, outdoor: checked.append((indoor, outdoor)))
+        choice.mono_attrs = frame
+        c._display_during_hold(snap, choice)
+        assert checked == [(None, None)]
+        assert snap.display_balance["balance_kw"] is None
+        monkeypatch.setattr(co, "_pick_room", lambda *_: (21.0, "sensor"))
+        monkeypatch.setattr(c, "_building_outdoor", lambda _: 8.0)
+        c._display_during_hold(snap, choice)
+        assert checked == [(None, None), (21.0, 8.0)]
     finally:
         await _teardown(hass, entry)

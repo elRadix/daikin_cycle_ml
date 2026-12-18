@@ -331,6 +331,7 @@ class DataSnapshot:
     power_w: float | None = None
     cop: float | None = None
     cop_source: str = "none"
+    cop_sensor_report_ts: float = 0.0
     electrical_power_w: float | None = None
     electrical_power_source: str = "none"
     setpoint_oscillating: bool = False
@@ -2719,7 +2720,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             for entity_id in individual_ids
         )
 
-    def _resolve_auto_source(self) -> _AutoSourceChoice:
+    def _resolve_auto_source(self, now: float | None = None) -> _AutoSourceChoice:
         """Coverage-based AUTO source resolution (#281 T8b).
 
         Q1 (user): v2 wins on tie.
@@ -2771,14 +2772,38 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 f"v2 {ind_cov}/{len(REQUIRED_ATTRIBUTES)}"
             )
 
-        # v2 wins on tie (Q1) but only carries the required attributes.
+        if now is None:
+            now = time.time()
+        paired = bool(mono_attrs) and self._same_telemetry_device(ind_entity_ids)
+        mono_current = False
+        split_fallback = False
+        if paired:
+            report = latest_source_report(self.hass.states, (self.source_entity,))
+            age_limit = 4 * UPDATE_INTERVAL_SECONDS
+            mono_available = getattr(mono_state, "state", None) not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+            mono_current = mono_available and report > 0 and 0 <= now - report <= age_limit
+            times = self._individual_report_times(ind_attrs, getattr(ind, "entity_ids", {}))
+            if chosen == "individual" and mono_current and not _detection_blocked(mono_missing, mono_attrs):
+                if any(t > 0 and not 0 <= now - t <= age_limit for t in times.values()):
+                    chosen = "monolithic"
+                    reason = "v2 reports outside freshness window; same-device composite is current"
+            elif (chosen == "monolithic"
+                  and (not mono_available or report > 0 and not mono_current)
+                  and not _detection_blocked(ind_missing, ind_attrs)
+                  and times and all(t > 0 and 0 <= now - t <= age_limit for t in times.values())):
+                chosen = "individual"
+                split_fallback = True
+                reason = "composite unavailable or outside freshness window; same-device v2 is current"
+
+        # v2 wins on coverage tie unless the same-device fallback is needed.
         # Preserve native counters when both sources are verified to
         # be the same unit. An unregistered or separate device cannot
         # supplement the individual source, even on a coverage tie.
         supplemented = 0
         unavailable_hydraulic_inputs: list[str] = []
-        if chosen == "individual" and mono_attrs and self._same_telemetry_device(ind_entity_ids):
-            extra = {k: v for k, v in mono_attrs.items() if k not in ind_attrs}
+        if chosen == "individual" and paired and not split_fallback:
+            stale_power = () if mono_current else (V2_STATS_HEAT_KEY, V2_STATS_KEY, V2_STATS_KEY_TYPO)
+            extra = {k: v for k, v in mono_attrs.items() if k not in ind_attrs and k not in stale_power}
             supplemented = len(extra)
             ind_attrs = {**extra, **ind_attrs}
             # Keep raw fallback telemetry and the detector unchanged. Mark
@@ -2880,22 +2905,27 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
         self._energy_evidence_previous = None
         self.detector.interrupt_interval()
 
+    def _individual_report_times(
+        self, attrs: dict[str, Any], entities: Mapping[str, str],
+    ) -> dict[str, float]:
+        # A fresh stop must still reach the detector if production sensors go quiet.
+        roles = [ATTR_INV_FREQUENCY_RPS]
+        if _rps_from_attrs(attrs) != 0 or _buh_running(attrs):
+            roles.extend((ATTR_FLOW_SENSOR, ATTR_INLET_WATER_R4T, V2_STATS_KEY, V2_STATS_KEY_TYPO))
+            roles.append(ATTR_LEAVING_WATER_BEFORE_BUH if ATTR_LEAVING_WATER_BEFORE_BUH in entities
+                         else ATTR_LEAVING_WATER_AFTER_BUH)
+            roles.extend(k for k in (ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION)
+                         if tolerant_on(attrs.get(k)))
+        return {eid: latest_source_report(self.hass.states, (eid,))
+                   for role in roles if (eid := entities.get(role))}
+
     def _accept_individual_sample(
         self, snap: DataSnapshot, entities: Mapping[str, str],
     ) -> bool:
         """One observation per set of HA reports. Never reuse a retained hydraulic input."""
         now = snap.last_sample_ts
         previous = self._individual_reports
-        # A fresh stop must still reach the detector if production sensors go quiet.
-        roles = [ATTR_INV_FREQUENCY_RPS]
-        if _rps_from_attrs(snap.attrs) != 0 or _buh_running(snap.attrs):
-            roles.extend((ATTR_FLOW_SENSOR, ATTR_INLET_WATER_R4T, V2_STATS_KEY, V2_STATS_KEY_TYPO))
-            roles.append(ATTR_LEAVING_WATER_BEFORE_BUH if ATTR_LEAVING_WATER_BEFORE_BUH in entities
-                         else ATTR_LEAVING_WATER_AFTER_BUH)
-            roles.extend(k for k in (ATTR_BUH_STEP1, ATTR_BUH_STEP2, ATTR_DEFROST_OPERATION)
-                         if tolerant_on(snap.attrs.get(k)))
-        reports = {eid: latest_source_report(self.hass.states, (eid,))
-                   for role in roles if (eid := entities.get(role))}
+        reports = self._individual_report_times(snap.attrs, entities)
         if not reports:
             self._break_individual_interval(now)
             snap.retained_individual = True
@@ -3075,7 +3105,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
             if self.source_type == SOURCE_TYPE_AUTO:
                 # v1.20.0 #281 T8b: coverage-based AUTO selection.
-                choice = self._resolve_auto_source()
+                choice = self._resolve_auto_source(now)
                 if choice.chosen == "individual":
                     composite = choice
                     attrs = choice.ind_attrs
@@ -3215,6 +3245,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 snap.power_w = self._read_power_w()
             snap.cop, _cop_src = self._read_cop_effective(now, attrs)
             snap.cop_source = _cop_src
+            if _cop_src == "cop_sensor" and self.cop_sensor_entity:
+                snap.cop_sensor_report_ts = latest_source_report(self.hass.states, (self.cop_sensor_entity,))
             snap.electrical_power_w, snap.electrical_power_source = self._compute_electrical_power(now, attrs)
             # Hybrid (EVLQ) fields — issue #218
             _compat_hybrid = build_compat_view(attrs)
@@ -3263,6 +3295,7 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 await self._persist_detector_state()
             self._accumulate_cycle_samples(
                 attrs,
+                snap=snap,
                 boiler_on=(
                     snap.boiler_active is True
                     and _boiler_signals_trusted(snap)
@@ -5127,8 +5160,15 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
                 else:
                     self._energy_evidence_previous = None
 
+    @staticmethod
+    def _cop_sensor_report_fresh(snap: DataSnapshot, now: float) -> bool:
+        from .binary_sensor import SOURCE_STALE_FACTOR
+        report = snap.cop_sensor_report_ts
+        return report > 0 and 0 <= now - report <= SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS
+
     def _accumulate_cycle_samples(
         self, attrs: dict[str, Any], *, boiler_on: bool = False,
+        snap: DataSnapshot | None = None,
     ) -> None:
         """Add LWT + indoor temp to running sums while cycle is active.
 
@@ -5164,7 +5204,12 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
 
         if boiler_on:
             return
-        cop = self._read_cop()
+        if snap is None:
+            cop = self._read_cop()
+        elif snap.cop_source == "cop_sensor" and self._cop_sensor_report_fresh(snap, snap.last_sample_ts):
+            cop = snap.cop
+        else:
+            return
         if cop is None or cop <= 0.0:
             return
         power_w = self._read_power_w()
@@ -6682,6 +6727,8 @@ class DaikinCycleMLCoordinator(DataUpdateCoordinator[DataSnapshot]):
             last_report = snap.last_success_ts
             if (not math.isfinite(last_report) or last_report <= 0
                     or not 0 <= now - last_report <= SOURCE_STALE_FACTOR * UPDATE_INTERVAL_SECONDS):
+                return
+            if snap.cop_source == "cop_sensor" and not self._cop_sensor_report_fresh(snap, now):
                 return
             raw: Any = snap.cop
             if raw is None or not math.isfinite(raw) or not 0 < raw <= MAX_COP:

@@ -71,6 +71,11 @@ All notable changes to this project are documented here. The format is based on
 - Expire finished EMHASS plan slots even without a new Home Assistant update
   (#1324).
 
+- Prefer fresh, verified same-device ESPAltherma telemetry over an older
+  source in AUTO, and exclude stale composite power from COP inputs (#1314).
+- Keep stale external COP readings out of learned history and cycle averages
+  even when other telemetry is current (#1316).
+
 ## [2.0.0-beta.8] - 2026-12-18
 
 ### Changed
