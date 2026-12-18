@@ -338,6 +338,11 @@
           "route": "Funzione",
           "target": "Entità di comando",
           "feedback": "Sensore di riscontro indipendente"
+        },
+        "data_description": {
+          "route": "Scegli la funzione esatta supportata dall’adattatore.",
+          "target": "Seleziona l’entità che riceverebbe il comando.",
+          "feedback": "Seleziona un sensore di riscontro separato dello stesso adattatore, non l’entità di comando."
         }
       },
       "native_pairing_confirm": {
@@ -345,6 +350,9 @@
         "description": "Comando: {target}. Riscontro: {feedback}. Conferma solo dopo aver verificato che l’adattatore è collegato a questo impianto e alla sua zona principale (o al suo serbatoio). Il salvataggio non attiva il controllo.",
         "data": {
           "same_physical_pump": "Ho verificato la stessa pompa di calore e la zona o il serbatoio"
+        },
+        "data_description": {
+          "same_physical_pump": "Conferma solo dopo aver verificato il collegamento fisico. Questo non abilita i comandi."
         }
       },
       "init": {

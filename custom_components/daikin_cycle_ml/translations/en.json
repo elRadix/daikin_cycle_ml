@@ -338,6 +338,11 @@
           "route": "Operation",
           "target": "Control entity",
           "feedback": "Independent feedback sensor"
+        },
+        "data_description": {
+          "route": "Choose the exact operation the adapter supports.",
+          "target": "Select the entity that would receive the command.",
+          "feedback": "Select separate feedback from the same adapter. Do not select the control entity again."
         }
       },
       "native_pairing_confirm": {
@@ -345,6 +350,9 @@
         "description": "Control: {target}. Feedback: {feedback}. Confirm only after checking that this adapter is connected to this installation and main zone (or its hot-water tank). Saving does not enable control.",
         "data": {
           "same_physical_pump": "I verified the same heat pump and zone or tank"
+        },
+        "data_description": {
+          "same_physical_pump": "Confirm only after checking the adapter’s physical connection. This does not enable writes."
         }
       },
       "init": {

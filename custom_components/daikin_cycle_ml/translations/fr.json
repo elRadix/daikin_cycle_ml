@@ -338,6 +338,11 @@
           "route": "Fonction",
           "target": "Entité de commande",
           "feedback": "Capteur de retour indépendant"
+        },
+        "data_description": {
+          "route": "Choisissez la fonction exacte prise en charge par l’adaptateur.",
+          "target": "Sélectionnez l’entité qui recevrait la commande.",
+          "feedback": "Choisissez un capteur de retour distinct du même adaptateur, pas l’entité de commande."
         }
       },
       "native_pairing_confirm": {
@@ -345,6 +350,9 @@
         "description": "Commande : {target}. Retour : {feedback}. Confirmez uniquement après avoir vérifié que cet adaptateur est raccordé à cette installation et à sa zone principale (ou à son ballon). L’enregistrement n’active pas la commande.",
         "data": {
           "same_physical_pump": "J’ai vérifié la même pompe à chaleur et sa zone ou son ballon"
+        },
+        "data_description": {
+          "same_physical_pump": "Confirmez uniquement après avoir vérifié le raccordement. Cela n’autorise aucune commande."
         }
       },
             "init": {
