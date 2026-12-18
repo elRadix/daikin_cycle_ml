@@ -9,6 +9,7 @@ from typing import Any
 
 from .const import COP_SAMPLE_INTERVAL_S
 from .engine import cop_context as model
+from .engine import cop_hourly_shadow as hourly
 from .engine.timer_health import latest_source_report
 
 KEY = "ml_v3.cop_shadow.1"
@@ -116,6 +117,7 @@ async def collect(coord: Any, snap: Any, row: dict[str, Any]) -> None:
             if other in ledger:
                 ledger[other]["pending"] = None
         ledger[mode] = updated
+        hourly.observe(ledger.setdefault(hourly.MODEL, {}), row, quality)
         await coord.db.async_set_model_state(KEY, ledger)
         coord._ml_shadow = summary(ledger)
     except Exception:  # noqa: BLE001 - optional diagnostics must not interrupt sampling
@@ -137,6 +139,7 @@ def summary(ledger: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {"version": 1, "scope": "sampled_cop_only", "promotion": "withheld",
                            "blockers": ["meter_alignment", "backup_exclusion", "independent_labels"]}
     out["cop_source"] = ledger["cop_source"] if ledger.get("cop_source") in COP_TAGS else "unknown"
+    out["hourly_heating"] = hourly.summary(ledger.get(hourly.MODEL, {}))
     for mode in MODES:
         if mode not in ledger:
             continue

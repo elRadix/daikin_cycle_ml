@@ -18,10 +18,38 @@ from custom_components.daikin_cycle_ml.coordinator import DaikinCycleMLCoordinat
 from custom_components.daikin_cycle_ml.dhw_usage import DhwUsage
 from custom_components.daikin_cycle_ml.engine import dhw_validation
 from custom_components.daikin_cycle_ml.storage.db import CycleDB
+from tools import replay_cop_evidence as replay
 from tools import replay_space_heating_v3 as room
 from tools.replay_healthy_reference import comparison
 
 SOURCE, POWER = "sensor.test_heat", "sensor.test_power"
+
+
+def recorded():
+    hours = replay.archive_hours()
+    result = replay.report(hours)["heating"]["hourly_blend"]
+    paired = result["all_supported"]
+    assert paired["paired_hours"] == 101
+    assert paired["paired_candidate"]["mae"] < paired["paired_planner_hourly"]["mae"]
+    assert paired["paired_candidate"]["mae"] < result["persistence_only"]["mae"]
+    return result, replay.forward_checks(hours)
+
+
+async def check_hourly_restart(db, phase):
+    # A separate synthetic stream checks persistence through the real HA database.
+    key = "test.hourly_restart"
+    ledger = await db.async_get_model_state(key) or {}
+    hourly = ml_shadow.hourly
+    if phase == 2:
+        assert ledger["pending"]["target"] == 65 and ledger["pending"]["blend"] is not None
+    for hour in (range(65) if phase == 1 else [65]):
+        for sec in range(0, 3600, 300):
+            hourly.observe(ledger, {"ts": hour*3600+sec, "mode": "heating", "cop": 3+hour%3/10,
+                                    "outdoor": 4+hour%4}, "reported")
+    await db.async_set_model_state(key, ledger)
+    result = hourly.summary(ledger)
+    assert result["calibration_pairs"] == 16 and result["paired_hours"] == phase-1
+    return result
 
 
 async def run(folder: str, phase: int):
@@ -75,6 +103,8 @@ async def run(folder: str, phase: int):
         assert report["promotion"] == "withheld"
         tank = await db.async_get_model_state(dhw_validation.KEY)
         assert len(tank["paired_probe"].get("rows", [])) == phase - 1
+        archive, forward = await hass.async_add_executor_job(recorded)
+        restarted = await check_hourly_restart(db, phase)
         await hass.async_block_till_done()
         unsub()
         assert not calls, calls
@@ -84,8 +114,10 @@ async def run(folder: str, phase: int):
         drift = comparison()
         assert drift["recorded_real_home_metrics"] is None
         assert __version__ == "2026.12.2"
-        return {"ha": __version__, "boot": phase, "synthetic": True, "service_calls": len(calls),
+        return {"ha": __version__, "boot": phase, "synthetic_devices": True, "service_calls": len(calls),
                 "cop": report, "tank_pairs": phase - 1,
+                "recorded_archive": archive, "recorded_forward": forward,
+                "synthetic_hourly_restart": restarted,
                 "synthetic_room": {k: v["with_fallback"] for k, v in indoor.items()},
                 "synthetic_drift": drift["methods"]}
     finally:

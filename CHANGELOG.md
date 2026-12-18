@@ -4,6 +4,10 @@
 
 ### Added
 
+- Compare hourly heating COP against Planner using the previous hour's COP
+  and the weather-band estimate. Diagnostics track matched errors across
+  restarts without changing Planner forecasts or equipment control (#831).
+
 - Collect diagnostic-only next-sample COP comparisons and separate reported
   power from estimates. Track interrupted room forecasts by emitter and
   second-probe tank prediction errors. Existing Planner and control defaults
