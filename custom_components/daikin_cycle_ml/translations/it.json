@@ -915,6 +915,8 @@
           "dhw": "Includi acqua calda",
           "nco": "Limita controllo nativo",
           "closed_loop": "Segui EMHASS con retroazione NCO",
+          "proactive": "Preriscalda nella fascia di comfort",
+          "execute_dhw": "Segui gli intervalli ACS di EMHASS",
           "power": "Potenza della pompa di calore",
           "legacy_index": "Numero del carico termico",
           "profile": "Includi prelievi appresi"
@@ -931,6 +933,8 @@
           "dhw": "Solo per un accumulo sanitario confermato in modalità Enrich.",
           "nco": "Consenti solo correzioni approvate coerenti con il piano. In assenza di dati le nuove correzioni sono bloccate.",
           "closed_loop": "Abilita anche il limite al controllo nativo. Una correzione di 1 K richiede concordanza tra potenza e comfort. Ask richiede conferma. Act può ripristinare il valore automaticamente.",
+          "proactive": "Richiede la retroazione NCO. Consente 1 K sotto la temperatura ambiente desiderata se le previsioni lasciano margine.",
+          "execute_dhw": "Richiede arricchimento, acqua calda e limite al controllo nativo. Solo ESPAltherma v2 con profilo Extra.",
           "power": "Seleziona il sensore W o kW dello stesso dispositivo del contatore dedicato.",
           "legacy_index": "Solo per Thermal battery. Numerazione da zero. Cambia solo il rendimento.",
           "profile": "Richiede acqua calda e un serbatoio senza profilo di domanda. Usa 48 intervalli di mezz’ora."

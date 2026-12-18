@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.27.0] - Unreleased
+
+- Show scheduled tank power and the optional EMHASS preheat and hot water
+  settings. Use Control to confirm execution and restoration.
+
 ## [2.26.0] - Unreleased
 
 - Show live pump watts and the requested direction when EMHASS feedback is

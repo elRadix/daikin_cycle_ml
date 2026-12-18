@@ -103,7 +103,7 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
     }, data);
     const t = now/1000;
     await patch({shared_mode:"enrich", validation:"matched", action:"dayahead-optim", as_of:t,
-      feedback:{power:"sensor.hp_watts",watts:500,step:1},
+      control:{proactive:true,execute_dhw:true}, feedback:{power:"sensor.hp_watts",watts:500,step:1},
       forecast_cost:{original:4.32, proposed:4.16}, planned_paired_kwh:1.1, observed_paired_kwh:1.13,
       paired_slots:2, planned_slots:3, setup:{other_loads:[3], tank:true, profile:false, restricted:true},
       mapping:{load_index:2, meter:"sensor.<img src=x>", step_seconds:900},
@@ -115,6 +115,9 @@ const parts = ["dcm-setup", ...["model", "i18n", "render", "water", "styles", "t
     assert.match(await card.locator(".em-totals").innerText(), /\+0.03 kWh/);
     await card.locator("[data-emhass-disclosure=setup] summary").click();
     assert.match(await card.locator(".em-footer").innerText(), /sensor.<img src=x>/);
+    assert.match(await card.locator(".em-footer").innerText(), /Preheat option[\s\S]*Tank control option/i);
+    await patch({plan:[{start_utc:t,end_utc:t+900,watts:634,heating_watts:0,tank_watts:634}]});
+    assert.match(await card.locator(".em-future").innerText(), /Tank plan · 634 W/i);
     assert.equal(await card.locator(".em-footer img").count(), 0);
     await p.setViewportSize({width:320,height:820});
     await p.addStyleTag({content:":root{--primary-text-color:white;--card-background-color:#222;background:#222}"});

@@ -87,7 +87,12 @@ def discover_trim(site: Any, binding: str) -> None:
 
 
 async def enroll_trim(site: Any, binding: str) -> bool:
+    from .native_fleet import obligations
+    from .native_profiles import HOT
+
     runtime = site.runtime
+    phases = await runtime.hass.async_add_executor_job(obligations, runtime.journal)
+    require(phases.get(HOT) not in ("readback_pending", "return_pending", "recovery"), "hot_water_pending")
     pins = await refresh(runtime)
     require("invalid" not in pins, "invalid_policy")
     site.verify()

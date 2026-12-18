@@ -29,6 +29,17 @@ class TrimSample:
     bridge_budget: int | None = None
     ram_only: bool = False
     power_step: int | None = None
+    room_peak_c: float | None = None
+    room_ceiling_c: float | None = None
+
+
+def preheat(sample: TrimSample, target: float, band: float) -> bool:
+    """Only warm the cool half of the band with measured and forecast headroom."""
+    peak, ceiling = sample.room_peak_c, sample.room_ceiling_c
+    return (sample.power_step == 1 and target - band <= sample.room_c < target
+            and peak is not None and ceiling is not None and _bounded_scalar(peak)
+            and _bounded_scalar(ceiling) and target - band <= peak
+            and max(peak, sample.room_c) <= min(target + band, ceiling) - 0.1)
 
 
 def offset_advice(plan: TrimPreview, sample: TrimSample, now: MonotonicStamp) -> Quantity | None:
@@ -57,7 +68,7 @@ def offset_advice(plan: TrimPreview, sample: TrimSample, now: MonotonicStamp) ->
     if sample.observed.seconds - sample.changed.seconds < limits["cooldown_hours"] * 3600:
         return None
     error = round(float(values["target_temp"]) - sample.room_c, 2)
-    if abs(error) <= limits["deadband"]:
+    if abs(error) <= limits["deadband"] and not preheat(sample, float(values["target_temp"]), limits["deadband"]):
         return None
     # A power request may drive only a step that also corrects the
     # measured comfort error. Zero freezes new writes, None is native-only.
