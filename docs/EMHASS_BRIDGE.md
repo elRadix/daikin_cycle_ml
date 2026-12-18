@@ -41,12 +41,12 @@ Choose **Configure** beside the correct heat pump. Select **EMHASS** below
 
 ### Existing installation with one heat pump
 
-Choose **Existing installation · one heat pump** if EMHASS already has a
-saved `heat_topology` with one heat pump feeding one heated house.
+Choose **Existing installation · one heat pump**. For a saved
+`heat_topology` with one pump feeding one house, start with **Monitor**.
 DCM reads the interval and the house load, including the offset for existing
 loads. An EV can remain load 0. Check the detected house ID and load before
-confirming. If EMHASS only sees numbered loads, use the manual connection
-below with both switches off. DCM cannot identify a heat pump from watts.
+confirming. For a numbered thermal battery use **Thermal battery**. For other numbered
+loads use manual monitoring below with both switches off. DCM cannot identify a heat pump from watts.
 
 ![Home Assistant form for an existing EMHASS server with one heat pump](images/emhass/shared.png)
 
@@ -60,13 +60,17 @@ sensors are explained in step 3. Choose the following settings.
 
 | Setting | What changes |
 |---|---|
-| **Monitor** (default) | Your current automation runs as usual. DCM reads the resulting heating plan. |
+| **Monitor** (default) | Your current automation runs as usual. DCM checks each pump flow against a unique set of minimum and maximum temperatures. Missing or ambiguous limits leave the plan unverified. Native restrictions require a preview, so keep them off here. |
 | **Enrich** | Review the original and proposed values in each pair. The schedule can request fresh house heat loss, thermal mass, room temperature and heat pump efficiency for each run. |
+| **Append** | Only if the pump is absent, EMHASS has no saved topology and the interval is 30 minutes. Review the learned power, comfort bounds and new load index. DCM adds its complete heating draft after existing electrical loads for this request. Recheck the mapping before any automation uses the new column. |
+| **Thermal battery** | For an automation that supplies a single heat pump as `def_load_config[].thermal_battery` without a saved topology. Only the fitted Carnot efficiency changes. Existing volume, restrictions and demand remain under your control. |
+| **Thermal battery load number** | Enter the existing zero-based index only for Thermal battery. Select 1 for the second load. DCM rejects an absent, ambiguous, constant-efficiency or cooling model. |
+| **Include learned hot water use** | Optional for Enrich with Include hot water. Requires a learned profile and a tank without another demand source. DCM checks the start of the 48 half-hour estimates against the preview and skips the update on a mismatch. |
 | **Include hot water** | Use only with Enrich and one confirmed domestic tank connected to this pump. Allows tank volume, standing heat loss and current temperature. Existing temperature limits and draw schedules stay in place. |
 | **Restrict native control** | Optional veto for an already authorized native trim. An increase needs a positive heating slot and a decrease needs zero watts. A missing slot, changed configuration or report older than two minutes blocks new trims. Restoration stays available. |
 
 **Connecting a schedule is optional.** Saving the form never edits EMHASS
-or an automation. For Enrich, add one action before the existing forecast
+or an automation. For Enrich, Append and Thermal battery, add one action before the existing forecast
 request. The example uses an existing request dictionary called
 `original_request`. Replace the entity ID with your DCM EMHASS sensor ID.
 
@@ -76,6 +80,7 @@ request. The example uses an existing request dictionary called
     entry_id: "{{ config_entry_id('sensor.daikin_cycle_ml_emhass') }}"
     action: dayahead-optim
     payload: "{{ original_request }}"
+    compare: false
   response_variable: dcm_run
   continue_on_error: true
 ```
@@ -84,7 +89,23 @@ Pass `{{ (dcm_run | default({})).get('payload', original_request) | to_json }}`
 as the JSON body of your existing request. Omit `to_json` for a dictionary
 input. For MPC use `naive-mpc-optim` in both places. Keep authentication in
 the existing HTTP action. Keep its forecast, battery and tariff inputs,
-timing and publish steps. DCM never starts an extra job on this connection.
+timing and publish steps. Send exactly the returned request. Include MPC
+horizon and charge state in the original dictionary before asking for a preview.
+
+### Check the result before enabling native restrictions
+
+DCM calls the [EMHASS dry-run endpoint](https://emhass.readthedocs.io/en/latest/passing_data.html)
+once per prepared request. This uses solver time. It does not publish or
+replace the live plan. Setting `compare: true` adds a second preview using
+your original inputs. The Planner displays forecast grid costs before and
+after enrichment in the configured tariff currency, including export revenue.
+These are forecasts. They do not prove savings. The optimizer can shift EV
+and battery schedules even when their settings are unchanged.
+
+- `ready` means the request passed the preview. Only your automation starts the live solve.
+- **Preview matched** means the live day-ahead or MPC run has a new timestamp within three minutes of the preview and the same pump power, predicted temperatures and grid of times for every pump flow. The API does not provide a unique request ID. A changed forecast can prevent a match.
+- **Plan unverified** means the preview is missing or different, or the passive temperature check failed. DCM withholds the plan and blocks new trims when the optional restriction is enabled. Check the sensor’s `bridge.validation` and the automation response. A competing run, changed load order or an automation bypassing the action can cause this.
+- `review`, `conflict`, `busy` and `inactive` return the original request. If your model uses `building_demand`, DCM leaves the heat-loss calculation to that consumer. A request supplying a different topology is never rewritten.
 
 DCM saves the reviewed original values privately in Home Assistant. Only
 reviewed fields may change on later runs. A conflicting topology in the
@@ -346,8 +367,12 @@ The sensor's `bridge` attribute refreshes every minute. Check `status`, `last_sy
 schedule. A previously captured slot can still be scored. The rolling 24-hour
 comparison lists eligible and paired slots, coverage, paired kWh totals and
 mean absolute error. Each slot belongs to the last run captured before it
-began. A reload, restart or disabling the sensor clears the local window.
-No plan, token or study input is saved to the DCM database.
+began. For existing installations, HA private storage retains a bounded
+window of pre-issued pump slots and the last preview fingerprint. Restart
+restores elapsed comparisons for the same mapping. Future plans require a
+fresh API read. No command authority or verified savings carry over.
+Disconnect removes the local history and preview. No full household plan,
+token or study input is saved to the DCM database.
 
 - **Counter mode** requires a dedicated HA energy sensor with state class
   `total_increasing`, Wh or kWh and a hardware `sample_utc` timestamp at each

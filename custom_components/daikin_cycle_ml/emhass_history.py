@@ -30,6 +30,7 @@ class History:
         self.rows: dict[int, tuple[float, bool]] = {}
         self.boundary: tuple[int, float, Any] | None = None
         self.last: tuple[float, float, Any] | None = None
+        self.plans: list[list[float]] = []
         self.dirty = False
         self._retired = False
         self._write_lock = asyncio.Lock()
@@ -37,13 +38,14 @@ class History:
     async def load(self) -> None:
         data = await self.store.async_load() or {}
         if data.get("revision") == self.revision:
+            self.plans=data.get("plans",[])
             self.rows = {int(k): (v[0], v[1]) for k, v in data["rows"].items()}
 
     async def flush(self) -> None:
         async with self._write_lock:
             if not self._retired and self.dirty:
                 await self.store.async_save(
-                    {"revision": self.revision, "rows": {str(k): v for k, v in self.rows.items()}}
+                    {"revision": self.revision, "plans": self.plans, "rows": {str(k): v for k, v in self.rows.items()}}
                 )
                 self.dirty = False
 

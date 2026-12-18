@@ -1,5 +1,10 @@
 # Changelog · Planner card (native)
 
+## [2.24.3] - Unreleased
+
+- Show unverified and matched EMHASS previews separately, with optional
+  forecast cost comparison for the same household inputs (#656, #877).
+
 ## [2.24.2] - Unreleased
 
 - Show changed EMHASS settings separately from connection failures.

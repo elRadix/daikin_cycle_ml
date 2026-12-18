@@ -902,7 +902,7 @@
             },
             "emhass_existing": {
                 "title": "Installation existante · une pompe à chaleur",
-                "description": "DCM détecte la charge et le pas de temps. La programmation reste active.",
+                "description": "DCM détecte la charge et le pas de temps. La programmation reste active. Monitor exige des limites distinctes. La régulation exige une simulation confirmée.",
                 "data": {
                     "origin": "Adresse HTTPS",
                     "token": "Jeton API EMHASS",
@@ -912,7 +912,9 @@
                     "witness": "Capteur de contrôle et de confort (facultatif)",
                     "mode": "Mode",
                     "dhw": "Inclure l’eau chaude",
-                    "nco": "Limiter la régulation native"
+                    "nco": "Limiter la régulation native",
+                    "legacy_index": "Numéro de charge thermique",
+                    "profile": "Inclure le puisage appris"
                 },
                 "data_description": {
                     "origin": "Utilisez une adresse HTTPS de confiance sans chemin. Vérifiez toute suggestion avant de saisir le jeton.",
@@ -921,9 +923,11 @@
                     "dedicated_meter_confirmed": "Excluez le compteur général, les panneaux solaires et la batterie.",
                     "baseline": "Pour les économies vérifiées, choisissez la prévision indépendante disponible avant l’intervalle. Sinon, laissez les deux champs vides.",
                     "witness": "Associez ce capteur à la référence pour vérifier ensuite l’exécution, le confort et le tarif.",
-                    "mode": "Monitor lit les plans. Enrich fournit les valeurs apprises à la programmation à relier une fois.",
+                    "mode": "Monitor lit les plans. Enrich adapte un modèle existant. Append ajoute une pompe absente pour une requête. Thermal battery utilise une charge numérotée. Reliez la programmation une fois sauf pour Monitor.",
                     "dhw": "Uniquement pour un ballon sanitaire confirmé en mode Enrich.",
-                    "nco": "Autoriser seulement les corrections approuvées conformes au plan. Sans données, les nouvelles corrections sont bloquées."
+                    "nco": "Autoriser seulement les corrections approuvées conformes au plan. Sans données, les nouvelles corrections sont bloquées.",
+                    "legacy_index": "Uniquement pour Thermal battery. Numérotation à partir de zéro. Seul le rendement change.",
+                    "profile": "Nécessite un ballon sans profil de demande et l’eau chaude activée. Utilise 48 demi-heures."
                 }
             },
             "emhass_review": {
@@ -1763,7 +1767,7 @@
         },
         "emhass_runtime": {
             "name": "Préparer la requête EMHASS",
-            "description": "Renvoie la requête avec les valeurs validées sans lancer de calcul.",
+            "description": "Simule la requête sur EMHASS sans publier de plan.",
             "fields": {
                 "entry_id": {
                     "name": "Identifiant DCM",
@@ -1780,6 +1784,10 @@
                 "rollback": {
                     "name": "Renvoyer la requête initiale sans modification",
                     "description": "Renvoyer la requête initiale sans modification."
+                },
+                "compare": {
+                    "name": "Comparer les coûts prévus",
+                    "description": "Simule les deux requêtes sans publication. Coût des achats moins les ventes."
                 }
             }
         },

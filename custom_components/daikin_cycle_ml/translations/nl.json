@@ -902,7 +902,7 @@
       },
       "emhass_existing": {
         "title": "Bestaande installatie · één warmtepomp",
-        "description": "DCM herkent de verwarmingslast en het interval. Je bestaande planning blijft actief.",
+        "description": "DCM herkent de verwarmingslast en het interval. Je bestaande planning blijft actief. Monitor vereist unieke temperatuurgrenzen. Regeling vereist een bevestigd plan.",
         "data": {
           "origin": "HTTPS-adres",
           "token": "EMHASS API-token",
@@ -912,7 +912,9 @@
           "witness": "Sensor voor uitvoering en comfort (optioneel)",
           "mode": "Modus",
           "dhw": "Warm water meenemen",
-          "nco": "Lokale regeling beperken"
+          "nco": "Lokale regeling beperken",
+          "legacy_index": "Lastnummer thermische batterij",
+          "profile": "Geleerd warmwaterverbruik meenemen"
         },
         "data_description": {
           "origin": "Gebruik het vertrouwde HTTPS-adres zonder pad. Controleer het voorgestelde adres voordat je het token invoert.",
@@ -921,9 +923,11 @@
           "dedicated_meter_confirmed": "Sluit de hoofdmeter, zonnepanelen en batterij uit.",
           "baseline": "Enkel voor geverifieerde besparingen. Kies de onafhankelijke voorspelling van vóór het interval of laat beide studievelden leeg.",
           "witness": "Combineer met de referentie om achteraf de uitvoering, het comfort en het tarief te controleren.",
-          "mode": "Monitor leest plannen. Enrich levert geleerde waarden aan een planning die je één keer koppelt.",
+          "mode": "Monitor leest plannen. Enrich werkt een warmtemodel bij. Append voegt een ontbrekende pomp toe voor één aanvraag. Thermal battery gebruikt een genummerde last. Koppel de planning eenmalig behalve bij Monitor.",
           "dhw": "Alleen voor één bevestigd sanitair warmwatervat in Enrich.",
-          "nco": "Sta alleen goedgekeurde correcties toe die bij het plan passen. Zonder gegevens worden nieuwe correcties geblokkeerd."
+          "nco": "Sta alleen goedgekeurde correcties toe die bij het plan passen. Zonder gegevens worden nieuwe correcties geblokkeerd.",
+          "legacy_index": "Alleen voor Thermal battery. Kies het pompnummer vanaf nul. Alleen het rendement verandert.",
+          "profile": "Vereist warm water en een vat zonder verbruiksprofiel. Gebruikt 48 halfuurwaarden."
         }
       },
       "emhass_review": {
@@ -1763,7 +1767,7 @@
     },
     "emhass_runtime": {
       "name": "EMHASS-verzoek voorbereiden",
-      "description": "Geeft het verzoek met gecontroleerde verwarmingswaarden terug zonder een taak te starten.",
+      "description": "Test op EMHASS en geef de aanvraag terug zonder het plan te publiceren.",
       "fields": {
         "entry_id": {
           "name": "DCM-item-ID",
@@ -1780,6 +1784,10 @@
         "rollback": {
           "name": "Oorspronkelijk verzoek ongewijzigd teruggeven",
           "description": "Oorspronkelijk verzoek ongewijzigd teruggeven."
+        },
+        "compare": {
+          "name": "Verwachte kosten vergelijken",
+          "description": "Test beide aanvragen zonder publicatie. Geeft afnamekosten min injectievergoeding."
         }
       }
     },

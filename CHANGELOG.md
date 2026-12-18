@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Verify EMHASS previews against live heating and hot-water outputs before
+  scoring enriched schedules or admitting restricted trims. Add request-only
+  heating drafts, thermal battery support, optional draw profiles and forecast
+  cost comparisons. Preserve existing building demand models (#656, #877).
 - Detect a single heat pump on an existing EMHASS installation. Review
   learned settings for scheduled day-ahead and MPC requests, with optional
   hot water updates, drift detection and rollback (#656, #877).

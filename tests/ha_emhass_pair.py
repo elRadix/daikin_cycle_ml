@@ -110,6 +110,9 @@ async def verify(hass):
         "heat_pump": {"carnot_efficiency": 0.4},
     }
     with patch.object(ui, "model", AsyncMock(return_value=model)):
+        if os.getenv("EMHASS_PLAIN"):
+            await verify_plain(hass, flow, inputs, entry, model, before)
+            return
         review = await flow.async_step_emhass_existing(inputs)
         assert review["step_id"] == "emhass_review", review.get("errors")
         entry.options = (await flow.async_step_emhass_review({}))["data"]
@@ -117,10 +120,10 @@ async def verify(hass):
         assert cfg["load_index"] == 2 and cfg["step_seconds"] == 1800 and not cfg["sync"]
         assert await api.request(hass, cfg, api.RUN) == prior
         payload = dict(
-            pv_power_forecast=[0.0] * 48,
+            pv_power_forecast=[0.0] * 12 + [3200.0] * 16 + [0.0] * 20,
             load_power_forecast=[400.0] * 48,
             outdoor_temperature_forecast=[7.0] * 48,
-            load_cost_forecast=[0.28] * 48,
+            load_cost_forecast=[0.30] * 12 + [0.13] * 16 + [0.39] * 20,
             prod_price_forecast=[0.04] * 48,
             continual_publish=False,
         )
@@ -135,29 +138,48 @@ async def verify(hass):
                 return await hass.services.async_call(
                     entry.domain,
                     "emhass_runtime",
-                    dict(entry_id="demo", action=action, payload=payload, rollback=rollback),
+                    dict(
+                        entry_id="demo",
+                        action=action,
+                        payload=payload,
+                        rollback=rollback,
+                        compare=True,
+                    ),
                     blocking=True,
                     return_response=True,
                 )
 
+            assert (await enrich("dayahead-optim", True))["payload"] == payload
             out = await enrich("dayahead-optim")
+            assert out["status"] == "ready", out["status"]
+            assert all(out["payload"][k] == v for k, v in payload.items())
+            assert "proposed" in out["forecast_cost"]
+            assert await api.request(hass, cfg, api.RUN) == prior
             assert (
                 out["status"] == "ready"
                 and out["payload"]["heat_topology"]["storage"][0]["thermal_mass"] == 6
             )
             assert out["payload"]["heat_topology"]["storage"][1]["volume"] == 0.20
-            assert (await enrich("naive-mpc-optim"))["payload"] == out["payload"]
-            assert (await enrich("dayahead-optim", True))["payload"] == payload
+            assert "loss_coefficient" not in out["payload"]["heat_topology"]["storage"][0]
+
         # The test owner, never DCM, starts the scheduled optimization.
         await api.request(hass, cfg, api.SOLVE, out["payload"])
         bridge = api.Bridge(hass, "demo", cfg)
         report = await bridge.update(None)
         assert report["status"] == "captured" and report["shared_status"] == "ready"
-        assert len(report["plan"]) >= 47
+        assert len(report["plan"]) >= 47 and report["validation"] == "matched"
         data = await api.request(hass, cfg, api.PLAN)
         assert all(f"P_deferrable{i}" in data["plan"][0] for i in range(4))
         assert await api.request(hass, cfg, "/get-config") == before
         await asyncio.sleep(1.1)
+        payload.update(prediction_horizon=24, soc_init=0.5, soc_final=0.5)
+        with patch.object(
+            type(hass.config_entries),
+            "async_get_entry",
+            lambda self, key: entry if key == "demo" else old(key),
+        ):
+            out = await enrich("naive-mpc-optim")
+        assert out["status"] == "ready", out["status"]
         await api.request(
             hass,
             cfg,
@@ -168,10 +190,108 @@ async def verify(hass):
         report = await bridge.update(None)
         assert report["status"] == "captured" and len(report["plan"]) >= 23, report["status"]
         assert await api.request(hass, cfg, "/get-config") == before
+        assert report["validation"] == "matched"
+        await asyncio.sleep(1.1)
+        out["payload"]["heat_topology"]["flows"].reverse()
+        await api.request(hass, cfg, "/action/naive-mpc-optim", out["payload"])
+        report = await bridge.update(None)
+        assert (
+            not report["plan"]
+            and report["status"] == "unavailable"
+            and report["validation"] != "matched"
+        )
+        assert await api.request(hass, cfg, "/get-config") == before
         print(
-            "PASS: MPC + HA wizard + EMHASS 0.20 | 2 existing loads + HP 2 + DHW 3 | forecast and configuration preserved | scheduled solve, capture and rollback",
+            "PASS: PV, battery, dynamic prices, dry-run costs, rejected reversed flows + MPC + HA wizard + EMHASS 0.20 | 2 existing loads + HP 2 + DHW 3 | forecast and configuration preserved | scheduled solve, capture and rollback",
             flush=True,
         )
+
+
+async def verify_plain(hass, flow, inputs, entry, model, before):
+    from copy import deepcopy
+
+    model["heat_topology"] = dict(
+        sources=[
+            dict(
+                id="hp",
+                type="heatpump",
+                nominal_power=1800,
+                treat_as_semi_cont=False,
+                heating_curve=dict(slope=0.5, offset=38, min_supply=28, max_supply=45),
+                carnot_efficiency=0.4,
+            )
+        ],
+        storage=[
+            dict(
+                id="home",
+                thermal_mass=6,
+                loss_coefficient=0.16,
+                thermal_loss=0,
+                start_temperature=20,
+                min_temperatures=[19.0] * 48,
+                max_temperatures=[22.0] * 48,
+                desired_temperatures=20.5,
+            )
+        ],
+        flows=[{"from": "hp", "to": "home"}],
+    )
+    old = hass.config_entries.async_get_entry
+    for mode in ("append", "legacy"):
+        data = inputs | dict(mode=mode, dhw=False)
+        if mode == "legacy":
+            data["legacy_index"] = 1
+        review = await flow.async_step_emhass_existing(data)
+        assert review["step_id"] == "emhass_review", review.get("errors")
+        entry.options = (await flow.async_step_emhass_review({}))["data"]
+        cfg = await ui.settings(hass, entry)
+        payload = dict(
+            pv_power_forecast=[100.0] * 48,
+            load_power_forecast=[400.0] * 48,
+            outdoor_temperature_forecast=[7.0] * 48,
+            load_cost_forecast=[0.28] * 48,
+            prod_price_forecast=[0.04] * 48,
+            continual_publish=False,
+        )
+        if mode == "legacy":
+            payload["def_load_config"] = [
+                {},
+                {
+                    "thermal_battery": dict(
+                        volume=10.0,
+                        supply_temperature=35,
+                        start_temperature=20.0,
+                        min_temperatures=[18.0] * 48,
+                        max_temperatures=[23.0] * 48,
+                        desired_temperatures=[20.0] * 48,
+                        draw_off_demand=[0.05] * 48,
+                        thermal_loss=0.02,
+                        carnot_efficiency=0.33,
+                    )
+                },
+            ]
+        original = deepcopy(payload)
+        with patch.object(
+            type(hass.config_entries),
+            "async_get_entry",
+            lambda self, key: entry if key == "demo" else old(key),
+        ):
+            out = await hass.services.async_call(
+                entry.domain,
+                "emhass_runtime",
+                dict(entry_id="demo", action="dayahead-optim", payload=payload),
+                blocking=True,
+                return_response=True,
+            )
+        assert payload == original and out["status"] == "ready", (mode, out["status"])
+        await asyncio.sleep(1.05)
+        await api.request(hass, cfg, api.SOLVE, out["payload"])
+        report = await api.Bridge(hass, "demo", cfg).update(None)
+        assert report["status"] == "captured" and report["validation"] == "matched", (
+            mode,
+            report["validation"],
+        )
+        assert await api.request(hass, cfg, "/get-config") == before
+        print("PASS:", mode, "with existing loads and no saved topology", flush=True)
 
 
 asyncio.run(run())
